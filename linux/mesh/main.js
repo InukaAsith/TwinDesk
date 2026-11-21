@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const P = require('../../shared/protocol.js');
+const { createPhoneBatteryWatch, showDesktopNotification } = require('../../shared/battery-alerts.js');
 const { receivedDir } = require('../../shared/received.js'); // General › Received files
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
@@ -121,6 +122,10 @@ let link = null; // hub.facade: the SELECTED device, for every one-to-one featur
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
 let settings = null;
+const batteryAlerts = createPhoneBatteryWatch({
+  getEnabled: () => settings?.notifs?.batteryAlerts === true,
+  notify: (alert) => showDesktopNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
+});
 let awake = null; // shared/keepawake.js
 let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js createMesh), only once it's on
@@ -646,7 +651,7 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ iosScreen: (pid) => {
+  const ipc = setupIpc({ batteryAlerts, iosScreen: (pid) => {
     const k = hub.mesh.known().find((x) => x.id === pid);
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);
     return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')));
@@ -742,6 +747,11 @@ async function startHost(tries = 0) {
     pairing.on('request', showMain); // a code to compare: bring the window up
     hub.attachHost(server, pairing);
     hostServer = server;
+    const livePhone = (ctx) => !quitting && ctx && ctx.authed !== false && ctx.released !== true
+      && P.isPhoneOs(ctx.os) && server.clients.get(ctx.deviceId) === ctx && hub.sessions.get(ctx.deviceId)?.ctx === ctx;
+    server.on('client', (ctx) => { if (livePhone(ctx)) batteryAlerts.begin(ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => { if (livePhone(ctx)) batteryAlerts.info(msg, ctx); });
     bleHost = new BleHost({
       helper, server,
       info: () => ({ id: device.id, name: device.name.slice(0, 40), os: P.OS.LINUX, port: server.port, fp: id.fp }),
@@ -1942,6 +1952,7 @@ function loadMic() {
 
 app.on('before-quit', () => {
   if (web) web.shutdown();
+  batteryAlerts.reset();
   if (mic) mic.shutdown();
   quitting = true;
   theme.stop();
