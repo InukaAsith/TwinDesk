@@ -6,7 +6,8 @@
 //   'preauth' (ctx, msg)  — hello / pair.* before auth (pairing.js handles them)
 //   'client'  (ctx)       — a client got `welcome`
 //   'message' (msg, ctx)  — any message from the authenticated client except ping/pong (peer.js routes)
-//   'closed'  (ctx)       — a socket closed (authed or not)
+//   'closed'  (ctx, unexpected) — a socket closed, with abnormal loss of a current session flagged
+//   'forget'  (deviceId)  — the pairing was forgotten, even if its socket is already gone
 //   'rtt'     (ctx)       — ctx.rttMs updated
 //   'transport' (ctx)     — the session moved to another socket (hello {resume}) or back (ctx.transport)
 //   'listening' / 'listenError' (err)
@@ -111,11 +112,12 @@ class Server extends EventEmitter {
       return this.emit('transport', ctx);
     }
     this.sockets.delete(ctx);
-    if (this.current === ctx) {
+    const wasCurrent = this.current === ctx;
+    if (wasCurrent) {
       this.current = null;
       if (P.isPhoneOs(ctx.os) && !ctx.released) this._phoneGrace(ctx.deviceId);
     }
-    this.emit('closed', ctx);
+    this.emit('closed', ctx, wasCurrent && code === 1006 && !ctx.expectedClose && !ctx.released && !this.closed);
   }
 
   // hello {resume}: the session's guest reached us another way (the network, once both are on one).
@@ -249,6 +251,7 @@ class Server extends EventEmitter {
 
   // Send an error and close the socket.
   fail(ctx, code, message) {
+    ctx.expectedClose = true;
     this.send(ctx, { t: P.T.ERROR, code, message });
     if (ctx.alt) { // the whole session goes, not just this path of it
       const alt = ctx.alt;
@@ -371,6 +374,7 @@ class Server extends EventEmitter {
 
   // Close every socket that belongs to a device id (used by Forget).
   closeDevice(deviceId, code, message) {
+    this.emit('forget', deviceId);
     for (const ctx of this.sockets) if (ctx.deviceId === deviceId) this.fail(ctx, code, message);
   }
 
