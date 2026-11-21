@@ -28,6 +28,10 @@ UI.tab({
     const recvRow = UI.row(t('Received files'), '', [recvOpen, recvReset, recvChange], { literal: true });
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     const awakeSw = UI.switch((v) => api.setApp({ keepAwake: v }), { label: t('Keep the display awake') }); // #240, shared/keepawake.js
+    const proximityLabel = t('Lock this computer when the phone disconnects');
+    const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
+    const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
+    const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -118,6 +122,7 @@ UI.tab({
         UI.row(t('Keep the display awake'), t('While connected'), [awakeSw]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
+      UI.card(t('Security'), [proximityRow]),
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,
@@ -173,6 +178,10 @@ UI.tab({
       startup.set(s.startup);
       hudSw.set(s.app.hud);
       awakeSw.set(s.app.keepAwake !== false);
+      const canLock = s.proximityLockSupported === true;
+      proximitySw.disable(!canLock);
+      proximitySw.set(canLock && s.app.proximityLock === true);
+      proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
       lockSw.set(s.app.lockTogether === true);
       pingSw.set(s.app.keepPinging === true);
       apiRow.hidden = !s.localApi;
