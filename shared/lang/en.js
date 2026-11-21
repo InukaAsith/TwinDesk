@@ -2589,5 +2589,7 @@
   "Import…": "Import…",
   "No tile space to add the page to": "No tile space to add the page to",
   "This space has as many pages as it can": "This space has as many pages as it can",
-  "Not a TwinDesk Deck file": "Not a TwinDesk Deck file"
+  "Not a TwinDesk Deck file": "Not a TwinDesk Deck file",
+  "File Shelf": "File Shelf",
+  "Drag a file into another app": "Drag a file into another app"
 });
