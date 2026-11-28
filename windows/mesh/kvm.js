@@ -103,7 +103,8 @@ class Kvm {
       if (this.sub && from === this.sub.to && m.route === this.sub.route) return this._relayBack(m.offset); // the phone hands the pointer back
       if (this.mode !== 'driving' || from !== this.partner || m.route !== this.route) return;
       const has = typeof m.offset === 'number';
-      const side = E.SIDES.includes(m.side) ? m.side : this._sideOf(from); // the monitor map says which side
+      const via = this.via; // back from the iPhone a Mac drove for us: our edge to it, its offset along it
+      const side = via ? via.side : E.SIDES.includes(m.side) ? m.side : this._sideOf(from); // the monitor map says which side
       // Our file drag came back with the button still held: it goes on here (_setMode stops its transfer);
       // or the other device's files follow as a drag here (its drag.start next). As the one-to-one kvm.js.
       const d = m.drag && typeof m.drag === 'object' ? m.drag : null;
@@ -113,7 +114,7 @@ class Kvm {
         this.dragRecv.expectHome(from);
       }
       // kept on the part of that side that touches the device (an offset it never mapped went to another monitor)
-      this.helper.send('capture', has && side ? { on: false, side, offset: this.layoutSync.land(side, m.offset, from) } : { on: false });
+      this.helper.send('capture', has && side ? { on: false, side, offset: this.layoutSync.land(side, m.offset, via ? via.to : from) } : { on: false });
       this._setMode('home', '');
       if (back) {
         console.log('[drag] ours came back still held: it goes on here');
@@ -344,7 +345,7 @@ class Kvm {
   _edgeConfig() {
     const k = this.cfg;
     if (!k.mouse || this.blockEdge() || (this.locked && this.mode === 'home')) return { sides: [], zones: 'none' };
-    return this.layoutSync.edgeConfig((id) => this._connectedTo(id) && this._peerOs(id) !== P.OS.IOS && this._linkedFor(id) && !this._pausedFor(id) && this._driveOtherFor(id));
+    return this.layoutSync.edgeConfig((id) => !!this._viaHost(id) || (this._connectedTo(id) && this._peerOs(id) !== P.OS.IOS && this._linkedFor(id) && !this._pausedFor(id) && this._driveOtherFor(id)));
   }
 
   _dragName(id) {
@@ -501,6 +502,14 @@ class Kvm {
     return this._canDriveTo(this.hub.selectedId);
   }
 
+  // An iPhone on a Mac's cable (the Mac attaches it to the mesh: shared/mesh.js setAttached, ids
+  // ios-usb-…): driven through that Mac (kvm.take with `via`), when we may drive the Mac. Its id, or null.
+  _viaHost(id) {
+    if (typeof id !== 'string' || !id.startsWith('ios-usb-') || this._connectedTo(id)) return null;
+    const k = this.hub.mesh && this.hub.mesh.known().find((x) => x.id === id);
+    return (k && k.via.find((v) => this._canDriveTo(v))) || null;
+  }
+
   _canDriveTo(id) {
     const k = this.cfg;
     return this._connectedTo(id) && this._peerOs(id) !== P.OS.IOS && this._linkedFor(id) && !this._pausedFor(id) && this._driveOtherFor(id) && (k.mouse || k.keyboard);
@@ -611,7 +620,8 @@ class Kvm {
     const r = side ? this.layoutSync.cross(side, msg.offset) : null; // the monitor map: who is there, where along it
     const id = r ? r.to : null;
     const before = this.hub.selectedId;
-    if (this.mode !== 'home' || this.locked || !id || !this._canDriveTo(id) || !this.cfg.mouse || !this.hub.select(id)) {
+    const host = id ? this._viaHost(id) : null; // an iPhone on a Mac's cable: that Mac drives it for us
+    if (this.mode !== 'home' || this.locked || !id || !(host || this._canDriveTo(id)) || !this.cfg.mouse || !this.hub.select(host || id)) {
       console.log('[kvm] edge ' + side + ' not taken: mode=' + this.mode + ' device=' + (id || 'none') + ' canDrive=' + (id ? this._canDriveTo(id) : false) + ' mouse=' + this.cfg.mouse);
       this.helper.send('capture', { on: false });
       return;
@@ -620,6 +630,7 @@ class Kvm {
     const paths = msg.drag && Array.isArray(msg.drag.paths) && this._dragsOut(id) ? msg.drag.paths.filter((p) => typeof p === 'string') : [];
     const drag = paths.length ? this.fileDrop.prepareDrag(paths) : null;
     if (msg.drag) console.log('[drag] out to ' + this._dragName(id) + ': ' + (drag ? drag.count + ' item(s)' : 'not sent (' + this._dragWhyNot(id, paths) + ')'));
+    if (host) return this._take({ side: P.opposite(side), offset: r.offset, via: id }, host, before);
     this._take({ side: P.opposite(side), offset: r.offset, ...(drag ? { drag: { count: drag.count } } : {}) }, id, before);
     if (!drag && msg.moving && this.onMoveWindow) this.onMoveWindow(msg, id); // a window grabbed with the move key (main.js)
     if (drag) { // order: kvm.take, drag.start, then the files
@@ -637,6 +648,8 @@ class Kvm {
     const k = this.cfg;
     this.keyboardOnly = !where.side; // the hotkey in keyboard-only mode (edge crossings carry a side)
     this.partner = id || null;
+    // Through a Mac to the iPhone on its cable: the pointer comes back at our edge to the iPhone.
+    this.via = where.via ? { to: where.via, side: P.opposite(where.side) } : null;
     this.lanes.drive.reset(this.route);
     this._drive({ t: T.KVM_TAKE, route: this.route, ...where, mouse: !!k.mouse && !this.keyboardOnly, keyboard: !!k.keyboard });
     const to = this.partner;
