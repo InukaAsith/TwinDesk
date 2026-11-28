@@ -310,6 +310,10 @@ class IosUsbScreen extends EventEmitter {
   setClipboard() {}
 }
 
+// The mesh id of a device on the cable (mac/mesh/main.js attaches it, shared/mesh.js setAttached):
+// its UDID, so it's the same one every time it's plugged in, and in every layout.
+const meshId = (udid) => `ios-usb-${String(udid).toLowerCase()}`;
+
 // The menus' Show iPhone on the Cable (shared/traymenu.js's cable): its window, open or closed.
 function cableItem(views, t) {
   return {
@@ -322,4 +326,4 @@ function cableItem(views, t) {
   };
 }
 
-module.exports = { IosUsbScreen, list, watch, cableItem, BIN, CONTROL };
+module.exports = { IosUsbScreen, list, watch, cableItem, meshId, BIN, CONTROL };

@@ -40,6 +40,9 @@ UI.tab({
       for (const d of s.peers || []) {
         if (d && d.id) people.set(d.id, { name: d.name || d.id.slice(0, 8), os: d.os, connected: !!d.connected, self: false, via: d.state === 'via' });
       }
+      for (const d of s.attached || []) { // an iPhone on this Mac's cable
+        if (d && d.id) people.set(d.id, { name: d.name || 'iPhone', os: d.os, connected: true, self: false });
+      }
       map.draw(lay.map, people, s.macId);
       resetBtn.hidden = !lay.map.arranged; // only once someone moved a device on the map
       const skip = lay.map.skip !== false;
