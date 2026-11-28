@@ -1240,6 +1240,7 @@
   "Shortcuts on {name}": "Atalhos em {name}",
   "Show": "Mostrar",
   "Show Phone Screen": "Mostrar a tela do celular",
+  "Show iPhone on the Cable": "Mostrar o iPhone no cabo",
   "Show QR Code": "Mostrar código QR",
   "Show a Popup When Switching": "Mostrar um aviso ao alternar",
   "Show a popup when switching": "Mostrar um aviso ao alternar",

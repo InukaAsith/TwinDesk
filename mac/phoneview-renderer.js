@@ -64,6 +64,8 @@
   let appFrame = null;
 
   function codecOf(sps) {
+    const hevc = hevcCodecOf(sps);
+    if (hevc) return hevc;
     // Annex B: find the SPS NAL (type 7); profile, constraints and level are the next three bytes.
     for (let i = 0; i + 4 < sps.length; i++) {
       if (sps[i] === 0 && sps[i + 1] === 0 && sps[i + 2] === 1 && (sps[i + 3] & 0x1f) === 7) {
@@ -72,6 +74,36 @@
       }
     }
     return 'avc1.42e01f';
+  }
+
+  // H.265 (an iPhone on the cable, ios-control's stream): its config packet is VPS, SPS and PPS. The
+  // codec string comes from the SPS's profile_tier_level (ISO/IEC 14496-15 E.3): hvc1.<space><profile>.
+  // <compatibility, bits reversed>.<tier><level>[.<constraint bytes>]. null: not H.265.
+  function hevcCodecOf(cfg) {
+    for (let i = 0; i + 5 < cfg.length; i++) {
+      if (cfg[i] !== 0 || cfg[i + 1] !== 0 || cfg[i + 2] !== 1 || ((cfg[i + 3] >> 1) & 0x3f) !== 33) continue;
+      const raw = [];
+      let zeros = 0;
+      for (let j = i + 5; j < cfg.length && raw.length < 14; j++) { // past the NAL header, emulation bytes out
+        const b = cfg[j];
+        if (zeros >= 2 && b === 3) { zeros = 0; continue; }
+        zeros = b === 0 ? zeros + 1 : 0;
+        raw.push(b);
+      }
+      if (raw.length < 13) return null;
+      const ptl = raw.slice(1, 13);
+      const space = ['', 'A', 'B', 'C'][ptl[0] >> 6];
+      const tier = (ptl[0] >> 5) & 1 ? 'H' : 'L';
+      const profile = ptl[0] & 0x1f;
+      let compat = 0;
+      for (let k = 0; k < 32; k++) if ((((ptl[1] << 24) | (ptl[2] << 16) | (ptl[3] << 8) | ptl[4]) >>> k) & 1) compat |= 1 << (31 - k);
+      const cons = ptl.slice(5, 11);
+      let last = cons.length;
+      while (last > 0 && cons[last - 1] === 0) last--;
+      const tail = cons.slice(0, last).map((b) => '.' + b.toString(16).toUpperCase()).join('');
+      return `hvc1.${space}${profile}.${(compat >>> 0).toString(16).toUpperCase()}.${tier}${ptl[11]}${tail}`;
+    }
+    return null;
   }
 
   let rail = null;
@@ -85,12 +117,19 @@
   }
 
   function paintFrame(frame) {
-    if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-      canvas.width = frame.displayWidth;
-      canvas.height = frame.displayHeight;
+    // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
+    // without saying so in the stream): the screen's part only.
+    const fw = frame.displayWidth;
+    const fh = frame.displayHeight;
+    const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
+    const w = crop ? size.width : fw;
+    const h = crop ? size.height : fh;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
       fit();
     }
-    ctx.drawImage(frame, 0, 0);
+    ctx.drawImage(frame, 0, 0, w, h, 0, 0, w, h);
   }
 
   function paintHeldFrame() {

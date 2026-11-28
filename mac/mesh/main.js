@@ -94,6 +94,7 @@ const { startDebug } = require('../../shared/debug-start.js');
 
 let win = null;
 let tray = null;
+let cabledIos = []; // the iPhones and iPads on a USB cable (../iosusb.js's watch): the menus' Show iPhone on the Cable
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let hud = null;
 let modulesAtStart = []; // General › Modules: the ones off at start aren't loaded
@@ -631,6 +632,8 @@ function showUpdateWindow() {
 function updateTray() {
   if (!tray) return;
   const c = state.client;
+  // An iPhone on the cable shows without its app (../iosusb.js), connected to the mesh or not.
+  const cable = cabledIos.length && svc && svc.phoneViews ? require('../iosusb.js').cableItem(svc.phoneViews, t) : null;
   const name = c ? c.name : t('the other computer');
   const k = settings.kvm;
   const where = state.input && state.input.where;
@@ -664,6 +667,7 @@ function updateTray() {
     byAddress: () => { actions.setTab('connection'); showWindow(); },
     lookAgain: () => actions.refreshDiscovery(),
     update: updates && updates.status.available ? { label: t('TwinDesk {version} available…', { version: updates.status.latest }), click: showUpdateWindow } : null,
+    cable,
     open: showWindow,
     log: () => require('../../shared/applog.js').open(),
     quit: () => app.quit(),
@@ -1052,6 +1056,7 @@ app.whenReady().then(() => {
   });
   svc.phone.on('change', pushState);
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
+  require('../iosusb.js').watch((list) => { cabledIos = list; updateTray(); });
   // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
   // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
   // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.

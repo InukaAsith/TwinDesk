@@ -83,7 +83,7 @@ try {
     const i18n = require('../i18n').create('zh-CN');
     const context = {
       state: { client: { name: 'Work $& {me}', os: 'win' }, input: { where: 'home' }, found: [] },
-      settings, id: { macName: 'Mac $& {name}' }, svc: null, link: null, updates: null,
+      settings, id: { macName: 'Mac $& {name}' }, svc: null, link: null, updates: null, cabledIos: [],
       tray: { setToolTip() {}, setContextMenu(value) { menu = value; } }, trayKey: '',
       Menu: { buildFromTemplate: (x) => x, setApplicationMenu() {} }, P: require('../protocol'),
       CL: require('../cursorlock'), trayMenu: require('../traymenu'),
