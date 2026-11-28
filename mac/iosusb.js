@@ -218,9 +218,10 @@ class IosUsbScreen extends EventEmitter {
     return { x: Math.max(0, Math.min(1, x / (w || 1))), y: Math.max(0, Math.min(1, y / (h || 1))) };
   }
 
-  // One finger: the mouse (-1), or a touch from a touch screen here (≥ 0); hover means nothing on iOS.
+  // One finger: the mouse (the window's left button is scrcpy's generic finger, -2; -1 is the
+  // mouse's own pointer), or a touch from a touch screen here (≥ 0); hover means nothing on iOS.
   touch(action, pointerId, x, y, w, h) {
-    if (pointerId < -1 || (this.finger != null && this.finger !== pointerId && action !== ACTION.DOWN)) return;
+    if (pointerId < -2 || (this.finger != null && this.finger !== pointerId && action !== ACTION.DOWN)) return;
     const s = action === ACTION.DOWN ? 'down' : action === ACTION.MOVE ? 'move' : action === ACTION.UP ? 'up' : '';
     if (!s || (s === 'move' && this.finger == null)) return;
     this.finger = s === 'up' ? null : pointerId;

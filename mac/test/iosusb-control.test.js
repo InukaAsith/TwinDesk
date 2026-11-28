@@ -25,14 +25,17 @@ function screen() {
   return { s, sent };
 }
 
+// The window's left button (phoneview-renderer.js's FINGER: scrcpy's generic finger).
+const FINGER = -2;
+
 test('the mouse is one finger, across the picture', () => {
   const { s, sent } = screen();
   s.touch(ACTION.HOVER_MOVE, -1, 10, 10, 750, 1334);
-  s.touch(ACTION.MOVE, -1, 10, 10, 750, 1334); // no finger down yet
-  s.touch(ACTION.DOWN, -1, 375, 667, 750, 1334);
+  s.touch(ACTION.MOVE, FINGER, 10, 10, 750, 1334); // no finger down yet
+  s.touch(ACTION.DOWN, FINGER, 375, 667, 750, 1334);
   s.touch(ACTION.MOVE, 1, 0, 0, 750, 1334); // a second finger: one at a time
-  s.touch(ACTION.MOVE, -1, 750, 1334, 750, 1334);
-  s.touch(ACTION.UP, -1, 900, 1400, 750, 1334);
+  s.touch(ACTION.MOVE, FINGER, 750, 1334, 750, 1334);
+  s.touch(ACTION.UP, FINGER, 900, 1400, 750, 1334);
   assert.deepStrictEqual(sent, [
     { op: 'touch', s: 'down', x: 0.5, y: 0.5 },
     { op: 'touch', s: 'move', x: 1, y: 1 },
