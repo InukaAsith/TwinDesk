@@ -145,7 +145,9 @@ class PhoneViews extends EventEmitter {
   }
 
   get focused() {
-    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused());
+    // Only a window that shows the phone (its picture came, its session runs): one that waits or
+    // says why it closed has nothing to move in, and kept the cursor from crossing any edge.
+    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused() && v.size && v.session && !v.session.closed);
   }
 
   openScreen() {
@@ -400,6 +402,7 @@ class PhoneViews extends EventEmitter {
     v.session = s;
     s.on('size', (size) => {
       v.size = size;
+      this.emit('focus'); // a focused window that now shows the phone: its edges stop crossing
       this._send(v, 'phoneview:size', size);
       const auto = require('../shared/appturn.js').autoRotate(this.getSettings());
       if (v.kind === 'app') require('../shared/appturn.js').appSized(v, size, auto); // the app turned its display round (#258)
@@ -410,6 +413,7 @@ class PhoneViews extends EventEmitter {
     s.on('audio', (p) => !p.config && this._send(v, 'phoneview:audio', p.data));
     s.on('closed', (why, metadata) => {
       if (v.session !== s) return; // one a flip replaced
+      setImmediate(() => this.emit('focus')); // closed (s.closed set): the edges cross again
       this._send(v, 'phoneview:status', { closed: why, closedKey: metadata && metadata.messageKey, closedVars: metadata && metadata.messageVars });
       if (v.kind === 'camera' && why !== 'stopped') {
         v.error = why;
