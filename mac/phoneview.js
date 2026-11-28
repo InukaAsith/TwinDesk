@@ -160,7 +160,9 @@ class PhoneViews extends EventEmitter {
   }
 
   get focused() {
-    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused());
+    // Only a window that shows the phone (its picture came, its session runs): one that waits or
+    // says why it closed has nothing to move in, and kept the cursor from crossing any edge.
+    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused() && v.size && v.session && !v.session.closed);
   }
 
   openScreen() {
