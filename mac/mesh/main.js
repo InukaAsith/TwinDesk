@@ -1060,9 +1060,16 @@ app.whenReady().then(() => {
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
   // An iPhone on the cable that takes input (iOS 27) is a device of the mesh, attached here: every
   // device lists it and can place it in the layout (shared/mesh.js setAttached).
+  // This Mac drives it (mesh/ios-attached.js): the shared mouse and keyboard, for itself or for a
+  // device that drives this Mac; through the iPhone's window's session while that's open.
+  svc.iosAttached = new (require('./ios-attached.js').AttachedIos)({ getSettings: () => settings, borrow: (udid) => svc.phoneViews.usbSession(udid) });
+  svc.iosAttached.on('pointer', (p) => svc.phoneViews.usbPointer(p.udid, p));
+  svc.phoneViews.onUsbScreen = (udid) => svc.iosAttached.release(udid); // its window opens: one stream per device
   require('../iosusb.js').watch((list) => {
     cabledIos = list;
-    if (mesh.setAttached(list.filter((d) => d.control).map((d) => ({ id: require('../iosusb.js').meshId(d.id), name: d.name, os: P.OS.IOS })))) {
+    const mine = list.filter((d) => d.control).map((d) => ({ id: require('../iosusb.js').meshId(d.id), udid: d.id, name: d.name, os: P.OS.IOS }));
+    svc.iosAttached.set(mine);
+    if (mesh.setAttached(mine.map(({ id: aid, name, os }) => ({ id: aid, name, os })))) {
       if (layoutSync) layoutSync.onChange(); // it's on the layout now, or left it
     }
     updateTray();
@@ -1207,7 +1214,16 @@ app.whenReady().then(() => {
   // The phone in Finder, through adb (the cable, else wireless debugging): only when Mount is clicked.
   svc.phoneDrive = new PhoneDrive({ adb, bridge: svc.phone.bridgeProxy, phone: svc.phone });
   svc.phoneDrive.on('change', pushState);
-  svc.kvm.attachLocal(svc.phone);
+  // Kvm's local: the phones (their bridges) and the iPhones on our cable, each by its id.
+  const locals = [svc.iosAttached, svc.phone];
+  const pick = (id) => locals.find((l) => l.drives(id)) || null;
+  svc.kvm.attachLocal({
+    drives: (id) => (id === undefined || id === null ? svc.phone.drives(id) : !!pick(id)),
+    drivable: (id) => { const l = pick(id); return !!l && (!l.drivable || l.drivable(id)); },
+    attached: (id) => svc.iosAttached.attached(id),
+    handle: (m, id) => { const l = pick(id); if (l) l.handle(m, id); },
+    set reply(fn) { for (const l of locals) l.reply = fn; },
+  });
   setupNet();
   setupHub();
   const blockEdge = svc.kvm.blockEdge;

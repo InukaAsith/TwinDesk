@@ -182,6 +182,18 @@ class PhoneViews extends EventEmitter {
     this._open({ kind: 'screen', native, title: name, titleKey, width: w, height: h, opts: this.bridge.sessionOpts('screen') });
   }
 
+  // The session of the open window of the iPhone on the cable `udid` (mesh/ios-attached.js drives
+  // through it rather than opening a second stream), or null.
+  usbSession(udid) {
+    const v = [...this.views.values()].find((x) => x.usb === udid && x.session && !x.session.closed);
+    return v ? v.session : null;
+  }
+
+  // The shared mouse's pointer on that iPhone (mesh/ios-attached.js), drawn by its window.
+  usbPointer(udid, p) {
+    for (const v of this.views.values()) if (v.usb === udid) this._send(v, 'phoneview:pointer', p);
+  }
+
   // An iPhone's or iPad's screen: over USB when one is on the cable (any, paired or not: it needs no
   // app), else asked of the connected iPhone (its Share Screen, Meet-style).
   async openIosScreen(o = {}) {
@@ -194,6 +206,7 @@ class PhoneViews extends EventEmitter {
     const pad = ((this.phone && this.phone.info) || {}).platform === 'ipados'; // an iPad: 3:4 until its picture says (the window takes its shape)
     const w = o.width || Math.round(h * (pad ? 3 / 4 : 9 / 19.5));
     const opts = { maxSize: 0, videoBitRate: 12000000 };
+    if (usb.length && this.onUsbScreen) this.onUsbScreen(usb[0].id); // the background input session gives way (one stream per device)
     if (usb.length) return void this._open({ kind: 'screen', usb: usb[0].id, title: o.title || usb[0].name, titleKey: '', width: w, height: h, opts: { ...opts, control: usb[0].control } });
     if (this.server.current && this.server.current.os === 'ios') this._open({ kind: 'screen', native: true, title: o.title || this.server.current.name, titleKey: o.titleKey || '', width: w, height: h, opts: this.bridge.sessionOpts('screen') });
   }
