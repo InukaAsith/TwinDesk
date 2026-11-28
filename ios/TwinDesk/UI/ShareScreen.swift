@@ -6,7 +6,9 @@ import ReplayKit
 import UIKit
 
 enum ShareScreen {
-    static let extensionId = "com.twindesk.ios.broadcast"
+    // The app's own id + ".broadcast": a copy signed under another id (com.twindesk.ios.TEAMID, the
+    // signer's or a team's own build) has its extension renamed with it.
+    static let extensionId = (Bundle.main.bundleIdentifier ?? "com.twindesk.ios") + ".broadcast"
     private static var picker: RPSystemBroadcastPickerView?
 
     // The sheet, as if its own button was tapped (it has no API to open it).
