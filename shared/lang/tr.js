@@ -1248,6 +1248,7 @@
   "Shortcuts on {name}": "{name} üzerindeki kısayollar",
   "Show": "Göster",
   "Show Phone Screen": "Telefon Ekranını Göster",
+  "Show iPhone on the Cable": "Kablodaki iPhone'u Göster",
   "Show QR Code": "QR Kodunu Göster",
   "Show a Popup When Switching": "Geçişte Açılır Pencere Göster",
   "Show a popup when switching": "Geçişte açılır pencere göster",

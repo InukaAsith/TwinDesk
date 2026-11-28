@@ -156,7 +156,7 @@ class PhoneViews extends EventEmitter {
   }
 
   list() {
-    return [...this.views.values()].filter((v) => v.kind !== 'sound' && v.kind !== 'netsound' && v.kind !== 'mic').map((v) => ({ id: v.id, kind: v.kind, app: v.app || null, title: v.title, facing: v.facing || null, torch: !!v.torch, quality: v.kind === 'camera' ? this.camMax || 1920 : undefined, screenOff: !!v.screenOff, native: !!v.native, shown: !!(v.win && !v.win.isDestroyed() && v.win.isVisible()), error: v.error || '' }));
+    return [...this.views.values()].filter((v) => v.kind !== 'sound' && v.kind !== 'netsound' && v.kind !== 'mic').map((v) => ({ id: v.id, kind: v.kind, app: v.app || null, title: v.title, facing: v.facing || null, torch: !!v.torch, quality: v.kind === 'camera' ? this.camMax || 1920 : undefined, screenOff: !!v.screenOff, native: !!v.native, usb: !!v.usb, shown: !!(v.win && !v.win.isDestroyed() && v.win.isVisible()), error: v.error || '' }));
   }
 
   get focused() {
@@ -173,7 +173,7 @@ class PhoneViews extends EventEmitter {
     const w = Math.round(h * Math.min(d.w, d.h) / Math.max(d.w, d.h));
     const name = (this.server.current && this.server.current.name) || this._i18n().t('Phone');
     const titleKey = (this.server.current && this.server.current.name) ? '' : 'Phone';
-    // An iPhone: its cable when it's on one (macOS's own capture, nothing to tap), else its Share Screen.
+    // An iPhone: its cable when it's on one (iosusb.js: the picture, and input with iOS 27), else its Share Screen.
     if (this.server.current && this.server.current.os === 'ios') return void this.openIosScreen({ title: name, titleKey, width: w, height: h });
     // Mirroring › Native (or Automatic without wireless debugging): the phone shares it itself.
     const native = this.bridge.mirrorVia === 'native';
@@ -183,14 +183,16 @@ class PhoneViews extends EventEmitter {
   // An iPhone's or iPad's screen: over USB when one is on the cable (any, paired or not: it needs no
   // app), else asked of the connected iPhone (its Share Screen, Meet-style).
   async openIosScreen(o = {}) {
-    if ([...this.views.values()].some((v) => v.kind === 'screen')) return this.openScreen();
+    const ios = this.server.current && this.server.current.os === 'ios';
+    const open = [...this.views.values()].find((v) => v.kind === 'screen' && (v.usb || ios)); // not an Android phone's
+    if (open) return open.win.show(), open.win.focus();
     const usb = await iosusb.list();
     const work = screen.getPrimaryDisplay().workAreaSize;
     const h = o.height || Math.min(860, work.height - 80);
     const pad = ((this.phone && this.phone.info) || {}).platform === 'ipados'; // an iPad: 3:4 until its picture says (the window takes its shape)
     const w = o.width || Math.round(h * (pad ? 3 / 4 : 9 / 19.5));
     const opts = { maxSize: 0, videoBitRate: 12000000 };
-    if (usb.length) return void this._open({ kind: 'screen', usb: usb[0].id, title: o.title || usb[0].name, titleKey: '', width: w, height: h, opts });
+    if (usb.length) return void this._open({ kind: 'screen', usb: usb[0].id, title: o.title || usb[0].name, titleKey: '', width: w, height: h, opts: { ...opts, control: usb[0].control } });
     if (this.server.current && this.server.current.os === 'ios') this._open({ kind: 'screen', native: true, title: o.title || this.server.current.name, titleKey: o.titleKey || '', width: w, height: h, opts: this.bridge.sessionOpts('screen') });
   }
 
@@ -647,6 +649,7 @@ class PhoneViews extends EventEmitter {
         break;
       case 'key': {
         if (typeof m.code !== 'string') return;
+        if (typeof s.keyCode === 'function') { s.keyCode(m.code, !!m.down); break; } // an iPhone on the cable: a HID keyboard, its own layout (iosusb.js)
         const swap = P.keySwapNeeded(P.OS.MAC, P.OS.ANDROID) && this.getSettings().keys?.swapCtrlCmd !== false;
         let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
         if (this._special(v, code, !!m.down)) break;

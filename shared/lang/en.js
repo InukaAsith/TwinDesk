@@ -1248,6 +1248,7 @@
   "Shortcuts on {name}": "Shortcuts on {name}",
   "Show": "Show",
   "Show Phone Screen": "Show Phone Screen",
+  "Show iPhone on the Cable": "Show iPhone on the Cable",
   "Show QR Code": "Show QR Code",
   "Show a Popup When Switching": "Show a Popup When Switching",
   "Show a popup when switching": "Show a popup when switching",

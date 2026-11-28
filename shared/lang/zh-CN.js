@@ -1248,6 +1248,7 @@
   "Shortcuts on {name}": "{name} 上的快捷键操作",
   "Show": "显示",
   "Show Phone Screen": "显示手机屏幕",
+  "Show iPhone on the Cable": "显示数据线连接的 iPhone",
   "Show QR Code": "显示二维码",
   "Show a Popup When Switching": "切换设备时显示提示",
   "Show a popup when switching": "切换设备时显示提示",
