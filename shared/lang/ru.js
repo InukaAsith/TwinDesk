@@ -1248,6 +1248,7 @@
   "Shortcuts on {name}": "Сочетания клавиш на {name}",
   "Show": "Показать",
   "Show Phone Screen": "Показать экран телефона",
+  "Show iPhone on the Cable": "Показать iPhone на кабеле",
   "Show QR Code": "Показать QR-код",
   "Show a Popup When Switching": "Показывать всплывающее окно при переключении",
   "Show a popup when switching": "Показывать всплывающее окно при переключении",
