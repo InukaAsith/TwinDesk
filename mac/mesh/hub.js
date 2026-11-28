@@ -54,6 +54,8 @@ class Hub extends EventEmitter {
     this.device = device;
     this.links = links;
     this.mesh = mesh;
+    // A device attached here (an iPhone on the cable, main.js): every peer learns it with our roster.
+    if (mesh && typeof mesh.on === 'function') mesh.on('attached', () => this._rosterAll());
     this.server = null;
     this.pairing = null;
     this.selectedId = null;

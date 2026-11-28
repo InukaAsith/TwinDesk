@@ -224,6 +224,7 @@ function publishState() {
     }
     if (links) state.guest = links.view();
     state.peers = hub ? hub.peers() : [];
+    state.attached = mesh ? mesh.attached() : []; // an iPhone on the cable: named on the layout, not a device of the list
     state.layout = layoutSync ? layoutSync.state() : null; // the shared layout: { rev, by, cells (this Mac's view), grid, targets }
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs } : null;
@@ -747,11 +748,12 @@ app.whenReady().then(() => {
     mesh,
     selfId: id.macId,
     storage: { get: () => settings.layout, set: (l) => { settings.layout = l; store.saveSettings(settings); } },
-    knownIds: () => hub.peers().map((p) => p.id),
+    // With the devices attached here (an iPhone on the cable): phones, there while plugged in.
+    knownIds: () => [...hub.peers().map((p) => p.id), ...mesh.attached().map((a) => a.id)],
     canDrive: (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected; }, // the Multi-device tab's reach
-    endsChain: (pid) => { const s = hub.sessions.get(pid); return !!s && P.isPhoneOs(s.peerOs); },
+    endsChain: (pid) => { const s = hub.sessions.get(pid); return s ? P.isPhoneOs(s.peerOs) : mesh.attached().some((a) => a.id === pid); },
     // The monitor map (#225): ours from Electron, the others' kept for when they are offline.
-    online: (pid) => { const p = hub.peers().find((x) => x.id === pid); return !!p && (p.state === 'connected' || p.state === 'via'); },
+    online: (pid) => { const p = hub.peers().find((x) => x.id === pid); return (!!p && (p.state === 'connected' || p.state === 'via')) || mesh.attached().some((a) => a.id === pid); },
     myDisplays: () => require('../../shared/screen-mesh.js').fromElectron(require('electron').screen),
     displaysStorage: { get: () => settings.layoutDisplays || null, set: (m) => { settings.layoutDisplays = m; store.saveSettings(settings); } },
     legacyEdges: () => {
@@ -1056,7 +1058,15 @@ app.whenReady().then(() => {
   });
   svc.phone.on('change', pushState);
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
-  require('../iosusb.js').watch((list) => { cabledIos = list; updateTray(); });
+  // An iPhone on the cable that takes input (iOS 27) is a device of the mesh, attached here: every
+  // device lists it and can place it in the layout (shared/mesh.js setAttached).
+  require('../iosusb.js').watch((list) => {
+    cabledIos = list;
+    if (mesh.setAttached(list.filter((d) => d.control).map((d) => ({ id: require('../iosusb.js').meshId(d.id), name: d.name, os: P.OS.IOS })))) {
+      if (layoutSync) layoutSync.onChange(); // it's on the layout now, or left it
+    }
+    updateTray();
+  });
   // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
   // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
   // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.
