@@ -50,7 +50,13 @@ class Files(private val tv: Tv) {
     @Volatile var line = ""; private set // what the TV shows: "Receiving 2 files…", "Received photo.jpg"
     val busy get() = incoming.isNotEmpty() || outgoing.isNotEmpty()
 
-    private fun note(s: String) { line = s; tv.changed() }
+    // The latest lines, newest first (the Files tab).
+    val recent = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private fun note(s: String) {
+        line = s
+        if (!s.endsWith("…")) { recent.add(0, s); while (recent.size > 8) recent.removeAt(recent.size - 1) }
+        tv.changed()
+    }
 
     fun onWelcome() { fxBroken = false }
 

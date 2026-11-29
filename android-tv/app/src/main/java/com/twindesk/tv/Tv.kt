@@ -142,6 +142,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         main.post {
             if (screen.onMessage(t, m) || sound.onMessage(t, m) || files.onMessage(t, m)) return@post
             when (t) {
+                Proto.T.PAIR_SYNC -> onSync(m)
                 Proto.T.PHONE_IN -> {
                     val s = InputService.running ?: return@post
                     pointerAt = System.currentTimeMillis()
@@ -194,6 +195,46 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         }.getOrDefault(0)
     }
     val webViewOk get() = webView == 0 || webView >= 72
+
+    // ---- values shared with the computer (pair.sync), as the phone app's PairSync ----
+
+    val RES = listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to "Original")
+    val PACE = listOf("fast" to "Fast", "smooth" to "Smooth", "steady" to "Steady")
+
+    private fun onSync(m: JSONObject) {
+        fun adopt(k: String, v: Any?) {
+            if (v == null || v == JSONObject.NULL) return
+            if (k == "res" && RES.any { it.first.toString() == v.toString() }) store.setValue("res", v.toString())
+            if (k == "pace" && PACE.any { it.first == v.toString() }) store.setValue("pace", v.toString())
+        }
+        if (m.has("key")) adopt(m.optString("key"), m.opt("value"))
+        m.optJSONObject("all")?.let { all ->
+            all.optJSONObject("values")?.let { vals -> for (k in vals.keys()) adopt(k, vals.opt(k)) }
+            all.optJSONObject("audio")?.let { a -> if (a.has("out") && a.optBoolean("out") != store.sound) { store.sound = a.optBoolean("out"); sound.sendPolicy() } }
+        }
+        // Their out is our in: the computer's Audio › send.
+        if (m.optString("feature") == "audio" && m.optString("dir") == "out" && m.optBoolean("on") != store.sound) { store.sound = m.optBoolean("on"); sound.sendPolicy() }
+        changed()
+    }
+
+    fun setValue(key: String, v: Any) {
+        store.setValue(key, v.toString())
+        send(msg(Proto.T.PAIR_SYNC, "key" to key, "value" to v))
+        changed()
+    }
+
+    fun setSound(on: Boolean) {
+        store.sound = on
+        send(msg(Proto.T.PAIR_SYNC, "feature" to "audio", "dir" to "in", "on" to on))
+        sound.sendPolicy()
+        changed()
+    }
+
+    fun setVolume(v: Int) {
+        store.volume = v
+        sound.volume()
+        changed()
+    }
 
     // The Accessibility settings, where the person switches TwinDesk TV on.
     fun openInputSettings() {
