@@ -88,6 +88,7 @@ class Helper extends EventEmitter {
       try { msg = JSON.parse(line); } catch (_) { continue; }
       if (msg.event === 'ready') {
         this.backend = msg.backend || 'x11'; // 'x11' | 'uinput' (Wayland)
+        this.composited = msg.composited === true; // X11 with a compositing manager (edgeflash.js)
         this.error = '';
         this.fails = 0;
         this.emit('ready');

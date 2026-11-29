@@ -560,7 +560,7 @@ class Kvm {
         if (this.mode === 'driven' && !this.locked && !this.cfg.syncPads) this._sendHome(undefined, '');
         break;
       case 'return':
-        if (this.mode === 'driven' && !this.locked) this._onReturn(msg);
+        if (this.mode === 'driven' && !this.locked) { this._flash(E.SIDES.includes(msg.side) ? msg.side : null, true); this._onReturn(msg); }
         break;
       case 'ev':
         if (this.mode === 'driving' && msg.ev && K_TYPES.has(msg.ev.t)) {
@@ -608,6 +608,8 @@ class Kvm {
     const drag = paths.length ? this.fileDrop.prepareDrag(paths) : null;
     if (msg.drag) console.log('[drag] out to ' + this._dragName(id) + ': ' + (drag ? drag.count + ' item(s)' : 'not sent (' + this._dragWhyNot(id, paths) + ')'));
     this._take({ side: P.opposite(side), offset: r.offset, ...(drag ? { drag: { count: drag.count } } : {}) }, id, before);
+    this._flash(side, true);
+    this.leftBy = side; // the pointer comes back across it (the arriving animation)
     if (!drag && msg.moving && this.onMoveWindow) this.onMoveWindow(msg, id); // a window grabbed with the move key (main.js)
     if (drag) { // order: kvm.take, drag.start, then the files
       this.fileDrop.beginDrag(drag);
@@ -804,7 +806,16 @@ class Kvm {
     if (m.mouse !== false) {
       this.helper.send('place', E.SIDES.includes(m.side) ? { side: m.side, offset: Number(m.offset) || 0 } : { center: true });
       this._armReturn();
+      this._flash(E.SIDES.includes(m.side) ? m.side : null, false);
     }
+  }
+
+  // The crossing animation (../edgeflash.js, X11 with a compositor): arriving, once the helper placed
+  // the pointer.
+  _flash(side, leaving) {
+    if (!this.helper.composited) return;
+    const go = () => require('../edgeflash').play({ side: side || null, leaving, composited: true });
+    if (leaving) go(); else setTimeout(go, 60);
   }
 
   // The sides of this computer that have a device behind them (the layout): the helper watches them while
@@ -1054,6 +1065,7 @@ class Kvm {
     if (mode !== 'driving') this.moves.drop();
     if (was !== mode) console.log('[kvm] ' + was + ' -> ' + mode + ' (partner ' + (this.partner || '-') + ')' + (message ? ': ' + message : ''));
     if (mode === 'home') this.partner = null;
+    if (was === 'driving' && mode === 'home' && this.cfg && this.cfg.mouse) this._flash(this.leftBy || null, false); // the pointer is back
     if (was !== mode && this.onWhere) this.onWhere(mode, was); // the switching popup (main.js)
     if (mode === 'home' && this.dragPending) { // went home before releasing: the files don't go
       this.dragPending = false;

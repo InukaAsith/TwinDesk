@@ -345,7 +345,11 @@ int main(void) {
   if (!capture_init()) { fprintf(stderr, "no XInput 2.2\n"); return 1; }
 
   fcntl(0, F_SETFL, fcntl(0, F_GETFL) | O_NONBLOCK);
-  emit("{\"event\":\"ready\",\"backend\":\"x11\"}");
+  // A compositing manager draws transparent windows (the crossing animation, linux/edgeflash.js).
+  char cm[32];
+  snprintf(cm, sizeof cm, "_NET_WM_CM_S%d", DefaultScreen(dpy_ev));
+  int composited = XGetSelectionOwner(dpy_ev, XInternAtom(dpy_ev, cm, False)) != None;
+  emit(composited ? "{\"event\":\"ready\",\"backend\":\"x11\",\"composited\":true}" : "{\"event\":\"ready\",\"backend\":\"x11\",\"composited\":false}");
 
   int xfd = ConnectionNumber(dpy_ev);
   for (;;) {

@@ -406,6 +406,7 @@ class Kvm {
           const paths = msg.drag && Array.isArray(msg.drag.paths) && this._dragsOut() ? msg.drag.paths.filter((p) => typeof p === 'string') : [];
           const drag = paths.length ? this.fileDrop.prepareDrag(paths) : null;
           this._take({ side: P.opposite(this.crossingSide), offset: this.map.toPeer(msg.offset), crossingFlags: Crossing.bits(msg.crossingFlags), ...(drag ? { drag: { count: drag.count } } : {}) });
+          this._flash(this.crossingSide, true);
           // A window grabbed with the move key crossed with the pointer (main.js onMoveWindow).
           if (!drag && msg.moving && this.onMoveWindow) this.onMoveWindow(msg);
           if (drag) { // order: kvm.take, drag.start, then the files
@@ -456,6 +457,7 @@ class Kvm {
         break;
       case 'return':
         if (this.mode === 'driven' && !this.locked) {
+          this._flash(this.crossingSide, true);
           this._sendHome(msg.offset, '', msg.drag || {});
           // A window grabbed with the move key crossed with the pointer, home (main.js onMoveWindow).
           if (msg.moving && this.onMoveWindow) this.onMoveWindow(msg);
@@ -637,8 +639,17 @@ class Kvm {
     if (m.mouse !== false) {
       this.helper.send('place', P.SIDES.includes(m.side) ? { side: m.side, offset: Number(m.offset) || 0 } : { center: true });
       if (this.crossingSide) this.helper.send('armReturn', this._returnCfg());
+      this._flash(P.SIDES.includes(m.side) ? m.side : null, false);
     }
     this.laneIn.take(route);
+  }
+
+  // The crossing animation (edgeflash.js, X11 with a compositor): arriving, once the helper placed
+  // the pointer.
+  _flash(side, leaving) {
+    if (!this.helper.composited) return;
+    const go = () => require('./edgeflash').play({ side: side || null, leaving, composited: true });
+    if (leaving) go(); else setTimeout(go, 60);
   }
 
   // Row 8. X has no per-monitor scale here: logical px = physical px.
@@ -802,6 +813,7 @@ class Kvm {
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
+    if (was === 'driving' && mode === 'home' && this.cfg && this.cfg.mouse) this._flash(this.crossingSide, false); // the pointer is back
     if (was !== mode && this.onWhere) this.onWhere(mode, was); // the switching popup (main.js)
     this.message = message || '';
     if (mode !== 'driving') this.moves.drop();
