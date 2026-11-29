@@ -10,6 +10,7 @@ struct MeshCard: View {
 
     private func go(_ d: MeshMgr.Dev, _ what: String, _ label: String, dev: String = "") {
         refusal = ""
+        if what == "bio" { return core.unlock.want(d.id) } // Biometric unlock: its own Face ID or Touch ID prompt follows
         let mgr = core.mesh
         if !mgr.strong.contains(what) { return mgr.act(to: d.id, what, label: label, dev: dev) }
         MeshMgr.confirm(label, ok: { mgr.act(to: d.id, what, label: label, dev: dev) }, refused: { refusal = $0 })
@@ -24,8 +25,10 @@ struct MeshCard: View {
     }
 
     private func buttons(_ d: MeshMgr.Dev) -> [(String, String)] {
-        [("wake", tr("Wake")), ("lock", tr("Lock")), ("unlock", tr("Unlock")), ("sleep", tr("Sleep")), ("restart", tr("Restart")), ("shutdown", tr("Shut down"))]
-            .filter { d.can.contains($0.0) }
+        let u = core.unlock.stateOf(d.id)
+        let bio = core.unlock.on && u?.set == true && u?.on == true && u?.locked == true // Biometric unlock (Core/Unlock.swift)
+        return [("wake", tr("Wake")), ("lock", tr("Lock")), ("unlock", tr("Unlock")), ("bio", tr("Unlock")), ("sleep", tr("Sleep")), ("restart", tr("Restart")), ("shutdown", tr("Shut down"))]
+            .filter { $0.0 == "bio" ? bio : d.can.contains($0.0) }
     }
 
     var body: some View {

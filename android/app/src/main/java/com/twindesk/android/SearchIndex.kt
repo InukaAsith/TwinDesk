@@ -43,6 +43,7 @@ object SearchIndex {
         Entry("Connect over Bluetooth or Wi-Fi Direct", { tr("Connect over Bluetooth or Wi-Fi Direct") }, "no wifi, offline, bluetooth, wifi direct, hotspot, cable, usb", "Connection", ""),
         Entry("Wake the other computer", { tr("Wake the other computer") }, "wake on lan, turn on, sleep, power", "Overview", ""),
         Entry("Lock or sleep the computer", { tr("Lock or sleep the computer") }, "lock screen, sleep, shut down, restart, power", "Overview", ""),
+        Entry("Biometric unlock", { tr("Biometric unlock") }, "unlock computer with fingerprint, face id, touch id, unlock pc from phone, lock screen, login", "General", ""),
         Entry("Language", { tr("Language") }, "language, translate, english, russian, turkish, chinese, portuguese", "General", ""),
         Entry("Dark mode", { tr("Dark mode") }, "theme, appearance, light, dark, look", "General", ""),
         Entry("Accent colour", { tr("Accent colour") }, "color, accent, tint, look, appearance", "General", ""),

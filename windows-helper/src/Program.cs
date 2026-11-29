@@ -427,6 +427,13 @@ namespace MacShare
                             Async(c, delegate (Dictionary<string, object> r) { DeckSys.Dispatch(dc, c, r); }, dc == "deckApps" || dc == "deckAppOpen");
                             return;
                         }
+                    // Biometric unlock from this PC (Hello.cs): Windows Hello keys, prompts on their own thread
+                    case "helloCan": case "helloCreate": case "helloSign": case "helloDelete": case "helloProtect": case "helloUnprotect":
+                        {
+                            string hc = cmd;
+                            Async(c, delegate (Dictionary<string, object> r) { Hello.Dispatch(hc, c, r); });
+                            return;
+                        }
                     case "icons":
                         System.Collections.IList paths = c.ContainsKey("paths") ? c["paths"] as System.Collections.IList : null;
                         int size = (int)Json.Num(c, "size", 256);

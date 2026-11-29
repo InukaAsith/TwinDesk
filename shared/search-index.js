@@ -42,6 +42,8 @@ const PAGES = {
   nowplaying: { android: 'Media', ios: 'media' },
   terminal: { desk: 'terminal' },
   multi: { desk: 'multi' },
+  fullkvm: { win: 'fullkvm' }, // Windows and Linux (the Full KVM build)
+  meshmgr: { desk: 'meshmgr' },
   web: { desk: 'web' },
   airplay: { desk: 'airplay', ios: 'airplay' },
   shortcuts: { ios: 'shortcuts' },
@@ -106,6 +108,12 @@ const ENTRIES = [
   { t: 'Ring the phone', page: 'overview', on: 'desk', k: 'find my phone, lost phone, ring, locate' },
   { t: 'Lock or sleep the computer', page: 'overview', k: 'lock screen, sleep, shut down, restart, power' },
   // General
+  // Biometric unlock (docs/full-kvm.md)
+  { t: 'Biometric unlock', page: 'general', on: 'android ios', k: 'unlock computer with fingerprint, face id, touch id, unlock pc from phone, lock screen, login' },
+  { t: 'Biometric unlock', page: 'fullkvm', on: 'desk', k: 'unlock this computer with phone, fingerprint, face id, windows hello, touch id, lock screen, login, allow phones, allow computers' },
+  { t: 'Unlock other computers', page: 'overview', on: 'desk', k: 'unlock pc with touch id, windows hello, unlock other computer, lock screen' },
+  { t: 'Mesh managers', page: 'multi', on: 'desk', k: 'mesh manager, admin, permissions, who manages, manage computers, unlock permission' },
+  { t: 'Mesh manager', page: 'meshmgr', on: 'desk', k: 'manage the mesh, wake, lock, restart, shut down other computers, pairings' },
   { t: 'Language', page: 'general', k: 'language, translate, english, russian, turkish, chinese, portuguese' },
   { t: 'Dark mode', page: 'general', k: 'theme, appearance, light, dark, look' },
   { t: 'Accent colour', page: 'general', k: 'color, accent, tint, look, appearance' },

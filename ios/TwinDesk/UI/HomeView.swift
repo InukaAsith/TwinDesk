@@ -22,6 +22,7 @@ struct OverviewView: View {
                 if core.connected && (core.dev.can.contains(.volume) || core.dev.can.contains(.lock)) { controls }
             } right: {
                 if core.connected, let n = core.media.now { NowPlayingCard(now: n) }
+                if core.connected { UnlockCard() }
                 if core.connected { MeshCard() }
                 if core.connected { PcClipCard(); PcNotifsCard() }
                 if !core.connected {
@@ -139,6 +140,25 @@ struct OverviewView: View {
 
 // When this TwinDesk stops opening (a sideloaded build's 7 days), and Refresh: through the computer
 // when App refresh is set up, else to its page to set it up.
+// Biometric unlock on Overview (Core/Unlock.swift): Unlock while the computer is locked, and what happened.
+struct UnlockCard: View {
+    @EnvironmentObject var core: Core
+    var body: some View {
+        let _ = core.tick
+        let u = core.unlock
+        if u.on, let s = u.state, s.set || !u.note.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
+                           detail: !s.on ? tr(s.off.isEmpty ? "Not available right now" : s.off) : s.locked ? tr("Locked") : tr("Unlocked"))
+                if s.set && s.on && s.locked { Button(tr("Unlock")) { u.want() }.primaryButton() }
+                if !u.note.isEmpty { Text(u.note).font(.footnote).foregroundStyle(.secondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard()
+        }
+    }
+}
+
 struct ExpiryCard: View {
     @EnvironmentObject var core: Core
     @EnvironmentObject var ui: AppUI

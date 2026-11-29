@@ -171,6 +171,7 @@ class RelayHost extends EventEmitter {
     readLine(s, TAKE_MS, (err, line, rest) => {
       if (err || line !== 'ok' || !this.server || !this.server.https) return s.destroy();
       if (rest.length) s.unshift(rest);
+      if (s.remoteAddress) RelayHost.addrs.add(s.remoteAddress.replace(/^::ffff:/i, '').toLowerCase()); // never a local path (Biometric unlock)
       this.server.https.emit('connection', s);
       this.emit('relayed');
     });
@@ -210,5 +211,8 @@ function apply({ server, fp, relay, onState = () => {} }) {
   use(() => (host ? { addr: r.addr, key: r.key, id: idOf(fp) } : null));
 }
 const view = () => (host ? { ...host.view, addr: host.to ? `${host.to.host}:${host.to.port}` : '' } : { state: 'off', error: '', addr: '' });
+
+// The relay's addresses, as sessions through it show them (Biometric unlock never counts them as local).
+RelayHost.addrs = new Set();
 
 module.exports = { RelayHost, parseAddr, idOf, cleanKey, clean, readLine, use, welcome, apply, view, DEFAULT_PORT };

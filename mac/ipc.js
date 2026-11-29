@@ -132,6 +132,14 @@ function setupIpc(ctx) {
   }
 
   const actions = {
+    // Biometric unlock from this Mac (shared/unlock-client.js): Unlock other computers, and Unlock.
+    unlocker(o) {
+      const u = ctx.unlocker && ctx.unlocker();
+      if (!u || !o || typeof o !== 'object') return;
+      const { op, arg } = o;
+      if (op === 'on') u.setOn(arg === true);
+      else if (op === 'unlock') u.want(String(arg));
+    },
     async connectAddress(text) {
       const address = String(text || '').trim();
       if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) return report('Type an address like 192.168.1.20.', true);

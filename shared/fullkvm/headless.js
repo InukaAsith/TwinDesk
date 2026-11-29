@@ -7,7 +7,7 @@
 // the mouse and keyboard through the service's helper (its socket is ours while we run). It is this
 // computer as the others know it: System-wide copied the person's certificate, device id, pairings
 // and layout to the machine folder. Here nobody can compare a pairing code: new pairings are refused.
-// No clipboard, files, screens or sound: only the mouse and keyboard.
+// No clipboard, files, screens or sound: only the mouse and keyboard, and Biometric unlock's messages.
 //   TWINDESK_MACHINE_DIR=/var/lib/twindesk TWINDESK_KVM_SOCK=/run/twindesk/kvm.sock \
 //   ELECTRON_RUN_AS_NODE=1 <electron> shared/fullkvm/headless.js
 'use strict';
@@ -101,6 +101,11 @@ async function main() {
   const helper = new ServiceHelper(SOCK);
   helper.on('ready', () => { log('the mouse and keyboard are ours'); sendScreens(helper); });
   helper.start();
+  // Biometric unlock: a phone connected here signs in its person (pam_twindesk / the credential provider).
+  require('./unlock-host.js').unlockHost({ helper: { svc: helper }, hub, name: () => device.name, on: () => !!(settings.fullkvm && settings.fullkvm.unlock), asks: () => !(settings.fullkvm && settings.fullkvm.unlockAsk === false),
+    // Who may unlock (Allow phones on, Allow computers off). The login screen has no mesh manager list to
+    // check, so a computer unlocks here only when the person allowed computers.
+    phones: () => !(settings.fullkvm && settings.fullkvm.unlockPhones === false), computers: () => !!(settings.fullkvm && settings.fullkvm.unlockComputers) });
 
   const layoutSync = new LayoutSync({
     bus: hub.bus,

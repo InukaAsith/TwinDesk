@@ -107,12 +107,16 @@ UI.tab({
     const returnCard = UI.card('', [returnRow]);
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('windows') : null;
 
+    // Biometric unlock of the partner from this computer (shared/ui-meshmgr.js, shared/unlock-client.js).
+    const unlockPeers = window.UnlockPeers ? UnlockPeers.create({ on: (v) => api.unlocker('on', v), unlock: (id) => api.unlocker('unlock', id) }) : null;
+    const unlockCard = unlockPeers ? UI.card(I18n.t('Biometric unlock'), [unlockPeers.el]) : null;
     body.append(
       ...(airplay ? [airplay.el] : []),
       UI.card('', [addrRow, ipRow]),
       UI.card(t('Found nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
       ...(qrPair ? [qrPair.el] : []),
       hero,
+      ...(unlockCard ? [unlockCard] : []),
       ...(doctor ? [doctor.el] : []),
       returnCard,
       adb.el,
@@ -191,6 +195,7 @@ UI.tab({
     }
     const update = (s) => {
       if (doctor) doctor.update(s);
+      if (unlockPeers) { unlockPeers.render(s.unlocker); unlockCard.hidden = !s.unlocker || !(s.unlocker.can || s.unlocker.on); }
       const returning = s.phone && s.phone.returning;
       returnCard.hidden = !returning;
       if (returning) returnRow.label.textContent = returning.name;

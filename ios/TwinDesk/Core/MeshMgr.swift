@@ -45,7 +45,7 @@ final class MeshMgr: Feature {
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
         switch t {
         case "mesh.view":
-            DispatchQueue.main.async { self.view = m; self.core.changed() }
+            DispatchQueue.main.async { self.view = m; self.core.unlock.meshChanged(); self.core.changed() } // Biometric unlock: the others hear our key
         case "mesh.done":
             DispatchQueue.main.async {
                 guard let what = self.waiting.removeValue(forKey: m.str("rid", max: 40)) else { return }

@@ -132,6 +132,33 @@ async function main() {
   await wait(1600);
   assert.ok(A.did.includes('sleep'));
 
+  // Mesh managers: B isn't one, so its own Mesh manager tab can't lock C.
+  assert.deepStrictEqual(await B.m.act('C', 'lock'), { ok: false, why: 'revoked' });
+  C.m.setOn(true);
+  // A makes B a manager with power only; every computer hears it.
+  A.m.setManager('B', { name: 'PC-B', cls: 'computer', perms: { power: true } });
+  await wait(30);
+  assert.deepStrictEqual(C.m.managers().list.map((x) => [x.id, x.perms.power, x.perms.pairing]), [['B', true, false]]);
+  assert.deepStrictEqual(B.m.managers().me, { power: true, pairing: false, layout: false, unlock: false });
+  const before = C.did.length;
+  assert.deepStrictEqual(await B.m.act('C', 'lock'), { ok: true, why: '' });
+  assert.strictEqual(C.did[before], 'lock');
+  // Pairing isn't its: refused before it leaves B.
+  assert.strictEqual((await B.m.act('C', 'approve')).why, 'revoked');
+  // The phone, taken out of the managers: refused everywhere; put back with only unlock: power refused.
+  A.m.setManager('P', null);
+  await wait(30);
+  phoneSend({ t: 'mesh.do', rid: 'r9', to: 'C', do: 'lock' });
+  await wait(30);
+  assert.strictEqual(phoneGot.find((x) => x.rid === 'r9').why, 'revoked');
+  C.m.setManager('P', { name: 'Pixel', cls: 'phone', perms: { unlock: true } });
+  await wait(30);
+  assert.ok(A.m.may('P', 'phone', 'unlock') && !A.m.may('P', 'phone', 'power'));
+  // The newest list wins: an older one heard later changes nothing.
+  buses.B.deliver({ t: 'mesh.mgrs', o: 'Z', s: 1, d: [], h: 0, list: {}, at: 1 }, 'A');
+  await wait(10);
+  assert.ok(B.m.may('B', 'computer', 'power'));
+
   for (const x of [A, B, C]) x.m.stop();
   console.log('mesh-manage: ok');
 }

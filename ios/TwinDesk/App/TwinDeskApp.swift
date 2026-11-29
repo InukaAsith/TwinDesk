@@ -46,6 +46,7 @@ struct TwinDeskApp: App {
                 core.clip.appBecameActive()
                 core.hub.appBecameActive()
                 core.files.importInbox()
+                core.unlock.resumed() // a Biometric unlock request that came meanwhile asks now
                 Orientation.reapply() // the Deck or the gamepad still sideways, laid out whole
             case .background:
                 core.setFront(false)

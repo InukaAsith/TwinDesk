@@ -8,6 +8,7 @@ package com.twindesk.android
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -116,6 +117,7 @@ class MainActivity : ComponentActivity() {
         Core.get(this).adb.check() // back from Settings: is wireless debugging on now?
         Core.get(this).hub.let { if (it.callsOn || it.messagesOn || it.mediaOn || it.filesOn) it.permsChanged() }
         Core.get(this).share.let { if (it.on && it.serving != it.allowed) it.core.bg.execute { it.sync() } } // All files access just allowed (or taken away)
+        Core.get(this).unlock.opened() // opened from "is locked": the Unlock asks at once
     }
 
     override fun onPause() {
@@ -665,6 +667,9 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
     // The computer's own controls (dev.state, DevCtl.kt): ring, lock, sleep, Bluetooth, Do not disturb, volume.
     if (!connection && host != null) ComputerCard(core, host.name)
 
+    // Biometric unlock (Unlock.kt): the computer is locked, or asks; the fingerprint prompt opens here.
+    if (!connection && host != null) UnlockCard(core, host.name)
+
     // Every computer of its mesh (MeshMgr.kt): wake, lock, restart… any of them, pairings, the layout.
     if (!connection && host != null) MeshCard(core, v)
 
@@ -817,6 +822,30 @@ private fun ComputerCard(core: Core, name: String) {
                 MacSlider(c.optDouble("volume").toFloat(), 0f..1f, 0, { "${(it * 100).toInt()}%" }) { core.dev.ask("volume", "level" to it.toDouble()) }
             }
         }
+    }
+}
+
+// Biometric unlock on Overview: Unlock while the computer is locked, and the prompt for what it asks.
+@Composable
+private fun UnlockCard(core: Core, name: String) {
+    @Suppress("UNUSED_VARIABLE") val v = core.version.collectAsState().value
+    val u = core.unlock
+    val act = LocalContext.current as? Activity
+    val p = u.pending
+    LaunchedEffect(p) { if (p != null && act != null) u.prompt(act) }
+    val s = u.state
+    if (!u.on || s == null) return
+    val line = u.note
+    if (!s.set && line.isEmpty()) return
+    MacCard(tr("Biometric unlock")) {
+        if (s.set) MacRow(name, when {
+            !s.on -> tr(s.off.ifEmpty { "Not available right now" })
+            s.locked -> tr("Locked")
+            else -> tr("Unlocked")
+        }, true) {
+            if (s.on && s.locked) ChipButton({ u.want() }, Modifier) { Text(tr("Unlock"), color = pal.text, maxLines = 1) }
+        }
+        if (line.isNotEmpty()) Text(line, color = pal.muted, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
 }
 
@@ -1945,6 +1974,15 @@ private fun GeneralPage(core: Core, v: Int) {
                 Secondary(tr("Save")) { core.store.setDeviceName(dev); core.changed() }
             }
         }
+    }
+    // Biometric unlock (Unlock.kt): off until turned on here; a computer adds this phone from its Full KVM tab.
+    MacCard(tr("Biometric unlock")) {
+        val u = core.unlock
+        SwitchRow(tr("Biometric unlock"), when {
+            !u.supported() -> tr("Set up a fingerprint on this phone first")
+            u.on -> tr("Your fingerprint can unlock computers with Full KVM. Add this phone from the computer’s Full KVM tab")
+            else -> tr("Off: computers can’t ask this phone to unlock them")
+        }, u.on, first = true) { u.on = it }
     }
     MacCard(tr("Network and Bluetooth")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content

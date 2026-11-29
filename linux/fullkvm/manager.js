@@ -2,7 +2,8 @@
 // Full KVM on Linux, the app's side (docs/full-kvm.md), the Full KVM build only (main.js attaches
 // it when shared/edition.js says so): the Full KVM tab's state and its Off / Signed in / Always,
 // which install.sh carries out as root through pkexec (one approval per change).
-//   require('./fullkvm/manager.js').attach({ helper })
+// Biometric unlock (shared/fullkvm/unlock-host.js): Add phone gives its key to install.sh unlock-add.
+//   require('./fullkvm/manager.js').attach({ helper, link | hub, name() })
 'use strict';
 
 const fs = require('fs');
@@ -125,10 +126,53 @@ ${again}`;
   p.unref();
 }
 
+// Biometric unlock: the phone's key for this person, and pam_twindesk.so for the login screen. The
+// module is copied out first (root can't read inside our AppImage), to a file only we can write.
+const PAM_SO = path.join(__dirname, 'bin', 'pam_twindesk.so');
+let unlock = null;
+
+async function unlockAdd({ key, kind, pub, name }) {
+  if (readMode() === 'off') throw new Error('Turn on Full KVM first');
+  if (nixos()) throw new Error('On NixOS, Biometric unlock isn’t available yet');
+  if (!fs.existsSync(PAM_SO)) throw new Error('This build has no pam_twindesk.so');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'twindesk-unlock-'));
+  const so = path.join(dir, 'pam_twindesk.so');
+  try {
+    fs.copyFileSync(PAM_SO, so);
+    await asRoot(['unlock-add', key, kind, pub, so, String(name || 'Phone').replace(/[^A-Za-z0-9 ._()-]/g, '').slice(0, 64) || 'Phone']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function attach(ctx) {
   helper = ctx.helper;
   guard();
-  ipcMain.handle('fullkvm', (_e, op, arg) => (op === 'set' ? set(String(arg)) : state()));
+  unlock = require('../../shared/fullkvm/unlock-host.js').unlockHost({
+    helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => require('os').hostname()),
+    on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
+    asks: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === false),
+    phones: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones === false), // Allow phones (on)
+    computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
+    may: ctx.may, // Multi-device: a mesh manager allowed to unlock (shared/mesh-manage.js)
+    via: ctx.via, // Multi-device: phones on the other computers (shared/unlock-via.js)
+    enroll: unlockAdd,
+    remove: (key) => asRoot(['unlock-remove', key]),
+  });
+  ipcMain.handle('fullkvm', async (_e, op, arg, arg2) => {
+    if (op === 'set') return set(String(arg));
+    if (op === 'unlock') { await unlock.refresh(); return unlock.state(); }
+    if (op === 'unlockAdd') return unlock.add(String(arg));
+    if (op === 'unlockDrop') return unlock.drop(String(arg));
+    const KEY = { unlockOn: 'unlock', unlockAsk: 'unlockAsk', unlockPhones: 'unlockPhones', unlockComputers: 'unlockComputers' };
+    if (KEY[op] && ctx.settings) {
+      ctx.settings().fullkvm = { ...(ctx.settings().fullkvm || {}), [KEY[op]]: arg === true };
+      ctx.save();
+      await unlock.changed();
+      return unlock.state();
+    }
+    return state();
+  });
   const preload = path.join(__dirname, 'preload.js');
   const ses = session.defaultSession;
   if (typeof ses.registerPreloadScript === 'function') ses.registerPreloadScript({ type: 'frame', id: 'twindesk-fullkvm', filePath: preload });
