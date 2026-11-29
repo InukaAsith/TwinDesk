@@ -669,7 +669,6 @@
   "Phone photos on the computer": "Telefon fotoğrafları bilgisayarda",
   "Phone storage": "Telefon depolaması",
   "Phone · Connected": "Telefon · Bağlı",
-  "Phones and tablets": "Telefonlar ve tabletler",
   "Photos": "Fotoğraflar",
   "Photos and videos": "Fotoğraflar ve videolar",
   "Photos on {name}": "{name} üzerindeki fotoğraflar",
@@ -1402,5 +1401,12 @@
   "Unblock": "Engeli kaldır",
   "one device": "bir cihaz",
   "{name}, only to you": "{name}, yalnızca size",
-  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin"
+  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin",
+  "Phones, tablets and TVs": "Telefonlar, tabletler ve TV’ler",
+  "TV, {state}": "TV, {state}",
+  "Trackpad": "İzleme dörtgeni",
+  "Move a pointer on {name} and tap to click.": "{name} üzerinde bir işaretçi taşıyın, tıklamak için dokunun.",
+  "Drag to move, tap to click, two fingers to scroll": "Taşımak için sürükleyin, tıklamak için dokunun, kaydırmak için iki parmak",
+  "OK": "Tamam",
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "İşaretçiyi taşımak için {name} üzerinde TwinDesk TV’yi açın ve Erişilebilirlik’te etkinleştirin (Bağlantı › Erişilebilirlik ayarlarını aç)."
 }

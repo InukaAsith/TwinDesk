@@ -669,7 +669,6 @@
   "Phone photos on the computer": "Фото телефона на компьютере",
   "Phone storage": "Память телефона",
   "Phone · Connected": "Телефон · Подключён",
-  "Phones and tablets": "Телефоны и планшеты",
   "Photos": "Фото",
   "Photos and videos": "Фото и видео",
   "Photos on {name}": "Фото на {name}",
@@ -1402,5 +1401,12 @@
   "Unblock": "Разблокировать",
   "one device": "одно устройство",
   "{name}, only to you": "{name}, только вам",
-  "Message all your devices": "Сообщение всем вашим устройствам"
+  "Message all your devices": "Сообщение всем вашим устройствам",
+  "Phones, tablets and TVs": "Телефоны, планшеты и телевизоры",
+  "TV, {state}": "Телевизор, {state}",
+  "Trackpad": "Трекпад",
+  "Move a pointer on {name} and tap to click.": "Двигайте указатель на {name}, нажатие = щелчок.",
+  "Drag to move, tap to click, two fingers to scroll": "Проведите, чтобы двигать, нажмите для щелчка, двумя пальцами — прокрутка",
+  "OK": "ОК",
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Чтобы двигать указатель, откройте TwinDesk TV на {name} и включите его в специальных возможностях (Подключение › Открыть настройки специальных возможностей)."
 }
