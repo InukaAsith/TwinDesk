@@ -29,7 +29,9 @@ class Hud {
     this.win.setAlwaysOnTop(true, 'screen-saver'); // over full-screen apps too
     this.win.setVisibleOnAllWorkspaces(true);
     this.win.setContentProtection(true); // never in Share screen or the Mac's view of this PC
-    this.ready = this.win.loadFile(path.join(__dirname, 'hud.html'), { query: { language: I18n.resolveLanguage((this.getSettings().ui || {}).language, app.getLocale()) } });
+    this.ready = this.win.loadFile(path.join(__dirname, 'hud.html'), { query: { language: I18n.resolveLanguage((this.getSettings().ui || {}).language, app.getLocale()) } })
+      // The files replaced under a running app (a package upgrade): no card rather than a crash report.
+      .catch((e) => console.log('[hud] ' + (e && e.message)));
     return this.ready;
   }
 
