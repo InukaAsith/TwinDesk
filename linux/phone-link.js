@@ -12,6 +12,7 @@ class PhoneLink extends EventEmitter {
   // link: peer.js; server: server.js (our host role)
   constructor(link, server) {
     super();
+    this.setMaxListeners(40); // each feature listens once for closed and the like: not a leak
     this.link = link;
     this.raw = server;
     this.wired = new Set();

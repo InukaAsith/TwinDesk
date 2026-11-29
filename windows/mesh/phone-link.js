@@ -18,6 +18,7 @@ class PhoneLink extends EventEmitter {
   // hub: hub.js (the sessions and the pooled bus); server: server.js (our host role).
   constructor(hub, server) {
     super();
+    this.setMaxListeners(40); // each feature listens once for closed and the like: not a leak
     this.hub = hub;
     this.raw = server;
     this.wired = new Set();
