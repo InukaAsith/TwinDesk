@@ -395,6 +395,9 @@
       // relay on the computer. An older phone never sends tether.state, so the computer offers nothing.
       TETHER: 'tether', // computer->phone {on: true, port, token} (its 127.0.0.1:<port> is the computer's relay) | {on: false}
       TETHER_STATE: 'tether.state', // phone->computer {can, state: 'off'|'ask'|'starting'|'on'|'error', why?}: as its session starts and on each change
+      // The phone's internet on this computer (#361, shared/phonenet.js, PhoneNet.kt):
+      PHONENET: 'phonenet', // computer->phone {on: true, token} | {on: false}
+      PHONENET_STATE: 'phonenet.state', // phone->computer {can, state: 'off'|'on'|'error', why, port, addrs: [IPv4], vpn}
       TETHER_SET: 'tether.set', // phone->computer {on}: switched off on the phone (its notification's Stop, or the VPN permission refused)
       // Signing TwinDesk for iPhone with the person's own Apple ID (shared/iossign.js, ios-signer/,
       // Signer.swift): the iPhone keeps the signing state, the computer's helper does the work.

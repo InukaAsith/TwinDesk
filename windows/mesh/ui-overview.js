@@ -135,6 +135,7 @@ UI.tab({
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null; // pair a phone with a QR code (shared/ui-qrpair.js)
 
     // Every phone whose screen/mouse/keyboard connection (wireless debugging or cable) is not working yet, each with
@@ -168,6 +169,7 @@ UI.tab({
       ...(doctor ? [doctor.el] : []),
       adb.el,
       ...(tether ? [tether.el] : []),
+      ...(phoneNet ? [phoneNet.el] : []),
       pair.el,
       UI.card(t('Paired'), [pairedList]),
       ...(webCard ? [webCard.el] : []),
@@ -238,6 +240,8 @@ UI.tab({
       adb.update(s);
 
       if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+
+      if (phoneNet) phoneNet.update(s);
       const ph = s.phone || {};
       if (qrPair) qrPair.update(s);
 

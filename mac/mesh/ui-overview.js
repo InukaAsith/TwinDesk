@@ -110,6 +110,7 @@ UI.tab({
     // QR code, and the full app over the standard one. It follows the selected phone.
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null; // pair a phone with a QR code (shared/ui-qrpair.js)
     const pairedList = el('div');
     const webCard = UI.webConnCard ? UI.webConnCard() : null; // TwinDesk Web's paired devices (shared/ui-web.js)
@@ -126,6 +127,7 @@ UI.tab({
       ...(doctor ? [doctor.el] : []),
       adb.el,
       ...(tether ? [tether.el] : []),
+      ...(phoneNet ? [phoneNet.el] : []),
       UI.pair(UI.dir('m2w', m2w.map((x) => x.row)), UI.dir('w2m', w2m.map((x) => x.row))),
       UI.card(tr('Devices'), [devicesList]),
       UI.card(tr('Paired'), [pairedList]),
@@ -243,6 +245,8 @@ UI.tab({
       adb.update(s);
 
       if (tether) tether.update(s); // the phone's wireless debugging (shared/ui-adb.js)
+
+      if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
 
       for (const x of quick) {

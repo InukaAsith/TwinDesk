@@ -2546,5 +2546,13 @@
   "{name}, only to you": "{name}, só para você",
   "Message all your devices": "Envie mensagens a todos os seus dispositivos",
   "In every app": "Em todos os apps",
-  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} envia ou pesquisa em qualquer app: comentários, chats, caixas de pesquisa. Requer o serviço de Acessibilidade do TwinDesk no telefone."
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} envia ou pesquisa em qualquer app: comentários, chats, caixas de pesquisa. Requer o serviço de Acessibilidade do TwinDesk no telefone.",
+  "Use the phone’s internet": "Usar a internet do telefone",
+  "Phone’s internet": "Internet do telefone",
+  "The phone’s VPN is on: this computer reaches what it reaches.": "A VPN do telefone está ativa: este computador alcança o que ele alcança.",
+  "Web browsers and most apps here go through the phone’s mobile data, Wi-Fi or VPN, on the same Wi-Fi or its hotspot. Your proxy setting comes back when it stops.": "Navegadores e a maioria dos apps aqui passam pelos dados móveis, Wi-Fi ou VPN do telefone, na mesma rede Wi-Fi ou no seu hotspot. Sua configuração de proxy volta quando isso para.",
+  "Set this computer’s proxy to 127.0.0.1 port {port} (HTTP or SOCKS5) to use it.": "Para usar, defina o proxy deste computador como 127.0.0.1, porta {port} (HTTP ou SOCKS5).",
+  "{down} down, {up} up through the phone": "{down} recebidos, {up} enviados pelo telefone",
+  "The phone is connected through Bluetooth: its internet needs the same Wi-Fi or its hotspot": "O telefone está conectado por Bluetooth: a internet dele precisa da mesma rede Wi-Fi ou do seu hotspot",
+  "This TwinDesk helper can’t set the proxy (update TwinDesk)": "Este auxiliar do TwinDesk não consegue definir o proxy (atualize o TwinDesk)"
 });

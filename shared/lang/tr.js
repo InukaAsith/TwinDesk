@@ -2546,5 +2546,13 @@
   "{name}, only to you": "{name}, yalnızca size",
   "Message all your devices": "Tüm cihazlarınıza mesaj gönderin",
   "In every app": "Her uygulamada",
-  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} her uygulamada gönderir veya arar: yorumlar, sohbetler, arama kutuları. Telefonda TwinDesk’in Erişilebilirlik hizmeti gerekir."
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} her uygulamada gönderir veya arar: yorumlar, sohbetler, arama kutuları. Telefonda TwinDesk’in Erişilebilirlik hizmeti gerekir.",
+  "Use the phone’s internet": "Telefonun internetini kullan",
+  "Phone’s internet": "Telefonun interneti",
+  "The phone’s VPN is on: this computer reaches what it reaches.": "Telefonun VPN’i açık: bu bilgisayar telefonun eriştiği her yere erişir.",
+  "Web browsers and most apps here go through the phone’s mobile data, Wi-Fi or VPN, on the same Wi-Fi or its hotspot. Your proxy setting comes back when it stops.": "Buradaki tarayıcılar ve çoğu uygulama, aynı Wi-Fi’de veya telefonun erişim noktasında, telefonun mobil verisi, Wi-Fi’si ya da VPN’i üzerinden çalışır. Durduğunda proxy ayarınız geri gelir.",
+  "Set this computer’s proxy to 127.0.0.1 port {port} (HTTP or SOCKS5) to use it.": "Kullanmak için bu bilgisayarın proxy’sini 127.0.0.1, bağlantı noktası {port} (HTTP veya SOCKS5) olarak ayarlayın.",
+  "{down} down, {up} up through the phone": "Telefon üzerinden {down} indirildi, {up} yüklendi",
+  "The phone is connected through Bluetooth: its internet needs the same Wi-Fi or its hotspot": "Telefon Bluetooth ile bağlı: interneti için aynı Wi-Fi veya erişim noktası gerekir",
+  "This TwinDesk helper can’t set the proxy (update TwinDesk)": "Bu TwinDesk yardımcısı proxy’yi ayarlayamıyor (TwinDesk’i güncelleyin)"
 });

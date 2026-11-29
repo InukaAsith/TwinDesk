@@ -138,3 +138,36 @@ UI.tetherCard = () => {
   }
   return { el: card, update };
 };
+
+// The phone's internet on this computer (#361, shared/phonenet.js): its mobile data, Wi-Fi or VPN,
+// on the same Wi-Fi or its hotspot. Shown only for a phone that can. Next to Internet over USB.
+// UI.phoneNetCard() → {el, update(state)}.
+UI.phoneNetCard = () => {
+  const { api } = UI;
+  const t = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
+  const STATES = { on: ['good', t('Connected')], starting: ['muted', t('Starting…')], error: ['bad', t('Problem')], off: ['muted', t('Off')] };
+  const pill = UI.el('span', { class: 'pill muted' });
+  const sw = UI.switch((v) => api.hub({ do: 'phonenet', a: 'set', on: v }), { label: t('Use the phone’s internet') });
+  const row = UI.row(t('Use the phone’s internet'), '', [pill, sw], { literal: true });
+  const card = UI.card(t('Phone’s internet'), [row]);
+  const mb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.round(n / 1e6)} MB`);
+
+  function update(s) {
+    const v = s.hub && s.hub.phoneNet;
+    const c = s.phone && s.phone.connected;
+    card.hidden = !c || !v || !v.can;
+    if (card.hidden) return;
+    sw.set(!!v.on);
+    const [cls, label] = STATES[v.state] || STATES.off;
+    pill.className = 'pill ' + cls;
+    pill.textContent = label;
+    pill.hidden = !v.on;
+    const vpn = v.vpn ? ' ' + t('The phone’s VPN is on: this computer reaches what it reaches.') : '';
+    row.setHint(!v.on ? t('Web browsers and most apps here go through the phone’s mobile data, Wi-Fi or VPN, on the same Wi-Fi or its hotspot. Your proxy setting comes back when it stops.')
+      : v.state === 'on' ? (v.manual ? t('Set this computer’s proxy to 127.0.0.1 port {port} (HTTP or SOCKS5) to use it.', { port: v.port }) + ' ' : '')
+        + t('{down} down, {up} up through the phone', { down: mb(v.down), up: mb(v.up) }) + vpn
+        : v.state === 'error' ? t(v.why || 'It stopped.')
+          : t('Starting on the phone…'));
+  }
+  return { el: card, update };
+};

@@ -94,6 +94,7 @@ UI.tab({
     // ---- a connected phone's wireless debugging (shared/ui-adb.js) and pairing by QR code (shared/ui-qrpair.js) ----
     const adb = UI.adbCard();
     const tether = UI.tetherCard ? UI.tetherCard() : null; // Internet over USB (shared/ui-adb.js)
+    const phoneNet = UI.phoneNetCard ? UI.phoneNetCard() : null; // the phone's internet here (shared/ui-adb.js)
     const qrPair = UI.qrPairCard ? UI.qrPairCard() : null;
 
     const pairedList = el('div');
@@ -114,6 +115,7 @@ UI.tab({
       returnCard,
       adb.el,
       ...(tether ? [tether.el] : []),
+      ...(phoneNet ? [phoneNet.el] : []),
       UI.card(t('Paired'), [pairedList]),
       ...(webCard ? [webCard.el] : []),
     );
@@ -236,6 +238,9 @@ UI.tab({
 
 
       if (tether) tether.update(s);
+
+
+      if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
 
       // this computer
