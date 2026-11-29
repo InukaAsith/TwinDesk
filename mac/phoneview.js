@@ -709,7 +709,11 @@ class PhoneViews extends EventEmitter {
         break;
       case 'key': {
         if (typeof m.code !== 'string') return;
-        if (typeof s.keyCode === 'function') { s.keyCode(m.code, !!m.down); break; } // an iPhone on the cable: a HID keyboard, its own layout (iosusb.js)
+        if (typeof s.keyCode === 'function') { // an iPhone on the cable: a HID keyboard, its own layout (iosusb.js); a phone through another computer (phone-relay.js)
+          const swapR = s.os === 'android' && P.keySwapNeeded(P.OS.MAC, P.OS.ANDROID) && this.getSettings().keys?.swapCtrlCmd !== false;
+          s.keyCode(swapR ? P.mapKeyFromOtherPlatform(m.code) : m.code, !!m.down);
+          break;
+        }
         const swap = P.keySwapNeeded(P.OS.MAC, P.OS.ANDROID) && this.getSettings().keys?.swapCtrlCmd !== false;
         let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
         if (this._special(v, code, !!m.down)) break;
