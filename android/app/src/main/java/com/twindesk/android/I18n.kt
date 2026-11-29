@@ -15,10 +15,10 @@ import java.util.Locale
 object I18n {
     // What General offers, each in its own language.
     val LANGUAGES = listOf(
-        "en" to "English", "zh-CN" to "简体中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)",
+        "en" to "English", "zh-CN" to "简体中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch",
     )
     // Shown before each name in the picker.
-    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷")
+    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪")
     private const val PREF = "language"
 
     // Read by every tr(): Compose redraws what it drew with it when the language changes.
@@ -52,6 +52,7 @@ object I18n {
         system.language == "ru" -> "ru"
         system.language == "tr" -> "tr"
         system.language == "pt" -> "pt-BR"
+        system.language == "de" -> "de"
         else -> "en"
     }
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">Kabelloses Debugging</string>
+    <string name="sc_adb_long">Kabelloses Debugging einschalten</string>
+    <string name="sc_screen_short">Mac-Bildschirm</string>
+    <string name="sc_screen_long">Bildschirm des Macs anzeigen</string>
+    <string name="input_service">TwinDesk: Maus und Tastatur deines Computers</string>
+    <string name="input_service_desc">Lässt den Computer, den du in TwinDesk gekoppelt hast, mit seiner Maus und Tastatur auf diesem Smartphone tippen, scrollen und schreiben, wenn kabelloses Debugging nicht verfügbar ist (zum Beispiel über Bluetooth). TwinDesk führt nur aus, was dieser Computer sendet, während du seinen Zeiger teilst. Deinen Bildschirm liest es nicht.</string>
+    <string name="label_screen">Mac-Bildschirm</string>
+    <string name="label_remote">Fernbedienung</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">An Computer senden</string>
+    <string name="label_copy">Auf Computer kopieren</string>
+    <string name="label_open">Auf Computer öffnen</string>
+    <string name="label_clip_tile">Zwischenablage senden</string>
+</resources>
