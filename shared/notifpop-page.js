@@ -11,6 +11,14 @@
   const t = (k, v) => (i18n ? i18n.t(k, v) : k);
   let st = null;
   let replying = false;
+  // Capsule (#355): a pill that opens into the whole card while the pointer is on it or Reply is open.
+  const capsule = new URLSearchParams(location.search).get('look') === 'capsule';
+  if (capsule) document.body.classList.add('capsule');
+  const setOpen = (on) => {
+    if (!capsule || document.body.classList.contains('open') === on) return;
+    document.body.classList.toggle('open', on);
+    size();
+  };
 
   const initial = (s) => { const c = String(s || '').trim(); return /^[+\d]/.test(c) || !c ? '#' : c.charAt(0).toUpperCase(); };
   const clock = (at) => {
@@ -71,12 +79,13 @@
 
   function openReply() {
     replying = true;
+    setOpen(true);
     render();
     api.typing();
     setTimeout(() => $('replyBox').focus(), 30);
   }
 
-  const size = () => requestAnimationFrame(() => api.size(Math.ceil($('card').getBoundingClientRect().height) + 2));
+  const size = () => requestAnimationFrame(() => api.size(Math.ceil($('card').getBoundingClientRect().height) + (capsule ? 8 : 2)));
 
   $('replyRow').onsubmit = (e) => {
     e.preventDefault();
@@ -89,8 +98,8 @@
   $('main').onclick = () => api.open();
   $('x').onclick = (e) => { e.stopPropagation(); api.close(); };
   $('x').oncontextmenu = (e) => { e.preventDefault(); api.dismiss(); }; // right click: clear it on the phone too
-  document.addEventListener('mouseenter', () => api.hover(true));
-  document.addEventListener('mouseleave', () => api.hover(false));
+  document.addEventListener('mouseenter', () => { api.hover(true); setOpen(true); });
+  document.addEventListener('mouseleave', () => { api.hover(false); if (!replying) setOpen(false); });
   $('pic').onload = size;
   if (i18n) { i18n.translate(document.body); i18n.onChange(() => { i18n.translate(document.body); render(); }); }
   api.onState((s) => { st = s; render(); });

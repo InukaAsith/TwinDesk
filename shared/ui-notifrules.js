@@ -16,6 +16,9 @@ UI.notifShowCard = () => {
 
   const style = UI.segmented([{ value: 'twindesk', label: t('TwinDesk') }, { value: 'system', label: t('System') }, { value: 'none', label: t('None') }], (v) => set({ style: v }));
   const styleRow = UI.row(t('Pop-ups'), '', [style.el]);
+  // TwinDesk's pop-ups as a card in the corner, or a capsule at the top centre (#355).
+  const look = UI.segmented([{ value: 'card', label: t('Card') }, { value: 'capsule', label: t('Capsule') }], (v) => set({ look: v }));
+  const lookRow = UI.row(t('Look'), '', [look.el]);
 
   const otp = UI.switch((v) => set({ otpCopy: v }), { label: t('Copy codes by themselves') });
   const otpRow = UI.row(t('Copy codes by themselves'), t('A one-time code goes straight on the clipboard: never to other devices or the clipboard history, and off it after 2 minutes'), [otp]);
@@ -38,7 +41,7 @@ UI.notifShowCard = () => {
   const appsHead = el('div', { class: 'notif-apps-head hint', text: t('Each app') });
   const MODES = [{ value: 'show', label: t('Show') }, { value: 'quiet', label: t('No pop-ups') }, { value: 'hide', label: t('Hide') }];
 
-  const card = UI.card(t('Showing here'), [styleRow, otpRow, quietRow, hoursRow, appsHead, appsBox]);
+  const card = UI.card(t('Showing here'), [styleRow, lookRow, otpRow, quietRow, hoursRow, appsHead, appsBox]);
   let key = '';
 
   return {
@@ -50,6 +53,9 @@ UI.notifShowCard = () => {
       const st = n.style === 'twindesk' || n.style === 'none' ? n.style : 'system';
       style.set(st);
       styleRow.setHint(st === 'none' ? t('No pop-ups, and nothing in the system’s notification center: they go in Recent only') : st === 'twindesk' ? t('TwinDesk’s own: Reply, the app’s buttons, pictures and progress right in it') : mac ? t('macOS notifications, with Reply and the app’s buttons') : t('The system’s notifications'));
+      lookRow.hidden = st !== 'twindesk';
+      look.set(n.look === 'capsule' ? 'capsule' : 'card');
+      lookRow.setHint(n.look === 'capsule' ? t('A capsule at the top of the screen; point at it to see all of it') : t('A card in the corner the system’s notifications use'));
       otp.set(!!n.otpCopy);
       const q = n.quiet || { on: false, from: '22:00', to: '07:00' };
       quiet.set(!!q.on);
