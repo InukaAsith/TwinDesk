@@ -7,6 +7,9 @@
 //   Instagram's Send is reached with Tab, and WhatsApp and Telegram send on Enter once their own
 //   "Enter is send" setting is on. Messenger has no such setting: it sends only with Accessibility
 //   (#331), without it Enter stays its new line.
+//   Enter sends in every app (off, #359): with Accessibility, Enter in any other app goes to the
+//   phone as phone.send {all}: a multi-line field's Send / Post / Reply / Comment button, else the
+//   field's own Enter action (search, go), else a new line (InputService.sendAnywhere).
 //   The arrow keys swipe the screen (Phone page › Settings › Arrow keys swipe, off): for feeds,
 //   Reels and Shorts, a reader's pages. Off, they are arrow keys (text fields, games).
 'use strict';
@@ -25,11 +28,21 @@ const chatOf = (pkg) => CHATS[String(pkg || '').toLowerCase()] || '';
 
 // Enter pressed (key down) in the app `pkg`: true when it was done here (the key itself is then
 // left out, its release too), false for an ordinary Enter.
-// o: {on (the setting), pkg, shift, a11y (the phone's Accessibility answers), phoneSend(),
-//     tap(keycode), text(str) | null (the input can't type text)}
+// o: {on (the setting), all (Enter sends in every app), pkg, shift, a11y (the phone's Accessibility
+//     answers), phoneSend(all), tap(keycode), text(str) | null (the input can't type text)}
 function enter(o) {
   const chat = o.on ? chatOf(o.pkg) : '';
-  if (!chat) return false;
+  if (!chat) {
+    // Every other app: only with the phone's Accessibility, which finds the field and its button.
+    if (!o.on || !o.all || !o.a11y || !o.pkg) return false;
+    if (o.shift) {
+      if (!o.text) return false;
+      o.text('\n');
+      return true;
+    }
+    o.phoneSend(true);
+    return true;
+  }
   if (o.shift) {
     if (!o.text) return false;
     o.text('\n');

@@ -2544,5 +2544,7 @@
   "start": "начало",
   "top": "верхний",
   "{name}, only to you": "{name}, только вам",
-  "Message all your devices": "Сообщение всем вашим устройствам"
+  "Message all your devices": "Сообщение всем вашим устройствам",
+  "In every app": "Во всех приложениях",
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} отправляет или ищет в любом приложении: комментарии, чаты, поля поиска. Нужна служба специальных возможностей TwinDesk на телефоне."
 });

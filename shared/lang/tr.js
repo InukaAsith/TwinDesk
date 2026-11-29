@@ -2544,5 +2544,7 @@
   "start": "başlangıç",
   "top": "üst",
   "{name}, only to you": "{name}, yalnızca size",
-  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin"
+  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin",
+  "In every app": "Her uygulamada",
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} her uygulamada gönderir veya arar: yorumlar, sohbetler, arama kutuları. Telefonda TwinDesk’in Erişilebilirlik hizmeti gerekir."
 });

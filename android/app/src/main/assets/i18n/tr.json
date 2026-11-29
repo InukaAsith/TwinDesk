@@ -425,7 +425,6 @@
   "Keyboard is off on {name}: voice typing types there with it. Turn it on in TwinDesk’s Keyboard page there, or here.": "{name} üzerinde klavye kapalı: sesle yazma orada onunla yazar. Oradaki TwinDesk’in Klavye sayfasından veya buradan açın.",
   "Keyboard sharing is off. Only the pointer is shared.": "Klavye paylaşımı kapalı. Yalnızca işaretçi paylaşılıyor.",
   "Keys": "Tuşlar",
-  "Keys are sent directly, so any keyboard layout works and the on-screen keyboard stays hidden": "Tuşlar doğrudan gönderilir; böylece her klavye düzeni çalışır ve ekran klavyesi gizli kalır",
   "Keys or a controller": "Tuşlar veya kumanda",
   "Label": "Etiket",
   "Label only": "Yalnızca etiket",
@@ -1408,5 +1407,11 @@
   "Move a pointer on {name} and tap to click.": "{name} üzerinde bir işaretçi taşıyın, tıklamak için dokunun.",
   "Drag to move, tap to click, two fingers to scroll": "Taşımak için sürükleyin, tıklamak için dokunun, kaydırmak için iki parmak",
   "OK": "Tamam",
-  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "İşaretçiyi taşımak için {name} üzerinde TwinDesk TV’yi açın ve Erişilebilirlik’te etkinleştirin (Bağlantı › Erişilebilirlik ayarlarını aç)."
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "İşaretçiyi taşımak için {name} üzerinde TwinDesk TV’yi açın ve Erişilebilirlik’te etkinleştirin (Bağlantı › Erişilebilirlik ayarlarını aç).",
+  "Allow TwinDesk in Accessibility settings to hide the on-screen keyboard": "Ekran klavyesini gizlemek için Erişilebilirlik ayarlarında TwinDesk’e izin verin",
+  "Hide the on-screen keyboard": "Ekran klavyesini gizle",
+  "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "Android’in Ayarlar › Klavye bölümünde fiziksel klavye bağlıyken ekran klavyesini göster seçeneğini kapatın veya {name} üzerindeki TwinDesk’te Donanım klavyesi olarak yaz’ı kullanın.",
+  "Keys are sent directly, so any keyboard layout works": "Tuşlar doğrudan gönderilir, bu yüzden her klavye düzeni çalışır",
+  "On-screen keyboard": "Ekran klavyesi",
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "{name} bağlıyken bir metin alanına dokunmak ekran klavyesini açmaz. TwinDesk’in Erişilebilirlik hizmeti gerekir."
 }

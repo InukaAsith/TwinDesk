@@ -655,10 +655,11 @@ class PhoneViews extends EventEmitter {
     } else if (chat.isEnter(code)) {
       done = chat.enter({
         on: ph.enterSends !== false,
+        all: ph.enterAll === true,
         pkg: v.app || this.activeApp,
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
-        phoneSend: () => this.server.sendToClient({ t: T.PHONE_SEND }),
+        phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
         tap: (k) => !s.closed && s.tap(k),
         text: (t) => s.text(t),
       });
