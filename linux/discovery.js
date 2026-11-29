@@ -253,4 +253,46 @@ class Discovery extends EventEmitter {
   }
 }
 
-module.exports = { Discovery, interfaces, isIPv4, ipToInt };
+// The interface of the default IPv4 route with the lowest metric (/proc/net/route), or ''.
+function defaultIface(text) {
+  let best = null;
+  try {
+    for (const line of String(text != null ? text : require('fs').readFileSync('/proc/net/route', 'utf8')).split('\n').slice(1)) {
+      const f = line.trim().split(/\s+/);
+      if (f.length < 8 || f[1] !== '00000000' || f[7] !== '00000000') continue; // destination and mask 0: a default route
+      if (!(parseInt(f[3], 16) & 1)) continue; // RTF_UP
+      const metric = Number(f[6]) || 0;
+      if (!best || metric < best.metric) best = { name: f[0], metric };
+    }
+  } catch (_) { /* no /proc */ }
+  return best ? best.name : '';
+}
+
+const VIRTUAL = /^(docker|br-|veth|virbr|tun|tap|wg|tailscale|zt|vmnet|vboxnet|lxc|lxd|podman|cni|flannel)/;
+const kindOf = (name) => (VIRTUAL.test(name) ? 'virtual' : /^wl/.test(name) ? 'wifi' : /^(en|eth)/.test(name) ? 'ethernet' : 'other');
+
+// This computer's addresses, best first (#350): the interface picked in General (prefer, by name),
+// then the one on the connected device's network, then the one of the default route, then wired,
+// Wi-Fi and the rest, virtual ones last. All of them stay in the list: only the order changes.
+function rankAddresses(list, { peer = '', prefer = '', def = '' } = {}) {
+  const onPeerNet = (i) => isIPv4(peer) && ((ipToInt(i.address) ^ ipToInt(peer)) & ipToInt(i.netmask)) === 0;
+  const rank = (i) => (prefer && i.name === prefer ? 0 : onPeerNet(i) ? 1 : VIRTUAL.test(i.name) ? 6 : def && i.name === def ? 2
+    : kindOf(i.name) === 'ethernet' ? 3 : 4);
+  return list.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).map((x) => x.i.address);
+}
+
+// For General's Network for TwinDesk list: [{name, kind, address}], one per interface (read at most
+// every 5 s: it goes out with every state push).
+let choices = { at: 0, list: [] };
+function ifaceChoices(list) {
+  if (!list && Date.now() - choices.at < 5000) return choices.list;
+  const fresh = !list;
+  list = list || interfaces();
+  const seen = new Map();
+  for (const i of list) if (!seen.has(i.name)) seen.set(i.name, { name: i.name, kind: kindOf(i.name), address: i.address });
+  const out = [...seen.values()];
+  if (fresh) choices = { at: Date.now(), list: out };
+  return out;
+}
+
+module.exports = { Discovery, interfaces, isIPv4, ipToInt, defaultIface, rankAddresses, ifaceChoices };
