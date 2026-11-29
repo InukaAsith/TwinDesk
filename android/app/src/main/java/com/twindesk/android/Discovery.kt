@@ -43,6 +43,7 @@ data class Found(
     val lastSeen: Long,
     val invited: Boolean,
     val rc: Boolean = false, // beacon rc:1: this host accepts a non-takeover reclaim (shared/reclaim.js)
+    val tv: Boolean = false, // beacon tv:1: TwinDesk TV (android-tv/), which hosts this phone's trackpad
 )
 
 class Discovery(
@@ -232,7 +233,7 @@ class Discovery(
             val id = m.getString("id")
             val old = phones[id]
             val port = m.optInt("phost", 0).takeIf { it in 1..65535 } ?: 0
-            val d = Found(id, m.optString("name").take(100).ifEmpty { "Phone" }, os, address, port, "", System.currentTimeMillis(), false)
+            val d = Found(id, m.optString("name").take(100).ifEmpty { "Phone" }, os, address, port, "", System.currentTimeMillis(), false, tv = m.optInt("tv") == 1)
             phones[id] = d
             if (old == null || old.name != d.name || old.address != d.address || old.port != d.port) onChange()
             return

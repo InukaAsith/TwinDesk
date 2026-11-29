@@ -179,6 +179,75 @@ class InputService : AccessibilityService() {
         performGlobalAction(action)
     }
 
+    // ---- a phone's trackpad (Phones.kt): the pointer moves by the finger's steps, taps land where it is ----
+
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private var px = -1f
+    private var py = -1f
+    private val hideLater = Runnable { hidePointer() }
+
+    private fun here(): Pair<Float, Float> {
+        val dm = resources.displayMetrics
+        if (px < 0) { px = dm.widthPixels / 2f; py = dm.heightPixels / 2f }
+        return px to py
+    }
+
+    private fun show() {
+        val (x, y) = here()
+        pointer(true, x.toInt(), y.toInt())
+        ui.removeCallbacks(hideLater)
+        ui.postDelayed(hideLater, 10_000) // out of the way when the phone is put down
+    }
+
+    // dx, dy in dp on the phone: faster swipes go further (a little acceleration, as a laptop's trackpad).
+    fun nudge(dx: Float, dy: Float) {
+        val dm = resources.displayMetrics
+        here()
+        val speed = hypot(dx, dy)
+        val k = dm.density * (1.4f + minOf(speed, 24f) / 8f)
+        px = (px + dx * k).coerceIn(0f, dm.widthPixels - 1f)
+        py = (py + dy * k).coerceIn(0f, dm.heightPixels - 1f)
+        show()
+    }
+
+    fun clickHere(long: Boolean) {
+        val (x, y) = here()
+        show()
+        gesture(Path().apply { moveTo(x, y) }, if (long) 700L else 40L)
+    }
+
+    // Two fingers: the page follows them, as on a touch screen.
+    fun scrollHere(dx: Float, dy: Float) {
+        val dm = resources.displayMetrics
+        val (x, y) = here()
+        show()
+        val k = dm.density * 2.5f
+        val toX = (x + dx * k).coerceIn(1f, dm.widthPixels - 1f)
+        val toY = (y + dy * k).coerceIn(1f, dm.heightPixels - 1f)
+        if (abs(toX - x) < 2 && abs(toY - y) < 2) return
+        gesture(Path().apply { moveTo(x, y); lineTo(toX, toY) }, 120)
+    }
+
+    // The phone's remote buttons. Arrows and OK use the global D-pad on Android 13+, else the focused
+    // view's neighbour and its click.
+    fun press(k: String) {
+        when (k) {
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            "up", "down", "left", "right", "ok" -> {
+                val code = when (k) { "up" -> KeyEvent.KEYCODE_DPAD_UP; "down" -> KeyEvent.KEYCODE_DPAD_DOWN; "left" -> KeyEvent.KEYCODE_DPAD_LEFT; "right" -> KeyEvent.KEYCODE_DPAD_RIGHT; else -> KeyEvent.KEYCODE_ENTER }
+                if (Build.VERSION.SDK_INT >= 33) return dpad(code)
+                val focus = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+                if (k == "ok") { focus.performAction(AccessibilityNodeInfo.ACTION_CLICK); return }
+                val dir = when (k) { "up" -> View.FOCUS_UP; "down" -> View.FOCUS_DOWN; "left" -> View.FOCUS_LEFT; else -> View.FOCUS_RIGHT }
+                focus.focusSearch(dir)?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            }
+        }
+    }
+
+    fun trackpadEnd() { ui.removeCallbacks(hideLater); hidePointer() }
+
     private fun text(node: AccessibilityNodeInfo): String = if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) "" else node.text?.toString() ?: ""
 
     private fun insert(node: AccessibilityNodeInfo, t: String, s: Int, e: Int, add: String) = setText(node, t.substring(0, s) + add + t.substring(e), s + add.length)

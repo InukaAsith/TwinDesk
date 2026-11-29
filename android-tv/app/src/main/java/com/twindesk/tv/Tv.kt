@@ -32,7 +32,8 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     val screen = Screen(this)
     val sound = Sound(this)
     val files = Files(this)
-    val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite)
+    val phones = Phones(this)
+    val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite, { phones.port })
     private val watchers = mutableSetOf<() -> Unit>()
     private var shown = 0 // activities on screen
     @Volatile var inputAsked = false; private set // the computer's cursor came over and the service is off
@@ -58,11 +59,32 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     fun shown(on: Boolean) {
         shown = (shown + if (on) 1 else -1).coerceAtLeast(0)
         if (on) {
+            phones.start()
             discovery.start()
             link.wake()
             autoConnect()
-        } else if (shown == 0 && !link.connected && link.state != "connecting" && link.pair == null) discovery.stop()
+        } else idleCheck()
         changed()
+    }
+
+    // Nothing on screen and nothing connected: discovery and the phones' host stop.
+    private fun idleCheck() {
+        if (shown > 0 || link.connected || link.state == "connecting" || link.pair != null || phones.connected || phones.pairing != null) return
+        discovery.stop()
+        phones.stop()
+    }
+
+    // A phone came or went (Phones.kt): the service keeps the app alive while one is connected.
+    fun phoneChanged() {
+        if (phones.connected) TvService.start(ctx)
+        else if (!link.connected) { TvService.stop(ctx); idleCheck() }
+        changed()
+    }
+
+    // A phone's pairing code is ready: the app comes to the front to show it.
+    fun bringUp() {
+        if (shown > 0) return
+        runCatching { ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     // The last computer, when the app opens: at its last address at once (discovery corrects it later).
@@ -134,6 +156,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         val on = InputService.running != null
         if (on) inputAsked = false
         if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to "phone")) }
+        if (phones.connected) phones.inputState()
         changed()
     }
 
@@ -175,8 +198,8 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             if (again) main.postDelayed({ if (link.state == "idle" && link.pair == null && System.currentTimeMillis() < retryUntil) link.connect(host) }, RETRY_MS)
             else {
                 retryUntil = 0L
-                TvService.stop(ctx)
-                if (shown == 0) discovery.stop()
+                if (!phones.connected) TvService.stop(ctx)
+                idleCheck()
             }
             changed()
         }

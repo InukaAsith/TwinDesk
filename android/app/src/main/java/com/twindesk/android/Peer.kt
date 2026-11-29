@@ -473,6 +473,15 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     private fun guests(): JSONObject = runCatching { JSONObject(store.prefsString(GUESTS, "{}")) }.getOrDefault(JSONObject())
 
     @Volatile var peerModel = ""; private set
+    // A TwinDesk TV (caps tv): whether its cursor can work (TwinDesk TV on in its Accessibility; tv.state).
+    val isTv get() = connected && can("tv")
+    @Volatile var tvInput = true; private set
+
+    // The trackpad for a TV (TvPad): moves, taps, two-finger scrolls and the remote's buttons (android-tv/ Phones.kt).
+    fun tvMove(dx: Float, dy: Float) { if (dx != 0f || dy != 0f) send(msg("tv.move", "dx" to dx, "dy" to dy)) }
+    fun tvClick(long: Boolean = false) { send(msg("tv.click", "long" to long)) }
+    fun tvScroll(dx: Float, dy: Float) { send(msg("tv.scroll", "dx" to dx, "dy" to dy)) }
+    fun tvKey(k: String) { send(msg("tv.key", "k" to k)) }
 
     private fun dispatch(m: JSONObject) {
         when (m.optString("t")) {
@@ -493,6 +502,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
                 }
             }
             "peer.forget" -> { val id = peerId; main.post { forget(id) } }
+            "tv.state" -> { tvInput = m.optBoolean("input", true); core.changed() }
             "clip" -> clipIn(m)
             "notif" -> notifIn(m)
             "f.offer" -> work.execute { inOffer(m) }

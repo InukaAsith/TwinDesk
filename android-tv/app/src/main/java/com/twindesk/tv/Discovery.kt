@@ -24,6 +24,7 @@ class Discovery(
     private val self: () -> Pair<String, String>, // id, name
     private val onChange: () -> Unit,
     private val onInvite: (Found) -> Unit,
+    private val peerPort: () -> Int = { 0 }, // the phones' host (Phones.kt), 0 while it isn't running
 ) {
     val found = ConcurrentHashMap<String, Found>()
     @Volatile private var sock: DatagramSocket? = null
@@ -63,6 +64,8 @@ class Discovery(
         val (id, name) = self()
         return JSONObject().put("t", Proto.T.BEACON).put("v", Proto.VERSION).put("id", id).put("name", name)
             .put("os", Proto.OS).put("role", "guest").put("port", Proto.PORT).put("fp", "").put("tv", 1)
+            // For phones (their Connect with Android): ap, and phost while the TV hosts them.
+            .put("ap", 1).apply { peerPort().takeIf { it > 0 }?.let { put("phost", it) } }
     }
 
     private fun beacon() { val m = beaconMsg(); for (t in targets()) send(m, t) }
@@ -125,6 +128,12 @@ class Discovery(
         if (m.optInt("v") != Proto.VERSION || m.optString("id").isEmpty() || m.optString("id") == self().first) return
         val t = m.optString("t")
         if (t == Proto.T.PROBE) return send(beaconMsg(), address, port)
+        // A phone asks the TV to host (its Connect): it already does while this runs; say where.
+        if (t == "peer.ask") {
+            val p = peerPort()
+            if (p > 0) send(JSONObject().put("t", "peer.hosting").put("v", Proto.VERSION).put("id", self().first).put("name", self().second).put("port", p), address)
+            return
+        }
         if (t != Proto.T.BEACON && t != Proto.T.INVITE) return
         val os = m.optString("os", "mac")
         if (os == Proto.OS || os == "ios") return // phones: a TV doesn't list them here

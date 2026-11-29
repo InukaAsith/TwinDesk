@@ -66,7 +66,8 @@ class MainActivity : Activity() {
         state.addView(linkLine)
         side.addView(state)
         for ((id, label) in tabs) {
-            val b = button(label, "tab:$id") { (firstInBody())?.requestFocus() }
+            // OK on a tab goes into its page; a tap (a phone's trackpad, touch mode) opens it.
+            val b = button(label, "tab:$id") { if (tab != id) { tab = id; render() } else firstInBody()?.requestFocus() }
             b.gravity = Gravity.CENTER_VERTICAL or Gravity.START
             b.setCompoundDrawablesRelativeWithIntrinsicBounds(icons.getValue(id), 0, 0, 0)
             b.compoundDrawablePadding = (16 * d).toInt()
@@ -159,6 +160,8 @@ class MainActivity : Activity() {
         val p = link.pair
         val h = link.host
         val s = tv.store
+        val ph = tv.phones
+        val pp = ph.pairing
         status.text = when {
             p != null -> "Pairing with ${p.name}"
             link.connected -> ""
@@ -169,27 +172,30 @@ class MainActivity : Activity() {
         }
         status.visibility = if (status.text.isEmpty()) View.GONE else View.VISIBLE
         for ((id, b) in rail) b.isActivated = id == tab
-        val color = when { link.connected -> 0xFF34C759; link.state == "connecting" || p != null -> 0xFFFFB020; else -> 0xFF6E6E76 }.toInt()
+        val color = when { link.connected || ph.connected -> 0xFF34C759; link.state == "connecting" || p != null || pp != null -> 0xFFFFB020; else -> 0xFF6E6E76 }.toInt()
         dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         linkLine.text = when {
             link.connected -> (h?.name ?: "Connected") + (link.rttMs?.let { ", $it ms" } ?: "")
-            p != null -> "Pairing"
+            ph.connected -> ph.name
+            p != null || pp != null -> "Pairing"
             link.state == "connecting" -> "Connecting…"
             else -> "Not connected"
         }
         // Rebuilt only when something on it changed, so the focus stays where it was.
         val key = listOf(tab, link.state, p?.phase, p?.code, p?.error, h?.id, h?.name, tv.files.line, tv.files.recent.joinToString(), InputService.running != null, tv.inputAsked,
             s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.autoShow, storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
-            tv.discovery.list().joinToString { it.id + it.name + it.invited }, s.hosts().joinToString { it.id + it.name }).joinToString("|")
+            tv.discovery.list().joinToString { it.id + it.name + it.invited }, s.hosts().joinToString { it.id + it.name },
+            ph.connected, ph.name, pp?.name, pp?.code, pp?.allowed, ph.paired().joinToString()).joinToString("|")
         if (key == drawn) return
         drawn = key
         val focus = currentFocus?.takeIf { isInBody(it) }?.tag
         if (title.tag != tab) scroller.scrollTo(0, 0)
         title.tag = tab
         body.removeAllViews()
-        title.text = if (p != null) "Pairing" else tabs.first { it.first == tab }.second
+        title.text = if (p != null || pp != null) "Pairing" else tabs.first { it.first == tab }.second
         when {
             p != null -> pairing(p)
+            pp != null -> phonePairing(pp)
             tab == "connection" -> connection()
             tab == "screen" -> screen()
             tab == "sound" -> sound()
@@ -200,7 +206,7 @@ class MainActivity : Activity() {
         }
         if (link.connected && pendingShare.isNotEmpty()) { tv.files.send(pendingShare); pendingShare = emptyList() }
         // Back on the same button after a rebuild when the focus was on the page (a pairing code takes it).
-        if (focus != null || p?.phase == "code") (all().firstOrNull { focus != null && it.tag == focus } ?: firstInBody())?.requestFocus()
+        if (focus != null || p?.phase == "code" || pp?.code?.isNotEmpty() == true) (all().firstOrNull { focus != null && it.tag == focus } ?: firstInBody())?.requestFocus()
     }
 
     private fun all(): List<View> {
@@ -235,6 +241,7 @@ class MainActivity : Activity() {
                 for (c in paired) row(button("Connect to ${c.name}", "c:${c.id}") { tv.connect(c) })
             }
             row(button("Pair with a computer", "goconn") { rail.getValue("connection").requestFocus() })
+            if (tv.phones.connected) { heading("Phone"); text("${tv.phones.name} is connected. Its trackpad moves a pointer on this TV.", 16f) }
             return
         }
         big(h.name)
@@ -250,6 +257,7 @@ class MainActivity : Activity() {
         ).joinToString(", "))
         fact("Sound", if (tv.store.sound) "On, ${tv.store.volume}%" else "Off")
         fact("Cursor and keyboard", if (InputService.running != null) "On" else "Off, switch on in Connection")
+        if (tv.phones.connected) fact("Phone", "${tv.phones.name}, trackpad")
         fact("Files", tv.files.line.ifEmpty { "Downloads › TwinDesk" })
     }
 
@@ -259,13 +267,17 @@ class MainActivity : Activity() {
             big(h.name)
             text(osName(h.os), 16f)
             row(button("Disconnect", "disconnect") { tv.disconnect() })
+        }
+        if ((tv.link.connected && h != null) || tv.phones.connected) {
             heading("Cursor and keyboard")
-            if (InputService.running != null) text("On. Move the pointer past the edge of ${h.name}’s screen towards this TV, as you place it on ${h.name}.", 16f)
+            val who = listOfNotNull(h?.takeIf { tv.link.connected }?.let { "${it.name}’s mouse and keyboard" }, tv.phones.takeIf { it.connected }?.let { "${it.name}’s trackpad" }).joinToString(" and ")
+            if (InputService.running != null) text(if (tv.link.connected && h != null) "On. Move the pointer past the edge of ${h.name}’s screen towards this TV, as you place it on ${h.name}." else "On. ${tv.phones.name}’s trackpad moves the pointer here.", 16f)
             else {
-                text((if (tv.inputAsked) "${h.name}’s cursor came over. " else "") + "To use ${h.name}’s mouse and keyboard here, switch on TwinDesk TV in Accessibility.", 16f)
+                text((if (tv.inputAsked && h != null) "${h.name}’s cursor came over. " else "") + "To use $who here, switch on TwinDesk TV in Accessibility.", 16f)
                 row(button("Open Accessibility settings", "a11y") { tv.openInputSettings() })
             }
         }
+        phones()
         val paired = tv.store.hosts().filter { it.id != h?.id || !tv.link.connected }
         val found = tv.discovery.list()
         if (paired.isNotEmpty()) {
@@ -388,6 +400,31 @@ class MainActivity : Activity() {
             "waiting" -> { text("Waiting for ${p.name} to confirm…", 18f); row(button("Cancel", "cancel") { tv.link.cancelPairing() }) }
             else -> { text("Connecting to ${p.name}…", 18f); row(button("Cancel", "cancel") { tv.link.cancelPairing() }) }
         }
+    }
+
+    // A phone pairing with this TV (Phones.kt): the code shows here and on the phone.
+    private fun phonePairing(p: Phones.PairReq) {
+        when {
+            p.code.isEmpty() -> { text("Pairing with ${p.name}…", 18f); row(button("Cancel", "pcancel") { tv.phones.respondPair(false) }) }
+            p.allowed -> { text("Waiting for ${p.name}: tap Pair there when the codes match.", 18f); row(button("Cancel", "pcancel") { tv.phones.respondPair(false) }) }
+            else -> {
+                text("Check that ${p.name} shows the same code:", 18f)
+                body.addView(TextView(this).apply { text = p.code.chunked(3).joinToString(" "); textSize = 64f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.MONOSPACE; setPadding(0, 12, 0, 24) })
+                row(button("The codes match", "pmatch") { tv.phones.respondPair(true) }, button("Cancel", "pcancel") { tv.phones.respondPair(false) })
+            }
+        }
+    }
+
+    // Phones: the one connected (its trackpad), the paired ones, how to add one.
+    private fun phones() {
+        val ph = tv.phones
+        heading("Phones")
+        if (ph.connected) {
+            text("${ph.name} is connected. Its trackpad moves a pointer on this TV.", 16f)
+            row(button("Disconnect ${ph.name}", "pdisc") { ph.disconnect() })
+        }
+        for ((pid, pname) in ph.paired().filter { it.first != ph.id || !ph.connected }) row(button("Forget $pname", "pf:$pid") { ph.forget(pid) })
+        text("On a phone, open TwinDesk, then Connection › Connect with Android, and pick this TV.", 15f)
     }
 
     private fun osName(os: String) = when (os) { "mac" -> "Mac"; "linux" -> "Linux"; else -> "PC" }
