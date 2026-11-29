@@ -335,7 +335,10 @@ class Hub extends EventEmitter {
     const fns = this._busHandlers.get(msg.t);
     if (fns) {
       consumed = true;
-      for (const fn of fns) fn(msg, s.id, source);
+      // One handler's bug never takes the session (and the others' handlers) with it: said, and on.
+      for (const fn of fns) {
+        try { fn(msg, s.id, source); } catch (e) { console.log(`[bus] ${msg.t} from ${s.id}: ${(e && e.stack) || e}`); }
+      }
     }
     for (const r of this.routes) {
       // A route takes the message only when someone listens for it (as the Windows facade does).
