@@ -204,10 +204,9 @@
   // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
   // open (the open one when it exists for it, else its first); a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
-  var cableScreens = new Set(); // eslint-disable-line no-var -- render sets it, and may run before this line
 
   function pick(t) {
-    if (t.state === 'via' && cableScreens.has(t.id)) return api.iosScreen(t.id); // its screen through the cable
+    if (t.cable) return api.iosScreen(t.cable); // its screen through a USB cable of the mesh
     if (t.action === 'connect') {
       connectWant = { id: t.id, until: Date.now() + 60000 };
       return api.connectPhone(t.id);
@@ -255,7 +254,7 @@
       return (rtt != null ? rtt + ' ms' : tr('Connected')) + (bat != null ? ', ' + bat + '%' + (chg ? ' ⚡' : '') : '');
     };
     const phones = ph.nearby.map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected, connecting: !!(ph.connecting && ph.connecting.id === d.id), sub: subOf(d) }));
-    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s) }).map((tile) => {
+    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [] }).map((tile) => {
       if (phones.some((d) => d.id === tile.id)) return tile; // the phone's own ping and battery line is already localized
       const peer = (s.peers || []).find((d) => d.id === tile.id) || {};
       const sub = tile.state === 'via' ? tr('via {name}', { name: tile.via.join(', ') || tr('another device') })
@@ -264,13 +263,6 @@
             : peer.state === 'identity_changed' ? tr('Identity changed') : tr('Not connected');
       return { ...tile, sub };
     });
-    // An iPhone whose app is connected to another computer, its screen through a USB cable of the mesh:
-    // a tile of its own here (this Mac lists only the devices it's connected to), which opens it.
-    cableScreens = new Set();
-    for (const x of s.iosScreens || []) {
-      cableScreens.add(x.id);
-      if (!tiles.some((tile) => tile.id === x.id)) tiles.push({ id: x.id, kind: 'phone', os: 'ios', name: x.name, connected: false, selected: false, via: [], state: 'via', action: 'none', sub: 'USB', forget: [] });
-    }
     if (connectWant) {
       const want = tiles.find((x) => x.id === connectWant.id && x.kind === 'phone');
       if (Date.now() > connectWant.until) connectWant = null;
@@ -311,7 +303,7 @@
       b.dataset.id = t.id;
       b.dataset.connected = t.connected ? '1' : '';
       b.dataset.selected = t.selected ? '1' : '';
-      if (t.action === 'none' && !(t.state === 'via' && cableScreens.has(t.id))) b.setAttribute('aria-disabled', 'true');
+      if (t.action === 'none' && !t.cable) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => pick(t);
       if (t.forget && t.forget.length) { // paired but offline: forget it (right-click, or the x on hover); a stale twin goes too
         const forget = () => { for (const id of t.forget) Promise.resolve(api.forgetPeer(id)).catch(() => {}); };
