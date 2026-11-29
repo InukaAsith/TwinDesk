@@ -42,6 +42,9 @@ const { parseKde, parseSway, parseNiri, read, pointerMode } = require('../../lin
   const kdl = 'input {\n    touchpad {\n        tap\n        // natural-scroll\n        accel-speed 0.2\n    }\n    mouse {\n        natural-scroll\n    }\n}\n';
   assert.deepStrictEqual(parseNiri(kdl), { accelProfile: 'adaptive', accelSpeed: 0.2, padTap: true, padNatural: false });
   assert.deepStrictEqual(parseNiri(kdl.replace('// natural-scroll', 'natural-scroll').replace('        tap\n', '')), { accelProfile: 'adaptive', accelSpeed: 0.2, padTap: false, padNatural: true });
+  // #349: the mouse block's acceleration wins where it sets one (a gaming mouse, flat).
+  assert.deepStrictEqual(parseNiri(kdl.replace('        natural-scroll\n    }', '        accel-profile "flat"\n    }')), { accelProfile: 'flat', accelSpeed: 0, padTap: true, padNatural: false });
+  assert.deepStrictEqual(parseNiri('input {\n    mouse {\n        accel-speed -0.5\n    }\n}\n'), { accelProfile: 'adaptive', accelSpeed: -0.5, padTap: false, padNatural: false });
 
   // The pointer mode the helper is told (#244: the Full KVM service's helper has no XDG_CURRENT_DESKTOP).
   assert.strictEqual(pointerMode({ XDG_CURRENT_DESKTOP: 'COSMIC' }), 'output');

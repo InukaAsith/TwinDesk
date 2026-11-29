@@ -105,24 +105,37 @@ async function sway() {
 
 // niri's config.kdl: `input { touchpad { tap; natural-scroll; accel-speed 0.2; accel-profile "flat" } }`,
 // each a line of its own (// comments out). Its default config has tap and natural-scroll on.
-function parseNiri(text) {
-  const lines = String(text).split('\n').map((l) => l.replace(/\/\/.*$/, '').trim());
-  const at = lines.findIndex((l) => /^touchpad\s*\{/.test(l));
-  if (at < 0) return { ...DEFAULT, padNatural: false };
-  const out = { ...DEFAULT, padTap: false, padNatural: false };
+// The acceleration is the mouse block's where it sets one (a gaming mouse's `accel-profile "flat"`,
+// #349), else the touchpad's, as on KDE and Sway the mouse's comes first.
+function niriBlock(lines, name) {
+  const at = lines.findIndex((l) => new RegExp('^' + name + '\\s*\\{').test(l));
+  if (at < 0) return null;
+  const out = [];
   let depth = 0;
   for (let i = at; i < lines.length; i++) {
     const l = lines[i];
-    if (i > at && depth === 1) {
-      if (/^tap\b(?!-)/.test(l)) out.padTap = true;
-      else if (/^natural-scroll\b/.test(l)) out.padNatural = true;
-      else if (/^accel-speed\s/.test(l)) out.accelSpeed = speedOf(l.split(/\s+/)[1]);
-      else if (/^accel-profile\s/.test(l)) out.accelProfile = profileOf(l);
-    }
+    if (i > at && depth === 1) out.push(l);
     depth += (l.match(/\{/g) || []).length - (l.match(/\}/g) || []).length;
     if (depth <= 0 && i > at) break;
   }
   return out;
+}
+
+function parseNiri(text) {
+  const lines = String(text).split('\n').map((l) => l.replace(/\/\/.*$/, '').trim());
+  const pad = niriBlock(lines, 'touchpad');
+  const mouse = niriBlock(lines, 'mouse') || [];
+  const out = { ...DEFAULT, padTap: !!pad && pad.some((l) => /^tap\b(?!-)/.test(l)), padNatural: !!pad && pad.some((l) => /^natural-scroll\b/.test(l)) };
+  const accelOf = (block) => {
+    const r = {};
+    for (const l of block || []) {
+      if (/^accel-speed\s/.test(l)) r.accelSpeed = speedOf(l.split(/\s+/)[1]);
+      else if (/^accel-profile\s/.test(l)) r.accelProfile = profileOf(l);
+    }
+    return r;
+  };
+  const m = accelOf(mouse);
+  return { ...out, ...(Object.keys(m).length ? m : accelOf(pad)) };
 }
 
 function niri(env) {
