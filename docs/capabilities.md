@@ -127,6 +127,11 @@ Richer notifications and messages (3.2.1). Each is a field an older app ignores:
 A phone that sends no `caps` is older. For phone to phone, an older Android phone is taken to have
 all of them, and an older iPhone has no `messages`, `fs` or `sound`.
 
+Local only, no capability needed (the other side never knows): Notifications › Look (Card or
+Capsule, both count as Pop-ups: TwinDesk for `rich`, #355); Keyboard › Modifier keys (`keys.modMap`,
+applied by the computer that receives the keys, just before injection, `shared/modmap.js`); Linux's
+General › Network for TwinDesk (`net.iface`, the order of this computer's own addresses, #350).
+
 ## Link capabilities
 
 | Message | Fields | Used for |
