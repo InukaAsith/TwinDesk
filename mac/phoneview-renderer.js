@@ -249,24 +249,6 @@
   }
   if (vcam) vcam.onRotate((deg, mir) => { turn = deg; mirrored = !!mir; fit(); });
 
-  // The shared mouse on an iPhone (mac/mesh/ios-attached.js): iOS draws no pointer for it, this window
-  // does, over the picture ({on, x, y: 0…1 of it, down}).
-  let dot = null; // made the first time it's needed (only an iPhone's window gets these)
-  api.on('pointer', (p) => {
-    if (!dot) {
-      if (!p || !p.on) return;
-      dot = document.createElement('div');
-      dot.style.cssText = 'position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(255,255,255,.55);'
-        + 'border:2px solid rgba(0,0,0,.55);pointer-events:none;z-index:50;display:none;transition:transform .08s';
-      document.body.append(dot);
-    }
-    if (!p || !p.on) { dot.style.display = 'none'; return; }
-    const r = canvas.getBoundingClientRect();
-    dot.style.left = `${r.left + Math.max(0, Math.min(1, p.x)) * r.width}px`;
-    dot.style.top = `${r.top + Math.max(0, Math.min(1, p.y)) * r.height}px`;
-    dot.style.transform = p.down ? 'scale(.75)' : '';
-    dot.style.display = 'block';
-  });
   new ResizeObserver(() => {
     fit();
     // An app window: its virtual display follows the window (device pixels).

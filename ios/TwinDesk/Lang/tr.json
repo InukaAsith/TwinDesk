@@ -1053,5 +1053,9 @@
   "Unblock": "Engeli kaldır",
   "one device": "bir cihaz",
   "{name}, only to you": "{name}, yalnızca size",
-  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin"
+  "Message all your devices": "Tüm cihazlarınıza mesaj gönderin",
+  "Link": "Bağla",
+  "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Bağlayın, ağınızdaki her bilgisayar onu kablosunda tanısın: ekranı Wi-Fi'den daha hızlı şekilde kablodan gelir.",
+  "Open TwinDesk to link it.": "Bağlamak için TwinDesk'i açın.",
+  "{name} found this {device} on its USB cable": "{name} bu {device} cihazını USB kablosunda buldu"
 }

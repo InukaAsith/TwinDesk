@@ -150,20 +150,14 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused() && v.size && v.session && !v.session.closed);
   }
 
-  // An iPhone on a Mac's cable (shared/ios-relay.js), through that Mac: {host, id, name}. makeRelay(relay)
+  // An iPhone's screen through a Mac's USB cable (shared/ios-relay.js): {host, id, name}. makeRelay(relay)
   // (main.js) makes its session. One window per iPhone: an open one comes to the front.
-  // quiet: opened as the shared mouse crosses onto it: not focused, and one already open stays as it is.
-  openRelay(relay, quiet = false) {
+  openRelay(relay) {
     if (!relay || !relay.host || !relay.id || !this.makeRelay) return;
     const open = [...this.views.values()].find((v) => v.relay && v.relay.id === relay.id);
-    if (open) return quiet ? undefined : (open.win.show(), open.win.focus());
+    if (open) return open.win.show(), open.win.focus();
     const h = Math.min(860, require('electron').screen.getPrimaryDisplay().workAreaSize.height - 80);
-    this._open({ kind: 'screen', relay, title: relay.name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: {}, inactive: quiet });
-  }
-
-  // The shared mouse's pointer on that iPhone (ios.pointer from its Mac), drawn by its window.
-  relayPointer(id, p) {
-    for (const v of this.views.values()) if (v.relay && v.relay.id === id) this._send(v, 'phoneview:pointer', p);
+    this._open({ kind: 'screen', relay, title: relay.name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: {} });
   }
 
   openScreen() {
@@ -176,6 +170,11 @@ class PhoneViews extends EventEmitter {
     const w = Math.round(h * Math.min(d.w, d.h) / Math.max(d.w, d.h));
     const name = (this.server.current && this.server.current.name) || this._i18n().t('Phone');
     const titleKey = (this.server.current && this.server.current.name) ? '' : 'Phone';
+    // An iPhone whose USB cable is on a Mac of the mesh (shared/ios-links.js, main.js cableFor): its
+    // screen through that Mac's cable (shared/ios-relay.js), not its Share Screen.
+    const cur = this.server.current;
+    const cable = cur && cur.os === 'ios' && this.cableFor ? this.cableFor(cur.deviceId) : null;
+    if (cable && cable.relay) return this.openRelay({ ...cable.relay, name });
     // Mirroring › Native (or Automatic without wireless debugging): the phone shares it itself.
     const native = this.bridge.mirrorVia === 'native';
     this._open({ kind: 'screen', native, title: name, titleKey, width: w, height: h, opts: this.bridge.sessionOpts('screen') });
@@ -355,7 +354,7 @@ class PhoneViews extends EventEmitter {
     return I18n.create(I18n.resolveLanguage(settings.ui && settings.ui.language, app.getLocale()));
   }
 
-  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, relay = null, inactive = false }) {
+  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, relay = null }) {
     if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !relay) {
       // Wireless debugging not up yet (just on Wi-Fi after Bluetooth): main.js opens it once it is.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
@@ -372,7 +371,7 @@ class PhoneViews extends EventEmitter {
     const v = { id, kind, app, title, win, sink, native, net, relay, session: null, keys: new KeyState(), eaten: new Set(), size: null, ready: false, queue: [] };
     this.views.set(id, v);
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), language: this._i18n().locale } });
-    if (!hidden) win.once('ready-to-show', () => (inactive ? win.showInactive() : win.show())); // inactive: opened by a crossing, the input stays where it is
+    if (!hidden) win.once('ready-to-show', () => win.show());
     win.webContents.once('did-finish-load', () => {
       v.ready = true;
       for (const [ch, m] of v.queue.splice(0)) win.webContents.send(ch, m);
