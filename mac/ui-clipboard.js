@@ -17,6 +17,8 @@ UI.tab({
 
     const peerNote = UI.note('warn', '', { literal: true });
     const skipNote = UI.note('info', '', { literal: true });
+    // Universal Clipboard (Handoff) reads the same clipboard and can hold up a read here (#364).
+    const handoffNote = UI.note('info', '', { literal: true });
     const send = UI.switch((v) => set({ send: v }), { label: I18n.t('Send') });
     const receive = UI.switch((v) => set({ receive: v }), { label: I18n.t('Receive') });
     const mode = UI.segmented([
@@ -71,6 +73,7 @@ UI.tab({
       ]),
       awayCard,
       skipNote,
+      handoffNote,
       UI.card(I18n.t('Recent'), [list], { actions: [clearBtn] }),
       hist.el,
     );
@@ -110,6 +113,7 @@ UI.tab({
         : fileSkip ? I18n.t('files aren’t sent by ⌘C: copy them with {copy}, paste with {paste}', { copy: fileSkip[1], paste: fileSkip[2] })
           : s.client && c.lastSkip === `${s.client.name} doesn’t take the clipboard` ? I18n.t('{device} doesn’t take the clipboard', { device: s.client.name }) : I18n.t(c.lastSkip || '');
       skipNote.set(c.enabled && c.lastSkip ? I18n.t('Last copy not sent: {reason}.', { reason }) : '');
+      handoffNote.set(c.enabled ? I18n.t('Handoff also shares the clipboard between Apple devices. If switching or pasting stalls right after a copy, turn off Handoff on this Mac in System Settings › General › AirDrop & Handoff.') : '');
       clearBtn.disabled = !c.history.length;
 
       // Rebuild the list only when it changed (or every 15 s for the relative times).
