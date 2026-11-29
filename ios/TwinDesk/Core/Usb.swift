@@ -8,6 +8,10 @@
 // the screen, files and everything else go through the cable.
 //   Plugged in (the Mac's connections arrive): the session moves onto the cable, or starts on it.
 //   Unplugged: they close, the session drops and comes back over Wi-Fi by itself.
+// A computer of the mesh that finds this iPhone on its cable (any computer, not only ours) asks once
+// to link the cable to this app ("TDLINK1 <id> <name>", shared/ios-links.js): asked here, and on Link
+// we answer with this device's id ("LINKED <id> <name>"; else "NO"). It can't know who it is
+// otherwise (no app reads its UDID), and from then on every computer of the mesh knows it on its cable.
 import Foundation
 import Network
 
@@ -66,6 +70,11 @@ final class Usb: Feature {
         readLine(c) { [weak self] line in
             guard let self = self else { return }
             let parts = (line ?? "").split(separator: " ", maxSplits: 2).map(String.init)
+            if parts.count >= 2, parts[0] == "TDLINK1" {
+                let name = parts.count > 2 ? (parts[2].removingPercentEncoding ?? parts[2]) : "Mac"
+                DispatchQueue.main.async { self.askLink(c, String(name.prefix(80))) }
+                return
+            }
             guard parts.count >= 2, parts[0] == "TDUSB1", Proto.isHex(parts[1], min: 8, max: 128) || parts[1].count <= 128 else { c.cancel(); return }
             let id = parts[1]
             let name = parts.count > 2 ? (parts[2].removingPercentEncoding ?? parts[2]) : "Mac"
@@ -86,6 +95,39 @@ final class Usb: Feature {
             DispatchQueue.main.async { self.seen(id, name) }
             self.servePending()
         }
+    }
+
+    // ---- linking the cable to this app (TDLINK1) ----
+
+    // main: a computer asks to link this iPhone's cable to this app; the alert (RootView) answers.
+    private(set) var linkAsk: (conn: NWConnection, name: String)?
+
+    private func askLink(_ c: NWConnection, _ name: String) {
+        if let old = linkAsk { send(old.conn, "NO\n") } // one question at a time: the newer one
+        linkAsk = (c, name)
+        c.stateUpdateHandler = { [weak self, weak c] st in
+            switch st {
+            case .failed, .cancelled: DispatchQueue.main.async { if let self = self, self.linkAsk?.conn === c { self.linkAsk = nil; self.core.changed() } }
+            default: break
+            }
+        }
+        Notifier.shared.usbLinkAsk(name)
+        core.changed()
+    }
+
+    func answerLink(_ yes: Bool) {
+        guard let a = linkAsk else { return }
+        linkAsk = nil
+        let name = core.store.deviceName.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "iPhone"
+        send(a.conn, yes ? "LINKED \(core.store.deviceId) \(name)\n" : "NO\n")
+        Notifier.shared.cancel("usblink")
+        core.changed()
+    }
+
+    private func send(_ c: NWConnection, _ line: String) {
+        c.send(content: line.data(using: .utf8), completion: .contentProcessed { _ in
+            self.q.asyncAfter(deadline: .now() + 2) { c.cancel() }
+        })
     }
 
     private func readLine(_ c: NWConnection, _ done: @escaping (String?) -> Void) {

@@ -1053,5 +1053,9 @@
   "Unblock": "取消屏蔽",
   "one device": "一台设备",
   "{name}, only to you": "{name}，仅发给你",
-  "Message all your devices": "给你的所有设备发消息"
+  "Message all your devices": "给你的所有设备发消息",
+  "Link": "关联",
+  "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "关联后，你网络中的每台电脑都能通过数据线识别它：屏幕经数据线传输，比 Wi-Fi 更快。",
+  "Open TwinDesk to link it.": "打开 TwinDesk 进行关联。",
+  "{name} found this {device} on its USB cable": "{name} 在其 USB 数据线上发现了这台{device}"
 }

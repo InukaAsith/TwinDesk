@@ -1053,5 +1053,9 @@
   "Unblock": "Разблокировать",
   "one device": "одно устройство",
   "{name}, only to you": "{name}, только вам",
-  "Message all your devices": "Сообщение всем вашим устройствам"
+  "Message all your devices": "Сообщение всем вашим устройствам",
+  "Link": "Связать",
+  "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Свяжите его, чтобы все компьютеры вашей сети узнавали его по кабелю: экран будет идти по кабелю, быстрее, чем по Wi-Fi.",
+  "Open TwinDesk to link it.": "Откройте TwinDesk, чтобы связать.",
+  "{name} found this {device} on its USB cable": "{name} нашёл этот {device} на своём USB-кабеле"
 }

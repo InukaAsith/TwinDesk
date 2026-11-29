@@ -202,13 +202,7 @@ class Roster {
 }
 
 // Mesh: the registry of connected peers. Emits 'peerAdded' (entry), 'peerRemoved' (entry) and
-// 'roster' (id, ids) whenever a device's direct links are learned or changed, and 'attached' when
-// the devices attached here change (setAttached).
-//
-// Attached devices hang off this one without a session of their own: an iPhone on the Mac's USB
-// cable (mac/iosusb.js), which this device drives and shows. They go out with our roster as members
-// (so every device knows them, through us, and can place them in the layout), not as direct links:
-// nothing dials them, and the routing graph doesn't route through them.
+// 'roster' (id, ids) whenever a device's direct links are learned or changed.
 class Mesh extends EventEmitter {
   constructor({ selfId }) {
     super();
@@ -217,23 +211,6 @@ class Mesh extends EventEmitter {
     this._peers = new Map();
     this._pools = new Map();
     this._members = new Map(); // via id -> [{id, name, os}] from that peer's mesh.roster
-    this._attached = []; // [{id, name, os}]: setAttached
-  }
-
-  // list: [{id, name, os}], every device attached here now (an empty list: none). 'attached' when it
-  // changed: the hub sends our roster again.
-  setAttached(list) {
-    const next = (Array.isArray(list) ? list : [])
-      .filter((m) => m && typeof m.id === 'string' && m.id && m.id !== this.selfId && !this._peers.has(m.id))
-      .map((m) => ({ id: m.id, name: String(m.name || '').slice(0, 64), os: String(m.os || '').slice(0, 16) }));
-    if (JSON.stringify(next) === JSON.stringify(this._attached)) return false;
-    this._attached = next;
-    this.emit('attached', next);
-    return true;
-  }
-
-  attached() {
-    return this._attached.slice();
   }
 
   // p: { id, name, os, send(msg) -> boolean, mesh (default false), pool (default true) }.
@@ -301,7 +278,7 @@ class Mesh extends EventEmitter {
     return {
       t: 'mesh.roster',
       peers: this.directIds(),
-      members: [...this.peers().map((e) => ({ id: e.id, name: e.name || '', os: e.os || '' })), ...this._attached],
+      members: this.peers().map((e) => ({ id: e.id, name: e.name || '', os: e.os || '' })),
     };
   }
 
