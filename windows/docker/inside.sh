@@ -65,6 +65,16 @@ else
   done
 fi
 
+echo "== The iPhone's screen and input through the USB cable (ios-control, cargo-xwin)"
+for pair in x86_64-pc-windows-msvc:x64; do
+  target=${pair%%:*}; arch=${pair##*:}
+  if cargo xwin build --release --locked --manifest-path "$ROOT/ios-control/Cargo.toml" --target "$target" --target-dir /tmp/ios-control-target; then
+    mkdir -p "$ROOT/ios-control/bin/$arch" && cp -f "/tmp/ios-control-target/$target/release/twindesk-ios-control.exe" "$ROOT/ios-control/bin/$arch/"
+  else
+    echo "note: ios-control didn't build for $arch: an iPhone on the cable shows nothing there"
+  fi
+done
+
 echo "== The installer (electron-builder, NSIS)"
 cd "$ROOT/windows"
 [ -d node_modules/electron-builder ] || npm install --no-audit --no-fund
@@ -72,6 +82,6 @@ node installer/build.js "$@"
 
 # What the container wrote in the repository is the person's, not root's.
 if [ -n "${HOST_UID:-}" ]; then
-  chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" "$BIN" "$ROOT/windows/dist" "$ROOT/windows/fullkvm/bin" "$ROOT/windows/vendor" 2>/dev/null || true
+  chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" "$BIN" "$ROOT/windows/dist" "$ROOT/windows/fullkvm/bin" "$ROOT/windows/vendor" "$ROOT/ios-control/bin" 2>/dev/null || true
 fi
 echo "== Done: $(ls "$ROOT"/windows/dist/*.exe 2>/dev/null | tr '\n' ' ')"
