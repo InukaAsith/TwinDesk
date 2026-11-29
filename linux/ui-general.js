@@ -59,6 +59,9 @@ UI.tab({
     const tailRow = UI.row(t('Connect through Tailscale'), '', [tailSw]);
     const tailHere = UI.row(t('This computer on Tailscale'), '', []);
     const tailHow = UI.row(t('How to set it up'), t('To connect away from home, also from a phone on mobile data: install Tailscale on both devices and sign in to the same account. Pair them once on the same network, or with Connect by address and the other one’s Tailscale address (100.x.y.z). Afterwards, while Tailscale is on, TwinDesk reconnects through it when the other device isn’t on this network.'), []);
+    // Network for TwinDesk (#350): which interface's address it gives out first (Overview, QR, Wake).
+    const ifaceSel = UI.select([{ value: '', label: t('Automatic') }], (v) => api.setNet({ iface: v }));
+    const ifaceRow = UI.row(t('Network for TwinDesk'), '', [ifaceSel.el]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     // Hosting Wi-Fi Direct beside this computer's own Wi-Fi network (wifi.js: a second interface, set up as root once).
@@ -132,7 +135,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, wakeRow, keepRow]),
+      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, wakeRow, keepRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow]),
@@ -226,6 +229,17 @@ UI.tab({
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi for a moment'));
       blePcSw.set(n.blePc === true);
       bleWifiSw.set(n.bleWifiOff !== false);
+      {
+        const kinds = { wifi: t('Wi-Fi'), ethernet: t('Ethernet'), virtual: t('Virtual'), other: t('Network') };
+        const list = n.ifaces || [];
+        const gone = n.iface && !list.some((i) => i.name === n.iface);
+        ifaceSel.options([{ value: '', label: t('Automatic') }, ...list.map((i) => ({ value: i.name, label: `${i.name}, ${kinds[i.kind] || i.kind}, ${i.address}` })),
+          ...(gone ? [{ value: n.iface, label: t('{name} (not connected)', { name: n.iface }) }] : [])]);
+        ifaceSel.set(n.iface || '');
+        ifaceRow.setHint(gone ? t('{name} isn’t connected now: TwinDesk uses the others until it’s back', { name: n.iface })
+          : n.iface ? t('Its address is the one TwinDesk shows and gives out first. Discovery still uses every network')
+            : t('The network the connected device is on, else the one of the default route'));
+      }
       tailSw.set(n.tailscale !== false);
       tailRow.setHint(n.tailscale === false ? t('Off: only this network, Bluetooth and the cable') : t('When the other device isn’t on this network, TwinDesk tries its Tailscale address'));
       tailHere.setHint((n.tailnet || []).length ? n.tailnet.join(', ') : t('Not on Tailscale now'));
