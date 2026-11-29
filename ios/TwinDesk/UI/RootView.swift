@@ -355,6 +355,15 @@ private struct PairPrompts: ViewModifier {
                     PeerPairAsk(p: p).padding(24).environmentObject(core).presentationDetents([.medium])
                 }
             }
+            // A computer found this iPhone on its USB cable (Usb.swift): link the cable to this app?
+            .alert(core.usb.linkAsk.map { tr("{name} found this {device} on its USB cable", ["name": $0.name, "device": Device.word]) } ?? "",
+                   isPresented: Binding(get: { _ = core.tick; return core.usb.linkAsk != nil && core.pair == nil },
+                                        set: { if !$0, core.usb.linkAsk != nil { core.usb.answerLink(false) } })) {
+                Button(tr("Link")) { core.usb.answerLink(true) }
+                Button(tr("Not Now"), role: .cancel) { core.usb.answerLink(false) }
+            } message: {
+                Text(tr("Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi."))
+            }
             .alert(core.peer.asked.map { tr("{name} wants to connect", ["name": $0.name]) } ?? "",
                    isPresented: Binding(get: { _ = core.tick; return core.peer.asked != nil && core.peer.hostPairing == nil && core.pair == nil },
                                         set: { if !$0, core.peer.asked != nil { core.peer.answerAsk(false) } })) {

@@ -1053,5 +1053,9 @@
   "Unblock": "Desbloquear",
   "one device": "um dispositivo",
   "{name}, only to you": "{name}, só para você",
-  "Message all your devices": "Envie mensagens a todos os seus dispositivos"
+  "Message all your devices": "Envie mensagens a todos os seus dispositivos",
+  "Link": "Vincular",
+  "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Vincule para que todos os computadores da sua rede o reconheçam no cabo: a tela vem pelo cabo, mais rápido que pelo Wi-Fi.",
+  "Open TwinDesk to link it.": "Abra o TwinDesk para vincular.",
+  "{name} found this {device} on its USB cable": "{name} encontrou este {device} no cabo USB"
 }

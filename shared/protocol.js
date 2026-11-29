@@ -278,7 +278,9 @@
       IOS_SCREEN_WANT: 'ios.screen.want', // viewer->Mac {on, id (its mesh id), key (a secret for the stream), pull (the viewer GETs it)} | {on, key, sync: true}
       IOS_SCREEN_STATE: 'ios.screen.state', // Mac->viewer {key, on, error}
       IOS_INPUT: 'ios.input', // viewer->Mac {id, key, op: touch {a, x, y} | scroll {x, y, hs, vs} | key {code, down} | button {b}} (x, y: 0…1 of the picture)
-      IOS_POINTER: 'ios.pointer', // Mac->viewer {id, on, x, y, down}: the shared mouse's pointer on it (iOS draws none)
+      // Which iPhone is which on a USB cable, for the whole mesh (shared/ios-links.js):
+      IOS_LINKS: 'ios.links', // {links: {UDID: {phone (the app's device id, '' unlinked), name, at}}}
+      IOS_CABLE: 'ios.cable', // {phones: [{phone, udid, control (iOS 27: picture and input)}]}: the linked ones on the sender's cable now
       // What plays on the phone, for the Overview's media controls (shared/nowplaying.js, NowPlaying.kt):
       PHONE_MEDIA_WANT: 'phone.media.want', // computer->phone {on}: send phone.media (Audio › Media controls on Overview)
       PHONE_MEDIA: 'phone.media', // phone->computer {app, appName, title, artist, album, playing, duration, position, at, speed, next, prev, seek, art?} or {none, why?}; art (a data: URL) only when it changed

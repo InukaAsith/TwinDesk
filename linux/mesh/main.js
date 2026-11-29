@@ -176,6 +176,7 @@ let modulesAtStart = []; // General › Modules: the ones off at start aren't lo
 let nowPlaying = null; // what plays on each phone, for the Overview's media controls (shared/perphone.js)
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js), for the first phone
 let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js)
+let iosLinks = null; // shared/ios-links.js: which iPhone is on which computer's USB cable
 let phoneDrive = null; // its storage as a drive here (phonedrive.js), the first phone's
 // (the screen and apps of a phone in windows here: phoneview.js, per phone, phone.views for the active one)
 let bleHost = null; // Bluetooth, for devices not on this network: we host (blepipe.js, the helper's ble.c)
@@ -831,8 +832,13 @@ function startPhone(server, pairing) {
       u.bridge.on('popup', (kind, text) => hud.show(kind, text));
       u.views.on('change', pushState);
       u.views.on('focus', () => kvm.applyConfig());
-      // An iPhone on a Mac's cable, through that Mac (shared/ios-relay.js): its window's session.
+      // An iPhone's screen through the USB cable of a Mac of the mesh (shared/ios-links.js, ios-relay.js).
       u.views.makeRelay = (r) => new (require('../../shared/ios-relay.js').IosRelayScreen)({ hub, host: r.host, id: r.id });
+      u.views.cableFor = (pid) => {
+        const w = iosLinks && iosLinks.where(pid);
+        const s = w && w.control ? hub.sessions.get(w.at) : null;
+        return s && s.connected ? { relay: { host: w.at, id: pid } } : null;
+      };
       nowPlaying.unit(u);
       phoneRemote.unit(u);
       anyPhone.unit(u);
@@ -856,14 +862,13 @@ function startPhone(server, pairing) {
   phoneDrive.on('change', pushState);
   kvm.local = phone; // driving a phone goes through adb, by the partner: phone.drives(id) / handle(msg, id)
   kvm.blockEdge = () => phone.focused; // moving inside the phone window never crosses
-  // An iPhone on a Mac's cable (shared/ios-relay.js): its window opens here as the shared mouse crosses
-  // onto it, its Mac says how its stream goes and where the pointer is on it.
-  kvm.onVia = (id, host) => {
-    const k = hub.mesh.known().find((x) => x.id === id);
-    phone.first.views.openRelay({ host, id, name: (k && k.name) || 'iPhone' }, true);
-  };
+  // Which iPhone is which on a USB cable, for the whole mesh (shared/ios-links.js): kept here too,
+  // and a Mac says how its cable's stream goes (shared/ios-relay.js).
+  iosLinks = new (require('../../shared/ios-links.js').IosLinks)({
+    hub, store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; saveSettings(); } },
+  });
+  iosLinks.on('change', pushState);
   hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => require('../../shared/ios-relay.js').onState(m));
-  hub.bus.on(P.T.IOS_POINTER, (m) => { for (const u of phone.all) u.views.relayPointer(m.id, m); });
   pushState();
 }
 

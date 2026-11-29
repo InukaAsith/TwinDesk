@@ -23,6 +23,7 @@ const APP_PORT = 47820;
 const POOL = 3; // connections kept waiting per device
 const RETRY_MS = 4000;
 const MAX_LINE = 200;
+const ASK_MS = 3 * 60 * 1000; // askLink: the person has this long to answer on the device
 
 const xmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -229,6 +230,46 @@ class IosNet extends EventEmitter {
     local.on('close', end);
     dev.on('close', end);
     dev.on('error', end);
+  }
+
+  // Link this device's cable to the TwinDesk app on it (shared/ios-links.js): "TDLINK1 <id> <name>"
+  // on a connection of its own; the app asks there and answers "LINKED <its device id> <its name>"
+  // (or "NO"). Resolves {id, name}, or null (no, no answer within ASK_MS, an app without it, no device).
+  askLink(serial) {
+    const norm = (x) => String(x || '').toUpperCase().replace(/-/g, '');
+    const id = [...this.devices.entries()].find(([, d]) => norm(d.serial) === norm(serial))?.[0];
+    if (id == null) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const m = new Mux();
+      let line = Buffer.alloc(0);
+      let done = false;
+      const end = (r) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        m.close();
+        resolve(r);
+      };
+      const timer = setTimeout(() => end(null), ASK_MS);
+      m.on('open', () => m.send({ MessageType: 'Connect', DeviceID: id, PortNumber: ((APP_PORT & 0xff) << 8) | (APP_PORT >> 8) }));
+      m.on('message', (msg) => {
+        if (msg.MessageType !== 'Result') return;
+        if (msg.Number !== 0) return end(null);
+        m.raw = true;
+        m.sock.write(`TDLINK1 ${this.getId()} ${encodeURIComponent(this.getName() || 'Mac')}\n`);
+        m.sock.on('data', (chunk) => {
+          line = Buffer.concat([line, chunk]);
+          const nl = line.indexOf(10);
+          if (nl < 0) { if (line.length > MAX_LINE) end(null); return; }
+          const r = /^LINKED ([0-9A-Za-z_-]{8,128})(?: (\S+))?$/.exec(line.subarray(0, nl).toString('utf8').trim());
+          let name = 'iPhone';
+          try { if (r && r[2]) name = decodeURIComponent(r[2]).slice(0, 80); } catch (_) { /* as it is */ }
+          end(r ? { id: r[1], name } : null);
+        });
+      });
+      m.on('error', () => end(null));
+      m.on('close', () => end(null));
+    });
   }
 
   stop() {

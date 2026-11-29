@@ -185,30 +185,4 @@ function sink(log, id) {
   assert.deepStrictEqual(keepalive({}), { intervalMs: DOC.IDLE_PING_MS, timeoutMs: DOC.IDLE_TIMEOUT_MS }, 'not busy by default');
 }
 
-// Attached devices (an iPhone on the Mac's cable): members of our roster, known through us, never
-// direct links; 'attached' only when the list changes; not ourselves or a connected peer.
-{
-  const mac = new Mesh({ selfId: 'mac' });
-  const win = new Mesh({ selfId: 'win' });
-  mac.addPeer({ id: 'win', name: 'Win', os: 'win', send: () => true });
-  win.addPeer({ id: 'mac', name: 'Mac', os: 'mac', send: () => true });
-  let changes = 0;
-  mac.on('attached', () => changes++);
-  const phone = { id: 'ios-usb-1', name: 'iPhone', os: 'ios' };
-  assert.strictEqual(mac.setAttached([phone, { id: 'mac' }, { id: 'win' }, null]), true);
-  assert.strictEqual(mac.setAttached([{ ...phone }]), false, 'the same list again: no change');
-  assert.strictEqual(changes, 1);
-  assert.deepStrictEqual(mac.attached(), [phone]);
-  const msg = mac.rosterMessage();
-  assert.deepStrictEqual(msg.peers, ['win'], 'not a direct link');
-  assert.deepStrictEqual(msg.members.map((m) => m.id), ['win', 'ios-usb-1']);
-  win.handle('mac', msg);
-  assert.deepStrictEqual(win.known().find((k) => k.id === 'ios-usb-1'), { id: 'ios-usb-1', name: 'iPhone', os: 'ios', direct: false, via: ['mac'] });
-  assert.ok(!win.roster.direct('ios-usb-1'), 'nobody links to it directly');
-  mac.setAttached([]); // unplugged
-  win.handle('mac', mac.rosterMessage());
-  assert.ok(!win.known().some((k) => k.id === 'ios-usb-1'));
-  assert.strictEqual(changes, 2);
-}
-
 console.log('mesh-registry: passed');

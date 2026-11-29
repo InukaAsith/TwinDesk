@@ -84,7 +84,6 @@ const P = require('../shared/protocol.js');
 const Pick = require('../shared/screen-pick.js');
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
-const { cableItem } = require('./iosusb.js');
 const I18n = require('../shared/i18n.js');
 let i18n = I18n.create('en');
 const t = (...args) => i18n.t(...args);
@@ -113,7 +112,6 @@ const { aboutInfo } = require('../shared/about.js');
 
 let win = null;
 let tray = null;
-let cabledIos = []; // the iPhones and iPads on a USB cable (iosusb.js's watch): the menus' Show iPhone on the Cable
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let hud = null;
 let quitting = false;
@@ -632,14 +630,11 @@ function updateTray() {
   const where = state.input && state.input.where;
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const phoneView = !!(phone && svc && svc.phoneViews.list().some((v) => v.kind === 'screen'));
-  // An iPhone on the cable shows without its app (iosusb.js); a connected iPhone's Show Phone Screen
-  // already takes that way.
-  const cable = cabledIos.length && !(phone && c.os === 'ios') && svc ? cableItem(svc.phoneViews, t) : null;
   const OS = { mac: 'Mac', linux: 'Linux', android: t('Phone'), ios: 'iPhone' };
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
   const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
-    !!(svc && svc.pcView.isOpen), phoneView, cable && cable.checked, cable && cabledIos.map((d) => d.id), settings.clipboard.enabled, settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, rezumeItems().map((i) => i.label),
+    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, rezumeItems().map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
@@ -665,7 +660,6 @@ function updateTray() {
         ? { label: t('Show Phone Screen'), checked: phoneView, set: (on) => actions.phoneScreen(on) }
         : { label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
     ],
-    cable,
     clipboard: { checked: settings.clipboard.enabled, set: (on) => actions.setClipboard({ enabled: on }) },
     sound: { checked: settings.audio.send, set: (on) => actions.setAudio({ send: on }) },
     drag: { checked: settings.files.dragEdge !== false, set: (on) => actions.setFiles({ dragEdge: on }) },
@@ -781,7 +775,6 @@ app.whenReady().then(() => {
       ? !link.stopped && link.hosts.find((it) => it.id === ctx.deviceId)
       : pairing.paired.find((it) => it.id === ctx.deviceId),
   });
-  require('./iosusb.js').watch((list) => { cabledIos = list; updateTray(); });
   const checkClipboardPair = () => svc.clipboard.checkQueuePair();
   link.on('change', checkClipboardPair);
   pairing.on('change', checkClipboardPair);

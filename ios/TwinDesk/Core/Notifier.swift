@@ -73,6 +73,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         post("share", tr("{name} wants to see this screen", ["name": name]), airplay.map { tr("Tap to share, or select {name} in Control Center › Screen Mirroring.", ["name": $0]) } ?? tr("Open TwinDesk and tap Share Screen."), sound: true)
     }
 
+    // A computer of the mesh found this iPhone on its USB cable and asks to link it (Usb.swift).
+    func usbLinkAsk(_ name: String) {
+        post("usblink", tr("{name} found this {device} on its USB cable", ["name": name, "device": Device.word]), tr("Open TwinDesk to link it."), sound: true)
+    }
+
     // The computer started sharing its screen while TwinDesk wasn't in front.
     func screen(_ name: String) {
         post("screen", tr("{name} is sharing its screen", ["name": name]), tr("Tap to view."), cat: Cat.screen, sound: true)

@@ -94,7 +94,6 @@ const { startDebug } = require('../../shared/debug-start.js');
 
 let win = null;
 let tray = null;
-let cabledIos = []; // the iPhones and iPads on a USB cable (../iosusb.js's watch): the menus' Show iPhone on the Cable
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let hud = null;
 let modulesAtStart = []; // General › Modules: the ones off at start aren't loaded
@@ -224,7 +223,6 @@ function publishState() {
     }
     if (links) state.guest = links.view();
     state.peers = hub ? hub.peers() : [];
-    state.attached = mesh ? mesh.attached() : []; // an iPhone on the cable: named on the layout, not a device of the list
     state.layout = layoutSync ? layoutSync.state() : null; // the shared layout: { rev, by, cells (this Mac's view), grid, targets }
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs } : null;
@@ -633,8 +631,6 @@ function showUpdateWindow() {
 function updateTray() {
   if (!tray) return;
   const c = state.client;
-  // An iPhone on the cable shows without its app (../iosusb.js), connected to the mesh or not.
-  const cable = cabledIos.length && svc && svc.phoneViews ? require('../iosusb.js').cableItem(svc.phoneViews, t) : null;
   const name = c ? c.name : t('the other computer');
   const k = settings.kvm;
   const where = state.input && state.input.where;
@@ -668,7 +664,6 @@ function updateTray() {
     byAddress: () => { actions.setTab('connection'); showWindow(); },
     lookAgain: () => actions.refreshDiscovery(),
     update: updates && updates.status.available ? { label: t('TwinDesk {version} available…', { version: updates.status.latest }), click: showUpdateWindow } : null,
-    cable,
     open: showWindow,
     log: () => require('../../shared/applog.js').open(),
     quit: () => app.quit(),
@@ -748,12 +743,11 @@ app.whenReady().then(() => {
     mesh,
     selfId: id.macId,
     storage: { get: () => settings.layout, set: (l) => { settings.layout = l; store.saveSettings(settings); } },
-    // With the devices attached here (an iPhone on the cable): phones, there while plugged in.
-    knownIds: () => [...hub.peers().map((p) => p.id), ...mesh.attached().map((a) => a.id)],
+    knownIds: () => hub.peers().map((p) => p.id),
     canDrive: (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected; }, // the Multi-device tab's reach
-    endsChain: (pid) => { const s = hub.sessions.get(pid); return s ? P.isPhoneOs(s.peerOs) : mesh.attached().some((a) => a.id === pid); },
+    endsChain: (pid) => { const s = hub.sessions.get(pid); return !!s && P.isPhoneOs(s.peerOs); },
     // The monitor map (#225): ours from Electron, the others' kept for when they are offline.
-    online: (pid) => { const p = hub.peers().find((x) => x.id === pid); return (!!p && (p.state === 'connected' || p.state === 'via')) || mesh.attached().some((a) => a.id === pid); },
+    online: (pid) => { const p = hub.peers().find((x) => x.id === pid); return !!p && (p.state === 'connected' || p.state === 'via'); },
     myDisplays: () => require('../../shared/screen-mesh.js').fromElectron(require('electron').screen),
     displaysStorage: { get: () => settings.layoutDisplays || null, set: (m) => { settings.layoutDisplays = m; store.saveSettings(settings); } },
     legacyEdges: () => {
@@ -1058,31 +1052,52 @@ app.whenReady().then(() => {
   });
   svc.phone.on('change', pushState);
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
-  // An iPhone on the cable that takes input (iOS 27) is a device of the mesh, attached here: every
-  // device lists it and can place it in the layout (shared/mesh.js setAttached).
-  // This Mac drives it (mesh/ios-attached.js): the shared mouse and keyboard, for itself or for a
-  // device that drives this Mac; through the iPhone's window's session while that's open.
-  svc.iosAttached = new (require('./ios-attached.js').AttachedIos)({ getSettings: () => settings, borrow: (udid) => svc.phoneViews.usbSession(udid) });
-  // Watched and used from another computer (shared/ios-relay.js): its picture, input and pointer go there.
+  // An iPhone with the app on our USB cable (shared/ios-links.js): linked to its app once (asked there,
+  // through the cable), then known to the whole mesh, which shows its screen through our cable on any
+  // computer (shared/ios-relay.js, mesh/ios-cable.js: the cable's picture and input, iOS 27).
+  svc.iosCable = new (require('./ios-cable.js').IosCableSessions)({ borrow: (udid) => svc.phoneViews.usbSession(udid) });
+  svc.iosLinks = new (require('../../shared/ios-links.js').IosLinks)({
+    hub,
+    store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; store.saveSettings(settings); } },
+    ask: (udid) => svc.iosNet.askLink(udid),
+  });
+  svc.iosLinks.on('change', pushState);
+  let cabled = []; // the helper's list: [{id (UDID, as usbmuxd has it), name, control}]
+  const norm = require('../../shared/ios-links.js').norm;
+  const cableLocal = () => {
+    const app = new Set(svc.iosNet.view.devices.filter((d) => d.app).map((d) => norm(d.serial)));
+    svc.iosLinks.local(cabled.map((d) => ({ udid: d.id, name: d.name, control: !!d.control, app: app.has(norm(d.id)) })));
+  };
+  svc.iosNet.on('change', cableLocal); // the app answers on it now (or not)
+  require('../iosusb.js').watch((list) => {
+    cabled = list;
+    svc.iosCable.set(list.map((d) => d.id));
+    cableLocal();
+  });
+  // The app's iPhone `phone` on our cable: its UDID as the helper takes it, and whether it takes input.
+  const onOurCable = (phone) => {
+    const w = svc.iosLinks.where(phone);
+    const d = w && w.at === id.macId ? cabled.find((x) => norm(x.id) === w.udid) : null;
+    return d ? { udid: d.id, control: !!d.control } : null;
+  };
   svc.iosHost = new (require('../../shared/ios-relay.js').IosScreenHost)({
     hub,
-    session: (udid) => svc.iosAttached.use(udid),
-    current: (udid) => svc.iosAttached.current(udid),
-    done: (udid) => svc.iosAttached.unuse(udid),
-    udidOf: (aid) => (svc.iosAttached.devices.get(aid) || {}).udid || '',
+    session: (udid) => svc.iosCable.use(udid),
+    current: (udid) => svc.iosCable.current(udid),
+    done: (udid) => svc.iosCable.unuse(udid),
+    udidOf: (phone) => { const c = onOurCable(phone); return c && c.control ? c.udid : ''; },
   });
   hub.on('peerRemoved', (pid) => svc.iosHost.dropFrom(pid));
-  svc.iosAttached.on('pointer', (p) => { svc.phoneViews.usbPointer(p.udid, p); svc.iosHost.pointer(p); });
-  svc.phoneViews.onUsbScreen = (udid) => svc.iosAttached.release(udid); // its window opens: one stream per device
-  require('../iosusb.js').watch((list) => {
-    cabledIos = list;
-    const mine = list.filter((d) => d.control).map((d) => ({ id: require('../iosusb.js').meshId(d.id), udid: d.id, name: d.name, os: P.OS.IOS }));
-    svc.iosAttached.set(mine);
-    if (mesh.setAttached(mine.map(({ id: aid, name, os }) => ({ id: aid, name, os })))) {
-      if (layoutSync) layoutSync.onChange(); // it's on the layout now, or left it
-    }
-    updateTray();
-  });
+  // Show Phone Screen of an iPhone (phoneview.js): through our cable, through another Mac's, or its own Share Screen.
+  svc.phoneViews.cableFor = (phone) => {
+    const c = onOurCable(phone);
+    if (c) return { udid: c.udid, control: c.control };
+    const w = svc.iosLinks.where(phone);
+    return w && w.control && hub.sessions.get(w.at) && hub.sessions.get(w.at).connected ? { relay: { host: w.at, id: phone } } : null;
+  };
+  svc.phoneViews.makeRelay = (r) => new (require('../../shared/ios-relay.js').IosRelayScreen)({ hub, host: r.host, id: r.id });
+  svc.phoneViews.onUsbScreen = (udid) => svc.iosCable.release(udid); // its window opens: one stream per device
+  hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => require('../../shared/ios-relay.js').onState(m));
   // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
   // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
   // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.
@@ -1223,16 +1238,7 @@ app.whenReady().then(() => {
   // The phone in Finder, through adb (the cable, else wireless debugging): only when Mount is clicked.
   svc.phoneDrive = new PhoneDrive({ adb, bridge: svc.phone.bridgeProxy, phone: svc.phone });
   svc.phoneDrive.on('change', pushState);
-  // Kvm's local: the phones (their bridges) and the iPhones on our cable, each by its id.
-  const locals = [svc.iosAttached, svc.phone];
-  const pick = (id) => locals.find((l) => l.drives(id)) || null;
-  svc.kvm.attachLocal({
-    drives: (id) => (id === undefined || id === null ? svc.phone.drives(id) : !!pick(id)),
-    drivable: (id) => { const l = pick(id); return !!l && (!l.drivable || l.drivable(id)); },
-    attached: (id) => svc.iosAttached.attached(id),
-    handle: (m, id) => { const l = pick(id); if (l) l.handle(m, id); },
-    set reply(fn) { for (const l of locals) l.reply = fn; },
-  });
+  svc.kvm.attachLocal(svc.phone);
   setupNet();
   setupHub();
   const blockEdge = svc.kvm.blockEdge;

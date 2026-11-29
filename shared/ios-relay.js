@@ -1,14 +1,15 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// An iPhone on a Mac's cable, seen and used from another computer of the mesh through that Mac. The
-// Mac has it attached (shared/mesh.js setAttached; mac/mesh/ios-attached.js drives it): its picture
-// is the device's own H.265 (ios-control's helper), its input a finger, buttons and a HID keyboard.
+// The screen of the app's iPhone through the USB cable of a Mac of the mesh (shared/ios-links.js
+// says which Mac has it on its cable now): its picture the device's own H.265 (ios-control's helper,
+// mac/mesh/ios-cable.js), the window's clicks, wheel, keys and buttons a finger, buttons and a HID
+// keyboard there. On any computer of the mesh that shows that iPhone's screen, not only that Mac.
 //
-//   viewer -> Mac  ios.screen.want {on: true, id, key, pull}   show it here (key: a secret of this window)
+//   viewer -> Mac  ios.screen.want {on: true, id, key, pull}   show it here (id: the app's device id;
+//                                                              key: a secret of this window)
 //                  ios.screen.want {on: false, key}            not any more
 //                  ios.screen.want {on: true, key, sync: true} a keyframe now (the window skipped frames)
 //                  ios.input {id, key, op, …}                  the window's clicks, wheel, keys, buttons
 //   Mac -> viewer  ios.screen.state {key, on, error}          it streams, or why not
-//                  ios.pointer {id, on, x, y, down}             the shared mouse's pointer on it
 //
 // The picture goes over HTTPS on the session's port, as a phone's own screen does (nativescreen.js),
 // in scrcpy's packets: the guest of the session connects, as for files (fastfile.js). The viewer
@@ -62,7 +63,7 @@ function pinned(fx, opts, onResponse, onError) {
 // ---- the viewer's side: a phone window's session (phoneview.js), as NativeScreen is ----
 
 class IosRelayScreen extends NativeScreen {
-  // hub: the mesh hub (sessions, bus); host: the Mac's id; id: the iPhone's mesh id
+  // hub: the mesh hub (sessions, bus); host: the Mac with its cable; id: the app's device id
   constructor({ hub, host, id }) {
     super({ current: null, sendToClient() {} }, {});
     this.hub = hub;
@@ -153,7 +154,7 @@ class IosRelayScreen extends NativeScreen {
   }
 }
 
-// ios.screen.state and ios.pointer from a Mac, to the screens they're for (main.js: bus.on).
+// ios.screen.state from a Mac, to the screen it's for (main.js: bus.on).
 function onState(m) {
   const s = live.get(String(m && m.key || ''));
   if (s instanceof IosRelayScreen) s.state(m);
@@ -162,7 +163,7 @@ function onState(m) {
 // ---- the Mac's side ----
 
 class IosScreenHost {
-  // hub: the mesh hub; session(udid): the device's input session (mac/mesh/ios-attached.js use()),
+  // hub: the mesh hub; session(udid): the device's input session (mac/mesh/ios-cable.js use()),
   // started and kept while it's watched; current(udid): the one there is now (after one ended), not
   // counted again; done(udid): not watched any more; udidOf(id): its UDID or ''.
   constructor({ hub, session, current, done, udidOf }) {
@@ -303,16 +304,6 @@ class IosScreenHost {
       case 'key': if (typeof m.code === 'string' && m.code.length <= 32) s.keyCode(m.code, !!m.down); break;
       case 'button': s.tap(m.b | 0); break;
       default: break;
-    }
-  }
-
-  // The shared mouse's pointer on device udid (ios-attached.js 'pointer'): to whoever watches it.
-  pointer(p) {
-    const to = new Set();
-    for (const v of this.viewers.values()) if (v.udid === p.udid && v.sink) to.add(v.from + '\n' + v.id);
-    for (const k of to) {
-      const [from, id] = k.split('\n');
-      this.hub.bus.send(from, { t: T.IOS_POINTER, id, on: !!p.on, x: p.x, y: p.y, down: !!p.down });
     }
   }
 }

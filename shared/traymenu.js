@@ -10,7 +10,6 @@
 //       sound: {checked, set}, drag: {checked, set}, shortcuts: {label, checked, set},
 //       found: [{label, click}], byAddress(), lookAgain(), again?: {label, click},
 //       disconnect?: {label, click}, update?: {label, click}, windowsBack?: {label, click}, open(), quit(),
-//       cable?: {label, checked, set} (an iPhone on a USB cable: its window, connected or not; mac/iosusb.js),
 //       rezume?: [{label, click}] (Continue …, Send … to: shared/rezume.js),
 //       off?: [module ids] (General › Modules, shared/modules.js: their items aren't there)}
 'use strict';
@@ -62,9 +61,8 @@ function kinds(m, t, short = false) {
 function template(m) {
   const t = m.t || ((text) => text); // platforms opt in without changing their existing menus
   const status = { label: m.status, enabled: false };
-  const cable = m.cable ? [check(m.cable.label, m.cable), sep] : [];
   if (!m.connected) {
-    return [status, ...(m.again ? [m.again] : []), connectTo(m, t), sep, ...cable, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
+    return [status, ...(m.again ? [m.again] : []), connectTo(m, t), sep, { label: t('Open TwinDesk…'), click: m.open }, { label: t('Quit TwinDesk'), click: m.quit }];
   }
   return [
     status,
@@ -75,7 +73,6 @@ function template(m) {
     sep,
     ...kinds(m, t),
     sep,
-    ...cable,
     ...(m.update ? [m.update] : []),
     { label: t('Open TwinDesk…'), click: m.open },
     { label: t('Quit TwinDesk'), click: m.quit },
@@ -94,7 +91,6 @@ function appMenu(m) {
       ...(m.again ? [m.again] : []),
       ...(m.home ? [{ label: t('Bring Mouse and Keyboard Back'), click: m.home }] : []),
       ...(m.connected && on(m, 'cursor') ? [check(t('Cursor Sharing'), m.shared)] : []),
-      ...(m.cable ? [check(m.cable.label, m.cable)] : []),
       sep,
       ...(m.update ? [m.update] : []),
       { label: t('Settings…'), accelerator: 'CmdOrCtrl+,', click: m.open },
