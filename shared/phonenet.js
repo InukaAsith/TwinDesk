@@ -36,7 +36,9 @@ const T = { NET: P.T.PHONENET, STATE: P.T.PHONENET_STATE };
 const PORTS = [31480, 31481, 31482, 0]; // this computer's proxy: the same one each time when free (a crash leaves it set)
 const CONNECT_MS = 12_000;
 const STATES = ['off', 'on', 'error'];
+// Local addresses stay direct: Windows' Internet settings take wildcards, GNOME's CIDR ranges.
 const BYPASS = ['localhost', '127.0.0.1', '::1', '*.local', '10.*', '192.168.*', '172.16.*', '169.254.*'];
+const BYPASS_GNOME = ['localhost', '127.0.0.0/8', '::1', '*.local', '10.0.0.0/8', '192.168.0.0/16', '172.16.0.0/12', '169.254.0.0/16'];
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 const mac = (key, s) => crypto.createHmac('sha256', key).update(s).digest('hex');
 const HOST_RE = /^[A-Za-z0-9._:\-[\]]{1,253}$/;
@@ -79,7 +81,7 @@ function systemProxy({ platform = process.platform, winHelper = null, run = null
       async set(port) {
         const prev = {};
         for (const [s, k] of KEYS) prev[`${s} ${k}`] = await get(s, k);
-        const hosts = '[' + BYPASS.map((h) => `'${h}'`).join(', ') + ']';
+        const hosts = '[' + BYPASS_GNOME.map((h) => `'${h}'`).join(', ') + ']';
         for (const s of ['org.gnome.system.proxy.http', 'org.gnome.system.proxy.https']) { await put(s, 'host', "'127.0.0.1'"); await put(s, 'port', String(port)); }
         await put('org.gnome.system.proxy.socks', 'host', "''"); // HTTP is enough; a SOCKS line here makes some apps skip HTTPS's
         await put('org.gnome.system.proxy', 'ignore-hosts', hosts);
