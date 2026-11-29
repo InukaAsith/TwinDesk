@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { test } = require('node:test');
 
-const { IosUsbScreen } = require('../shared/iosusb.js');
+const { IosUsbScreen } = require('../../shared/iosusb.js');
 const { ACTION, TYPE } = require('../scrcpy');
 const { ANDROID } = require('../android-keys.js');
 
