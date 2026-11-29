@@ -362,7 +362,10 @@ class Hub extends EventEmitter {
     const fns = this._busHandlers.get(msg.t);
     if (fns) {
       consumed = true;
-      for (const fn of fns) fn(msg, s.id, ws);
+      // One handler's bug never takes the session (and the others' handlers) with it: said, and on.
+      for (const fn of fns) {
+        try { fn(msg, s.id, ws); } catch (e) { console.log(`[bus] ${msg.t} from ${s.id}: ${(e && e.stack) || e}`); }
+      }
     }
     if (this._audioRoute && this._audioRoute.targetId === s.id
       && (this._audioRoute.listenerCount(`t:${msg.t}`) > 0 || this._audioRoute.listenerCount('message') > 0)) {
