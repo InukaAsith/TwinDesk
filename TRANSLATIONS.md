@@ -10,6 +10,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Русский (Russian) | `ru` | ✓ | ✓ | ✓ | ✓ | |
 | Türkçe (Turkish) | `tr` | ✓ | ✓ | ✓ | ✓ | |
 | Português (Brasil) | `pt-BR` | ✓ | ✓ | ✓ | ✓ | Jairo Abreu ([@jairo-ab](https://github.com/jairo-ab), #156) |
+| Deutsch (German) | `de` | ✓ | | | | Pengusto ([@pengusto](https://github.com/pengusto)) |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.

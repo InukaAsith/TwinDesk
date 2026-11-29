@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) {
     // Only the language in use is read (each catalog is about 200 KB); English is the fallback.
     const cache = {};
-    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js' };
+    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js', de: './lang/de.js' };
     module.exports = factory((locale) => cache[locale] || (FILES[locale] ? (cache[locale] = require(FILES[locale])) : null));
   } else {
     // A window loads English and the chosen language only (shared/lang/pick.js).
@@ -12,7 +12,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (load) {
   'use strict';
-  const LANGUAGES = ['en', 'zh-CN', 'ru', 'tr', 'pt-BR'];
+  const LANGUAGES = ['en', 'zh-CN', 'ru', 'tr', 'pt-BR', 'de'];
   const own = (obj, key) => obj && Object.prototype.hasOwnProperty.call(obj, key);
   const savedLanguage = (value) => LANGUAGES.includes(value) ? value : '';
 
@@ -22,6 +22,7 @@
     if (/^(zh|zh-cn|zh-sg|zh-hans(?:-[a-z]+)?)$/.test(system)) return 'zh-CN';
     if (/^ru(-|$)/.test(system)) return 'ru';
     if (/^tr(-|$)/.test(system)) return 'tr';
+    if (/^de(-|$)/.test(system)) return 'de';
     // Every Portuguese locale (pt-BR, pt-PT, pt-AO…) reads Brazilian Portuguese better than English.
     if (/^pt(-|$)/.test(system)) return 'pt-BR';
     return 'en';
