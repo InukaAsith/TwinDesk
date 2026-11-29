@@ -34,7 +34,7 @@ UI.modMapCard = () => {
     return { code, sel, row };
   });
   const card = UI.card(t('Modifier keys'), [onRow, ...rows.map((r) => r.row)], { cls: 'keep-on' }); // set before connecting too
-  const mesh = /\/mesh\//.test(location.pathname);
+  const mesh = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname);
 
   return {
     el: card,

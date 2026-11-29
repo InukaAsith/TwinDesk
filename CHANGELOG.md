@@ -19,6 +19,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Capsule notifications** (Notifications › Showing here › Look, with TwinDesk's pop-ups): a phone's
   notification as a small capsule at the top centre of the screen that opens into the whole card,
   with Reply, the app's buttons and pictures, while the pointer is on it. Card stays the default (#355).
+- **Network fallback** (General › Network and Bluetooth, off by default, one-to-one, #345): when the
+  Wi-Fi drops and the session carries on through Bluetooth, the phone makes a Wi-Fi Direct link and
+  the computer joins it, so screens, sound and files go on. When the phone sees its own Wi-Fi again
+  the link goes and the session moves back onto the network. A computer that hosts the link itself
+  (Windows) watches its own network instead. Not with an iPhone, which hosts nothing. Untested
+  between devices.
 - **Network for TwinDesk** (Linux, General): with Ethernet and Wi-Fi on separate networks, pick the
   one whose address TwinDesk shows, puts in the pairing QR code and uses for Wake. Automatic now
   prefers the network of the default route after the connected device's, so a direct cable to
@@ -386,6 +392,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   other device before it reaches the screen's edge, the slower the earlier: TwinDesk now follows the
   pointer to a fraction of a pixel, as the desktop does. On niri, the `mouse` block's acceleration is
   used for the mouse (it was the touchpad's) (#349). Untested on niri itself.
+- **Linux on X11:** the crossing animation Windows has: a glow along the edge and a ring at the
+  pointer where it leaves or arrives, one-to-one and Multi-device, only with a compositor and the
+  desktop's animations on. Wayland stays without it (no app may place a window there) (#345).
+  Its drawing was checked in the Ubuntu VM; on-screen transparency wasn't (the VM's capture can't show it).
 - Phone app windows open and resize to a phone-like size (a multiple of 16, no shape past 22:9):
   some apps, a phone maker's Camera among them, stopped on odd sizes.
 

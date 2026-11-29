@@ -137,6 +137,8 @@ General › Network for TwinDesk (`net.iface`, the order of this computer's own 
 | Message | Fields | Used for |
 |---|---|---|
 | `net.caps` | `host`, `join`, `hotspot`, `band5` | Which side can host a Wi-Fi Direct group or a hotspot, and whether it joins 5 GHz, when a Bluetooth session needs more bandwidth (`shared/netlink.js`) |
+| `net.need` | `why: 'fallback'` | Network fallback (General, off by default): the network dropped, keep a link up for the session until released. Any `why` is a reason to host, so an older phone hosts it too |
+| `net.lan` (phone to computer) | none | The phone's own Wi-Fi is back while it hosts a fallback link: the computer releases it and the session moves onto the network again. An older phone never sends it: the link stays until the session ends or Back to Bluetooth |
 | `deck.state` (ask) | `obs: true` | An OBS tile's editor wants OBS Studio's scenes and sources; the answer's `state.obs` is `{on, record, paused, stream, vcam, scene, scenes, inputs}` or `{on: false, why}`. Sent without the ask only when a tile uses OBS. A computer without OBS tiles ignores it |
 | `deck.layout` | `can`, `caps` | Which Deck actions this computer can run, so the phone's tile editor offers only those |
 
