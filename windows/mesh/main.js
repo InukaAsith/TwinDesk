@@ -877,7 +877,7 @@ function startPhone(server, pairing) {
   phoneDrive = new PhoneDrive({ adb, bridge: phone.bridgeProxy, phone });
   phoneDrive.on('change', pushState);
   kvm.local = phone; // driving a phone goes through adb, by the partner: phone.drives(id) / handle(msg, id)
-  kvm.blockEdge = () => phone.focused; // moving inside the phone window never crosses
+  kvm.blockEdge = (side) => phone.blocksEdge(side); // moving inside the phone window never crosses
   // Which iPhone is which on a USB cable, for the whole mesh (shared/ios-links.js): kept here too,
   // and a Mac says how its cable's stream goes (shared/ios-relay.js).
   iosLinks = new (require('../../shared/ios-links.js').IosLinks)({

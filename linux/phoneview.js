@@ -145,14 +145,31 @@ class PhoneViews extends EventEmitter {
   }
 
   get focused() {
-    // Only a window that shows the phone (its picture came, its session runs), and only while the
-    // pointer is in it: one that waits or says why it closed has nothing to move in, and the pointer
-    // elsewhere crosses as always (the edge it reaches isn't this window's).
-    const at = screen.getCursorScreenPoint();
+    // Only a window that shows the phone (its picture came, its session runs): one that waits or
+    // says why it closed has nothing to move in.
+    return [...this.views.values()].some((v) => this._live(v) && v.win.isFocused());
+  }
+
+  _live(v) {
+    return !!(v.win && !v.win.isDestroyed() && v.size && v.session && !v.session.closed);
+  }
+
+  // Multi-device: the pointer reached `side` of its screen; moving in a focused phone window never
+  // crosses, so that side is held only when such a window reaches it (the pointer can be in the
+  // window there). Anywhere else it crosses as always. Read from the windows, not the pointer: the
+  // helper has the pointer by then. No side: any focused one.
+  blocksEdge(side) {
+    if (!side) return this.focused;
     return [...this.views.values()].some((v) => {
-      if (!v.win || v.win.isDestroyed() || !v.win.isFocused() || !v.size || !v.session || v.session.closed) return false;
+      if (!this._live(v) || !v.win.isFocused()) return false;
       const b = v.win.getBounds();
-      return at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height;
+      const d = screen.getDisplayMatching(b).bounds;
+      const near = 3;
+      if (side === 'left') return b.x <= d.x + near;
+      if (side === 'right') return b.x + b.width >= d.x + d.width - near;
+      if (side === 'top') return b.y <= d.y + near;
+      if (side === 'bottom') return b.y + b.height >= d.y + d.height - near;
+      return false;
     });
   }
 

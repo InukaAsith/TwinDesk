@@ -853,7 +853,7 @@ class Kvm extends EventEmitter {
     const r = side ? this.layoutSync.cross(side, ev.offset) : null; // the monitor map: who is there, where along it
     const id = r ? r.to : null;
     const before = this.hub.selectedId;
-    if (this.mode !== 'home' || this.locked || !id || !this._canDriveTo(id) || !this.cfg.mouse || (!ev.moving && this.blockEdge && this.blockEdge())) {
+    if (this.mode !== 'home' || this.locked || !id || !this._canDriveTo(id) || !this.cfg.mouse || (!ev.moving && this.blockEdge && this.blockEdge(side))) {
       // The helper already captures (it started at the edge); undo that if we can't cross.
       this.helper.send('capture', { on: false });
       if (!this.hub.bus.connectedIds().length) this._setMode('home', 'Nothing connected');

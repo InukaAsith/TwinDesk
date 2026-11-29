@@ -179,6 +179,7 @@ class PhoneSet extends EventEmitter {
     });
   }
   get focused() { return this.all.some((u) => u.views && u.views.focused); }
+  blocksEdge(side) { return this.all.some((u) => u.views && u.views.blocksEdge && u.views.blocksEdge(side)); } // phoneview.js
 
   // ---- Kvm's `local`: the phone behind the partner it drives ----
 
