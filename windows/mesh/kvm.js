@@ -652,6 +652,7 @@ class Kvm {
     this.partner = id || null;
     // Through a Mac to the iPhone on its cable: the pointer comes back at our edge to the iPhone.
     this.via = where.via ? { to: where.via, side: P.opposite(where.side) } : null;
+    if (this.via && this.onVia) this.onVia(where.via, id); // main.js: its picture here (shared/ios-relay.js)
     this.lanes.drive.reset(this.route);
     this._drive({ t: T.KVM_TAKE, route: this.route, ...where, mouse: !!k.mouse && !this.keyboardOnly, keyboard: !!k.keyboard });
     const to = this.partner;
