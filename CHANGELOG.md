@@ -29,6 +29,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   one too, and pick what each may do: Power, Pairings, Layout, Unlock. A computer that's a manager
   gets the Mesh manager tab. Every computer checks the list, and its own switch and Revoke still win.
   A phone unlocks any computer of the mesh from its Overview › Computers, through the connected one.
+- **Battery levels of computers**: a laptop's battery (and Charging) shows in the mesh manager on phones
+  and computers, and on the phone's Overview for the connected computer, as it already did on a
+  computer's Overview. A computer without a battery shows none. Untested on devices.
 - Multi-device: the mesh manager's settings (Phones, Revoke) are now kept across restarts on Windows and
   Linux.
 

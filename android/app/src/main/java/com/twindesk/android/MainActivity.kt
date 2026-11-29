@@ -804,6 +804,9 @@ private fun ComputerCard(core: Core, name: String) {
     if (can.length() == 0) return
     MacCard(name) {
         MacRow("TwinDesk", tr("On {name}", "name" to name), true) { Text(theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.muted, fontSize = 14.sp) }
+        // A laptop's battery (its dev.state, shared/devlocal.js); a desktop sends none.
+        val batt = c.optInt("battery", -1)
+        if (batt in 0..100) MacRow(batteryText(batt, c.optBoolean("charging")), tr("On {name}", "name" to name))
         val ringing = c.optBoolean("ringing")
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (can.optBoolean("ring")) ChipButton({ core.dev.ask(if (ringing) "ringStop" else "ring") }, Modifier.weight(1f)) {

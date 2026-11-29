@@ -61,7 +61,7 @@ class MeshMgr(core: Core) : Feature(core) {
     }
 
     class Dev(val id: String, val name: String, val os: String, val self: Boolean, val online: Boolean, val on: Boolean,
-              val said: Boolean, val can: Set<String>, val pending: Triple<String, String, String>?)
+              val said: Boolean, val can: Set<String>, val pending: Triple<String, String, String>?, val battery: Int = -1, val charging: Boolean = false)
 
     @Volatile var view: JSONObject? = null; private set
     @Volatile var result: String = ""; private set
@@ -117,7 +117,8 @@ class MeshMgr(core: Core) : Feature(core) {
             val can = c?.keys()?.asSequence()?.filter { c.optBoolean(it) }?.toSet() ?: emptySet()
             val p = d.optJSONObject("pending")
             Dev(d.str("id", 64), d.str("name", 64), d.str("os", 10), d.optBoolean("self"), d.optBoolean("online"), d.optBoolean("on", true),
-                d.optBoolean("said"), can, p?.let { Triple(it.str("name", 64), it.str("os", 10), it.str("code", 12)) })
+                d.optBoolean("said"), can, p?.let { Triple(it.str("name", 64), it.str("os", 10), it.str("code", 12)) },
+                d.optInt("battery", -1).takeIf { it in 0..100 } ?: -1, d.optBoolean("charging"))
         }
     }
 
@@ -192,7 +193,7 @@ fun MeshCard(core: Core, v: Int) {
                 !d.said -> tr("Connected (an older TwinDesk)")
                 else -> tr("Connected")
             }
-            MacRow(d.name, state, i == 0)
+            MacRow(d.name, if (d.battery >= 0) state + ", " + batteryText(d.battery, d.charging) else state, i == 0)
             Column(Modifier.padding(start = 16.dp, end = 12.dp, bottom = 6.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     LazyRow {
@@ -269,3 +270,7 @@ private fun LayoutGrid(core: Core, mgr: MeshMgr, devs: List<MeshMgr.Dev>) {
         }
     }
 }
+
+// "Battery 42%" or "Battery 42%, charging": a laptop's, on Overview and in the mesh manager.
+fun batteryText(level: Int, charging: Boolean): String =
+    if (charging) tr("Battery {percent}%, charging", "percent" to level) else tr("Battery {percent}%", "percent" to level)

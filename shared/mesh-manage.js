@@ -13,13 +13,13 @@
 //
 // On the phone's link:
 //   mesh.ask  {}                          ← phone: send me the view (now, and on every change for ASK_MS)
-//   mesh.view {me, devices, layout}       → phone
+//   mesh.view {me, devices, layout}       → phone (each device: …, battery?, charging? for a laptop)
 //   mesh.do   {rid, to, do, dev?, x?, y?} ← phone
 //   mesh.done {rid, ok, why?}             → phone (why: off, revoked, cant, nothing, timeout, unknown)
 //
 //   meshManage({ bus, mesh, selfId, name(), os, settings() (its .manage), save(), isPhone(id),
 //     peerName(id), devices() → [{id, name, os, online}] (the other computers, connected or known),
-//     local: {can() → {lock, sleep, restart, shutdown, unlock}, do(act) → Promise},
+//     local: {can() → {lock, sleep, restart, shutdown, unlock}, do(act) → Promise, battery?() → {battery, charging} | {}},
 //     wake(id) → bool (sent), wakes() → [ids it can wake],
 //     pairing: {pending() → {name, os, code} | null, respond(allow), forget(id)},
 //     layout: {state() → {cells, targets}, place(id, x, y), remove(id)} | null, onChange() })
@@ -61,6 +61,13 @@ function cleanCan(c) {
   const out = {};
   if (c && typeof c === 'object') for (const k of POWER) if (c[k] === true) out[k] = true;
   return out;
+}
+
+// A laptop's battery: {level 0–100, charging}, or null (none, or not said).
+function cleanBatt(b) {
+  if (!b || typeof b !== 'object') return null;
+  const level = Number.isInteger(b.level) ? b.level : b.battery;
+  return Number.isInteger(level) && level >= 0 && level <= 100 ? { level, charging: b.charging === true } : null;
 }
 
 function cleanPerms(p) {
@@ -181,7 +188,8 @@ class MeshManage {
   _mine() {
     const on = this.cfg.on;
     const p = this.pairing && this.pairing.pending();
-    return { on, can: on ? cleanCan(this.local.can()) : {}, pending: on ? cleanPending(p) : null, wakes: (this.wakes() || []).slice(0, MAX) };
+    const batt = on && this.local.battery ? cleanBatt(this.local.battery()) : null;
+    return { on, can: on ? cleanCan(this.local.can()) : {}, pending: on ? cleanPending(p) : null, wakes: (this.wakes() || []).slice(0, MAX), ...(batt ? { batt } : {}) };
   }
 
   tick() {
@@ -199,7 +207,7 @@ class MeshManage {
   _heardDev(m, from) {
     const r = this.pool.receive(from, m);
     if (!r.fresh || !r.msg || typeof r.msg.o !== 'string' || r.msg.o === this.selfId) return;
-    this.by.set(r.msg.o, { on: m.on !== false, can: cleanCan(m.can), pending: cleanPending(m.pending), wakes: Array.isArray(m.wakes) ? m.wakes.filter((x) => typeof x === 'string').slice(0, MAX) : [], at: Date.now() });
+    this.by.set(r.msg.o, { on: m.on !== false, can: cleanCan(m.can), pending: cleanPending(m.pending), wakes: Array.isArray(m.wakes) ? m.wakes.filter((x) => typeof x === 'string').slice(0, MAX) : [], batt: m.on !== false ? cleanBatt(m.batt) : null, at: Date.now() });
     this.push();
   }
 
@@ -235,12 +243,12 @@ class MeshManage {
     const others = (this.devices() || []).filter((d) => d && d.id && d.id !== this.selfId && !this.isPhone(d.id)).slice(0, MAX);
     const wakers = new Set(mine.wakes);
     for (const s of this.by.values()) for (const id of s.wakes) wakers.add(id);
-    const devices = [{ id: this.selfId, name: this.name(), os: this.os, self: true, online: true, on: mine.on, said: true, can: mine.can, pending: mine.pending }];
+    const devices = [{ id: this.selfId, name: this.name(), os: this.os, self: true, online: true, on: mine.on, said: true, can: mine.can, pending: mine.pending, ...(mine.batt ? { battery: mine.batt.level, charging: mine.batt.charging } : {}) }];
     for (const d of others) {
       const s = this.by.get(d.id);
       const can = d.online && s && s.on ? { ...s.can } : {};
       if (!d.online && wakers.has(d.id)) can.wake = true;
-      devices.push({ id: d.id, name: str(d.name, 64) || d.id.slice(0, 8), os: str(d.os, 10), self: false, online: !!d.online, on: s ? s.on : true, said: !!s, can, pending: d.online && s && s.on ? s.pending : null });
+      devices.push({ id: d.id, name: str(d.name, 64) || d.id.slice(0, 8), os: str(d.os, 10), self: false, online: !!d.online, on: s ? s.on : true, said: !!s, can, pending: d.online && s && s.on ? s.pending : null, ...(d.online && s && s.batt ? { battery: s.batt.level, charging: s.batt.charging } : {}) });
     }
     let layout = null;
     if (this.layout) {
@@ -411,6 +419,7 @@ class MeshManage {
 function localFrom(devLocal, fullKvm = () => false) {
   return {
     can: () => ({ ...devLocal.can(), ...devLocal.powerCan({ fullKvm: fullKvm() }) }),
+    battery: () => (devLocal.batteryNow ? devLocal.batteryNow() : null),
     do: (act) => (act === 'lock' || act === 'sleep' ? devLocal.do({ do: act }) : devLocal.power(act)),
   };
 }

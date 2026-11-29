@@ -112,6 +112,8 @@ final class DevCtl: Feature {
     private(set) var dnd: Bool?
     private(set) var bluetooth: Bool?
     private(set) var ringing = false
+    private(set) var battery: Int? // a laptop's (shared/devlocal.js); a desktop sends none
+    private(set) var charging = false
     private var ringTimer: Timer?
 
     func act(_ what: String, _ extra: JSON = [:]) {
@@ -128,6 +130,7 @@ final class DevCtl: Feature {
     override func onWelcome(_ host: Computer, _ m: JSON) {
         can = []
         volume = nil
+        battery = nil
         sendState()
     }
 
@@ -157,6 +160,9 @@ final class DevCtl: Feature {
             volume = (m["volume"] as? NSNumber)?.doubleValue
             dnd = m["dnd"] as? Bool
             bluetooth = m["bluetooth"] as? Bool
+            let b = (m["battery"] as? NSNumber)?.intValue ?? -1
+            battery = (0...100).contains(b) ? b : nil
+            charging = m.bool("charging")
             core.changed()
         case "dev.do":
             switch m.str("do") {
@@ -231,4 +237,9 @@ final class Smb: Feature {
         core.clip.write(o.password)
         UIApplication.shared.open(u)
     }
+}
+
+// "Battery 42%" or "Battery 42%, charging": a laptop's, on Overview and in the mesh manager.
+func batteryText(_ level: Int, _ charging: Bool) -> String {
+    charging ? tr("Battery {percent}%, charging", ["percent": level]) : tr("Battery {percent}%", ["percent": level])
 }

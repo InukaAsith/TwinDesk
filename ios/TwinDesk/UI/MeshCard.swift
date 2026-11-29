@@ -17,6 +17,11 @@ struct MeshCard: View {
     }
 
     private func state(_ d: MeshMgr.Dev) -> String {
+        let s = plainState(d)
+        return d.battery.map { s + ", " + batteryText($0, d.charging) } ?? s
+    }
+
+    private func plainState(_ d: MeshMgr.Dev) -> String {
         if d.me { return tr("Connected to this phone") }
         if !d.online { return tr("Not connected") }
         if !d.on { return tr("Doesn’t let phones manage it") }

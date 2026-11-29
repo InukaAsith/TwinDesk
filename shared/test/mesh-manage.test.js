@@ -40,7 +40,7 @@ function computer(id, extra = {}) {
     selfId: id, name: () => 'PC-' + id, os: 'linux', settings: () => settings, save: () => {},
     isPhone: (x) => x === 'P', peerName: (x) => (x === 'P' ? 'Pixel' : x),
     devices: () => ['A', 'B', 'C', 'D'].filter((x) => x !== id).map((x) => ({ id: x, name: 'PC-' + x, os: 'win', online: x !== 'D' })),
-    local: { can: () => ({ lock: true, sleep: true, restart: true, shutdown: true, ring: true }), do: async (act) => { did.push(act); } },
+    local: { can: () => ({ lock: true, sleep: true, restart: true, shutdown: true, ring: true }), do: async (act) => { did.push(act); }, battery: () => state.batt || {} },
     wake: (x) => { if (extra.wakes && extra.wakes.includes(x)) { did.push('wol:' + x); return true; } return false; },
     wakes: () => extra.wakes || [],
     pairing: { pending: () => state.pending, respond: (allow) => { did.push(allow ? 'allow' : 'deny'); state.pending = null; }, forget: (x) => did.push('forget:' + x) },
@@ -158,6 +158,19 @@ async function main() {
   buses.B.deliver({ t: 'mesh.mgrs', o: 'Z', s: 1, d: [], h: 0, list: {}, at: 1 }, 'A');
   await wait(10);
   assert.ok(B.m.may('B', 'computer', 'power'));
+
+  // A laptop's battery reaches every manager's view; a desktop says none; off: not said.
+  B.state.batt = { battery: 57, charging: true };
+  for (const x of [A, B, C]) x.m.tick();
+  await wait(30);
+  const bv = A.m.view().devices.find((d) => d.id === 'B');
+  assert.deepStrictEqual([bv.battery, bv.charging], [57, true]);
+  assert.strictEqual(A.m.view().devices.find((d) => d.id === 'C').battery, undefined);
+  assert.strictEqual(B.m.view().devices.find((d) => d.self).battery, 57);
+  B.state.batt = { battery: 101 };
+  B.m.tick();
+  await wait(30);
+  assert.strictEqual(A.m.view().devices.find((d) => d.id === 'B').battery, undefined);
 
   for (const x of [A, B, C]) x.m.stop();
   console.log('mesh-manage: ok');

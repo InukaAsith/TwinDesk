@@ -17,6 +17,8 @@ final class MeshMgr: Feature {
         let me, online, on, said: Bool
         let can: Set<String>
         let pending: (name: String, os: String, code: String)?
+        var battery: Int? = nil // a laptop's
+        var charging = false
     }
 
     private(set) var view: JSON?
@@ -77,7 +79,8 @@ final class MeshMgr: Feature {
             return Dev(id: d.str("id", max: 64), name: d.str("name", max: 64), os: d.str("os", max: 10), me: d.bool("self"),
                        online: d.bool("online"), on: (d["on"] as? NSNumber)?.boolValue ?? true, said: d.bool("said"),
                        can: Set(c.keys.filter { (c[$0] as? NSNumber)?.boolValue ?? false }),
-                       pending: p.map { ($0.str("name", max: 64), $0.str("os", max: 10), $0.str("code", max: 12)) })
+                       pending: p.map { ($0.str("name", max: 64), $0.str("os", max: 10), $0.str("code", max: 12)) },
+                       battery: ((d["battery"] as? NSNumber)?.intValue).flatMap { (0...100).contains($0) ? $0 : nil }, charging: d.bool("charging"))
         }
     }
 
