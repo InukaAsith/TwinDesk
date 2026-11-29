@@ -12,6 +12,17 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Next (unreleased)
 
 ### New
+- **Modifier keys** (Keyboard, one-to-one, off by default): set how each modifier key from the other
+  computer lands here, left and right apart, e.g. a Mac's left Option as this PC's left Ctrl while
+  its right Option stays Alt. A key left As it is behaves as before, Swap Ctrl and Command included,
+  and a key held while the table changes still comes up as it went down. Multi-device comes later.
+- **Capsule notifications** (Notifications › Showing here › Look, with TwinDesk's pop-ups): a phone's
+  notification as a small capsule at the top centre of the screen that opens into the whole card,
+  with Reply, the app's buttons and pictures, while the pointer is on it. Card stays the default (#355).
+- **Network for TwinDesk** (Linux, General): with Ethernet and Wi-Fi on separate networks, pick the
+  one whose address TwinDesk shows, puts in the pairing QR code and uses for Wake. Automatic now
+  prefers the network of the default route after the connected device's, so a direct cable to
+  another computer no longer comes first; discovery still looks on every network (#350).
 - **TwinDesk TV** (new app for Android TV and Google TV, Android 7.0 and later, 354 KB): pair it with
   a computer as you would a phone (the code shows on the TV), then the computer's screen on the TV
   (Mirror or Extend, sized to the TV), its sound, files both ways (to Downloads › TwinDesk, or Share
@@ -353,12 +364,24 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   since it last had everything (usually nothing), the index goes in parts a little apart, and a
   computer that came back 3 times within a minute waits until its link stays up before Drive syncs.
   An older TwinDesk on the other side still gets the whole index, as before. A merge that changed
-  nothing no longer writes the whole index file again (2.7 MB for 10,000 files).
+  nothing no longer writes the whole index file again (2.7 MB for 10,000 files) (#352, #353 by
+  [@icariantk](https://github.com/icariantk)).
 - The TwinDesk window no longer keeps repainting while it's open behind other windows, about 5% CPU
   each for it and the GPU process. A connected device's breathing dot (and the other endless
   animations) now wait while another window is in front and go on when you come back; the Debug page
   draws its device list again only when something on it changed, not on every update (more than 100
-  changes a second); and a hint or note set to the text it already shows is left alone.
+  changes a second); and a hint or note set to the text it already shows is left alone (#353 by
+  [@icariantk](https://github.com/icariantk)).
+- **Windows:** installing the display driver (Extend) or the gamepad driver no longer fails on a
+  network that reaches GitHub only through a proxy: TwinDesk downloads it itself, through Windows'
+  proxy settings, before the administrator prompt, and the prompt checks the file as before. When the
+  download fails, the message says why in English instead of question marks on Chinese Windows (#348).
+- **Linux:** files sent from a phone open one file manager window, not one per file; on Linux Mint
+  (Nemo) and MATE (Caja) the window selects the first file (#346).
+- **Linux on Wayland:** with a fast-polling mouse (4-8 kHz), the pointer no longer crosses to the
+  other device before it reaches the screen's edge, the slower the earlier: TwinDesk now follows the
+  pointer to a fraction of a pixel, as the desktop does. On niri, the `mouse` block's acceleration is
+  used for the mouse (it was the touchpad's) (#349). Untested on niri itself.
 - Phone app windows open and resize to a phone-like size (a multiple of 16, no shape past 22:9):
   some apps, a phone maker's Camera among them, stopped on odd sizes.
 
