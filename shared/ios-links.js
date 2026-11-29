@@ -160,6 +160,7 @@ class IosLinks extends EventEmitter {
       .map((c) => ({ phone: c.phone, udid: norm(c.udid), control: !!c.control }));
     if (JSON.stringify(list) === JSON.stringify(this.cables.get(from) || [])) return;
     this.cables.set(from, list);
+    console.log(`[ios] cable of ${from}: ${list.map((c) => c.phone + (c.control ? ' (takes input)' : '')).join(', ') || 'none'}`);
     this.emit('change');
   }
 }
