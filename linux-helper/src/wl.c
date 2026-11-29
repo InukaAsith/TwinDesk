@@ -745,7 +745,11 @@ static void on_motion(double rdx, double rdy, double tMs) {
   // Follow the pointer.
   int ix = (int)lround(px + dx), iy = (int)lround(py + dy), cx, cy;
   screens_clamp(ix, iy, (int)px, (int)py, &cx, &cy);
-  px = cx; py = cy;
+  // Keep the fraction, as the compositor does: a mouse polling at 4-8 kHz moves well under a pixel
+  // per event, and rounding each one ran ahead of the real pointer, the more so the slower the hand
+  // (it crossed before the edge, #349). Only a clamped axis lands on the whole pixel.
+  px = (cx == ix) ? px + dx : cx;
+  py = (cy == iy) ? py + dy : cy;
   int pinned = cx != ix || cy != iy; // pushed against the screens' outline: a crossing may be meant
   if (local_note(rdx, rdy, 0)) { retArmed = 0; return; }
   if (retArmed) { feed_return(rdx, rdy); return; }
