@@ -64,6 +64,25 @@ class AttachedIos extends EventEmitter {
     return this.attached(id);
   }
 
+  // Another computer watches it (shared/ios-relay.js): its session, started, kept while watched.
+  use(udid) {
+    this.watched = this.watched || new Map();
+    this.watched.set(udid, (this.watched.get(udid) || 0) + 1);
+    return this._session(udid);
+  }
+
+  // The session there is now for a device already watched (its own one ended): not counted again.
+  current(udid) {
+    return this._session(udid);
+  }
+
+  unuse(udid) {
+    const n = ((this.watched && this.watched.get(udid)) || 1) - 1;
+    if (n > 0) return void this.watched.set(udid, n);
+    if (this.watched) this.watched.delete(udid);
+    if (!(this.kvm && this.kvm.udid === udid)) this._idle(udid);
+  }
+
   // The device's window opens (one screen stream per device): our own session gives way.
   release(udid) {
     const s = this.own.get(udid);
@@ -88,7 +107,7 @@ class AttachedIos extends EventEmitter {
 
   _idle(udid) {
     clearTimeout(this.idle.get(udid));
-    if (!this.own.has(udid)) return;
+    if (!this.own.has(udid) || (this.watched && this.watched.get(udid))) return; // watched from another computer: kept
     const t = setTimeout(() => this.release(udid), IDLE_MS);
     if (t.unref) t.unref();
     this.idle.set(udid, t);

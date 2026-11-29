@@ -160,6 +160,22 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused() && v.size && v.session && !v.session.closed);
   }
 
+  // An iPhone on a Mac's cable (shared/ios-relay.js), through that Mac: {host, id, name}. makeRelay(relay)
+  // (main.js) makes its session. One window per iPhone: an open one comes to the front.
+  // quiet: opened as the shared mouse crosses onto it: not focused, and one already open stays as it is.
+  openRelay(relay, quiet = false) {
+    if (!relay || !relay.host || !relay.id || !this.makeRelay) return;
+    const open = [...this.views.values()].find((v) => v.relay && v.relay.id === relay.id);
+    if (open) return quiet ? undefined : (open.win.show(), open.win.focus());
+    const h = Math.min(860, require('electron').screen.getPrimaryDisplay().workAreaSize.height - 80);
+    this._open({ kind: 'screen', relay, title: relay.name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: {}, inactive: quiet });
+  }
+
+  // The shared mouse's pointer on that iPhone (ios.pointer from its Mac), drawn by its window.
+  relayPointer(id, p) {
+    for (const v of this.views.values()) if (v.relay && v.relay.id === id) this._send(v, 'phoneview:pointer', p);
+  }
+
   openScreen() {
     const open = [...this.views.values()].find((v) => v.kind === 'screen');
     if (open) return open.win.show(), open.win.focus();
@@ -343,8 +359,8 @@ class PhoneViews extends EventEmitter {
     return I18n.create(I18n.resolveLanguage(settings.ui && settings.ui.language, app.getLocale()));
   }
 
-  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false }) {
-    if (!this.bridge.serial && kind !== 'netsound' && !net && !native) {
+  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, relay = null, inactive = false }) {
+    if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !relay) {
       // Wireless debugging not up yet (just on Wi-Fi after Bluetooth): main.js opens it once it is.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
       return this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first');
@@ -358,7 +374,7 @@ class PhoneViews extends EventEmitter {
       // click never comes: without this its AudioContext stays suspended and silent).
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
     });
-    const v = { id, kind, app, title, win, sink, native, net, session: null, keys: new KeyState(), size: null, ready: false, queue: [], chrome: this._chrome(), screenOff: false, torch: false, eaten: new Set() };
+    const v = { id, kind, app, title, win, sink, native, net, relay, session: null, keys: new KeyState(), size: null, ready: false, queue: [], chrome: this._chrome(), screenOff: false, torch: false, eaten: new Set() };
     this.views.set(id, v);
     this._send(v, 'phoneview:opts', this._opts(v));
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), controls: this._controls(), language: this._i18n().locale } });
@@ -366,7 +382,7 @@ class PhoneViews extends EventEmitter {
     // when a resize ends: with the bars in, the right ratio changes a little with the size).
     if (kind === 'screen') win.on('resized', () => this._fit(v, 'height'));
     if (kind === 'app') this._details(win, app, title);
-    if (!hidden) win.once('ready-to-show', () => win.show());
+    if (!hidden) win.once('ready-to-show', () => (inactive ? win.showInactive() : win.show())); // inactive: opened by a crossing, the input stays where it is
     win.webContents.once('did-finish-load', () => {
       v.ready = true;
       for (const [ch, m] of v.queue.splice(0)) win.webContents.send(ch, m);
@@ -524,8 +540,8 @@ class PhoneViews extends EventEmitter {
   }
 
   async _start(v, opts) {
-    const s = v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
-    const via = v.native ? null : this.bridge.via;
+    const s = v.relay ? this.makeRelay(v.relay) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
+    const via = v.native || v.relay ? null : this.bridge.via;
     if (v.native) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
     v.session = s;
@@ -606,6 +622,11 @@ class PhoneViews extends EventEmitter {
         break;
       case 'key': {
         if (typeof m.code !== 'string') return;
+        if (typeof s.keyCode === 'function') { // an iPhone on a Mac's cable: its HID keyboard, its own layout; Command where Ctrl is
+          const swapI = this.getSettings().keys.swapCtrlCmd !== false && P.keySwapNeeded(P.OS.WIN, P.OS.MAC);
+          s.keyCode(swapI ? P.mapKeyFromOtherPlatform(m.code) : m.code, !!m.down);
+          break;
+        }
         const swap = P.keySwapNeeded(P.OS.WIN, P.OS.ANDROID) && this.getSettings().keys.swapCtrlCmd !== false;
         let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
         if (this._special(v, code, !!m.down)) break;
