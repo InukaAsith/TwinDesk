@@ -17,6 +17,7 @@ const I18n = require('../shared/i18n.js');
 const chat = require('../shared/phonechat');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
+const { IosUsbScreen } = require('../shared/iosusb.js'); // an iPhone on our own USB cable (iOS 27: picture and input)
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { KeyState, ANDROID } = require('./android-keys');
 const { MirrorSave } = require('../shared/mirror-save.js');
@@ -173,7 +174,14 @@ class PhoneViews extends EventEmitter {
     });
   }
 
-  // An iPhone's screen through a Mac's USB cable (shared/ios-relay.js): {host, id, name}. makeRelay(relay)
+  // The session of the open window of the iPhone on our cable `udid` (shared/ios-cable.js shows it to the
+  // mesh through it rather than opening a second stream), or null.
+  usbSession(udid) {
+    const v = [...this.views.values()].find((x) => x.usb === udid && x.session && !x.session.closed);
+    return v ? v.session : null;
+  }
+
+  // An iPhone's screen through another computer's USB cable (shared/ios-relay.js): {host, id, name}. makeRelay(relay)
   // (main.js) makes its session. One window per iPhone: an open one comes to the front.
   openRelay(relay) {
     if (!relay || !relay.host || !relay.id || !this.makeRelay) return;
@@ -198,6 +206,10 @@ class PhoneViews extends EventEmitter {
     const cur = this.server.current;
     const cable = cur && cur.os === 'ios' && this.cableFor ? this.cableFor(cur.deviceId) : null;
     if (cable && cable.relay) return this.openRelay({ ...cable.relay, name });
+    if (cable && cable.udid) { // on our own cable
+      if (this.onUsbScreen) this.onUsbScreen(cable.udid); // the background session gives way (one stream per device)
+      return this._open({ kind: 'screen', usb: cable.udid, title: name, titleKey, width: w, height: h, opts: { maxSize: 0, videoBitRate: 12000000, control: cable.control } });
+    }
     // Mirroring › Native (or Automatic without wireless debugging): the phone shares it itself.
     const native = this.bridge.mirrorVia === 'native';
     this._open({ kind: 'screen', native, title: name, titleKey, width: w, height: h, opts: this.bridge.sessionOpts('screen') });
@@ -377,8 +389,8 @@ class PhoneViews extends EventEmitter {
     return I18n.create(I18n.resolveLanguage(settings.ui && settings.ui.language, app.getLocale()));
   }
 
-  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, relay = null }) {
-    if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !relay) {
+  _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, relay = null, usb = '' }) {
+    if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !relay && !usb) {
       // Wireless debugging not up yet (just on Wi-Fi after Bluetooth): main.js opens it once it is.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
       return this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first');
@@ -391,7 +403,7 @@ class PhoneViews extends EventEmitter {
       // click never comes: without this its AudioContext stays suspended and silent).
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
     });
-    const v = { id, kind, app, title, win, sink, native, net, relay, session: null, keys: new KeyState(), eaten: new Set(), size: null, ready: false, queue: [] };
+    const v = { id, kind, app, title, win, sink, native, net, relay, usb, session: null, keys: new KeyState(), eaten: new Set(), size: null, ready: false, queue: [] };
     this.views.set(id, v);
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), language: this._i18n().locale } });
     if (!hidden) win.once('ready-to-show', () => win.show());
@@ -433,8 +445,8 @@ class PhoneViews extends EventEmitter {
   }
 
   async _start(v, opts) {
-    const s = v.relay ? this.makeRelay(v.relay) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
-    const via = v.native || v.relay ? null : this.bridge.via;
+    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
+    const via = v.native || v.relay || v.usb ? null : this.bridge.via;
     if (v.native) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
     v.session = s;

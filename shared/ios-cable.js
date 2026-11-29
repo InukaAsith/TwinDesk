@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The sessions of the iPhones and iPads on this Mac's cable (iOS 27: ../iosusb.js and ios-control's
+// The sessions of the iPhones and iPads on this computer's cable (iOS 27: iosusb.js and ios-control's
 // helper: the device's own picture, and input), for the computers of the mesh that show one
 // (shared/ios-relay.js's IosScreenHost). One session per device: the tunnel and the screen stream.
 // The device's window here has one while it's open (borrow), else this opens its own, in the
@@ -7,7 +7,7 @@
 // doesn't lock while one is open).
 'use strict';
 
-const { IosUsbScreen } = require('../iosusb.js');
+const { IosUsbScreen } = require('./iosusb.js');
 
 const IDLE_MS = 30000; // our own session, unwatched this long: closed
 

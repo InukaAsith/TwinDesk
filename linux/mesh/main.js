@@ -176,7 +176,7 @@ let modulesAtStart = []; // General › Modules: the ones off at start aren't lo
 let nowPlaying = null; // what plays on each phone, for the Overview's media controls (shared/perphone.js)
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js), for the first phone
 let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js)
-let iosLinks = null; // shared/ios-links.js: which iPhone is on which computer's USB cable
+let ios = null; // shared/ios-mesh.js: an iPhone through a USB cable (ours or another computer's)
 let phoneDrive = null; // its storage as a drive here (phonedrive.js), the first phone's
 // (the screen and apps of a phone in windows here: phoneview.js, per phone, phone.views for the active one)
 let bleHost = null; // Bluetooth, for devices not on this network: we host (blepipe.js, the helper's ble.c)
@@ -832,13 +832,10 @@ function startPhone(server, pairing) {
       u.bridge.on('popup', (kind, text) => hud.show(kind, text));
       u.views.on('change', pushState);
       u.views.on('focus', () => kvm.applyConfig());
-      // An iPhone's screen through the USB cable of a Mac of the mesh (shared/ios-links.js, ios-relay.js).
-      u.views.makeRelay = (r) => new (require('../../shared/ios-relay.js').IosRelayScreen)({ hub, host: r.host, id: r.id });
-      u.views.cableFor = (pid) => {
-        const w = iosLinks && iosLinks.where(pid);
-        const s = w && w.control ? hub.sessions.get(w.at) : null;
-        return s && s.connected ? { relay: { host: w.at, id: pid } } : null;
-      };
+      // An iPhone's screen through a USB cable, ours or another computer's (shared/ios-mesh.js).
+      u.views.makeRelay = (r) => ios && ios.makeRelay(r);
+      u.views.cableFor = (pid) => (ios ? ios.cableFor(pid) : null);
+      u.views.onUsbScreen = (udid) => ios && ios.onUsbScreen(udid);
       nowPlaying.unit(u);
       phoneRemote.unit(u);
       anyPhone.unit(u);
@@ -862,13 +859,15 @@ function startPhone(server, pairing) {
   phoneDrive.on('change', pushState);
   kvm.local = phone; // driving a phone goes through adb, by the partner: phone.drives(id) / handle(msg, id)
   kvm.blockEdge = (side) => phone.blocksEdge(side); // moving inside the phone window never crosses
-  // Which iPhone is which on a USB cable, for the whole mesh (shared/ios-links.js): kept here too,
-  // and a Mac says how its cable's stream goes (shared/ios-relay.js).
-  iosLinks = new (require('../../shared/ios-links.js').IosLinks)({
-    hub, store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; saveSettings(); } },
+  // An iPhone with the app on a USB cable (shared/ios-mesh.js): linked to its app once, known to the
+  // whole mesh, its screen through the cable on any computer (ours, or another's through it).
+  ios = require('../../shared/ios-mesh.js').iosMesh({
+    hub, iosNet,
+    store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; saveSettings(); } },
+    dir: require('path').join(app.getPath('userData'), 'ios-ddi'),
+    borrow: (udid) => { for (const u of phone.all) { const s = u.views.usbSession(udid); if (s) return s; } return null; },
+    onChange: pushState,
   });
-  iosLinks.on('change', pushState);
-  hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => require('../../shared/ios-relay.js').onState(m));
   pushState();
 }
 

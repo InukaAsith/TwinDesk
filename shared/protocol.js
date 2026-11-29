@@ -281,6 +281,11 @@
       // Which iPhone is which on a USB cable, for the whole mesh (shared/ios-links.js):
       IOS_LINKS: 'ios.links', // {links: {UDID: {phone (the app's device id, '' unlinked), name, at}}}
       IOS_CABLE: 'ios.cable', // {phones: [{phone, udid, control (iOS 27: picture and input)}]}: the linked ones on the sender's cable now
+      // Apple's developer disk image from a Mac with Xcode, for a computer without it (shared/ios-ddi.js):
+      IOS_DDI_WANT: 'ios.ddi.want', // {id}
+      IOS_DDI_PART: 'ios.ddi.part', // {id, path (relative), off, data (base64)}
+      IOS_DDI_DONE: 'ios.ddi.done', // {id, files: [{path, size}]}
+      IOS_DDI_NONE: 'ios.ddi.none', // {id}: no Xcode there, or it failed
       // What plays on the phone, for the Overview's media controls (shared/nowplaying.js, NowPlaying.kt):
       PHONE_MEDIA_WANT: 'phone.media.want', // computer->phone {on}: send phone.media (Audio › Media controls on Overview)
       PHONE_MEDIA: 'phone.media', // phone->computer {app, appName, title, artist, album, playing, duration, position, at, speed, next, prev, seek, art?} or {none, why?}; art (a data: URL) only when it changed

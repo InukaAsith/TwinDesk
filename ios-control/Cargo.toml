@@ -9,7 +9,7 @@ license = "GPL-3.0"
 publish = false
 
 [dependencies]
-idevice = { git = "https://github.com/jkcoxson/idevice", rev = "c8fff6d7fb2690eaeb591ce510754effa7b1e19b", default-features = false, features = ["ring", "usbmuxd", "core_device_proxy", "tunnel_tcp_stack", "rsd", "xpc", "core_device", "display_stream"] }
+idevice = { git = "https://github.com/jkcoxson/idevice", rev = "c8fff6d7fb2690eaeb591ce510754effa7b1e19b", default-features = false, features = ["ring", "usbmuxd", "core_device_proxy", "tunnel_tcp_stack", "rsd", "xpc", "core_device", "display_stream", "cryptexd"] }
 tokio = { version = "1.49", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

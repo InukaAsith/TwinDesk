@@ -1052,52 +1052,17 @@ app.whenReady().then(() => {
   });
   svc.phone.on('change', pushState);
   svc.phoneViews = svc.phone.viewsProxy; // the windows of the active phone
-  // An iPhone with the app on our USB cable (shared/ios-links.js): linked to its app once (asked there,
-  // through the cable), then known to the whole mesh, which shows its screen through our cable on any
-  // computer (shared/ios-relay.js, mesh/ios-cable.js: the cable's picture and input, iOS 27).
-  svc.iosCable = new (require('./ios-cable.js').IosCableSessions)({ borrow: (udid) => svc.phoneViews.usbSession(udid) });
-  svc.iosLinks = new (require('../../shared/ios-links.js').IosLinks)({
-    hub,
+  // An iPhone with the app on a USB cable (shared/ios-mesh.js): linked to its app once, known to the
+  // whole mesh, its screen through the cable on any computer (ours, or another's through it).
+  svc.ios = require('../../shared/ios-mesh.js').iosMesh({
+    hub, iosNet: svc.iosNet,
     store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; store.saveSettings(settings); } },
-    ask: (udid) => svc.iosNet.askLink(udid),
+    dir: require('path').join(app.getPath('userData'), 'ios-ddi'),
+    borrow: (udid) => svc.phoneViews.usbSession(udid), onChange: pushState,
   });
-  svc.iosLinks.on('change', pushState);
-  let cabled = []; // the helper's list: [{id (UDID, as usbmuxd has it), name, control}]
-  const norm = require('../../shared/ios-links.js').norm;
-  const cableLocal = () => {
-    const app = new Set(svc.iosNet.view.devices.filter((d) => d.app).map((d) => norm(d.serial)));
-    svc.iosLinks.local(cabled.map((d) => ({ udid: d.id, name: d.name, control: !!d.control, app: app.has(norm(d.id)) })));
-  };
-  svc.iosNet.on('change', cableLocal); // the app answers on it now (or not)
-  require('../iosusb.js').watch((list) => {
-    cabled = list;
-    svc.iosCable.set(list.map((d) => d.id));
-    cableLocal();
-  });
-  // The app's iPhone `phone` on our cable: its UDID as the helper takes it, and whether it takes input.
-  const onOurCable = (phone) => {
-    const w = svc.iosLinks.where(phone);
-    const d = w && w.at === id.macId ? cabled.find((x) => norm(x.id) === w.udid) : null;
-    return d ? { udid: d.id, control: !!d.control } : null;
-  };
-  svc.iosHost = new (require('../../shared/ios-relay.js').IosScreenHost)({
-    hub,
-    session: (udid) => svc.iosCable.use(udid),
-    current: (udid) => svc.iosCable.current(udid),
-    done: (udid) => svc.iosCable.unuse(udid),
-    udidOf: (phone) => { const c = onOurCable(phone); return c && c.control ? c.udid : ''; },
-  });
-  hub.on('peerRemoved', (pid) => svc.iosHost.dropFrom(pid));
-  // Show Phone Screen of an iPhone (phoneview.js): through our cable, through another Mac's, or its own Share Screen.
-  svc.phoneViews.cableFor = (phone) => {
-    const c = onOurCable(phone);
-    if (c) return { udid: c.udid, control: c.control };
-    const w = svc.iosLinks.where(phone);
-    return w && w.control && hub.sessions.get(w.at) && hub.sessions.get(w.at).connected ? { relay: { host: w.at, id: phone } } : null;
-  };
-  svc.phoneViews.makeRelay = (r) => new (require('../../shared/ios-relay.js').IosRelayScreen)({ hub, host: r.host, id: r.id });
-  svc.phoneViews.onUsbScreen = (udid) => svc.iosCable.release(udid); // its window opens: one stream per device
-  hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => require('../../shared/ios-relay.js').onState(m));
+  svc.phoneViews.cableFor = (phone) => svc.ios.cableFor(phone);
+  svc.phoneViews.makeRelay = svc.ios.makeRelay;
+  svc.phoneViews.onUsbScreen = svc.ios.onUsbScreen;
   // ReZume (shared/rezume.js) with one device of the mesh, picked on the ReZume page and the same on
   // both (shared/rezume-solo.js, settings.rezume.with); a phone alone without a pick. Loaded the
   // first time it's turned on; its offers in the Dock (dockstub.js), the menu bar and a notification.
