@@ -952,6 +952,7 @@ function setupNet(guest) {
     // Connect with hotspot (a phone): it switches its hotspot on, this computer joins it (the Overview asks
     // for its name and password once; joinHotspot).
     hotspot: (why, peerOs) => peerOs === P.OS.ANDROID && why === 'hotspot',
+    fallback: () => settings.net.fallback === true, // General › Network fallback
     cable: () => {
       const c = link.current;
       return !!c && c.os === P.OS.ANDROID && !!wired && wired.toCable(c.deviceId);
@@ -989,6 +990,7 @@ function setupNet(guest) {
     applyBle();
   });
   link.on('transport', () => {
+    net.transport(); // Network fallback: a link when the network dropped
     applyBle(); // on Wi-Fi or a cable now: no more looking, the Bluetooth fallback stays
     pushState();
     screen.policy();
@@ -1406,7 +1408,7 @@ function buildState() {
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },
-    net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), side: wifi ? wifi.side : null, location: false, ble: settings.net.ble, blePc: settings.net.blePc, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.radio : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, iface: settings.net.iface || '', ifaces: ifaceChoices() },
+    net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), side: wifi ? wifi.side : null, location: false, ble: settings.net.ble, blePc: settings.net.blePc, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.radio : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true, iface: settings.net.iface || '', ifaces: ifaceChoices() },
   };
 }
 

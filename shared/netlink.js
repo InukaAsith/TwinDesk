@@ -21,6 +21,13 @@
 // (hello {resume}) once TwinDesk is open there. Asked with net.need, it shows a notification when it's
 // off screen; files wait for it up to OPEN_TIMEOUT_MS, then go through Bluetooth.
 //
+// Network fallback (General, off by default; opts.fallback()): when the network a session ran on
+// drops and the session carries on through Bluetooth, a Wi-Fi link is made for it ('fallback', kept
+// until released), so screens, sound and files go on. The phone hosts and keeps its own Wi-Fi beside
+// the group, so it sees that network come back and says so (net.lan): the link goes, the session falls
+// back to Bluetooth for a moment and moves onto the network again (the LAN hand-off). Never with an
+// iPhone (it hosts nothing), and only when the session was on a network a moment ago.
+//
 // Events: 'change' — view changed; 'dropped' — Back to Bluetooth on the other side.
 'use strict';
 
@@ -38,6 +45,9 @@ const OPEN_TIMEOUT_MS = 300000; // an iPhone: the person opens TwinDesk there (i
 const LINGER_MS = 15000; // nobody needs it: wait this long before taking it down (another file)
 const FILES_IDLE_MS = 20000; // 'files' is needed while files move, and this long after
 const HOLD = new Set([T.FILE_OFFER, T.DRAG_START]); // these wait for Wi-Fi; what follows them comes after
+const FALLBACK_RECENT_MS = 10 * 60000; // on a network this recently: it dropped (else they were never on one)
+const FALLBACK_PAUSE_MS = 90000; // after the network came back: time for the session to move onto it
+const lanSeen = new Map(); // deviceId -> when a session with it last ran on an ordinary network
 
 class NetLink extends EventEmitter {
   // opts: os; send(msg); current() -> {deviceId, os, role, transport: 'ble'|'ip'} | null;
@@ -46,6 +56,7 @@ class NetLink extends EventEmitter {
   //   band5() -> false: this side's Wi-Fi is 2.4 GHz only (a phone's group goes there for us);
   //   hotspot(why, peerOs) -> true: ask the person for the peer's hotspot instead (the Mac with a phone, screen);
 //   cable() -> true: the peer (a phone) is on a USB cable here and was asked onto it: no Wi-Fi link.
+  //   fallback() -> true: General › Network fallback is on (a link when the network drops, above).
   constructor(opts) {
     super();
     this.o = opts;
@@ -87,7 +98,59 @@ class NetLink extends EventEmitter {
   started() {
     this.peerCaps = null;
     this.noHost = false;
+    this.lanBack = 0;
+    this._noteLan();
     this.caps();
+  }
+
+  // The session moved (Bluetooth, Wi-Fi, a link made here): main calls it on the link's 'transport'.
+  transport() {
+    this._noteLan();
+    this._fallback();
+  }
+
+  // ---- Network fallback ----
+
+  _lanBack() {
+    if (!this.needs.has('fallback')) return;
+    console.log('[netlink] the network is back: the fallback link goes');
+    this.lanBack = Date.now();
+    clearTimeout(this.timers.back);
+    this.timers.back = setTimeout(() => this._fallback(), FALLBACK_PAUSE_MS + 1000); // still on Bluetooth by then: again
+    this.release('fallback');
+  }
+
+  // This computer hosts the link (Windows keeps its own Wi-Fi beside its access point): its own
+  // network is back when it has an address again outside the links' ranges and virtual adapters.
+  static ownLan(ifaces = require('os').networkInterfaces()) {
+    for (const [name, list] of Object.entries(ifaces)) {
+      if (/^(docker|br-|veth|virbr|tun|tap|wg|tailscale|zt|vmnet|vboxnet|lo|ap|p2p|Local Area Connection\*)/i.test(name)) continue;
+      for (const i of list || []) {
+        if (i.family !== 'IPv4' && i.family !== 4) continue;
+        if (i.internal || /^169\.254\./.test(i.address) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(i.address)) continue; // link-local, Tailscale
+        if (GROUP_NETS.some((p) => i.address.startsWith(p))) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _noteLan() {
+    const c = this.o.current();
+    if (c && c.deviceId && c.transport !== 'ble' && !this.onGroup) lanSeen.set(c.deviceId, Date.now());
+  }
+
+  // On Bluetooth now, after a network a moment ago: a link for the session, kept until net.lan.
+  _fallback() {
+    if (!this.o.fallback || !this.o.fallback() || !this.onBle || this.needs.has('fallback')) return;
+    const c = this.o.current();
+    if (!c || !c.deviceId || c.os === P.OS.IOS || !this.peerCaps) return;
+    if (this.lanBack && Date.now() - this.lanBack < FALLBACK_PAUSE_MS) return; // moving back onto the network
+    const seen = lanSeen.get(c.deviceId);
+    if (!seen || Date.now() - seen > FALLBACK_RECENT_MS) return;
+    console.log('[netlink] the network dropped: a Wi-Fi link for the session (Network fallback)');
+    this.lanGone = false;
+    this.need('fallback', 0).catch(() => {});
   }
 
   // What we can do, again (it changed).
@@ -99,6 +162,7 @@ class NetLink extends EventEmitter {
 
   ended() {
     clearTimeout(this.timers.linger);
+    clearTimeout(this.timers.back);
     this.noHost = false;
     this.needs.clear();
     this.peerNeeds.clear();
@@ -118,7 +182,9 @@ class NetLink extends EventEmitter {
     switch (m.t) {
       case T.NET_CAPS:
         this.peerCaps = { host: !!m.host, join: !!m.join, hotspot: !!m.hotspot };
-        return;
+        return this._fallback();
+      case T.NET_LAN: // the phone's own network is back: the fallback link can go
+        return this._lanBack();
       case T.NET_NEED:
         if (this.o.cable && this.o.cable()) return; // the session moves onto the cable instead
         this.peerNeeds.add(String(m.why || 'files').slice(0, 20));
@@ -455,6 +521,14 @@ class NetLink extends EventEmitter {
     }
     const now = Date.now();
     for (const [why, n] of this.needs) if (n.idleMs && now - n.last > n.idleMs) this.release(why);
+    // Hosting the fallback link here: every 5 s, is this computer's own network back? Only once it
+    // was seen gone (a computer on Ethernet all along never was: the phone's Wi-Fi dropped, not ours).
+    if (this.state === 'hosting' && this.needs.has('fallback') && now - (this.lanChecked || 0) > 5000) {
+      this.lanChecked = now;
+      const up = NetLink.ownLan();
+      if (!up) this.lanGone = true;
+      else if (this.lanGone) { this.lanGone = false; this._lanBack(); }
+    }
   }
 }
 

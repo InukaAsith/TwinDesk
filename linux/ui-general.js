@@ -62,6 +62,9 @@ UI.tab({
     // Network for TwinDesk (#350): which interface's address it gives out first (Overview, QR, Wake).
     const ifaceSel = UI.select([{ value: '', label: t('Automatic') }], (v) => api.setNet({ iface: v }));
     const ifaceRow = UI.row(t('Network for TwinDesk'), '', [ifaceSel.el]);
+    // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
+    const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
+    const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     // Hosting Wi-Fi Direct beside this computer's own Wi-Fi network (wifi.js: a second interface, set up as root once).
@@ -135,7 +138,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, wakeRow, keepRow]),
+      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow]),
@@ -229,6 +232,10 @@ UI.tab({
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi for a moment'));
       blePcSw.set(n.blePc === true);
       bleWifiSw.set(n.bleWifiOff !== false);
+      fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
+      fallbackSw.set(n.fallback === true);
+      fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')
+        : t('Off: when the Wi-Fi drops, the session goes on through Bluetooth only'));
       {
         const kinds = { wifi: t('Wi-Fi'), ethernet: t('Ethernet'), virtual: t('Virtual'), other: t('Network') };
         const list = n.ifaces || [];

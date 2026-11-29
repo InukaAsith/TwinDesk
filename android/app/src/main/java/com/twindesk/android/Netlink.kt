@@ -14,6 +14,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
@@ -172,8 +176,40 @@ class Netlink(core: Core) : Feature(core) {
         }
         hotspotAsked = false
         Notify.cancelHotspot(core.ctx)
+        lanWatch()
         down()
         set("idle", "")
+    }
+
+    // Network fallback (the computer's General switch, shared/netlink.js): while the computer keeps a
+    // link up for 'fallback' because the network dropped, this phone watches its own Wi-Fi and says
+    // net.lan once it's back, so the link goes and the session moves onto that network again. Armed
+    // only once the phone's own Wi-Fi is gone: a phone that kept it has nothing to say.
+    private var lanCb: ConnectivityManager.NetworkCallback? = null
+
+    private fun lanWatch() {
+        val want = core.link.connected && synchronized(this) { "fallback" in peerNeeds }
+        val cm = core.ctx.getSystemService(ConnectivityManager::class.java) ?: return
+        synchronized(this) {
+            if (want && lanCb == null) {
+                @Suppress("DEPRECATION")
+                var gone = cm.allNetworks.none { n -> cm.getNetworkCapabilities(n)?.let { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) } == true }
+                val cb = object : ConnectivityManager.NetworkCallback() {
+                    override fun onLost(network: Network) { gone = true }
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        if (!gone || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return
+                        gone = false
+                        Log.i("TwinDesk", "netlink: this phone's Wi-Fi is back")
+                        core.link.send(msg(Proto.T.NET_LAN))
+                    }
+                }
+                val req = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+                try { cm.registerNetworkCallback(req, cb); lanCb = cb } catch (e: Exception) { Log.i("TwinDesk", "netlink: can't watch Wi-Fi: ${e.message}") }
+            } else if (!want) {
+                lanCb?.let { try { cm.unregisterNetworkCallback(it) } catch (_: Exception) {} }
+                lanCb = null
+            }
+        }
     }
 
     // How the session runs, for the status lines: USB, Bluetooth, a Wi-Fi Direct link (or the
@@ -207,6 +243,7 @@ class Netlink(core: Core) : Feature(core) {
             linger?.cancel(false)
             flushLocked()
         }
+        lanWatch()
         down()
         set("idle", "")
     }
@@ -238,6 +275,7 @@ class Netlink(core: Core) : Feature(core) {
             }
             else -> return false
         }
+        if (t == Proto.T.NET_NEED || t == Proto.T.NET_RELEASE) lanWatch()
         return true
     }
 
