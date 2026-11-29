@@ -38,8 +38,11 @@ UI.tab({
       pair.el,
       UI.card(t('Right now'), [status], { cls: 'keep-on' }),
     );
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
+    if (modMap) body.append(modMap.el);
 
     return (s) => {
+      if (modMap) modMap.update(s);
       const p = UI.peer(s);
       pair.update(s);
       status.update(s);
