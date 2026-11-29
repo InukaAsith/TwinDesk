@@ -59,7 +59,7 @@ test('an iPhone with the app on the cable is asked once, linked, and the mesh kn
   assert.strictEqual(win.links.phoneOf(UDID), PHONE, 'the link stays');
 });
 
-test('a "no" isn\'t asked again until it\'s plugged in again', async () => {
+test('a "no" isn\'t asked again until it\'s plugged in again, or the app answers on it again', async () => {
   const asked = [];
   const { make } = pair();
   const mac = make('mac', (u) => { asked.push(u); return Promise.resolve(null); });
@@ -71,6 +71,9 @@ test('a "no" isn\'t asked again until it\'s plugged in again', async () => {
   mac.links.local([]);
   mac.links.local(dev);
   assert.strictEqual(asked.length, 2);
+  mac.links.local([{ ...dev[0], app: false }]); // the app quit (updated)
+  mac.links.local(dev); // and answers again
+  assert.strictEqual(asked.length, 3);
 });
 
 test('the newer link of a UDID wins, older news changes nothing; one app has one cable', () => {

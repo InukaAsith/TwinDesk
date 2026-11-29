@@ -155,9 +155,15 @@ class PhoneViews extends EventEmitter {
   }
 
   get focused() {
-    // Only a window that shows the phone (its picture came, its session runs): one that waits or
-    // says why it closed has nothing to move in, and kept the cursor from crossing any edge.
-    return [...this.views.values()].some((v) => v.win && !v.win.isDestroyed() && v.win.isFocused() && v.size && v.session && !v.session.closed);
+    // Only a window that shows the phone (its picture came, its session runs), and only while the
+    // pointer is in it: one that waits or says why it closed has nothing to move in, and the pointer
+    // elsewhere crosses as always (the edge it reaches isn't this window's).
+    const at = screen.getCursorScreenPoint();
+    return [...this.views.values()].some((v) => {
+      if (!v.win || v.win.isDestroyed() || !v.win.isFocused() || !v.size || !v.session || v.session.closed) return false;
+      const b = v.win.getBounds();
+      return at.x >= b.x && at.x < b.x + b.width && at.y >= b.y && at.y < b.y + b.height;
+    });
   }
 
   // An iPhone's screen through a Mac's USB cable (shared/ios-relay.js): {host, id, name}. makeRelay(relay)
