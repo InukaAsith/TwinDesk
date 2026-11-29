@@ -198,6 +198,7 @@
         for (const tl of p.tiles) grid.append(tileEl(tl, grid));
         const frame = el('div', { class: 'deck-phone' }, [grid]);
         frame.style.setProperty('--ratio', L.orient === 'portrait' ? '9 / 16' : '16 / 9');
+        paintLook(frame, L.look);
         stage.replaceChildren(frame, el('p', { class: 'deck-tip', text: t('Click an empty place to add a tile. Drag a tile to move it, or onto a page’s name; drag its corner to resize it.') }));
       }
 
@@ -825,6 +826,112 @@
         return el('div', { class: 'deck-display' }, [c]);
       }
 
+      // ---- the look (#362): the editor's phone shows it as the device will ----
+      function paintLook(frame, lk) {
+        const k = lk || M.LOOK;
+        frame.classList.toggle('look-glass', k.style === 'glass');
+        frame.classList.toggle('look-outline', k.style === 'outline');
+        frame.style.setProperty('--deck-gap', `${k.gap}px`);
+        frame.style.setProperty('--deck-radius', `${Math.round(k.radius * 0.9)}px`);
+        frame.style.setProperty('--deck-text', String(k.text));
+        if (k.bg) frame.style.setProperty('--deck-bg', k.bg); else frame.style.removeProperty('--deck-bg');
+      }
+      // A change while dragging a slider: the preview follows, the save comes on release.
+      const preview = (patch) => { const f = stage.querySelector('.deck-phone'); if (f) paintLook(f, { ...L.look, ...patch }); };
+      function drawLook() {
+        const lk = L.look || M.LOOK;
+        const same = (a) => ['style', 'text', 'gap', 'radius', 'bg'].every((k) => a[k] === lk[k]);
+        const names = { classic: t('Classic'), glass: t('Glass'), minimal: t('Minimal'), big: t('Big text') };
+        const presets = el('div', { class: 'deck-looks' }, Object.entries(M.LOOKS).map(([id, v]) => {
+          const sw = el('span', { class: 'deck-look-sw' }, ['#0a84ff', '#30b94d', '#ff9f0a', '#bf5af2', '#2c2c2e', '#ff3b30'].map((c) => {
+            const x = el('span');
+            x.style.borderRadius = `${Math.round(v.radius / 4)}px`;
+            x.style.background = v.style === 'outline' ? 'transparent' : v.style === 'glass' ? `color-mix(in srgb, ${c} 45%, transparent)` : c;
+            if (v.style === 'outline') x.style.boxShadow = `inset 0 0 0 1.5px ${c}`;
+            return x;
+          }));
+          sw.style.background = v.bg || '#0c0c0e';
+          sw.style.gap = `${Math.max(1, Math.round(v.gap / 3))}px`;
+          const b = el('button', { class: `deck-look${same(v) ? ' on' : ''}` }, [sw, el('span', { text: names[id] })]);
+          b.onclick = () => change(() => { L.look = { ...v }; });
+          return b;
+        }));
+        const style = UI.segmented(M.STYLES.map((v) => ({ value: v, label: { solid: t('Solid'), glass: t('Glass'), outline: t('Outline') }[v] })), (v) => change(() => { L.look.style = v; }));
+        style.set(lk.style);
+        const slider = (key, min, max, step, fmt) => {
+          const sl = UI.slider({ min, max, step, format: fmt }, (v) => change(() => { L.look[key] = v; }));
+          sl.set(lk[key]);
+          const input = sl.el.querySelector('input');
+          if (input) input.addEventListener('input', () => preview({ [key]: Number(input.value) }));
+          return sl;
+        };
+        const text = slider('text', 0.8, 1.5, 0.05, (v) => `${Math.round(v * 100)}%`);
+        const gap = slider('gap', 0, 24, 1, (v) => `${v}`);
+        const radius = slider('radius', 0, 28, 1, (v) => `${v}`);
+        const bg = el('input', { type: 'color', value: lk.bg || '#0c0c0e', attrs: { 'aria-label': t('Background') } });
+        bg.oninput = () => preview({ bg: bg.value });
+        bg.onchange = () => change(() => { L.look.bg = bg.value; });
+        const bgReset = UI.button(t('Default'), () => change(() => { L.look.bg = ''; }), 'small');
+        bgReset.disabled = !lk.bg;
+        return UI.card(t('Look'), [
+          UI.row(t('Start from'), t('Then adjust it below. The phone shows changes at once.'), [presets]),
+          UI.row(t('Tiles'), t('Solid colours, see-through glass, or outlines'), [style.el]),
+          UI.row(t('Text size'), '', [text.el]),
+          UI.row(t('Spacing'), t('Between tiles'), [gap.el]),
+          UI.row(t('Corners'), '', [radius.el]),
+          UI.row(t('Background'), t('Behind the tiles, unless the Deck shows your wallpaper'), [bg, bgReset]),
+        ]);
+      }
+
+      // Ready-made pages, and a page or the whole Deck as a file to share (#362).
+      function drawShare() {
+        const tpl = { media: t('Media'), dev: t('Development'), gaming: t('Gaming'), stream: t('Streaming') };
+        const s = space();
+        const tiles = s.kind === 'tiles';
+        const templates = el('div', { class: 'deck-templates' }, M.TEMPLATES.map((id) => {
+          const b = UI.button(tpl[id], () => change(() => {
+            const sp = space().kind === 'tiles' ? space() : L.spaces.find((x) => x.kind === 'tiles');
+            if (!sp || sp.pages.length >= 20) return;
+            const p = M.template(id, L.orient);
+            p.name = tpl[id];
+            sp.pages.push(p);
+            spaceId = sp.id;
+            pageId = p.id;
+            selId = '';
+          }), 'small');
+          return b;
+        }));
+        const save = (obj, name) => {
+          const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+          const a = el('a', { attrs: { href: URL.createObjectURL(blob), download: name } });
+          document.body.append(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        };
+        const fileName = (n) => `${String(n || 'Deck').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Deck'}.twindesk-deck.json`;
+        const note = el('span', { class: 'deck-share-note' });
+        const pick = el('input', { type: 'file', attrs: { accept: '.json,application/json', hidden: '' } });
+        pick.onchange = () => {
+          const f = pick.files && pick.files[0];
+          pick.value = '';
+          if (!f) return;
+          if (f.size > 2e6) { note.textContent = t('That file is too big for a Deck'); return; }
+          f.text().then((txt) => {
+            const obj = JSON.parse(txt);
+            if (obj && obj.twindesk === 'deck' && !window.confirm(t('Replace the whole Deck with the one in this file?'))) return;
+            const r = M.fromFile(obj, L, spaceId);
+            change(() => { L = r.layout; if (r.spaceId) spaceId = r.spaceId; if (r.pageId) pageId = r.pageId; selId = ''; });
+          }).catch((e) => { note.textContent = t(e && e.message && /Deck|page|space/.test(e.message) ? e.message : 'That isn’t a TwinDesk Deck file'); });
+        };
+        const exportPage = UI.button(t('Export this page'), () => { const o = M.pageFile(L, space().id, page().id); if (o) save(o, fileName(page().name)); }, 'small');
+        exportPage.disabled = !tiles;
+        return UI.card(t('Pages to share'), [
+          UI.row(t('Add a ready-made page'), t('Laid out for the phone held sideways; edit it like any other page'), [templates]),
+          UI.row(t('Share'), t('A page or the whole Deck as a file, for another computer or a friend. Files, folders and scripts of this computer aren’t included.'), [exportPage, UI.button(t('Export the Deck'), () => save(M.deckFile(L), fileName('Deck')), 'small')]),
+          UI.row(t('Import'), t('A page joins this space; a whole Deck replaces this one'), [UI.button(t('Import…'), () => pick.click(), 'small'), note, pick]),
+        ]);
+      }
+
       // ---- gestures ----
       function drawGestures() {
         const pg = UI.switch((v) => change(() => { L.swipe.pages = v; }), { label: t('Swipe between pages') });
@@ -833,7 +940,7 @@
         sp.set(L.swipe.spaces);
         const or = UI.segmented([{ value: 'landscape', label: t('Landscape') }, { value: 'portrait', label: t('Portrait') }], (v) => change(() => { L.orient = v; }));
         or.set(L.orient || 'landscape');
-        gestures.replaceChildren(UI.card(t('On the phone'), [
+        gestures.replaceChildren(drawLook(), drawShare(), UI.card(t('On the phone'), [
           UI.row(t('Hold the phone'), t('The Deck opens full screen this way up'), [or.el]),
           UI.row(t('Swipe between pages'), t('Off: switch pages with the page bar, or a Go to page tile'), [pg.el]),
           UI.row(t('Three-finger swipe between spaces'), t('Off: switch spaces with the space bar, or a Go to space tile'), [sp.el]),

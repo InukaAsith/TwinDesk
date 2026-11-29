@@ -3,7 +3,10 @@
 // Deck page and in tests. Every layout from a file, the window or a device goes through
 // normalize(), so nothing out of shape is kept or run.
 //
-//   layout  { v: 2, swipe: {pages, spaces}, orient, spaces: [space] }
+//   layout  { v: 2, swipe: {pages, spaces}, orient, look, spaces: [space] }
+//             look: {style: 'solid'|'glass'|'outline', text 0.8–1.5, gap 0–24, radius 0–28, bg: '' or
+//             '#rrggbb'}: how the device draws the tiles (#362): their fill, the size of their text,
+//             the space between them, their corners, the Deck's background ('' its usual one).
 //             orient: 'landscape' (the default, held sideways like the gamepad) or 'portrait': how
 //             the phone holds its full-screen Deck.
 //             swipe.pages: a swipe across the grid turns the page; swipe.spaces: a three-finger
@@ -271,7 +274,7 @@
       }).filter(Boolean);
       return { id, name, kind: 'tiles', pages: pages.length ? pages : [{ id: uniq(ids, 'p'), name: 'Page 1', ...fit(4, orient), fit: orient, tiles: [] }] };
     }).filter(Boolean);
-    const out = { v: 2, swipe: { pages: sw.pages !== false, spaces: sw.spaces !== false }, orient, spaces };
+    const out = { v: 2, swipe: { pages: sw.pages !== false, spaces: sw.spaces !== false }, orient, look: look(src.look), spaces };
     if (!spaces.length) return normalize(starter());
     // Navigate to a page or space that's gone: nothing.
     const fix = (a) => {
@@ -280,6 +283,149 @@
     };
     for (const s of spaces) for (const p of s.pages || []) for (const t of p.tiles) t.action = fix(t.action);
     return out;
+  }
+
+  // How the tiles are drawn (#362). The defaults are the Deck as it always looked.
+  const LOOK = { style: 'solid', text: 1, gap: 8, radius: 16, bg: '' };
+  const STYLES = ['solid', 'glass', 'outline'];
+  function look(v) {
+    const o = v && typeof v === 'object' ? v : {};
+    const n = (x, lo, hi, d) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
+    return {
+      style: STYLES.includes(o.style) ? o.style : LOOK.style,
+      text: Math.round(n(o.text, 0.8, 1.5, LOOK.text) * 20) / 20,
+      gap: Math.round(n(o.gap, 0, 24, LOOK.gap)),
+      radius: Math.round(n(o.radius, 0, 28, LOOK.radius)),
+      bg: /^#[0-9a-f]{6}$/i.test(o.bg) ? o.bg.toLowerCase() : '',
+    };
+  }
+  // Ready-made looks for the editor's Look card.
+  const LOOKS = {
+    classic: { ...LOOK },
+    glass: { style: 'glass', text: 1, gap: 10, radius: 22, bg: '#101826' },
+    minimal: { style: 'outline', text: 0.95, gap: 12, radius: 12, bg: '#000000' },
+    big: { style: 'solid', text: 1.3, gap: 6, radius: 18, bg: '' },
+  };
+
+  // Ready-made pages (#362), drawn for the Deck held sideways (7 × 4) and turned when it's held
+  // upright. Everything on them works without setting anything up; the person edits from there.
+  const TEMPLATES = ['media', 'dev', 'gaming', 'stream'];
+  function template(name, orient = 'landscape') {
+    const t = (x, y, w, h, label, icon, color, a) => ({ x, y, w, h, label, icon, color, action: a });
+    const D = '#2c2c2e';
+    const pages = {
+      media: ['Media', [
+        t(0, 0, 4, 3, '', '', '#1c1c1e', { k: 'widget', what: 'media' }),
+        t(4, 0, 3, 1, 'Volume', '', D, { k: 'slider', what: 'volume' }),
+        t(4, 1, 1, 1, 'Previous', '', D, { k: 'media', what: 'prev' }),
+        t(5, 1, 1, 1, 'Play or pause', '', '#0a84ff', { k: 'media', what: 'playpause' }),
+        t(6, 1, 1, 1, 'Next', '', D, { k: 'media', what: 'next' }),
+        t(4, 2, 1, 1, 'Mute', '', '#ff3b30', { k: 'volume', what: 'toggle' }),
+        t(5, 2, 1, 1, 'Next output', '', '#5e5ce6', { k: 'output', id: '', name: '' }),
+        t(6, 2, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
+        t(0, 3, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
+        t(2, 3, 2, 1, 'Brightness', '', D, { k: 'slider', what: 'bright' }),
+        t(4, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
+        t(5, 3, 1, 1, 'Stop', '', D, { k: 'media', what: 'stop' }),
+        t(6, 3, 1, 1, 'Lock', '', D, { k: 'sys', what: 'lock' }),
+      ]],
+      dev: ['Development', [
+        t(0, 0, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
+        t(2, 0, 3, 1, '', '', '#1c1c1e', { k: 'widget', what: 'cpu' }),
+        t(5, 0, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'ram' }),
+        t(0, 1, 1, 1, 'Commands', 'keyboard', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyP' }),
+        t(1, 1, 1, 1, 'Go to file', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+KeyP' }),
+        t(2, 1, 1, 1, 'Search files', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyF' }),
+        t(3, 1, 1, 1, 'Terminal', 'terminal', D, { k: 'keys', combo: 'Ctrl+Backquote' }),
+        t(4, 1, 1, 1, 'Save', '', D, { k: 'keys', combo: 'Mod+KeyS' }),
+        t(5, 1, 1, 1, 'Run', 'play', '#30b94d', { k: 'keys', combo: 'F5' }),
+        t(6, 1, 1, 1, 'Stop', 'stop', '#ff3b30', { k: 'keys', combo: 'Shift+F5' }),
+        t(0, 2, 1, 1, 'Undo', '', D, { k: 'keys', combo: 'Mod+KeyZ' }),
+        t(1, 2, 1, 1, 'Redo', '', D, { k: 'keys', combo: 'Mod+Shift+KeyZ' }),
+        t(2, 2, 1, 1, 'Comment', '', D, { k: 'keys', combo: 'Mod+Slash' }),
+        t(3, 2, 1, 1, 'Format', '', D, { k: 'keys', combo: 'Shift+Alt+KeyF' }),
+        t(4, 2, 1, 1, 'Split editor', '', D, { k: 'keys', combo: 'Mod+Backslash' }),
+        t(5, 2, 1, 1, 'Close tab', '', D, { k: 'keys', combo: 'Mod+KeyW' }),
+        t(6, 2, 1, 1, 'Find', '', D, { k: 'keys', combo: 'Mod+KeyF' }),
+        t(0, 3, 2, 1, 'Switch apps', '', '#5e5ce6', { k: 'sys', what: 'switcher' }),
+        t(2, 3, 1, 1, 'Left half', '', '#5e5ce6', { k: 'win', what: 'left' }),
+        t(3, 3, 1, 1, 'Right half', '', '#5e5ce6', { k: 'win', what: 'right' }),
+        t(4, 3, 1, 1, 'Screenshot', '', D, { k: 'sys', what: 'shotarea' }),
+        t(5, 3, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
+        t(6, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
+      ]],
+      gaming: ['Gaming', [
+        t(0, 0, 3, 2, '', '', '#1c1c1e', { k: 'widget', what: 'cpu' }),
+        t(3, 0, 2, 2, '', '', '#1c1c1e', { k: 'widget', what: 'ram' }),
+        t(5, 0, 2, 2, '', '', '#1c1c1e', { k: 'widget', what: 'temp' }),
+        t(0, 2, 3, 1, 'Volume', '', D, { k: 'slider', what: 'volume' }),
+        t(3, 2, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
+        t(4, 2, 1, 1, 'Mute', '', '#ff3b30', { k: 'volume', what: 'toggle' }),
+        t(5, 2, 1, 1, 'Screenshot', '', '#5e5ce6', { k: 'sys', what: 'screenshot' }),
+        t(6, 2, 1, 1, 'Play or pause', '', D, { k: 'media', what: 'playpause' }),
+        t(0, 3, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
+        t(2, 3, 1, 1, 'Previous', '', D, { k: 'media', what: 'prev' }),
+        t(3, 3, 1, 1, 'Next', '', D, { k: 'media', what: 'next' }),
+        t(4, 3, 1, 1, 'Next output', '', '#5e5ce6', { k: 'output', id: '', name: '' }),
+        t(5, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
+        t(6, 3, 1, 1, 'Switch apps', '', D, { k: 'sys', what: 'switcher' }),
+      ]],
+      stream: ['Streaming', [
+        t(0, 0, 2, 1, 'Record', '', '#ff3b30', { k: 'obs', what: 'record' }),
+        t(2, 0, 2, 1, 'Go live', '', '#bf5af2', { k: 'obs', what: 'stream' }),
+        t(4, 0, 3, 1, '', '', '#1c1c1e', { k: 'widget', what: 'cpu' }),
+        t(0, 1, 1, 1, 'Pause', '', D, { k: 'obs', what: 'pause' }),
+        t(1, 1, 1, 1, 'Replay', '', D, { k: 'obs', what: 'replay' }),
+        t(2, 1, 1, 1, 'Virtual camera', '', D, { k: 'obs', what: 'vcam' }),
+        t(3, 1, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
+        t(4, 1, 3, 1, 'Volume', '', D, { k: 'slider', what: 'volume' }),
+        t(0, 2, 4, 2, '', '', '#1c1c1e', { k: 'widget', what: 'media' }),
+        t(4, 2, 1, 1, 'Screenshot', '', '#5e5ce6', { k: 'sys', what: 'shotarea' }),
+        t(5, 2, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
+        t(4, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
+        t(5, 3, 1, 1, 'Mute', '', '#ff3b30', { k: 'volume', what: 'toggle' }),
+        t(6, 3, 1, 1, 'Lock', '', D, { k: 'sys', what: 'lock' }),
+      ]],
+    };
+    const def = pages[name] || pages.media;
+    const one = normalize({ orient, spaces: [{ id: 'x', name: 'x', kind: 'tiles', pages: [{ name: def[0], cols: 7, rows: 4, fit: 'landscape', tiles: def[1] }] }] });
+    const p = one.spaces[0].pages[0];
+    for (const tl of p.tiles) tl.id = newId();
+    p.id = newId('p');
+    return p;
+  }
+
+  // A page or the whole Deck as a file to share (#362): no paths of this computer's (forDevice),
+  // and back in through normalize() like anything else. pageFile / deckFile -> an object to save;
+  // fromFile(obj, layout, spaceId) -> the layout with it added (a page into that space; a whole
+  // Deck in place of this one, this computer's window space kept).
+  function pageFile(l, spaceId, pageId) {
+    const p = pageOf(forDevice(l), spaceId, pageId);
+    return p ? { twindesk: 'deck-page', v: 1, page: p } : null;
+  }
+  function deckFile(l) {
+    const out = forDevice(l);
+    out.spaces = out.spaces.filter((s) => s.kind !== 'windows'); // window sets name this computer's apps
+    return { twindesk: 'deck', v: 1, layout: out };
+  }
+  function fromFile(obj, l, spaceId) {
+    const cur = normalize(l);
+    if (obj && obj.twindesk === 'deck-page' && obj.page && typeof obj.page === 'object') {
+      const s = space(cur, spaceId) || cur.spaces.find((x) => x.kind === 'tiles');
+      if (!s || s.kind !== 'tiles') throw new Error('No tile space to add the page to');
+      if (s.pages.length >= MAX_PAGES) throw new Error('This space has as many pages as it can');
+      const src = { ...obj.page, id: newId('p'), tiles: (Array.isArray(obj.page.tiles) ? obj.page.tiles : []).map((t) => t && ({ ...t, id: newId() })) };
+      s.pages.push(src);
+      const out = normalize(cur);
+      return { layout: out, pageId: out.spaces.find((x) => x.id === s.id).pages.slice(-1)[0].id, spaceId: s.id };
+    }
+    if (obj && obj.twindesk === 'deck' && obj.layout && typeof obj.layout === 'object') {
+      const n = normalize(obj.layout);
+      for (const s of cur.spaces) if (s.kind === 'windows' && !n.spaces.some((x) => x.kind === 'windows')) n.spaces.push(s);
+      const out = normalize(n);
+      return { layout: out, pageId: '', spaceId: '' };
+    }
+    throw new Error('Not a TwinDesk Deck file');
   }
 
   // The window space's first layouts (the person makes more on the computer's Deck page).
@@ -481,7 +627,7 @@
 
   const api = {
     KINDS, LOCAL, DEVICE, MEDIA, WHATS, MODS, COLORS, SYMBOLS, GRID, SPAN, ZONE_GRID,
-    normalize, fit, starter, starterLayouts, action, combo, codesOf, url, forDevice, fromDevice,
+    normalize, fit, starter, starterLayouts, look, LOOK, LOOKS, STYLES, template, TEMPLATES, pageFile, deckFile, fromFile, action, combo, codesOf, url, forDevice, fromDevice,
     space, pageOf, find, uses, where, fits, free, move, resize, symbolOf, iconOf, newId,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;

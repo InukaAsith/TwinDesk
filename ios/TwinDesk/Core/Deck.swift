@@ -25,6 +25,12 @@ final class Deck: Feature {
     var swipeSpaces: Bool { (layout?.obj("swipe")?["spaces"] as? NSNumber)?.boolValue ?? true }
     // How the full-screen Deck is held (layout.orient, set on the computer's Deck page or here): landscape unless portrait.
     var portrait: Bool { layout?.str("orient") == "portrait" }
+    // How the tiles are drawn (layout.look, shared/deck-model.js, #362).
+    var lookStyle: String { let s = layout?.obj("look")?.str("style") ?? ""; return s == "glass" || s == "outline" ? s : "solid" }
+    var lookGap: CGFloat { CGFloat(max(0, min(24, layout?.obj("look")?.int("gap", 8) ?? 8))) }
+    var lookRadius: CGFloat { CGFloat(max(0, min(28, layout?.obj("look")?.int("radius", 16) ?? 16))) }
+    var lookText: CGFloat { CGFloat(max(0.8, min(1.5, (layout?.obj("look")?["text"] as? NSNumber)?.doubleValue ?? 1))) }
+    var lookBg: String { let s = layout?.obj("look")?.str("bg", max: 7) ?? ""; return s.count == 7 && s.hasPrefix("#") ? s : "" }
 
     private func reset() { offered = false; layout = nil; apps = nil; state = nil; wins = nil; done = nil }
     override func onWelcome(_ host: Computer, _ m: JSON) { DispatchQueue.main.async { self.reset(); self.core.changed() } }

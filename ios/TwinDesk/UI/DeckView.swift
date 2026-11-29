@@ -183,7 +183,7 @@ struct DeckScreen: View {
         let d = core.deck
         let spaces = d.spaces
         ZStack(alignment: .topTrailing) {
-            TDColor.bg.ignoresSafeArea()
+            (d.lookBg.isEmpty ? TDColor.bg : deckColor(d.lookBg)).ignoresSafeArea()
             if phase != .shown {
                 DeckBusy(text: phase == .closing ? tr("Closing Deck…") : tr("Loading Deck…")).transition(.opacity)
             } else if d.layout == nil || spaces.isEmpty || !core.connected {
@@ -613,7 +613,7 @@ struct DeckTileSpace: View {
     @State private var height: CGFloat = 320
     @State private var sliding = false
     @State private var open: EditTarget?
-    private let gap: CGFloat = 8
+    private var gap: CGFloat { core.deck.lookGap }
 
     var body: some View {
         let d = core.deck
@@ -779,10 +779,14 @@ struct DeckTile: View {
         let a = tile.obj("action") ?? [:]
         let w = tile.int("w", 1), h = tile.int("h", 1)
         let hex = tile.str("color", max: 7)
-        let fg: Color = isLight(hex) ? Color(white: 0.11) : .white
+        let style = d.lookStyle
+        let fg: Color = style == "solid" && isLight(hex) ? Color(white: 0.11) : .white
+        let r = d.lookRadius
+        let fill: Color = style == "glass" ? deckColor(hex).opacity(0.38) : style == "outline" ? Color.white.opacity(0.03) : deckColor(hex)
         let runs = d.runs(a)
         let id = tile.str("id")
         let failed = d.done.map { $0.id == id && !$0.why.isEmpty && $0.why != "busy" } ?? false
+        let edge: Color = failed ? TDColor.bad : style == "outline" ? deckColor(hex) : style == "glass" ? Color.white.opacity(0.14) : .clear
         let slider = a.str("k") == "slider" && !editing && runs
         let value = drag ?? level(a, d.state)
         let sub = slider ? (value.map(pct) ?? "") : stateText(a, d.state)
@@ -794,10 +798,11 @@ struct DeckTile: View {
         }
             .padding(w == 1 && h == 1 ? 6 : 12)
             .frame(width: width, height: height)
-            .background(deckColor(hex), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(failed ? TDColor.bad : .clear, lineWidth: 2))
+            .environment(\.sizeCategory, d.lookText >= 1.3 ? .accessibilityMedium : d.lookText >= 1.15 ? .extraLarge : d.lookText <= 0.9 ? .small : .large)
+            .background(fill, in: RoundedRectangle(cornerRadius: r, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(edge, lineWidth: failed ? 2 : style == "outline" ? 1.5 : 1))
             .opacity(runs ? 1 : 0.4)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: r, style: .continuous))
             .gesture(slider ? DragGesture(minimumDistance: 0).onChanged { g in
                 sliding = true
                 let v = max(0, min(1, g.location.x / max(1, width)))
