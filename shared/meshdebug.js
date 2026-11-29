@@ -27,7 +27,9 @@
 //     on are both let in here;
 //   - one log line per request served, none per piece (put's pieces: none);
 //   - an update (put, then update: Debug's or the MCP server's) only while Allow any command is on there,
-//     as it runs an installer; never through Bluetooth.
+//     as it runs an installer; never through Bluetooth;
+//   - a phone connected here (phone(id): shared/phone-debug.js) is answered for here, as if it answered,
+//     under this device's rules: a phone has no Debug tab of its own.
 'use strict';
 
 const fs = require('fs');
@@ -58,6 +60,7 @@ class MeshDebug {
   //   hello() -> {}, status() -> {}, verbose({tags, minutes}) -> {}, files() -> [{name, size, path?}],
   //   read?(name, from, len) -> Promise<Buffer> (a file without path), shot(args) -> Promise<{data, bin}>,
   //   diag(args) -> Promise<{}>, run(args) -> Promise<{}>, restart(args) -> Promise<{}>.
+  // phone(id) -> the tools of a phone connected here (as local's; shared/phone-debug.js), or null.
   // nameOf(id); hold(key, on): Quiet.hold; onServed(entry), onAsked(entry): the Activity list.
   constructor(opts) {
     Object.assign(this, {
@@ -68,6 +71,7 @@ class MeshDebug {
       queued: () => 0,
       allowed: () => [],
       anyCommand: () => false,
+      phone: () => null,
       hold: () => {},
       onServed: () => {},
       onAsked: () => {},
@@ -98,6 +102,8 @@ class MeshDebug {
     if (!OPS.includes(op)) return Promise.reject(err('unknown op'));
     if (bin && (op !== 'put' || !Buffer.isBuffer(bin) || bin.length > PIECE)) return Promise.reject(err('bad piece'));
     if (to === this.self) return this._serveSelf(op, args, bin);
+    const ours = this.phone(to);
+    if (ours) return this._serveSelf(op, args, bin, ours); // a phone connected here: we answer for it
     const quiet = this.silent.get(to);
     if (quiet && op !== 'hello' && this.now() - quiet < RETRY_MS) return Promise.reject(err('no answer'));
     const hop = this.route(to);
@@ -164,6 +170,8 @@ class MeshDebug {
     if (this.seen.has(key)) return;
     remember(this.seen, key);
     if (m.to === this.self) return this._serve(m, sender);
+    const ours = this.phone(m.to);
+    if (ours) return this._serve(m, sender, ours); // a phone connected here: we answer for it
     this._pass(m, sender, false);
   }
 
@@ -227,13 +235,15 @@ class MeshDebug {
     return ok.includes(m.from) && (sender === m.from || ok.includes(sender));
   }
 
-  async _serve(m, sender) {
-    const reply = (x) => this._sendTo(sender, { t: 'dbg.res', req: m.req, from: this.self, to: m.from, part: 0, more: false, ...x });
+  // phone: a phone connected here's tools (answered as that phone, `from` its id), else ours.
+  async _serve(m, sender, phone = null) {
+    const me = phone ? m.to : this.self;
+    const reply = (x) => this._sendTo(sender, { t: 'dbg.res', req: m.req, from: me, to: m.from, part: 0, more: false, ...x });
     const op = OPS.includes(m.op) ? m.op : null;
     if (!op) return reply({ error: 'unknown op' });
     const allowed = this._letIn(m, sender);
     const entry = { at: this.now(), from: m.from, op, ok: false, error: '' };
-    if (op !== 'hello' && (op !== 'put' || !allowed || Number(m.args && m.args.at) === 0)) this.log(`[debug] ${this.nameOf(m.from)} asked ${op}${allowed ? '' : ' (not let in)'}`);
+    if (op !== 'hello' && (op !== 'put' || !allowed || Number(m.args && m.args.at) === 0)) this.log(`[debug] ${this.nameOf(m.from)} asked ${op}${phone ? ` of ${this.nameOf(m.to)}` : ''}${allowed ? '' : ' (not let in)'}`);
     if (op !== 'hello' && !allowed) {
       entry.error = 'not allowed';
       this.onServed(entry);
@@ -241,7 +251,7 @@ class MeshDebug {
     }
     // Let in: acknowledged now, the answer follows when it's done (an older asker keeps the piece as part 0
     // without data, and waits for the rest as before).
-    if (op !== 'hello') this._sendTo(sender, { t: 'dbg.res', req: m.req, from: this.self, to: m.from, part: 0, more: true, ack: true });
+    if (op !== 'hello') this._sendTo(sender, { t: 'dbg.res', req: m.req, from: me, to: m.from, part: 0, more: true, ack: true });
     const ble = this.transportOf(sender) === 'ble';
     if ((op === 'shot' || op === 'put' || op === 'update') && ble) {
       entry.error = 'bluetooth';
@@ -252,7 +262,7 @@ class MeshDebug {
     try {
       const bin = op === 'put' && typeof m.bin === 'string' && m.bin.length <= BIN_IN ? Buffer.from(m.bin, 'base64') : null;
       if (op === 'put' && !bin) throw err('bad piece');
-      out = await this._do(op, clean(m.args), { allowed, ble, bin });
+      out = await this._do(op, clean(m.args), { allowed, ble, bin }, phone || this.local);
     } catch (e) {
       entry.error = String((e && (e.code || e.message)) || e).slice(0, 200);
       this.onServed(entry);
@@ -271,7 +281,7 @@ class MeshDebug {
       for (let at = 0, part = 0; at < bin.length; at += PIECE, part++) {
         const end = Math.min(bin.length, at + PIECE);
         await this._sendTo(sender, {
-          t: 'dbg.res', req: m.req, from: this.self, to: m.from, part, more: end < bin.length,
+          t: 'dbg.res', req: m.req, from: me, to: m.from, part, more: end < bin.length,
           ...(part === 0 ? { data: out.data } : {}), bin: bin.subarray(at, end).toString('base64'),
         });
       }
@@ -281,14 +291,14 @@ class MeshDebug {
     }
   }
 
-  // This computer's own tools, without the bus (the Debug tab's own device, the Local API's `self`).
-  async _serveSelf(op, args, bin = null) {
-    const out = await this._do(op, clean(args), { allowed: true, ble: false, self: true, bin });
+  // This computer's own tools, without the bus (the Debug tab's own device, the Local API's `self`), or
+  // those of a phone connected here (local).
+  async _serveSelf(op, args, bin = null, local = this.local) {
+    const out = await this._do(op, clean(args), { allowed: true, ble: false, self: true, bin }, local);
     return { data: out ? out.data : null, bin: out && Buffer.isBuffer(out.bin) ? out.bin : null };
   }
 
-  async _do(op, args, { allowed, ble, self, bin }) {
-    const L = this.local;
+  async _do(op, args, { allowed, ble, self, bin }, L = this.local) {
     // An update that began while Allow any command was on goes on to its end (its later pieces, then its
     // install), even if the switch turns itself off meanwhile: a 130 MB file took longer than what was left
     // of that hour.
@@ -304,7 +314,7 @@ class MeshDebug {
       case 'files':
         return { data: (await L.files()).map(({ name, size }) => ({ name, size })) };
       case 'log':
-        return this._log(args, ble);
+        return this._log(args, ble, L);
       case 'shot':
         return L.shot(args);
       case 'diag':
@@ -324,8 +334,8 @@ class MeshDebug {
 
   // {file, from?, len?, grep?, tail?}: a range of one of the files() (any byte offset; tail: its last
   // `tail` bytes); grep: the lines holding that text, from at most the last GREP_SCAN bytes.
-  async _log(args, ble) {
-    const files = await this.local.files();
+  async _log(args, ble, L = this.local) {
+    const files = await L.files();
     const f = files.find((x) => x.name === args.file);
     if (!f) throw err('no such log');
     const size = Number(f.size) || 0;
@@ -343,7 +353,7 @@ class MeshDebug {
       len = Math.min(size - from, Number(args.len) > 0 ? Number(args.len) : size - from);
     }
     len = Math.min(len, args.grep ? GREP_SCAN : cap);
-    let buf = await this._read(f, from, len);
+    let buf = await this._read(f, from, len, L);
     if (args.grep) {
       const needle = String(args.grep).slice(0, 200);
       const lines = buf.toString('utf8').split('\n').filter((l) => l.includes(needle));
@@ -354,9 +364,9 @@ class MeshDebug {
     return { data: { file: f.name, size, from, len: buf.length }, bin: buf };
   }
 
-  async _read(f, from, len) {
+  async _read(f, from, len, L = this.local) {
     if (!len) return Buffer.alloc(0);
-    if (!f.path) return this.local.read(f.name, from, len);
+    if (!f.path) return L.read(f.name, from, len);
     const fd = fs.openSync(f.path, 'r');
     try {
       const buf = Buffer.alloc(len);

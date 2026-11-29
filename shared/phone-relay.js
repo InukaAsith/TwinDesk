@@ -232,7 +232,7 @@ class ScreenHost {
     const v = { from, key, id: m.id, src: f.src, dev: f.dev, sink: null, s: null, off: [], behind: false, lost: 0 };
     this.viewers.set(key, v);
     this._attach(v);
-    if (m.pull) return; // the viewer GETs it: request()
+    if (m.pull || this.viewers.get(key) !== v) return; // the viewer GETs it: request(); or it ended at once
     const sess = this.hub.sessions.get(from);
     const fx = sess && sess._fxSession && sess._fxSession();
     if (!fx || fx.host !== false) return this._end(v, 'This computer can’t be reached from there');
@@ -245,7 +245,14 @@ class ScreenHost {
   _attach(v) {
     for (const f of v.off) f();
     v.off = [];
-    const s = v.s ? v.src.current(v.dev) : v.src.use(v.dev);
+    let s = null;
+    try {
+      s = v.s ? v.src.current(v.dev) : v.src.use(v.dev);
+    } catch (e) { // a source that fails ends this viewer, never the app (and with it the mesh)
+      console.log(`[relay] screen of ${v.id} for ${v.from}: ${(e && e.stack) || e}`);
+      return void this._end(v, 'The phone’s screen couldn’t start here');
+    }
+    if (!s) return void this._end(v, 'The phone isn’t on this computer any more'); // it left: nothing to show
     v.s = s;
     const onSize = (z) => { v.size = z; this._write(v, sizePacket(z.width, z.height)); };
     const onVideo = (p) => {
@@ -258,6 +265,7 @@ class ScreenHost {
       setTimeout(() => {
         if (this.viewers.get(v.key) !== v) return;
         this._attach(v);
+        if (this.viewers.get(v.key) !== v) return;
         v.waitKey = true;
         v.s.simple(RESET_VIDEO);
       }, 500);
@@ -346,7 +354,10 @@ class ScreenHost {
     const s = v.s;
     const n = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
     const op = { ...m, x: n(m.x), y: n(m.y) };
-    if (v.src.input) return void v.src.input(s, op, this._size(v));
+    if (v.src.input) {
+      try { v.src.input(s, op, this._size(v)); } catch (e) { console.log(`[relay] input for ${v.id}: ${(e && e.message) || e}`); }
+      return;
+    }
     switch (m.op) {
       case 'touch': if ([ACTION.DOWN, ACTION.MOVE, ACTION.UP].includes(m.a)) s.touch(m.a, -1, op.x, op.y, 1, 1); break;
       case 'scroll': s.scroll(op.x, op.y, 1, 1, Number(m.hs) || 0, Number(m.vs) || 0); break;

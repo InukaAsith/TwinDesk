@@ -65,7 +65,7 @@ const ask = (device, op, args = {}) => call('POST', 'debug/ask', { to: device, o
 function explain(e) {
   return {
     'not allowed': 'it doesn’t let this computer debug it (on that device: Debug › Let these devices debug this computer)',
-    'no answer': 'no answer: an older TwinDesk, or a phone',
+    'no answer': 'no answer: an older TwinDesk (a phone: on a computer with an older TwinDesk)',
     unreachable: 'not reachable now (not connected, directly or through another device)',
     bluetooth: 'connected through Bluetooth only: too slow for this',
     'any command is off': 'Allow any command is off on that device (its Debug tab; it turns itself off after an hour)',
@@ -91,8 +91,10 @@ const TOOLS = [
         const can = h.error ? explain(h.error) : h.allowed ? `lets this computer debug it${h.anyCommand ? ', any command allowed' : ''}` : 'doesn’t let this computer debug it';
         const diags = (h.diags || []).map((x) => x.name).join(', ');
         const u = h.update;
-        const upd = u ? `; updates: ${u.kind ? `through the mesh (${u.kind})` : 'not through the mesh (as installed)'}, GitHub ${u.auto ? (u.install ? 'checked and installed by itself' : 'checked') : 'not checked'}` : '';
-        return `${d.name} (${d.os}, id ${d.id}): ${how}; ${can}${h.version ? `; TwinDesk ${h.version}` : ''}${h.edition ? ` (${h.edition})` : ''}${upd}${diags ? `; diagnostics: ${diags}` : ''}`;
+        const upd = u && !h.phone ? `; updates: ${u.kind ? `through the mesh (${u.kind})` : 'not through the mesh (as installed)'}, GitHub ${u.auto ? (u.install ? 'checked and installed by itself' : 'checked') : 'not checked'}` : '';
+        // A phone: the computer it's connected to answers for it (its log, status, screenshot).
+        const phone = h.phone ? `; a phone, answered for by ${h.through || 'the computer it’s connected to'}${h.model ? `: ${h.model}${h.release ? `, Android ${h.release}` : ''}` : ''}` : '';
+        return `${d.name} (${d.os}, id ${d.id}): ${how}; ${can}${h.version ? `; TwinDesk ${h.version}` : ''}${h.edition ? ` (${h.edition})` : ''}${phone}${upd}${diags ? `; diagnostics: ${diags}` : ''}`;
       }).join('\n'));
     },
   },

@@ -265,4 +265,4 @@ function err(messageKey, messageVars) {
   return Object.assign(new Error(messageKey), { messageKey, messageVars });
 }
 
-module.exports = { NativeScreen, PATH, HEADER, live }; // live: shared/ios-relay.js's screens take their stream the same way
+module.exports = { NativeScreen, PATH, HEADER, live }; // live: shared/phone-relay.js's screens take their stream the same way
