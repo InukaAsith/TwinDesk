@@ -13,6 +13,8 @@ const KEYCODE = {
   MetaLeft: 117, MetaRight: 118, ContextMenu: 82,
   NumpadDivide: 154, NumpadMultiply: 155, NumpadSubtract: 156, NumpadAdd: 157, NumpadDecimal: 158, NumpadEqual: 161,
   AudioVolumeUp: 24, AudioVolumeDown: 25, AudioVolumeMute: 164, MediaPlayPause: 85, MediaTrackNext: 87, MediaTrackPrevious: 88,
+  // A Mac's Mission Control key (F3): the phone's recent apps (KEYCODE_APP_SWITCH), its square button.
+  MissionControl: 187,
 };
 for (let i = 0; i < 26; i++) KEYCODE[`Key${String.fromCharCode(65 + i)}`] = 29 + i;
 for (let i = 0; i < 10; i++) {
