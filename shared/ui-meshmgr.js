@@ -134,7 +134,8 @@
           add('sleep', 'Sleep', 'power');
           add('restart', 'Restart', 'power');
           add('shutdown', 'Shut down', 'power');
-          const state = d.self ? t('This computer') : !d.online ? t('Not connected') : !d.on ? t('Doesn’t let devices manage it') : t('Connected');
+          const batt = Number.isInteger(d.battery) ? ', ' + (d.charging ? t('Battery {percent}%, charging', { percent: d.battery }) : t('Battery {percent}%', { percent: d.battery })) : '';
+          const state = (d.self ? t('This computer') : !d.online ? t('Not connected') : !d.on ? t('Doesn’t let devices manage it') : t('Connected')) + batt;
           const r = UI.row(d.name, state, acts);
           const label = r.querySelector && r.querySelector('.row-label, .label');
           if (label) label.setAttribute('data-literal', '');

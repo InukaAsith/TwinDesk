@@ -68,6 +68,8 @@
   "Back Tap": "轻点背面",
   "Back camera": "后置相机",
   "Background": "后台",
+  "Battery {percent}%": "电量 {percent}%",
+  "Battery {percent}%, charging": "电量 {percent}%，充电中",
   "Battery and performance": "电池与性能",
   "Best over USB": "USB 效果最佳",
   "Biometric unlock": "生物识别解锁",

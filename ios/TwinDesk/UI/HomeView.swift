@@ -105,6 +105,10 @@ struct OverviewView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 14) {
             CardHeader(symbol: osSymbol(core.host?.os ?? "mac"), color: Color(white: 0.45), title: core.host?.name ?? tr("Computer"))
+            if let b = core.dev.battery {
+                Label(batteryText(b, core.dev.charging), systemImage: core.dev.charging ? "battery.100.bolt" : b <= 20 ? "battery.25" : "battery.75")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
             if core.dev.can.contains(.volume) {
                 HStack(spacing: 10) {
                     Image(systemName: "speaker.fill").foregroundStyle(.secondary)

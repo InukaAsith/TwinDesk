@@ -293,3 +293,6 @@ the mesh with Wake, Lock, Sleep, Restart and Shut down, pairings to answer, and 
 Each manager has permissions: Power, Pairings, Layout and Unlock. The list is the mesh's
 (`mesh.mgrs {list, at}` in the pool, the newest wins, kept in multi.json) and every computer checks it
 before it acts; its own switch (Phones) and Revoke still have the last word. At most 10 managers.
+
+Each laptop's battery shows beside its name in the mesh manager (phones and the Mesh manager tab):
+every computer adds it to its `mesh.dev`, while it lets devices manage it.

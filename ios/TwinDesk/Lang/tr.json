@@ -68,6 +68,8 @@
   "Back Tap": "Arkaya Dokun",
   "Back camera": "Arka kamera",
   "Background": "Arka plan",
+  "Battery {percent}%": "Pil %{percent}",
+  "Battery {percent}%, charging": "Pil %{percent}, şarj oluyor",
   "Battery and performance": "Pil ve performans",
   "Best over USB": "En iyisi USB ile",
   "Biometric unlock": "Biyometrik kilit açma",

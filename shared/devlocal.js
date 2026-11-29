@@ -70,6 +70,9 @@ function linuxBattery(root = '/sys/class/power_supply') {
   return {};
 }
 
+// How often the mesh manager's battery line is read again: Linux reads files; a process elsewhere.
+const BATT_MS = { linux: 60 * 1000, darwin: 2 * 60 * 1000, win32: 5 * 60 * 1000 };
+
 class DevLocal {
   constructor() {
     this.os = process.platform;
@@ -92,6 +95,40 @@ class DevLocal {
     return { ...this.caps };
   }
 
+  // The mesh manager's battery line (shared/mesh-manage.js): the last level known, read again in the
+  // background at most every BATT_MS (Linux reads the kernel's files; the Mac runs pmset; Windows one
+  // PowerShell). A computer that has no battery the first time is never asked again. state() keeps it
+  // current too, while Overview is open.
+  batteryNow() {
+    const now = Date.now();
+    if (this.battNone || this.battBusy || now - (this.battAt || 0) < (BATT_MS[this.os] || BATT_MS.linux)) return this.batt || {};
+    this.battAt = now;
+    if (this.os === 'linux') { this._battSeen(linuxBattery()); return this.batt || {}; }
+    this.battBusy = true;
+    this._readBattery().then((b) => this._battSeen(b), () => this._battSeen({})).finally(() => { this.battBusy = false; });
+    return this.batt || {};
+  }
+
+  _battSeen(b) {
+    const has = b && Number.isInteger(b.battery);
+    if (!has && this.batt === undefined) this.battNone = true;
+    this.batt = has ? { battery: b.battery, charging: !!b.charging } : {};
+  }
+
+  async _readBattery() {
+    if (this.os === 'darwin') {
+      const p = await run('pmset', ['-g', 'batt']);
+      const m = /InternalBattery[^\n]*?(\d+)%;\s*([a-z ]+)/i.exec(p.out || '');
+      return m ? battery(Number(m[1]), !/discharging/i.test(m[2]) && /AC Power/.test(p.out)) : {};
+    }
+    if (this.os === 'win32') {
+      const r = await ps('$b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1; if ($b) { "$([int]$b.EstimatedChargeRemaining) $([int]$b.BatteryStatus)" }', 15000);
+      const m = /^(\d+) (\d+)/.exec((r.ok && r.out) || '');
+      return m ? battery(Number(m[1]), [2, 3, 6, 7, 8, 9].includes(Number(m[2]))) : {};
+    }
+    return linuxBattery();
+  }
+
   get ringing() {
     return !!this.ringer;
   }
@@ -112,6 +149,7 @@ $o | ConvertTo-Json -Compress`, 15000);
         if (v.ok && v.out !== '') s.volume = clamp01(parseFloat(v.out.replace(',', '.')));
         // A laptop's battery (Win32_Battery: 1 discharging, 2 on AC, 3 full, 6–9 charging).
         if (Number.isFinite(j.batt)) Object.assign(s, battery(j.batt, [2, 3, 6, 7, 8, 9].includes(j.plug)));
+        else if (this.batt === undefined) this.battNone = true;
       } else if (this.os === 'darwin') {
         const v = await run('osascript', ['-e', 'output volume of (get volume settings)']);
         if (v.ok) s.volume = clamp01(Number(v.out) / 100);
@@ -144,6 +182,7 @@ $o | ConvertTo-Json -Compress`, 15000);
         Object.assign(s, linuxBattery());
       }
     } catch (e) { /* left out: not reported */ }
+    if (Number.isInteger(s.battery)) { this.batt = { battery: s.battery, charging: !!s.charging }; this.battAt = Date.now(); }
     return s;
   }
 
