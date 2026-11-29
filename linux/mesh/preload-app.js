@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('macshare', {
   respondPair: call('respondPair'),
   forgetGuest: call('forgetGuest'),
   setActivePeer: call('setActivePeer'), // the device the one-to-one features talk to (hub.select)
+  iosScreen: call('iosScreen'), // an iPhone's screen through a USB cable of the mesh (shared/ios-mesh.js)
   forgetPeer: call('forgetPeer'), // a device by id: its link and its pairing (hub.forgetPeer)
   wakePeer: call('wakePeer'),
   setWake: call('setWake'),

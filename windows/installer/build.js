@@ -99,6 +99,15 @@ async function main() {
   if (STORE) checkSigner();
   if (fs.existsSync(path.join(ROOT, 'ios-signer', 'bin'))) copy(path.join(ROOT, 'ios-signer', 'bin'), path.join(STAGE, 'ios-signer', 'bin'));
   else console.log('note: no ios-signer/bin — iPhone app signing is left out (ios-signer/build.cmd, with cargo)');
+  // An iPhone's screen and input through the USB cable (ios-control/, shared/iosusb.js; Apple Devices or
+  // iTunes there for its USB): optional too, built by windows/docker/inside.sh (cargo-xwin) or ios-control/build.cmd.
+  if (process.platform === 'win32') {
+    try { execFileSync('cmd.exe', ['/c', path.join(ROOT, 'ios-control', 'build.cmd')], { stdio: 'inherit' }); } catch { console.log('note: the iOS control helper didn’t build'); }
+  }
+  // Its own .exe only: Linux's is built in the same folder.
+  const iosControl = ['x64', 'arm64'].filter((a) => fs.existsSync(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control.exe')));
+  for (const a of iosControl) copy(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control.exe'), path.join(STAGE, 'ios-control', 'bin', a, 'twindesk-ios-control.exe'));
+  if (!iosControl.length) console.log('note: no ios-control/bin/*/twindesk-ios-control.exe — an iPhone on the cable shows nothing (ios-control/build.cmd, with cargo)');
   // Multi-device's helper (several watched sides, docs/multi-device.md): the same sources built with MULTI.
   const multiHelper = path.join(ROOT, 'windows-helper', 'bin', 'macshare-winhelper-multi.exe');
   if (fs.existsSync(multiHelper)) copy(multiHelper, path.join(STAGE, 'windows-helper', 'bin', 'macshare-winhelper-multi.exe'));

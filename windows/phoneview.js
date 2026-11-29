@@ -184,6 +184,20 @@ class PhoneViews extends EventEmitter {
     });
   }
 
+  // An iPhone whose USB cable is on a computer of the mesh (shared/ios-mesh.js cableFor), whichever
+  // computer its app is connected to: its screen through that cable. False: none.
+  openCable(phone, name) {
+    const c = this.cableFor ? this.cableFor(phone) : null;
+    if (!c) return false;
+    if (c.relay) { this.openRelay({ ...c.relay, name }); return true; }
+    const open = [...this.views.values()].find((v) => v.usb === c.udid);
+    if (open) { open.win.show(); open.win.focus(); return true; }
+    if (this.onUsbScreen) this.onUsbScreen(c.udid);
+    const h = Math.min(860, screen.getPrimaryDisplay().workAreaSize.height - 80);
+    this._open({ kind: 'screen', usb: c.udid, title: name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
+    return true;
+  }
+
   // The session of the open window of the iPhone on our cable `udid` (shared/ios-cable.js shows it to the
   // mesh through it rather than opening a second stream), or null.
   usbSession(udid) {

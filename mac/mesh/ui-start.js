@@ -204,7 +204,10 @@
   // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
   // open (the open one when it exists for it, else its first); a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
+  var cableScreens = new Set(); // eslint-disable-line no-var -- render sets it, and may run before this line
+
   function pick(t) {
+    if (t.state === 'via' && cableScreens.has(t.id)) return api.iosScreen(t.id); // its screen through the cable
     if (t.action === 'connect') {
       connectWant = { id: t.id, until: Date.now() + 60000 };
       return api.connectPhone(t.id);
@@ -261,6 +264,13 @@
             : peer.state === 'identity_changed' ? tr('Identity changed') : tr('Not connected');
       return { ...tile, sub };
     });
+    // An iPhone whose app is connected to another computer, its screen through a USB cable of the mesh:
+    // a tile of its own here (this Mac lists only the devices it's connected to), which opens it.
+    cableScreens = new Set();
+    for (const x of s.iosScreens || []) {
+      cableScreens.add(x.id);
+      if (!tiles.some((tile) => tile.id === x.id)) tiles.push({ id: x.id, kind: 'phone', os: 'ios', name: x.name, connected: false, selected: false, via: [], state: 'via', action: 'none', sub: 'USB', forget: [] });
+    }
     if (connectWant) {
       const want = tiles.find((x) => x.id === connectWant.id && x.kind === 'phone');
       if (Date.now() > connectWant.until) connectWant = null;
@@ -301,7 +311,7 @@
       b.dataset.id = t.id;
       b.dataset.connected = t.connected ? '1' : '';
       b.dataset.selected = t.selected ? '1' : '';
-      if (t.action === 'none') b.setAttribute('aria-disabled', 'true');
+      if (t.action === 'none' && !(t.state === 'via' && cableScreens.has(t.id))) b.setAttribute('aria-disabled', 'true');
       b.onclick = () => pick(t);
       if (t.forget && t.forget.length) { // paired but offline: forget it (right-click, or the x on hover); a stale twin goes too
         const forget = () => { for (const id of t.forget) Promise.resolve(api.forgetPeer(id)).catch(() => {}); };
