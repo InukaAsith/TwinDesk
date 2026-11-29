@@ -27,6 +27,8 @@ class PcMedia(core: Core) : Feature(core) {
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile var now: Now? = null; private set
+    // The cover, when the computer sends one (a data: URL, only when it changed): the Deck's media widget.
+    @Volatile var art: android.graphics.Bitmap? = null; private set
     private var session: MediaSession? = null
     private var asked = false
     @Volatile var pageOpen = false; private set
@@ -52,6 +54,7 @@ class PcMedia(core: Core) : Feature(core) {
         main.post {
             asked = false
             now = null
+            art = null
             show()
             core.changed()
         }
@@ -61,7 +64,14 @@ class PcMedia(core: Core) : Feature(core) {
         if (t != Proto.T.PC_MEDIA) return false
         val n = if (m.optBoolean("none") || m.optString("title").isEmpty()) null
         else Now(m.str("title", 200), m.str("artist", 200), m.str("album", 200), m.str("app", 100), m.optBoolean("playing", true))
-        main.post { now = n; show(); core.changed() }
+        val a: android.graphics.Bitmap? = when {
+            n == null -> null
+            !m.has("art") -> art // unchanged
+            else -> m.optString("art").substringAfter("base64,", "").takeIf { it.isNotEmpty() && it.length < 3_000_000 }?.let {
+                runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT).let { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) } }.getOrNull()
+            }
+        }
+        main.post { now = n; art = a; show(); core.changed() }
         return true
     }
 
