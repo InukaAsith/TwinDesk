@@ -20,7 +20,7 @@ try {
     foreach ($i in $infs) { if ($i -like 'oem*.inf') { & pnputil.exe /delete-driver $i /uninstall /force | Out-Null } }
     Remove-Item -Recurse -Force $dir
   }
-  Set-Content -Path $Log -Value 'ok'
+  Set-Content -LiteralPath $Log -Value 'ok' -Encoding UTF8
 } catch {
-  Set-Content -Path $Log -Value ('error: ' + $_.Exception.Message)
+  Set-Content -LiteralPath $Log -Value ('error: ' + $_.Exception.Message) -Encoding UTF8
 }
