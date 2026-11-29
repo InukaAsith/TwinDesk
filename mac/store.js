@@ -72,7 +72,7 @@ const DEFAULT_SETTINGS = {
   },
   // swap: keys from the PC, Ctrl -> Cmd, Win -> Control. hotkey: double-tap = everything home. lockKeys: cursor lock
   // on/off (shared/cursorlock.js): F14, where a PC keyboard's Scroll Lock lands on a Mac
-  keys: { swapCtrlCmd: true, hotkey: 'AltRight', lockKeys: 'F14', emergencyKeys: 'Control+Alt+Command+Escape' },
+  keys: { swapCtrlCmd: true, hotkey: 'AltRight', lockKeys: 'F14', emergencyKeys: 'Control+Alt+Command+Escape', modMap: { on: false, keys: {} } }, // modMap: Keyboard › Modifier keys (shared/modmap.js)
   clipboard: {
     enabled: false,
     send: true, // this Mac -> PC
@@ -100,7 +100,7 @@ const DEFAULT_SETTINGS = {
     outboxHours: 24, // Keep files to send: hours they wait for the other device (shared/outbox.js), 0 = off
     plain: false, // Encrypt file transfers off: plain HTTP for file bytes where both allow it (shared/fastfile.js fxPlain)
     shortcuts: false, copyKeys: 'Control+Alt+C', pasteKeys: 'Control+Alt+V' }, // Copy/paste files
-  notifs: { send: false, receive: false, hideText: false, muted: [], style: '', otpCopy: false, takeAll: false, quiet: { on: false, from: '22:00', to: '07:00' }, phoneApps: {}, fromApps: {} }, // style…phoneApps: how a phone's show here (shared/notifrules.js)
+  notifs: { send: false, receive: false, hideText: false, muted: [], style: '', look: 'card', otpCopy: false, takeAll: false, quiet: { on: false, from: '22:00', to: '07:00' }, phoneApps: {}, fromApps: {} }, // style…phoneApps: how a phone's show here (shared/notifrules.js)
   apps: { offer: false, onVirtual: false, moveWindows: false, moveKey: 'MetaRight' }, // The PC can list and open this Mac's apps; onVirtual: they open on the virtual display, in Mirror mode too (off: on the shared display, as always); moveWindows: a window dragged past the edge with moveKey held moves there (movewin.js)
   papps: { on: false }, // PC apps on this Mac, each window here with its own Dock icon
   // A phone as the peer: its screen window, apps and setup.

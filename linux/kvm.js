@@ -31,6 +31,7 @@ class Kvm {
     this.route = 0;
     this.peerRoute = 0;
     this.pcSide = this.settings.kvm.pcSide; // from kvm.layout: where this computer is, seen from the other one (saved)
+    this.modMap = new (require('../shared/modmap.js').Mapper)(() => this.settings.keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
     this.message = '';
     this.acceptTimer = null;
     this.keepalive = null;
@@ -647,7 +648,8 @@ class Kvm {
     const ev = { ...m };
     if (ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) {
       if (typeof ev.code !== 'string') return;
-      if (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
+      const swap = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs || P.OS.MAC);
+      ev.code = this.modMap.map(ev.t === T.K_KEY_DOWN, ev.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c));
       if (this._lockKeyHere(ev)) return;
       ev.code = this.keys.code(ev.t === T.K_KEY_DOWN, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
       if (!ev.code) return; // another alphabet's letter: typed as it is
@@ -796,6 +798,7 @@ class Kvm {
     if (was !== mode) this.lockKey.reset();
     if (was !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (was !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.modMap.reset();
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }

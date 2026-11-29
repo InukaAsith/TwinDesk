@@ -31,6 +31,7 @@ class Kvm extends EventEmitter {
   constructor({ server, helper, getSettings, clipboard, input, drop, fileSend }) {
     super();
     Object.assign(this, { server, helper, getSettings, clipboard, input, drop, fileSend });
+    this.modMap = new (require('../shared/modmap.js').Mapper)(() => getSettings().keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
     this.dragOut = null; // id of our file drag while it is on the PC and not yet dropped
     this.dragOutPaths = null; // …and its files, for when it comes back home still held (kvm.home drag.back)
     this.heldMove = null; // moves while a drag from the PC is starting here (dragin.js arming)
@@ -452,6 +453,7 @@ class Kvm extends EventEmitter {
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' });
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.modMap.reset();
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
@@ -791,7 +793,7 @@ class Kvm extends EventEmitter {
           if (m.t === P.T.K_KEY_DOWN) this.drop.dragIn.cancel();
           return;
         }
-        ev = { t: m.t, code: this.server.keySwap(this.getSettings()) ? P.mapKeyFromOtherPlatform(m.code) : m.code };
+        { const swap = this.server.keySwap(this.getSettings()); ev = { t: m.t, code: this.modMap.map(m.t === P.T.K_KEY_DOWN, m.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c)) }; }
         if (this._lockKeyHere(ev)) return;
         ev.code = this.keys.code(m.t === P.T.K_KEY_DOWN, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
         if (!ev.code) return; // another alphabet's letter: typed as it is

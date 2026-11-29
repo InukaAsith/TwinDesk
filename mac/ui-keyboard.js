@@ -33,9 +33,12 @@ UI.tab({
       UI.card(I18n.t('Hotkey'), [hotkeyRow, switchRow], { cls: 'keep-on' }),
       UI.pair(UI.dir('m2w', [shortcutsRow]), UI.dir('w2m', [otherHotkey, swapRow])),
     );
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
+    if (modMap) body.append(modMap.el);
 
     return (s) => {
       if (!s.kvm) return;
+      if (modMap) modMap.update(s);
       const p = UI.peer(s);
       const [kind, text] = UI.kvmStatus(s);
       status.className = `note ${kind}`;
