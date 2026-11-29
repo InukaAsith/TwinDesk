@@ -62,7 +62,39 @@
 
   // ---- video ----
 
+  // H.265 (an iPhone on the cable, ios-control's stream): its config packet is VPS, SPS and PPS. The
+  // codec string comes from the SPS's profile_tier_level (ISO/IEC 14496-15 E.3): hvc1.<space><profile>.
+  // <compatibility, bits reversed>.<tier><level>[.<constraint bytes>]. null: not H.265.
+  function hevcCodecOf(cfg) {
+    for (let i = 0; i + 5 < cfg.length; i++) {
+      if (cfg[i] !== 0 || cfg[i + 1] !== 0 || cfg[i + 2] !== 1 || ((cfg[i + 3] >> 1) & 0x3f) !== 33) continue;
+      const raw = [];
+      let zeros = 0;
+      for (let j = i + 5; j < cfg.length && raw.length < 14; j++) { // past the NAL header, emulation bytes out
+        const b = cfg[j];
+        if (zeros >= 2 && b === 3) { zeros = 0; continue; }
+        zeros = b === 0 ? zeros + 1 : 0;
+        raw.push(b);
+      }
+      if (raw.length < 13) return null;
+      const ptl = raw.slice(1, 13);
+      const space = ['', 'A', 'B', 'C'][ptl[0] >> 6];
+      const tier = (ptl[0] >> 5) & 1 ? 'H' : 'L';
+      const profile = ptl[0] & 0x1f;
+      let compat = 0;
+      for (let k = 0; k < 32; k++) if ((((ptl[1] << 24) | (ptl[2] << 16) | (ptl[3] << 8) | ptl[4]) >>> k) & 1) compat |= 1 << (31 - k);
+      const cons = ptl.slice(5, 11);
+      let last = cons.length;
+      while (last > 0 && cons[last - 1] === 0) last--;
+      const tail = cons.slice(0, last).map((b) => '.' + b.toString(16).toUpperCase()).join('');
+      return `hvc1.${space}${profile}.${(compat >>> 0).toString(16).toUpperCase()}.${tier}${ptl[11]}${tail}`;
+    }
+    return null;
+  }
+
   function codecOf(sps) {
+    const hevc = hevcCodecOf(sps);
+    if (hevc) return hevc;
     // Annex B: find the SPS NAL (type 7); profile, constraints and level are the next three bytes.
     for (let i = 0; i + 4 < sps.length; i++) {
       if (sps[i] === 0 && sps[i + 1] === 0 && sps[i + 2] === 1 && (sps[i + 3] & 0x1f) === 7) {
@@ -77,12 +109,19 @@
     if (decoder && decoder.state !== 'closed') try { decoder.close(); } catch {}
     decoder = new VideoDecoder({
       output: (frame) => {
-        if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-          canvas.width = frame.displayWidth;
-          canvas.height = frame.displayHeight;
+        // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
+        // without saying so in the stream): the screen's part only.
+        const fw = frame.displayWidth;
+        const fh = frame.displayHeight;
+        const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
+        const cw = crop ? size.width : fw;
+        const ch = crop ? size.height : fh;
+        if (canvas.width !== cw || canvas.height !== ch) {
+          canvas.width = cw;
+          canvas.height = ch;
           fit();
         }
-        ctx.drawImage(frame, 0, 0);
+        ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
         if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
         frame.close();
         if (!status.hidden) setStatus('');
@@ -165,6 +204,24 @@
     canvas.style.transform = [mirrored ? 'scaleX(-1)' : '', turn ? `rotate(${turn}deg)` : ''].join(' ').trim(); // Camera › Mirror: after the turn
   }
   if (vcam) vcam.onRotate((deg, mir) => { turn = deg; mirrored = !!mir; fit(); });
+  // The shared mouse on an iPhone (an iPhone on a Mac's cable, shared/ios-relay.js): iOS draws no pointer for it, this window
+  // does, over the picture ({on, x, y: 0…1 of it, down}).
+  let dot = null; // made the first time it's needed (only an iPhone's window gets these)
+  api.on('pointer', (p) => {
+    if (!dot) {
+      if (!p || !p.on) return;
+      dot = document.createElement('div');
+      dot.style.cssText = 'position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(255,255,255,.55);'
+        + 'border:2px solid rgba(0,0,0,.55);pointer-events:none;z-index:50;display:none;transition:transform .08s';
+      document.body.append(dot);
+    }
+    if (!p || !p.on) { dot.style.display = 'none'; return; }
+    const r = canvas.getBoundingClientRect();
+    dot.style.left = `${r.left + Math.max(0, Math.min(1, p.x)) * r.width}px`;
+    dot.style.top = `${r.top + Math.max(0, Math.min(1, p.y)) * r.height}px`;
+    dot.style.transform = p.down ? 'scale(.75)' : '';
+    dot.style.display = 'block';
+  });
   new ResizeObserver(() => {
     fit();
     // An app window: its virtual display follows the window (device pixels).

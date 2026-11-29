@@ -840,6 +840,8 @@ function startPhone(server, pairing) {
       u.bridge.on('popup', (kind, text) => hud.show(kind, text));
       u.views.on('change', pushState);
       u.views.on('focus', () => kvm.applyConfig());
+      // An iPhone on a Mac's cable, through that Mac (shared/ios-relay.js): its window's session.
+      u.views.makeRelay = (r) => new (require('../../shared/ios-relay.js').IosRelayScreen)({ hub, host: r.host, id: r.id });
       nowPlaying.unit(u);
       phoneRemote.unit(u);
       anyPhone.unit(u);
@@ -870,6 +872,14 @@ function startPhone(server, pairing) {
   phoneDrive.on('change', pushState);
   kvm.local = phone; // driving a phone goes through adb, by the partner: phone.drives(id) / handle(msg, id)
   kvm.blockEdge = () => phone.focused; // moving inside the phone window never crosses
+  // An iPhone on a Mac's cable (shared/ios-relay.js): its window opens here as the shared mouse crosses
+  // onto it, its Mac says how its stream goes and where the pointer is on it.
+  kvm.onVia = (id, host) => {
+    const k = hub.mesh.known().find((x) => x.id === id);
+    phone.first.views.openRelay({ host, id, name: (k && k.name) || 'iPhone' }, true);
+  };
+  hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => require('../../shared/ios-relay.js').onState(m));
+  hub.bus.on(P.T.IOS_POINTER, (m) => { for (const u of phone.all) u.views.relayPointer(m.id, m); });
   pushState();
 }
 

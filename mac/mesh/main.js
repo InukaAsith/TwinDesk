@@ -1063,7 +1063,16 @@ app.whenReady().then(() => {
   // This Mac drives it (mesh/ios-attached.js): the shared mouse and keyboard, for itself or for a
   // device that drives this Mac; through the iPhone's window's session while that's open.
   svc.iosAttached = new (require('./ios-attached.js').AttachedIos)({ getSettings: () => settings, borrow: (udid) => svc.phoneViews.usbSession(udid) });
-  svc.iosAttached.on('pointer', (p) => svc.phoneViews.usbPointer(p.udid, p));
+  // Watched and used from another computer (shared/ios-relay.js): its picture, input and pointer go there.
+  svc.iosHost = new (require('../../shared/ios-relay.js').IosScreenHost)({
+    hub,
+    session: (udid) => svc.iosAttached.use(udid),
+    current: (udid) => svc.iosAttached.current(udid),
+    done: (udid) => svc.iosAttached.unuse(udid),
+    udidOf: (aid) => (svc.iosAttached.devices.get(aid) || {}).udid || '',
+  });
+  hub.on('peerRemoved', (pid) => svc.iosHost.dropFrom(pid));
+  svc.iosAttached.on('pointer', (p) => { svc.phoneViews.usbPointer(p.udid, p); svc.iosHost.pointer(p); });
   svc.phoneViews.onUsbScreen = (udid) => svc.iosAttached.release(udid); // its window opens: one stream per device
   require('../iosusb.js').watch((list) => {
     cabledIos = list;

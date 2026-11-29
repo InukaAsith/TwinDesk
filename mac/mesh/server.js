@@ -56,6 +56,7 @@ class Server extends EventEmitter {
     this.wss = new WebSocketServer({ server: this.https, maxPayload: P.MAX_PAYLOAD });
     // A phone's own screen (an iPhone's Share Screen, Android's Mirroring › Native): its upload here.
     this.https.on('request', (req, res) => {
+      if (require('../../shared/ios-relay.js').IosScreenHost.active?.request(req, res)) return; // an iPhone on our cable, watched from there
       if (require('../../shared/nativescreen.js').NativeScreen.request(req, res)) return;
       if (this.fxRequest && this.fxRequest(req, res)) return; // fast files of a session (session.js)
       if (this.driveRequest && this.driveRequest(req, res)) return; // TwinDesk Drive, while it's on (shared/drive-host.js createMesh)
