@@ -206,9 +206,29 @@ const front = (helper) => info(helper, 'activeWindow');
 const at = (helper) => info(helper, 'windowAt');
 
 // Select the files in the file manager (FileManager1.ShowItems), else open their folder.
+// Nemo (Cinnamon, Linux Mint) and Caja (MATE) open one window per item they're given, so they get
+// the first file only (#346). Files that arrive one after another (a phone sends each as its own
+// batch) are gathered for a moment and shown once, and a folder shown a moment ago isn't shown again.
+const ONE_ITEM = /cinnamon|mate/i;
+let pending = null;
+let lastShown = { dir: '', at: 0 };
+
 function showItems(paths) {
+  if (!paths || !paths.length) return;
+  if (!pending) {
+    pending = [];
+    setTimeout(() => { const p = pending; pending = null; showNow(p, Date.now()); }, 1500).unref?.();
+  }
+  pending.push(...paths);
+}
+
+function showNow(paths, at) {
+  const dir = require('path').dirname(paths[0]);
+  if (lastShown.dir === dir && at - lastShown.at < 10000) { lastShown.at = at; return; }
+  lastShown = { dir, at };
   const { shell } = require('electron');
-  const uris = paths.slice(0, 100).map((p) => 'file://' + encodeURI(p).replace(/[?#]/g, encodeURIComponent));
+  const list = ONE_ITEM.test(String(process.env.XDG_CURRENT_DESKTOP || '')) ? paths.slice(0, 1) : paths.slice(0, 100);
+  const uris = list.map((p) => 'file://' + encodeURI(p).replace(/[?#]/g, encodeURIComponent));
   const arg = '[' + uris.map((u) => "'" + u.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'").join(',') + ']';
   execFile('gdbus', ['call', '--session', '--dest', 'org.freedesktop.FileManager1', '--object-path', '/org/freedesktop/FileManager1',
     '--method', 'org.freedesktop.FileManager1.ShowItems', arg, ''], { timeout: 4000 }, (err) => {
