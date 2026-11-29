@@ -175,6 +175,8 @@ object Proto {
         const val SHARE_SET = "share.set" // phone->computer {serve}: the computer's folder for this phone on or off (its setting)
         const val TETHER = "tether" // computer->phone {on, port, token}: Internet over USB, its relay on our 127.0.0.1:<port> (Tether.kt)
         const val TETHER_STATE = "tether.state" // phone->computer {can, state, why}
+        const val PHONENET = "phonenet" // computer->phone {on, token}: this phone's internet for the computer (PhoneNet.kt, #361)
+        const val PHONENET_STATE = "phonenet.state" // phone->computer {can, state, why, port, addrs, vpn}
         const val TETHER_SET = "tether.set" // phone->computer {on: false}: Stop here, or the VPN permission refused
     }
 

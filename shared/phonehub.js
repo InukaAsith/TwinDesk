@@ -63,7 +63,7 @@ const PAIR_POLL_MS = 3000;
 class PhoneHub extends EventEmitter {
   // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
   // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether }) {
+  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether, phoneNet }) {
     super();
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
@@ -76,6 +76,12 @@ class PhoneHub extends EventEmitter {
     if (tether && tether.adb) {
       this.tether = new (require('./tether.js').Tether)(this, tether);
       this.tether.on('change', () => this.emit('change'));
+    }
+    // The phone's internet on this computer (#361, phonenet.js): {sysProxy, stateFile}.
+    this.phoneNet = null;
+    if (phoneNet) {
+      this.phoneNet = new (require('./phonenet.js').PhoneNet)(this, phoneNet);
+      this.phoneNet.on('change', () => this.emit('change'));
     }
     this.state = null; // hub.state: the phone's permissions (null: no phone, or one too old to know these)
     this.call = null; // {state: 'ringing'|'offhook', number, name, photo, dir, since}
@@ -153,6 +159,7 @@ class PhoneHub extends EventEmitter {
     this.applyAudio();
     if (this.share) this.share.started();
     if (this.tether) this.tether.started();
+    if (this.phoneNet) this.phoneNet.started();
     this.emit('change');
   }
 
@@ -160,6 +167,7 @@ class PhoneHub extends EventEmitter {
     this.emit('unasked'); // Stop: the Save's files may no longer arrive on this session
     if (this.share) this.share.stopped();
     if (this.tether) this.tether.stopped();
+    if (this.phoneNet) this.phoneNet.stopped();
     const had = this.call;
     this.state = null;
     this.call = null;
@@ -218,6 +226,8 @@ class PhoneHub extends EventEmitter {
         return this.share && this.share.act(String(r.a || ''), r);
       case 'tether': // Internet over USB: {a: 'set', on}
         return this.tether && this.tether.act(String(r.a || ''), r);
+      case 'phonenet': // The phone's internet here: {a: 'set', on}
+        return this.phoneNet && this.phoneNet.act(String(r.a || ''), r);
       case 'copyImage':
         return this.copyImage(r.data);
       case 'shareImage':
@@ -527,6 +537,7 @@ class PhoneHub extends EventEmitter {
       btSettings: !!this.btSettings, pairWatch: !!this.pairTimer, // pairing for the calls' sound: Open Bluetooth settings, looking for the phone
       share: this.share ? this.share.view : null,
       tether: this.tether ? this.tether.view : null, // Internet over USB (null: not on this computer)
+      phoneNet: this.phoneNet ? this.phoneNet.view : null, // the phone's internet here (null: not on this computer)
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
     };
   }

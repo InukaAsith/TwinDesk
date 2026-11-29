@@ -197,6 +197,7 @@ namespace MacShare
             SoundCapture.Shutdown();
             invoker.BeginInvoke((MethodInvoker)delegate
             {
+                SysProxy.RestorePending(); // after any proxy command still queued: the user's own proxy back
                 capture.Shutdown();
                 injector.ReleaseAll();
                 Application.Exit();
@@ -409,6 +410,8 @@ namespace MacShare
                         break;
                     case "touch": touch.Set(Json.Str(c, "p", "")); break; // a viewer's fingers on this PC's screen (Touch.cs)
                     case "displays": c["displays"] = Display.List(); break;
+                    case "sysProxyGet": c["proxy"] = SysProxy.Get(); break; // the phone's internet here (SysProxy.cs, phonenet.js)
+                    case "sysProxySet": SysProxy.Set(Json.Bool(c, "enable", false), Json.Str(c, "server", ""), Json.Str(c, "bypass", ""), Json.Str(c, "pac", "")); c["ok"] = true; break;
                     case "usbWatch": c["present"] = UsbWatch.Present(); break; // current ADB phone state; UsbWatch.cs fires usbAdb events on change
                     case "wlanProfile": // add a Wi-Fi profile from inline XML — no temp file (wifi.js)
                         string wlanXml = Json.Str(c, "xml", "");

@@ -2546,5 +2546,13 @@
   "{name}, only to you": "{name}, только вам",
   "Message all your devices": "Сообщение всем вашим устройствам",
   "In every app": "Во всех приложениях",
-  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} отправляет или ищет в любом приложении: комментарии, чаты, поля поиска. Нужна служба специальных возможностей TwinDesk на телефоне."
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} отправляет или ищет в любом приложении: комментарии, чаты, поля поиска. Нужна служба специальных возможностей TwinDesk на телефоне.",
+  "Use the phone’s internet": "Использовать интернет телефона",
+  "Phone’s internet": "Интернет телефона",
+  "The phone’s VPN is on: this computer reaches what it reaches.": "На телефоне включён VPN: этому компьютеру доступно то же, что и телефону.",
+  "Web browsers and most apps here go through the phone’s mobile data, Wi-Fi or VPN, on the same Wi-Fi or its hotspot. Your proxy setting comes back when it stops.": "Браузеры и большинство приложений здесь работают через мобильные данные, Wi-Fi или VPN телефона — в той же сети Wi-Fi или через его точку доступа. Ваши настройки прокси вернутся, когда это выключится.",
+  "Set this computer’s proxy to 127.0.0.1 port {port} (HTTP or SOCKS5) to use it.": "Чтобы пользоваться этим, укажите в настройках прокси этого компьютера 127.0.0.1, порт {port} (HTTP или SOCKS5).",
+  "{down} down, {up} up through the phone": "Через телефон: {down} получено, {up} отправлено",
+  "The phone is connected through Bluetooth: its internet needs the same Wi-Fi or its hotspot": "Телефон подключён по Bluetooth: для его интернета нужна та же сеть Wi-Fi или его точка доступа",
+  "This TwinDesk helper can’t set the proxy (update TwinDesk)": "Помощник TwinDesk не может задать прокси (обновите TwinDesk)"
 });

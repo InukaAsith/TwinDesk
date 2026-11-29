@@ -2547,5 +2547,13 @@
   "{name}, only to you": "{name}，仅发给你",
   "Message all your devices": "给你的所有设备发消息",
   "In every app": "在所有应用中",
-  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} 在任何应用中发送或搜索：评论、聊天、搜索框。需要手机上 TwinDesk 的无障碍服务。"
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} 在任何应用中发送或搜索：评论、聊天、搜索框。需要手机上 TwinDesk 的无障碍服务。",
+  "Use the phone’s internet": "使用手机的网络",
+  "Phone’s internet": "手机网络",
+  "The phone’s VPN is on: this computer reaches what it reaches.": "手机的 VPN 已开启：这台电脑可以访问手机能访问的内容。",
+  "Web browsers and most apps here go through the phone’s mobile data, Wi-Fi or VPN, on the same Wi-Fi or its hotspot. Your proxy setting comes back when it stops.": "此电脑上的浏览器和大多数应用会通过手机的移动数据、Wi-Fi 或 VPN 上网（同一 Wi-Fi 或手机热点下）。停止后会恢复你的代理设置。",
+  "Set this computer’s proxy to 127.0.0.1 port {port} (HTTP or SOCKS5) to use it.": "要使用它，请将这台电脑的代理设为 127.0.0.1，端口 {port}（HTTP 或 SOCKS5）。",
+  "{down} down, {up} up through the phone": "通过手机：下载 {down}，上传 {up}",
+  "The phone is connected through Bluetooth: its internet needs the same Wi-Fi or its hotspot": "手机通过蓝牙连接：使用它的网络需要同一 Wi-Fi 或手机热点",
+  "This TwinDesk helper can’t set the proxy (update TwinDesk)": "此 TwinDesk 辅助程序无法设置代理（请更新 TwinDesk）"
 });
