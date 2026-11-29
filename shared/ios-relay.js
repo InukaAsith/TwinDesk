@@ -82,6 +82,7 @@ class IosRelayScreen extends NativeScreen {
     if (s.transport === 'ble') return Promise.reject(Object.assign(new Error('Screens need Wi-Fi: the phone is connected through Bluetooth'), { messageKey: 'Screens need Wi-Fi: the phone is connected through Bluetooth' }));
     const fx = s._fxSession && s._fxSession();
     const pull = !!fx && fx.host === false; // we are the guest: we connect
+    console.log(`[ios] screen of ${this.id} through ${this.host}: ${pull ? 'we fetch it' : 'it sends it'}`);
     live.set(this.secret, this); // a Mac that is our guest POSTs it here (NativeScreen.request)
     this._send({ t: T.IOS_SCREEN_WANT, on: true, id: this.id, key: this.secret, pull });
     if (pull) this._pull(fx);
@@ -96,18 +97,22 @@ class IosRelayScreen extends NativeScreen {
     const req = pinned(fx, { method: 'GET', path: PULL, headers: { [HEADER]: this.secret } }, (res) => {
       if (res.statusCode !== 200) {
         res.resume();
+        console.log(`[ios] screen of ${this.id}: ${res.statusCode} from ${this.host}${tries < 10 ? ', again' : ''}`);
         // The Mac takes the request once it has its viewer: asked a moment before it knew of us, again.
         if (tries < 10 && !this.closed) setTimeout(() => this._pull(fx, tries + 1), 300);
         return;
       }
+      console.log(`[ios] screen of ${this.id}: coming from ${this.host}`);
       this._stream(res, { end() {} });
-    }, () => { if (tries < 10 && !this.closed) setTimeout(() => this._pull(fx, tries + 1), 500); });
+    }, (e) => {
+      console.log(`[ios] screen of ${this.id}: ${this.host} not reached (${(e && e.message) || e})`); if (tries < 10 && !this.closed) setTimeout(() => this._pull(fx, tries + 1), 500); });
     req.end();
   }
 
   // ios.screen.state from the Mac.
   state(m) {
     if (this.closed) return;
+    console.log(`[ios] screen of ${this.id}: ${m.on ? 'on' : 'off'}${m.error ? ' (' + String(m.error).slice(0, 200) + ')' : ''}`);
     if (typeof m.error === 'string' && m.error && !m.on) return this._fail(Object.assign(new Error(m.error.slice(0, 200)), { messageKey: m.error.slice(0, 200) }));
     if (m.on) {
       if (this._started) {

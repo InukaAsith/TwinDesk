@@ -17,6 +17,7 @@ const I18n = require('../shared/i18n.js');
 const chat = require('../shared/phonechat');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
+const { HevcToH264 } = require('../shared/hevc-h264.js'); // an iPhone's HEVC for a window that can't decode it
 const { IosUsbScreen } = require('../shared/iosusb.js'); // an iPhone on our own USB cable (iOS 27: picture and input)
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { KeyState, ANDROID } = require('./android-keys');
@@ -428,6 +429,11 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
+    // Its warnings in the log (a decoder that failed: the picture that never came).
+    win.webContents.on('console-message', (e, level, message) => {
+      const lvl = e && e.level !== undefined ? e.level : level;
+      if (lvl === 'warning' || lvl === 'error' || lvl >= 2) console.log(`[phone] window ${title}: ${String((e && e.message) || message).slice(0, 300)}`);
+    });
     // A camera's window: closed, it only hides (the camera stops with Camera's switch).
     if (kind === 'camera') {
       win.on('close', (e) => {
@@ -439,6 +445,7 @@ class PhoneViews extends EventEmitter {
       win.on('show', () => this.emit('change'));
     }
     win.on('closed', () => {
+      if (v.h264) v.h264.close();
       if (v.session) v.session.stop();
       this.saver.closed(id); // a recording keeps what it has
       this.views.delete(id);
@@ -473,7 +480,18 @@ class PhoneViews extends EventEmitter {
       else if ((v.kind === 'camera' || auto || !v.shaped) && v.win && !v.win.isDestroyed()) v.win.setAspectRatio(size.width / size.height); // Auto-rotate off: the window keeps its shape
       v.shaped = true;
     });
-    s.on('video', (p) => this._send(v, 'phoneview:video', p));
+    s.on('video', (p) => {
+      // For an H.264 conversion started later (_h264): the parameter sets, and the frames from the last
+      // keyframe on (an iPhone sends one seldom, and a keyframe asked for may not come).
+      if (p.config) v.config = p.data;
+      else if ((v.usb || v.relay) && !v.h264) {
+        if (p.key) v.gop = [p];
+        else if (v.gop) v.gop.push(p);
+        if (v.gop && v.gop.length > 1800) v.gop = null; // too far: the next keyframe
+      }
+      if (v.h264) v.h264.push(p);
+      else this._send(v, 'phoneview:video', p);
+    });
     s.on('audio', (p) => !p.config && this._send(v, 'phoneview:audio', p.data));
     s.on('closed', (why, metadata) => {
       if (v.session !== s) return; // one a flip replaced
@@ -531,6 +549,28 @@ class PhoneViews extends EventEmitter {
     return done;
   }
 
+  _h264(v) {
+    const s = v.session;
+    if (v.h264 || !s || s.closed || !(v.usb || v.relay)) return;
+    console.log(`[phone] ${v.title}: no HEVC decoding here, H.264 through ffmpeg`);
+    const t = new HevcToH264();
+    v.h264 = t;
+    if (v.config) t.push({ config: true, data: v.config }); // the parameter sets came before
+    for (const p of v.gop || []) t.push(p);
+    v.gop = null;
+    t.on('video', (p) => this._send(v, 'phoneview:video', p));
+    t.on('closed', (why) => {
+      if (v.h264 !== t) return;
+      v.h264 = null;
+      console.log(`[phone] ${v.title}: ffmpeg: ${why}`);
+      const missing = why === 'missing';
+      this._send(v, 'phoneview:status', missing
+        ? { error: 'Install ffmpeg to see an iPhone’s screen on this computer', errorKey: 'Install ffmpeg to see an iPhone’s screen on this computer' }
+        : { error: why });
+    });
+    s.simple(TYPE.RESET_VIDEO); // from a keyframe
+  }
+
   _input(v, m) {
     // Keep on top (the title bar's pin): the window's own, no phone needed.
     if (m.t === 'pin') {
@@ -538,6 +578,8 @@ class PhoneViews extends EventEmitter {
       v.win.setAlwaysOnTop(on);
       return this._send(v, 'phoneview:opts', { pinned: on });
     }
+    // The window can't decode the iPhone's HEVC (no VA-API driver with it): H.264 through ffmpeg.
+    if (m.t === 'h264') return this._h264(v);
     // Fullscreen (its title-bar button, F11): only the picture, black around it; F11 again leaves.
     if (m.t === 'full') {
       const on = !v.win.isFullScreen();

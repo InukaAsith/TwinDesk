@@ -130,6 +130,12 @@
         console.warn('decoder', e.message);
         // A decoder that failed (a broken VA-API driver, a high H.264 level) takes nothing more: the
         // window waited for the picture for good (#233). Software from then on.
+        // HEVC (an iPhone's) that neither way decodes here: main turns it into H.264 (shared/hevc-h264.js).
+        if (!hwDecode && codec.startsWith('hvc1')) {
+          if (!askedH264) api.send({ t: 'h264' });
+          askedH264 = true;
+          return;
+        }
         if (hwDecode) {
           hwDecode = false;
           console.warn('decoder: trying software decoding');
@@ -143,6 +149,7 @@
     decoder.configure({ codec, optimizeForLatency: true, hardwareAcceleration: hwDecode ? 'no-preference' : 'prefer-software' });
   }
   let hwDecode = true;
+  let askedH264 = false;
 
   api.on('video', (p) => {
     const data = p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data);
@@ -360,7 +367,7 @@
   // navigation stop answering touches until it restarts).
   canvas.addEventListener('pointerleave', (e) => {
     if (e.pointerType === 'touch') return;
-    if (!down && !rightDown) api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
+    if (!down) api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
   });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
