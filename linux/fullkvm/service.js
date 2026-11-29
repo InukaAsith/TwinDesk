@@ -11,6 +11,9 @@
 // else is refused, so this root process never reads a file or runs anything for its client, and it
 // has no network of its own (the native input lane stays off: the client's Node lane injects here).
 // One helper per connection: a client that goes leaves nothing captured, grabbed or held.
+// Biometric unlock (Unlock below, shared/fullkvm/unlock.js): the phone's fingerprint or Face ID unlocks
+// seat0's lock screen (loginctl unlock-session) and, through pam_twindesk.so (/run/twindesk/unlock.sock,
+// root's only), the login screen. The client relays the phone; this checks the signature itself.
 //   ELECTRON_RUN_AS_NODE=1 <electron> linux/fullkvm/service.js   (or node)
 'use strict';
 
@@ -36,6 +39,8 @@ const ALLOWED = new Set(['ping', 'keepalive', 'kvmConfig', 'screens', 'capture',
   'dragCross']); // a file drag the user's helper caught on its strip (linux-helper/src/wlstrip.c)
 
 const log = (...a) => console.log('[fullkvm]', ...a);
+const UNLOCK_SOCK = path.join(RUN, 'unlock.sock');
+const UNLOCK_DIR = process.env.TWINDESK_UNLOCK_DIR || '/etc/twindesk/unlock';
 
 // Its own output, the last RING_MAX bytes (Debug › Logs › Full KVM service, docs/debug.md): systemd's
 // journal or OpenRC's log file is root's, so the user's app asks for it here (serviceLog), which reads
@@ -88,9 +93,9 @@ async function seatOwner() {
     const i = line.indexOf('=');
     if (i > 0) props[line.slice(0, i)] = line.slice(i + 1).trim();
   }
-  if (props.Class === 'greeter') return { kind: 'greeter' };
+  if (props.Class === 'greeter') return { kind: 'greeter', sid };
   const uid = Number(props.User);
-  if (props.Class === 'user' && Number.isInteger(uid) && uid > 0) return { kind: 'user', uid };
+  if (props.Class === 'user' && Number.isInteger(uid) && uid > 0) return { kind: 'user', uid, sid };
   return { kind: 'none' };
 }
 
@@ -113,6 +118,7 @@ class Service {
     this.client = null; // { sock, helper }
     this.node = null; // the machine node's process
     this.server = null;
+    this.unlock = new Unlock(this);
   }
 
   start() {
@@ -127,6 +133,7 @@ class Service {
     });
     this.server.on('error', (e) => { log('socket:', e.message); process.exit(1); });
     setInterval(() => this._seat(), SEAT_MS);
+    this.unlock.start();
     for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => this.stop());
     process.on('SIGHUP', () => { this.conf = readConf(); log('mode', this.conf.mode); this._apply(true); });
   }
@@ -135,6 +142,7 @@ class Service {
     this._drop();
     this._stopNode();
     try { fs.unlinkSync(SOCK); } catch (_) { /* gone */ }
+    try { fs.unlinkSync(UNLOCK_SOCK); } catch (_) { /* gone */ }
     process.exit(0);
   }
 
@@ -197,6 +205,7 @@ class Service {
       try { msg = JSON.parse(line); } catch (_) { continue; }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) continue;
       if (msg.cmd === 'serviceLog') { c.sock.write(JSON.stringify(serviceLog(msg)) + '\n'); continue; } // its own log, answered here
+      if (Unlock.CMDS.has(msg.cmd)) { this.unlock.fromClient(c, msg).then((r) => { if (r && msg.id !== undefined && this.client === c) c.sock.write(JSON.stringify({ id: msg.id, ...r }) + '\n'); }); continue; }
       if (!ALLOWED.has(msg.cmd)) {
         if (msg.id !== undefined) c.sock.write(JSON.stringify({ id: msg.id, ok: false, error: 'not allowed through Full KVM' }) + '\n');
         continue;
@@ -205,11 +214,19 @@ class Service {
     }
   }
 
+  // An event for the client (Biometric unlock), if there is one.
+  toClient(obj) {
+    const c = this.client;
+    if (c) try { c.sock.write(JSON.stringify(obj) + '\n'); } catch (_) { /* gone */ }
+    return !!c;
+  }
+
   // The client goes: its helper gets EOF, releases every key and button, ungrabs and exits.
   _drop() {
     const c = this.client;
     if (!c) return;
     this.client = null;
+    this.unlock.clientGone();
     try { c.helper.stdin.end(); } catch (_) { /* gone */ }
     setTimeout(() => { try { c.helper.kill('SIGKILL'); } catch (_) { /* gone */ } }, 2000).unref();
     try { c.sock.destroy(); } catch (_) { /* gone */ }
@@ -249,6 +266,190 @@ class Service {
   }
 }
 
+// ---- Biometric unlock (docs/full-kvm.md) ----
+
+// The person's account: name ↔ uid, from /etc/passwd or NSS (getent).
+async function passwdLine(key) {
+  try {
+    const line = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find((l) => { const f = l.split(':'); return f[0] === String(key) || f[2] === String(key); });
+    if (line) return line.split(':');
+  } catch (_) { /* NSS then */ }
+  const out = (await run('getent', ['passwd', String(key)])).trim();
+  return out ? out.split('\n')[0].split(':') : null;
+}
+
+class Unlock {
+  constructor(svc) {
+    this.svc = svc;
+    this.U = require(path.join(ROOT, 'shared', 'fullkvm', 'unlock.js'));
+    this.ch = new this.U.Challenges();
+    this.reach = new Set(); // the enrolled phones the client can reach now (unlockReach)
+    this.ask = true; // the login screen asks the phone by itself (unlockReach's ask; off: only the phone's Unlock)
+    this.waits = new Map(); // nonce → { user, done(ok) }: pam_twindesk asking
+    this.approved = new Map(); // user → until: the phone said yes before the login screen asked (one use)
+    this.cool = new Map(); // user → until: declined or not answered: the password, without waiting
+    this.limit = new this.U.Limiter(); // 5 failures in 15 min: no unlocking for 15 min
+    this.server = null;
+    this.passwd = passwdLine; // tests replace these three
+    this.unlockSession = (sid) => run('loginctl', ['unlock-session', sid]);
+  }
+
+  // Each person's keys: /etc/twindesk/unlock/<uid>.keys (install.sh unlock-add writes them as root).
+  keysOf(uid) {
+    try { return this.U.parseKeyLines(fs.readFileSync(path.join(UNLOCK_DIR, uid + '.keys'), 'utf8')).keys; } catch (_) { return []; }
+  }
+
+  allKeys() {
+    const all = [];
+    let names = [];
+    try { names = fs.readdirSync(UNLOCK_DIR); } catch (_) { /* nobody enrolled */ }
+    for (const f of names) {
+      const m = /^(\d+)\.keys$/.exec(f);
+      if (m) for (const k of this.keysOf(Number(m[1]))) all.push({ uid: Number(m[1]), key: k });
+    }
+    return all;
+  }
+
+  // The keys the client may know of: the seat's person's own, or (the machine node at the login screen) everyone's.
+  visible() {
+    const o = this.svc.owner;
+    if (o.kind === 'user') return this.keysOf(o.uid).map((key) => ({ uid: o.uid, key }));
+    if (o.kind === 'greeter') return this.allKeys();
+    return [];
+  }
+
+  start() {
+    try { fs.unlinkSync(UNLOCK_SOCK); } catch (_) { /* none left */ }
+    const old = process.umask(0o177); // root's only: the greeter's and lock screen's PAM run as root
+    this.server = net.createServer((sock) => this._pam(sock));
+    this.server.listen(UNLOCK_SOCK, () => process.umask(old));
+    this.server.on('error', (e) => log('unlock socket:', e.message));
+  }
+
+  clientGone() {
+    this.reach.clear();
+    for (const [nonce, w] of this.waits) { this.waits.delete(nonce); w.done(false); }
+  }
+
+  // pam_twindesk.so: {"user","service"}\n → {"wait":"<phone>"}\n … {"ok":true|false}\n
+  _pam(sock) {
+    let buf = '';
+    let asked = false;
+    sock.setEncoding('utf8');
+    sock.on('error', () => {});
+    sock.on('data', async (d) => {
+      if (asked) return;
+      buf += d;
+      if (buf.length > 4096) return sock.destroy();
+      const i = buf.indexOf('\n');
+      if (i < 0) return;
+      asked = true;
+      let q = null;
+      try { q = JSON.parse(buf.slice(0, i)); } catch (_) { /* no */ }
+      const reply = (o) => { try { sock.write(JSON.stringify(o) + '\n'); } catch (_) { /* gone */ } };
+      const user = q && typeof q.user === 'string' && this.U.USER.test(q.user) ? q.user : '';
+      const pw = user ? await this.passwd(user) : null;
+      const uid = pw ? Number(pw[2]) : -1;
+      if (!(uid > 0)) return reply({ ok: false }) || sock.end(); // never root
+      if (this.limit.locked(user)) { reply({ ok: false }); return sock.end(); }
+      const t = Date.now();
+      if ((this.approved.get(user) || 0) > t) { this.approved.delete(user); log('unlock: ' + user + ', approved on the phone before'); reply({ ok: true }); return sock.end(); }
+      if ((this.cool.get(user) || 0) > t || !this.ask) { reply({ ok: false }); return sock.end(); }
+      const keys = this.keysOf(uid).filter((k) => this.reach.has(k.id));
+      if (!keys.length) { reply({ ok: false }); return sock.end(); }
+      const why = this.svc.owner.kind === 'greeter' ? 'login' : 'lock';
+      const nonce = this.ch.make(user, why);
+      let over = false;
+      const done = (ok) => {
+        if (over) return;
+        over = true;
+        clearTimeout(timer);
+        this.waits.delete(nonce);
+        this.ch.drop(nonce);
+        if (!ok) { this.cool.set(user, Date.now() + 60 * 1000); this.limit.fail(user); }
+        this.svc.toClient({ event: 'unlockEnd', nonce, ok });
+        reply({ ok });
+        sock.end();
+      };
+      const timer = setTimeout(() => { log('unlock: no answer from the phone'); done(false); }, 25 * 1000);
+      this.waits.set(nonce, { user, uid, done });
+      sock.on('close', () => { if (!over) { over = true; clearTimeout(timer); this.waits.delete(nonce); this.ch.drop(nonce); this.svc.toClient({ event: 'unlockEnd', nonce, ok: false }); } });
+      if (!this.svc.toClient({ event: 'unlockAsk', nonce, user, why, keys: keys.map((k) => k.id) })) return done(false);
+      log('unlock: ' + user + ' (' + (q.service || '?') + '), asking ' + keys.map((k) => k.name).join(', '));
+      reply({ wait: keys.map((k) => k.name).join(', ') });
+    });
+  }
+
+  // The client's commands (answered here, like serviceLog).
+  async fromClient(c, msg) {
+    const U = this.U;
+    switch (msg.cmd) {
+      case 'unlockInfo': {
+        const o = this.svc.owner;
+        const locked = o.kind === 'greeter' || (o.kind === 'user' && await this._locked(o.sid));
+        return { ok: true, pam: fs.existsSync(UNLOCK_SOCK), seat: o.kind, locked, keys: this.visible().map(({ key }) => ({ id: key.id, name: key.name, kind: key.kind, added: key.added, fp: this.U.fingerprint(key.pub) })) };
+      }
+      case 'unlockReach': {
+        const ids = Array.isArray(msg.keys) ? msg.keys.filter((k) => typeof k === 'string' && U.KEY_ID.test(k)).slice(0, 64) : [];
+        this.reach = new Set(ids);
+        this.ask = msg.ask !== false;
+        return null;
+      }
+      case 'unlockChallenge': { // the phone's Unlock button: a nonce for the person whose key it is
+        const v = this.visible().find((x) => x.key.id === msg.key);
+        if (!v) return { ok: false, error: 'this phone isn’t set up to unlock this computer' };
+        const pw = await this.passwd(v.uid);
+        if (!pw) return { ok: false, error: 'no such account' };
+        const user = pw[0];
+        if (this.limit.locked(user)) return { ok: false, error: 'Too many tries: wait 15 minutes' };
+        const wait = [...this.waits.entries()].find(([, w]) => w.user === user);
+        if (wait) return { ok: true, nonce: wait[0], user };
+        const o = this.svc.owner;
+        if (o.kind === 'user' && !(await this._locked(o.sid))) return { ok: false, error: 'not locked' };
+        if (o.kind === 'none') return { ok: false, error: 'not locked' };
+        return { ok: true, nonce: this.ch.make(user, o.kind === 'greeter' ? 'login' : 'lock'), user };
+      }
+      case 'unlockSign': {
+        const nonce = String(msg.nonce || '');
+        const c0 = this.ch.peek(nonce);
+        if (!c0) return { ok: false, error: 'expired' };
+        const v = this.visible().find((x) => x.key.id === msg.key);
+        const pw = v ? await this.passwd(v.uid) : null;
+        if (!v || !pw || pw[0] !== c0.user || !U.verify(v.key.pub, c0.user, nonce, String(msg.sig || ''))) {
+          log('unlock: a signature that isn’t right, from ' + (v ? v.key.name : 'an unknown key'));
+          this.limit.fail(c0.user);
+          return { ok: false, error: 'not verified' };
+        }
+        this.ch.take(nonce);
+        log('unlock: ' + c0.user + ', confirmed on ' + v.key.name);
+        const w = this.waits.get(nonce) || [...this.waits.values()].find((x) => x.user === c0.user);
+        this.cool.delete(c0.user);
+        this.limit.ok(c0.user);
+        if (w) { w.done(true); return { ok: true, how: 'pam' }; }
+        const o = this.svc.owner;
+        if (o.kind === 'user' && o.uid === v.uid && await this._locked(o.sid)) {
+          await this.unlockSession(o.sid);
+          return { ok: true, how: 'session' };
+        }
+        if (o.kind === 'greeter') { this.approved.set(c0.user, Date.now() + 30 * 1000); return { ok: true, how: 'next' }; } // choose the account on the login screen
+        return { ok: false, error: 'not locked' };
+      }
+      case 'unlockNo': { // the phone said no (or couldn't): the password, at once
+        const w = this.waits.get(String(msg.nonce || ''));
+        if (w) w.done(false);
+        return null;
+      }
+      default: return null;
+    }
+  }
+
+  async _locked(sid) {
+    if (!sid) return false;
+    return (await run('loginctl', ['show-session', sid, '-p', 'LockedHint', '--value'])).trim() === 'yes';
+  }
+}
+Unlock.CMDS = new Set(['unlockInfo', 'unlockReach', 'unlockChallenge', 'unlockSign', 'unlockNo']);
+
 function main() {
   if (process.getuid && process.getuid() !== 0) { console.error('the Full KVM service runs as root'); process.exit(1); }
   new Service().start();
@@ -256,4 +457,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { ALLOWED, Service, readConf, main }; // main: from the installed boot file (install.sh)
+module.exports = { ALLOWED, Service, Unlock, readConf, main }; // main: from the installed boot file (install.sh)

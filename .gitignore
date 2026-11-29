@@ -35,3 +35,4 @@ native/tdfast/target/
 mac-helper/lib/
 linux-helper/lib/
 windows/fullkvm/bin/
+linux/fullkvm/bin/

@@ -7,6 +7,13 @@
 #   install.sh mode <simple|system> [<config dir>]
 #   install.sh remove
 #   install.sh sync [<config dir>]     NixOS only (see below)
+#   install.sh unlock-add <id> <kind> <pub> <pam module copy> <name…>
+#   install.sh unlock-remove <id>
+#
+# Biometric unlock (docs/full-kvm.md): the phone's public key for the person who asked (PKEXEC_UID), one
+# line in /etc/twindesk/unlock/<uid>.keys (root's only). The first key puts pam_twindesk.so (from
+# the copy the app made outside its AppImage) in the system's PAM folder and first in the login
+# screen's auth (gdm-password, lightdm, sddm); the last one removed takes both out again.
 #
 #   runtime     the Electron binary that runs service.js as Node (ELECTRON_RUN_AS_NODE=1), or the
 #               AppImage (copied to /usr/local/lib/twindesk: the one in Downloads may move)
@@ -72,6 +79,43 @@ copy_state() {
 
 wipe_state() {
   rm -rf "${MACHINE:?}"/* 2>/dev/null || true
+}
+
+UNLOCK=$CONF_DIR/unlock
+PAM_LINE='auth sufficient pam_twindesk.so # TwinDesk Biometric unlock'
+
+pam_dir() {
+  for d in /usr/lib/x86_64-linux-gnu/security /lib/x86_64-linux-gnu/security /usr/lib/aarch64-linux-gnu/security /lib/aarch64-linux-gnu/security \
+           /usr/lib64/security /lib64/security /usr/lib/security /lib/security; do
+    [ -e "$d/pam_unix.so" ] && { echo "$d"; return 0; }
+  done
+  return 1
+}
+
+# Before the system's own password step (common-auth, system-auth or password-auth), after the checks
+# above it (nologin, root refused). A file without one is left alone.
+pam_on() {
+  for svc in gdm-password lightdm sddm; do
+    f=/etc/pam.d/$svc
+    [ -f "$f" ] || continue
+    grep -q pam_twindesk.so "$f" && continue
+    awk -v line="$PAM_LINE" 'BEGIN{d=0} !d && ($0 ~ /^@include[ \t]+common-auth/ || $0 ~ /^-?auth[ \t]+(substack|include)[ \t]/) {print line; d=1} {print} END{if(!d) exit 3}' "$f" > "$f.twindesk" \
+      && cat "$f.twindesk" > "$f"
+    rm -f "$f.twindesk"
+  done
+}
+
+pam_off() {
+  for svc in gdm-password lightdm sddm; do
+    f=/etc/pam.d/$svc
+    [ -f "$f" ] && grep -q pam_twindesk.so "$f" && sed -i '/pam_twindesk\.so/d' "$f"
+  done
+  d=$(pam_dir) && rm -f "$d/pam_twindesk.so"
+  rm -rf "$UNLOCK"
+}
+
+unlock_any() {
+  ls "$UNLOCK"/*.keys >/dev/null 2>&1
 }
 
 reload_service() {
@@ -143,7 +187,46 @@ EOF
     reload_service
     echo synced
     ;;
+  unlock-add)
+    id=${2:-}; kind=${3:-}; pub=${4:-}; so=${5:-}
+    shift 5 2>/dev/null || die "unlock-add <id> <kind> <pub> <module> <name>"
+    name=$(printf '%s' "$*" | tr -cd 'A-Za-z0-9 ._()-' | cut -c1-64)
+    uid=${PKEXEC_UID:-}
+    [ -n "$uid" ] || die "unlock-add is for pkexec (whose key it is)"
+    [ -f "$UNIT" ] || die "turn Full KVM on first"
+    printf '%s' "$id" | grep -Eq '^[A-Za-z0-9_-]{8,64}$' || die "bad key id"
+    case "$kind" in fingerprint|face|touch|mac|hello) ;; *) die "bad kind" ;; esac
+    printf '%s' "$pub" | grep -Eq '^[A-Za-z0-9+/=]{80,1000}$' || die "bad key"
+    d=$(pam_dir) || die "no PAM folder here"
+    [ -f "$so" ] || die "no pam_twindesk.so"
+    install -m 644 -o root -g root "$so" "$d/pam_twindesk.so"
+    mkdir -p "$UNLOCK"
+    chmod 700 "$UNLOCK"
+    f=$UNLOCK/$uid.keys
+    touch "$f"
+    chmod 600 "$f"
+    grep -v "^$id " "$f" > "$f.new" || true
+    [ "$(wc -l < "$f.new")" -lt 10 ] || { rm -f "$f.new"; die "10 phones at most"; }
+    printf '%s %s %s %s %s\n' "$id" "$kind" "$(date +%s)" "$pub" "${name:-Phone}" >> "$f.new"
+    mv -f "$f.new" "$f"
+    pam_on
+    echo "unlock added"
+    ;;
+  unlock-remove)
+    id=${2:-}
+    uid=${PKEXEC_UID:-}
+    [ -n "$uid" ] || die "unlock-remove is for pkexec"
+    printf '%s' "$id" | grep -Eq '^[A-Za-z0-9_-]{8,64}$' || die "bad key id"
+    f=$UNLOCK/$uid.keys
+    if [ -f "$f" ]; then
+      grep -v "^$id " "$f" > "$f.new" || true
+      if [ -s "$f.new" ]; then mv -f "$f.new" "$f"; else rm -f "$f" "$f.new"; fi
+    fi
+    unlock_any || pam_off
+    echo "unlock removed"
+    ;;
   remove)
+    pam_off
     systemctl disable --now twindesk-fullkvm.service >/dev/null 2>&1 || true
     rm -f "$UNIT" "$LIB/fullkvm-boot.js" "$LIB/TwinDesk-FullKVM.AppImage" "$CONF_DIR/fullkvm.json"
     rmdir "$LIB" "$CONF_DIR" 2>/dev/null || true

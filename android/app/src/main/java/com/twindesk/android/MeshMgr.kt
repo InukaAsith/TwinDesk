@@ -89,7 +89,7 @@ class MeshMgr(core: Core) : Feature(core) {
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
-            VIEW -> { view = m; core.changed() }
+            VIEW -> { view = m; core.unlock.meshChanged(); core.changed() } // Biometric unlock: the others hear our key
             DONE -> {
                 val what = waiting.remove(m.str("rid", 40)) ?: return true
                 result = if (m.optBoolean("ok")) tr("{what}: done", "what" to what) else tr("{what}: {why}", "what" to what, "why" to why(m.str("why", 20)))
@@ -176,6 +176,7 @@ fun MeshCard(core: Core, v: Int) {
     var refusal by remember { mutableStateOf("") }
     var arranging by remember { mutableStateOf(false) }
     fun go(d: MeshMgr.Dev, what: String, label: String, dev: String = "") {
+        if (what == "bio") return core.unlock.want(d.id) // its own fingerprint prompt follows
         if (what !in strong) return mgr.act(d.id, what, label, dev)
         if (act == null) return
         confirmStrong(act, label, { mgr.act(d.id, what, label, dev) }, { refusal = it })
@@ -198,7 +199,9 @@ fun MeshCard(core: Core, v: Int) {
                         val buttons = buildList {
                             if ("wake" in d.can) add("wake" to tr("Wake"))
                             if ("lock" in d.can) add("lock" to tr("Lock"))
-                            if ("unlock" in d.can) add("unlock" to tr("Unlock"))
+                            // Biometric unlock (Unlock.kt): this phone has a key there and it's locked
+                            val us = core.unlock.stateOf(d.id)
+                            if (core.unlock.on && us != null && us.set && us.on && us.locked) add("bio" to tr("Unlock"))
                             if ("sleep" in d.can) add("sleep" to tr("Sleep"))
                             if ("restart" in d.can) add("restart" to tr("Restart"))
                             if ("shutdown" in d.can) add("shutdown" to tr("Shut down"))

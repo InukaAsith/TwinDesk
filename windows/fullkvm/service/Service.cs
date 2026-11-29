@@ -8,6 +8,8 @@
 //   --apply …        as an administrator: installs, changes or removes the services
 //   --state          one line of JSON: { mode, active, node }
 //   --stop, --start  as an administrator: the installer around an update (our files are in use)
+//   --setup unlock-add <stage> | unlock-remove <key id>
+//                    Biometric unlock (Unlock.cs): a phone's key and the vault, and the credential provider
 //
 // The service hands the mesh's mouse and keyboard to one client over \\.\pipe\TwinDesk.kvm: the
 // console session's signed-in person (their TwinDesk), or, System-wide with nobody signed in, the
@@ -130,6 +132,17 @@ namespace TwinDesk.FullKvm
         string lastUser = null; // the last person signed in at the console: the machine node's pairings come from their TwinDesk
         NamedPipeServerStream pipe;
         Client client;
+        internal Unlock unlock;
+
+        // Biometric unlock (Unlock.cs): who the client is for, whether there is one, and an event for it.
+        internal string Owner { get { return ownerSid; } }
+        internal bool HasClient { get { lock (gate) return client != null; } }
+        internal bool ToClient(string line)
+        {
+            Client c;
+            lock (gate) c = client;
+            return c != null && c.Send(line);
+        }
 
         public KvmService()
         {
@@ -141,6 +154,8 @@ namespace TwinDesk.FullKvm
         {
             cfg = Config.Read();
             Log.Line("started (" + cfg.mode + ")");
+            unlock = new Unlock(this);
+            unlock.Start();
             loop = new Thread(Loop);
             loop.IsBackground = true;
             loop.Start();
@@ -149,6 +164,7 @@ namespace TwinDesk.FullKvm
         protected override void OnStop()
         {
             stopping = true;
+            if (unlock != null) unlock.Stop();
             lock (gate) { DropClient(); ClosePipe(); }
             Node(false);
             Log.Line("stopped");
@@ -233,6 +249,7 @@ namespace TwinDesk.FullKvm
             if (client == null) return;
             client.Stop();
             client = null;
+            if (unlock != null) unlock.ClientGone();
         }
 
         // The client went (or its agent couldn't run): a new pipe instance for the next one.
@@ -242,6 +259,7 @@ namespace TwinDesk.FullKvm
             {
                 if (client != c) return;
                 client = null;
+                if (unlock != null) unlock.ClientGone();
                 Log.Line("client gone");
                 if (ownerSid != null && pipe == null && !stopping) OpenPipe(ownerSid);
             }
@@ -323,6 +341,7 @@ namespace TwinDesk.FullKvm
                         object cmdObj;
                         string cmd = c.TryGetValue("cmd", out cmdObj) ? cmdObj as string : null;
                         if (cmd == "serviceLog") { ToClient(ServiceLog(c)); continue; } // Debug: its own log, answered here
+                        if (Unlock.Is(cmd)) { string res = svc.unlock != null ? svc.unlock.FromClient(c) : null; if (res != null) ToClient(res); continue; } // Biometric unlock (Unlock.cs)
                         if (cmd == null || !Allowed.Contains(cmd))
                         {
                             object id;
@@ -394,12 +413,18 @@ namespace TwinDesk.FullKvm
 
             void ToClient(string line)
             {
+                Send(line);
+            }
+
+            internal bool Send(string line)
+            {
                 try
                 {
                     byte[] b = Encoding.UTF8.GetBytes(line + "\n");
                     lock (pipe) pipe.Write(b, 0, b.Length);
+                    return true;
                 }
-                catch (Exception) { }
+                catch (Exception) { return false; }
             }
 
             void FromAgent(Win.Agent a)
@@ -616,7 +641,8 @@ namespace TwinDesk.FullKvm
         // From the app (not elevated): the same exe with --apply, as an administrator (one UAC prompt).
         public static int Elevate(string[] args)
         {
-            if (args.Length < 4) return 2;
+            bool unlockOp = args.Length >= 3 && (args[1] == "unlock-add" || args[1] == "unlock-remove");
+            if (args.Length < 4 && !unlockOp) return 2;
             StringBuilder sb = new StringBuilder("--apply");
             for (int i = 1; i < args.Length; i++) sb.Append(" \"").Append(args[i].Replace("\"", "")).Append('"');
             ProcessStartInfo si = new ProcessStartInfo(Paths.Exe, sb.ToString());
@@ -636,6 +662,8 @@ namespace TwinDesk.FullKvm
             try
             {
                 string mode = args.Length > 1 ? args[1] : "";
+                if (mode == "unlock-add" && args.Length > 2) return UnlockSetup.Add(args[2]);
+                if (mode == "unlock-remove" && args.Length > 2) return UnlockSetup.Remove(args[2]);
                 if (mode != "off" && mode != "simple" && mode != "system") return 2;
                 Config cfg = Config.Read();
                 if (mode == "off") { Remove(cfg); return 0; }
@@ -668,6 +696,7 @@ namespace TwinDesk.FullKvm
 
         static void Remove(Config cfg)
         {
+            UnlockSetup.Wipe();
             Win.DeleteService(Paths.NodeService);
             Win.DeleteService(Paths.Service);
             if (cfg.sasBefore != null)
@@ -772,6 +801,20 @@ namespace TwinDesk.FullKvm
                 string p = k == null ? null : k.GetValue("ProfileImagePath") as string;
                 return string.IsNullOrEmpty(p) ? null : Environment.ExpandEnvironmentVariables(p);
             }
+        }
+
+        [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSQuerySessionInformation(IntPtr server, uint session, int cls, out IntPtr buf, out int bytes);
+        [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
+
+        // Whether that session is locked (WTSSessionInfoEx's SessionFlags: WTS_SESSIONSTATE_LOCK = 0).
+        public static bool SessionLocked(uint session)
+        {
+            if (session == 0xFFFFFFFF) return false;
+            IntPtr buf;
+            int bytes;
+            if (!WTSQuerySessionInformation(IntPtr.Zero, session, 25 /* WTSSessionInfoEx */, out buf, out bytes)) return false;
+            try { return bytes >= 16 && Marshal.ReadInt32(buf, 0) == 1 && Marshal.ReadInt32(buf, 12) == 0; }
+            finally { WTSFreeMemory(buf); }
         }
 
         // The SID of the person signed in on that session, or null (nobody: the login screen).

@@ -12,6 +12,30 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Next (unreleased)
 
 ### New
+- **Biometric unlock** (Full KVM, Windows and Linux, off by default): a phone's fingerprint, Face ID or
+  Touch ID unlocks this computer's lock screen, and its login screen in Always. Add a device from the
+  Full KVM tab: one administrator prompt, and both screens show the key's fingerprint to compare.
+  **Ask the phone when the lock screen opens** (on): waking the lock screen asks the phone by itself and
+  the computer signs in once it says yes; on Windows TwinDesk's tile is the default sign-in option, with
+  the password and PIN still under Sign-in options. The phone also gets a notification when the
+  computer locks, and Unlock on Overview. Each unlock is a fresh signature that the computer's service
+  checks itself; on Windows the password is kept encrypted under a key only the phone holds. Only on
+  this network or USB; 5 failures lock it for 15 minutes. **Allow phones** (on) and **Allow computers**
+  (off) on the computer; General › Biometric unlock on the phone (off).
+- **Unlock other computers** (Mac with Touch ID, Windows with Windows Hello, off by default): unlock a
+  Windows or Linux computer that allows computers, in one-to-one from Overview and in Multi-device from
+  the Mesh manager tab.
+- **Mesh managers** (Multi-device › Mesh managers): phones manage the mesh by default; make a computer
+  one too, and pick what each may do: Power, Pairings, Layout, Unlock. A computer that's a manager
+  gets the Mesh manager tab. Every computer checks the list, and its own switch and Revoke still win.
+  A phone unlocks any computer of the mesh from its Overview › Computers, through the connected one.
+- Multi-device: the mesh manager's settings (Phones, Revoke) are now kept across restarts on Windows and
+  Linux.
+
+  Tested: the PAM module against the service on Ubuntu 24.04 (yes signs in; a no and a forged key don't),
+  and every message flow with simulated devices. Not yet on devices: the Windows credential provider and
+  Windows Hello (built by CI), Android's and the iPhone's prompts, the Mac's Touch ID, and unlocking
+  through the mesh.
 - **Drop** (Share › Drop, Mac, Windows, Linux, Android, iPhone and iPad, one-to-one and Multi-device): one
   conversation with every TwinDesk device. Send text, links, pictures and files (up to 5 MB) to
   everyone or to one device. No server: the mesh passes each message on, and each device keeps a

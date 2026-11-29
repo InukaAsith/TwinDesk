@@ -42,6 +42,7 @@ enum SearchIndex {
         Entry(en: "Connect over Bluetooth or Wi-Fi Direct", title: { tr("Connect over Bluetooth or Wi-Fi Direct") }, k: "no wifi, offline, bluetooth, wifi direct, hotspot, cable, usb", page: "connection", dir: ""),
         Entry(en: "Wake the other computer", title: { tr("Wake the other computer") }, k: "wake on lan, turn on, sleep, power", page: "overview", dir: ""),
         Entry(en: "Lock or sleep the computer", title: { tr("Lock or sleep the computer") }, k: "lock screen, sleep, shut down, restart, power", page: "overview", dir: ""),
+        Entry(en: "Biometric unlock", title: { tr("Biometric unlock") }, k: "unlock computer with fingerprint, face id, touch id, unlock pc from phone, lock screen, login", page: "general", dir: ""),
         Entry(en: "Language", title: { tr("Language") }, k: "language, translate, english, russian, turkish, chinese, portuguese", page: "general", dir: ""),
         Entry(en: "Dark mode", title: { tr("Dark mode") }, k: "theme, appearance, light, dark, look", page: "general", dir: ""),
         Entry(en: "Accent colour", title: { tr("Accent colour") }, k: "color, accent, tint, look, appearance", page: "general", dir: ""),

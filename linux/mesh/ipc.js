@@ -428,6 +428,18 @@ function setupIpc(ctx) {
     if (!m || !o || typeof o !== 'object') return;
     if (typeof o.on === 'boolean') m.setOn(o.on);
     if (typeof o.id === 'string' && typeof o.revoked === 'boolean') m.setRevoked(o.id, o.revoked);
+    // Mesh managers (Multi-device): make a device one, with its permissions, or not (perms null).
+    if (o.manager && typeof o.manager.id === 'string') m.setManager(o.manager.id, o.manager.perms === null ? null : o.manager);
+    // The Mesh manager tab: an action on a computer of the mesh.
+    if (o.act && typeof o.act.to === 'string') return m.act(o.act.to, String(o.act.do), { dev: String(o.act.dev || '') });
+  });
+  // Biometric unlock from this computer (shared/unlock-client.js): Unlock other computers, and Unlock.
+  handle('unlocker', (op, arg) => {
+    const u = ctx.unlocker && ctx.unlocker();
+    if (!u) return null;
+    if (op === 'on') return u.setOn(arg === true);
+    if (op === 'unlock') return u.want(String(arg));
+    return u.state();
   });
 
   // The matrix (shared/ui-matrix.js): one of this computer's own cells, its pair with a device one way. The

@@ -41,6 +41,14 @@ const extendSizeOf = (v) => {
   return m && +m[1] >= 320 && +m[1] <= 7680 && +m[2] >= 320 && +m[2] <= 7680 ? v : 'mac';
 };
 
+// Unlock other computers (shared/unlock-client.js): off, and the Windows Hello key kept for each computer.
+function unlocker(u) {
+  u = u && typeof u === 'object' ? u : {};
+  const keys = {};
+  for (const [id, k] of Object.entries(u.keys && typeof u.keys === 'object' ? u.keys : {})) if (/^[A-Za-z0-9_-]{1,64}$/.test(id) && /^[A-Za-z0-9_-]{8,64}$/.test(k)) keys[id] = k;
+  return { on: u.on === true, keys };
+}
+
 function normalize(s) {
   s = s || {};
   // Every feature is off until it's turned on: a setting a file doesn't hold is off, whatever wrote
@@ -212,6 +220,8 @@ function normalize(s) {
     },
     pairSync: pairSync(s.pairSync), // {deviceId: {feature: {out, in}}} (pairsync.js)
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
+    fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: bool((s.fullkvm || {}).unlockAsk, true), unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
+    unlocker: unlocker(s.unlocker), // Unlock other computers with Windows Hello (shared/unlock-client.js), off until switched on; keys: computer id → key id
     wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
     // moveWindows: a window dragged past the shared edge with moveKey held goes to the other
     // computer (pcapps.js moveOut), off until switched on; moveKey: which modifier.

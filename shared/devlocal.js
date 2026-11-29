@@ -228,14 +228,15 @@ $o | ConvertTo-Json -Compress`, 15000);
     this._ring(false);
   }
 
-  // The mesh manager's power actions (shared/mesh-manage.js), apart from Overview's dev.do: restart, shut
-  // down, and unlock (Full KVM on Linux only: logind's Unlock, which GNOME's and KDE's lock screens obey;
-  // Windows waits for the Full KVM credential provider). Each platform's own command, no shell:
+  // The mesh manager's power actions (shared/mesh-manage.js), apart from Overview's dev.do: restart and shut
+  // down. Unlock isn't one of them any more: a phone's say-so isn't enough, so it is Full KVM's Biometric
+  // unlock, which the service checks itself (shared/fullkvm/unlock-host.js). Each platform's own command, no shell:
   //   Windows shutdown.exe; Mac System Events (asks for Automation once); Linux systemctl / loginctl.
   powerCan({ fullKvm = false } = {}) {
     if (this.os === 'win32') return { restart: true, shutdown: true, unlock: false };
     if (this.os === 'darwin') return { restart: true, shutdown: true, unlock: false };
-    return { restart: which('systemctl'), shutdown: which('systemctl'), unlock: !!fullKvm && which('loginctl') };
+    void fullKvm;
+    return { restart: which('systemctl'), shutdown: which('systemctl'), unlock: false };
   }
 
   async power(act) {
@@ -252,7 +253,6 @@ $o | ConvertTo-Json -Compress`, 15000);
     }
     if (act === 'restart') return run('systemctl', ['reboot']);
     if (act === 'shutdown') return run('systemctl', ['poweroff']);
-    if (act === 'unlock') return run('loginctl', ['unlock-session']);
     return null;
   }
 

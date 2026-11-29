@@ -39,3 +39,12 @@ ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 vcam/vcam.c -o bin/twindesk-vcam
 # Remote › Real gamepad's writer (linux/gamepad.js): a uinput gamepad.
 ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 pad/pad.c -o bin/twindesk-pad
 echo "built bin/macshare-linuxhelper bin/macshare-linuxhelper-multi bin/twindesk-wifiap bin/twindesk-vcam bin/twindesk-pad"
+# Full KVM › Biometric unlock's PAM module (linux/fullkvm/pam/pam_twindesk.c): the Full KVM build ships it,
+# install.sh puts it beside pam_unix.so when a phone is added. Needs libpam's headers (libpam0g-dev).
+if [ -f /usr/include/security/pam_modules.h ]; then
+  mkdir -p ../linux/fullkvm/bin
+  ${CC:-gcc} -O2 -Wall -Wextra -std=gnu11 -fPIC -shared ../linux/fullkvm/pam/pam_twindesk.c -o ../linux/fullkvm/bin/pam_twindesk.so -lpam
+  echo "built linux/fullkvm/bin/pam_twindesk.so"
+else
+  echo "no libpam headers: no pam_twindesk.so (Biometric unlock isn't offered on Linux)" >&2
+fi

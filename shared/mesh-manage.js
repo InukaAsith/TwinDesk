@@ -27,11 +27,26 @@
 //   view()              what the phone gets (also for tests)
 //   pageView()          Multi-device › Phones: {on, phones: [{id, name, revoked}]}
 //   setOn(on), setRevoked(id, revoked)
+//
+// Mesh managers: phones and computers. Phones are managers by default (as before); a computer becomes one
+// when the mesh makes it one (Multi-device › Mesh managers, on any computer of the mesh), and a computer
+// manager gets the Mesh manager tab. Each manager has permissions: power (wake, lock, sleep, restart,
+// shut down), pairing (answer a pairing, remove a device), layout, unlock (Biometric unlock of the others).
+// The list is the mesh's (`mesh.mgrs {list, at}`, the newest wins) and every computer checks it before it
+// acts; its own switch and Revoke still have the last word.
+//   managers()            {list: [{id, name, cls, perms}], me: perms | null}
+//   setManager(id, {name, cls, perms} | null)
+//   act(to, do, args)     this computer, as a manager: → Promise {ok, why}
+//   may(id, cls, perm)    whether that device may do it here
 'use strict';
 
 const { Pool } = require('./mesh.js');
 
-const T = { ASK: 'mesh.ask', VIEW: 'mesh.view', DO: 'mesh.do', DONE: 'mesh.done', DEV: 'mesh.dev', CMD: 'mesh.cmd', RES: 'mesh.res' };
+const T = { ASK: 'mesh.ask', VIEW: 'mesh.view', DO: 'mesh.do', DONE: 'mesh.done', DEV: 'mesh.dev', CMD: 'mesh.cmd', RES: 'mesh.res', MGRS: 'mesh.mgrs' };
+const PERMS = ['power', 'pairing', 'layout', 'unlock'];
+const PHONE_PERMS = { power: true, pairing: true, layout: true, unlock: true }; // a phone nobody set: as before
+const PERM_OF = { wake: 'power', lock: 'power', sleep: 'power', restart: 'power', shutdown: 'power', unlock: 'unlock', approve: 'pairing', deny: 'pairing', remove: 'pairing', place: 'layout' };
+const MAX_MANAGERS = 10;
 const POWER = ['lock', 'sleep', 'restart', 'shutdown', 'unlock'];
 const ACTS = ['wake', ...POWER, 'approve', 'deny', 'remove', 'place'];
 const STRONG = ['unlock', 'restart', 'shutdown', 'approve', 'remove']; // the phone asks for the fingerprint first
@@ -45,6 +60,24 @@ const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 function cleanCan(c) {
   const out = {};
   if (c && typeof c === 'object') for (const k of POWER) if (c[k] === true) out[k] = true;
+  return out;
+}
+
+function cleanPerms(p) {
+  const out = {};
+  for (const k of PERMS) out[k] = !!(p && p[k] === true);
+  return out;
+}
+
+// The mesh's managers as kept and sent: {id: {name, cls, perms}}; a phone with perms null is no manager.
+function cleanManagers(list) {
+  const out = {};
+  if (!list || typeof list !== 'object') return out;
+  for (const [id, m] of Object.entries(list)) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !m || typeof m !== 'object') continue;
+    out[id] = { name: str(m.name, 64), cls: m.cls === 'phone' ? 'phone' : 'computer', perms: m.perms === null ? null : cleanPerms(m.perms) };
+    if (Object.keys(out).length >= MAX_MANAGERS * 2) break;
+  }
   return out;
 }
 
@@ -68,7 +101,8 @@ class MeshManage {
     this.bus.on(T.RES, (m, from) => this._heardRes(m, from));
     this.bus.on(T.ASK, (m, from) => this._asked(from));
     this.bus.on(T.DO, (m, from) => this._do(m || {}, from));
-    this.bus.onPeer('welcome', () => { this.sentKey = ''; this.tick(); });
+    this.bus.on(T.MGRS, (m, from) => this._heardMgrs(m, from));
+    this.bus.onPeer('welcome', () => { this.sentKey = ''; this.tick(); this._publishMgrs(); });
     this.bus.onPeer('closed', (id) => { this.watchers.delete(id); this.viewKey.delete(id); this.push(); });
   }
 
@@ -79,7 +113,65 @@ class MeshManage {
     if (typeof m.on !== 'boolean') m.on = true;
     if (!m.revoked || typeof m.revoked !== 'object') m.revoked = {};
     if (!m.seen || typeof m.seen !== 'object') m.seen = {};
+    if (!m.mgrs || typeof m.mgrs !== 'object') m.mgrs = { list: {}, at: 0 };
     return m;
+  }
+
+  // ---- mesh managers ----
+
+  // What a device may do here: a phone nobody set has PHONE_PERMS, a computer nobody made a manager nothing.
+  perms(id, cls) {
+    const m = cleanManagers(this.cfg.mgrs.list)[id];
+    if (!m) return cls === 'phone' ? { ...PHONE_PERMS } : null;
+    return m.perms ? { ...m.perms } : null;
+  }
+
+  may(id, cls, perm) {
+    const p = this.perms(id, cls);
+    return !!(p && p[perm]);
+  }
+
+  managers() {
+    const list = cleanManagers(this.cfg.mgrs.list);
+    return {
+      list: Object.entries(list).filter(([, m]) => m.perms).map(([id, m]) => ({ id, ...m })),
+      me: this.perms(this.selfId, 'computer'),
+    };
+  }
+
+  setManager(id, m) {
+    if (typeof id !== 'string' || !id) return this.managers();
+    const cfg = this.cfg;
+    const list = cleanManagers(cfg.mgrs.list);
+    const phone = (list[id] && list[id].cls === 'phone') || (m && m.cls === 'phone') || this.isPhone(id);
+    if (m === null || (m && m.perms === null)) {
+      if (phone) list[id] = { name: (m && str(m.name, 64)) || (list[id] && list[id].name) || '', cls: 'phone', perms: null }; // a phone stays out (it'd be one by default)
+      else delete list[id];
+    } else {
+      if (!list[id] && Object.values(list).filter((x) => x.perms).length >= MAX_MANAGERS) return this.managers();
+      list[id] = { name: str(m.name, 64) || (list[id] && list[id].name) || '', cls: m.cls === 'phone' ? 'phone' : 'computer', perms: cleanPerms(m.perms) };
+    }
+    cfg.mgrs = { list, at: Math.max(Date.now(), (cfg.mgrs.at || 0) + 1) };
+    this.save();
+    this._publishMgrs();
+    this.push();
+    return this.managers();
+  }
+
+  _publishMgrs() {
+    const g = this.cfg.mgrs;
+    if (g.at) this.pool.publish({ t: T.MGRS, list: cleanManagers(g.list), at: g.at });
+  }
+
+  _heardMgrs(m, from) {
+    const r = this.pool.receive(from, m);
+    if (!r.fresh || !r.msg || r.msg.o === this.selfId) return;
+    const at = Number(m.at) || 0;
+    const cfg = this.cfg;
+    if (at <= (cfg.mgrs.at || 0)) { if (at < cfg.mgrs.at) this._publishMgrs(); return; } // ours is newer: theirs catches up
+    cfg.mgrs = { list: cleanManagers(m.list), at };
+    this.save();
+    this.push();
   }
 
   _peers() {
@@ -157,46 +249,61 @@ class MeshManage {
         layout = { cells: st.cells || {}, targets: st.targets || {} };
       } catch (_) { layout = null; }
     }
-    return { me: this.selfId, devices, layout, strong: STRONG };
+    return { me: this.selfId, devices, layout, strong: STRONG, managers: this.managers().list };
   }
 
   _reply(phone, rid, ok, why) {
     this.bus.send(phone, { t: T.DONE, rid, ok: !!ok, ...(why ? { why } : {}) });
   }
 
-  async _do(m, from) {
+  _do(m, from) {
     if (!this.isPhone(from)) return;
+    const rid = str(m.rid, 40);
+    const who = { id: from, name: str(this.peerName(from), 64), cls: 'phone' };
+    if (!this.may(from, 'phone', PERM_OF[m.do] || 'power')) return this._reply(from, rid, false, 'revoked');
+    return this._handle(m, who, (ok, why) => this._reply(from, rid, ok, why));
+  }
+
+  // This computer as a mesh manager (its Mesh manager tab): the same as a phone's mesh.do.
+  act(to, act, args = {}) {
+    const me = { id: this.selfId, name: str(this.name(), 64), cls: 'computer' };
+    const done = (r) => { this.lastResult = r.ok ? '' : r.why; this.onChange(); return r; };
+    if (!this.may(this.selfId, 'computer', PERM_OF[act] || 'power')) return Promise.resolve(done({ ok: false, why: 'revoked' }));
+    return new Promise((resolve) => this._handle({ ...args, to, do: act, rid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, me, (ok, why) => resolve(done({ ok: !!ok, why: why || '' }))));
+  }
+
+  async _handle(m, who, reply) {
     const rid = str(m.rid, 40);
     const act = m.do;
     const to = str(m.to, 64);
-    if (!ACTS.includes(act) || !to) return this._reply(from, rid, false, 'unknown');
-    const phone = { id: from, name: str(this.peerName(from), 64) };
+    if (!ACTS.includes(act) || !to) return reply(false, 'unknown');
+    const phone = who; // sent as `phone` (older computers read that), with cls
     const args = { dev: str(m.dev, 64), x: Number(m.x), y: Number(m.y) };
     // The layout is the mesh's: the phone's computer edits it, the pool carries it to the rest.
     if (act === 'place') {
-      if (!this.layout || !this.layout.place(args.dev, args.x, args.y)) return this._reply(from, rid, false, 'cant');
+      if (!this.layout || !this.layout.place(args.dev, args.x, args.y)) return reply(false, 'cant');
       this.push();
-      return this._reply(from, rid, true);
+      return reply(true);
     }
     if (to === this.selfId) {
       const r = await this._run(act, args, phone);
-      return this._reply(from, rid, r.ok, r.why);
+      return reply(r.ok, r.why);
     }
     if (act === 'remove' && to === '*') { // every computer forgets it, this one too
       const r = await this._run(act, args, phone);
       this.pool.publish({ t: T.CMD, to, do: act, dev: args.dev, phone });
       if (this.layout) try { this.layout.remove(args.dev); } catch (_) { /* not on it */ }
-      return this._reply(from, rid, r.ok, r.why);
+      return reply(r.ok, r.why);
     }
     const d = (this.devices() || []).find((x) => x.id === to);
     if (act === 'wake' && !(d && d.online)) {
       const sent = this.wake(to); // ours first; the others that know it too
       this.pool.publish({ t: T.CMD, to, do: 'wake', phone });
-      return this._reply(from, rid, sent || [...this.by.values()].some((s) => s.wakes.includes(to)), sent ? '' : 'nothing');
+      return reply(sent || [...this.by.values()].some((s) => s.wakes.includes(to)), sent ? '' : 'nothing');
     }
-    if (!d || !d.online) return this._reply(from, rid, false, 'offline');
-    const timer = setTimeout(() => { this.waiting.delete(rid); this._reply(from, rid, false, 'timeout'); }, REPLY_MS);
-    this.waiting.set(rid, { phone: from, timer });
+    if (!d || !d.online) return reply(false, 'offline');
+    const timer = setTimeout(() => { this.waiting.delete(rid); reply(false, 'timeout'); }, REPLY_MS);
+    this.waiting.set(rid, { reply, timer });
     this.pool.publish({ t: T.CMD, to, do: act, rid, dev: args.dev, phone });
   }
 
@@ -205,7 +312,7 @@ class MeshManage {
   _heardCmd(m, from) {
     const r = this.pool.receive(from, m);
     if (!r.fresh || !r.msg || r.msg.o === this.selfId) return;
-    const phone = { id: str(m.phone && m.phone.id, 64), name: str(m.phone && m.phone.name, 64) };
+    const phone = { id: str(m.phone && m.phone.id, 64), name: str(m.phone && m.phone.name, 64), cls: m.phone && m.phone.cls === 'computer' ? 'computer' : 'phone' };
     if (!phone.id) return;
     if (m.do === 'wake') { if (m.to !== this.selfId) this.wake(m.to); return; }
     if (m.to === '*' && m.do === 'remove') { this._run('remove', { dev: str(m.dev, 64) }, phone); return; }
@@ -222,7 +329,7 @@ class MeshManage {
     if (!w) return;
     clearTimeout(w.timer);
     this.waiting.delete(m.rid);
-    this._reply(w.phone, m.rid, m.ok === true, str(m.why, 20));
+    w.reply(m.ok === true, str(m.why, 20));
   }
 
   // One action here, for a phone (its own or relayed). {ok, why}
@@ -230,6 +337,7 @@ class MeshManage {
     const cfg = this.cfg;
     if (!cfg.on) return { ok: false, why: 'off' };
     if (cfg.revoked[phone.id]) return { ok: false, why: 'revoked' };
+    if (!this.may(phone.id, phone.cls || 'phone', PERM_OF[act] || 'power')) return { ok: false, why: 'revoked' }; // not a manager with that permission
     if (phone.name && cfg.seen[phone.id] !== phone.name) { cfg.seen[phone.id] = phone.name; this.save(); this.onChange(); }
     console.log('[manage] ' + act + (args.dev ? ' ' + args.dev.slice(0, 8) : '') + ' from ' + (phone.name || phone.id.slice(0, 8)));
     if (POWER.includes(act)) {
@@ -257,7 +365,23 @@ class MeshManage {
   pageView() {
     const cfg = this.cfg;
     const ids = [...new Set([...Object.keys(cfg.seen), ...Object.keys(cfg.revoked)])].slice(0, MAX);
-    return { on: cfg.on, phones: ids.map((id) => ({ id, name: cfg.seen[id] || cfg.revoked[id] || id.slice(0, 8), revoked: !!cfg.revoked[id] })) };
+    const mg = this.managers();
+    // Who could be a manager: the mesh's computers (this one too) and the phones it knows.
+    const cand = new Map();
+    cand.set(this.selfId, { id: this.selfId, name: str(this.name(), 64), cls: 'computer', self: true });
+    for (const d of this.devices() || []) if (d && d.id && !this.isPhone(d.id)) cand.set(d.id, { id: d.id, name: str(d.name, 64) || d.id.slice(0, 8), cls: 'computer' });
+    for (const p of (this.phones ? this.phones() : []) || []) if (p && p.id) cand.set(p.id, { id: p.id, name: str(p.name, 64) || p.id.slice(0, 8), cls: 'phone' });
+    for (const id of Object.keys(cfg.seen)) if (!cand.has(id)) cand.set(id, { id, name: cfg.seen[id], cls: 'phone' });
+    const list = cleanManagers(cfg.mgrs.list);
+    for (const [id, m] of Object.entries(list)) if (!cand.has(id)) cand.set(id, { id, name: m.name || id.slice(0, 8), cls: m.cls });
+    return {
+      on: cfg.on,
+      phones: ids.map((id) => ({ id, name: cfg.seen[id] || cfg.revoked[id] || id.slice(0, 8), revoked: !!cfg.revoked[id] })),
+      me: mg.me, // this computer's permissions as a mesh manager (null: not one: no Mesh manager tab)
+      managers: [...cand.values()].slice(0, MAX).map((c) => ({ ...c, perms: this.perms(c.id, c.cls) })),
+      view: mg.me ? this.view() : null, // the Mesh manager tab's computers
+      result: this.lastResult || '',
+    };
   }
 
   setOn(on) {
@@ -303,6 +427,7 @@ function onHub({ hub, mesh, selfId, name, os, settings, save, devLocal, wake, la
     bus: hub.bus, mesh, selfId, name, os, settings, save, isPhone, onChange,
     peerName: (id) => { const s = peer(id); return s ? (s.displayName ? s.displayName() : s.name) : ''; },
     devices: () => list().filter((d) => !P.isPhoneOs(d.os)).map((d) => ({ id: d.id, name: d.name, os: d.os, online: !!d.connected || d.state === 'via' })),
+    phones: () => list().filter((d) => P.isPhoneOs(d.os)).map((d) => ({ id: d.id, name: d.name })),
     local: localFrom(devLocal, () => require('./edition.js').fullKvm()),
     wake: (id) => !!(wake() && wake().wake(id)),
     wakes: () => Object.keys(((settings().wake || {}).peers) || {}),
@@ -315,4 +440,12 @@ function onHub({ hub, mesh, selfId, name, os, settings, save, devLocal, wake, la
   });
 }
 
-module.exports = { MeshManage, meshManage: (o) => new MeshManage(o), onHub, localFrom, T, ACTS, STRONG };
+// What's kept (multi.json on Windows and Linux): the switch, Revoke, who managed it, and the managers.
+function normalize(m) {
+  m = m && typeof m === 'object' ? m : {};
+  const names = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^[A-Za-z0-9_-]{1,64}$/.test(k) && typeof v === 'string').slice(0, MAX).map(([k, v]) => [k, v.slice(0, 64)]));
+  const g = m.mgrs && typeof m.mgrs === 'object' ? m.mgrs : {};
+  return { on: m.on !== false, revoked: names(m.revoked), seen: names(m.seen), mgrs: { list: cleanManagers(g.list), at: Number(g.at) || 0 } };
+}
+
+module.exports = { normalize, MeshManage, meshManage: (o) => new MeshManage(o), onHub, localFrom, T, ACTS, STRONG, PERMS, PERM_OF, cleanManagers };

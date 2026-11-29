@@ -1,0 +1,4 @@
+LIBRARY TwinDeskUnlock
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE

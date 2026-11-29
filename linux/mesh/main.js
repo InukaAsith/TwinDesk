@@ -159,6 +159,8 @@ let pairSync = null;
 let consent = null; // each device's own two-way switches (shared/consent.js)
 let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
 let manage = null; // the phones' mesh manager (shared/mesh-manage.js)
+let unlockVia = null; // Biometric unlock through the mesh (shared/unlock-via.js)
+let unlocker = null; // Biometric unlock from this computer (shared/unlock-client.js)
 let terminal = null;
 let sshd = null;
 let apps = null;
@@ -357,7 +359,13 @@ function start() {
   sshd = new Sshd({ link, bus: hub.bus, consent, settings, save: saveSettings, onChange: pushState }); // every device's key, by its own pair
   // The helper: X11 (XInput2 + XTest), or on Wayland its uinput backend when /dev/uinput is ours.
   helper = new Helper(() => system.inputBlocker(session));
-  if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper }); // the Full KVM build: its tab and service (docs/full-kvm.md)
+  // Biometric unlock through the mesh (shared/unlock-via.js): a phone on this computer reaches the others, and theirs this one.
+  unlockVia = require('../../shared/unlock-via.js').unlockVia({
+    hub, isPhone: (id) => { const x = hub.sessions.get(id); return !!x && P.isPhoneOs(x.peerOs); },
+    local: (id) => { const x = hub.sessions.get(id); const d = hub.peers().find((y) => y.id === id) || {}; return !!x && (x.transport === 'ble' || require('../../shared/local-net.js').localAddress(d.address || (x.ctx && x.ctx.address) || '')); },
+    peerName: (id) => { const x = hub.sessions.get(id); return x ? (x.displayName ? x.displayName() : x.name) : ''; },
+  });
+  if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (manage ? manage.may(id, cls, 'unlock') : cls === 'phone'), via: unlockVia.transport }); // the Full KVM build: its tab and service (docs/full-kvm.md)
   hud = new Hud(() => settings);
   // Files from every device, each on its own link: the computer driving this one isn't selected here
   // (shared/files-mesh.js). fileRecv and dragRecv are the set's single-receiver API.
@@ -1414,7 +1422,7 @@ function buildState() {
     // Every paired device (connected or not), and the mesh's selection and live links.
     peers: hub.peers({ indirect: true }),
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
-    manage: manage ? manage.pageView() : null, // Multi-device › Phones (shared/mesh-manage.js)
+    manage: manage ? manage.pageView() : null, // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
     mesh: { selectedId: hub.selectedId, connectedIds: hub.bus.connectedIds(), autoJoin: settings.mesh.autoJoin === true, pcBle: false, shareLogs: settings.mesh.shareLogs !== false, collectLogs: settings.mesh.collectLogs !== false },
     debug: dbg ? dbg.view() : null, // Debug tab (shared/debug-start.js)
     localApi: localApi ? localApi.view() : null, // General › Local API

@@ -35,6 +35,10 @@ Your calls, texts, photos, camera and screen go from one of your devices to anot
 - **Files** are encrypted by default. Files › Encrypt file transfers off sends file bytes without
   encryption on the local network, for speed, still checked and still behind a per-session token.
 - **Linux input access** goes to TwinDesk's helper alone, never to your account's `input` group.
+- **Biometric unlock** (Full KVM, off by default) never sends a fingerprint or face anywhere: the phone
+  (or Mac, or PC) signs a one-time challenge with a key that only its own biometric opens, and the
+  computer's service checks the signature. On Windows your password stays encrypted under a key only
+  that device holds. Only on your network or USB, and a few wrong tries lock it for 15 minutes.
 
 The full model, its limits and how to report a vulnerability are in [SECURITY.md](../../SECURITY.md).
 The privacy policy is [PRIVACY.md](../../PRIVACY.md).

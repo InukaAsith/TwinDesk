@@ -21,6 +21,14 @@ function setupIpc(ctx) {
   };
 
   handle('getState', () => ctx.buildState());
+  // Biometric unlock from this PC (shared/unlock-client.js): Unlock other computers, and Unlock.
+  handle('unlocker', (op, arg) => {
+    const u = ctx.unlocker && ctx.unlocker();
+    if (!u) return null;
+    if (op === 'on') return u.setOn(arg === true);
+    if (op === 'unlock') return u.want(String(arg));
+    return u.state();
+  });
   // A local UI preference: never synchronized to another device.
   handle('setLanguage', (language) => {
     if (!require('../shared/i18n.js').savedLanguage(language)) return;

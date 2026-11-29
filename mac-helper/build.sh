@@ -36,7 +36,7 @@ fi
 # shellcheck disable=SC2086
 swiftc -O -swift-version 5 -target "$TARGET" $TDFAST \
   -I Sources/VirtualDisplayBridge/include \
-  -framework CoreGraphics -framework AppKit -framework ApplicationServices -framework IOKit -framework ScreenCaptureKit -framework CoreMedia -framework NetFS -framework CoreBluetooth -framework CoreWLAN -framework CoreLocation -lsqlite3 \
+  -framework CoreGraphics -framework AppKit -framework ApplicationServices -framework IOKit -framework ScreenCaptureKit -framework CoreMedia -framework NetFS -framework CoreBluetooth -framework CoreWLAN -framework CoreLocation -framework LocalAuthentication -framework CryptoKit -lsqlite3 \
   -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Sources/macshare-helper/Info.plist \
   Sources/macshare-helper/*.swift -o .build/release/macshare-helper
 echo "built .build/release/macshare-helper"
@@ -45,7 +45,7 @@ echo "built .build/release/macshare-helper"
 # shellcheck disable=SC2086
 swiftc -O -swift-version 5 -target "$TARGET" -D MULTI $TDFAST \
   -I Sources/VirtualDisplayBridge/include \
-  -framework CoreGraphics -framework AppKit -framework ApplicationServices -framework IOKit -framework ScreenCaptureKit -framework CoreMedia -framework NetFS -framework CoreBluetooth -framework CoreWLAN -framework CoreLocation -lsqlite3 \
+  -framework CoreGraphics -framework AppKit -framework ApplicationServices -framework IOKit -framework ScreenCaptureKit -framework CoreMedia -framework NetFS -framework CoreBluetooth -framework CoreWLAN -framework CoreLocation -framework LocalAuthentication -framework CryptoKit -lsqlite3 \
   -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker Sources/macshare-helper/Info.plist \
   Sources/macshare-helper/*.swift -o .build/release/macshare-helper-multi
 echo "built .build/release/macshare-helper-multi"

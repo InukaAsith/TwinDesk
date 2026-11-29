@@ -134,6 +134,16 @@ struct SettingsView: View {
                 }
                 .glassCard()
 
+                // Biometric unlock (Core/Unlock.swift): off until turned on; a computer adds this phone from its Full KVM tab.
+                SectionTitle(text: tr("Biometric unlock"))
+                VStack(alignment: .leading, spacing: 12) {
+                    ToggleRow(title: tr("Biometric unlock"), detail: !core.unlock.supported ? tr("Set up Face ID or Touch ID on this phone first")
+                              : core.unlock.on ? tr("Face ID or Touch ID can unlock computers with Full KVM. Add this phone from the computer’s Full KVM tab")
+                              : tr("Off: computers can’t ask this phone to unlock them"),
+                              on: Binding(get: { _ = core.tick; return core.unlock.on }, set: { core.unlock.on = $0 }))
+                }
+                .glassCard()
+
                 SectionTitle(text: tr("Network and Bluetooth"))
                 VStack(alignment: .leading, spacing: 12) {
                     ToggleRow(title: "USB", detail: tr("Moves the connection to the USB cable when one is plugged in"), on: flag("usb.auto"))

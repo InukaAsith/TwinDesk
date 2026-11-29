@@ -36,7 +36,8 @@ api.setStreamTarget = (id, choice) => ipcRenderer.send('setStreamTarget', { id, 
 api.setReZume = api.setRezume; // the shared ReZume page (shared/ui-rezume.js) says it the PC's way
 api.setCell = (from, to, feature, on) => ipcRenderer.send('setCell', { from, to, feature, on }); // Notifications › Across devices: any cell
 api.setConsent = (id, feature, dir, on) => ipcRenderer.send('setConsent', { id, feature, dir, on }); // the matrix: one of this Mac's own cells
-api.setManage = (o) => ipcRenderer.send('setManage', o); // Multi-device › Phones (shared/mesh-manage.js)
+api.setManage = (o) => ipcRenderer.send('setManage', o); // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
+api.unlocker = (op, arg) => ipcRenderer.send('unlocker', { op, arg }); // Unlock other computers (shared/unlock-client.js)
 api.deckApps = () => ipcRenderer.invoke('deckApps'); // the Deck page's app picker
 api.deckState = () => ipcRenderer.invoke('deckState');
 api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js)

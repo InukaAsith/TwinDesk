@@ -3,7 +3,10 @@
 // it when shared/edition.js says so): the Full KVM tab's state and its Off / Signed in / Always,
 // which twindesk-fullkvm.exe carries out (--setup asks for an administrator: one UAC prompt per
 // change). No PowerShell, no scripts: the service's own exe does it all (docs/full-kvm.md).
-//   require('./fullkvm/manager.js').attach({ helper })
+// Biometric unlock (shared/fullkvm/unlock-host.js): Add phone stages the phone's key, the key K it wrapped
+// and the password typed on the tab for --setup unlock-add (one UAC prompt), which checks the password
+// with Windows and keeps it only under K (windows/fullkvm/service/Unlock.cs); the stage is deleted after.
+//   require('./fullkvm/manager.js').attach({ helper, link | hub, name(), settings(), save(), may?(id, cls), via? })
 'use strict';
 
 const fs = require('fs');
@@ -75,9 +78,59 @@ async function set(mode) {
   return state();
 }
 
+let unlock = null;
+
+async function unlockAdd({ user, key, pub, kind, name, secret, k, wrapped }) {
+  if ((await state()).mode === 'off') throw new Error('Turn on Full KVM first');
+  if (!fs.existsSync(path.join(__dirname, 'bin', 'TwinDeskUnlock.dll'))) throw new Error('This build has no TwinDeskUnlock.dll');
+  if (!secret) throw new Error('Type your Windows password: Windows needs it to sign you in');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-unlock-'));
+  const stage = path.join(dir, 'add.json');
+  try {
+    fs.writeFileSync(stage, JSON.stringify({ user, domain: process.env.USERDOMAIN || '', password: secret, key, pub, kind, name, k, wrapped }), { mode: 0o600 });
+    const r = await run(['--setup', 'unlock-add', stage], 180000);
+    if (r.code === 5) throw new Error('The administrator’s approval was not given');
+    if (r.code === 4) throw new Error('Windows didn’t accept that password');
+    if (r.code !== 0) throw new Error(r.err.split('\n').pop() || 'The phone could not be added (' + r.code + ')');
+  } finally {
+    try { fs.writeFileSync(stage, '0'.repeat(1024)); } catch (_) { /* gone */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function unlockRemove(key) {
+  const r = await run(['--setup', 'unlock-remove', key], 180000);
+  if (r.code === 5) throw new Error('The administrator’s approval was not given');
+  if (r.code !== 0) throw new Error(r.err.split('\n').pop() || 'The phone could not be removed');
+}
+
 function attach(ctx) {
   helper = ctx.helper;
-  ipcMain.handle('fullkvm', (_e, op, arg) => (op === 'set' ? set(String(arg)) : state()));
+  unlock = require('../../shared/fullkvm/unlock-host.js').unlockHost({
+    helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => os.hostname()), wrap: true,
+    on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
+    asks: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === false),
+    phones: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones === false), // Allow phones (on)
+    computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
+    may: ctx.may, // Multi-device: a mesh manager allowed to unlock (shared/mesh-manage.js)
+    via: ctx.via, // Multi-device: phones on the other computers (shared/unlock-via.js)
+    enroll: unlockAdd,
+    remove: unlockRemove,
+  });
+  ipcMain.handle('fullkvm', async (_e, op, arg, arg2) => {
+    if (op === 'set') return set(String(arg));
+    if (op === 'unlock') { await unlock.refresh(); return unlock.state(); }
+    if (op === 'unlockAdd') return unlock.add(String(arg), typeof arg2 === 'string' ? arg2 : '');
+    if (op === 'unlockDrop') return unlock.drop(String(arg));
+    const KEY = { unlockOn: 'unlock', unlockAsk: 'unlockAsk', unlockPhones: 'unlockPhones', unlockComputers: 'unlockComputers' };
+    if (KEY[op] && ctx.settings) {
+      ctx.settings().fullkvm = { ...(ctx.settings().fullkvm || {}), [KEY[op]]: arg === true };
+      ctx.save();
+      await unlock.changed();
+      return unlock.state();
+    }
+    return state();
+  });
   const preload = path.join(__dirname, 'preload.js');
   const ses = session.defaultSession;
   if (typeof ses.registerPreloadScript === 'function') ses.registerPreloadScript({ type: 'frame', id: 'twindesk-fullkvm', filePath: preload });
