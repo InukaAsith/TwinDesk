@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A button for the remote: the focused one stands out (white), the others are quiet. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle"><corners android:radius="10dp" /><solid android:color="#FFFFFFFF" /></shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle"><corners android:radius="10dp" /><solid android:color="#FFE0E0E6" /></shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle"><corners android:radius="10dp" /><solid android:color="#FF2C2C33" /></shape>
+    </item>
+</selector>

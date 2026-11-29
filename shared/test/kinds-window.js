@@ -35,6 +35,10 @@ const EXPECT = {
     has: ['android-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'cursor', 'keyboard', 'clipboard', 'files'],
     not: ['overview', 'ios-overview', 'ios-mirror', 'mac-pc', 'apps', 'terminal'],
   },
+  tv: { // TwinDesk TV (android-tv/): the screen, the sound, files, cursor and keyboard only
+    has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
+    not: ['overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
+  },
   ios: {
     has: ['ios-overview', 'ios-mirror', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
     not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal'],
@@ -71,7 +75,7 @@ async function testMode(mode) {
     settings, buildState: () => ({ ...state, ui: settings.ui }), save() {}, push, onLanguage() {},
     phone: { assetsView: () => ({ wallpaper: '', apps: [] }) },
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
-    hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }),
+    hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
   };
   require(path.join(dir, 'ipc.js'))(ctx);
   const read = (code) => win.webContents.executeJavaScript(code);
@@ -87,7 +91,7 @@ async function testMode(mode) {
     const session = (kind) => {
       const pad = kind === 'ipad';
       const peer = kind === 'computer' ? { id: 'pc2', name: 'Other PC', os: 'win' }
-        : { id: 'ph', name: pad ? 'My iPad' : kind === 'ios' ? 'My iPhone' : 'Pixel', os: kind === 'android' ? 'android' : 'ios' };
+        : { id: 'ph', name: pad ? 'My iPad' : kind === 'ios' ? 'My iPhone' : kind === 'tv' ? 'Living room TV' : 'Pixel', os: kind === 'android' || kind === 'tv' ? 'android' : 'ios' };
       const s = { ...base, peer, peers: [{ ...peer, connected: true, selected: true, state: 'connected' }], mesh: { selectedId: peer.id },
         link: { state: 'connected', macName: peer.name, rtt: 3 } };
       s.session = { ...peer, role: 'guest' }; // the PC's and Windows' peer
@@ -96,7 +100,8 @@ async function testMode(mode) {
         s.peerCtl = { can: { ring: true, lock: true, sleep: true, bluetooth: true, dnd: true, volume: true }, bluetooth: true, dnd: false, volume: 0.4 };
         return s;
       }
-      const info = kind === 'android' ? { battery: 65, maker: 'Google', model: 'Pixel 8', release: '15' }
+      const info = kind === 'tv' ? { maker: 'Google', model: 'Chromecast', release: '14', caps: ['tv'], app: '3.2.1', display: { w: 1920, h: 1080 } }
+        : kind === 'android' ? { battery: 65, maker: 'Google', model: 'Pixel 8', release: '15' }
         : { battery: 80, charging: true, maker: 'Apple', model: pad ? 'iPad Air' : 'iPhone 15', release: '18.1', platform: pad ? 'ipados' : 'ios' };
       s.phone = { ...base.phone, nearby: [{ id: peer.id, name: peer.name, os: peer.os, connected: true }], connected: { ...peer, rttMs: 4 }, info,
         bridge: { state: kind === 'android' ? 'ready' : 'off', windows: [] },
@@ -107,7 +112,7 @@ async function testMode(mode) {
     const as = async (kind) => { state = session(kind); push(); await delay(120); };
     const go = async (id) => { win.webContents.send('go', id); await delay(80); };
 
-    for (const kind of ['computer', 'android', 'ios']) {
+    for (const kind of ['computer', 'android', 'tv', 'ios']) {
       await as(kind);
       const v = await visible();
       const nav = await navShown();
@@ -125,20 +130,24 @@ async function testMode(mode) {
     assert.deepStrictEqual(await shownBtns('overview'), ['Ring', 'Lock', 'Sleep', 'Disconnect'], `${mode}: a computer's actions`);
     assert.ok((await text('overview')).includes('Controls'), `${mode}: a computer's controls`);
     assert.ok((await text('overview')).includes('Windows PC'));
+    await as('tv'); await go('overview');
+    assert.deepStrictEqual(await shownBtns('tv-overview'), ['Share screen', 'Send files', 'Disconnect'], `${mode}: a TV's actions`);
+    assert.ok((await text('tv-overview')).includes('Living room TV') && (await text('tv-overview')).includes('1920 × 1080'), `${mode}: a TV's Overview`);
+    assert.ok(await read(`document.querySelector('#page-tv-overview .device.tv') !== null`), `${mode}: a TV's picture`);
     await as('android'); await go('overview');
     assert.deepStrictEqual(await shownBtns('android-overview'), ['Show screen', 'Ring', 'Lock', 'Disconnect'], `${mode}: an Android phone's actions`);
     const a = await text('android-overview');
-    assert.ok(a.includes('Android 15') && a.includes('Quick actions') && a.includes('ADB · ready'), `${mode}: Android's own Overview`);
+    assert.ok(a.includes('Android 15') && a.includes('Quick actions') && a.includes('ADB: ready'), `${mode}: Android's own Overview`);
     assert.ok(a.includes('code 123456') && a.includes('copied') && a.includes('Drop files here'), `${mode}: notifications, clipboard and Send files`);
     await as('ios'); await go('overview');
     assert.deepStrictEqual(await shownBtns('ios-overview'), ['Show screen', 'Ring', 'Disconnect'], `${mode}: an iPhone's actions`);
     const i = await text('ios-overview');
-    assert.ok(i.includes('Apple iPhone 15 · iOS 18.1'), `${mode}: iOS version`);
+    assert.ok(i.includes('Apple iPhone 15, iOS 18.1'), `${mode}: iOS version`);
     assert.ok(!/Quick actions|ADB|Android|Wi-Fi Direct|hotspot/.test(i), `${mode}: nothing Android on an iPhone's Overview`);
     assert.ok(i.includes('code 123456') && i.includes('copied') && i.includes('Drop files here'), `${mode}: notifications, clipboard and Send files`);
     assert.strictEqual(await read('document.querySelector("#page-ios-overview .dv-actions .primary").disabled'), false, `${mode}: Show screen without ADB`);
     await as('ipad'); await go('overview');
-    assert.ok((await text('ios-overview')).includes('iPad Air · iPadOS 18.1'), `${mode}: iPadOS`);
+    assert.ok((await text('ios-overview')).includes('iPad Air, iPadOS 18.1'), `${mode}: iPadOS`);
 
     // The page that's open follows the device: Android's Mirroring, then an iPad: the iPad's.
     await as('android'); await go('mirror');
@@ -185,11 +194,11 @@ async function testMode(mode) {
       assert.strictEqual(await read('document.querySelector("#phones .phone-tile.computer") === null'), true, `${mode}: the iPad's tile is a phone's`);
     }
     assert.deepStrictEqual(errors, [], 'no page throws');
-    console.log(`kinds-window ${mode}: computer, Android, iPhone and iPad pages passed`);
+    console.log(`kinds-window ${mode}: computer, Android, TV, iPhone and iPad pages passed`);
   } finally {
     win.destroy();
     ipcMain.removeAllListeners();
-    for (const channel of [...fs.readFileSync(path.join(dir, 'ipc.js'), 'utf8').matchAll(/(?:handle|phone)\('([^']+)'/g)]) ipcMain.removeHandler(channel[1]);
+    for (const channel of [...((ipcMain._invokeHandlers && ipcMain._invokeHandlers.keys()) || [])]) ipcMain.removeHandler(channel); // every handler, the shared modules' too
   }
 }
 

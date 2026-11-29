@@ -12,6 +12,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Next (unreleased)
 
 ### New
+- **TwinDesk TV** (new app for Android TV and Google TV, Android 7.0 and later, 354 KB): pair it with
+  a computer as you would a phone (the code shows on the TV), then the computer's screen on the TV
+  (Mirror or Extend, sized to the TV), its sound, files both ways (to Downloads › TwinDesk, or Share
+  from any TV app) and the computer's cursor and keyboard over the TV (switch on TwinDesk TV in the
+  TV's Accessibility settings; the arrows and Enter move the TV's focus on Android 13 and later).
+  Computers show it with a TV icon and only the pages a TV can use, with its own Overview.
+  Nothing runs on the TV while it isn't connected or open. A TV whose Android System WebView is
+  older than 72 is asked to update it for the screen and sound (files and the cursor still work).
+  Untested on a real TV: built and checked against Android 7 APIs, and the computers' pages for a TV
+  tested in the Mac and Windows windows.
 - **Biometric unlock** (Full KVM, Windows and Linux, off by default): a phone's fingerprint, Face ID or
   Touch ID unlocks this computer's lock screen, and its login screen in Always. Add a device from the
   Full KVM tab: one administrator prompt, and both screens show the key's fingerprint to compare.

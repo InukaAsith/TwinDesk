@@ -14,6 +14,7 @@
 //           shows the computer's own ink
 //   soft keyboard: what is typed goes as keys (the app's Keyboard button shows it)
 // The app talks to it through window.TD (send, ready, …) and window.tdRecv(message).
+// Written for WebView 72 and later (no ?., ??, Array.at): TwinDesk TV runs it on TVs whose WebView is old (android-tv/).
 'use strict';
 
 (() => {
@@ -79,7 +80,7 @@
     cancelDetail();
     const owner = videoOwner, revision = detailRevision;
     if (!detail || !viewGestures || typeof TD.detail !== 'function' ||
-        typeof TD.canDecodeVideo !== 'function' || !owner?.playing ||
+        typeof TD.canDecodeVideo !== 'function' || !(owner && owner.playing) ||
         (zoom <= 1 && detailHeight === 0)) return;
     const current = () => revision === detailRevision && owner === videoOwner &&
       owner.pc === pc && owner.playing && !document.hidden &&
@@ -92,20 +93,22 @@
       if (!r) return;
       const need = r.h * zoom * (window.devicePixelRatio || 1) / 1.04;
       if (zoom > 1 && need > detail.baseline) {
-        if (!owner.detailSizes?.length) {
+        if (!(owner.detailSizes && owner.detailSizes.length)) {
           let codec;
           try {
             const stats = await owner.pc.getStats();
             const inbound = [...stats.values()].find(stat =>
               stat.type === 'inbound-rtp' && (stat.kind === 'video' || stat.mediaType === 'video'));
-            codec = stats.get(inbound?.codecId)?.mimeType;
+            const c = inbound && stats.get(inbound.codecId);
+            codec = c && c.mimeType;
           } catch { return; }
           if (!current() || typeof codec !== 'string') return;
           owner.detailSizes = detail.sizes.filter(size =>
             TD.canDecodeVideo(codec, size.width, size.height, detail.fps));
         }
         const supported = owner.detailSizes;
-        height = (supported.find(size => size.height >= need) || supported.at(-1))?.height || 0;
+        const fit = supported.find(size => size.height >= need) || supported[supported.length - 1];
+        height = (fit && fit.height) || 0;
       }
       if (!current() || height === detailHeight) return;
       detailHeight = height;
@@ -164,7 +167,7 @@
   }
 
   function scheduleDoctor(owner = videoOwner) {
-    if (doctorTimer !== null || typeof TD.videoMetrics !== 'function' || !owner?.playing ||
+    if (doctorTimer !== null || typeof TD.videoMetrics !== 'function' || !(owner && owner.playing) ||
         document.hidden) return;
     const revision = doctorRevision;
     const current = () => revision === doctorRevision && owner === videoOwner && owner.pc === pc &&
@@ -642,7 +645,7 @@
 
   function previewPointer() {
     if (!pointerCue || !inputAllowsCue || !shareAllowsCue || document.hidden ||
-        pc?.connectionState !== 'connected' || !video.srcObject ||
+        !pc || pc.connectionState !== 'connected' || !video.srcObject ||
         video.paused || video.readyState < video.HAVE_CURRENT_DATA) return;
     clearTimeout(cueTimer);
     cueTimer = setTimeout(hidePointerCue, 160);

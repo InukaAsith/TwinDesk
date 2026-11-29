@@ -1,0 +1,202 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The TV app's one object: discovery, the session (Link) and what it carries (Screen, Sound, Files, the
+// cursor and keyboard through InputService). To the computers this is a phone (os android) that says
+// caps ['tv'] in phone.info: they show it as a TV with only these pages (shared/ui-kinds.js).
+//   Nothing runs while it isn't used: discovery only while the app is on screen or a session is up, the
+//   foreground service (TvService) only while connected, and a quiet session pings every five minutes.
+package com.twindesk.tv
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import com.twindesk.android.Proto
+import com.twindesk.android.jsonArray
+import com.twindesk.android.msg
+import org.json.JSONObject
+
+class Tv private constructor(val ctx: Context) : Link.Events {
+    companion object {
+        @SuppressLint("StaticFieldLeak") @Volatile private var one: Tv? = null
+        fun get(c: Context): Tv = one ?: synchronized(this) { one ?: Tv(c.applicationContext).also { one = it } }
+        private const val RETRY_MS = 3000L
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    val store = Store(ctx)
+    val link = Link(store, this)
+    val screen = Screen(this)
+    val sound = Sound(this)
+    val files = Files(this)
+    val discovery = Discovery(ctx, { store.deviceId to store.deviceName }, ::changed, ::onInvite)
+    private val watchers = mutableSetOf<() -> Unit>()
+    private var shown = 0 // activities on screen
+    @Volatile var inputAsked = false; private set // the computer's cursor came over and the service is off
+    @Volatile private var pointerAt = 0L
+    private var retryUntil = 0L
+    private var autoTried = false
+
+    init {
+        link.busyHere = { screen.viewing || sound.playing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
+    }
+
+    // ---- the UI ----
+
+    fun watch(w: () -> Unit) { watchers.add(w) }
+    fun unwatch(w: () -> Unit) { watchers.remove(w) }
+
+    fun changed() {
+        main.post { for (w in watchers.toList()) w() }
+        link.nudge()
+    }
+
+    // An activity came on screen (or went): discovery runs while one is, or while connected.
+    fun shown(on: Boolean) {
+        shown = (shown + if (on) 1 else -1).coerceAtLeast(0)
+        if (on) {
+            discovery.start()
+            link.wake()
+            autoConnect()
+        } else if (shown == 0 && !link.connected && link.state != "connecting" && link.pair == null) discovery.stop()
+        changed()
+    }
+
+    // The last computer, when the app opens: at its last address at once (discovery corrects it later).
+    private fun autoConnect() {
+        if (autoTried || !store.autoConnect || link.state != "idle" || link.pair != null) return
+        val h = store.hosts().firstOrNull() ?: return
+        autoTried = true
+        connect(h)
+    }
+
+    fun connect(h: Host) {
+        discovery.found[h.id]?.let { f -> if (f.address != h.address || f.port != h.port) { h.address = f.address; h.port = f.port; store.putHost(h) } }
+        retryUntil = 0L
+        link.connect(h)
+    }
+
+    fun pair(f: Found) = link.startPairing(f.address, f.port, f.name)
+
+    fun disconnect() {
+        retryUntil = 0L
+        link.disconnect()
+    }
+
+    fun forget(id: String) {
+        if (link.host?.id == id) disconnect()
+        store.forgetHost(id)
+        changed()
+    }
+
+    fun send(m: JSONObject): Boolean = link.send(m)
+
+    // A computer clicked this TV in its list (invite): a paired one connects, an unknown one is shown first.
+    private fun onInvite(f: Found) {
+        val h = store.hosts().find { it.id == f.id } ?: return changed()
+        if (!link.connected || link.host?.id != h.id) main.post { connect(h) }
+    }
+
+    // ---- the session ----
+
+    override fun onChange() = changed()
+
+    override fun onWelcome(host: Host) {
+        main.post {
+            retryUntil = System.currentTimeMillis() + Proto.PHONE_GRACE_MS // a drop by accident comes back for this long
+            discovery.clearInvite(host.id)
+            send(info())
+            inputChanged(force = true)
+            sound.sendPolicy()
+            files.onWelcome()
+            TvService.start(ctx)
+            changed()
+        }
+    }
+
+    // What the computer knows of this device: a phone's phone.info with caps ['tv'] (and its screen, for
+    // the cursor's crossing and Extend's size).
+    @Suppress("DEPRECATION")
+    private fun info(): JSONObject {
+        val dm = DisplayMetrics()
+        (ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(dm)
+        return msg(Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER, "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT,
+            "display" to JSONObject().put("w", dm.widthPixels).put("h", dm.heightPixels).put("rot", 0).put("dpi", dm.densityDpi),
+            "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv")), "platform" to "tv")
+    }
+
+    // phone.input {on, via: phone}: the computer's mouse and keyboard come through InputService.
+    private var told: String? = null
+    fun inputChanged(force: Boolean = false) {
+        val on = InputService.running != null
+        if (on) inputAsked = false
+        if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to "phone")) }
+        changed()
+    }
+
+    override fun onMessage(m: JSONObject) {
+        val t = m.optString("t")
+        main.post {
+            if (screen.onMessage(t, m) || sound.onMessage(t, m) || files.onMessage(t, m)) return@post
+            when (t) {
+                Proto.T.PHONE_IN -> {
+                    val s = InputService.running ?: return@post
+                    pointerAt = System.currentTimeMillis()
+                    val x = m.optDouble("x", 0.0).toFloat()
+                    val y = m.optDouble("y", 0.0).toFloat()
+                    when (val a = m.optString("a")) {
+                        "d", "m", "u" -> s.touch(a, x, y)
+                        "s" -> s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0))
+                        "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"))
+                    }
+                }
+                Proto.T.PHONE_POINTER -> {
+                    pointerAt = System.currentTimeMillis()
+                    InputService.running?.pointer(m.optBoolean("on", true), m.optInt("x"), m.optInt("y"))
+                }
+                Proto.T.PHONE_INPUT_ASK -> if (InputService.running == null) { inputAsked = true; changed() } else inputChanged(force = true)
+                Proto.T.PHONE_INPUT_VIA -> if (m.optString("via") != "phone") inputChanged(force = true) // only Accessibility here
+            }
+        }
+    }
+
+    override fun onClosed(host: Host, code: String?) {
+        main.post {
+            told = null
+            screen.onClosed()
+            sound.stop()
+            files.onClosed()
+            InputService.running?.hidePointer()
+            val again = code !in setOf("local", Proto.E.BAD_TOKEN, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.ASLEEP) && System.currentTimeMillis() < retryUntil
+            if (again) main.postDelayed({ if (link.state == "idle" && link.pair == null && System.currentTimeMillis() < retryUntil) link.connect(host) }, RETRY_MS)
+            else {
+                retryUntil = 0L
+                TvService.stop(ctx)
+                if (shown == 0) discovery.stop()
+            }
+            changed()
+        }
+    }
+
+    // The system WebView's major version (0: unknown). The picture and sound pages need 72 or later
+    // (viewer.js); TVs on Android 7 to 9 often keep the one they shipped with until it's updated in the
+    // Play Store (Android System WebView).
+    val webView: Int by lazy {
+        runCatching {
+            val name = if (Build.VERSION.SDK_INT >= 26) android.webkit.WebView.getCurrentWebViewPackage()?.versionName
+            else listOf("com.google.android.webview", "com.android.webview", "com.android.chrome").firstNotNullOfOrNull { p ->
+                runCatching { @Suppress("DEPRECATION") ctx.packageManager.getPackageInfo(p, 0).versionName }.getOrNull()
+            }
+            name?.substringBefore('.')?.toIntOrNull() ?: 0
+        }.getOrDefault(0)
+    }
+    val webViewOk get() = webView == 0 || webView >= 72
+
+    // The Accessibility settings, where the person switches TwinDesk TV on.
+    fun openInputSettings() {
+        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}

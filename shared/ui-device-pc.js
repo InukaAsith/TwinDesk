@@ -68,7 +68,7 @@
         const devName = (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
         h1.textContent = devName;
         hero.name.textContent = devName;
-        hero.pic.className = 'device big ' + UI.osClass(p.os);
+        hero.pic.className = 'device big ' + UI.osClass(p.ico || p.os);
         hero.pic.style.removeProperty('--phone-wall');
         const rtt = s.link ? s.link.rtt : s.client && s.client.rttMs;
         const via = D.viaOf(s);

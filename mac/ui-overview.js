@@ -224,7 +224,7 @@ UI.tab({
             match, btn], { literal: true });
           if (st && st.fail) r.hint.classList.add('bad');
           if (st && st.code) r.hint.classList.add('code-hint');
-          r.querySelector('.text').prepend(UI.osIcon(dev.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
           return r;
         });
@@ -235,7 +235,7 @@ UI.tab({
       // hero
       macName.textContent = s.macName;
       peerName.textContent = c ? c.name : p.Name;
-      peerDev.className = `device ${UI.osClass(p.os)}`;
+      peerDev.className = `device ${UI.osClass(p.ico || p.os)}`;
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = `hero-link ${c ? 'up' : ''}`;
@@ -285,7 +285,7 @@ UI.tab({
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
               UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
-          r.querySelector('.text').prepend(UI.osIcon(x.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
           r.classList.add('with-ico');
           return r;
         })

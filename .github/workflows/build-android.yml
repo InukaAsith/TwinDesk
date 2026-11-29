@@ -55,6 +55,14 @@ jobs:
           cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist/TwinDesk-$v.apk"
           cp app/build/outputs/apk/full/release/app-full-release.apk "dist/TwinDesk-$v-full.apk"
 
+      # TwinDesk TV (android-tv/, Android TV 7.0 and later): its own small app, built from the phone app's protocol and pages.
+      - name: Build the TV APK
+        working-directory: android-tv
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          v=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          cp app/build/outputs/apk/release/app-release.apk "../android/dist/TwinDesk-TV-$v.apk"
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
