@@ -425,7 +425,6 @@
   "Keyboard is off on {name}: voice typing types there with it. Turn it on in TwinDesk’s Keyboard page there, or here.": "O teclado está desativado em {name}: a digitação por voz digita lá com ele. Ative-o na página Teclado do TwinDesk de lá, ou aqui.",
   "Keyboard sharing is off. Only the pointer is shared.": "O compartilhamento do teclado está desativado. Só o ponteiro é compartilhado.",
   "Keys": "Teclas",
-  "Keys are sent directly, so any keyboard layout works and the on-screen keyboard stays hidden": "As teclas são enviadas diretamente, então qualquer layout de teclado funciona e o teclado na tela continua oculto",
   "Keys or a controller": "Teclas ou um controle",
   "Label": "Rótulo",
   "Label only": "Só rótulo",
@@ -1408,5 +1407,11 @@
   "Move a pointer on {name} and tap to click.": "Mova um ponteiro em {name} e toque para clicar.",
   "Drag to move, tap to click, two fingers to scroll": "Arraste para mover, toque para clicar, dois dedos para rolar",
   "OK": "OK",
-  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Em {name}, abra o TwinDesk TV e ative-o em Acessibilidade (Conexão › Abrir configurações de Acessibilidade) para mover o ponteiro."
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Em {name}, abra o TwinDesk TV e ative-o em Acessibilidade (Conexão › Abrir configurações de Acessibilidade) para mover o ponteiro.",
+  "Allow TwinDesk in Accessibility settings to hide the on-screen keyboard": "Permita o TwinDesk nas configurações de Acessibilidade para ocultar o teclado na tela",
+  "Hide the on-screen keyboard": "Ocultar o teclado na tela",
+  "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "Em Configurações › Teclado do Android, desative Mostrar teclado na tela com um teclado físico conectado, ou use Digitar como teclado físico no TwinDesk em {name}.",
+  "Keys are sent directly, so any keyboard layout works": "As teclas são enviadas diretamente, então qualquer layout de teclado funciona",
+  "On-screen keyboard": "Teclado na tela",
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Enquanto {name} estiver conectado, tocar em um campo de texto não abre o teclado na tela. Requer o serviço de Acessibilidade do TwinDesk."
 }

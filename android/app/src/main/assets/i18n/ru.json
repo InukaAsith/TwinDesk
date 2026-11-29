@@ -425,7 +425,6 @@
   "Keyboard is off on {name}: voice typing types there with it. Turn it on in TwinDesk’s Keyboard page there, or here.": "Клавиатура на {name} выключена: голосовой ввод печатает там через неё. Включите её на странице «Клавиатура» в TwinDesk там или здесь.",
   "Keyboard sharing is off. Only the pointer is shared.": "Общая клавиатура выключена. Общий только указатель.",
   "Keys": "Клавиши",
-  "Keys are sent directly, so any keyboard layout works and the on-screen keyboard stays hidden": "Клавиши передаются напрямую, поэтому работает любая раскладка, а экранная клавиатура остаётся скрытой",
   "Keys or a controller": "Клавиши или контроллер",
   "Label": "Подпись",
   "Label only": "Только подпись",
@@ -1408,5 +1407,11 @@
   "Move a pointer on {name} and tap to click.": "Двигайте указатель на {name}, нажатие = щелчок.",
   "Drag to move, tap to click, two fingers to scroll": "Проведите, чтобы двигать, нажмите для щелчка, двумя пальцами — прокрутка",
   "OK": "ОК",
-  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Чтобы двигать указатель, откройте TwinDesk TV на {name} и включите его в специальных возможностях (Подключение › Открыть настройки специальных возможностей)."
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Чтобы двигать указатель, откройте TwinDesk TV на {name} и включите его в специальных возможностях (Подключение › Открыть настройки специальных возможностей).",
+  "Allow TwinDesk in Accessibility settings to hide the on-screen keyboard": "Разрешите TwinDesk в настройках специальных возможностей, чтобы скрывать экранную клавиатуру",
+  "Hide the on-screen keyboard": "Скрывать экранную клавиатуру",
+  "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "В настройках Android › Клавиатура отключите показ экранной клавиатуры при подключённой физической или включите «Ввод как аппаратная клавиатура» в TwinDesk на {name}.",
+  "Keys are sent directly, so any keyboard layout works": "Клавиши передаются напрямую, поэтому работает любая раскладка",
+  "On-screen keyboard": "Экранная клавиатура",
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Пока {name} подключён, нажатие на текстовое поле не открывает экранную клавиатуру. Нужна служба специальных возможностей TwinDesk."
 }

@@ -38,6 +38,14 @@ class InputService : AccessibilityService() {
     override fun onServiceConnected() {
         running = this
         Core.get(this).input.changed()
+        Core.get(this).input.applySoftKeyboard()
+    }
+
+    // Keyboard › Hide the on-screen keyboard (#359): while a computer is connected, a tap in a text
+    // field leaves Android's keyboard closed, as with a physical keyboard. Android puts it back by
+    // itself when this service stops.
+    fun softKeyboard(hide: Boolean) {
+        runCatching { softKeyboardController.showMode = if (hide) SHOW_MODE_HIDDEN else SHOW_MODE_AUTO }
     }
 
     override fun onDestroy() {
@@ -190,9 +198,13 @@ class InputService : AccessibilityService() {
     // The computer's Enter in a chat app (phone.send): the app's own Send button, found by its id
     // (WhatsApp, Instagram) or, in that app only, a button named Send (Telegram and Messenger have no ids); else
     // the keyboard's Enter action on the field (it sends where the app makes Enter send).
-    fun sendMessage() {
+    // all: Enter sends in every app (the computer's Phone settings, #359): outside the chat apps a
+    // multi-line field's Send, Post, Reply or Comment button, else the field's own Enter action
+    // (search, go, next), else a new line in a multi-line field.
+    fun sendMessage(all: Boolean = false) {
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: ""
+        if (all && pkg !in CHATS) return sendAnywhere(root)
         val ids = SEND_IDS[pkg]
         if (ids != null) {
             for (id in ids) {
@@ -210,6 +222,39 @@ class InputService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 30 && field.actionList.any { it.id == android.R.id.accessibilityActionImeEnter }) {
             field.performAction(android.R.id.accessibilityActionImeEnter)
         }
+    }
+
+    private val SEND_WORDS = setOf("send", "post", "reply", "comment", "submit")
+
+    private fun sendAnywhere(root: AccessibilityNodeInfo) {
+        val field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+        val ime = Build.VERSION.SDK_INT >= 30 && field.actionList.any { it.id == android.R.id.accessibilityActionImeEnter }
+        if (field.isMultiLine) {
+            val btn = findSend(root)
+            if (btn != null && clickable(btn)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+        }
+        if (ime && field.performAction(android.R.id.accessibilityActionImeEnter)) return
+        if (field.isMultiLine) {
+            val t = text(field)
+            val s = field.textSelectionStart.takeIf { it >= 0 }?.coerceAtMost(t.length) ?: t.length
+            val e = field.textSelectionEnd.takeIf { it >= 0 }?.coerceIn(s, t.length) ?: s
+            insert(field, t, s, e, "\n")
+        }
+    }
+
+    // A visible, enabled button named Send, Post, Reply, Comment or Submit (by its label or its
+    // description, in English: most apps name their send icon so for TalkBack).
+    private fun findSend(n: AccessibilityNodeInfo, depth: Int = 0): AccessibilityNodeInfo? {
+        if (depth > 40) return null
+        if (n.isVisibleToUser && n.isEnabled && n.className?.toString()?.contains("EditText") != true) {
+            val label = (n.contentDescription ?: n.text)?.toString()?.trim()?.lowercase() ?: ""
+            if (label in SEND_WORDS && (n.isClickable || n.parent?.isClickable == true)) return n
+        }
+        for (i in 0 until n.childCount) {
+            val c = n.getChild(i) ?: continue
+            findSend(c, depth + 1)?.let { return it }
+        }
+        return null
     }
 
     // The node itself, or the nearest one above it that takes a click (an icon inside a button).
@@ -274,13 +319,19 @@ class Input(core: Core) : Feature(core) {
         core.changed()
     }
 
+    // Keyboard › Hide the on-screen keyboard (off): while a computer is connected (#359).
+    val hideSoftKeyboard get() = core.store.flag("hideSoftKb", false)
+    fun setHideSoftKeyboard(on: Boolean) { core.store.setFlag("hideSoftKb", on); applySoftKeyboard(); core.changed() }
+    fun applySoftKeyboard() { InputService.running?.softKeyboard(hideSoftKeyboard && core.link.connected) }
+
     override fun onWelcome(host: Host) {
         told = null
         changed()
+        applySoftKeyboard()
         InputService.running?.resend() // the app in front, for Enter in a chat app there
     }
 
-    override fun onClosed() { told = null }
+    override fun onClosed() { told = null; InputService.running?.softKeyboard(false) }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
@@ -300,7 +351,7 @@ class Input(core: Core) : Feature(core) {
                 val v = m.optString("via")
                 if (v == "adb" || v == "phone" || v == "auto") { core.store.setPrefsString("inputVia", v); told = "$on/$v"; core.changed() }
             }
-            Proto.T.PHONE_SEND -> InputService.running?.sendMessage()
+            Proto.T.PHONE_SEND -> InputService.running?.sendMessage(m.optBoolean("all"))
             else -> return false
         }
         return true

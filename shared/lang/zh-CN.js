@@ -2545,5 +2545,7 @@
   "start": "起点",
   "top": "顶部",
   "{name}, only to you": "{name}，仅发给你",
-  "Message all your devices": "给你的所有设备发消息"
+  "Message all your devices": "给你的所有设备发消息",
+  "In every app": "在所有应用中",
+  "{key} sends or searches in any app: comments, chats, search boxes. Needs TwinDesk’s Accessibility service on the phone.": "{key} 在任何应用中发送或搜索：评论、聊天、搜索框。需要手机上 TwinDesk 的无障碍服务。"
 });

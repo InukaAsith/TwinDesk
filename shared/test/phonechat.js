@@ -7,7 +7,7 @@ const chat = require('../phonechat.js');
 
 const run = (o) => {
   const did = [];
-  const r = chat.enter({ on: true, shift: false, a11y: false, phoneSend: () => did.push('send'), tap: (k) => did.push(k), text: (t) => did.push(JSON.stringify(t)), ...o });
+  const r = chat.enter({ on: true, shift: false, a11y: false, phoneSend: (all) => did.push(all ? 'send-all' : 'send'), tap: (k) => did.push(k), text: (t) => did.push(JSON.stringify(t)), ...o });
   return { r, did };
 };
 
@@ -34,6 +34,13 @@ const run = (o) => {
   assert.deepStrictEqual(run({ pkg: 'com.whatsapp', shift: true, a11y: true }), { r: true, did: [JSON.stringify('\n')] });
   assert.deepStrictEqual(run({ pkg: 'com.whatsapp', shift: true, text: null }), { r: false, did: [] });
   assert.deepStrictEqual(run({ pkg: 'com.android.chrome', shift: true }), { r: false, did: [] });
+
+  // In every app (#359): only with the switch, the main setting and Accessibility; chat apps as before.
+  assert.deepStrictEqual(run({ pkg: 'com.google.android.youtube', all: true, a11y: true }), { r: true, did: ['send-all'] });
+  assert.deepStrictEqual(run({ pkg: 'com.google.android.youtube', all: true }), { r: false, did: [] }, 'no Accessibility: Enter');
+  assert.deepStrictEqual(run({ pkg: 'com.google.android.youtube', all: true, a11y: true, on: false }), { r: false, did: [] });
+  assert.deepStrictEqual(run({ pkg: 'com.google.android.youtube', all: true, a11y: true, shift: true }), { r: true, did: [JSON.stringify('\n')] });
+  assert.deepStrictEqual(run({ pkg: 'com.whatsapp', all: true, a11y: true }), { r: true, did: ['send'] });
 
   // Arrows swipe only with the setting on and no modifier held.
   const none = new Set();

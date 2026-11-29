@@ -978,10 +978,11 @@ class PhoneBridge extends EventEmitter {
       const ctl = this.ctl;
       if (down && chat.enter({
         on: (this.getSettings().phone || {}).enterSends !== false,
+        all: (this.getSettings().phone || {}).enterAll === true,
         pkg: views.activeApp,
         shift: this.keys.held.has('ShiftLeft') || this.keys.held.has('ShiftRight'),
         a11y: !!views.a11y,
-        phoneSend: () => this.server.sendToClient({ t: T.PHONE_SEND }),
+        phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
         tap: (k) => this.ctl === ctl && ctl.tap(k),
         text: typeof ctl.text === 'function' ? (t) => ctl.text(t) : null,
       })) {

@@ -1372,7 +1372,15 @@ private fun KeyboardPage(core: Core, v: Int) {
     MacCard {
         DirHead(name, false, me, true)
         MacRow(tr("Shortcuts"), tr("⌘ works as Ctrl, so ⌘C copies and ⌘V pastes"), first = true)
-        MacRow(tr("Typing"), tr("Keys are sent directly, so any keyboard layout works and the on-screen keyboard stays hidden"))
+        MacRow(tr("Typing"), tr("Keys are sent directly, so any keyboard layout works"))
+    }
+    MacCard(tr("On-screen keyboard")) {
+        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+        if (core.input.supported) {
+            SwitchRow(tr("Hide the on-screen keyboard"), tr("While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.", "name" to name),
+                core.input.hideSoftKeyboard, first = true, enabled = InputService.running != null || core.input.hideSoftKeyboard) { core.input.setHideSoftKeyboard(it) }
+            if (InputService.running == null) MacRow(tr("Accessibility"), tr("Allow TwinDesk in Accessibility settings to hide the on-screen keyboard")) { Primary(tr("Allow")) { core.input.openSettings() } }
+        } else MacRow(tr("Hide the on-screen keyboard"), tr("In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.", "name" to name), first = true)
     }
     MacCard(tr("In the screen view")) {
         MacRow(tr("{name}’s screen here", "name" to name), tr("A keyboard connected to this device types on {name}. Tap Keyboard to open the on-screen keyboard.", "name" to name), first = true)

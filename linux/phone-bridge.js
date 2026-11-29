@@ -22,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const chat = require('../shared/phonechat.js');
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { Adb } = require('./adb');
 const { Session, ACTION } = require('./scrcpy');
@@ -845,6 +846,30 @@ class PhoneBridge extends EventEmitter {
     const swap = this.server.keySwap(this.getSettings());
     let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
     const down = m.t === T.K_KEY_DOWN;
+    // Enter in a chat app sends (shared/phonechat.js; the setting is the phone windows' one), as on
+    // Windows and the Mac. Its release goes with it.
+    if (chat.isEnter(code)) {
+      if (!down && this.enterEaten) {
+        this.enterEaten = false;
+        return;
+      }
+      const views = this.views || {};
+      const ctl = this.ctl;
+      const ph = this.getSettings().phone || {};
+      if (down && chat.enter({
+        on: ph.enterSends !== false,
+        all: ph.enterAll === true,
+        pkg: views.activeApp,
+        shift: this.keys.held.has('ShiftLeft') || this.keys.held.has('ShiftRight'),
+        a11y: !!views.a11y,
+        phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
+        tap: (k) => this.ctl === ctl && ctl.tap(k),
+        text: typeof ctl.text === 'function' ? (t) => ctl.text(t) : null,
+      })) {
+        this.enterEaten = true;
+        return;
+      }
+    }
     // Phone › Type as a hardware keyboard: a HID keyboard on the phone, its own layout (#123).
     const uhid = (this.getSettings().phone || {}).uhid === true;
     // Else letters by what they type here (an AZERTY Ctrl+A is Ctrl+A there, shared/phonetype.js, #260).
