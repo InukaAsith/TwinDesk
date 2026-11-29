@@ -45,7 +45,7 @@ class Kvm {
     this.silence = null;
     this.dragPending = false; // we crossed with a file drag; cleared when our left button comes up
     this.local = null; // phone-bridge.js: drives a phone itself (its input goes through adb, not the link)
-    this.blockEdge = () => false; // main.js: true while the edge must not cross (the pointer in a phone window that has focus)
+    this.blockEdge = () => false; // main.js: (side) true while that edge must not cross (a focused phone window reaches it)
     this.dragPolicyBy = new Map(); // device id -> its drag.policy (its switch for drags towards it); default yes
     this.sentDragPolicy = undefined;
     // k.mm summed while driving, sent as one (shared/kvm-moves.js): paced for Bluetooth, and held
@@ -611,8 +611,8 @@ class Kvm {
     const r = side ? this.layoutSync.cross(side, msg.offset) : null; // the monitor map: who is there, where along it
     const id = r ? r.to : null;
     const before = this.hub.selectedId;
-    // In a phone window (its picture, the pointer in it, main.js blockEdge): moving in it never crosses.
-    if (this.blockEdge()) return void this.helper.send('capture', { on: false });
+    // A focused phone window that reaches this side (main.js blockEdge): moving in it never crosses.
+    if (this.blockEdge(side)) return void this.helper.send('capture', { on: false });
     if (this.mode !== 'home' || this.locked || !id || !this._canDriveTo(id) || !this.cfg.mouse || !this.hub.select(id)) {
       console.log('[kvm] edge ' + side + ' not taken: mode=' + this.mode + ' device=' + (id || 'none') + ' canDrive=' + (id ? this._canDriveTo(id) : false) + ' mouse=' + this.cfg.mouse);
       this.helper.send('capture', { on: false });
