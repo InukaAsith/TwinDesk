@@ -669,7 +669,6 @@
   "Phone photos on the computer": "Fotos do celular no computador",
   "Phone storage": "Armazenamento do celular",
   "Phone · Connected": "Celular · Conectado",
-  "Phones and tablets": "Celulares e tablets",
   "Photos": "Fotos",
   "Photos and videos": "Fotos e vídeos",
   "Photos on {name}": "Fotos em {name}",
@@ -1402,5 +1401,12 @@
   "Unblock": "Desbloquear",
   "one device": "um dispositivo",
   "{name}, only to you": "{name}, só para você",
-  "Message all your devices": "Envie mensagens a todos os seus dispositivos"
+  "Message all your devices": "Envie mensagens a todos os seus dispositivos",
+  "Phones, tablets and TVs": "Celulares, tablets e TVs",
+  "TV, {state}": "TV, {state}",
+  "Trackpad": "Trackpad",
+  "Move a pointer on {name} and tap to click.": "Mova um ponteiro em {name} e toque para clicar.",
+  "Drag to move, tap to click, two fingers to scroll": "Arraste para mover, toque para clicar, dois dedos para rolar",
+  "OK": "OK",
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "Em {name}, abra o TwinDesk TV e ative-o em Acessibilidade (Conexão › Abrir configurações de Acessibilidade) para mover o ponteiro."
 }

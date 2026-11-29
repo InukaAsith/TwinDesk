@@ -669,7 +669,6 @@
   "Phone photos on the computer": "在电脑上查看手机照片",
   "Phone storage": "手机存储",
   "Phone · Connected": "手机 · 已连接",
-  "Phones and tablets": "手机和平板",
   "Photos": "照片",
   "Photos and videos": "照片与视频",
   "Photos on {name}": "{name} 上的照片",
@@ -1402,5 +1401,12 @@
   "Unblock": "取消屏蔽",
   "one device": "一台设备",
   "{name}, only to you": "{name}，仅发给你",
-  "Message all your devices": "给你的所有设备发消息"
+  "Message all your devices": "给你的所有设备发消息",
+  "Phones, tablets and TVs": "手机、平板和电视",
+  "TV, {state}": "电视，{state}",
+  "Trackpad": "触控板",
+  "Move a pointer on {name} and tap to click.": "在 {name} 上移动指针，轻点即点击。",
+  "Drag to move, tap to click, two fingers to scroll": "拖动以移动，轻点即点击，双指滚动",
+  "OK": "确定",
+  "On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.": "在 {name} 上打开 TwinDesk TV，并在无障碍服务中开启它（连接 › 打开无障碍设置），才能移动指针。"
 }
