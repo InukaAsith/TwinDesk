@@ -104,6 +104,16 @@ test('a viewer that pulls gets the size, the parameter sets, then frames from a 
   assert.deepStrictEqual(packets(res.chunks).slice(-1), [['key', 'k2']]);
 });
 
+test('a viewer that comes while the session runs gets its kept parameter sets first', () => {
+  const { h, b, s } = host();
+  s.config = Buffer.from('KEPT'); // sent once, before this viewer
+  b.fire(T.IOS_SCREEN_WANT, { on: true, id: 'ios-usb-1', key: KEY, pull: true }, 'ryzen');
+  const res = sink();
+  h.request({ url: PULL, method: 'GET', headers: { [HEADER]: KEY } }, res);
+  s.emit('video', { key: true, pts: 1, data: Buffer.from('k') });
+  assert.deepStrictEqual(packets(res.chunks), [['size', 750, 1334], ['config', 'KEPT'], ['key', 'k']]);
+});
+
 test('its input goes to the device, only from that viewer; its session ending ends it', () => {
   const { h, b, s, used } = host();
   b.fire(T.IOS_SCREEN_WANT, { on: true, id: 'ios-usb-1', key: KEY, pull: true }, 'ryzen');

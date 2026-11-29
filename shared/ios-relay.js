@@ -250,7 +250,10 @@ class IosScreenHost {
     out.on('close', () => this._end(v));
     out.on('error', () => this._end(v));
     if (v.s.size) out.write(sizePacket(v.s.size.width, v.s.size.height));
-    if (v.config) out.write(packet(1n << 62n, v.config));
+    // The parameter sets, sent once at the stream's start: the session keeps the latest (a session
+    // already running for an earlier window, or the Mac's own, sends them no more).
+    const config = v.config || v.s.config;
+    if (config) out.write(packet(1n << 62n, config));
     v.s.simple(17);
     v.waitKey = true;
     this._state(v, { on: true });

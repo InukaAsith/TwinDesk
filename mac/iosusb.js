@@ -190,7 +190,9 @@ class IosUsbScreen extends EventEmitter {
         const f = head.ptsFlags;
         head = null;
         need = 12;
-        this.emit('video', { config: !!(f & (1n << 62n)), key: !!(f & (1n << 61n)), pts: Number(f & ((1n << 61n) - 1n)), data });
+        const config = !!(f & (1n << 62n));
+        if (config) this.config = data; // the latest parameter sets: a viewer that comes later starts with them (shared/ios-relay.js)
+        this.emit('video', { config, key: !!(f & (1n << 61n)), pts: Number(f & ((1n << 61n) - 1n)), data });
       }
     });
   }
