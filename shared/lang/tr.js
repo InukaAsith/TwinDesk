@@ -569,6 +569,7 @@
   "Language": "Dil",
   "Largest text": "En büyük metin",
   "Last copy not sent: {reason}.": "Son kopya gönderilmedi: {reason}.",
+  "Handoff also shares the clipboard between Apple devices. If switching or pasting stalls right after a copy, turn off Handoff on this Mac in System Settings › General › AirDrop & Handoff.": "Handoff da panoyu Apple aygıtları arasında paylaşır. Kopyaladıktan hemen sonra geçiş veya yapıştırma takılırsa bu Mac'te Handoff'u Sistem Ayarları › Genel › AirDrop ve Handoff bölümünden kapatın.",
   "Last item not sent: {reason}.": "Son öğe gönderilmedi: {reason}.",
   "Last seen {time}": "Son görülme {time}",
   "Later": "Sonra",
