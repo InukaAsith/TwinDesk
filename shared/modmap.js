@@ -39,6 +39,7 @@ class Mapper {
   // down: a key down (true) or up (false). Returns the code to inject.
   map(down, code, swap) {
     if (down) {
+      if (this.down.has(code)) return this.down.get(code); // a repeat while held: as it first went down
       const out = target(this.getMap(), code, swap);
       this.down.set(code, out);
       return out;

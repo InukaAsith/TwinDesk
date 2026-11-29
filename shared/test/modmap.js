@@ -33,6 +33,7 @@ let map = { on: true, keys: { AltLeft: 'ControlLeft' } };
 const m = new Mapper(() => map);
 assert.strictEqual(m.map(true, 'AltLeft', swap), 'ControlLeft');
 map = { on: false, keys: {} };
+assert.strictEqual(m.map(true, 'AltLeft', swap), 'ControlLeft', 'a repeat while held, as it was pressed');
 assert.strictEqual(m.map(false, 'AltLeft', swap), 'ControlLeft', 'released as it was pressed');
 assert.strictEqual(m.map(true, 'AltLeft', swap), 'AltLeft');
 assert.strictEqual(m.map(false, 'AltLeft', swap), 'AltLeft');
