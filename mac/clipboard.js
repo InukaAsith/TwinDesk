@@ -16,6 +16,8 @@ const { keysLabel } = require('../shared/cursorlock.js');
 // Electron 44's clipboard.readText() returns a Promise in the main process (older: a string).
 const readText = async () => String((await clipboard.readText()) || '');
 const PREVIEW = 300; // characters kept per history item for the UI
+// A Universal Clipboard item read through the helper (#364): how long a switch waits for it.
+const REMOTE_READ_TIMEOUT_MS = 3000;
 
 class Clipboard extends EventEmitter {
   constructor(server, helper, getSettings, paired = () => null) {
@@ -154,7 +156,9 @@ class Clipboard extends EventEmitter {
     ++this.receiving;
     try {
       // A Universal Clipboard item isn't read to compare: reading it fetches it from the other device.
-      const write = this.remote || (await readText()) !== msg.text;
+      // The watcher's flag is only kept while this Mac sends (_watch); otherwise ask the helper (#364).
+      const remote = c.send ? this.remote : !!(await this.helper.request('clipboardInfo').catch(() => ({}))).remote;
+      const write = remote || (await readText()) !== msg.text;
       if (sequence !== this.receiveSequence) return; // a newer clip or picture came in meanwhile
       if (write) await clipboard.writeText(msg.text);
       // A newer clip may have been applied while this one was written.
@@ -207,12 +211,19 @@ class Clipboard extends EventEmitter {
   // The read itself, counted by sendIfChanged while it runs.
   async _readAndSend(why, valid) {
     const c = this.cfg;
-    const text = await readText();
+    // A Universal Clipboard item is fetched from the other device when it is read, which can take
+    // seconds. The helper reads it off its main thread, so this process keeps answering the other
+    // computer (a switch waits for kvm.accept) while it does (#364).
+    const remoteItem = this.remote
+      ? await this.helper.request('clipboardText', {}, REMOTE_READ_TIMEOUT_MS).catch(() => null)
+      : null;
+    if (this.remote && !remoteItem) return this._skip('the copy from another Apple device took too long to read');
+    const text = remoteItem ? String(remoteItem.text || '') : await readText();
     if (!valid()) return;
     if (require('../shared/otp.js').isQuiet(text)) return; // a code copied by itself (Notifications): kept here only
     // Files copied in Finder: the clipboard also holds their names and icon, which aren't the copy.
     // Files go with the Files tab's shortcuts (fclip.js).
-    const src = await this.helper.request('fileSource').catch(() => ({}));
+    const src = remoteItem || await this.helper.request('fileSource').catch(() => ({}));
     if (!valid()) return;
     if (src.files && src.files.length) {
       this.lastSent = text;
@@ -220,6 +231,7 @@ class Clipboard extends EventEmitter {
       return this._skip(f.shortcuts ? `files aren’t sent by ⌘C: copy them with ${keysLabel(f.copyKeys, 'mac')}, paste with ${keysLabel(f.pasteKeys, 'mac')}`
         : 'files aren’t sent by ⌘C: turn on the shortcuts in Files');
     }
+    if (!text && remoteItem) return; // a picture from another Apple device: not read in this process (#364)
     if (!text) return this._picture(why);
     if (text === this.lastSent || text === this.lastReceived) return;
     if (c.skipConcealed) {

@@ -341,3 +341,30 @@ test('a live picture that overtakes a queued paste wins', async () => {
   await pending;
   assert.equal(text, '', 'the picture remains on the clipboard');
 });
+test('a Universal Clipboard copy is read by the helper on a switch, and a slow read is given up (#364)', async () => {
+  const { c, helper, copies } = setup();
+  read = async () => { throw new Error('read in the main process'); };
+  const asked = [];
+  helper.request = async (cmd) => { asked.push(cmd); return { text: 'from the iPhone', files: [] }; };
+  c.remote = true;
+  await c.sendIfChanged('switch');
+  assert.deepEqual(copies(), ['from the iPhone']);
+  assert.deepEqual(asked, ['clipboardText'], 'read through the helper only');
+
+  helper.request = (cmd, args, timeoutMs) => new Promise((resolve, reject) => setTimeout(() => reject(new Error('timed out')), Math.min(timeoutMs, 20)));
+  await c.sendIfChanged('switch');
+  assert.deepEqual(copies(), ['from the iPhone'], 'nothing sent when the read takes too long');
+  assert.match(c.lastSkip, /took too long/);
+});
+
+test('a Mac that only receives asks the helper before reading the clipboard (#364)', async () => {
+  const { c, helper, settings } = setup();
+  settings.clipboard.send = false;
+  text = 'on the clipboard';
+  let reads = 0;
+  read = async () => { reads++; return text; };
+  helper.request = async (cmd) => (cmd === 'clipboardInfo' ? { remote: true } : {});
+  await c._onClip({ text: 'incoming' });
+  assert.equal(text, 'incoming');
+  assert.equal(reads, 0, 'a remote item is not read to compare');
+});
