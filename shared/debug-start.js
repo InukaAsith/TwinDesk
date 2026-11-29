@@ -73,7 +73,8 @@ function sessionsView(hub) {
 
 // opts: app, hub, device ({id}), settings, save, kvm(), shadow (MeshShadow) | null, fullkvm (the
 // platform's fullkvm/manager.js) | null, ps (windows/ps.js script) | null, helper (the service's logs) | null,
-// onChange(): push the window's state (the Activity list, who is debugging this computer).
+// phones(): the Android phones connected here, answered for here (shared/phone-debug.js; [] until the
+// phones start), onChange(): push the window's state (the Activity list, who is debugging this computer).
 function startDebug(opts) {
   const { app, hub, device, settings, save } = opts;
   const activity = [];
@@ -157,6 +158,7 @@ function startDebug(opts) {
     return k.via.find((v) => { const vs = hub.sessions.get(v); return !!vs && vs.connected; }) || null;
   };
 
+  const phone = require('./phone-debug.js').phoneDebug({ hub, phones: () => (opts.phones ? opts.phones() : []), self: () => local.name() });
   const debug = new MeshDebug({
     bus: hub.bus,
     self: device.id,
@@ -166,6 +168,7 @@ function startDebug(opts) {
     queued: (id) => { const s = hub.sessions.get(id); return s ? s.bufferedAmount || 0 : 0; },
     allowed: () => debugSettings(settings).allow,
     anyCommand: () => debugSettings(settings).anyCommandUntil > Date.now(),
+    phone,
     hold: (k, on) => Quiet.hold(k, on),
     local,
     onServed: (e) => note({ ...e, dir: 'in', name: nameOf(e.from) }),
@@ -322,8 +325,8 @@ function startDebug(opts) {
     },
     devices: async () => {
       const peers = hub.peers({ indirect: true });
-      const hellos = await Promise.all(peers.map((p) => (P.isPhoneOs && P.isPhoneOs(p.os) ? Promise.resolve({ error: 'phone' })
-        : debug.ask(p.id, 'hello').then((r) => r.data, (e) => ({ error: e.code || e.message })))));
+      // A phone too: the computer it's connected to answers for it (shared/phone-debug.js).
+      const hellos = await Promise.all(peers.map((p) => debug.ask(p.id, 'hello').then((r) => r.data, (e) => ({ error: e.code || e.message }))));
       const me = await local.hello();
       return [
         { id: device.id, name: me.name, os: me.os, state: 'self', hello: { ...me, allowed: true, anyCommand: true } },

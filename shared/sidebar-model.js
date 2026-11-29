@@ -61,7 +61,8 @@
   // One tile per physical device: a connected device never also shows as nearby, waiting or via (matched by
   // id first, then by name + OS); the connected entry's data wins. Offline entries are listed once per id and
   // per name + OS (`forget`: every id behind the tile, for the Forget action).
-  // cables: the iPhones whose screen comes through a USB cable of the mesh ([{id, name}], state.iosScreens):
+  // cables: the phones whose screen comes through another computer of the mesh ([{id, name, os}],
+  // state.iosScreens: an iPhone on a USB cable, an Android phone connected there; os 'ios' when left out):
   // the tile that stands for one, not connected here, gets cable (its id: a click opens that screen); one
   // with no tile gets its own.
   function buildTiles({ peers = [], phones = [], transport = '', cables = [] } = {}) {
@@ -123,10 +124,11 @@
     // Connected first, then nearby/connecting, offline, and last those only another device reaches; otherwise as given.
     for (const c of cables || []) {
       if (!c || !c.id) continue;
-      const t = out.find((x) => x.id === c.id || x.forget.includes(c.id)) || out.find((x) => x.kind === 'phone' && x.os === 'ios' && nameKey(x.name, x.os) === nameKey(c.name, 'ios'));
+      const os = c.os === 'android' ? 'android' : 'ios';
+      const t = out.find((x) => x.id === c.id || x.forget.includes(c.id)) || out.find((x) => x.kind === 'phone' && x.os === os && nameKey(x.name, x.os) === nameKey(c.name, os));
       if (t && t.connected) continue; // its own tile selects it; Show Phone Screen takes the cable
       if (t) t.cable = c.id;
-      else out.push({ id: c.id, kind: 'phone', os: 'ios', name: c.name || 'iPhone', connected: false, selected: false, via: [], state: 'via', action: 'none', sub: 'USB', forget: [], cable: c.id });
+      else out.push({ id: c.id, kind: 'phone', os, name: c.name || (os === 'ios' ? 'iPhone' : 'Phone'), connected: false, selected: false, via: [], state: 'via', action: 'none', sub: os === 'ios' ? 'USB' : '', forget: [], cable: c.id });
     }
     const rank = (t) => (t.connected ? 0 : t.state === 'via' ? 3 : t.state === 'offline' ? 2 : 1);
     return out.map((t, i) => [t, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);

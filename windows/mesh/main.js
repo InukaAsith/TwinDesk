@@ -201,6 +201,7 @@ let nowPlaying = null; // what plays on each phone, for the Overview's media con
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js), for the first phone
 let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js)
 let ios = null; // shared/ios-mesh.js: an iPhone through a USB cable (ours or another computer's)
+let android = null; // shared/android-relay.js: an Android phone's screen through the computer it's connected to
 let phoneDrive = null; // its storage as a drive here (phonedrive.js), the first phone's
 let bleHost = null; // Bluetooth, for devices not on this network: we host (blepipe.js)
 let bleGuest = null; // … we connect to a host
@@ -434,6 +435,12 @@ function start() {
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
   dbg = startDebug({ // Debug: any device of the mesh, from here or the code agent's MCP server (docs/debug.md)
+    // The Android phones connected here: Debug answers for them (shared/phone-debug.js).
+    phones: () => (phone ? phone.all : []).filter((u) => u.link.current && u.link.current.os === P.OS.ANDROID).map((u) => ({
+      id: u.link.current.deviceId, name: u.link.current.name, info: u.phone.info || {},
+      adb: () => (u.bridge.serial && u.bridge.state === 'ready' ? { bin: u.bridge.adb.bin, serial: u.bridge.serial } : null),
+      bridge: { state: u.bridge.state, message: u.bridge.message },
+    })),
     app, hub, device, settings, save: saveSettings, kvm: () => kvm, shadow, helper, onChange: () => pushState(),
     fullkvm: require('../../shared/edition.js').fullKvm() ? require('../fullkvm/manager.js') : null,
     ps: require('../ps').script,
@@ -656,7 +663,7 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || 'iPhone')); }, dbg: () => dbg, loadDrive, getDrive: () => drive, history: (r) => historyKeeper && historyKeeper.act(r), clearFiles: () => { fileDrop.last = null; if (fileRecv) fileRecv.last = null; if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
+  const ipc = setupIpc({ iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive, getDrive: () => drive, history: (r) => historyKeeper && historyKeeper.act(r), clearFiles: () => { fileDrop.last = null; if (fileRecv) fileRecv.last = null; if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, manage: () => manage, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
@@ -841,9 +848,10 @@ function startPhone(server, pairing) {
       u.bridge.on('popup', (kind, text) => hud.show(kind, text));
       u.views.on('change', pushState);
       u.views.on('focus', () => kvm.applyConfig());
-      // An iPhone's screen through a USB cable, ours or another computer's (shared/ios-mesh.js).
-      u.views.makeRelay = (r) => ios && ios.makeRelay(r);
-      u.views.cableFor = (pid) => (ios ? ios.cableFor(pid) : null);
+      // A phone's screen through another computer: an iPhone on a USB cable, ours or another computer's
+      // (shared/ios-mesh.js), an Android phone connected to another computer (shared/android-relay.js).
+      u.views.makeRelay = (r) => (r.os === 'android' ? android && android.makeRelay(r) : ios && ios.makeRelay(r));
+      u.views.cableFor = (pid) => (ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null;
       u.views.onUsbScreen = (udid) => ios && ios.onUsbScreen(udid);
       nowPlaying.unit(u);
       phoneRemote.unit(u);
@@ -882,6 +890,19 @@ function startPhone(server, pairing) {
     store: { get: () => settings.iosLinks || {}, set: (l) => { settings.iosLinks = l; saveSettings(); } },
     dir: require('path').join(app.getPath('userData'), 'ios-ddi'),
     borrow: (udid) => { for (const u of phone.all) { const s = u.views.usbSession(udid); if (s) return s; } return null; },
+    onChange: pushState,
+  });
+  // The Android phones connected here, their screen for the computers of the mesh; theirs here.
+  android = require('../../shared/android-relay.js').androidRelay({
+    hub,
+    phones: () => phone.all.filter((u) => u.link.current && u.link.current.os === P.OS.ANDROID).map((u) => ({
+      id: u.link.current.deviceId, name: u.link.current.name,
+      hold: (on) => u.bridge.relayHold(on), // adb up while another computer shows it
+      ready: () => (u.bridge.serial && u.bridge.state === 'ready' ? { adb: u.bridge.adb, serial: u.bridge.serial, opts: u.bridge.sessionOpts('screen') } : null),
+      why: () => u.bridge.message,
+    })),
+    Session: require('../scrcpy').Session,
+    KeyState: require('../android-keys').KeyState,
     onChange: pushState,
   });
   pushState();
@@ -1271,6 +1292,7 @@ function pushState() {
   setImmediate(() => {
     pushQueued = false;
     try {
+      if (android) android.refresh(); // the Android phones we serve to the mesh, when that changed
       const s = buildState();
       s.inviting = phoneInviteView(s);
       if (lockKey) {
@@ -1437,7 +1459,8 @@ function buildState() {
     peer: peerView(),
     // Every paired device (connected or not), and the mesh's selection and live links.
     peers: hub.peers({ indirect: true }),
-    iosScreens: ios ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone' })) : [], // iPhones whose screen comes through a USB cable of the mesh (the sidebar opens it)
+    // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
+    iosScreens: [...(ios ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
     manage: manage ? manage.pageView() : null, // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js)

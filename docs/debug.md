@@ -115,6 +115,31 @@ installed is skipped. On Windows they're the app's own scripts (`windows/scripts
 | `reach` | ping + a TCP connect to that device's address and port | same | same |
 | `sockets`, `processes`, `firewall`, `fullkvm` | netstat, tasklist, firewall rules, the service's state | ss, ps, firewall-cmd/ufw, systemctl or rc-service | lsof, ps, socketfilterfw |
 
+## Phones
+
+A phone has no Debug tab and isn't a computer of the mesh, so the computer an Android phone is
+connected to answers for it (`shared/phone-debug.js`, `meshdebug.js`'s `phone()`). That computer's
+own rules apply: whoever may debug it may debug its phones. The mesh's routing takes a request there,
+whichever computer that is now, and the answer comes back from the phone's id.
+
+| op | for a phone |
+|---|---|
+| `hello`, `status` | what that computer knows: `phone.info` (model, Android version, the app's version and caps, battery), the session, wireless debugging's state; `phone: true` and `through` (that computer's name) |
+| `files`, `log` | the app's own log: `TwinDesk.log` (and `.1`), asked over its session in pieces of 256 KB |
+| `shot` | the screen through `adb exec-out screencap`, only while wireless debugging (or the cable) is up |
+| the rest | `not on a phone` |
+
+The app keeps its log itself (`DebugLog.kt`): from each start, a `logcat` of its own process writes
+every tag, crashes too, into `filesDir/logs/TwinDesk.log`, rotated at 2 MB with one older file kept.
+An app reads only its own logcat, nothing of other apps. It says `debug.log` in `phone.info`'s caps;
+an older app has no log, and the computer says so without asking it.
+
+```
+phone.dbg {req, op: 'files'}                  -> phone.dbg.res {req, files: [{name, size}]}
+phone.dbg {req, op: 'read', name, from, len}  -> phone.dbg.res {req, data (base64), size}
+                                              -> phone.dbg.res {req, error}
+```
+
 ## Updating through the mesh
 
 TwinDesk's own updater (`shared/updates.js`) checks the main project's GitHub releases: on start and
@@ -177,6 +202,8 @@ except `device_update_status`.
 
 ## Tests
 
+- `shared/test/phone-debug.test.js`: a phone's hello, log in pieces, status and refusals through the
+  computer it's connected to; that computer's rules; an older app.
 - `shared/test/meshdebug.test.js`, on a fake bus:
   - relayed answers, the hop limit, de-duplication;
   - a relay can't speak for another;

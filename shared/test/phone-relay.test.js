@@ -154,3 +154,17 @@ test('the viewer sends its window\'s input as ios.input, across the picture', ()
   ]);
   assert.ok(b.sent.every(([, m]) => m.t === T.IOS_INPUT && m.id === 'ios-usb-1' && m.key === r.secret));
 });
+
+test('a source that throws ends that viewer with why, and nothing else', () => {
+  const b = bus();
+  const done = [];
+  new ScreenHost({ hub: { bus: b, sessions: new Map() } }).add({
+    find: () => 'DEV',
+    use: () => { throw new TypeError('broken'); },
+    current: () => null,
+    done: (d) => done.push(d),
+  });
+  assert.doesNotThrow(() => b.fire(T.IOS_SCREEN_WANT, { on: true, id: 'android-1', key: KEY, pull: true }, 'ryzen'));
+  assert.deepStrictEqual(b.sent.at(-1), ['ryzen', { t: T.IOS_SCREEN_STATE, key: KEY, on: false, error: 'The phone’s screen couldn’t start here' }]);
+  assert.deepStrictEqual(done, ['DEV']);
+});

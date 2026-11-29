@@ -8,7 +8,7 @@
 //
 // Each computer also says which linked iPhones are on its cable now ({phone, udid, control}: control,
 // iOS 27 with the cable's picture and input, ../mac/iosusb.js), so the app's iPhone, wherever its app
-// is connected, has its screen through the cable of whichever computer has it (shared/ios-relay.js).
+// is connected, has its screen through the cable of whichever computer has it (shared/phone-relay.js).
 //
 //   ios.links {links: {UDID: {phone, name, at}}}   every link this computer knows (an unlinked one:
 //                                                  phone ''), merged by `at`, the newer one winning

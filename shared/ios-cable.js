@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The sessions of the iPhones and iPads on this computer's cable (iOS 27: iosusb.js and ios-control's
 // helper: the device's own picture, and input), for the computers of the mesh that show one
-// (shared/ios-relay.js's IosScreenHost). One session per device: the tunnel and the screen stream.
+// (shared/phone-relay.js's ScreenHost). One session per device: the tunnel and the screen stream.
 // The device's window here has one while it's open (borrow), else this opens its own, in the
 // background, closed a while after nobody watches any more (the device shows it's being viewed and
 // doesn't lock while one is open).

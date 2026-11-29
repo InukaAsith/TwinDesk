@@ -4,15 +4,14 @@
 //   - the iPhones and iPads on our cable (iosusb.js's watch, ios-control's helper), each linked to its
 //     TwinDesk app once (ios-links.js: asked through the cable by iosnet.js) and known to the mesh;
 //   - Show Phone Screen of the app's iPhone (phoneview.js cableFor): through our cable, its window's own
-//     session, or through another computer's (ios-relay.js);
-//   - our cable's picture and input for the computers that show it (IosScreenHost, ios-cable.js);
+//     session, or through another computer's (phone-relay.js);
+//   - our cable's picture and input for the computers that show it (phone-relay.js's ScreenHost, ios-cable.js);
 //   - Apple's developer disk image the helper mounts when the device has none (ios-ddi.js).
 'use strict';
 
-const P = require('./protocol.js');
 const { IosLinks, norm } = require('./ios-links.js');
 const { IosCableSessions } = require('./ios-cable.js');
-const { IosScreenHost, IosRelayScreen, onState } = require('./ios-relay.js');
+const { ScreenHost, RelayScreen } = require('./phone-relay.js');
 const { IosDdi } = require('./ios-ddi.js');
 const iosusb = require('./iosusb.js');
 
@@ -49,15 +48,12 @@ function iosMesh({ hub, iosNet, store, dir, borrow, onChange }) {
     return d ? { udid: d.id, control: !!d.control } : null;
   };
 
-  const host = new IosScreenHost({
-    hub,
-    session: (udid) => cable.use(udid),
+  const host = ScreenHost.of(hub).add({
+    find: (phone) => { const c = ours(phone); return c && c.control ? c.udid : ''; },
+    use: (udid) => cable.use(udid),
     current: (udid) => cable.current(udid),
     done: (udid) => cable.unuse(udid),
-    udidOf: (phone) => { const c = ours(phone); return c && c.control ? c.udid : ''; },
   });
-  hub.on('peerRemoved', (pid) => host.dropFrom(pid));
-  hub.bus.on(P.T.IOS_SCREEN_STATE, (m) => onState(m));
 
   return {
     links, cable, host, ddi,
@@ -81,7 +77,7 @@ function iosMesh({ hub, iosNet, store, dir, borrow, onChange }) {
       }
       return [...out];
     },
-    makeRelay: (r) => new IosRelayScreen({ hub, host: r.host, id: r.id }),
+    makeRelay: (r) => new RelayScreen({ hub, host: r.host, id: r.id, os: 'ios' }),
     onUsbScreen: (udid) => cable.release(udid), // its window opens here: one stream per device
   };
 }
