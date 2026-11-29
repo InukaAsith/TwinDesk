@@ -2,6 +2,7 @@
 // How a phone's notifications show here (Notifications › Showing here). Mac, Windows and Linux,
 // settings.notifs:
 //   style       'twindesk' | 'system' | 'none' (no pop-ups at all: Recent only, #266) | '' (unset: the system's)
+//   look        'card' (default) | 'capsule' (#355): TwinDesk's pop-ups as a pill at the top centre
 //   otpCopy     a one-time code goes on the clipboard by itself (kept out of clipboard sync and history)
 //   quiet       {on, from: 'HH:MM', to: 'HH:MM'} Pause pop-ups on a schedule: none in those hours
 //               (across midnight too)
@@ -23,6 +24,7 @@ function clean(partial, cur) {
   const p = partial && typeof partial === 'object' ? partial : {};
   const out = {};
   if (p.style === 'twindesk' || p.style === 'system' || p.style === 'none' || p.style === '') out.style = p.style;
+  if (p.look === 'card' || p.look === 'capsule') out.look = p.look;
   if (typeof p.otpCopy === 'boolean') out.otpCopy = p.otpCopy;
   if (typeof p.takeAll === 'boolean') out.takeAll = p.takeAll;
   if (p.quiet && typeof p.quiet === 'object') {
@@ -89,7 +91,7 @@ function modeOf(cfg, m, date, origin) {
 
 // The saved ones, as read at start (settings.js on Windows and Linux rebuild settings.notifs).
 function saved(nf) {
-  const c = clean({ style: nf && nf.style, otpCopy: nf && nf.otpCopy, quiet: nf && nf.quiet }, {});
+  const c = clean({ style: nf && nf.style, look: nf && nf.look, otpCopy: nf && nf.otpCopy, quiet: nf && nf.quiet }, {});
   const apps = {};
   const src = nf && nf.phoneApps && typeof nf.phoneApps === 'object' ? nf.phoneApps : {};
   for (const [app, v] of Object.entries(src).slice(-MAX_APPS)) {
@@ -103,7 +105,7 @@ function saved(nf) {
     for (const [app, name] of Object.entries(list).slice(-MAX_APPS)) if (str(app, 200)) one[str(app, 200)] = str(name, 100) || app;
     if (Object.keys(one).length) fromApps[str(from, 64)] = one;
   }
-  return { style: c.style || '', otpCopy: !!c.otpCopy, takeAll: !!(nf && nf.takeAll === true), quiet: c.quiet || { on: false, from: '22:00', to: '07:00' }, phoneApps: apps, fromApps };
+  return { style: c.style || '', look: c.look || 'card', otpCopy: !!c.otpCopy, takeAll: !!(nf && nf.takeAll === true), quiet: c.quiet || { on: false, from: '22:00', to: '07:00' }, phoneApps: apps, fromApps };
 }
 
 module.exports = { clean, saved, inQuiet, modeOf, HHMM };

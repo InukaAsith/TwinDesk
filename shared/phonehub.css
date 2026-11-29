@@ -311,6 +311,24 @@ body.notifpop {
 .npop-reply { display: flex; gap: 6px; margin: 0; }
 .npop-reply input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; background: var(--control); color: var(--text); font: inherit; outline: none; -webkit-user-select: text; user-select: text; }
 .npop-reply input:focus { border-color: var(--accent); }
+/* Capsule (Notifications › Look, #355): a pill at the top centre that opens into the card on hover.
+   The window is transparent; the pill keeps 4px for its shadow. */
+body.notifpop.capsule { background: transparent; padding: 4px; }
+.capsule .npop { border-radius: 22px; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); padding: 8px 14px; transition: border-radius 0.2s ease; animation-name: npop-drop; }
+@keyframes npop-drop { from { opacity: 0; transform: translateY(-10px) scale(0.96); } }
+.capsule.open .npop { border-radius: 16px; padding: 10px 14px 12px; }
+.capsule:not(.open) .npop { flex-direction: row; align-items: center; gap: 10px; }
+.capsule:not(.open) .npop-head { flex: none; }
+.capsule:not(.open) .npop-head > :not(.npop-icon) { display: none; }
+.capsule:not(.open) .npop-icon { width: 22px; height: 22px; border-radius: 6px; }
+.capsule:not(.open) .npop-main { flex: 1; min-width: 0; align-items: center; }
+.capsule:not(.open) .npop-avatar { width: 24px; height: 24px; }
+.capsule:not(.open) .npop-text { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.capsule:not(.open) .npop-title { flex: none; max-width: 45%; }
+.capsule:not(.open) .npop-body { margin: 0; flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; display: block; color: var(--muted); }
+.capsule:not(.open) .npop-pic, .capsule:not(.open) .npop-buttons, .capsule:not(.open) .npop-reply { display: none !important; }
+.capsule:not(.open) .npop-live { flex: none; width: 54px; }
+.capsule:not(.open) .npop-pct { display: none; }
 
 /* Notifications › Showing here (ui-notifrules.js). */
 .notif-hours { display: inline-flex; align-items: center; gap: 6px; }

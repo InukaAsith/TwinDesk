@@ -5,6 +5,8 @@
 // Reply, typed right there. What the system's notifications can't do on Windows and Linux.
 // One window per notification, stacked in the corner the system's use (top right on a Mac and
 // Linux, bottom right on Windows), at most MAX; they never take the keyboard until Reply is clicked.
+// look() 'capsule' (#355): a pill at the top centre (icon, title, a line of text) that opens into the
+// whole card while the pointer is on it; the same window, transparent around the pill.
 //
 //   const pop = new NotifPop({ corner, getLanguage, act(id, i), reply(id, text), dismiss(id), open(item), copy(code) })
 //   pop.show(item, { icon, from, code })   new, or the same id again: changed in place
@@ -18,6 +20,7 @@
 const path = require('path');
 
 const W = 380;
+const CW = 360; // a capsule's width
 const GAP = 8;
 const MAX = 3;
 const SHOW_MS = 7000; // as long as a system notification stays
@@ -58,7 +61,7 @@ class NotifPop {
     ipcMain.on('notifpop:size', (e, h) => {
       const w = of(e);
       if (!w) return;
-      w.h = Math.max(60, Math.min(560, Math.round(Number(h) || 0)));
+      w.h = Math.max(w.capsule ? 40 : 60, Math.min(560, Math.round(Number(h) || 0)));
       this._place();
       if (!w.shown && w.win && !w.win.isDestroyed()) { w.shown = true; w.win.showInactive(); }
     });
@@ -136,18 +139,23 @@ class NotifPop {
     w.timer = setTimeout(() => this._close(w), l && l.done ? DONE_MS : SHOW_MS);
   }
 
+  _capsule() {
+    return !!(this.opts.look && this.opts.look() === 'capsule');
+  }
+
   _open(w) {
     const { BrowserWindow, nativeTheme } = require('electron');
+    w.capsule = this._capsule();
     const win = new BrowserWindow({
-      width: W, height: w.h, show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
-      fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, title: 'TwinDesk',
-      backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a2a2c' : '#ffffff',
+      width: w.capsule ? CW : W, height: w.h, show: false, frame: false, resizable: false, minimizable: false, maximizable: false,
+      fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false, title: 'TwinDesk', hasShadow: !w.capsule,
+      ...(w.capsule ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: nativeTheme.shouldUseDarkColors ? '#2a2a2c' : '#ffffff' }),
       webPreferences: { preload: path.join(__dirname, 'preload-notifpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     w.win = win;
     win.setAlwaysOnTop(true, 'pop-up-menu');
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    win.loadFile(path.join(__dirname, 'notifpop.html'), { query: { language: this.opts.getLanguage ? this.opts.getLanguage() : 'en' } });
+    win.loadFile(path.join(__dirname, 'notifpop.html'), { query: { language: this.opts.getLanguage ? this.opts.getLanguage() : 'en', ...(w.capsule ? { look: 'capsule' } : {}) } });
     win.on('closed', () => {
       clearTimeout(w.timer);
       w.win = null;
@@ -169,22 +177,30 @@ class NotifPop {
     this._place();
   }
 
-  // The newest nearest the corner, the others stacked away from it.
+  // The newest nearest the corner, the others stacked away from it. Capsules: top centre, downwards.
   _place() {
     const { screen } = require('electron');
     const a = screen.getPrimaryDisplay().workArea;
     const bottom = this.opts.corner === 'bottom';
     let off = 12;
+    let coff = 10;
     for (const w of this.wins) {
       if (!w.win || w.win.isDestroyed()) continue;
-      const y = bottom ? a.y + a.height - off - w.h : a.y + off;
-      try { w.win.setBounds({ x: a.x + a.width - W - 12, y: Math.round(y), width: W, height: w.h }); } catch (_) { /* closing */ }
+      try {
+        if (w.capsule) {
+          w.win.setBounds({ x: Math.round(a.x + (a.width - CW) / 2), y: Math.round(a.y + coff), width: CW, height: w.h });
+          coff += w.h + GAP;
+          continue;
+        }
+        const y = bottom ? a.y + a.height - off - w.h : a.y + off;
+        w.win.setBounds({ x: a.x + a.width - W - 12, y: Math.round(y), width: W, height: w.h });
+      } catch (_) { /* closing */ }
       off += w.h + GAP;
     }
   }
 }
 
-// Notifications › Pop-ups: 'twindesk' (this window) or 'system'. Unset: the system's, the lightest
+// Notifications › Pop-ups: 'twindesk' (this window, as a card or a capsule) or 'system'. Unset: the system's, the lightest
 // (no window, and the phone sends no pictures or progress: notifs.js's policy, rich).
 function popupOn(cfg) {
   return !!cfg && cfg.style === 'twindesk';
