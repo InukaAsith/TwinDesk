@@ -11,7 +11,9 @@ val phone = rootProject.file("../android/app/src/main")
 val shared = layout.buildDirectory.dir("generated/phone").get().asFile
 val sharePhone = tasks.register<Sync>("sharePhone") {
     into(shared)
-    from(phone.resolve("java/com/twindesk/android/Proto.kt")) { into("kotlin/com/twindesk/android") }
+    // Proto.kt: the wire protocol; PeerServer.kt: the phone's host for another phone, which a phone's
+    // trackpad connects to here (Phones.kt).
+    from(phone.resolve("java/com/twindesk/android")) { include("Proto.kt", "PeerServer.kt"); into("kotlin/com/twindesk/android") }
     from(phone.resolve("assets/web")) {
         include("viewer.html", "viewer.js", "viewer.css", "audio.html", "audio.js")
         into("assets/web")

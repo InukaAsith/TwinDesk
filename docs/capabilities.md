@@ -110,6 +110,10 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | `phone.info` (phone to computer) | `caps` | `mirror.native`: the phone can share its own screen without wireless debugging | the Screen page offers mirroring in Limited mode |
 | `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
 | `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
+| `beacon` (TV) | `ap: 1`, `phost` | the TV hosts phones (Connect with Android, `android-tv/.../Phones.kt`) | phones list it, as a TV |
+| `peer.info` (TV to phone) | `caps: ['tv', 'trackpad']` | a TV: no clipboard, notifications, screen or files yet | the phone shows only Overview, Connection and Remote (its trackpad) |
+| `tv.move {dx, dy}`, `tv.click {long}`, `tv.scroll {dx, dy}`, `tv.key {k}` (phone to TV) | | the trackpad, in dp on the phone; `k` is back, home, recents, up, down, left, right or ok | the TV moves its pointer and taps where it is (InputService) |
+| `tv.state {input}` (TV to phone) | | whether TwinDesk TV is on in the TV's Accessibility | the phone says how to switch it on |
 | `peer.info` (phone to phone) | `caps` | `clip`, `notifs`, `files`, `screen`, `photos`, `sound`, and `messages` and `fs` only while that permission is granted | the pages a phone shows for the other phone |
 
 Richer notifications and messages (3.2.1). Each is a field an older app ignores:

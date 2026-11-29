@@ -39,6 +39,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (Mirror or Extend, Resolution and Smoothness, shared with the computer's Share screen), Sound
   (on or off, volume), Files (send, recent), General and About, and the computer and its ping
   under the title with a green dot while connected.
+  A phone connects to a TV too (Connection › Connect with Android lists TVs; pair with the code on
+  the TV): its Remote page becomes a trackpad for the TV (drag to move a pointer, tap to click, hold
+  for a long press, two fingers to scroll) with Back, Home, Recent, the arrows and OK. The TV keeps a
+  computer connected at the same time. Tested against the TV emulator with a scripted phone; the
+  phone's page is untested on a device.
   Nothing runs on the TV while it isn't connected or open. A TV whose Android System WebView is
   older than 72 is asked to update it for the screen and sound (files and the cursor still work).
   Untested on a real TV: built and checked against Android 7 APIs, and the computers' pages for a TV

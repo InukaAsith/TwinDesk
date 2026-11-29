@@ -16,6 +16,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +124,7 @@ fun AndroidSection(core: Core, v: Int) {
     val near = peer.nearby()
     var looking by remember { mutableStateOf(false) }
     LaunchedEffect(looking) { if (looking) { kotlinx.coroutines.delay(1500); looking = false } }
-    MacCard(tr("Phones and tablets"), action = {
+    MacCard(tr("Phones, tablets and TVs"), action = {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         if (peer.on) TextButton(onClick = { looking = true; Thread { runCatching { core.discovery.probe() } }.start() }, enabled = !looking) {
             Text(if (looking) tr("Looking…") else tr("Refresh"), color = pal.accent, fontSize = 14.sp)
@@ -136,7 +141,7 @@ fun AndroidSection(core: Core, v: Int) {
                 f.port > 0 -> if (isPaired) tr("Paired · Ready") else tr("Ready to pair")
                 else -> if (isPaired) tr("Paired · Nearby") else tr("Nearby · Requires approval on that device")
             }
-            MacRow(f.name, hint) {
+            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint) {
                 if (isPaired && !here) PButton(tr("Forget"), color = pal.muted) { peer.forget(f.id) }
                 if (peer.waitingFor == f.id) PButton(tr("Cancel")) { peer.cancelWait() }
                 else if (!here) PButton(if (isPaired) tr("Connect") else tr("Pair"), true) { peer.connect(f) }
@@ -159,6 +164,7 @@ fun PeerPage(core: Core, v: Int, tab: String) {
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) peer.sendUris(uris) }
     val mine = peer.myCaps()
+    if (peer.isTv) return TvPage(core, v, tab, name)
     when (tab) {
         "Overview" -> {
             PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(" · "))
@@ -550,5 +556,75 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilesBrowse(peer: Pee
                 }
             }
         }
+    }
+}
+
+// ---- a TwinDesk TV (android-tv/): its trackpad ----
+
+// The pages while a TV holds the session: Overview (the TV and Disconnect, then the trackpad) and
+// Remote (the trackpad). The TV draws the pointer; this phone only sends its finger's steps.
+@Composable
+private fun TvPage(core: Core, v: Int, tab: String, name: String) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val peer = core.peer
+    if (tab == "Overview") {
+        PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(", "))
+        MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
+            MacRow(tr("Trackpad"), tr("Move a pointer on {name} and tap to click.", "name" to name), true)
+        }
+    } else PageHead(tr("Remote"), tr("Move a pointer on {name} and tap to click.", "name" to name))
+    if (!peer.tvInput) Note(tr("On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.", "name" to name), "warn")
+    TvPad(peer)
+}
+
+@Composable
+private fun TvPad(peer: Peer) {
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val view = androidx.compose.ui.platform.LocalView.current
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).aspectRatio(1.25f).clip(RoundedCornerShape(22.dp)).background(pal.card)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val first = awaitFirstDown(requireUnconsumed = false)
+                    val start = first.uptimeMillis
+                    var travel = 0f
+                    var most = 1
+                    var held = false
+                    var mx = 0f; var my = 0f // a move's steps, sent about 60 times a second
+                    var lastSent = 0L
+                    do {
+                        val ev = awaitPointerEvent()
+                        val down = ev.changes.filter { it.pressed }
+                        most = maxOf(most, down.size)
+                        if (down.size >= 2) {
+                            val pan = ev.calculatePan()
+                            travel += pan.getDistance()
+                            if (pan.getDistance() > 0f) peer.tvScroll(pan.x / density, pan.y / density)
+                        } else if (down.size == 1 && most == 1) {
+                            val d = down[0].positionChange()
+                            travel += d.getDistance()
+                            mx += d.x / density; my += d.y / density
+                            val now = ev.changes[0].uptimeMillis
+                            if (now - lastSent >= 16) { peer.tvMove(mx, my); mx = 0f; my = 0f; lastSent = now }
+                            if (!held && travel < 8 * density && now - start > 550) { held = true; peer.tvClick(long = true); view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+                        }
+                        ev.changes.forEach { it.consume() }
+                    } while (ev.changes.any { it.pressed })
+                    if (mx != 0f || my != 0f) peer.tvMove(mx, my)
+                    if (!held && travel < 8 * density && most == 1) { peer.tvClick(); view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(tr("Drag to move, tap to click, two fingers to scroll"), color = pal.faint, fontSize = 13.sp, modifier = Modifier.padding(24.dp))
+    }
+    // The remote's buttons.
+    val key = @Composable { label: String, k: String, mod: Modifier -> Button(onClick = { peer.tvKey(k) }, modifier = mod.padding(4.dp), shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = pal.card, contentColor = pal.text)) { Text(label, fontSize = 15.sp, maxLines = 1) } }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        key(tr("Back"), "back", Modifier.weight(1f)); key(tr("Home"), "home", Modifier.weight(1f)); key(tr("Recent"), "recents", Modifier.weight(1f))
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        key("◀", "left", Modifier.weight(1f)); key("▲", "up", Modifier.weight(1f)); key(tr("OK"), "ok", Modifier.weight(1f)); key("▼", "down", Modifier.weight(1f)); key("▶", "right", Modifier.weight(1f))
     }
 }
