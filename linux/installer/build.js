@@ -74,8 +74,10 @@ async function main() {
   copy(path.join(ROOT, 'linux-helper', 'bin', 'macshare-linuxhelper'), path.join(STAGE, 'linux-helper', 'bin', 'macshare-linuxhelper'));
   if (fs.existsSync(path.join(ROOT, 'ios-signer', 'bin'))) copy(path.join(ROOT, 'ios-signer', 'bin'), path.join(STAGE, 'ios-signer', 'bin'));
   else console.log('note: no ios-signer/bin — iPhone app signing is left out (ios-signer/build.sh, with cargo)');
-  if (fs.existsSync(path.join(ROOT, 'ios-control', 'bin'))) copy(path.join(ROOT, 'ios-control', 'bin'), path.join(STAGE, 'ios-control', 'bin'));
-  else console.log('note: no ios-control/bin — an iPhone on the cable shows nothing (ios-control/build.sh, with cargo)');
+  // Its own binary only: Windows' .exe is built in the same folder.
+  const iosControl = ['x64', 'arm64'].filter((a) => fs.existsSync(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control')));
+  for (const a of iosControl) copy(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control'), path.join(STAGE, 'ios-control', 'bin', a, 'twindesk-ios-control'));
+  if (!iosControl.length) console.log('note: no ios-control/bin/*/twindesk-ios-control — an iPhone on the cable shows nothing (ios-control/build.sh, with cargo)');
   // Multi-device's helper (several watched edges, docs/multi-device.md): the same sources built with -DMULTI.
   copy(path.join(ROOT, 'linux-helper', 'bin', 'macshare-linuxhelper-multi'), path.join(STAGE, 'linux-helper', 'bin', 'macshare-linuxhelper-multi'));
   copy(path.join(ROOT, 'linux-helper', 'bin', 'twindesk-wifiap'), path.join(STAGE, 'linux-helper', 'bin', 'twindesk-wifiap'));

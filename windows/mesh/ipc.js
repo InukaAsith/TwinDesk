@@ -95,6 +95,7 @@ function setupIpc(ctx) {
   handle('forgetGuest', (id) => typeof id === 'string' && link.forgetGuest(id));
   // Devices (docs/mesh.md): the selected one takes the one-to-one features; Forget drops one device.
   handle('setActivePeer', (id) => typeof id === 'string' && hub.select(id.slice(0, 64)));
+  handle('iosScreen', (id) => typeof id === 'string' && ctx.iosScreen && ctx.iosScreen(id.slice(0, 64))); // an iPhone's screen through a USB cable of the mesh
   handle('forgetPeer', (id) => {
     if (typeof id !== 'string') return;
     const deviceId = id.slice(0, 64);

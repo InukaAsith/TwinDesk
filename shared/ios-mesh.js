@@ -70,6 +70,17 @@ function iosMesh({ hub, iosNet, store, dir, borrow, onChange }) {
       const s = w && w.control ? hub.sessions.get(w.at) : null;
       return s && s.connected ? { relay: { host: w.at, id: phone } } : null;
     },
+    // The app's iPhones whose screen comes through a cable now (on ours, or a connected computer's):
+    // shown from any computer, wherever its app is connected (the sidebar opens it, openCable).
+    screens() {
+      const out = new Set();
+      for (const [at, list] of links.cables) {
+        const s = at === selfId ? null : hub.sessions.get(at);
+        if (at !== selfId && !(s && s.connected)) continue;
+        for (const c of list) if (c.control) out.add(c.phone);
+      }
+      return [...out];
+    },
     makeRelay: (r) => new IosRelayScreen({ hub, host: r.host, id: r.id }),
     onUsbScreen: (udid) => cable.release(udid), // its window opens here: one stream per device
   };

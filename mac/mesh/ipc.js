@@ -252,6 +252,10 @@ function setupIpc(ctx) {
     selectPeer(deviceId) {
       if (ctx.hub) ctx.hub.select(String(deviceId));
     },
+    // An iPhone's screen through a USB cable of the mesh (shared/ios-mesh.js), wherever its app is connected.
+    iosScreen(deviceId) {
+      if (ctx.iosScreen) ctx.iosScreen(String(deviceId).slice(0, 64));
+    },
     forgetPeer(deviceId) {
       if (!ctx.hub) return;
       ctx.hub.forgetPeer(String(deviceId));
