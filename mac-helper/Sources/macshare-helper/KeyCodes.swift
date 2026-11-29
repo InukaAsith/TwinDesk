@@ -31,6 +31,10 @@ enum KeyCodes {
     "PrintScreen": 0x69, "ScrollLock": 0x6B, "Pause": 0x71,
     // Brightness as some Mac keyboards send it (a key, not a system key); injected as system keys.
     "BrightnessUp": 0x90, "BrightnessDown": 0x91,
+    // F3 on Apple keyboards (Mission Control / Stage Manager): a key event of its own, not F3's 0x63
+    // (that's F3 only with Fn, or with "Use F1, F2… as standard function keys"). A phone opens its
+    // recent apps for it (android-keys.js).
+    "MissionControl": 0xA0,
   ]
 
   /// The system keys (volume, brightness, media, keyboard light): NX_SYSDEFINED events of subtype 8
