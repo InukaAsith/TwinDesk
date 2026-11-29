@@ -37,7 +37,7 @@ class IosLinks extends EventEmitter {
     for (const [u, l] of Object.entries((store && store.get()) || {})) if (this._ok(l)) this.links[norm(u)] = { phone: l.phone, name: String(l.name || '').slice(0, 80), at: Number(l.at) || 0 };
     this.cables = new Map(); // device id -> [{phone, udid, control}] (ours too)
     this.devs = []; // on our cable now: [{udid, name, control, app}]
-    this.asked = new Set(); // UDIDs asked while on the cable this time (a "no" isn't asked again until it's plugged in again)
+    this.asked = new Set(); // UDIDs asked while on the cable with the app answering (a "no" isn't asked again until either changes)
     const bus = hub.bus;
     bus.on(T.IOS_LINKS, (m, from) => this._onLinks(m, from));
     bus.on(T.IOS_CABLE, (m, from) => this._onCable(m, from));
@@ -78,7 +78,9 @@ class IosLinks extends EventEmitter {
   // One not linked yet, with the app answering on it: asked once while it stays plugged in.
   local(devs) {
     this.devs = (devs || []).filter((d) => d && d.udid).map((d) => ({ udid: norm(d.udid), name: String(d.name || ''), control: !!d.control, app: !!d.app }));
-    for (const u of [...this.asked]) if (!this.devs.some((d) => d.udid === u)) this.asked.delete(u);
+    // Asked again once it's plugged in again, or once the app answers on it again (it was updated or
+    // opened again: an older app closed the question without asking).
+    for (const u of [...this.asked]) if (!this.devs.some((d) => d.udid === u && d.app)) this.asked.delete(u);
     for (const d of this.devs) if (!this.phoneOf(d.udid) && d.app && !this.asked.has(d.udid)) this._askLink(d);
     this._cableChanged();
   }
