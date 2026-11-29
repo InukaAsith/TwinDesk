@@ -759,6 +759,7 @@ class Kvm extends EventEmitter {
   // move (_onK's k.mm path, which copies the message first).
   _laneMove(dx, dy, from) {
     if (this.mode !== 'driven' || from !== this.partner) return;
+    if (this.sub) return this.local.handle({ t: P.T.K_MOVE, dx, dy }, this.sub.to); // Node's own lane: on to the iPhone
     const speed = this.cfg.speed;
     this.injectMoves.add(dx * speed, dy * speed);
   }
@@ -912,10 +913,12 @@ class Kvm extends EventEmitter {
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
     this._send(from, { t: P.T.KVM_ACCEPT, route: m.route });
-    this.lanes.take(from, m.route); // the lane's totals start again (a move that came ahead goes now)
     if (first) this.input.releaseAll();
     this.drivenMouse = m.mouse !== false;
+    // Not our helper's lane: it would inject the moves here. The driver sends them over the session for
+    // a `via` take, and they go on to the iPhone (_onK).
     if (via) return this._relayTo(via, P.opposite(m.side || 'left'), Number(m.offset) || 0.5, true);
+    this.lanes.take(from, m.route); // the lane's totals start again (a move that came ahead goes now)
     if (m.mouse !== false) {
       if (this.portalReturn) { /* placed by placePortal */ }
       else if (typeof m.side === 'string') this.helper.send('place', { side: m.side, offset: Number(m.offset) || 0.5 });
@@ -970,20 +973,18 @@ class Kvm extends EventEmitter {
       if (msg.moving && this.onMoveWindow) this.onMoveWindow(msg, this.partner); // a window grabbed with the move key (main.js)
       return this._sendHome(to === this.partner ? r.offset : msg.offset, '', side ? P.opposite(side) : null);
     }
-    if (to && this._canRelay(to)) return this._relayTo(to, side, r.offset); // the iPhone on our cable
+    // The iPhone on our cable: kvm.next as any device past us, and the driver takes it through us
+    // (kvm.take with `via`): its moves come over the session then, not our helper's lane (it injects them here).
     // offset: ours along that side; the driver maps it again through the map (cross from us)
     if (to) this._send(this.partner, { t: P.T.KVM_NEXT, route: this.peerRoute, to, side, offset: Number(msg.offset) || 0 });
     this._armReturn();
   }
 
-  // ---- relay: a device drives this Mac and its input goes on to the iPhone on our cable ----
-  // As the Windows app's relay to a phone (windows/mesh/kvm.js): its pointer reached the iPhone's edge
-  // here, or it asked for the iPhone (kvm.take with `via`). Its input goes to the iPhone (our local)
-  // until the iPhone hands the pointer back: to us at its edge, or (asked for) straight to the driver.
-
-  _canRelay(to) {
-    return !this.sub && this.mode === 'driven' && this.drivenMouse !== false && this._attached(to) && !!this.cfg.mouse;
-  }
+  // ---- relay: a device drives the iPhone on our cable through this Mac ----
+  // As the Windows app's relay to a phone (windows/mesh/kvm.js), asked for with kvm.take {via}: from
+  // its own edge, or after kvm.next from ours. Its input comes over the session (not our helper's
+  // lane, which would move our pointer) and goes to the iPhone (our local) until the iPhone hands the
+  // pointer back, straight to the driver.
 
   _relayTo(to, side, offset, viaTake = false) {
     this.subRoute = (this.subRoute || 0) + 1;
@@ -1024,7 +1025,7 @@ class Kvm extends EventEmitter {
     const r = this.layoutSync.cross(side, m.offset, from);
     if (!r || r.to !== to) return; // not the device beyond `from` there (the monitor map)
     if (!this._canDriveTo(to) || !this.cfg.mouse) return; // connected, and our switch and cursor sharing for it
-    if (!this.hub.select(to)) return;
+    if (!this._attached(to) && !this.hub.select(to)) return; // the iPhone on our cable isn't a selectable device
     this.route++;
     this._send(from, { t: P.T.KVM_RELEASE, route: this.route }); // the device we drove goes home
     this._take({ where: { side: P.opposite(side), offset: r.offset } }, to, from);
