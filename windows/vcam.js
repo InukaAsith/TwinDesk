@@ -69,7 +69,7 @@ const driver = {
       } catch (e) {
         throw new Error(/cancel/i.test(e.message) ? 'The administrator prompt was declined' : e.message);
       }
-      const r = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() : 'error: the setup didn’t finish';
+      const r = require('./fetchfile').readResult(log, 'error: the setup didn’t finish');
       try { fs.unlinkSync(log); } catch {}
       if (r !== 'ok') throw new Error(r.replace(/^error: /, ''));
     }

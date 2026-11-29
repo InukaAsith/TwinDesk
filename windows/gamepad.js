@@ -9,6 +9,7 @@ const { execFile, spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { scriptElevated } = require('./ps');
+const { fetchFile, readResult } = require('./fetchfile');
 
 const EXE = path.join(__dirname, '..', 'windows-helper', 'bin', 'twindesk-pad.exe');
 // ViGEmBus 1.22.0 (https://github.com/nefarius/ViGEmBus, BSD-3-Clause), signed by Nefarius Software Solutions e.U.
@@ -37,13 +38,18 @@ const driver = {
   // One UAC prompt: ViGEmBus's installer, quietly.
   async install() {
     const log = path.join(app.getPath('userData'), 'vigem-result.txt');
+    const file = path.join(app.getPath('userData'), 'vigem-setup.exe');
     try { fs.unlinkSync(log); } catch {}
     try {
-      await scriptElevated('vigem-install', { Url: BUS.url, Sha256: BUS.sha256, Log: log }, 300000);
+      { const no = require('./portable').refuse('vigem-install'); if (no) throw new Error(no); } // Portable: refuse before downloading
+      await fetchFile(BUS.url, BUS.sha256, file); // before the prompt, through Windows' proxy (#348)
+      await scriptElevated('vigem-install', { File: file, Sha256: BUS.sha256, Log: log }, 300000);
     } catch (e) {
       throw new Error(/cancel/i.test(e.message) ? 'The administrator prompt was declined' : e.message);
+    } finally {
+      try { fs.unlinkSync(file); } catch {}
     }
-    const r = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() : 'error: the setup didn’t finish';
+    const r = readResult(log, 'error: the setup didn’t finish');
     try { fs.unlinkSync(log); } catch {}
     if (r !== 'ok') throw new Error(r.replace(/^error: /, ''));
     if ((await status()).bus !== true) throw new Error('ViGEmBus was installed but doesn’t answer yet: restart Windows');

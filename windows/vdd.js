@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { script, scriptElevated } = require('./ps');
 const Helper = require('./helper');
+const { fetchFile, readResult } = require('./fetchfile');
 
 // Pinned release, driver package only: the "x86" one is x64 despite its name (see the project's
 // silent-install.ps1). Windows on ARM needs the ARM64 one (same files and settings layout).
@@ -56,6 +57,7 @@ class Vdd {
     if (this.state.busy) return;
     this._set({ busy: 'install', message: '' });
     const log = path.join(app.getPath('userData'), 'vdd-result.txt');
+    const zip = path.join(app.getPath('userData'), 'vdd-driver.zip');
     let cpu = '';
     let done = false; // the installer said ok
     try {
@@ -66,8 +68,13 @@ class Vdd {
       [sid, cpu] = (await script('vdd-whoami')).trim().split(/\s+/);
       if (!/^S-1-[\d-]+$/.test(sid)) throw new Error('couldn’t read this account’s id');
       const driver = DRIVERS[cpu === '12' ? 'arm64' : 'x64'];
-      await scriptElevated('vdd-install', { Helper: Helper.EXE, UserSid: sid, Log: log, Url: driver.url, Sha256: driver.sha256 }, 300000);
-      const r = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() : 'error: the setup didn’t finish';
+      // Downloaded here, before the prompt, through Windows' proxy settings (#348).
+      { const no = require('./portable').refuse('vdd-install'); if (no) throw new Error(no); } // Portable: refuse before downloading
+      this._set({ message: 'Downloading the display driver…' });
+      await fetchFile(driver.url, driver.sha256, zip);
+      this._set({ message: '' });
+      await scriptElevated('vdd-install', { Helper: Helper.EXE, UserSid: sid, Log: log, File: zip, Sha256: driver.sha256 }, 300000);
+      const r = readResult(log, 'error: the setup didn’t finish');
       if (r !== 'ok') throw new Error(r.replace(/^error: /, ''));
       this.state.message = '';
       done = true;
@@ -79,6 +86,7 @@ class Vdd {
       else this.state.message = 'Installing the display driver failed: ' + e.message;
     } finally {
       try { fs.unlinkSync(log); } catch (_) { /* none */ }
+      try { fs.unlinkSync(zip); } catch (_) { /* none */ }
       this.state.busy = '';
       await this.check();
     }
@@ -93,7 +101,7 @@ class Vdd {
     try {
       if (this.state.on) await this.setOn(false);
       await scriptElevated('vdd-remove', { Log: log }, 120000);
-      const r = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim() : 'error: it didn’t finish';
+      const r = readResult(log, 'error: it didn’t finish');
       if (r !== 'ok') throw new Error(r.replace(/^error: /, ''));
     } catch (e) {
       this.state.message = /cancel/i.test(e.message) ? 'The administrator prompt was declined' : 'Removing the display driver failed: ' + e.message;

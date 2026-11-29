@@ -7,7 +7,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Helper,
   [Parameter(Mandatory = $true)][string]$UserSid,
   [Parameter(Mandatory = $true)][string]$Log,
-  [Parameter(Mandatory = $true)][string]$Url,
+  [Parameter(Mandatory = $true)][string]$File, # downloaded by the app (vdd.js), through Windows' proxy
   [Parameter(Mandatory = $true)][string]$Sha256
 )
 $ErrorActionPreference = 'Stop'
@@ -16,8 +16,9 @@ try {
   $dir = Join-Path $env:ProgramData 'MacShare\vdd'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $zip = Join-Path $dir 'driver.zip'
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  Invoke-WebRequest -Uri $Url -OutFile $zip -UseBasicParsing
+  # Copied into this admin-only folder first, then checked: the file the user's process wrote can't
+  # change between the check and its use.
+  Copy-Item -LiteralPath $File -Destination $zip -Force
   if ((Get-FileHash -Algorithm SHA256 $zip).Hash -ne $Sha256) { throw 'the driver download has the wrong checksum' }
   Expand-Archive -Path $zip -DestinationPath $dir -Force
   $pkg = Join-Path $dir 'VirtualDisplayDriver'
@@ -70,7 +71,7 @@ try {
     $a.Arguments = '-NoProfile -NonInteractive -Command "' + $cmd + '"' # as SYSTEM: no window to hide
     $folder.RegisterTaskDefinition($t[0], $def, 6, 'SYSTEM', $null, 5, $sddl) | Out-Null
   }
-  Set-Content -Path $Log -Value 'ok'
+  Set-Content -LiteralPath $Log -Value 'ok' -Encoding UTF8
 } catch {
-  Set-Content -Path $Log -Value ('error: ' + $_.Exception.Message)
+  Set-Content -LiteralPath $Log -Value ('error: ' + $_.Exception.Message) -Encoding UTF8
 }
