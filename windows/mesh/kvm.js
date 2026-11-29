@@ -61,7 +61,9 @@ class Kvm {
     // The input lane (shared/inputlane.js) of each device with an app that has one: moves over UDP,
     // events numbered on both. Through the partner's lane only, never through the phone bridge.
     this.lanes = new LaneMesh({
-      lane: (id) => (!id || (this.local && this.local.drives(id)) ? null : this._session(id) && this._session(id).lane()),
+      // Not while the partner drives an iPhone on its cable for us (kvm.take with `via`): the moves go
+      // over the session, where its relay sends them on (its helper's lane would move its own pointer).
+      lane: (id) => (!id || (this.local && this.local.drives(id)) || (this.via && id === this.partner) ? null : this._session(id) && this._session(id).lane()),
       il: (id) => (this._session(id) && this._session(id).il) || null,
       partner: () => this.partner,
       route: () => this.peerRoute,
@@ -768,10 +770,12 @@ class Kvm {
     if (!side || !to || to === from || to === this.hub.device.id) return;
     const r = this.layoutSync.cross(side, m.offset, from);
     if (!r || r.to !== to) return; // not the device beyond `from` there (the monitor map)
-    if (!this._canDriveTo(to) || !this.cfg.mouse) return; // connected, and our switch and cursor sharing for it
-    if (!this.hub.select(to)) return;
+    const host = this._viaHost(to); // an iPhone on a Mac's cable (that Mac, maybe `from`, drives it for us)
+    if (!(host || this._canDriveTo(to)) || !this.cfg.mouse) return; // connected, and our switch and cursor sharing for it
+    if (!this.hub.select(host || to)) return;
     this.route++;
     this._send(from, { t: T.KVM_RELEASE, route: this.route }); // the device we drove goes home
+    if (host) return this._take({ side: P.opposite(side), offset: r.offset, via: to }, host, from);
     this._take({ side: P.opposite(side), offset: r.offset }, to, from);
   }
 
@@ -1064,6 +1068,7 @@ class Kvm {
     const was = this.mode;
     this.mode = mode;
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
+    if (mode !== 'driving') this.via = null; // the lane is that device's again (driving it, or driven by it)
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
     this._markBusy(mode === 'home' ? null : this.partner);
