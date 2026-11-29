@@ -7,7 +7,12 @@
 //
 //   twindesk-ios-control list        the devices on the cable: [{"id":udid,"name":…,"version":"27.2.1"}]
 //   twindesk-ios-control watch       the same, a line each time it changes, until stdin closes
-//   twindesk-ios-control [udid]      a session with one (the first when left out)
+//   twindesk-ios-control [udid] [--ddi DIR]   a session with one (the first when left out). DIR: Apple's
+//                                    developer disk image (a DDI Restore directory: Xcode's
+//                                    /Library/Developer/DeveloperDiskImages/iOS_DDI/Restore, or a copy):
+//                                    mounted first when the device has none (remote input comes from it;
+//                                    Xcode mounts it on a Mac it's used on), personalized by Apple's TSS
+//                                    server for this device as Xcode does
 //
 // A session is what mac-helper's macshare-iosusb capture is to mac/iosusb.js, plus input: lines of
 // JSON on stderr ({"event":"started","name":…}, {"event":"error","message":…}, {"event":"ended",
@@ -42,6 +47,7 @@ use idevice::{
         build_start_audio_parameters, build_start_video_parameters, is_rtcp,
     },
     core_device_proxy::CoreDeviceProxy,
+    cryptexd::{Cryptex1Assets, install_ddi, installed_ddi},
     lockdown::LockdownClient,
     rsd::RsdHandshake,
     tcp::handle::{AdapterHandle, UdpSocketHandle},
@@ -516,7 +522,9 @@ fn hid(v: f64) -> u16 {
 
 #[tokio::main]
 async fn main() {
-    let arg = std::env::args().nth(1).filter(|s| !s.is_empty());
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let ddi = args.iter().position(|a| a == "--ddi").and_then(|i| args.get(i + 1)).cloned();
+    let arg = args.iter().enumerate().find(|(i, a)| !a.starts_with("--") && !(*i > 0 && args[i - 1] == "--ddi")).map(|(_, a)| a.clone()).filter(|s| !s.is_empty());
     match arg.as_deref() {
         Some("list") => return println!("{}", list().await),
         Some("watch") => return watch().await,
@@ -541,6 +549,24 @@ async fn main() {
     let mut adapter = proxy.create_software_tunnel().unwrap_or_else(|e| fail(format!("tunnel: {e:?}"))).to_async_handle();
     let rsd = step("service directory", adapter.connect(rsd_port)).await;
     let mut handshake = step("service directory", RsdHandshake::new(rsd)).await;
+    // The developer disk image: remote input (dtuhidd) comes from it. Xcode mounts it on a Mac it's used
+    // on; anywhere else, it's mounted here from DIR (it stays until the device restarts).
+    match tokio::time::timeout(STEP, installed_ddi(&mut adapter, &mut handshake)).await {
+        Ok(Ok(Some(_))) => {}
+        Ok(Ok(None)) => match &ddi {
+            Some(dir) => {
+                event(serde_json::json!({ "event": "ddi", "state": "mounting" }));
+                let assets = step("developer disk image", Cryptex1Assets::load(dir)).await;
+                match tokio::time::timeout(Duration::from_secs(180), install_ddi(&mut adapter, &mut handshake, &assets)).await {
+                    Ok(Ok(_)) => event(serde_json::json!({ "event": "ddi", "state": "mounted" })),
+                    Ok(Err(e)) => fail(format!("developer disk image: {}", readable(&format!("{e:?}")))),
+                    Err(_) => fail("developer disk image: timed out"),
+                }
+            }
+            None => event(serde_json::json!({ "event": "ddi", "state": "missing" })),
+        },
+        _ => {} // can't tell (an older iOS): go on
+    }
 
     let (out, mut out_rx) = mpsc::channel::<Vec<u8>>(8);
     let writer = tokio::spawn(async move {
