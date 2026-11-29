@@ -23,12 +23,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   one whose address TwinDesk shows, puts in the pairing QR code and uses for Wake. Automatic now
   prefers the network of the default route after the connected device's, so a direct cable to
   another computer no longer comes first; discovery still looks on every network (#350).
-- **TwinDesk TV** (new app for Android TV and Google TV, Android 7.0 and later, 354 KB): pair it with
+- **TwinDesk TV** (new app for Android TV and Google TV, Android 7.0 and later, under 400 KB): pair it with
   a computer as you would a phone (the code shows on the TV), then the computer's screen on the TV
   (Mirror or Extend, sized to the TV), its sound, files both ways (to Downloads › TwinDesk, or Share
   from any TV app) and the computer's cursor and keyboard over the TV (switch on TwinDesk TV in the
   TV's Accessibility settings; the arrows and Enter move the TV's focus on Android 13 and later).
   Computers show it with a TV icon and only the pages a TV can use, with its own Overview.
+  The TV app is laid out like the TV's own settings: a rail with Overview, Connection, Screen
+  (Mirror or Extend, Resolution and Smoothness, shared with the computer's Share screen), Sound
+  (on or off, volume), Files (send, recent), General and About, and the computer and its ping
+  under the title with a green dot while connected.
   Nothing runs on the TV while it isn't connected or open. A TV whose Android System WebView is
   older than 72 is asked to update it for the screen and sound (files and the cursor still work).
   Untested on a real TV: built and checked against Android 7 APIs, and the computers' pages for a TV

@@ -99,7 +99,7 @@ class Screen(private val tv: Tv) {
     val sharing get() = state?.optBoolean("on") == true
     private val remote get() = state?.optBoolean("remote", true) != false
 
-    private fun opts() = msg("opts", "sound" to true, "pacing" to "smooth", "inputOn" to false, "name" to (tv.link.host?.name ?: "the computer"),
+    private fun opts() = msg("opts", "sound" to true, "pacing" to tv.store.value("pace", "fast"), "inputOn" to false, "name" to (tv.link.host?.name ?: "the computer"),
         "touch" to "pad", "speed" to 1.0, "tap" to true, "pen" to false, "penFast" to false, "ink" to false)
 
     fun attach(h: WebHost, w: Int, hpx: Int) {
@@ -132,12 +132,20 @@ class Screen(private val tv: Tv) {
         wantStart = false
         if (!viewing || sharing || !remote) return
         startedByUs = true
-        val modes = state?.optJSONArray("modes")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: listOf("mirror")
-        tv.send(msg("screen.ctl", "share" to true, "mode" to if ("mirror" in modes) "mirror" else modes.firstOrNull() ?: "mirror"))
+        val want = tv.store.mode
+        tv.send(msg("screen.ctl", "share" to true, "mode" to if (want in modes) want else if ("mirror" in modes) "mirror" else modes.firstOrNull() ?: "mirror"))
     }
 
-    // Mirror or Extend, from the viewer's menu.
-    fun pick(mode: String) { if (tv.link.connected) tv.send(msg("screen.ctl", "share" to true, "mode" to mode)) }
+    // The modes the computer offers (screen.state modes), both when it doesn't say.
+    val modes: List<String> get() = state?.optJSONArray("modes")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it == "mirror" || it == "extend" } }?.ifEmpty { null } ?: listOf("mirror", "extend")
+    val mode: String get() = if (sharing) state?.optString("mode").orEmpty().ifEmpty { tv.store.mode } else tv.store.mode
+
+    // Mirror or Extend (the Screen tab, the viewer's bar): kept for next time, and switched now while sharing.
+    fun pick(mode: String) {
+        tv.store.mode = mode
+        if (tv.link.connected && sharing) tv.send(msg("screen.ctl", "share" to true, "mode" to mode))
+        tv.changed()
+    }
 
     // Back in the viewer: the computer stops sharing too (close: even when it doesn't let us start it).
     fun end() { if (tv.link.connected && sharing) tv.send(msg("screen.ctl", "share" to false, "close" to true)) }
@@ -172,7 +180,7 @@ class Screen(private val tv: Tv) {
     // Android lets an app start an activity from the background only with Display over other apps;
     // without it the picture waits for the TV app to be opened (its Show screen button).
     private fun open() {
-        if (!tv.webViewOk) return
+        if (!tv.webViewOk || !tv.store.autoShow) return
         val ctx = tv.ctx
         runCatching { ctx.startActivity(Intent(ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -189,6 +197,8 @@ class Sound(private val tv: Tv) {
         if (!on) stop()
     }
 
+    fun volume() { host?.post(msg("volume", "v" to tv.store.volume / 100.0)) }
+
     fun stop() {
         host?.destroy()
         host = null
@@ -200,7 +210,7 @@ class Sound(private val tv: Tv) {
         when (t) {
             "audio.offer" -> {
                 if (!tv.store.sound || !tv.webViewOk) return true
-                val h = host ?: WebHost(tv.ctx, "audio.html", tv).also { host = it }
+                val h = host ?: WebHost(tv.ctx, "audio.html", tv).also { host = it; it.post(msg("volume", "v" to tv.store.volume / 100.0)) }
                 h.post(m)
                 playing = true
                 tv.changed()

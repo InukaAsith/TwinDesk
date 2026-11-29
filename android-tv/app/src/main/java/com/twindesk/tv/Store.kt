@@ -62,6 +62,26 @@ class Store(private val ctx: Context) {
         get() = prefs.getBoolean("sound", true)
         set(v) = prefs.edit().putBoolean("sound", v).apply()
 
+    // Screen › Mirror or Extend: what Show screen starts with.
+    var mode: String
+        get() = prefs.getString("mode", "mirror") ?: "mirror"
+        set(v) = prefs.edit().putString("mode", v).apply()
+
+    // Values shared with the computer (pair.sync {key, value}, as the phone's): res, the picture's
+    // Resolution (0: the screen's own, 1080, 1440, 2160), and pace, its Smoothness (fast, smooth, steady).
+    fun value(key: String, def: String): String = prefs.getString("value.$key", def) ?: def
+    fun setValue(key: String, v: String) = prefs.edit().putString("value.$key", v).apply()
+
+    // Sound › Volume, 0 to 100 (the page's own volume, over the TV's).
+    var volume: Int
+        get() = prefs.getInt("volume", 100)
+        set(v) = prefs.edit().putInt("volume", v.coerceIn(0, 100)).apply()
+
+    // Open the computer's screen here when it starts sharing to this TV: on.
+    var autoShow: Boolean
+        get() = prefs.getBoolean("autoShow", true)
+        set(v) = prefs.edit().putBoolean("autoShow", v).apply()
+
     // Connect to the last computer when the app opens: on.
     var autoConnect: Boolean
         get() = prefs.getBoolean("autoConnect", true)
