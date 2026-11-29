@@ -156,4 +156,18 @@ assert.strictEqual(M.selectedKind([{ id: 'i', os: 'ios', connected: true, select
   assert.strictEqual(t[0].os, 'ios');
 }
 
+// an iPhone whose screen comes through a USB cable of the mesh: whichever tile stands for it opens it
+{
+  const cables = [{ id: 'i', name: 'iPhone' }];
+  const off = M.buildTiles({ peers: [{ id: 'i', name: 'iPhone', os: 'ios', state: 'offline' }, { id: 'i2', name: 'iPhone', os: 'ios', state: 'via', via: ['Ryzen9'] }], cables });
+  assert.strictEqual(off.length, 1, 'one tile');
+  assert.strictEqual(off[0].cable, 'i', 'the offline tile (it was connected here once) opens the cable screen');
+  const near = M.buildTiles({ phones: [{ id: 'ble', name: 'iPhone', os: 'ios' }], cables });
+  assert.strictEqual(near[0].cable, 'i', 'a nearby one by its name');
+  const none = M.buildTiles({ cables });
+  assert.deepStrictEqual([none.length, none[0].cable, none[0].state], [1, 'i', 'via'], 'none: a tile of its own');
+  const on = M.buildTiles({ peers: [{ id: 'i', name: 'iPhone', os: 'ios', state: 'connected', connected: true, selected: true }], cables });
+  assert.strictEqual(on[0].cable, undefined, 'connected here: it selects');
+}
+
 console.log('sidebar-model: all passed');
