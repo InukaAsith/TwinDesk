@@ -294,7 +294,7 @@
         if (tile.connected && UI.phoneWall && (!ph.activeId || ph.activeId === tile.id)) wall.style.backgroundImage = UI.phoneWall;
         else if (tile.connected && dcolors) wall.style.backgroundImage = 'linear-gradient(160deg, ' + dcolors.join(', ') + (dcolors.length === 1 ? ', ' + dcolors[0] : '') + ')';
       } else {
-        wall = el('span', { class: 'phone-wall computer-wall' }, [UI.osIcon(tile.os)]);
+        wall = el('span', { class: 'phone-wall computer-wall' }, [UI.osIcon(UI.osOf ? UI.osOf(tile) : tile.os)]);
       }
       const b = el('button', {
         class: 'phone-tile' + (tile.kind === 'computer' ? ' computer' : '') + (tile.connected ? ' connected' : '') + (tile.selected ? ' selected' : '') + (tile.state === 'via' ? ' via' : ''),
@@ -374,7 +374,7 @@
     for (const e of document.querySelectorAll('[data-peer]')) {
       if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, p);
     }
-    for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.os);
+    for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.ico || p.os);
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', [...e.querySelectorAll('.nm')].map((n) => n.textContent).join(t(' to ')));
   }
 

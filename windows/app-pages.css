@@ -13,6 +13,8 @@
 .device.phone { width: 38px; height: 70px; border-radius: 9px; border: 3px solid var(--text); opacity: 0.85; background: var(--phone-wall, none) center / cover; }
 .device.phone::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--text); }
 .device.pc { width: 84px; height: 56px; border-radius: 4px; border: 3px solid var(--text); opacity: 0.85; }
+.device.tv { width: 104px; height: 60px; border-radius: 4px; border: 3px solid var(--text); opacity: 0.85; margin-bottom: 8px; }
+.device.tv::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -11px; height: 7px; border-left: 3px solid var(--text); border-right: 3px solid var(--text); }
 .device.pc::after { content: ""; position: absolute; left: 30px; right: 30px; bottom: -12px; height: 9px; border-bottom: 3px solid var(--text); border-left: 3px solid transparent; border-right: 3px solid transparent; }
 .hero-mid { text-align: center; padding: 0 8px; }
 .hero-link { height: 3px; border-radius: 2px; position: relative; overflow: hidden;
@@ -91,6 +93,8 @@ kbd, kbd.key { font: 12px "Segoe UI", sans-serif; padding: 2px 7px; border-radiu
 .os-ico.mac::after { content: ""; position: absolute; left: -5px; right: -5px; bottom: -5px; height: 2px; border-radius: 0 0 2px 2px; background: var(--muted); }
 .os-ico.phone { width: 11px; height: 17px; border-radius: 3px; margin: 0 5px 1px; }
 .os-ico.phone::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: 1px; height: 1.5px; border-radius: 1px; background: var(--muted); }
+.os-ico.tv { width: 24px; height: 14px; border-radius: 2px; margin-bottom: 6px; } /* TwinDesk TV: a wide screen on two feet */
+.os-ico.tv::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: -6px; height: 3px; border-left: 2px solid var(--muted); border-right: 2px solid var(--muted); }
 .os-ico.pc::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: -6px; height: 3px; border-bottom: 2px solid var(--muted); }
 
 /* Setup screen (like the Mac's) */

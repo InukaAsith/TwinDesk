@@ -50,6 +50,8 @@ class Phone extends EventEmitter {
         model: str(m.model, 80), maker: str(m.maker, 40), release: str(m.release, 20), sdk: m.sdk | 0,
         battery: Number.isFinite(m.battery) ? Math.max(0, Math.min(100, Math.round(m.battery))) : null,
         charging: !!m.charging, colors, wallpaper, display, platform: str(m.platform, 10),
+        // This app's version and what it can do (shared/phonemodes.js caps; 'tv': TwinDesk TV, shared/ui-kinds.js): an older app sends neither.
+        app: str(m.app, 40), caps: Array.isArray(m.caps) ? m.caps.filter((c) => typeof c === 'string').slice(0, 50).map((c) => c.slice(0, 40)) : [],
       };
       if (wallpaper !== ((prev && prev.wallpaper) || '')) this.assets++;
       this.emit('info', this.info);
@@ -89,7 +91,7 @@ class Phone extends EventEmitter {
     }
     for (const d of this.discovery.list()) {
       if (!P.isPhoneOs(d.os) || !paired.has(d.id) || out.some((x) => x.id === d.id)) continue;
-      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, connected: false });
+      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, connected: false, tv: !!d.tv });
     }
     return out;
   }

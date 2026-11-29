@@ -77,6 +77,16 @@ with the QR code or the code. **Share › Add to Home Screen** makes it an app. 
 background Bluetooth, Photos), install the IPA with AltStore or SideStore, or let the computer sign
 it with your Apple ID (TwinDesk iPhone page).
 
+## A TV (Android TV or Google TV)
+
+Install **TwinDesk TV** (`TwinDesk-TV-<version>.apk` on the releases page; Android TV 7.0 and later) with
+a file manager or `adb install`. Open it on the TV: computers with TwinDesk open on the same network
+are listed. Pick one, check that the TV and the computer show the same code, and confirm on both.
+Then, from the computer: Share screen picks the TV like a phone, Audio plays on it, and File Sharing
+sends files to its Downloads › TwinDesk. For the computer's cursor and keyboard on the TV, switch on
+**TwinDesk TV: cursor and keyboard** in the TV's Settings › Accessibility, then place the TV next to
+the computer's screen as you would a phone.
+
 ## Many devices at once
 
 Two devices work one-to-one out of the box. For three or more at the same time, turn on

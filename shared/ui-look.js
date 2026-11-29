@@ -79,7 +79,7 @@
     pcKey = key;
     box.replaceChildren(...list.map((d) => {
       const b = UI.el('button', { class: 'phone-tile pc-tile' + (d.connected ? ' connected' : ''), title: d.connected ? d.name : t('Connect to {name}', { name: d.name }) }, [
-        UI.el('span', { class: 'pc-wall' }, [UI.osIcon(d.os)]),
+        UI.el('span', { class: 'pc-wall' }, [UI.osIcon(UI.osOf ? UI.osOf(d) : d.os)]),
         UI.el('span', { class: 'phone-text' }, [UI.el('span', { class: 'phone-name', text: d.name, attrs: { 'data-literal': '' } }),
           UI.el('span', { class: 'phone-sub', text: d.sub, attrs: { 'data-literal': '' } })]),
         d.connected ? UI.el('span', { class: 'dot good' }) : null,

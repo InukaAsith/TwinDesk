@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TwinDesk TV</string>
+    <string name="input_service">TwinDesk TV: cursor and keyboard</string>
+    <string name="input_service_desc">Lets the computer you connect to with TwinDesk use its mouse and keyboard on this TV. It reads only the text field in use, to type into it.</string>
+</resources>

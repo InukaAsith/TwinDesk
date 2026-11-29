@@ -325,7 +325,7 @@
     for (const e of document.querySelectorAll('[data-peer]')) {
       if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, p);
     }
-    for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.os);
+    for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.ico || p.os);
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', [...e.querySelectorAll('.nm')].map((n) => n.textContent).join(t(' to ')));
   }
 

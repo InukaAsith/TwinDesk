@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tv" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF111114</item>
+        <item name="android:colorAccent">#FF4F8DFF</item>
+    </style>
+    <style name="Tv.Viewer">
+        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

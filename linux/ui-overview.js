@@ -186,7 +186,7 @@ UI.tab({
       pcName.textContent = s.device.name;
       const p = UI.peer(s);
       macName.textContent = s.peer ? s.peer.name : t('The other computer');
-      peerDev.className = 'device ' + UI.osClass(p.os);
+      peerDev.className = 'device ' + UI.osClass(p.ico || p.os);
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = 'hero-link' + (connected ? ' up' : '');
@@ -286,7 +286,7 @@ UI.tab({
             match, btn, take], { literal: true });
           if (st && st.fail) r.hint.classList.add('bad');
           if (st && st.code) r.hint.classList.add('code-hint');
-          r.querySelector('.text').prepend(UI.osIcon(dev.os));
+          r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(dev) : dev.os));
           r.classList.add('with-ico');
           return r;
         });
@@ -319,7 +319,7 @@ UI.tab({
           !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
           UI.button(t('Forget'), x.forget, 'small'),
         ], { literal: true });
-        r.querySelector('.text').prepend(UI.osIcon(x.os));
+        r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
         r.classList.add('with-ico');
         return r;
       }) : [UI.row(t('Nothing paired yet'), t('Pair with a computer in Found nearby.'))]));

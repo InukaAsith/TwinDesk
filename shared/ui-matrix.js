@@ -33,7 +33,7 @@
     el.append(seg.el, grid, hint);
 
     const head = (d) => {
-      const h = UI.el('div', { class: 'mx-head' + (d.self ? ' self' : ''), attrs: { 'data-literal': '' } }, [UI.osIcon(d.os), UI.el('span', { text: d.name })]);
+      const h = UI.el('div', { class: 'mx-head' + (d.self ? ' self' : ''), attrs: { 'data-literal': '' } }, [UI.osIcon(UI.osOf ? UI.osOf(d) : d.os), UI.el('span', { text: d.name })]);
       h.title = d.name;
       return h;
     };

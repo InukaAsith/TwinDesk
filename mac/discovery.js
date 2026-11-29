@@ -220,6 +220,7 @@ class Discovery extends EventEmitter {
       fp: P.normFingerprint(m.fp),
       lastSeen: Date.now(),
       invited: (old && old.invited) || m.t === P.T.INVITE,
+      tv: m.tv === 1, // TwinDesk TV (android-tv/): a phone for the protocol, a TV in the lists (UI.osOf)
     };
     this.found.set(m.id, d);
     const w = this.waiters.get(rinfo.address);

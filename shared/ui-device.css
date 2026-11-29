@@ -8,6 +8,8 @@
 .dv-hero .device.phone.big::after { left: 26px; right: 26px; bottom: 6px; }
 .dv-hero .device.pc.big, .dv-hero .device.mac.big { width: 120px; height: 78px; }
 .dv-hero .device.mac.big { width: 120px; height: 76px; }
+.dv-hero .device.tv.big { width: 150px; height: 86px; margin-bottom: 12px; } /* TwinDesk TV (shared/ui-device-tv.js) */
+.dv-hero .device.tv.big::after { left: 22px; right: 22px; bottom: -14px; height: 9px; }
 .dv-hero-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .dv-hero .hero-name { margin: 0; font-size: 20px; font-weight: 600; }
 .dv-hero .hero-status { margin: 0; padding: 0; border: 0; text-align: left; color: var(--muted); font-variant-numeric: tabular-nums; }

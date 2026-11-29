@@ -108,6 +108,8 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | Message | Field | Values | Used for |
 |---|---|---|---|
 | `phone.info` (phone to computer) | `caps` | `mirror.native`: the phone can share its own screen without wireless debugging | the Screen page offers mirroring in Limited mode |
+| `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
+| `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
 | `peer.info` (phone to phone) | `caps` | `clip`, `notifs`, `files`, `screen`, `photos`, `sound`, and `messages` and `fs` only while that permission is granted | the pages a phone shows for the other phone |
 
 Richer notifications and messages (3.2.1). Each is a field an older app ignores:
@@ -135,8 +137,10 @@ all of them, and an older iPhone has no `messages`, `fs` or `sound`.
 
 ## Per-device pages
 
-Pages are chosen by the kind of device in session (`shared/ui-kinds.js`): `computer`, `android` or
-`ios`, plus TwinDesk Web's own pages. A page lists the kinds it's for: Calls, Messages and Mount are
+Pages are chosen by the kind of device in session (`shared/ui-kinds.js`): `computer`, `android`,
+`ios` or `tv`, plus TwinDesk Web's own pages. A TV (`caps: ['tv']` in `phone.info`) gets its own
+Overview, and of the pages without a `for` only `TV_PAGES`: Share screen, Audio, File Sharing,
+Cursor, Keyboard and this computer's own settings. A page lists the kinds it's for: Calls, Messages and Mount are
 `for: ['android']`, because iOS gives no app its calls or texts and Mount goes through adb. On top of that, each page can hide itself when its
 feature can't run (a permission, the OS, wireless debugging).
 

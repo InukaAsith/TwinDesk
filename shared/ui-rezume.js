@@ -139,7 +139,7 @@
         askCard.hidden = !asking;
         if (k === askKey) return;
         askKey = k;
-        askList.replaceChildren(...devs.map((d) => UI.row(d.name, '', [UI.osIcon(d.os), UI.button(tr('Choose'), () => goWith(d.id), 'small primary')], { literal: true })));
+        askList.replaceChildren(...devs.map((d) => UI.row(d.name, '', [UI.osIcon(UI.osOf ? UI.osOf(d) : d.os), UI.button(tr('Choose'), () => goWith(d.id), 'small primary')], { literal: true })));
       };
       const status = UI.row('{name}', '');
       const out = UI.row('', '', [], { literal: true });
