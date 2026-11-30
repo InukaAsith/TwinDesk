@@ -49,7 +49,7 @@ UI.tab({
       shareWith: I18n.t('Share notifications with'), receiveFrom: I18n.t('Show notifications from'),
       grid: across ? { el: across.el, render: (s) => across.render(s.matrix, s.notifs) } : null,
       open: (x, s) => (UI.isPhone(s) && x.app ? UI.button(I18n.t('Open'), () => api.openNotifiedApp({ app: x.app, appName: x.appName || x.app }), 'small') : null),
-      settings: [note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps'), [apps]), hist.el],
+      settings: [note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
     });
 
     let key = '';

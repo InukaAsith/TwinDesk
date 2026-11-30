@@ -33,7 +33,12 @@ UI.tab({
     // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui-term-mesh.js).
     const tm = window.TermMesh ? TermMesh.create() : null;
     if (tm) body.append(tm.el);
+    // Multi-device: which device's terminal goes to which (shared/ui-matrix.js), as on Clipboard.
+    const grid = window.MeshMatrix ? MeshMatrix.create({ feature: 'terminal', toggle: (id, f, dir, on) => UI.api.setConsent(id, f, dir, on) }) : null;
+    const gridCard = grid ? UI.card(I18n.t('Devices'), [grid.el]) : null;
+    if (gridCard) body.append(gridCard);
     return (s) => {
+      if (gridCard) { gridCard.hidden = !s.mesh; if (s.mesh) grid.render(s.matrix); }
       if (tm) tm.render(s.termMesh);
       const t = s.terminal;
       if (!t) return;
