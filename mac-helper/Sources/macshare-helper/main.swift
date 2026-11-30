@@ -344,6 +344,14 @@ func handle(_ line: String) {
     reply(id, ["present": UsbWatch.shared.start()])
   case "clipboardInfo":
     reply(id, PasteboardWatch.info())
+  case "clipboardText":
+    // A Universal Clipboard item is fetched from the other device when it is first read, which can
+    // take seconds: read it off the main thread so input and other requests go on meanwhile (#364).
+    DispatchQueue.global(qos: .userInitiated).async {
+      let pb = NSPasteboard.general
+      let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+      reply(id, ["text": pb.string(forType: .string) ?? "", "files": urls.map { $0.path }])
+    }
   case "audioCapture":
     AudioCapture.shared.set(on: (msg["on"] as? Bool) ?? false) { err in
       if let err = err { replyError(id, err) } else { reply(id) }
