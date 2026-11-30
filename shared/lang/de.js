@@ -569,6 +569,7 @@
   "Language": "Sprache",
   "Largest text": "Längster Text",
   "Last copy not sent: {reason}.": "Letzte Kopie nicht gesendet: {reason}.",
+  "Handoff also shares the clipboard between Apple devices. If switching or pasting stalls right after a copy, turn off Handoff on this Mac in System Settings › General › AirDrop & Handoff.": "Handoff teilt die Zwischenablage auch zwischen Apple-Geräten. Wenn das Wechseln oder Einsetzen direkt nach dem Kopieren hängt, schalte Handoff auf diesem Mac unter „Systemeinstellungen › Allgemein › AirDrop & Handoff“ aus.",
   "Last item not sent: {reason}.": "Letztes Element nicht gesendet: {reason}.",
   "Last seen {time}": "Zuletzt gesehen {time}",
   "Later": "Später",
