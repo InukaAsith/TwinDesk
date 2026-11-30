@@ -915,6 +915,7 @@ app.whenReady().then(() => {
   };
   svc.getDrive = () => svc.drive || null;
   if (settings.drive.on || (settings.drive.folders || []).length) svc.loadDrive(); // Drive, or shared folders
+  require('../../shared/drive-wake.js').driveWake((t, fn) => hub.bus.on(t, fn), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet Finder's Share folder opens.
   folders = require('../../shared/folders-host.js').foldersHost({
     settings: () => settings, save: () => store.saveSettings(settings), push: pushState, getDrive: () => svc.getDrive(), loadDrive: () => svc.loadDrive(),

@@ -136,15 +136,6 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
         if (l) l.onMessage(m);
       });
     }
-    mesh.on(FOLDERS, (m, from) => {
-      if (!running || !mesh.isComputer(from)) return;
-      const list = new Map();
-      for (const x of Array.isArray(m && m.list) ? m.list.slice(0, MAX_FOLDERS) : []) {
-        if (x && typeof x.f === 'string' && /^[0-9a-f]{8,40}$/.test(x.f)) list.set(x.f, safeName(x.name));
-      }
-      theirs.set(from, list);
-      settle();
-    });
     mesh.onPeer('welcome', (id) => {
       if (!running) return;
       tell(id);
@@ -222,7 +213,22 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
     onChange();
   }
 
+  // What a computer shares with us. Heard with the engine stopped too (no folder here yet): the offer
+  // shows, and Add starts the engine.
+  function heard(m, from) {
+    if (from === undefined) from = mesh.connectedIds()[0];
+    if (from === undefined || !mesh.isComputer(from)) return;
+    const list = new Map();
+    for (const x of Array.isArray(m && m.list) ? m.list.slice(0, MAX_FOLDERS) : []) {
+      if (x && typeof x.f === 'string' && /^[0-9a-f]{8,40}$/.test(x.f)) list.set(x.f, safeName(x.name));
+    }
+    theirs.set(from, list);
+    if (running) settle();
+    else onChange();
+  }
+
   const host = {
+    heard,
     // TwinDesk Drive's own folder. The engine also runs for the shared folders, a separate feature.
     async setOn(on) {
       cfg().on = !!on;
@@ -310,6 +316,7 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
     },
     stop,
   };
+  mesh.on(FOLDERS, (m, from) => heard(m, from)); // offers, with the engine stopped too
   if (cfg().on || cfg().folders.length) start();
   return host;
 }
