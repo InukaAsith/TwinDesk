@@ -184,7 +184,9 @@
         startBtn.disabled = !c.on || (!on && !!why);
         startBtn.title = !on && why ? UI.fill(why) : '';
         facingSeg.el.hidden = !phone;
-        const phoneHere = !!(phone && s.phone && s.phone.connected);
+        // An Android phone, or an iPhone whose app can (phone.info caps 'capture'; shared/phonephoto.js canCapture)
+        const pc = s.phone && s.phone.connected;
+        const phoneHere = !!(phone && pc && (pc.os !== 'ios' || (s.phone.info && Array.isArray(s.phone.info.caps) && s.phone.info.caps.includes('capture'))));
         photoRow.hidden = !(phoneHere && api.takePhoto);
         scanRow.hidden = !(phoneHere && api.scanDocument);
         photoCard.hidden = photoRow.hidden && scanRow.hidden;

@@ -933,7 +933,7 @@ function startPhone(server, pairing) {
   // Camera › Take a photo / Scan document (shared/phonephoto.js): the active Android phone.
   {
     const { PhonePhoto, copyPicture } = require('../../shared/phonephoto.js');
-    const phoneOn = () => { const c = phone.active.link.current; return !!(c && c.os === P.OS.ANDROID); };
+    const phoneOn = () => require('../../shared/phonephoto.js').canCapture(phone.active.link.current, phone.info); // Android, or an iPhone that can
     phonePhoto = new PhonePhoto({
       send: (m) => phone.active.link.sendToClient(m),
       phoneOn,
