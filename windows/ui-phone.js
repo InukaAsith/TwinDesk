@@ -112,7 +112,9 @@ UI.tab({
     const viaRow = UI.row(I18n.t('Mouse and keyboard'), '', [via.el]);
     const viaCard = UI.card('', [viaRow]);
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the phone's ReZume (shared/ui-rezume.js; not in Multi-device)
-    body.append(notConnected, hero, rezume.el, viaCard, adbCard, appsCard, winCard, optsCard);
+    // The phone's apps fill the page; how it connects and its options open from the gear on its card.
+    body.append(notConnected);
+    UI.gearView(body, { topCard: hero, main: [rezume.el, appsCard, winCard], settings: [viaCard, adbCard, optsCard] });
 
     let appsKey = '';
     let winKey = '';

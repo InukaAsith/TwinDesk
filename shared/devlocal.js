@@ -95,7 +95,7 @@ class DevLocal {
     return { ...this.caps };
   }
 
-  // The mesh manager's battery line (shared/mesh-manage.js): the last level known, read again in the
+  // The battery line on phones' Overview › Computers (shared/mesh-view.js): the last level known, read again in the
   // background at most every BATT_MS (Linux reads the kernel's files; the Mac runs pmset; Windows one
   // PowerShell). A computer that has no battery the first time is never asked again. state() keeps it
   // current too, while Overview is open.
@@ -267,7 +267,7 @@ $o | ConvertTo-Json -Compress`, 15000);
     this._ring(false);
   }
 
-  // The mesh manager's power actions (shared/mesh-manage.js), apart from Overview's dev.do: restart and shut
+  // A mesh manager's power actions (shared/mesh-mgr.js), apart from Overview's dev.do: restart and shut
   // down. Unlock isn't one of them any more: a phone's say-so isn't enough, so it is Full KVM's Biometric
   // unlock, which the service checks itself (shared/fullkvm/unlock-host.js). Each platform's own command, no shell:
   //   Windows shutdown.exe; Mac System Events (asks for Automation once); Linux systemctl / loginctl.
@@ -281,8 +281,8 @@ $o | ConvertTo-Json -Compress`, 15000);
   async power(act) {
     this._ring(false);
     if (this.os === 'win32') {
-      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: restart asked from a phone']);
-      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: shut down asked from a phone']);
+      if (act === 'restart') return run('shutdown.exe', ['/r', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: restart asked from a mesh manager']);
+      if (act === 'shutdown') return run('shutdown.exe', ['/s', '/t', '5', '/d', 'p:0:0', '/c', 'TwinDesk: shut down asked from a mesh manager']);
       return null;
     }
     if (this.os === 'darwin') {

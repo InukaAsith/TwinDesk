@@ -169,5 +169,18 @@ assert.strictEqual(M.selectedKind([{ id: 'i', os: 'ios', connected: true, select
   const on = M.buildTiles({ peers: [{ id: 'i', name: 'iPhone', os: 'ios', state: 'connected', connected: true, selected: true }], cables });
   assert.strictEqual(on[0].cable, undefined, 'connected here: it selects');
 }
+// fold: offline devices only when expanded; connected, via and the selected one always
+{
+  const tiles = [{ id: 'a', state: 'connected' }, { id: 'b', state: 'offline' }, { id: 'c', state: 'via' }, { id: 'd', state: 'offline', selected: true }];
+  const f = M.fold(tiles, false);
+  assert.deepStrictEqual(f.shown.map((x) => x.id), ['a', 'c', 'd']);
+  assert.strictEqual(f.hidden, 1);
+  assert.strictEqual(M.fold(tiles, true).shown.length, 4);
+  // nothing here: the three most recently connected
+  const off = ['p', 'q', 'r', 's', 'u'].map((id) => ({ id, state: 'offline' }));
+  const g = M.fold(off, false, { s: 50, q: 40, u: 30, p: 10 });
+  assert.deepStrictEqual(g.shown.map((x) => x.id), ['q', 's', 'u']);
+  assert.strictEqual(g.hidden, 2);
+}
 
 console.log('sidebar-model: all passed');

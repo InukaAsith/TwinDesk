@@ -70,7 +70,8 @@ for (const mode of ['mac', 'mac/mesh']) {
     const phoneStart = source.indexOf("  let phonesKey = '';");
     const phoneEnd = source.indexOf('  // Two kinds of pairing request:', phoneStart);
     const tileContext = { $, el, tr: t, UI: { via: () => 'Wi-Fi', osIcon: () => el('span') },
-      M: require('../sidebar-model'), current: null, markTiles() {} };
+      M: require('../sidebar-model'), current: null, markTiles() {},
+      localStorage: { getItem: () => '1', setItem() {} } }; // the list unfolded: offline devices shown
     vm.createContext(tileContext);
     vm.runInContext(source.slice(phoneStart, phoneEnd) + '\nthis.phones = renderPhones;', tileContext);
     tileContext.phones({ phone: { assets: -1, nearby: [] }, peers: [
@@ -95,6 +96,7 @@ for (const mode of ['mac', 'mac/mesh']) {
       row.options = options; built.push(row); return row;
     },
     card: (_title, children) => el('div', {}, children), pair: (...children) => el('div', {}, children), dir: (_d, children) => el('div', {}, children),
+    groupedSections: (groups) => el('div', {}, groups.flatMap((g) => g.cards || [])),
     names: () => ({ Name: 'The other computer', name, me: 'Local {name} $&', os: 'win' }),
     peer: () => ({ name, me: 'Local {name} $&' }), fill: x => t(x, { name, me: 'Local {name} $&' }),
     osClass: () => 'pc', osIcon: () => el('span'), ago: () => '2 min', via: () => 'Wi-Fi', isPhone: () => false,

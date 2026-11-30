@@ -50,6 +50,21 @@ class SshClient extends EventEmitter {
     if (this.alias !== SshConfig.ALIAS && this.isDefault && this.isDefault()) SshConfig.setHost(host); // `ssh twindesk` too
   }
 
+  // Multi-device: its nickname changed (shared/term-names.js): `ssh twindesk-<new>` instead, the old entry gone.
+  rename(alias) {
+    if (!alias || alias === this.alias || this.alias === SshConfig.ALIAS) return;
+    try { SshConfig.setHost(null, this.alias); } catch { /* config not writable */ }
+    const old = this.known;
+    this.alias = alias;
+    this.known = path.join(SSH_DIR, `macshare_known_hosts-${alias}`);
+    try { fs.rmSync(old, { force: true }); } catch { /* gone */ }
+    if (!this.status.ready || !this.host || !this.hostKeys) return;
+    try {
+      fs.writeFileSync(this.known, SshConfig.knownHosts(this.hostKeys, [...new Set([this.alias, SshConfig.ALIAS])]), { mode: 0o600 });
+      this._setHost({ ...this.host, knownHostsFile: this.known });
+    } catch { /* config not writable */ }
+  }
+
   // Multi-device: this device was just selected; `ssh twindesk` is it now (or nothing, while it isn't ready).
   takeDefault() {
     try { SshConfig.setHost(this.status.ready ? this.host : null); } catch { /* config not writable */ }
@@ -92,6 +107,7 @@ class SshClient extends EventEmitter {
       this.status = { ready: false, why: 'bad answer from the other computer', user: null };
       return this.emit('change');
     }
+    this.hostKeys = keys;
     fs.writeFileSync(this.known, SshConfig.knownHosts(keys, [...new Set([this.alias, SshConfig.ALIAS])]), { mode: 0o600 });
     this._setHost({ address: ctx.address, port, user, identityFile: KEY, knownHostsFile: this.known });
     this.status = { ready: true, why: null, user };

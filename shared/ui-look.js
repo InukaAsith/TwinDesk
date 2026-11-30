@@ -131,6 +131,53 @@
     return wrap;
   };
 
+  // A direction of a feature (UI.dir / UI.pair on the Mac, UI.dirCards on Windows and Linux): its rows,
+  // then any options of its main switch folded under one full-width Options row. Names in it read
+  // "this device" and "the other device"; in Multi-device "other devices" (UI.sidePeer).
+  // Every row shows; only `options` (settings of the main switch itself, given by the page) fold under Options.
+  UI.dirSection = (rows, { options = [] } = {}) => {
+    const rest = options.filter(Boolean);
+    const sec = UI.el('div', { class: 'dir-sec' }, rows.filter(Boolean));
+    if (!rest.length) return sec;
+    const more = UI.el('div', { class: 'dir-more', hidden: true }, rest);
+    const chev = UI.el('span', { class: 'dir-chev', text: '›' });
+    const btn = UI.el('button', { class: 'dir-opts', attrs: { 'aria-expanded': 'false' } }, [UI.el('span', { text: I18n.t('Options') }), chev]);
+    btn.onclick = () => {
+      more.hidden = !more.hidden;
+      btn.setAttribute('aria-expanded', String(!more.hidden));
+      btn.classList.toggle('open', !more.hidden);
+    };
+    // Nothing to show under it (every row hidden for now): no Options row either.
+    const sync = () => { btn.hidden = rest.every((r) => r.hidden); };
+    for (const r of rest) new MutationObserver(sync).observe(r, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+    sec.append(btn, more);
+    return sec;
+  };
+  // Both directions in one card, one under the other.
+  UI.dirOne = (a, b) => UI.el('div', { class: 'card dir-one' }, [a, b].filter(Boolean));
+  // Names on every page but Connection: words, never a device's name.
+  UI.namedHere = (e) => !!e.closest('#page-connection, [data-literal]');
+  UI.sidePeer = (p) => {
+    const mesh = !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
+    const cap = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : x);
+    const me = I18n.t('this device');
+    const other = mesh ? I18n.t('other devices') : I18n.t('the other device'); // never a device's name (Connection keeps names)
+    return { ...p, me, Me: cap(me), name: other, Name: cap(other), the: other, them: other, device: other, there: other };
+  };
+
+  // General's scrolling list, by groups: each group a heading over its cards, the list beside them
+  // following the scroll. A group with nothing shown has no heading and no link.
+  //   UI.groupedSections([{ id, title, cards }])
+  UI.groupedSections = (groups) => UI.sections(groups.map((g) => {
+    const cards = g.cards.filter(Boolean);
+    const box = UI.el('div', { class: 'sec-group' }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
+    const sync = () => { box.hidden = !cards.some((c) => !c.hidden); };
+    for (const c of cards) new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+    return box;
+  }));
+
   UI.sections = (cards) => {
     // A card a page has only sometimes comes as null (General's relay card where ui-relay.js isn't
     // loaded: the Mac's Multi-device window, whose General then didn't build at all).

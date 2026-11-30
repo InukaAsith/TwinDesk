@@ -234,7 +234,32 @@
   // click did: { id, until }, given up after a minute.
   let connectWant = null;
   let assetsSeen = '';
+  // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
+  let foldOpen = false;
+  let lastPhones = null;
+  try { foldOpen = localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { /* no storage */ }
+  // When each device was last connected (this window's memory): with nothing connected, the three most recent show.
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('td.sidebar.seen') || '{}') || {}; } catch (_) { seen = {}; }
+  function markSeen(tiles) {
+    const now = Date.now();
+    let changed = false;
+    for (const x of tiles) if (x.connected && now - (seen[x.id] || 0) > 60000) { seen[x.id] = now; changed = true; }
+    if (changed) try { localStorage.setItem('td.sidebar.seen', JSON.stringify(seen)); } catch (_) { /* no storage */ }
+  }
+  function foldButton(hidden) {
+    const b = el('button', { class: 'phones-more', text: foldOpen ? t('Show fewer') : t('Show {count} more', { count: hidden }) });
+    b.setAttribute('aria-expanded', foldOpen ? 'true' : 'false');
+    b.onclick = () => {
+      foldOpen = !foldOpen;
+      try { localStorage.setItem('td.sidebar.more', foldOpen ? '1' : '0'); } catch (_) { /* no storage */ }
+      if (lastPhones) renderPhones(lastPhones);
+    };
+    return b;
+  }
+
   function renderPhones(s) {
+    lastPhones = s;
     const ph = s.phone || { nearby: [] };
     const assetsKey = (ph.activeId || '') + ':' + ph.assets; // the counter is per phone: two phones can show the same number
     if (assetsKey !== assetsSeen) {
@@ -278,7 +303,7 @@
         setTimeout(() => pick(want), 0); // after this render: pick selects it and opens its sections
       }
     }
-    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id]);
+    const key = JSON.stringify([tiles.map((tile) => [tile.id, tile.kind, tile.name, tile.os, tile.state, tile.selected, tile.action, tile.via, tile.forget]), ph.held, ph.activeId, (ph.phones || []).map((x) => [x.id, x.colors]), colors, UI.phoneWall ? UI.phoneWall.length : 0, current && current.def.id, foldOpen]);
     if (key === phonesKey) {
       const subs = new Map(tiles.map((tile) => [tile.id, tile.sub]));
       for (const b of $('phones').children) {
@@ -288,7 +313,9 @@
       return;
     }
     phonesKey = key;
-    $('phones').replaceChildren(...tiles.map((tile) => {
+    markSeen(tiles);
+    const folded = M.fold(tiles, foldOpen, seen);
+    $('phones').replaceChildren(...folded.shown.map((tile) => {
       let wall;
       if (tile.kind === 'phone') {
         const mine = (ph.phones || []).find((x) => x.id === tile.id) || null;
@@ -318,7 +345,7 @@
         b.oncontextmenu = (e) => { e.preventDefault(); forget(); };
       }
       return b;
-    }));
+    }), ...(folded.hidden ? [foldButton(folded.hidden)] : []));
     markTiles();
   }
 
@@ -374,8 +401,9 @@
     for (const e of document.querySelectorAll('[data-dir="m2p"]')) e.textContent = p.toMe;
     for (const e of document.querySelectorAll('[data-dir="p2m"]')) e.textContent = p.fromMe;
     // Sentences and route heads with the real name ({name}, {the}, {them}).
+    const sp = UI.sidePeer ? UI.sidePeer(p) : p;
     for (const e of document.querySelectorAll('[data-peer]')) {
-      if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, p);
+      if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, UI.namedHere && UI.namedHere(e) ? p : sp); // this device, the other device; Connection keeps names
     }
     for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.ico || p.os);
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', [...e.querySelectorAll('.nm')].map((n) => n.textContent).join(t(' to ')));

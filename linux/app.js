@@ -322,8 +322,9 @@
     for (const e of document.querySelectorAll('[data-dir="m2p"]')) e.textContent = p.toMe;
     for (const e of document.querySelectorAll('[data-dir="p2m"]')) e.textContent = p.fromMe;
     // Sentences and route heads with the real name ({name}, {the}, {them}).
+    const sp = UI.sidePeer ? UI.sidePeer(p) : p;
     for (const e of document.querySelectorAll('[data-peer]')) {
-      if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, p);
+      if (!e.closest('[data-literal]')) e.textContent = t(e.dataset.peer, UI.namedHere && UI.namedHere(e) ? p : sp); // this device, the other device; Connection keeps names
     }
     for (const e of document.querySelectorAll('[data-os="peer"]')) e.className = 'os-ico ' + UI.osClass(p.ico || p.os);
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', [...e.querySelectorAll('.nm')].map((n) => n.textContent).join(t(' to ')));

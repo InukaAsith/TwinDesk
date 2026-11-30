@@ -93,21 +93,29 @@ UI.tab({
     // Biometric unlock of the partner from this computer (shared/ui-meshmgr.js, shared/unlock-client.js).
     const unlockPeers = window.UnlockPeers ? UnlockPeers.create({ on: (v) => api.unlocker('on', v), unlock: (id) => api.unlocker('unlock', id) }) : null;
     const unlockCard = unlockPeers ? UI.card(I18n.t('Biometric unlock'), [unlockPeers.el]) : null;
-    body.append(
-      permCard,
-      UI.card('', [addrRow, ipRow]),
-      UI.card(tr('Nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
-      ...(qrPair ? [qrPair.el] : []),
-      hero,
-      ...(unlockCard ? [unlockCard] : []),
-      ...(doctor ? [doctor.el] : []),
-      returnCard,
-      adb.el,
-      ...(tether ? [tether.el] : []),
-      ...(phoneNet ? [phoneNet.el] : []),
-      UI.card(tr('Paired'), [pairedList]),
-      ...(webCard ? [webCard.el] : []),
-    );
+    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    body.append(UI.groupedSections([
+      { id: 'nearby', title: tr('Nearby'), cards: [
+          permCard,
+          UI.card('', [addrRow, ipRow]),
+          UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
+          ...(qrPair ? [qrPair.el] : []),
+          hero,
+          returnCard,
+      ] },
+      { id: 'paired', title: tr('Paired'), cards: [
+          UI.card(tr('Paired'), [pairedList]),
+          ...(webCard ? [webCard.el] : []),
+      ] },
+      { id: 'settings', title: tr('Settings'), cards: [
+          UI.card(tr('Bluetooth'), bleRows),
+          ...(unlockCard ? [unlockCard] : []),
+          ...(doctor ? [doctor.el] : []),
+          adb.el,
+          ...(tether ? [tether.el] : []),
+          ...(phoneNet ? [phoneNet.el] : []),
+      ] },
+    ]));
 
     let foundKey = '';
     let pairedKey = '';

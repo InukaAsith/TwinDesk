@@ -156,10 +156,13 @@ let wake = null;
 let updates = null;
 let updateNote = null; // the update notification, kept so it isn't collected before a click
 let pairSync = null;
+let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
 let consent = null; // each device's own two-way switches (shared/consent.js)
 let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
-let manage = null; // the phones' mesh manager (shared/mesh-manage.js)
-let unlockVia = null; // Biometric unlock through the mesh (shared/unlock-via.js)
+let meshView = null; // the mesh's computers for a phone, read only (shared/mesh-view.js)
+let mgrGrants = '';
+let padShare = null; // controller sharing (shared/pad-share.js)
+let mgr = null; // mesh managers (shared/mesh-mgr.js): a manager in TwinDesk Pro, managed in any edition
 let unlocker = null; // Biometric unlock from this computer (shared/unlock-client.js)
 let terminal = null;
 let sshd = null;
@@ -340,6 +343,20 @@ function start() {
   // Terminal, this computer to another: one per computer (shared/papps-mesh.js), each with its own alias,
   // `ssh twindesk-<name>`, and its own pair's switch; `ssh twindesk` is the selected device's (#313).
   const SshConfig = require('../../shared/sshconfig.js');
+  // Nicknames (shared/term-names.js): what each computer goes by in `ssh twindesk-<name>`, the mesh's list.
+  termNames = require('../../shared/term-names.js').termNames({
+    bus: hub.bus, mesh, selfId: device.id, settings: () => settings, save: saveSettings,
+    isPhone: (id) => { const x = hub.sessions.get(id); return !!x && P.isPhoneOs(x.peerOs); },
+    names: () => Object.fromEntries([[device.id, device.name], ...hub.peers({ indirect: true }).filter((d) => !P.isPhoneOs(d.os)).map((d) => [d.id, d.name || ''])]),
+    onChange: (ids) => {
+      for (const id of ids) {
+        const u = terminal && terminal.byId.get(id);
+        const x = hub.sessions.get(id);
+        if (u && x) u.rename(termNames.alias(id, x.displayName()));
+      }
+      pushState();
+    },
+  });
   terminal = require('../../shared/papps-mesh.js').appsSet({
     selectedId: () => hub.selectedId, empty: { status: 'no_mac', message: '', user: null, command: 'ssh ' + SshConfig.ALIAS },
     all: ['apply'], selected: ['open'],
@@ -348,7 +365,7 @@ function start() {
     const x = hub.sessions.get(pid);
     if (!x || P.isPhoneOs(x.peerOs)) return;
     terminal.ensure(pid, () => new Terminal({
-      link: l, settings, onChange: pushState, alias: SshConfig.aliasFor(x.displayName(), pid),
+      link: l, settings, onChange: pushState, alias: termNames.alias(pid, x.displayName()),
       enabled: () => consent.get(pid, 'terminal', 'in'), isDefault: () => hub.selectedId === pid,
       address: () => (l.current && l.current.address) || '', peerName: () => (l.current && l.current.name) || '',
     }));
@@ -361,13 +378,7 @@ function start() {
   sshd = new Sshd({ link, bus: hub.bus, consent, settings, save: saveSettings, onChange: pushState }); // every device's key, by its own pair
   // The helper: X11 (XInput2 + XTest), or on Wayland its uinput backend when /dev/uinput is ours.
   helper = new Helper(() => system.inputBlocker(session));
-  // Biometric unlock through the mesh (shared/unlock-via.js): a phone on this computer reaches the others, and theirs this one.
-  unlockVia = require('../../shared/unlock-via.js').unlockVia({
-    hub, isPhone: (id) => { const x = hub.sessions.get(id); return !!x && P.isPhoneOs(x.peerOs); },
-    local: (id) => { const x = hub.sessions.get(id); const d = hub.peers().find((y) => y.id === id) || {}; return !!x && (x.transport === 'ble' || require('../../shared/local-net.js').localAddress(d.address || (x.ctx && x.ctx.address) || '')); },
-    peerName: (id) => { const x = hub.sessions.get(id); return x ? (x.displayName ? x.displayName() : x.name) : ''; },
-  });
-  if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (manage ? manage.may(id, cls, 'unlock') : cls === 'phone'), via: unlockVia.transport }); // the Full KVM build: its tab and service (docs/full-kvm.md)
+  if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (cls === 'phone' ? true : !!mgr && mgr.mayUnlock(id)) }); // phones: only directly connected; computers: mesh managers it accepted for Unlock (shared/mesh-mgr.js) // the Full KVM build: its tab and service (docs/full-kvm.md)
   hud = new Hud(() => settings);
   // Files from every device, each on its own link: the computer driving this one isn't selected here
   // (shared/files-mesh.js). fileRecv and dragRecv are the set's single-receiver API.
@@ -640,7 +651,7 @@ function start() {
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);
     return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')));
   }, dbg: () => dbg, loadDrive, getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), clearFiles: () => { fileDrop.last = null; if (fileRecv) fileRecv.last = null; if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
-    devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, manage: () => manage, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, wake, terminal, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
+    devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, hub, link, discovery, screen, clip, kvm, layoutSync, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, wake, terminal, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
@@ -658,6 +669,7 @@ function start() {
       peerRole: (id) => { const x = hub.sessions.get(id); return x ? x.role : null; },
       peerOs: (id) => { const x = hub.sessions.get(id); return x ? x.peerOs : null; },
       onPair: (pid) => consent.changed(pid),
+      onAsk: () => pushState(), // a computer asks for a shell here: the Terminal page answers
     });
   }
   // The whole mesh's two-way switches, every device telling the others (shared/mesh-edges.js): the
@@ -669,13 +681,26 @@ function start() {
     os: (pid) => (pid === device.id ? P.OS.LINUX : ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).os || '')),
     connected: (pid) => { const x = hub.sessions.get(pid); return !!x && x.connected; },
   });
-  // The phones' mesh manager (shared/mesh-manage.js): a phone on any computer of the mesh wakes, locks,
-  // restarts… this one, answers its pairings and arranges the layout; Multi-device › Phones may refuse.
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
-  manage = require('../../shared/mesh-manage.js').onHub({
-    hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings,
-    devLocal: devctl.local, wake: () => wake, layout: () => layoutSync, onChange: pushState,
+  // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
+  meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
+  // Controller sharing (Camera and controllers, shared/pad-share.js): this computer's controller on another, or theirs here.
+  padShare = new (require('../../shared/pad-share.js').PadShare)({
+    send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
+      lane: (to) => { const s = hub.sessions && hub.sessions.get(to); return (s && s.lane && s.lane()) || null; }, // the UDP input lane, when up
+    getSettings: () => settings, save: saveSettings, loadPad: () => require('../gamepad'), onChange: pushState,
+  });
+  // Mesh managers (docs/mesh.md, shared/mesh-mgr.js): this computer is managed only by a manager it
+  // accepted, for what it accepted; it can be one itself only in TwinDesk Pro (the Full KVM build).
+  mgr = require('../../shared/mesh-mgr.js').onHub({
+    hub, mesh, selfId: device.id, name: () => device.name, settings: () => settings, save: saveSettings, devLocal: devctl.local,
+    onChange: () => { // and a grant for Biometric unlock reaches the Full KVM side at once
+      pushState();
+      const k = JSON.stringify(((settings.mgr || {}).grants) || {});
+      if (k !== mgrGrants) { mgrGrants = k; if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').unlockChanged(); }
+    },
+    wake: (id) => !!(wake && wake.wake(id)), wakes: () => Object.keys(((settings.wake || {}).peers) || {}),
   });
   nativeTheme.on('updated', pushState);
   link.start();
@@ -1303,6 +1328,7 @@ function applyLocalApi() {
   localApi.apply(!!settings.app.localApi).catch((e) => console.error('[api] ' + e.message)).then(() => pushState());
 }
 
+let jumpKeys = null; // jump shortcuts at home
 function pushState() {
   if (pushQueued) return;
   pushQueued = true;
@@ -1312,11 +1338,18 @@ function pushState() {
       if (android) android.refresh(); // the Android phones we serve to the mesh, when that changed
       const s = buildState();
       s.inviting = phoneInviteView(s);
+      // Jump shortcuts at home (shared/jumpkeys.js): Electron's global shortcuts, X11 only (Wayland gives none).
+      if (kvm && app.isReady()) {
+        if (!jumpKeys) jumpKeys = new (require('../../shared/jumpkeys.js').GlobalJumps)(require('electron').globalShortcut, (id) => kvm.jumpTo(id));
+        jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null);
+        if (s.kvmState) s.kvmState.jumpErrors = jumpKeys.errors;
+      }
       if (pcScreen) pcScreen.sendState(); // the viewer learns what we share
       if (sendTo) sendTo.sync(hub.peers().filter((x) => !P.isPhoneOs(x.os))); // one Send to entry per paired computer
       if (pairSync) pairSync.check(); // tell the other computer what changed here
       if (edges) edges.tick(); // the matrix: ours to every device when it changed
-      if (manage) manage.tick(); // the mesh manager: what this computer can do, to every device
+      if (meshView) meshView.tick(); // a laptop's battery, for the phones' list of the mesh
+      if (mgr) mgr.tick(); // mesh managers: what this computer can do and granted, to every computer
       const phase = s.pairing ? s.pairing.phase : null;
       if (phase === 'code' && lastPairPhase !== 'code') showMain(); // a code to compare: to the front
       lastPairPhase = phase;
@@ -1468,7 +1501,8 @@ function buildState() {
     // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
     iosScreens: [...(ios ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
-    manage: manage ? manage.pageView() : null, // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
+    pads: padShare ? padShare.view() : null, // Camera and controllers › Controllers (shared/pad-share.js)
+    mgr: mgr ? mgr.view() : null, // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
     mesh: { selectedId: hub.selectedId, connectedIds: hub.bus.connectedIds(), autoJoin: settings.mesh.autoJoin === true, pcBle: false, shareLogs: settings.mesh.shareLogs !== false, collectLogs: settings.mesh.collectLogs !== false },
     debug: dbg ? dbg.view() : null, // Debug tab (shared/debug-start.js)
     localApi: localApi ? localApi.view() : null, // General › Local API
@@ -1499,6 +1533,11 @@ function buildState() {
     pcScreen: pcScreen.view(),
     files: { ...settings.files, ...fileDrop.view(), received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view(), session: session.type },
     terminal: { ...settings.terminal, ...terminal.view(), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
+    termMesh: require('../../shared/term-mesh.js').termMeshView({ // the Terminal page's computers (shared/ui-term-mesh.js)
+      selfId: device.id, selfName: device.name, consent, pairSync, names: termNames,
+      devices: () => hub.peers({ indirect: true }).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected })),
+      unit: (id) => { const u = terminal.byId.get(id); return u ? { ready: u.status === 'ready', why: u.status } : null; },
+    }),
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
     pcApps: pcApps.view(),
     macApps: settings.macApps,

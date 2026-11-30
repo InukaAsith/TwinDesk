@@ -42,7 +42,7 @@ const cell = (v, f, from, to) => v.cells[f].find((c) => c.from === from && c.to 
   const v = A.view();
   assert.deepStrictEqual(v.devices.map((d) => [d.id, d.self, d.said]), [['A', true, true], ['B', false, true], ['C', false, false]]);
   // A's own cells: its row is what it sends (out), its column what it takes (in).
-  assert.deepStrictEqual(cell(v, 'clipboard', 'A', 'B'), { from: 'A', to: 'B', on: true, live: true, why: null, mine: 'out' });
+  assert.deepStrictEqual(cell(v, 'clipboard', 'A', 'B'), { from: 'A', to: 'B', on: true, live: true, why: null, mine: 'out', ours: true });
   assert.strictEqual(cell(v, 'clipboard', 'A', 'C').on, false);
   assert.deepStrictEqual(cell(v, 'clipboard', 'A', 'C').why, { key: '{from} doesn’t send it to {to}' });
   assert.strictEqual(cell(v, 'clipboard', 'C', 'A').mine, 'in');

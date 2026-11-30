@@ -77,6 +77,7 @@ function normalize(s) {
   return {
     rev: 11, // settings revision (upgrades in normalize, like the Mac's store.js)
     kvm: {
+      jumps: require('../shared/jumpkeys.js').clean(kvm.jumps), // Multi-device jump shortcuts (shared/jumpkeys.js)
       mouse: bool(kvm.mouse, false),
       keyboard: bool(kvm.keyboard, false),
       driveOther: bool(kvm.driveOther, true),
@@ -188,6 +189,7 @@ function normalize(s) {
       shareOn: bool(files.shareOn, false), // set only by a successful share setup (smb.js)
       shareFolder: typeof files.shareFolder === 'string' ? files.shareFolder : '',
       mountMac: bool(files.mountMac, false),
+      mountFrom: Array.isArray(files.mountFrom) ? files.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : 'all', // Multi-device: whose shared folders connect here (shared/smb-mesh.js)
       acceptFromMac: bool(files.acceptFromMac, false), // files dragged from the Mac across the edge
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
       // Copy and paste files with two global shortcuts (fclip.js)

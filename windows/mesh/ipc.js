@@ -201,7 +201,9 @@ function setupIpc(ctx) {
   handle('setFiles', (partial) => {
     // shareOn/shareFolder only change through share()/unshare()
     const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag,
-      shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined } : {};
+      shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined,
+      // Show shared folders from (Multi-device): 'all' or the device ids picked
+      mountFrom: partial.mountFrom === 'all' ? 'all' : Array.isArray(partial.mountFrom) ? partial.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : undefined } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     change('files', p, () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); });
   });
@@ -227,15 +229,20 @@ function setupIpc(ctx) {
   for (const n of ['folderShare', 'folderSheet', 'folderAdd', 'folderRemove', 'folderDevices', 'folderAccept', 'folderDecline', 'folderOpen']) handle(n, (a) => { const f = ctx.folders && ctx.folders(); return f ? f.actions[n](a) : undefined; });
   handle('openDriveFolder', () => { const d = ctx.getDrive(); if (d) shell.openPath(d.folder()); });
   // Send files (paths from the drop zone or Choose…), notifications.
-  const sendFiles = (paths) => {
+  const sendFiles = (paths, to) => {
     const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && path.win32.isAbsolute(p)).slice(0, 1000);
-    if (list.length) fileDrop.send(list); // now, or when the device is back (shared/outbox.js)
+    if (!list.length) return;
+    // Multi-device: the devices picked on File Sharing (each its own send, now or when it's back), else the selected one.
+    const ids = Array.isArray(to) ? to.filter((x) => typeof x === 'string').slice(0, 10) : [];
+    const units = ids.map((id) => fileDrop.unit && fileDrop.unit(id)).filter(Boolean);
+    if (units.length) for (const u of units) u.send(list);
+    else fileDrop.send(list); // now, or when the device is back (shared/outbox.js)
   };
   handle('sendFiles', sendFiles);
-  handle('chooseSendFiles', async () => {
+  handle('chooseSendFiles', async (to) => {
     const win = BrowserWindow.getFocusedWindow();
     const r = await dialog.showOpenDialog(win, { title: 'Send files', buttonLabel: 'Send', properties: ['openFile', 'multiSelections'] });
-    if (!r.canceled) sendFiles(r.filePaths);
+    if (!r.canceled) sendFiles(r.filePaths, to);
   });
   handle('setNotifs', (partial) => {
     const p = partial && typeof partial === 'object' ? { send: partial.send, receive: partial.receive, hideText: partial.hideText } : {};
@@ -452,16 +459,23 @@ function setupIpc(ctx) {
     if (ctx.pcScreen.mode !== 'off') ctx.pcScreen.setMode('off'); // Bluetooth can't carry the screen
   });
 
-  // Multi-device › Phones (shared/mesh-manage.js): phones may manage this computer; one phone revoked.
-  handle('setManage', (o) => {
-    const m = ctx.manage && ctx.manage();
-    if (!m || !o || typeof o !== 'object') return;
+  // Mesh managers (shared/mesh-mgr.js): manager mode, a computer added or let go, its Biometric unlock,
+  // this computer's answer to a manager, Revoke, and a manager's action.
+  // Camera and controllers › Controllers (shared/pad-share.js): a window's controller state, and the settings.
+  ipcMain.on('padState', (_e, st) => { const p = ctx.padShare(); if (p) p.fromWindow(st); });
+  handle('setPads', (o) => { const p = ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
+  handle('setMgr', (o) => {
+    const m = ctx.mgr && ctx.mgr();
+    if (!m || !o || typeof o !== 'object') return null;
+    const id = (v) => (typeof v === 'string' ? v : '');
     if (typeof o.on === 'boolean') m.setOn(o.on);
-    if (typeof o.id === 'string' && typeof o.revoked === 'boolean') m.setRevoked(o.id, o.revoked);
-    // Mesh managers (Multi-device): make a device one, with its permissions, or not (perms null).
-    if (o.manager && typeof o.manager.id === 'string') m.setManager(o.manager.id, o.manager.perms === null ? null : o.manager);
-    // The Mesh manager tab: an action on a computer of the mesh.
-    if (o.act && typeof o.act.to === 'string') return m.act(o.act.to, String(o.act.do), { dev: String(o.act.dev || '') });
+    if (o.pick && typeof o.pick.on === 'boolean') m.pick(id(o.pick.id), o.pick.on);
+    if (o.unlock && typeof o.unlock.on === 'boolean') m.setUnlock(id(o.unlock.id), o.unlock.on);
+    if (o.answer && typeof o.answer.yes === 'boolean') m.answer(id(o.answer.mgr), String(o.answer.perm), o.answer.yes);
+    if (o.revoke) m.revoke(id(o.revoke));
+    ctx.push();
+    if (o.act) return m.act(id(o.act.to), String(o.act.do));
+    return null;
   });
   // Biometric unlock from this computer (shared/unlock-client.js): Unlock other computers, and Unlock.
   handle('unlocker', (op, arg) => {
@@ -469,6 +483,7 @@ function setupIpc(ctx) {
     if (!u) return null;
     if (op === 'on') return u.setOn(arg === true);
     if (op === 'unlock') return u.want(String(arg));
+    if (op === 'unlockAll') return u.wantAll(Array.isArray(arg) ? arg.map(String) : []); // a mesh manager: one after another
     return u.state();
   });
 
@@ -481,6 +496,23 @@ function setupIpc(ctx) {
     if (e && typeof from === 'string' && typeof to === 'string' && typeof feature === 'string' && typeof on === 'boolean') e.setCell(from, to, feature, on);
     ctx.push();
   });
+  // Terminal in Multi-device (shared/ui-term-mesh.js): a nickname, or the answer to a computer asking for a shell here.
+  handle('termMesh', (o) => {
+    if (!o || typeof o !== 'object') return null;
+    if (o.nick && typeof o.nick.id === 'string') {
+      const n = ctx.termNames && ctx.termNames();
+      const r = n ? n.set(o.nick.id, String(o.nick.name || '')) : { ok: false, why: 'bad' };
+      ctx.push();
+      return r;
+    }
+    if (o.answer && typeof o.answer.id === 'string') {
+      const ps = ctx.pairSync && ctx.pairSync();
+      if (ps) ps.answer(o.answer.id, 'terminal', o.answer.yes === true);
+      ctx.push();
+    }
+    return null;
+  });
+
   handle('setConsent', (id, feature, dir, on) => {
     const c = ctx.consent && ctx.consent();
     const F = require('../pairsync').FEATURES;

@@ -31,12 +31,17 @@ const api = {
   pathsOf: (files) => [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), // dropped files -> paths
 };
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
+api.sendFiles = (paths, to) => ipcRenderer.send('sendFiles', to ? { paths, to } : paths); // to: the devices picked (Multi-device)
 api.phoneCamera = (open, opts) => ipcRenderer.send('phoneCamera', { open, opts }); // Camera › Start and Window: {facing, show}, sent as one
 api.setStreamTarget = (id, choice) => ipcRenderer.send('setStreamTarget', { id, choice }); // two values, sent as one (the loop above sends one)
 api.setReZume = api.setRezume; // the shared ReZume page (shared/ui-rezume.js) says it the PC's way
 api.setCell = (from, to, feature, on) => ipcRenderer.send('setCell', { from, to, feature, on }); // Notifications › Across devices: any cell
+api.termMesh = (o) => ipcRenderer.invoke('termMesh', o); // Terminal: a nickname, or Allow / Decline a computer asking for a shell here
 api.setConsent = (id, feature, dir, on) => ipcRenderer.send('setConsent', { id, feature, dir, on }); // the matrix: one of this Mac's own cells
-api.setManage = (o) => ipcRenderer.send('setManage', o); // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
+api.setMgr = (o) => ipcRenderer.invoke('setMgr', o); // Mesh managers (shared/mesh-mgr.js)
+api.setPads = (o) => ipcRenderer.invoke('setPads', o); // Controllers (shared/pad-share.js)
+api.padState = (st) => ipcRenderer.send('padState', st);
+api.onSendPick = (fn) => ipcRenderer.on('sendPick', (_e, paths) => fn(paths)); // Finder › Send with TwinDesk: which devices
 api.unlocker = (op, arg) => ipcRenderer.send('unlocker', { op, arg }); // Unlock other computers (shared/unlock-client.js)
 api.deckApps = () => ipcRenderer.invoke('deckApps'); // the Deck page's app picker
 api.deckState = () => ipcRenderer.invoke('deckState');

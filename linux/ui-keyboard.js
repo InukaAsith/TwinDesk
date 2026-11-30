@@ -34,6 +34,7 @@ UI.tab({
     );
 
     const switchCard = UI.card(t('Keyboard switching'), [switchRow], { cls: 'keep-on' });
+    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
     body.append(
       switchCard,
       pair.el,
@@ -41,8 +42,10 @@ UI.tab({
     );
     const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
     if (modMap) body.append(modMap.el);
+    if (jump) body.append(jump.el);
 
     return (s) => {
+      if (jump) jump.update(s);
       if (modMap) modMap.update(s);
       const p = UI.peer(s);
       pair.update(s);

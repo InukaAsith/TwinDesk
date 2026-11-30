@@ -22,7 +22,8 @@ function normalize(s) {
   // the mouse goes through is connected to the others; a paired device can add others without a code.
   // The other devices' logs (docs/peer-logs.md): ours to them, and theirs copied here; on unless switched off.
   // Debug (docs/debug.md): who may debug this computer, Allow any command, the verbose log.
-  out.manage = require('../../shared/mesh-manage.js').normalize(s.manage); // the mesh manager and its managers (multi.json)
+  // Mesh managers (shared/mesh-mgr.js checks it): kept as it is in multi.json.
+  out.mgr = s.mgr && typeof s.mgr === 'object' && !Array.isArray(s.mgr) ? s.mgr : {};
   out.mesh = { autoJoin: bool(ms.autoJoin, true), shareLogs: bool(ms.shareLogs, true), collectLogs: bool(ms.collectLogs, true), debug: normalizeDebug(ms.debug) };
   return out;
 }
@@ -64,15 +65,15 @@ function load(store) {
   // it was off by default and every save wrote that false, which isn't anyone's choice.
   const ms = m.mesh || {};
   const mesh = ms.autoJoin === false && ms.chosen !== true ? {} : ms;
-  return normalize({ ...s, kvm: { ...(s.kvm || {}), edges: (m.kvm || {}).edges }, layout: m.layout, layoutDisplays: m.layoutDisplays, mesh, manage: m.manage });
+  return normalize({ ...s, kvm: { ...(s.kvm || {}), edges: (m.kvm || {}).edges }, layout: m.layout, layoutDisplays: m.layoutDisplays, mesh, mgr: m.mgr });
 }
 
 function save(store, settings) {
-  const { layout, layoutDisplays, mesh, manage, ...rest } = settings;
+  const { layout, layoutDisplays, mesh, mgr, manage: _old, ...rest } = settings; // manage: before mesh managers were Full KVM's
   const { edges, ...kvm } = settings.kvm;
   store.write('settings.json', { ...rest, kvm });
   const off = mesh && mesh.autoJoin === false;
-  store.write(MULTI, { ...store.read(MULTI, {}), kvm: { edges }, layout, layoutDisplays, manage, mesh: { ...(off ? { autoJoin: false, chosen: true } : { autoJoin: true }), shareLogs: !mesh || mesh.shareLogs !== false, collectLogs: !mesh || mesh.collectLogs !== false, debug: normalizeDebug(mesh && mesh.debug) } });
+  store.write(MULTI, { ...store.read(MULTI, {}), kvm: { edges }, layout, layoutDisplays, manage: undefined, mgr, mesh: { ...(off ? { autoJoin: false, chosen: true } : { autoJoin: true }), shareLogs: !mesh || mesh.shareLogs !== false, collectLogs: !mesh || mesh.collectLogs !== false, debug: normalizeDebug(mesh && mesh.debug) } });
 }
 
 module.exports = { normalize, apply, migrateKvm, load, save };

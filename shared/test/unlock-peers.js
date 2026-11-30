@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Biometric unlock by computers and through the mesh: shared/unlock-client.js (a Mac's Touch ID, Windows
-// Hello's RSA key) against shared/fullkvm/unlock-host.js, Allow computers, mesh manager permission, and a
-// phone on computer M unlocking computer T through M (shared/unlock-via.js).
+// Biometric unlock by computers, and in the mesh: shared/unlock-client.js (a Mac's Touch ID, Windows
+// Hello's RSA key) against shared/fullkvm/unlock-host.js, Allow computers, Allow phones (off), the mesh
+// manager's Unlock (accepted on the computer unlocked), and a phone only ever unlocking the computer it is
+// connected to directly (no other computer passes its unlock on).
 // Run: node shared/test/unlock-peers.js
 'use strict';
 
@@ -10,7 +11,6 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { unlockHost } = require('../fullkvm/unlock-host.js');
 const { unlockClient } = require('../unlock-client.js');
-const { unlockVia } = require('../unlock-via.js');
 const U = require('../fullkvm/unlock.js');
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
@@ -147,11 +147,11 @@ async function oneToOne(kind) {
   assert.match(st.error, /isn’t one of a computer/);
 }
 
-// Multi-device: M (a Mac, relaying) and T (Linux, Full KVM) directly connected; phone P on M.
+// Multi-device: M (Windows) and T (Linux, Full KVM) directly connected; phone P on M, phone Q on T.
 async function mesh() {
-  const net = { M: ['T', 'P'], T: ['M'], P: ['M'] };
-  const addr = { M: '192.168.1.2', T: '192.168.1.3', P: '192.168.1.40' };
-  const os = { M: 'mac', T: 'linux', P: 'android' };
+  const net = { M: ['T', 'P'], T: ['M', 'Q'], P: ['M'], Q: ['T'] };
+  const addr = { M: '192.168.1.2', T: '192.168.1.3', P: '192.168.1.40', Q: '192.168.1.41' };
+  const os = { M: 'win', T: 'linux', P: 'android', Q: 'android' };
   const hubs = {};
   function hub(id) {
     const h = new Map();
@@ -172,67 +172,37 @@ async function mesh() {
     hubs[id] = hb;
     return hb;
   }
-  const M = hub('M');
+  hub('M');
   const T = hub('T');
-  const Pz = hub('P');
-  const isPhone = (x) => x === 'P';
-  const local = (self) => (x) => U.localAddress(addr[x]);
-  unlockVia({ hub: M, isPhone, local: local('M'), peerName: (x) => 'dev-' + x });
-  const tv = unlockVia({ hub: T, isPhone, local: local('T'), peerName: (x) => 'dev-' + x });
+  const P = hub('P');
+  hub('Q');
   const svc = fakeService();
-  let mayUnlock = true;
+  let phones = false;
+  let granted = false;
   const host = unlockHost({
-    helper: { svc }, hub: T, name: () => 'Tux', via: tv.transport, may: (id, cls) => (cls === 'phone' ? mayUnlock : false),
+    helper: { svc }, hub: T, name: () => 'Tux', phones: () => phones, computers: () => true, may: (id, cls) => (cls === 'phone' ? true : granted && id === 'M'),
     enroll: async (x) => svc.keys.push({ id: x.key, name: x.name, kind: x.kind, pub: x.pub }), remove: async () => {},
   });
-  // The phone: a P-256 key, speaking through M.
-  const phoneKey = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  const got = [];
-  Pz.bus.on('mesh.unlock', (m) => got.push(m));
-  const toT = (m) => Pz.bus.send('M', { t: 'mesh.unlock', to: 'T', m });
-  toT({ t: 'unlock.hi', key: '' });
   await tick();
-  assert.deepStrictEqual(host.state().phones.map((p) => [p.id, p.via]), [['P', true]]);
-  // Add phone from T's Full KVM tab: the enroll reaches P through M, its key comes back.
-  const adding = host.add('P');
-  await tick();
-  const en = got.find((x) => x.m.t === 'unlock.enroll');
-  assert.ok(en && en.from === 'T');
-  const pub = phoneKey.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
-  const sign = (user, nonce) => crypto.sign('sha256', U.message(user, nonce), { key: phoneKey.privateKey, dsaEncoding: 'der' }).toString('base64');
-  toT({ t: 'unlock.key', rid: en.m.rid, key: 'kid_relayed', pub, sig: sign(en.m.user, en.m.nonce), kind: 'fingerprint', name: 'Pixel' });
-  assert.strictEqual((await adding).error, '');
-  toT({ t: 'unlock.hi', key: 'kid_relayed' });
-  await tick();
-  // Unlock from the mesh manager: want, ask, sign, all through M.
-  toT({ t: 'unlock.want', key: 'kid_relayed' });
-  await tick();
-  const ask = got.filter((x) => x.m.t === 'unlock.ask').pop();
-  assert.ok(ask, 'asked through M');
-  toT({ t: 'unlock.sign', nonce: ask.m.nonce, key: 'kid_relayed', sig: sign('alice', ask.m.nonce) });
-  await tick();
-  assert.deepStrictEqual(svc.unlocked, ['kid_relayed']);
-  assert.ok(got.some((x) => x.m.t === 'unlock.done' && x.m.ok));
-  step('mesh: a phone on M adds itself to T and unlocks it through M');
-  // Not a mesh manager allowed to unlock: refused.
-  mayUnlock = false;
+  // Allow phones is off by default: Q, on T itself, isn't offered.
+  assert.deepStrictEqual(host.state().phones.map((p) => p.id), [], 'nothing allowed yet');
+  phones = true;
   await host.changed();
-  toT({ t: 'unlock.want', key: 'kid_relayed' });
   await tick();
-  assert.match(got.filter((x) => x.m.t === 'unlock.done').pop().m.why, /Not allowed/);
-  mayUnlock = true;
-  // The phone's link to M over a tailnet: M passes nothing on.
-  addr.P = '100.70.1.1';
-  const before = got.length;
-  toT({ t: 'unlock.want', key: 'kid_relayed' });
+  assert.deepStrictEqual(host.state().phones.map((p) => p.id), ['Q'], 'Q, connected to T, once phones are allowed');
+  step('mesh: Allow phones off by default; a phone on this computer once on');
+  // P is on M only: whatever it sends through M never reaches T (M passes no unlock on).
+  P.bus.send('M', { t: 'mesh.unlock', to: 'T', m: { t: 'unlock.hi', key: '' } });
   await tick();
-  assert.strictEqual(got.length, before, 'nothing relayed over a tailnet');
-  addr.P = '192.168.1.40';
-  // The phone leaves M: T forgets it.
-  M.peer('closed', 'P');
+  assert.ok(!host.state().phones.some((p) => p.id === 'P'), 'a phone on another computer: never');
+  step('mesh: a phone unlocks only the computer it is connected to');
+  // M, a computer: only as a mesh manager T accepted for Unlock.
+  assert.ok(!host.state().phones.some((p) => p.id === 'M'), 'M not accepted: not offered');
+  granted = true;
+  await host.changed();
   await tick();
-  assert.deepStrictEqual(host.state().phones, []);
-  step('mesh: manager permission, only on this network, gone with its link');
+  assert.ok(host.state().phones.some((p) => p.id === 'M'), 'M accepted as a mesh manager with Unlock');
+  step('mesh: a computer only as a mesh manager accepted for Unlock');
 }
 
 (async () => {

@@ -13,6 +13,9 @@ const os = require('os');
 const path = require('path');
 
 const NAME = 'Share folder (TwinDesk)';
+// Send with TwinDesk: any files and folders, to the devices TwinDesk then asks for (macshare://send-files?h=…).
+const SEND_NAME = 'Send with TwinDesk';
+const SEND_DIR = path.join(os.homedir(), 'Library', 'Services', `${SEND_NAME}.workflow`, 'Contents');
 const OLD_NAMES = ['Share with phone (TwinDesk)']; // its name before shared folders: removed
 const DIR = path.join(os.homedir(), 'Library', 'Services', `${NAME}.workflow`, 'Contents');
 const UUIDS = ['8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A01', '8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A02', '8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A03'];
@@ -21,21 +24,24 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n';
 
 // What the Quick Action runs, each chosen item as an argument (inputMethod 1). cmd: the opener (tests swap it).
-function script(cmd = '/usr/bin/open -g') {
-  return `for f in "$@"; do\n  [ -d "$f" ] || continue\n  ${cmd} "macshare://share-folder?h=$(/usr/bin/printf %s "$f" | /usr/bin/xxd -p | /usr/bin/tr -d '\\n')"\ndone\n`;
+function script(cmd = '/usr/bin/open -g', kind = 'share') {
+  const send = kind === 'send';
+  return `for f in "$@"; do\n  ${send ? '[ -e "$f" ]' : '[ -d "$f" ]'} || continue\n  ${cmd} "macshare://${send ? 'send-files' : 'share-folder'}?h=$(/usr/bin/printf %s "$f" | /usr/bin/xxd -p | /usr/bin/tr -d '\\n')"\ndone\n`;
 }
 
-function infoPlist() {
+function infoPlist(kind = 'share') {
+  const name = kind === 'send' ? SEND_NAME : NAME;
+  const types = kind === 'send' ? '<string>public.item</string><string>public.folder</string>' : '<string>public.folder</string>';
   return `${HEAD}<dict>
 \t<key>NSServices</key>
 \t<array>
 \t\t<dict>
 \t\t\t<key>NSBackgroundColorName</key><string>background</string>
 \t\t\t<key>NSIconName</key><string>NSActionTemplate</string>
-\t\t\t<key>NSMenuItem</key><dict><key>default</key><string>${esc(NAME)}</string></dict>
+\t\t\t<key>NSMenuItem</key><dict><key>default</key><string>${esc(name)}</string></dict>
 \t\t\t<key>NSMessage</key><string>runWorkflowAsService</string>
 \t\t\t<key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
-\t\t\t<key>NSSendFileTypes</key><array><string>public.folder</string></array>
+\t\t\t<key>NSSendFileTypes</key><array>${types}</array>
 \t\t</dict>
 \t</array>
 </dict>
@@ -43,8 +49,9 @@ function infoPlist() {
 `;
 }
 
-function workflow(cmd) {
+function workflow(cmd, kind = 'share') {
   const [action, input, output] = UUIDS;
+  const inType = kind === 'send' ? 'com.apple.Automator.fileSystemObject' : 'com.apple.Automator.fileSystemObject.folder';
   return `${HEAD}<dict>
 \t<key>AMApplicationBuild</key><string>523</string>
 \t<key>AMApplicationVersion</key><string>2.10</string>
@@ -66,7 +73,7 @@ function workflow(cmd) {
 \t\t\t\t<key>ActionName</key><string>Run Shell Script</string>
 \t\t\t\t<key>ActionParameters</key>
 \t\t\t\t<dict>
-\t\t\t\t\t<key>COMMAND_STRING</key><string>${esc(script(cmd))}</string>
+\t\t\t\t\t<key>COMMAND_STRING</key><string>${esc(script(cmd, kind))}</string>
 \t\t\t\t\t<key>CheckedForUserDefaultShell</key><true/>
 \t\t\t\t\t<key>inputMethod</key><integer>1</integer>
 \t\t\t\t\t<key>shell</key><string>/bin/sh</string>
@@ -92,13 +99,13 @@ function workflow(cmd) {
 \t<dict>
 \t\t<key>applicationBundleIDsByPath</key><dict/>
 \t\t<key>applicationPaths</key><array/>
-\t\t<key>inputTypeIdentifier</key><string>com.apple.Automator.fileSystemObject.folder</string>
+\t\t<key>inputTypeIdentifier</key><string>${inType}</string>
 \t\t<key>outputTypeIdentifier</key><string>com.apple.Automator.nothing</string>
 \t\t<key>presentationMode</key><integer>15</integer>
 \t\t<key>processesInput</key><false/>
 \t\t<key>serviceApplicationBundleID</key><string>com.apple.finder</string>
 \t\t<key>serviceApplicationPath</key><string>/System/Library/CoreServices/Finder.app</string>
-\t\t<key>serviceInputTypeIdentifier</key><string>com.apple.Automator.fileSystemObject.folder</string>
+\t\t<key>serviceInputTypeIdentifier</key><string>${inType}</string>
 \t\t<key>serviceOutputTypeIdentifier</key><string>com.apple.Automator.nothing</string>
 \t\t<key>serviceProcessesInput</key><false/>
 \t\t<key>systemImageName</key><string>NSActionTemplate</string>
@@ -111,9 +118,12 @@ function workflow(cmd) {
 }
 
 // The Quick Action in place (dir: where, for tests). True when it was written now.
-function install({ dir = DIR, cmd } = {}) {
-  if (dir === DIR) for (const n of OLD_NAMES) { try { fs.rmSync(path.join(os.homedir(), 'Library', 'Services', `${n}.workflow`), { recursive: true, force: true }); } catch {} }
-  const files = { 'Info.plist': infoPlist(), 'document.wflow': workflow(cmd) };
+function install({ dir = DIR, cmd, kind = 'share' } = {}) {
+  if (dir === DIR) {
+    for (const n of OLD_NAMES) { try { fs.rmSync(path.join(os.homedir(), 'Library', 'Services', `${n}.workflow`), { recursive: true, force: true }); } catch {} }
+    install({ dir: SEND_DIR, cmd, kind: 'send' }); // and Send with TwinDesk
+  }
+  const files = { 'Info.plist': infoPlist(kind), 'document.wflow': workflow(cmd, kind) };
   let wrote = false;
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -129,4 +139,4 @@ function install({ dir = DIR, cmd } = {}) {
   return wrote;
 }
 
-module.exports = { install, script, NAME };
+module.exports = { install, script, NAME, SEND_NAME };

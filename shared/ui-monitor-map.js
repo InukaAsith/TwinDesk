@@ -86,6 +86,10 @@
         name.className = 'mm-name';
         name.textContent = info.name;
         label.append(name);
+        // Pick mode (opts.pick, no move): a badge per device, e.g. its jump shortcut.
+        const badge = opts.badge ? opts.badge(dev) : '';
+        if (badge) { const b = document.createElement('span'); b.className = 'mm-badge'; b.textContent = badge; label.append(b); }
+        if (opts.pick && opts.picked === dev) g.classList.add('picked');
         g.append(label);
         g.addEventListener('pointerdown', (e) => onDown(e, dev, g));
         g.addEventListener('keydown', (e) => onKey(e, dev));
@@ -113,6 +117,10 @@
     }
 
     function onDown(e, dev, g) {
+      if (opts.pick && !opts.move) { // pick mode: a click picks the device, nothing moves
+        if (e.button === 0) { e.preventDefault(); opts.picked = dev; opts.pick(dev); if (lastArgs) draw(...lastArgs); }
+        return;
+      }
       if (e.button !== 0 || !view || !view.world[dev]) return;
       e.preventDefault();
       g.focus({ preventScroll: true });
@@ -145,6 +153,7 @@
     }
 
     function onKey(e, dev) {
+      if (opts.pick && !opts.move) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opts.picked = dev; opts.pick(dev); if (lastArgs) draw(...lastArgs); } return; }
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!dir || !view || !view.world[dev]) return;
       e.preventDefault();

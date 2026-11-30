@@ -11,7 +11,7 @@
 
 (function () {
   const t = (k, v) => I18n.t(k, v);
-  const OSNAME = { mac: 'macOS', win: 'Windows', windows: 'Windows', linux: 'Linux' };
+  const OSNAME = { mac: 'macOS', win: 'Windows', windows: 'Windows', linux: 'Linux', android: 'Android', ios: 'iPhone', tv: 'TV' };
   const live = (x) => x === true || !!(x && x.status === 'live');
   const pct = (v) => Math.round((Number(v) || 0) * 100) + '%';
 
@@ -52,14 +52,38 @@
   function devicesOf(s) {
     const a = s.audio || {};
     if (Array.isArray(a.edges)) return a.edges.filter((e) => !/^(android|ios)$/.test(e.os || ''));
+    // One-to-one: the other device, a phone or TV too, connected or not (its switches work either way).
     const p = UI.peer(s);
     const connected = s.client !== undefined ? !!s.client : !!(s.link && s.link.state === 'connected');
-    if (!connected || p.phone) return [];
-    return [{
+    if (!p || !p.name) return [];
+    return [{ connected, phone: !!p.phone,
       id: 'peer', name: p.name, os: p.os, sendOn: !!a.send, recvOn: !!a.receive, sending: live(a.sending), receiving: live(a.receiving),
       accepts: a.macAccepts !== undefined ? !!a.macAccepts : !!a.peerAccepts, remote: a.remote || null, local: a.local || null,
     }];
   }
+
+  // The Audio page's switch at the top. One-to-one: both ways with the other computer, as before. Multi-device:
+  // on only opens the page, with no device ticked (each is ticked in the mixer); off turns sound off with
+  // every device, both ways. On while any device plays or hears sound.
+  let meshOpen = false;
+  UI.soundMaster = {
+    get(s, plain) {
+      const a = (s && s.audio) || {};
+      if (!Array.isArray(a.edges)) return plain(s);
+      return meshOpen || a.edges.some((e) => e.sendOn || e.recvOn);
+    },
+    set(v, s, plain) {
+      const a = (s && s.audio) || {};
+      if (!Array.isArray(a.edges)) return plain(v);
+      meshOpen = !!v;
+      if (v) return;
+      for (const e of a.edges) {
+        if (e.sendOn) UI.api.setConsent(e.id, 'audio', 'out', false);
+        if (e.recvOn) UI.api.setConsent(e.id, 'audio', 'in', false);
+      }
+      UI.api.setAudio({ send: false, receive: false });
+    },
+  };
 
   UI.soundMixer = function () {
     const api = UI.api;
@@ -73,13 +97,16 @@
       { value: 'in', label: UI.fill(t('To {me}')) },
     ], (v) => { tab = v; seg.set(v); if (v === 'out') readVolume(); render(); });
     seg.set(tab);
-    const list = UI.el('div', { class: 'smx' });
-    const empty = UI.el('div', { class: 'smx-empty' });
+    const list = UI.el('div', { class: 'smx smx-sections' });
+    const empty = UI.el('div', { class: 'smx-empty hint' });
     const syncSw = UI.switch((v) => api.setAudio({ sync: v }), { label: t('Keep speakers in sync') });
     const syncRow = UI.row(t('Keep speakers in sync'), t('Every computer plays 0.2 s late, so speakers in one room play together.'), [syncSw]);
     const head = UI.el('div', { class: 'card-title smx-head' }, [title, UI.el('span', { class: 'actions' }, [seg.el])]);
-    const card = UI.el('div', { class: 'card smx-card' }, [list, empty, syncRow]);
-    const el = UI.el('div', { class: 'card-wrap' }, [head, card]);
+    // A section per device: this one first (From), then each connected computer with its speakers.
+    const syncCard = UI.el('div', { class: 'card smx-card' }, [syncRow]);
+    const el = UI.el('div', { class: 'card-wrap' }, [head, list, empty, syncCard]);
+    const section = (name, sub, child) => UI.el('div', { class: 'card smx-card smx-section' }, [
+      UI.el('div', { class: 'smx-sec-head' }, [UI.el('b', { text: name }), sub ? UI.el('span', { class: 'smx-sub', text: sub }) : null]), child]);
 
     // This computer's own speakers (From): play here too (not muted while sending), and their volume.
     let sysVol = null;
@@ -108,6 +135,7 @@
     }
 
     function status(d) {
+      if (d.connected === false) return { text: t('Not connected'), cls: '' };
       if (!onOf(d)) return { text: '', cls: '' };
       const side = sideOf(d);
       const ms = side && side.lat ? ', ' + t('{ms} ms', { ms: side.lat }) : '';
@@ -172,6 +200,7 @@
           const outs = on && side ? side.outs || [] : [];
           route = (side && Array.isArray(side.route)) ? side.route.slice() : [];
           outsEl.hidden = !outs.length;
+          if (on && !outs.length) st.textContent = st.textContent || t('Its speakers show once the sound plays there');
           for (const o of outs) {
             if (!outRows.has(o.id)) outRows.set(o.id, outRow(o));
             outRows.get(o.id).update(route);
@@ -186,9 +215,9 @@
       const devs = devicesOf(s);
       const me = UI.fill('{me}');
       const [fromBtn, toBtn] = seg.el.children;
-      fromBtn.textContent = t('From {me}', { me });
-      toBtn.textContent = t('To {me}', { me });
-      title.textContent = tab === 'out' ? t('Play {me}’s sound on', { me }) : t('Play on {me}', { me });
+      fromBtn.textContent = t('From this device');
+      toBtn.textContent = t('To this device');
+      title.textContent = tab === 'out' ? t('Play this device’s sound on') : t('Play on this device');
       // Rebuilt only when what's listed changes (devices, their switch, their speakers).
       const key = tab + '|' + devs.map((d) => {
         const side = sideOf(d);
@@ -198,19 +227,19 @@
         shape = key;
         rows.clear();
         list.textContent = '';
-        if (tab === 'out') list.append(selfRow);
+        if (tab === 'out') list.append(section(t('This device'), me, selfRow));
         for (const d of devs) {
           const r = deviceRow(d);
           rows.set(d.id, r);
-          list.append(r.el);
+          list.append(section(d.name, OSNAME[d.os] || '', r.el));
         }
       }
       selfName.textContent = me;
       selfCheck.checked = !a.muteLocal;
       for (const d of devs) rows.get(d.id).update(d);
       empty.hidden = devs.length > 0;
-      empty.textContent = t('No computer is connected.');
-      syncRow.hidden = tab !== 'out' || !devs.length;
+      empty.textContent = tab === 'out' ? t('No other computer is connected: its speakers show here once it is.') : t('No computer is connected.');
+      syncCard.hidden = tab !== 'out' || !devs.length;
       syncSw.set(!!a.sync);
       syncRow.setHint(a.sync && !a.muteLocal ? t('Every computer plays 0.2 s late, so speakers in one room play together. {me}’s own speakers play without the delay.') : t('Every computer plays 0.2 s late, so speakers in one room play together.'));
     }

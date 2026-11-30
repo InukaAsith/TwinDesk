@@ -74,20 +74,36 @@ UI.tab({
     const status = UI.inputStatus();
     const lock = UI.cursorLock();
 
+    // Hotkey (double-tap: cursor sharing on or off), here from the Keyboard page, in every edition.
+    const hotkey = UI.select(Object.entries(UI.HOTKEYS).map(([value, label]) => ({ value, label })), (v) => UI.api.setKeys({ hotkey: v }));
+    const hotkeyCard = UI.card(t('Hotkey'), [UI.row(t('Hotkey'), t('Double-tap to turn cursor sharing on or off'), [hotkey])]);
     body.append(
-      viaCard,
-      pair.el,
-      lock.el,
-      crossing.card,
-      UI.card(t('Feel'), [gestureRow, syncRow, shakeRow]),
-      UI.card(t('Not on the same network'), [bleRow]),
-      UI.card(t('Crowded Wi-Fi'), [bleInputRow]),
-      UI.card(t('Right now'), [status], { cls: 'keep-on' }),
-      el('div', { class: 'card-title', text: t('Where the other computer is') }),
-      el('div', { class: 'card layout' }, [map.el]),
+      // Groups, as General's list; one shows only while it has something.
+      UI.groupedSections([
+        { id: 'sharing', title: t('Sharing'), cards: [
+          viaCard,
+          pair.el,
+          UI.card(t('Right now'), [status], { cls: 'keep-on' }),
+          hotkeyCard,
+        ] },
+        { id: 'screen', title: t('Screen'), cards: [
+          el('div', { class: 'card-title', text: t('Where the other computer is') }),
+          el('div', { class: 'card layout' }, [map.el]),
+        ] },
+        { id: 'feel', title: t('Look and feel'), cards: [
+          lock.el,
+          crossing.card,
+          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow]),
+        ] },
+        { id: 'more', title: t('More'), cards: [
+          UI.card(t('Not on the same network'), [bleRow]),
+          UI.card(t('Crowded Wi-Fi'), [bleInputRow]),
+        ] },
+      ]),
     );
 
     return (s) => {
+      hotkey.set((s.keys && s.keys.hotkey) || 'AltRight');
       if (s.net) {
         bleInputOn = s.net.bleInput === true;
         bleInput.set(bleInputOn);

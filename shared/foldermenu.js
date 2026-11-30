@@ -41,4 +41,17 @@ function fromUrl(url) {
   return path.isAbsolute(dir) && dir.length <= MAX_PATH && isDir(dir) ? path.resolve(dir) : '';
 }
 
-module.exports = { ARG, fromArgv, fromUrl };
+// macshare://send-files?h=… (Finder › Send with TwinDesk): the file or folder ('' when it isn't one), or null.
+function sendFromUrl(url) {
+  let u;
+  try { u = new URL(String(url)); } catch { return null; }
+  if (u.host !== 'send-files' && u.pathname.replace(/^\/+/, '') !== 'send-files') return null;
+  const h = u.searchParams.get('h') || '';
+  if (!/^(?:[0-9a-fA-F]{2}){1,1000}$/.test(h)) return '';
+  const p = Buffer.from(h, 'hex').toString('utf8');
+  let ok = false;
+  try { fs.statSync(p); ok = true; } catch { /* gone */ }
+  return path.isAbsolute(p) && p.length <= MAX_PATH && ok ? path.resolve(p) : '';
+}
+
+module.exports = { ARG, fromArgv, fromUrl, sendFromUrl };

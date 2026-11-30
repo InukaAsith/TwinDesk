@@ -20,15 +20,14 @@
 // sends it back and the phone returns K (k) beside the signature. The PC's disk alone opens nothing.
 // Only on this network or the USB cable (or Bluetooth, which is near): never a tailnet or the relay.
 //
-// Who unlocks: phones (Allow phones, on) and computers (Allow computers, off): a Mac with Touch ID or
-// Windows with Windows Hello (shared/fullkvm/unlock-client.js speaks the phone's side). In Multi-device a
-// computer must be a mesh manager allowed to unlock (may), and a phone connected to another computer of
-// the mesh reaches this one through it (via: shared/mesh-manage.js relays, only between computers that
-// are directly connected on this network). Each unlocker's key must be of its class (unlock.js KINDS).
+// Who unlocks: phones (Allow phones) and computers (Allow computers), both off: a Mac with Touch ID or
+// Windows with Windows Hello (shared/fullkvm/unlock-client.js speaks the phone's side). Only devices
+// connected to this computer directly: a phone unlocks the computer it's connected to, never another
+// through it. In Multi-device a computer must also be a mesh manager this computer accepted for Unlock
+// (may: shared/mesh-mgr.js). Each unlocker's key must be of its class (unlock.js KINDS).
 //
 //   const u = unlockHost({ helper, hub | link, name(), on?() (Full KVM › Biometric unlock, off by default), asks?() (on),
-//     phones?() (Allow phones, on), computers?() (Allow computers, off), may?(id, cls) (mesh manager: may it unlock),
-//     via?: { peers() → [{id, name, os, cls}], send(id, m), local(id), wire(heard, up, down) },
+//     phones?() (Allow phones, off), computers?() (Allow computers, off), may?(id, cls) (mesh manager: may it unlock),
 //     wrap?, enroll?({user, key, pub, kind, name, secret, k?, wrapped?}), remove?(key), push? })
 //   u.state() → { on, keys, phones, locked, busy, error } ; u.add(phoneId, secret?) ; u.drop(key) ; await u.refresh()
 'use strict';
@@ -49,7 +48,7 @@ function unlockHost(o) {
   const helper = o.helper;
   const enabled = () => (o.on ? !!o.on() : true);
   const asks = () => (o.asks ? !!o.asks() : true); // Ask the phone when the lock screen opens (on)
-  const allows = (cls) => (cls === 'computer' ? (o.computers ? !!o.computers() : false) : (o.phones ? !!o.phones() : true));
+  const allows = (cls) => (cls === 'computer' ? (o.computers ? !!o.computers() : false) : (o.phones ? !!o.phones() : false));
   // Off (the default): nothing is offered, asked or polled; the service's asks are answered no at once.
   const svc = () => (enabled() && helper && helper.svc && helper.svc.connected ? helper.svc : null);
   const held = new Map(); // phone id → the key it holds for us ('' none)
@@ -60,8 +59,7 @@ function unlockHost(o) {
   let lastState = '';
   const enrolling = new Map(); // rid → { phone, nonce, user, resolve, reject, timer }
 
-  // Those connected now that could unlock, as {id, name, os, cls}: phones and computers (direct), and
-  // phones another computer passes on (via).
+  // Those connected now that could unlock, as {id, name, os, cls}: phones and computers, directly.
   let direct;
   let send;
   let wire;
@@ -93,23 +91,18 @@ function unlockHost(o) {
       link.on('closed', () => { if (lastId) down(lastId); lastId = ''; });
     };
   }
-  const via = o.via || null;
-  const viaIds = () => new Set(via ? via.peers().map((p) => p.id) : []);
-  const all = () => {
-    const out = direct();
-    const have = new Set(out.map((p) => p.id));
-    if (via) for (const p of via.peers()) if (p && p.id && !have.has(p.id)) out.push({ id: p.id, name: p.name || '', os: p.os || '', cls: p.cls === 'computer' ? 'computer' : 'phone', via: true });
-    return out;
-  };
+  const all = () => direct();
   // The ones allowed here: their class is (Allow phones / computers) and, in a mesh, they may unlock.
-  const phones = () => all().filter((p) => allows(p.cls) && (!o.may || o.may(p.id, p.cls)));
+  // In Multi-device a computer is let in by accepting it as a mesh manager for Biometric unlock (that is
+  // the warning it confirmed); Allow computers is the one-to-one switch.
+  const mesh = !!o.hub && !!o.may;
+  const lets = (p) => (p.cls === 'computer' && mesh ? !!o.may(p.id, 'computer') : allows(p.cls) && (!o.may || o.may(p.id, p.cls)));
+  const phones = () => all().filter(lets);
   const peerOf = (id) => all().find((p) => p.id === id) || null;
   const phoneName = (id) => (peerOf(id) || {}).name || '';
-  const isVia = (id) => !direct().some((p) => p.id === id) && viaIds().has(id);
-  const sendTo = (id, m) => (isVia(id) ? via.send(id, m) : send(id, m));
+  const sendTo = (id, m) => send(id, m);
   // This network, the USB cable or Bluetooth: never a tailnet, the internet or the relay.
   const local = (id) => {
-    if (isVia(id)) return !!via.local(id);
     const w = path(id) || {};
     return w.transport === 'ble' || U.localAddress(w.address, relayAddrs);
   };
@@ -134,7 +127,8 @@ function unlockHost(o) {
     const near = local(id);
     if (!enabled()) return sendTo(id, { t: 'unlock.state', on: false, set: false, locked: false, name: o.name(), off: 'Turned off on this computer' });
     const p = peerOf(id);
-    if (p && !allows(p.cls)) return sendTo(id, { t: 'unlock.state', on: false, set: !!k, locked: false, name: o.name(), off: p.cls === 'computer' ? 'This computer doesn’t allow computers to unlock it' : 'This computer doesn’t allow phones to unlock it' });
+    if (p && p.cls === 'computer' && mesh && !o.may(id, 'computer')) return sendTo(id, { t: 'unlock.state', on: false, set: !!k, locked: false, name: o.name(), off: 'Not accepted here as a mesh manager for Biometric unlock' });
+    if (p && !(p.cls === 'computer' && mesh) && !allows(p.cls)) return sendTo(id, { t: 'unlock.state', on: false, set: !!k, locked: false, name: o.name(), off: p.cls === 'computer' ? 'This computer doesn’t allow computers to unlock it' : 'This computer doesn’t allow phones to unlock it' });
     if (p && o.may && !o.may(id, p.cls)) return sendTo(id, { t: 'unlock.state', on: false, set: !!k, locked: false, name: o.name(), off: 'Not a mesh manager allowed to unlock' });
     sendTo(id, { t: 'unlock.state', on: !!s && near, set: !!k, locked: !!info.locked, name: o.name(), ...(k ? { key: k.id } : {}), ...(s && !near ? { off: OFF_NET } : {}) });
   }
@@ -223,7 +217,6 @@ function unlockHost(o) {
   const up = (id) => { if (!held.has(id)) held.set(id, ''); };
   const down = (id) => { held.delete(id); refresh(); };
   wire(heard, up, down);
-  if (via) via.wire(heard, up, down);
 
   // The service asks (pam_twindesk / the credential provider is waiting): every phone with one of its keys.
   function attachSvc() {
@@ -259,6 +252,7 @@ function unlockHost(o) {
       asks: asks(),
       allowPhones: allows('phone'),
       allowComputers: allows('computer'),
+      mesh, // Multi-device: computers come in as mesh managers (Allow computers is one-to-one's)
       on: !!svc(),
       enroll: !!o.enroll,
       keys: info.keys.map((k) => ({ ...k, here: [...held.values()].includes(k.id) })),

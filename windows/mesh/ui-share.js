@@ -120,15 +120,13 @@ UI.tab({
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
     body.append(
-      ...(shareMap ? [shareMap.el] : []),
       missing,
-      screens,
-      UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]),
-      UI.card(t('screen.picture'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' }),
-      UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }),
-      UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' }),
-      details,
-      UI.card('', [driver, note], { cls: 'keep-on' }),
+      UI.groupedSections([
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]), UI.card('', [driver, note], { cls: 'keep-on' })] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'stats', title: t('Statistics'), cards: [details] },
+      ]),
     );
 
     return (s) => {

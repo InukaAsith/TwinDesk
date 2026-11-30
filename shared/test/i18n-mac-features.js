@@ -31,6 +31,10 @@ function load(file, language = I18n) {
     slider: () => node('slider'), phoneAudioCard: () => ({ el: node('div'), update() {} }),
     historyCard: () => ({ el: node('div'), update() {} }), nowPlaying: () => ({ el: node('div'), update() {} }), adbBle: () => false, appIcon: () => node('img'),
     paceRow: () => ({ render() {} }), codecImpl: (name, hw) => I18n.t(hw ? 'Hardware' : 'Software') + ` (${name})`,
+    feedPage: (body, o) => { body.append(...(o.settings || [])); return { render() {}, show() {} }; },
+    groupedSections: (groups) => node('div', {}, groups.flatMap((g) => g.cards || [])), gearButton: () => node('button'),
+    gearView: (body, o) => { body.append(...(o.top || []), ...(o.main || []), ...(o.settings || [])); return { show() {} }; },
+    pickRow: () => ({ el: node('div'), render() {} }), dirSection: (rows) => node('div', {}, rows), inMesh: () => false,
     peer: (s) => ({ name: s.client.name }), icon: () => node('icon'), fill: (s) => s, ago: () => '刚刚', bytes: (v) => String(v),
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-adb.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), { UI, I18n: language, window: { I18n: language, addEventListener() {} } }, { filename: file });

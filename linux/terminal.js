@@ -124,6 +124,21 @@ class Terminal {
     if (this.alias !== SshConfig.ALIAS && this._default()) SshConfig.setHost(host); // the selected device: `ssh twindesk` too
   }
 
+  // Multi-device: its nickname changed (shared/term-names.js): `ssh twindesk-<new>` instead, the old entry gone.
+  rename(alias) {
+    if (!alias || alias === this.alias || this.alias === SshConfig.ALIAS) return;
+    try { SshConfig.setHost(null, this.alias); } catch (_) { /* config not writable */ }
+    const old = this.knownHosts;
+    this.alias = alias;
+    this.knownHosts = path.join(this.dir, 'known_hosts-' + alias);
+    try { fs.rmSync(old, { force: true }); } catch (_) { /* gone */ }
+    if (this.status !== 'ready' || !this.info || !this.hostKeys) return;
+    try {
+      fs.writeFileSync(this.knownHosts, SshConfig.knownHosts(this.hostKeys, [...new Set([this.alias, SshConfig.ALIAS])]), { mode: 0o600 });
+      this._writeHost();
+    } catch (_) { /* config not writable */ }
+  }
+
   // Multi-device: this device was just selected; `ssh twindesk` is it now (or nothing, while it isn't ready).
   takeDefault() {
     try {

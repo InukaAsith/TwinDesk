@@ -141,7 +141,25 @@
     return [{ id: peer.id, name: peer.name, os: peer.os, state: connected ? 'connected' : linkState || 'offline', rtt: connected && rtt != null ? rtt : null, selected: true, connected, via: [] }];
   }
 
-  const api = { PHONE_ONLY, COMPUTER_ONLY, GLOBAL, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
+  // A long list folds: devices that aren't here (offline, waiting) show only when the list is expanded;
+  // connected, connecting, nearby, reached through another device and the selected one always show. With
+  // nothing here at all, the RECENT most recently connected (seen: id → when it was last connected) stay.
+  // Returns { shown: tiles, hidden: how many are folded away (0: no Show more button) }.
+  const RECENT = 3;
+  function fold(tiles, open, seen = {}) {
+    if (open) return { shown: tiles, hidden: tiles.filter((t) => t.state === 'offline' && !t.selected).length };
+    const always = (t) => t.state !== 'offline' || t.selected;
+    let keep = new Set(tiles.filter(always));
+    if (!keep.size) {
+      const when = (t) => Math.max(0, ...[t.id, ...(t.forget || [])].map((id) => Number(seen[id]) || 0));
+      const recent = tiles.map((t, i) => [t, i]).sort((a, b) => when(b[0]) - when(a[0]) || a[1] - b[1]).slice(0, RECENT).map((x) => x[0]);
+      keep = new Set(recent);
+    }
+    const shown = tiles.filter((t) => keep.has(t));
+    return { shown, hidden: tiles.length - shown.length };
+  }
+
+  const api = { fold, PHONE_ONLY, COMPUTER_ONLY, GLOBAL, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SidebarModel = api;
 })(typeof self !== 'undefined' ? self : this);

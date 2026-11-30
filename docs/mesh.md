@@ -283,16 +283,37 @@ sends it on with its own Send files to that device, and removes the folder an ho
 phone's Send files batch is relayed, and only to a connected device that is neither the phone nor this
 computer; anything else is received as before. An older computer ignores `to` and keeps the files.
 
-The mesh manager itself (Overview › Computers) is on Android and, from 2026-11-28, iPhone and iPad.
+A phone's Overview › Computers lists the mesh's computers read only (`shared/mesh-view.js`; Android
+`MeshMgr.kt`, iPhone and iPad `MeshMgr.swift`): connected or not, and a laptop's battery. A phone manages
+nothing in the mesh and unlocks only the computer it's connected to, directly.
 
 ### Mesh managers
 
-Phones are mesh managers by default. A computer becomes one when the mesh makes it one
-(Multi-device › Mesh managers, on any computer), and then has the Mesh manager tab: every computer of
-the mesh with Wake, Lock, Sleep, Restart and Shut down, pairings to answer, and Biometric unlock.
-Each manager has permissions: Power, Pairings, Layout and Unlock. The list is the mesh's
-(`mesh.mgrs {list, at}` in the pool, the newest wins, kept in multi.json) and every computer checks it
-before it acts; its own switch (Phones) and Revoke still have the last word. At most 10 managers.
+Off by default, and only on a computer: TwinDesk Pro or any Mac (`shared/mesh-mgr.js`). A manager picks
+computers one by one; each is asked on its own screen and added only once it accepts (`mgr.offer`).
+Then the manager may lock, sleep, restart or shut it down (`mgr.cmd`, only on the manager's own session,
+never relayed). Biometric unlock is offered per computer, off by default, only to a TwinDesk Pro computer
+(a Mac is never unlocked), and needs that computer's own acceptance of the risk. Revoke on the managed
+computer, or the manager turning its mode off, drops every grant. A manager gets no terminal or files:
+the Terminal page asks for those. Other editions show the switch grayed.
 
-Each laptop's battery shows beside its name in the mesh manager (phones and the Mesh manager tab):
-every computer adds it to its `mesh.dev`, while it lets devices manage it.
+Each laptop's battery goes to the others in its `mesh.dev` (pool), for the phones' Computers card.
+
+### Jump to a device
+
+Mouse › Screen and Keyboard, in Multi-device (`shared/ui-jump.js`, `shared/jumpkeys.js`): click a device
+on the map and record 2 to 4 keys (`kvm.jumps {id: accelerator}`, `self` for this computer). While driving,
+the keys are caught in the input stream (`JumpKeys.intercept`, before the lock key); at home they're
+global shortcuts (`GlobalJumps`, none under Wayland). `kvm.jumpTo(id)` selects the device and takes it from
+the middle of the edge it's reached by, as a crossing would; `self` comes home.
+
+### Controller sharing
+
+Camera and controllers (`shared/pad-share.js`, `shared/ui-pads.js`): the window reads the Gamepad API
+while a device is picked and sends `pad.state` only when it changes (at most every 8 ms, else once a
+second), straight to that computer: on the input lane (`PAD`) when it's up and on the session as well;
+the receiver keeps the newest number. A Windows or Linux computer with **Let other computers'
+controllers play here** plugs in an Xbox 360 or DualShock 4 controller through the Real gamepad driver
+at the first state, keeps it for the first sender, and lets it go on `pad.off` or after 30 s of silence.
+A Mac sends only.
+

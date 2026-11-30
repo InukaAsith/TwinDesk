@@ -92,23 +92,38 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   checks itself; on Windows the password is kept encrypted under a key only the phone holds. Only on
   this network or USB; 5 failures lock it for 15 minutes. **Allow phones** (on) and **Allow computers**
   (off) on the computer; General › Biometric unlock on the phone (off).
+- **TwinDesk Pro**: the Full KVM edition is now called TwinDesk Pro (free; Pro as in professional) and
+  shows a PRO pill next to the app's name. Nothing else changes in it.
 - **Unlock other computers** (Mac with Touch ID, Windows with Windows Hello, off by default): unlock a
-  Windows or Linux computer that allows computers, in one-to-one from Overview and in Multi-device from
-  the Mesh manager tab.
-- **Mesh managers** (Multi-device › Mesh managers): phones manage the mesh by default; make a computer
-  one too, and pick what each may do: Power, Pairings, Layout, Unlock. A computer that's a manager
-  gets the Mesh manager tab. Every computer checks the list, and its own switch and Revoke still win.
-  A phone unlocks any computer of the mesh from its Overview › Computers, through the connected one.
-- **Battery levels of computers**: a laptop's battery (and Charging) shows in the mesh manager on phones
-  and computers, and on the phone's Overview for the connected computer, as it already did on a
-  computer's Overview. A computer without a battery shows none. Untested on devices.
-- Multi-device: the mesh manager's settings (Phones, Revoke) are now kept across restarts on Windows and
-  Linux.
+  TwinDesk Pro computer that allows computers, in one-to-one from Overview and in Multi-device from
+  the Mesh manager page.
+- **Mesh managers** (Multi-device, off by default): a TwinDesk Pro computer or any Mac can be a manager.
+  It picks computers one by one, and each is added only once it accepts on its own screen; then the
+  manager may lock, sleep, restart or shut it down. Biometric unlock is a separate choice per computer,
+  off by default, only for a TwinDesk Pro computer, and that computer accepts the risk itself. Revoke
+  on the managed computer, or the manager turning the mode off, drops everything. Phones are never
+  managers: a phone shows the mesh's computers read only and unlocks only the computer it's connected
+  to, directly. Other editions show the switch grayed with a link to the Professional edition.
+- **Battery levels of computers**: a laptop's battery (and Charging) shows on the phone's Overview ›
+  Computers and on a computer's Overview. A computer without a battery shows none. Untested on devices.
+- **Jump to a device** (Multi-device, Mouse › Screen and Keyboard): click a device on the map and record
+  a shortcut of 2 to 4 keys; pressing it puts the cursor on that device, in the middle of the edge it's
+  reached by. This computer can have one too, to come back. Works while driving another computer; at
+  home it's a global shortcut, so not on Linux under Wayland, and a shortcut another app holds shows
+  an error under the map.
+- **Controller sharing** (Multi-device, Camera and controllers): play this computer's game controller
+  on one other computer. The receiving Windows or Linux computer turns on **Let other computers'
+  controllers play here** and gets an Xbox 360 or DualShock 4 controller through the same driver as
+  Real gamepad; it lets go after 30 seconds without input. The states go straight to that computer on
+  the input lane (UDP) with the session as backup, about 7 KB/s while playing. Sending works while a
+  TwinDesk window is on screen (not minimized or hidden); a Mac sends but can't receive. Untested between devices.
+- **Send with TwinDesk** (Mac, Finder › Quick Actions): send any files and folders. In one-to-one they
+  go to the other device; in Multi-device TwinDesk asks which devices.
 
   Tested: the PAM module against the service on Ubuntu 24.04 (yes signs in; a no and a forged key don't),
   and every message flow with simulated devices. Not yet on devices: the Windows credential provider and
   Windows Hello (built by CI), Android's and the iPhone's prompts, the Mac's Touch ID, and unlocking
-  through the mesh.
+  from a mesh manager.
 - **Drop** (Share › Drop, Mac, Windows, Linux, Android, iPhone and iPad, one-to-one and Multi-device): one
   conversation with every TwinDesk device. Send text, links, pictures and files (up to 5 MB) to
   everyone or to one device. No server: the mesh passes each message on, and each device keeps a
@@ -125,9 +140,25 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Keep speakers in sync** (Audio, off by default): every computer playing this computer's sound
   plays it 0.2 s late, so speakers of several computers in one room play together instead of
   echoing. This computer's own speakers aren't delayed.
-- iPhone and iPad, Overview › Computers: the mesh manager, as on Android. Every computer of the mesh,
-  with Wake, Lock, Unlock, Sleep, Restart and Shut down where it allows them, pairings to answer,
-  Remove from the mesh and the layout under Arrange. Strong actions ask for Face ID first.
+- Android, iPhone and iPad, Overview › Computers: every computer of the mesh, connected or not, with a
+  laptop's battery, read only. Biometric unlock shows **Unlock needs TwinDesk Pro on the computer
+  (free)** when the connected computer can't be unlocked.
+- **Pages, simpler** (Mac, Windows, Linux):
+  - **Clipboard and Notifications**: a switch to share and one to receive at the top, each with an
+    Edit list of devices in Multi-device (All devices by default), then what came in as a feed of
+    bubbles. The settings button at the end of the top card opens the rest.
+  - **Apps, Phone and Messages**: only the main switches and the content; the settings button at the
+    end opens everything else.
+  - **File Sharing** in Multi-device: **Receive files from** and **Show shared folders from** lists (All
+    devices by default), and **Send to** for Send files.
+  - **Sound**: the mixer in sections, this device's speakers first, then each computer with its
+    sound sources; in one-to-one too, phones and TVs included.
+  - The two-sided direction cards are gone: one section per feature, worded **this device** and
+    **the other device** (in Multi-device, the device picked). Overview keeps its routes.
+  - **Share screen** (Screens, Quality, Sound and control, Statistics), **Connection** (Nearby, Paired,
+    Settings) and **Mouse** (Sharing, Screen, Look and feel, More) are grouped and scroll like General.
+  - **Hotkey** moved from Keyboard to Mouse; switching the keyboard alone with it is one-to-one only.
+  - TwinDesk Web's list has no Open button.
 - Multi-device, phone share sheet: Send to TwinDesk asks which computer, the connected one first. The
   connected computer takes the files and passes them on to the one picked (Android; Mac, Windows, Linux
   pass them on). With no other computer in the mesh it sends straight away, as before.

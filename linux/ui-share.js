@@ -126,16 +126,12 @@ UI.tab({
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
     body.append(
-      ...(shareMap ? [shareMap.el] : []),
-      screens,
-      UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]),
-      UI.card(t('screen.picture'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' }),
-      UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }),
-      UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' }),
-      details,
-      driverCard,
-      kdeCard,
-      note,
+      UI.groupedSections([
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]), driverCard, kdeCard, note] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'stats', title: t('Statistics'), cards: [details] },
+      ]),
     );
 
     return (s) => {

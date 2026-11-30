@@ -2,7 +2,8 @@
 // The Full KVM tab (docs/full-kvm.md), Windows and Linux, every build. The Full KVM build's own preload
 // (linux/fullkvm/preload.js, windows/fullkvm/preload.js) gives window.tdFullKvm: then the choice works.
 // Without it (the normal build, which carries no service, agent or helper of Full KVM) the page is the
-// same, its choice shown but not usable, with a card saying it's in the Full KVM builds only.
+// same, its choice shown but not usable, with a card saying it's in TwinDesk Pro only (the Full KVM build,
+// named TwinDesk Pro in the app: free, Pro as in professional).
 // Off, Signed in (the service: lock screen, UAC or polkit prompts, Ctrl+Alt+Del, admin windows) or
 // Always (also the login screen, with a machine copy of this computer's pairings). Each change asks
 // for an administrator once. Biometric unlock: a phone's fingerprint or Face ID unlocks the lock screen
@@ -13,6 +14,18 @@
 (function () {
   const api = window.tdFullKvm || null;
   const COLOR = 'linear-gradient(#5e5ce6, #3634a3)';
+
+  // TwinDesk Pro (this build): a PRO pill beside the name, as Multi-device's MESH (.pro-pill in the stylesheets).
+  if (api && !document.querySelector('.pro-pill')) {
+    const name = document.querySelector('.app-name');
+    if (name) {
+      const pill = document.createElement('span');
+      pill.className = 'pro-pill';
+      pill.textContent = 'PRO';
+      pill.title = I18n.t('TwinDesk Pro: the Professional edition, free, with Full KVM and mesh managers');
+      name.append(pill);
+    }
+  }
 
   UI.tab({
     id: 'fullkvm',
@@ -41,10 +54,10 @@
       const warn = UI.note('info', '');
 
       // The normal build: what it would do, and where to get it.
-      const only = api ? null : UI.card(t('Only available in Full KVM builds'), [
-        UI.row(t('This copy of TwinDesk doesn’t include Full KVM'),
-          t('Full KVM needs a system service that the normal build leaves out. Install the Full KVM build of TwinDesk to use it; your pairings and settings stay as they are.'),
-          [UI.button(t('Get the Full KVM build'), () => UI.api && UI.api.openLink && UI.api.openLink('releases'), 'small')]),
+      const only = api ? null : UI.card(t('Only in TwinDesk Pro'), [
+        UI.row(t('This edition of TwinDesk doesn’t include Full KVM'),
+          t('Full KVM needs a system service that the standard edition leaves out. Download the Professional edition (free) to use it; your pairings and settings stay as they are.'),
+          [UI.button(t('Get TwinDesk Pro'), () => UI.api && UI.api.openLink && UI.api.openLink('releases'), 'small')]),
       ]);
 
       // Biometric unlock: the phones (fingerprint, Face ID) and computers (Touch ID on a Mac, Windows Hello) that
@@ -59,16 +72,25 @@
       const addRow = UI.row(t('Add a device'), '', [pick, ...(win ? [pass] : []), addBtn]);
       const uErr = UI.note('warn', '');
       const uNote = UI.note('info', '');
-      const onSw = UI.switch((on) => setOn(on), { label: t('Biometric unlock') });
+      const onSw = UI.switch((on) => (on ? risk(t('Turn on Biometric unlock?'), [
+        t('A device you add here can open this computer’s lock screen and sign in without the password.'),
+        t('Add only devices you own and keep locked.'),
+      ], () => setOn(true), () => onSw.set(false)) : setOn(false)), { label: t('Biometric unlock') });
       const onRow = UI.row(t('Biometric unlock'), t('Unlock this computer with a phone’s fingerprint or Face ID'), [onSw]);
       const askSw = UI.switch((on) => setAsk(on), { label: t('Ask the phone when the lock screen opens') });
       const askRow = UI.row(t('Ask the phone when the lock screen opens'), win
         ? t('TwinDesk is the default sign-in option and asks the phone by itself. Off: unlock from the phone')
         : t('Waking the lock or login screen asks the phone by itself. Off: unlock from the phone'), [askSw]);
-      const phonesSw = UI.switch((on) => setWho('unlockPhones', on), { label: t('Allow phones') });
+      const phonesSw = UI.switch((on) => (on ? risk(t('Allow phones to unlock this computer?'), [
+        t('Whoever can unlock an added phone with a fingerprint or Face ID can then open this computer. A phone unlocks only the computer it’s connected to.'),
+        t('Off by default. Turn it off any time.'),
+      ], () => setWho('unlockPhones', true), () => phonesSw.set(false)) : setWho('unlockPhones', false)), { label: t('Allow phones') });
       const phonesRow = UI.row(t('Allow phones'), t('A phone’s fingerprint, Face ID or Touch ID'), [phonesSw]);
-      const pcsSw = UI.switch((on) => setWho('unlockComputers', on), { label: t('Allow computers') });
-      const pcsRow = UI.row(t('Allow computers'), t('Touch ID on a Mac or Windows Hello on a PC. In Multi-device, only mesh managers allowed to unlock'), [pcsSw]);
+      const pcsSw = UI.switch((on) => (on ? risk(t('Allow computers to unlock this computer?'), [
+        t('Whoever can sign in on an added computer with Touch ID or Windows Hello can then open this computer.'),
+        t('Off by default. Turn it off any time.'),
+      ], () => setWho('unlockComputers', true), () => pcsSw.set(false)) : setWho('unlockComputers', false)), { label: t('Allow computers') });
+      const pcsRow = UI.row(t('Allow computers'), t('Touch ID on a Mac or Windows Hello on a PC, connected one-to-one'), [pcsSw]);
       const unlockCard = UI.card(t('Biometric unlock'), [onRow, askRow, phonesRow, pcsRow, keyList, addRow, uErr]);
       unlockCard.hidden = true;
       uNote.hidden = true;
@@ -85,12 +107,12 @@
         askSw.set(ust.asks !== false);
         askSw.disable(ubusy);
         askRow.hidden = !ust.enabled;
-        phonesSw.set(ust.allowPhones !== false);
+        phonesSw.set(ust.allowPhones === true); // off by default
         pcsSw.set(!!ust.allowComputers);
         phonesSw.disable(ubusy);
         pcsSw.disable(ubusy);
         phonesRow.hidden = !ust.enabled;
-        pcsRow.hidden = !ust.enabled;
+        pcsRow.hidden = !ust.enabled || !!ust.mesh; // Multi-device: a computer comes in as a mesh manager accepted for Biometric unlock
         keyList.hidden = !ust.enabled;
         addRow.hidden = !ust.enabled;
         uNote.hidden = !ust.enabled;
@@ -124,6 +146,28 @@
         ubusy = false;
         ust = { ...ust, busy: '' };
         showUnlock();
+      }
+
+      // A centred warning before turning on what lets another device past the lock screen (Cancel first).
+      function risk(title, lines, onOk, onCancel) {
+        const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+        const pop = el('div', 'pair-pop mesh-pop');
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-modal', 'true');
+        const box = el('div', 'pop-body');
+        box.append(el('strong', '', title), el('p', '', lines[0]), el('div', 'hint', lines[1]));
+        const no = el('button', 'btn', t('Cancel'));
+        const yes = el('button', 'btn danger', t('Accept the risk'));
+        const actions = el('div', 'banner-actions');
+        actions.append(no, yes);
+        pop.append(box, actions);
+        const close = () => { document.removeEventListener('keydown', onKey, true); pop.remove(); };
+        function onKey(e) { if (e.key === 'Escape') { close(); onCancel(); } }
+        no.onclick = () => { close(); onCancel(); };
+        yes.onclick = () => { close(); onOk(); };
+        document.addEventListener('keydown', onKey, true);
+        document.body.append(pop);
+        no.focus();
       }
 
       async function setOn(on) {
@@ -186,8 +230,8 @@
         if (!st) return;
         seg.set(st.mode);
         if (!api) {
-          modeRow.setHint(t('Only in the Full KVM build'));
-          statusRow.setHint(t('Not in this build'));
+          modeRow.setHint(t('Only in TwinDesk Pro'));
+          statusRow.setHint(t('Not in this edition'));
           return;
         }
         modeRow.setHint(t(HINT[st.mode] || ''));

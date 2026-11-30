@@ -4,6 +4,11 @@ Branch `twindesk-full-kvm-v3.1.1`. The mouse and keyboard of the mesh reach ever
 Linux computer: UAC prompts, the lock screen, Ctrl+Alt+Del, windows run as administrator, polkit
 dialogs, and (System-wide) the login screen after a restart or sign-out. Chosen on the **Full KVM** tab.
 
+The edition is shown as **TwinDesk Pro** (free; Pro as in professional), with a PRO pill next to the app's
+name. Only a TwinDesk Pro computer can be unlocked with Biometric unlock, from a phone connected to it or
+from a mesh manager it accepted ([mesh.md](mesh.md#mesh-managers)); a TwinDesk Pro computer can also be a
+mesh manager itself, as any Mac can.
+
 ## The tab in every build
 
 `shared/ui-fullkvm.js` is the tab on Windows and Linux in every build, with a picture of it at work at

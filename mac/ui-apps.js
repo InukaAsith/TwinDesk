@@ -15,13 +15,13 @@ UI.tab({
   build(body) {
     const { api, el } = UI;
     const offerSw = UI.switch((v) => api.setApps({ offer: v }), { label: I18n.t('Share apps') });
-    const offerRow = UI.row(I18n.t('Open {me}’s apps on {name}'), '', [offerSw]);
+    const offerRow = UI.row(I18n.t('Share my apps with {name}'), '', [offerSw]);
     const usage = UI.row(I18n.t('Open there now'), '');
     // apps.onVirtual (apps.js _holdVirtual): off by default, apps open on the shared screen as before.
     const vdSw = UI.switch((v) => api.setApps({ onVirtual: v }), { label: I18n.t('Open on a virtual display') });
     const vdRow = UI.row(I18n.t('Open on a virtual display'), I18n.t('Apps open on their own virtual display, in Mirror mode too. Off: they open on the shared screen, as before'), [vdSw]);
     const pcSw = UI.switch((v) => api.setPcApps({ on: v }), { label: I18n.t('Show apps here') });
-    const pcRow = UI.row(I18n.t('Open {name}’s apps on {me}'), '', [pcSw], { literalHint: true });
+    const pcRow = UI.row(I18n.t('Show apps from {name}'), '', [pcSw], { literalHint: true });
     const pcUsage = UI.row(I18n.t('Open here now'), '');
     const grid = el('div', { class: 'app-grid' });
     const refresh = UI.button(I18n.t('Refresh'), () => api.listPcApps(), 'small');
@@ -66,37 +66,30 @@ UI.tab({
     const moveKeyRow = UI.row(I18n.t('Key to hold'), I18n.t('Hold it, then click anywhere in a window and drag'), [moveKey]);
     const moveCard = UI.card(I18n.t('Move windows'), [moveRow, moveKeyRow]);
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
-    body.append(
-      UI.pair(
-        UI.dir('m2w', [
-          offerRow,
-          vdRow,
-          usage,
-        ]),
-        UI.dir('w2m', [pcRow, pcUsage]),
-      ),
-      rezume.el,
-      gridCard,
-      moveCard, // below the apps list
-    );
+    // The page: the two switches (the gear at their end) and the apps; the rest in its settings.
+    UI.gearView(body, {
+      top: [pcRow, offerRow],
+      main: [rezume.el, gridCard],
+      settings: [UI.card(I18n.t('Sharing my apps'), [vdRow, usage]), UI.card(I18n.t('Apps from the other device'), [pcUsage]), moveCard],
+    });
     return (s) => {
       rezume.update(s);
       const a = s.apps;
       if (!a) return;
       offerSw.set(a.offer);
       vdSw.set(!!a.onVirtual);
-      vdRow.hidden = !a.offer;
       moveSw.set(!!a.moveWindows);
       moveKey.set(a.moveKey || 'MetaRight');
       moveKeyRow.hidden = !a.moveWindows;
       moveRow.setHint(a.moveWindows && !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)') : I18n.t('Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home'));
       offerRow.setHint(!a.offer ? ''
-        : !s.sharing || !s.sharing.on ? I18n.t('Screen sharing turns on while an app is open')
-          : !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)') : '');
+        : !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)')
+          : a.launched.length ? I18n.t(a.launched.length === 1 ? '{count} app open there' : '{count} apps open there', { count: a.launched.length })
+            : !s.sharing || !s.sharing.on ? I18n.t('Screen sharing turns on while an app is open') : '');
       const p = s.papps;
       if (p) {
         pcSw.set(p.on);
-        pcRow.setHint(p.on && !s.client ? I18n.t('Waiting for {device}', { device: UI.peer(s).name }) : '');
+        pcRow.setHint(p.on && !s.client ? I18n.t('Waiting for {device}', { device: UI.peer(s).name }) : p.on && p.windows.length ? I18n.t(p.windows.length === 1 ? '{count} window open here' : '{count} windows open here', { count: p.windows.length }) : '');
         pcUsage.setHint(p.windows.length ? I18n.t(p.windows.length === 1 ? '{count} window' : '{count} windows', { count: p.windows.length }) : I18n.t('Nothing open'));
         gridCard.hidden = !p.on || !s.client;
         draw(p);

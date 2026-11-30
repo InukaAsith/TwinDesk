@@ -999,9 +999,8 @@
         const k = JSON.stringify([w.running, w.devices.map((d) => [d.id, d.name, d.online, d.background, d.lastSeen])]);
         if (k === key) return;
         key = k;
-        list.replaceChildren(...(w.devices.length ? w.devices.map((d) => UI.row(d.name, [kind(d), status(d)].join(', '), [
+        list.replaceChildren(...(w.devices.length ? w.devices.map((d) => UI.row(d.name, [kind(d) !== d.name ? kind(d) : '', status(d)].filter(Boolean).join(', '), [
           d.online ? el('span', { class: 'pill good', text: tr('Connected') }) : el('span', { class: 'pill muted', text: tr('Paired') }),
-          UI.button(tr('Open'), () => UI.openWebDev(d.id), 'small'),
           UI.button(tr('Forget'), () => api().webForget(d.id), 'small'),
         ], { literal: true })) : [UI.row(tr('No web devices yet'), w.running ? tr('Pair an iPhone, iPad or any browser with the QR code in TwinDesk Web.') : tr('Turn on TwinDesk Web to pair an iPhone, iPad or any browser.'), [])]));
       },
