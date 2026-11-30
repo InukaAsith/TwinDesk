@@ -28,3 +28,5 @@ button:focus-visible, .item:focus-visible { outline: 2px solid #007aff; outline-
   button { color: #7ab5ff; }
 }
 @media (prefers-color-scheme: dark) and (hover: hover) { button:hover, .item:hover { background: #303138; } }
+/* Windows and Linux: a normal window frame, so no room for the Mac's window buttons */
+:root:not([data-os="darwin"]) header { padding-top: 16px; -webkit-app-region: no-drag; }

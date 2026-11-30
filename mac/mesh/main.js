@@ -125,7 +125,7 @@ let meshView = null; // the mesh's computers for a phone, read only (shared/mesh
 let padShare = null; // controller sharing (shared/pad-share.js)
 let mgr = null; // mesh managers (shared/mesh-mgr.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
-let fileShelf = null; // File Shelf: the last files received (mac/file-shelf.js)
+let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js)
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
 
@@ -649,10 +649,10 @@ function showUpdateWindow() {
   }
 }
 
-// File Shelf (mac/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
+// File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 function showFileShelf() {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../file-shelf').FileShelf)({ drop: svc.drop, t });
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t });
   fileShelf.show();
 }
 

@@ -125,7 +125,7 @@ let folders = null; // File Sharing › Shared folders and the Share folder shee
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
-let fileShelf = null; // File Shelf: the last files received (mac/file-shelf.js)
+let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js)
 
 const state = {
   macName: '',
@@ -622,10 +622,10 @@ function phoneAdb(b) {
   };
 }
 
-// File Shelf (mac/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
+// File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 function showFileShelf() {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('./file-shelf').FileShelf)({ drop: svc.drop, t });
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t });
   fileShelf.show();
 }
 

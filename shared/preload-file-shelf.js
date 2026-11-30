@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('fileShelf', {
   reveal: id => ipcRenderer.send('file-shelf:reveal', id),
   drag: id => ipcRenderer.send('file-shelf:drag', id),
   close: () => ipcRenderer.send('file-shelf:close'),
+  platform: process.platform, // the Mac's window has no frame (room for its buttons in the header)
 });
