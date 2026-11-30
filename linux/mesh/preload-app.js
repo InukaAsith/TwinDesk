@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('macshare', {
   moveOnMap: call('moveOnMap'),
   resetMap: call('resetMap'),
   setMapSkip: call('setMapSkip'),
+  setMapWhole: call('setMapWhole'),
   removeFromLayout: call('removeFromLayout'),
   devHelperEvent: call('devHelperEvent'), // dev only: the main process has no handler without MACSHARE_DEV_PORT
   setKeys: call('setKeys'),

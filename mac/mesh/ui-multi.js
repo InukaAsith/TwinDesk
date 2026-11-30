@@ -32,6 +32,27 @@ UI.tab({
     // An offline computer in the way: the pointer goes on to what is past it, or stops (a red line).
     const skipSw = UI.switch((v) => api.setMapSkip(v), { label: I18n.t('Skip computers that are not connected') });
     const skipRow = UI.row(I18n.t('Skip computers that are not connected'), '', [skipSw]);
+    // Use the whole edge (#376), one switch per device: a small device next to a big monitor takes
+    // that monitor's whole edge, positions scaled along both (off: only where the monitors meet).
+    const wholeBox = UI.el('div', { class: 'whole-edge' });
+    const wholeRows = new Map(); // device id -> { row, sw }
+    function drawWhole(lay, people, selfId) {
+      const ids = Object.keys(lay.map.world || {}).filter((id) => id !== selfId && people.has(id));
+      const on = new Set(lay.map.whole || []);
+      for (const [id, r] of wholeRows) if (!ids.includes(id)) { r.row.remove(); wholeRows.delete(id); }
+      for (const id of ids) {
+        let r = wholeRows.get(id);
+        const label = I18n.t('{name} uses the whole edge', { name: people.get(id).name });
+        if (!r) {
+          const sw = UI.switch((v) => api.setMapWhole(id, v), { label });
+          r = { sw, row: UI.row(label, I18n.t('The full side of the monitor it touches leads to it, scaled along the edge. Off: only where the monitors meet'), [sw], { literal: true }) };
+          wholeRows.set(id, r);
+          wholeBox.append(r.row);
+        }
+        r.row.label.textContent = label;
+        r.sw.set(on.has(id));
+      }
+    }
 
     function drawLayout(s) {
       const lay = s && s.layout;
@@ -41,6 +62,7 @@ UI.tab({
         if (d && d.id) people.set(d.id, { name: d.name || d.id.slice(0, 8), os: d.os, connected: !!d.connected, self: false, via: d.state === 'via' });
       }
       map.draw(lay.map, people, s.macId);
+      drawWhole(lay, people, s.macId);
       resetBtn.hidden = !lay.map.arranged; // only once someone moved a device on the map
       const skip = lay.map.skip !== false;
       skipSw.set(skip);
@@ -75,7 +97,7 @@ UI.tab({
       UI.card(I18n.t('Mesh mode'), [
         UI.row(I18n.t('Use several devices at once'), I18n.t('On. TwinDesk restarts when you turn it on or off'), [turnOff]),
       ]),
-      UI.card(I18n.t('Layout'), [map.el, actions, reachNote, layoutHint, skipRow], { cls: 'keep-on' }),
+      UI.card(I18n.t('Layout'), [map.el, actions, reachNote, layoutHint, skipRow, wholeBox], { cls: 'keep-on' }),
       UI.card(I18n.t('Joining'), [joinRow]),
       UI.card(I18n.t('Logs'), logRows),
       ...(mgrs ? [mgrs.el] : []),

@@ -148,7 +148,11 @@
   // skip: an offline computer is passed through (true, the default) or stops the pointer (false). Pieces
   // an offline computer stops (skip off, or nothing beyond it) are in out.blocked: [{ side, from, to, at,
   // dev }] (the Multi-device tab draws them red); they lead nowhere.
-  function stretches(world, displays, ids, selfId, present = () => true, phone = () => false, skip = true) {
+  // skip: true/false as before, or { skip, whole } with whole: the ids that take the whole edge (#376).
+  const optsOf = (skip) => (skip && typeof skip === 'object' ? { skip: skip.skip !== false, whole: skip.whole instanceof Set ? skip.whole : new Set(skip.whole || []) } : { skip: skip !== false, whole: new Set() });
+
+  function stretches(world, displays, ids, selfId, present = () => true, phone = () => false, skipOpt = true) {
+    const { skip, whole } = optsOf(skipOpt);
     const all = placed(world, displays, ids, phone);
     const mine = all.filter((m) => m.dev === selfId);
     const others = all.filter((m) => m.dev !== selfId);
@@ -195,10 +199,26 @@
             const gap = Math.abs(front - e);
             const last = res[res.length - 1];
             if (last && last.dev === best.dev && last.display === best.id && last.at === e && Math.abs(last.to - p) < 1) last.to = q;
-            else res.push({ from: p, to: q, at: e, dev: best.dev, display: best.id, gap }); // at: our edge's line
+            else res.push({ from: p, to: q, at: e, dev: best.dev, display: best.id, gap, mon: m, other: best }); // at: our edge's line
           }
         }
       }
+      // Use the whole edge (#376): a monitor whose edge leads to one device only, when either of the two
+      // takes the whole edge, maps its full side onto that monitor's full side, scaled along both.
+      const byMon = new Map();
+      for (const x of res) byMon.set(x.mon, [...(byMon.get(x.mon) || []), x]);
+      for (const [m, list] of byMon) {
+        const o = list[0];
+        if (!list.every((x) => x.dev === o.dev && x.display === o.display)) continue;
+        if (!whole.has(o.dev) && !whole.has(selfId)) continue;
+        if (blocked.some((b) => b.side === side && b.at === edgeAt(m, side) && b.to > along(m, side)[0] && b.from < along(m, side)[1])) continue;
+        const [mf, mt] = along(m, side), [tf, tt] = along(o.other, OPPOSITE[side]);
+        // Our side: all of it when the other takes it, else (we take theirs) the stretch we have
+        const from = whole.has(o.dev) ? mf : Math.min(...list.map((x) => x.from)), to = whole.has(o.dev) ? mt : Math.max(...list.map((x) => x.to));
+        for (const x of list) res.splice(res.indexOf(x), 1);
+        res.push({ from, to, at: o.at, dev: o.dev, display: o.display, gap: o.gap, whole: true, tf, tt });
+      }
+      for (const x of res) { delete x.mon; delete x.other; }
       out[side] = res.filter((s) => s.to - s.from >= 8).sort((u, v) => u.from - v.from); // slivers (rounding) aren't a way
     }
     Object.defineProperty(out, 'blocked', { value: blocked.filter((b) => b.to - b.from >= 8), enumerable: false });
@@ -246,7 +266,9 @@
     const a = s.start + Math.min(1, Math.max(0, Number(offset) || 0)) * s.len;
     const dist = (x) => (a < x.from ? x.from - a : a > x.to ? a - x.to : 0);
     const best = st.reduce((u, v) => (dist(v) < dist(u) ? v : u));
-    const p = Math.min(best.to - 0.5, Math.max(best.from + 0.5, a));
+    let p = Math.min(best.to - 0.5, Math.max(best.from + 0.5, a));
+    // The whole edge (#376): the same fraction along the other monitor's full side.
+    if (best.whole) p = best.tf + ((p - best.from) / Math.max(1, best.to - best.from)) * (best.tt - best.tf);
     const t = spanOf(world, displays, best.dev, OPPOSITE[side], phone);
     return { to: best.dev, offset: Math.min(1, Math.max(0, (p - t.start) / Math.max(1, t.len))) };
   }

@@ -173,7 +173,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(id)) return { left: [], right: [], top: [], bottom: [] };
-    return W.stretches(this.world(), this.allDisplays(), ids, id, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.stretches(this.world(), this.allDisplays(), ids, id, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // For the helper: the sides with somewhere to go, and the zones along them (only where monitors touch).
@@ -191,7 +191,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(fromId)) return null;
-    return W.cross(this.world(), this.allDisplays(), ids, fromId, side, offset, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.cross(this.world(), this.allDisplays(), ids, fromId, side, offset, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // The pointer comes home through `side` from device dev at `offset`: kept where that side touches dev.
@@ -199,7 +199,7 @@ class LayoutSync {
     const v = this.view();
     const ids = Object.keys(v.cells);
     if (!ids.includes(this.selfId) || !ids.includes(dev)) return offset;
-    return W.land(this.world(), this.allDisplays(), ids, this.selfId, side, offset, dev, (x) => this._present(x), (x) => this._isPhone(x), this.skips());
+    return W.land(this.world(), this.allDisplays(), ids, this.selfId, side, offset, dev, (x) => this._present(x), (x) => this._isPhone(x), this._crossOpts());
   }
 
   // A person's edit on the monitor map: device id dropped with its top-left at (x, y) in the plane;
@@ -220,6 +220,19 @@ class LayoutSync {
   // tab's switch; in the layout, so every device follows the same rule).
   skips() {
     return this.layout.skip !== false;
+  }
+
+  // How the pointer crosses: offline computers passed or not, and who takes the whole edge (#376).
+  _crossOpts() {
+    return { skip: this.skips(), whole: new Set(this.layout.whole || []) };
+  }
+
+  // A person's edit (Multi-device › map): device id takes the whole edge of a monitor it alone touches.
+  setWhole(id, on) {
+    const r = L.setWhole(this.layout, id, on, this.selfId);
+    if (!r.ok) return false;
+    this._commit(r.layout);
+    return true;
   }
 
   setSkip(on) {
@@ -306,7 +319,7 @@ class LayoutSync {
       }
     }
     return { rev: this.layout.rev, by: this.layout.by, cells: v.cells, grid: L.grid(v), targets, reach,
-      map: { arranged: !!this.layout.world, skip: this.skips(), world, monitors, online, edges, blocked, phones: ids.filter((id) => this._isPhone(id)) } };
+      map: { arranged: !!this.layout.world, skip: this.skips(), whole: [...(this.layout.whole || [])], world, monitors, online, edges, blocked, phones: ids.filter((id) => this._isPhone(id)) } };
   }
 
   // A person's edit: device id goes to cell (x, y); a device that was there moves to id's old cell.
