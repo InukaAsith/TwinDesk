@@ -231,7 +231,7 @@ final class Injector {
     let repeating = down && heldKeys.contains(vk)
     if down { heldKeys.insert(vk) } else { guard heldKeys.remove(vk) != nil else { return } }
     let e = CGEvent(keyboardEventSource: source, virtualKey: vk, keyDown: down)
-    e?.flags = flags
+    e?.flags = flags.union(KeyCodes.keyFlags(vk))
     if repeating { e?.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
     post(e)
   }
