@@ -157,6 +157,7 @@ let sound = null;
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let fileDrop = null;
 let localApi = null; // General › Local API (shared/localapi.js), made with fileDrop
+let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let fileRecv = null;
 let fileClip = null;
@@ -479,6 +480,7 @@ function start() {
   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
+    showFileShelf, // File Shelf (shared/file-shelf.js)
     batteryAlerts,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(),
@@ -1289,11 +1291,19 @@ function openMacApp(id) {
 // ---- state ----
 
 let pushQueued = false;
+// File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
+function showFileShelf() {
+  if (!fileRecv || modulesAtStart.includes('files')) return;
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t });
+  fileShelf.show();
+}
+
 function pushState() {
   if (pushQueued) return;
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
     const s = buildState();
     s.inviting = phoneInviteView(s);
     if (pcScreen) pcScreen.sendState(); // the viewer learns what we share
@@ -1748,6 +1758,7 @@ function updateTray(s) {
     disconnect: connected ? { label: t('Disconnect {name}', { name }), click: () => { proximityLock?.cancel(); link.disconnect(); } } : null,
     update: s.updates && s.updates.available ? { label: t('Download TwinDesk {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
     rezume: rezumeItems(),
+    fileShelf: showFileShelf,
     open: showMain,
     quit: () => app.quit(),
   })));
@@ -1762,6 +1773,7 @@ function loadMic() {
 }
 
 app.on('before-quit', () => {
+  if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
   if (localApi) localApi.stop();
   batteryAlerts.reset();

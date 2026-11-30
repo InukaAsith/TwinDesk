@@ -176,6 +176,7 @@ let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
 let fileDrop = null;
 let localApi = null; // General › Local API (shared/localapi.js), made with fileDrop
+let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let smb = null;
 let apps = null;
@@ -517,6 +518,7 @@ function start() {
   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
+    showFileShelf, // File Shelf (shared/file-shelf.js)
     unlocker: () => unlocker,
     batteryAlerts,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
@@ -1270,11 +1272,19 @@ function openMacApp(id) {
 // ---- state ----
 
 let pushQueued = false;
+// File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
+function showFileShelf() {
+  if (!fileRecv || modulesAtStart.includes('files')) return;
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t });
+  fileShelf.show();
+}
+
 function pushState() {
   if (pushQueued) return;
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
     const s = buildState();
     s.inviting = phoneInviteView(s);
     if (lockKey) {
@@ -1719,6 +1729,7 @@ function updateTray(s = buildState()) {
     disconnect: connected ? { label: t('Disconnect {name}', { name }), click: () => { proximityLock?.cancel(); link.disconnect(); } } : null,
     update: s.updates && s.updates.available ? { label: t('Download TwinDesk {version}…', { version: s.updates.latest }), click: showUpdateWindow } : null,
     rezume: rezumeItems(),
+    fileShelf: showFileShelf,
     open: showMain,
     quit: () => app.quit(),
   })));
@@ -1733,6 +1744,7 @@ function loadMic() {
 }
 
 app.on('before-quit', () => {
+  if (fileShelf) fileShelf.shutdown();
   proximityLock?.shutdown();
   require('./syscapture').shutdown(); // a speaker mute it made, given back
   if (localApi) localApi.stop();

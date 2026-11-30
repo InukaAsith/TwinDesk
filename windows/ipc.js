@@ -336,6 +336,7 @@ function setupIpc(ctx) {
     if (recv && typeof recv.reveal === 'function') recv.reveal(index);
   });
   handle('clearFiles', () => ctx.clearFiles && ctx.clearFiles());
+  handle('showFileShelf', () => ctx.showFileShelf && ctx.showFileShelf()); // File Shelf (shared/file-shelf.js)
   // With another PC the apps come through peerapps.js (no Monitor 2 or Start pinning).
   const pcPeer = () => link.peerOs !== P.OS.MAC; // a PC or a Linux computer
   handle('listApps', () => (pcPeer() ? peerApps.refresh() : apps.refresh()));

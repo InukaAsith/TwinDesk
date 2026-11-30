@@ -124,3 +124,19 @@ test('a received drop stops matching when its file birth time changes', (t) => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Windows and Linux: the received list is a function (fileRecv.recent), refreshed by the app's state pushes.
+test('shelf takes a recent() list without a change event', () => {
+  const dir = tmp();
+  const list = [];
+  try {
+    const shelf = new FileShelf({ recent: () => list });
+    shelf.show();
+    assert.deepEqual(read(shelf).items, []);
+    const file = path.join(dir, 'a.txt'); fs.writeFileSync(file, 'x');
+    list.unshift({ path: file, ok: true }, { path: 42, ok: true }, null);
+    shelf.refresh();
+    assert.equal(read(shelf).items.length, 1);
+    shelf.shutdown();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

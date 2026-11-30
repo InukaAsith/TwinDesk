@@ -1,19 +1,28 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// A small, local-only surface for files already received by TwinDesk.
+// File Shelf (Mac, Windows and Linux, one-to-one and Multi-device): a small window with the last
+// files received, to drag into another app or show in the file manager. Loaded only when opened
+// (tray menu or Files › Recent), and not at all while General › Modules › Files is off.
+// The window only gets opaque ids, never paths; each drag or reveal checks the file is still the
+// one received (realpath, no symlinks, same identity) and that the request is from its own frame.
 'use strict';
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { BrowserWindow, ipcMain, nativeImage, nativeTheme, screen, shell } = require('electron');
+const MAC = process.platform === 'darwin';
 
 const shelves = new Map();
 let wired = false;
 const LIMIT = 8;
 
+const WIN = process.platform === 'win32';
+// The path as given is the real one (no symlink or junction on the way). Windows: case doesn't matter.
+const isReal = (file) => { const r = fs.realpathSync.native(file); return WIN ? r.toLowerCase() === file.toLowerCase() : r === file; };
+
 function fileIdentity(file) {
   try {
-    if (typeof file !== 'string' || !path.isAbsolute(file) || fs.realpathSync(file) !== file) return null;
+    if (typeof file !== 'string' || !path.isAbsolute(file) || !isReal(file)) return null;
     const stat = fs.lstatSync(file);
     if (!stat.isFile() && !stat.isDirectory()) return null;
     return { dev: stat.dev, ino: stat.ino, birthtimeMs: stat.birthtimeMs, size: stat.size, mtime: stat.mtimeMs, folder: stat.isDirectory() };
@@ -42,15 +51,20 @@ function wire() {
   ipcMain.on('file-shelf:drag', (event, id) => {
     const shelf = owner(event), item = shelf?._item(id);
     if (!item) return;
-    const icon = nativeImage.createFromPath(path.join(__dirname, 'assets/sidebar-icon@2x.png')).resize({ width: 48, height: 48 });
+    const icon = nativeImage.createFromPath(shelf.icon).resize({ width: 48, height: 48 });
     if (icon.isEmpty()) return;
     try { event.sender.startDrag({ file: item.path, icon }); } catch { /* The native drag may already have ended. */ }
   });
 }
 
 class FileShelf {
-  constructor({ drop, t = (key) => key }) {
-    this.drop = drop;
+  // recent() → the received files, newest first ({path, ok}); drop: the Mac's Drop (its .recent and
+  // 'change'). Without a 'change' event the app calls refresh() when its state changes (cheap while
+  // the window is closed). icon: the picture under the pointer while dragging.
+  constructor({ drop, recent, icon, t = (key) => key }) {
+    this.drop = drop && typeof drop.on === 'function' ? drop : null;
+    this.recent = recent || (() => (drop && drop.recent) || []);
+    this.icon = icon || path.join(__dirname, '..', MAC ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux', 'assets', 'sidebar-icon@2x.png');
     this.t = t;
     this.win = null;
     this.items = new Map();
@@ -61,7 +75,7 @@ class FileShelf {
   }
 
   _candidates() {
-    return (this.drop?.recent || []).slice(0, 40).filter(item => item.ok);
+    return (this.recent() || []).slice(0, 40).filter(item => item && item.ok && typeof item.path === 'string');
   }
 
   _identify(source) { return fileIdentity(source.path); }
@@ -92,7 +106,7 @@ class FileShelf {
         extension: item.identity.folder ? '' : path.extname(item.name).slice(1, 9).toUpperCase() };
     });
     return { title: this.t('File Shelf'), empty: this.t('Nothing received'), drag: this.t('Drag a file into another app'),
-      reveal: this.t('Show in Finder'), close: this.t('Close'), items };
+      reveal: this.t(MAC ? 'Show in Finder' : WIN ? 'Show in Explorer' : 'Show in folder'), close: this.t('Close'), items };
   }
 
   _item(id) {
@@ -135,8 +149,8 @@ class FileShelf {
       x: Math.round(area.x + area.width - width - Math.min(16, area.width - width)),
       y: Math.round(area.y + Math.min(16, area.height - height)), width, height,
       show: false, title: this.t('File Shelf'), resizable: false, minimizable: false, maximizable: false,
-      fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
-      backgroundColor: nativeTheme?.shouldUseDarkColors === false ? '#f5f5f7' : '#202124', titleBarStyle: 'hiddenInset',
+      fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, autoHideMenuBar: true,
+      backgroundColor: nativeTheme?.shouldUseDarkColors === false ? '#f5f5f7' : '#202124', ...(MAC ? { titleBarStyle: 'hiddenInset' } : {}),
       webPreferences: { preload: path.join(__dirname, 'preload-file-shelf.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     this.win = win;

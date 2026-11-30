@@ -92,6 +92,7 @@ contextBridge.exposeInMainWorld('macshare', {
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
   clearFiles: call('clearFiles'),
+  showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
   setShareOn: call('setShareOn'),
   chooseReceivedFolder: call('chooseReceivedFolder'),

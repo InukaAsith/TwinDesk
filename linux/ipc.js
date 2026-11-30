@@ -329,6 +329,7 @@ function setupIpc(ctx) {
     if (recv && typeof recv.reveal === 'function') recv.reveal(index);
   });
   handle('clearFiles', () => ctx.clearFiles && ctx.clearFiles());
+  handle('showFileShelf', () => ctx.showFileShelf && ctx.showFileShelf()); // File Shelf (shared/file-shelf.js)
   handle('setPcScreen', (partial) => {
     const size = settings.pcScreen.extendSize;
     change('pcScreen', partial, () => { pcScreen.applyInput(); if (!settings.pcScreen.input) pcApps.input.release(); if (settings.pcScreen.extendSize !== size) pcScreen.sizeExtend(); else pcScreen.apply(); });
