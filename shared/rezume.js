@@ -525,8 +525,9 @@ class ReZume extends EventEmitter {
     if (!this.peerPolicy.windows && this.out && this.out.kind === 'window') this._clearOut();
     if (!this.peerPolicy.on) this._clearOut();
     else if (!was) this._again();
-    // Ours may have come before this side loaded there (a computer loads ReZume when it's turned on).
-    if (first) this.link.send(this._policyMsg());
+    // Ours may have come before this side loaded there (a computer loads ReZume when it's turned on), or
+    // while it was off there: said again when it turns on (once: then ours is known there).
+    if (first || (!was && this.peerPolicy.on)) this.link.send(this._policyMsg());
     this._timers();
     this.emit('change');
   }

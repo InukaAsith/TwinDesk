@@ -442,6 +442,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   to a computer with Drive off and no shared folder of its own now shows there to Accept (its engine
   loads on the first offer), and on Windows and Linux the Shared folders buttons (Share, Accept,
   Remove, devices) did nothing at all; checked live, files and deletes going both ways.
+- **ReZume between two computers:** the second to turn ReZume on now hears that the first is on (its
+  "on" was said while ReZume wasn't loaded there yet), so offers flow at once instead of only after
+  the first is switched off and on again.
 - The HUD's page failing to load (its files replaced by a package upgrade under the running app) is
   logged instead of a crash report; the phone link no longer warns of a listener leak (#356's log).
 - **Mac:** a copy from another Apple device (Universal Clipboard) no longer blocks switching for
