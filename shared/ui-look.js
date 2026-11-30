@@ -139,7 +139,16 @@
   //   UI.groupedSections([{ id, title, cards }])
   UI.groupedSections = (groups) => UI.sections(groups.map((g) => {
     const cards = g.cards.filter(Boolean);
-    const box = UI.el('div', { class: 'sec-group' }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
+    // A card titled like its group ("Paired" under "Paired") shows the group's heading only; its
+    // buttons, if any, stay where they were.
+    for (const c of cards) {
+      const head = [...c.children].find((x) => x.classList && x.classList.contains('card-title'));
+      const text = head && head.firstElementChild;
+      if (!text || text.classList.contains('actions') || text.textContent.trim() !== String(g.title).trim()) continue;
+      if (head.querySelector('.actions')) text.remove();
+      else head.remove();
+    }
+    const box =UI.el('div', { class: 'sec-group' }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
     const sync = () => { box.hidden = !cards.some((c) => !c.hidden); };
     for (const c of cards) new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['hidden'] });
     sync();
