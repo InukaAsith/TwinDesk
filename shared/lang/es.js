@@ -2589,5 +2589,7 @@
   "Import…": "Importar…",
   "No tile space to add the page to": "No hay espacio de mosaicos para añadir la página",
   "This space has as many pages as it can": "Este espacio ya tiene todas las páginas posibles",
-  "Not a TwinDesk Deck file": "No es un archivo de Deck de TwinDesk"
+  "Not a TwinDesk Deck file": "No es un archivo de Deck de TwinDesk",
+  "File Shelf": "Estante de archivos",
+  "Drag a file into another app": "Arrastra un archivo a otra app"
 });

@@ -2591,5 +2591,7 @@
   "Import…": "导入…",
   "No tile space to add the page to": "没有可添加页面的磁贴空间",
   "This space has as many pages as it can": "此空间的页面数已达上限",
-  "Not a TwinDesk Deck file": "不是 TwinDesk Deck 文件"
+  "Not a TwinDesk Deck file": "不是 TwinDesk Deck 文件",
+  "File Shelf": "文件架",
+  "Drag a file into another app": "将文件拖入其他应用"
 });
