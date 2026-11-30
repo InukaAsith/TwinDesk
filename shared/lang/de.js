@@ -2589,5 +2589,7 @@
   "Import…": "Importieren …",
   "No tile space to add the page to": "Kein Kachelplatz, um die Seite hinzuzufügen",
   "This space has as many pages as it can": "Dieser Bereich hat so viele Seiten, wie er kann",
-  "Not a TwinDesk Deck file": "Keine TwinDesk-Deck-Datei"
+  "Not a TwinDesk Deck file": "Keine TwinDesk-Deck-Datei",
+  "File Shelf": "Dateiablage",
+  "Drag a file into another app": "Datei in eine andere App ziehen"
 });

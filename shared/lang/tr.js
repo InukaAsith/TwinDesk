@@ -2590,5 +2590,7 @@
   "Import…": "İçe aktar…",
   "No tile space to add the page to": "Sayfanın ekleneceği bir kutucuk alanı yok",
   "This space has as many pages as it can": "Bu alanda olabilecek en fazla sayfa var",
-  "Not a TwinDesk Deck file": "Bir TwinDesk Deck dosyası değil"
+  "Not a TwinDesk Deck file": "Bir TwinDesk Deck dosyası değil",
+  "File Shelf": "Dosya Rafı",
+  "Drag a file into another app": "Bir dosyayı başka bir uygulamaya sürükleyin"
 });

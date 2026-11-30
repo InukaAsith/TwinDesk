@@ -2590,5 +2590,7 @@
   "Import…": "Importar…",
   "No tile space to add the page to": "Nenhum espaço de blocos para adicionar a página",
   "This space has as many pages as it can": "Este espaço já tem o máximo de páginas",
-  "Not a TwinDesk Deck file": "Não é um arquivo de Deck do TwinDesk"
+  "Not a TwinDesk Deck file": "Não é um arquivo de Deck do TwinDesk",
+  "File Shelf": "Prateleira de arquivos",
+  "Drag a file into another app": "Arraste um arquivo para outro app"
 });

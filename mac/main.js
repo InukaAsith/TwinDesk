@@ -123,6 +123,7 @@ let folders = null; // File Sharing › Shared folders and the Share folder shee
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
+let fileShelf = null; // File Shelf: the last files received (mac/file-shelf.js)
 
 const state = {
   macName: '',
@@ -619,6 +620,13 @@ function phoneAdb(b) {
   };
 }
 
+// File Shelf (mac/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
+function showFileShelf() {
+  if (!svc || modulesAtStart.includes('files')) return;
+  fileShelf ||= new (require('./file-shelf').FileShelf)({ drop: svc.drop, t });
+  fileShelf.show();
+}
+
 // Menu bar: the app mark as a template icon; its menu by kind (shared/traymenu.js), only connecting
 // while nothing is connected. Set again only when what it shows changes: a menu replaced while it's open closes (or its click
 // goes nowhere), and the state is pushed every second (the ping time isn't in it for that reason).
@@ -673,6 +681,7 @@ function updateTray() {
     disconnect: c ? { label: phone ? t('Disconnect Phone') : t('Disconnect {name}', { name }), click: () => actions.disconnect() } : null,
     update: updates && updates.status.available ? { label: t('TwinDesk {version} available…', { version: updates.status.latest }), click: showUpdateWindow } : null,
     rezume: rezumeItems(),
+    fileShelf: () => actions.showFileShelf(),
     open: showWindow,
     quit: () => app.quit(),
   };
@@ -1244,6 +1253,7 @@ app.whenReady().then(() => {
     link,
     ...svc,
     hub: loadHub,
+    showFileShelf,
     login,
     refreshPermissions,
     updates,
@@ -1713,6 +1723,7 @@ app.on('will-quit', () => {
 app.on('before-quit', () => {
   if (svc && svc.mic) svc.mic.shutdown();
   if (svc && svc.rzShelf) svc.rzShelf.shutdown();
+  fileShelf?.shutdown();
   if (svc && svc.rz) svc.rz.shutdown();
   quitting = true;
   if (svc && svc.phoneViews) svc.phoneViews.shutdown();

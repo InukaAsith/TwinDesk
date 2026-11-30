@@ -2590,5 +2590,7 @@
   "Import…": "Импортировать…",
   "No tile space to add the page to": "Нет пространства с плитками для этой страницы",
   "This space has as many pages as it can": "В этом пространстве уже максимум страниц",
-  "Not a TwinDesk Deck file": "Это не файл Deck TwinDesk"
+  "Not a TwinDesk Deck file": "Это не файл Deck TwinDesk",
+  "File Shelf": "Полка файлов",
+  "Drag a file into another app": "Перетащите файл в другое приложение"
 });
