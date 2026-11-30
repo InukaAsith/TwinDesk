@@ -243,8 +243,8 @@ function start() {
   // ReZume off here (not loaded): still answer the phone's policy, so it shows ReZume as off
   hub.bus.on(P.T.RZ_POLICY, (m, from) => { if (!rezume && from && from === rzSolo.id()) hub.bus.send(from, { t: P.T.RZ_POLICY, on: false, web: false, docs: false, apps: false, push: false }); });
   link = hub.facade;
-  // General › Keep the display awake while a computer is connected (shared/keepawake.js, #240).
-  awake = require('../../shared/keepawake.js').keepAwake(() => settings.app.keepAwake !== false && hub && hub._connectedIds().length > 0);
+  // General › Keep the display awake while a computer is connected, or Always (shared/keepawake.js, #240).
+  awake = require('../../shared/keepawake.js').keepAwake(() => settings.app.keepAwake !== false && (settings.app.keepAwakeAlways === true || (hub && hub._connectedIds().length > 0)));
   // Overview's controls of the selected device (a computer or a phone), and this computer's for it.
   const { DevCtl } = require('../../shared/devctl.js');
   const { DevLocal } = require('../../shared/devlocal.js');

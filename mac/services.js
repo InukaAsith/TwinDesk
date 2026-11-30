@@ -111,10 +111,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
     setTimeout(() => helper.start(), delay);
   });
 
-  // Keep the display awake while a PC is connected.
+  // Keep the display awake while a PC is connected, or Always (app.keepAwakeAlways).
   let blocker = null;
   function updateAwake() {
-    const want = s().app.keepAwake !== false && !!server.current;
+    const want = s().app.keepAwake !== false && (s().app.keepAwakeAlways === true || !!server.current);
     if (want && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!want && blocker !== null) {
       powerSaveBlocker.stop(blocker);
@@ -123,6 +123,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   }
   server.on('client', updateAwake);
   server.on('closed', updateAwake);
+  updateAwake(); // Always: from startup, nothing connected
 
   helper.start();
 

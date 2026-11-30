@@ -103,6 +103,7 @@
   "Allowed by Accessibility": "已通过辅助功能授权",
   "Allowed. Waiting for “Codes match” on {name}…": "已允许。正在等待 {name} 确认“配对码一致”…",
   "Already connected": "已连接",
+  "Always": "始终",
   "Also switches it on the other computer": "也会在另一台电脑上开启",
   "Alt (either side)": "Alt（任一侧）",
   "An extra screen for it, shown here": "为对方扩展一块屏幕，并在此显示",
