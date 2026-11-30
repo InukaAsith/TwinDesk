@@ -12,7 +12,9 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
   const linux = local.os === 'linux';
   const nativeLock = local.can().lock === true;
   let awake = true, screenLocked = false, linuxSession = null;
-  const supported = () => nativeLock && (!linux || linuxSession?.supported === true);
+  let linuxProbe = null; // Linux: null = not tried yet, false = logind can't lock this session
+  // Before the switch is on nothing is watched: on Linux it is assumed to work until the watcher says otherwise.
+  const supported = () => nativeLock && (!linux || (linuxSession ? linuxSession.supported === true : linuxProbe !== false));
   const isUnlocked = () => {
     if (!supported() || !awake || screenLocked) return false;
     try {
@@ -47,7 +49,21 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
     const clients = server.clients ? server.clients.values() : [server.current];
     for (const ctx of clients) if (isAuthenticatedPhone(ctx) && affected(ctx)) controller.forget(ctx.deviceId);
   };
-  if (linux && nativeLock) linuxSession = watchLinuxSession(reset, onChange);
+  // Linux: the logind watcher (a gdbus monitor process) runs only while the switch is on.
+  const apply = () => {
+    if (!linux || !nativeLock) return;
+    const want = settings.app.proximityLock === true;
+    if (want && !linuxSession && linuxProbe !== false) {
+      linuxSession = watchLinuxSession(reset, onChange);
+      linuxProbe = !!linuxSession;
+      if (!linuxSession) onChange();
+    } else if (!want && linuxSession) {
+      linuxSession.stop();
+      linuxSession = null;
+      reset();
+    }
+  };
+  apply();
 
   const sessionEvents = {
     client(ctx) {
@@ -70,6 +86,7 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
   for (const [name, listener] of Object.entries(powerEvents)) powerMonitor.on(name, listener);
   return {
     get supported() { return supported(); },
+    apply, // the switch changed (General › Security)
     cancel: () => controller.cancel(),
     forget: (id) => controller.forget(id),
     reset,
@@ -78,6 +95,7 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
     shutdown() {
       controller.shutdown();
       linuxSession?.stop();
+      linuxSession = null;
       for (const [name, listener] of Object.entries(sessionEvents)) server.removeListener(name, listener);
       for (const [name, listener] of Object.entries(powerEvents)) powerMonitor.removeListener(name, listener);
     },
