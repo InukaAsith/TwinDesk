@@ -103,6 +103,7 @@
   "Allowed by Accessibility": "Allowed by Accessibility",
   "Allowed. Waiting for “Codes match” on {name}…": "Allowed. Waiting for confirmation on {name}…",
   "Already connected": "Already connected",
+  "Always": "Always",
   "Also switches it on the other computer": "Also applies to the other computer",
   "Alt (either side)": "Alt (either side)",
   "An extra screen for it, shown here": "On an extra display, shown here",
