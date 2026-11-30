@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS = {
   // 'smooth' (about one frame of buffer, even motion).
   sharing: { on: false, displayId: null, audio: false, remote: true, pace: 'fast', codec: 'h264', fps: 0 }, // fps: frame rate cap, 0 = the display's refresh rate (stream.js) // codec: Share screen › Encoder (shared/screencodec.js)
   virtual: { enabled: true, width: 1920, height: 1080, hiDPI: false, hz: 60 },
+  virtuals: [], // Multi-device › Share screen › Add virtual display: [{slot, name, width, height, hiDPI}] (displays.js)
   bitrateMbps: 30,
   streamInput: true, // accept mouse/keyboard from Monitor 2
   streamMaxHeight: 1080, // 0 = capture at the display's pixel size; else scale down (GPU) to this height

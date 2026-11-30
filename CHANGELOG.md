@@ -12,6 +12,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## 3.3.0 (unreleased)
 
 ### New
+- **Several virtual displays** (Mac, Multi-device › Share screen): Add virtual display (1280 × 720 up to
+  3840 × 2160, up to four) makes one more screen, there while this Mac's screen is shared; drag it onto
+  any device like a real screen, each to a different computer. Remove gives the devices it was shared
+  to nothing. The map has no separate Extend tile now: the TwinDesk virtual display shows among the
+  screens while Extend is on. Older devices that ask for Extend get it as before.
 - **iPhone over USB** (iOS 27 and later, Developer Mode): an iPhone on a computer's cable, its screen
   and real touches, buttons and keys through the cable, on the Mac, Windows and Linux; and from any
   other computer of the mesh through the one with the cable. The cable is linked to the iPhone's

@@ -244,6 +244,8 @@ function publishState() {
         displays: displays.list(),
         targetId: target ? target.id : null,
         virtual: { ...settings.virtual, active: displays.virtualId !== null, error: displays.virtualError },
+        virtuals: displays.extrasView ? displays.extrasView() : [], // Add virtual display (displays.js)
+        virtualsMax: require('../displays.js').MAX_EXTRA,
       };
     }
     if (stream) {

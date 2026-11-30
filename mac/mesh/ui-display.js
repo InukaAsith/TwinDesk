@@ -131,6 +131,8 @@ UI.tab({
     const shareMap = window.ShareMap ? ShareMap.create({
       assign: (id, c) => api.setStreamTarget(id, c.mode === 'off' ? { mode: 'none' } : c.mode === 'extend' ? { mode: 'virtual' } : { mode: 'mirror', displayId: c.displayId }),
       wake: (id) => api.wakePeer(id),
+      add: (size) => api.addVirtual(size),
+      remove: (slot) => api.removeVirtual(slot),
     }) : null;
     const screens = UI.card(I18n.t('Displays'), [map, targetsBox]);
 
@@ -165,18 +167,27 @@ UI.tab({
         const st = s.stream || {};
         // A target on 'default' follows Screen › Extend or Mirror: Extend is the virtual display, Mirror the
         // main screen, a screen picked under Display that one.
+        // Extend is the TwinDesk virtual display: while it's there it's one of the screens listed, so a
+        // device on Extend shows as sharing it. The map has no Extend tile of its own: Add virtual display
+        // makes more screens, each shared like any other (sh.virtuals, displays.js).
         const main = (sd || []).find((d) => d.primary) || (sd || [])[0];
         const picked = sh.displayId == null ? '' : String(sh.displayId);
+        const vd = (sh.displays || []).find((d) => d.virtual);
+        const extend = vd ? { mode: 'mirror', displayId: String(vd.id) } : { mode: 'extend' };
         const dflt = !sh.on ? { mode: 'off' }
-          : s.displayMode === 'extend' ? { mode: 'extend' }
+          : s.displayMode === 'extend' ? extend
           : s.displayMode === 'mirror' ? { mode: 'mirror', displayId: main ? main.id : picked }
-          : picked ? { mode: 'mirror', displayId: picked } : { mode: 'extend' };
-        const as = (x) => x.mode === 'default' ? dflt : x.mode === 'none' ? { mode: 'off' } : x.mode === 'virtual' ? { mode: 'extend' } : { mode: 'mirror', displayId: x.displayId };
+          : picked ? { mode: 'mirror', displayId: picked } : extend;
+        const as = (x) => x.mode === 'default' ? dflt : x.mode === 'none' ? { mode: 'off' } : x.mode === 'virtual' ? extend : { mode: 'mirror', displayId: x.displayId };
         const targets = (st.targets || []).map((x) => ({ id: x.id, name: x.name, os: ((s.peers || []).find((y) => y.id === x.id) || {}).os || '', ...as(x), status: x.status }));
-        const extendTo = targets.find((x) => x.mode === 'extend');
+        const added = Array.isArray(sh.virtuals) ? sh.virtuals : [];
+        const addedIds = new Set(added.filter((v) => v.displayId != null).map((v) => String(v.displayId)));
+        const max = sh.virtualsMax || 4;
         shareMap.render(sd && sd.length && st.targets ? {
           selected: ((s.peers || []).find((x) => x.selected) || {}).id || '',
-          displays: sd, virtual: { can: !extendTo, why: extendTo ? I18n.t('In use on {name}', { name: extendTo.name }) : '' }, targets,
+          displays: sd.filter((d) => !addedIds.has(String(d.id))), virtual: null, targets,
+          extras: added.map((v) => ({ slot: v.slot, name: v.name || I18n.t('Virtual display'), w: v.width, h: v.height, displayId: v.displayId != null ? String(v.displayId) : '' })),
+          add: { can: added.length < max, why: I18n.t('Up to {count} added virtual displays', { count: max }) },
           offline: (s.peers || []).filter((x) => !x.connected && x.state !== 'connected' && !targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
         if (st.targets) screens.hidden = true; // the map has it all

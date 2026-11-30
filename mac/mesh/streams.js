@@ -25,6 +25,13 @@ class StreamSet extends EventEmitter {
     this.all = [];
     this.table = {};
     this.first = this._create();
+    // An added virtual display made again (sharing off and on) can come back with a new id: the devices
+    // it was shared to keep it.
+    if (typeof displays.on === 'function') displays.on('extra-moved', (from, to) => {
+      for (const st of this.all) if (st.choice && st.choice.mode === 'mirror' && Number(st.choice.displayId) === from) st.choice.displayId = to;
+      for (const c of Object.values(this.table)) if (c.mode === 'mirror' && c.displayId === String(from)) c.displayId = String(to);
+      this.emit('change');
+    });
     hub.bus.onPeer('welcome', (id) => this._ensure(id));
     hub.bus.onPeer('closed', (id) => this._gone(id));
     for (const s of hub.sessions.list()) if (s.connected) this._ensure(s.id);
