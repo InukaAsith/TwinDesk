@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">Depuración inalámbrica</string>
+    <string name="sc_adb_long">Activar la depuración inalámbrica</string>
+    <string name="sc_screen_short">Pantalla del Mac</string>
+    <string name="sc_screen_long">Mostrar la pantalla del Mac</string>
+    <string name="input_service">TwinDesk: ratón y teclado de tu equipo</string>
+    <string name="input_service_desc">Permite que el equipo que vinculaste en TwinDesk toque, desplace y escriba en este teléfono con su ratón y teclado cuando la depuración inalámbrica no está disponible (por ejemplo, por Bluetooth). TwinDesk solo ejecuta lo que envía ese equipo mientras compartes su puntero. No lee tu pantalla.</string>
+    <string name="label_screen">Pantalla del Mac</string>
+    <string name="label_remote">Remoto</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Enviar al equipo</string>
+    <string name="label_copy">Copiar al equipo</string>
+    <string name="label_open">Abrir en el equipo</string>
+    <string name="label_clip_tile">Enviar portapapeles</string>
+</resources>

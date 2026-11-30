@@ -4,12 +4,12 @@
 // the apps decide. Only that catalog is written in; English needs none.
 (function () {
   'use strict';
-  var KNOWN = ['zh-CN', 'ru', 'tr', 'pt-BR', 'de'];
+  var KNOWN = ['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es'];
   var lang = '';
   try { lang = localStorage.getItem('twindesk.web.lang') || ''; } catch (_) {}
   if (lang !== 'en' && KNOWN.indexOf(lang) < 0) {
     var b = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
-    lang = /^zh/.test(b) ? (/hant|-tw$|-hk$|-mo$/.test(b) ? 'en' : 'zh-CN') : /^ru/.test(b) ? 'ru' : /^tr/.test(b) ? 'tr' : /^pt/.test(b) ? 'pt-BR' : /^de/.test(b) ? 'de' : 'en';
+    lang = /^zh/.test(b) ? (/hant|-tw$|-hk$|-mo$/.test(b) ? 'en' : 'zh-CN') : /^ru/.test(b) ? 'ru' : /^tr/.test(b) ? 'tr' : /^pt/.test(b) ? 'pt-BR' : /^de/.test(b) ? 'de' : /^es/.test(b) ? 'es' : 'en';
   }
   if (KNOWN.indexOf(lang) < 0) return;
   document.write('<script src="/lang/' + lang + '.js"></' + 'script>');

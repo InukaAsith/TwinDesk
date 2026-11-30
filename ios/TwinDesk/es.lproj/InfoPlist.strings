@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk encuentra tus equipos en esta red y se conecta a ellos.";
+NSLocationWhenInUseUsageDescription = "TwinDesk usa tu ubicación aproximada (sin GPS) solo para seguir conectado a tu equipo mientras no está en pantalla. Nunca guarda ni envía dónde estás.";
+NSPhotoLibraryUsageDescription = "Envía fotos y vídeos a tu equipo y deja que los muestre y guarde («Fotos» en el equipo, mientras lo tengas activado).";
+NSCameraUsageDescription = "Usa esta cámara en tu equipo (su pestaña «Cámara» y la cámara virtual), mientras lo permitas.";
+NSMicrophoneUsageDescription = "Envía el sonido de este micrófono a tu equipo, mientras lo permitas.";
+NSBluetoothAlwaysUsageDescription = "TwinDesk mantiene una conexión Bluetooth con tu equipo para que sus notificaciones te lleguen en segundo plano y la sesión siga sin Wi-Fi.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk usa tu ubicación aproximada (sin GPS) solo para seguir conectado a tu equipo mientras no está en pantalla. Nunca guarda ni envía dónde estás.";
+"NSPhotoLibraryAddUsageDescription" = "Para guardar capturas de la pantalla del equipo.";
+"NSFaceIDUsageDescription" = "Confirma que eres tú antes de reiniciar, apagar o desbloquear un equipo de tu malla, o antes de responder a una vinculación.";

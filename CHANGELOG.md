@@ -308,6 +308,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   lists each network, and a paired computer has a Network menu: Automatic or one of them (#236 by MOVE).
 - **Mac with no display** (lid closed, monitor unplugged): screen sharing goes on through a TwinDesk
   virtual display until a real one is back (#219 by [@alexfoxtm](https://github.com/alexfoxtm), #184).
+- **German and Spanish** on every app: the computers, Android, iPhone and iPad, and TwinDesk Web,
+  each picked by the system language until one is chosen in General (German #368 by
+  [@pengusto](https://github.com/pengusto); Spanish asked for in #354 by [@xTony7](https://github.com/xTony7)).
+- **An Android phone's screen from any computer of the mesh**: the computer the phone is connected
+  to serves its screen to the others (touches, keys, Back and screen power go through), and answers
+  Debug for the phone with its own log, status, files and a screenshot (#363 by [@icariantk](https://github.com/icariantk)).
+- **Mac:** the Clipboard page notes that Handoff shares the clipboard too, and where to turn it off
+  if switching or pasting stalls right after a copy (#366 by [@pengusto](https://github.com/pengusto)).
 
 ### Fixes
 
@@ -432,6 +440,17 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   some apps, a phone maker's Camera among them, stopped on odd sizes.
 - The HUD's page failing to load (its files replaced by a package upgrade under the running app) is
   logged instead of a crash report; the phone link no longer warns of a listener leak (#356's log).
+- **Mac:** a copy from another Apple device (Universal Clipboard) no longer blocks switching for
+  seconds: the helper reads it off TwinDesk's main thread, up to 3 s, so the other computer's switch
+  is still answered; a Mac that only receives no longer fetches it to compare. One-to-one and
+  Multi-device (#364, #365 and #367 by [@pengusto](https://github.com/pengusto)).
+- **Mac:** injected arrows, navigation keys, F1–F20 and the keypad carry the Fn and numeric-pad
+  flags a Mac keyboard gives them, so shortcuts such as Rectangle's ⌃⌥↑ work on the driven Mac (#369,
+  #370 by [@pengusto](https://github.com/pengusto)).
+- **Linux and Windows:** a focused phone window keeps only the side of the screen it touches from
+  crossing, as in Multi-device, instead of every edge; on native Wayland, where a window can't tell
+  where it is, it never holds the edge (#356).
+- Android's settings search index is up to date again (#371 by [@pengusto](https://github.com/pengusto)).
 
 ### Thanks
 
@@ -440,6 +459,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@harafuhub](https://github.com/harafuhub) for the phone's internet (#361) and the Deck look (#362) ideas.
 - [@neslokayaa](https://github.com/neslokayaa) for Enter and the on-screen keyboard (#359).
 - [@Ksanbah](https://github.com/Ksanbah) and [@iMohamedSamir](https://github.com/iMohamedSamir) for the reports and logs in #356.
+- [@pengusto](https://github.com/pengusto) for German (#368), the Universal Clipboard fixes (#365, #366, #367), the Mac key flags (#370) and the search index (#371).
+- [@icariantk](https://github.com/icariantk) for an Android phone's screen and log from any computer of the mesh (#363).
+- [@xTony7](https://github.com/xTony7) for asking for Spanish (#354).
 
 ## 3.2.1 (unreleased)
 
