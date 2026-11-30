@@ -109,8 +109,10 @@ let proximityLock = null;
 let web = null; // TwinDesk Web (shared/web/webwire.js), beside the mesh as in the one-to-one app
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
+let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 function applyLocalApi() {
   if (!localApi) return;
+  if (!settings.app.localApi && taskAlerts) taskAlerts.clear(); // no watch outlives the API
   localApi.apply(!!settings.app.localApi).catch((e) => console.error('[api] ' + e.message)).then(() => pushState());
 }
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
@@ -894,11 +896,13 @@ app.whenReady().then(() => {
   });
   { // General › Local API (shared/localapi.js): in Multi-device, Debug's too, for the code agent's MCP server (docs/debug.md)
     const { LocalApi } = require('../../shared/localapi.js');
+    if (!taskAlerts) taskAlerts = new (require('../../shared/task-alerts.js').TaskAlerts)(server); // the phones' server is up by now
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
       status: () => { const x = hub.selectedId && hub.sessions.get(hub.selectedId); return { connected: !!(x && x.connected), device: x && x.connected ? x.displayName() : '' }; },
       send: () => null, // Send files of the selected device is the window's; not here yet
       clipboard: (text) => require('electron').clipboard.writeText(text), // then Clipboard shares it by its rules
       debug: dbg.api,
+      taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
     } });
     if (settings.app.localApi) applyLocalApi();
   }

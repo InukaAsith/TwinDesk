@@ -25,7 +25,7 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `GET /v1/status` | | `{"connected": true, "device": "Pixel"}` |
 | `POST /v1/send` | `{"paths": ["/full/path/a.pdf", …]}` | `{"ok": true, "status": "sent"}`, or `"queued"` when the device isn't connected and Keep files to send is on |
 | `POST /v1/clipboard` | `{"text": "…"}` | `{"ok": true}`; it then goes to the other device by Clipboard's own rules |
-| `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when the connected Android phone permits task alerts |
+| `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when a connected phone has Task alerts on |
 | `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
 | `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |
 
@@ -37,29 +37,32 @@ curl -s -H "Authorization: Bearer $key" -H 'Content-Type: application/json' \
   -d '{"paths":["/Users/me/Desktop/report.pdf"]}' "${url}send"
 ```
 
-## Terminal task alerts on Android
+## Terminal task alerts
 
-On the Mac, turn on **General › Local API**. On the connected Android phone, turn on
-**Notifications › Task alerts** for that paired Mac and allow TwinDesk to post notifications.
-Use Node.js to wrap a command with the bundled script and receive an alert when it finishes or fails.
+On the computer (Mac, Windows or Linux, one-to-one or Multi-device), turn on **General › Local API**.
+On the phone, turn on **Notifications › Task alerts** for that computer and allow TwinDesk to post
+notifications. Then put `twindesk-notify` before a command, and the phone tells you when it
+finishes or fails:
 
 ```sh
-node "/Applications/TwinDesk.app/Contents/Resources/app/mac/scripts/twindesk-notify.js" \
-  --title "Build" -- make
+twindesk-notify make                          # the label is "Terminal task"
+twindesk-notify --title "Build" -- npm run build
 ```
 
-The label defaults to `Terminal task` and can contain up to 80 characters. The command runs
-locally with its normal input, output, exit code and terminating signal. Only the label and
-success or failure are sent to the phone. The script reads the current API address and key
-from `~/Library/Application Support/MacShare/local-api.json` for each call.
-`MACSHARE_PROFILE` selects the same alternate profile used by the Mac app.
+General › Local API shows the launcher's full path with a Copy button. It is in TwinDesk's own folder
+(`bin/twindesk-notify`, or `bin\twindesk-notify.cmd` on Windows) and runs with TwinDesk's own
+runtime, so no Node.js is needed. Add that `bin` folder to your `PATH` to type just `twindesk-notify`.
+TwinDesk writes the launcher again each time the API starts, so it follows the app when it moves or updates.
 
-This version watches commands started on a Mac with a direct Android connection. TwinDesk
-needs the same authenticated connection from the start of the command until completion.
-A watch expires after 24 hours, and the Mac holds up to 32 pending watches. The command still
-runs if the API is unavailable or the alert is refused, and the wrapper prints the reason.
-Interrupting the wrapper cancels its completion alert. The API confirms submission, and
-Android decides whether to show a notification.
+The label can have up to 80 characters. The command runs here with its normal input, output,
+exit code and signal. On Windows anything but an `.exe` runs through `cmd`, so `npm` and `gradlew` work
+as they do in a terminal. Only the label and success or failure go to the phone, never the command or
+its output. The address and key are read from `local-api.json` on each call.
+
+Every connected phone that turned Task alerts on gets the alert, on the session it asked on. A watch
+expires after 24 hours, and the computer holds up to 32 at once. With no phone left, pending watches are
+dropped. The command still runs when the API is off or the alert is refused, and the wrapper prints the
+reason. Interrupting the wrapper cancels its alert. The phone decides whether to show it (at most 8 a minute).
 
 ## What it refuses
 
