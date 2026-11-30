@@ -41,6 +41,7 @@ UI.tab({
       { value: 'Shift', label: '⇧ Shift' },
     ], (v) => api.setKvm({ crossingModifier: v }));
     crossingModifier.el.setAttribute('aria-label', I18n.t('Hold key to switch'));
+    const stayFull = UI.switch((v) => api.setKvm({ stayFullscreen: v }), { label: I18n.t('Stay while an app is fullscreen') }); // #373
     let crossingModifierRow;
     const speed = UI.slider({ min: 0.25, max: 4, step: 0.25, format: (v) => `${v.toFixed(2)}×` }, (v) => api.setKvm({ speed: v }));
     const reverse = UI.switch((v) => api.setKvm({ reverseScroll: v }), { label: I18n.t('Reverse scrolling') });
@@ -110,6 +111,7 @@ UI.tab({
           UI.card(I18n.t('Feel'), [
         UI.row(I18n.t('Edge resistance'), I18n.t('Push a little further to cross'), [resistance]),
         crossingModifierRow = UI.row(I18n.t('Hold key to switch'), I18n.t('Hold this key when leaving this Mac. On return, the other computer needs a compatible version.'), [crossingModifier.el]),
+        UI.row(I18n.t('Stay while an app is fullscreen'), I18n.t('The pointer doesn’t leave at an edge while a game, video or presentation fills the screen. The hotkey still switches.'), [stayFull.el]),
         speedRow = peerRow(I18n.t('Pointer speed here'), '', [speed]),
         peerRow(I18n.t('Reverse scrolling from {name}'), '', [reverse]),
         UI.row(I18n.t('Scrolling speed here'), I18n.t('Another computer’s mouse wheel on this Mac'), [scrollSpeed]),
@@ -150,6 +152,7 @@ UI.tab({
       resistance.set(k.resistancePx);
       crossingModifierRow.hidden = !!s.mesh;
       crossingModifier.set(k.crossingModifier || '');
+      stayFull.set(!!k.stayFullscreen);
       // Portals have their own keys: Hold key to switch steps aside while they're on.
       crossingModifier.el.disabled = !!k.portalsOn;
       crossingModifierRow.setHint(k.portalsOn ? I18n.t('Off while cursor portals are on: each portal has its own key to hold.') : I18n.t('Hold this key when leaving this Mac. On return, the other computer needs a compatible version.'));

@@ -33,7 +33,7 @@ int crossing_bits(void) {
 }
 
 static int allows(int bits) { return !need || (bits & need); }
-int crossing_edge_ok(void) { return allows(crossing_bits()); }
+int crossing_edge_ok(void) { return allows(crossing_bits()) && !fullscreen_holds(); } // and no app fullscreen, when asked (fullscreen.c)
 int crossing_return_ok(void) { return !retRequire || allows(remoteBits | crossing_bits()); }
 void crossing_require_return(int on) { retRequire = on; }
 void crossing_remote(int bits) { remoteBits = bits & 15; }
@@ -71,6 +71,7 @@ void crossing_config(const JObj *c) {
   const char *m = jstr(c, "crossingModifier", "");
   need = !strcmp(m, "Command") ? 1 : !strcmp(m, "Control") ? 2 : !strcmp(m, "Alt") ? 4 : !strcmp(m, "Shift") ? 8 : 0;
   parse_emergency(jstr(c, "emergencyKeys", NULL));
+  fullscreen_config(c);
 }
 
 static void send_bits(void (*fwd)(const char *)) {

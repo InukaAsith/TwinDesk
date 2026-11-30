@@ -458,9 +458,14 @@ const UI = {
     const KEY = /(?:^|\+)(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|20)|Escape|Space|Tab|Backspace|Delete|Enter|Up|Down|Left|Right)$/;
     const rec = UI.keyRecorder((v) => UI.api.setKeys({ emergencyKeys: v }), { bare: true, allowEscape: true, meta: 'Command', valid: (v) => KEY.test(v) });
     const card = UI.card(t('Emergency return'), [UI.row(t('Return shortcut'), t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each computer.'), [rec.el])]);
+    // #373: a game, a video or a presentation fullscreen here keeps the pointer (the hotkey still switches).
+    const stay = UI.switch((v) => UI.api.setKvm({ stayFullscreen: v }), { label: t('Stay while an app is fullscreen') });
+    const stayRow = UI.row(t('Stay while an app is fullscreen'), t('The pointer doesn’t leave at an edge while a game, video or presentation fills the screen. The hotkey still switches.'), [stay.el]);
     return {
-      modRow, card,
+      modRow, stayRow, card,
       update(s) {
+        stay.set(!!(s.kvm && s.kvm.stayFullscreen));
+        stayRow.hidden = !!(s.session && s.session.type === 'wayland');
         mod.set((s.kvm && s.kvm.crossingModifier) || '');
         rec.set((s.keys && s.keys.emergencyKeys) || 'Control+Alt+Command+Escape');
       },

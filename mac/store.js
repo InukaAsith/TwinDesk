@@ -63,6 +63,7 @@ const DEFAULT_SETTINGS = {
     beDriven: true,
     resistancePx: 120,
     crossingModifier: '', // optional modifier held while leaving this Mac at an edge
+    stayFullscreen: false, // #373: the pointer stays while an app is fullscreen
     speed: 1.0,
     reverseScroll: false,
     scrollSpeed: 1, // Scrolling speed here: another computer's wheel on this Mac (shared/wheelscale.js, #315)

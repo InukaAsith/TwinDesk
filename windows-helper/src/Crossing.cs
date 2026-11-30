@@ -57,8 +57,11 @@ namespace MacShare
             return false;
         }
 
-        // Leaving this PC at its edge: the held key, when one is set.
-        bool EdgeAllowed() { return AllowsCrossing(CrossingModifier, LocalCrossingBits()); }
+        // Keep the pointer here while an app is fullscreen (#373, FullscreenGuard.cs).
+        public bool StayFullscreen;
+
+        // Leaving this PC at its edge: the held key, when one is set; not while an app is fullscreen, when asked.
+        bool EdgeAllowed() { return AllowsCrossing(CrossingModifier, LocalCrossingBits()) && !(StayFullscreen && FullscreenGuard.Active()); }
 
         // The way back (driven): the driver's keys, or this PC's own (its own mouse at the edge).
         bool ReturnAllowed()

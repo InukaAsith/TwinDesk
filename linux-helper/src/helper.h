@@ -182,6 +182,8 @@ double now_ms(void);
 void crossing_config(const JObj *c);
 int crossing_bits(void);
 int crossing_edge_ok(void);
+void fullscreen_config(const JObj *c); // #373 (fullscreen.c)
+int fullscreen_holds(void);
 int crossing_return_ok(void);
 void crossing_require_return(int on);
 void crossing_remote(int bits);
