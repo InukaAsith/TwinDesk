@@ -392,6 +392,30 @@ function setupIpc(ctx) {
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('installVdd', () => vdd.install());
+  // Share screen › Add virtual display ({width, height}): one more monitor of the display driver (vdd.js),
+  // shared to a device like any screen. Slots 1…4. Remove: the devices it was shared to get nothing.
+  const VSIZES = [[1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]];
+  handle('addVirtual', (o) => {
+    const list = settings.pcScreen.virtuals || [];
+    let slot = 1;
+    while (list.some((v) => v.slot === slot)) slot++;
+    if (slot > 4 || !vdd.state.installed) return;
+    const size = VSIZES.find(([w, h]) => o && o.width === w && o.height === h) || VSIZES[1];
+    settings.pcScreen.virtuals = [...list, { slot, width: size[0], height: size[1] }];
+    ctx.save();
+    vdd.setExtras(settings.pcScreen.virtuals).then(() => ctx.push());
+    ctx.push();
+  });
+  handle('removeVirtual', (slot) => {
+    const list = settings.pcScreen.virtuals || [];
+    if (!list.some((v) => v.slot === slot)) return;
+    const gone = ctx.virtualDisplayId ? ctx.virtualDisplayId(slot) : '';
+    if (gone) for (const t of pcScreen.view().targets || []) if (t.mode === 'mirror' && t.monitor === gone) pcScreen.setTarget(t.id, { mode: 'off' });
+    settings.pcScreen.virtuals = list.filter((v) => v.slot !== slot);
+    ctx.save();
+    vdd.setExtras(settings.pcScreen.virtuals).then(() => ctx.push());
+    ctx.push();
+  });
   handle('removeVdd', () => vdd.remove());
   handle('skipSetup', () => change('setup', { skipped: ctx.buildState().setup.missing, done: true }));
   handle('checkFirewall', () => ctx.checkFirewall());

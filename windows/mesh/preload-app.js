@@ -130,6 +130,8 @@ contextBridge.exposeInMainWorld('macshare', {
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
+  addVirtual: call('addVirtual'),
+  removeVirtual: call('removeVirtual'),
   removeVdd: call('removeVdd'),
   checkFirewall: call('checkFirewall'),
   fixFirewall: call('fixFirewall'),
