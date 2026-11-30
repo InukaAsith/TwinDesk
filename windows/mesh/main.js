@@ -449,6 +449,12 @@ function start() {
     // The monitor map (#225): ours from Electron, the others' kept for when they are offline.
     online: (pid) => { const p = hub.peers({ indirect: true }).find((x) => x.id === pid); return !!p && (p.state === 'connected' || p.state === 'via'); },
     myDisplays: () => require('../../shared/screen-mesh.js').fromElectron(require('electron').screen),
+    // The phones connected here, at their real size and way round (#375; their phone.info display)
+    phoneDisplays: () => {
+      const out = {};
+      for (const [id, u] of (phone && phone.byId) || []) if (u.link && u.link.current) out[id] = require('../../shared/screen-mesh.js').phoneDisplays(u.phone && u.phone.info);
+      return out;
+    },
     displaysStorage: { get: () => settings.layoutDisplays || null, set: (m) => { settings.layoutDisplays = m; saveSettings(); } },
     legacyEdges: () => settings.kvm.edges, // settings from before the layout: once
     onChange: () => { if (kvm) kvm.layoutChanged(); pushState(); },
@@ -886,6 +892,7 @@ function startPhone(server, pairing) {
       return { phone: ph, bridge, views };
     },
     onUnit: (u) => {
+      u.phone.on('change', () => layoutSync && layoutSync.phonesChanged()); // turned, or came and went: its tile on the map (#375)
       u.phone.on('change', pushState);
       if (vcam) u.views.vcam = vcam; // a phone's camera feeds the virtual camera too
       // The phone's Keyboard page names this PC's hotkey (double-tap = everything back here).

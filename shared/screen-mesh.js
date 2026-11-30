@@ -182,7 +182,18 @@ function streams(table, knownIds, displays) {
   return Object.keys(t).sort().map((deviceId) => ({ deviceId, ...t[deviceId] }));
 }
 
-module.exports = {
+// A phone's screen for the monitor map (#375), from its phone.info display: Android sends pixels and
+// its density (dp = px × 160 / dpi), an iPhone points (dpi 160). Turned with the phone: a tablet in
+// landscape is a landscape tile. None reported: [] (the map draws a usual phone).
+function phoneDisplays(info) {
+  const d = info && info.display;
+  if (!d || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w <= 0 || d.h <= 0) return [];
+  const dpi = Number.isInteger(d.dpi) && d.dpi >= 80 && d.dpi <= 1000 ? d.dpi : 160;
+  const w = Math.round(d.w * 160 / dpi), h = Math.round(d.h * 160 / dpi);
+  return normalizeDisplays([{ id: 'screen', x: 0, y: 0, w, h }]);
+}
+
+module.exports = { phoneDisplays,
   SIDES, MODES, MAX_DISPLAYS, MAX_DEVICES, VIRTUAL_LIMIT,
   normalizeDisplays, fromElectron, bounds, arrange, overlaps, place, nudge, validChoice, prune, setChoice, streams,
 };
