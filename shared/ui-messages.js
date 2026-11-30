@@ -160,10 +160,8 @@ UI.tab({
       pills.append(b);
       return [id, b];
     });
-    // Which chat apps show (pills and All): a small panel under the pills.
-    const appsBtn = el('button', { class: 'msg-pill msg-apps-btn', text: tr('Apps…'), attrs: { 'aria-expanded': 'false' } });
-    const appsPanel = el('div', { class: 'msg-apps', hidden: true });
-    appsBtn.onclick = () => { appsPanel.hidden = !appsPanel.hidden; appsBtn.setAttribute('aria-expanded', String(!appsPanel.hidden)); };
+    // Which chat apps show (pills and All): in the page's settings.
+    const appsPanel = el('div', { class: 'msg-apps' });
     const appsRows = CHAT.filter(([id]) => id !== 'all' && id !== 'texts').concat([['rcs', tr('Messages (RCS)')]]).map(([id, label]) => {
       const sw = UI.switch((v) => {
         if (v) hiddenApps.delete(id); else hiddenApps.add(id);
@@ -175,11 +173,11 @@ UI.tab({
       return UI.row(label, '', [sw]);
     });
     appsPanel.append(...appsRows);
-    pills.append(appsBtn);
     const chatsSw = UI.switch((v) => api.setChats && api.setChats(v), { label: tr('Chat apps in Messages') });
     const chatsRow = UI.row(tr('Chat apps in Messages'), tr('WhatsApp, Instagram, Telegram and Messenger next to your texts. Reply from here.'), [chatsSw]);
     const chatsCard = UI.card('', [chatsRow]);
     chatsCard.hidden = !api.setChats;
+    const shownCard = UI.card(tr('Chat apps shown'), [appsPanel]);
     const chatList = el('div', { class: 'hub-threads' });
     const chatHead = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const chatScroll = el('div', { class: 'hub-conv-scroll' });
@@ -268,8 +266,6 @@ UI.tab({
         b.setAttribute('aria-selected', String(id === pill));
         b.hidden = hiddenApps.has(id) || (OPTIONAL.includes(id) && id !== pill && !all.some((t) => t.app === id));
       }
-      appsBtn.hidden = !on;
-      if (!on) appsPanel.hidden = true;
       chatLayout.hidden = pill === 'texts';
       if (pill === 'texts') return;
       const shown = all.filter((t) => (pill === 'all' || t.app === pill) && (matches(t.name, snippetOf(t)) || t.key === chatOpen));
@@ -326,7 +322,16 @@ UI.tab({
       chatNote.textContent = t.msgs ? tr('Reply here once the phone shows this chat’s notification again.') : tr('Answer this one on the phone: its notification has no Reply.');
     }
 
-    body.append(top.el, pills, appsPanel, layout, chatLayout, chatsCard); // the messages first, the setting under them
+    // The messages fill the page; its settings open from the gear at the top (shared/ui-share-lists.js).
+    const main = el('div', { class: 'msg-main' }, [pills, layout, chatLayout]);
+    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
+    body.append(top.el, main, settingsView);
+    // The gear at the end of the app pills opens them; Back returns.
+    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
+    if (UI.gearButton) {
+      pills.append(UI.gearButton(() => show(true)));
+      settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
+    } else main.append(chatsCard, shownCard);
     chatLayout.hidden = true;
 
     let threads = [];

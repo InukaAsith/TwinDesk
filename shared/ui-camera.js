@@ -48,10 +48,10 @@
     id: 'camera',
     group: 'More',
     order: 75,
-    title: tr('Camera'),
+    title: tr('Camera and controllers'),
     icon: 'camera',
     color: 'linear-gradient(#bf5af2, #8944ab)',
-    desc: tr('The other device’s camera here, and as a camera other apps can pick.'),
+    desc: tr('The other device’s camera here, and as a camera other apps can pick. Controllers shared between computers.'),
     badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
     master: {
       get: (s) => !!(s.camera && s.camera.on),
@@ -137,11 +137,13 @@
       const photoBtn = UI.button(tr('Take a photo'), () => api.takePhoto && api.takePhoto());
       const photoRow = UI.row(tr('Take a photo with the phone'), tr('Its camera opens. The photo comes here, copied and ready to paste, and is kept with received files'), [photoBtn]);
       const photoCard = UI.card('', [photoRow]);
-      body.append(photoCard, picCard, vCard, ourCard, note);
+      const pads = UI.padCard ? UI.padCard() : null; // Multi-device: Controllers (shared/ui-pads.js)
+      body.append(photoCard, picCard, vCard, ourCard, note, ...(pads ? [pads.el] : []));
 
       let listed = false;
       return (s) => {
         cur = s;
+        if (pads) pads.update(s);
         const c = s.camera || {};
         const v = s.vcam || {};
         const phone = adbPhone(s);

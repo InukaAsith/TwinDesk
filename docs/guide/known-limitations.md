@@ -62,4 +62,10 @@ issue when there is one.
 - **TwinDesk iPhone** signs one iPhone at a time.
 - **Drop** reaches only devices with Drop on, and a computer with it off doesn't pass messages on. A
   phone joins through the computer it's connected to; files in Drop are 5 MB at most (File Sharing has no limit).
+- **Jump to a device** shortcuts work at home as global shortcuts, so not on Linux under Wayland; while
+  driving another computer they work everywhere.
+- **Controller sharing** sends only while a TwinDesk window is on screen (not minimized or hidden), to
+  one computer at a time. A Mac can send its controller but not receive one.
+- **Mesh managers** are computers only (TwinDesk Pro or a Mac). A phone sees the mesh's computers but
+  unlocks only the one it's connected to, and only a TwinDesk Pro computer.
 - With only two devices, keep Multi-device off: one-to-one has everything, with less to set up.

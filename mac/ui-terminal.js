@@ -30,7 +30,11 @@ UI.tab({
         UI.dir('w2m', [inRow, rl, how]),
       ),
     );
+    // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui-term-mesh.js).
+    const tm = window.TermMesh ? TermMesh.create() : null;
+    if (tm) body.append(tm.el);
     return (s) => {
+      if (tm) tm.render(s.termMesh);
       const t = s.terminal;
       if (!t) return;
       const pc = UI.peer(s).name;

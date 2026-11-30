@@ -33,9 +33,16 @@ class SmbSet {
     for (const id of bus.connectedIds()) this._welcome(id);
   }
 
+  // File Sharing › Show shared folders from (settings.files.mountFrom: 'all' or ids): only those connect here.
+  allowed(id) {
+    const st = typeof this.settings === 'function' ? this.settings() : this.settings;
+    const f = ((st || {}).files || {}).mountFrom;
+    return !Array.isArray(f) || f.includes(id);
+  }
+
   _transport(id) {
     const e = this.byId.get(id);
-    if (!e || !this.canMount(id)) return;
+    if (!e || !this.canMount(id) || !this.allowed(id)) return;
     const smb = e.smb;
     if (smb.cfg.mountMac && smb.mac && !(smb.mounted || smb.drive)) smb.mount();
   }
@@ -60,6 +67,7 @@ class SmbSet {
     const mount = smb.mount.bind(smb);
     smb.mountNow = mount;
     smb.mount = () => {
+      if (!this.allowed(id)) return Promise.resolve(); // left out under Show shared folders from
       if (this.canMount(id)) return mount();
       smb.mountMessage = '';
       smb.onChange();
@@ -123,7 +131,10 @@ class SmbSet {
 
   // Files › Connect the other computer's shared folder: every device's.
   applyMount() {
-    for (const e of this.byId.values()) e.smb.applyMount();
+    for (const [id, e] of this.byId) {
+      if (this.allowed(id)) e.smb.applyMount();
+      else if (e.smb.drive && e.smb._unmount) e.smb._unmount(null); // left out now: its folder goes
+    }
   }
 
   // ---- our share ----

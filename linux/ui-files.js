@@ -49,7 +49,7 @@ UI.tab({
     const zoneText = el('div', { class: 'big', text: I18n.t('Drop files or folders here') });
     const zoneHint = el('div', { class: 'hint', text: '' });
     const zone = el('div', { class: 'dropzone' }, [el('div', {}, [zoneText, zoneHint])]);
-    const sendBtn = UI.button(I18n.t('Choose…'), () => api.chooseSendFiles(), 'small');
+    const sendBtn = UI.button(I18n.t('Choose…'), () => api.chooseSendFiles(sendIds()), 'small');
     const cancelSendBtn = UI.button(I18n.t('Cancel'), () => api.cancelDrop(), 'small'); // the send on its way (as Recent's Cancel)
     let pausing = '';
     const pauseSendBtn = UI.button(I18n.t('Pause'), () => pausing && api.pauseSend(pausing), 'small'); // Send files: the rest waits under Waiting to send
@@ -66,7 +66,7 @@ UI.tab({
       e.preventDefault();
       zone.classList.remove('over');
       // As an array: a FileList reaches the preload as a plain object, which can't be iterated.
-      if (canSend) api.sendFiles(api.pathsOf([...e.dataTransfer.files]));
+      if (canSend) api.sendFiles(api.pathsOf([...e.dataTransfer.files]), sendIds());
     };
     // Dropping anywhere else in the window must not open the file.
     window.addEventListener('dragover', (e) => e.preventDefault());
@@ -93,10 +93,45 @@ UI.tab({
     // TwinDesk Drive (shared/ui-drive.js): one-to-one and Multi-device alike; hidden where the state has none.
     const drive = UI.driveCard ? UI.driveCard(api, { tilde: (p) => String(p || '').replace(/^\/home\/[^/]+/, '~'), manager: '' }) : null;
     // Four tabs listed beside the page: File Sharing, TwinDesk Drive, Shared folders, Settings.
+    // Multi-device (shared/ui-feed.js): who this computer takes files from, whose shared folders connect here,
+    // and which devices Send files goes to (the selected one until picked). All devices by default.
+    const kept = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v === 'all' || Array.isArray(v) ? v : d; } catch (_) { return d; } };
+    const keepIt = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* this window only */ } };
+    const meshDevs = (s) => (UI.meshDevices ? UI.meshDevices(s, 'files', { in: !!(s.files && s.files.acceptFromMac) }) : []);
+    const recvPick = UI.pickRow ? UI.pickRow({
+      label: I18n.t('Receive files from'), title: I18n.t('Receive files from'), devices: meshDevs,
+      get: () => kept('td.pick.files.in', 'all'),
+      save: (sel, s) => {
+        keepIt('td.pick.files.in', sel);
+        if (sel === 'all') api.setFiles({ acceptFromMac: true });
+        for (const d of meshDevs(s)) { const want = sel === 'all' || sel.includes(d.id); if (d.in !== want) api.setConsent(d.id, 'files', 'in', want); }
+      },
+    }) : null;
+    const foldersPick = UI.pickRow ? UI.pickRow({
+      label: I18n.t('Show shared folders from'), title: I18n.t('Show shared folders from'), devices: meshDevs,
+      get: (s) => ((s.files || {}).mountFrom) || 'all',
+      save: (sel) => api.setFiles({ mountFrom: sel }),
+    }) : null;
+    let sendSel = kept('td.pick.files.send', null);
+    const sendPick = UI.pickRow ? UI.pickRow({
+      label: I18n.t('Send to'), title: I18n.t('Send files to'), devices: meshDevs,
+      get: (s) => sendSel || [((s.peers || []).find((p) => p.selected) || {}).id].filter(Boolean),
+      save: (sel) => { sendSel = sel; keepIt('td.pick.files.send', sel); },
+    }) : null;
+    // Multi-device: the devices Send files goes to (none: the selected one); one-to-one, nothing (the partner).
+    function sendIds() {
+      if (!UI.inMesh || !UI.inMesh() || !lastFiles) return undefined;
+      if (sendSel === 'all') return meshDevs(lastFiles).filter((d) => d.connected).map((d) => d.id);
+      return Array.isArray(sendSel) ? sendSel : undefined;
+    }
+    let lastFiles = null;
+    const meshFolders = UI.card(I18n.t('Across devices'), [recvPick && recvPick.el, foldersPick && foldersPick.el].filter(Boolean), { cls: 'keep-on' });
+    const netFolders = UI.titled(I18n.t('Network folders'), pair.el);
     const sections = UI.subtabs('files', [
       { id: 'share', title: I18n.t('File Sharing'), cards: [
-        UI.card(I18n.t('Send'), [sendRow, zone], { cls: 'keep-on' }),
-        UI.titled(I18n.t('Network folders'), pair.el),
+        UI.card(I18n.t('Send'), [...(sendPick ? [sendPick.el] : []), sendRow, zone], { cls: 'keep-on' }),
+        netFolders,
+        meshFolders,
         outbox ? outbox.card : null,
         UI.card(I18n.t('Recent'), [outRow, inRow], { actions: [UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small')] }),
       ] },
@@ -115,6 +150,11 @@ UI.tab({
       const p = UI.peer(s);
       pair.update(s);
       sections.spy();
+      lastFiles = s;
+      const inMesh = !!(UI.inMesh && UI.inMesh());
+      netFolders.hidden = inMesh; // Multi-device: Across devices says it per device
+      meshFolders.hidden = !inMesh;
+      for (const r of [recvPick, foldersPick, sendPick]) if (r) r.render(s);
       if (drive) drive.update(s);
       if (outbox) outbox.update(f);
       clipSw.set(!!f.clipReceived);

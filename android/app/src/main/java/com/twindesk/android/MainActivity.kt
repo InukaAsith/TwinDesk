@@ -671,7 +671,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
     // Biometric unlock (Unlock.kt): the computer is locked, or asks; the fingerprint prompt opens here.
     if (!connection && host != null) UnlockCard(core, host.name)
 
-    // Every computer of its mesh (MeshMgr.kt): wake, lock, restart… any of them, pairings, the layout.
+    // Every computer of its mesh (MeshMgr.kt), read only: connected or not, a laptop's battery.
     if (!connection && host != null) MeshCard(core, v)
 
     // Shortcuts (Tiles.kt): its screen, voice typing, the touchpad, files… as tiles, edited here.
@@ -838,7 +838,15 @@ private fun UnlockCard(core: Core, name: String) {
     val p = u.pending
     LaunchedEffect(p) { if (p != null && act != null) u.prompt(act) }
     val s = u.state
-    if (!u.on || s == null) return
+    if (!u.on) return
+    // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Pro.
+    if (s == null) {
+        if (!u.connected) return
+        MacCard(tr("Biometric unlock")) {
+            MacRow(name, tr("Unlock needs TwinDesk Pro on the computer (free)"), true)
+        }
+        return
+    }
     val line = u.note
     if (!s.set && line.isEmpty()) return
     MacCard(tr("Biometric unlock")) {

@@ -6,7 +6,7 @@
 // Biometric unlock (shared/fullkvm/unlock-host.js): Add phone stages the phone's key, the key K it wrapped
 // and the password typed on the tab for --setup unlock-add (one UAC prompt), which checks the password
 // with Windows and keeps it only under K (windows/fullkvm/service/Unlock.cs); the stage is deleted after.
-//   require('./fullkvm/manager.js').attach({ helper, link | hub, name(), settings(), save(), may?(id, cls), via? })
+//   require('./fullkvm/manager.js').attach({ helper, link | hub, name(), settings(), save(), may?(id, cls) })
 'use strict';
 
 const fs = require('fs');
@@ -110,10 +110,9 @@ function attach(ctx) {
     helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => os.hostname()), wrap: true,
     on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
     asks: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === false),
-    phones: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones === false), // Allow phones (on)
+    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones), // Allow phones (off: turned on after a warning)
     computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
-    may: ctx.may, // Multi-device: a mesh manager allowed to unlock (shared/mesh-manage.js)
-    via: ctx.via, // Multi-device: phones on the other computers (shared/unlock-via.js)
+    may: ctx.may, // Multi-device: a computer only as a mesh manager this one accepted for Unlock (shared/mesh-mgr.js)
     enroll: unlockAdd,
     remove: unlockRemove,
   });
@@ -137,4 +136,10 @@ function attach(ctx) {
   else ses.setPreloads([...ses.getPreloads(), preload]);
 }
 
-module.exports = { attach, state, set };
+// What may unlock here changed outside the Full KVM tab (a mesh manager accepted or revoked): every
+// connected device hears it now (shared/mesh-mgr.js).
+function unlockChanged() {
+  if (unlock) unlock.changed().catch(() => {});
+}
+
+module.exports = { attach, state, set, unlockChanged };

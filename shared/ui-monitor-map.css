@@ -16,3 +16,6 @@
 .mm-edge { position: absolute; z-index: 2; border-radius: 2px; background: var(--accent); pointer-events: none; box-shadow: 0 0 6px var(--accent); }
 .mm-edge.blocked { background: var(--bad); box-shadow: 0 0 6px var(--bad); pointer-events: auto; } /* an offline computer stops the pointer here */
 .mm-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 8px; }
+/* Pick mode (Jump to a device): the picked device, and its shortcut as a badge */
+.mm-dev.picked .mm-mon { outline: 2px solid var(--accent, #0a84ff); outline-offset: 1px; }
+.mm-badge { margin-top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 11px; background: rgba(10,132,255,.22); }

@@ -95,6 +95,7 @@ const { startDebug } = require('../../shared/debug-start.js');
 let win = null;
 let tray = null;
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
+let jumpKeys = null; // jump shortcuts at home (shared/jumpkeys.js)
 let hud = null;
 let modulesAtStart = []; // General › Modules: the ones off at start aren't loaded
 let quitting = false;
@@ -113,8 +114,11 @@ let folders = null; // File Sharing › Shared folders and the Share folder shee
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is not used: the mesh's hub is `hub`
 let consent = null; // each device's own two-way switches (shared/consent.js)
+let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
 let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
-let manage = null; // the phones' mesh manager (shared/mesh-manage.js)
+let meshView = null; // the mesh's computers for a phone, read only (shared/mesh-view.js)
+let padShare = null; // controller sharing (shared/pad-share.js)
+let mgr = null; // mesh managers (shared/mesh-mgr.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
@@ -261,7 +265,8 @@ function publishState() {
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.mesh = settings.mesh;
     state.matrix = edges ? edges.view() : null; // the Multi-device tab's matrix (shared/mesh-edges.js)
-    state.manage = manage ? manage.pageView() : null; // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
+    state.pads = padShare ? padShare.view() : null; // Camera and controllers › Controllers
+    state.mgr = mgr ? mgr.view() : null; // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js)
     state.debug = dbg ? dbg.view() : null; // Debug tab (shared/debug-start.js)
     state.localApi = localApi ? localApi.view() : null; // General › Local API
@@ -269,12 +274,18 @@ function publishState() {
     if (kvm) state.input = kvm.view;
     // The device the pointer is with, for the Overview's sentence (not the selected one; docs/mesh-graph.md).
     if (kvm && state.input) { const ps = kvm.partner ? hub.sessions.get(kvm.partner) : null; state.input = { ...state.input, partnerName: ps ? ps.displayName() : '' }; }
+    if (kvm && jumpKeys) jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null); // jump shortcuts at home
     if (kvm && lockKey) {
       lockKey.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.keys.lockKeys : '');
       state.input.lockError = lockKey.error;
     }
     if (kvm && svc) svc.fileClip.syncConnected(kvm.hub.bus.connectedIds().length > 0); // the file shortcuts too
     if (svc) state.terminal = { ...settings.terminal, ...svc.terminal.view, toPc: svc.sshClient.view };
+    if (svc && hub) state.termMesh = require('../../shared/term-mesh.js').termMeshView({ // the Terminal page's computers (shared/ui-term-mesh.js)
+      selfId: state.macId, selfName: state.macName, consent, pairSync, names: termNames,
+      devices: () => hub.peers({ indirect: true }).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected })),
+      unit: (pid) => { const u = svc.sshClient.byId.get(pid); return u ? { ready: !!u.status.ready, why: u.status.why || '' } : null; },
+    });
     if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, clip: svc.fileClip.view };
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null; // the active phone's (shared/perphone.js)
@@ -322,7 +333,8 @@ function publishState() {
     if (updates) state.updates = updates.view;
     if (pairSync) pairSync.check();
     if (edges) edges.tick(); // the matrix: ours to every device when it changed
-    if (manage) manage.tick(); // the mesh manager: what this Mac can do, to every device
+    if (meshView) meshView.tick(); // a laptop's battery, for the phones' list of the mesh
+    if (mgr) mgr.tick(); // mesh managers: what this Mac can do and granted
     sendScreenState();
     if (win && !win.isDestroyed()) win.webContents.send('state', state);
     updateTray();
@@ -1258,7 +1270,24 @@ app.whenReady().then(() => {
       peerRole: (pid) => { const x = hub.sessions.get(pid); return x ? x.role : null; },
       peerOs: (pid) => { const x = hub.sessions.get(pid); return x ? x.peerOs : null; },
       onPair: (pid) => consent.changed(pid),
+      onAsk: () => pushState(), // a computer asks for a shell here: the Terminal page answers
     });
+    // Nicknames (shared/term-names.js): what each computer goes by in `ssh twindesk-<name>`, the mesh's list.
+    termNames = require('../../shared/term-names.js').termNames({
+      bus: hub.bus, mesh, selfId: id.macId, settings: () => settings, save: () => store.saveSettings(settings),
+      isPhone: (pid) => { const x = hub.sessions.get(pid); return !!x && P.isPhoneOs(x.peerOs); },
+      names: () => Object.fromEntries([[id.macId, id.macName], ...hub.peers({ indirect: true }).filter((d) => !P.isPhoneOs(d.os)).map((d) => [d.id, d.name || ''])]),
+      onChange: (ids) => {
+        for (const pid of ids) {
+          const u = svc.sshClient.byId.get(pid);
+          const x = hub.sessions.get(pid);
+          if (u && x) u.rename(termNames.alias(pid, x.displayName()));
+        }
+        pushState();
+      },
+    });
+    svc.setSshAlias((pid, name) => termNames.alias(pid, name));
+    for (const [pid, u] of svc.sshClient.byId) { const x = hub.sessions.get(pid); if (x) u.rename(termNames.alias(pid, x.displayName())); }
   }
   // The whole mesh's two-way switches, every device telling the others (shared/mesh-edges.js): the
   // Multi-device tab's matrix. The features whose pair each device's features read (shared/consent.js).
@@ -1273,19 +1302,21 @@ app.whenReady().then(() => {
     });
     // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
     drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
-    // The phones' mesh manager (shared/mesh-manage.js): a phone on any computer of the mesh wakes, locks,
-    // restarts… this Mac, answers its pairings and arranges the layout; Multi-device › Phones may refuse.
-    manage = require('../../shared/mesh-manage.js').onHub({
-      hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings),
-      devLocal: devctl.local, wake: () => svc && svc.wake, layout: () => layoutSync, onChange: pushState,
+    // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
+    meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
+    // Controller sharing (Camera and controllers, shared/pad-share.js): this computer's controller on another, or theirs here.
+    padShare = new (require('../../shared/pad-share.js').PadShare)({
+      send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
+      lane: (to) => { const s = hub.sessions && hub.sessions.get(to); return (s && s.lane && s.lane()) || null; }, // the UDP input lane, when up
+      getSettings: () => settings, save: () => store.saveSettings(settings), loadPad: null, onChange: pushState,
     });
-    // Biometric unlock: a phone on this Mac reaches the mesh's Full KVM computers (shared/unlock-via.js), and
-    // Touch ID unlocks those that allow computers (shared/unlock-client.js).
-    require('../../shared/unlock-via.js').unlockVia({
-      hub, isPhone: (pid) => { const x = hub.sessions.get(pid); return !!x && P.isPhoneOs(x.peerOs); },
-      local: (pid) => { const x = hub.sessions.get(pid); const d = hub.peers().find((y) => y.id === pid) || {}; return !!x && (x.transport === 'ble' || require('../../shared/local-net.js').localAddress(d.address || (x.ctx && x.ctx.address) || '')); },
-      peerName: (pid) => { const x = hub.sessions.get(pid); return x ? (x.displayName ? x.displayName() : x.name) : ''; },
+    // Mesh managers (shared/mesh-mgr.js): a Mac can be one (Touch ID unlocks the TwinDesk Pro computers that
+    // accepted it) and can be managed for power; it is never unlocked by another.
+    mgr = require('../../shared/mesh-mgr.js').onHub({
+      hub, mesh, selfId: id.macId, name: () => id.macName, settings: () => settings, save: () => store.saveSettings(settings), devLocal: devctl.local, onChange: pushState,
+      wake: (pid) => !!(svc && svc.wake && svc.wake.wake(pid)), wakes: () => Object.keys(((settings.wake || {}).peers) || {}),
     });
+    // Touch ID unlocks the computers that accepted this Mac as their manager for Biometric unlock (shared/unlock-client.js).
     unlocker = require('../../shared/unlock-client.js').unlockClient({
       hub, signer: require('../../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), push: pushState,
       name: (pid) => (pid ? ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).name || '') : id.macName),
@@ -1308,7 +1339,7 @@ app.whenReady().then(() => {
   Look.applyTheme(nativeTheme, settings.ui.theme);
   nativeTheme.on('updated', () => pushState());
   setupWeb();
-  actions = setupIpc({ iosScreen: (pid) => { const k = mesh.known().find((x) => x.id === pid); svc.phoneViews.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')); }, dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, manage: () => manage, unlocker: () => unlocker,
+  actions = setupIpc({ iosScreen: (pid) => { const k = mesh.known().find((x) => x.id === pid); svc.phoneViews.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone')); }, dbg: () => dbg, applyLocalApi, devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, unlocker: () => unlocker,
     syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on), // the matrix: the selected device's cell is the settings
     state, settings, pushState, onLanguage: changeLanguage, onLook: applyLook, t, server: peer, pairing, discovery, link: links, ...svc, hub, layoutSync, autoJoin, phoneHub: loadHub, login, refreshPermissions, updates });
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'))); // "Template": macOS tints it
@@ -1331,6 +1362,7 @@ app.whenReady().then(() => {
   });
   // The lock key at home: a global shortcut, held while connected (pushState syncs it).
   lockKey = new CL.GlobalLockKey(globalShortcut, () => svc.kvm.toggleLock());
+  jumpKeys = new (require('../../shared/jumpkeys.js').GlobalJumps)(globalShortcut, (id) => svc.kvm.jumpTo(id));
 
   svc.fileClip.on('popup', (kind, text) => hud.show(kind, text));
   svc.pcApps.on('popup', (kind, text) => hud.show(kind, text));
@@ -1620,7 +1652,24 @@ function goTab(tab) {
 app.on('second-instance', showWindow);
 // Finder's Share this folder (mac/finder.js); before the window and the services exist it waits.
 let folderQueue = [];
+// Finder › Send with TwinDesk (mac/finder.js): one URL per item; those that come together go together, and the
+// window asks which devices (shared/ui-feed.js, UI.pickDevices).
+let sendBatch = [];
+let sendTimer = null;
+function askSend() {
+  sendTimer = null;
+  const paths = sendBatch.splice(0);
+  if (!paths.length || !win || win.isDestroyed()) return;
+  showWindow();
+  win.webContents.send('sendPick', paths);
+}
 app.on('open-url', (e, url) => {
+  const item = FolderMenu.sendFromUrl(url);
+  if (item !== null) {
+    e.preventDefault();
+    if (item) { sendBatch.push(item); clearTimeout(sendTimer); sendTimer = setTimeout(askSend, (!settings || !win) ? 3000 : 400); }
+    return;
+  }
   const folder = FolderMenu.fromUrl(url);
   if (folder === null) return;
   e.preventDefault();

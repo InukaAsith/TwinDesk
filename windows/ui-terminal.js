@@ -38,9 +38,13 @@ UI.tab({
       ] },
     );
     body.append(pair.el);
+    // Multi-device: every computer of the mesh, asked and allowed one by one (shared/ui-term-mesh.js).
+    const tm = window.TermMesh ? TermMesh.create() : null;
+    if (tm) body.append(tm.el);
     const TEXT = { off: I18n.t('Off'), no_mac: I18n.t('Waiting for {name}'), waiting: I18n.t('Asking {name}…'), ready: I18n.t('Ready'), unavailable: I18n.t('Not available'), error: I18n.t('Problem') };
     const SRV = { running: I18n.t('Running'), stopped: I18n.t('Stopped'), missing: I18n.t('Not installed'), unknown: '' };
     return (s) => {
+      if (tm) tm.render(s.termMesh);
       const t = s.terminal;
       const v = t.server;
       pair.update(s);

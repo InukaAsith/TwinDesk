@@ -83,6 +83,7 @@ class Kvm {
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
     this.lockAt = 0;
     this.lockKey = new CL.LockKey(() => this.settings.keys.lockKeys);
+    this.jumpKeys = new (require('../../shared/jumpkeys.js').JumpKeys)(() => this.cfg.jumps, (id) => this.jumpTo(id)); // jump shortcuts while driving
 
     const hub = this.hub;
     const bus = hub.bus;
@@ -525,7 +526,7 @@ class Kvm {
       case 'hotkey': {
         const k = this.cfg;
         if (!this.hub.bus.connectedIds().length) break; // nothing connected: the hotkey does nothing (no sharing to switch)
-        if (k.hotkeySwitch && !k.mouse && k.keyboard && this.linked) {
+        if (false && k.hotkeySwitch && !k.mouse && k.keyboard && this.linked) { // keyboard-only switching is one-to-one only
           if (this.mode !== 'home') this.home();
           else if (!this._canDrive()) {
             if (this.connected && !k.driveOther) this._note('Mouse and keyboard to the other computer is off');
@@ -564,6 +565,7 @@ class Kvm {
         break;
       case 'ev':
         if (this.mode === 'driving' && msg.ev && K_TYPES.has(msg.ev.t)) {
+          if (this.jumpKeys.intercept(msg.ev)) break; // a jump shortcut: to that device, not typed there
           if (this.local && this.local.drives(this.partner) && this._lockKeyHere(msg.ev)) break; // a phone has no lock key: ours counts there
           if (this.fileClip && this.fileClip.intercept(msg.ev)) { this.lanes.drive.skip(msg.ev, this._driveWss); break; } // copy/paste shortcut: done over there
           if (msg.ev.t === T.K_MOVE) { // moves are summed (shared/kvm-moves.js)
@@ -1029,6 +1031,23 @@ class Kvm {
     this.home();
     if (this.linked) this.setLinked(false);
     this.helper.send('emergencyActive', { on: false });
+  }
+
+  // Jump shortcuts (kvm.jumps; Mouse › Screen and Keyboard): the pointer straight to device `id`, coming in by
+  // its edge that faces this computer (its middle), as if it had crossed; 'self' brings everything home.
+  jumpTo(id) {
+    if (id === 'self') { this.home(); return true; }
+    if (!id || this.mode === 'driven' || this.locked || !this.cfg.mouse || !this._canDriveTo(id)) return false;
+    if (this.mode === 'driving') {
+      if (this.partner === id) return true;
+      this._release('');
+    }
+    const before = this.hub.selectedId;
+    if (!this.hub.select(id)) return false;
+    const side = this._sideOf(id);
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
+    this._take({ side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
+    return true;
   }
 
   home() {

@@ -80,16 +80,30 @@ UI.tab({
     const viaRow = UI.row(I18n.t('Through'), I18n.t('ADB: full control. Accessibility: TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth, no developer options'), [via.el]);
     let driven2 = null;
     let crossingModifierRow = null;
+    // Hotkey (double-tap: cursor sharing on or off), here from the Keyboard page, in every edition.
+    const hotkey = UI.select(Object.entries(UI.HOTKEYS).map(([value, label]) => ({ value, label })), (v) => UI.api.setKeys({ hotkey: v }));
+    const hotkeyCard = UI.card(I18n.t('Hotkey'), [UI.row(I18n.t('Hotkey'), I18n.t('Double-tap to turn cursor sharing on or off'), [hotkey])]);
+    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
     body.append(
-      status,
-      UI.pair(
+      // Groups, as General's list; one shows only while it has something.
+      UI.groupedSections([
+        { id: 'sharing', title: I18n.t('Sharing'), cards: [
+          status,
+          UI.pair(
         UI.dir('m2w', [peerRow(I18n.t('Use {me}’s mouse and keyboard on {name}'), I18n.t('Push the pointer past the edge'), [drive]), viaRow]),
         UI.dir('w2m', [driven2 = peerRow(I18n.t('Use {name}’s mouse and keyboard on {me}'), '', [driven])]),
       ),
-      lock.el,
-      UI.card(I18n.t('Emergency return'), [UI.row(I18n.t('Return shortcut'), I18n.t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each Mac.'), [emergencyKey.el])]),
-      UI.note('info', I18n.t('Which device each edge of the screen leads to: Multi-device › Layout.')),
-      UI.card(I18n.t('Feel'), [
+          hotkeyCard,
+        ] },
+        { id: 'screen', title: I18n.t('Screen'), cards: [
+          jump && jump.el,
+          UI.note('info', I18n.t('Which device each edge of the screen leads to: Multi-device › Layout.')),
+          portals && portals.el,
+        ] },
+        { id: 'feel', title: I18n.t('Look and feel'), cards: [
+          lock.el,
+          UI.card(I18n.t('Emergency return'), [UI.row(I18n.t('Return shortcut'), I18n.t('Stops input sharing and returns the pointer if the input helper responds. Set separately on each Mac.'), [emergencyKey.el])]),
+          UI.card(I18n.t('Feel'), [
         UI.row(I18n.t('Edge resistance'), I18n.t('Push a little further to cross'), [resistance]),
         crossingModifierRow = UI.row(I18n.t('Hold key to switch'), I18n.t('Hold this key when this Mac’s own mouse or trackpad leaves it at an edge.'), [crossingModifier.el]),
         UI.row(I18n.t('Pointer speed here'), I18n.t('Another computer’s mouse on this Mac, and this Mac’s on a phone'), [speed]),
@@ -99,12 +113,17 @@ UI.tab({
         syncRow,
         shakeRow,
       ]),
-      UI.card(I18n.t('Not on the same network'), [bleRow]),
-      UI.card(I18n.t('Crowded Wi-Fi'), [bleInputRow]),
-      portals && portals.el, // at the very bottom
+        ] },
+        { id: 'more', title: I18n.t('More'), cards: [
+          UI.card(I18n.t('Not on the same network'), [bleRow]),
+          UI.card(I18n.t('Crowded Wi-Fi'), [bleInputRow]),
+        ] },
+      ]),
     );
 
     return (s) => {
+      hotkey.set((s.keys && s.keys.hotkey) || 'AltRight');
+      if (jump) jump.update(s);
       if (s.net) {
         bleInputOn = s.net.bleInput === true;
         bleInput.set(bleInputOn);

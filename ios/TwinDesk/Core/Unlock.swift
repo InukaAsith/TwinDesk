@@ -7,7 +7,7 @@
 //     faces or fingers change (.biometryCurrentSet). Only the Secure Enclave's sealed form is kept here.
 //   - One prompt covers both keys (one LAContext). The prompt names the computer as this phone knows it.
 //   - Three no's in ten minutes: that computer's requests are refused for ten minutes.
-//   - Another computer of the connected computer's mesh is reached through it (mesh.unlock, shared/unlock-via.js).
+//   - Only the connected computer: no other computer of its mesh (a phone manages nothing there).
 import CryptoKit
 import Foundation
 import LocalAuthentication
@@ -36,7 +36,6 @@ final class Unlock: Feature {
             if !newValue { pending = nil }
             said = []
             hi(hostId)
-            meshChanged()
             core.changed()
         }
     }
@@ -49,6 +48,7 @@ final class Unlock: Feature {
 
     var kind: String { LAContext().biometryType == .faceID ? "face" : "touch" }
     var state: State? { states[hostId] }
+    var connected: Bool { !hostId.isEmpty && core.connected } // and no state from it: not TwinDesk Pro there
     func stateOf(_ id: String) -> State? { states[id] }
 
     private func keyFor(_ host: String) -> String { UserDefaults.standard.string(forKey: "unlock.host.\(host)") ?? "" }
@@ -68,28 +68,17 @@ final class Unlock: Feature {
         DispatchQueue.main.async { self.states = [:]; self.said = []; self.pending = nil; self.core.changed() }
     }
 
+    // To the connected computer only: an iPhone unlocks no other computer of its mesh.
     private func send(_ host: String, _ m: JSON) {
-        guard !host.isEmpty else { return }
-        if host == hostId { _ = core.send(m) } else { _ = core.send(msg("mesh.unlock", ["to": host, "m": m])) }
+        guard !host.isEmpty, host == hostId else { return }
+        _ = core.send(m)
     }
 
     private func hi(_ host: String) {
         send(host, msg("unlock.hi", ["key": on ? keyFor(host) : ""]))
     }
 
-    // The mesh manager's view changed (MeshMgr): the computers online there hear our key once, through ours.
-    func meshChanged() {
-        guard on, !hostId.isEmpty else { return }
-        for d in core.mesh.devices where !d.me && d.online && !said.contains(d.id) { said.insert(d.id); hi(d.id) }
-    }
-
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
-        if t == "mesh.unlock" {
-            let from = m.str("from", max: 64)
-            guard let inner = m.obj("m"), !from.isEmpty else { return true }
-            DispatchQueue.main.async { if from != self.hostId { self.handle(inner.str("t", max: 40), inner, from) } }
-            return true
-        }
         guard t.hasPrefix("unlock.") else { return false }
         DispatchQueue.main.async { self.handle(t, m, self.hostId) }
         return true

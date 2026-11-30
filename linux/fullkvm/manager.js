@@ -152,10 +152,9 @@ function attach(ctx) {
     helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => require('os').hostname()),
     on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
     asks: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === false),
-    phones: () => !(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones === false), // Allow phones (on)
+    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones), // Allow phones (off: turned on after a warning)
     computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
-    may: ctx.may, // Multi-device: a mesh manager allowed to unlock (shared/mesh-manage.js)
-    via: ctx.via, // Multi-device: phones on the other computers (shared/unlock-via.js)
+    may: ctx.may, // Multi-device: a computer only as a mesh manager this one accepted for Unlock (shared/mesh-mgr.js)
     enroll: unlockAdd,
     remove: (key) => asRoot(['unlock-remove', key]),
   });
@@ -179,4 +178,10 @@ function attach(ctx) {
   else ses.setPreloads([...ses.getPreloads(), preload]);
 }
 
-module.exports = { attach, state, set };
+// What may unlock here changed outside the Full KVM tab (a mesh manager accepted or revoked): every
+// connected device hears it now (shared/mesh-mgr.js).
+function unlockChanged() {
+  if (unlock) unlock.changed().catch(() => {});
+}
+
+module.exports = { attach, state, set, unlockChanged };

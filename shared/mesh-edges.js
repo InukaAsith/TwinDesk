@@ -15,7 +15,8 @@
 //               ways it has a switch (a way without one is always on: the Mac takes files with a switch,
 //               sends them without)
 //     tick()     with every state push: publish ours if it changed (and every minute anyway)
-//     view()     { features, devices: [{id, name, os, self, said}], cells: {feature: [{from, to, on, live, why, mine, edit}]} }
+//     view()     { features, devices: [{id, name, os, self, said}], cells: {feature: [{from, to, on, live, why, mine, ours, edit}]} }
+//                ours: this computer's own side of its row's or column's cell (Send to / Receive from)
 //     setCell(from, to, feature, on)  any cell, from any device (REMOTE features): each end's side set where
 //                its owner keeps it, ours here, another device's by 'mesh.cell' to that device
 //
@@ -188,7 +189,7 @@ class MeshEdges {
           const mine = u === this.selfId ? 'out' : v === this.selfId ? 'in' : '';
           const sides = [[u, v, 'out'], [v, u, 'in']].map(([a, b, d]) => this._canSet(a, b, f.key, d));
           const edit = !mine && REMOTE.includes(f.key) && (on ? sides.some(Boolean) : sides.every((ok, i) => ok || (i ? inn : out) === true));
-          cells[f.key].push({ from: u, to: v, on, live: on && linked, why, mine, ...(REMOTE.includes(f.key) ? { edit } : {}) });
+          cells[f.key].push({ from: u, to: v, on, live: on && linked, why, mine, ...(mine ? { ours: (mine === 'out' ? out : inn) === true } : {}), ...(REMOTE.includes(f.key) ? { edit } : {}) });
         }
       }
     }

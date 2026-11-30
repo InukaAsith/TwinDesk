@@ -68,13 +68,14 @@ class Unlock(core: Core) : Feature(core) {
     private val quietUntil = HashMap<String, Long>()
     private var cancel: CancellationSignal? = null
 
-    // The connected computer's state (Overview), and any computer's (the mesh manager).
+    // The connected computer's state (Overview); none from a computer without TwinDesk Pro.
     val state: State? get() = states[hostId]
+    val connected: Boolean get() = hostId.isNotEmpty() && core.link.connected
     fun stateOf(id: String): State? = states[id]
 
     var on: Boolean
         get() = core.store.flag("unlock", false)
-        set(v) { core.store.setFlag("unlock", v); if (!v) { pending = null; dismiss() }; said.clear(); hi(hostId); meshChanged(); core.changed() }
+        set(v) { core.store.setFlag("unlock", v); if (!v) { pending = null; dismiss() }; said.clear(); hi(hostId); core.changed() }
 
     // Whether this phone can do it at all: a strong biometric and a screen lock.
     fun supported(): Boolean = runCatching {
@@ -100,10 +101,10 @@ class Unlock(core: Core) : Feature(core) {
         dismiss()
     }
 
-    // To the connected computer itself, or through it to another of its mesh (shared/unlock-via.js).
+    // To the connected computer only: a phone unlocks no other computer of its mesh.
     private fun send(host: String, m: JSONObject) {
-        if (host.isEmpty()) return
-        if (host == hostId) core.send(m) else core.send(JSONObject().put("t", "mesh.unlock").put("to", host).put("m", m))
+        if (host.isEmpty() || host != hostId) return
+        core.send(m)
     }
 
     private fun hi(host: String) {
@@ -111,19 +112,7 @@ class Unlock(core: Core) : Feature(core) {
         send(host, JSONObject().put("t", HI).put("key", if (on) keyFor(host) else ""))
     }
 
-    // The mesh manager's view changed (MeshMgr): the computers online there hear our key once, through ours.
-    fun meshChanged() {
-        if (!on || hostId.isEmpty()) return
-        for (d in core.mesh.devices()) if (!d.self && d.online && said.add(d.id)) hi(d.id)
-    }
-
     override fun onMessage(t: String, m: JSONObject): Boolean {
-        if (t == "mesh.unlock") {
-            val from = m.optString("from").take(64)
-            val inner = m.optJSONObject("m") ?: return true
-            if (from.isEmpty() || from == hostId) return true
-            return handle(inner.optString("t"), inner, from)
-        }
         if (!t.startsWith("unlock.")) return false
         return handle(t, m, hostId)
     }

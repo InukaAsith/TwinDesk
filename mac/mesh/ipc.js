@@ -39,6 +39,7 @@ const SCHEMA = {
   kvm: {
     pcSide: oneOf(P.SIDES, 'right'), mouse: bool, keyboard: bool, driveOther: bool, beDriven: bool,
     resistancePx: (v) => Math.round(clamp(0, 400, 120)(v)), crossingModifier: Crossing.modifier, speed: clamp(0.25, 4, 1), scrollSpeed: clamp(0.25, 4, 1), reverseScroll: bool, hotkeySwitch: bool, linked: bool, gestures: bool, ble: bool, syncPads: bool, shakeHome: bool, portalsOn: bool,
+    jumps: require('../../shared/jumpkeys.js').clean, // jump shortcuts (Mouse › Screen, Keyboard)
   },
   keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: Crossing.emergency, modMap: require('../../shared/modmap.js').clean },
   app: { openAtLogin: bool, keepAwake: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool }, // localApi: General › Local API (Debug's MCP server too)
@@ -48,7 +49,7 @@ const SCHEMA = {
   terminal: { allowPc: bool, connectPc: bool },
   files: { acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool },
-  smb: { connectPc: bool },
+  smb: { connectPc: bool, from: (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 32) : 'all') }, // from: whose shared folders connect here (File Sharing, Multi-device)
   apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight') }, // moveWindows: Apps › Move windows (movewin.js)
   receive: { on: bool, fullScreen: bool, input: bool, framegen: bool },
   sharing: { remote: bool, pace: oneOf(['fast', 'smooth', 'steady'], 'fast'), fps: oneOf([0, 30, 60], 0) },
@@ -481,16 +482,22 @@ function setupIpc(ctx) {
       ctx.kvm.config();
     },
     // Send files (paths from the drop zone or the Choose… dialog).
-    sendFiles(paths) {
+    sendFiles(paths, to) {
+      if (paths && !Array.isArray(paths) && typeof paths === 'object') ({ paths, to } = paths); // {paths, to}: one message (preload)
       const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p.startsWith('/')).slice(0, 1000);
-      if (list.length) ctx.fileSend.send(list); // now, or when the device is back (shared/outbox.js)
+      if (!list.length) return;
+      // Multi-device: the devices picked on File Sharing (each its own send, now or when it's back), else the selected one.
+      const ids = Array.isArray(to) ? to.filter((x) => typeof x === 'string').slice(0, 10) : [];
+      const units = ids.map((id) => ctx.fileSend.unit && ctx.fileSend.unit(id)).filter(Boolean);
+      if (units.length) for (const u of units) u.send(list);
+      else ctx.fileSend.send(list); // now, or when the device is back (shared/outbox.js)
     },
     pauseSend(batch) { if (typeof batch === 'string') ctx.fileSend.pause(batch); },
     resumeSend(id) { if (typeof id === 'string') ctx.fileSend.resume(id); },
     forgetSend(id) { if (typeof id === 'string') ctx.fileSend.forget(id); },
-    async chooseSendFiles() {
+    async chooseSendFiles(to) {
       const r = await dialog.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'], buttonLabel: t('Send') });
-      if (!r.canceled) actions.sendFiles(r.filePaths);
+      if (!r.canceled) actions.sendFiles(r.filePaths, to);
     },
     setNotifs(partial) {
       setGroup('notifs', partial);
@@ -526,7 +533,7 @@ function setupIpc(ctx) {
     },
     setSmb(partial) {
       setGroup('smb', partial);
-      if (settings.smb.connectPc) ctx.smb.mountPc();
+      if (settings.smb.connectPc) { ctx.smb.mountPc(); if (ctx.smb.applyFrom) ctx.smb.applyFrom(); }
       else ctx.smb.unmountPc();
     },
     // One switch: on = share the chosen folder (default ~/TwinDesk); off = stop sharing.
@@ -732,17 +739,6 @@ function setupIpc(ctx) {
       c.set(id, feature, dir, on);
       pushState();
     },
-    // Multi-device › Phones (shared/mesh-manage.js): phones may manage this Mac; one phone revoked.
-    setManage(o) {
-      const m = ctx.manage && ctx.manage();
-      if (!m || !o || typeof o !== 'object') return;
-      if (typeof o.on === 'boolean') m.setOn(o.on);
-      if (typeof o.id === 'string' && typeof o.revoked === 'boolean') m.setRevoked(o.id, o.revoked);
-      // Mesh managers (Multi-device): make a device one, with its permissions, or not (perms null).
-      if (o.manager && typeof o.manager.id === 'string') m.setManager(o.manager.id, o.manager.perms === null ? null : o.manager);
-      // The Mesh manager tab: an action on a computer of the mesh.
-      if (o.act && typeof o.act.to === 'string') m.act(o.act.to, String(o.act.do), { dev: String(o.act.dev || '') });
-    },
     // Biometric unlock from this Mac (shared/unlock-client.js): Unlock other computers, and Unlock.
     unlocker(o) {
       const u = ctx.unlocker && ctx.unlocker();
@@ -750,6 +746,7 @@ function setupIpc(ctx) {
       const { op, arg } = o;
       if (op === 'on') u.setOn(arg === true);
       else if (op === 'unlock') u.want(String(arg));
+      else if (op === 'unlockAll') u.wantAll(Array.isArray(arg) ? arg.map(String) : []); // a mesh manager: one after another
     },
     setMesh(partial) {
       setGroup('mesh', partial);
@@ -902,6 +899,40 @@ function setupIpc(ctx) {
     const path = require('path');
     const dir = require('../../shared/applog.js').dir();
     if (typeof p === 'string' && dir && path.resolve(p).startsWith(path.resolve(dir) + path.sep)) shell.showItemInFolder(p);
+  });
+  // Mesh managers (shared/mesh-mgr.js): manager mode, a computer added or let go, its Biometric unlock,
+  // this Mac's answer to a manager, Revoke, and a manager's action.
+  // Camera and controllers › Controllers (shared/pad-share.js): a window's controller state, and the settings.
+  ipcMain.on('padState', (_e, st) => { const p = ctx.padShare && ctx.padShare(); if (p) p.fromWindow(st); });
+  ipcMain.handle('setPads', (_e, o) => { const p = ctx.padShare && ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
+  ipcMain.handle('setMgr', (_e, o) => {
+    const m = ctx.mgr && ctx.mgr();
+    if (!m || !o || typeof o !== 'object') return null;
+    const id = (v) => (typeof v === 'string' ? v : '');
+    if (typeof o.on === 'boolean') m.setOn(o.on);
+    if (o.pick && typeof o.pick.on === 'boolean') m.pick(id(o.pick.id), o.pick.on);
+    if (o.unlock && typeof o.unlock.on === 'boolean') m.setUnlock(id(o.unlock.id), o.unlock.on);
+    if (o.answer && typeof o.answer.yes === 'boolean') m.answer(id(o.answer.mgr), String(o.answer.perm), o.answer.yes);
+    if (o.revoke) m.revoke(id(o.revoke));
+    pushState();
+    if (o.act) return m.act(id(o.act.to), String(o.act.do));
+    return null;
+  });
+  // Terminal in Multi-device (shared/ui-term-mesh.js): a nickname, or the answer to a computer asking for a shell here.
+  ipcMain.handle('termMesh', (_e, o) => {
+    if (!o || typeof o !== 'object') return null;
+    if (o.nick && typeof o.nick.id === 'string') {
+      const n = ctx.termNames && ctx.termNames();
+      const r = n ? n.set(o.nick.id, String(o.nick.name || '')) : { ok: false, why: 'bad' };
+      pushState();
+      return r;
+    }
+    if (o.answer && typeof o.answer.id === 'string') {
+      const ps = ctx.pairSync && ctx.pairSync();
+      if (ps) ps.answer(o.answer.id, 'terminal', o.answer.yes === true);
+      pushState();
+    }
+    return null;
   });
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());

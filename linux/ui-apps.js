@@ -33,10 +33,12 @@ UI.tab({
     const status = UI.row('', '');
     const openCount = UI.row('', '', [], { literal: true });
     const pcState = UI.row('', '', [], { literal: true });
-    const pair = UI.dirCards(
-      { on: { get: (s) => s.macApps.on, set: (v) => api.setMacApps({ on: v }) }, label: t('Open {name}’s apps on {me}'), hint: t('Pick one below'), rows: [openCount] },
-      { on: { get: (s) => s.pcApps.allow, set: (v) => api.setPcApps({ allow: v }) }, label: t('Open {me}’s apps on {name}'), hint: t('Pick them over there'), rows: [pcState] },
-    );
+    // The two switches at the top; what's open shows in Settings.
+    const showSw = UI.switch((v) => api.setMacApps({ on: v }), { label: t('Show apps from {name}') });
+    const shareSw = UI.switch((v) => api.setPcApps({ allow: v }), { label: t('Share my apps with {name}') });
+    const showRow = UI.row(t('Show apps from {name}'), '', [showSw]);
+    const shareRow = UI.row(t('Share my apps with {name}'), '', [shareSw]);
+    const pair = { update(s) { showSw.set(!!s.macApps.on); shareSw.set(!!s.pcApps.allow); } };
     // Move windows (shared/movewin.js): the key held, a window clicked and dragged past the shared
     // edge moves to the other computer (and back the same way). Off: nothing of it is loaded.
     const MOVE_KEYS = [['ControlRight', t('Right Ctrl')], ['ControlLeft', t('Left Ctrl')], ['AltRight', t('Right Alt')], ['AltLeft', t('Left Alt')],
@@ -52,7 +54,11 @@ UI.tab({
     ]);
     const listCard = UI.card(t('Mac apps'), [UI.row(t('Search'), '', [filter]), grid, status], { actions: [refresh] });
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
-    body.append(pair.el, rezume.el, note, listCard, moveCard); // Move windows below the apps list
+    UI.gearView(body, {
+      top: [showRow, shareRow],
+      main: [rezume.el, note, listCard],
+      settings: [UI.card(t('Open now'), [openCount, pcState]), moveCard],
+    });
     filter.oninput = () => { key = ''; if (UI.state) render(UI.state); };
 
     let key = '';

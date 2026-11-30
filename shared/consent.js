@@ -18,12 +18,15 @@
 //                            device (its switch is the settings: set those)
 //     changed(id)            PairSync stashed a pair for a device: 'change' (id)
 //   Events: 'change' (id | null): a pair changed; null = the settings (the selected device's pair).
+// Terminal and Sound (pairsync-mesh.js FRESH_OFF) are never the settings' for a device with no pair of its
+// own: off until turned on for that device (a shell here only once this computer allows it).
 'use strict';
 
 const { EventEmitter } = require('events');
 const P = require('./protocol.js');
 
 const T = P.T;
+const { FRESH_OFF } = require('./pairsync-mesh.js');
 
 class Consent extends EventEmitter {
   constructor({ features, settings, selectedId, send = () => false, save = () => {} }) {
@@ -49,7 +52,8 @@ class Consent extends EventEmitter {
     const cur = this.flat(feature, dir);
     if (!id || id === this.selectedId()) return !!cur;
     const f = this.saved(id, feature);
-    return f && typeof f[dir] === 'boolean' ? f[dir] : !!cur;
+    if (f && typeof f[dir] === 'boolean') return f[dir];
+    return FRESH_OFF[feature] && FRESH_OFF[feature].includes(dir) ? false : !!cur;
   }
 
   any(ids, feature, dir) {

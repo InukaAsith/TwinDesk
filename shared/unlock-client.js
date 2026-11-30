@@ -12,7 +12,7 @@
 //   const c = unlockClient({ hub | link, signer, settings() (.unlocker), save(), push?(), name(id) })
 //   signer: { kind: 'mac' | 'hello', can() → Promise<bool>, create(key) → Promise<pub>,
 //             wrap(key, k) → Promise<wrapped>, sign(key, data: Buffer, reason, wrapped?) → Promise<{sig, k?}>, remove(key) }
-//   c.state() ; c.setOn(on) ; c.want(id)
+//   c.state() ; c.setOn(on) ; c.want(id) ; c.wantAll(ids)   (a mesh manager's Unlock all: one after another)
 'use strict';
 
 const crypto = require('crypto');
@@ -110,6 +110,7 @@ function unlockClient(o) {
       }
       case 'unlock.done':
         note = m.ok ? 'Unlocked ' + nameOf(from) : nameOf(from) + ' wasn’t unlocked: ' + str(m.why, 120);
+        if (queue.current === from) next();
         push();
         return;
       case 'unlock.end':
@@ -192,7 +193,30 @@ function unlockClient(o) {
     return state();
   }
 
-  return { state, setOn, want, refreshCan, _heard: heard };
+  // Unlock all (a mesh manager): each locked computer that has this one's key, one after another (one
+  // Windows Hello prompt each); the next is asked once the last answered, or after 40 s without an answer.
+  const queue = { ids: [], current: '', timer: null };
+  function next() {
+    clearTimeout(queue.timer);
+    queue.current = '';
+    while (queue.ids.length) {
+      const id = queue.ids.shift();
+      const t = targets.get(id);
+      if (!keyFor(id) || !t || !t.on || !t.set || !t.locked || !computers().includes(id)) continue;
+      queue.current = id;
+      queue.timer = setTimeout(next, 40000);
+      want(id);
+      return;
+    }
+  }
+  function wantAll(ids) {
+    if (!cfg().on) return state();
+    queue.ids = [...new Set(ids)].filter((id) => typeof id === 'string').slice(0, 10);
+    if (!queue.current) next();
+    return state();
+  }
+
+  return { state, setOn, want, wantAll, refreshCan, _heard: heard };
 }
 
 // The platform's signer from its helper: the Mac's Touch ID (Unlock.swift) or Windows Hello (Hello.cs).

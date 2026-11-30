@@ -4,7 +4,7 @@
 // receivers in columns; a cell is on when the row's device sends it and the column's takes it, lit when
 // they're connected now; the reason on hover. This computer's row (what it sends) and column (what it
 // takes) are switches; every other device's cells are theirs, shown as they told.
-//   const mx = MeshMatrix.create({ toggle(id, feature, dir, on) })
+//   const mx = MeshMatrix.create({ toggle(id, feature, dir, on), feature? })   feature: that one only (a feature page's grid)
 //   body.append(mx.el); mx.render(state.matrix)
 // Notifications are not in it: the Notifications page has their grid (MeshMatrix.notifs), where a cell
 // says All, the number of apps, or Off, and selecting one of this computer's cells opens its panel.
@@ -20,7 +20,7 @@
   function create(opts) {
     const t = (k, v) => I18n.t(k, v);
     const el = UI.el('div', { class: 'mx' });
-    let feature = 'clipboard';
+    let feature = opts.feature || 'clipboard'; // opts.feature: one feature only (its page's grid), no picker
     let last = null;
     const seg = UI.segmented(Object.keys(LABELS).map((k) => ({ value: k, label: t(LABELS[k]) })), (v) => {
       feature = v;
@@ -28,6 +28,7 @@
       draw();
     });
     seg.set(feature);
+    if (opts.feature) seg.el.hidden = true;
     const grid = UI.el('div', { class: 'mx-grid', attrs: { role: 'grid' } });
     const hint = UI.note('info', t('Rows send to columns. This computer’s row and column can be changed here.'));
     el.append(seg.el, grid, hint);

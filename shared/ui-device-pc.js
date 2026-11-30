@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Overview of another computer (Mac, PC and Linux), shown once one is connected; its tile at the
 // top of the sidebar opens it too. Before that, Connection is the start.
-//   Both computers and the link; Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
+//   Both computers and the link; Unlock (Biometric unlock, while it's locked), Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
 //   tiles, customized in place (D.tiles); its Bluetooth, Do
 //   not disturb and volume; what plays there; ReZume's offer; then what each feature that's on has
 //   (shared/ui-device-parts.js). The switches themselves are on each feature's page.
@@ -31,9 +31,14 @@
       const ring = D.ring(doIt);
       const lockBtn = D.button(t('Lock'), 'lock', () => doIt({ do: 'lock' }));
       const sleepBtn = D.button(t('Sleep'), 'sleep', () => doIt({ do: 'sleep' }));
+      // Biometric unlock from this computer (shared/unlock-client.js): a mesh manager accepted there for it,
+      // or one-to-one with Allow computers on there. Shown only while that computer is locked.
+      let unlockId = '';
+      const unlockBtn = D.button(t('Unlock'), 'lock', () => unlockId && api.unlocker && api.unlocker('unlock', unlockId));
+      unlockBtn.hidden = true;
       const wifi = D.wifi();
       const discBtn = D.button(t('Disconnect'), 'disconnect', () => api.disconnect());
-      const hero = D.hero([ring.btn, lockBtn, sleepBtn, wifi.btn, discBtn], ring.note);
+      const hero = D.hero([unlockBtn, ring.btn, lockBtn, sleepBtn, wifi.btn, discBtn], ring.note);
       const notConnected = UI.note('info', '');
       // ---- quick actions: tiles, customized in place (D.tiles) ----
       const quick = D.tilesCard(t('Quick actions'), { key: 'pc.quick', standard: QA_STANDARD });
@@ -78,6 +83,12 @@
         ring.update(ctl);
         lockBtn.hidden = !can('lock');
         sleepBtn.hidden = !can('sleep');
+        const selId = (s.peer && s.peer.id) || ((s.peers || []).find((x) => x && x.selected) || {}).id || '';
+        const u = s.unlocker;
+        const target = u && u.on && selId ? (u.targets || []).find((x) => x.id === selId) : null;
+        unlockId = target && target.set && target.on && target.locked ? selId : '';
+        unlockBtn.hidden = !unlockId;
+        unlockBtn.disabled = !!(u && u.busy);
         wifi.update(s);
         hero.setFacts([
           [t('System'), s.peer && s.peer.osVersion],

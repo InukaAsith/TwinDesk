@@ -29,15 +29,18 @@ UI.tab({
     const otherHotkey = UI.row(I18n.t('Hotkey on {name}'), '', [], { literalHint: true });
 
     const switchCard = UI.card(I18n.t('Keyboard switching'), [switchRow], { cls: 'keep-on' });
+    const jump = UI.jumpCard ? UI.jumpCard() : null; // Multi-device: Jump to a device (shared/ui-jump.js)
     body.append(
       status,
       switchCard,
       UI.pair(UI.dir('m2w', [shortcutsRow]), UI.dir('w2m', [otherHotkey, swapRow])),
+      ...(jump ? [jump.el] : []),
     );
     const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
     if (modMap) body.append(modMap.el);
 
     return (s) => {
+      if (jump) jump.update(s);
       if (!s.kvm) return;
       if (modMap) modMap.update(s);
       const p = UI.peer(s);

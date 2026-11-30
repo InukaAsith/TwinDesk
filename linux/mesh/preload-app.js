@@ -139,8 +139,11 @@ contextBridge.exposeInMainWorld('macshare', {
   wifiSetup: call('wifiSetup'),
   setMesh: call('setMesh'),
   setCell: call('setCell'), // Notifications › Across devices: any cell
+  termMesh: call('termMesh'), // Terminal: a nickname, or Allow / Decline a computer asking for a shell here
   setConsent: call('setConsent'), // the matrix: one of this computer's own cells
-  setManage: call('setManage'), // Multi-device › Phones and Mesh managers, the Mesh manager tab (shared/mesh-manage.js)
+  unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
+  setMgr: call('setMgr'), // Mesh managers (shared/mesh-mgr.js)
+  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controllers (shared/pad-share.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
   debugShow: call('debugShow'), // Debug: show a kept log or screenshot in its folder

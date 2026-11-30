@@ -171,6 +171,8 @@ function openPhoneApp(pkg) {
 let linkQueue = [];
 function handleLink(url) {
   if (!svc) return linkQueue.push(url);
+  const item = FolderMenu.sendFromUrl(url); // Finder › Send with TwinDesk: to the other device, at once
+  if (item !== null) return item && actions.sendFiles([item]);
   if (/^macshare:\/\/send\b/.test(String(url))) return handleSendLink(String(url));
   const folder = FolderMenu.fromUrl(url);
   if (folder !== null) return folder && shareFolder(folder);

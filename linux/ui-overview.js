@@ -105,20 +105,28 @@ UI.tab({
     const returnCard = UI.card('', [returnRow]);
     const doctor = UI.connectionDoctor ? UI.connectionDoctor('linux') : null;
 
-    body.append(
-      ...(airplay ? [airplay.el] : []),
-      UI.card('', [addrRow, ipRow]),
-      UI.card(t('Found nearby'), [discRow, foundList, ...bleRows], { actions: [refresh] }),
-      ...(qrPair ? [qrPair.el] : []),
-      hero,
-      ...(doctor ? [doctor.el] : []),
-      returnCard,
-      adb.el,
-      ...(tether ? [tether.el] : []),
-      ...(phoneNet ? [phoneNet.el] : []),
-      UI.card(t('Paired'), [pairedList]),
-      ...(webCard ? [webCard.el] : []),
-    );
+    // Three groups, as General's list: Nearby (this computer's addresses, who's around, pairing), Paired (and TwinDesk Web), Settings.
+    body.append(UI.groupedSections([
+      { id: 'nearby', title: t('Nearby'), cards: [
+          UI.card('', [addrRow, ipRow]),
+          UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
+          ...(qrPair ? [qrPair.el] : []),
+          hero,
+          returnCard,
+      ] },
+      { id: 'paired', title: t('Paired'), cards: [
+          UI.card(t('Paired'), [pairedList]),
+          ...(webCard ? [webCard.el] : []),
+      ] },
+      { id: 'settings', title: t('Settings'), cards: [
+          UI.card(t('Bluetooth'), bleRows),
+          ...(airplay ? [airplay.el] : []),
+          ...(doctor ? [doctor.el] : []),
+          adb.el,
+          ...(tether ? [tether.el] : []),
+          ...(phoneNet ? [phoneNet.el] : []),
+      ] },
+    ]));
 
     let last = null;
     let foundKey = '';

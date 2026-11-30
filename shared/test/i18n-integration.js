@@ -15,7 +15,7 @@ for (const mode of ['windows', 'windows/mesh']) {
   const localRequire = createRequire(filename);
   const mod = { exports: {} };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-    require: (name) => name === 'electron' ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn) } } : localRequire(name),
+    require: (name) => name === 'electron' ? { ipcMain: { handle: (key, fn) => handlers.set(key, fn), on() {} } } : localRequire(name),
     module: mod, __dirname: path.dirname(filename), console, process: { env: {} },
   }, { filename });
   const model = localRequire('./settings');

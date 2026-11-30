@@ -39,6 +39,7 @@
 
 /* Share <folder>: the pop-up the file manager's Share folder opens (shared/ui-drive.js) */
 .sf-dialog { padding: 0; border: 0; background: transparent; max-width: calc(100vw - 32px); overflow: visible; }
+.sf-dialog[open] { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; } /* centred in the window, whatever the page's dialog styles */
 .sf-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .sf-sheet { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow: auto; border-radius: 14px; padding: 20px; background: #ffffff; color: #1d1d1f; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
 @media (prefers-color-scheme: dark) { .sf-sheet { background: #2a2a2c; color: #f5f5f7; } }
@@ -115,3 +116,51 @@
 .sm-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft, rgba(10, 132, 255, 0.15)); color: var(--accent, #0a84ff); }
 .sm-none { color: var(--muted, #888); font-size: 13px; }
 .sm-grow { flex: 1; }
+
+/* Send to / Receive from (shared/ui-share-lists.js): the Share-folder list as a card */
+.sl-list { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
+.sl-list .sf-all, .sl-list .sf-dev { margin: 0 16px; }
+.sl-list .sf-dev.off { opacity: 0.55; }
+.sl-empty { padding: 12px 16px; opacity: 0.6; font-size: 13px; }
+.dev-group-head { padding: 12px 16px 4px; font-size: 12px; font-weight: 600; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.04em; }
+.page-gear { margin-left: 8px; width: 32px; height: 32px; padding: 6px; border-radius: 8px; border: 0; background: transparent; color: inherit; cursor: pointer; opacity: 0.75; }
+.page-gear:hover, .page-gear.on { opacity: 1; background: rgba(127, 127, 127, 0.16); }
+.page-gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.notif-ico { width: 20px; height: 20px; border-radius: 4px; margin-right: 8px; vertical-align: middle; flex-shrink: 0; }
+.tm-summary { cursor: pointer; }
+/* Clipboard and Notifications as Drop (shared/ui-feed.js) */
+.feed-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 12px 16px; }
+.feed-ctl { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; }
+.feed-ctl-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.feed-ctl-text b { font-weight: 500; }
+.feed-sub { color: var(--muted, #888); font-size: 12px; }
+.feed-back { margin: 0 0 10px; }
+.feed-room .hub-conv { height: var(--drop-h, calc(100vh - 300px)); min-height: 300px; }
+.feed-title { font-weight: 600; }
+.hub-from .notif-ico { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+
+/* A feature's two directions in one card (UI.dirSection / UI.dirOne): main row, then a full-width Options row */
+.card.dir-one { padding: 0; }
+.dir-one > .dir-sec + .dir-sec { border-top: 1px solid var(--line, rgba(127,127,127,.18)); }
+.dir-sec > .row { padding-left: 16px; padding-right: 16px; }
+.dir-opts { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 16px; background: none; border: 0; border-top: 1px solid var(--line, rgba(127,127,127,.12));
+  color: var(--muted, inherit); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.dir-opts:hover { background: rgba(127,127,127,.08); }
+.dir-chev { display: inline-block; transition: transform .15s; font-size: 16px; }
+.dir-opts.open .dir-chev { transform: rotate(90deg); }
+.dir-more { border-top: 1px solid var(--line, rgba(127,127,127,.12)); }
+
+/* The settings gear at the end of a page's top card (UI.gearButton / UI.gearView) */
+.gear-btn { flex: none; margin-left: auto; width: 44px; height: 44px; padding: 9px; border-radius: 12px; border: 0; background: rgba(127,127,127,.12); color: inherit; cursor: pointer; }
+.gear-btn:hover { background: rgba(127,127,127,.22); }
+.gear-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.gear-top { display: flex; align-items: center; gap: 12px; padding-right: 14px; }
+.gear-rows { flex: 1; min-width: 0; }
+.gear-host { position: relative; }
+.phone-hero.gear-host > .gear-btn { position: absolute; top: 12px; right: 12px; }
+.msg-pills > .gear-btn { width: 34px; height: 34px; padding: 6px; }
+.msg-pills > .gear-btn svg { width: 22px; height: 22px; }
+.feed-stack { display: flex; flex-direction: column; }
+.sec-group + .sec-group { margin-top: 22px; }
+.sec-group-title { font-size: 15px; margin-bottom: 4px; }

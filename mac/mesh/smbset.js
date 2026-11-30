@@ -27,8 +27,23 @@ class SmbSet extends EventEmitter {
     for (const id of hub.bus.connectedIds()) this._welcome(id);
   }
 
-  _make(server) {
-    const smb = new this.Smb({ server, helper: this.helper, getSettings: this.getSettings, saveSettings: this.saveSettings });
+  // File Sharing › Show shared folders from (settings.smb.from: 'all' or ids): a device left out has its
+  // folder neither connected nor offered to connect.
+  _allowed(id) {
+    const f = (this.getSettings().smb || {}).from;
+    return !Array.isArray(f) || f.includes(id);
+  }
+
+  applyFrom() {
+    for (const [id, e] of this.byId) if (!this._allowed(id)) e.smb.unmountPc();
+  }
+
+  _make(server, id) {
+    const getSettings = () => {
+      const s = this.getSettings();
+      return this._allowed(id) ? s : Object.assign(Object.create(s), { smb: Object.assign(Object.create(s.smb || {}), { connectPc: false }) });
+    };
+    const smb = new this.Smb({ server, helper: this.helper, getSettings, saveSettings: this.saveSettings });
     if (this._wifi) smb.wifi = this._wifi;
     smb.on('change', () => this.emit('change'));
     return smb;
@@ -40,7 +55,7 @@ class SmbSet extends EventEmitter {
     let e = this.byId.get(id);
     if (!e) {
       e = { smb: null, clients: [] };
-      e.smb = this._make(this._device(id, e));
+      e.smb = this._make(this._device(id, e), id);
       this.byId.set(id, e);
     }
     const v = viewOf(this.hub.sessions.get(id));
@@ -94,7 +109,7 @@ class SmbSet extends EventEmitter {
   // Settings › Connect the other computer's folder: every device's.
   openDevice(id) { const e = this.byId.get(id); if (e && e.smb.mount.path) e.smb.openPc(); } // Files › Open {device}'s shared folder
 
-  mountPc() { return Promise.all([...this.byId.values()].map((e) => e.smb.mountPc())); }
+  mountPc() { return Promise.all([...this.byId].filter(([id]) => this._allowed(id)).map(([, e]) => e.smb.mountPc())); }
   unmountPc() { return Promise.all([...this.byId.values()].map((e) => e.smb.unmountPc())); }
 
   // Open: the selected device's folder, else the one device whose folder is mounted.

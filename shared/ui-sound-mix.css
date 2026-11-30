@@ -34,3 +34,9 @@
 .smx-range:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft, rgba(10, 132, 255, 0.25)); }
 .smx-empty { padding: 14px 16px; color: var(--muted, #888); }
 .smx-empty[hidden] { display: none; }
+/* A section per device (this one, then each connected computer) */
+.smx-sections { display: flex; flex-direction: column; gap: 12px; }
+.smx-section { padding: 6px 0; }
+.smx-sec-head { display: flex; align-items: baseline; gap: 8px; padding: 8px 16px 4px; }
+.smx-sec-head .smx-sub { opacity: .6; font-size: 12px; }
+.smx-empty { padding: 12px 4px; }

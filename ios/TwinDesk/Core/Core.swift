@@ -41,7 +41,7 @@ final class Core: ObservableObject, LinkEvents {
     lazy var ble = Ble(self)
     lazy var shareIn = ShareIn(self)
     lazy var mic = Mic(self)
-    lazy var mesh = MeshMgr(self) // the whole mesh's computers on Overview (shared/mesh-manage.js): asks only while shown
+    lazy var mesh = MeshMgr(self) // the whole mesh's computers on Overview (shared/mesh-view.js, read only): asks only while shown
     lazy var deck = Deck(self) // the Deck: tiles here the computer runs, while it offers it (Deck.swift)
     lazy var signer = Signer(self) // TwinDesk signed with the person's own Apple ID, by the computer (SignerFeature.swift)
     lazy var updates = Updates(self) // new releases on GitHub (About › Updates)

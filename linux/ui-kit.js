@@ -400,7 +400,7 @@ const UI = {
   // arrowhead, the other device; this PC's side tinted. The switch sits in the first row, whose
   // label is a sentence with real names ({name} = the other computer, filled in by app.js).
   // Returns { el, update(s) }; each card has .main (that first row, when there is a switch).
-  dirCards(m2p, p2m) {
+  dirCards(m2p, p2m, { route = false } = {}) {
     const node = (me) => {
       const ico = UI.el('span', { class: 'os-ico ' + (me ? 'pc' : 'mac') });
       if (!me) ico.dataset.os = 'peer';
@@ -419,7 +419,9 @@ const UI = {
         main = UI.row(label, def.hint || '', [sw.el]);
         main.classList.add('dir-main');
       }
-      const card = UI.el('div', { class: 'dir-card' + (def.soon ? ' soon-card' : '') }, [head].concat(main ? [main] : [], def.rows || []));
+      // One card of two sections (main row, then Options); the Overview keeps its route heads.
+      const card = route ? UI.el('div', { class: 'dir-card' + (def.soon ? ' soon-card' : '') }, [head].concat(main ? [main] : [], def.rows || []))
+        : UI.dirSection([main, ...(def.rows || [])], { options: def.options });
       card.main = main;
       card.update = (s) => {
         if (!sw) return;
@@ -430,7 +432,7 @@ const UI = {
       return card;
     };
     const a = make('m2p', m2p), b = make('p2m', p2m);
-    return { el: UI.el('div', { class: 'dir-pair' }, [a, b]), a, b, update: (s) => { a.update(s); b.update(s); } };
+    return { el: route ? UI.el('div', { class: 'dir-pair' }, [a, b]) : UI.dirOne(a, b), a, b, update: (s) => { a.update(s); b.update(s); } };
   },
 
   // "Control+Alt+C" → "Ctrl+Alt+C" (Electron accelerator → how Linux desktops write it).

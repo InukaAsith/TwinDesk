@@ -283,6 +283,8 @@ const UI = {
   // The head is a route — device icon + real name, a line with an arrowhead, the
   // other device — so which way things go is clear without reading.
   dir(dir, rows, { role = '', soon = '' } = {}) {
+    const o3 = arguments[2] || {};
+    if (!soon && !role && !o3.route) return UI.dirSection(rows, { options: o3.options }); // one card of two sections (UI.pair); the Overview keeps its routes ({route: true})
     const node = (me) => {
       const ico = UI.el('span', { class: `os-ico ${me ? 'mac' : 'pc'}` });
       if (!me) ico.dataset.os = 'there';
@@ -306,9 +308,11 @@ const UI = {
     for (const e of document.querySelectorAll('[data-side]')) e.textContent = p[e.dataset.side];
     for (const e of document.querySelectorAll('[data-os]')) e.className = `os-ico ${UI.osClass(p.ico || p.os)}`;
     for (const e of document.querySelectorAll('.route')) e.setAttribute('aria-label', I18n.t('From {from} to {to}', { from: e.firstChild.textContent, to: e.lastChild.textContent }));
+    const sp = UI.sidePeer ? UI.sidePeer(p) : p;
     for (const e of document.querySelectorAll('[data-peer]')) {
       if (e.closest('[data-literal]')) continue;
-      e.textContent = e.dataset.peer.replace(/\{(\w+)\}/g, (m, k) => (k in p ? p[k] : m));
+      const q = UI.namedHere && UI.namedHere(e) ? p : sp; // this device, the other device; Connection keeps names
+      e.textContent = e.dataset.peer.replace(/\{(\w+)\}/g, (m, k) => (k in q ? q[k] : m));
     }
     return p;
   },
@@ -332,6 +336,7 @@ const UI = {
 
   // Two equal direction cards side by side (stacked when narrow), always Mac → PC first.
   pair(m2w, w2m) {
+    if (m2w && m2w.classList.contains('dir-sec')) return UI.dirOne(m2w, w2m);
     return UI.el('div', { class: 'pair' }, [m2w, w2m]);
   },
 

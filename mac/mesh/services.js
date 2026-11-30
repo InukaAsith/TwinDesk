@@ -153,13 +153,14 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     selectedId: () => meshHub.selectedId, viewAs: 'getter', empty: { ready: false, why: null, user: null, alias: SshConfig.ALIAS },
     all: ['applySettings'], selected: ['openShell'],
   });
+  let sshAlias = (pid, name) => SshConfig.aliasFor(name, pid); // main.js: the mesh's nicknames (shared/term-names.js)
   const sshUnit = (pid) => {
     const x = meshHub.sessions.get(pid);
     if (!x || P.isPhoneOs(x.peerOs)) return;
     sshClient.ensure(pid, () => {
       const p = new (require('./phones').ScopedPhonePeer)(meshHub, meshHub.server, null);
       const u = new SshClient(p, s, {
-        alias: SshConfig.aliasFor(x.displayName(), pid), isDefault: () => meshHub.selectedId === pid,
+        alias: sshAlias(pid, x.displayName()), isDefault: () => meshHub.selectedId === pid,
         enabled: () => (consent ? consent.get(pid, 'terminal', 'in') : !!s().terminal.connectPc),
       });
       p.bind(pid); // after it listens: its 'client' now
@@ -291,6 +292,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   helper.start();
 
   return {
+    setSshAlias: (fn) => { sshAlias = fn; },
     helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
     shutdown() {
       pcView.shutdown();
