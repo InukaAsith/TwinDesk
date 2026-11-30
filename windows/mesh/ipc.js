@@ -461,7 +461,7 @@ function setupIpc(ctx) {
 
   // Mesh managers (shared/mesh-mgr.js): manager mode, a computer added or let go, its Biometric unlock,
   // this computer's answer to a manager, Revoke, and a manager's action.
-  // Camera and controllers › Controllers (shared/pad-share.js): a window's controller state, and the settings.
+  // Camera & Controller › Controller (shared/pad-share.js): a window's controller state, and the settings.
   ipcMain.on('padState', (_e, st) => { const p = ctx.padShare(); if (p) p.fromWindow(st); });
   handle('setPads', (o) => { const p = ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
   handle('setMgr', (o) => {

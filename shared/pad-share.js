@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Controller sharing (Camera and controllers): a controller plugged into one computer plays on another, as a
+// Controller sharing (Camera & Controller): a controller plugged into one computer plays on another, as a
 // real Xbox 360 or DualShock 4 controller there, through the driver Real gamepad uses (windows/gamepad.js,
 // linux/gamepad.js). A Mac has no such driver: it only sends.
 // The sender reads its controller in any open TwinDesk window (the Gamepad API, shared/pad-read.js) and main

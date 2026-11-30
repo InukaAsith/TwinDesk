@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera and controllers › Controllers (Multi-device, shared/pad-share.js): this computer's controller played on
+// Camera & Controller › Controller (Multi-device, shared/pad-share.js): this computer's controller played on
 // another computer, and other computers' controllers here as a real Xbox 360 or DualShock 4 controller.
 // The controller is read here, in this window (the Gamepad API), only while it is sent somewhere and the window
 // is open; nothing polls otherwise.
@@ -40,7 +40,7 @@
     const recvRow = UI.row(t('Let other computers’ controllers play here'), t('Games here see an Xbox 360 or DualShock 4 controller. The driver is installed the first time.'), [recvSw]);
     const kindSel = UI.select([{ value: 'xbox', label: 'Xbox 360' }, { value: 'ds4', label: 'DualShock 4' }], (v) => UI.api.setPads({ kind: v }));
     const kindRow = UI.row(t('Shows up as'), '', [kindSel.el]);
-    const card = UI.card(t('Controllers'), [toRow, recvRow, kindRow], { cls: 'keep-on' });
+    const card = UI.card(t('Controller'), [toRow, recvRow, kindRow], { cls: 'keep-on' });
     const redraw = () => { padName = (firstPad() || {}).id || ''; if (last) paint(last); };
     window.addEventListener('gamepadconnected', redraw);
     window.addEventListener('gamepaddisconnected', redraw);

@@ -48,10 +48,10 @@
     id: 'camera',
     group: 'More',
     order: 75,
-    title: tr('Camera and controllers'),
+    title: tr('Camera & Controller'),
     icon: 'camera',
     color: 'linear-gradient(#bf5af2, #8944ab)',
-    desc: tr('The other device’s camera here, and as a camera other apps can pick. Controllers shared between computers.'),
+    desc: tr('The other device’s camera here, and as a camera other apps can pick. A controller shared between computers.'),
     badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
     master: {
       get: (s) => !!(s.camera && s.camera.on),
@@ -90,7 +90,7 @@
       const windowBtn = UI.button(tr('Window'), () => start(true, true));
       windowBtn.title = tr('Open it in a window');
       const startBtn = UI.button(tr('Start'), () => cur && start(!running(cur)));
-      const controls = UI.row(tr('{name}’s camera'), '', [startBtn, facingSeg, rotate, windowBtn]);
+      const controls = UI.row(tr('Camera on {name}'), '', [startBtn, facingSeg, rotate, windowBtn]);
       // More for the picture: mirrored (here, its window and the virtual camera), and for a phone's
       // camera its quality, light and zoom; Snapshot saves the picture as it shows here.
       const mirror = UI.switch((v) => cam({ do: 'mirror', on: v }), { label: tr('Mirror') });
@@ -125,10 +125,10 @@
       const share = UI.switch((v) => cam({ do: 'share', on: v }), { label: tr('Share this camera') });
       const shareRow = UI.row(tr('Let {name} see this camera'), '', [share]);
       const device = UI.select([{ value: '', label: tr('The default camera') }], (v) => cam({ do: 'device', id: v }));
-      const deviceRow = UI.row(tr('Camera'), tr('Which of {me}’s cameras it shows'), [device]);
+      const deviceRow = UI.row(tr('Camera'), tr('Which camera on {me} it shows'), [device]);
       const stop = UI.button(tr('Stop'), () => cam({ do: 'stop' }), 'danger');
       const liveRow = UI.row(tr('{name} is viewing it now'), tr('The camera is on while it’s running there'), [stop]);
-      const ourCard = UI.card(tr('{me}’s camera'), [shareRow, deviceRow, liveRow]);
+      const ourCard = UI.card(tr('Camera on {me}'), [shareRow, deviceRow, liveRow]);
 
       const note = UI.note('info', '');
       note.setAttribute('data-literal', '');
@@ -138,7 +138,12 @@
       const photoRow = UI.row(tr('Take a photo with the phone'), tr('Its camera opens. The photo comes here, copied and ready to paste, and is kept with received files'), [photoBtn]);
       const photoCard = UI.card('', [photoRow]);
       const pads = UI.padCard ? UI.padCard() : null; // Multi-device: Controllers (shared/ui-pads.js)
-      body.append(photoCard, picCard, vCard, ourCard, note, ...(pads ? [pads.el] : []));
+      // Multi-device: in two parts, Camera and Controller, listed beside them as the other pages are.
+      if (pads) body.append(UI.groupedSections([
+        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note] },
+        { id: 'controller', title: tr('Controller'), cards: [pads.el] },
+      ]));
+      else body.append(photoCard, picCard, vCard, ourCard, note);
 
       let listed = false;
       return (s) => {
@@ -159,7 +164,7 @@
         const why = blocked(s);
         let text = '';
         if (!c.on) text = tr('Off: turn on Camera at the top');
-        else if (!on) text = UI.fill(why || tr('Press Start to run {name}’s camera here'));
+        else if (!on) text = UI.fill(why || tr('Press Start to run the camera on {name} here'));
         else if (phone && w && w.error) text = tr('It stopped: {error}', { error: w.error });
         else if (!phone && c.viewStatus === 'refused') text = UI.fill(tr('Turn on “Let {me} see this camera” on {name}'));
         else if (!phone && c.viewStatus === 'failed') text = tr('It didn’t start: {error}', { error: c.viewError || tr('unknown') });

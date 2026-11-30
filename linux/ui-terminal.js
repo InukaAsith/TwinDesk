@@ -43,7 +43,12 @@ UI.tab({
     if (tm) body.append(tm.el);
     const TEXT = { off: I18n.t('Off'), no_mac: I18n.t('Waiting for {name}'), waiting: I18n.t('Asking {name}…'), ready: I18n.t('Ready'), unavailable: I18n.t('Not available'), error: I18n.t('Problem') };
     const SRV = { running: I18n.t('Running'), stopped: I18n.t('Stopped'), missing: I18n.t('Not installed'), unknown: '' };
+    // Multi-device: which device's terminal goes to which (shared/ui-matrix.js), as on Clipboard.
+    const grid = window.MeshMatrix ? MeshMatrix.create({ feature: 'terminal', toggle: (id, f, dir, on) => UI.api.setConsent(id, f, dir, on) }) : null;
+    const gridCard = grid ? UI.card(I18n.t('Devices'), [grid.el]) : null;
+    if (gridCard) body.append(gridCard);
     return (s) => {
+      if (gridCard) { gridCard.hidden = !s.mesh; if (s.mesh) grid.render(s.matrix); }
       if (tm) tm.render(s.termMesh);
       const t = s.terminal;
       const v = t.server;
