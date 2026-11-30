@@ -210,6 +210,7 @@ let modulesAtStart = []; // General › Modules: the ones off at start aren't lo
 let nowPlaying = null; // what plays on each phone, for the Overview's media controls (shared/perphone.js)
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js), for the first phone
 let phone = null; // A phone as the peer: phone.js (its .bridge: phone-bridge.js)
+let phonePhoto = null; // Camera › Take a photo / Scan document (shared/phonephoto.js), made in startPhone
 let ios = null; // shared/ios-mesh.js: an iPhone through a USB cable (ours or another computer's)
 let android = null; // shared/android-relay.js: an Android phone's screen through the computer it's connected to
 let phoneDrive = null; // its storage as a drive here (phonedrive.js), the first phone's
@@ -590,6 +591,7 @@ function start() {
   fileRecv.onBatch = (b) => {
     if (filesRelay.done(b)) return; // a phone's batch for another device: passed on
     liveDone('recv', b.files ? t(b.files === 1 ? 'Received {count} file' : 'Received {count} files', { count: b.files }) : t('Nothing arrived'), b.files ? t('From {name}', { name: fromName(b) }) : '');
+    if (b.kind === 'send' && phonePhoto && phonePhoto.arrived(b.placed)) return; // photo: copied; scan: the PDF stays in received files
     if (rezume && rezume.received(b)) return; // a document taken here with ReZume: it opens
     if (b.kind === 'paste') fileClip.pasted(b);
     else if (b.files) hud.show('driven', { key: b.files === 1 ? 'Received {count} file from {name}' : 'Received {count} files from {name}', vars: { count: b.files, name: fromName(b) } });
@@ -685,7 +687,9 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ batteryAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive, getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
+  const ipc = setupIpc({ batteryAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
+    takePhoto: () => !!phonePhoto && phonePhoto.take(),
+    scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
@@ -921,6 +925,19 @@ function startPhone(server, pairing) {
     const u = phone.unit(m.originId);
     if (u && u.link.current) u.views.openNotified(m.app, m.appName);
   };
+  // Camera › Take a photo / Scan document (shared/phonephoto.js): the active Android phone.
+  {
+    const { PhonePhoto, copyPicture } = require('../../shared/phonephoto.js');
+    const phoneOn = () => { const c = phone.active.link.current; return !!(c && c.os === P.OS.ANDROID); };
+    phonePhoto = new PhonePhoto({
+      send: (m) => phone.active.link.sendToClient(m),
+      phoneOn,
+      popup: (key, vars) => hud && hud.show('driven', { key, vars }),
+      copy: (f) => copyPicture(require('electron'), f),
+    });
+    pl.on('t:cam.capture', (m) => { if (m && m.on === false) phonePhoto.ended(); });
+    pl.on('closed', () => { if (phonePhoto && !phoneOn()) phonePhoto.ended(); }); // a phone left, and no Android remains
+  }
   // Explorer's right-click › TwinDesk: Send to phone, Import / Capture from phone (the active phone).
   explorer = new Explorer({
     phoneOn: () => { const c = phone.active.link.current; return !!(c && c.os === P.OS.ANDROID); },
