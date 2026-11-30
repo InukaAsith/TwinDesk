@@ -411,3 +411,31 @@ test('a live mesh clip that overtakes a queued paste wins', async () => {
   assert.deepEqual(clipboard.writes, ['live']);
   assert.equal(clip.lastSync.received, 'live');
 });
+test('a Universal Clipboard copy is read by the helper, and a slow read is given up (#364)', async () => {
+  const { clip, clipboard, helper, texts } = setup();
+  clip._readText = async () => { throw new Error('read in the main process'); };
+  const asked = [];
+  helper.request = async (cmd) => { asked.push(cmd); return { text: 'from the iPhone', files: [] }; };
+  clip.onLocalCopy({ remote: true, initial: true });
+  await clip.sendIfChanged('request');
+  assert.deepEqual(texts(), ['from the iPhone']);
+  assert.equal(asked[0], 'clipboardText', 'read through the helper (the main process read would throw)');
+
+  helper.request = (cmd, args, timeoutMs) => new Promise((resolve, reject) => setTimeout(() => reject(new Error('timed out')), Math.min(timeoutMs, 20)));
+  clipboard.text = '';
+  await clip.sendIfChanged('request');
+  assert.deepEqual(texts(), ['from the iPhone'], 'nothing published when the read takes too long');
+  assert.match(clip.lastSkip, /took too long/);
+});
+
+test('a Mac that only receives asks the helper before reading the clipboard (#364)', async () => {
+  const { clip, clipboard, helper, settings } = setup();
+  settings.clipboard.send = false;
+  clipboard.text = 'on the clipboard';
+  let reads = 0;
+  clip._readText = async () => { reads += 1; return clipboard.text; };
+  helper.request = async (cmd) => (cmd === 'clipboardInfo' ? { remote: true } : {});
+  await clip._onClip({ t: P.T.CLIP, text: 'incoming' }, 'peer');
+  assert.equal(clipboard.text, 'incoming');
+  assert.equal(reads, 0, 'a remote item is not read to compare');
+});
