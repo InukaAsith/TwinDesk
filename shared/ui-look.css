@@ -11,7 +11,7 @@
 .sec-link:hover { background: var(--nav-hover); color: var(--text); }
 .sec-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sec-link:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
-@media (max-width: 760px) { .sec-nav { display: none; } .subtabs { flex-direction: column; } .subtabs .sub-nav { display: flex; flex-direction: row; flex-wrap: wrap; position: static; width: auto; padding-top: 0; } }
+@media (max-width: 760px) { .sec-nav { display: none; } }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
