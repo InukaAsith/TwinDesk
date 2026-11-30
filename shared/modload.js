@@ -11,7 +11,7 @@
   const src = me && me.dataset.src;
   if (!src || !window.TdModules) return;
   if (!TdModules.scriptOn(TdModules.off || [], src)) {
-    TdModules.skipped.push(...(TdModules.SCRIPTS[src.split('/').pop()] || [])); // General › Modules still lists them
+    for (const m of TdModules.SCRIPTS[src.split("/").pop()] || []) if (!TdModules.skipped.includes(m)) TdModules.skipped.push(m); // General › Modules still lists them
     return;
   }
   document.write(`<script src="${src.replace(/[^\w./-]/g, '')}"></` + 'script>');
