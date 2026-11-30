@@ -25,7 +25,14 @@
 
 const P = require('./protocol.js');
 const M = require('./deck-model.js');
-const { Obs, seal, unseal, DEFAULT_PORT } = require('./obs.js');
+// OBS Studio (obs.js) loads when a Deck has its widget or its settings are opened, not with the Deck.
+const obsMod = () => require('./obs.js');
+// The Deck's OBS client, made on first use: state() and run() connect; close() before that does nothing.
+const lazyObs = (config) => {
+  let obs = null;
+  const get = () => obs || (obs = new (obsMod().Obs)({ config }));
+  return { state: () => get().state(), run: (what, name) => get().run(what, name), close: () => { if (obs) obs.close(); } };
+};
 
 const T = P.T;
 const RUN_GAP_MS = 40; // one tile at a time: a burst of taps can't pile up key presses
@@ -535,7 +542,7 @@ function startDeck(o) {
     sys: o.sys || require('./deck-sys.js').sys(o.platform, { helper, press }),
     readClipboard: o.readClipboard, onChange: o.onChange,
     // OBS Studio (shared/obs.js): settings.deckObs {port, pass: sealed}, from this computer's Deck page.
-    obs: o.obs === false ? null : new Obs({ config: () => { const c = o.settings().deckObs || {}; return { port: c.port, pass: unseal(c.pass) }; } }),
+    obs: o.obs === false ? null : lazyObs(() => { const c = o.settings().deckObs || {}; return { port: c.port, pass: obsMod().unseal(c.pass) }; }),
   };
   const any = () => deckOne || [...Deck.all][0] || (deckOne = new Deck({ ...base, server: new (require('events').EventEmitter)() }));
   let phone = null;
@@ -552,11 +559,11 @@ function startDeck(o) {
     apps: () => base.sys.apps(),
     state: (obs) => any().state(!!obs),
     // OBS Studio's port and password ({port, pass}: pass '' keeps it, null clears it), and whether it answers.
-    obsConfig: () => { const c = o.settings().deckObs || {}; return { port: c.port || DEFAULT_PORT, hasPass: !!c.pass }; },
+    obsConfig: () => { const c = o.settings().deckObs || {}; return { port: c.port || obsMod().DEFAULT_PORT, hasPass: !!c.pass }; },
     setObs: async (v) => {
       const was = o.settings().deckObs || {};
-      const port = Number.isInteger(Number(v && v.port)) && Number(v.port) > 0 && Number(v.port) < 65536 ? Number(v.port) : DEFAULT_PORT;
-      const pass = v && v.pass === null ? '' : v && v.pass ? seal(String(v.pass).slice(0, 200)) : was.pass || '';
+      const port = Number.isInteger(Number(v && v.port)) && Number(v.port) > 0 && Number(v.port) < 65536 ? Number(v.port) : obsMod().DEFAULT_PORT;
+      const pass = v && v.pass === null ? '' : v && v.pass ? obsMod().seal(String(v.pass).slice(0, 200)) : was.pass || '';
       o.settings().deckObs = { port, pass };
       o.saveSettings();
       if (base.obs) { base.obs.close(); return base.obs.state(); }

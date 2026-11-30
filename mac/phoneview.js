@@ -19,7 +19,8 @@ const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
-const iosusb = require('./iosusb.js'); // an iPhone's screen over its cable
+let usbMod = null; // an iPhone's screen over its cable (iosusb.js), loaded when an iPhone's screen is opened
+const iosusb = () => usbMod || (usbMod = require('./iosusb.js'));
 const { uhidKey } = require('../shared/uhidkbd.js');
 const { KeyState, ANDROID } = require('./android-keys');
 const chat = require('../shared/phonechat.js');
@@ -245,7 +246,7 @@ class PhoneViews extends EventEmitter {
       if (this.onUsbScreen) this.onUsbScreen(c.udid);
       return void this._open({ kind: 'screen', usb: c.udid, title: o.title || (cur && cur.name) || 'iPhone', titleKey: '', width: o.width || 397, height: o.height || 860, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
     }
-    const usb = await iosusb.list();
+    const usb = await iosusb().list();
     const work = screen.getPrimaryDisplay().workAreaSize;
     const h = o.height || Math.min(860, work.height - 80);
     const pad = ((this.phone && this.phone.info) || {}).platform === 'ipados'; // an iPad: 3:4 until its picture says (the window takes its shape)
@@ -517,7 +518,7 @@ class PhoneViews extends EventEmitter {
     const dark = v.kind === 'app' && !v.native && this.getSettings().phone?.keepPanelOff === true;
     const appOwner = v.app && !v.native && !dark ? this.appPanel.capture() : null;
     v.keepPanelOff = dark;
-    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new iosusb.IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts)
+    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new (iosusb().IosUsbScreen)({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts)
       : new Session(adb, serial, dark ? { ...opts, powerOn: false, keepActive: true } : opts);
     const current = () => this.views.get(v.id) === v && v.session === s && !v.ending && !s.closed
       && this.bridge.serial === serial && !v.win.isDestroyed();
