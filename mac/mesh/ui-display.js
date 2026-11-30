@@ -163,11 +163,16 @@ UI.tab({
       }
       if (shareMap) {
         const st = s.stream || {};
-        // A target on 'default' follows the shared settings: sharing on shows the chosen display (none = virtual).
-        const dflt = sh.on ? (sh.displayId == null ? 'extend' : 'mirror') : 'off';
-        const targets = (st.targets || []).map((x) => ({ id: x.id, name: x.name, os: ((s.peers || []).find((y) => y.id === x.id) || {}).os || '',
-          mode: x.mode === 'default' ? dflt : x.mode === 'none' ? 'off' : x.mode === 'virtual' ? 'extend' : 'mirror',
-          displayId: x.mode === 'default' ? String(sh.displayId) : x.displayId, status: x.status }));
+        // A target on 'default' follows Screen › Extend or Mirror: Extend is the virtual display, Mirror the
+        // main screen, a screen picked under Display that one.
+        const main = (sd || []).find((d) => d.primary) || (sd || [])[0];
+        const picked = sh.displayId == null ? '' : String(sh.displayId);
+        const dflt = !sh.on ? { mode: 'off' }
+          : s.displayMode === 'extend' ? { mode: 'extend' }
+          : s.displayMode === 'mirror' ? { mode: 'mirror', displayId: main ? main.id : picked }
+          : picked ? { mode: 'mirror', displayId: picked } : { mode: 'extend' };
+        const as = (x) => x.mode === 'default' ? dflt : x.mode === 'none' ? { mode: 'off' } : x.mode === 'virtual' ? { mode: 'extend' } : { mode: 'mirror', displayId: x.displayId };
+        const targets = (st.targets || []).map((x) => ({ id: x.id, name: x.name, os: ((s.peers || []).find((y) => y.id === x.id) || {}).os || '', ...as(x), status: x.status }));
         const extendTo = targets.find((x) => x.mode === 'extend');
         shareMap.render(sd && sd.length && st.targets ? {
           selected: ((s.peers || []).find((x) => x.selected) || {}).id || '',
