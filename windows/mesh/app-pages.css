@@ -17,11 +17,11 @@
 .hero-mid { text-align: center; padding: 0 8px; }
 .hero-link { height: 3px; border-radius: 2px; position: relative; overflow: hidden;
   background: repeating-linear-gradient(90deg, var(--idle) 0 6px, transparent 6px 12px); background-size: 24px 3px;
-  animation: dash 1.6s linear infinite; transition: box-shadow 0.4s; }
+  animation: dash 1.6s linear 6; transition: box-shadow 0.4s; }
 .hero-link.up { background: linear-gradient(90deg, var(--good), var(--accent)); animation: none; box-shadow: 0 0 8px rgba(48, 185, 77, 0.35); }
 .hero-pulse { display: none; }
 .hero-link.up .hero-pulse { display: block; position: absolute; top: 0; left: 0; width: 40px; height: 3px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent); animation: travel 2.2s var(--ease) infinite; }
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent); animation: travel 2.2s var(--ease) 3; }
 @keyframes dash { to { background-position: 24px 0; } }
 @keyframes travel { from { left: -40px; } to { left: 100%; } }
 .device { transition: opacity 0.4s; }
@@ -281,15 +281,15 @@ body.setup #sidebar { display: none; }
 
 .ios-hero .arc { fill: none; stroke: var(--accent, #5e5ce6); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
-.ios-hero .ring { transform-origin: 80px 60px; animation: ios-turn 6s linear infinite; }
+.ios-hero .ring { transform-origin: 80px 60px; animation: ios-turn 6s linear 2; }
 
 .ios-hero .phone { fill: var(--card, rgba(127,127,127,.12)); stroke: var(--muted); stroke-width: 2; }
 
 .ios-hero .notch { fill: var(--muted); opacity: .5; }
 
-.ios-hero .app { fill: #5e5ce6; animation: ios-pulse 3s ease-in-out infinite; transform-origin: 80px 60px; }
+.ios-hero .app { fill: #5e5ce6; animation: ios-pulse 3s ease-in-out 3; transform-origin: 80px 60px; }
 
-.ios-hero .tick { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; animation: ios-draw 3s ease-in-out infinite; }
+.ios-hero .tick { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; animation: ios-draw 3s ease-in-out 3; }
 
 @media (prefers-reduced-motion: reduce) {
   .ios-hero .ring, .ios-hero .app, .ios-hero .tick { animation: none; }
