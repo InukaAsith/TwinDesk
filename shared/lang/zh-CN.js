@@ -569,6 +569,7 @@
   "Language": "语言",
   "Largest text": "文本大小上限",
   "Last copy not sent: {reason}.": "上次复制未发送：{reason}。",
+  "Handoff also shares the clipboard between Apple devices. If switching or pasting stalls right after a copy, turn off Handoff on this Mac in System Settings › General › AirDrop & Handoff.": "接力也会在 Apple 设备之间共享剪贴板。如果复制后切换或粘贴卡住，请在这台 Mac 的“系统设置 › 通用 › 隔空投送与接力”中关闭接力。",
   "Last item not sent: {reason}.": "上一项未发送：{reason}。",
   "Last seen {time}": "上次在线：{time}",
   "Later": "稍后",
