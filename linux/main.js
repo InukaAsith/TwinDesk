@@ -255,6 +255,7 @@ function start() {
   awake = require('../shared/keepawake.js').keepAwake(() => settings.app.keepAwake !== false && link && link.status.state === 'connected' && !(link.current && P.isPhoneOs(link.current.os)));
   link.setPlain(settings.files.plain === true); // Files › Encrypt file transfers
   if (settings.drive.on || (settings.drive.folders || []).length) loadDrive(); // Drive, or shared folders
+  require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   drop = require('../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, link }, () => mainWin);
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
@@ -470,7 +471,7 @@ function start() {
   const ipc = setupIpc({
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     loadDrive,
-    getDrive: () => drive,
+    getDrive: () => drive, folders: () => folders,
     history: (r) => historyKeeper && historyKeeper.act(r),
     deck: () => loadDeck(),
     clearFiles: () => { fileDrop.last = null; if (fileRecv) fileRecv.last = null; if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list

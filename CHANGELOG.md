@@ -438,6 +438,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Its drawing was checked in the Ubuntu VM; on-screen transparency wasn't (the VM's capture can't show it).
 - Phone app windows open and resize to a phone-like size (a multiple of 16, no shape past 22:9):
   some apps, a phone maker's Camera among them, stopped on odd sizes.
+- **Shared folders between computers** (found testing a Mac and Linux in Multi-device): a folder offered
+  to a computer with Drive off and no shared folder of its own now shows there to Accept (its engine
+  loads on the first offer), and on Windows and Linux the Shared folders buttons (Share, Accept,
+  Remove, devices) did nothing at all; checked live, files and deletes going both ways.
 - The HUD's page failing to load (its files replaced by a package upgrade under the running app) is
   logged instead of a crash report; the phone link no longer warns of a listener leak (#356's log).
 - **Mac:** a copy from another Apple device (Universal Clipboard) no longer blocks switching for
