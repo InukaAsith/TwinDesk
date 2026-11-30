@@ -116,7 +116,7 @@ UI.tab({
       }
     };
     // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
-    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), wake: (id) => api.wakePeer(id) }) : null;
+    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), wake: (id) => api.wakePeer(id), add: (size) => api.addVirtual(size), remove: (slot) => api.removeVirtual(slot) }) : null;
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
     body.append(
@@ -141,11 +141,17 @@ UI.tab({
       if (!targetsBox.hidden) drawTargets(p);
       if (shareMap) {
         const peers = s.peers || [];
-        const on = p.targets && p.targets.length ? p.targets : null;
-        const extendTo = on && on.find((x) => x.mode === 'extend');
+        // No Extend tile in Multi-device: Add virtual display makes more of the driver's monitors, each shared
+        // like a screen (vdd.js). A device that asks for Extend (an older one) still gets it.
+        const added = Array.isArray(p.virtuals) ? p.virtuals : [];
+        const addedIds = new Set(added.filter((x) => x.displayId).map((x) => x.displayId));
+        const installed = !!(v && v.installed);
         shareMap.render(p.targets ? {
-          displays: p.displays || [],
-          virtual: { can: !!(p.vdd && p.vdd.installed) && !extendTo, why: !(p.vdd && p.vdd.installed) ? t('Needs the display driver') : extendTo ? t('In use on {name}', { name: extendTo.name }) : '' },
+          displays: (p.displays || []).filter((d) => !addedIds.has(d.id)),
+          virtual: null,
+          extras: added.map((x, i) => ({ slot: x.slot, name: t('Virtual display {number}', { number: i + 1 }), w: x.width, h: x.height, displayId: x.displayId || '' })),
+          extrasWhy: t('Starting…'),
+          add: { can: installed && added.length < 4, why: !installed ? t('Needs the display driver') : t('Up to {count} added virtual displays', { count: 4 }) },
           targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, status: x.status, error: x.error })),
           selected: (peers.find((x) => x.selected) || {}).id || '',
           offline: peers.filter((x) => x.state !== 'connected' && !p.targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),

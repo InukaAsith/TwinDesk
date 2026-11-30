@@ -9,7 +9,7 @@
 //   const m = ShareMap.create({ assign(id, {mode: 'off'|'mirror'|'extend', displayId}), wake(id), add?(size), remove?(slot) })
 //   body.append(m.el)
 //   m.render({ displays: [{id, name, w, h, primary}], virtual: {can, why} | null,
-//              extras?: [{slot, name, w, h, displayId}], add?: {can, why},
+//              extras?: [{slot, name, w, h, displayId}], extrasWhy?: text for one not there yet, add?: {can, why},
 //              targets: [{id, name, os, mode, displayId, status}], offline: [{id, name, os}], selected: id })
 // extras: virtual displays added on this page (Mac, Multi-device): each is a screen like the others once
 // it exists (displayId, '' while it doesn't), shared by mirroring it; add and remove need opts.add/remove.
@@ -128,7 +128,7 @@
       if (m.virtual) side.append(tile(VIRTUAL, t('TwinDesk Virtual Display'), t('A new screen beside these'), sharedTo(VIRTUAL)));
       for (const x of m.extras || []) {
         side.append(tile(x.displayId || `\u0000extra${x.slot}`, x.name, `${x.w} × ${x.h}`, x.displayId ? sharedTo(x.displayId) : [],
-          { virtual: true, off: !x.displayId, why: t('Appears while this Mac’s screen is shared') }));
+          { virtual: true, off: !x.displayId, why: m.extrasWhy || t('Appears while this Mac’s screen is shared') }));
         if (opts.remove) {
           const rm = UI.button(t('Remove'), () => opts.remove(x.slot), 'small');
           rm.setAttribute('data-literal', '');

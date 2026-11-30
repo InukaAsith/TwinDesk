@@ -149,8 +149,7 @@ class PcScreen {
       const [w, h] = size;
       if (this.vdd.addMode(w, h)) {
         this._stopSend(true);
-        await this.vdd.setOn(false);
-        await this.vdd.setOn(true);
+        await this.vdd.restart(); // off and on again; the added monitors (Add virtual display) with it
       }
       const mon = await this.vdd.find().catch(() => null);
       if (mon) await this.vdd.setMode(mon, w, h);
