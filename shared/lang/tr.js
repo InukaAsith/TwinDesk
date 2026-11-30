@@ -104,6 +104,7 @@
   "Allowed by Accessibility": "Erişilebilirlik ile izin verildi",
   "Allowed. Waiting for “Codes match” on {name}…": "İzin verildi. {name} üzerinde “Kodlar eşleşiyor” bekleniyor…",
   "Already connected": "Zaten bağlı",
+  "Always": "Her zaman",
   "Also switches it on the other computer": "Bunu diğer bilgisayarda da açar",
   "Alt (either side)": "Alt (herhangi biri)",
   "An extra screen for it, shown here": "Onun için burada gösterilen ek bir ekran",

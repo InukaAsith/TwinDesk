@@ -275,10 +275,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     setTimeout(() => helper.start(), delay);
   });
 
-  // Keep the display awake while a computer is connected (any device, not only the selected one).
+  // Keep the display awake while a computer is connected (any device, not only the selected one), or Always.
   let blocker = null;
   function updateAwake() {
-    const want = s().app.keepAwake !== false && meshHub.bus.connectedIds().length > 0;
+    const want = s().app.keepAwake !== false && (s().app.keepAwakeAlways === true || meshHub.bus.connectedIds().length > 0);
     if (want && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!want && blocker !== null) {
       powerSaveBlocker.stop(blocker);
@@ -287,6 +287,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   }
   meshHub.bus.onPeer('welcome', updateAwake);
   meshHub.bus.onPeer('closed', updateAwake);
+  updateAwake(); // Always: from startup, nothing connected
 
   helper.start();
 

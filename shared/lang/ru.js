@@ -104,6 +104,7 @@
   "Allowed by Accessibility": "Разрешено через специальные возможности",
   "Allowed. Waiting for “Codes match” on {name}…": "Разрешено. Ожидание «Коды совпадают» на {name}…",
   "Already connected": "Уже подключено",
+  "Always": "Всегда",
   "Also switches it on the other computer": "Также включает это на другом компьютере",
   "Alt (either side)": "Alt (любой)",
   "An extra screen for it, shown here": "Отдельный экран для него, показанный здесь",
