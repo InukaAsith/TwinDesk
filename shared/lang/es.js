@@ -103,6 +103,7 @@
   "Allowed by Accessibility": "Permitido por Accesibilidad",
   "Allowed. Waiting for “Codes match” on {name}…": "Permitido. Esperando la confirmación en {name}…",
   "Already connected": "Ya conectado",
+  "Always": "Siempre",
   "Also switches it on the other computer": "También se aplica al otro equipo",
   "Alt (either side)": "Alt (cualquier lado)",
   "An extra screen for it, shown here": "En una pantalla adicional, mostrada aquí",

@@ -251,8 +251,8 @@ function start() {
     resolveAddress: (macId) => discovery.get(macId),
   });
   link = new Peer(guest);
-  // General › Keep the display awake while a computer is connected (shared/keepawake.js, #240).
-  awake = require('../shared/keepawake.js').keepAwake(() => settings.app.keepAwake !== false && link && link.status.state === 'connected' && !(link.current && P.isPhoneOs(link.current.os)));
+  // General › Keep the display awake while a computer is connected, or Always (shared/keepawake.js, #240).
+  awake = require('../shared/keepawake.js').keepAwake(() => settings.app.keepAwake !== false && (settings.app.keepAwakeAlways === true || (link && link.status.state === 'connected' && !(link.current && P.isPhoneOs(link.current.os)))));
   link.setPlain(settings.files.plain === true); // Files › Encrypt file transfers
   if (settings.drive.on || (settings.drive.folders || []).length) loadDrive(); // Drive, or shared folders
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
