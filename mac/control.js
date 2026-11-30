@@ -312,7 +312,8 @@ const UI = {
     for (const e of document.querySelectorAll('[data-peer]')) {
       if (e.closest('[data-literal]')) continue;
       const q = UI.namedHere && UI.namedHere(e) ? p : sp; // this device, the other device; Connection keeps names
-      e.textContent = e.dataset.peer.replace(/\{(\w+)\}/g, (m, k) => (k in q ? q[k] : m));
+      const filled = e.dataset.peer.replace(/\{(\w+)\}/g, (m, k) => (k in q ? q[k] : m));
+      e.textContent = q === sp && UI.sideText ? UI.sideText(filled, sp) : filled;
     }
     return p;
   },
