@@ -163,7 +163,13 @@
     const cap = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : x);
     const me = I18n.t('this device');
     const other = mesh ? I18n.t('other devices') : I18n.t('the other device'); // never a device's name (Connection keeps names)
-    return { ...p, me, Me: cap(me), name: other, Name: cap(other), the: other, them: other, device: other, there: other };
+    return { ...p, me, Me: cap(me), name: other, Name: cap(other), the: other, them: other, device: other, there: other, plural: mesh };
+  };
+  // A filled template with sidePeer's words: "other devices’s" reads "other devices’" (the plural takes no s).
+  UI.sideText = (text, sp) => {
+    if (!sp || !sp.plural) return text;
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return String(text).replace(new RegExp('(' + esc(sp.name) + '|' + esc(sp.Name) + ')([’\'])s\\b', 'g'), '$1$2');
   };
 
   // General's scrolling list, by groups: each group a heading over its cards, the list beside them
