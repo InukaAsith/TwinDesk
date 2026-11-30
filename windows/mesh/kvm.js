@@ -400,6 +400,7 @@ class Kvm {
       resistancePx: k.resistancePx,
       hotkey: this.settings.keys.hotkey || P.HOTKEY_WIN,
       crossingModifier: Crossing.modifier(k.crossingModifier),
+      stayFullscreen: !!k.stayFullscreen, // #373
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
       driveOther: sides.length > 0,
       keyboard: !!k.keyboard,

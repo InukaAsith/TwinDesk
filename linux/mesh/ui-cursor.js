@@ -44,6 +44,7 @@ UI.tab({
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
         crossing.modRow,
+        crossing.stayRow,
         viaRow,
       ] },
     );

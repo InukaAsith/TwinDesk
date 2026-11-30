@@ -263,6 +263,7 @@ class Kvm {
       resistancePx: k.resistancePx,
       hotkey: this.settings.keys.hotkey || P.HOTKEY_WIN,
       crossingModifier: Crossing.modifier(k.crossingModifier), // leaving this computer at its edge needs this key held
+      stayFullscreen: !!k.stayFullscreen, // #373 (the helper's fullscreen guard)
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
       driveOther: !!(this.linked && k.driveOther && k.mouse && this.connected && this.crossingSide && !this.blockEdge() && !this.paused && !(this.locked && this.mode === 'home')),
       keyboard: !!k.keyboard,

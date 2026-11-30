@@ -308,6 +308,7 @@ class Kvm extends EventEmitter {
       .request('kvmConfig', {
         side: k.pcSide, resistancePx: k.resistancePx, keyboard: !!k.keyboard,
         crossingModifier: k.portalsOn ? '' : k.crossingModifier || '', // portals have their own keys
+        stayFullscreen: !!k.stayFullscreen, // #373 (FullscreenGuard.swift)
         driveOther: !!(portalsReady && this.linked && k.driveOther && k.mouse && this.server.current && this.server.current.os !== P.OS.IOS && !this.paused && !(this.locked && this.mode === 'home')),
         hotkey: this.getSettings().keys.hotkey || P.HOTKEY_MAC,
         emergencyKeys: require('./emergency-shortcut').valid(this.getSettings().keys.emergencyKeys),

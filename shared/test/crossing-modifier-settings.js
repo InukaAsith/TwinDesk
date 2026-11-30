@@ -38,6 +38,12 @@ try {
   assert.equal(store.loadSettings().kvm.crossingModifier, 'Command', 'the selected modifier survives a restart');
   assert.equal(helper.commands.filter((command) => command.cmd === 'kvmConfig').at(-1).args.crossingModifier, 'Command',
     'the selected modifier reaches the native input helper');
+  // #373: keep the pointer while an app is fullscreen, off by default, saved and sent to the helper.
+  assert.equal(settings.kvm.stayFullscreen, false, 'staying for a fullscreen app is opt-in');
+  actions.setKvm({ stayFullscreen: true });
+  assert.equal(store.loadSettings().kvm.stayFullscreen, true, 'Stay while an app is fullscreen survives a restart');
+  assert.equal(helper.commands.filter((command) => command.cmd === 'kvmConfig').at(-1).args.stayFullscreen, true,
+    'Stay while an app is fullscreen reaches the native input helper');
   actions.setKvm({ crossingModifier: 'invalid' });
   assert.equal(store.loadSettings().kvm.crossingModifier, '', 'an invalid choice restores the default');
   settings.kvm.crossingModifier = 'invalid';

@@ -92,6 +92,7 @@ func handle(_ line: String) {
     Capture.shared.emergencyShortcut = EmergencyShortcut((msg["emergencyKeys"] as? String) ?? EmergencyShortcut.fallback)
     Capture.shared.edgeZones = zones(msg["zones"])
     Capture.shared.crossingModifier = (msg["crossingModifier"] as? String) ?? ""
+    Capture.shared.stayFullscreen = (msg["stayFullscreen"] as? Bool) ?? false // #373
     Capture.shared.takeBack = (msg["takeBack"] as? Bool) ?? true
     Capture.shared.portals = ((msg["portals"] as? [[String: Any]]) ?? []).compactMap { value in
       guard let id = value["id"] as? String, let source = value["source"] as? [String: Any],

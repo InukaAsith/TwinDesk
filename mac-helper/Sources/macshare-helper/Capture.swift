@@ -63,6 +63,7 @@ final class Capture {
   private var cfgKeyboard = true    // capture the keyboard when crossing at the edge
   private var dragFiles = true      // carry file drags across the edge (drag.policy, both sides)
   var crossingModifier = ""         // empty: the normal edge needs no held modifier
+  var stayFullscreen = false        // #373: the pointer stays while an app is fullscreen (FullscreenGuard.swift)
   var returnRequiresModifier = false // false for an older driver without modifier-state support
   var remoteCrossingFlags: CGEventFlags = []
   private var crossingWatch = false
@@ -755,6 +756,14 @@ final class Capture {
   }
 
   private func crossingAllowed(_ flags: CGEventFlags) -> Bool {
+    if stayFullscreen && FullscreenGuard.active() { // an app is fullscreen here: the pointer stays (#373)
+#if MULTI
+      edgeBy.removeAll()
+#else
+      edge.push = 0
+#endif
+      return false
+    }
     return crossingModifierGate(required: crossingModifier, flags: flags) {
 #if MULTI
       edgeBy.removeAll()

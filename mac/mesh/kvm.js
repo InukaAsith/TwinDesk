@@ -475,6 +475,7 @@ class Kvm extends EventEmitter {
         driveOther: sides.length > 0 || portals.length > 0,
         hotkey: this.getSettings().keys.hotkey || P.HOTKEY_MAC,
         crossingModifier: Crossing.modifier(k.portalsOn ? '' : k.crossingModifier), // portals have their own keys
+        stayFullscreen: !!k.stayFullscreen, // #373
         portals,
         emergencyKeys: Crossing.emergency(this.getSettings().keys.emergencyKeys),
         cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
