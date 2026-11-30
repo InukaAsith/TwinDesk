@@ -165,6 +165,9 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => {
       if (!this._live(v) || !v.win.isFocused()) return false;
       const b = v.win.getBounds();
+      // A native Wayland window doesn't know where it is (0,0 always): it can't be said to reach
+      // the side, so the edge crosses as without the window (#356).
+      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return false;
       const d = screen.getDisplayMatching(b).bounds;
       const near = 3;
       if (side === 'left') return b.x <= d.x + near;
@@ -429,6 +432,7 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
+    win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
     // Its warnings in the log (a decoder that failed: the picture that never came).
     win.webContents.on('console-message', (e, level, message) => {
       const lvl = e && e.level !== undefined ? e.level : level;

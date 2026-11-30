@@ -653,7 +653,7 @@ function startPhone(server, pairing) {
   notifs.onClick = (m) => pl.current && pl.current.os === P.OS.ANDROID && phoneViews.openNotified(m.app, m.appName);
   phoneViews.on('focus', () => kvm.applyConfig());
   kvm.local = phone.bridge; // driving a phone goes through adb
-  kvm.blockEdge = () => phoneViews.focused; // moving inside the phone window never crosses
+  kvm.blockEdge = () => phoneViews.blocksEdge(kvm.crossingSide); // a focused phone window holds only the side it reaches (#356)
   pushState();
 }
 
