@@ -49,6 +49,8 @@ enum Proto {
         static let clipImagePart = "clip.image.part"
         static let notif = "notif"
         static let notifPolicy = "notif.policy"
+        static let taskAlert = "task.alert" // computer → phone {id, title, ok}: a command run through twindesk-notify ended
+        static let taskAlertPolicy = "task.alert.policy" // phone → computer {on}: send them on this session
         static let fileOffer = "file.offer"
         static let fileAccept = "file.accept"
         static let fileRefuse = "file.refuse"

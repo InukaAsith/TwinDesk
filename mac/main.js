@@ -814,7 +814,7 @@ app.whenReady().then(() => {
     const { PhonePhoto, copyPicture } = require('../shared/phonephoto.js');
     const pp = new PhonePhoto({
       send: (m) => peer.sendToClient(m),
-      phoneOn: () => !!peer.current && peer.current.os === P.OS.ANDROID,
+      phoneOn: () => require('../shared/phonephoto.js').canCapture(peer.current, svc.phone && svc.phone.info),
       popup: (key, vars) => hud && hud.show('driven', { key, vars }),
       copy: (f) => copyPicture(require('electron'), f),
     });

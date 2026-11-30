@@ -497,6 +497,10 @@ struct NotificationsView: View {
                                detail: core.notifs.shown > 0 ? tr("{shown} shown this session", ["shown": core.notifs.shown]) : nil)
                     ToggleRow(title: tr("Show notifications"), detail: tr("Messages, mail and reminders from {name}, while connected", ["name": core.host?.name ?? tr("the computer")]),
                               on: Binding(get: { _ = core.tick; return core.sync.get("notifs", "in") }, set: { core.sync.set("notifs", "in", $0) }))
+                    if core.connected {
+                        ToggleRow(title: tr("Task alerts"), detail: tr("Receive completion alerts for tasks you start on {name}.", ["name": core.host?.name ?? tr("the computer")]),
+                                  on: Binding(get: { _ = core.tick; return core.taskAlerts.enabled(core.link.host) }, set: { core.taskAlerts.setEnabled($0) }))
+                    }
                     Button(tr("Notification Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
                         .secondaryButton()
                 }

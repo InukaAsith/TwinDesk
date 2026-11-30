@@ -1130,7 +1130,7 @@ app.whenReady().then(() => {
   // Camera › Take a photo / Scan document (shared/phonephoto.js): the active Android phone.
   {
     const { PhonePhoto, copyPicture } = require('../../shared/phonephoto.js');
-    const phoneOn = () => { const c = svc.phone.active.link.current; return !!(c && c.os === P.OS.ANDROID); };
+    const phoneOn = () => require('../../shared/phonephoto.js').canCapture(svc.phone.active.link.current, svc.phone.info); // Android, or an iPhone that can
     const pp = new PhonePhoto({
       send: (m) => svc.phone.active.link.sendToClient(m),
       phoneOn,

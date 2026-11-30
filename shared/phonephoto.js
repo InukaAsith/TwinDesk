@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Camera › Take a photo with the phone, and Camera › Scan document (Mac, Windows, Linux, one-to-one
-// and Multi-device; an Android phone). The phone's own camera app opens (cam.capture, the phone's
-// CaptureActivity.kt). A photo comes back as a received picture and is put on the clipboard. A scan
+// and Multi-device; an Android phone, or an iPhone whose app says 'capture' in phone.info caps). The
+// phone's own camera opens (cam.capture: Android's CaptureActivity.kt, the iPhone's Capture.swift,
+// which scans with the system's document camera). A photo comes back as a received picture and is put on the clipboard. A scan
 // comes back as a received PDF and stays with received files: it is not copied as a picture.
 // One photo: the camera closes after it. A scan stays open on the phone until the PDF is sent, or
 // until Back. Nothing runs between: no timer, it's looked at when a batch of files arrives.
@@ -86,4 +87,11 @@ function copyPicture(electron, file) {
   return writeClipImage(electron.clipboard, img, /\.png$/i.test(file) ? buf : img.toPNG());
 }
 
-module.exports = { PhonePhoto, copyPicture, WAIT_MS };
+// This phone answers cam.capture: any Android app, and an iPhone app that says so (older ones don't).
+function canCapture(ctx, info) {
+  if (!ctx) return false;
+  if (ctx.os === 'android') return true;
+  return ctx.os === 'ios' && !!info && Array.isArray(info.caps) && info.caps.includes('capture');
+}
+
+module.exports = { PhonePhoto, copyPicture, canCapture, WAIT_MS };

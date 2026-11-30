@@ -626,7 +626,7 @@ function startPhone(server, pairing) {
     const { PhonePhoto, copyPicture } = require('../shared/phonephoto.js');
     phonePhoto = new PhonePhoto({
       send: (m) => pl.sendToClient(m),
-      phoneOn: () => !!(pl.current && pl.current.os === P.OS.ANDROID),
+      phoneOn: () => require('../shared/phonephoto.js').canCapture(pl.current, phone && phone.info),
       popup: (key, vars) => hud && hud.show('driven', { key, vars }),
       copy: (f) => copyPicture(require('electron'), f),
     });
