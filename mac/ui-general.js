@@ -110,6 +110,10 @@ UI.tab({
     // Local API (shared/localapi.js): the person's own scripts on this computer.
     const apiSw = UI.switch((v) => api.setApp({ localApi: v }), { label: t('Local API') });
     const apiRow = UI.row(t('Local API'), '', [apiSw], { literalHint: true });
+    // Task alerts: twindesk-notify (bin/ in TwinDesk's folder) runs a command and tells the phone when it ends (shared/task-alerts.js)
+    let notifyCmd = '';
+    const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
+    notifyRow.hidden = true;
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
     const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Modules (shared/ui-modules.js; not in Multi-device)
     const sections = UI.sections([
@@ -146,7 +150,7 @@ UI.tab({
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       ...(relayCard ? [relayCard.el] : []), // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow]),
-      UI.card(t('Connections'), [pingRow, apiRow]),
+      UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...engines.rows]),
     ]);
@@ -191,6 +195,9 @@ UI.tab({
         hudSw.set(s.app.hud !== false);
         pingSw.set(s.app.keepPinging === true);
         apiRow.hidden = !s.localApi;
+        notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';
+        notifyRow.hidden = !notifyCmd;
+        if (notifyCmd) notifyRow.setHint(t('Put {cmd} before a command in a terminal, and the phone tells you when it ends. Turn on Task alerts in the phone’s Notifications', { cmd: notifyCmd }));
         if (s.localApi) {
           apiSw.set(!!s.localApi.on);
           apiRow.setHint(s.localApi.on ? t('For your own scripts here: its address and key are in {file}, and the key changes each time it starts', { file: s.localApi.file }) : t('Lets your own scripts on this computer send files and set the clipboard. Nothing from a browser'));

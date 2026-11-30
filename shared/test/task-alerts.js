@@ -8,11 +8,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
-const { LocalApi } = require('../../shared/localapi');
-const { OS, T } = require('../../shared/protocol');
+const { LocalApi } = require('../localapi');
+const { OS, T } = require('../protocol');
 const { TaskAlerts } = require('../task-alerts');
 
-const NOTIFY_SCRIPT = path.join(__dirname, '../scripts/twindesk-notify.js');
+const NOTIFY_SCRIPT = path.join(__dirname, '../twindesk-notify.js');
 
 function fixture() {
   const peer = new EventEmitter();
@@ -21,7 +21,7 @@ function fixture() {
   peer.outbound = c => c === peer.current && c.ws.readyState === 1 ? c.ws : null;
   const sent = [];
   peer.send = (ctx, message) => sent.push([ctx.ws, message]);
-  const alerts = new TaskAlerts(peer);
+  const alerts = new TaskAlerts(peer, { typed: true, socketOf: (c) => peer.outbound(c) });
   const policy = (on, ws = ctx.ws) => peer.emit(`t:${T.TASK_ALERT_POLICY}`, { on }, ctx, ws);
   return { peer, ctx, alerts, policy, sent };
 }
@@ -133,6 +133,71 @@ test('twindesk-notify wrapper delivers completion, preserves exit code, and canc
     });
     assert.equal(sent.length, 2, 'interrupted run does not alert the phone');
     assert.equal(alerts.tasks.size, 0, 'interrupted run releases its pending watch slot');
+  } finally {
+    await api.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Windows, Linux and every Multi-device app: the phones are clients of a server that emits
+// 'message' (msg, ctx, ws); a session may also have a fallback socket (ctx.alt).
+test('a server with several phones: each phone that asked gets the alert, on its own session', () => {
+  const server = new EventEmitter();
+  const sent = [];
+  server.send = (ctx, m) => sent.push([ctx.deviceId, m]);
+  const alerts = new TaskAlerts(); // the Local API comes before the server on Windows and Linux
+  assert.equal(alerts.start({ title: 'Build' }).code, 409);
+  alerts.attach(server);
+  const phone = (id) => ({ os: OS.ANDROID, deviceId: id, authed: true, ws: { readyState: 1 }, alt: null });
+  const a = phone('a'), b = phone('b'), pc = { ...phone('pc'), os: OS.WIN };
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: true }, pc, pc.ws); // a computer never asks
+  assert.equal(alerts.start({ title: 'Build' }).code, 409);
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: true }, a, a.ws);
+  a.alt = { readyState: 1 };
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: true }, b, { readyState: 1 }); // not b's socket
+  const { id } = alerts.start({ title: 'Build' }).body;
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: true }, b, b.ws);
+  assert.equal(alerts.finish({ id, ok: true }).code, 200);
+  assert.deepEqual(sent.map((x) => x[0]).sort(), ['a', 'b']);
+  // a goes; b stays, so watches stay
+  const second = alerts.start({ title: 'Tests' }).body.id;
+  a.ws.readyState = 3;
+  server.emit('closed', a);
+  assert.equal(alerts.finish({ id: second, ok: false }).code, 200);
+  assert.deepEqual(sent.slice(2).map((x) => x[0]), ['b']);
+  // b says no: nobody left, watches go
+  const third = alerts.start({ title: 'Lint' }).body.id;
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: false }, b, b.ws);
+  assert.equal(alerts.tasks.size, 0);
+  assert.equal(alerts.finish({ id: third, ok: true }).code, 409);
+});
+
+test('the Local API writes a launcher that runs the wrapper with this runtime', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-task-launch-'));
+  const server = new EventEmitter();
+  const sent = [];
+  server.send = (ctx, m) => sent.push(m);
+  const alerts = new TaskAlerts(server);
+  const ctx = { os: OS.ANDROID, deviceId: 'p', authed: true, ws: { readyState: 1 } };
+  server.emit('message', { t: T.TASK_ALERT_POLICY, on: true }, ctx, ctx.ws);
+  const api = new LocalApi({ dir, actions: { status: () => ({}), send: () => null, clipboard: () => {}, taskAlerts: alerts } });
+  try {
+    await api.start();
+    const launcher = api.view().notify;
+    assert.ok(launcher && fs.existsSync(launcher));
+    if (process.platform !== 'win32') {
+      // runs as Node here (process.execPath is node), so ELECTRON_RUN_AS_NODE is harmless; no `--`
+      const r = await new Promise((resolve) => {
+        const c = spawn(launcher, ['--title', 'Shim', process.execPath, '-e', 'process.exit(process.env.ELECTRON_RUN_AS_NODE ? 9 : 3)'], { stdio: 'ignore' });
+        c.once('close', (code) => resolve(code));
+      });
+      assert.equal(r, 3, 'exit code kept, and the command does not inherit ELECTRON_RUN_AS_NODE');
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].title, 'Shim');
+      assert.equal(sent[0].ok, false);
+    }
+    await api.stop();
+    assert.equal(api.view().notify, '');
   } finally {
     await api.stop();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Run a local command, then ask the paired phone to show its completion.
+// twindesk-notify [--title LABEL] [--] command [args...]
+// Runs a command here, then tells the connected phones with Task alerts on whether it worked.
+// General › Local API writes this file and a launcher beside it (bin/ in TwinDesk's folder): the
+// launcher runs it with TwinDesk's own runtime (ELECTRON_RUN_AS_NODE), so no Node.js is needed.
+// The API's address and key are read from local-api.json in the folder above, on every call.
 'use strict';
 
 const fs = require('node:fs');
 const http = require('node:http');
-const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const TIMEOUT_MS = 2000;
 const MAX_REPLY = 4096;
 const API_ERRORS = new Set([
-  'Connect an Android phone and enable Task alerts on it',
+  'Connect a phone and turn on Task alerts on it',
   'Task alert session ended; start a new watch',
   'Too many pending task alerts',
   'Invalid task label',
@@ -27,22 +30,28 @@ function argumentsOf(argv) {
     title = argv[1]?.trim();
     offset = 2;
   }
-  if (!title || title.length > 80 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(title) ||
-      argv[offset] !== '--' || !argv[offset + 1]) {
-    throw new Error('Usage: twindesk-notify.js [--title LABEL] -- command [args...]');
+  if (argv[offset] === '--') offset++;
+  if (!title || title.length > 80 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(title) || !argv[offset]) {
+    throw new Error('Usage: twindesk-notify [--title LABEL] [--] command [args...]');
   }
-  return { title, command: argv[offset + 1], args: argv.slice(offset + 2) };
+  return { title, command: argv[offset], args: argv.slice(offset + 1) };
+}
+
+// local-api.json: beside bin/ in TwinDesk's folder; TWINDESK_PROFILE or MACSHARE_PROFILE pick
+// another profile's folder (a second dev copy, the tests).
+function apiFile() {
+  const profile = process.env.TWINDESK_PROFILE || process.env.MACSHARE_PROFILE;
+  return path.join(profile || path.join(__dirname, '..'), 'local-api.json');
 }
 
 function endpoint() {
-  const profile = require('../store').profilePath(path.join(os.homedir(), 'Library', 'Application Support'));
   let value;
   try {
-    const file = path.join(profile, 'local-api.json');
+    const file = apiFile();
     if (fs.statSync(file).size > MAX_REPLY) throw new Error('size');
     value = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch {
-    throw new Error('Enable General → Local API in TwinDesk to send task alerts.');
+    throw new Error('Turn on General › Local API in TwinDesk to send task alerts.');
   }
   let url;
   try { url = new URL(value.url); } catch { throw new Error('The Local API address is invalid.'); }
@@ -119,7 +128,11 @@ async function run(argv) {
       return { signal: interrupted };
     }
     result = await new Promise(resolve => {
-      child = spawn(options.command, options.args, { stdio: 'inherit', shell: false });
+      const env = { ...process.env };
+      delete env.ELECTRON_RUN_AS_NODE; // TwinDesk's runtime runs this as Node; the command gets the person's own environment
+      // Windows: npm, gradlew and other .cmd/.bat commands run only through cmd, as typed in a terminal.
+      const viaShell = process.platform === 'win32' && !/\.exe$/i.test(options.command);
+      child = spawn(options.command, options.args, { stdio: 'inherit', shell: viaShell, env });
       child.once('error', error => {
         console.error('TwinDesk task: command could not start (' + (error.code || 'spawn error') + ').');
         resolve({ code: error.code === 'ENOENT' ? 127 : 126 });

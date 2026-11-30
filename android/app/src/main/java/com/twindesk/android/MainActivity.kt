@@ -1645,7 +1645,7 @@ private fun NotificationsPage(core: Core, v: Int) {
     MacCard {
         DirHead(name, false, me, true)
         SwitchRow(tr("Show {name}’s notifications here", "name" to name), tr("{count} shown", "count" to shown), inOn, first = true) { core.sync.set("notifs", "in", it) }
-        if (core.host?.os == "mac") {
+        if (isComputer(core.host?.os)) {
             SwitchRow(tr("Task alerts"), taskHint, taskOn) { on ->
                 core.taskAlerts.setEnabled(taskRoute, on)
                 if (on && !core.taskAlerts.canNotify) {

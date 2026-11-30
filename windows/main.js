@@ -176,6 +176,7 @@ let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
 let fileDrop = null;
 let localApi = null; // General › Local API (shared/localapi.js), made with fileDrop
+let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let smb = null;
 let apps = null;
 let sound = null;
@@ -347,10 +348,12 @@ function start() {
   fileDrop = new FileDrop({ link, settings, outboxFile: path.join(app.getPath('userData'), 'outbox.json'), peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; }, onProgress: (v) => { screen.sendDropProgress({ ...v, peerName: peerName() }); pushState(); } });
   {
     const { LocalApi } = require('../shared/localapi.js');
+    if (!taskAlerts) taskAlerts = new (require('../shared/task-alerts.js').TaskAlerts)();
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
       status: () => ({ connected: link.snapshot().link.state === 'connected', device: link.snapshot().link.state === 'connected' ? peerName() : '' }),
       send: (paths) => fileDrop.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
+      taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
     } });
     if (settings.app.localApi) applyLocalApi();
   }
@@ -563,6 +566,7 @@ async function startHost(guest) {
     if (quitting) return;
     discovery.self.fp = id.fp; // beacons carry it now
     const server = new Server(id);
+    if (taskAlerts) taskAlerts.attach(server); // the phones of this computer (Local API › task alerts)
     discovery.self.port = server.port;
     // A phone's hello takes the session: the computer we're a guest of is dropped (yieldTo).
     const pairing = new HostPairing(server, { id: device.id, name: device.name, fp: id.fp }, { busy: () => guest.authed, yieldTo: () => guest.yieldSession() });
@@ -1374,6 +1378,7 @@ function enginesView() {
 // General › Local API switched (setApp → onApp).
 function applyLocalApi() {
   if (!localApi) return;
+  if (!settings.app.localApi && taskAlerts) taskAlerts.clear(); // no watch outlives the API
   localApi.apply(!!settings.app.localApi).catch((e) => console.error('[api] ' + e.message)).then(() => pushState());
 }
 

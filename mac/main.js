@@ -827,8 +827,8 @@ app.whenReady().then(() => {
   // General › Local API (shared/localapi.js): off unless switched on.
   {
     const { LocalApi } = require('../shared/localapi.js');
-    const { TaskAlerts } = require('./task-alerts.js');
-    const taskAlerts = new TaskAlerts(peer);
+    const { TaskAlerts } = require('../shared/task-alerts.js'); // terminal task alerts to the phone (twindesk-notify)
+    const taskAlerts = new TaskAlerts(peer, { typed: true, socketOf: (c) => peer.outbound(c) });
     const api = new LocalApi({ dir: app.getPath('userData'), actions: {
       status: () => ({ connected: !!peer.current, device: peer.current ? peer.current.name : '' }),
       send: (paths) => svc.fileSend.send(paths),

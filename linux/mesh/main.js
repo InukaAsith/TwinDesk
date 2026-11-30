@@ -141,6 +141,7 @@ let helper = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
+let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
@@ -443,11 +444,13 @@ function start() {
   });
   { // General › Local API (shared/localapi.js): in Multi-device, Debug's too, for the code agent's MCP server (docs/debug.md)
     const { LocalApi } = require('../../shared/localapi.js');
+    if (!taskAlerts) taskAlerts = new (require('../../shared/task-alerts.js').TaskAlerts)();
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
       status: () => { const s = hub.selectedId && hub.sessions.get(hub.selectedId); return { connected: !!(s && s.connected), device: s && s.connected ? s.displayName() : '' }; },
       send: () => null, // Send files of the selected device is the window's; not here yet
       clipboard: (text) => require('electron').clipboard.writeText(text), // then Clipboard shares it by its rules
       debug: dbg.api,
+      taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
     } });
     if (settings.app.localApi) applyLocalApi();
   }
@@ -750,6 +753,7 @@ async function startHost(tries = 0) {
     if (quitting) return;
     discovery.self.fp = id.fp; // beacons carry it now
     const server = new Server(id);
+    if (taskAlerts) taskAlerts.attach(server); // the phones of this computer (Local API › task alerts)
     discovery.self.port = server.port;
     const pairing = new HostPairing(server, { id: device.id, name: device.name, fp: id.fp });
     proximityLock = installProximityLock({ server, pairing, settings, i18n, onChange: pushState,
@@ -1370,6 +1374,7 @@ let pushQueued = false;
 // dialog, or a window that stopped updating): a failure is logged and the next push tries again.
 function applyLocalApi() {
   if (!localApi) return;
+  if (!settings.app.localApi && taskAlerts) taskAlerts.clear(); // no watch outlives the API
   localApi.apply(!!settings.app.localApi).catch((e) => console.error('[api] ' + e.message)).then(() => pushState());
 }
 

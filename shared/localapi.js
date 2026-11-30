@@ -4,6 +4,8 @@
 //   GET  /v1/status                      → {connected, device}
 //   POST /v1/send       {"paths": [...]} → the files go as Send files does (or wait for the device)
 //   POST /v1/clipboard  {"text": "…"}    → on this computer's clipboard, shared by Clipboard's rules
+//   POST /v1/task-alert/start|finish|cancel → terminal task alerts to the phones (shared/task-alerts.js);
+//        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
@@ -27,8 +29,10 @@ class LocalApi {
   // dir: TwinDesk's own folder (userData). actions: {status() → {connected, device}, send(paths) →
   // 'sent'|'queued'|null, clipboard(text)}, and in Multi-device debug: {devices() → Promise<[…]>,
   // ask(to, op, args) → Promise<{ok, data, bin?}>}. Any of them may answer a promise.
-  constructor({ dir, actions }) {
+  constructor({ dir, actions, runtime }) {
     this.dir = dir;
+    this.runtime = runtime || ''; // the launcher's runtime (default: this process's own binary)
+    this.notify = '';
     this.actions = actions;
     this.server = null;
     this.port = 0;
@@ -55,6 +59,7 @@ class LocalApi {
           fs.writeFileSync(this.file, JSON.stringify({ url: `http://127.0.0.1:${this.port}/v1/`, port: this.port, key: this.token }, null, 2) + '\n', { mode: 0o600 });
           try { fs.chmodSync(this.file, 0o600); } catch (_) { /* Windows: the user's own folder */ }
         } catch (e) { console.error('[api] ' + e.message); }
+        this._launcher();
         resolve(this.port);
       });
     });
@@ -69,7 +74,31 @@ class LocalApi {
     return new Promise((resolve) => (s ? s.close(() => resolve()) : resolve()));
   }
 
-  view() { return { on: this.on, file: this.on ? this.file : '' }; }
+  // bin/twindesk-notify (twindesk-notify.cmd on Windows): runs shared/twindesk-notify.js with this
+  // app's own runtime, so a terminal needs no Node.js. Written again on each start (the app may
+  // have moved or been updated); left in place when the API stops, where it says to turn it on.
+  _launcher() {
+    this.notify = '';
+    if (!this.actions.taskAlerts) return;
+    try {
+      const bin = path.join(this.dir, 'bin');
+      fs.mkdirSync(bin, { recursive: true });
+      const script = path.join(bin, 'twindesk-notify.js');
+      fs.writeFileSync(script, fs.readFileSync(path.join(__dirname, 'twindesk-notify.js')));
+      const exe = this.runtime || process.execPath;
+      if (process.platform === 'win32') {
+        this.notify = path.join(bin, 'twindesk-notify.cmd');
+        fs.writeFileSync(this.notify, `@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${exe}" "%~dp0twindesk-notify.js" %*\r\n`);
+      } else {
+        this.notify = path.join(bin, 'twindesk-notify');
+        const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
+        fs.writeFileSync(this.notify, `#!/bin/sh\nELECTRON_RUN_AS_NODE=1 exec ${q(exe)} ${q(script)} "$@"\n`, { mode: 0o755 });
+        fs.chmodSync(this.notify, 0o755);
+      }
+    } catch (e) { this.notify = ''; console.error('[api] launcher: ' + e.message); }
+  }
+
+  view() { return { on: this.on, file: this.on ? this.file : '', notify: this.on ? this.notify || '' : '' }; }
 
   _handle(req, res) {
     const send = (code, body) => {

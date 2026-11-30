@@ -10,6 +10,9 @@ import android.os.SystemClock
 
 internal data class TaskCompletion(val id: String, val title: String, val ok: Boolean)
 
+// A computer of any kind sends task alerts (Local API › twindesk-notify), never a phone.
+internal fun isComputer(os: String?): Boolean = os == "mac" || os == "win" || os == "linux"
+
 internal class TaskAlertGate {
     private var owner: Any? = null
     private val seen = LinkedHashSet<String>()
@@ -44,7 +47,7 @@ internal class TaskAlertGate {
     }
 }
 
-// This setting belongs to the paired Mac's certificate. Each delivery also belongs to its socket.
+// This setting belongs to the paired computer's certificate (Mac, Windows or Linux). Each delivery also belongs to its socket.
 class TaskAlerts(private val core: Core) {
     private val main = Handler(Looper.getMainLooper())
     private val gate = TaskAlertGate()
@@ -54,8 +57,8 @@ class TaskAlerts(private val core: Core) {
 
     private fun approved(route: Link.TrustedRoute): Boolean =
         core.moduleOn("notifications") && "notifications" !in Modules.off(core.store) &&
-            core.host?.let { it.os == "mac" && it.id == route.id && it.fp == route.fp } == true &&
-            core.store.hosts().any { it.id == route.id && it.fp == route.fp && it.os == "mac" } &&
+            core.host?.let { isComputer(it.os) && it.id == route.id && it.fp == route.fp } == true &&
+            core.store.hosts().any { it.id == route.id && it.fp == route.fp && isComputer(it.os) } &&
             core.store.prefsString("taskAlerts.${route.id}", "") == route.fp
 
     val enabled: Boolean get() = core.link.currentTrustedRoute()?.let(::approved) == true
@@ -66,9 +69,9 @@ class TaskAlerts(private val core: Core) {
         Notify.nm(core.ctx).getNotificationChannel(Notify.CH_TASK)?.importance != android.app.NotificationManager.IMPORTANCE_NONE
 
     fun setEnabled(route: Link.TrustedRoute?, on: Boolean) {
-        if (route == null || !core.link.accepts(route) || core.host?.os != "mac") return
+        if (route == null || !core.link.accepts(route) || !isComputer(core.host?.os)) return
         if (on && (!core.moduleOn("notifications") || "notifications" in Modules.off(core.store))) return
-        if (core.store.hosts().none { it.id == route.id && it.fp == route.fp && it.os == "mac" }) return
+        if (core.store.hosts().none { it.id == route.id && it.fp == route.fp && isComputer(it.os) }) return
         core.store.setPrefsString("taskAlerts.${route.id}", if (on) route.fp else "")
         if (!on) Notify.cancelTask(core.ctx)
         publishPolicy(route)
@@ -91,8 +94,8 @@ class TaskAlerts(private val core: Core) {
     }
 
     private fun publishPolicy(route: Link.TrustedRoute?) {
-        if (route == null || !core.link.accepts(route) || core.host?.os != "mac") {
-            if (core.link.currentTrustedRoute() == null || core.host?.os != "mac") {
+        if (route == null || !core.link.accepts(route) || !isComputer(core.host?.os)) {
+            if (core.link.currentTrustedRoute() == null || !isComputer(core.host?.os)) {
                 policyOwner = null
                 policyOn = null
                 gate.select(null)
