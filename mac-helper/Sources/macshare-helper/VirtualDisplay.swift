@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// One CGVirtualDisplay at a time (private API, header from DeskPad), plus explicit mode selection.
+// A CGVirtualDisplay (private API, header from DeskPad), plus explicit mode selection. One object per
+// slot (VirtualDisplays below): slot 0 is the TwinDesk virtual display (Extend), slots 1… the ones
+// added in Multi-device's Share screen. Each slot has its own serial, so macOS remembers where it sits.
 import Cocoa
 import VirtualDisplayBridge
 
@@ -8,6 +10,9 @@ struct HelperError: Error { let message: String }
 final class VirtualDisplay {
   private var display: CGVirtualDisplay?
   private var generation = 0
+  let slot: Int
+
+  init(slot: Int = 0) { self.slot = slot }
 
   var displayID: CGDirectDisplayID? { display?.displayID }
 
@@ -33,13 +38,13 @@ final class VirtualDisplay {
     d.sizeInMillimeters = CGSize(width: 600, height: 600.0 * Double(height) / Double(width))
     d.productID = 0x4d53
     d.vendorID = 0x4d53
-    d.serialNum = 1 // stable: macOS remembers the arrangement
+    d.serialNum = UInt32(slot + 1) // stable per slot: macOS remembers the arrangement (slot 0: 1, as always)
     d.terminationHandler = { [weak self] _, _ in
       DispatchQueue.main.async {
         guard let self = self, gen == self.generation, self.display != nil else { return }
         self.display = nil
-        log("virtual display terminated")
-        emit(["event": "displayTerminated"])
+        log("virtual display \(self.slot) terminated")
+        emit(["event": "displayTerminated", "slot": self.slot])
       }
     }
 
@@ -112,4 +117,21 @@ final class VirtualDisplay {
       display = nil // releasing the object removes the display
     }
   }
+}
+
+// Every slot's display. Slot 0 is what a request without "slot" means (older callers).
+final class VirtualDisplays {
+  static let maxSlot = 8
+  private var bySlot: [Int: VirtualDisplay] = [:]
+
+  func at(_ slot: Int) -> VirtualDisplay {
+    if let v = bySlot[slot] { return v }
+    let v = VirtualDisplay(slot: slot)
+    bySlot[slot] = v
+    return v
+  }
+
+  func destroy(_ slot: Int) { bySlot[slot]?.destroy() }
+
+  func destroyAll() { for v in bySlot.values { v.destroy() } }
 }
