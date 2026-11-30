@@ -224,7 +224,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 @keyframes drop-in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 
 .dot { transition: background-color 0.3s; }
-.dot.good { animation: breathe 2.8s ease-in-out infinite; }
+.dot.good { animation: breathe 2.8s ease-in-out 3; }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(48, 185, 77, 0.45); } 50% { box-shadow: 0 0 0 3px rgba(48, 185, 77, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -321,7 +321,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 .feature-art .fa-fold { fill: none; stroke: var(--fa2); stroke-width: 2; stroke-linejoin: round; }
 .feature-art .fa-band { fill: none; stroke: var(--fa2); stroke-width: 4; stroke-linecap: round; }
 .feature-art .fa-band.thin { stroke-width: 2.5; }
-.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear infinite; }
+.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear 8; }
 .feature-art .fa-orbit { fill: none; stroke: var(--fa2); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.6; }
 .feature-art .fa-ptr { fill: #fff; stroke: #1d1d1f; stroke-width: 1.2; stroke-linejoin: round; }
 .feature-art .fa-key { fill: var(--fa1); opacity: 0.45; }

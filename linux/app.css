@@ -218,7 +218,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 @keyframes drop-in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 
 .dot { transition: background-color 0.3s; }
-.dot.good { animation: breathe 2.8s ease-in-out infinite; }
+.dot.good { animation: breathe 2.8s ease-in-out 3; }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(48, 185, 77, 0.45); } 50% { box-shadow: 0 0 0 3px rgba(48, 185, 77, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -281,7 +281,7 @@ input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow
 .feature-art .fa-fold { fill: none; stroke: var(--fa2); stroke-width: 2; stroke-linejoin: round; }
 .feature-art .fa-band { fill: none; stroke: var(--fa2); stroke-width: 4; stroke-linecap: round; }
 .feature-art .fa-band.thin { stroke-width: 2.5; }
-.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear infinite; }
+.feature-art .fa-dash { fill: none; stroke: var(--fa2); stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; animation: fa-march 0.9s linear 8; }
 .feature-art .fa-orbit { fill: none; stroke: var(--fa2); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.6; }
 .feature-art .fa-ptr { fill: #fff; stroke: #1d1d1f; stroke-width: 1.2; stroke-linejoin: round; }
 .feature-art .fa-key { fill: var(--fa1); opacity: 0.45; }
@@ -373,11 +373,11 @@ select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
 .ios-hero { display: flex; justify-content: center; margin: 4px 0 2px; }
 .ios-hero svg { width: 150px; height: 112px; }
 .ios-hero .arc { fill: none; stroke: var(--accent, #5e5ce6); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.ios-hero .ring { transform-origin: 80px 60px; animation: ios-turn 6s linear infinite; }
+.ios-hero .ring { transform-origin: 80px 60px; animation: ios-turn 6s linear 2; }
 .ios-hero .phone { fill: var(--card, rgba(127,127,127,.12)); stroke: var(--muted); stroke-width: 2; }
 .ios-hero .notch { fill: var(--muted); opacity: .5; }
-.ios-hero .app { fill: #5e5ce6; animation: ios-pulse 3s ease-in-out infinite; transform-origin: 80px 60px; }
-.ios-hero .tick { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; animation: ios-draw 3s ease-in-out infinite; }
+.ios-hero .app { fill: #5e5ce6; animation: ios-pulse 3s ease-in-out 3; transform-origin: 80px 60px; }
+.ios-hero .tick { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; animation: ios-draw 3s ease-in-out 3; }
 @keyframes ios-turn { to { transform: rotate(360deg); } }
 @keyframes ios-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 @keyframes ios-draw { 0%, 20% { stroke-dashoffset: 16; } 55%, 100% { stroke-dashoffset: 0; } }
