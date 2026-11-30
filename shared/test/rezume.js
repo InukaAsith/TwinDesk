@@ -429,6 +429,25 @@ const start = (p, a, b) => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
+  // ---- the second side to turn it on hears the first (Multi-device, found live 2026-11-30) ----
+  // b says off (it was picked, ReZume still off there), a is on; then b turns on in a new instance
+  // (loaded when turned on): a hears "on" after "off" and says its own again, so b offers.
+  {
+    const p = pair('linux', 'mac');
+    p.bus.up = true;
+    const a = side(p.link.a);
+    p.link.b.send({ t: 'rz.policy', on: false });
+    assert.strictEqual(a.peerPolicy.on, false);
+    const b = side(p.link.b);
+    assert.ok(!b.peerPolicy);
+    b.apply();
+    assert.ok(a.peerPolicy.on);
+    assert.ok(b.peerPolicy && b.peerPolicy.on, 'b knows a is on');
+    const before = p.sent.a.length;
+    b.apply();
+    assert.strictEqual(p.sent.a.filter((m, i) => i >= before && m.t === 'rz.policy').length, 0, 'no back and forth');
+  }
+
   console.log('rezume ok');
   process.exit(0); // the sides' 10-minute timers
 })().catch((e) => { console.error(e); process.exit(1); });
