@@ -65,11 +65,26 @@ function normalize(value) {
   const world = worldOf(value, out.cells);
   if (world) out.world = world;
   if (value.skip === false) out.skip = false; // offline computers stop the pointer (true, the default: it passes them)
+  // whole (#376): the devices that take the whole edge of a monitor they alone touch (scaled along it)
+  if (Array.isArray(value.whole)) {
+    const w = [...new Set(value.whole.filter((id) => typeof id === 'string' && out.cells[id]))].sort().slice(0, MAX_CELLS);
+    if (w.length) out.whole = w;
+  }
   return out;
 }
 
 // The layout's own switches, carried by every edit: { skip: false } or {}.
-const flags = (l) => (l && l.skip === false ? { skip: false } : {});
+const flags = (l) => ({ ...(l && l.skip === false ? { skip: false } : {}), ...(l && Array.isArray(l.whole) && l.whole.length ? { whole: [...l.whole] } : {}) });
+
+// A person's edit: device id takes the whole edge (#376), or the part where the monitors meet (off).
+function setWhole(layout, id, on, by) {
+  const l = normalize(layout);
+  const now = new Set(l.whole || []);
+  if (!l.cells[id] || now.has(id) === !!on) return { ok: false, layout: l };
+  if (on) now.add(id); else now.delete(id);
+  const { whole, ...rest } = l;
+  return { ok: true, layout: { ...rest, rev: l.rev + 1, by: by || '', ...(now.size ? { whole: [...now].sort() } : {}) } };
+}
 
 // A person's edit: pass offline computers (on, the default) or stop at them.
 function setSkip(layout, on, by) {
@@ -84,7 +99,7 @@ function canonical(layout) {
   const l = normalize(layout);
   const cells = Object.keys(l.cells).sort().map((id) => `${id}:${l.cells[id].x},${l.cells[id].y}`);
   const world = l.world ? Object.keys(l.world).sort().map((id) => `${id}:${l.world[id].x},${l.world[id].y}`) : [];
-  return `${l.rev}|${l.by}|${cells.join(';')}${world.length ? '|' + world.join(';') : ''}${l.skip === false ? '|noskip' : ''}`;
+  return `${l.rev}|${l.by}|${cells.join(';')}${world.length ? '|' + world.join(';') : ''}${l.skip === false ? '|noskip' : ''}${l.whole ? '|whole:' + l.whole.join(',') : ''}`;
 }
 
 // True when a is newer than b: the higher rev wins; at the same rev the larger `by`, then the
@@ -240,6 +255,7 @@ function view(layout, ids) {
   const out = { rev: l.rev, by: l.by, cells: {} };
   if (l.world) out.world = { ...l.world };
   if (l.skip === false) out.skip = false;
+  if (l.whole) out.whole = l.whole.filter((id) => known.has(id));
   for (const id of Object.keys(l.cells)) if (known.has(id)) out.cells[id] = { ...l.cells[id] };
   for (const id of [...known].sort()) {
     if (out.cells[id] || Object.keys(out.cells).length >= MAX_CELLS) continue;
@@ -383,5 +399,5 @@ function reach(layout, selfId, canDrive, endsChain = () => false) {
 
 module.exports = {
   SIDES, OPPOSITE, empty, normalize, canonical, newer, merge, neighbors, across, sideTo, view, place, arrange, remove, fromEdges, grid,
-  pieces, pack, joined, targets, reach, keepUnknown, setSkip,
+  pieces, pack, joined, targets, reach, keepUnknown, setSkip, setWhole,
 };

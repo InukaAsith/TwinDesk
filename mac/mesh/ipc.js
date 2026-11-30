@@ -452,6 +452,10 @@ function setupIpc(ctx) {
     setMapSkip(on) { // offline computers: passed or not
       ctx.layoutSync.setSkip(on === true);
     },
+    setMapWhole(id, on) { // #376: device id takes the whole edge of a monitor it alone touches
+      if (typeof id !== 'string' || !id || id.length > 64) return;
+      ctx.layoutSync.setWhole(id, on === true);
+    },
     removeFromLayout(id) {
       if (typeof id !== 'string' || !id || id.length > 64) return;
       ctx.layoutSync.remove(id);
