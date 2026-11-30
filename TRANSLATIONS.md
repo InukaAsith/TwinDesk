@@ -1,6 +1,6 @@
 # Translating TwinDesk
 
-TwinDesk speaks six languages on every app: the computers (Windows, macOS, Linux), Android,
+TwinDesk speaks seven languages on every app: the computers (Windows, macOS, Linux), Android,
 iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are welcome.
 
 | Language | Code | Desktop | Android | iPhone | Web | Translated by |
@@ -11,6 +11,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Türkçe (Turkish) | `tr` | ✓ | ✓ | ✓ | ✓ | |
 | Português (Brasil) | `pt-BR` | ✓ | ✓ | ✓ | ✓ | Jairo Abreu ([@jairo-ab](https://github.com/jairo-ab), #156) |
 | Deutsch (German) | `de` | ✓ | ✓ | ✓ | ✓ | Pengusto ([@pengusto](https://github.com/pengusto)) |
+| Español (Spanish) | `es` | ✓ | ✓ | ✓ | ✓ | Requested by xTony7 ([@xTony7](https://github.com/xTony7), #354) |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.
