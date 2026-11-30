@@ -7,7 +7,7 @@
 // doesn't lock while one is open).
 'use strict';
 
-const { IosUsbScreen } = require('./iosusb.js');
+const usb = () => require('./iosusb.js'); // loaded when a cable session opens
 
 const IDLE_MS = 30000; // our own session, unwatched this long: closed
 
@@ -58,7 +58,7 @@ class IosCableSessions {
     clearTimeout(this.idle.get(udid));
     let s = this.own.get(udid);
     if (s && !s.closed) return s;
-    s = new IosUsbScreen({ id: udid, control: true });
+    s = new (usb().IosUsbScreen)({ id: udid, control: true });
     this.own.set(udid, s);
     s.on('closed', () => { if (this.own.get(udid) === s) this.own.delete(udid); });
     s.start().then(() => { if (!s.controlled) s.stop(); }, (e) => console.log(`[ios] ${udid}: ${e.message}`));

@@ -155,6 +155,29 @@
     return box;
   }));
 
+  // A sidebar page built the first time it's needed (shown, searched, pointed at by the tour), not
+  // with the window: only its sidebar button exists until then. Its parts (page, body, master,
+  // render…) are read through getters that build it. UI.buildPages() builds every one (search).
+  const lazy = [];
+  UI.lazyView = (def, build, extra) => {
+    let built = null;
+    const make = () => {
+      if (built) return built;
+      built = build(def);
+      if (UI.pageBuilt) UI.pageBuilt(v); // the names the window filled in before it was built
+      return built;
+    };
+    const v = { def, ...extra, build: make, get built() { return !!built; } };
+    for (const k of ['page', 'body', 'master', 'render', 'headText', 'limitNote', 'wifiNote', 'art']) {
+      Object.defineProperty(v, k, { get: () => make()[k], enumerable: true });
+    }
+    lazy.push(v);
+    return v;
+  };
+  UI.buildPages = () => { for (const v of lazy) v.build(); };
+  // A page's element by its id, built if it wasn't yet (the tour points at pages).
+  UI.pageEl = (id) => { const v = lazy.find((x) => x.def.id === id); return v ? v.page : document.getElementById('page-' + id); };
+
   UI.sections = (cards) => {
     // A card a page has only sometimes comes as null (General's relay card where ui-relay.js isn't
     // loaded: the Mac's Multi-device window, whose General then didn't build at all).

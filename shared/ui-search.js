@@ -32,7 +32,7 @@
     const out = [];
     const seen = new Set();
     for (const [id, pageTitle] of Object.entries(names)) {
-      const page = document.getElementById('page-' + id);
+      const page = UI.pageEl ? UI.pageEl(id) : document.getElementById('page-' + id); // a page not built yet is built now (UI.lazyView)
       if (!page) continue;
       for (const row of page.querySelectorAll('.row')) {
         if (row.dataset.literal !== undefined) continue;

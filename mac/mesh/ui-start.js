@@ -24,7 +24,7 @@
     if (custom) def.group = 0;
     else if (UI.baseOf(def) in GROUP) def.group = GROUP[UI.baseOf(def)];
     if (def.navHidden) { // reached another way (the phone tile)
-      views.set(def.id, { def, ...buildPage(def), navBtn: el('button'), stateEl: el('span') });
+      views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
@@ -45,7 +45,7 @@
     if (def.bottom) navBtn.dataset.bottom = '1';
     navBtn.onclick = () => show(def.id, true);
     nav.append(el('li', {}, [navBtn]));
-    views.set(def.id, { def, ...buildPage(def), navBtn, stateEl, gap });
+    views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, gap }));
   }
   UI.arrangeHold(nav);
 

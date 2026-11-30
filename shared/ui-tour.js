@@ -321,7 +321,7 @@
   // Multi-device's own page, last in its tour.
   const MULTI = [['multi'], 'Multi-device', 'Every computer and phone at once. Arrange their monitors on the map so the pointer crosses where they touch, pick a device in the sidebar to see its pages, or go back to one-to-one here.'];
 
-  const pageOf = (ids) => ids.find((id) => document.getElementById('page-' + id));
+  const pageOf = (ids) => ids.find((id) => (UI.pageEl ? UI.pageEl(id) : document.getElementById('page-' + id)));
   const navOf = (id) => document.querySelector(`.nav-item[aria-controls="page-${id}"]`);
 
   function go(id) {
@@ -431,7 +431,7 @@
       go('connection');
       setTimeout(() => {
         const phone = a.use === 'phone';
-        point(document.getElementById('page-connection'), navOf('connection'), 0.42);
+        point(UI.pageEl ? UI.pageEl('connection') : document.getElementById('page-connection'), navOf('connection'), 0.42);
         screen(card, {
           kicker: t('Connect'),
           title: t('Then pair them, once'),
@@ -477,7 +477,7 @@
       if (!f) { done(); return; }
       go(f.id);
       setTimeout(() => {
-        point(document.getElementById('page-' + f.id), navOf(f.id), 0.42);
+        point(UI.pageEl ? UI.pageEl(f.id) : document.getElementById('page-' + f.id), navOf(f.id), 0.42);
         screen(card, {
           kicker: t('What it can do'),
           title: t(f.title),
