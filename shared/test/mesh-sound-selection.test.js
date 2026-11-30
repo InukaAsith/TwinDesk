@@ -90,7 +90,8 @@ async function run(platform) {
   try {
     // A's sound and its two-way switches, there before any device connects (as in mesh/main.js).
     A.settings = normalize({ audio: { send: true, receive: false } });
-    A.settings.pairSync = { [C.id]: { audio: { out: false, in: false }, values: {} } }; // C's pair: no sound
+    // B's pair: A's sound on (Sound starts off for a device met for the first time, pairsync-mesh.js FRESH_OFF); C's pair: no sound
+    A.settings.pairSync = { [B.id]: { audio: { out: true, in: false }, values: {} }, [C.id]: { audio: { out: false, in: false }, values: {} } };
     // A Sound per device (shared/sound-mesh.js), as mesh/main.js makes them now.
     A.sound = new SoundSet({ Sound: SOUNDS[platform], hub: A.hub, settings: A.settings, onChange() {} });
     const toB = () => A.sound.byId.get(B.id);
