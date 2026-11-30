@@ -230,16 +230,10 @@ meta.ok = true;
 assert.doesNotThrow(() => TL.build({ files: { recent: [{ name: 'm', path: '/m', at: 3, ok: true, extra: meta }] } }));
 
 // Wiring: Mac, Windows and Linux, one-to-one and Mesh. No new protocol. Phones stay out.
-const pageSrc = read('mac/ui-timeline.js');
+const pageSrc = read('shared/ui-timeline.js'); // one page for every computer
 assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pageSrc));
 assert.ok(!/search\.value\s*=/.test(pageSrc));
 assert.ok(!/shell\.|exec\(|spawn\(/.test(pageSrc));
-for (const html of ['mac/control.html', 'mac/mesh/control.html']) {
-  const s = read(html);
-  assert.ok(s.includes('../shared/timeline.js'), html);
-  assert.ok(s.includes('data-src="ui-timeline.js"'), html);
-  assert.ok(s.indexOf('../shared/timeline.js') < s.indexOf('data-src="ui-timeline.js"'), html);
-}
 for (const f of ['mac/ipc.js', 'mac/mesh/ipc.js']) {
   const s = read(f);
   assert.ok(s.includes('copyLiteral'), f);
@@ -249,7 +243,8 @@ for (const f of ['mac/ipc.js', 'mac/mesh/ipc.js']) {
 for (const f of ['mac/preload-control.js', 'mac/mesh/preload-control.js']) assert.ok(read(f).includes("'copyLiteral'"), f);
 assert.strictEqual(Modules.ofPage('activity'), 'activity');
 assert.ok(!Modules.scriptOn(['activity'], 'ui-timeline.js'));
-assert.ok(Modules.scriptOn([], 'mac/ui-timeline.js'));
+assert.ok(Modules.scriptOn([], 'shared/ui-timeline.js'));
+assert.ok(!Modules.scriptOn(['activity'], 'timeline.js')); // the data part too: nothing of Activity loads while it's off
 assert.ok(!Side.isScoped('activity'));
 assert.ok(Side.sectionVisible('activity', 'phone') && Side.sectionVisible('activity', 'computer'));
 assert.ok(Search.forApp('mac').some((e) => e.id === 'activity' && e.t === 'Activity'));
@@ -267,12 +262,12 @@ const pageSrcWin = read('shared/ui-timeline.js');
 assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pageSrcWin));
 assert.ok(!/search\.value\s*=/.test(pageSrcWin));
 assert.ok(!/shell\.|exec\(|spawn\(/.test(pageSrcWin));
-assert.ok(pageSrcWin.includes('Show in Explorer') && pageSrcWin.includes('Show in folder'));
+assert.ok(pageSrcWin.includes('Show in Finder') && pageSrcWin.includes('Show in Explorer') && pageSrcWin.includes('Show in folder'));
 assert.ok(pageSrcWin.includes('TL.revealItem'));
 assert.ok(!pageSrcWin.includes('showItemInFolder'));
-for (const html of ['windows/app.html', 'windows/mesh/app.html', 'linux/app.html', 'linux/mesh/app.html']) {
+for (const html of ['mac/control.html', 'mac/mesh/control.html', 'windows/app.html', 'windows/mesh/app.html', 'linux/app.html', 'linux/mesh/app.html']) {
   const s = read(html);
-  assert.ok(s.includes('../shared/timeline.js'), html);
+  assert.ok(s.includes('data-src="../shared/timeline.js"'), html); // through modload: not loaded while Activity is off
   assert.ok(s.includes('data-src="../shared/ui-timeline.js"'), html);
   assert.ok(s.indexOf('../shared/timeline.js') < s.indexOf('data-src="../shared/ui-timeline.js"'), html);
 }
@@ -317,7 +312,7 @@ for (const locale of ['zh-CN', 'ru', 'pt-BR', 'tr']) {
 }
 
 // The page: literal text, search caret, copy and reveal, history unlock only while it is open.
-function harness(api, src = 'mac/ui-timeline.js', platform = 'MacIntel') {
+function harness(api, src = 'shared/ui-timeline.js', platform = 'MacIntel') {
   class El {
     constructor(tag, props = {}, children = []) {
       this.tag = tag; this.children = []; this.attrs = {}; this.hidden = false; this._text = '';

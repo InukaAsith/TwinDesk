@@ -1,8 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Activity (Windows and Linux, one-to-one and Multi-device): clipboard, notifications, files and
-// calls already in this window's state, newest first. Nothing is fetched. Kept history is opened
+// Activity (Mac, Windows and Linux, one-to-one and Multi-device): clipboard, notifications, files
+// and calls already in this window's state, newest first. Nothing is fetched. Kept history is opened
 // only when this page is actually on screen (the same rule as shared/ui-history.js).
-// The Mac page is mac/ui-timeline.js (Show in Finder). This one says Explorer or the file manager.
 'use strict';
 
 UI.tab({
@@ -51,10 +50,10 @@ UI.tab({
 
     const KIND = { clip: 'Clipboard', notif: 'Notifications', file: 'Files', call: 'Calls' };
     const CALL = { in: 'Incoming', out: 'Outgoing', missed: 'Missed', rejected: 'Declined', blocked: 'Blocked', voicemail: 'Voicemail', ringing: 'Incoming', offhook: 'On a call' };
-    // Windows Explorer, otherwise the file manager. Never a path in the label.
+    // Finder, Windows Explorer, otherwise the file manager. Never a path in the label.
     const revealLabel = () => {
       const p = (typeof navigator !== 'undefined' && navigator.platform) || '';
-      return /Win/.test(p) ? 'Show in Explorer' : 'Show in folder';
+      return /Mac/.test(p) ? 'Show in Finder' : /Win/.test(p) ? 'Show in Explorer' : 'Show in folder';
     };
 
     function shown() {
