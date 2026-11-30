@@ -54,6 +54,10 @@ class LayoutSync {
     this.online = opts.online || (() => true);
     this.myDisplays = opts.myDisplays || (() => []);
     this.displaysStorage = opts.displaysStorage || null;
+    // phoneDisplays optional () -> { phoneId: displays } of the phones connected here (#375): sent with
+    // ours, so every device draws a phone or tablet at its real size and way round
+    this.phoneDisplays = opts.phoneDisplays || (() => ({}));
+    this._phonesKey = '';
     this.onChange = opts.onChange || (() => {});
     this.pool = new Pool({ name: 'layout', selfId: this.selfId, peers: () => this._peers() });
     this.dpool = new Pool({ name: 'displays', selfId: this.selfId, peers: () => this._peers() });
@@ -85,7 +89,7 @@ class LayoutSync {
 
   // Every device's displays: ours now, the others' as they sent them (none: a usual screen).
   allDisplays() {
-    return { ...this.displays, [this.selfId]: normalizeDisplays(this.myDisplays()) };
+    return { ...this.displays, ...this._phonesNow(), [this.selfId]: normalizeDisplays(this.myDisplays()) };
   }
 
   // Our displays changed (plugged, turned, scaled): every device gets them.
@@ -95,7 +99,28 @@ class LayoutSync {
   }
 
   _publishDisplays() {
-    this.dpool.publish({ t: DISPLAYS, displays: normalizeDisplays(this.myDisplays()) });
+    const phones = this._phonesNow();
+    this.dpool.publish({ t: DISPLAYS, displays: normalizeDisplays(this.myDisplays()), ...(Object.keys(phones).length ? { phones } : {}) });
+  }
+
+  // The phones connected here, with a screen they reported (at most 8).
+  _phonesNow() {
+    const out = {};
+    const all = this.phoneDisplays() || {};
+    for (const id of Object.keys(all).slice(0, 8)) {
+      const list = normalizeDisplays(all[id]);
+      if (id && id !== this.selfId && list.length) out[id] = list;
+    }
+    return out;
+  }
+
+  // A phone here connected, left or turned: the others hear of it only when its screen changed.
+  phonesChanged() {
+    const key = JSON.stringify(this._phonesNow());
+    if (key === this._phonesKey) return;
+    this._phonesKey = key;
+    this._publishDisplays();
+    this.onChange();
   }
 
   _onDisplays(m, from) {
@@ -103,7 +128,18 @@ class LayoutSync {
     if (!r.fresh || !r.msg || typeof r.msg.o !== 'string' || r.msg.o === this.selfId) return;
     const list = normalizeDisplays(m.displays);
     const id = r.msg.o;
-    if (JSON.stringify(this.displays[id] || []) === JSON.stringify(list)) return;
+    // The phones on that device: only phones (a computer describes its own screens), kept as last seen
+    let phonesChanged = false;
+    if (m.phones && typeof m.phones === 'object') {
+      for (const pid of Object.keys(m.phones).slice(0, 8)) {
+        if (!pid || pid === this.selfId || pid === id || !this._isPhone(pid)) continue;
+        const pl = normalizeDisplays(m.phones[pid]);
+        if (!pl.length || JSON.stringify(this.displays[pid] || []) === JSON.stringify(pl)) continue;
+        this.displays[pid] = pl;
+        phonesChanged = true;
+      }
+    }
+    if (!phonesChanged && JSON.stringify(this.displays[id] || []) === JSON.stringify(list)) return;
     if (list.length) this.displays[id] = list;
     else delete this.displays[id];
     if (this.displaysStorage) this.displaysStorage.set({ ...this.displays });
