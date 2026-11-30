@@ -19,11 +19,14 @@ const MAX_PATH = 1000; // as the settings keep it
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
 // argv with --td share <folder>: the folder ('' when the argument isn't a folder), or null when it isn't ours.
+// A running TwinDesk gets a second copy's argv from Chromium with the switches first, so --td can be
+// apart from share <folder> (`… --td --allow-file-access-from-files <app> share <folder>`).
 function fromArgv(argv) {
   const list = Array.isArray(argv) ? argv : [];
   const i = list.indexOf(ARG);
-  if (i < 0 || list[i + 1] !== 'share') return null;
-  const dir = String(list[i + 2] || '').replace(/"$/, '');
+  const j = i < 0 ? -1 : list.indexOf('share', i + 1);
+  if (j < 0) return null;
+  const dir = String(list[j + 1] || '').replace(/"$/, '');
   return path.isAbsolute(dir) && dir.length <= MAX_PATH && isDir(dir) ? path.resolve(dir) : '';
 }
 

@@ -24,6 +24,7 @@ fs.writeFileSync(file, 'x');
   assert.strictEqual(F.fromArgv(['x', '--td', 'share', file]), '', 'a file isn’t a folder');
   assert.strictEqual(F.fromArgv(['x', '--td', 'share', 'relative']), '');
   assert.strictEqual(F.fromArgv(['x', '--td', 'import', dir]), null, 'Import from phone is explorer.js’s');
+  assert.strictEqual(F.fromArgv(['/usr/bin/electron', '--td', '--allow-file-access-from-files', '--ozone-platform=x11', '/app', 'share', dir]), dir, 'second-instance argv: Chromium puts the switches first');
   assert.strictEqual(F.fromArgv(['x', '--send-files', dir]), null);
 
   const hex = Buffer.from(dir, 'utf8').toString('hex');

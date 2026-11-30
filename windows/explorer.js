@@ -75,13 +75,16 @@ class Explorer {
     });
   }
 
-  // argv with --td <what> <folder>: true when it was ours.
+  // argv with --td <what> <folder>: true when it was ours. A running TwinDesk gets a second copy's argv
+  // with the switches first, so <what> <folder> can come later than right after --td.
   handle(argv) {
-    const i = (argv || []).indexOf(ARG);
+    const list = argv || [];
+    const i = list.indexOf(ARG);
     if (i < 0) return false;
-    const what = String(argv[i + 1] || '');
+    const j = list.findIndex((a, k) => k > i && (a === 'import' || a === 'capture' || a === 'share'));
+    const what = j < 0 ? '' : list[j];
     if (what === 'share') return false; // Share folder: main.js (shared/foldermenu.js)
-    const dir = String(argv[i + 2] || '').replace(/"$/, '');
+    const dir = String(j < 0 ? '' : list[j + 1] || '').replace(/"$/, '');
     if (!path.isAbsolute(dir)) return true;
     if (what === 'import') this.import(dir);
     else if (what === 'capture') this.capture(dir);
