@@ -125,7 +125,7 @@ let meshView = null; // the mesh's computers for a phone, read only (shared/mesh
 let padShare = null; // controller sharing (shared/pad-share.js)
 let mgr = null; // mesh managers (shared/mesh-mgr.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
-let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js)
+let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
 
@@ -676,8 +676,7 @@ function showUpdateWindow() {
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t,
-    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = svc.fileSend.unit && svc.fileSend.unit(id); (u || svc.fileSend).send(paths); },
     clipFiles: () => svc.helper.request('fileSource').then((r) => (r && r.files) || []) });

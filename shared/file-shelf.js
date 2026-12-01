@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // File Shelf (Mac, Windows and Linux, one-to-one and Multi-device): a small window that holds files.
 // Files dropped on it, pasted into it or shaken onto it (a file being dragged, then shaken: the
-// helper's shelfShake, shared/shelf-watch.js) stay where they are; the shelf keeps where they are.
+// helper's shelfShake, shared/shelf-watch.js) stay where they are; the shelf keeps where they are
+// while it's open. Its close button lets them go. Each shake opens a new shelf (FileShelves); the tray
+// and Files open the last one still open, or a new one.
 // Drag them out (one or all), Copy them to the clipboard, Copy to… or Move to… a folder, or drop them on
 // a device in the share corner (to its Downloads, as Files › Send). The Recent view (the icon at the
 // top right, and the tray menu's File Shelf) lists the last files received.
@@ -90,11 +92,11 @@ class FileShelf {
   // devices() → [{id, name, os}] connected now; send(paths, id): to that device's Downloads.
   // portal(paths, id): the pointer to that device with the files held (devices say portal: true when it can).
   // copyFiles(paths): on the clipboard as files (Windows: the helper's clipFiles); clipFiles() → paths.
-  constructor({ drop, recent, icon, file, devices, send, portal, copyFiles, clipFiles, t = (key) => key }) {
+  // onClosed(): its window closed (its files let go).
+  constructor({ drop, recent, icon, devices, send, portal, copyFiles, clipFiles, onClosed, t = (key) => key }) {
     this.drop = drop && typeof drop.on === 'function' ? drop : null;
     this.recent = recent || (() => (drop && drop.recent) || []);
     this.icon = icon || path.join(__dirname, '..', MAC ? 'mac' : WIN ? 'windows' : 'linux', 'assets', 'sidebar-icon@2x.png');
-    this.file = file || '';
     this.devices = devices || (() => []);
     this.sendTo = send || null;
     this.portalTo = portal || null;
@@ -104,7 +106,8 @@ class FileShelf {
     this.win = null;
     this.view = 'shelf';
     this.items = new Map(); // id → {path, kind, identity, held}
-    this.held = null; // [{path, identity}], read from file when first needed
+    this.held = []; // [{path, identity}], this shelf's own while it's open
+    this.onClosed = onClosed || (() => {});
     this.onChange = () => this._publish();
     this.closed = false;
     this.lastSent = '';
@@ -112,22 +115,7 @@ class FileShelf {
   }
 
   // ---- the shelf's own files ----
-  _load() {
-    if (this.held) return this.held;
-    let list = [];
-    try { list = JSON.parse(fs.readFileSync(this.file, 'utf8')).items || []; } catch { /* none yet */ }
-    this.held = strings(list.map((x) => x && x.path)).map((p) => ({ path: p, identity: fileIdentity(p) })).filter((x) => x.identity);
-    return this.held;
-  }
-
-  _save() {
-    if (!this.file) return;
-    try {
-      const tmp = this.file + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify({ items: this.held.map((x) => ({ path: x.path })) }));
-      fs.renameSync(tmp, this.file);
-    } catch { /* kept in memory */ }
-  }
+  _load() { return this.held; }
 
   _add(paths) {
     const held = this._load();
@@ -143,7 +131,6 @@ class FileShelf {
     }
     if (!added) return;
     held.length = Math.min(held.length, HELD);
-    this._save();
     if (this.view !== 'shelf') this.view = 'shelf';
     this._publish();
   }
@@ -159,7 +146,7 @@ class FileShelf {
     const gone = ids ? new Set(ids.map((id) => this.items.get(id)).filter((x) => x && x.held).map((x) => x.path)) : null;
     const before = held.length;
     this.held = gone ? held.filter((x) => !gone.has(x.path)) : [];
-    if (this.held.length !== before) { this._save(); this._publish(); }
+    if (this.held.length !== before) this._publish();
   }
 
   _setView(view) {
@@ -185,7 +172,7 @@ class FileShelf {
   _heldSources() {
     const held = this._load();
     const live = held.filter((x) => { const now = fileIdentity(x.path); if (!sameFile(now, x.identity)) return false; x.identity = now; return true; });
-    if (live.length !== held.length) { this.held = live; this._save(); } // moved or deleted elsewhere
+    if (live.length !== held.length) this.held = live; // moved or deleted elsewhere
     return live.map((x) => ({ ...x, held: true }));
   }
 
@@ -292,7 +279,6 @@ class FileShelf {
     if (item.held) { // the shelf follows the file to where it went
       const held = this._load(), at = held.findIndex((x) => x.path === item.path);
       if (at >= 0 && move) held[at] = { path: to, identity: fileIdentity(to) };
-      this._save();
     }
     this._publish();
   }
@@ -313,8 +299,8 @@ class FileShelf {
   }
 
   // view: 'shelf' or 'recent'; at {x, y}: under the pointer (a shake), shown without taking focus so
-  // the drag going on carries on into it.
-  show({ view, at } = {}) {
+  // the drag going on carries on into it; nth: the shelves open already (a new one a little lower).
+  show({ view, at, nth = 0 } = {}) {
     if (this.closed) return;
     if (view === 'shelf' || view === 'recent') this.view = view;
     const area = screen.getDisplayNearestPoint(at || screen.getCursorScreenPoint()).workArea;
@@ -322,7 +308,7 @@ class FileShelf {
     const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
     const bounds = at
       ? { x: clamp(at.x - width / 2, area.x, area.x + area.width - width), y: clamp(at.y - 60, area.y, area.y + area.height - height), width, height }
-      : { x: Math.round(area.x + area.width - width - Math.min(16, area.width - width)), y: Math.round(area.y + Math.min(16, area.height - height)), width, height };
+      : { x: clamp(area.x + area.width - width - 16 - nth * 24, area.x, area.x + area.width - width), y: clamp(area.y + 16 + nth * 24, area.y, area.y + area.height - height), width, height };
     const reveal = (win) => { if (at) win.showInactive(); else { win.show(); win.focus(); } };
     if (this.win && !this.win.isDestroyed()) {
       if (at) this.win.setBounds(bounds);
@@ -349,6 +335,9 @@ class FileShelf {
       this.drop?.removeListener('change', this.onChange);
       if (this.win === win) this.win = null;
       this.items.clear();
+      this.held = []; // closed: its files let go (they stay where they are)
+      this.view = 'shelf';
+      this.onClosed();
     });
     win.loadFile(path.join(__dirname, 'file-shelf.html')).catch(() => { if (!win.isDestroyed()) win.close(); });
   }
@@ -357,6 +346,32 @@ class FileShelf {
     this.closed = true;
     this.items.clear();
     if (this.win && !this.win.isDestroyed()) this.win.destroy();
+  }
+}
+
+// The app's shelves: a shake opens a new one under the pointer; the tray and Files show the last one
+// still open, or a new one. Takes FileShelf's options; the same refresh() and shutdown().
+class FileShelves {
+  constructor(opts) {
+    this.opts = opts;
+    this.open = [];
+    this.closed = false;
+  }
+
+  show({ view, at } = {}) {
+    if (this.closed) return;
+    const last = this.open[this.open.length - 1];
+    if (last && !at) return last.show({ view });
+    const shelf = new FileShelf({ ...this.opts, onClosed: () => { this.open = this.open.filter((x) => x !== shelf); } });
+    this.open.push(shelf);
+    shelf.show({ view, at, nth: this.open.length - 1 });
+  }
+
+  refresh() { for (const shelf of this.open) shelf.refresh(); }
+
+  shutdown() {
+    this.closed = true;
+    for (const shelf of this.open.splice(0)) shelf.shutdown();
   }
 }
 
@@ -380,4 +395,4 @@ async function readClipFiles() {
   return text.split(/\r?\n/).filter((l) => l.startsWith('file://')).map((l) => { try { return fileURLToPath(l.trim()); } catch { return ''; } }).filter(Boolean);
 }
 
-module.exports = { FileShelf, uniqueName };
+module.exports = { FileShelf, FileShelves, uniqueName };

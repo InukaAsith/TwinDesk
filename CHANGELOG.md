@@ -139,7 +139,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   last files received, to drag into another app or show in Finder, Explorer or the file manager (#377
   by [@alexfoxtm](https://github.com/alexfoxtm)). It now also holds files of your own: drop or paste them
   in, drag them out (one or all), or right-click for Copy, Copy to… and Move to…; they stay where they
-  are and the shelf remembers them. File Sharing › File Shelf (its own tab) shows how it works and has
+  are, held while the shelf is open, and its close button lets them go. Each shake opens a new shelf;
+  the tray and Files show the last one open. File Sharing › File Shelf (its own tab) shows how it works and has
   **Shake to open** (off by default): shake a file while dragging it and the shelf opens under the
   pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a short shake does it,
   three turns, gentler than shaking the pointer home), and it turns on or off with nothing connected.

@@ -34,7 +34,7 @@ Module._load = function(name) {
     shell: { showItemInFolder: p => revealed.push(p) } };
   return original.apply(this, arguments);
 };
-const { FileShelf } = require('../file-shelf.js');
+const { FileShelf, FileShelves } = require('../file-shelf.js');
 Module._load = original;
 const event = shelf => ({ sender: shelf.win.webContents, senderFrame: shelf.win.webContents.mainFrame });
 const read = shelf => handles.get('file-shelf:read')(event(shelf));
@@ -141,22 +141,20 @@ test('shelf takes a recent() list without a change event', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-// The shelf's own files: dropped (paths), kept in its file, in order, removed; sent only to a device there.
-test('shelf keeps dropped files, saves them, sends them to a connected device only', () => {
+// The shelf's own files: dropped (paths), in order, removed; sent only to a device there; let go when it closes.
+test('shelf keeps dropped files while open, sends them to a connected device only', () => {
   const dir = tmp();
-  const keep = path.join(dir, 'file-shelf.json');
   const a = path.join(dir, 'a.txt'), b = path.join(dir, 'b.txt');
   fs.writeFileSync(a, 'a'); fs.writeFileSync(b, 'bb');
   const sent = [];
   try {
-    const shelf = new FileShelf({ recent: () => [], file: keep, devices: () => [{ id: 'pc', name: 'PC', os: 'win' }], send: (paths, id) => sent.push({ paths, id }) });
+    const shelf = new FileShelf({ recent: () => [], devices: () => [{ id: 'pc', name: 'PC', os: 'win' }], send: (paths, id) => sent.push({ paths, id }) });
     shelf.show({ view: 'shelf' });
     ipcMain.emit('file-shelf:add', event(shelf), [a, b, '/nope/missing', 'relative.txt']);
     let state = read(shelf);
     assert.equal(state.view, 'shelf');
     assert.deepEqual(state.items.map(i => i.name), ['b.txt', 'a.txt'], 'newest first, missing and relative paths left out');
     assert.deepEqual(state.devices, [{ id: 'pc', name: 'PC', os: 'win', portal: false }], 'no portal without a way there');
-    assert.deepEqual(JSON.parse(fs.readFileSync(keep, 'utf8')).items.map(x => x.path), [b, a], 'saved');
     ipcMain.emit('file-shelf:send', event(shelf), { device: 'elsewhere', ids: [state.items[0].id], paths: [] });
     assert.deepEqual(sent, [], 'not a device that is connected');
     ipcMain.emit('file-shelf:send', event(shelf), { device: 'pc', ids: [state.items[0].id], paths: [] });
@@ -167,12 +165,35 @@ test('shelf keeps dropped files, saves them, sends them to a connected device on
     assert.deepEqual(read(shelf).items.map(i => i.name), ['a.txt']);
     fs.rmSync(a);
     assert.deepEqual(read(shelf).items, [], 'a file deleted elsewhere leaves the shelf');
-    shelf.shutdown();
-    // a new start reads what was kept
     fs.writeFileSync(a, 'a');
-    const again = new FileShelf({ recent: () => [], file: keep });
-    again.show({ view: 'shelf' });
-    assert.deepEqual(read(again).items.map(i => i.name), [], 'removed stays removed');
-    again.shutdown();
+    ipcMain.emit('file-shelf:add', event(shelf), [a, b]);
+    assert.equal(read(shelf).items.length, 2);
+    ipcMain.emit('file-shelf:close', event(shelf));
+    shelf.show({ view: 'shelf' });
+    assert.deepEqual(read(shelf).items, [], 'closed: its files let go');
+    assert.ok(fs.existsSync(a) && fs.existsSync(b), 'the files themselves stay');
+    shelf.shutdown();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// A shake opens a new shelf each time; the tray and Files show the last one open, or a new one.
+test('shelves: a shake opens another, the rest show the last one open', () => {
+  const dir = tmp();
+  const a = path.join(dir, 'a.txt'); fs.writeFileSync(a, 'a');
+  try {
+    const shelves = new FileShelves({ recent: () => [] });
+    shelves.show({ view: 'shelf' });
+    const first = shelves.open[0];
+    ipcMain.emit('file-shelf:add', event(first), [a]);
+    shelves.show({ view: 'shelf' });
+    assert.equal(shelves.open.length, 1, 'shown again, not another');
+    shelves.show({ view: 'shelf', at: { x: 50, y: 50 } });
+    assert.equal(shelves.open.length, 2, 'a shake: a new shelf');
+    assert.deepEqual(read(shelves.open[1]).items, [], 'empty');
+    assert.equal(read(first).items.length, 1, 'the first keeps its own');
+    ipcMain.emit('file-shelf:close', event(shelves.open[1]));
+    assert.deepEqual(shelves.open, [first]);
+    shelves.shutdown();
+    assert.deepEqual(shelves.open, []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
