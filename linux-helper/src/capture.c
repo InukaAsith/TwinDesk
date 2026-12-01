@@ -729,6 +729,34 @@ void capture_feed_return(int x, int y, double dx, double dy) {
 #endif
 
 // dx/dy: accelerated (what the pointer would do), rdx/rdy: unaccelerated (edge push).
+// File Shelf (shared/file-shelf.js): with the left button held here, a shake emits shelfShake {x, y};
+// the shelf opens under the pointer and the drag's drop lands in it. Only while shelfWatch is on.
+static int shelfWatch, shelfDown;
+static ShakeState shelfShake;
+void capture_shelf_watch(int on) { shelfWatch = on; shelfDown = 0; }
+static void shelf_step(int type, XIRawEvent *r) {
+  if (type == XI_RawButtonPress || type == XI_RawButtonRelease) {
+    if (r->detail == 1) { shelfDown = type == XI_RawButtonPress; shake_reset(&shelfShake); }
+    return;
+  }
+  if (type != XI_RawMotion || !shelfDown) return;
+  double v[2] = { 0, 0 };
+  int idx = 0;
+  for (int i = 0; i < r->valuators.mask_len * 8 && i < 2; i++) {
+    if (!XIMaskIsSet(r->valuators.mask, i)) continue;
+    if (i < 2) v[i] = r->valuators.values[idx];
+    idx++;
+  }
+  if (!shake_step(&shelfShake, v[0], v[1])) return;
+  Window rw, cw;
+  int x = 0, y = 0, wx, wy;
+  unsigned int mask;
+  XQueryPointer(dpy_ev, root_ev, &rw, &cw, &x, &y, &wx, &wy, &mask);
+  char buf[96];
+  snprintf(buf, sizeof buf, "{\"event\":\"shelfShake\",\"x\":%d,\"y\":%d}", x, y);
+  emit(buf);
+}
+
 static void on_motion(double dx, double dy, double rdx, double rdy) {
   if (capturing) {
     if (!capMouse || (dx == 0 && dy == 0)) return;
@@ -818,6 +846,7 @@ void capture_xevent(XEvent *e) {
   } else {
     XIRawEvent *r = e->xcookie.data;
     int own = r->sourceid >= 0 && r->sourceid < MAX_DEV && isXtest[r->sourceid] && !acceptXtest; // rule 4
+    if (!own && shelfWatch && !capturing) shelf_step(type, r); // File Shelf on (off: this one check)
     if (!own) {
       switch (type) {
         case XI_RawMotion: raw_motion(r); break;

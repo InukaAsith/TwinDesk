@@ -199,6 +199,10 @@ int capture_mouse(void);             // capturing the mouse (X11)
 int wl_mouse(void);
 void capture_emergency(void);        // the backend's part of the emergency shortcut
 void wl_emergency(void);
+typedef struct { double turns[4]; int dir, nturns, head; double run, last, quiet; } ShakeState;
+void shake_reset(ShakeState *st);
+int shake_step(ShakeState *st, double dx, double dy);
+void capture_shelf_watch(int on); // File Shelf: a shaken drag here emits shelfShake (X11)
 void shake_feed(double dx, double dy); // shake.c: a shake while capturing emits {"event":"shake"}
 
 // ---- localwatch.c: driven, this computer's own mouse or touchpad takes it back (`local`) ----

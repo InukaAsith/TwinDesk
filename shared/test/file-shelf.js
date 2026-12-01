@@ -49,7 +49,7 @@ test('shelf presents bounded saved files and native drag or reveal only for its 
     for (let i = 0; i < 12; i++) { const file = path.join(dir, `file-${i}.txt`); fs.writeFileSync(file, 'fixture'); drop.recent.push({ path: file, ok: true }); }
     const shelf = new FileShelf({ drop });
     assert.equal(drop.listenerCount('change'), 0);
-    shelf.show();
+    shelf.show({ view: 'recent' });
     assert.equal(drop.listenerCount('change'), 1);
     const state = read(shelf);
     assert.equal(state.items.length, 8);
@@ -78,7 +78,7 @@ test('shelf refuses foreign frames, removed drops and replaced or symlinked loca
   const shelf = new FileShelf({ drop });
   const oldDrags = dragged.length, oldReveals = revealed.length;
   try {
-    shelf.show();
+    shelf.show({ view: 'recent' });
     const state = read(shelf);
     assert.equal(state.items.length, 1, 'symlink is omitted');
     const id = state.items[0].id;
@@ -108,7 +108,7 @@ test('a received drop stops matching when its file birth time changes', (t) => {
   const counts = [dragged.length, revealed.length];
   const stat = fs.lstatSync;
   try {
-    shelf.show();
+    shelf.show({ view: 'recent' });
     const { id } = read(shelf).items[0];
     t.mock.method(fs, 'lstatSync', (p, ...args) => {
       const result = stat(p, ...args);
@@ -131,12 +131,48 @@ test('shelf takes a recent() list without a change event', () => {
   const list = [];
   try {
     const shelf = new FileShelf({ recent: () => list });
-    shelf.show();
+    shelf.show({ view: 'recent' });
     assert.deepEqual(read(shelf).items, []);
     const file = path.join(dir, 'a.txt'); fs.writeFileSync(file, 'x');
     list.unshift({ path: file, ok: true }, { path: 42, ok: true }, null);
     shelf.refresh();
     assert.equal(read(shelf).items.length, 1);
     shelf.shutdown();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The shelf's own files: dropped (paths), kept in its file, in order, removed; sent only to a device there.
+test('shelf keeps dropped files, saves them, sends them to a connected device only', () => {
+  const dir = tmp();
+  const keep = path.join(dir, 'file-shelf.json');
+  const a = path.join(dir, 'a.txt'), b = path.join(dir, 'b.txt');
+  fs.writeFileSync(a, 'a'); fs.writeFileSync(b, 'bb');
+  const sent = [];
+  try {
+    const shelf = new FileShelf({ recent: () => [], file: keep, devices: () => [{ id: 'pc', name: 'PC', os: 'win' }], send: (paths, id) => sent.push({ paths, id }) });
+    shelf.show({ view: 'shelf' });
+    ipcMain.emit('file-shelf:add', event(shelf), [a, b, '/nope/missing', 'relative.txt']);
+    let state = read(shelf);
+    assert.equal(state.view, 'shelf');
+    assert.deepEqual(state.items.map(i => i.name), ['b.txt', 'a.txt'], 'newest first, missing and relative paths left out');
+    assert.deepEqual(state.devices, [{ id: 'pc', name: 'PC', os: 'win', portal: false }], 'no portal without a way there');
+    assert.deepEqual(JSON.parse(fs.readFileSync(keep, 'utf8')).items.map(x => x.path), [b, a], 'saved');
+    ipcMain.emit('file-shelf:send', event(shelf), { device: 'elsewhere', ids: [state.items[0].id], paths: [] });
+    assert.deepEqual(sent, [], 'not a device that is connected');
+    ipcMain.emit('file-shelf:send', event(shelf), { device: 'pc', ids: [state.items[0].id], paths: [] });
+    assert.deepEqual(sent, [{ paths: [b], id: 'pc' }]);
+    ipcMain.emit('file-shelf:drag', event(shelf), state.items.map(i => i.id));
+    assert.deepEqual(dragged.at(-1).files, [b, a], 'All drags every file');
+    ipcMain.emit('file-shelf:remove', event(shelf), [state.items[0].id]);
+    assert.deepEqual(read(shelf).items.map(i => i.name), ['a.txt']);
+    fs.rmSync(a);
+    assert.deepEqual(read(shelf).items, [], 'a file deleted elsewhere leaves the shelf');
+    shelf.shutdown();
+    // a new start reads what was kept
+    fs.writeFileSync(a, 'a');
+    const again = new FileShelf({ recent: () => [], file: keep });
+    again.show({ view: 'shelf' });
+    assert.deepEqual(read(again).items.map(i => i.name), [], 'removed stays removed');
+    again.shutdown();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

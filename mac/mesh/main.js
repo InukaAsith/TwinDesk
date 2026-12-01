@@ -209,6 +209,7 @@ function pushState() {
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     // A throw here must not leave the window on the old state (it froze once): log it and go on.
     try {
       publishState();
@@ -672,10 +673,23 @@ function showUpdateWindow() {
 }
 
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
-function showFileShelf() {
+// view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
+function showFileShelf(o = {}) {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t });
-  fileShelf.show();
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t,
+    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+    devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
+    send: (paths, id) => { const u = svc.fileSend.unit && svc.fileSend.unit(id); (u || svc.fileSend).send(paths); },
+    clipFiles: () => svc.helper.request('fileSource').then((r) => (r && r.files) || []) });
+  fileShelf.show({ view: o.view || 'recent', at: o.at });
+}
+// File Sharing › File Shelf › Shake to open (shared/shelf-watch.js): made only once it has been on.
+let shelfWatcher = null;
+function applyShelfWatch() {
+  if (!svc || (!shelfWatcher && settings.files.shelf !== true)) return;
+  shelfWatcher ||= require('../../shared/shelf-watch.js').shelfWatch({ helper: () => svc && svc.helper,
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+  shelfWatcher.apply();
 }
 
 // Menu bar: the app mark as a template icon; its menu by kind (shared/traymenu.js), only connecting

@@ -1422,10 +1422,22 @@ function applyLocalApi() {
 
 let jumpKeys = null; // jump shortcuts at home
 // File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
-function showFileShelf() {
+// view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
+function showFileShelf(o = {}) {
   if (!fileRecv || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t });
-  fileShelf.show();
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
+    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+    devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
+    send: (paths, id) => { const u = fileDrop.unit && fileDrop.unit(id); (u || fileDrop).send(paths); }, });
+  fileShelf.show({ view: o.view || 'recent', at: o.at });
+}
+// File Sharing › File Shelf › Shake to open (shared/shelf-watch.js): made only once it has been on.
+let shelfWatcher = null;
+function applyShelfWatch() {
+  if (!helper || (!shelfWatcher && settings.files.shelf !== true)) return;
+  shelfWatcher ||= require('../../shared/shelf-watch.js').shelfWatch({ helper: () => helper,
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+  shelfWatcher.apply();
 }
 
 function pushState() {
@@ -1434,6 +1446,7 @@ function pushState() {
   setImmediate(() => {
     pushQueued = false;
     if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
+    applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     try {
       if (android) android.refresh(); // the Android phones we serve to the mesh, when that changed
       const s = buildState();

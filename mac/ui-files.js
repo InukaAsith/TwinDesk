@@ -121,6 +121,7 @@ UI.tab({
       UI.dir('m2w', [shareRow]),
       UI.dir('w2m', [acceptRow, pcRow, drivesBox]),
     ));
+    const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
       { id: 'share', title: I18n.t('Send & receive'), cards: [
         UI.card(I18n.t('Send'), [...(sendPick ? [sendPick.el] : []), sendRow, zone, progress], { cls: 'keep-on' }),
@@ -132,6 +133,7 @@ UI.tab({
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },
+      { id: 'shelf', title: I18n.t('File Shelf'), cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
       { id: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
       { id: 'folders', title: I18n.t('Shared folders'), cards: drive ? [drive.folders, drive.invites] : [] },
       { id: 'settings', title: I18n.t('Settings'), cards: [
@@ -145,6 +147,7 @@ UI.tab({
       ] },
     ]);
     body.append(sections);
+    if (UI.shelfTabNew) UI.shelfTabNew(body, I18n.t('File Shelf')); // New until the tab is opened
 
     let key = '';
     let progressKey = '';
@@ -159,6 +162,7 @@ UI.tab({
       meshFolders.hidden = !inMesh;
       for (const r of [recvPick, foldersPick, sendPick]) if (r) r.render(s);
       if (drive) drive.update(s);
+      if (shelf) shelf.update(s);
       if (outbox) outbox.update(f);
       const pc = UI.peer(s).name;
       // Send files

@@ -510,6 +510,16 @@ class Kvm extends EventEmitter {
     }, P.KVM_TAKE_TIMEOUT_MS);
   }
 
+  // File Shelf's portal (shared/file-shelf.js): files held over a device's Portal go on as a drag there,
+  // the pointer with them (as a file drag pushed through the screen edge), still held: let go drops them.
+  canPortalDrag() { return !!this.portalsReady && this._canDrive() && !!this.cfg.mouse && !this.locked && !!this.fileSend.dragOn && !!this.fileSend.peerDrag; }
+  portalDrag(paths) {
+    if (!this.canPortalDrag() || !Array.isArray(paths) || !paths.length) return false;
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard, swallowDrag: true });
+    this._take({ mouse: true, where: { side: P.opposite(this.cfg.pcSide), offset: 0.5 }, paths });
+    return true;
+  }
+
   // Row 9: take our input home (helper stops capturing). Tells the PC unless it refused.
   goHome(message, tellPeer = true) {
     if (this.mode !== 'driving') return;

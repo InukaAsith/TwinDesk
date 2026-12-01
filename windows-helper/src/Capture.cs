@@ -168,6 +168,25 @@ namespace MacShare
             timer.Start();
         }
 
+        // File Shelf (shared/file-shelf.js): with the left button held here, a shake emits shelfShake {x, y}
+        // (screen pixels); the shelf opens under the pointer and the drag's drop lands in it.
+        public volatile bool ShelfWatch;
+        bool shelfDown;
+        int shelfX, shelfY;
+        void ShelfStep(int msg, Native.MSLLHOOKSTRUCT m)
+        {
+            if ((m.flags & Native.LLMHF_INJECTED) != 0) return;
+            if (msg == Native.WM_LBUTTONDOWN) { shelfDown = true; shelfX = m.pt.x; shelfY = m.pt.y; Shake.Shelf.Reset(); return; }
+            if (msg == Native.WM_LBUTTONUP) { shelfDown = false; return; }
+            if (msg != Native.WM_MOUSEMOVE || !shelfDown) return;
+            int dx = m.pt.x - shelfX, dy = m.pt.y - shelfY;
+            shelfX = m.pt.x; shelfY = m.pt.y;
+            if (!Shake.Shelf.Step(dx, dy)) return;
+            Dictionary<string, object> e = new Dictionary<string, object>();
+            e["event"] = "shelfShake"; e["x"] = m.pt.x; e["y"] = m.pt.y;
+            emit(e);
+        }
+
         void Hook()
         {
             IntPtr mod = Native.GetModuleHandle(null);
@@ -498,6 +517,7 @@ namespace MacShare
 
             if (up && button >= 0 && swallowButtons.Remove(button)) return (IntPtr)1;
             if (down && !capturing && (m.flags & Native.LLMHF_INJECTED) == 0) NoteLocal(0, 0, true); // a click here while driven
+            if (ShelfWatch && !capturing) ShelfStep(msg, m); // File Shelf on: a shaken drag here (off: this one check)
             if (!capturing || !capMouse) return Native.CallNextHookEx(mouseHook, nCode, wParam, lParam);
 
             if (msg == Native.WM_MOUSEMOVE)

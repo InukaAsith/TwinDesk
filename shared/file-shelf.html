@@ -9,8 +9,24 @@
   <link rel="stylesheet" href="file-shelf.css">
 </head>
 <body>
-  <header><h1 id="title"></h1><p id="hint"></p></header>
-  <main><p id="empty" role="status" hidden></p><ul id="items"></ul></main>
+  <header>
+    <h1 id="title"></h1>
+    <div class="tools">
+      <button id="clear" class="text" hidden></button>
+      <button id="recent" class="icon-btn"></button>
+      <button id="close" class="icon-btn"></button>
+    </div>
+  </header>
+  <p id="hint"></p>
+  <main>
+    <div id="all" class="item all" draggable="true" hidden></div>
+    <div id="empty" role="status" hidden></div>
+    <ul id="items"></ul>
+  </main>
+  <footer id="share">
+    <div id="corner"><span id="share-icon"></span><span id="share-label"></span></div>
+    <div id="panel"><p id="share-hint"></p><div id="devices"></div></div>
+  </footer>
   <script src="file-shelf-renderer.js"></script>
 </body>
 </html>

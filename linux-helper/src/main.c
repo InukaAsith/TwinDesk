@@ -177,6 +177,8 @@ static void dispatch(const char *line) {
     wins_place((unsigned long)jnum(c, "wid", 0), (int)jnum(c, "x", 0), (int)jnum(c, "y", 0));
   } else if (!strcmp(cmd, "winMove")) {
     wins_move((unsigned long)jnum(c, "wid", 0), jnum(c, "x", 0), jnum(c, "y", 0));
+  } else if (!strcmp(cmd, "shelfWatch")) {
+    if (!wl) capture_shelf_watch(jbool(c, "on", 0)); // Wayland: no way to see a drag elsewhere
   } else if (!strcmp(cmd, "capture")) {
     if (jbool(c, "on", 0)) {
       if (!capture_begin(jbool(c, "mouse", 1), jbool(c, "keyboard", 1))) {
