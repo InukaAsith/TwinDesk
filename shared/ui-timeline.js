@@ -49,7 +49,8 @@ UI.tab({
     const bar = el('div', { class: 'tl-bar' }, [search, chipRow]);
     const list = el('div', { class: 'history tl-list' });
     const empty = el('div', { class: 'tl-empty', text: t('No activity yet') });
-    body.append(UI.card('', [bar, list, empty]));
+    const box = UI.card('', [bar, list, empty]);
+    body.append(box);
 
     // oninput, not a listener added later: a state push never rebuilds this input, so the caret stays.
     search.oninput = () => {
@@ -172,8 +173,8 @@ UI.tab({
     function paint() {
       const on = tdActivity.on;
       offNote.hidden = on;
-      bar.parentElement.hidden = !on;
-      if (page) page.classList.toggle('off', !on);
+      box.hidden = !on;
+      if (page && page.classList) page.classList.toggle('off', !on);
       if (!on) { list.replaceChildren(); lastKey = ''; return; }
       if (!TL) return;
       const items = TL.build(UI.state || {});
