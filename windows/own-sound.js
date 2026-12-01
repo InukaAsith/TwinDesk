@@ -28,6 +28,7 @@ class OwnSound {
     this.ready = false;
     this.capturing = false;
     this.unsupported = '';
+    this.defId = '';
     ipcMain.on('sound-ready', (e) => {
       if (!this.win || e.sender !== this.win.webContents) return;
       this.ready = true;
@@ -35,14 +36,24 @@ class OwnSound {
     });
   }
 
+  // The speakers picked, only while This device is on Choose devices (System default: Windows plays it, nothing here).
   outs() {
-    return clean(((this.settings() || {}).audio || {}).ownOuts);
+    const a = (this.settings() || {}).audio || {};
+    return a.ownMode === 'custom' ? clean(a.ownOuts) : [];
+  }
+
+  // System default or Choose devices.
+  mode(m) {
+    const s = this.settings();
+    s.audio = { ...(s.audio || {}), ownMode: m === 'custom' ? 'custom' : 'system' };
+    this.save();
+    this.apply();
   }
 
   // The mixer: this PC's extra speakers (and each one's volume and delay).
   set(outs) {
     const s = this.settings();
-    s.audio = { ...(s.audio || {}), ownOuts: clean(outs) };
+    s.audio = { ...(s.audio || {}), ownOuts: clean(outs).filter((o) => o.id !== this.defId) };
     this.save();
     this.apply();
   }
@@ -91,8 +102,15 @@ class OwnSound {
     if (!keepWhy) this.unsupported = '';
   }
 
+  // The default output's id as the settings window sees it: never given a copy (it plays the sound itself).
+  setDefault(id) {
+    this.defId = typeof id === 'string' ? id : '';
+    if (this.outs().some((o) => o.id === this.defId)) this.set(this.outs());
+  }
+
   view() {
-    return { outs: this.outs(), playing: this.capturing, unsupported: this.unsupported };
+    const a = (this.settings() || {}).audio || {};
+    return { mode: a.ownMode === 'custom' ? 'custom' : 'system', outs: clean(a.ownOuts), playing: this.capturing, unsupported: this.unsupported };
   }
 }
 

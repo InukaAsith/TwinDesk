@@ -162,6 +162,11 @@ function normalize(s) {
       muteLocal: bool(audio.muteLocal, false), // silence this PC while sending
       routes: normRoutes(audio.routes), // the mixer: each sender's sound on which of our speakers, how loud (shared/sound-route.js)
       sync: bool(audio.sync, false), // Keep speakers in sync: our sound held to one delay on every receiver
+      // This computer's own sound (Audio › the mixer, This device): 'system' plays on Windows' default output only,
+      // as always; 'custom' also on the speakers picked (ownOuts [{id, vol, delay}], windows/own-sound.js)
+      ownMode: audio.ownMode === 'custom' ? 'custom' : 'system',
+      ownOuts: (Array.isArray(audio.ownOuts) ? audio.ownOuts : []).filter((o) => o && typeof o.id === 'string' && o.id && o.id !== 'default').slice(0, 8)
+        .map((o) => ({ id: o.id.slice(0, 200), vol: Math.round(num(o.vol, 1, 0, 1) * 100) / 100, delay: Math.round(num(o.delay, 0, 0, 1000)) })),
       // A phone: its media controls on Overview (shared/nowplaying.js), and its sound here over
       // Bluetooth, this computer as its speaker (shared/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),

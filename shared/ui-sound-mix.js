@@ -159,22 +159,36 @@
     const selfCheck = checkbox((on) => api.setAudio({ muteLocal: !on }), t('Play on {me} too'));
     const selfVol = volume(null, (v) => api.soundVolume && api.soundVolume(v).then((r) => { sysVol = r && r.volume; }), t('Volume'));
     const selfName = UI.el('span', { class: 'smx-name' });
-    const selfSub = UI.el('span', { class: 'smx-sub', text: t('System output') });
+    const selfSub = UI.el('span', { class: 'smx-sub', text: t('System default') });
     const ownBox = UI.el('div', { class: 'smx-outs' });
     const ownNote = UI.el('div', { class: 'hint smx-note' });
+    // System default: Windows' default output plays it, as always (and as older TwinDesks expect). Choose
+    // devices: also the speakers ticked here, each a copy with its own volume and delay. Where this app
+    // can't (Linux, the Mac for now) there is no choice: the system's output.
+    const modeSeg = UI.segmented([
+      { value: 'system', label: t('System default') },
+      { value: 'custom', label: t('Choose devices') },
+    ], (v) => { modeSeg.set(v); if (api.soundOwn) api.soundOwn({ mode: v }); });
+    const modeRow = UI.el('div', { class: 'smx-mode' }, [modeSeg.el]);
     const selfRow = UI.el('div', { class: 'smx-dev smx-self' }, [
+      modeRow,
       UI.el('div', { class: 'smx-out smx-sysrow' }, [UI.el('label', { class: 'smx-line' }, [selfCheck, selfName, selfSub]), UI.el('span', { class: 'smx-vol' }, selfVol.els)]),
       ownBox, ownNote,
     ]);
+    let saidDef = '';
     let ownKey = '';
     const ownRows = new Map();
     function paintOwn() {
       const a = (s && s.audio) || {};
       const own = a.own || null; // null: this app can't (yet) play on more of its speakers
-      const route = (own && own.outs) || [];
-      const extra = mine.filter((o) => !o.def);
+      const custom = !!own && !!api.soundOwn && own.mode === 'custom';
+      const route = custom ? own.outs || [] : [];
+      const extra = custom ? mine.filter((o) => !o.def) : [];
       const def = mine.find((o) => o.def);
       selfName.textContent = def ? def.name : UI.fill('{me}');
+      modeRow.hidden = !own || !api.soundOwn;
+      modeSeg.set(custom ? 'custom' : 'system');
+      if (own && api.soundOwn && def && def.id !== saidDef) { saidDef = def.id; api.soundOwn({ def: def.id }); } // never a copy on the default one
       const k = extra.map((o) => o.id + o.name).join('|') + '|' + !!own;
       if (k !== ownKey) {
         ownKey = k;
@@ -207,13 +221,14 @@
         if (on) { x.vol.set(on.vol); x.sync.set(on.delay); }
       }
       ownBox.hidden = !extra.length;
-      ownNote.textContent = !extra.length ? '' : !own || !api.soundOwn ? t('Playing on more of this computer’s speakers is on Windows for now.')
-        : own.unsupported ? t(own.unsupported) : '';
+      ownNote.textContent = !custom ? '' : !extra.length ? t('No other speaker on this computer') : own.unsupported ? t(own.unsupported) : '';
       ownNote.hidden = !ownNote.textContent;
     }
     listeners.add(() => { if (s) render(); });
+    let volAt = 0;
     function readVolume() {
       if (!api.soundVolume) return;
+      volAt = Date.now();
       api.soundVolume().then((r) => { sysVol = r && r.volume; selfVol.set(sysVol); selfRow.classList.toggle('novol', sysVol == null); }).catch(() => {});
     }
     readVolume();
@@ -338,6 +353,7 @@
       }
       selfCheck.checked = !a.muteLocal;
       if (tab === 'out') paintOwn();
+      if (tab === 'out' && Date.now() - volAt > 1500 && el.offsetParent) readVolume(); // the slider follows Windows' volume
       for (const d of devs) rows.get(d.id).update(d);
       empty.hidden = devs.length > 0;
       empty.textContent = tab === 'out' ? t('No other computer is connected: its speakers show here once it is.') : t('No computer is connected.');
