@@ -144,34 +144,31 @@ struct OverviewView: View {
 
 // When this TwinDesk stops opening (a sideloaded build's 7 days), and Refresh: through the computer
 // when App refresh is set up, else to its page to set it up.
-// Biometric unlock on Overview (Core/Unlock.swift): Unlock while the computer is locked, and what happened.
+// Biometric unlock on Overview (Core/Unlock.swift): while a computer is connected the card and its Unlock button
+// are always here, as on the computers' Overview; Unlock works once everything is set, else the line says what's missing.
 struct UnlockCard: View {
     @EnvironmentObject var core: Core
     var body: some View {
         let _ = core.tick
         let u = core.unlock
-        if !u.on, let s = u.state, s.on, u.supported {
-            // Off on this phone, and the computer lets phones unlock it: Turn on here.
+        if u.connected {
+            let s = u.state
+            let ready = u.on && u.supported && s != nil && s!.set && s!.on
+            let detail: String = {
+                guard let s = s else { return tr("Unlock needs TwinDesk Professional on the computer (free)") }
+                if !u.supported { return tr("Set up Face ID or Touch ID on this iPhone first") }
+                if !s.on { return s.off.isEmpty ? tr("Turn on Allow phones on the computer: Biometric unlock") : tr(s.off) }
+                if !u.on { return tr("Unlock {computer} with Face ID or Touch ID", ["computer": s.name]) }
+                if !s.set { return tr("Add this phone on the computer: Phone unlock › Add a device") }
+                return s.locked ? tr("Locked") : tr("Unlocked")
+            }()
             VStack(alignment: .leading, spacing: 10) {
-                CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
-                           detail: tr("Unlock {computer} with Face ID or Touch ID", ["computer": s.name]))
-                Button(tr("Turn on")) { u.on = true }.primaryButton()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard()
-        } else if u.on, u.state == nil, u.connected {
-            // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Professional.
-            CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
-                       detail: tr("Unlock needs TwinDesk Professional on the computer (free)"))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassCard()
-        } else if u.on, let s = u.state, s.set || s.on || !u.note.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
-                           detail: !s.set ? tr("Add this phone on the computer: Phone unlock › Add a device")
-                               : !s.on ? tr(s.off.isEmpty ? "Not available right now" : s.off) : s.locked ? tr("Locked") : tr("Unlocked"))
-                // Added: Unlock is always here while the computer allows it (it does nothing while unlocked).
-                if s.set && s.on { Button(tr("Unlock")) { u.want() }.primaryButton() }
+                CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"), detail: detail)
+                HStack(spacing: 10) {
+                    // Off on this phone while the computer allows phones: Turn on here.
+                    if !u.on, u.supported, let s = s, s.on { Button(tr("Turn on")) { u.on = true }.secondaryButton() }
+                    Button(tr("Unlock")) { u.want() }.primaryButton().disabled(!ready).opacity(ready ? 1 : 0.5)
+                }
                 if !u.note.isEmpty { Text(u.note).font(.footnote).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
