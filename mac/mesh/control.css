@@ -77,8 +77,9 @@ button, input, select { font: inherit; color: inherit; -webkit-app-region: no-dr
 
 #nav { list-style: none; margin: 0; padding: 0; }
 #nav li.sep { height: 1px; background: var(--line); margin: 8px 8px; }
-#nav li.gap { height: 15px; position: relative; } /* between groups: space and a thin line */
-#nav li.gap::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
+#nav li.gap { height: 10px; } /* between groups: a space (the line is above General and About) */
+#nav li.gap.rule { height: 15px; position: relative; } /* a separator put in with Arrange */
+#nav li.gap.rule::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
 .nav-item {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px;
   border: 0; border-radius: 7px; background: none; text-align: left; cursor: default; outline: none;
@@ -307,8 +308,8 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 @keyframes fa-march { to { stroke-dashoffset: -20; } }
 @media (prefers-reduced-motion: reduce) { .feature-art .fa-dash { animation: none; } }
 /* With nothing connected, the switches of what needs a device are dimmed and can't be changed (shared/feature-art.js) */
-.no-peer .page:not(.free) .switch, .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
-.no-peer .page:not(.free) .switch:checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
+.no-peer .page:not(.free) .switch:not(.local-setting), .no-peer .page.free .dir-card .switch { opacity: 0.45; cursor: not-allowed; }
+.no-peer .page:not(.free) .switch:not(.local-setting):checked, .no-peer .page.free .dir-card .switch:checked { background: var(--faint); }
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {

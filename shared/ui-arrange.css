@@ -165,3 +165,4 @@
 .arrange-sep { min-height: 30px; }
 .arrange-sep .arrange-label { opacity: 0.65; font-size: 12px; flex: none; }
 .arrange-rule { flex: 1; height: 0; border-top: 1px solid var(--line, #8886); margin: 0 6px; }
+.arrange-blank .arrange-rule { border-top-style: dashed; opacity: 0.5; } /* a space: no line in the sidebar */

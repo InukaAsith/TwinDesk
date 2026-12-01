@@ -732,7 +732,7 @@ void capture_feed_return(int x, int y, double dx, double dy) {
 // File Shelf (shared/file-shelf.js): with the left button held here, a shake emits shelfShake {x, y};
 // the shelf opens under the pointer and the drag's drop lands in it. Only while shelfWatch is on.
 static int shelfWatch, shelfDown;
-static ShakeState shelfShake;
+static ShakeState shelfShake = { .stroke = 45, .window = 900, .gap = 250, .reversals = 3 }; // gentler than home's (shake.c)
 void capture_shelf_watch(int on) { shelfWatch = on; shelfDown = 0; }
 static void shelf_step(int type, XIRawEvent *r) {
   if (type == XI_RawButtonPress || type == XI_RawButtonRelease) {
