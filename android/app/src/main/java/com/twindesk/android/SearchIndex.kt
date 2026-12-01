@@ -88,6 +88,7 @@ object SearchIndex {
         Entry("New texts", { tr("New texts") }, "On {name}", "Messages", ""),
         Entry("Photos, videos and screenshots", { tr("Photos, videos and screenshots") }, "On {name}", "Photos", ""),
         Entry("Save", { tr("Save") }, "On {name}", "Photos", ""),
+        Entry("Photo backup", { tr("Photo backup") }, "On {name}", "Photos", ""),
         Entry("Phone Files", { tr("Phone Files") }, "On {name}", "FileAccess", ""),
         Entry("Without ADB", { tr("Without ADB") }, "On {name}", "FileAccess", ""),
         Entry("Shared folders", { tr("Shared folders") }, "", "FileAccess", ""),
