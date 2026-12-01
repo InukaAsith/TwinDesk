@@ -1032,5 +1032,19 @@
   "Link": "关联",
   "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "关联后，你网络中的每台电脑都能通过数据线识别它：屏幕经数据线传输，比 Wi-Fi 更快。",
   "Open TwinDesk to link it.": "打开 TwinDesk 进行关联。",
-  "{name} found this {device} on its USB cable": "{name} 在其 USB 数据线上发现了这台{device}"
+  "{name} found this {device} on its USB cable": "{name} 在其 USB 数据线上发现了这台{device}",
+  "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "关闭的页面不会显示。其功能仍由自己页面上的开关控制。",
+  "Activity": "活动",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "活动已关闭：不会读取或列出任何内容。用顶部的开关打开。",
+  "Clipboard, notifications and files, newest first.": "剪贴板、通知和文件，最新的在前。",
+  "Copied here": "在此复制",
+  "Finished": "已完成",
+  "Modules": "模块",
+  "Open TwinDesk to use the camera": "打开 TwinDesk 以使用摄像头",
+  "Receive completion alerts for tasks you start on {name}.": "在 {name} 上启动的任务完成时收到提醒。",
+  "Received {file}": "已收到 {file}",
+  "Scan document": "扫描文档",
+  "Take a photo": "拍照",
+  "Task alerts": "任务提醒",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留"
 }
