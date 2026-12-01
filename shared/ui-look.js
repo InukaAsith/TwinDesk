@@ -134,6 +134,64 @@
     return String(text).replace(new RegExp('(' + esc(sp.name) + '|' + esc(sp.Name) + ')([’\'])s\\b', 'g'), '$1$2');
   };
 
+  // A page in tabs (File Sharing; Camera & Controller): a bar of tabs at the top, only the chosen tab's cards
+  // below, room under them. The bar is the only way to switch. A tab can have its own switch in the bar
+  // (Camera, Controller: each on or off by itself under the page's switch); its cards dim while it's off.
+  // A tab whose cards are all hidden has no button. The chosen tab is remembered here (localStorage).
+  //   const t = UI.tabbed(pageId, [{ id, title, cards: [card | null], toggle?: { get(s), set(v) } }]); t.update(s)
+  UI.tabbed = (page, groups) => {
+    const key = `td.tab.${page}`;
+    let at = '';
+    try { at = localStorage.getItem(key) || ''; } catch (_) { /* no storage: the first tab */ }
+    const bar = UI.el('div', { class: 'tab-bar', attrs: { role: 'tablist' } });
+    const panes = UI.el('div', { class: 'tab-panes' });
+    const wrap = UI.el('div', { class: 'tabbed' }, [bar, panes]);
+    const tabs = groups.map((g) => {
+      const cards = g.cards.filter(Boolean);
+      const box = UI.el('div', { class: 'tab-pane', attrs: { role: 'tabpanel' } }, cards);
+      // The tab's button and, beside it (a switch can't be inside a button), its own switch.
+      const b = UI.el('button', { class: 'tab-btn', text: g.title, attrs: { role: 'tab' } });
+      b.onclick = () => show(g.id);
+      let sw = null;
+      const item = UI.el('span', { class: 'tab-item' }, [b]);
+      if (g.toggle) {
+        sw = UI.switch((v) => g.toggle.set(v), { label: g.title });
+        sw.el.classList.add('tab-switch');
+        item.append(sw.el);
+      }
+      bar.append(item);
+      panes.append(box);
+      return { id: g.id, b, box, cards, sw, toggle: g.toggle };
+    });
+    const visible = (tb) => !tb.cards.length || tb.cards.some((c) => !c.hidden);
+    function show(id) {
+      const pick = tabs.find((tb) => tb.id === id && visible(tb)) || tabs.find(visible) || tabs[0];
+      at = pick.id;
+      try { localStorage.setItem(key, at); } catch (_) { /* not kept */ }
+      for (const tb of tabs) {
+        tb.b.parentElement.hidden = !visible(tb);
+        tb.b.parentElement.classList.toggle('active', tb === pick);
+        tb.b.classList.toggle('active', tb === pick);
+        tb.b.setAttribute('aria-selected', String(tb === pick));
+        tb.box.hidden = tb !== pick;
+      }
+    }
+    for (const tb of tabs) for (const c of tb.cards) new MutationObserver(() => show(at)).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+    show(at);
+    wrap.show = show;
+    wrap.spy = () => {};
+    wrap.update = (s) => {
+      for (const tb of tabs) {
+        if (!tb.toggle) continue;
+        const on = !!tb.toggle.get(s);
+        tb.sw.set(on);
+        if (tb.toggle.disabled) tb.sw.disable(!!tb.toggle.disabled(s));
+        tb.box.classList.toggle('tab-off', !on);
+      }
+    };
+    return wrap;
+  };
+
   // General's scrolling list, by groups: each group a heading over its cards, the list beside them
   // following the scroll. A group with nothing shown has no heading and no link.
   //   UI.groupedSections([{ id, title, cards }])

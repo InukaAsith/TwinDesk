@@ -301,7 +301,7 @@ function publishState() {
     state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null; // Camera tab
+    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false, sources: svc.camRoute ? svc.camRoute.sources() : [], from: settings.camera.from || '' } : svc ? { on: false } : null; // Camera tab
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.rezume = svc ? { ...(svc.rz ? svc.rz.view : { ...settings.rezume, connected: false }), mesh: svc.rzSolo ? svc.rzSolo.blocked() : '', meshWith: svc.rzSolo ? svc.rzSolo.view() : null } : null;
@@ -1263,7 +1263,8 @@ app.whenReady().then(() => {
     const { CamShare } = require('../../shared/camshare.js');
     // Its own route: it stays with the computer the camera runs with, goes to a computer that opens this
     // Mac's camera, else follows the selection (shared/cam-mesh.js). Made first, so it hears cam.open first.
-    const camRoute = require('../../shared/cam-mesh.js').camRoute(hub, () => svc.camShare);
+    const camRoute = require('../../shared/cam-mesh.js').camRoute(hub, () => svc.camShare, undefined, { from: () => settings.camera.from || '', onSources: pushState });
+    svc.camRoute = camRoute; // Camera from (sources, setCameraFrom)
     const camPeer = new Peer(camRoute, server);
     // A computer; a phone's camera goes through its own stack.
     const computer = () => !!camPeer.current && !P.isPhoneOs(camPeer.current.os);
@@ -1288,6 +1289,13 @@ app.whenReady().then(() => {
     return svc.camShare;
   };
   svc.cam = () => ({ camShare: svc.camShare || null, vcam: svc.vcam || null });
+  // Camera from: whose camera this Mac shows when more than one shares theirs with it ('' the selected one, as before).
+  svc.setCameraFrom = (id) => {
+    settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
+    store.saveSettings(settings);
+    if (svc.camRoute) svc.camRoute.refresh();
+    pushState();
+  };
   // Camera's switch: on loads it; off, whatever runs stops (every phone's camera too) and nothing is shared.
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
@@ -1381,9 +1389,11 @@ app.whenReady().then(() => {
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
     padShare = new (require('../../shared/pad-share.js').PadShare)({
       send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
+      devices: () => hub.peers({ indirect: true }), // the computers it can be shared with
       lane: (to) => { const s = hub.sessions && hub.sessions.get(to); return (s && s.lane && s.lane()) || null; }, // the UDP input lane, when up
       getSettings: () => settings, save: () => store.saveSettings(settings), loadPad: null, onChange: pushState,
     });
+    hub.bus.onPeer('welcome', (pid) => padShare && padShare.hello(pid)); // our controller's offer, if it's shared with it
     // Mesh managers (shared/mesh-mgr.js): a Mac can be one (Touch ID unlocks the TwinDesk Pro computers that
     // accepted it) and can be managed for power; it is never unlocked by another.
     mgr = require('../../shared/mesh-mgr.js').onHub({

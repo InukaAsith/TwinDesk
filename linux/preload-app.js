@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld('macshare', {
   relaunch: call('relaunch'),
   setAudio: call('setAudio'),
   camera: call('camera'),
+  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controller sharing (shared/pad-share.js)
   phoneMedia: call('phoneMedia'),
   phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),

@@ -173,6 +173,7 @@ let rezume = null; // ReZume (shared/rezume.js), only once it's turned on, and o
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
 let camShare = null; // Camera tab: the selected computer's camera here, this one's there (shared/camshare.js)
+let camLink = null; // the camera's link (shared/cam-mesh.js): its sources and Camera from
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
 let pcScreen = null;
 let pcApps = null;
@@ -701,7 +702,7 @@ function start() {
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
-    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
+    get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
     checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
@@ -738,9 +739,11 @@ function start() {
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
   padShare = new (require('../../shared/pad-share.js').PadShare)({
     send: (to, m) => hub.bus.send(to, m), on: (t, fn) => hub.bus.on(t, fn), connected: (to) => hub.bus.connectedIds().includes(to),
+      devices: () => hub.peers({ indirect: true }), // the computers it can be shared with
       lane: (to) => { const s = hub.sessions && hub.sessions.get(to); return (s && s.lane && s.lane()) || null; }, // the UDP input lane, when up
     getSettings: () => settings, save: saveSettings, loadPad: () => require('../gamepad'), onChange: pushState,
   });
+  hub.bus.onPeer('welcome', (pid) => padShare && padShare.hello(pid)); // our controller's offer, if it's shared with it
   // Mesh managers (docs/mesh.md, shared/mesh-mgr.js): this computer is managed only by a manager it
   // accepted, for what it accepted; it can be one itself only in TwinDesk Pro (the Full KVM build).
   mgr = require('../../shared/mesh-mgr.js').onHub({
@@ -1629,7 +1632,7 @@ function buildState() {
     deck: deck ? deck.view() : null, // the Deck page: shown while a device has a Deck
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
     rezume: { ...(rezume ? rezume.view : { ...settings.rezume, connected: false }), mesh: rzSolo ? rzSolo.blocked() : '', meshWith: rzSolo ? rzSolo.view() : null }, // ReZume tab; mesh: why not (pick a device), and the picker
-    camera: camShare ? { ...camShare.state, on: !!settings.camera.on } : { on: false }, // on: the switch (off, it stays loaded but stopped)
+    camera: camShare ? { ...camShare.state, on: !!settings.camera.on, sources: camLink ? camLink.sources() : [], from: settings.camera.from || '' } : { on: false }, // on: the switch (off, it stays loaded but stopped)
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     apps: link.peerOs !== P.OS.MAC ? peerApps.view() : apps.view(), // A PC's (or Linux computer's) apps come through peerapps.js
@@ -1907,7 +1910,8 @@ function loadCamera() {
   loadVcam();
   // Its own link: it stays with the computer the camera runs with, goes to a computer that opens this one's
   // camera, else follows the selection (shared/cam-mesh.js). Made first, so it hears cam.open first.
-  const cl = require('../../shared/cam-mesh.js').camLink(hub, () => camShare);
+  const cl = require('../../shared/cam-mesh.js').camLink(hub, () => camShare, undefined, { from: () => settings.camera.from || '', onSources: pushState });
+  camLink = cl; // Camera from (camSources, setCameraFrom)
   const computer = () => cl.status.state === 'connected' && !(cl.current && P.isPhoneOs(cl.current.os));
   camShare = new CamShare({
     getLanguage: () => i18n.locale,
@@ -1921,6 +1925,14 @@ function loadCamera() {
   cl.shareWithAll(); // every connected computer hears whether it's shared, not only the selected one
   camShare.sendPolicy(); // connected already: they hear it now
   return camShare;
+}
+
+// Camera from: whose camera this computer shows when more than one shares theirs with it ('' the selected one, as before).
+function setCameraFrom(id) {
+  settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
+  saveSettings();
+  if (camLink) camLink.follow();
+  pushState();
 }
 
 // Camera's switch: on loads it; off, whatever runs stops (every phone's camera too) and nothing is shared.

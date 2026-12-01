@@ -164,3 +164,15 @@
 .feed-stack { display: flex; flex-direction: column; }
 .sec-group + .sec-group { margin-top: 22px; }
 .sec-group-title { font-size: 15px; margin-bottom: 4px; }
+
+/* UI.tabbed: a bar of tabs over one part of a page at a time, room under it */
+.tabbed { padding-bottom: 48px; }
+.tab-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 4px; border-radius: 12px; background: var(--nav-hover, rgba(127, 127, 127, 0.12)); width: fit-content; max-width: 100%; }
+.tab-item { display: inline-flex; align-items: center; gap: 2px; border-radius: 9px; padding-right: 4px; }
+.tab-item.active { background: var(--card, rgba(255, 255, 255, 0.9)); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.tab-btn { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 10px 7px 14px; border-radius: 9px; cursor: pointer; }
+.tab-btn:hover, .tab-btn.active { color: var(--text); }
+.tab-btn:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.tab-item .tab-switch { transform: scale(0.8); }
+.tab-pane.tab-off > * { opacity: 0.5; }
+.pad-empty { padding: 10px 16px 14px; color: var(--muted); }
