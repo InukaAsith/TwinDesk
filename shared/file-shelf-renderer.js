@@ -91,7 +91,9 @@ function render(next) {
 // The share corner (bottom right): files dragged from the shelf into it open the devices connected.
 // Holding on a device opens what it can take: its Downloads (drop) and a Portal (hold: the pointer
 // goes there with the files still held, dropped where they're let go).
-let dragIds = null, dragTimer = 0, dwell = 0, opened = null;
+// A hold starts only once the pointer has moved onto a target after it was drawn: what lands under a
+// still pointer when the choices open (Back, where the device was) doesn't fire by itself.
+let dragIds = null, dragTimer = 0, dwell = 0, dwellOn = null, opened = null, armed = 0, lastXY = '';
 const fromShelf = (ids) => { dragIds = ids; clearTimeout(dragTimer); dragTimer = setTimeout(endShare, 30000); };
 function endShare() {
   dragIds = null; opened = null;
@@ -99,16 +101,23 @@ function endShare() {
   document.body.classList.remove('sharing');
   if (state) paintDevices();
 }
-const hold = (ms, fn) => { clearTimeout(dwell); dwell = setTimeout(fn, ms); };
+const hold = (t, ms, fn) => { clearTimeout(dwell); dwellOn = t; dwell = setTimeout(() => { dwellOn = null; fn(); }, ms); };
+const unhold = (t) => { if (dwellOn === t) { clearTimeout(dwell); dwellOn = null; } };
 function target(cls, iconName, label, on) {
   const t = document.createElement('div');
   t.className = 'device ' + cls;
   t.append(icon(iconName, 26));
   const name = document.createElement('span'); name.textContent = label;
   t.append(name);
-  t.ondragenter = event => { event.preventDefault(); event.stopPropagation(); t.classList.add('over'); if (on.hold) hold(on.hold[0], () => on.hold[1](t)); };
-  t.ondragover = event => { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy'; };
-  t.ondragleave = () => { t.classList.remove('over'); clearTimeout(dwell); };
+  t.ondragenter = event => { event.preventDefault(); event.stopPropagation(); t.classList.add('over'); };
+  t.ondragover = event => {
+    event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy';
+    t.classList.add('over');
+    const xy = event.screenX + ',' + event.screenY, moved = xy !== lastXY;
+    lastXY = xy;
+    if (on.hold && dwellOn !== t && moved && Date.now() >= armed) hold(t, on.hold[0], () => on.hold[1](t));
+  };
+  t.ondragleave = event => { if (t.contains(event.relatedTarget)) return; t.classList.remove('over'); unhold(t); }; // into its own icon or name: still on it
   t.ondrop = event => {
     event.preventDefault(); event.stopPropagation();
     t.classList.remove('over');
@@ -120,13 +129,15 @@ function target(cls, iconName, label, on) {
 }
 function paintDevices() {
   const s = state.s;
+  armed = Date.now() + 250;
+  clearTimeout(dwell); dwellOn = null;
   if (opened) {
     const d = state.devices.find(x => x.id === opened);
     if (!d) { opened = null; return paintDevices(); }
     $('share-hint').textContent = d.name;
     const list = [target('choice', 'down', s.downloads, { drop: event => api.send(d.id, dragIds || [], [...event.dataTransfer.files]) })];
     if (d.portal) list.push(target('choice', 'portal', s.portal, { hold: [500, () => { const ids = dragIds || []; endShare(); api.portal(d.id, ids); }] }));
-    list.unshift(target('choice back', 'back', s.devicesBack, { hold: [450, () => { opened = null; paintDevices(); }] }));
+    list.push(target('choice back', 'back', s.devicesBack, { hold: [450, () => { opened = null; paintDevices(); }] })); // last: Downloads takes the device's place
     return $('devices').replaceChildren(...list);
   }
   $('share-hint').textContent = state.devices.length ? s.shareHint : s.noDevices;
