@@ -27,6 +27,25 @@ namespace MacShare
         static readonly object gate = new object();
         static Runner cur;
 
+        // Windows' real version: Environment.OSVersion says 6.2 (Windows 8) to a program without a manifest
+        // naming Windows 10, so every Windows 10 and 11 looked too old and the capture never ran.
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct OsVersionInfoEx
+        {
+            public int Size, Major, Minor, Build, Platform;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string CsdVersion;
+            public ushort SpMajor, SpMinor, SuiteMask;
+            public byte ProductType, Reserved;
+        }
+        [DllImport("ntdll.dll")] static extern int RtlGetVersion(ref OsVersionInfoEx v);
+        static Version RealVersion()
+        {
+            OsVersionInfoEx v = new OsVersionInfoEx();
+            v.Size = Marshal.SizeOf(typeof(OsVersionInfoEx));
+            if (RtlGetVersion(ref v) == 0) return new Version(v.Major, v.Minor, v.Build);
+            return Environment.OSVersion.Version;
+        }
+
         public static void Dispatch(Dictionary<string, object> c, Dictionary<string, object> r)
         {
             lock (gate)
@@ -35,7 +54,7 @@ namespace MacShare
                 if (!Json.Bool(c, "on", false)) return;
                 uint pid = (uint)Json.Num(c, "pid", 0);
                 if (pid == 0) throw new Exception("no process id");
-                Version v = Environment.OSVersion.Version;
+                Version v = RealVersion();
                 if (v.Major < 10 || (v.Major == 10 && v.Build < 20348)) throw new Exception("process loopback needs Windows 10 build 20348 or later");
                 Runner run = new Runner(pid);
                 run.Start(); // throws when Windows refuses the capture

@@ -51,3 +51,6 @@
 .smx-sync .smx-pct { width: auto; }
 .smx-note { padding-top: 2px; }
 .smx-note[hidden] { display: none; }
+/* This device: System default or Choose devices */
+.smx-mode { display: flex; justify-content: flex-end; padding-bottom: 4px; }
+.smx-mode[hidden] { display: none; }
