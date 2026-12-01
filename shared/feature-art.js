@@ -432,8 +432,8 @@
     } catch (e) { /* not kept: it comes back next time */ }
   }
 
-  // Pages whose introduction stops for good once their switch has been on (Share screen, Audio): it's been used.
-  const ONCE = ['pc-mac', 'share', 'audio'];
+  // Every page with a switch: its introduction closes once the switch is on, and stays closed for good after
+  // (the feature has been used: turning it off again shows the settings, not the introduction).
 
   function create(tabId, { color, keep = false, onDismiss }) {
     const id = base(tabId); // the scene, words and dismissal; tabId: this page's own (the SVG's ids are unique per page)
@@ -443,7 +443,7 @@
     const [c1, c2] = String(color || '').match(/#[0-9a-f]{3,8}\b/gi) || [];
     if (c1) el.style.setProperty('--fa1', c1); // CSSOM: the CSP allows it, style attributes it doesn't
     if (c1) el.style.setProperty('--fa2', c2 || c1);
-    let gone = (keep || ONCE.includes(id)) && dismissed(id); // dismissed (before, when kept), or now even where that can't be kept
+    let gone = dismissed(id); // dismissed (kept), or turned on once (seen)
     let built = false;
     function build() {
       built = true;
@@ -479,9 +479,9 @@
     }
     return {
       el,
-      // The page's switch is on: a page in ONCE never shows its introduction again.
+      // The page's switch is on: its introduction never shows again.
       seen() {
-        if (gone || !ONCE.includes(id)) return;
+        if (gone) return;
         gone = true;
         dismiss(id);
       },
