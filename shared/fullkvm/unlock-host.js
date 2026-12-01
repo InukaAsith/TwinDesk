@@ -47,7 +47,7 @@ const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
 function unlockHost(o) {
   const helper = o.helper;
   const enabled = () => (o.on ? !!o.on() : true);
-  const asks = () => (o.asks ? !!o.asks() : true); // Ask the phone when the lock screen opens (on)
+  const asks = () => (o.asks ? !!o.asks() : false); // Ask the phone when the lock screen opens (off: only its Unlock asks)
   const allows = (cls) => (cls === 'computer' ? (o.computers ? !!o.computers() : false) : (o.phones ? !!o.phones() : false));
   // Off (the default): nothing is offered, asked or polled; the service's asks are answered no at once.
   const svc = () => (enabled() && helper && helper.svc && helper.svc.connected ? helper.svc : null);

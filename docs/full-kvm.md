@@ -16,7 +16,8 @@ mesh manager itself, as any Mac can.
 `shared/ui-fullkvm.js` is two pages on Windows and Linux in every build: Login & UAC (id `fullkvm`) and
 Biometric unlock (id `biounlock`; it asks to turn Login & UAC on first, as its service carries the unlock).
 On Windows, Biometric unlock's **On the lock screen** picks whether TwinDesk's tile is the **Default sign-in
-option** (it asks the phone at once) or one picked **In Sign-in options** (then it asks); `unlockAsk`. In the
+option** (it asks the phone at once) or one picked **In Sign-in options** (then it asks); `unlockAsk`, off by
+default: the phone is asked only when its **Unlock** is pressed (or the tile picked). In the
 standard build, the first time either page opens in a run, a popup offers TwinDesk Professional (free).
 Login & UAC has a picture of it at work at
 the bottom (`FeatureArt.picture('fullkvm')`, `shared/feature-art.js`). The Full KVM build's preload

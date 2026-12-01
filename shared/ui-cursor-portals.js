@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 pengusto, inukaasith. GPL-3.0, see LICENSE.
 // The Cursor portals card (Mouse, at the bottom), for one-to-one and Multi-device alike: a switch, and
-// when it's on a drawing of this Mac's displays and the other computer's. Click an edge on each side, drag
+// when it's on a drawing of this computer's displays and the other computer's. Click an edge on each side, drag
 // the two handles to pick the part of it, choose the keys to hold, Add. The preview plays the crossing: the
 // pointer comes close, the portal opens on that edge, it goes through and comes out on the other computer.
 //
 //   const p = CursorPortalsUI.create();  body.append(p.el);  p.update(state)
-//   state.input.portals = { supported, on, mine: [displays], peers: [{ id, name, os, displays, rules }] }
+//   state.input.portals (the Mac) or state.kvmState.portals (Windows, Linux) = { supported, on, mine: [displays], peers: [{ id, name, os, displays, rules }] }
 //   api.setPortals({ rules, peer }) saves one computer's list; api.setKvm({ portalsOn }) the switch.
 // Phones never show: a portal leads to a computer.
 'use strict';
@@ -24,12 +24,21 @@ const CursorPortalsUI = {
     const VW = 300, VH = 180, PAD = 16;
     const COLORS = ['#bf5af2', '#ff9f0a', '#30d158', '#64d2ff', '#ff375f', '#ffd60a'];
     const SIDE_NAMES = { top: t('top'), bottom: t('bottom'), left: t('left'), right: t('right') };
-    const MODS = [
+    // Each computer's own names: Command is the Windows key on a PC and Super on Linux (shared/crossing.js).
+    const plat = typeof navigator !== 'undefined' ? navigator.platform || '' : 'Mac';
+    const OS = /Mac/.test(plat) ? 'mac' : /Win/.test(plat) ? 'win' : 'linux';
+    const MODS = OS === 'mac' ? [
       { name: 'Command', label: '⌘', title: t('Command') },
       { name: 'Control', label: '⌃', title: t('Control') },
       { name: 'Alt', label: '⌥', title: t('Option') },
       { name: 'Shift', label: '⇧', title: t('Shift') },
+    ] : [
+      { name: 'Command', label: OS === 'win' ? 'Win' : 'Super', title: OS === 'win' ? t('Windows key') : 'Super' },
+      { name: 'Control', label: 'Ctrl', title: t('Control') },
+      { name: 'Alt', label: 'Alt', title: 'Alt' },
+      { name: 'Shift', label: 'Shift', title: t('Shift') },
     ];
+    const HERE = OS === 'mac' ? t('This Mac') : OS === 'win' ? t('This PC') : t('This computer');
 
     let state = null; // the last s.input.portals
     let where = 'home';
@@ -50,7 +59,7 @@ const CursorPortalsUI = {
       const title = el('div', { class: 'cp-panel-title', text: label });
       return { svg, title, el: el('div', { class: `cp-panel ${cls}` }, [title, svg]), box: null, displays: [] };
     };
-    const mineP = panel('cp-mine', t('This Mac'));
+    const mineP = panel('cp-mine', HERE);
     const theirsP = panel('cp-theirs', t('Other computer'));
     const arrow = el('div', { class: 'cp-arrow', text: '→', attrs: { 'aria-hidden': 'true' } });
     const stage = el('div', { class: 'cp-stage' }, [mineP.el, arrow, theirsP.el]);
@@ -141,7 +150,7 @@ const CursorPortalsUI = {
           const L = edgeLine(r, side);
           const b = at(L, 1);
           const hit = svgEl('line', { x1: L.x, y1: L.y, x2: b.x, y2: b.y, class: 'cp-edge', tabindex: 0, role: 'button',
-            'aria-label': `${mine ? t('This Mac') : t('Other computer')}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
+            'aria-label': `${mine ? HERE : t('Other computer')}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
           const choose = () => {
             const cur = pick[end];
             pick[end] = cur && cur.display === d.id && cur.side === side ? cur : { display: d.id, side, from: 0, to: 1 };
@@ -271,9 +280,9 @@ const CursorPortalsUI = {
     function problem(rule) {
       const p = peer();
       if (!state || !state.supported) return t('Update TwinDesk on both computers to use portals.');
-      if (where !== 'home') return t('Bring the pointer back to this Mac to change portals.');
+      if (where !== 'home') return OS === 'mac' ? t('Bring the pointer back to this Mac to change portals.') : OS === 'win' ? t('Bring the pointer back to this PC to change portals.') : t('Bring the pointer back to this computer to change portals.');
       if (!p) return t('Connect a computer to set up a portal.');
-      if (!rule) return !pick.src ? t('Click an edge of a display on this Mac.') : t('Click an edge of a display on {name}.', { name: p.name });
+      if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: p.name });
       if (!CursorPortals.normalize([...rules(), rule])) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
       if (!CursorPortals.usableSource(state.mine || [], rule)) return t('This edge touches another display here: choose a key to hold.');
       if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: p.name });
@@ -328,14 +337,16 @@ const CursorPortalsUI = {
       el: wrap,
       // state: the whole app state (s.input.portals, s.kvm.portalsOn)
       update(s) {
-        const ps = (s.input && s.input.portals) || null;
+        // The Mac: s.input (kvm.view); Windows and Linux: s.kvmState (s.input is the mode there).
+        const kv = s.input && typeof s.input === 'object' ? s.input : s.kvmState || {};
+        const ps = kv.portals || null;
         const on = !!(s.kvm && s.kvm.portalsOn);
         const peers = ((ps && ps.peers) || []).filter((x) => !P_isPhone(x.os));
         // no computer: a phone's session (or nothing) shows no card
         wrap.hidden = !ps || (UI.isPhone && UI.isPhone(s) && !peers.length);
         if (!ps) return;
         state = { ...ps, peers, on };
-        where = (s.input && s.input.where) || 'home';
+        where = kv.where || kv.mode || 'home';
         sw.set(on);
         editor.hidden = !on;
         if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; }

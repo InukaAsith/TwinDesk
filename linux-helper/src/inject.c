@@ -28,7 +28,7 @@ static void move(double dx, double dy) {
   if (!XQueryPointer(dpy_in, root_in, &rr, &cr, &cx, &cy, &wx, &wy, &mask)) return;
   double tx = cx + fx + dx, ty = cy + fy + dy;
   int ix = (int)lround(tx), iy = (int)lround(ty), px, py, stops[4];
-  screens_walk(ix, iy, cx, cy, stops, capture_return_stops(stops), &px, &py);
+  if (!portals_walk_stop(cx, cy, ix, iy, &px, &py)) screens_walk(ix, iy, cx, cy, stops, capture_return_stops(stops), &px, &py);
   if (px != ix || py != iy) { fx = 0; fy = 0; } // stopped by an edge: drop the remainder
   else { fx = tx - ix; fy = ty - iy; }
   if (px != cx || py != cy) inject_move_to(px, py);

@@ -1,7 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Mac's screen, full screen: Mirror (the Mac's own screen) or Extend (a second screen for the
 // Mac, sized to this one). The picture and the touches are viewer.html's; this activity adds a
-// small bar (tap the handle at the top): Mirror / Extend, which display, Displays & desktops, previous/next desktop, keyboard, close.
+// small bar (tap the handle at the top): Mirror / Extend, which display, Displays & desktops, previous/next desktop, keyboard,
+// Screenshot, Auto-rotate, close.
 // When this Mac sends a desktop catalog, that sheet is the mirror, display, and desktop control.
 // Stop, the keyboard, and Close stay on the bar. An older Mac, or a picture that is not sharing
 // or not taking input, keeps Mirror, Extend, the display list, and previous/next.
@@ -91,8 +92,8 @@ class ViewerActivity : ComponentActivity() {
                 h.view.postDelayed(resize, 250)
             }
         }
-        setContent { Theme { Viewer(core, h, started) { finish() } } }
-        MirrorRail(this).attach() // the side rail: Auto-rotate, Screenshot
+        val rail = MirrorRail(this).headless() // Auto-rotate and Screenshot, in the bar below
+        setContent { Theme { Viewer(core, h, started, rail) { finish() } } }
     }
 
     override fun onStart() {
@@ -135,11 +136,12 @@ class ViewerActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun Viewer(core: Core, host: WebHost, started: Boolean, close: () -> Unit) {
+private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail, close: () -> Unit) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     var bar by remember { mutableStateOf(true) }
     var keyboard by remember { mutableStateOf(false) }
+    var autoRotate by remember { mutableStateOf(rail.autoOn) }
     var overview by remember(core.host?.id) { mutableStateOf(false) }
     val reduceMotion = android.provider.Settings.Global.getFloat(
         LocalContext.current.contentResolver,
@@ -208,6 +210,10 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, close: () -> Uni
                         ) { Text(tr("Displays & desktops"), color = Color.White) }
                     }
                     TextButton(onClick = { keyboard = !keyboard; s.keyboard(keyboard); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
+                    TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
+                    TextButton(onClick = { rail.toggleAuto(); autoRotate = rail.autoOn; bar = true }) {
+                        Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
+                    }
                     TextButton(onClick = { s.end(); close() }) { Text(tr("Close"), color = Color.White) }
                 }
                 if (s.viewing && s.videoPlaying && s.sharing) s.doctorSummary?.let {

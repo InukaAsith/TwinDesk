@@ -124,7 +124,16 @@ namespace MacShare
         // large jump can't land on a monitor past the return edge (the rest counts toward the resistance).
         public static Point Walk(int x, int y, int fromX, int fromY, System.Collections.Generic.IList<string> stops)
         {
-            if (stops == null || stops.Count == 0) return Clamp(x, y, fromX, fromY);
+            return Walk(x, y, fromX, fromY, stops, Rectangle.Empty, null, 0, 1);
+        }
+
+        // A cursor portal's way back (Portals.cs): its side of monitor `pm`, between pFrom and pTo of it, is
+        // a stop too, whether or not another monitor continues there.
+        public delegate bool PortalStopFn(out Rectangle mon, out string side, out double from, out double to);
+
+        public static Point Walk(int x, int y, int fromX, int fromY, System.Collections.Generic.IList<string> stops, Rectangle pm, string pSide, double pFrom, double pTo)
+        {
+            if ((stops == null || stops.Count == 0) && pSide == null) return Clamp(x, y, fromX, fromY);
             double px = fromX, py = fromY;
             for (int i = 0; i < 8; i++)
             {
@@ -140,7 +149,12 @@ namespace MacShare
                 if (side == null) break;
                 int ex = Math.Min(Math.Max((int)Math.Round(px + vx * t), d.Left), d.Right - 1);
                 int ey = Math.Min(Math.Max((int)Math.Round(py + vy * t), d.Top), d.Bottom - 1);
-                if (stops.Contains(side) && OnOuterEdge(ex, ey, side)) return new Point(ex, ey);
+                if (stops != null && stops.Contains(side) && OnOuterEdge(ex, ey, side)) return new Point(ex, ey);
+                if (pSide != null && side == pSide && d == pm)
+                {
+                    double o = side == "left" || side == "right" ? (ey - d.Top) / (double)Math.Max(1, d.Height) : (ex - d.Left) / (double)Math.Max(1, d.Width);
+                    if (o >= pFrom && o <= pTo) return new Point(ex, ey);
+                }
                 // Step just over the edge, onto the next monitor (or off the desktop: clamp below).
                 int nx = side == "right" ? d.Right : side == "left" ? d.Left - 1 : ex;
                 int ny = side == "bottom" ? d.Bottom : side == "top" ? d.Top - 1 : ey;

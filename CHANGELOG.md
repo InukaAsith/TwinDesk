@@ -404,13 +404,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (a tab at the right edge): Auto-rotate and Screenshot.
 - **iPhone and iPad:** the computer's screen gets Auto-rotate and Screenshot (into Photos) in its bar.
 
-- **Cursor portals** (Mac): a stretch of one display's edge leads to a chosen stretch of the other
+- **Cursor portals** (Mac, Windows and Linux): a stretch of one display's edge leads to a chosen stretch of the other
   computer's screen, and the pointer comes back through it (#177 by [@pengusto](https://github.com/pengusto)).
   Now at the bottom of Mouse with its own switch (off by default), drawn instead of typed: click an
   edge on each side's displays and drag the handles; a preview shows the portal opening as the
   pointer comes close and goes through. While portals are on, Hold key to switch steps aside (each
-  portal has its own key). Multi-device too, a portal per computer; never towards a phone. Untested
-  on real displays.
+  portal has its own key). Multi-device too, a portal per computer; never towards a phone. On Windows
+  and Linux (X11 and Wayland) the helpers place the pointer on the portal and keep the way back to that
+  stretch (portal version 3), in one-to-one and Multi-device, with Win/Super, Ctrl, Alt and Shift as
+  keys. Untested on real displays.
 - **Share screen › Capture** (Windows): Original (Chromium, the default), Automatic, Desktop
   Duplication or Windows Graphics Capture; the pointer is shared at its real size, an enlarged
   accessibility pointer too (#235 by MOVE).
@@ -429,6 +431,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixes
 
+- **Biometric unlock** asks the phone or computer only when its Unlock is pressed, not as soon as the
+  computer locks (Ask the phone when the lock screen opens is now off by default, turned off once on
+  every computer). Add a computer and Add a phone list the device by its name instead of its id in
+  one-to-one on Windows and Linux.
+- **Android:** Screenshot and Auto-rotate are in the computer screen's bar beside Mirror, Extend and
+  Stop; the separate handle that covered the bar's own is gone.
 - **Lighter**: pages are built the first time they're opened instead of all at start (the Mac's window
   starts with about 900 page elements instead of 6,400), OBS and the iPhone cable code load only when
   used, and Drop and Debug can be turned off in Modules. The window's decorative animations stop after

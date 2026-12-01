@@ -117,7 +117,45 @@ function usableTarget(displays, target) {
   return !!endpoint(target) && !!entryPoint(displays, target, target.from);
 }
 
-const api = { normalize, endpoint, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget };
+// For the Windows and Linux helpers (Portals.cs, portals.c), which know neither Electron's display ids
+// nor its points: a display named by where its middle is, 0–1 of the bounding box of all of them.
+function center(displays, id) {
+  if (!Array.isArray(displays) || !displays.length) return null;
+  const d = displays.find((x) => x.id === id);
+  if (!d || ![d.x, d.y, d.w, d.h].every(Number.isFinite)) return null;
+  const x0 = Math.min(...displays.map((x) => x.x)), y0 = Math.min(...displays.map((x) => x.y));
+  const x1 = Math.max(...displays.map((x) => x.x + x.w)), y1 = Math.max(...displays.map((x) => x.y + x.h));
+  if (!(x1 > x0) || !(y1 > y0)) return null;
+  const r = (v) => Math.round(v * 1e6) / 1e6;
+  return { cx: r((d.x + d.w / 2 - x0) / (x1 - x0)), cy: r((d.y + d.h / 2 - y0) / (y1 - y0)) };
+}
+
+// An endpoint with its display's middle (cx, cy) added; null when the display is gone.
+function helperEnd(displays, e) {
+  const c = e && center(displays, e.display);
+  return c ? { ...e, ...c } : null;
+}
+
+// Rules as every helper reads them: the Mac's by display id, the others' by cx/cy (both are sent).
+function helperRules(displays, rules) {
+  const out = [];
+  for (const r of Array.isArray(rules) ? rules : []) {
+    const source = helperEnd(displays, r.source);
+    if (source) out.push({ ...r, source });
+  }
+  return out;
+}
+
+const BITS = { Command: 1, Control: 2, Alt: 4, Shift: 8 };
+// The Linux helper's list (its JSON reader skips arrays): "id,side,from,to,cx,cy,bits,key;…".
+function helperList(rules) {
+  return (Array.isArray(rules) ? rules : []).filter((r) => r && r.source && Number.isFinite(r.source.cx)).map((r) => {
+    const bits = (r.modifiers || []).reduce((b, m) => b | (BITS[m] || 0), 0);
+    return [r.id, r.source.side, r.source.from, r.source.to, r.source.cx, r.source.cy, bits, r.key || ''].join(',');
+  }).join(';');
+}
+
+const api = { normalize, endpoint, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, center, helperEnd, helperRules, helperList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);

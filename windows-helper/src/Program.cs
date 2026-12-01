@@ -69,6 +69,7 @@ namespace MacShare
             touch = new Touch(injector);
             injector.Moved = capture.FeedReturn;
             injector.Stops = capture.ReturnStops;
+            injector.PortalStop = capture.PortalStop;
             injector.Stuck = delegate { Dictionary<string, object> e = new Dictionary<string, object>(); e["event"] = "adminWindow"; Emit(e); }; // Inject.cs WatchStuck (#278)
             injector.LetGo = delegate (List<int> buttons, int silentMs) // Inject.cs WatchSilence
             {
@@ -306,8 +307,11 @@ namespace MacShare
                 {
                     case "ping": break;
                     case "keepalive": if (Json.Bool(c, "driven", false)) injector.Heartbeat(); break; // driven: main is alive (WatchSilence)
+                    case "portalCapabilities": c["version"] = Capture.PortalVersion; break; // cursor portals (Portals.cs)
+                    case "placePortal": if (!capture.PlacePortal(c)) error = "invalid portal destination"; break;
                     case "kvmConfig":
                         capture.TakeBack = Json.Bool(c, "takeBack", true);
+                        capture.SetPortals(c);
 #if MULTI
                         // sides: every side that leads to a connected device (CaptureMulti.cs); without it, the one side.
                         List<string> sides = Json.Strs(c, "sides");
@@ -372,6 +376,7 @@ namespace MacShare
                         capture.Flash.Play(p, center ? null : Json.Str(c, "side", "left"), false); // the Mac arrives here
                         break;
                     case "armReturn":
+                        capture.SetPortalReturn(Json.Bool(c, "on", false) ? Json.Obj(c, "portal") : null); // through a portal: its stretch only
                         capture.ReturnZones = Capture.ParseZones(Json.Str(c, "zones", null));
                         capture.ReturnRequiresModifier = Json.Bool(c, "requireModifier", false);
 #if MULTI

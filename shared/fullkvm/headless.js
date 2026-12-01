@@ -102,7 +102,7 @@ async function main() {
   helper.on('ready', () => { log('the mouse and keyboard are ours'); sendScreens(helper); });
   helper.start();
   // Biometric unlock: a phone connected here signs in its person (pam_twindesk / the credential provider).
-  require('./unlock-host.js').unlockHost({ helper: { svc: helper }, hub, name: () => device.name, on: () => !!(settings.fullkvm && settings.fullkvm.unlock), asks: () => !(settings.fullkvm && settings.fullkvm.unlockAsk === false),
+  require('./unlock-host.js').unlockHost({ helper: { svc: helper }, hub, name: () => device.name, on: () => !!(settings.fullkvm && settings.fullkvm.unlock), asks: () => !!(settings.fullkvm && settings.fullkvm.unlockAsk === true),
     // Who may unlock (Allow phones on, Allow computers off). The login screen has no mesh manager list to
     // check, so a computer unlocks here only when the person allowed computers.
     phones: () => !(settings.fullkvm && settings.fullkvm.unlockPhones === false), computers: () => !!(settings.fullkvm && settings.fullkvm.unlockComputers) });

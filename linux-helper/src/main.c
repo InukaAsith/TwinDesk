@@ -90,6 +90,21 @@ static void dispatch(const char *line) {
     return;
   }
   if (!strcmp(cmd, "armReturn")) crossing_require_return(jbool(c, "on", 0) && jbool(c, "requireModifier", 0));
+  if (!strcmp(cmd, "armReturn")) portals_return(jbool(c, "on", 0) ? jobj(c, "portal") : NULL); // through a portal: its stretch only
+  if (!strcmp(cmd, "portalCapabilities")) { // cursor portals (portals.c), both backends
+    reply(c, NULL, "\"version\":3");
+    json_free(c);
+    return;
+  }
+  if (!strcmp(cmd, "placePortal")) {
+    int px, py, ps;
+    if (!portals_place(c, &px, &py, &ps)) error = "invalid portal destination";
+    else if (wl) { wl_move_to(px, py); wl_arrived(ps); }
+    else { inject_move_to(px, py); capture_arrived(ps); }
+    reply(c, error, NULL);
+    json_free(c);
+    return;
+  }
   if (wl) {
     wl_touch();
     if (!strcmp(cmd, "ping") || !strcmp(cmd, "keepalive")) {

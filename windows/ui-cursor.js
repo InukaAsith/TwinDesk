@@ -18,6 +18,7 @@ UI.tab({
   badge: (s) => (s.kvm.mouse && s.kvm.linked && !s.kvmState.paused ? 'on' : ''),
   build(body) {
     const { el, api } = UI;
+    const portals = window.CursorPortalsUI ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui-cursor-portals.js)
     const t = (...args) => I18n.t(...args);
     const set = (partial) => api.setKvm(partial);
     // kvm.layout says where the PC is seen from the Mac; the Mac is on the opposite side of the PC.
@@ -90,6 +91,7 @@ UI.tab({
         { id: 'screen', title: t('Screen'), cards: [
           el('div', { class: 'card-title', text: t('Where the other computer is') }),
           el('div', { class: 'card layout' }, [map.el]),
+          portals && portals.el,
         ] },
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
@@ -123,6 +125,7 @@ UI.tab({
           : br.state === 'ready' ? t('Full (ADB): full control through wireless debugging') : t('ADB: full control through wireless debugging (not set up yet)'));
       status.update(s);
       lock.update(s);
+      if (portals) portals.update(s);
       crossing.update(s);
       speed.set(k.speed);
       reverse.set(k.reverseScroll);

@@ -32,7 +32,14 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
     private val dp = activity.resources.displayMetrics.density
     private lateinit var rail: LinearLayout
     private lateinit var tab: TextView
-    private lateinit var rotateBtn: TextView
+    private var rotateBtn: TextView? = null
+
+    // In another bar (the computer's screen: ViewerActivity's, with Mirror, Extend and Stop): no overlay
+    // of its own, only the saved Auto-rotate applied; the bar calls toggleAuto() and shot().
+    fun headless(): MirrorRail { setAuto(prefs.getBoolean("auto", true), quiet = true); return this }
+    val autoOn: Boolean get() = auto
+    fun toggleAuto() = setAuto(!auto)
+    fun screenshot() = shot()
 
     // Over the activity's content, at its top edge, centred.
     fun attach() {
@@ -43,8 +50,9 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
             background = GradientDrawable().apply { setColor(0xE6202124.toInt()); cornerRadius = 16 * dp }
             setPadding((10 * dp).toInt(), (2 * dp).toInt(), (10 * dp).toInt(), (2 * dp).toInt())
         }
-        rotateBtn = button("⟳") { setAuto(!auto) }
-        rail.addView(rotateBtn)
+        val rb = button("⟳") { setAuto(!auto) }
+        rotateBtn = rb
+        rail.addView(rb)
         rail.addView(button("◉") { shot() }.also { it.contentDescription = tr("Screenshot (saved in Pictures › TwinDesk)") })
         // The handle: a short pill at the top edge; the bar opens under it.
         tab = TextView(activity).apply {
@@ -83,15 +91,13 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
     }
 
     private var auto = true
-    private fun setAuto(on: Boolean) {
+    private fun setAuto(on: Boolean, quiet: Boolean = false) {
         auto = on
         // Off: locked the way it is now (Android keeps the current orientation).
         activity.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        rotateBtn.alpha = if (on) 1f else 0.5f
-        rotateBtn.text = if (on) "⟳" else "🔒"
         val label = if (on) tr("Auto-rotate is on: the screen turns with this phone") else tr("Auto-rotate is off: the screen stays as it is")
-        rotateBtn.contentDescription = label
-        if (on != prefs.getBoolean("auto", true)) Toast.makeText(activity, label, Toast.LENGTH_SHORT).show()
+        rotateBtn?.let { it.alpha = if (on) 1f else 0.5f; it.text = if (on) "⟳" else "🔒"; it.contentDescription = label }
+        if (!quiet && on != prefs.getBoolean("auto", true)) Toast.makeText(activity, label, Toast.LENGTH_SHORT).show()
         prefs.edit().putBoolean("auto", on).apply()
     }
 

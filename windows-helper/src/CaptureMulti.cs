@@ -133,13 +133,14 @@ namespace MacShare
             Native.POINT p;
             Native.GetCursorPos(out p);
             if (retArmed) { FeedReturn(p.x, p.y, dx, dy); return; }
-            if (!DriveOther || Sides.Count == 0 || (AnyButtonDown() && !AppWindows.Grabbing)) { pushes.Clear(); return; } // Rule 6: no crossing mid-drag
+            if (!DriveOther || (AnyButtonDown() && !AppWindows.Grabbing)) { pushes.Clear(); return; } // Rule 6: no crossing mid-drag
             if (!EdgeAllowed()) { pushes.Clear(); return; } // hold-to-cross: not without the key (Crossing.cs)
+            if (PortalStep(new Point(p.x, p.y), dx, dy)) return; // through a cursor portal (Portals.cs)
             foreach (string side in Sides)
             {
                 double outward = Screens.Outward(side, dx, dy);
                 if (!MayCross(side, outward)) { pushes.Remove(side); continue; }
-                if (outward <= 0 || !Screens.OnOuterEdge(p.x, p.y, side) || !InZone(EdgeZones, p.x, p.y, side)) { pushes.Remove(side); continue; }
+                if (outward <= 0 || !Screens.OnOuterEdge(p.x, p.y, side) || !InZone(EdgeZones, p.x, p.y, side) || PortalCovers(p.x, p.y, side)) { pushes.Remove(side); continue; }
                 DateTime now = DateTime.UtcNow;
                 EdgePush e;
                 if (!pushes.TryGetValue(side, out e)) { e = new EdgePush(); pushes[side] = e; }
@@ -168,6 +169,7 @@ namespace MacShare
         {
             if (!retArmed || HoldReturn) return;
             if (!ReturnAllowed()) { retPushes.Clear(); return; } // hold-to-cross on the way back (Crossing.cs)
+            if (PortalReturnStep(x, y, dx, dy)) return; // came in through a portal: its stretch only (Portals.cs)
             DateTime now = DateTime.UtcNow;
             foreach (string side in retSides)
             {

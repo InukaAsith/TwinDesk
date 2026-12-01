@@ -62,6 +62,25 @@ void screens_walk(int x, int y, int fromX, int fromY, const int *stops, int nsto
 void screens_box(int *x, int *y, int *w, int *h);
 void screens_set(const char *list);
 int screens_monitor(int x, int y, int *mx, int *my, int *mw, int *mh);
+int screens_count(void);
+int screens_get(int i, int *x, int *y, int *w, int *h);
+
+// portals.c: cursor portals (shared/cursor-portals.js), both backends
+#define PORTAL_VERSION 3
+void portals_config(const char *list); // kvmConfig portalList
+void portals_return(const JObj *portal); // armReturn portal (NULL: none)
+int portals_returning(void);
+int portals_any(void);
+void portals_key(int ev, int down);
+int portals_covers(int x, int y, int side);
+int portals_step(int x, int y, double dx, double dy, double resistance, double dwellMs, int (*may)(int, double),
+                 int *idx, double *offset, int *pinX, int *pinY);
+const char *portals_id(int idx);
+int portals_side(int idx);
+int portals_place(const JObj *c, int *x, int *y, int *side);
+int portals_return_step(int x, int y, double dx, double dy, double resistance, double dwellMs, int (*may)(int, double),
+                        int *side, double *offset);
+int portals_walk_stop(int fromX, int fromY, int x, int y, int *ox, int *oy);
 
 // ---- capture.c: XInput2 raw events, edge, hotkey, grabs, dead-man ----
 int capture_init(void);

@@ -32,6 +32,8 @@ namespace MacShare
         public Action<int, int, double, double> Moved;
         // The armed return sides (Capture.ReturnStops): a move stops at their outer edge.
         public Func<List<string>> Stops;
+        // Driven through a cursor portal: its stretch stops a move too (Capture.PortalStop).
+        public Screens.PortalStopFn PortalStop;
 
         static readonly int Size = Marshal.SizeOf(typeof(Native.INPUT));
 
@@ -90,7 +92,12 @@ namespace MacShare
             double scale = Screens.Scale(cur.x, cur.y);
             double tx = cur.x + fx + dx * scale, ty = cur.y + fy + dy * scale;
             int ix = (int)Math.Round(tx), iy = (int)Math.Round(ty);
-            Point p = Screens.Walk(ix, iy, cur.x, cur.y, Stops != null ? Stops() : null);
+            Point p;
+            Rectangle pm;
+            string ps;
+            double pf, pt;
+            if (PortalStop != null && PortalStop(out pm, out ps, out pf, out pt)) p = Screens.Walk(ix, iy, cur.x, cur.y, Stops != null ? Stops() : null, pm, ps, pf, pt);
+            else p = Screens.Walk(ix, iy, cur.x, cur.y, Stops != null ? Stops() : null);
             if (p.X != ix || p.Y != iy) { fx = 0; fy = 0; } // stopped by an edge: drop the remainder
             else { fx = tx - ix; fy = ty - iy; }
             if (p.X != cur.x || p.Y != cur.y)

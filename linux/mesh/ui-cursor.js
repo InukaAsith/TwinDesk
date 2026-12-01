@@ -18,6 +18,7 @@ UI.tab({
   badge: (s) => (s.kvm.mouse && s.kvm.linked && !s.kvmState.paused ? 'on' : ''),
   build(body) {
     const { el, api } = UI;
+    const portals = window.CursorPortalsUI ? CursorPortalsUI.create() : null; // Cursor portals (shared/ui-cursor-portals.js)
     const t = (...args) => I18n.t(...args);
     const set = (partial) => api.setKvm(partial);
 
@@ -67,6 +68,7 @@ UI.tab({
         { id: 'screen', title: t('Screen'), cards: [
           jump && jump.el,
           UI.note('info', t('Which device each edge of the screen leads to: Multi-device › Layout.')),
+          portals && portals.el,
         ] },
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
@@ -87,6 +89,7 @@ UI.tab({
       via.set(((s.phone || {}).bridge || {}).input || (((s.phone || {}).settings || {}).input === 'phone' ? 'phone' : 'adb'));
       status.update(s);
       lock.update(s);
+      if (portals) portals.update(s);
       crossing.update(s);
       speed.set(s.kvm.speed);
       reverse.set(s.kvm.reverseScroll);

@@ -4,6 +4,10 @@
 const P = require('../shared/protocol.js');
 const { normRoutes } = require('../shared/sound-route.js');
 const CL = require('../shared/cursorlock.js');
+const Portals = require('../shared/cursor-portals.js');
+// Cursor portals per paired device id: each list as shared/cursor-portals.js accepts it, the rest dropped.
+const portalsByPeer = (v) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {})
+  .map(([id, rules]) => [id, Portals.normalize(rules)]).filter(([, rules]) => rules).slice(0, 50));
 const Crossing = require('../shared/crossing.js');
 const { savedLanguage } = require('../shared/i18n.js');
 const Look = require('../shared/look.js');
@@ -75,7 +79,7 @@ function normalize(s) {
   const hub = s.hub || {};
   const nt = s.net || {};
   return {
-    rev: 11, // settings revision (upgrades in normalize, like the Mac's store.js)
+    rev: 12, // settings revision (upgrades in normalize, like the Mac's store.js)
     kvm: {
       jumps: require('../shared/jumpkeys.js').clean(kvm.jumps), // Multi-device jump shortcuts (shared/jumpkeys.js)
       mouse: bool(kvm.mouse, false),
@@ -85,6 +89,8 @@ function normalize(s) {
       resistancePx: Math.round(num(kvm.resistancePx, P.RESISTANCE_PX, 0, 400)),
       crossingModifier: Crossing.modifier(kvm.crossingModifier), // held to leave this computer at an edge ('' none, #230)
       stayFullscreen: bool(kvm.stayFullscreen, false), // #373: no leaving at an edge while an app is fullscreen
+      portalsOn: bool(kvm.portalsOn, false), // Cursor portals (Mouse › Cursor portals): off by default; on, Hold key to switch steps aside
+      portalsByPeer: portalsByPeer(kvm.portalsByPeer), // each paired computer's portals (shared/cursor-portals.js)
       pcSide: P.SIDES.includes(kvm.pcSide) ? kvm.pcSide : null, // where this PC is, seen from the other computer (kvm.layout)
       along: typeof kvm.along === 'number' && Number.isFinite(kvm.along) ? Math.round(kvm.along) : null, // the other computer along our side, points (shared/kvm-geom.js); null: centred
       speed: Math.round(num(kvm.speed, 1.0, 0.25, 3) * 100) / 100,
@@ -235,7 +241,7 @@ function normalize(s) {
     },
     pairSync: pairSync(s.pairSync), // {deviceId: {feature: {out, in}}} (pairsync.js)
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
-    fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: bool((s.fullkvm || {}).unlockAsk, true), unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
+    fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: (s.rev || 0) >= 12 ? bool((s.fullkvm || {}).unlockAsk, false) : false /* rev 12: the phone is asked only when Unlock is pressed, once off for everyone */, unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
     unlocker: unlocker(s.unlocker), // Unlock other computers with Windows Hello (shared/unlock-client.js), off until switched on; keys: computer id → key id
     wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
     // moveWindows: a window dragged past the shared edge with moveKey held goes to the other

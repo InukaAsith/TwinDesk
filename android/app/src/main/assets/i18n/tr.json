@@ -1418,5 +1418,7 @@
   "New": "Yeni",
   "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Seçtiğiniz albümleri {name} üzerinde bir klasöre kopyalar. {name} üzerindeki Fotoğraflar’da ayarlar düğmesiyle açın.",
   "Speaker": "Hoparlör",
-  "Wired headphones": "Kablolu kulaklık"
+  "Wired headphones": "Kablolu kulaklık",
+  "Auto-rotate on": "Otomatik döndürme açık",
+  "Auto-rotate off": "Otomatik döndürme kapalı"
 }
