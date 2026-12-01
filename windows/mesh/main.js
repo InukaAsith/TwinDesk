@@ -102,6 +102,7 @@ if (!app.requestSingleInstanceLock()) {
   if (Store.STORE) { /* the manifest's */ } else if (app.isPackaged) app.setAsDefaultProtocolClient('twindesk');
   else app.setAsDefaultProtocolClient('twindesk', process.execPath, [path.resolve(process.argv[1] || '.')]);
   app.on('second-instance', (_e, argv) => {
+    if (argv.includes('--hidden')) return; // Windows' startup apps, after the Full KVM service started us at sign-in
     if (openLink(argv)) return;
     if (sendTo && sendTo.handle(argv)) return; // Explorer › Send to
     if (shareFolderArg(argv)) return; // Explorer › Share this folder

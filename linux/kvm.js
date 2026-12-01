@@ -759,6 +759,7 @@ class Kvm {
   _linkLost(message) {
     if (this.mode === 'driving') this._goHome(message);
     else if (this.mode === 'driven') {
+      this.link.send({ t: T.KVM_HOME, route: this.peerRoute }); // the link may only have hiccupped: tell the driver too, or it goes on driving a computer that let go (only the emergency keys bring it back)
       if (this.dragRecv) this.dragRecv.onHome();
       this.helper.send('releaseAll');
       this.helper.send('armReturn', { on: false });
