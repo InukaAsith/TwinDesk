@@ -128,7 +128,7 @@ UI.tab({
         meshFolders,
         outbox ? outbox.card : null,
         UI.card(I18n.t('Recent'), [list], { actions: [
-          UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'),
+          (UI.withNew || ((b) => b))(UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), 'file-shelf'),
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },

@@ -90,7 +90,7 @@ class FileRecv {
     if (typeof m.id !== 'string' || !m.id || m.id.length > 128 || this.files.has(m.id) || this.bfiles.has(m.id) || m.drop === 'drag') return; // drags: dragrecv.js
     if (this.claims && this.claims(m)) return; // a paste Windows copies itself (dragrecv.js)
     const refuse = (why) => this.link.send({ t: T.FILE_REFUSE, id: m.id, why });
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     const size = Number(m.size);
     if (!Number.isSafeInteger(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
@@ -222,6 +222,19 @@ class FileRecv {
   // This PC pressed paste: the files of that batch go to `dir`. bytes: the batch's size from
   // fclip.offer, for the progress popup. app: they're for an app (fclip.js puts them on the
   // clipboard): no Explorer window to select them in.
+  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // without a window, Recent or a notification, and onBackup({batch, ok, placed}) tells it.
+  expectBackup(batch, dir) {
+    const e = { dir, bytes: 0, backup: true };
+    this.expected.set(batch, e);
+    setTimeout(() => { if (this.expected.get(batch) === e) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // Files of the person's own moving now (Photo backup waits for them).
+  busy() {
+    return this.files.size > 0 || [...this.batches.values()].some((b) => b.kind !== 'backup');
+  }
+
   expectBatch(batch, dir, bytes = 0, app = false) {
     this.expected.set(batch, { dir, bytes, app });
     const expected = this.expected.get(batch);
@@ -239,6 +252,8 @@ class FileRecv {
     if (!b) {
       const pasted = this.expected.get(m.batch);
       if ((m.drop === 'paste' || m.drop === 'rezume') && !pasted) return refuse('not_allowed'); // we never asked for it
+      if (m.drop === 'backup' && !(pasted && pasted.backup)) return refuse('not_allowed'); // only the file Photo backup asked for
+      if (m.drop !== 'backup' && pasted && pasted.backup) return refuse('not_allowed');
       if (m.drop === 'send' && !this._accepts() && !(Date.now() < this.askedUntil)) return refuse('not_allowed');
       // total: the whole batch's bytes (file.offer `bytes`, or what fclip.offer said); 0 = unknown.
       const total = Number(m.bytes) > 0 ? Number(m.bytes) : pasted ? pasted.bytes : 0;
@@ -349,6 +364,7 @@ class FileRecv {
     if (b.ok < b.count) this._keep(batch, b);
     else if (b.cont) this.kept.delete(b.cont);
     this.link.send({ t: T.FILES_DONE, batch, ok: b.ok === b.count, where: b.dir, files: b.ok });
+    if (b.kind === 'backup') { if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };
     if (b.ok > 0 && b.placed[0]) this._remember({ name, path: b.placed[0], ok: true, files: b.placed.length });
@@ -393,7 +409,9 @@ class FileRecv {
   }
 
   view() {
-    return { receiving: this.files.size + this.bfiles.size, last: this.last };
+    let backup = 0; // Photo backup's files aren't shown
+    for (const f of this.bfiles.values()) if ((this.batches.get(f.batch) || {}).kind === 'backup') backup++;
+    return { receiving: this.files.size + this.bfiles.size - backup, last: this.last };
   }
 }
 

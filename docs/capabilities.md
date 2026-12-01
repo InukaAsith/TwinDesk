@@ -137,6 +137,11 @@ Richer notifications and messages (3.2.1). Each is a field an older app ignores:
 | `sms.threads` | `photo` per thread | The contact's photo, for a thread with one other person | a letter |
 | `media.albums` (ask and answer) | `albums: [{id, name, n, cover}]` | Photos' album sidebar | no sidebar, the whole library as before |
 | `media.list` | `album` | Only one album's items | the whole library |
+| `hub.state` (phone to computer) | `media.backup: true` | The phone answers `media.index`, `media.has` and `media.backup` (Photo backup, `shared/photo-backup.js`) | Photos › settings says to update the phone app; nothing is asked |
+| `hub.policy` (computer to phone) | `backup: true` | Photo backup is on with albums picked: the phone watches its library and sends `media.changed` (once things settle, 10 s) | the phone watches nothing |
+| `media.index` (ask and answer) | `{album, before, n, videos}` / `{items: [{key, id, name, at, size, video}], more, next}` | One album's items, light; `key` stays the same across sessions | not sent: the phone didn't say `media.backup` |
+| `media.has` (ask and answer) | `keys` | Which backed-up items are still in the library (Remove here what's removed on the phone) | nothing is removed here |
+| `media.backup` | `{id, batch}`; answer `{batch, ok: false, gone}` when it can't be read | One file as `file.offer` drop `backup` of that batch: accepted only for a batch the computer asked for, into the album's folder, without a window, Recent or notifications | not sent |
 
 A phone that sends no `caps` is older. For phone to phone, an older Android phone is taken to have
 all of them, and an older iPhone has no `messages`, `fs` or `sound`.

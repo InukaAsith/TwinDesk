@@ -17,11 +17,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import org.json.JSONArray
@@ -37,6 +41,7 @@ class Hub(core: Core) : Feature(core) {
     @Volatile var mediaOn = false; private set
     @Volatile var filesOn = false; private set // the computer browses this phone's storage (All files access)
     @Volatile var btAudio = false; private set // the computer takes calls' sound over Bluetooth
+    @Volatile var backupOn = false; private set // the computer backs up photos (hub.policy backup): only then is the library watched
     @Volatile private var btAddress = "" // the computer's Bluetooth address (hub.bt)
     private var lastState = ""
 
@@ -66,7 +71,7 @@ class Hub(core: Core) : Feature(core) {
     // A new session, or none: all off until the computer says (hub.policy).
     private fun reset() {
         peer = false
-        callsOn = false; messagesOn = false; mediaOn = false; filesOn = false; btAudio = false
+        callsOn = false; messagesOn = false; mediaOn = false; filesOn = false; btAudio = false; backupOn = false
         btAddress = ""
         lastState = ""
         apply()
@@ -85,6 +90,7 @@ class Hub(core: Core) : Feature(core) {
                 mediaOn = m.optBoolean("media")
                 filesOn = m.optBoolean("files")
                 btAudio = m.optBoolean("bt")
+                backupOn = m.optBoolean("backup")
                 apply()
                 lastState = ""
                 sendState()
@@ -110,6 +116,10 @@ class Hub(core: Core) : Feature(core) {
             Proto.T.MEDIA_VIEW -> if (mediaOn && !core.link.ble) media().let { md -> val id = m.str("id", 40); run { core.send(msg(Proto.T.MEDIA_VIEW, "id" to id, "data" to md.view(id))) } }
             Proto.T.MEDIA_SAVE -> if (mediaOn) media().let { md -> val ids = m.optJSONArray("ids"); run { md.save(ids) } }
             Proto.T.MEDIA_DELETE -> if (mediaOn) media().let { md -> val ids = m.optJSONArray("ids"); run { core.send(md.delete(ids)) } }
+            // Photo backup: the computer asks, one file at a time (never over Bluetooth).
+            Proto.T.MEDIA_INDEX -> if (mediaOn && !core.link.ble) media().let { md -> run { core.send(md.index(m)) } }
+            Proto.T.MEDIA_HAS -> if (mediaOn && !core.link.ble) media().let { md -> val keys = m.optJSONArray("keys"); run { core.send(md.has(keys)) } }
+            Proto.T.MEDIA_BACKUP -> if (mediaOn && !core.link.ble) media().let { md -> val id = m.str("id", 40); val batch = m.str("batch", 64); run { md.backup(id, batch) } }
             Proto.T.FS_LIST -> if (filesOn) fs().let { f -> run { core.send(f.list(m)) } }
             Proto.T.FS_DO -> if (filesOn) fs().let { f -> run { core.send(f.act(m)) } }
             Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); run { f.save(paths) } }
@@ -130,9 +140,30 @@ class Hub(core: Core) : Feature(core) {
         if (live && callsOn) (calls ?: Calls(this, core).also { calls = it }).start() else { calls?.stop(); calls = null }
         if (live && messagesOn) (messages ?: Messages(this, core).also { messages = it }).start() else { messages?.stop(); messages = null }
         if (!(live && mediaOn)) { media?.stop(); media = null }
+        watchLibrary(live && mediaOn && backupOn)
         if (!(live && filesOn)) fs = null
         if (!(live && (callsOn || messagesOn || mediaOn || filesOn))) synchronized(this) { io?.shutdownNow(); io = null }
         watchBonds(live && callsOn && btAudio)
+    }
+
+    // Photo backup on the computer: the library is watched only while it's on and connected, and a
+    // change is told once things settle (10 s), so taking a burst of photos is one message.
+    private var libWatch: ContentObserver? = null
+    private val main = Handler(Looper.getMainLooper())
+    private val tellChanged = Runnable { if (backupOn && core.link.connected) core.send(msg(Proto.T.MEDIA_CHANGED)) }
+    private fun watchLibrary(on: Boolean) {
+        if (on == (libWatch != null)) return
+        val cr = core.ctx.contentResolver
+        if (on) {
+            val w = object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) { main.removeCallbacks(tellChanged); main.postDelayed(tellChanged, 10_000) }
+            }
+            runCatching { cr.registerContentObserver(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), true, w) }.onSuccess { libWatch = w }
+        } else {
+            libWatch?.let { runCatching { cr.unregisterContentObserver(it) } }
+            libWatch = null
+            main.removeCallbacks(tellChanged)
+        }
     }
 
     // The person switched one here: the computer follows (it keeps the setting).
@@ -160,7 +191,7 @@ class Hub(core: Core) : Feature(core) {
                 .put("sims", calls?.sims() ?: JSONArray()).put("companion", CallCompanion.allowed(core.ctx)),
             "messages" to JSONObject().put("perm", perm("messages")).put("missing", jsonArray(missing("messages"))).put("sims", messages?.sims() ?: JSONArray())
                 .put("mms", true), // pictures and group texts (sms.send image, addrs)
-            "media" to JSONObject().put("perm", perm("media")).put("remove", true), // media.delete
+            "media" to JSONObject().put("perm", perm("media")).put("remove", true).put("backup", true), // media.delete; backup: media.index, media.has, media.backup
             "files" to JSONObject().put("perm", perm("files")),
             "bt" to if (callsOn) bt() else JSONObject(),
             "opens" to Settings.canDrawOverlays(core.ctx), // Allow on the computer opens the prompt here (else a notification)

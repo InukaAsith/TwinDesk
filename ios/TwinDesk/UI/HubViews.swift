@@ -24,8 +24,16 @@ struct PhotosView: View {
                     } else if PhotoAccess.now == .denied {
                         Button(tr("Open Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }.secondaryButton()
                     }
+                    // Photo backup: set on the computer (Photos › settings there), off until it's turned on.
+                    HStack(spacing: 6) {
+                        Text(tr("Photo backup")).font(.subheadline.weight(.semibold)).foregroundStyle(TDColor.text)
+                        if photoBackupNew { NewPill() }
+                    }
+                    Text(tr("Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.", ["name": core.host?.name ?? tr("the computer")]))
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 .glassCard()
+                .onAppear { NewMark.see("photo-backup") }
             } right: {
                 VStack(alignment: .leading, spacing: 12) {
                     CardHeader(symbol: "folder.fill", color: TDColor.accent, title: tr("TwinDesk’s folder on the computer"),
@@ -37,6 +45,8 @@ struct PhotosView: View {
             }
         }
     }
+
+    @State private var photoBackupNew = NewMark.isNew("photo-backup") // shown this time, gone after
 
     private var access: String {
         switch PhotoAccess.now {

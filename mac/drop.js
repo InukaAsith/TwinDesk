@@ -178,7 +178,7 @@ class Drop extends EventEmitter {
   async _offer(m, ctx, ws) {
     const refuse = (why) => this.server.sendToClient({ t: P.T.FILE_REFUSE, id: m.id, why });
     if (typeof m.id !== 'string' || this.active.has(m.id)) return;
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume') return this._offerBatch(m, refuse, ctx, ws); // rezume: a document taken here (shared/rezume.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse, ctx, ws); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     const size = Number(m.size);
     if (!Number.isFinite(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
@@ -208,6 +208,18 @@ class Drop extends EventEmitter {
     setTimeout(() => this.expected.delete(batch), 10 * 60 * 1000);
   }
 
+  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // without Finder, Recent or a notification, and 'backup' {batch, ok, placed} tells it.
+  expectBackup(batch, dir) {
+    this.expected.set(batch, { dir, app: false, backup: true });
+    setTimeout(() => { const e = this.expected.get(batch); if (e && e.backup) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // Files of the person's own moving now (Photo backup waits for them).
+  busy() {
+    return [...this.batches.values()].some((b) => b.kind !== 'backup') || [...this.active.values()].some((t) => !t.batch);
+  }
+
   // One file of a Send files / paste batch.
   _offerBatch(m, refuse, ctx, ws) {
     const size = Number(m.size);
@@ -218,6 +230,8 @@ class Drop extends EventEmitter {
     if (!b) {
       const pasted = this.expected.get(m.batch);
       if ((m.drop === 'paste' || m.drop === 'rezume') && !pasted) return refuse('not_allowed'); // we never asked for it
+      if (m.drop === 'backup' && !(pasted && pasted.backup)) return refuse('not_allowed'); // only the file Photo backup asked for
+      if (m.drop !== 'backup' && pasted && pasted.backup) return refuse('not_allowed');
       const asked = m.drop === 'send' && this.asked.allow(ctx, m, ws);
       if (m.drop === 'send' && !this._accepts() && !asked) return refuse('not_allowed');
       const was = m.drop === 'send' && typeof m.cont === 'string' ? this.kept.get(m.cont) : null; // the rest of an earlier one
@@ -275,6 +289,7 @@ class Drop extends EventEmitter {
     else if (b.cont) this.kept.delete(b.cont);
     const where = b.dir.replace(os.homedir(), '~');
     this.server.sendToClient({ t: P.T.FILES_DONE, batch, ok: b.ok === b.count, where, files: b.ok });
+    if (b.kind === 'backup') { this._changed(); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
     this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
     if (b.ok && !b.app && !b.to && (this.cfg.reveal || b.kind === 'paste')) shell.showItemInFolder(b.placed[0]);
@@ -518,12 +533,13 @@ class Drop extends EventEmitter {
   // Files on their way: a batch (Send files, a paste) as one entry, {count, done, bytes, got, at}; the
   // others one by one (the first few: a drag of 10,000 files isn't 10,000 lines).
   get view() {
-    const batches = new Map([...this.batches].map(([id, b]) => [id, { kind: b.kind, count: b.count, done: b.done, bytes: b.bytes, got: b.doneBytes, at: b.at }]));
+    const batches = new Map([...this.batches].filter(([, b]) => b.kind !== 'backup').map(([id, b]) => [id, { kind: b.kind, count: b.count, done: b.done, bytes: b.bytes, got: b.doneBytes, at: b.at }]));
     const receiving = [];
     let more = 0;
     for (const t of this.active.values()) {
       const b = t.batch && batches.get(t.batch);
       if (b) b.got += t.got;
+      else if (t.batch) continue; // Photo backup's, not shown
       else if (receiving.length < 5) receiving.push({ name: t.name, size: t.size, got: t.got });
       else more++;
     }

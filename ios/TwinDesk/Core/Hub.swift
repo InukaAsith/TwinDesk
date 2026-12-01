@@ -4,6 +4,8 @@
 //   Photos: this iPhone's library a page at a time (media.list), small pictures for the grid
 //     (media.thumb, the ones on screen first), a big one (media.view), the files themselves to the
 //     computer (media.save, as Send), and removing them (media.delete: iOS asks here first).
+//     Albums (media.albums) and one album's items. Photo backup (the computer's shared/photo-backup.js):
+//     media.index, media.has, media.backup; the library is watched only while hub.policy says backup.
 //   Files: TwinDesk's own folder (Files › On My iPhone › TwinDesk), folder by folder (fs.list),
 //     New Folder / Rename / Delete (fs.do), to the computer (fs.save), from it into a folder (fs.expect).
 // Calls and Messages: iOS gives no app either, so they say so (perm "none").
@@ -12,9 +14,12 @@ import Photos
 import ImageIO
 import UIKit
 
-final class Hub: Feature {
+final class Hub: Feature, PHPhotoLibraryChangeObserver {
     private(set) var peer = false // the computer knows the hub (it sent hub.policy)
     private(set) var mediaOn = false
+    private(set) var backupOn = false // the computer backs up photos: only then is the library watched
+    private var watching = false
+    private var changedLater: DispatchWorkItem?
     private(set) var filesOn = false
     private var lastState = ""
     private let work = DispatchQueue(label: "td.hub", qos: .userInitiated)
@@ -34,6 +39,8 @@ final class Hub: Feature {
         peer = false
         mediaOn = false
         filesOn = false
+        backupOn = false
+        watchLibrary()
         lastState = ""
         ids.removeAll()
         want.removeAll()
@@ -63,7 +70,7 @@ final class Hub: Feature {
         let st = msg("hub.state", [
             "calls": ["perm": "none", "missing": ["iOS keeps calls to itself"]],
             "messages": ["perm": "none", "missing": ["iOS keeps messages to itself"]],
-            "media": ["perm": PhotoAccess.now.wire, "remove": true],
+            "media": ["perm": PhotoAccess.now.wire, "remove": true, "backup": true],
             "files": ["perm": "ok"],
             "bt": [String: Any](),
             "opens": false,
@@ -79,6 +86,8 @@ final class Hub: Feature {
             peer = true
             mediaOn = m.bool("media")
             filesOn = m.bool("files")
+            backupOn = m.bool("backup")
+            watchLibrary()
             lastState = ""
             sendState()
             core.changed()
@@ -91,6 +100,10 @@ final class Hub: Feature {
         case "sms.send": core.send(msg("sms.sent", ["ref": m.str("ref", max: 60), "ok": false, "error": "off"]))
         case "call.log", "contacts", "sms.threads": core.send(msg(t, ["items": [Any]()]))
         case "media.list": if mediaOn { work.async { self.list(m) } }
+        case "media.albums": if mediaOn { work.async { self.core.send(msg("media.albums", ["items": self.albums()])) } }
+        case "media.index": if mediaOn { work.async { self.core.send(msg("media.index", self.index(m))) } }
+        case "media.has": if mediaOn { let keys = (m["keys"] as? [String]) ?? []; work.async { self.has(keys) } }
+        case "media.backup": if mediaOn { backup(m.str("id", max: 40), m.str("batch", max: 64)) }
         case "media.thumb": if mediaOn { thumbs((m["ids"] as? [String]) ?? []) }
         case "media.view": if mediaOn { let id = m.str("id", max: 40); work.async { self.view(id) } }
         case "media.save": if mediaOn { save((m["ids"] as? [String]) ?? []) }
@@ -105,6 +118,105 @@ final class Hub: Feature {
     }
 
     // ---- Photos ----
+
+    // Photo backup on the computer: the library is watched only while it's on (and Photos is), and a
+    // change is told once things settle (10 s).
+    private func watchLibrary() {
+        let on = backupOn && mediaOn && PhotoAccess.now != .ask
+        if on == watching { return }
+        watching = on
+        if on { PHPhotoLibrary.shared().register(self) } else { PHPhotoLibrary.shared().unregisterChangeObserver(self); changedLater?.cancel() }
+    }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) {
+        DispatchQueue.main.async {
+            self.changedLater?.cancel()
+            let w = DispatchWorkItem { [weak self] in
+                guard let self = self, self.backupOn, self.core.connected else { return }
+                self.core.send(msg("media.changed", [:]))
+            }
+            self.changedLater = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10, execute: w)
+        }
+    }
+
+    // The albums: the library's own (Favorites, Screenshots, Selfies…) with something in them, then
+    // the person's, each {id: its identifier, name, n, cover: its newest}.
+    private func albums() -> [JSON] {
+        var out: [JSON] = []
+        let o = PHFetchOptions()
+        o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        o.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+        let add = { (c: PHAssetCollection) in
+            let r = PHAsset.fetchAssets(in: c, options: o)
+            guard r.count > 0, let first = r.firstObject else { return }
+            var cover = ""
+            DispatchQueue.main.sync { cover = self.wireId(first) }
+            out.append(["id": c.localIdentifier, "name": c.localizedTitle ?? "", "n": r.count, "cover": cover])
+        }
+        let smart: [PHAssetCollectionSubtype] = [.smartAlbumUserLibrary, .smartAlbumFavorites, .smartAlbumScreenshots, .smartAlbumSelfPortraits, .smartAlbumVideos, .smartAlbumLivePhotos, .smartAlbumPanoramas]
+        for st in smart { PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: st, options: nil).enumerateObjects { c, _, _ in add(c) } }
+        PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { c, _, stop in
+            if out.count >= 200 { stop.pointee = true; return }
+            add(c)
+        }
+        return out
+    }
+
+    private func collection(_ id: String) -> PHAssetCollection? {
+        id.isEmpty ? nil : PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
+    }
+
+    // One album's items, light (media.index): newest first, `before` a creation time in ms.
+    private func index(_ m: JSON) -> JSON {
+        let album = m.str("album", max: 80)
+        let before = Double(m.str("before", max: 40)) ?? 0
+        let n = max(1, min(1000, m.int("n", 500)))
+        var items: [JSON] = []
+        var last = ""
+        var more = false
+        if let c = collection(album) {
+            var preds = [m.bool("videos")
+                ? NSPredicate(format: "mediaType == %d OR mediaType == %d", PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)
+                : NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)]
+            if before > 0 { preds.append(NSPredicate(format: "creationDate < %@", Date(timeIntervalSince1970: before / 1000) as NSDate)) }
+            let o = PHFetchOptions()
+            o.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: preds)
+            o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            o.fetchLimit = n + 1
+            let r = PHAsset.fetchAssets(in: c, options: o)
+            DispatchQueue.main.sync {
+                r.enumerateObjects { a, i, stop in
+                    if i >= n { more = true; stop.pointee = true; return }
+                    let at = Int64((a.creationDate ?? a.modificationDate ?? Date()).timeIntervalSince1970 * 1000)
+                    let name = PHAssetResource.assetResources(for: a).first?.originalFilename ?? ""
+                    items.append(["key": a.localIdentifier, "id": self.wireId(a), "name": name, "at": at, "size": 0, "video": a.mediaType == .video])
+                    last = String(at)
+                }
+            }
+        }
+        return ["album": album, "before": m.str("before", max: 40), "items": items, "more": more, "next": last]
+    }
+
+    // Which of these are still in the library (media.has).
+    private func has(_ keys: [String]) {
+        let asked = Array(keys.prefix(300))
+        var there: [String] = []
+        PHAsset.fetchAssets(withLocalIdentifiers: asked, options: nil).enumerateObjects { a, _, _ in there.append(a.localIdentifier) }
+        core.send(msg("media.has", ["keys": there]))
+    }
+
+    // One file to the computer's backup folder: file.offer drop 'backup' of the batch it named.
+    private func backup(_ id: String, _ batch: String) {
+        guard !batch.isEmpty, asset(id) != nil else { core.send(msg("media.backup", ["batch": batch, "ok": false, "gone": true])); return }
+        let done = keepUp("TwinDesk photo backup")
+        originals([id]) { urls in
+            if urls.isEmpty || !self.core.files.send(urls, kind: "backup", batch: batch) {
+                self.core.send(msg("media.backup", ["batch": batch, "ok": false, "gone": false]))
+            }
+            done()
+        }
+    }
 
     private func asset(_ id: String) -> PHAsset? {
         guard let local = ids[id] else { return nil }
@@ -140,7 +252,8 @@ final class Hub: Feature {
         o.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: preds)
         o.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         o.fetchLimit = n + 1
-        let r = PHAsset.fetchAssets(with: o)
+        let album = m.str("album", max: 80)
+        let r = collection(album).map { PHAsset.fetchAssets(in: $0, options: o) } ?? PHAsset.fetchAssets(with: o) // one album's (media.albums)
         var items: [JSON] = []
         var last = ""
         var more = false
@@ -154,7 +267,9 @@ final class Hub: Feature {
                 last = String(Int64(at))
             }
         }
-        return ["kind": kind, "before": m.str("before", max: 40), "items": items, "more": more, "next": last]
+        var out: JSON = ["kind": kind, "before": m.str("before", max: 40), "items": items, "more": more, "next": last]
+        if !album.isEmpty { out["album"] = album }
+        return out
     }
 
     // These next: the ones still waiting from before are dropped (scrolled past).

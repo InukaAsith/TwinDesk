@@ -1049,5 +1049,8 @@
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留",
   "Add this phone on the computer: Phone unlock › Add a device": "在电脑上添加这部手机：手机解锁 › 添加设备",
   "Unlock {computer} with Face ID or Touch ID": "用面容 ID 或触控 ID 解锁 {computer}",
-  "Turn on": "打开"
+  "Turn on": "打开",
+  "Photo backup": "照片备份",
+  "New": "新",
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "将所选相册复制到 {name} 上的文件夹。在 {name} 的“照片”中点设置按钮开启。"
 }
