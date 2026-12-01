@@ -356,7 +356,9 @@ function setupIpc(ctx) {
     setStreamTarget(o, more) {
       const { id, choice } = o && typeof o === 'object' ? o : { id: o, choice: more };
       if (typeof id !== 'string' || !choice || typeof choice !== 'object') return undefined;
-      return ctx.stream.setTarget(id, { mode: String(choice.mode), displayId: choice.displayId });
+      const r = ctx.stream.setTarget(id, { mode: String(choice.mode), displayId: choice.displayId, place: typeof choice.place === 'string' ? choice.place : '' });
+      if (ctx.sendScreenState) ctx.sendScreenState(); // place goes in screen.state
+      return r;
     },
     // null = the TwinDesk virtual display
     selectDisplay(displayId) {

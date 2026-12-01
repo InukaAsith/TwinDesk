@@ -95,7 +95,10 @@ class PcScreenSet extends EventEmitter {
     }
     this.table = r.table;
     if (want.mode === 'mirror') pc.monitorId = want.displayId;
+    pc.place = mode !== 'off' && choice && typeof choice.place === 'string' ? choice.place.slice(0, 40) : ''; // which of its monitors it fills there (the sharing map)
+    pc.stateKey = ''; // sent again with it
     await pc.setMode(mode);
+    pc.sendState(); // the monitor alone may have changed
     return r;
   }
 
@@ -119,7 +122,7 @@ class PcScreenSet extends EventEmitter {
       // Every connected device with what it gets now, for the page's per-target choice.
       targets: [...this.byId].filter(([id]) => this.hub.sessions.get(id)?.connected).map(([id, u]) => {
         const s = this.hub.sessions.get(id);
-        return { id, name: s.displayName(), os: s.peerOs, mode: u.mode, monitor: u.monitorId || '', status: u.status.status, error: u.status.error, busy: u.busy, active: u === a };
+        return { id, name: s.displayName(), os: s.peerOs, mode: u.mode, monitor: u.monitorId || '', place: u.place || '', status: u.status.status, error: u.status.error, busy: u.busy, active: u === a };
       }),
     };
   }

@@ -109,6 +109,23 @@
 .sm-drop { min-height: 84px; border-radius: 10px; border: 1.5px dashed rgba(127, 127, 127, 0.35); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center; font-size: 13px; color: var(--muted, #888); }
 .sm-drop.has { border-style: solid; border-color: transparent; background: var(--accent-soft, rgba(10, 132, 255, 0.15)); color: var(--accent, #0a84ff); }
 .sm-drop b { font-weight: 600; }
+/* A device's monitors, arranged as they are there; each one takes a screen. */
+.sm-mons { position: relative; align-self: center; flex: none; max-width: 100%; }
+.sm-card.many { grid-column: span 2; } /* 3 or more monitors: room for each */
+.sm-mon.small span { display: none; } /* too small for a second line */
+.sm-mon { position: absolute; box-sizing: border-box; padding: 8px 10px; }
+.sm-mon::before { content: ''; position: absolute; inset: 3px; border-radius: 8px; border: 1.5px dashed rgba(127, 127, 127, 0.4); background: rgba(127, 127, 127, 0.06); transition: border-color .15s, background .15s; }
+.sm-mon > * { position: relative; }
+.sm-mon { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; font-size: 12px; color: var(--muted, #888); cursor: default; overflow: hidden; }
+.sm-mon b, .sm-mon span { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.sm-mon b { font-weight: 600; font-size: 12px; line-height: 1.25; }
+.sm-mon span { font-size: 10.5px; -webkit-line-clamp: 1; }
+.sm-mon .sm-mon-n { font-size: 15px; font-weight: 700; opacity: .6; }
+.sm-mon.has { color: var(--accent-text, var(--accent, #0a84ff)); }
+.sm-mon.has::before { border-style: solid; border-color: var(--accent-rim, transparent); background: var(--sel-bg, var(--accent-soft, rgba(10, 132, 255, 0.15))); }
+.sm-card.target .sm-mon, .sm.dragging .sm-mon { cursor: pointer; color: var(--accent-text, var(--accent, #0a84ff)); }
+.sm-card.target .sm-mon::before, .sm.dragging .sm-mon::before { border-color: var(--accent, #0a84ff); }
+.sm-mon.over::before { background: var(--accent-soft, rgba(10, 132, 255, 0.25)); border-style: solid; }
 .sm-card.over .sm-drop, .sm-card.target .sm-drop { border-color: var(--accent, #0a84ff); color: var(--accent, #0a84ff); cursor: pointer; }
 .sm-err { font-size: 12px; color: var(--bad, #ff453a); }
 .sm-empty { color: var(--muted, #888); padding: 18px 4px; }

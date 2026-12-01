@@ -14,7 +14,7 @@ const { screen, systemPreferences, desktopCapturer } = require('electron');
 const { EventEmitter } = require('events');
 
 const WAIT_DISPLAY_MS = 5000;
-const MAX_EXTRA = 4; // added virtual displays (slots 1…4); each one shared is one more encoder
+const MAX_EXTRA = 10; // added virtual displays (slots 1…10); each one shared is one more encoder
 const extraKey = (v) => JSON.stringify([v.width, v.height, !!v.hiDPI, v.name || '']);
 
 class Displays extends EventEmitter {

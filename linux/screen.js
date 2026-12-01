@@ -9,6 +9,7 @@
 // tray or a Mac-app window open it, and nothing is sent before that.
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const Place = require('../shared/screen-place.js');
 const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
@@ -110,6 +111,7 @@ class Screen {
     if (!this.win || this.win.isDestroyed()) this._create();
     else if (!this.win.isVisible()) this.win.show();
     else if (this.win.isMinimized()) this.win.restore();
+    this._place();
     this.win.focus();
     // Nothing shared over there: start it from here when it lets us (no need to touch it).
     const r = this.remote;
@@ -207,7 +209,8 @@ class Screen {
   _onState(m) {
     const was = this.remote;
     const modes = Array.isArray(m.modes) ? m.modes.slice(0, 4).map(String) : [];
-    this.remote = { on: m.on === true, mode: String(m.mode || ''), remote: m.remote !== false, modes };
+    this.remote = { on: m.on === true, mode: String(m.mode || ''), remote: m.remote !== false, modes, place: typeof m.place === 'string' ? m.place.slice(0, 40) : '' };
+    this._place();
     if (!this.remote.on) this.startedByUs = false;
     if (this.wantStart && this.remote.remote && !this.remote.on) this.control({ share: true });
     this.wantStart = false;
@@ -309,6 +312,13 @@ class Screen {
     return I18n.create(I18n.resolveLanguage(this.settings.ui && this.settings.ui.language, app.getLocale()));
   }
 
+  // Multi-device: the sharer's map put this screen on one of our monitors (shared/screen-place.js).
+  _place() {
+    const w = this.win && !this.win.isDestroyed() ? this.win : null;
+    if (!w) return Place.drop(this);
+    Place.set(this, w, this.remote && this.remote.on ? this.remote.place : '');
+  }
+
   _create() {
     const i18n = this._i18n();
     const b = this.settings.windows.monitor || {};
@@ -366,6 +376,7 @@ class Screen {
       }
     });
     win.on('closed', () => {
+      Place.drop(this);
       if (this.win === win) this.win = null;
     });
     this._title();
