@@ -23,7 +23,12 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    # x64, and arm64 (Raspberry Pi 5 and other ARM computers, #384) on GitHub's ARM runner. Every helper is
+    # compiled on the runner, so each comes out its own architecture.
+    strategy:
+      matrix:
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
 
     steps:
       # main unless another branch is asked for (ref), whichever branch the run was started from.
@@ -97,7 +102,7 @@ jobs:
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: twindesk-linux-x64
+          name: twindesk-linux-${{ matrix.arch }}
           path: linux/dist/TwinDesk-*
 
       # Straight onto the release, no download and re-upload.

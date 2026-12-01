@@ -17,6 +17,10 @@ const ROOT = path.join(LIN, '..');
 const STAGE = path.join(LIN, 'dist', 'stage');
 const pkg = require(path.join(LIN, 'package.json'));
 const electronVersion = require(path.join(LIN, 'node_modules', 'electron', 'package.json')).version;
+// This machine's architecture (x64, or arm64 on a Raspberry Pi and other ARM computers, #384 by Spifey).
+// Every helper is compiled here, so it comes out the same architecture; only adb isn't (Google ships no
+// Linux ARM build): ARM packages use the system's adb (recommended), which linux/adb.js finds on PATH.
+const ARCH = process.env.TWINDESK_ARCH || (process.arch === 'arm64' ? 'arm64' : 'x64');
 
 // The Full KVM build (docs/full-kvm.md): `TWINDESK_EDITION=full-kvm npm run dist`. Only it carries
 // linux/fullkvm and shared/fullkvm (the service); the normal packages have none of it, and the
@@ -93,7 +97,7 @@ async function main() {
   if (!fs.existsSync(path.join(LIN, 'vendor', 'twindesk-relay.jar'))) {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-relay.jar'));
   }
-  await fetchAdb(path.join(STAGE, 'linux', 'vendor', 'adb'));
+  if (ARCH === 'x64') await fetchAdb(path.join(STAGE, 'linux', 'vendor', 'adb'));
   // The Android app with notification access, installed over the phone's through wireless debugging
   // (phone-bridge.js installFull).
   const dist = path.join(ROOT, 'android', 'dist');
@@ -123,7 +127,7 @@ async function main() {
 
   console.log('Packaging…');
   await builder.build({
-    targets: builder.Platform.LINUX.createTarget(['AppImage', 'deb'], builder.Arch.x64),
+    targets: builder.Platform.LINUX.createTarget(['AppImage', 'deb'], builder.Arch[ARCH]),
     projectDir: LIN,
     config: {
       appId: 'org.macshare.linux',
@@ -150,7 +154,7 @@ async function main() {
         depends: ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
-        recommends: ['bluez', 'network-manager'],
+        recommends: ['bluez', 'network-manager', ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         fpm: systemFiles,
       },

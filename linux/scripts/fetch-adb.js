@@ -43,6 +43,7 @@ function unpack(zip, dir) {
 }
 
 async function fetchAdb(dest = path.join(__dirname, '..', 'vendor', 'adb')) {
+  if (process.platform === 'linux' && process.arch !== 'x64') throw new Error('Google ships adb for x64 Linux only: install the system’s adb (apt install adb)');
   if (FILES.every((f) => fs.existsSync(path.join(dest, f)))) return dest;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-adb-'));
   try {
