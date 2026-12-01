@@ -182,7 +182,7 @@
   "Download": "下载",
   "Download {name}": "下载 {name}",
   "Downloading TwinDesk…": "正在下载 TwinDesk…",
-  "Face ID or Touch ID can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "面容 ID 或触控 ID 可以解锁装有 TwinDesk Professional 的电脑。请在电脑的“生物识别解锁”页面中添加这部手机",
+  "Face ID or Touch ID can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "面容 ID 或触控 ID 可以解锁装有 TwinDesk Professional 的电脑。请在电脑的“手机解锁”页面中添加这部手机",
   "Face ID or Touch ID isn’t set up on this phone": "这部手机尚未设置面容 ID 或触控 ID",
   "Let {name} be unlocked from this phone?": "允许用这部手机解锁 {name}？",
   "Locked": "已锁定",
@@ -1052,5 +1052,9 @@
   "Turn on": "打开",
   "Photo backup": "照片备份",
   "New": "新",
-  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "将所选相册复制到 {name} 上的文件夹。在 {name} 的“照片”中点设置按钮开启。"
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "将所选相册复制到 {name} 上的文件夹。在 {name} 的“照片”中点设置按钮开启。",
+  "How to set it up": "如何设置",
+  "1. On the computer, install TwinDesk Professional (free) and choose Signed in or Always on its Login & UAC page.": "1. 在电脑上安装 TwinDesk Professional（免费），并在其“登录与 UAC”页面选择“已登录时”或“始终”。",
+  "2. With this phone connected, open Phone unlock there, turn it on and add this phone.": "2. 在这部手机已连接时，打开那里的“手机解锁”，将其打开并添加这部手机。",
+  "3. When the computer is locked, tap Unlock here, or wake its lock screen: it asks this phone.": "3. 电脑锁定时，在这里轻点“解锁”，或唤醒它的锁屏：它会询问这部手机。"
 }

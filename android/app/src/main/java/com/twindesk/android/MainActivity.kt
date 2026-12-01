@@ -1942,7 +1942,7 @@ private fun GeneralPage(core: Core, v: Int) {
     // Settings in tabs: only the chosen one's cards are built (and asked for what they show).
     var tab by rememberSaveable { mutableStateOf("general") }
     SettingsTabs(tab, listOf("general" to tr("General"), "connections" to tr("Connections"), "permissions" to tr("Permissions"),
-        "security" to tr("Security"), "appearance" to tr("Appearance"))) { tab = it }
+        "unlock" to tr("Unlock"), "security" to tr("Security"), "appearance" to tr("Appearance"))) { tab = it }
     if (tab == "general") {
         MacCard(tr("Startup")) {
             @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
@@ -2090,7 +2090,7 @@ private fun GeneralPage(core: Core, v: Int) {
             }
         }
     }
-    if (tab == "security") {
+    if (tab == "unlock") {
         // Biometric unlock (Unlock.kt): off until turned on here; a computer adds this phone from its Phone unlock page.
         MacCard(tr("Biometric unlock")) {
             val u = core.unlock

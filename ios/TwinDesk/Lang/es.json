@@ -182,7 +182,7 @@
   "Download": "Descargar",
   "Download {name}": "Descargar {name}",
   "Downloading TwinDesk…": "Descargando TwinDesk…",
-  "Face ID or Touch ID can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "Face ID o Touch ID pueden desbloquear equipos con TwinDesk Professional. Añade este teléfono desde la página Desbloqueo biométrico del equipo",
+  "Face ID or Touch ID can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "Face ID o Touch ID pueden desbloquear equipos con TwinDesk Professional. Añade este teléfono desde la página Desbloqueo con el teléfono del equipo",
   "Face ID or Touch ID isn’t set up on this phone": "Face ID o Touch ID no está configurado en este teléfono",
   "Let {name} be unlocked from this phone?": "¿Permitir desbloquear {name} desde este teléfono?",
   "Locked": "Bloqueado",
@@ -1052,5 +1052,9 @@
   "Turn on": "Activar",
   "Photo backup": "Copia de fotos",
   "New": "Nuevo",
-  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia los álbumes que elijas en una carpeta de {name}. Actívala en Fotos de {name}, con el botón de ajustes."
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia los álbumes que elijas en una carpeta de {name}. Actívala en Fotos de {name}, con el botón de ajustes.",
+  "How to set it up": "Cómo configurarlo",
+  "1. On the computer, install TwinDesk Professional (free) and choose Signed in or Always on its Login & UAC page.": "1. En el equipo, instala TwinDesk Professional (gratis) y elige Con sesión iniciada o Siempre en su página Inicio de sesión y UAC.",
+  "2. With this phone connected, open Phone unlock there, turn it on and add this phone.": "2. Con este teléfono conectado, abre allí Desbloqueo con el teléfono, actívalo y añade este teléfono.",
+  "3. When the computer is locked, tap Unlock here, or wake its lock screen: it asks this phone.": "3. Cuando el equipo esté bloqueado, toca Desbloquear aquí o activa su pantalla de bloqueo: preguntará a este teléfono."
 }
