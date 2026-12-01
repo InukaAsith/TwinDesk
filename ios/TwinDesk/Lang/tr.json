@@ -1046,5 +1046,8 @@
   "Scan document": "Belge tara",
   "Take a photo": "Fotoğraf çek",
   "Task alerts": "Görev uyarıları",
-  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın"
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın",
+  "Add this phone on the computer: Phone unlock › Add a device": "Bu telefonu bilgisayarda ekleyin: Telefonla kilit açma › Cihaz ekle",
+  "Unlock {computer} with Face ID or Touch ID": "{computer} kilidini Face ID veya Touch ID ile açın",
+  "Turn on": "Aç"
 }

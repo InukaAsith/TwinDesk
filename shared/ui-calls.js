@@ -233,7 +233,15 @@ UI.tab({
       if (!recent.children.length) recent.append(el('div', { class: 'hub-empty', text: m.items ? tr('No calls yet') : '' }));
     });
 
-    body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard);
+    // As Notifications and Messages: the calls themselves here, their settings (Sound, Bluetooth setup) behind
+    // the gear at the top right; Back returns.
+    const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, recentCard, contactsCard]);
+    const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard]);
+    const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; };
+    if (UI.gearButton) {
+      body.append(top.el, el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]), callsMain, callsSettings);
+      callsSettings.prepend(el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]));
+    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard);
 
     let loaded = false;
     let hadCall = false;

@@ -842,7 +842,16 @@ private fun UnlockCard(core: Core, name: String) {
     val p = u.pending
     LaunchedEffect(p) { if (p != null && act != null) u.prompt(act) }
     val s = u.state
-    if (!u.on) return
+    // Off on this phone: the computer still says whether it lets phones unlock it; then Turn on is offered here.
+    if (!u.on) {
+        if (s == null || !s.on || !u.supported()) return
+        MacCard(tr("Biometric unlock")) {
+            MacRow(name, tr("Unlock {computer} with your fingerprint", "computer" to name), true) {
+                ChipButton({ u.on = true }, Modifier) { Text(tr("Turn on"), color = pal.text, maxLines = 1) }
+            }
+        }
+        return
+    }
     // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Professional.
     if (s == null) {
         if (!u.connected) return
@@ -852,14 +861,17 @@ private fun UnlockCard(core: Core, name: String) {
         return
     }
     val line = u.note
-    if (!s.set && line.isEmpty()) return
+    if (!s.set && !s.on && line.isEmpty()) return
     MacCard(tr("Biometric unlock")) {
-        if (s.set) MacRow(name, when {
+        // Allowed there but not added yet: where to add it.
+        if (!s.set) MacRow(name, tr("Add this phone on the computer: Phone unlock › Add a device"), true)
+        // Added: Unlock is always here while the computer allows it (it does nothing while unlocked).
+        else MacRow(name, when {
             !s.on -> tr(s.off.ifEmpty { "Not available right now" })
             s.locked -> tr("Locked")
             else -> tr("Unlocked")
         }, true) {
-            if (s.on && s.locked) ChipButton({ u.want() }, Modifier) { Text(tr("Unlock"), color = pal.text, maxLines = 1) }
+            if (s.on) ChipButton({ u.want() }, Modifier) { Text(tr("Unlock"), color = pal.text, maxLines = 1) }
         }
         if (line.isNotEmpty()) Text(line, color = pal.muted, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }

@@ -19,3 +19,7 @@
 /* Pick mode (Jump to a device): the picked device, and its shortcut as a badge */
 .mm-dev.picked .mm-mon { outline: 2px solid var(--accent, #0a84ff); outline-offset: 1px; }
 .mm-badge { margin-top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 11px; background: rgba(10,132,255,.22); }
+/* A device too narrow for its name (a phone or tablet standing up): the name under it, whole */
+.mm-dev.narrow .mm-name { display: none; }
+.mm-caption { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; pointer-events: none; z-index: 1; }
+.mm-dev.narrow .mm-label .mm-badge { margin-top: 0; }

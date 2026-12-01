@@ -174,7 +174,7 @@ UI.tab({
       helperNote,
       UI.groupedSections([
         { id: 'screens', title: I18n.t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, virtCard, vdCard] },
-        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('screen.picture'), [UI.el('div', { class: 'hint', text: I18n.t('For every screen this computer shares, each with its own picture') }), UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('Quality'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow], { cls: 'keep-on' })] },
         { id: 'sound', title: I18n.t('Sound and control'), cards: [UI.card(I18n.t('Sound and control'), [remoteRow, soundRow, inputRow], { cls: 'keep-on' })] },
         { id: 'stats', title: I18n.t('Statistics'), cards: [UI.card(I18n.t('Details'), Object.values(stats), { cls: 'keep-on' })] },
       ]),

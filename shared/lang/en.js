@@ -2722,5 +2722,8 @@
   "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.": "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.",
   "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.": "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.",
   "Standard, installed and updated by the Microsoft Store.": "Standard, installed and updated by the Microsoft Store.",
-  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers."
+  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.",
+  "Uses the whole edge": "Uses the whole edge",
+  "Whole edge": "Whole edge",
+  "Select a device on the map to let it use the whole edge of the monitor it touches": "Select a device on the map to let it use the whole edge of the monitor it touches"
 });

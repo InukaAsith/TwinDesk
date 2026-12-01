@@ -89,8 +89,16 @@
         // Pick mode (opts.pick, no move): a badge per device, e.g. its jump shortcut.
         const badge = opts.badge ? opts.badge(dev) : '';
         if (badge) { const b = document.createElement('span'); b.className = 'mm-badge'; b.textContent = badge; label.append(b); }
-        if (opts.pick && opts.picked === dev) g.classList.add('picked');
+        if ((opts.pick && opts.picked === dev) || (opts.select && opts.selected === dev)) g.classList.add('picked');
         g.append(label);
+        // Its name doesn't fit inside (a phone or tablet standing up, a small monitor): the whole name under it.
+        if (info.name.length * 6.8 + 14 > biggest.w * scale) {
+          g.classList.add('narrow');
+          const cap = document.createElement('span');
+          cap.className = 'mm-caption';
+          cap.textContent = info.name;
+          g.append(cap);
+        }
         g.addEventListener('pointerdown', (e) => onDown(e, dev, g));
         g.addEventListener('keydown', (e) => onKey(e, dev));
         nodes.push(g);
@@ -123,6 +131,7 @@
       }
       if (e.button !== 0 || !view || !view.world[dev]) return;
       e.preventDefault();
+      if (opts.select && opts.selected !== dev) { opts.selected = dev; opts.select(dev); g.classList.add('picked'); } // the device its settings are for
       g.focus({ preventScroll: true });
       g.setPointerCapture(e.pointerId);
       drag = { dev, g, x: e.clientX, y: e.clientY, dx: 0, dy: 0, id: e.pointerId };
@@ -154,6 +163,7 @@
 
     function onKey(e, dev) {
       if (opts.pick && !opts.move) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opts.picked = dev; opts.pick(dev); if (lastArgs) draw(...lastArgs); } return; }
+      if (opts.select && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); opts.selected = dev; opts.select(dev); if (lastArgs) draw(...lastArgs); return; }
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
       if (!dir || !view || !view.world[dev]) return;
       e.preventDefault();
@@ -171,7 +181,8 @@
       }).observe(el);
     }
 
-    return { el, draw };
+    // opts.select(dev): a device clicked, dragged or chosen with Enter (the Multi-device tab's whole-edge switch is for it).
+    return { el, draw, get selected() { return opts.selected || null; } };
   }
 
   window.MonitorMap = { create };
