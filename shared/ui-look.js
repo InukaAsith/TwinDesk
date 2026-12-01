@@ -208,7 +208,7 @@
       if (head.querySelector('.actions')) text.remove();
       else head.remove();
     }
-    const box =UI.el('div', { class: 'sec-group' }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
+    const box = UI.el('div', { class: 'sec-group', attrs: { 'data-sec': g.id || '' } }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
     const sync = () => { box.hidden = !cards.some((c) => !c.hidden); };
     for (const c of cards) new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['hidden'] });
     sync();
@@ -237,6 +237,16 @@
   UI.buildPages = () => { for (const v of lazy) v.build(); };
   // A page's element by its id, built if it wasn't yet (the tour points at pages).
   UI.pageEl = (id) => { const v = lazy.find((x) => x.def.id === id); return v ? v.page : document.getElementById('page-' + id); };
+
+  // Open a page at one of its groups (UI.groupedSections' id): Connection › Wireless debugging.
+  UI.goSection = (page, sec) => {
+    UI.go(page);
+    setTimeout(() => {
+      const host = UI.pageEl(page);
+      const box = host && host.querySelector(`[data-sec="${sec}"]`);
+      if (box && !box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   UI.sections = (cards) => {
     // A card a page has only sometimes comes as null (General's relay card where ui-relay.js isn't

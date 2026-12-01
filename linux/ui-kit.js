@@ -40,6 +40,7 @@ const ICONS = {
   multi: 'M2 5h9v6.5H2z M5 14h3 M6.5 11.5V14 M13 4h5v12h-5z M15 13.5h1', // a computer and a phone: Multi-device
   debug: 'M7.2 6.5a2.8 2.8 0 0 1 5.6 0 M6.5 8h7v4.5a3.5 3.5 0 0 1-7 0z M10 8v8 M6.5 10.5H3.5 M13.5 10.5h3 M6.8 14l-2.3 1.6 M13.2 14l2.3 1.6 M7 7.2 5 5.5 M13 7.2l2-1.7', // a bug: Debug
   fullkvm: 'M1.5 8.5h11v8h-11z M4 11.3h1 M7 11.3h1 M10 11.3h0 M5 13.9h4 M14 5h4.5v4.5H14z M15.1 5V3.9a1.15 1.15 0 0 1 2.3 0V5', // a keyboard and a padlock: Full KVM (the lock screen, admin prompts)
+  biounlock: 'M3.6 7A7 7 0 0 1 16.4 7 M5.5 13V10a4.5 4.5 0 0 1 9 0v1.5 M8 16.5a6 6 0 0 0 .5-2.5v-4a1.5 1.5 0 0 1 3 0v3 M11.5 15.5a8 8 0 0 1-.6 2.3 M14.5 14a10 10 0 0 1-.5 2', // a fingerprint: Biometric unlock
 };
 
 const UI = {

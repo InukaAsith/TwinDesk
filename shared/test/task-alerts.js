@@ -132,7 +132,8 @@ test('twindesk-notify wrapper delivers completion, preserves exit code, and canc
       });
     });
     assert.equal(sent.length, 2, 'interrupted run does not alert the phone');
-    assert.equal(alerts.tasks.size, 0, 'interrupted run releases its pending watch slot');
+    // (Windows has no SIGTERM: kill() ends the wrapper outright, so it can't cancel; its slot ages out after a day)
+    if (process.platform !== 'win32') assert.equal(alerts.tasks.size, 0, 'interrupted run releases its pending watch slot');
   } finally {
     await api.stop();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -57,6 +57,8 @@ UI.tab({
     const build = facts(I18n.t('This app'), ['Version', 'Built for', 'Electron', 'Chromium', 'Node.js']);
     const thanksRow = UI.row(I18n.t('Thanks'), '');
 
+    const editions = UI.editions ? UI.editions('win') : null; // About › Editions (shared/ui-editions.js)
+
     body.append(
       hero,
       UI.card(I18n.t('Updates'), [
@@ -70,6 +72,7 @@ UI.tab({
         UI.row(I18n.t('All releases'), I18n.t('Downloads for macOS, Windows and Linux'), [link(I18n.t('Releases'), 'releases')]),
         UI.row(I18n.t('Log files'), I18n.t('What TwinDesk did and any crash, to attach to a bug report'), [link(I18n.t('Open log folder'), 'logs')]),
       ], { cls: 'keep-on' }),
+      ...(editions ? [editions.card] : []),
       pc,
       build,
       UI.card(I18n.t('Licence'), [
@@ -80,6 +83,7 @@ UI.tab({
     );
 
     return (s) => {
+      if (editions) editions.render(s);
       const a = s.about || { app: {}, pc: {} };
       nameEl.textContent = a.app.name || 'TwinDesk';
       verEl.textContent = I18n.t('Version {version}', { version: a.app.version || s.version || '' });

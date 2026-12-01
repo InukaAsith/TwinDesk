@@ -156,7 +156,7 @@ struct SettingsView: View {
                 SectionTitle(text: tr("Biometric unlock"))
                 VStack(alignment: .leading, spacing: 12) {
                     ToggleRow(title: tr("Biometric unlock"), detail: !core.unlock.supported ? tr("Set up Face ID or Touch ID on this phone first")
-                              : core.unlock.on ? tr("Face ID or Touch ID can unlock computers with Full KVM. Add this phone from the computer’s Full KVM tab")
+                              : core.unlock.on ? tr("Face ID or Touch ID can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page")
                               : tr("Off: computers can’t ask this phone to unlock them"),
                               on: Binding(get: { _ = core.tick; return core.unlock.on }, set: { core.unlock.on = $0 }))
                 }

@@ -190,7 +190,7 @@ let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
 let meshView = null; // the mesh's computers for a phone, read only (shared/mesh-view.js)
 let mgrGrants = '';
 let padShare = null; // controller sharing (shared/pad-share.js)
-let mgr = null; // mesh managers (shared/mesh-mgr.js): a manager in TwinDesk Pro, managed in any edition
+let mgr = null; // mesh managers (shared/mesh-mgr.js): a manager in TwinDesk Professional, managed in any edition
 let unlocker = null; // Biometric unlock from this computer (shared/unlock-client.js)
 let fileRecv = null;
 let notifs = null;
@@ -765,7 +765,7 @@ function start() {
   });
   hub.bus.onPeer('welcome', (pid) => padShare && padShare.hello(pid)); // our controller's offer, if it's shared with it
   // Mesh managers (docs/mesh.md, shared/mesh-mgr.js): this computer is managed only by a manager it
-  // accepted, for what it accepted; it can be one itself only in TwinDesk Pro (the Full KVM build).
+  // accepted, for what it accepted; it can be one itself only in TwinDesk Professional (the Full KVM build).
   mgr = require('../../shared/mesh-mgr.js').onHub({
     hub, mesh, selfId: device.id, name: () => device.name, settings: () => settings, save: saveSettings, devLocal: devctl.local,
     onChange: () => { // and a grant for Biometric unlock reaches the Full KVM side at once
@@ -777,7 +777,7 @@ function start() {
   });
   // Biometric unlock from this PC (shared/unlock-client.js): in Multi-device only a mesh manager unlocks (the
   // computers that accepted it), so only in the Full KVM build. Windows Hello, one computer at a time.
-  if (mgr && mgr.canManage) { // TwinDesk Pro
+  if (mgr && mgr.canManage) { // TwinDesk Professional
     unlocker = require('../../shared/unlock-client.js').unlockClient({
       hub, signer: require('../../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, push: pushState,
       name: (pid) => (pid ? ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).name || '') : device.name),

@@ -25,7 +25,7 @@ UI.tab({
     // Mount is ADB: with the phone's debugging off it can't, and says so (Phone Files needs none).
     const adbText = UI.el('div', { class: 'hub-top-text' });
     const adbNote = UI.el('div', { class: 'note warn hub-top', hidden: true }, [UI.el('div', { class: 'hub-top-body' }, [adbText]),
-      UI.el('div', { class: 'hub-top-actions' }, [UI.button(I18n.t('Wireless Debugging'), () => UI.go('connection'), 'small'), UI.button(I18n.t('Phone Files'), () => UI.go('pfiles'), 'small primary')])]);
+      UI.el('div', { class: 'hub-top-actions' }, [UI.button(I18n.t('Wireless Debugging'), () => (UI.goSection ? UI.goSection('connection', 'adb') : UI.go('connection')), 'small'), UI.button(I18n.t('Phone Files'), () => UI.go('pfiles'), 'small primary')])]);
     body.append(adbNote);
     body.append(UI.card(I18n.t('Finder'), [onRow, driveRow]));
 

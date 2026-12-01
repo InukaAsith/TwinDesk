@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/mesh-mgr.js: a manager (TwinDesk Pro or a Mac) picks computers; each is added only once it accepts
+// shared/mesh-mgr.js: a manager (TwinDesk Professional or a Mac) picks computers; each is added only once it accepts
 // on its own screen; power commands run only for what was accepted, only straight from the manager;
-// Biometric unlock is offered per computer, only to a TwinDesk Pro one, and needs its own acceptance;
+// Biometric unlock is offered per computer, only to a TwinDesk Professional one, and needs its own acceptance;
 // Revoke and turning manager mode off drop everything; a standard build can't turn manager mode on.
 // Run: node shared/test/mesh-mgr.test.js
 'use strict';
@@ -35,8 +35,8 @@ function node(id, { canManage = false, pro = false } = {}) {
 }
 
 (async () => {
-  const A = node('A', { canManage: true, pro: true }); // TwinDesk Pro
-  const B = node('B', { canManage: true, pro: true }); // TwinDesk Pro
+  const A = node('A', { canManage: true, pro: true }); // TwinDesk Professional
+  const B = node('B', { canManage: true, pro: true }); // TwinDesk Professional
   const C = node('C'); // the standard build
   for (const n of [A, B, C]) n.m.tick();
   await tick();
@@ -71,7 +71,7 @@ function node(id, { canManage = false, pro = false } = {}) {
   assert.deepStrictEqual(v.map((d) => [d.id, d.power, d.pro]), [['B', 'accepted', true], ['C', 'accepted', false]]);
 
   // Biometric unlock: not for C (standard), offered to B, which accepts the risk itself.
-  assert.strictEqual(A.m.setUnlock('C', true), false, 'C has no TwinDesk Pro: grayed');
+  assert.strictEqual(A.m.setUnlock('C', true), false, 'C has no TwinDesk Professional: grayed');
   assert.ok(A.m.setUnlock('B', true));
   await tick();
   assert.deepStrictEqual(B.m.view().asks.map((a) => a.perms), [['unlock']]);

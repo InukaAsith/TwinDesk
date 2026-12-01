@@ -23,6 +23,7 @@
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "user32.lib") // AllowSetForegroundWindow
 
 // {6F3B2A1E-8D4C-4B7A-9E21-5C3D7A1042B1}: as AppxManifest.xml
 static const CLSID CLSID_TwinDeskMenu = { 0x6f3b2a1e, 0x8d4c, 0x4b7a, { 0x9e, 0x21, 0x5c, 0x3d, 0x7a, 0x10, 0x42, 0xb1 } };

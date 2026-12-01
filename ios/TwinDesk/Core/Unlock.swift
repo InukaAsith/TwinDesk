@@ -48,7 +48,7 @@ final class Unlock: Feature {
 
     var kind: String { LAContext().biometryType == .faceID ? "face" : "touch" }
     var state: State? { states[hostId] }
-    var connected: Bool { !hostId.isEmpty && core.connected } // and no state from it: not TwinDesk Pro there
+    var connected: Bool { !hostId.isEmpty && core.connected } // and no state from it: not TwinDesk Professional there
     func stateOf(_ id: String) -> State? { states[id] }
 
     private func keyFor(_ host: String) -> String { UserDefaults.standard.string(forKey: "unlock.host.\(host)") ?? "" }

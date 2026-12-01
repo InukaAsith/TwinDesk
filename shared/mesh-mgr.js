@@ -4,11 +4,11 @@
 // Touch ID those that also accepted Biometric unlock.
 //
 // Who may be what:
-//   - A manager: a computer running TwinDesk Pro (the Full KVM build), or a Mac. Turned on there (Mesh
+//   - A manager: a computer running TwinDesk Professional (the Full KVM build), or a Mac. Turned on there (Mesh
 //     manager mode, after a warning). The standard build on Windows and Linux shows it grayed out.
 //   - Managed: any computer, any edition. It's added only when it accepts, on its own screen.
 //   - Biometric unlock: per managed computer, off until turned on on the manager, and then only once that
-//     computer accepts the risk. Only a computer running TwinDesk Pro can be unlocked (a Mac never is).
+//     computer accepts the risk. Only a computer running TwinDesk Professional can be unlocked (a Mac never is).
 //   - Phones are never managers and never managed here.
 // A manager gets no terminal or files (the Terminal page asks for those). Every grant can be revoked on
 // the managed computer; a manager turning its mode off drops everything it was granted.
@@ -165,7 +165,7 @@ class MeshMgr {
     const c = this.cfg;
     const p = c.picked[id];
     if (!c.on || !p) return false;
-    if (on && !((this.by.get(id) || {}).pro && this._granted(id, 'power'))) return false; // TwinDesk Pro there, and added
+    if (on && !((this.by.get(id) || {}).pro && this._granted(id, 'power'))) return false; // TwinDesk Professional there, and added
     p.unlock = !!on;
     this._send(id, 'unlock', !!on);
     this._save();
@@ -347,7 +347,7 @@ class MeshMgr {
     const state = (id, perm) => (this._granted(id, perm) ? 'accepted' : this._asked(id, perm) ? 'offered' : '');
     const wakers = new Set(this.wakes() || []);
     return {
-      canManage: !!this.canManage, // TwinDesk Pro or a Mac: else the switch is grayed out
+      canManage: !!this.canManage, // TwinDesk Professional or a Mac: else the switch is grayed out
       pro: !!this.pro,
       on: c.on,
       // Managed here: offers waiting for an answer, and who manages this computer.
@@ -378,7 +378,7 @@ class MeshMgr {
 // Windows, Linux and the Mac: from a mesh hub (*/mesh/hub.js) and this computer's parts.
 function onHub({ hub, mesh, selfId, name, settings, save, devLocal, wake, wakes, locked, onChange }) {
   const P = require('./protocol.js');
-  const pro = process.platform !== 'darwin' && require('./edition.js').fullKvm(); // TwinDesk Pro: the Full KVM build
+  const pro = process.platform !== 'darwin' && require('./edition.js').fullKvm(); // TwinDesk Professional: the Full KVM build
   const peer = (id) => (hub.sessions && hub.sessions.get(id)) || null;
   return new MeshMgr({
     bus: hub.bus, mesh, selfId, name, settings, save, onChange, wake, wakes, locked, pro,

@@ -53,7 +53,7 @@ UI.tab({
     const via = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'phone', label: t('Limited (Accessibility)') }],
       (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
     // With a phone: its own card on top, with the way to its wireless debugging (Connection).
-    const adbBtn = UI.button(t('Wireless Debugging'), () => UI.go('connection'), 'small');
+    const adbBtn = UI.button(t('Wireless Debugging'), () => (UI.goSection ? UI.goSection('connection', 'adb') : UI.go('connection')), 'small');
     const viaRow = UI.row(t('Control the phone with'), '', [via.el, adbBtn]);
     const viaCard = UI.card(t('Phone'), [viaRow]);
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
