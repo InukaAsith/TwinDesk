@@ -126,11 +126,34 @@ UI.tab({
       } }) : null;
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
+    // Virtual displays: TwinDesk Extend first (the driver's own monitor, there while a device is on Extend),
+    // then the ones added on the map, each with its size and Remove.
+    const ADD_SIZES = [[1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]];
+    const vdList = UI.el('div');
+    const vdExtend = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
+    let vdKey = '';
+    const drawVds = (p) => {
+      const added = Array.isArray(p.virtuals) ? p.virtuals : [];
+      const k = JSON.stringify(added.map((v) => [v.slot, v.width, v.height]));
+      if (k !== vdKey) {
+        vdKey = k;
+        vdList.textContent = '';
+        vdList.append(UI.row(t('TwinDesk Extend'), t('The screen Extend gives. Made while a device is on it'), [vdExtend]));
+        added.forEach((v, i) => {
+          const sel = UI.select(ADD_SIZES.map(([w, h], j) => ({ value: j, label: `${w} × ${h}` })), (x) => { const [w, h] = ADD_SIZES[Number(x)]; api.resizeVirtual(v.slot, { width: w, height: h }); });
+          const at = ADD_SIZES.findIndex(([w, h]) => w === v.width && h === v.height);
+          sel.set(at < 0 ? 1 : at);
+          vdList.append(UI.row(t('Virtual display {number}', { number: i + 1 }), '', [sel, UI.button(t('Remove'), () => api.removeVirtual(v.slot), 'small')], { literal: true }));
+        });
+      }
+      vdExtend.set(p.extendSize);
+    };
+    const vdCard = UI.card(t('Virtual displays'), [vdList]);
     const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]); // the map's main card is the same, so hidden with the map
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, UI.card('', [driver, note], { cls: 'keep-on' })] },
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard, UI.card('', [driver, note], { cls: 'keep-on' })] },
         { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.el('div', { class: 'hint', text: t('For every screen this computer shares, each with its own picture') }), UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
@@ -173,6 +196,8 @@ UI.tab({
         } : null);
         if (p.targets) screens.hidden = true; // the map has it all
         screenCard.hidden = !!p.targets;
+        vdCard.hidden = !p.targets || !installed;
+        if (!vdCard.hidden) drawVds(p);
       }
       mode.set(p.mode);
       mode.el.querySelectorAll('button').forEach((b, i) => { b.disabled = p.busy || (i === 1 && !v.installed); });

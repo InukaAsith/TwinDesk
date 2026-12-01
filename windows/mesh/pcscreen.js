@@ -258,6 +258,16 @@ class PcScreen {
 
   // Both, always: the viewer keeps its Extend button even before the driver is here (extend()).
   _modes() {
+    // Multi-device (the link is a stream of shared/screen-ch.js): an extra stream, or a device given another
+    // monitor or an added virtual display, just shows that screen, with no Extend | Mirror switch there.
+    if (this.link && this.link.ch !== undefined) {
+      if (this.link.ch) return [];
+      if (this.mode === 'mirror' && this.monitorId) {
+        let main = null;
+        try { main = displays.getPrimaryDisplay(); } catch (_) { /* no screen module (tests) */ }
+        if (main && String(main.id) !== String(this.monitorId)) return [];
+      }
+    }
     return ['extend', 'mirror'];
   }
 
@@ -282,6 +292,9 @@ class PcScreen {
     }
     const mode = m.mode === 'extend' || m.mode === 'mirror' ? m.mode : null;
     if (m.share === false) return this.setMode('off');
+    // Multi-device: Mirror asked from the viewer is the main card's screen (Share screen's Mirror), not a
+    // monitor the map gave it before; only this device changes.
+    if (mode === 'mirror' && this.link && this.link.ch === 0) { this.monitorId = ''; this.place = ''; this.stateKey = ''; }
     if (mode && (m.share === true || this.mode !== 'off')) return mode === 'extend' ? this.extend() : this.setMode(mode);
     if (mode) { this.lastMode = mode; return this.onChange(); }
     // Started from the viewer: Mirror (a virtual display doesn't always start); Extend is its switch.

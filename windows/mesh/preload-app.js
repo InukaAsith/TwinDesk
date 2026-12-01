@@ -139,6 +139,7 @@ contextBridge.exposeInMainWorld('macshare', {
   installVdd: call('installVdd'),
   addVirtual: call('addVirtual'),
   removeVirtual: call('removeVirtual'),
+  resizeVirtual: call('resizeVirtual'),
   removeVdd: call('removeVdd'),
   checkFirewall: call('checkFirewall'),
   fixFirewall: call('fixFirewall'),

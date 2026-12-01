@@ -228,8 +228,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   or Extend's size. TwinDesk Extend can't be removed: it's made while a device is on it, and a device that
   asks for Extend from its own window gets it alone (the others keep theirs). Other monitors and added
   virtual displays follow as screens of their own; a device shown one of those has no Mirror | Extend
-  switch. Share screen › Virtual displays lists TwinDesk Extend first, then the added ones, each with its
-  size (Mac). Only connected devices are listed.
+  switch (the Mac, Windows and Linux as the sharer). Share screen › Virtual displays lists TwinDesk Extend
+  first, then the added ones, each with its size (Mac and Windows). Only connected devices are listed.
 - **Notifications › Across devices** (Multi-device): a grid of who shows whose notifications. A cell on Some has **Configure**, which opens its apps in a pop-up. Each
   cell reads All, the number of apps, or Off; selecting one of this computer's cells opens a panel
   (All, Some, Off, and a switch per app). Any other cell can be changed from any device too (All or
