@@ -86,6 +86,10 @@
 .glass .btn:not(.link), .glass select { background: linear-gradient(180deg, var(--sheen), transparent), var(--control); box-shadow: var(--shadow); }
 .glass .seg button.on { background: linear-gradient(180deg, var(--sheen), transparent), var(--control); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15), inset 0 1px 0 var(--lit); }
 
+/* Tabs (File Sharing, Camera & Controller): a pane of glass for the bar, the tab shown lit like the sidebar's selection. */
+.glass .tab-bar { background: linear-gradient(180deg, var(--sheen), transparent), var(--control); box-shadow: var(--shadow), inset 0 1px 0 var(--lit); }
+.glass .tab-item.active { background: var(--sel-bg); box-shadow: var(--sel-shadow); }
+
 /* Text buttons (See all, Customize): just the words, in an accent that reads on the dark. */
 .glass .btn.link, .glass .card-title .btn.link { background: none; border-color: transparent; box-shadow: none; color: var(--accent-text); }
 
