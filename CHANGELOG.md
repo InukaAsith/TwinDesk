@@ -149,6 +149,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   leave at an edge while a game, video or presentation fills the screen; the hotkey still switches (#373).
 - **Use the whole edge** (Multi-device › Layout, per device, off): a small device takes the whole edge
   of the monitor it alone touches, positions scaled along it, both ways (#376).
+- **Linux on ARM** (Raspberry Pi 5 and other 64-bit ARM computers): AppImage and .deb for arm64, with every
+  helper built for ARM. Phones use the system's adb (`sudo apt install adb`, recommended by the .deb), as
+  Google ships adb for x64 Linux only (#384 by [@Spifey](https://github.com/Spifey)).
 - **Send with TwinDesk** (Mac, Finder › Quick Actions): send any files and folders. In one-to-one they
   go to the other device; in Multi-device TwinDesk asks which devices.
 
@@ -560,6 +563,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@alexfoxtm](https://github.com/alexfoxtm) for File Shelf, task alerts, battery alerts, lock on disconnect, Activity and Scan document (#377 to #382), and the Google Messages idea (#383).
 - [@icariantk](https://github.com/icariantk) for Keep the display awake's three modes (#372).
 - [@harafuhub](https://github.com/harafuhub) for the phone's size on the map (#375) and the whole edge (#376).
+- [@Spifey](https://github.com/Spifey) for Linux on ARM, built and tested on a Raspberry Pi 5 (#384).
 - [@looking-16138](https://github.com/looking-16138) for staying while an app is fullscreen (#373).
 
 ## 3.2.1 (unreleased)
