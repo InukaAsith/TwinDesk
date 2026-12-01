@@ -228,7 +228,7 @@ function setupIpc(ctx) {
     const p = partial && typeof partial === 'object' ? { dropToMac: partial.dropToMac, mountMac: partial.mountMac, acceptFromMac: partial.acceptFromMac, edgeDrag: partial.edgeDrag,
       shortcuts: partial.shortcuts, copyKeys: partial.copyKeys, pasteKeys: partial.pasteKeys, outboxHours: [0, 1, 24, 168].includes(partial.outboxHours) ? partial.outboxHours : undefined, clipReceived: typeof partial.clipReceived === 'boolean' ? partial.clipReceived : undefined,
       // Show shared folders from (Multi-device): 'all' or the device ids picked
-      mountFrom: partial.mountFrom === 'all' ? 'all' : Array.isArray(partial.mountFrom) ? partial.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : undefined } : {};
+      mountFrom: partial.mountFrom === 'all' ? 'all' : Array.isArray(partial.mountFrom) ? partial.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : undefined , shelf: typeof partial.shelf === 'boolean' ? partial.shelf : undefined } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     change('files', p, () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); });
   });
@@ -308,7 +308,7 @@ function setupIpc(ctx) {
     if (recv && typeof recv.reveal === 'function') recv.reveal(index);
   });
   handle('clearFiles', () => ctx.clearFiles && ctx.clearFiles());
-  handle('showFileShelf', () => ctx.showFileShelf && ctx.showFileShelf()); // File Shelf (shared/file-shelf.js)
+  handle('showFileShelf', (view) => ctx.showFileShelf && ctx.showFileShelf({ view: view === 'shelf' ? 'shelf' : 'recent' })); // File Shelf (shared/file-shelf.js)
   // With another PC the apps come through peerapps.js (no Monitor 2 or Start pinning).
   const pcPeer = () => link.peerOs !== P.OS.MAC; // a PC or a Linux computer
   handle('listApps', () => (pcPeer() ? peerApps.refresh() : apps.refresh()));

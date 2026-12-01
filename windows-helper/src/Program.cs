@@ -359,6 +359,7 @@ namespace MacShare
                         break;
                     case "crossingFlags": capture.RemoteCrossingBits = (int)Json.Num(c, "flags", 0) & 15; break;
                     case "emergencyActive": capture.SetEmergencyActive(Json.Bool(c, "on", false)); break;
+                    case "shelfWatch": capture.ShelfWatch = Json.Bool(c, "on", false); break; // File Shelf: a shaken drag opens it
                     case "capture":
                         if (Json.Bool(c, "on", false)) capture.Begin(Json.Bool(c, "mouse", true), Json.Bool(c, "keyboard", true));
                         else capture.Stop(Json.Has(c, "offset") ? Json.Str(c, "side", null) : null, Json.Num(c, "offset", 0));

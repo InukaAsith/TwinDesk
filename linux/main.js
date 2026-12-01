@@ -1313,10 +1313,22 @@ function openMacApp(id) {
 
 let pushQueued = false;
 // File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
-function showFileShelf() {
+// view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
+function showFileShelf(o = {}) {
   if (!fileRecv || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t });
-  fileShelf.show();
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
+    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+    devices: () => { const v = link.snapshot().session; return v ? [{ id: 'peer', name: v.name || '', os: v.os || '' }] : []; },
+    send: (paths) => fileDrop.send(paths), });
+  fileShelf.show({ view: o.view || 'recent', at: o.at });
+}
+// File Sharing › File Shelf › Shake to open (shared/shelf-watch.js): made only once it has been on.
+let shelfWatcher = null;
+function applyShelfWatch() {
+  if (!helper || (!shelfWatcher && settings.files.shelf !== true)) return;
+  shelfWatcher ||= require('../shared/shelf-watch.js').shelfWatch({ helper: () => helper,
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+  shelfWatcher.apply();
 }
 
 function pushState() {
@@ -1325,6 +1337,7 @@ function pushState() {
   setImmediate(() => {
     pushQueued = false;
     if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
+    applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     const s = buildState();
     s.inviting = phoneInviteView(s);
     if (pcScreen) pcScreen.sendState(); // the viewer learns what we share

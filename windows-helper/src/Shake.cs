@@ -10,28 +10,36 @@ using System.Collections.Generic;
 
 namespace MacShare
 {
-    static class Shake
+    // One detector's state: Shake.Home (while capturing) and Shake.Shelf (a file drag here, File Shelf).
+    class Shake
     {
+        public static readonly Shake Home = new Shake(), Shelf = new Shake();
         const double Stroke = 80;
         const int Reversals = 4, WindowMs = 800, GapMs = 200, CooldownMs = 1000;
-        static readonly int[] turns = new int[Reversals]; // a ring of the last Reversals turns
-        static int dir, nTurns, head, last, quiet;
-        static double run;
-        static bool quieting;
+        readonly int[] turns = new int[Reversals]; // a ring of the last Reversals turns
+        int dir, nTurns, head, last, quiet;
+        double run;
+        bool quieting;
 
-        static void Reset() { dir = 0; run = 0; nTurns = 0; }
+        public void Reset() { dir = 0; run = 0; nTurns = 0; }
 
         // On the hook's thread, with the capture's emit.
         public static void Feed(double dx, double dy, Action<Dictionary<string, object>> emit)
         {
+            if (Home.Step(dx, dy)) { Dictionary<string, object> e = new Dictionary<string, object>(); e["event"] = "shake"; emit(e); }
+        }
+
+        // True once per shake.
+        public bool Step(double dx, double dy)
+        {
             int now = Environment.TickCount; // wraps: compared by difference only
-            if (quieting) { if (unchecked(now - quiet) < 0) return; quieting = false; }
+            if (quieting) { if (unchecked(now - quiet) < 0) return false; quieting = false; }
             if (unchecked(now - last) >= GapMs) Reset();
             last = now;
             double ax = Math.Abs(dx);
-            if (ax < 1 || Math.Abs(dy) > ax * 2) return; // mostly up or down: not a shake
+            if (ax < 1 || Math.Abs(dy) > ax * 2) return false; // mostly up or down: not a shake
             int d = dx > 0 ? 1 : -1;
-            if (d == dir) { run += ax; return; }
+            if (d == dir) { run += ax; return false; }
             if (dir != 0 && run >= Stroke)
             {
                 turns[head] = now;
@@ -47,10 +55,9 @@ namespace MacShare
                 Reset();
                 quiet = unchecked(now + CooldownMs);
                 quieting = true;
-                Dictionary<string, object> e = new Dictionary<string, object>();
-                e["event"] = "shake";
-                emit(e);
+                return true;
             }
+            return false;
         }
     }
 }

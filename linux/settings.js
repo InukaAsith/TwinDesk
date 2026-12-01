@@ -175,6 +175,7 @@ function normalize(s) {
     },
     files: {
       dropToMac: bool(files.dropToMac, false),
+      shelf: bool(files.shelf, false), // File Shelf: shake a dragged file to open it (shared/shelf-watch.js)
       clipReceived: bool(files.clipReceived, false), // Put received files on the clipboard (filerecv.js)
       outboxHours: [0, 1, 24, 168].includes(files.outboxHours) ? files.outboxHours : 24, // Keep files to send (shared/outbox.js), 0 = off
       shareOn: bool(files.shareOn, false), // set only by a successful share setup (smb.js)

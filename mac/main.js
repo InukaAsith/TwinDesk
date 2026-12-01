@@ -210,6 +210,7 @@ function pushState() {
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     // The address the other computer can reach, first (the UI shows only this one):
     // on the peer's network, then real adapters (en*), the default route, VPN tunnels and bridges last.
     const peerNet = String((peer && peer.current && peer.current.address) || '').replace(/^::ffff:/, '').split('.').slice(0, 3).join('.');
@@ -625,10 +626,24 @@ function phoneAdb(b) {
 }
 
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
-function showFileShelf() {
+// view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
+function showFileShelf(o = {}) {
   if (!svc || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t });
-  fileShelf.show();
+  fileShelf ||= new (require('../shared/file-shelf.js').FileShelf)({ drop: svc.drop, t,
+    file: require('path').join(app.getPath('userData'), 'file-shelf.json'),
+    devices: () => (state.client ? [{ id: 'peer', name: state.client.name, os: state.client.os, portal: svc.kvm.canPortalDrag() }] : []),
+    send: (paths) => svc.fileSend.send(paths),
+    portal: (paths) => svc.kvm.portalDrag(paths), // the pointer there with the files held (kvm.js)
+    clipFiles: () => svc.helper.request('fileSource').then((r) => (r && r.files) || []) });
+  fileShelf.show({ view: o.view || 'recent', at: o.at });
+}
+// File Sharing › File Shelf › Shake to open (shared/shelf-watch.js): made only once it has been on.
+let shelfWatcher = null;
+function applyShelfWatch() {
+  if (!svc || (!shelfWatcher && settings.files.shelf !== true)) return;
+  shelfWatcher ||= require('../shared/shelf-watch.js').shelfWatch({ helper: () => svc && svc.helper,
+    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+  shelfWatcher.apply();
 }
 
 // Menu bar: the app mark as a template icon; its menu by kind (shared/traymenu.js), only connecting

@@ -138,7 +138,10 @@ func handle(_ line: String) {
   case "capture":
     if (msg["on"] as? Bool) == true {
       Capture.shared.startCapture(mouse: (msg["mouse"] as? Bool) ?? true, keyboard: (msg["keyboard"] as? Bool) ?? true)
-      Flash.shared.leave(at: CGEvent(source: nil)?.location ?? .zero, side: nil) // the hotkey
+      let at = CGEvent(source: nil)?.location ?? .zero
+      // File Shelf's portal: the files dragged from the shelf go on as a drag there, so the drag here ends quietly.
+      if (msg["swallowDrag"] as? Bool) == true { DragIn.shared.swallowLocalDrag(at: at) }
+      Flash.shared.leave(at: at, side: nil) // the hotkey
     } else {
       Capture.shared.stopCapture(side: msg["side"] as? String, offset: (msg["offset"] as? NSNumber)?.doubleValue)
     }
@@ -244,6 +247,8 @@ func handle(_ line: String) {
       "inputMonitoring": IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted,
       "screen": CGPreflightScreenCaptureAccess(),
     ])
+  case "shelfWatch": // File Shelf: shake a dragged file to open it (ShelfShake.swift)
+    ShelfShake.set(on: (msg["on"] as? Bool) ?? false)
   case "notifWatch":
     NotifWatch.shared.set(on: (msg["on"] as? Bool) ?? false)
     reply(id, ["readable": NotifWatch.shared.readable()])

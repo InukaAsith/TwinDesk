@@ -7,27 +7,29 @@
 // pause of GAP s or a short wiggle starts over; after one, COOLDOWN s of the rest doesn't count.
 import Foundation
 
-enum Shake {
-  private static let STROKE = 80.0, REVERSALS = 4, WINDOW = 0.8, GAP = 0.2, COOLDOWN = 1.0
-  private static var dir = 0, run = 0.0, last = 0.0, quiet = 0.0
-  private static var turns = [Double](repeating: 0, count: REVERSALS), nTurns = 0, head = 0
+/// One detector's state; Shake.home (while capturing) and ShelfShake's (a file drag here) each own one.
+final class ShakeDetector {
+  private let STROKE = 80.0, REVERSALS = 4, WINDOW = 0.8, GAP = 0.2, COOLDOWN = 1.0
+  private var dir = 0, run = 0.0, last = 0.0, quiet = 0.0
+  private var turns = [Double](repeating: 0, count: 4), nTurns = 0, head = 0
 
-  private static func reset() {
+  func reset() {
     dir = 0
     run = 0
     nTurns = 0
   }
 
-  static func feed(_ dx: Double, _ dy: Double) {
+  /// True once per shake.
+  func feed(_ dx: Double, _ dy: Double) -> Bool {
     let now = ProcessInfo.processInfo.systemUptime
-    if now < quiet { return }
+    if now < quiet { return false }
     if now - last >= GAP { reset() }
     last = now
-    if abs(dx) < 1 || abs(dy) > abs(dx) * 2 { return } // mostly up or down: not a shake
+    if abs(dx) < 1 || abs(dy) > abs(dx) * 2 { return false } // mostly up or down: not a shake
     let d = dx > 0 ? 1 : -1
     if d == dir {
       run += abs(dx)
-      return
+      return false
     }
     if dir != 0 && run >= STROKE {
       turns[head] = now // a ring of the last REVERSALS turns
@@ -40,7 +42,15 @@ enum Shake {
     if nTurns == REVERSALS && now - turns[head] <= WINDOW {
       reset()
       quiet = now + COOLDOWN
-      emit(["event": "shake"])
+      return true
     }
+    return false
+  }
+}
+
+enum Shake {
+  private static let home = ShakeDetector()
+  static func feed(_ dx: Double, _ dy: Double) {
+    if home.feed(dx, dy) { emit(["event": "shake"]) }
   }
 }
