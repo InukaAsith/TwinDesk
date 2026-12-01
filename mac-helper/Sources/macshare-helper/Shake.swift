@@ -8,7 +8,7 @@
 import Foundation
 
 /// One detector's state; Shake.home (while capturing) and ShelfShake's (a file drag here) each own one.
-/// The shelf's is gentler (ShelfShake): a file held in a drag is shaken less far and less often.
+/// The shelf's is firmer (ShelfShake): a file dragged about mustn't open it by chance.
 final class ShakeDetector {
   private let STROKE: Double, REVERSALS: Int, WINDOW: Double, GAP: Double, COOLDOWN = 1.0
   private var dir = 0, run = 0.0, last = 0.0, quiet = 0.0

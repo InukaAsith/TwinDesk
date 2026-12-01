@@ -109,9 +109,9 @@ function target(cls, iconName, label, on) {
   t.append(icon(iconName, 26));
   const name = document.createElement('span'); name.textContent = label;
   t.append(name);
-  t.ondragenter = event => { event.preventDefault(); event.stopPropagation(); t.classList.add('over'); };
+  t.ondragenter = event => { event.preventDefault(); t.classList.add('over'); };
   t.ondragover = event => {
-    event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy';
+    event.preventDefault(); event.dataTransfer.dropEffect = 'copy';
     t.classList.add('over');
     const xy = event.screenX + ',' + event.screenY, moved = xy !== lastXY;
     lastXY = xy;
@@ -149,10 +149,17 @@ function paintDevices() {
 
 // A drag over the window: the shelf takes the drop (files from elsewhere); the share corner opens
 // only for files dragged from the shelf.
-let depth = 0;
-const done = () => { depth = 0; document.body.classList.remove('dragging'); };
-document.addEventListener('dragenter', event => { event.preventDefault(); if (++depth === 1) document.body.classList.add('dragging'); });
-document.addEventListener('dragleave', () => { if (--depth <= 0) { done(); if (dragIds && !opened) document.body.classList.remove('sharing'); } });
+// Left the window only when the pointer is outside it: counting enters and leaves went wrong over the
+// device tiles (and the tiles redrawn under the pointer never send their leave), closing the panel mid-hold.
+const done = () => document.body.classList.remove('dragging');
+const outside = (e) => (e.clientX === 0 && e.clientY === 0) || e.clientX < 0 || e.clientY < 0 || e.clientX >= innerWidth || e.clientY >= innerHeight;
+document.addEventListener('dragenter', event => { event.preventDefault(); document.body.classList.add('dragging'); });
+document.addEventListener('dragleave', event => {
+  if (!outside(event)) return;
+  done();
+  clearTimeout(dwell); dwellOn = null;
+  if (dragIds && !opened) document.body.classList.remove('sharing');
+});
 document.addEventListener('dragover', event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; });
 document.addEventListener('drop', event => {
   event.preventDefault();

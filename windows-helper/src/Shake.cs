@@ -13,8 +13,8 @@ namespace MacShare
     // One detector's state: Shake.Home (while capturing) and Shake.Shelf (a file drag here, File Shelf).
     class Shake
     {
-        // The shelf's is gentler: a file held in a drag is shaken less far and less often than a pointer sent home.
-        public static readonly Shake Home = new Shake(80, 4, 800, 200), Shelf = new Shake(45, 3, 900, 250);
+        // The shelf's is firmer: a file dragged about mustn't open it by chance; longer strokes, quicker.
+        public static readonly Shake Home = new Shake(80, 4, 800, 200), Shelf = new Shake(120, 4, 750, 180);
         const int CooldownMs = 1000;
         readonly double Stroke;
         readonly int Reversals, WindowMs, GapMs;
