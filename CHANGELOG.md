@@ -9,7 +9,7 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## 3.3.0 (unreleased)
+## 3.3.0 
 
 ### New
 - **Several virtual displays** (Mac and Windows, Multi-device › Share screen): Add virtual display (1280 × 720 up to
@@ -594,7 +594,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@Spifey](https://github.com/Spifey) for Linux on ARM, built and tested on a Raspberry Pi 5 (#384).
 - [@looking-16138](https://github.com/looking-16138) for staying while an app is fullscreen (#373).
 
-## 3.2.1 (unreleased)
+## 3.2.1 
 
 Ideas from [@rahulpatel902](https://github.com/rahulpatel902)'s list of suggestions (#231), in
 TwinDesk's own look.
