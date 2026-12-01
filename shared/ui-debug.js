@@ -14,7 +14,6 @@ UI.tab({
   id: 'debug',
   order: 96,
   title: I18n.t('Debug'),
-  heading: I18n.t('Debug · Every device of the mesh'),
   color: 'linear-gradient(#8e8e93, #48484a)',
   icon: 'debug',
   desc: I18n.t('Status, logs, screenshots and diagnostics of any device'),
