@@ -11,6 +11,8 @@
 'use strict';
 
 (function (root) {
+  // Windows (main or a window): Login & UAC; Linux: Login & admin (no UAC there).
+  const WIN = (typeof process === 'object' && process.platform === 'win32') || (typeof navigator === 'object' && /Windows/.test(navigator.userAgent || ''));
   // id, the sidebar pages it holds (every app's ids: the Mac's share/receive are the PC's and
   // Linux's pc-mac/mac-pc), and the page scripts that only it needs (any of `of` on loads one).
   const LIST = [
@@ -42,7 +44,7 @@
     { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
     { id: 'iossign', label: 'TwinDesk iPhone', pages: ['iossign'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
-    { id: 'fullkvm', label: 'Full KVM', pages: ['fullkvm'] }, // Windows and Linux (shared/ui-fullkvm.js); off: the app doesn't use the service either (shared/edition.js)
+    { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm', 'biounlock'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
   ];
   // Always there: not modules.
   const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'phone', 'setup'];

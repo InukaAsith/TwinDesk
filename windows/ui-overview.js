@@ -124,12 +124,14 @@ UI.tab({
           UI.card(t('Paired'), [pairedList]),
           ...(webCard ? [webCard.el] : []),
       ] },
+      // An Android phone's wireless debugging, a page of its own (shared/ui-adb.js; hidden, and its link with it,
+      // without a connected phone).
+      { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: t('Settings'), cards: [
           UI.card(t('Bluetooth'), bleRows),
           ...(airplay ? [airplay.el] : []),
           ...(unlockCard ? [unlockCard] : []),
           ...(doctor ? [doctor.el] : []),
-          adb.el,
           ...(tether ? [tether.el] : []),
           ...(phoneNet ? [phoneNet.el] : []),
       ] },

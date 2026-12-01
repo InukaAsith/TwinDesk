@@ -132,7 +132,7 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-Setup-3.2.1.exe"><img src="https://img.shields.io/badge/x64-Installer-0078d4?style=for-the-badge" alt="Windows, x64"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-Setup-3.2.1-arm64.exe"><img src="https://img.shields.io/badge/ARM64-Installer-005a9e?style=for-the-badge" alt="Windows on ARM"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-Portable-3.2.1.exe"><img src="https://img.shields.io/badge/Portable-.exe-3a6ea5?style=for-the-badge" alt="Windows, Portable"></a><br>
-<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-Portable-3.2.1-arm64.exe">ARM64</a>). <a href="#full-kvm">Full KVM</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-Setup-3.2.1.exe">x64</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-Setup-3.2.1-arm64.exe">ARM64</a></sub>
+<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-Portable-3.2.1-arm64.exe">ARM64</a>). <a href="#full-kvm">Professional (free)</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-Setup-3.2.1.exe">x64</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-Setup-3.2.1-arm64.exe">ARM64</a></sub>
 
 </td>
 <td width="20%" align="center" valign="top">
@@ -143,7 +143,7 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 <a href="#apt"><img src="https://img.shields.io/badge/Debian_·_Ubuntu-APT-a80030?style=for-the-badge" alt="Linux, APT repository"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-3.2.1-x86_64.AppImage"><img src="https://img.shields.io/badge/Any_distro-AppImage-f0a30a?style=for-the-badge" alt="Linux, AppImage"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/twindesk-bin-3.2.1-1-x86_64.pkg.tar.zst"><img src="https://img.shields.io/badge/Arch-pkg.tar.zst-1793d1?style=for-the-badge" alt="Linux, Arch package"></a><br>
-<sub>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#full-kvm">Full KVM</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-3.2.1-amd64.deb">.deb</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-3.2.1-x86_64.AppImage">AppImage</a></sub>
+<sub>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#full-kvm">Professional (free)</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-3.2.1-amd64.deb">.deb</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.2.1/TwinDesk-FullKVM-3.2.1-x86_64.AppImage">AppImage</a></sub>
 
 </td>
 <td width="20%" align="center" valign="top">
@@ -185,7 +185,7 @@ sudo apt update && sudo apt install twindesk
 
 <p align="center"><sub>The <a href="https://github.com/InukaAsith/twindesk-apt">repository</a> follows every release within a few hours.</sub></p>
 
-<p align="center"><sub>Already installed? <b>Install now</b> in the app updates it in place, with your edition's file (Portable stays Portable, Full KVM stays Full KVM). Update every device you pair: a newer TwinDesk still talks to an older one, and a new feature switches on when both sides have it.<br>
+<p align="center"><sub>Already installed? <b>Install now</b> in the app updates it in place, with your edition's file (Portable stays Portable, Professional stays Professional). Update every device you pair: a newer TwinDesk still talks to an older one, and a new feature switches on when both sides have it.<br>
 Every file and older version is on the <a href="https://github.com/InukaAsith/TwinDesk/releases">releases page</a>.</sub></p>
 
 <a name="first-launch"></a>
@@ -295,7 +295,7 @@ Point the phone to move the pointer, or run your slides from it with a laser poi
 </td>
 <td valign="top">
 
-**🧳 [Portable and Full KVM](#full-kvm)**<br>
+**🧳 [Editions: Professional (free) and Portable](#full-kvm)**<br>
 Windows without installing, and a build that also drives the login screen, UAC and admin windows.
 
 </td>
@@ -607,7 +607,7 @@ a sleeping computer with Wake-on-LAN.
 | **Multi-device** | [TwinDesk Mesh](#mesh): every device at once |
 | **Deck** | The phone's grid of buttons and window space for this computer |
 | **TwinDesk iPhone** | Sign, install and refresh the iPhone app with your own Apple ID |
-| **Full KVM** | Windows and Linux: the login screen, UAC and admin windows (Full KVM build) |
+| **Login & UAC** | Windows and Linux: the login screen, UAC and admin windows (TwinDesk Professional, free) |
 | **General** | Appearance (Glass or Simple, light or dark, accent), language, Modules, Arrange, Tailscale, permissions, the tour |
 
 Every page but General, About, Connection and Overview can be switched off in **General › Modules**,
@@ -647,17 +647,25 @@ See [docs/mesh.md](docs/mesh.md).
 
 <a name="full-kvm"></a>
 
-## 🔐 Full KVM and Portable (Windows, Linux)
+## 🔐 Editions: Standard, Professional and Portable (Windows, Linux)
 
-- **Full KVM** is a separate build whose service lets TwinDesk's mouse and keyboard reach what an
-  app can't: UAC prompts, the lock screen, Ctrl+Alt+Del, windows run as administrator, polkit, and
-  the login screen after a restart or sign-out. The normal build shows the page but has none of it
-  inside. [Details](docs/full-kvm.md).
+Every edition is free and open source (GPL-3.0): no account and nothing to pay. Install one over
+another any time and your pairings and settings stay. About › Editions in the app shows which one
+you have.
+
+- **TwinDesk** (Standard) is the normal download: everything between your computers and phones.
+- **TwinDesk Professional (free)** adds a system service that lets TwinDesk's mouse and keyboard
+  reach what an app can't: UAC prompts, the lock screen, Ctrl+Alt+Del, windows run as administrator,
+  polkit, and the login screen after a restart or sign-out (the **Login & UAC** page, **Login &
+  admin** on Linux). It also has **Biometric unlock** (a phone's fingerprint or Face ID, Touch ID or
+  Windows Hello unlocks and signs in; on Windows as the default sign-in option or picked from
+  Sign-in options) and mesh managers. The Standard edition shows these pages but has none of it
+  inside. Its files are the `FullKVM` ones. [Details](docs/full-kvm.md).
 - **TwinDesk Portable** (Windows) is one .exe that runs without installing. As administrator it also
-  does the firewall, folder sharing and Wake on LAN; drivers, Full KVM and the calls' sound need the
-  installed app.
+  does the firewall, folder sharing and Wake on LAN; drivers, Login & UAC and the calls' sound need
+  the installed app.
 
-Both are on every [release](https://github.com/InukaAsith/TwinDesk/releases), and the updater keeps
+All are on every [release](https://github.com/InukaAsith/TwinDesk/releases), and the updater keeps
 each on its own edition.
 
 ---
@@ -1076,7 +1084,7 @@ November 2026. If something here is out of date or wrong, please
 | Wake-on-LAN | ✅ | ✗ | ✗ | — | ✗ | ✗ |
 | Three or more computers | ✅ ([Mesh](#mesh)) | ✅ | ✅ | ✅ | ✅ (up to 4) | ✅ (up to 3) |
 | Works without a shared network | ✅ Bluetooth, Wi-Fi Direct | ✗ | ✗ | ✗ | ✗ | ✅ |
-| At the login and lock screen | ◐ [Full KVM](#full-kvm), Windows and Linux | ✅ | ✅ | ✅ | ◐ | ✗ |
+| At the login and lock screen | ◐ [TwinDesk Professional](#full-kvm), Windows and Linux | ✅ | ✅ | ✅ | ◐ | ✗ |
 | Works with Barrier and Input Leap | ✗ | ✗ | ✅ | ✗ | ✗ | ✗ |
 | Input travels over | UDP ([tdv2](#speed)), TCP fallback | TCP | TCP | TCP | TCP | Apple's own |
 | Account or licence | none | licence | none | licence | none | Apple ID |

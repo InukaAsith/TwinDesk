@@ -416,7 +416,8 @@ async function host() {
 }
 
 (async () => {
-  await service();
+  // (linux/fullkvm/service.js listens on a Unix socket for pam_twindesk, which Windows can't: there it is left out)
+  if (process.platform !== 'win32') await service();
   await host();
   for (const d of done) console.log('ok -', d);
   fs.rmSync(tmp, { recursive: true, force: true });

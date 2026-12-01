@@ -1416,7 +1416,7 @@ app.whenReady().then(() => {
       getSettings: () => settings, save: () => store.saveSettings(settings), loadPad: null, onChange: pushState,
     });
     hub.bus.onPeer('welcome', (pid) => padShare && padShare.hello(pid)); // our controller's offer, if it's shared with it
-    // Mesh managers (shared/mesh-mgr.js): a Mac can be one (Touch ID unlocks the TwinDesk Pro computers that
+    // Mesh managers (shared/mesh-mgr.js): a Mac can be one (Touch ID unlocks the TwinDesk Professional computers that
     // accepted it) and can be managed for power; it is never unlocked by another.
     mgr = require('../../shared/mesh-mgr.js').onHub({
       hub, mesh, selfId: id.macId, name: () => id.macName, settings: () => settings, save: () => store.saveSettings(settings), devLocal: devctl.local, onChange: pushState,

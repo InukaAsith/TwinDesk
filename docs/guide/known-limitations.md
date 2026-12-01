@@ -69,6 +69,6 @@ issue when there is one.
   can send its controller but not receive one (macOS has no virtual controller driver).
 - **More than one screen to the same device** needs TwinDesk 3.3.0 on that device and comes as up to four
   streams; an older device gets the second screen in place of the first.
-- **Mesh managers** are computers only (TwinDesk Pro or a Mac). A phone sees the mesh's computers but
-  unlocks only the one it's connected to, and only a TwinDesk Pro computer.
+- **Mesh managers** are computers only (TwinDesk Professional or a Mac). A phone sees the mesh's computers but
+  unlocks only the one it's connected to, and only a TwinDesk Professional computer.
 - With only two devices, keep Multi-device off: one-to-one has everything, with less to set up.

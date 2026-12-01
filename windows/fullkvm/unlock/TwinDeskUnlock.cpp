@@ -21,6 +21,7 @@
 #include <ntstatus.h>
 #include <initguid.h>
 #include <credentialprovider.h>
+#include <shlguid.h> // CPFG_CREDENTIAL_PROVIDER_LOGO, CPFG_CREDENTIAL_PROVIDER_LABEL
 #include <ntsecapi.h>
 #include <sddl.h>
 #include <shlwapi.h>

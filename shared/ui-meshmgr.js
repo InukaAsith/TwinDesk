@@ -1,10 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Mesh managers (shared/mesh-mgr.js) and Biometric unlock from this computer (shared/unlock-client.js):
 //   MeshManagers.create()   the card at the bottom of Multi-device. Every edition: a manager asking to add
-//     this computer (Accept, Decline) and who manages it (Revoke). Mesh manager mode: TwinDesk Pro or a
+//     this computer (Accept, Decline) and who manages it (Revoke). Mesh manager mode: TwinDesk Professional or a
 //     Mac, turned on after a warning (grayed out in the standard build, with where to get Pro); then every
 //     other computer to add, each asked on its own screen, and under each its Biometric unlock (off; only a
-//     TwinDesk Pro computer; that computer accepts the risk). state.mgr
+//     TwinDesk Professional computer; that computer accepts the risk). state.mgr
 //   UnlockPeers.create({ on(v), unlock(id) })   Unlock other computers: the switch and the computers this one
 //     may unlock (Touch ID on a Mac, Windows Hello). state.unlocker. One-to-one: on Overview
 //   The Mesh manager page: only while Mesh manager mode is on (state.mgr.on): the computers that
@@ -82,7 +82,7 @@
         title: t('Let {computer} unlock this computer?', { computer: a.name }),
         lines: [
           t('Whoever can sign in on {computer} with Windows Hello or Touch ID can then open this computer’s lock screen without its password.', { computer: a.name }),
-          t('Then add {computer} under Full KVM › Biometric unlock on this computer.', { computer: a.name }),
+          t('Then add {computer} under Biometric unlock on this computer.', { computer: a.name }),
         ],
         ok: t('Accept the risk'),
         danger: true,
@@ -118,8 +118,8 @@
 
       // Mesh manager mode.
       if (!m.canManage) {
-        const r = UI.row(t('Mesh manager mode'), t('Make this computer the admin device of the mesh: lock, restart, shut down and unlock the others that accept it. Download the Professional edition (free) to use it.'),
-          [UI.button(t('Get TwinDesk Pro'), () => api.openLink && api.openLink('releases'), 'small')]);
+        const r = UI.row(t('Mesh manager mode'), t('Make this computer the admin device of the mesh: lock, restart, shut down and unlock the others that accept it. Download TwinDesk Professional (free) to use it.'),
+          [UI.button(t('Get TwinDesk Professional (free)'), () => api.openLink && api.openLink('releases'), 'small')]);
         r.classList.add('mgr-gray');
         rows.push(r);
       } else if (!m.on) {
@@ -142,7 +142,7 @@
             usw.set(d.wantUnlock);
             const ok = d.pro && d.power === 'accepted';
             usw.disable(!ok && !d.wantUnlock);
-            const hint = !d.pro ? t('Only a computer running TwinDesk Pro can be unlocked')
+            const hint = !d.pro ? t('Only a computer running TwinDesk Professional (free) can be unlocked')
               : d.power !== 'accepted' ? t('Once {computer} accepted this manager', { computer: d.name })
                 : t(USTATE[d.unlock]);
             const r = named(UI.row(t('Biometric unlock'), hint, [usw], literal));
@@ -172,12 +172,12 @@
       sw.set(!!u.on);
       sw.disable(!u.can && !u.on);
       head.setHint(!u.can ? (u.kind === 'hello' ? t('Set up Windows Hello on this PC first') : t('Set up Touch ID on this Mac first'))
-        : u.on ? t('{how} unlocks computers with Full KVM that allow it. Add this computer from their Full KVM tab', { how })
+        : u.on ? t('{how} unlocks TwinDesk Professional computers that allow it. Add this computer from their Biometric unlock page', { how })
           : t('Off: other computers can’t ask this one to unlock them'));
       const rows = [];
       if (u.on && !opts.noList) {
         for (const c of u.targets || []) {
-          const status = !c.set ? (c.on ? t('Not added yet: add this computer from its Full KVM tab') : (c.off ? t(c.off) : t('No Biometric unlock there')))
+          const status = !c.set ? (c.on ? t('Not added yet: add this computer from its Biometric unlock page') : (c.off ? t(c.off) : t('No Biometric unlock there')))
             : !c.on ? t(c.off || 'Not available right now') : c.locked ? t('Locked') : t('Unlocked');
           const b = UI.button(t('Unlock'), () => opts.unlock(c.id), 'small');
           b.disabled = !(c.set && c.on && c.locked) || !!u.busy;

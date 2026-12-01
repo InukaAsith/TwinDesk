@@ -289,10 +289,10 @@ nothing in the mesh and unlocks only the computer it's connected to, directly.
 
 ### Mesh managers
 
-Off by default, and only on a computer: TwinDesk Pro or any Mac (`shared/mesh-mgr.js`). A manager picks
+Off by default, and only on a computer: TwinDesk Professional or any Mac (`shared/mesh-mgr.js`). A manager picks
 computers one by one; each is asked on its own screen and added only once it accepts (`mgr.offer`).
 Then the manager may lock, sleep, restart or shut it down (`mgr.cmd`, only on the manager's own session,
-never relayed). Biometric unlock is offered per computer, off by default, only to a TwinDesk Pro computer
+never relayed). Biometric unlock is offered per computer, off by default, only to a TwinDesk Professional computer
 (a Mac is never unlocked), and needs that computer's own acceptance of the risk. Revoke on the managed
 computer, or the manager turning its mode off, drops every grant. A manager gets no terminal or files:
 the Terminal page asks for those. Other editions show the switch grayed.

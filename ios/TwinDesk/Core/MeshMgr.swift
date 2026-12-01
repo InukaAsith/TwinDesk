@@ -2,7 +2,7 @@
 // The mesh's computers, read only (shared/mesh-view.js; android/…/MeshMgr.kt): every computer of the connected
 // computer's mesh on Overview › Computers, with whether it's connected and a laptop's battery. An iPhone manages
 // nothing in the mesh: no power, pairings, layout or unlock of other computers. It unlocks only the computer it's
-// connected to, directly (Core/Unlock.swift, TwinDesk Pro there). Mesh managers are computers.
+// connected to, directly (Core/Unlock.swift, TwinDesk Professional there). Mesh managers are computers.
 //   mesh.ask → while Overview is on screen (every 30 s); mesh.view ← the whole mesh
 // One-to-one computers (no mesh) never answer: no card.
 import Foundation

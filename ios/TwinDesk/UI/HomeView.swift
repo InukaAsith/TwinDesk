@@ -151,9 +151,9 @@ struct UnlockCard: View {
         let _ = core.tick
         let u = core.unlock
         if u.on, u.state == nil, u.connected {
-            // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Pro.
+            // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Professional.
             CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
-                       detail: tr("Unlock needs TwinDesk Pro on the computer (free)"))
+                       detail: tr("Unlock needs TwinDesk Professional on the computer (free)"))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard()
         } else if u.on, let s = u.state, s.set || !u.note.isEmpty {

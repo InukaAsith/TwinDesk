@@ -2,22 +2,29 @@
 
 Branch `twindesk-full-kvm-v3.1.1`. The mouse and keyboard of the mesh reach everything on a Windows or
 Linux computer: UAC prompts, the lock screen, Ctrl+Alt+Del, windows run as administrator, polkit
-dialogs, and (System-wide) the login screen after a restart or sign-out. Chosen on the **Full KVM** tab.
+dialogs, and (System-wide) the login screen after a restart or sign-out. Chosen on the **Login & UAC** page
+(**Login & admin** on Linux, which has no UAC); Biometric unlock has its own **Biometric unlock** page.
 
-The edition is shown as **TwinDesk Pro** (free; Pro as in professional), with a PRO pill next to the app's
-name. Only a TwinDesk Pro computer can be unlocked with Biometric unlock, from a phone connected to it or
-from a mesh manager it accepted ([mesh.md](mesh.md#mesh-managers)); a TwinDesk Pro computer can also be a
+The edition is shown as **TwinDesk Professional (free)**, with a PRO pill next to the app's name. About ›
+Editions (`shared/ui-editions.js`) lists every edition of the platform, says which one this copy is, and that
+all of them are free and open source. Only a TwinDesk Professional computer can be unlocked with Biometric unlock, from a phone connected to it or
+from a mesh manager it accepted ([mesh.md](mesh.md#mesh-managers)); a TwinDesk Professional computer can also be a
 mesh manager itself, as any Mac can.
 
-## The tab in every build
+## The pages in every build
 
-`shared/ui-fullkvm.js` is the tab on Windows and Linux in every build, with a picture of it at work at
+`shared/ui-fullkvm.js` is two pages on Windows and Linux in every build: Login & UAC (id `fullkvm`) and
+Biometric unlock (id `biounlock`; it asks to turn Login & UAC on first, as its service carries the unlock).
+On Windows, Biometric unlock's **On the lock screen** picks whether TwinDesk's tile is the **Default sign-in
+option** (it asks the phone at once) or one picked **In Sign-in options** (then it asks); `unlockAsk`. In the
+standard build, the first time either page opens in a run, a popup offers TwinDesk Professional (free).
+Login & UAC has a picture of it at work at
 the bottom (`FeatureArt.picture('fullkvm')`, `shared/feature-art.js`). The Full KVM build's preload
 gives it `window.tdFullKvm` and the choice works. The normal build has no preload, service, agent or
 helper of Full KVM (`shared/fullkvm/` and the platform's `fullkvm/` aren't in it): the tab shows the
 same choice, unusable, under a card saying it's only in the Full KVM builds, with a link to them.
 
-It's a module (Settings › General › Modules › Full KVM). Off, the page isn't loaded and the app doesn't
+It's a module (Settings › General › Modules › Login & UAC, both pages). Off, the page isn't loaded and the app doesn't
 connect to the service (`shared/edition.js` `moduleOff`, read before the helper is made). A service that
 is installed stays installed: Off / Signed in / Always is changed on the tab, before switching it off.
 

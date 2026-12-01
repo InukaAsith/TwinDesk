@@ -68,7 +68,7 @@ class Unlock(core: Core) : Feature(core) {
     private val quietUntil = HashMap<String, Long>()
     private var cancel: CancellationSignal? = null
 
-    // The connected computer's state (Overview); none from a computer without TwinDesk Pro.
+    // The connected computer's state (Overview); none from a computer without TwinDesk Professional.
     val state: State? get() = states[hostId]
     val connected: Boolean get() = hostId.isNotEmpty() && core.link.connected
     fun stateOf(id: String): State? = states[id]

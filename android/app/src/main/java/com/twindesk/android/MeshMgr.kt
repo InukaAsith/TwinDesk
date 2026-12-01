@@ -3,7 +3,7 @@
 // Overview › Computers, with whether it's connected and a laptop's battery, and the share sheet's list
 // (ShareActivity: files sent on through the connected computer, shared/files-relay.js). A phone manages
 // nothing in the mesh: no power, pairings, layout or unlock of other computers. It unlocks only the computer
-// it's connected to, directly (Unlock.kt, TwinDesk Pro there). Mesh managers are computers.
+// it's connected to, directly (Unlock.kt, TwinDesk Professional there). Mesh managers are computers.
 //   mesh.ask → while Overview or the share sheet is on screen (every ASK_MS); mesh.view ← the whole mesh
 // One-to-one computers (no mesh) never answer: no card.
 package com.twindesk.android

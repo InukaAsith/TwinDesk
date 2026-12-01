@@ -843,11 +843,11 @@ private fun UnlockCard(core: Core, name: String) {
     LaunchedEffect(p) { if (p != null && act != null) u.prompt(act) }
     val s = u.state
     if (!u.on) return
-    // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Pro.
+    // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Professional.
     if (s == null) {
         if (!u.connected) return
         MacCard(tr("Biometric unlock")) {
-            MacRow(name, tr("Unlock needs TwinDesk Pro on the computer (free)"), true)
+            MacRow(name, tr("Unlock needs TwinDesk Professional on the computer (free)"), true)
         }
         return
     }
@@ -2040,7 +2040,7 @@ private fun GeneralPage(core: Core, v: Int) {
         val u = core.unlock
         SwitchRow(tr("Biometric unlock"), when {
             !u.supported() -> tr("Set up a fingerprint on this phone first")
-            u.on -> tr("Your fingerprint can unlock computers with Full KVM. Add this phone from the computer’s Full KVM tab")
+            u.on -> tr("Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page")
             else -> tr("Off: computers can’t ask this phone to unlock them")
         }, u.on, first = true) { u.on = it }
     }
