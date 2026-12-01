@@ -252,7 +252,7 @@ for (const os of ['windows', 'linux']) {
   assert.ok(Search.forApp(os).some((e) => e.id === 'activity' && e.page === 'activity' && e.t === 'Activity'), os);
 }
 for (const os of ['android', 'ios']) {
-  assert.ok(!Search.forApp(os).some((e) => e.id === 'activity' || e.page === 'activity'), os);
+  assert.ok(Search.forApp(os).some((e) => e.page === 'activity'), os); // the phones have Activity too
 }
 assert.strictEqual(Search.match('activity timeline', Search.forApp('mac'))[0].t, 'Activity');
 assert.strictEqual(Search.match('activity timeline', Search.forApp('windows'))[0].t, 'Activity');

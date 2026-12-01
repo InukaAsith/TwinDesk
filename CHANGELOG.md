@@ -13,7 +13,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### New
 - **Several virtual displays** (Mac and Windows, Multi-device › Share screen): Add virtual display (1280 × 720 up to
-  3840 × 2160, up to four) makes one more screen, there while this Mac's screen is shared; drag it onto
+  3840 × 2160, up to ten) makes one more screen, there while this Mac's screen is shared; drag it onto
   any device like a real screen, each to a different computer. Remove gives the devices it was shared
   to nothing. The map has no separate Extend tile now: the TwinDesk virtual display shows among the
   screens while Extend is on. Older devices that ask for Extend get it as before.
@@ -111,12 +111,44 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   reached by. This computer can have one too, to come back. Works while driving another computer; at
   home it's a global shortcut, so not on Linux under Wayland, and a shortcut another app holds shows
   an error under the map.
-- **Controller sharing** (Multi-device, Camera and controllers): play this computer's game controller
-  on one other computer. The receiving Windows or Linux computer turns on **Let other computers'
-  controllers play here** and gets an Xbox 360 or DualShock 4 controller through the same driver as
-  Real gamepad; it lets go after 30 seconds without input. The states go straight to that computer on
-  the input lane (UDP) with the session as backup, about 7 KB/s while playing. Sending works while a
-  TwinDesk window is on screen (not minimized or hidden); a Mac sends but can't receive. Untested between devices.
+- **Controller sharing** (Camera & Controller › Controller, one-to-one and Multi-device, off by default): pick
+  which of this computer's controllers to share (the ones it sees are listed once a button is pressed)
+  and the computers it plays on, several at once in Multi-device. A receiving Windows or Linux computer
+  turns on **Let a shared controller play here**, sees the controllers shared with it and picks the one
+  that plays (only one at a time); games there see an Xbox 360 or DualShock 4 controller through the
+  same driver as Real gamepad, with **Install driver** (Windows, ViGEmBus) or **Set up** (Linux) on the
+  page. It lets go after 30 seconds without input. The states go straight to that computer on the
+  input lane (UDP) with the session as backup, about 7 KB/s while playing. Sending works while a
+  TwinDesk window is on screen (not minimized or hidden); a Mac sends but can't receive, and the page
+  says so. Older settings keep working. Untested between devices.
+- **Camera & Controller in two tabs**, each with its own switch at the right edge of the tab bar; the
+  page's switch turns the whole module on or off. In Multi-device, sharing this computer's camera asks
+  who may see it (the device selected in the sidebar ticked), with Change later; a computer that gets
+  more than one camera picks where it comes from (**Camera from**).
+- **File Shelf** (Mac, Windows and Linux, one-to-one and Multi-device; tray menu and Files › Recent): the
+  last files received, to drag into another app or show in Finder, Explorer or the file manager (#377
+  by [@alexfoxtm](https://github.com/alexfoxtm)).
+- **Task alerts** (#378 by [@alexfoxtm](https://github.com/alexfoxtm)): put `twindesk-notify` before a command in a terminal on the
+  Mac, Windows or Linux and the phone tells you when it ends, with its exit code. General › Local API
+  installs the command (it runs with TwinDesk's own runtime, no Node.js needed); turn on Task alerts on
+  the phone (Android: per computer; iPhone: Notifications).
+- **Phone battery alerts** (Notifications, off): one notice when the phone falls to 15% and one when
+  it's full (#379 by [@alexfoxtm](https://github.com/alexfoxtm)).
+- **Lock when the phone disconnects** (General › Security, off; Mac, Windows and Linux): this computer
+  locks when the phone goes. On Linux the logind watcher runs only while the switch is on (#380 by
+  [@alexfoxtm](https://github.com/alexfoxtm)).
+- **Activity** (every computer, Android and iPhone): one searchable page with the recent clipboard,
+  notifications, files and calls, newest first, built from what TwinDesk already keeps. It has its own
+  switch (off: nothing is read or listed) and is a module (off: none of it loads) (#381 by
+  [@alexfoxtm](https://github.com/alexfoxtm)).
+- **Scan document** (Camera, Android and iPhone): pages from the phone's camera into one PDF on the
+  computer; the iPhone uses the system's document camera, and also takes photos for the computer
+  (#382 by [@alexfoxtm](https://github.com/alexfoxtm)).
+- **Modules on the iPhone** (General › Modules): a switch per page, as on the computers and Android.
+- **Stay while an app is fullscreen** (Mouse, off; Mac, Windows and Linux on X11): the pointer doesn't
+  leave at an edge while a game, video or presentation fills the screen; the hotkey still switches (#373).
+- **Use the whole edge** (Multi-device › Layout, per device, off): a small device takes the whole edge
+  of the monitor it alone touches, positions scaled along it, both ways (#376).
 - **Send with TwinDesk** (Mac, Finder › Quick Actions): send any files and folders. In one-to-one they
   go to the other device; in Multi-device TwinDesk asks which devices.
 
@@ -169,7 +201,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   appear under Shared with you, to Accept or Decline. Phones need no update: their folders appear in
   the phone's Files app. Folders shared only with phones don't load the sync engine. One-to-one and
   Multi-device, on the Mac, Windows and Linux. Tested here; not yet between devices.
-- **File Sharing in four tabs**: File Sharing, TwinDesk Drive, Shared folders and Settings. Shared
+- **File Sharing in four tabs**: Send & receive, TwinDesk Drive, Shared folders and Settings, one at a
+  time, switched only with the tab bar (glass, the tab shown lit like the sidebar's selection). Shared
   folders are a list (folder, path, a chip per device, sync state, Edit); invitations have their own
   section, Shared with you, with Accept and Decline. Share a folder, Edit and the file manager's Share folder all open one
   centred pop-up: All devices or a tick per device (with its system, or Not connected), Save or Share,
@@ -180,7 +213,13 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   time). Each device shows what it gets, with Stop sharing here; devices not connected show Wake; the
   Sharing now bar lists every share, with Stop all. The device in use (Multi-device's selected one)
   comes first, marked In use. Fixed on the Mac: a per-device screen choice sent
-  only the device, so it never applied. Untested between devices.
+  only the device, so it never applied. Each device now shows its own monitors as they're arranged
+  (two, three, a portrait one, a phone as a phone); drop a screen on the monitor it should fill there.
+  One screen can go to several devices, and two or more screens can share one monitor (side by side).
+  **More than one screen of a computer to the same device**: each extra screen is a stream of its own
+  (up to four screens a device), started only when a second screen goes to a device that already gets
+  one and says it can take more; one screen per device works exactly as before, and an older device
+  gets the second screen in place of the first. Untested between devices.
 - **Notifications › Across devices** (Multi-device): a grid of who shows whose notifications. Each
   cell reads All, the number of apps, or Off; selecting one of this computer's cells opens a panel
   (All, Some, Off, and a switch per app). Any other cell can be changed from any device too (All or
@@ -280,7 +319,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   taking the session from another device). Overview shows Reconnecting… with Disconnect (#217 by
   [@alexfoxtm](https://github.com/alexfoxtm)).
 - **Keep the display awake** on Windows and Linux (General, on like the Mac's): while another
-  computer is connected the display stays on and the computer doesn't sleep (#240).
+  computer is connected the display stays on and the computer doesn't sleep (#240). Now Off, While
+  connected or Always, on every computer (#372 by [@icariantk](https://github.com/icariantk)).
 - **Real gamepad as a PlayStation controller** (Remote, Windows and Linux): Controller › PlayStation
   (DualShock 4) for games that take only one (#266).
 - **Notifications › Pop-ups › None:** the other device's notifications go in Recent only (#266).
@@ -356,6 +396,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   if switching or pasting stalls right after a copy (#366 by [@pengusto](https://github.com/pengusto)).
 
 ### Fixes
+
+- **Lighter**: pages are built the first time they're opened instead of all at start (the Mac's window
+  starts with about 900 page elements instead of 6,400), OBS and the iPhone cable code load only when
+  used, and Drop and Debug can be turned off in Modules. The window's decorative animations stop after
+  a few runs: with the window open and idle, CPU went from about 30% to 2% (Mac, Multi-device). Idle
+  with the window open, both editions now use less CPU than 3.2.1 and the main process starts at
+  71 MB instead of 117 MB.
+- **Monitor map:** a phone or tablet shows at its real size and the way it's turned (#375).
+- **Grouped pages:** a card titled like its group no longer shows the heading twice (Connection › Paired).
+- **Dialogs** (folder sharing, device picker) are centred.
 
 - **Windows:** a click or drag on TwinDesk's own window from another computer no longer freezes the
   session (#312, #334 by [@vullnetlimani](https://github.com/vullnetlimani), #344); back from a UAC
@@ -507,6 +557,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@pengusto](https://github.com/pengusto) for German (#368), the Universal Clipboard fixes (#365, #366, #367), the Mac key flags (#370) and the search index (#371).
 - [@icariantk](https://github.com/icariantk) for an Android phone's screen and log from any computer of the mesh (#363).
 - [@xTony7](https://github.com/xTony7) for asking for Spanish (#354).
+- [@alexfoxtm](https://github.com/alexfoxtm) for File Shelf, task alerts, battery alerts, lock on disconnect, Activity and Scan document (#377 to #382), and the Google Messages idea (#383).
+- [@icariantk](https://github.com/icariantk) for Keep the display awake's three modes (#372).
+- [@harafuhub](https://github.com/harafuhub) for the phone's size on the map (#375) and the whole edge (#376).
+- [@looking-16138](https://github.com/looking-16138) for staying while an app is fullscreen (#373).
 
 ## 3.2.1 (unreleased)
 
