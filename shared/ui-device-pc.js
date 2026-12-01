@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Overview of another computer (Mac, PC and Linux), shown once one is connected; its tile at the
 // top of the sidebar opens it too. Before that, Connection is the start.
-//   Both computers and the link; Unlock (Biometric unlock, while it's locked), Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
+//   Both computers and the link; Mesh manager (its power actions and Unlock, while this one manages it); Unlock (Biometric unlock, while it's locked), Ring, Lock, Sleep, Wi-Fi Direct and Disconnect; Quick actions as
 //   tiles, customized in place (D.tiles); its Bluetooth, Do
 //   not disturb and volume; what plays there; ReZume's offer; then what each feature that's on has
 //   (shared/ui-device-parts.js). The switches themselves are on each feature's page.
@@ -55,14 +55,20 @@
 
       const rezume = D.rezume();
       const lower = D.lower(row);
+      // While this computer is a mesh manager: that computer's power actions and Unlock (shared/ui-meshmgr.js).
+      // Made on the first render: ui-meshmgr.js loads after this file.
+      const mgrSlot = UI.el('div');
+      let mgr = null;
       const airplay = D.airplay();
-      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), quick.el, media.el, pcCard, ...(rezume ? [rezume.el] : []), lower.el);
+      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), mgrSlot, quick.el, media.el, pcCard, ...(rezume ? [rezume.el] : []), lower.el);
 
       return (s) => {
         if (airplay) airplay.update(s);
         const on = D.linked(s);
         notConnected.set(on ? '' : t('Nothing is connected. Connect a phone or computer on the Connection page.'));
         for (const x of [hero.el, quick.el, media.el, pcCard, lower.el]) x.hidden = !on;
+        if (!mgr && window.MeshManagers && MeshManagers.forDevice) { mgr = MeshManagers.forDevice(); mgrSlot.append(mgr.el); }
+        if (mgr) mgr.render(on ? s : null, (s.peer && s.peer.id) || ((s.peers || []).find((x) => x && x.selected) || {}).id || '');
         if (!on) return;
         const p = UI.peer(s);
         const ctl = s.peerCtl || null; // what the other side can do (deviceDo), null: an older TwinDesk

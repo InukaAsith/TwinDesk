@@ -209,7 +209,7 @@
   }
 
   // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
-  // open (the open one when it exists for it, else its first); a phone nearby connects.
+  // open (a computer's Overview; a phone: the open one when it exists for it, else its first); a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
@@ -222,7 +222,7 @@
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
       goAfter = null;
-      show(M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true);
+      show(t.kind === 'computer' && availableFor(t.kind).includes('overview') ? 'overview' : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true); // a computer opens on its Overview
     };
     if (t.selected) return go();
     if (goAfter) clearTimeout(goAfter.timer);

@@ -190,7 +190,90 @@
     return { el, render };
   }
 
-  window.MeshManagers = { create: managers };
+  // Power actions of the Mesh manager (shared/mesh-mgr.js act): Restart and Shut down ask first.
+  function act(d, what, label) {
+    const go = () => UI.api.setMgr && UI.api.setMgr({ act: { to: d.id, do: what } });
+    if (what !== 'restart' && what !== 'shutdown') return go();
+    warn({
+      title: t('{action} {computer}?', { action: label, computer: d.name }),
+      lines: [t('Anything open on {computer} that isn’t saved may be lost.', { computer: d.name })],
+      ok: label, danger: true,
+    }, go);
+  }
+
+  // One computer's part on its Overview (shared/ui-device-pc.js), while this computer is a mesh manager:
+  // added or not, its power actions, and Unlock with Windows Hello or Touch ID, always listed with
+  // what is still missing when it can't unlock yet. render(s, id) → hidden when manager mode is off.
+  function forDevice() {
+    const { api } = UI;
+    const set = (o) => api.setMgr && api.setMgr(o);
+    const list = UI.el('div', { class: 'mgr-list' });
+    const result = UI.note('warn', '');
+    const card = UI.card(t('Mesh manager'), [list, result], { actions: [UI.button(t('All computers'), () => UI.go('meshmgr'), 'small link')] });
+    let lastKey = '';
+    function render(s, id) {
+      const mg = (s && s.mgr) || null;
+      const d = mg && mg.on && id ? (mg.computers || []).find((x) => x.id === id) : null;
+      card.hidden = !d;
+      if (!d) { lastKey = ''; return; }
+      const u = s.unlocker || null;
+      const x = u && u.on ? (u.targets || []).find((c) => c.id === id) || null : null;
+      result.set(mg.result ? t(WHY[mg.result] || mg.result) : '');
+      const key = JSON.stringify([d, u && { on: u.on, can: u.can, kind: u.kind, busy: u.busy }, x]);
+      if (key === lastKey) return;
+      lastKey = key;
+      const rows = [];
+
+      // Added to this manager (power): Lock, Sleep, Restart, Shut down, Wake.
+      const sw = UI.switch((v) => set({ pick: { id, on: v } }), { label: t('Add {computer}', { computer: d.name }) });
+      sw.set(d.picked);
+      const status = !d.online ? t('Not connected') : !d.said ? t('An older TwinDesk there')
+        : !d.picked ? t('Not added. Add it here; it accepts on its own screen')
+          : d.power === 'accepted' ? (d.direct ? t('Added') : t('Connected through another computer: connect it to this one directly'))
+            : t('Waiting for it to accept');
+      rows.push(named(UI.row(t('Managed by this computer'), status, [sw], literal)));
+      if (d.power === 'accepted') {
+        const can = d.can || {};
+        const acts = [];
+        if (d.wake) acts.push(UI.button(t('Wake'), () => act(d, 'wake'), 'small'));
+        if (can.lock) acts.push(UI.button(t('Lock'), () => act(d, 'lock'), 'small'));
+        if (can.sleep) acts.push(UI.button(t('Sleep'), () => act(d, 'sleep'), 'small'));
+        if (can.restart) acts.push(UI.button(t('Restart'), () => act(d, 'restart', t('Restart')), 'small'));
+        if (can.shutdown) acts.push(UI.button(t('Shut down'), () => act(d, 'shutdown', t('Shut down')), 'small'));
+        if (acts.length) rows.push(UI.row(t('Power'), '', acts));
+      }
+
+      // Biometric unlock: the Unlock button is always here; while it can't unlock, the hint says what's missing.
+      const how = u && u.kind === 'hello' ? t('Windows Hello') : t('Touch ID');
+      const unlock = UI.button(t('Unlock'), () => api.unlocker && api.unlocker('unlock', id), 'small primary');
+      const ready = d.unlock === 'accepted' && x && x.set && x.on;
+      unlock.disabled = !(ready && x.locked) || !!(u && u.busy);
+      const btns = [unlock];
+      let hint;
+      if (!d.pro) hint = t('Only a computer running TwinDesk Professional (free) can be unlocked');
+      else if (d.power !== 'accepted') hint = t('Once {computer} accepted this manager', { computer: d.name });
+      else if (!d.wantUnlock) {
+        hint = t('Off. Turn it on, then {computer} accepts the risk on its own screen', { computer: d.name });
+        btns.unshift(UI.button(t('Turn on'), () => set({ unlock: { id, on: true } }), 'small'));
+      } else if (d.unlock !== 'accepted') hint = t('Waiting for it to accept the risk');
+      else if (!u) hint = t('This computer can’t confirm with Windows Hello or Touch ID');
+      else if (!u.on) {
+        hint = !u.can ? (u.kind === 'hello' ? t('Set up Windows Hello on this PC first') : t('Set up Touch ID on this Mac first'))
+          : t('Turn on Unlock other computers to confirm with {how}', { how });
+        if (u.can) btns.unshift(UI.button(t('Turn on'), () => api.unlocker('on', true), 'small'));
+      } else if (!x || !x.set) hint = t('Add this computer on {computer}: Biometric unlock › Add a device', { computer: d.name });
+      else if (!x.on) hint = t(x.off || 'Not available right now');
+      else if (u.busy === id) hint = t('Confirm with {how}…', { how });
+      else hint = x.locked ? t('Locked. Unlock confirms with {how}', { how }) : t('Unlocked');
+      const r = named(UI.row(t('Biometric unlock'), hint, btns, literal));
+      if (!ready) r.classList.add('mgr-gray');
+      rows.push(r);
+      list.replaceChildren(...rows);
+    }
+    return { el: card, render };
+  }
+
+  window.MeshManagers = { create: managers, forDevice };
   window.UnlockPeers = { create: unlockPeers };
   window.MeshWarn = warn;
 
