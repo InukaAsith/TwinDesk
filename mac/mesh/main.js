@@ -448,6 +448,11 @@ function sendScreenState() {
     if (spaceHold) m.spaceHold = spaceHold;
     return [pid, m];
   });
+  // Extra streams (shared/screen-ch.js): each its own screen.state with ch, on while it has a screen.
+  if (svc.stream && svc.stream.extras) for (const pid of ids) for (const [ch, x] of svc.stream.extras.get(pid) || new Map()) {
+    const on = !!(msg.on && x.choice && x.choice.mode === 'mirror');
+    per.push([pid, { t: P.T.SCREEN_STATE, ch, on, mode: 'mirror', remote: false, modes: ['mirror'], by: sharingBy, ...(on && x.choice.place ? { place: x.choice.place } : {}) }]);
+  }
   const key = JSON.stringify(per);
   if (key === screenStateKey) {
     if (previewShots) previewShots.kick();

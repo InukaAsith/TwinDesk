@@ -356,7 +356,7 @@ function setupIpc(ctx) {
     setStreamTarget(o, more) {
       const { id, choice } = o && typeof o === 'object' ? o : { id: o, choice: more };
       if (typeof id !== 'string' || !choice || typeof choice !== 'object') return undefined;
-      const r = ctx.stream.setTarget(id, { mode: String(choice.mode), displayId: choice.displayId, place: typeof choice.place === 'string' ? choice.place : '' });
+      const r = ctx.stream.setTarget(id, { mode: String(choice.mode), displayId: choice.displayId, place: typeof choice.place === 'string' ? choice.place : '', ...(choice.add === true ? { add: true } : {}), ...(Number.isInteger(choice.ch) ? { ch: choice.ch } : {}) });
       if (ctx.sendScreenState) ctx.sendScreenState(); // place goes in screen.state
       return r;
     },

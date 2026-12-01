@@ -16,7 +16,9 @@ const IN_TYPES = [P.T.IN_MOVE, P.T.IN_DOWN, P.T.IN_UP, P.T.IN_WHEEL, P.T.IN_KEY_
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 class Input {
-  constructor(server, helper, displays, { enabled = () => true, swapKeys = () => true, bus = null, takes = () => true } = {}) {
+  // targetFor(from, ch): the display an extra screen stream shows (shared/screen-ch.js), for input from its window.
+  constructor(server, helper, displays, { enabled = () => true, swapKeys = () => true, bus = null, takes = () => true, targetFor = null } = {}) {
+    this.targetFor = targetFor;
     this.server = server;
     this.helper = helper;
     this.displays = displays;
@@ -45,7 +47,7 @@ class Input {
       this.releaseAll();
       this.from = from;
     }
-    const target = this.displays.target();
+    const target = msg.ch ? (this.targetFor ? this.targetFor(from, msg.ch) : null) : this.displays.target();
     if (!target) return;
     let ev;
     switch (msg.t) {

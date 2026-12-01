@@ -53,6 +53,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     enabled: () => s().streamInput !== false && (!kvm || kvm.mode === 'home'),
     // Every device watching this Mac's stream (its own Stream has a session), each with its own key swap.
     bus: meshHub.bus, takes: (id) => stream.watching(id),
+    targetFor: (id, ch) => { // an extra stream's window: its display
+      const x = stream.extras && stream.extras.get(id) && stream.extras.get(id).get(ch);
+      return x && x.choice && x.choice.mode === 'mirror' ? displays.list().find((d) => Number(d.id) === Number(x.choice.displayId)) || null : null;
+    },
     swapKeys: (id) => { const x = id && meshHub.sessions.get(id); return s().keys.swapCtrlCmd !== false && P.keySwapNeeded(P.OS.MAC, x && x.peerOs); }, // never between two Macs
   });
   // The pair a device's queued copies belong to (While away): the one its session authenticated now.
@@ -189,7 +193,27 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     viewTo = keep ? viewTo : h.selectedId;
     return viewTo;
   }, { remember: ['screen.state'] }); // whether that device shares its screen
-  const pcView = new PcView({ server: new Peer(viewRoute, meshHub.server), getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  const { channel: screenCh } = require('../../shared/screen-ch.js');
+  const pcView = new PcView({ server: screenCh(new Peer(viewRoute, meshHub.server), 0), multi: true, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  // More screens of one computer (screen.state with ch): a window per stream, made when the first one
+  // starts and kept for the next time (at most 3 per computer). Nothing until then.
+  const extraViews = new Map(); // `${device}#${ch}` -> PcView
+  meshHub.bus.on(P.T.SCREEN_STATE, (m, from) => {
+    const ch = m && Number.isInteger(m.ch) && m.ch > 0 && m.ch <= 3 ? m.ch : 0;
+    if (!ch) return;
+    const k = from + '#' + ch;
+    let v = extraViews.get(k);
+    if (!v) {
+      if (m.on !== true) return;
+      const { ScopedPhonePeer } = require('./phones');
+      const peer = new ScopedPhonePeer(meshHub, meshHub.server, from);
+      v = new PcView({ server: screenCh(peer, ch), getSettings: s, saveSettings: () => store.saveSettings(s()) });
+      extraViews.set(k, v);
+      peer.inject(m); // it was made after this message went to the others
+    }
+    if (m.on === true && !v.isOpen) v.show();
+    else if (m.on !== true && v.isOpen) v.win.close(); // that stream stopped: its window goes
+  });
   pcViewRef = pcView;
   pcView.on('change', () => setImmediate(() => viewRoute.refresh())); // closed: it follows the selection again (later: never inside a move)
   meshHub.bus.on(P.T.SCREEN_STATE, (m, from) => {

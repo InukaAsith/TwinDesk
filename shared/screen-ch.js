@@ -9,17 +9,25 @@
 'use strict';
 
 const MAX = 3; // extra streams per device (so up to 4 screens of one computer on one device)
-const OWN = new Set(['welcome', 'closed', 'transport', 'client']);
+const OWN = new Set(['welcome', 'closed', 'transport', 'client', 'rtt']);
 
+// The Mac's peers (mac/mesh/peer.js) say 't:<type>' and 'message' and send with sendToClient; the
+// Windows and Linux links say the type and send with send. Both are covered; off() finds its wrapper.
 function channel(link, ch) {
   const n = Number.isInteger(ch) && ch > 0 && ch <= MAX ? ch : 0;
   const mine = (m) => (n ? !!m && m.ch === n : !(m && m.ch));
-  return new Proxy(link, {
+  const wrapped = new Map(); // fn -> its filtered listener
+  const wrap = (type, fn) => {
+    if (OWN.has(type)) return fn;
+    if (!wrapped.has(fn)) wrapped.set(fn, (m, ...rest) => { if (mine(m)) fn(m, ...rest); });
+    return wrapped.get(fn);
+  };
+  const tag = (send) => (obj, ...rest) => send(obj && typeof obj === 'object' && typeof obj.t === 'string' ? { ...obj, ch: n } : obj, ...rest); // a message (send(ctx, msg) on the Mac: ctx goes as it is)
+  const proxy = new Proxy(link, {
     get(target, prop) {
-      if (prop === 'on') {
-        return (type, fn) => target.on(type, OWN.has(type) ? fn : (m, ...rest) => { if (mine(m)) fn(m, ...rest); });
-      }
-      if (prop === 'send' && n) return (obj) => target.send(obj && typeof obj === 'object' ? { ...obj, ch: n } : obj);
+      if (prop === 'on' || prop === 'once') return (type, fn) => { const r = target[prop](type, wrap(type, fn)); return r === target ? proxy : r; };
+      if (prop === 'off') return (type, fn) => { const r = target.off(type, wrapped.get(fn) || fn); return r === target ? proxy : r; };
+      if (n && (prop === 'send' || prop === 'sendToClient') && typeof target[prop] === 'function') return tag(target[prop].bind(target));
       if (prop === 'ch') return n;
       const v = Reflect.get(target, prop, target);
       return typeof v === 'function' ? v.bind(target) : v;
@@ -28,6 +36,7 @@ function channel(link, ch) {
       return Reflect.set(target, prop, value, target);
     },
   });
+  return proxy;
 }
 
 module.exports = { channel, MAX };

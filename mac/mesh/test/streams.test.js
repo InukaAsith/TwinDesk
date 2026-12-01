@@ -63,6 +63,29 @@ test('a stream per device, choices of their own, the single-stream API follows t
     assert.strictEqual(set.byId.get(p1.id).choice, null);
     assert.ok(log.some(([id, r]) => id === p2.id && r === 'target choice'), 'a choice restarts that stream');
 
+    // More screens to one device (shared/screen-ch.js): only when its viewer takes them.
+    const one = set.byId.get(p1.id);
+    assert.strictEqual(set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '2' }).error, 'multi');
+    one.multi = true;
+    const before = set.all.length;
+    const r1 = set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '9', place: 'm2' });
+    assert.deepStrictEqual([r1.ok, r1.ch], [true, 1]);
+    const x = set.extras.get(p1.id).get(1);
+    assert.deepStrictEqual(x.choice, { mode: 'mirror', displayId: 9, place: 'm2' });
+    assert.strictEqual(set.all.length, before + 1);
+    assert.strictEqual(one.choice, null, 'stream 0 untouched');
+    p1.client.send({ t: T.SCREEN_POLICY, accept: true, multi: true, ch: 1 });
+    await waitFor(() => x.got.length === 1, 'the extra stream heard ch 1');
+    const n0 = one.got.length;
+    p1.client.send({ t: T.SCREEN_POLICY, accept: true });
+    await waitFor(() => one.got.length === n0 + 1, 'stream 0 heard its own');
+    assert.strictEqual(x.got.length, 1);
+    assert.deepStrictEqual(set.view.targets.find((t) => t.id === p1.id).more.map((m) => [m.ch, m.monitor, m.place]), [[1, '9', 'm2']]);
+    assert.strictEqual(set.setTarget(p1.id, { ch: 1, mode: 'none' }).ok, true);
+    assert.deepStrictEqual(set.view.targets.find((t) => t.id === p1.id).more, []);
+    assert.strictEqual(set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '2' }).ch, 1, 'reused');
+    assert.strictEqual(set.all.length, before + 1);
+
     A.hub.select(p2.id);
     assert.strictEqual(set.active, set.byId.get(p2.id));
     assert.strictEqual(set.view.deviceId, p2.id);

@@ -15,6 +15,7 @@
 const { EventEmitter } = require('events');
 const S = require('../../shared/screen-mesh.js');
 const { ScopedPhonePeer: ScopedPeer } = require('./phones.js');
+const { channel, MAX: MAX_CH } = require('../../shared/screen-ch.js');
 
 class StreamSet extends EventEmitter {
   // hub: hub.js; server: the Server; make(peer) -> Stream; displays: Displays (model()).
@@ -24,6 +25,7 @@ class StreamSet extends EventEmitter {
     this.byId = new Map();
     this.all = [];
     this.table = {};
+    this.extras = new Map(); // device id -> Map(ch -> Stream): more screens to a device that takes them (shared/screen-ch.js)
     this.first = this._create();
     // An added virtual display made again (sharing off and on) can come back with a new id: the devices
     // it was shared to keep it.
@@ -39,7 +41,7 @@ class StreamSet extends EventEmitter {
 
   _create() {
     const peer = new ScopedPeer(this.hub, this.server, null);
-    const st = this.make(peer);
+    const st = this.make(channel(peer, 0)); // stream 0: what it always was; another stream's messages aren't for it
     st.peer = peer;
     st.audioOk = () => st === this.active;
     st.on('change', () => this.emit('change'));
@@ -57,6 +59,7 @@ class StreamSet extends EventEmitter {
 
   _gone(id) {
     delete this.table[id];
+    for (const x of (this.extras.get(id) || new Map()).values()) if (x.choice && x.choice.mode !== 'none') { x.choice = { mode: 'none' }; x.restart('device gone'); }
     this.emit('change');
   }
 
@@ -78,7 +81,8 @@ class StreamSet extends EventEmitter {
       displays: S.normalizeDisplays(this.displays.model()),
       targets: [...this.byId].filter(([id]) => (this.hub.sessions.get(id) || {}).connected).map(([id, st]) => {
         const c = st.choice;
-        return { id, name: this.hub.sessions.get(id).displayName(), mode: c ? c.mode : 'default', displayId: c && c.displayId ? String(c.displayId) : '', place: (c && c.place) || '', status: st.view.status, active: st === a };
+        return { id, name: this.hub.sessions.get(id).displayName(), mode: c ? c.mode : 'default', displayId: c && c.displayId ? String(c.displayId) : '', place: (c && c.place) || '', multi: !!st.multi,
+          more: this.extrasOf(id).map((e) => ({ ch: e.ch, monitor: String(e.choice.displayId), place: e.choice.place || '', status: e.stream.view.status })), status: st.view.status, active: st === a };
       }),
     };
   }
@@ -91,6 +95,7 @@ class StreamSet extends EventEmitter {
   setTarget(id, choice) {
     const st = this.byId.get(id);
     if (!st) return { ok: false, error: 'device' };
+    if (choice && (choice.add || choice.ch)) return this._setExtra(id, st, choice);
     const ids = [...this.byId.keys()];
     const displays = S.normalizeDisplays(this.displays.model());
     if (!choice || choice.mode === 'default') {
@@ -109,6 +114,48 @@ class StreamSet extends EventEmitter {
     st.restart('target choice');
     this.emit('change');
     return { ok: true };
+  }
+
+  // Another screen of this Mac to the same device (choice.add, or choice.ch): only while that device's
+  // viewer takes them (screen.policy multi) and it already gets this Mac's screen; mirror only. Made once
+  // per (device, ch) and kept, at most MAX_CH per device. Its screen.state goes out with the others'.
+  _setExtra(id, base, choice) {
+    let map = this.extras.get(id);
+    const ch = Number(choice.ch) || 0;
+    if (choice.mode === 'none' || choice.mode === 'off') {
+      const x = map && map.get(ch);
+      if (x) { x.choice = { mode: 'none' }; x.restart('target choice'); this.emit('change'); }
+      return { ok: true };
+    }
+    if (!base.multi || (base.choice && base.choice.mode === 'none')) return { ok: false, error: 'multi' };
+    const displayId = Number(choice.displayId);
+    if (!S.normalizeDisplays(this.displays.model()).some((d) => Number(d.id) === displayId)) return { ok: false, error: 'display' };
+    if (!map) this.extras.set(id, (map = new Map()));
+    let n = ch;
+    if (!n) for (let i = 1; i <= MAX_CH && !n; i++) if (!map.get(i) || !map.get(i).choice || map.get(i).choice.mode === 'none') n = i;
+    if (!n || n > MAX_CH) return { ok: false, error: 'full' };
+    let x = map.get(n);
+    const fresh = !x;
+    if (fresh) {
+      const peer = new ScopedPeer(this.hub, this.server, null);
+      x = this.make(channel(peer, n));
+      x.peer = peer;
+      x.ch = n;
+      x.audioOk = () => false; // the sound goes with stream 0
+      x.on('change', () => this.emit('change'));
+      this.all.push(x);
+      map.set(n, x);
+    }
+    x.choice = { mode: 'mirror', displayId, ...(typeof choice.place === 'string' && choice.place ? { place: choice.place.slice(0, 40) } : {}) };
+    if (fresh) x.peer.bind(id); // its 'client' now: it waits for its viewer's screen.policy
+    else x.restart('target choice');
+    this.emit('change');
+    return { ok: true, ch: n };
+  }
+
+  // The extra streams of a device that are on: [{ch, choice}] (screen.state, the page).
+  extrasOf(id) {
+    return [...(this.extras.get(id) || new Map())].filter(([, x]) => x.choice && x.choice.mode === 'mirror').map(([ch, x]) => ({ ch, choice: x.choice, stream: x }));
   }
 
   // Every device's selection epoch, after the shared display changes.

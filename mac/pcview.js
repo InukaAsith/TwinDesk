@@ -28,9 +28,10 @@ const T = P.T;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
 class PcView extends EventEmitter {
-  constructor({ server, getSettings, saveSettings }) {
+  // multi: Multi-device, it says in screen.policy that a window per extra stream opens (shared/screen-ch.js).
+  constructor({ server, getSettings, saveSettings, multi = false }) {
     super();
-    Object.assign(this, { server, getSettings, saveSettings });
+    Object.assign(this, { server, getSettings, saveSettings, multi });
     this.win = null;
     this.ready = false;
     this.queue = [];
@@ -117,7 +118,7 @@ class PcView extends EventEmitter {
     const d = screen.getPrimaryDisplay();
     const even = (v) => Math.round(v / 2) * 2;
     const watching = this.isOpen && !this.win.isMinimized();
-    this.server.sendToClient({ t: T.SCREEN_POLICY, accept: watching, width: even(d.size.width), height: even(d.size.height) });
+    this.server.sendToClient({ t: T.SCREEN_POLICY, accept: watching, width: even(d.size.width), height: even(d.size.height), ...(this.multi ? { multi: true } : {}) });
   }
 
   // Start/stop the PC's sharing or switch its mode (it obeys when its "remote" setting allows).

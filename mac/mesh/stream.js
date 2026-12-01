@@ -73,12 +73,13 @@ class Stream extends EventEmitter {
       clearTimeout(this.policyTimer);
       this.policyTimer = setTimeout(() => {
         this.waitingPolicy = false;
-        if (this.viewer === null) this.restart('older viewer');
+        if (this.viewer === null && !server.ch) this.restart('older viewer'); // an extra stream (ch) waits for its viewer
       }, 1500);
       this._stopWindow(this.getSettings().sharing.on ? 'no viewer' : 'off');
     });
     server.on(`t:${P.T.SCREEN_POLICY}`, (msg) => {
       const on = !!msg.accept;
+      this.multi = msg.multi === true; // that viewer opens a window per extra stream (shared/screen-ch.js)
       // A phone's viewer says how big it is: Extend becomes a screen of that shape.
       const c = this.server.current;
       if (c && P.isPhoneOs(c.os) && on && msg.width > 0 && msg.height > 0) {
