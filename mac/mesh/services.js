@@ -181,6 +181,10 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   const audioPeer = new Peer(meshHub.audioRoute(), meshHub.server);
   // Sound: an Audio per device, both ways at once (audioset.js); the audio route stays the microphone's.
   const audio = new AudioSet({ Audio, Peer, hub: meshHub, audioHub: hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
+  // which leaves TwinDesk out: nothing played here is heard again.
+  const ownSound = new (require('../../shared/own-sound.js').OwnSound)({ settings: s, save: () => store.saveSettings(s()), onChange: () => audio.emit('change'), capture: hub, dir: require('path').join(__dirname, '..'), unsupported: 'The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers' });
+  ownSound.apply();
   // Monitor 2 (another computer's screen here): its own route, as on Windows and Linux (hub.sticky). While
   // its window is open it stays with the device it shows, so a crossing that changes the selection doesn't
   // end the picture; open and showing nothing, it follows a device that starts sharing (#256); closed, it
@@ -317,6 +321,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   helper.start();
 
   return {
+    ownSound,
     setSshAlias: (fn) => { sshAlias = fn; },
     helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, filesRelay, smb, apps, sshClient, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, wake, appSend, updateAwake,
     shutdown() {

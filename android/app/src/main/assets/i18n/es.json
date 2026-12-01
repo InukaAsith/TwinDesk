@@ -1416,5 +1416,7 @@
   "Security": "Seguridad",
   "Photo backup": "Copia de fotos",
   "New": "Nuevo",
-  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia los álbumes que elijas en una carpeta de {name}. Actívala en Fotos de {name}, con el botón de ajustes."
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia los álbumes que elijas en una carpeta de {name}. Actívala en Fotos de {name}, con el botón de ajustes.",
+  "Speaker": "Altavoz",
+  "Wired headphones": "Auriculares con cable"
 }

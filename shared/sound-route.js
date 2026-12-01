@@ -100,6 +100,7 @@ class Routes {
   onRoute(m) {
     if (!m || typeof m !== 'object') return;
     if ('sync' in m) this.sync = normSync(m.sync);
+    if (m.clear === true && this.clear()) return; // System default again (an older receiver takes the outs below instead)
     const outs = 'outs' in m ? normOuts(m.outs) : null;
     if (outs && this.setLocal(outs)) return; // kept, played and said
     this.push();
@@ -120,10 +121,25 @@ class Routes {
     return true;
   }
 
+  // System default: no route of ours for its sound, the default speaker at the Volume (as before the mixer).
+  clear() {
+    const id = this.peerId();
+    if (!id) return false;
+    const c = this.cfg();
+    const r = normRoutes(c.routes);
+    delete r[id];
+    c.routes = r;
+    this.save();
+    this.push();
+    this.tell(true);
+    this.onChange();
+    return true;
+  }
+
   // audio.outs from the receiver.
   onOuts(m) {
     if (!m || typeof m !== 'object') return;
-    this.remote = { outs: normList(m.outs), route: normOuts(m.route), lat: Math.max(0, Math.min(5000, Math.round(Number(m.lat) || 0))) };
+    this.remote = { outs: normList(m.outs), route: normOuts(m.route), lat: Math.max(0, Math.min(5000, Math.round(Number(m.lat) || 0))), custom: m.custom === true, choose: typeof m.custom === 'boolean' };
     this.onChange();
   }
 
@@ -160,7 +176,7 @@ class Routes {
     const list = this.speakers();
     if (!list.length) return;
     const route = this.route() || this.playing();
-    const m = { t: T.AUDIO_OUTS, outs: list, route: route.length ? route : (list.find((o) => o.def) ? [{ id: list.find((o) => o.def).id, vol: 1 }] : []), lat: this.receiving() ? this.local.lat : 0 };
+    const m = { t: T.AUDIO_OUTS, outs: list, route: route.length ? route : (list.find((o) => o.def) ? [{ id: list.find((o) => o.def).id, vol: 1 }] : []), lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
     const key = JSON.stringify(m);
     if (!force && key === this.told) return;
     this.told = key;
@@ -173,6 +189,16 @@ class Routes {
     if (!n) return false;
     if (this.remote) this.remote = { ...this.remote, route: n }; // shown at once; the receiver confirms
     this.send({ t: T.AUDIO_ROUTE, outs: n });
+    this.onChange();
+    return true;
+  }
+
+  // From the sender's mixer: the receiver back on its system default. An older receiver ignores clear and
+  // takes its default speaker as the route (the same sound, only pinned to that speaker).
+  clearRemote() {
+    const def = this.remote && (this.remote.outs.find((o) => o.def) || this.remote.outs[0]);
+    if (this.remote) this.remote = { ...this.remote, custom: false, route: def ? [{ id: def.id, vol: 1 }] : [] };
+    this.send({ t: T.AUDIO_ROUTE, clear: true, ...(def ? { outs: [{ id: def.id, vol: 1 }] } : {}) });
     this.onChange();
     return true;
   }
@@ -197,7 +223,7 @@ class Routes {
   }
 
   view() {
-    return { remote: this.remote, local: { outs: this.speakers(), lat: this.local.lat, route: this.playing() } };
+    return { remote: this.remote, local: { outs: this.speakers(), lat: this.local.lat, route: this.playing(), custom: !!this.route() } };
   }
 }
 
