@@ -34,7 +34,7 @@ const PAGES = {
   deck: { desk: 'deck', android: 'Deck', ios: 'deck' },
   clipboard: { desk: 'clipboard', android: 'Clipboard', ios: 'clipboard' },
   notifications: { desk: 'notifications', android: 'Notifications', ios: 'notifications' },
-  activity: { desk: 'activity' }, // Mac, Windows and Linux. Phones have no Activity page.
+  activity: { desk: 'activity', android: 'Activity', ios: 'activity' }, // every app (Android ActivityPage.kt, iPhone ActivityView.swift)
   files: { desk: 'files', android: 'Files', ios: 'files' },
   drop: { desk: 'drop', android: 'Drop', ios: 'drop' },
   rezume: { desk: 'rezume', android: 'Rezume' },

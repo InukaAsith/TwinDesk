@@ -95,6 +95,12 @@ class Files(core: Core) : Feature(core) {
     private val outgoing = java.util.concurrent.ConcurrentLinkedQueue<Outgoing>()
     private val outBatches = ConcurrentHashMap<String, OutBatch>()
     val recent = java.util.concurrent.CopyOnWriteArrayList<String>() // newest first, one line each
+    val recentAt = java.util.concurrent.CopyOnWriteArrayList<Long>() // when each of recent happened (Activity, ActivityPage.kt)
+    private fun logLine(line: String) {
+        recent.add(0, line); recentAt.add(0, System.currentTimeMillis())
+        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        while (recentAt.size > recent.size) recentAt.removeAt(recentAt.size - 1)
+    }
     private val drags = ConcurrentHashMap<String, Int>() // drag id -> files announced (drag.start)
     private val dropped = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>()) // batches cancelled here: the rest of their offers refused
 
@@ -222,8 +228,7 @@ class Files(core: Core) : Feature(core) {
                 core.send(msg(Proto.T.FILE_CANCEL, "id" to f.id))
             }
             Notify.cancelFiles(core.ctx, b.key)
-            recent.add(0, tr("Cancelled sending {file}", "file" to b.name))
-            while (recent.size > 20) recent.removeAt(recent.size - 1)
+            logLine(tr("Cancelled sending {file}", "file" to b.name))
             core.changed()
         }
         batches[batchId]?.let { b ->
@@ -238,6 +243,7 @@ class Files(core: Core) : Feature(core) {
 
     fun clearRecent() {
         recent.clear()
+        recentAt.clear()
         core.changed()
     }
 
@@ -645,13 +651,11 @@ class Files(core: Core) : Feature(core) {
         val what = if (b.tops.size == 1) b.tops.first() else trCount(b.tops.size, "item")
         if (b.paused) { // paused on the computer: not a failure, the rest comes on Resume there
             Notify.cancelFiles(core.ctx, b.key)
-            recent.add(0, tr("{what} from {from}: paused", "what" to what, "from" to from))
-            while (recent.size > 20) recent.removeAt(recent.size - 1)
+            logLine(tr("{what} from {from}: paused", "what" to what, "from" to from))
             core.changed()
             return
         }
-        recent.add(0, if (b.ok) tr("Received {what} from {from}", "what" to what, "from" to from) else tr("Some of {what} from {from}", "what" to what, "from" to from))
-        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        logLine(if (b.ok) tr("Received {what} from {from}", "what" to what, "from" to from) else tr("Some of {what} from {from}", "what" to what, "from" to from))
         if (b.target.onDone != null) {
             Notify.cancelFiles(core.ctx, b.key)
             b.target.onDone.invoke(b)
@@ -944,8 +948,7 @@ class Files(core: Core) : Feature(core) {
         forgetOut(b.id)
         val to = core.host?.name ?: tr("your computer")
         if (b.shown) Notify.files(core.ctx, b.key, if (m.optBoolean("ok")) tr("Sent {file}", "file" to b.name) else tr("Some files weren’t delivered"), tr("On {name}", "name" to to), null, null, up = true)
-        recent.add(0, if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
-        while (recent.size > 20) recent.removeAt(recent.size - 1)
+        logLine(if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
         core.changed()
     }
 
