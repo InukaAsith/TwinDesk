@@ -111,7 +111,13 @@ class StreamSet extends EventEmitter {
       if (choice.mode !== 'none' && typeof choice.place === 'string' && choice.place) st.choice.place = choice.place.slice(0, 40); // which of its monitors it fills there (the sharing map)
     }
     if (typeof st.noteViewIdentity === 'function') st.noteViewIdentity();
-    st.restart('target choice');
+    // TwinDesk Extend (the map's Extend, or a viewer that asks for it) is there while any device is on it,
+    // whatever Screen › Mode says; the picture starts once it exists.
+    const extend = [...this.byId.values()].some((x) => x.choice && x.choice.mode === 'virtual');
+    const d = this.displays;
+    const turns = !!(d && typeof d.hold === 'function' && d.holds && d.holds.has('extend-target') !== extend);
+    if (turns) d.hold('extend-target', extend).then(() => st.restart('target choice'), () => st.restart('target choice'));
+    else st.restart('target choice');
     this.emit('change');
     return { ok: true };
   }

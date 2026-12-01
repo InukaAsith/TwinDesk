@@ -48,6 +48,31 @@ UI.tab({
     }, 'small');
     const virtRow = UI.row(I18n.t('TwinDesk virtual display'), '', [virtOn], { literalHint: true });
     const sizeRow = UI.row(I18n.t('Size'), '', [preset, applyBtn]);
+    // Multi-device: Virtual displays, TwinDesk Extend first (always there to share, made while a device is
+    // on it), then the ones added on the map, each with its size and Remove.
+    const ADD_SIZES = [[1280, 720], [1920, 1080], [2560, 1440], [3840, 2160]];
+    const vdList = el('div');
+    let vdKey = '';
+    const extendSize = UI.select(PRESETS.map((p, i) => ({ value: i, label: p.label })), (v) => { const p = PRESETS[Number(v)]; if (p) api.setVirtual({ width: p.width, height: p.height, hiDPI: p.hiDPI }); });
+    const drawVds = (sh) => {
+      const added = Array.isArray(sh.virtuals) ? sh.virtuals : [];
+      const k = JSON.stringify(added.map((v) => [v.slot, v.name, v.width, v.height]));
+      if (k !== vdKey) {
+        vdKey = k;
+        vdList.textContent = '';
+        vdList.append(UI.row(I18n.t('TwinDesk Extend'), I18n.t('The screen Extend gives. Made while a device is on it'), [extendSize]));
+        added.forEach((v, i) => {
+          const sel = UI.select(ADD_SIZES.map(([w, h], j) => ({ value: j, label: `${w} × ${h}` })), (x) => { const [w, h] = ADD_SIZES[Number(x)]; api.resizeVirtual(v.slot, { width: w, height: h }); });
+          const at = ADD_SIZES.findIndex(([w, h]) => w === v.width && h === v.height);
+          sel.set(at < 0 ? 1 : at);
+          vdList.append(UI.row(v.name || I18n.t('Virtual display {number}', { number: i + 1 }), '', [sel, UI.button(I18n.t('Remove'), () => api.removeVirtual(v.slot), 'small')], { literal: true }));
+        });
+      }
+      const ext = sh.virtual || {};
+      const at = PRESETS.findIndex((p) => p.width === ext.width && p.height === ext.height && p.hiDPI === !!ext.hiDPI);
+      extendSize.set(at < 0 ? 1 : at);
+    };
+    const vdCard = UI.card(I18n.t('Virtual displays'), [vdList]);
 
     const streamSize = UI.select([
       { value: 1080, label: I18n.t('1080p, fastest') },
@@ -128,19 +153,28 @@ UI.tab({
       }
     };
     // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
+    const sizeIndex = (v) => { const i = PRESETS.findIndex((p) => p.width === v.width && p.height === v.height && p.hiDPI === !!v.hiDPI); return i < 0 ? 1 : i; };
     const shareMap = window.ShareMap ? ShareMap.create({
       assign: (id, c) => api.setStreamTarget(id, { ...(c.mode === 'off' ? { mode: 'none' } : { ...(c.mode === 'extend' ? { mode: 'virtual' } : { mode: 'mirror', displayId: c.displayId }), place: c.place || '' }), ...(c.add ? { add: true } : {}), ...(c.ch ? { ch: c.ch } : {}) }),
       wake: (id) => api.wakePeer(id),
       add: (size) => api.addVirtual(size),
       remove: (slot) => api.removeVirtual(slot),
+      // The main card: Mirror or Extend for a device that opens this screen itself, Mirror's screen, Extend's size.
+      main: {
+        mode: (v) => api.setDisplayMode(v),
+        mirror: (id) => api.selectDisplay(Number(id)),
+        size: (i) => { const p = PRESETS[Number(i)]; if (p) api.setVirtual({ width: p.width, height: p.height, hiDPI: p.hiDPI }); },
+      },
     }) : null;
+    const screenCard = UI.card(I18n.t('Screen'), [modeRow, displayRow]);
+    const virtCard = UI.card(I18n.t('Virtual display'), [virtRow, sizeRow]);
     const screens = UI.card(I18n.t('Displays'), [map, targetsBox]);
 
     body.append(
       helperNote,
       UI.groupedSections([
-        { id: 'screens', title: I18n.t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, UI.card(I18n.t('Screen'), [modeRow, displayRow]), UI.card(I18n.t('Virtual display'), [virtRow, sizeRow])] },
-        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('screen.picture'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow], { cls: 'keep-on' })] },
+        { id: 'screens', title: I18n.t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, virtCard, vdCard] },
+        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('screen.picture'), [UI.el('div', { class: 'hint', text: I18n.t('For every screen this computer shares, each with its own picture') }), UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow], { cls: 'keep-on' })] },
         { id: 'sound', title: I18n.t('Sound and control'), cards: [UI.card(I18n.t('Sound and control'), [remoteRow, soundRow, inputRow], { cls: 'keep-on' })] },
         { id: 'stats', title: I18n.t('Statistics'), cards: [UI.card(I18n.t('Details'), Object.values(stats), { cls: 'keep-on' })] },
       ]),
@@ -164,27 +198,36 @@ UI.tab({
         // Extend is the TwinDesk virtual display: while it's there it's one of the screens listed, so a
         // device on Extend shows as sharing it. The map has no Extend tile of its own: Add virtual display
         // makes more screens, each shared like any other (sh.virtuals, displays.js).
-        const main = (sd || []).find((d) => d.primary) || (sd || [])[0];
-        const picked = sh.displayId == null ? '' : String(sh.displayId);
+        // Extend is TwinDesk Extend (TwinDesk's virtual display, the map's main card); a device on it shows as
+        // Extend. Added virtual displays are screens of their own (sh.virtuals, displays.js).
+        const real = (sd || []).filter((d) => !d.virtual);
+        const main = real.find((d) => d.primary) || real[0];
         const vd = (sh.displays || []).find((d) => d.virtual);
-        const extend = vd ? { mode: 'mirror', displayId: String(vd.id) } : { mode: 'extend' };
-        const dflt = !sh.on ? { mode: 'off' }
-          : s.displayMode === 'extend' ? extend
-          : s.displayMode === 'mirror' ? { mode: 'mirror', displayId: main ? main.id : picked }
-          : picked ? { mode: 'mirror', displayId: picked } : extend;
-        const as = (x) => x.mode === 'default' ? dflt : x.mode === 'none' ? { mode: 'off' } : x.mode === 'virtual' ? extend : { mode: 'mirror', displayId: x.displayId };
-        const targets = (st.targets || []).map((x) => ({ id: x.id, name: x.name, os: ((s.peers || []).find((y) => y.id === x.id) || {}).os || '', ...as(x), status: x.status, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id) }));
         const added = Array.isArray(sh.virtuals) ? sh.virtuals : [];
         const addedIds = new Set(added.filter((v) => v.displayId != null).map((v) => String(v.displayId)));
-        const max = sh.virtualsMax || 4;
+        const isExtend = (id) => vd && String(id) === String(vd.id);
+        const picked = sh.displayId == null ? '' : String(sh.displayId);
+        const mirrorOf = s.displayMode !== 'extend' && picked && !isExtend(picked) ? picked : main ? String(main.id) : '';
+        const dflt = !sh.on ? { mode: 'off' } : s.displayMode === 'extend' ? { mode: 'extend' } : { mode: 'mirror', displayId: mirrorOf };
+        const as = (x) => x.mode === 'default' ? dflt : x.mode === 'none' ? { mode: 'off' } : x.mode === 'virtual' || isExtend(x.displayId) ? { mode: 'extend' } : { mode: 'mirror', displayId: x.displayId };
+        const targets = (st.targets || []).map((x) => ({ id: x.id, name: x.name, os: ((s.peers || []).find((y) => y.id === x.id) || {}).os || '', ...as(x), status: x.status, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id) }));
+        const max = sh.virtualsMax || 10;
         shareMap.render(sd && sd.length && st.targets ? {
           selected: ((s.peers || []).find((x) => x.selected) || {}).id || '',
-          displays: sd.filter((d) => !addedIds.has(String(d.id))), virtual: null, targets,
-          extras: added.map((v) => ({ slot: v.slot, name: v.name || I18n.t('Virtual display'), w: v.width, h: v.height, displayId: v.displayId != null ? String(v.displayId) : '' })),
+          displays: real.filter((d) => !addedIds.has(String(d.id))), targets,
+          main: {
+            mode: s.displayMode === 'extend' ? 'extend' : 'mirror', mirror: mirrorOf,
+            mirrors: real.filter((d) => !addedIds.has(String(d.id))).map((d) => ({ value: String(d.id), label: UI.monitorLabel(d.name) + (d.primary ? I18n.t(' (main)') : '') })),
+            size: sizeIndex(sh.virtual || {}), sizes: PRESETS.map((p, i) => ({ value: i, label: p.label })), extend: { can: true },
+          },
+          extras: added.map((v, i) => ({ slot: v.slot, name: v.name || I18n.t('Virtual display {number}', { number: i + 1 }), w: v.width, h: v.height, displayId: v.displayId != null ? String(v.displayId) : '' })),
           add: { can: added.length < max, why: I18n.t('Up to {count} added virtual displays', { count: max }) },
-          offline: (s.peers || []).filter((x) => !x.connected && x.state !== 'connected' && !targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
         if (st.targets) screens.hidden = true; // the map has it all
+        // The map's main card is Screen's Mode and Display; Virtual displays lists TwinDesk Extend and the added ones.
+        screenCard.hidden = virtCard.hidden = !!st.targets;
+        vdCard.hidden = !st.targets;
+        if (st.targets) drawVds(sh);
       }
       mode.set(s.displayMode);
       modeRow.setHint({ extend: I18n.t('Shows the TwinDesk virtual display'), mirror: I18n.t('Shows {me}’s main screen'), custom: '' }[s.displayMode]);

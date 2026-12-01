@@ -2672,5 +2672,18 @@
   "Stop all here": "Parar tudo aqui",
   "Drag a screen onto a monitor of a device. A screen can go to several devices.": "Arraste uma tela para um monitor de um dispositivo. Uma tela pode ir para vários dispositivos.",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Atividade está desligada: nada é lido nem listado. Ative com a chave no topo.",
-  "Up to {count} added virtual displays": "Até {count} telas virtuais adicionadas"
+  "Up to {count} added virtual displays": "Até {count} telas virtuais adicionadas",
+  "Screens": "Telas",
+  "For every screen this computer shares, each with its own picture": "Para cada tela que este computador compartilha, cada uma com sua própria imagem",
+  "TwinDesk Extend": "TwinDesk Extend",
+  "The screen Extend gives. Made while a device is on it": "A tela que Estender oferece. Criada enquanto um dispositivo a usa",
+  "Virtual display {number}": "Tela virtual {number}",
+  "Virtual displays": "Telas virtuais",
+  "{shown} of {count} apps": "{shown} de {count} apps",
+  "Configure": "Configurar",
+  "Notifications from these apps show here": "Notificações destes apps aparecem aqui",
+  "Add virtual display": "Adicionar tela virtual",
+  "This screen as it is": "Esta tela como está",
+  "Appears while this Mac’s screen is shared": "Aparece enquanto a tela deste Mac é compartilhada",
+  "Remove {name}": "Remover {name}"
 });

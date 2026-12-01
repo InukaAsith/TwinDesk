@@ -168,11 +168,33 @@
       if (mode !== 'some') return;
       const apps = appsOf(from);
       if (!apps.length) { panel.append(UI.el('div', { class: 'hint', text: t('Apps appear after their first notification') })); return; }
-      for (const a of apps) {
+      // Which apps: in a pop-up, so the grid keeps its room (Configure).
+      const shown = apps.length - hiddenOf(from);
+      panel.append(UI.el('div', { class: 'hint', text: t('{shown} of {count} apps', { shown, count: apps.length }) }),
+        UI.button(t('Configure'), () => configure(from, to), 'small'));
+    }
+
+    // The apps of one cell in a centred pop-up: a switch each, applied as it's changed; Done closes it.
+    function configure(from, to) {
+      const el = UI.el;
+      const list = UI.card('', appsOf(from).map((a) => {
         const sw = UI.switch((v) => opts.setApp(from, a.app, a.name, v), { label: a.name });
         sw.set(!a.hidden);
-        panel.append(UI.row(a.name, '', [sw], { literal: true }));
-      }
+        return UI.row(a.name, '', [sw], { literal: true });
+      }), { cls: 'ng-apps keep-on' });
+      const dlg = el('dialog', { class: 'sf-dialog' });
+      const close = () => { try { dlg.close(); } catch (_) { /* gone */ } dlg.remove(); };
+      dlg.append(el('div', { class: 'sf-sheet', attrs: { role: 'dialog', 'aria-modal': 'true' } }, [
+        el('div', { class: 'sf-editor', attrs: { 'data-literal': '' } }, [
+          el('h2', { text: `${nameOf(from)} → ${nameOf(to)}` }),
+          el('div', { class: 'hint', text: t('Notifications from these apps show here') }),
+          list,
+          el('div', { class: 'sf-foot' }, [el('span', { class: 'sf-grow' }), UI.button(t('Done'), close, 'primary')]),
+        ]),
+      ]));
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+      document.body.append(dlg);
+      dlg.showModal();
     }
 
     function draw() { drawGrid(); drawPanel(); }

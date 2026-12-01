@@ -2672,5 +2672,18 @@
   "Stop all here": "Остановить всё здесь",
   "Drag a screen onto a monitor of a device. A screen can go to several devices.": "Перетащите экран на монитор устройства. Один экран можно показать на нескольких устройствах.",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Активность выключена: ничего не читается и не показывается. Включите её переключателем вверху.",
-  "Up to {count} added virtual displays": "До {count} добавленных виртуальных дисплеев"
+  "Up to {count} added virtual displays": "До {count} добавленных виртуальных дисплеев",
+  "Screens": "Экраны",
+  "For every screen this computer shares, each with its own picture": "Для каждого экрана, который передаёт этот компьютер, у каждого своя картинка",
+  "TwinDesk Extend": "TwinDesk Extend",
+  "The screen Extend gives. Made while a device is on it": "Экран, который даёт «Расширить». Создаётся, пока его использует устройство",
+  "Virtual display {number}": "Виртуальный дисплей {number}",
+  "Virtual displays": "Виртуальные дисплеи",
+  "{shown} of {count} apps": "{shown} из {count} приложений",
+  "Configure": "Настроить",
+  "Notifications from these apps show here": "Уведомления этих приложений показываются здесь",
+  "Add virtual display": "Добавить виртуальный дисплей",
+  "This screen as it is": "Этот экран как есть",
+  "Appears while this Mac’s screen is shared": "Появляется, пока экран этого Mac передаётся",
+  "Remove {name}": "Удалить {name}"
 });

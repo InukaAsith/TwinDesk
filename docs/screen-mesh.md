@@ -69,12 +69,21 @@ the Mac gets display 2, the phone gets a new virtual display, a tablet gets noth
 
 ## The sharing map (Share screen page, Multi-device)
 
-`shared/ui-sharemap.js`: this computer's screens (from the display model) and TwinDesk Virtual Display
-on the left, one card per connected device on the right, plus paired devices that aren't connected
-(Wake). Dropping a screen on a card, or selecting a screen and then a card, sets that device's entry in
-the stream table (Windows and Linux `setPcScreenTarget`, the Mac `setStreamTarget`): a real screen is
-`mirror`, the virtual display `virtual` (taken while another device has it). The bar lists every
-active share and stops them all. Each page maps its own state into the map's model.
+`shared/ui-sharemap.js`: this computer's screens on the left, one card per connected device on the right,
+each with its monitors as the layout arranges them. The left starts with the main card, Mirror | Extend
+(`model.main`): a click picks a half (on the Mac and Windows/Linux it's the Screen mode that devices opening
+the screen themselves get), dragging the card gives what's picked, and the picker under it is the monitor
+Mirror shows or TwinDesk Extend's size. The other monitors and the added virtual displays follow as tiles.
+Dropping a screen on a monitor sets that device's entry in the stream table (Windows and Linux
+`setPcScreenTarget`, the Mac `setStreamTarget`): a real screen is `mirror`, Extend `extend`/`virtual`, and a
+second screen to the same device an extra stream (`shared/screen-ch.js`). The bar lists every active share
+and stops them all. Each page maps its own state into the map's model.
+
+TwinDesk Extend on the Mac is held (`displays.hold('extend-target')`) while any device's choice is
+`virtual`, whatever Screen › Mode says. A viewer's own Extend or Mirror (`screen.ctl mode`) in
+Multi-device sets only that device's choice. Each device's `screen.state` carries its own `mode`; `modes`
+is empty when it's shown another monitor or an added virtual display, so its window has no Extend | Mirror
+switch.
 
 ## Out of scope for this change
 

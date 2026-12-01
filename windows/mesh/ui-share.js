@@ -29,12 +29,13 @@ UI.tab({
       { value: 'mirror', label: t('Mirror') },
     ], (v) => api.setPcScreenMode(v));
     const monitor = UI.select([], (v) => set({ monitor: v }));
-    const extendSize = UI.select([
+    const EXTEND_SIZES = [
       { value: 'mac', label: t('Same as the other screen') },
       { value: '1920x1080', label: '1920 × 1080' },
       { value: '2560x1440', label: '2560 × 1440' },
       { value: '3840x2160', label: '3840 × 2160' },
-    ], (v) => set({ extendSize: v }));
+    ];
+    const extendSize = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
     const customSize = UI.customSize((v) => set({ extendSize: v }));
     const customRow = UI.row(t('Custom size'), t('Width and height in pixels, from 320 to 7680 each.'), [customSize]);
     const streamSizes = [
@@ -116,14 +117,21 @@ UI.tab({
       }
     };
     // Multi-device: the sharing map (shared/ui-sharemap.js), drag a screen onto a device.
-    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), wake: (id) => api.wakePeer(id), add: (size) => api.addVirtual(size), remove: (slot) => api.removeVirtual(slot) }) : null;
+    const shareMap = window.ShareMap ? ShareMap.create({ assign: (id, c) => api.setPcScreenTarget(id, c), add: (size) => api.addVirtual(size), remove: (slot) => api.removeVirtual(slot), main: {
+        // The main card: Mirror or Extend for a device that opens this screen itself (only while it's shared:
+        // off, the card's pick waits), Mirror's monitor, Extend's size.
+        mode: (v) => { if (UI.state && UI.state.pcScreen && UI.state.pcScreen.mode !== 'off') api.setPcScreenMode(v); },
+        mirror: (v) => api.setPcScreen({ monitor: v }),
+        size: (v) => api.setPcScreen({ extendSize: v }),
+      } }) : null;
     const screens = UI.card(t('Displays'), [map, targetsBox]);
 
+    const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]); // the map's main card is the same, so hidden with the map
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow]), UI.card('', [driver, note], { cls: 'keep-on' })] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, UI.card('', [driver, note], { cls: 'keep-on' })] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.el('div', { class: 'hint', text: t('For every screen this computer shares, each with its own picture') }), UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
       ]),
@@ -144,17 +152,27 @@ UI.tab({
         const added = Array.isArray(p.virtuals) ? p.virtuals : [];
         const addedIds = new Set(added.filter((x) => x.displayId).map((x) => x.displayId));
         const installed = !!(v && v.installed);
+        // This computer's own monitors (Extend's virtual monitor isn't one: it's the card's Extend).
+        const mine = new Set((p.monitors || []).map((m) => m.id));
+        const own = (p.displays || []).filter((d) => !addedIds.has(d.id) && (!mine.size || mine.has(d.id)));
         shareMap.render(p.targets ? {
-          displays: (p.displays || []).filter((d) => !addedIds.has(d.id)),
-          virtual: null,
+          displays: own,
+          main: {
+            mode: p.mode === 'off' ? undefined : p.mode === 'extend' ? 'extend' : 'mirror',
+            mirror: p.monitor || (own.find((d) => d.primary) || own[0] || {}).id,
+            mirrors: (p.monitors || []).filter((m) => !addedIds.has(m.id)).map((m) => ({ value: m.id, label: UI.monitorLabel(m.label) })),
+            size: p.extendSize, sizes: EXTEND_SIZES.filter((o) => o.value !== 'custom' || p.extendSize === 'custom'),
+            extend: { can: installed, why: t('Needs the display driver') },
+          },
+
           extras: added.map((x, i) => ({ slot: x.slot, name: t('Virtual display {number}', { number: i + 1 }), w: x.width, h: x.height, displayId: x.displayId || '' })),
           extrasWhy: t('Starting…'),
           add: { can: installed && added.length < 10, why: !installed ? t('Needs the display driver') : t('Up to {count} added virtual displays', { count: 10 }) },
           targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id), status: x.status, error: x.error })),
           selected: (peers.find((x) => x.selected) || {}).id || '',
-          offline: peers.filter((x) => x.state !== 'connected' && !p.targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
         if (p.targets) screens.hidden = true; // the map has it all
+        screenCard.hidden = !!p.targets;
       }
       mode.set(p.mode);
       mode.el.querySelectorAll('button').forEach((b, i) => { b.disabled = p.busy || (i === 1 && !v.installed); });

@@ -2673,5 +2673,18 @@
   "Stop all here": "在此全部停止",
   "Drag a screen onto a monitor of a device. A screen can go to several devices.": "把屏幕拖到设备的某台显示器上。一个屏幕可以共享到多台设备。",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "活动已关闭：不会读取或列出任何内容。用顶部的开关打开。",
-  "Up to {count} added virtual displays": "最多添加 {count} 个虚拟显示器"
+  "Up to {count} added virtual displays": "最多添加 {count} 个虚拟显示器",
+  "Screens": "屏幕",
+  "For every screen this computer shares, each with its own picture": "适用于此电脑共享的每个屏幕，各有自己的画面",
+  "TwinDesk Extend": "TwinDesk Extend",
+  "The screen Extend gives. Made while a device is on it": "扩展所提供的屏幕。有设备使用时才会创建",
+  "Virtual display {number}": "虚拟显示器 {number}",
+  "Virtual displays": "虚拟显示器",
+  "{shown} of {count} apps": "{count} 个应用中的 {shown} 个",
+  "Configure": "配置",
+  "Notifications from these apps show here": "这些应用的通知会显示在这里",
+  "Add virtual display": "添加虚拟显示器",
+  "This screen as it is": "此屏幕原样显示",
+  "Appears while this Mac’s screen is shared": "在共享此 Mac 的屏幕时出现",
+  "Remove {name}": "移除 {name}"
 });
