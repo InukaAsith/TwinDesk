@@ -20,6 +20,8 @@
 // the mouse-and-keyboard commands only. When the input desktop changes (a UAC prompt, the lock
 // screen, the login screen) the agent exits; another starts there and gets the last settings again.
 // Ctrl+Alt+Del, which Windows never takes from SendInput, becomes SendSAS here.
+// At sign-in it starts the person's TwinDesk (StartTheirs); with Keep the display awake › Always it
+// holds the computer awake while their TwinDesk isn't running (Awake).
 // C# 5 (the .NET Framework compiler, build.cmd).
 using System;
 using System.Collections.Generic;
@@ -143,6 +145,10 @@ namespace TwinDesk.FullKvm
             lock (gate) c = client;
             return c != null && c.Send(line);
         }
+        uint signedSession = 0xFFFFFFFF; // the console session someone signed in on, and when
+        DateTime signedAt;
+        uint startedIn = 0xFFFFFFFF;     // the session we started their TwinDesk in (once each)
+        readonly Awake awake = new Awake();
 
         public KvmService()
         {
@@ -167,6 +173,7 @@ namespace TwinDesk.FullKvm
             if (unlock != null) unlock.Stop();
             lock (gate) { DropClient(); ClosePipe(); }
             Node(false);
+            awake.Hold(false);
             Log.Line("stopped");
         }
 
@@ -194,6 +201,20 @@ namespace TwinDesk.FullKvm
             string want = user ?? (system ? Win.LocalServiceSid : null);
             if (user != null) lastUser = user;
             Node(system && user == null && session != 0xFFFFFFFF);
+            bool theirs;
+            lock (gate) theirs = user != null && client != null && ownerSid == user;
+            if (user == null) signedSession = 0xFFFFFFFF;
+            else if (session != signedSession) { signedSession = session; signedAt = DateTime.UtcNow; }
+            // Signed in, their TwinDesk not here yet: start it now rather than when Windows gets to its
+            // startup apps (minutes on a busy computer), with nothing of TwinDesk running meanwhile.
+            if (user != null && !theirs && startedIn != session && (DateTime.UtcNow - signedAt).TotalSeconds >= 2)
+            {
+                startedIn = session;
+                StartTheirs(session, user);
+            }
+            // General › Keep the display awake › Always: while their TwinDesk isn't here to hold it (the
+            // login screen, the moments after signing in), the service holds it.
+            awake.Hold(!theirs && awake.Always(user ?? lastUser));
             lock (gate)
             {
                 if (want == ownerSid && (pipe != null || client != null)) return; // waiting, or in use
@@ -203,6 +224,33 @@ namespace TwinDesk.FullKvm
                 ownerSid = want;
                 if (want != null) OpenPipe(want);
             }
+        }
+
+        // Their TwinDesk as Windows would start it at sign-in: the command of its Run entry, if it has one
+        // and it isn't turned off in Task Manager's Startup apps. A second start later only finds it running.
+        void StartTheirs(uint session, string sid)
+        {
+            try
+            {
+                string name = null, cmd = null;
+                using (RegistryKey k = Registry.Users.OpenSubKey(sid + @"\Software\Microsoft\Windows\CurrentVersion\Run"))
+                {
+                    if (k == null) return;
+                    foreach (string n in k.GetValueNames())
+                    {
+                        string v = k.GetValue(n) as string;
+                        if (v != null && cfg.client.Length > 0 && v.IndexOf(cfg.client, StringComparison.OrdinalIgnoreCase) >= 0) { name = n; cmd = v; break; }
+                    }
+                }
+                if (cmd == null) return; // Start with Windows is off
+                using (RegistryKey k = Registry.Users.OpenSubKey(sid + @"\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"))
+                {
+                    byte[] b = k == null ? null : k.GetValue(name) as byte[];
+                    if (b != null && b.Length > 0 && (b[0] & 1) != 0) return; // turned off in Startup apps
+                }
+                Log.Line(Win.StartAsUser(session, cmd, Path.GetDirectoryName(cfg.client)) ? "started their TwinDesk" : "their TwinDesk: " + Win.LastError);
+            }
+            catch (Exception e) { Log.Line("their TwinDesk: " + e.Message); }
         }
 
         void OpenPipe(string sid)
@@ -492,6 +540,60 @@ namespace TwinDesk.FullKvm
     // the others (its device.json has the machine copy's id). The certificate isn't copied again (its
     // passphrase is sealed to the person; it doesn't change). The person's folder is theirs to write, so
     // only plain files they (or administrators) own, of a sane size, are taken: no links, no junctions.
+    // The computer and its display kept awake (a power request, as powercfg /requests lists it).
+    class Awake
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct REASON_CONTEXT { public uint Version; public uint Flags; public string Reason; }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr PowerCreateRequest(ref REASON_CONTEXT context);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool PowerSetRequest(IntPtr h, int type);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool PowerClearRequest(IntPtr h, int type);
+
+        IntPtr request = IntPtr.Zero;
+        bool held;
+        string readFor;
+        DateTime readAt;
+        bool always;
+
+        public void Hold(bool on)
+        {
+            if (on == held) return;
+            if (request == IntPtr.Zero)
+            {
+                REASON_CONTEXT c = new REASON_CONTEXT { Version = 0, Flags = 1 /* SIMPLE_STRING */, Reason = "TwinDesk: Keep the display awake, Always" };
+                request = PowerCreateRequest(ref c);
+                if (request == IntPtr.Zero || request == new IntPtr(-1)) { request = IntPtr.Zero; return; }
+            }
+            if (on) { PowerSetRequest(request, 0 /* Display */); PowerSetRequest(request, 1 /* System */); }
+            else { PowerClearRequest(request, 0); PowerClearRequest(request, 1); }
+            held = on;
+            Log.Line(on ? "keeping the computer awake (Always)" : "awake: let go");
+        }
+
+        // Their settings say Always (app.keepAwake on, app.keepAwakeAlways); looked at every 10 s. Nobody known
+        // yet (just started): the machine node's copy of the last person's.
+        public bool Always(string sid)
+        {
+            if (sid == readFor && (DateTime.UtcNow - readAt).TotalSeconds < 10) return always;
+            readFor = sid;
+            readAt = DateTime.UtcNow;
+            always = false;
+            try
+            {
+                string profile = sid == null ? null : Win.ProfilePath(sid);
+                string f = profile != null ? Path.Combine(profile, "AppData", "Roaming", "MacShare", "settings.json") : Path.Combine(Paths.Machine, "settings.json");
+                if (!File.Exists(f) || new FileInfo(f).Length > 1 << 20) return false;
+                Dictionary<string, object> d = Win.Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(f));
+                object a;
+                Dictionary<string, object> app = d != null && d.TryGetValue("app", out a) ? a as Dictionary<string, object> : null;
+                object k, ka;
+                always = app != null && !(app.TryGetValue("keepAwake", out k) && false.Equals(k)) && app.TryGetValue("keepAwakeAlways", out ka) && true.Equals(ka);
+            }
+            catch (Exception) { always = false; }
+            return always;
+        }
+    }
+
     static class Machine
     {
         static readonly string[] Files = { "paired.json", "paired-mesh.json", "pairing.json", "pairings.json", "multi.json", "settings.json" };
@@ -767,6 +869,8 @@ namespace TwinDesk.FullKvm
         [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool CreateProcessAsUser(IntPtr token, string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+        [DllImport("userenv.dll", SetLastError = true)] static extern bool CreateEnvironmentBlock(out IntPtr env, IntPtr token, bool inherit);
+        [DllImport("userenv.dll", SetLastError = true)] static extern bool DestroyEnvironmentBlock(IntPtr env);
         [DllImport("kernel32.dll", SetLastError = true)] static extern uint WaitForSingleObject(IntPtr h, uint ms);
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetExitCodeProcess(IntPtr h, out uint code);
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint pid);
@@ -893,6 +997,34 @@ namespace TwinDesk.FullKvm
                 return new Agent(pi.hProcess, pi.dwProcessId, toAgent, fromAgent);
             }
             finally { CloseHandle(tok); }
+        }
+
+        // A command as the person signed in on that session, on their desktop, with their environment.
+        public static bool StartAsUser(uint session, string command, string dir)
+        {
+            IntPtr tok, env = IntPtr.Zero;
+            if (!WTSQueryUserToken(session, out tok)) { LastError = "WTSQueryUserToken " + Marshal.GetLastWin32Error(); return false; }
+            try
+            {
+                if (!CreateEnvironmentBlock(out env, tok, false)) env = IntPtr.Zero;
+                STARTUPINFO si = new STARTUPINFO();
+                si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+                si.lpDesktop = @"winsta0\default";
+                PROCESS_INFORMATION pi;
+                if (!CreateProcessAsUser(tok, null, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero, false, 0x00000400 /* CREATE_UNICODE_ENVIRONMENT */, env, dir, ref si, out pi))
+                {
+                    LastError = "CreateProcessAsUser " + Marshal.GetLastWin32Error();
+                    return false;
+                }
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+                return true;
+            }
+            finally
+            {
+                if (env != IntPtr.Zero) DestroyEnvironmentBlock(env);
+                CloseHandle(tok);
+            }
         }
 
         public class Agent

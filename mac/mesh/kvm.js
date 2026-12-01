@@ -613,7 +613,10 @@ class Kvm extends EventEmitter {
     if (!s || !s.connected || Date.now() - s.lastRx > (s.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
       const text = this._them('{them} stopped answering');
       if (this.mode === 'driving') this.goHome(text);
-      else this._drivenHome(text);
+      else {
+        if (s && s.connected) this._send(this.partner, { t: P.T.KVM_HOME, route: this.peerRoute }); // the link may only have hiccupped: tell the driver too, or it goes on driving a computer that let go (only the emergency keys bring it back)
+        this._drivenHome(text);
+      }
     }
   }
 
