@@ -6,7 +6,7 @@ The current branch adds architecture-aware native packaging while retaining curr
 
 ## Current-upstream validation status
 
-The source and documentation received static review and local syntax/diff checks. No current-upstream package was built or launched, and no current-upstream runtime compatibility is claimed. See `TEST-RESULTS.md` for historical v3.2.1 results, separated from current-branch checks.
+The v3.3.0 contribution passed native Raspberry Pi 5 ARM64 DEB and AppImage builds, AppImage graphical startup, and recorded Chromium renderer sandbox checks. Bidirectional 400 MB and 10 MB transfers with AMD64 TwinDesk 3.2.1 passed with all four transfer SHA-256 checks matching. A native x86_64 comparison also built DEB and AppImage packages from the pinned upstream base and contribution; package metadata and dependencies matched, and no AMD64 packaging regression was identified. See `TEST-RESULTS.md` for artifact hashes, build durations, and test limits. The installed ARM64 DEB launch path remains untested.
 
 ## Reproduce a native ARM64 build
 
