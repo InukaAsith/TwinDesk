@@ -80,7 +80,7 @@ UI.tab({
     let confirmBig = false;
     const bigRemove = UI.button(tr('Remove'), () => {
       if (!viewing) return;
-      if (!confirmBig) { confirmBig = true; bigRemove.textContent = tr('Remove from the phone?'); bigRemove.classList.add('danger'); return; }
+      if (!confirmBig) { confirmBig = true; bigRemove.say(tr('Remove from the phone?')); bigRemove.classList.add('danger'); return; }
       remove([viewing.id]);
     });
     // Copy and Share: the picture shown (the phone's large one, up to 1600 px), once it's here.
@@ -88,8 +88,8 @@ UI.tab({
     const bigCopy = UI.button(tr('Copy'), () => {
       if (!viewing || !bigData) return;
       Promise.resolve(UI.api.hub({ do: 'copyImage', data: bigData })).then(() => {
-        bigCopy.textContent = tr('Copied');
-        setTimeout(() => { bigCopy.textContent = tr('Copy'); }, 1500);
+        bigCopy.say(tr('Copied'));
+        setTimeout(() => bigCopy.say(tr('Copy'), false), 1500);
       }).catch(() => {});
     });
     const bigShare = UI.button(tr('Share'), () => {
@@ -102,6 +102,38 @@ UI.tab({
     const winPc = /Win/.test(navigator.platform || navigator.userAgent);
     const bigOpenWith = UI.button(tr('Open with…'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name, with: true }));
     const closeBtn = UI.button(tr('Close'), () => view(null));
+    // The bar's buttons as icons (their names as tooltips); a button that says something (Copied, Remove from
+    // the phone?, Save to …) shows its words beside the icon (.says).
+    const ICON = {
+      remove: 'M4 5.5h12 M8 5.5V4h4v1.5 M5.5 5.5l.8 11h7.4l.8-11 M8.5 8.5v5 M11.5 8.5v5',
+      copy: 'M7 7h9v9H7z M4 13V4h9',
+      open: 'M11 4h5v5 M16 4l-7 7 M14 11.5V16H4V6h4.5',
+      openWith: 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z',
+      share: 'M10 3v10 M6.5 6.5L10 3l3.5 3.5 M5 10v6h10v-6',
+      save: 'M10 3v9 M6.5 8.5L10 12l3.5-3.5 M4 15.5h12',
+      close: 'M5 5l10 10 M15 5L5 15',
+    };
+    const iconize = (b, key, says) => {
+      const name = b.textContent;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 20 20');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', ICON[key]);
+      svg.append(path);
+      const label = el('span', { class: 'ibtn-label', text: name });
+      b.textContent = '';
+      b.append(svg, label);
+      b.classList.add('ibtn');
+      b.classList.toggle('says', !!says);
+      b.title = b.title || name;
+      b.setAttribute('aria-label', name);
+      // Its words: b.say(text, shown) keeps the icon.
+      b.say = (text, shown = true) => { label.textContent = text; b.setAttribute('aria-label', text); b.classList.toggle('says', shown); };
+      return b;
+    };
+    iconize(bigRemove, 'remove'); iconize(bigCopy, 'copy'); iconize(bigOpen, 'open'); iconize(bigOpenWith, 'openWith');
+    iconize(bigShare, 'share'); iconize(bigSave, 'save', true); iconize(closeBtn, 'close');
     const viewer = el('div', { class: 'hub-viewer', hidden: true }, [
       el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
@@ -248,8 +280,9 @@ UI.tab({
       viewing = it;
       viewer.hidden = !it;
       confirmBig = false;
-      bigRemove.textContent = tr('Remove');
+      bigRemove.say(tr('Remove'), false);
       bigRemove.classList.remove('danger');
+      zoomTo(1);
       bigRemove.hidden = !canRemove();
       bigData = '';
       paintBig();
@@ -280,8 +313,88 @@ UI.tab({
       if (i + d >= items.length - 6 && more && !asking) page1();
     }
 
+    // Zoom and pan: Ctrl+scroll zooms around the pointer, a double click zooms in (and back), a drag pans
+    // while zoomed. Scrolling without Ctrl goes to the next or previous one (pans while zoomed).
+    const stage = bigImg.parentElement;
+    let zoom = 1, tx = 0, ty = 0;
+    const paintZoom = () => {
+      bigImg.style.transform = zoom === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${zoom})`;
+      bigImg.classList.toggle('zoomed', zoom > 1);
+    };
+    // Zoom to z keeping the point (cx, cy) of the stage (default its centre) where it is.
+    function zoomTo(z, cx, cy) {
+      z = Math.min(8, Math.max(1, z));
+      if (z === 1) { zoom = 1; tx = 0; ty = 0; return paintZoom(); }
+      const r = bigImg.getBoundingClientRect();
+      const ox = (cx == null ? r.left + r.width / 2 : cx) - (r.left + r.width / 2);
+      const oy = (cy == null ? r.top + r.height / 2 : cy) - (r.top + r.height / 2);
+      const k = z / zoom;
+      tx -= ox * (k - 1);
+      ty -= oy * (k - 1);
+      zoom = z;
+      paintZoom();
+    }
+    let wheelAt = 0;
+    stage.addEventListener('wheel', (e) => {
+      if (viewer.hidden) return;
+      e.preventDefault();
+      if (e.ctrlKey) return zoomTo(zoom * Math.pow(1.0018, -e.deltaY), e.clientX, e.clientY);
+      if (zoom > 1) { tx -= e.deltaX; ty -= e.deltaY; return paintZoom(); }
+      const now = Date.now();
+      if (now - wheelAt < 280 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4) return; // one photo per flick
+      wheelAt = now;
+      step((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
+    }, { passive: false });
+    bigImg.addEventListener('dblclick', (e) => zoomTo(zoom > 1 ? 1 : 2.5, e.clientX, e.clientY));
+    bigImg.draggable = false;
+    bigImg.addEventListener('pointerdown', (e) => {
+      if (zoom === 1 || e.button !== 0) return;
+      e.preventDefault();
+      bigImg.setPointerCapture(e.pointerId);
+      let x = e.clientX, y = e.clientY;
+      const move = (ev) => { tx += ev.clientX - x; ty += ev.clientY - y; x = ev.clientX; y = ev.clientY; paintZoom(); };
+      const up = () => { bigImg.removeEventListener('pointermove', move); bigImg.removeEventListener('pointerup', up); bigImg.removeEventListener('pointercancel', up); };
+      bigImg.addEventListener('pointermove', move);
+      bigImg.addEventListener('pointerup', up);
+      bigImg.addEventListener('pointercancel', up);
+    });
+    // Right click: what the bar does, and zoom.
+    let menu = null;
+    const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
+    stage.addEventListener('contextmenu', (e) => {
+      if (viewer.hidden || !viewing) return;
+      e.preventDefault();
+      closeMenu();
+      const items = [
+        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY)],
+        null,
+        ...[[bigCopy, tr('Copy')], [bigOpen, tr('Open')], [bigOpenWith, tr('Open with…')], [bigShare, tr('Share')], [bigSave, bigSave.getAttribute('aria-label') || tr('Save')]]
+          .filter(([b]) => !b.hidden).map(([b, label]) => [label, () => b.click(), b.disabled]),
+        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }]]),
+      ];
+      menu = el('div', { class: 'hub-menu', attrs: { role: 'menu' } }, items.map((x) => {
+        if (!x) return el('div', { class: 'hub-menu-sep' });
+        const b = el('button', { class: 'hub-menu-item', text: x[0], attrs: { role: 'menuitem' } });
+        b.disabled = !!x[2];
+        b.onclick = () => { closeMenu(); x[1](); };
+        return b;
+      }));
+      document.body.append(menu);
+      const r = menu.getBoundingClientRect();
+      menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
+      menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
+      const first = menu.querySelector('button:not([disabled])');
+      if (first) first.focus();
+    });
+    document.addEventListener('mousedown', (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+    window.addEventListener('blur', closeMenu);
+
     document.addEventListener('keydown', (e) => {
       if (viewer.hidden || page.hidden) return;
+      if (menu && e.key === 'Escape') return closeMenu();
+      if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) { e.preventDefault(); return zoomTo(zoom * 1.25); }
+      if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); return zoomTo(zoom / 1.25); }
+      if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); return zoomTo(1); }
       if (e.key === 'Escape') view(null);
       else if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowRight') step(1);
@@ -349,7 +462,7 @@ UI.tab({
     return (s) => {
       top.render(s);
       folderBtn.update(s);
-      bigSave.textContent = tr('Save to {me}', { me: UI.fill('{me}') });
+      bigSave.say(tr('Save to {me}', { me: UI.fill('{me}') }));
       const ready = UI.hubReady(s, 'media') && !UI.onBle(s); // over Bluetooth: the Wi-Fi Direct note only
       wrap.hidden = !ready;
       if (!ready) { loaded = false; view(null); return; }

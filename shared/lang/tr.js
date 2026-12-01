@@ -2722,5 +2722,8 @@
   "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.": "Standart’taki her şey, ayrıca Oturum açma ve yönetici (kilit ekranında, polkit istemlerinde ve oturum açma ekranında fare ve klavye), Biyometrik kilit açma ve ağ yöneticileri. Bir sistem hizmeti ekler.",
   "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.": "Kurulum gerektirmeden herhangi bir klasörden veya USB bellekten çalışan tek bir .exe içinde Standart. Arama sesi yoktur: kurulum gerektirir.",
   "Standard, installed and updated by the Microsoft Store.": "Microsoft Store tarafından kurulan ve güncellenen Standart.",
-  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Bir Mac’in yapabildiği her şeyi içeren tek sürüm. Bu Mac’teki Touch ID, TwinDesk Professional yüklü bilgisayarların kilidini açabilir."
+  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Bir Mac’in yapabildiği her şeyi içeren tek sürüm. Bu Mac’teki Touch ID, TwinDesk Professional yüklü bilgisayarların kilidini açabilir.",
+  "Uses the whole edge": "Kenarın tamamını kullanır",
+  "Whole edge": "Kenarın tamamı",
+  "Select a device on the map to let it use the whole edge of the monitor it touches": "Dokunduğu monitörün kenarının tamamını kullanması için haritada bir cihaz seçin"
 });

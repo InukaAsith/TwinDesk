@@ -179,7 +179,21 @@
           UI.el('b', { text: title }),
           UI.el('small', { class: shared ? 'on' : '', text: sub }),
         ]);
-        const go = (e) => { e.stopPropagation(); if (!off) setMode(v); };
+        // A click shares this half with the device in use (Multi-device's selection; the only one if there's one),
+        // or stops it there when it's already on; it stays picked, so a click on another device's monitor adds it there.
+        const go = (e) => {
+          e.stopPropagation();
+          if (off) return;
+          setMode(v);
+          const screen = v === 'extend' ? VIRTUAL : mn.mirror;
+          const targets = m.targets || [];
+          const sel = targets.find((x) => x.id === m.selected) || (targets.length === 1 ? targets[0] : null);
+          if (!sel) { picked = picked === screen ? null : screen; draw(); return; }
+          const has = streamsOf(sel).find((st) => st.screen === screen);
+          if (has) { opts.assign(sel.id, has.ch ? { ch: has.ch, mode: 'off' } : { mode: 'off' }); picked = null; }
+          else { give(sel.id, screen); picked = screen; }
+          draw();
+        };
         h.onclick = go;
         h.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } };
         return h;
@@ -211,7 +225,7 @@
       const targets = (m.targets || []).slice().sort((a, b) => (b.id === m.selected) - (a.id === m.selected));
       const sharedTo = (screen) => targets.filter((x) => streamsOf(x).some((st) => st.screen === screen)).map((x) => x.name);
       side.textContent = '';
-      side.append(UI.el('div', { class: 'sm-side-title', text: t('Screens on this computer') }), UI.el('div', { class: 'sm-tip', text: t('Drag a screen onto a monitor of a device. A screen can go to several devices.') }));
+      side.append(UI.el('div', { class: 'sm-side-title', text: t('Screens on this computer') }), UI.el('div', { class: 'sm-tip', text: t('Click Mirror or Extend to share it with the device in use, then click another device’s monitor to add it there. You can also drag a screen onto a monitor.') }));
       const tiles = UI.el('div', { class: 'sm-tiles' });
       const main = mainOf();
       const primary = (m.displays || []).find((d) => d.primary) || (m.displays || [])[0];

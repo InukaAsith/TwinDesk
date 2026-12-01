@@ -3,6 +3,12 @@
 // Mirror shows an existing monitor; Extend adds an extra (virtual) screen (vdd.js).
 'use strict';
 
+function sharingAny(s) {
+  const p = s.pcScreen;
+  const tg = Array.isArray(p.targets) ? p.targets : null;
+  return tg && tg.length ? tg.some((x) => x.mode !== 'off' || (x.more || []).length > 0) : p.mode !== 'off';
+}
+
 UI.tab({
   id: 'pc-mac',
   group: 'Display',
@@ -12,8 +18,9 @@ UI.tab({
   icon: 'display',
   color: 'linear-gradient(#5ac8fa, #0a84ff)',
   desc: 'Show {me}’s screens on your other devices.',
-  master: { get: (s) => s.pcScreen.mode !== 'off', set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
-  badge: (s) => (s.pcScreen.mode !== 'off' ? 'on' : ''), // sharing on, as the Mac's (watched or not)
+  // Multi-device: on while any screen goes to any device, off only once every share has stopped (off stops them all).
+  master: { get: (s) => sharingAny(s), set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
+  badge: (s) => (sharingAny(s) ? 'on' : ''), // sharing on, as the Mac's (watched or not)
   build(body) {
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
@@ -72,7 +79,7 @@ UI.tab({
 
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
-    const driver = UI.row(t('TwinDesk virtual display'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
+    const driver = UI.row(t('TwinDesk virtual display driver'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
     const note = UI.note('bad', '', { literal: true });
     // No driver: Extend is greyed out; say why, with Install right there.
     const missingBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
@@ -153,10 +160,12 @@ UI.tab({
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard, UI.card('', [driver, note], { cls: 'keep-on' })] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.el('div', { class: 'hint', text: t('For every screen this computer shares, each with its own picture') }), UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, vdCard] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
+        // The display driver last: installed once, rarely touched.
+        { id: 'driver', title: t('Display driver'), cards: [UI.card('', [driver, note], { cls: 'keep-on' })] },
       ]),
     );
 

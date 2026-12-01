@@ -2723,5 +2723,8 @@
   "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.": "包含标准版的全部功能，另加登录与管理员（在锁屏、polkit 提示和登录屏幕上使用鼠标和键盘）、生物识别解锁和网格管理器。会添加一个系统服务。",
   "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.": "标准版的单个 .exe，无需安装即可从任意文件夹或 U 盘运行。不含通话声音：它需要安装。",
   "Standard, installed and updated by the Microsoft Store.": "标准版，由 Microsoft Store 安装和更新。",
-  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "一个版本即包含 Mac 能做的一切。这台 Mac 上的触控 ID 可以解锁装有 TwinDesk Professional 的电脑。"
+  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "一个版本即包含 Mac 能做的一切。这台 Mac 上的触控 ID 可以解锁装有 TwinDesk Professional 的电脑。",
+  "Uses the whole edge": "使用整条边缘",
+  "Whole edge": "整条边缘",
+  "Select a device on the map to let it use the whole edge of the monitor it touches": "在地图上选择一个设备，让它使用所接触显示器的整条边缘"
 });

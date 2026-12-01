@@ -73,7 +73,7 @@ UI.tab({
 
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
-    const driver = UI.row(t('TwinDesk virtual display'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
+    const driver = UI.row(t('TwinDesk virtual display driver'), '', [installBtn, removeBtn]); // Extend's screen, from the Virtual Display Driver (vdd.js)
     const note = UI.note('bad', '', { literal: true });
     // No driver: Extend is greyed out; say why, with Install right there.
     const missingBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
@@ -84,10 +84,12 @@ UI.tab({
     body.append(
       missing,
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow, scaleNote]), UI.card('', [driver, note], { cls: 'keep-on' })] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow, captureRow], { cls: 'keep-on' })] },
+        { id: 'screens', title: t('Screens'), cards: [UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow, customRow, scaleNote])] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), t('Limits video height, preserving aspect ratio. Full size sends the original pixels.'), [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow, captureRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
+        // The display driver last: installed once, rarely touched.
+        { id: 'driver', title: t('Display driver'), cards: [UI.card('', [driver, note], { cls: 'keep-on' })] },
       ]),
     );
 

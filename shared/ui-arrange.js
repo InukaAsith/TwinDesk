@@ -22,12 +22,20 @@
   };
 
   UI.navCustom = () => !!read();
+  const SEP = '|'; // a separator in the saved order
+
+  // Custom order: whether a separator comes right before this page.
+  UI.arrangeGapBefore = (id) => {
+    const saved = read() || [];
+    const i = saved.indexOf(id);
+    return i > 0 && saved[i - 1] === SEP;
+  };
 
   // defs in their default order → in the saved one (bottom pages unmoved, at the end).
   UI.arrangeSort = (defs) => {
     const saved = read();
     if (!saved) return defs;
-    const rank = new Map(saved.map((id, i) => [id, i]));
+    const rank = new Map(saved.filter((id) => id !== SEP).map((id, i) => [id, i]));
     const keyed = [];
     let last = -1;
     for (const d of defs) {
@@ -45,19 +53,25 @@
   function current() {
     const nav = document.getElementById('nav');
     const items = new Map();
+    const out = [];
     if (!nav) return [];
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages: not in the sidebar's list
-    for (const b of nav.querySelectorAll('.nav-item[data-base]')) {
-      if (b.dataset.bottom || web.has(b.dataset.base)) continue;
-      const li = b.closest('li');
-      const shown = !(li && li.hidden);
+    for (const li of nav.children) {
+      // A separator between groups (one at a time, never first).
+      if (li.classList.contains('gap')) { if (out.length && out[out.length - 1].id !== SEP) out.push({ id: SEP }); continue; }
+      const b = li.querySelector('.nav-item[data-base]');
+      if (!b || b.dataset.bottom || web.has(b.dataset.base)) continue;
+      const shown = !li.hidden;
       const had = items.get(b.dataset.base);
-      if (had && (had.shown || !shown)) continue;
+      if (had) { if (!had.shown && shown) had.shown = true; continue; }
       const label = b.querySelector('.label');
       const tile = b.querySelector('.tile');
-      items.set(b.dataset.base, { id: b.dataset.base, shown, label: label ? label.textContent : b.dataset.base, tile: tile ? tile.cloneNode(true) : null });
+      const it = { id: b.dataset.base, shown, label: label ? label.textContent : b.dataset.base, tile: tile ? tile.cloneNode(true) : null };
+      items.set(it.id, it);
+      out.push(it);
     }
-    return [...items.values()];
+    while (out.length && out[out.length - 1].id === SEP) out.pop();
+    return out;
   }
 
   let open = null;
@@ -72,7 +86,22 @@
       li.querySelector(by < 0 ? '.arrange-up' : '.arrange-down').focus();
     };
     let dragging = null;
+    // A separator: a line in the sidebar between pages; the cross removes it.
+    const sepItem = () => {
+      const x = el('button', { class: 'arrange-btn', text: '\u00d7', attrs: { 'aria-label': t('Remove separator'), title: t('Remove separator') } });
+      const li = el('li', { class: 'arrange-item arrange-sep', attrs: { draggable: 'true', 'data-id': SEP } }, [
+        el('span', { class: 'arrange-grip', text: '\u22ee\u22ee', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'arrange-rule', attrs: { 'aria-hidden': 'true' } }),
+        el('span', { class: 'arrange-label', text: t('Separator') }),
+        x,
+      ]);
+      x.onclick = () => li.remove();
+      li.addEventListener('dragstart', (e) => { dragging = li; li.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', SEP); } catch (_) { /* fine */ } });
+      li.addEventListener('dragend', () => { li.classList.remove('dragging'); dragging = null; });
+      return li;
+    };
     for (const it of current()) {
+      if (it.id === SEP) { list.append(sepItem()); continue; }
       const up = el('button', { class: 'arrange-btn arrange-up', text: '↑', attrs: { 'aria-label': t('Move up'), title: t('Move up') } });
       const down = el('button', { class: 'arrange-btn arrange-down', text: '↓', attrs: { 'aria-label': t('Move down'), title: t('Move down') } });
       const li = el('li', { class: 'arrange-item' + (it.shown ? '' : ' muted'), attrs: { draggable: 'true', 'data-id': it.id } }, [
@@ -99,7 +128,14 @@
 
     const close = () => { if (!open) return; open.remove(); open = null; document.removeEventListener('keydown', onKey, true); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
-    const done = () => { write([...list.children].map((li) => li.dataset.id)); close(); location.reload(); };
+    const done = () => {
+      // Separators only between pages, one at a time.
+      const ids = [];
+      for (const li of list.children) { const id = li.dataset.id; if (id === SEP && (!ids.length || ids[ids.length - 1] === SEP)) continue; ids.push(id); }
+      while (ids.length && ids[ids.length - 1] === SEP) ids.pop();
+      write(ids); close(); location.reload();
+    };
+    const addSep = () => { const li = sepItem(); list.append(li); li.scrollIntoView({ block: 'nearest' }); };
     const reset = () => { write(null); close(); location.reload(); };
     const pop = el('div', { class: 'arrange-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Arrange the sidebar') } }, [
       el('h2', { text: t('Arrange the sidebar') }),
@@ -107,6 +143,7 @@
       list,
       el('div', { class: 'arrange-actions' }, [
         UI.button(t('Reset'), reset, 'small'),
+        UI.button(t('Add separator'), addSep, 'small'),
         el('span', { class: 'arrange-space' }),
         UI.button(t('Cancel'), close, 'small'),
         UI.button(t('Done'), done, 'small primary'),

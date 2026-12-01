@@ -1046,5 +1046,8 @@
   "Scan document": "Digitalizar documento",
   "Take a photo": "Tirar foto",
   "Task alerts": "Alertas de tarefas",
-  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Ative Manter histórico na página Área de transferência ou Notificações para mantê-lo depois que o TwinDesk fechar"
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Ative Manter histórico na página Área de transferência ou Notificações para mantê-lo depois que o TwinDesk fechar",
+  "Add this phone on the computer: Phone unlock › Add a device": "Adicione este telefone no computador: Desbloqueio pelo telefone › Adicionar um dispositivo",
+  "Unlock {computer} with Face ID or Touch ID": "Desbloqueie {computer} com o Face ID ou o Touch ID",
+  "Turn on": "Ativar"
 }

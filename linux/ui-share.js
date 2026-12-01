@@ -5,6 +5,12 @@
 // helper Install puts in once). On Wayland the desktop asks which screen to share each time sharing starts.
 'use strict';
 
+function sharingAny(s) {
+  const p = s.pcScreen;
+  const tg = Array.isArray(p.targets) ? p.targets : null;
+  return tg && tg.length ? tg.some((x) => x.mode !== 'off' || (x.more || []).length > 0) : p.mode !== 'off';
+}
+
 UI.tab({
   id: 'pc-mac',
   group: 'Display',
@@ -14,8 +20,9 @@ UI.tab({
   icon: 'display',
   color: 'linear-gradient(#5ac8fa, #0a84ff)',
   desc: /\/mesh\//.test(location.pathname) ? 'Show {me}’s screens on your other devices.' : 'See {me} in a window on the other computer.',
-  master: { get: (s) => s.pcScreen.mode !== 'off', set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
-  badge: (s) => (s.pcScreen.mode !== 'off' ? 'on' : ''), // sharing on, as the Mac's (watched or not)
+  // Multi-device: on while any screen goes to any device, off only once every share has stopped (off stops them all).
+  master: { get: (s) => sharingAny(s), set: (v) => UI.api.setPcScreenMode(v ? 'last' : 'off') },
+  badge: (s) => (sharingAny(s) ? 'on' : ''), // sharing on, as the Mac's (watched or not)
   build(body) {
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
@@ -73,7 +80,7 @@ UI.tab({
     // X11: Extend's screen is a spare output switched on through a small root helper (vdd.js).
     const installBtn = UI.button(t('Install'), () => api.installVdd(), 'small primary');
     const removeBtn = UI.button(t('Remove'), () => api.removeVdd(), 'small');
-    const driver = UI.row(t('TwinDesk virtual display'), '', [installBtn, removeBtn]);
+    const driver = UI.row(t('TwinDesk virtual display driver'), '', [installBtn, removeBtn]);
     const driverCard = UI.card('', [driver], { cls: 'keep-on' });
     // KDE Plasma on Wayland (#69): KWin makes virtual screens only for its own tools, so Extend can't
     // add one here. KDE's krfb-virtualmonitor can, and Mirror then shares it: the workaround, spelled out.
@@ -135,10 +142,12 @@ UI.tab({
     const screenCard = UI.card(t('Screen'), [UI.row(t('Mode'), '', [mode]), monitorRow, extendRow]); // the map's main card is the same, so hidden with the map
     body.append(
       UI.groupedSections([
-        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, driverCard, kdeCard, note] },
-        { id: 'quality', title: t('Quality'), cards: [UI.card(t('screen.picture'), [UI.el('div', { class: 'hint', text: t('For every screen this computer shares, each with its own picture') }), UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
+        { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
+        { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
         { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
+        // The display driver last: installed once, rarely touched.
+        { id: 'driver', title: t('Display driver'), cards: [driverCard] },
       ]),
     );
 

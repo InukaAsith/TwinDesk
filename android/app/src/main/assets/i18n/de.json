@@ -1410,5 +1410,7 @@
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Aktivität ist aus: Nichts wird gelesen oder aufgelistet. Schalte sie mit dem Schalter oben ein.",
   "Clipboard, notifications and files, newest first.": "Zwischenablage, Mitteilungen und Dateien, neueste zuerst.",
   "Copied here": "Hier kopiert",
-  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten"
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten",
+  "Add this phone on the computer: Phone unlock › Add a device": "Füge dieses Smartphone auf dem Computer hinzu: Telefon-Entsperrung › Gerät hinzufügen",
+  "Unlock {computer} with your fingerprint": "Entsperre {computer} mit deinem Fingerabdruck"
 }

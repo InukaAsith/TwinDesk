@@ -125,9 +125,11 @@
       el: sendCard,
       update(s) {
         last = s;
-        sendCard.hidden = recvCard.hidden = !s.pads;
-        if (s.pads) paint(s);
-        else setSending(false);
+        // Computers only: with an Android phone, an iPhone or iPad (or a TV) in session, the Controller tab is gone.
+        const phone = !!(UI.deviceKind && UI.deviceKind(s) !== 'computer');
+        sendCard.hidden = recvCard.hidden = !s.pads || phone;
+        if (s.pads && !phone) paint(s);
+        else if (!s.pads) setSending(false); // a controller already shared to computers keeps playing while a phone is shown
       },
     };
   };

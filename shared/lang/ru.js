@@ -2722,5 +2722,8 @@
   "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.": "Всё из стандартной версии, а также Вход и администратор (мышь и клавиатура на экране блокировки, в запросах polkit и на экране входа), биометрическая разблокировка и менеджеры сети. Добавляет системную службу.",
   "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.": "Стандартная версия в одном .exe, который работает без установки, из любой папки или с USB-накопителя. Без звука звонков: для него нужна установка.",
   "Standard, installed and updated by the Microsoft Store.": "Стандартная версия, которую устанавливает и обновляет Microsoft Store.",
-  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Одна версия со всем, что умеет Mac. Touch ID на этом Mac может разблокировать компьютеры с TwinDesk Professional."
+  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Одна версия со всем, что умеет Mac. Touch ID на этом Mac может разблокировать компьютеры с TwinDesk Professional.",
+  "Uses the whole edge": "Использует весь край",
+  "Whole edge": "Весь край",
+  "Select a device on the map to let it use the whole edge of the monitor it touches": "Выберите устройство на карте, чтобы оно использовало весь край монитора, к которому примыкает"
 });

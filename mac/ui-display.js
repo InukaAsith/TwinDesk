@@ -99,7 +99,7 @@ UI.tab({
       helperNote,
       UI.groupedSections([
         { id: 'screens', title: I18n.t('Screens'), cards: [UI.card(I18n.t('Screen'), [modeRow, displayRow]), UI.card(I18n.t('Virtual display'), [virtRow, sizeRow])] },
-        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('screen.picture'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
+        { id: 'quality', title: I18n.t('Quality'), cards: [UI.card(I18n.t('Quality'), [UI.row(I18n.t('Resolution'), '', [streamSize]), UI.row(I18n.t('Quality'), '', [quality]), UI.row(I18n.t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
         { id: 'sound', title: I18n.t('Sound and control'), cards: [UI.card(I18n.t('Sound and control'), [remoteRow, soundRow, inputRow], { cls: 'keep-on' })] },
         { id: 'stats', title: I18n.t('Statistics'), cards: [UI.card(I18n.t('Details'), Object.values(stats), { cls: 'keep-on' })] },
       ]),

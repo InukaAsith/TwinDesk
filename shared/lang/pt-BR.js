@@ -2722,5 +2722,8 @@
   "Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.": "Tudo do Padrão, mais Login e administrador (o mouse e o teclado na tela de bloqueio, nos pedidos do polkit e na tela de login), o Desbloqueio biométrico e os gerenciadores da malha. Adiciona um serviço do sistema.",
   "Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.": "Padrão em um único .exe que roda sem instalar, de qualquer pasta ou de um pendrive. Sem o som das chamadas: ele precisa de instalação.",
   "Standard, installed and updated by the Microsoft Store.": "Padrão, instalada e atualizada pela Microsoft Store.",
-  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Uma só edição com tudo o que um Mac pode fazer. O Touch ID neste Mac pode desbloquear computadores com TwinDesk Professional."
+  "One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.": "Uma só edição com tudo o que um Mac pode fazer. O Touch ID neste Mac pode desbloquear computadores com TwinDesk Professional.",
+  "Uses the whole edge": "Usa a borda inteira",
+  "Whole edge": "Borda inteira",
+  "Select a device on the map to let it use the whole edge of the monitor it touches": "Selecione um dispositivo no mapa para que ele use a borda inteira do monitor que toca"
 });

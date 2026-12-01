@@ -150,17 +150,28 @@ struct UnlockCard: View {
     var body: some View {
         let _ = core.tick
         let u = core.unlock
-        if u.on, u.state == nil, u.connected {
+        if !u.on, let s = u.state, s.on, u.supported {
+            // Off on this phone, and the computer lets phones unlock it: Turn on here.
+            VStack(alignment: .leading, spacing: 10) {
+                CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
+                           detail: tr("Unlock {computer} with Face ID or Touch ID", ["computer": s.name]))
+                Button(tr("Turn on")) { u.on = true }.primaryButton()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard()
+        } else if u.on, u.state == nil, u.connected {
             // Turned on here, connected, and the computer says nothing of it: it isn't TwinDesk Professional.
             CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
                        detail: tr("Unlock needs TwinDesk Professional on the computer (free)"))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassCard()
-        } else if u.on, let s = u.state, s.set || !u.note.isEmpty {
+        } else if u.on, let s = u.state, s.set || s.on || !u.note.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"),
-                           detail: !s.on ? tr(s.off.isEmpty ? "Not available right now" : s.off) : s.locked ? tr("Locked") : tr("Unlocked"))
-                if s.set && s.on && s.locked { Button(tr("Unlock")) { u.want() }.primaryButton() }
+                           detail: !s.set ? tr("Add this phone on the computer: Phone unlock › Add a device")
+                               : !s.on ? tr(s.off.isEmpty ? "Not available right now" : s.off) : s.locked ? tr("Locked") : tr("Unlocked"))
+                // Added: Unlock is always here while the computer allows it (it does nothing while unlocked).
+                if s.set && s.on { Button(tr("Unlock")) { u.want() }.primaryButton() }
                 if !u.note.isEmpty { Text(u.note).font(.footnote).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

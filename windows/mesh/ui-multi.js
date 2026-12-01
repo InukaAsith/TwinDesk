@@ -26,32 +26,28 @@ UI.tab({
     let last = null; // the last state
     const layoutHint = UI.note('info', '');
     const reachNote = UI.note('warn', ''); // the devices the pointer can't get to from here, and why
-    const map = MonitorMap.create({ move: (id, x, y, snap) => api.moveOnMap(id, x, y, snap) });
+    const map = MonitorMap.create({ select: (id) => { selected = id; if (last) drawLayout(last); }, move: (id, x, y, snap) => api.moveOnMap(id, x, y, snap) });
     const resetBtn = UI.button(I18n.t('Line up again'), () => api.resetMap(), 'small');
     const actions = UI.el('div', { class: 'mm-actions' }, [resetBtn]);
     // An offline computer in the way: the pointer goes on to what is past it, or stops (a red line).
     const skipSw = UI.switch((v) => api.setMapSkip(v), { label: I18n.t('Skip computers that are not connected') });
     const skipRow = UI.row(I18n.t('Skip computers that are not connected'), '', [skipSw]);
-    // Use the whole edge (#376), one switch per device: a small device next to a big monitor takes
-    // that monitor's whole edge, positions scaled along both (off: only where the monitors meet).
-    const wholeBox = UI.el('div', { class: 'whole-edge' });
-    const wholeRows = new Map(); // device id -> { row, sw }
+    // Use the whole edge (#376), for the device selected on the map (click or drag it): a small device next
+    // to a big monitor takes that monitor's whole edge, positions scaled along both (off: only where the
+    // monitors meet).
+    const wholeSw = UI.switch((v) => { if (selected) api.setMapWhole(selected, v); }, { label: I18n.t('Uses the whole edge') });
+    const wholeRow = UI.row('', I18n.t('The full side of the monitor it touches leads to it, scaled along the edge. Off: only where the monitors meet'), [wholeSw], { literal: true });
+    const pickRow = UI.row(I18n.t('Whole edge'), I18n.t('Select a device on the map to let it use the whole edge of the monitor it touches'), []);
+    const wholeBox = UI.el('div', { class: 'whole-edge' }, [wholeRow, pickRow]);
+    let selected = null;
     function drawWhole(lay, people, selfId) {
-      const ids = Object.keys(lay.map.world || {}).filter((id) => id !== selfId && people.has(id));
-      const on = new Set(lay.map.whole || []);
-      for (const [id, r] of wholeRows) if (!ids.includes(id)) { r.row.remove(); wholeRows.delete(id); }
-      for (const id of ids) {
-        let r = wholeRows.get(id);
-        const label = I18n.t('{name} uses the whole edge', { name: people.get(id).name });
-        if (!r) {
-          const sw = UI.switch((v) => api.setMapWhole(id, v), { label });
-          r = { sw, row: UI.row(label, I18n.t('The full side of the monitor it touches leads to it, scaled along the edge. Off: only where the monitors meet'), [sw], { literal: true }) };
-          wholeRows.set(id, r);
-          wholeBox.append(r.row);
-        }
-        r.row.label.textContent = label;
-        r.sw.set(on.has(id));
-      }
+      const ok = !!(selected && selected !== selfId && people.has(selected) && (lay.map.world || {})[selected]);
+      wholeRow.hidden = !ok;
+      pickRow.hidden = ok;
+      if (!ok) return;
+      const label = I18n.t('{name} uses the whole edge', { name: people.get(selected).name });
+      wholeRow.label.textContent = label;
+      wholeSw.set(new Set(lay.map.whole || []).has(selected));
     }
 
     function drawLayout(s) {

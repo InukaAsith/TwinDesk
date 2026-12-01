@@ -48,8 +48,15 @@ function attacher({ el, button }, zone, box, enabled) {
   const remove = el('button', { class: 'hub-attach-x', text: '×', attrs: { 'aria-label': tr('Remove picture') } });
   const chip = el('div', { class: 'hub-attach' }, [thumb, remove]);
   chip.hidden = true;
-  const btn = button('+', () => input.click(), 'small');
+  const btn = button('', () => input.click(), 'small');
   btn.classList.add('hub-attach-btn');
+  const clip = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); // a paperclip
+  clip.setAttribute('viewBox', '0 0 20 20');
+  clip.setAttribute('aria-hidden', 'true');
+  const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  clipPath.setAttribute('d', 'M14.5 9.5l-5.3 5.3a3.2 3.2 0 0 1-4.5-4.5l6-6a2.1 2.1 0 0 1 3 3l-6 6a1 1 0 0 1-1.5-1.5l5.3-5.3');
+  clip.append(clipPath);
+  btn.append(clip);
   btn.title = tr('Attach a picture');
   btn.setAttribute('aria-label', tr('Attach a picture'));
   const set = (d) => { data = d || ''; thumb.src = data; chip.hidden = !data; };
@@ -323,15 +330,15 @@ UI.tab({
     }
 
     // The messages fill the page; its settings open from the gear at the top (shared/ui-share-lists.js).
-    const main = el('div', { class: 'msg-main' }, [pills, layout, chatLayout]);
+    // The gear at the end of the pills' line (there even with chat apps off) opens them; Back returns.
+    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
+    const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
+    const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
+    const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
     const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
     body.append(top.el, main, settingsView);
-    // The gear at the end of the app pills opens them; Back returns.
-    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
-    if (UI.gearButton) {
-      pills.append(UI.gearButton(() => show(true)));
-      settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
-    } else main.append(chatsCard, shownCard);
+    if (gear) settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
+    else main.append(chatsCard, shownCard);
     chatLayout.hidden = true;
 
     let threads = [];

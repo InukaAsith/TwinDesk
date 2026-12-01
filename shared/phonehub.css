@@ -118,8 +118,8 @@
 #pages:has(> #page-messages:not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 #page-messages:not([hidden]), #page-messages .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #page-messages .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
-#page-calls .page-body { column-width: 400px; column-gap: 16px; }
-#page-calls .page-body > * { break-inside: avoid; }
+#page-calls .calls-main { column-width: 400px; column-gap: 16px; }
+#page-calls .calls-main > * { break-inside: avoid; }
 #page-calls .hub-scroll { max-height: max(380px, calc(100vh - 330px)); }
 
 /* ---------- Photos ---------- */
@@ -149,7 +149,21 @@
 }
 .hub-viewer[hidden] { display: none; }
 .hub-viewer-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
-.hub-big { max-width: calc(100% - 120px); max-height: 100%; object-fit: contain; border-radius: 4px; }
+.hub-big { max-width: calc(100% - 120px); max-height: 100%; object-fit: contain; border-radius: 4px; transform-origin: center; transition: transform 0.08s linear; user-select: none; }
+.hub-big.zoomed { cursor: grab; transition: none; }
+.hub-big.zoomed:active { cursor: grabbing; }
+.hub-viewer-stage { overflow: hidden; }
+/* The viewer's bar: icon buttons, their names as tooltips; .says shows the words too */
+.hub-viewer-bar .ibtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 34px; padding: 0 9px; }
+.hub-viewer-bar .ibtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hub-viewer-bar .ibtn:not(.says) .ibtn-label { display: none; }
+.hub-viewer-bar .ibtn[hidden] { display: none; }
+/* Right click on a photo */
+.hub-menu { position: fixed; z-index: 1000; min-width: 190px; padding: 5px; border-radius: 10px; background: var(--card, #2b2b2b); border: 1px solid var(--line, #8884); box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.hub-menu-item { text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hub-menu-item:hover:not([disabled]), .hub-menu-item:focus-visible { background: var(--accent-soft, rgba(10,132,255,.2)); outline: none; }
+.hub-menu-item[disabled] { opacity: .45; cursor: default; }
+.hub-menu-sep { height: 1px; margin: 4px 6px; background: var(--line, #8884); }
 .hub-viewer-stage .btn { font-size: 20px; padding: 6px 14px; }
 .hub-viewer-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: #fff; background: rgba(0, 0, 0, 0.4); }
 .hub-viewer-bar .hint { color: rgba(255, 255, 255, 0.7); }
@@ -364,3 +378,15 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 .hub-album-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .hub-album-n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .hub-media.with-albums { grid-template-columns: 1fr; } .hub-albums { position: static; flex-direction: row; overflow-x: auto; max-height: none; } .hub-album { flex: none; } }
+/* Messages and Calls: the pills (Messages) and the gear on one line, the gear at its end even with no pills. */
+.msg-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.msg-bar > .msg-pills { margin: 0; flex: 1; min-width: 0; }
+.msg-bar > .gear-btn { width: 34px; height: 34px; padding: 6px; margin-left: auto; }
+.msg-bar > .gear-btn svg { width: 22px; height: 22px; }
+/* Messages fills the window: the view holding the conversation is the page body's flexible part. */
+#page-messages .msg-main:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* The search box fits its column (the app's inputs have a 190px minimum). */
+.hub-side-head .hub-search { min-width: 0; width: auto; }
+/* Attach: a paperclip */
+.hub-attach-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; align-self: flex-end; }
+.hub-attach-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

@@ -1410,5 +1410,7 @@
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "活动已关闭：不会读取或列出任何内容。用顶部的开关打开。",
   "Clipboard, notifications and files, newest first.": "剪贴板、通知和文件，最新的在前。",
   "Copied here": "在此复制",
-  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留"
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留",
+  "Add this phone on the computer: Phone unlock › Add a device": "在电脑上添加这部手机：手机解锁 › 添加设备",
+  "Unlock {computer} with your fingerprint": "用你的指纹解锁 {computer}"
 }

@@ -161,3 +161,7 @@
 .row.search-hit { animation: search-hit 1.6s ease-out; border-radius: 8px; }
 @keyframes search-hit { 0%, 40% { background: color-mix(in srgb, var(--accent, #0a84ff) 22%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .row.search-hit { animation: none; outline: 2px solid var(--accent, #0a84ff); } }
+/* A separator in Arrange: a line and its name, muted */
+.arrange-sep { min-height: 30px; }
+.arrange-sep .arrange-label { opacity: 0.65; font-size: 12px; flex: none; }
+.arrange-rule { flex: 1; height: 0; border-top: 1px solid var(--line, #8886); margin: 0 6px; }
