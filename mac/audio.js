@@ -41,6 +41,7 @@ class Audio extends EventEmitter {
       this._policy();
       this.evaluate();
       this._syncAudioSticky();
+      this.routes.hello(); // our speakers, said at once (the mixer lists them before any sound)
     });
     server.on('closed', () => {
       if (server.current) return;
@@ -218,6 +219,11 @@ class Audio extends EventEmitter {
   }
 
   // The mixer: the receiver's speakers for our sound (From this Mac), or ours for its (To).
+  // This Mac's speakers as its settings window lists them (shared/sound-route.js setOwn).
+  setSpeakers(list) {
+    this.routes.setOwn(list);
+  }
+
   setRoute(dir, outs) {
     return dir === 'in' ? this.routes.setLocal(outs) : this.routes.setRemote(outs);
   }

@@ -36,7 +36,7 @@ class Sound {
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
     this.lastApply = '';      // the last apply() decision logged
-    link.on('welcome', () => { this._log('with', this._who()); this.macAccepts = false; this.apply(); this._syncAudioSticky(); });
+    link.on('welcome', () => { this._log('with', this._who()); this.macAccepts = false; this.apply(); this._syncAudioSticky(); this.routes.hello(); }); // our speakers, said at once (the mixer lists them before any sound)
     link.on('closed', (v) => { this._log('left', (v && v.name) || this._who()); this.macAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-all' }); this.routes.reset(); this.saidSync = null; this._syncAudioSticky(); });
     link.on(T.AUDIO_POLICY, (m) => {
       const accept = m.accept === true;
@@ -206,6 +206,11 @@ class Sound {
   }
 
   // The mixer: the receiver's speakers for our sound (From this computer), or ours for its (To).
+  // This computer's speakers as its settings window lists them (shared/sound-route.js setOwn).
+  setSpeakers(list) {
+    this.routes.setOwn(list);
+  }
+
   setRoute(dir, outs) {
     return dir === 'in' ? this.routes.setLocal(outs) : this.routes.setRemote(outs);
   }

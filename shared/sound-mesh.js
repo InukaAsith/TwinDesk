@@ -44,6 +44,7 @@ class SoundSet {
       const on = snd._on.bind(snd);
       snd._on = (key) => (key === 'send' ? this._sends(id) : on(key));
       this.byId.set(id, snd);
+      if (this.speakers && snd.setSpeakers) snd.setSpeakers(this.speakers);
       link.welcome(); // its 'welcome' went out before this Sound listened
     }
     this.apply();
@@ -92,6 +93,12 @@ class SoundSet {
   setRoute(id, dir, outs) {
     const snd = this.byId.get(id);
     return !!snd && snd.setRoute(dir, outs);
+  }
+
+  // This computer's speakers (the settings window's list): every device's mixer shows them.
+  setSpeakers(list) {
+    this.speakers = list;
+    for (const snd of this.byId.values()) if (snd.setSpeakers) snd.setSpeakers(list);
   }
 
   // Every device's Sound (the shadow reads them).

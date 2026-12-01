@@ -43,6 +43,7 @@ class AudioSet extends EventEmitter {
     a._on = (key) => (key === 'send' ? sendsTo(this.hub, this.getSettings(), id) : on(key));
     a.on('change', () => this.emit('change'));
     this.byId.set(id, a);
+    if (this.speakers) a.setSpeakers(this.speakers);
     route.refresh(); // 'client' now: it's connected
     this.evaluate();
   }
@@ -72,6 +73,12 @@ class AudioSet extends EventEmitter {
   setRoute(id, dir, outs) {
     const a = this.byId.get(id);
     return !!a && a.setRoute(dir, outs);
+  }
+
+  // This Mac's speakers (the settings window's list): every device's mixer shows them.
+  setSpeakers(list) {
+    this.speakers = list;
+    for (const a of this.byId.values()) a.setSpeakers(list);
   }
 
   // Every device's Audio (the shadow reads them).

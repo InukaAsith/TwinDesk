@@ -9,7 +9,8 @@
 // receiver's jitter buffer held so network + buffer = the sender's delay, the same on every computer.
 //
 // window.SoundOuts.create(onInfo) → {play(stream, receiver, pc), stop(), route({outs, sync, volume}),
-//   volume(v), info()}; onInfo({outs, lat}) when the list or the delay changes.
+//   volume(v), info()}; onInfo({outs, lat}) when the list or the delay changes. A route's speaker may
+//   have its own delay (ms, 0–1000), so speakers of different speeds (Bluetooth, HDMI) play together.
 'use strict';
 
 (function () {
@@ -66,10 +67,11 @@
             if (t.id) opts.sinkId = t.id;
             const ctx = new AudioContext(opts);
             const src = ctx.createMediaStreamSource(stream);
+            const delay = ctx.createDelay(1); // the speaker's own sync (route delay, ms): a slower one waits for none, a faster one for it
             const gain = ctx.createGain();
-            src.connect(gain).connect(ctx.destination);
+            src.connect(delay).connect(gain).connect(ctx.destination);
             ctx.resume().catch(() => {});
-            c = { ctx, gain, src };
+            c = { ctx, gain, src, delay };
             ctxs.set(t.id, c);
           } catch (e) {
             console.error('sound output', t.id, e && e.message);
@@ -77,6 +79,7 @@
           }
         }
         c.gain.gain.value = Math.max(0, Math.min(1, Number(t.vol) || 0));
+        c.delay.delayTime.value = Math.max(0, Math.min(1000, Number(t.delay) || 0)) / 1000;
       }
     }
 

@@ -50,6 +50,7 @@ api.deckApps = () => ipcRenderer.invoke('deckApps'); // the Deck page's app pick
 api.deckState = () => ipcRenderer.invoke('deckState');
 api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js)
 api.soundRoute = (o) => ipcRenderer.invoke('soundRoute', o); // Audio › the mixer
+api.soundSpeakers = (l) => ipcRenderer.invoke('soundSpeakers', l); // this Mac's speakers, for every device's mixer
 api.soundVolume = (level) => ipcRenderer.invoke('soundVolume', level); // its sound, Bluetooth and display pickers
 api.deckPick = (o) => ipcRenderer.invoke('deckPick', o); // a file, folder or script for a tile
 api.deckRun = (action) => ipcRenderer.invoke('deckRun', action); // Try: {ok, why}
