@@ -412,7 +412,7 @@
   "Unlock {name}?": "Разблокировать {name}?",
   "Unlocked": "Разблокирован",
   "Unlocked {name}": "{name} разблокирован",
-  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "Ваш отпечаток пальца может разблокировать компьютеры с TwinDesk Professional. Добавьте этот телефон на странице «Биометрическая разблокировка» компьютера",
+  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "Ваш отпечаток пальца может разблокировать компьютеры с TwinDesk Professional. Добавьте этот телефон на странице «Разблокировка телефоном» компьютера",
   "Your own relay": "Собственный ретранслятор",
   "{count} dropped frames": "Пропущено кадров — {count}",
   "{name} can now be unlocked from this phone. Key {fp}": "Теперь {name} можно разблокировать с этого телефона. Ключ {fp}",
@@ -1293,7 +1293,7 @@
   "The phone’s wallpaper shows through the Deck, its tiles and widgets see-through": "Обои телефона видны сквозь Deck, плитки и виджеты полупрозрачные",
   "Your wallpaper behind it": "Ваши обои на фоне",
   "Screenshot (saved in Pictures › TwinDesk)": "Снимок экрана (сохраняется в «Изображения › TwinDesk»)",
-  "Side rail: rotation and screenshot": "Боковая панель: поворот и снимок экрана",
+  "Top bar: rotation and screenshot": "Верхняя панель: поворот и снимок экрана",
   "Auto-rotate is on: the screen turns with this phone": "Автоповорот включён: экран поворачивается вместе с телефоном",
   "Auto-rotate is off: the screen stays as it is": "Автоповорот выключен: экран остаётся как есть",
   "Couldn’t take the screenshot": "Не удалось сделать снимок экрана",
@@ -1412,5 +1412,6 @@
   "Copied here": "Скопировано здесь",
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Включите «Хранить историю» на странице «Буфер обмена» или «Уведомления», чтобы она сохранялась после закрытия TwinDesk",
   "Add this phone on the computer: Phone unlock › Add a device": "Добавьте этот телефон на компьютере: Разблокировка телефоном › Добавить устройство",
-  "Unlock {computer} with your fingerprint": "Разблокируйте {computer} отпечатком пальца"
+  "Unlock {computer} with your fingerprint": "Разблокируйте {computer} отпечатком пальца",
+  "Security": "Безопасность"
 }

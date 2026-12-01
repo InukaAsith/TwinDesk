@@ -412,7 +412,7 @@
   "Unlock {name}?": "{name} entsperren?",
   "Unlocked": "Entsperrt",
   "Unlocked {name}": "{name} entsperrt",
-  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "Dein Fingerabdruck kann Computer mit TwinDesk Professional entsperren. Füge dieses Smartphone auf der Seite „Biometrisches Entsperren“ des Computers hinzu",
+  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "Dein Fingerabdruck kann Computer mit TwinDesk Professional entsperren. Füge dieses Smartphone auf der Seite „Telefon-Entsperrung“ des Computers hinzu",
   "Your own relay": "Dein eigenes Relay",
   "{count} dropped frames": "{count} verlorene Bilder",
   "{name} can now be unlocked from this phone. Key {fp}": "{name} kann jetzt von diesem Smartphone aus entsperrt werden. Schlüssel {fp}",
@@ -1293,7 +1293,7 @@
   "The phone’s wallpaper shows through the Deck, its tiles and widgets see-through": "Das Hintergrundbild des Smartphones scheint durch das Deck, seine Kacheln und Widgets sind durchsichtig",
   "Your wallpaper behind it": "Dein Hintergrundbild dahinter",
   "Screenshot (saved in Pictures › TwinDesk)": "Bildschirmfoto (unter Bilder › TwinDesk gespeichert)",
-  "Side rail: rotation and screenshot": "Seitenleiste: Drehung und Bildschirmfoto",
+  "Top bar: rotation and screenshot": "Obere Leiste: Drehung und Bildschirmfoto",
   "Auto-rotate is on: the screen turns with this phone": "Automatisch drehen ist an: Der Bildschirm dreht sich mit diesem Smartphone",
   "Auto-rotate is off: the screen stays as it is": "Automatisch drehen ist aus: Der Bildschirm bleibt, wie er ist",
   "Couldn’t take the screenshot": "Das Bildschirmfoto konnte nicht aufgenommen werden",
@@ -1412,5 +1412,6 @@
   "Copied here": "Hier kopiert",
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten",
   "Add this phone on the computer: Phone unlock › Add a device": "Füge dieses Smartphone auf dem Computer hinzu: Telefon-Entsperrung › Gerät hinzufügen",
-  "Unlock {computer} with your fingerprint": "Entsperre {computer} mit deinem Fingerabdruck"
+  "Unlock {computer} with your fingerprint": "Entsperre {computer} mit deinem Fingerabdruck",
+  "Security": "Sicherheit"
 }

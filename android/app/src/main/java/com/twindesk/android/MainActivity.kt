@@ -22,6 +22,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -1909,6 +1910,21 @@ private fun LinkedCard(core: Core, v: Int) {
     }
 }
 
+// A row of tabs (pills, scrolling sideways when they don't fit): the chosen one in the accent.
+@Composable
+private fun SettingsTabs(tab: String, tabs: List<Pair<String, String>>, pick: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in tabs) {
+            val on = id == tab
+            Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) pal.accent else pal.chip).clickable { pick(id) }
+                .padding(horizontal = 16.dp, vertical = 9.dp)) {
+                Text(label, color = if (on) Color.White else pal.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
 @Composable
 private fun GeneralPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
@@ -1916,23 +1932,33 @@ private fun GeneralPage(core: Core, v: Int) {
     val name = them(core)
     var dev by remember { mutableStateOf(core.store.deviceName) }
     PageHead(tr("General"), "")
-    MacCard(tr("Startup")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Run in the background"), if (core.background) tr("Stays connected while TwinDesk is closed, and starts with the phone") else tr("Connected only while TwinDesk is open"), core.background, first = true) { core.background = it }
+    // Settings in tabs: only the chosen one's cards are built (and asked for what they show).
+    var tab by rememberSaveable { mutableStateOf("general") }
+    SettingsTabs(tab, listOf("general" to tr("General"), "connections" to tr("Connections"), "permissions" to tr("Permissions"),
+        "security" to tr("Security"), "appearance" to tr("Appearance"))) { tab = it }
+    if (tab == "general") {
+        MacCard(tr("Startup")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            SwitchRow(tr("Run in the background"), if (core.background) tr("Stays connected while TwinDesk is closed, and starts with the phone") else tr("Connected only while TwinDesk is open"), core.background, first = true) { core.background = it }
+        }
     }
     // Connections (#143): quiet links (Link.kt) and reconnecting with TwinDesk closed.
-    MacCard(tr("Connections")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Prioritize performance over battery life"), if (core.performance) tr("Checks the connection every second, even when nothing is in use") else tr("Checks an idle connection every few minutes, and immediately when a feature starts"), core.performance, first = true) { core.performance = it }
-        SwitchRow(tr("Reconnect in the background"), if (core.reconnectBg) tr("Restores a dropped connection while TwinDesk is closed") else tr("Restores a dropped connection when TwinDesk opens"), core.reconnectBg) { core.reconnectBg = it }
+    if (tab == "connections") {
+        MacCard(tr("Connections")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            SwitchRow(tr("Prioritize performance over battery life"), if (core.performance) tr("Checks the connection every second, even when nothing is in use") else tr("Checks an idle connection every few minutes, and immediately when a feature starts"), core.performance, first = true) { core.performance = it }
+            SwitchRow(tr("Reconnect in the background"), if (core.reconnectBg) tr("Restores a dropped connection while TwinDesk is closed") else tr("Restores a dropped connection when TwinDesk opens"), core.reconnectBg) { core.reconnectBg = it }
+        }
+        LinkedCard(core, v) // CompanionLink.kt
+        TailscaleCard(core, v) // #161 (Tailnet.kt)
     }
-    LinkedCard(core, v) // CompanionLink.kt
-    TailscaleCard(core, v) // #161 (Tailnet.kt)
     // Arrange (Arrange.kt): the pages' order, and which are in the bottom bar.
-    MacCard(tr("Page order")) {
-        MacRow(tr("Arrange the pages"), tr("Which are in the bottom bar, and in what order. Or hold the bar"), first = true) { Secondary(tr("Arrange…")) { NavOrder.open.value = true } }
+    if (tab == "general") {
+        MacCard(tr("Page order")) {
+            MacRow(tr("Arrange the pages"), tr("Which are in the bottom bar, and in what order. Or hold the bar"), first = true) { Secondary(tr("Arrange…")) { NavOrder.open.value = true } }
+        }
+        ModulesCard(core)
     }
-    ModulesCard(core)
     val pm = ctx.getSystemService(PowerManager::class.java)
     @Composable
     fun Setup(label: String, hint: String, done: Boolean, action: String, first: Boolean = false, onClick: () -> Unit) =
@@ -1948,134 +1974,150 @@ private fun GeneralPage(core: Core, v: Int) {
     ) { core.taskAlerts.linkChanged(); core.changed() }
     // Every permission and feature in one place: each is asked for only when switched on elsewhere,
     // or here.
-    MacCard(tr("Permissions")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        if (Build.VERSION.SDK_INT >= 33) Setup(tr("Notifications"), tr("Incoming files, pairing requests and connection status"),
-            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED, tr("Allow")) {
-            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        // Calls, Messages, Photos and Files on $name (Hub): what each needs, asked here too.
-        for ((what, hint) in listOf(
-            "calls" to tr("Answer and make calls on {name}", "name" to name),
-            "messages" to tr("Read and send texts on {name}", "name" to name),
-            "media" to tr("Your photos and videos on {name}", "name" to name),
-            "files" to tr("Browse this device’s storage and shared folders on {name}", "name" to name),
-        )) {
-            val perm = core.hub.perm(what)
-            if (perm == "none") MacRow(Hub.label(what), if (what == "files") tr("Requires Android 11 or later") else tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
-            else Setup(Hub.label(what), if (perm == "partial") tr("Partially allowed · {hint}", "hint" to hint) else hint, perm == "ok", tr("Allow")) { core.hub.askHere(what) }
-        }
-        if (core.notifs.supported) Setup(tr("Notification access"), tr("Show this device’s notifications on {name}", "name" to name), core.notifs.hasAccess, tr("Allow")) {
-            ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        } else MacRow(tr("Notification access"), tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
-        Setup(tr("Battery optimization"), tr("Exempts TwinDesk so {name} can connect at any time", "name" to name), pm.isIgnoringBatteryOptimizations(ctx.packageName), tr("Allow")) {
-            @Suppress("BatteryLife")
-            ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
-        }
-        MacRow(
-            tr("Wireless debugging"),
-            when {
-                core.adb.paired -> tr("Paired with {name} for screen, sound, mouse and keyboard", "name" to name)
-                core.link.ble -> tr("Requires Wi-Fi (currently connected over Bluetooth)")
-                core.adb.wifiDebugging && !core.adb.setupNeeded -> tr("Paired with {name} · Reconnecting…", "name" to name)
-                core.adb.wifiDebugging -> tr("On · Not yet paired with {name}", "name" to name)
-                else -> tr("Used for screen, sound, mouse and keyboard with {name}", "name" to name)
-            },
-        ) {
-            @Suppress("UNUSED_EXPRESSION") v // the controls lambda is remembered separately
-            if (core.adb.paired) Pill(tr("Paired"), "good")
-            else if (core.link.ble) Pill(tr("Wi-Fi only"), "muted")
-            else {
-                if (!core.adb.wifiDebugging) Secondary(tr("Turn on")) { core.adb.turnOn() }
-                Primary(tr("Guide")) { Guide.open.value = true }
+    if (tab == "permissions") {
+        MacCard(tr("Permissions")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            if (Build.VERSION.SDK_INT >= 33) Setup(tr("Notifications"), tr("Incoming files, pairing requests and connection status"),
+                ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED, tr("Allow")) {
+                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
-        }
-        // Without a computer (Elevate.kt): the same grants through Shizuku, if the person has it.
-        val el = remember(v) { Elevate.state(ctx) }
-        if (Elevate.supported) MacRow(
-            tr("Without a computer"),
-            when {
-                Elevate.last.isNotEmpty() -> Elevate.last
-                core.adb.canEnable -> tr("Already granted")
-                el == Elevate.State.Missing -> tr("Grant what the computer would, on this phone, with Shizuku (free and open source)")
-                el == Elevate.State.Stopped -> tr("Start Shizuku in its app, then come back and Grant")
-                else -> tr("Grants what the computer would, through Shizuku")
-            },
-        ) {
-            @Suppress("UNUSED_EXPRESSION") v
-            when {
-                core.adb.canEnable && Elevate.last.isEmpty() -> Pill(tr("Allowed"), "good")
-                el == Elevate.State.Missing -> Secondary(tr("Get Shizuku")) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))) } }
-                el == Elevate.State.Stopped -> Secondary(tr("Open Shizuku")) { ctx.packageManager.getLaunchIntentForPackage(Elevate.SHIZUKU)?.let { runCatching { ctx.startActivity(it) } } }
-                else -> Primary(if (Elevate.busy) tr("Granting…") else tr("Grant")) { Elevate.grant(ctx, core) }
+            // Calls, Messages, Photos and Files on $name (Hub): what each needs, asked here too.
+            for ((what, hint) in listOf(
+                "calls" to tr("Answer and make calls on {name}", "name" to name),
+                "messages" to tr("Read and send texts on {name}", "name" to name),
+                "media" to tr("Your photos and videos on {name}", "name" to name),
+                "files" to tr("Browse this device’s storage and shared folders on {name}", "name" to name),
+            )) {
+                val perm = core.hub.perm(what)
+                if (perm == "none") MacRow(Hub.label(what), if (what == "files") tr("Requires Android 11 or later") else tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
+                else Setup(Hub.label(what), if (perm == "partial") tr("Partially allowed · {hint}", "hint" to hint) else hint, perm == "ok", tr("Allow")) { core.hub.askHere(what) }
             }
-        }
-        // Off until switched on (Adb.autoOffEnabled): only what TwinDesk switched on goes off again.
-        SwitchRow(
-            tr("Turn off wireless debugging when disconnected"),
-            when {
-                !core.adb.canEnable -> tr("2 minutes after {name} disconnects, when TwinDesk turned it on", "name" to name)
-                core.adb.autoOffEnabled -> tr("Off 2 minutes after {name} disconnects, on again when it reconnects. Not applied when you turned it on yourself", "name" to name)
-                else -> tr("Stays on after {name} disconnects", "name" to name)
-            },
-            core.adb.autoOffEnabled, enabled = core.adb.canEnable,
-        ) { core.adb.setAutoOff(it) }
-        Setup(tr("Nearby devices"), tr("Bluetooth and Wi-Fi Direct, when {name} isn’t on this network", "name" to name), nearbyAllowed, tr("Allow")) {
-            askNearby.launch(nearbyPerms)
-        }
-        if (core.input.supported) Setup(tr("Mouse and keyboard"), tr("Accessibility service: control from {name} without wireless debugging", "name" to name), core.input.on, tr("Allow")) { core.input.openSettings() }
-        else MacRow(tr("Mouse and keyboard"), tr("Uses wireless debugging. The Accessibility service requires the full version of TwinDesk"))
-        Setup(tr("Display over other apps"), tr("Shows the pointer from {name}", "name" to name), core.pointer.allowed, tr("Allow")) {
-            ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
-        }
-        if (Build.VERSION.SDK_INT >= 30) Setup(tr("All files access"), tr("Wallpaper on {name}, Files and shared folders", "name" to name), android.os.Environment.isExternalStorageManager(), tr("Allow")) {
-            ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))
-        }
-    }
-    NotifButtonsCard(core) // TwinDesk's notification: which buttons (QuickActions.kt)
-    BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
-    AppearanceCard()
-    LanguageCard(core)
-    MacCard(tr("This device")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Device name"), color = pal.text, fontSize = 15.sp)
-            Text(tr("How other devices see this one"), color = pal.muted, fontSize = 12.5.sp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(dev, { dev = it }, singleLine = true, modifier = Modifier.weight(1f),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(8.dp))
-                Secondary(tr("Save")) { core.store.setDeviceName(dev); core.changed() }
+            if (core.notifs.supported) Setup(tr("Notification access"), tr("Show this device’s notifications on {name}", "name" to name), core.notifs.hasAccess, tr("Allow")) {
+                ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } else MacRow(tr("Notification access"), tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
+            Setup(tr("Battery optimization"), tr("Exempts TwinDesk so {name} can connect at any time", "name" to name), pm.isIgnoringBatteryOptimizations(ctx.packageName), tr("Allow")) {
+                @Suppress("BatteryLife")
+                ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+            }
+            MacRow(
+                tr("Wireless debugging"),
+                when {
+                    core.adb.paired -> tr("Paired with {name} for screen, sound, mouse and keyboard", "name" to name)
+                    core.link.ble -> tr("Requires Wi-Fi (currently connected over Bluetooth)")
+                    core.adb.wifiDebugging && !core.adb.setupNeeded -> tr("Paired with {name} · Reconnecting…", "name" to name)
+                    core.adb.wifiDebugging -> tr("On · Not yet paired with {name}", "name" to name)
+                    else -> tr("Used for screen, sound, mouse and keyboard with {name}", "name" to name)
+                },
+            ) {
+                @Suppress("UNUSED_EXPRESSION") v // the controls lambda is remembered separately
+                if (core.adb.paired) Pill(tr("Paired"), "good")
+                else if (core.link.ble) Pill(tr("Wi-Fi only"), "muted")
+                else {
+                    if (!core.adb.wifiDebugging) Secondary(tr("Turn on")) { core.adb.turnOn() }
+                    Primary(tr("Guide")) { Guide.open.value = true }
+                }
+            }
+            // Without a computer (Elevate.kt): the same grants through Shizuku, if the person has it.
+            val el = remember(v) { Elevate.state(ctx) }
+            if (Elevate.supported) MacRow(
+                tr("Without a computer"),
+                when {
+                    Elevate.last.isNotEmpty() -> Elevate.last
+                    core.adb.canEnable -> tr("Already granted")
+                    el == Elevate.State.Missing -> tr("Grant what the computer would, on this phone, with Shizuku (free and open source)")
+                    el == Elevate.State.Stopped -> tr("Start Shizuku in its app, then come back and Grant")
+                    else -> tr("Grants what the computer would, through Shizuku")
+                },
+            ) {
+                @Suppress("UNUSED_EXPRESSION") v
+                when {
+                    core.adb.canEnable && Elevate.last.isEmpty() -> Pill(tr("Allowed"), "good")
+                    el == Elevate.State.Missing -> Secondary(tr("Get Shizuku")) { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))) } }
+                    el == Elevate.State.Stopped -> Secondary(tr("Open Shizuku")) { ctx.packageManager.getLaunchIntentForPackage(Elevate.SHIZUKU)?.let { runCatching { ctx.startActivity(it) } } }
+                    else -> Primary(if (Elevate.busy) tr("Granting…") else tr("Grant")) { Elevate.grant(ctx, core) }
+                }
+            }
+            // Off until switched on (Adb.autoOffEnabled): only what TwinDesk switched on goes off again.
+            SwitchRow(
+                tr("Turn off wireless debugging when disconnected"),
+                when {
+                    !core.adb.canEnable -> tr("2 minutes after {name} disconnects, when TwinDesk turned it on", "name" to name)
+                    core.adb.autoOffEnabled -> tr("Off 2 minutes after {name} disconnects, on again when it reconnects. Not applied when you turned it on yourself", "name" to name)
+                    else -> tr("Stays on after {name} disconnects", "name" to name)
+                },
+                core.adb.autoOffEnabled, enabled = core.adb.canEnable,
+            ) { core.adb.setAutoOff(it) }
+            Setup(tr("Nearby devices"), tr("Bluetooth and Wi-Fi Direct, when {name} isn’t on this network", "name" to name), nearbyAllowed, tr("Allow")) {
+                askNearby.launch(nearbyPerms)
+            }
+            if (core.input.supported) Setup(tr("Mouse and keyboard"), tr("Accessibility service: control from {name} without wireless debugging", "name" to name), core.input.on, tr("Allow")) { core.input.openSettings() }
+            else MacRow(tr("Mouse and keyboard"), tr("Uses wireless debugging. The Accessibility service requires the full version of TwinDesk"))
+            Setup(tr("Display over other apps"), tr("Shows the pointer from {name}", "name" to name), core.pointer.allowed, tr("Allow")) {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+            }
+            if (Build.VERSION.SDK_INT >= 30) Setup(tr("All files access"), tr("Wallpaper on {name}, Files and shared folders", "name" to name), android.os.Environment.isExternalStorageManager(), tr("Allow")) {
+                ctx.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}")))
             }
         }
     }
-    // Biometric unlock (Unlock.kt): off until turned on here; a computer adds this phone from its Full KVM tab.
-    MacCard(tr("Biometric unlock")) {
-        val u = core.unlock
-        SwitchRow(tr("Biometric unlock"), when {
-            !u.supported() -> tr("Set up a fingerprint on this phone first")
-            u.on -> tr("Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page")
-            else -> tr("Off: computers can’t ask this phone to unlock them")
-        }, u.on, first = true) { u.on = it }
+    if (tab == "general") {
+        NotifButtonsCard(core) // TwinDesk's notification: which buttons (QuickActions.kt)
     }
-    MacCard(tr("Network and Bluetooth")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        BleSwitch(core, tr("Requires the Nearby devices permission"), first = true, revision = v)
-        SwitchRow(tr("Turn off Bluetooth on Wi-Fi connections"), if (core.bleWifiOff) tr("While connected to {name} over the same Wi-Fi network", "name" to name)
-            else tr("Bluetooth stays on as a fallback if Wi-Fi drops"), core.bleWifiOff) { core.store.setFlag("bleWifiOff", it); core.changed() }
-        val n = core.net
-        if (n.state != "idle") MacRow(tr("Wi-Fi Direct"), when (n.state) {
-            "asking", "hosting" -> tr("Starting a direct Wi-Fi link…")
-            "joining" -> tr("Joining {name}’s Wi-Fi Direct link…", "name" to name)
-            "joined" -> tr("Connected to {name} over Wi-Fi Direct", "name" to name)
-            "failed" -> n.error
-            else -> ""
-        })
+    if (tab == "security") {
+        BankCard(core, v) // banking apps: debugging off and TwinDesk closes (BankGuard.kt)
     }
-    if (core.hosts().isNotEmpty()) MacCard(tr("Paired computers")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        core.hosts().forEachIndexed { i, h ->
-            MacRow(h.name, if (core.host?.id == h.id) (if (core.link.wired) tr("Connected over USB") else if (core.link.ble) tr("Connected over Bluetooth") else tr("Connected")) else tr("Last address: {address}", "address" to h.address), first = i == 0) {
-                if (core.host?.id == h.id) Pill(tr("Online"), "good")
-                TextButton(onClick = { core.forget(h.id) }) { Text(tr("Forget"), color = pal.muted) }
+    if (tab == "appearance") {
+        AppearanceCard()
+        LanguageCard(core)
+    }
+    if (tab == "general") {
+        MacCard(tr("This device")) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Device name"), color = pal.text, fontSize = 15.sp)
+                Text(tr("How other devices see this one"), color = pal.muted, fontSize = 12.5.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(dev, { dev = it }, singleLine = true, modifier = Modifier.weight(1f),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(8.dp))
+                    Secondary(tr("Save")) { core.store.setDeviceName(dev); core.changed() }
+                }
+            }
+        }
+    }
+    if (tab == "security") {
+        // Biometric unlock (Unlock.kt): off until turned on here; a computer adds this phone from its Phone unlock page.
+        MacCard(tr("Biometric unlock")) {
+            val u = core.unlock
+            SwitchRow(tr("Biometric unlock"), when {
+                !u.supported() -> tr("Set up a fingerprint on this phone first")
+                u.on -> tr("Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page")
+                else -> tr("Off: computers can’t ask this phone to unlock them")
+            }, u.on, first = true) { u.on = it }
+        }
+    }
+    if (tab == "connections") {
+        MacCard(tr("Network and Bluetooth")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            BleSwitch(core, tr("Requires the Nearby devices permission"), first = true, revision = v)
+            SwitchRow(tr("Turn off Bluetooth on Wi-Fi connections"), if (core.bleWifiOff) tr("While connected to {name} over the same Wi-Fi network", "name" to name)
+                else tr("Bluetooth stays on as a fallback if Wi-Fi drops"), core.bleWifiOff) { core.store.setFlag("bleWifiOff", it); core.changed() }
+            val n = core.net
+            if (n.state != "idle") MacRow(tr("Wi-Fi Direct"), when (n.state) {
+                "asking", "hosting" -> tr("Starting a direct Wi-Fi link…")
+                "joining" -> tr("Joining {name}’s Wi-Fi Direct link…", "name" to name)
+                "joined" -> tr("Connected to {name} over Wi-Fi Direct", "name" to name)
+                "failed" -> n.error
+                else -> ""
+            })
+        }
+    }
+    if (tab == "connections") {
+        if (core.hosts().isNotEmpty()) MacCard(tr("Paired computers")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            core.hosts().forEachIndexed { i, h ->
+                MacRow(h.name, if (core.host?.id == h.id) (if (core.link.wired) tr("Connected over USB") else if (core.link.ble) tr("Connected over Bluetooth") else tr("Connected")) else tr("Last address: {address}", "address" to h.address), first = i == 0) {
+                    if (core.host?.id == h.id) Pill(tr("Online"), "good")
+                    TextButton(onClick = { core.forget(h.id) }) { Text(tr("Forget"), color = pal.muted) }
+                }
             }
         }
     }

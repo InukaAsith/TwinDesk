@@ -412,7 +412,7 @@
   "Unlock {name}?": "{name} kilidi açılsın mı?",
   "Unlocked": "Kilidi açık",
   "Unlocked {name}": "{name} kilidi açıldı",
-  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "Parmak iziniz TwinDesk Professional yüklü bilgisayarların kilidini açabilir. Bu telefonu bilgisayarın Biyometrik kilit açma sayfasından ekleyin",
+  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "Parmak iziniz TwinDesk Professional yüklü bilgisayarların kilidini açabilir. Bu telefonu bilgisayarın Telefonla kilit açma sayfasından ekleyin",
   "Your own relay": "Kendi aktarma sunucunuz",
   "{count} dropped frames": "{count} kare atlandı",
   "{name} can now be unlocked from this phone. Key {fp}": "{name} artık bu telefondan açılabilir. Anahtar {fp}",
@@ -1293,7 +1293,7 @@
   "The phone’s wallpaper shows through the Deck, its tiles and widgets see-through": "Telefonun duvar kağıdı Deck'in arkasında görünür, kutucuklar ve widget'lar yarı saydamdır",
   "Your wallpaper behind it": "Arkada duvar kağıdınız",
   "Screenshot (saved in Pictures › TwinDesk)": "Ekran görüntüsü (Resimler › TwinDesk içine kaydedilir)",
-  "Side rail: rotation and screenshot": "Yan çubuk: döndürme ve ekran görüntüsü",
+  "Top bar: rotation and screenshot": "Üst çubuk: döndürme ve ekran görüntüsü",
   "Auto-rotate is on: the screen turns with this phone": "Otomatik döndürme açık: ekran bu telefonla birlikte döner",
   "Auto-rotate is off: the screen stays as it is": "Otomatik döndürme kapalı: ekran olduğu gibi kalır",
   "Couldn’t take the screenshot": "Ekran görüntüsü alınamadı",
@@ -1412,5 +1412,6 @@
   "Copied here": "Burada kopyalandı",
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın",
   "Add this phone on the computer: Phone unlock › Add a device": "Bu telefonu bilgisayarda ekleyin: Telefonla kilit açma › Cihaz ekle",
-  "Unlock {computer} with your fingerprint": "{computer} kilidini parmak izinizle açın"
+  "Unlock {computer} with your fingerprint": "{computer} kilidini parmak izinizle açın",
+  "Security": "Güvenlik"
 }

@@ -412,7 +412,7 @@
   "Unlock {name}?": "解锁 {name}？",
   "Unlocked": "已解锁",
   "Unlocked {name}": "已解锁 {name}",
-  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "你的指纹可以解锁装有 TwinDesk Professional 的电脑。请在电脑的“生物识别解锁”页面中添加这部手机",
+  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "你的指纹可以解锁装有 TwinDesk Professional 的电脑。请在电脑的“手机解锁”页面中添加这部手机",
   "Your own relay": "自建中继",
   "{count} dropped frames": "丢帧 {count}",
   "{name} can now be unlocked from this phone. Key {fp}": "现在可以用这部手机解锁 {name}。密钥 {fp}",
@@ -1293,7 +1293,7 @@
   "The phone’s wallpaper shows through the Deck, its tiles and widgets see-through": "手机壁纸透过 Deck 显示，按钮和小组件半透明",
   "Your wallpaper behind it": "以你的壁纸为背景",
   "Screenshot (saved in Pictures › TwinDesk)": "截图（保存在“图片 › TwinDesk”）",
-  "Side rail: rotation and screenshot": "侧边栏：旋转和截图",
+  "Top bar: rotation and screenshot": "顶部栏：旋转和截图",
   "Auto-rotate is on: the screen turns with this phone": "自动旋转已开启：画面随这部手机旋转",
   "Auto-rotate is off: the screen stays as it is": "自动旋转已关闭：画面保持当前方向",
   "Couldn’t take the screenshot": "无法截图",
@@ -1412,5 +1412,6 @@
   "Copied here": "在此复制",
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留",
   "Add this phone on the computer: Phone unlock › Add a device": "在电脑上添加这部手机：手机解锁 › 添加设备",
-  "Unlock {computer} with your fingerprint": "用你的指纹解锁 {computer}"
+  "Unlock {computer} with your fingerprint": "用你的指纹解锁 {computer}",
+  "Security": "安全"
 }
