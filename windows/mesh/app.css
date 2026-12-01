@@ -168,8 +168,9 @@ select { padding: 3px 24px 3px 8px; border-radius: 6px; border: 1px solid var(--
 .custom-screen-size input { box-sizing: border-box; width: 80px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); box-shadow: var(--shadow); user-select: text; }
 .custom-screen-size input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 760px) { .row:has(.custom-screen-size) { flex-wrap: wrap; gap: 8px; } }
-#nav li.gap { height: 15px; position: relative; } /* between groups: space and a thin line */
-#nav li.gap::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
+#nav li.gap { height: 10px; } /* between groups: a space (the line is above General and About) */
+#nav li.gap.rule { height: 15px; position: relative; } /* a separator put in with Arrange */
+#nav li.gap.rule::after { content: ''; position: absolute; left: 14px; right: 14px; top: 7px; border-top: 1px solid var(--line); opacity: .7; }
 .nav-item .state.warn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 input[type="text"], input[type="search"] { padding: 4px 8px; border-radius: 6px; border: 1px solid var(--control-line); background: var(--control); box-shadow: var(--shadow); min-width: 190px; user-select: text; }
 input[type="text"]:focus, input[type="search"]:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }

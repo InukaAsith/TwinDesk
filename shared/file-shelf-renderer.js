@@ -124,7 +124,7 @@ function paintDevices() {
     const d = state.devices.find(x => x.id === opened);
     if (!d) { opened = null; return paintDevices(); }
     $('share-hint').textContent = d.name;
-    const list = [target('choice', 'down', s.downloads, { drop: event => api.send(d.id, dragIds || [], event.dataTransfer.files) })];
+    const list = [target('choice', 'down', s.downloads, { drop: event => api.send(d.id, dragIds || [], [...event.dataTransfer.files]) })];
     if (d.portal) list.push(target('choice', 'portal', s.portal, { hold: [500, () => { const ids = dragIds || []; endShare(); api.portal(d.id, ids); }] }));
     list.unshift(target('choice back', 'back', s.devicesBack, { hold: [450, () => { opened = null; paintDevices(); }] }));
     return $('devices').replaceChildren(...list);
@@ -132,7 +132,7 @@ function paintDevices() {
   $('share-hint').textContent = state.devices.length ? s.shareHint : s.noDevices;
   $('devices').replaceChildren(...state.devices.map(d => target('', PHONES.has(d.os) ? 'phone' : 'computer', d.name, {
     hold: [650, () => { opened = d.id; paintDevices(); }],
-    drop: event => api.send(d.id, dragIds || [], event.dataTransfer.files), // let go at once: its Downloads
+    drop: event => api.send(d.id, dragIds || [], [...event.dataTransfer.files]), // let go at once: its Downloads
   })));
 }
 
@@ -148,7 +148,7 @@ document.addEventListener('drop', event => {
   done();
   const mine = !!dragIds;
   endShare();
-  if (!mine && event.dataTransfer.files.length) api.add(event.dataTransfer.files); // its own files stay where they are
+  if (!mine && event.dataTransfer.files.length) api.add([...event.dataTransfer.files]); // its own files stay where they are
 });
 $('share').addEventListener('dragenter', () => { if (dragIds && state.devices.length) document.body.classList.add('sharing'); });
 $('all').ondragstart = event => { event.preventDefault(); fromShelf(state.items.map(i => i.id)); api.drag(dragIds); };

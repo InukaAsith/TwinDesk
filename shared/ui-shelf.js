@@ -45,6 +45,7 @@
 
   UI.shelfTab = function (api) {
     const shake = UI.switch((v) => api.setFiles({ shelf: v }), { label: I18n.t('Shake to open') });
+    shake.el.classList.add('local-setting'); // this computer's own: on or off with nothing connected (shared/feature-art.js)
     const open = UI.button(I18n.t('Open the shelf'), () => api.showFileShelf('shelf'), 'small');
     const recent = UI.button(I18n.t('Recently received'), () => api.showFileShelf('recent'), 'small');
     const demo = UI.el('div', { class: 'shelf-demo-wrap' }, [drawing()]);

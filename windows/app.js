@@ -29,9 +29,9 @@
       continue;
     }
     const group = custom ? 0 : GROUP[UI.baseOf(def)];
-    // Custom order (Arrange): its own separators; else one between the default groups.
+    // Custom order (Arrange): its own spaces and separators; else a space between the default groups.
     const split = custom ? UI.arrangeGapBefore(UI.baseOf(def)) : lastGroup !== undefined && group !== lastGroup;
-    if (!def.bottom && split && nav.children.length) nav.append(gap = el('li', { class: 'gap', attrs: { role: 'presentation' } }));
+    if (!def.bottom && split && nav.children.length) nav.append(gap = el('li', { class: split === 'rule' ? 'gap rule' : 'gap', attrs: { role: 'presentation' } })); // a space; a line only where Arrange put one
     lastGroup = group;
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
     const stateEl = el('span', { class: 'state' });

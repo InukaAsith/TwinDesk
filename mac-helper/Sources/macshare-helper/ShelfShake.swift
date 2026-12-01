@@ -9,7 +9,7 @@ import Cocoa
 enum ShelfShake {
   private static var tap: CFMachPort?
   private static var source: CFRunLoopSource?
-  private static let detector = ShakeDetector()
+  private static let detector = ShakeDetector(stroke: 45, reversals: 3, window: 0.9, gap: 0.25)
   private static var pbCount = -1
 
   static func set(on: Bool) {

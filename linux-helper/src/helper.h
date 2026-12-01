@@ -199,7 +199,8 @@ int capture_mouse(void);             // capturing the mouse (X11)
 int wl_mouse(void);
 void capture_emergency(void);        // the backend's part of the emergency shortcut
 void wl_emergency(void);
-typedef struct { double turns[4]; int dir, nturns, head; double run, last, quiet; } ShakeState;
+// stroke 0: the defaults (shake.c); the File Shelf's is gentler (capture.c).
+typedef struct { double turns[4]; int dir, nturns, head; double run, last, quiet; double stroke, window, gap; int reversals; } ShakeState;
 void shake_reset(ShakeState *st);
 int shake_step(ShakeState *st, double dx, double dy);
 void capture_shelf_watch(int on); // File Shelf: a shaken drag here emits shelfShake (X11)

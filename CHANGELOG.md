@@ -141,10 +141,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   in, drag them out (one or all), or right-click for Copy, Copy to… and Move to…; they stay where they
   are and the shelf remembers them. File Sharing › File Shelf (its own tab) shows how it works and has
   **Shake to open** (off by default): shake a file while dragging it and the shelf opens under the
-  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer). The icon at its top
+  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a short shake does it,
+  three turns, gentler than shaking the pointer home), and it turns on or off with nothing connected.
+  The icon at its top
   right switches to Recently received. Files dragged from the shelf into its share corner show the
   devices connected: let go on one to send to its Downloads, or hold for its choices, where **Portal**
   takes the pointer there with the files still held (a Mac one-to-one for now).
+- **Sidebar spaces and separators** (Mac, Windows and Linux): the groups are set apart by a space again,
+  with a line only above Multi-device, General and About. Arrange has both: Add space and Add separator.
 - **Task alerts** (#378 by [@alexfoxtm](https://github.com/alexfoxtm)): put `twindesk-notify` before a command in a terminal on the
   Mac, Windows or Linux and the phone tells you when it ends, with its exit code. General › Local API
   installs the command (it runs with TwinDesk's own runtime, no Node.js needed); turn on Task alerts on

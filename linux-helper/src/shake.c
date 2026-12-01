@@ -25,9 +25,10 @@ void shake_reset(ShakeState *st) {
 
 // 1 once per shake.
 int shake_step(ShakeState *st, double dx, double dy) {
+  if (!st->stroke) { st->stroke = STROKE; st->reversals = REVERSALS; st->window = WINDOW_MS; st->gap = GAP_MS; }
   double now = now_ms();
   if (now < st->quiet) return 0;
-  if (now - st->last >= GAP_MS) shake_reset(st);
+  if (now - st->last >= st->gap) shake_reset(st);
   st->last = now;
   double ax = fabs(dx);
   if (ax < 1 || fabs(dy) > ax * 2) return 0; // mostly up or down: not a shake
@@ -36,15 +37,15 @@ int shake_step(ShakeState *st, double dx, double dy) {
     st->run += ax;
     return 0;
   }
-  if (st->dir && st->run >= STROKE) {
+  if (st->dir && st->run >= st->stroke) {
     st->turns[st->head] = now;
-    st->head = (st->head + 1) % REVERSALS;
-    if (st->nturns < REVERSALS) st->nturns++;
+    st->head = (st->head + 1) % st->reversals;
+    if (st->nturns < st->reversals) st->nturns++;
   } else if (st->dir) st->nturns = 0;
   st->dir = d;
   st->run = ax;
   // full ring: turns[head] is the oldest of the last REVERSALS
-  if (st->nturns == REVERSALS && now - st->turns[st->head] <= WINDOW_MS) {
+  if (st->nturns == st->reversals && now - st->turns[st->head] <= st->window) {
     shake_reset(st);
     st->quiet = now + COOLDOWN_MS;
     return 1;

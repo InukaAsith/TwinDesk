@@ -8,10 +8,16 @@
 import Foundation
 
 /// One detector's state; Shake.home (while capturing) and ShelfShake's (a file drag here) each own one.
+/// The shelf's is gentler (ShelfShake): a file held in a drag is shaken less far and less often.
 final class ShakeDetector {
-  private let STROKE = 80.0, REVERSALS = 4, WINDOW = 0.8, GAP = 0.2, COOLDOWN = 1.0
+  private let STROKE: Double, REVERSALS: Int, WINDOW: Double, GAP: Double, COOLDOWN = 1.0
   private var dir = 0, run = 0.0, last = 0.0, quiet = 0.0
-  private var turns = [Double](repeating: 0, count: 4), nTurns = 0, head = 0
+  private var turns: [Double], nTurns = 0, head = 0
+
+  init(stroke: Double = 80, reversals: Int = 4, window: Double = 0.8, gap: Double = 0.2) {
+    STROKE = stroke; REVERSALS = reversals; WINDOW = window; GAP = gap
+    turns = [Double](repeating: 0, count: reversals)
+  }
 
   func reset() {
     dir = 0
