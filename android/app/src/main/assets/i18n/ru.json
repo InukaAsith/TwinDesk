@@ -1416,5 +1416,7 @@
   "Security": "Безопасность",
   "Photo backup": "Резервное копирование фото",
   "New": "Новое",
-  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Копирует выбранные альбомы в папку на {name}. Включается в разделе «Фото» на {name} кнопкой настроек."
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Копирует выбранные альбомы в папку на {name}. Включается в разделе «Фото» на {name} кнопкой настроек.",
+  "Speaker": "Динамик",
+  "Wired headphones": "Проводные наушники"
 }

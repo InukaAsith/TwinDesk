@@ -432,8 +432,8 @@
     } catch (e) { /* not kept: it comes back next time */ }
   }
 
-  // Pages whose introduction stops for good once their switch has been on (Share screen): it's been used.
-  const ONCE = ['pc-mac', 'share'];
+  // Pages whose introduction stops for good once their switch has been on (Share screen, Audio): it's been used.
+  const ONCE = ['pc-mac', 'share', 'audio'];
 
   function create(tabId, { color, keep = false, onDismiss }) {
     const id = base(tabId); // the scene, words and dismissal; tabId: this page's own (the SVG's ids are unique per page)

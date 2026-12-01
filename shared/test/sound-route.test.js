@@ -90,6 +90,19 @@ assert.deepStrictEqual(D.sent.pop().outs.map((o) => o.id), ['hdmi', 'bt'], 'its 
 assert.deepStrictEqual(D.r.view().local.outs.map((o) => o.id), ['hdmi', 'bt']);
 D.r.setLocal([{ id: 'bt', vol: 0.8, delay: 180 }, { id: 'hdmi', vol: 1 }]);
 assert.deepStrictEqual(D.cfg.routes.A, [{ id: 'bt', vol: 0.8, delay: 180 }, { id: 'hdmi', vol: 1 }], 'a delay per speaker');
+assert.strictEqual(D.r.view().local.custom, true, 'Choose devices');
+assert.strictEqual(D.sent[D.sent.length - 1].custom, true, 'said to the sender');
+
+// System default again: the sender clears it (an older receiver takes the default speaker instead).
+const E = end('E', 'D');
+E.r.onOuts({ t: T.AUDIO_OUTS, outs: [{ id: 'hdmi', name: 'TV (HDMI)', def: true }, { id: 'bt', name: 'Speaker' }], route: [{ id: 'bt', vol: 1 }], custom: true });
+assert.strictEqual(E.r.view().remote.custom, true);
+E.r.clearRemote();
+assert.deepStrictEqual(E.sent.pop(), { t: T.AUDIO_ROUTE, clear: true, outs: [{ id: 'hdmi', vol: 1 }] });
+assert.strictEqual(E.r.view().remote.custom, false);
+D.r.onRoute({ t: T.AUDIO_ROUTE, clear: true, outs: [{ id: 'hdmi', vol: 1 }] });
+assert.strictEqual(D.cfg.routes.A, undefined, 'no route: the system default');
+assert.strictEqual(D.r.view().local.custom, false);
 
 // The delay jitters by a millisecond: not said again.
 const C = end('C', 'A');

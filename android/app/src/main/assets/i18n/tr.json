@@ -1416,5 +1416,7 @@
   "Security": "Güvenlik",
   "Photo backup": "Fotoğraf yedekleme",
   "New": "Yeni",
-  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Seçtiğiniz albümleri {name} üzerinde bir klasöre kopyalar. {name} üzerindeki Fotoğraflar’da ayarlar düğmesiyle açın."
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Seçtiğiniz albümleri {name} üzerinde bir klasöre kopyalar. {name} üzerindeki Fotoğraflar’da ayarlar düğmesiyle açın.",
+  "Speaker": "Hoparlör",
+  "Wired headphones": "Kablolu kulaklık"
 }

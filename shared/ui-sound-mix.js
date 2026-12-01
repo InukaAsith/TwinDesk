@@ -93,9 +93,10 @@
   }
 
   // The devices the mixer shows, the same shape in Multi-device and one-to-one.
-  function devicesOf(s) {
+  // From (out): phones too (they play this computer's sound on their System default); To (in): computers.
+  function devicesOf(s, dir) {
     const a = s.audio || {};
-    if (Array.isArray(a.edges)) return a.edges.filter((e) => !/^(android|ios)$/.test(e.os || ''));
+    if (Array.isArray(a.edges)) return a.edges.filter((e) => dir === 'out' || !/^(android|ios)$/.test(e.os || ''));
     // One-to-one: the other device, a phone or TV too, connected or not (its switches work either way).
     const p = UI.peer(s);
     const connected = s.client !== undefined ? !!s.client : !!(s.link && s.link.state === 'connected');
@@ -233,6 +234,7 @@
     }
     readVolume();
 
+    // outs null: the device's System default (no route: its default speaker, as before the mixer).
     function setRoute(d, outs) {
       if (api.soundRoute) api.soundRoute({ id: d.id, dir: tab, outs });
     }
@@ -266,8 +268,21 @@
       const sub = UI.el('span', { class: 'smx-sub' });
       const st = UI.el('span', { class: 'smx-status' });
       const outsEl = UI.el('div', { class: 'smx-outs' });
+      // System default (its default speaker plays it, as always) or Choose devices (the speakers ticked below).
+      const modeSeg = UI.segmented([
+        { value: 'system', label: t('System default') },
+        { value: 'custom', label: t('Choose devices') },
+      ], (v) => {
+        modeSeg.set(v);
+        if (v === 'system') return setRoute(d, null);
+        const side = sideOf(d);
+        const def = side && (side.outs || []).find((o) => o.def);
+        if (!onOf(d)) setOn(d, true);
+        setRoute(d, route.length ? route : def ? [{ id: def.id, vol: 1 }] : []);
+      });
+      const modeRow = UI.el('div', { class: 'smx-mode' }, [modeSeg.el]);
       const row = UI.el('div', { class: 'smx-dev' }, [
-        UI.el('div', { class: 'smx-top' }, [UI.el('label', { class: 'smx-line' }, [check, name, sub]), st]), outsEl,
+        UI.el('div', { class: 'smx-top' }, [UI.el('label', { class: 'smx-line' }, [check, name, sub]), st]), modeRow, outsEl,
       ]);
       const outRows = new Map();
       let route = [];
@@ -275,6 +290,7 @@
         const c = checkbox((on) => {
           const next = route.filter((r) => r.id !== o.id);
           if (on) next.push({ id: o.id, vol: 1 });
+          if (!next.length) { c.checked = true; return; } // the last one stays: untick the device to stop its sound there
           route = next;
           if (on && !onOf(d)) setOn(d, true); // a speaker ticked: this device plays (or sends) it
           setRoute(d, next);
@@ -299,6 +315,7 @@
             r.classList.toggle('off', !hit);
             if (hit) { vol.set(hit.vol); sync.set(hit.delay); }
           },
+          lock(on) { c.disabled = on; c.title = on ? t('At least one speaker plays it. Untick the device to stop its sound there') : ''; },
         };
       }
       return {
@@ -316,12 +333,20 @@
           const side = sideOf(d);
           const outs = side ? side.outs || [] : []; // every speaker it has, ticked or not
           route = (side && Array.isArray(side.route)) ? side.route.slice() : [];
-          outsEl.hidden = !outs.length;
+          const choose = !!(side && side.choose); // a phone (or an older TwinDesk): its System default only
+          const custom = choose && !!side.custom;
+          modeRow.hidden = !outs.length || !choose;
+          modeSeg.set(custom ? 'custom' : 'system');
+          outsEl.hidden = !outs.length || !custom;
+          const def = outs.find((o) => o.def);
+          if (!choose && def && !st.textContent) st.textContent = t('Plays on {speaker}', { speaker: def.name });
           if (!outs.length && d.connected !== false) st.textContent = st.textContent || t('Its speakers show once it says them (an older TwinDesk there: once the sound plays)');
           for (const o of outs) {
             if (!outRows.has(o.id)) outRows.set(o.id, outRow(o));
             outRows.get(o.id).update(route, on);
           }
+          const ticked = on && custom ? route.filter((r) => outs.some((o) => o.id === r.id)) : [];
+          for (const [id, x] of outRows) x.lock(ticked.length === 1 && ticked[0].id === id); // the last one can't go
         },
       };
     }
@@ -329,7 +354,7 @@
     function render() {
       if (!s) return;
       const a = s.audio || {};
-      const devs = devicesOf(s);
+      const devs = devicesOf(s, tab);
       const me = UI.fill('{me}');
       const [fromBtn, toBtn] = seg.el.children;
       fromBtn.textContent = t('From this device');
@@ -351,7 +376,12 @@
           list.append(section(d.name, OSNAME[d.os] || '', r.el));
         }
       }
-      selfCheck.checked = !a.muteLocal;
+      // The system output can be unticked (muted while sending) only while something else plays this sound:
+      // another device, or a speaker picked here. Else it's ticked and stays so (unticking would do nothing).
+      const elsewhere = devs.some((d) => d.sendOn) || !!(a.own && a.own.mode === 'custom' && (a.own.outs || []).length);
+      selfCheck.checked = !a.muteLocal || !elsewhere;
+      selfCheck.disabled = !elsewhere;
+      selfCheck.title = elsewhere ? '' : t('Plays here while nothing else plays this sound');
       if (tab === 'out') paintOwn();
       if (tab === 'out' && Date.now() - volAt > 1500 && el.offsetParent) readVolume(); // the slider follows Windows' volume
       for (const d of devs) rows.get(d.id).update(d);

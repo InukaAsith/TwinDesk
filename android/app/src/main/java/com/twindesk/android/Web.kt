@@ -883,7 +883,38 @@ class MacSound(core: Core) : Feature(core) {
         if (!core.sync.get("audio", "in")) stop()
     }
 
-    override fun onWelcome(host: Host) = sendPolicy()
+    // The computers' mixers list this phone's speakers (shared/sound-route.js audio.outs): Android plays media on
+    // one output at a time (Bluetooth, else wired, else the speaker) and a WebView can't pick it, so they show
+    // here as the System default only. No `custom` key: the mixers offer no Choose devices for this phone.
+    private fun sendOuts() {
+        val am = core.ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        val devs = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        val kinds = listOf(
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_HDMI,
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+        ) // the order media takes them in
+        val list = devs.filter { it.type in kinds }.distinctBy { it.type.toString() + it.productName }
+            .sortedBy { kinds.indexOf(it.type) }
+        if (list.isEmpty()) return
+        val outs = org.json.JSONArray()
+        list.forEachIndexed { i, d ->
+            val name = when (d.type) {
+                android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> tr("Speaker")
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> tr("Wired headphones")
+                else -> d.productName?.toString()?.takeIf { it.isNotBlank() } ?: tr("Speaker")
+            }
+            outs.put(JSONObject().put("id", "android:" + d.type + ":" + d.id).put("name", name.take(120)).apply { if (i == 0) put("def", true) })
+        }
+        val def = outs.getJSONObject(0).getString("id")
+        core.send(JSONObject().put("t", "audio.outs").put("outs", outs).put("route", org.json.JSONArray().put(JSONObject().put("id", def).put("vol", 1))).put("lat", 0))
+    }
+
+    override fun onWelcome(host: Host) {
+        sendPolicy()
+        sendOuts()
+    }
 
     override fun onClosed() = stop()
 
