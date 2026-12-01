@@ -1405,5 +1405,10 @@
   "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "В настройках Android › Клавиатура отключите показ экранной клавиатуры при подключённой физической или включите «Ввод как аппаратная клавиатура» в TwinDesk на {name}.",
   "Keys are sent directly, so any keyboard layout works": "Клавиши передаются напрямую, поэтому работает любая раскладка",
   "On-screen keyboard": "Экранная клавиатура",
-  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Пока {name} подключён, нажатие на текстовое поле не открывает экранную клавиатуру. Нужна служба специальных возможностей TwinDesk."
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Пока {name} подключён, нажатие на текстовое поле не открывает экранную клавиатуру. Нужна служба специальных возможностей TwinDesk.",
+  "Activity": "Активность",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Активность выключена: ничего не читается и не показывается. Включите её переключателем вверху.",
+  "Clipboard, notifications and files, newest first.": "Буфер обмена, уведомления и файлы, сначала новые.",
+  "Copied here": "Скопировано здесь",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Включите «Хранить историю» на странице «Буфер обмена» или «Уведомления», чтобы она сохранялась после закрытия TwinDesk"
 }

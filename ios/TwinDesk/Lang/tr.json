@@ -1032,5 +1032,19 @@
   "Link": "Bağla",
   "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Bağlayın, ağınızdaki her bilgisayar onu kablosunda tanısın: ekranı Wi-Fi'den daha hızlı şekilde kablodan gelir.",
   "Open TwinDesk to link it.": "Bağlamak için TwinDesk'i açın.",
-  "{name} found this {device} on its USB cable": "{name} bu {device} cihazını USB kablosunda buldu"
+  "{name} found this {device} on its USB cable": "{name} bu {device} cihazını USB kablosunda buldu",
+  "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Kapalı bir sayfa gösterilmez. Özelliği kendi sayfasındaki anahtarı korur.",
+  "Activity": "Etkinlik",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Etkinlik kapalı: hiçbir şey okunmaz veya listelenmez. Üstteki anahtarla açın.",
+  "Clipboard, notifications and files, newest first.": "Pano, bildirimler ve dosyalar, en yeni önce.",
+  "Copied here": "Burada kopyalandı",
+  "Finished": "Bitti",
+  "Modules": "Modüller",
+  "Open TwinDesk to use the camera": "Kamerayı kullanmak için TwinDesk'i açın",
+  "Receive completion alerts for tasks you start on {name}.": "{name} üzerinde başlattığınız görevler bitince uyarı alın.",
+  "Received {file}": "{file} alındı",
+  "Scan document": "Belge tara",
+  "Take a photo": "Fotoğraf çek",
+  "Task alerts": "Görev uyarıları",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın"
 }

@@ -1032,5 +1032,19 @@
   "Link": "Vincular",
   "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Vincule para que todos os computadores da sua rede o reconheçam no cabo: a tela vem pelo cabo, mais rápido que pelo Wi-Fi.",
   "Open TwinDesk to link it.": "Abra o TwinDesk para vincular.",
-  "{name} found this {device} on its USB cable": "{name} encontrou este {device} no cabo USB"
+  "{name} found this {device} on its USB cable": "{name} encontrou este {device} no cabo USB",
+  "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Uma página desligada não aparece. O recurso mantém a chave na própria página.",
+  "Activity": "Atividade",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Atividade está desligada: nada é lido nem listado. Ative com a chave no topo.",
+  "Clipboard, notifications and files, newest first.": "Área de transferência, notificações e arquivos, mais recentes primeiro.",
+  "Copied here": "Copiado aqui",
+  "Finished": "Concluído",
+  "Modules": "Módulos",
+  "Open TwinDesk to use the camera": "Abra o TwinDesk para usar a câmera",
+  "Receive completion alerts for tasks you start on {name}.": "Receba alertas quando terminarem as tarefas que você inicia em {name}.",
+  "Received {file}": "{file} recebido",
+  "Scan document": "Digitalizar documento",
+  "Take a photo": "Tirar foto",
+  "Task alerts": "Alertas de tarefas",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Ative Manter histórico na página Área de transferência ou Notificações para mantê-lo depois que o TwinDesk fechar"
 }

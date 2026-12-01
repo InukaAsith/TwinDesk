@@ -1032,5 +1032,19 @@
   "Link": "Link",
   "Link it so every computer of your mesh knows it on its cable: its screen comes through the cable, faster than over Wi-Fi.": "Verknüpfe es, damit jeder Computer deines Mesh es an seinem Kabel kennt: Sein Bildschirm kommt über das Kabel, schneller als über WLAN.",
   "Open TwinDesk to link it.": "Öffne TwinDesk, um es zu verknüpfen.",
-  "{name} found this {device} on its USB cable": "{name} hat dieses {device} an seinem USB-Kabel gefunden"
+  "{name} found this {device} on its USB cable": "{name} hat dieses {device} an seinem USB-Kabel gefunden",
+  "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Eine ausgeschaltete Seite wird nicht angezeigt. Ihre Funktion behält den Schalter auf ihrer eigenen Seite.",
+  "Activity": "Aktivität",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Aktivität ist aus: Nichts wird gelesen oder aufgelistet. Schalte sie mit dem Schalter oben ein.",
+  "Clipboard, notifications and files, newest first.": "Zwischenablage, Mitteilungen und Dateien, neueste zuerst.",
+  "Copied here": "Hier kopiert",
+  "Finished": "Fertig",
+  "Modules": "Module",
+  "Open TwinDesk to use the camera": "Öffne TwinDesk, um die Kamera zu verwenden",
+  "Receive completion alerts for tasks you start on {name}.": "Erhalte Hinweise, wenn Aufgaben fertig sind, die du auf {name} startest.",
+  "Received {file}": "{file} empfangen",
+  "Scan document": "Dokument scannen",
+  "Take a photo": "Foto aufnehmen",
+  "Task alerts": "Aufgabenhinweise",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten"
 }

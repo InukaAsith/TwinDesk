@@ -1405,5 +1405,10 @@
   "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "Android’in Ayarlar › Klavye bölümünde fiziksel klavye bağlıyken ekran klavyesini göster seçeneğini kapatın veya {name} üzerindeki TwinDesk’te Donanım klavyesi olarak yaz’ı kullanın.",
   "Keys are sent directly, so any keyboard layout works": "Tuşlar doğrudan gönderilir, bu yüzden her klavye düzeni çalışır",
   "On-screen keyboard": "Ekran klavyesi",
-  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "{name} bağlıyken bir metin alanına dokunmak ekran klavyesini açmaz. TwinDesk’in Erişilebilirlik hizmeti gerekir."
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "{name} bağlıyken bir metin alanına dokunmak ekran klavyesini açmaz. TwinDesk’in Erişilebilirlik hizmeti gerekir.",
+  "Activity": "Etkinlik",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Etkinlik kapalı: hiçbir şey okunmaz veya listelenmez. Üstteki anahtarla açın.",
+  "Clipboard, notifications and files, newest first.": "Pano, bildirimler ve dosyalar, en yeni önce.",
+  "Copied here": "Burada kopyalandı",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın"
 }

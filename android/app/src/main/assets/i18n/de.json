@@ -1405,5 +1405,10 @@
   "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "Schalte in Einstellungen › Tastatur von Android „Bildschirmtastatur anzeigen, während eine physische Tastatur verbunden ist“ aus oder nutze „Als Hardware-Tastatur tippen“ in TwinDesk auf {name}.",
   "Keys are sent directly, so any keyboard layout works": "Tasten werden direkt gesendet, also funktioniert jedes Tastaturlayout",
   "On-screen keyboard": "Bildschirmtastatur",
-  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Solange {name} verbunden ist, öffnet das Tippen auf ein Textfeld nicht die Bildschirmtastatur. Braucht den Bedienungshilfendienst von TwinDesk."
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "Solange {name} verbunden ist, öffnet das Tippen auf ein Textfeld nicht die Bildschirmtastatur. Braucht den Bedienungshilfendienst von TwinDesk.",
+  "Activity": "Aktivität",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Aktivität ist aus: Nichts wird gelesen oder aufgelistet. Schalte sie mit dem Schalter oben ein.",
+  "Clipboard, notifications and files, newest first.": "Zwischenablage, Mitteilungen und Dateien, neueste zuerst.",
+  "Copied here": "Hier kopiert",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten"
 }

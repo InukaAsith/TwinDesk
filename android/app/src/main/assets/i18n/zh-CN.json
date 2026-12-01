@@ -1405,5 +1405,10 @@
   "In Android’s Settings › Keyboard, turn off Show on-screen keyboard while a physical keyboard is connected, or use Type as a hardware keyboard in TwinDesk on {name}.": "在 Android 的“设置 › 键盘”中关闭“连接实体键盘时显示屏幕键盘”，或在 {name} 上的 TwinDesk 中使用“作为硬件键盘输入”。",
   "Keys are sent directly, so any keyboard layout works": "按键直接发送，因此任何键盘布局都可使用",
   "On-screen keyboard": "屏幕键盘",
-  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "连接 {name} 时，点按文本框不会打开屏幕键盘。需要 TwinDesk 的无障碍服务。"
+  "While {name} is connected, tapping a text field doesn’t open the on-screen keyboard. Needs TwinDesk’s Accessibility service.": "连接 {name} 时，点按文本框不会打开屏幕键盘。需要 TwinDesk 的无障碍服务。",
+  "Activity": "活动",
+  "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "活动已关闭：不会读取或列出任何内容。用顶部的开关打开。",
+  "Clipboard, notifications and files, newest first.": "剪贴板、通知和文件，最新的在前。",
+  "Copied here": "在此复制",
+  "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "在剪贴板或通知页面打开保留历史记录，即可在 TwinDesk 关闭后保留"
 }
