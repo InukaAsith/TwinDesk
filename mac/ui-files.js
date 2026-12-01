@@ -121,8 +121,8 @@ UI.tab({
       UI.dir('m2w', [shareRow]),
       UI.dir('w2m', [acceptRow, pcRow, drivesBox]),
     ));
-    const sections = UI.groupedSections([ // scrolls, the parts listed beside it, as the other pages
-      { id: 'share', title: I18n.t('File Sharing'), cards: [
+    const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
+      { id: 'share', title: I18n.t('Send & receive'), cards: [
         UI.card(I18n.t('Send'), [...(sendPick ? [sendPick.el] : []), sendRow, zone, progress], { cls: 'keep-on' }),
         netFolders,
         meshFolders,
