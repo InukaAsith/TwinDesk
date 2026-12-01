@@ -149,6 +149,7 @@ final class AppUI: ObservableObject {
     // other, over the tab that's open, so Back returns to where it was opened from.
     func open(_ p: Page) {
         page = p
+        NewMark.see(p.rawValue)
         if Page.bottom.contains(p) { tab = .page(p); paths[tab] = [] }
         else if paths[tab]?.last != p { paths[tab, default: []].append(p) }
     }
@@ -551,6 +552,7 @@ struct Sidebar: View {
         HStack(spacing: 12) {
             FeatureIcon(symbol: p.icon, color: p.color)
             Text(p.title).foregroundStyle(TDColor.text)
+            if NewMark.isNew(p.rawValue) { NewPill() }
             Spacer()
             if inUse(p) { LiveDot().transition(.scale.combined(with: .opacity)) }
         }
@@ -593,8 +595,11 @@ struct PageView: View {
     let page: Page
     var body: some View {
         let _ = core.tick
-        if core.peerMode && ![.connection, .signing, .general, .about].contains(page) { PeerPageView(page: page) }
-        else { pc }
+        Group {
+            if core.peerMode && ![.connection, .signing, .general, .about].contains(page) { PeerPageView(page: page) }
+            else { pc }
+        }
+        .onAppear { NewMark.see(page.rawValue) } // shown: its New pill goes
     }
 
     @ViewBuilder
@@ -714,5 +719,27 @@ private struct OwnTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// opened. Pages: gone once the page is shown; a feature: once it's seen (NewMark.see).
+enum NewMark {
+    private static let key = "new.seen"
+    private static let pages: Set<String> = ["activity", "camera", "general"] // this version's: Activity, Scan document, Modules
+    private static let features: Set<String> = ["photo-backup"]
+    private static var seen: Set<String> { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+    static func isNew(_ id: String) -> Bool { (pages.contains(id) || features.contains(id)) && !seen.contains(id) }
+    static func see(_ id: String) {
+        guard pages.contains(id) || features.contains(id), !seen.contains(id) else { return }
+        UserDefaults.standard.set(Array(seen.union([id])), forKey: key)
+    }
+}
+
+struct NewPill: View {
+    var body: some View {
+        Text(tr("New")).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(Capsule().fill(Color(red: 0.04, green: 0.52, blue: 1)))
     }
 }

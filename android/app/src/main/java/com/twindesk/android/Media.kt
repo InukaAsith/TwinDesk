@@ -185,6 +185,68 @@ class Media(private val hub: Hub, private val core: Core) {
         return msg(Proto.T.MEDIA_DELETE, "ids" to gone, "failed" to left.size - confirm, "confirm" to confirm)
     }
 
+    // ---- Photo backup (the computer asks; nothing here runs on its own) ----
+
+    // One album's items, light (media.index): newest first, `before` where the last page ended.
+    fun index(m: JSONObject): JSONObject {
+        val album = m.str("album", 80)
+        val before = m.str("before", 40)
+        val n = m.optInt("n", 500).coerceIn(1, 1000)
+        val videos = m.optBoolean("videos")
+        val items = JSONArray()
+        var last = ""
+        var more = false
+        if (Regex("^-?\\d{1,20}$").matches(album)) {
+            val sel = StringBuilder("${C.BUCKET_ID} = ? AND ${F.MEDIA_TYPE} " + if (videos) "IN (${F.MEDIA_TYPE_IMAGE}, ${F.MEDIA_TYPE_VIDEO})" else "= ${F.MEDIA_TYPE_IMAGE}")
+            val args = arrayListOf(album)
+            val (bd, bi) = before.split(':').let { (it.getOrNull(0)?.toLongOrNull() ?: 0L) to (it.getOrNull(1)?.toLongOrNull() ?: 0L) }
+            if (bd > 0) {
+                sel.append(" AND (${C.DATE_ADDED} < ? OR (${C.DATE_ADDED} = ? AND ${BaseColumns._ID} < ?))")
+                args += listOf(bd.toString(), bd.toString(), bi.toString())
+            }
+            cr.query(
+                MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+                arrayOf(BaseColumns._ID, F.MEDIA_TYPE, C.DATE_ADDED, C.DATE_TAKEN, C.SIZE, C.DISPLAY_NAME),
+                sel.toString(), args.toTypedArray(), "${C.DATE_ADDED} DESC, ${BaseColumns._ID} DESC",
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (items.length() >= n) { more = true; break }
+                    val id = (if (c.getInt(1) == F.MEDIA_TYPE_VIDEO) "v" else "i") + c.getLong(0)
+                    val added = c.getLong(2)
+                    val taken = c.getLong(3)
+                    items.put(JSONObject().put("key", id).put("id", id).put("name", c.getString(5) ?: "").put("at", if (taken > 0) taken else added * 1000)
+                        .put("size", c.getLong(4)).put("video", id.startsWith("v")))
+                    last = "$added:${c.getLong(0)}"
+                }
+            }
+        }
+        return msg(Proto.T.MEDIA_INDEX, "album" to album, "before" to before, "items" to items, "more" to more, "next" to last)
+    }
+
+    // Which of these are still in the library (media.has): a photo moved to another album still is.
+    fun has(keys: JSONArray?): JSONObject {
+        val asked = (0 until (keys?.length() ?: 0)).map { keys!!.optString(it).take(40) }.filter { uri(it) != null }.distinct().take(300)
+        val there = JSONArray()
+        for ((pre, ids) in asked.groupBy { it.first() }) {
+            val nums = ids.mapNotNull { it.drop(1).toLongOrNull() }
+            if (nums.isEmpty()) continue
+            val base = if (pre == 'v') MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            cr.query(base, arrayOf(BaseColumns._ID), "${BaseColumns._ID} IN (${nums.joinToString(",")})", null, null)?.use { c ->
+                while (c.moveToNext()) there.put("$pre${c.getLong(0)}")
+            }
+        }
+        return msg(Proto.T.MEDIA_HAS, "keys" to there)
+    }
+
+    // One file to the computer's backup folder: file.offer drop 'backup' of the batch it named.
+    fun backup(id: String, batch: String) {
+        val u = uri(id)
+        val items = if (u == null) emptyList() else runCatching { core.files.describe(listOf(u)) }.getOrDefault(emptyList())
+        if (batch.isEmpty() || items.isEmpty() || !core.files.send(items, "backup", batch)) {
+            core.send(msg(Proto.T.MEDIA_BACKUP, "batch" to batch, "ok" to false, "gone" to items.isEmpty()))
+        }
+    }
+
     private fun jpeg(b: Bitmap, q: Int): String {
         val out = ByteArrayOutputStream()
         b.compress(Bitmap.CompressFormat.JPEG, q, out)

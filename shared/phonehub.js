@@ -14,6 +14,10 @@
 // shareSheet(paths, title): the system's Share for files here (the Mac's share menu, Windows' Share
 // through the helper); none on Linux. Photos' Copy and Share use the picture the viewer shows.
 //
+// backup: Photo backup's options (shared/photo-backup.js: file, pictures, receiver, trash, chooseFolder,
+// reveal). Its code is loaded only while it's on for a phone (looked at when a phone connects) or its
+// settings are opened; off, nothing of it runs.
+//
 // Events: 'change' (view), 'data' (a reply for the window: forwarded as is), 'call' (call, before).
 'use strict';
 
@@ -63,8 +67,10 @@ const PAIR_POLL_MS = 3000;
 class PhoneHub extends EventEmitter {
   // audioLimit: what this computer can't do with the calls' sound, said under its switch (Windows).
   // audioStore: the Microsoft Store's build, which has no calls' sound (Calls says so instead).
-  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether, phoneNet }) {
+  constructor({ server, getSettings, save, audio, audioLimit, audioStore, btSettings, send, choose, share, shareSheet, tether, phoneNet, backup }) {
     super();
+    this.backupOpts = backup && backup.file ? backup : null;
+    this.backup = null; // Photo backup (shared/photo-backup.js), loaded only when needed
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
     this.share = null;
@@ -113,7 +119,7 @@ class PhoneHub extends EventEmitter {
           sims: m.messages && Array.isArray(m.messages.sims) ? m.messages.sims.filter((x) => x && Number.isInteger(x.id)).slice(0, 4).map((x) => ({ id: x.id, label: str(x.label, 40) })) : [], // texts' SIMs (two or more)
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
-        media: { perm: perm(m.media), remove: !!(m.media && m.media.remove) }, // remove: takes media.delete
+        media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
         files: { perm: perm(m.files) },
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
@@ -122,6 +128,7 @@ class PhoneHub extends EventEmitter {
         opens: !!m.opens,
       };
       if (this.audio) this.audio.phone(this.state.bt.name);
+      if (this.backup) this.backup.kick(true); // the phone says what it can: a pass, if backup is on
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -138,6 +145,23 @@ class PhoneHub extends EventEmitter {
     on(T.SHARE_OFFER, (m) => { if (this.share) { this.share.onOffer(m); this.share.host(); } });
     on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
+    // Photo backup's answers: for it only, never the window's.
+    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => this.backup && this.settings.media && this.backup.onAnswer(m));
+  }
+
+  // Photo backup, made now if `load` or it's on for a phone (one small file read, at a connection).
+  loadBackup(load) {
+    if (this.backup || !this.backupOpts) return this.backup;
+    // Off (no file, or no phone with it on): its code isn't even loaded.
+    if (!load) {
+      let text = '';
+      try { text = require('fs').readFileSync(this.backupOpts.file, 'utf8'); } catch (_) { return null; }
+      if (!/"on":true/.test(text)) return null;
+    }
+    const { PhotoBackup } = require('./photo-backup.js');
+    this.backup = new PhotoBackup(this, this.backupOpts);
+    this.backup.on('change', () => this.emit('change'));
+    return this.backup;
   }
 
   get settings() {
@@ -155,6 +179,7 @@ class PhoneHub extends EventEmitter {
     this.state = null;
     this.call = null;
     this.unread = 0;
+    this.loadBackup(false);
     this.policy();
     this.applyAudio();
     if (this.share) this.share.started();
@@ -168,6 +193,7 @@ class PhoneHub extends EventEmitter {
     if (this.share) this.share.stopped();
     if (this.tether) this.tether.stopped();
     if (this.phoneNet) this.phoneNet.stopped();
+    if (this.backup) this.backup.stop();
     const had = this.call;
     this.state = null;
     this.call = null;
@@ -178,7 +204,7 @@ class PhoneHub extends EventEmitter {
 
   policy() {
     const s = this.settings;
-    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
+    this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && this.backup && this.backup.wanted), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
   }
 
   // ---- from the window ----
@@ -234,6 +260,12 @@ class PhoneHub extends EventEmitter {
         return this.shareImage(r.data, r.name);
       case 'openImage':
         return this.openImage(r.data, r.name, r.with === true);
+      case 'backup': { // Photos › settings › Photo backup: {a: 'load'} when they open, then photo-backup.js's act
+        const b = this.loadBackup(true);
+        if (!b) return;
+        if (r.a === 'load') return this.emit('change');
+        return b.act(r);
+      }
       default:
     }
   }
@@ -313,7 +345,7 @@ class PhoneHub extends EventEmitter {
         if (image) out.image = image;
         break;
       }
-      case T.MEDIA_LIST: Object.assign(out, { kind: ['all', 'photos', 'videos', 'screenshots'].includes(m.kind) ? m.kind : 'all', before: str(m.before, 40), n: n(m.n, 500, 120), ...(/^-?\d{1,20}$/.test(m.album || '') ? { album: m.album } : {}) }); break; // album: one album's (media.albums)
+      case T.MEDIA_LIST: Object.assign(out, { kind: ['all', 'photos', 'videos', 'screenshots'].includes(m.kind) ? m.kind : 'all', before: str(m.before, 40), n: n(m.n, 500, 120), ...(/^[A-Za-z0-9/_:.\-]{1,80}$/.test(m.album || '') ? { album: m.album } : {}) }); break; // album: one album's (media.albums: Android's bucket number, the iPhone's album identifier)
       case T.MEDIA_ALBUMS: break;
       case T.MEDIA_THUMB: out.ids = ids(m.ids); break;
       case T.MEDIA_VIEW: out.id = str(m.id, 40); break;
@@ -539,6 +571,8 @@ class PhoneHub extends EventEmitter {
       tether: this.tether ? this.tether.view : null, // Internet over USB (null: not on this computer)
       phoneNet: this.phoneNet ? this.phoneNet.view : null, // the phone's internet here (null: not on this computer)
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
+      // Photo backup: null on a computer without it; {loaded: false} until its settings are opened or it's on.
+      backup: !this.backupOpts ? null : this.backup ? this.backup.view : { loaded: false },
     };
   }
 }

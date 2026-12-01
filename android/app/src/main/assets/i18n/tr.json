@@ -1413,5 +1413,8 @@
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "TwinDesk kapandıktan sonra da saklamak için Pano veya Bildirimler sayfasında Geçmişi sakla'yı açın",
   "Add this phone on the computer: Phone unlock › Add a device": "Bu telefonu bilgisayarda ekleyin: Telefonla kilit açma › Cihaz ekle",
   "Unlock {computer} with your fingerprint": "{computer} kilidini parmak izinizle açın",
-  "Security": "Güvenlik"
+  "Security": "Güvenlik",
+  "Photo backup": "Fotoğraf yedekleme",
+  "New": "Yeni",
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Seçtiğiniz albümleri {name} üzerinde bir klasöre kopyalar. {name} üzerindeki Fotoğraflar’da ayarlar düğmesiyle açın."
 }

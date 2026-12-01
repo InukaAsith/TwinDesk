@@ -1049,5 +1049,8 @@
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Schalte Verlauf behalten auf der Seite Zwischenablage oder Mitteilungen ein, um ihn nach dem Schließen von TwinDesk zu behalten",
   "Add this phone on the computer: Phone unlock › Add a device": "Füge dieses Smartphone auf dem Computer hinzu: Telefon-Entsperrung › Gerät hinzufügen",
   "Unlock {computer} with Face ID or Touch ID": "Entsperre {computer} mit Face ID oder Touch ID",
-  "Turn on": "Einschalten"
+  "Turn on": "Einschalten",
+  "Photo backup": "Foto-Backup",
+  "New": "Neu",
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Kopiert die ausgewählten Alben in einen Ordner auf {name}. Schalte es in Fotos auf {name} über die Einstellungstaste ein."
 }

@@ -167,6 +167,11 @@ object Proto {
         const val MEDIA_VIEW = "media.view"
         const val MEDIA_SAVE = "media.save"
         const val MEDIA_DELETE = "media.delete"
+        // Photo backup (the computer's shared/photo-backup.js): only while hub.policy says backup.
+        const val MEDIA_INDEX = "media.index"
+        const val MEDIA_HAS = "media.has"
+        const val MEDIA_BACKUP = "media.backup"
+        const val MEDIA_CHANGED = "media.changed"
         const val FS_LIST = "fs.list"
         const val FS_DO = "fs.do"
         const val FS_DONE = "fs.done"

@@ -1,0 +1,6 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* New (shared/ui-new.js): the pill on what this version adds, until it's opened. */
+.new-pill { display: inline-block; flex: none; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.3px; line-height: 1.4; color: #fff; background: linear-gradient(#0a84ff, #0060df); vertical-align: 1px; white-space: nowrap; }
+.nav-item.active .new-pill { background: rgba(255, 255, 255, 0.25); }
+.gear-with-new { display: inline-flex; align-items: center; }
+.btn .new-pill { margin-left: 6px; }

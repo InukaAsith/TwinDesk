@@ -134,7 +134,7 @@ UI.tab({
         meshFolders,
         outbox ? outbox.card : null,
         UI.card(I18n.t('Recent'), [outRow, inRow], { actions: [
-          UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), // the last files received, to drag into another app (shared/file-shelf.js)
+          (UI.withNew || ((b) => b))(UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), 'file-shelf'), // the last files received, to drag into another app (shared/file-shelf.js)
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },

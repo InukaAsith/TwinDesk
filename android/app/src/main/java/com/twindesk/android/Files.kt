@@ -255,7 +255,7 @@ class Files(core: Core) : Feature(core) {
     fun activeLine(): String? {
         val inb = batches.values.firstOrNull()
         if (inb != null) return tr("Receiving {files} · {percent}%", "files" to trCount(inb.count, "file"), "percent" to pct(inb.got, inb.bytes))
-        val outb = outBatches.values.firstOrNull()
+        val outb = outBatches.values.firstOrNull { it.kind != "backup" } // Photo backup's: quiet
         if (outb != null) return tr("Sending {file} · {percent}%", "file" to outb.name, "percent" to pct(outb.sent, outb.bytes))
         return null
     }
@@ -931,7 +931,7 @@ class Files(core: Core) : Feature(core) {
         b.lastNote = now
         core.changed()
         // Over 5 MB: a notification with a live progress bar, as for files coming in.
-        if (b.bytes > 5L * 1024 * 1024) {
+        if (b.bytes > 5L * 1024 * 1024 && b.kind != "backup") { // Photo backup's: quiet
             b.shown = true
             Notify.files(core.ctx, b.key, tr("Sending {file} to {name}", "file" to b.name, "name" to (core.host?.name ?: tr("your computer"))), "${pct(b.sent, b.bytes)}%", pct(b.sent, b.bytes), null, up = true, cancel = b.id, pause = if (b.kind == "send") b.id else null)
             if (outBatches[b.id] == null) Notify.cancelFiles(core.ctx, b.key) // cancelled meanwhile
@@ -947,12 +947,13 @@ class Files(core: Core) : Feature(core) {
         outgoing.removeIf { it.batch == b.id }
         forgetOut(b.id)
         val to = core.host?.name ?: tr("your computer")
+        if (b.kind == "backup") { core.changed(); return } // Photo backup's: no line, no notification
         if (b.shown) Notify.files(core.ctx, b.key, if (m.optBoolean("ok")) tr("Sent {file}", "file" to b.name) else tr("Some files weren’t delivered"), tr("On {name}", "name" to to), null, null, up = true)
         logLine(if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
         core.changed()
     }
 
-    val sending: List<OutBatch> get() = outBatches.values.toList()
+    val sending: List<OutBatch> get() = outBatches.values.filter { it.kind != "backup" } // Photo backup's aren't shown
     val receiving: List<Batch> get() = batches.values.toList()
 
     companion object {

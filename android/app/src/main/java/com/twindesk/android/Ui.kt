@@ -232,7 +232,7 @@ fun Dot(color: Color, size: Int = 8) = Box(Modifier.size(size.dp).clip(CircleSha
 
 // One sidebar entry (the Mac's `.nav-item`): tile, label, and a green dot when the feature is on.
 @Composable
-fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boolean, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boolean, on: Boolean, enabled: Boolean = true, isNew: Boolean = false, onClick: () -> Unit) {
     // Material 3 Expressive, as a navigation drawer has it: a pill, the selected one in the accent's
     // soft tint; the icons stay the coloured tiles (as More's list has them).
     if (Modern.on) return Row(
@@ -243,6 +243,7 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
         Tile(icon, colors, 28)
         Text(label, color = pal.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp).weight(1f))
+        if (isNew) NewPill()
         if (on) Dot(pal.good, 7)
     }
     Row(
@@ -253,8 +254,32 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
         Tile(icon, colors)
         Text(label, color = if (selected) Color.White else pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 10.dp).weight(1f))
+        if (isNew) NewPill()
         if (on) Dot(if (selected) Color.White else pal.good, 7)
     }
+}
+
+// New (as the computers' shared/ui-new.js): a small pill on what this version adds, until it's
+// opened. Pages: gone once the page is shown; a feature: once it's used (NewMark.see).
+object NewMark {
+    private const val KEY = "new.seen"
+    private val PAGES = setOf("Activity", "Camera") // this version's: Activity, Scan document
+    private val FEATURES = setOf("photo-backup")
+    private fun seen(core: Core) = core.store.prefsString(KEY, "").split(',').filter { it.isNotEmpty() }.toSet()
+    fun page(core: Core, name: String) = name in PAGES && name !in seen(core)
+    fun feature(core: Core, id: String) = id in FEATURES && id !in seen(core)
+    fun see(core: Core, id: String) {
+        val s = seen(core)
+        if (id in s || (id !in PAGES && id !in FEATURES)) return
+        core.store.setPrefsString(KEY, (s + id).joinToString(","))
+        core.changed()
+    }
+}
+
+@Composable
+fun NewPill() {
+    Text(tr("New"), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF0A84FF)).padding(horizontal = 6.dp, vertical = 1.dp))
 }
 
 // ---- page parts ----

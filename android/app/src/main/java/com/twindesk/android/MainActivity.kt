@@ -451,7 +451,7 @@ private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
             if (g == "bottom" && group != "bottom") Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))
             else if (group != null && g != group) Spacer(Modifier.height(10.dp))
             group = g
-            NavItem(t.icon, t.colors, tr(t.title), tab == t, isOn(core, t)) { go(t) }
+            NavItem(t.icon, t.colors, tr(t.title), tab == t, isOn(core, t), isNew = NewMark.page(core, t.name)) { go(t) }
         }
     }
 }
@@ -524,6 +524,7 @@ private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, 
                     Row(Modifier.fillMaxWidth().clickable { go(t) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Tile(t.icon, t.colors, 30)
                         Text(tr(t.title), color = pal.text, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                        if (NewMark.page(core, t.name)) NewPill()
                         if (wifiOnly(core, t)) Text(tr("Wi-Fi Direct"), color = pal.muted, fontSize = 12.sp)
                         if (isOn(core, t)) Dot(pal.good, 7)
                         Text("›", color = pal.faint, fontSize = 20.sp, modifier = Modifier.padding(start = 8.dp))
@@ -537,6 +538,7 @@ private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, 
 @Composable
 private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
+    LaunchedEffect(tab) { NewMark.see(core, tab.name) } // shown: its New pill goes
     // Drop: the conversation fills the page, which doesn't scroll (its messages do).
     if (tab == Tab.Drop && !peerMode(core)) {
         Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f)) { DropPage(core, v) } }
@@ -1047,7 +1049,12 @@ private fun PhotosPage(core: Core, v: Int) {
     MacCard(tr("On {name}", "name" to name)) {
         MacRow(tr("Photos, videos and screenshots"), tr("Newest first, in Photos on {name}", "name" to name), first = true)
         MacRow(tr("Save"), tr("Saved to the Downloads folder on {name}", "name" to name))
+        // Photo backup: set on the computer (Photos › settings there), off until it's turned on.
+        MacRow(tr("Photo backup"), tr("Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.", "name" to name)) {
+            if (NewMark.feature(core, "photo-backup")) NewPill()
+        }
     }
+    LaunchedEffect(Unit) { NewMark.see(core, "photo-backup") }
 }
 
 @Composable

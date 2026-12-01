@@ -21,7 +21,7 @@ class FilesSet {
   constructor({ hub, make, partner = () => null }) {
     Object.assign(this, { hub, make, partner });
     this.byId = new Map(); // device id -> {fileRecv, dragRecv}
-    this.cb = { onBatch: null, onBatchProgress: null, onPasted: null };
+    this.cb = { onBatch: null, onBatchProgress: null, onPasted: null, onBackup: null };
     hub.on('peerAdded', (id) => this._ensure(id));
     for (const id of hub._connectedIds()) this._ensure(id);
     this.fileRecv = this._fileFacade();
@@ -38,6 +38,7 @@ class FilesSet {
     u.fileRecv.onBatch = tag('onBatch');
     u.fileRecv.onBatchProgress = tag('onBatchProgress');
     u.dragRecv.onPasted = tag('onPasted');
+    u.fileRecv.onBackup = (b) => this.cb.onBackup && this.cb.onBackup(b); // Photo backup's file (shared/photo-backup.js)
     this.byId.set(id, u);
   }
 
@@ -68,6 +69,10 @@ class FilesSet {
       askedSends: (ms) => { for (const u of set.units) u.fileRecv.askedSends(ms); },
       // A paste or a file we asked the selected device for (fileclip.js, the phone's Save): its batch.
       expectBatch: (...args) => { const u = set.byId.get(set.hub.selectedId); if (u) u.fileRecv.expectBatch(...args); },
+      // Photo backup's one file: its batch id is new, so every device's receiver may take it (only the phone's will).
+      expectBackup: (batch, dir) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir); },
+      busy: () => set.units.some((u) => u.fileRecv.busy()),
+      set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },
       set last(v) { for (const u of set.units) u.fileRecv.last = v; },
       set onBatch(fn) { set.cb.onBatch = fn; },

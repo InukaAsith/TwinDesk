@@ -1413,5 +1413,8 @@
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Activa Guardar historial en la página Portapapeles o Notificaciones para conservarlo al cerrar TwinDesk",
   "Add this phone on the computer: Phone unlock › Add a device": "Añade este teléfono en el equipo: Desbloqueo con el teléfono › Añadir un dispositivo",
   "Unlock {computer} with your fingerprint": "Desbloquea {computer} con tu huella",
-  "Security": "Seguridad"
+  "Security": "Seguridad",
+  "Photo backup": "Copia de fotos",
+  "New": "Nuevo",
+  "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia los álbumes que elijas en una carpeta de {name}. Actívala en Fotos de {name}, con el botón de ajustes."
 }

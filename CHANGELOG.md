@@ -125,6 +125,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   page's switch turns the whole module on or off. In Multi-device, sharing this computer's camera asks
   who may see it (the device selected in the sidebar ticked), with Change later; a computer that gets
   more than one camera picks where it comes from (**Camera from**).
+- **Photo backup** (Photos › the settings button, Mac, Windows and Linux, with Android and iPhone; off by
+  default): pick the phone's albums and they're copied into a folder here (Pictures/TwinDesk/<phone>, or
+  one you choose), each album in a folder of its own, new photos following whenever the phone is
+  connected over USB or Wi-Fi. **Videos too** and **Remove here what's removed on the phone** (to the
+  Trash or Recycle Bin, only this backup's unchanged copies) are off too. One file at a time, after any
+  files you're sending yourself, never over Bluetooth. While it's off nothing of it loads or runs, here
+  or on the phone; on, it works only when the phone connects or says its library changed, with no
+  polling. The iPhone's Photos page lists albums too now.
+- **New** pill on what this version adds (the sidebar's pages, Photo backup's button, File Shelf), on
+  the computers, Android and iPhone, gone once it's opened.
 - **File Shelf** (Mac, Windows and Linux, one-to-one and Multi-device; tray menu and Files › Recent): the
   last files received, to drag into another app or show in Finder, Explorer or the file manager (#377
   by [@alexfoxtm](https://github.com/alexfoxtm)).

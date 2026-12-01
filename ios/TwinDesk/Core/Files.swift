@@ -408,9 +408,8 @@ final class Files: Feature {
 
     // Files picked here (document picker, photos, the share sheet's inbox): offered to the computer.
     @discardableResult
-    func send(_ urls: [URL], kind: String = "send", rels: [String]? = nil) -> Bool {
+    func send(_ urls: [URL], kind: String = "send", rels: [String]? = nil, batch: String = UUID().uuidString) -> Bool {
         guard core.connected, !urls.isEmpty else { return false }
-        let batch = UUID().uuidString
         var items: [(URL, String, Int64)] = []
         var seen = Set<String>()
         for (ui, u) in urls.enumerated() {
@@ -426,7 +425,7 @@ final class Files: Feature {
             items.append((u, name, size))
         }
         let bytes = items.reduce(Int64(0)) { $0 + $1.2 }
-        batches.insert(Batch(id: batch, dir: "out", name: items.count == 1 ? items[0].1 : trCount(items.count, "item"), count: items.count, bytes: bytes), at: 0)
+        if kind != "backup" { batches.insert(Batch(id: batch, dir: "out", name: items.count == 1 ? items[0].1 : trCount(items.count, "item"), count: items.count, bytes: bytes), at: 0) } // Photo backup's: not listed
         for (index, it) in items.enumerated() {
             let id = UUID().uuidString
             let leaf = (it.1 as NSString).lastPathComponent
