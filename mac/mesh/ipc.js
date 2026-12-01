@@ -400,7 +400,8 @@ function setupIpc(ctx) {
       ctx.displays.applyVirtual();
     },
     // An added virtual display's size (Share screen › Virtual displays): made again at the new size.
-    resizeVirtual(slot, o) {
+    resizeVirtual(o) {
+      const slot = o && o.slot;
       const list = Array.isArray(settings.virtuals) ? settings.virtuals : [];
       const v = list.find((x) => x && x.slot === slot);
       if (!v) return;

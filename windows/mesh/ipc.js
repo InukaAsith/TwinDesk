@@ -450,6 +450,17 @@ function setupIpc(ctx) {
     vdd.setExtras(settings.pcScreen.virtuals).then(() => ctx.push());
     ctx.push();
   });
+  // An added display's size (Share screen › Virtual displays): the driver starts again with it.
+  handle('resizeVirtual', (slot, o) => {
+    const list = settings.pcScreen.virtuals || [];
+    const v = list.find((x) => x.slot === slot);
+    const size = VSIZES.find(([w, h]) => o && o.width === w && o.height === h);
+    if (!v || !size || (v.width === size[0] && v.height === size[1])) return;
+    settings.pcScreen.virtuals = list.map((x) => (x === v ? { ...v, width: size[0], height: size[1] } : x));
+    ctx.save();
+    vdd.setExtras(settings.pcScreen.virtuals).then(() => ctx.push());
+    ctx.push();
+  });
   handle('removeVirtual', (slot) => {
     const list = settings.pcScreen.virtuals || [];
     if (!list.some((v) => v.slot === slot)) return;
