@@ -311,8 +311,10 @@ function start() {
   // Monitor 2: the selected device's screen, but while its window is open it stays with the device it shows
   // (#256: the pointer's next crossing moved the selection, and the picture with it). hub.sticky.
   const screenLink = hub.sticky(() => !!(screen && screen.win && !screen.win.isDestroyed() && screen.win.isVisible()), { remember: ['screen.state'] }); // whether that device shares its screen
+  const { channel: screenCh } = require('../../shared/screen-ch.js');
   screen = new Screen({
-    link: screenLink,
+    link: screenCh(screenLink, 0), // stream 0 (shared/screen-ch.js): another stream's messages aren't for it
+    multi: true, // it says so in screen.policy: a sharer may send more of its screens, each in a window of its own
     clip,
     inputAllowed: () => !kvm || kvm.mode === 'home', // no Monitor 2 input while driving or driven
     settings,
@@ -325,10 +327,28 @@ function start() {
   viewers = require('../../shared/screen-viewers.js').screenViewers({
     hub, primary: () => screen, primaryLink: screenLink,
     make: (l, pid) => {
-      const v = new Screen({ link: l, clip, inputAllowed: () => !kvm || kvm.mode === 'home', settings, saveSettings, onChange: pushState, isQuitting: () => quitting, selfId: device.id });
+      const v = new Screen({ link: screenCh(l, 0), multi: true, clip, inputAllowed: () => !kvm || kvm.mode === 'home', settings, saveSettings, onChange: pushState, isQuitting: () => quitting, selfId: device.id });
       v.fileDrop = { drop: (...a) => { const u = fileDrop.unit(pid); if (u) u.drop(...a); } };
       return v;
     },
+  });
+  // More screens of one computer (screen.state with ch, shared/screen-ch.js): a window per stream, made
+  // when the first one starts and kept for the next time (at most 3 per computer). Nothing until then.
+  const extraViewers = new Map(); // `${device}#${ch}` -> Screen
+  hub.bus.on(P.T.SCREEN_STATE, (m, from) => {
+    const ch = m && Number.isInteger(m.ch) && m.ch > 0 && m.ch <= 3 ? m.ch : 0;
+    if (!ch) return;
+    const k = from + '#' + ch;
+    let v = extraViewers.get(k);
+    if (!v) {
+      if (m.on !== true) return;
+      v = new Screen({ link: screenCh(hub.scoped(from), ch), clip, inputAllowed: () => !kvm || kvm.mode === 'home', settings, saveSettings, onChange: pushState, isQuitting: () => quitting, selfId: device.id });
+      v.fileDrop = { drop: (...a) => { const u = fileDrop.unit(from); if (u) u.drop(...a); } };
+      extraViewers.set(k, v);
+      v._onState(m); // it was made after this message went to the others
+      v.open(false);
+    } else if (m.on === true && !(v.win && !v.win.isDestroyed() && v.win.isVisible())) v.open(false);
+    else if (m.on !== true && v.win && !v.win.isDestroyed()) v.win.hide(); // that stream stopped: its window goes
   });
   // Sending: a FileDrop per device (shared/filedrop-mesh.js), so a crossing mid-send doesn't stop it.
   fileDrop = new FileDropSet({

@@ -44,7 +44,7 @@ class PcScreen {
       // A viewer that only says accept keeps the size it told before (Windows viewers send no size).
       const width = n(m.width) || (m.width === undefined ? this.mac.width : 0);
       const height = n(m.height) || (m.height === undefined ? this.mac.height : 0);
-      this.mac = { accept: m.accept === true, width, height, told: true };
+      this.mac = { accept: m.accept === true, width, height, told: true, multi: m.multi === true }; // multi: that viewer takes extra streams (shared/screen-ch.js)
       if (this.mode === 'extend' && this.cfg.extendSize === 'mac' && size !== this.mac.width + 'x' + this.mac.height) this.sizeExtend();
       else this.apply();
     });
@@ -77,7 +77,7 @@ class PcScreen {
     this.stateKey = '';
     clearTimeout(this.policyTimer);
     this.policyTimer = setTimeout(() => { // never told: an older app, always watching
-      if (!this.mac.told) { this.mac.accept = true; this.apply(); }
+      if (!this.mac.told && !this.link.ch) { this.mac.accept = true; this.apply(); } // an extra stream (ch) waits for its viewer
     }, 1500);
     this.apply();
   }
@@ -265,6 +265,7 @@ class PcScreen {
   sendState() {
     if (this.link.status.state !== 'connected') return void (this.stateKey = '');
     const msg = { t: T.SCREEN_STATE, on: this.mode !== 'off', mode: this.mode, remote: this.cfg.remote, input: !!this.input.allowed, modes: this._modes(), touch: true };
+    if (this.place && this.mode !== 'off') msg.place = this.place; // Multi-device: which of the viewer's monitors it fills (the sharing map; older viewers ignore it)
     const key = JSON.stringify(msg);
     if (key === this.stateKey) return;
     this.stateKey = key;

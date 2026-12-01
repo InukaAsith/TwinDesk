@@ -18,6 +18,7 @@ class LinkMemory {
     this.by = new Map(); // id -> Map(type -> msg)
     for (const t of types) {
       bus.on(t, (m, from) => {
+        if (m && m.ch) return; // an extra screen stream's (shared/screen-ch.js): not what the link's own feature said
         if (!from || !m) return;
         if (!this.by.has(from)) this.by.set(from, new Map());
         this.by.get(from).set(t, m);

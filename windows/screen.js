@@ -177,7 +177,7 @@ class Screen {
     if (accept === this.sentAccept && key === this.sentSize) return;
     this.sentAccept = accept;
     this.sentSize = key;
-    this.link.send({ t: T.SCREEN_POLICY, accept, ...size });
+    this.link.send({ t: T.SCREEN_POLICY, accept, ...size, ...(this.multi ? { multi: true } : {}) }); // multi: Multi-device opens a window per extra stream
     this.onChange();
   }
 

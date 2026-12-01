@@ -150,7 +150,7 @@ UI.tab({
           extras: added.map((x, i) => ({ slot: x.slot, name: t('Virtual display {number}', { number: i + 1 }), w: x.width, h: x.height, displayId: x.displayId || '' })),
           extrasWhy: t('Starting…'),
           add: { can: installed && added.length < 10, why: !installed ? t('Needs the display driver') : t('Up to {count} added virtual displays', { count: 10 }) },
-          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, place: x.place || '', monitors: ShareMap.monitorsOf(s, x.id), status: x.status, error: x.error })),
+          targets: p.targets.map((x) => ({ id: x.id, name: x.name, os: x.os, mode: x.mode, displayId: x.monitor, place: x.place || '', multi: !!x.multi, more: x.more || [], monitors: ShareMap.monitorsOf(s, x.id), status: x.status, error: x.error })),
           selected: (peers.find((x) => x.selected) || {}).id || '',
           offline: peers.filter((x) => x.state !== 'connected' && !p.targets.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, os: x.os })),
         } : null);
