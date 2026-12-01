@@ -10,7 +10,16 @@ Phase 3D/3E validation on the Raspberry Pi 5 passed native ARM64 DEB and AppImag
 
 Bidirectional TwinDesk file transfers were completed between ARM64 TwinDesk 3.3.0 and AMD64 TwinDesk 3.2.1 using 400 MB and 10 MB files. All four SHA-256 checksums (one per file transfer) matched.
 
-The installed ARM64 DEB runtime was not tested. The current local evidence records the build and transfer outcomes but does not retain numeric durations for the 3.3.0 ARM64 builds or numeric SHA-256 values for their package artifacts. The historical v3.2.1 checksums below apply only to those older artifacts.
+Phase 3D package results recorded on Rasp5 and supplied from the previous report:
+
+| Artifact | Size | SHA-256 |
+| --- | ---: | --- |
+| TwinDesk 3.3.0 ARM64 DEB | 111,719,364 bytes | `dbc98fb06c4cbbb81f8942d8de942e4296605e2aa773afac5b2097b249ac4a95` |
+| TwinDesk 3.3.0 ARM64 AppImage | 119,560,712 bytes | `961893efbb7454837aa098fb1f6a37620630123ae287f5139f12c7297c630cea` |
+
+The recorded build elapsed 11m30s including packaging retries; the successful packaging pass took 4m34s. All 11/11 DEB ELF files and all 10/10 AppImage payload ELF files were verified AArch64, and the AppImage runtime was verified AArch64. Five native helpers were rebuilt and byte-identical across both packages. These Phase 3D figures are reported from the prior Rasp5 report and were not independently re-verified on rerepc.
+
+The installed ARM64 DEB runtime was not tested. The historical v3.2.1 checksums below apply only to those older artifacts.
 
 ### AMD64 packaging regression comparison
 
