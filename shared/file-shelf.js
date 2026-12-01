@@ -21,7 +21,7 @@ const shelves = new Map();
 let wired = false;
 const RECENT = 8; // the Recent view's length
 const HELD = 200; // files on the shelf at most
-const W = 320, H = 420;
+const W = 280, H = 360;
 
 // The path as given is the real one (no symlink or junction on the way). Windows: case doesn't matter.
 const isReal = (file) => { const r = fs.realpathSync.native(file); return WIN ? r.toLowerCase() === file.toLowerCase() : r === file; };
