@@ -145,23 +145,24 @@
     try { at = localStorage.getItem(key) || ''; } catch (_) { /* no storage: the first tab */ }
     const bar = UI.el('div', { class: 'tab-bar', attrs: { role: 'tablist' } });
     const panes = UI.el('div', { class: 'tab-panes' });
-    const wrap = UI.el('div', { class: 'tabbed' }, [bar, panes]);
+    // The tab shown's own switch at the right edge of the bar's row, labelled with its name.
+    const side = UI.el('div', { class: 'tab-side' });
+    const wrap = UI.el('div', { class: 'tabbed' }, [UI.el('div', { class: 'tab-row' }, [bar, side]), panes]);
     const tabs = groups.map((g) => {
       const cards = g.cards.filter(Boolean);
       const box = UI.el('div', { class: 'tab-pane', attrs: { role: 'tabpanel' } }, cards);
-      // The tab's button and, beside it (a switch can't be inside a button), its own switch.
       const b = UI.el('button', { class: 'tab-btn', text: g.title, attrs: { role: 'tab' } });
       b.onclick = () => show(g.id);
-      let sw = null;
+      let sw = null, tog = null;
       const item = UI.el('span', { class: 'tab-item' }, [b]);
       if (g.toggle) {
         sw = UI.switch((v) => g.toggle.set(v), { label: g.title });
-        sw.el.classList.add('tab-switch');
-        item.append(sw.el);
+        tog = UI.el('label', { class: 'tab-toggle' }, [UI.el('span', { text: g.title }), sw.el]);
+        side.append(tog);
       }
       bar.append(item);
       panes.append(box);
-      return { id: g.id, b, box, cards, sw, toggle: g.toggle };
+      return { id: g.id, b, box, cards, sw, tog, toggle: g.toggle };
     });
     const visible = (tb) => !tb.cards.length || tb.cards.some((c) => !c.hidden);
     function show(id) {
@@ -174,6 +175,7 @@
         tb.b.classList.toggle('active', tb === pick);
         tb.b.setAttribute('aria-selected', String(tb === pick));
         tb.box.hidden = tb !== pick;
+        if (tb.tog) tb.tog.hidden = tb !== pick;
       }
     }
     for (const tb of tabs) for (const c of tb.cards) new MutationObserver(() => show(at)).observe(c, { attributes: true, attributeFilter: ['hidden'] });

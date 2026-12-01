@@ -8,6 +8,7 @@ import SwiftUI
 struct ActivityView: View {
     @EnvironmentObject var core: Core
     @State private var kind = "all"
+    @AppStorage("activity.on") private var on = true // its own switch: off, nothing is read or listed
 
     private struct Act: Identifiable {
         let at: Double; let kind: String; let title: String; let text: String
@@ -16,12 +17,24 @@ struct ActivityView: View {
 
     var body: some View {
         let _ = core.tick
+        if !on {
+            PageScroll(title: tr("Activity")) {
+                Toggle(tr("Activity"), isOn: $on).font(.headline).padding(14).glassCard()
+                Text(tr("Activity is off: nothing is read or listed. Turn it on with the switch at the top.")).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         let name = core.host?.name ?? tr("the computer")
         let clips = core.history.clip().map { Act(at: $0.at, kind: "clip", title: $0.dir == "in" ? tr("Copied on {name}", ["name": name]) : tr("Copied here"), text: $0.text) }
         let notifs = core.history.notifs().map { Act(at: $0.at, kind: "notif", title: [$0.app, $0.title].filter { !$0.isEmpty }.joined(separator: ": "), text: $0.text) }
         let all = (clips + notifs + received()).sorted { $0.at > $1.at }
         let list = Array((kind == "all" ? all : all.filter { $0.kind == kind }).prefix(200))
-        PageScroll(title: tr("Activity")) {
+        return PageScroll(title: tr("Activity")) {
+            Toggle(tr("Activity"), isOn: $on).font(.headline).padding(14).glassCard()
             Text(tr("Clipboard, notifications and files, newest first.")).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             Picker("", selection: $kind) {
                 Text(tr("All")).tag("all")

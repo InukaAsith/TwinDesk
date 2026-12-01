@@ -38,7 +38,13 @@ internal fun ActivityPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change
     val name = core.host?.name ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
     var kind by rememberSaveable { mutableStateOf("all") }
-    PageHead(tr("Activity"), tr("Clipboard, notifications and files, newest first."))
+    // Its own switch: off, nothing is read or listed (History isn't opened for it).
+    var on by rememberSaveable { mutableStateOf(core.store.flag("activity.on", true)) }
+    PageHead(tr("Activity"), tr("Clipboard, notifications and files, newest first."), master = on) { on = it; core.store.setFlag("activity.on", it); core.changed() }
+    if (!on) {
+        MacCard { MacRow(tr("Activity is off: nothing is read or listed. Turn it on with the switch at the top."), "", first = true) }
+        return
+    }
     val clips = core.history.clip().map { Act(it.at, "clip", if (it.dir == "in") tr("Copied on {name}", "name" to name) else tr("Copied here"), it.text, it.dir) }
     val notifs = core.history.notifs().map { Act(it.at, "notif", listOf(it.app, it.title).filter { s -> s.isNotEmpty() }.joinToString(": "), it.text) }
     val lines = core.files.recent.toList()
