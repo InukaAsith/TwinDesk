@@ -78,7 +78,7 @@ class StreamSet extends EventEmitter {
       displays: S.normalizeDisplays(this.displays.model()),
       targets: [...this.byId].filter(([id]) => (this.hub.sessions.get(id) || {}).connected).map(([id, st]) => {
         const c = st.choice;
-        return { id, name: this.hub.sessions.get(id).displayName(), mode: c ? c.mode : 'default', displayId: c && c.displayId ? String(c.displayId) : '', status: st.view.status, active: st === a };
+        return { id, name: this.hub.sessions.get(id).displayName(), mode: c ? c.mode : 'default', displayId: c && c.displayId ? String(c.displayId) : '', place: (c && c.place) || '', status: st.view.status, active: st === a };
       }),
     };
   }
@@ -103,6 +103,7 @@ class StreamSet extends EventEmitter {
       if (!r.ok) return r;
       this.table = r.table;
       st.choice = choice.mode === 'mirror' ? { mode: 'mirror', displayId: Number(choice.displayId) } : { mode: choice.mode };
+      if (choice.mode !== 'none' && typeof choice.place === 'string' && choice.place) st.choice.place = choice.place.slice(0, 40); // which of its monitors it fills there (the sharing map)
     }
     if (typeof st.noteViewIdentity === 'function') st.noteViewIdentity();
     st.restart('target choice');
