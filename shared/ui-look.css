@@ -120,6 +120,9 @@
 .sm-mon b, .sm-mon span { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .sm-mon b { font-weight: 600; font-size: 12px; line-height: 1.25; }
 .sm-mon span { font-size: 10.5px; -webkit-line-clamp: 1; }
+.sm-streams { display: flex; flex-wrap: wrap; gap: 6px; }
+.sm-chip-x { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0 2px; opacity: .7; }
+.sm-chip-x:hover { opacity: 1; }
 .sm-mon .sm-mon-n { font-size: 15px; font-weight: 700; opacity: .6; }
 .sm-mon.has { color: var(--accent-text, var(--accent, #0a84ff)); }
 .sm-mon.has::before { border-style: solid; border-color: var(--accent-rim, transparent); background: var(--sel-bg, var(--accent-soft, rgba(10, 132, 255, 0.15))); }

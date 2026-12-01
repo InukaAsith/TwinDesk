@@ -136,6 +136,39 @@ test('one unit per device, each on its own scoped link', async () => {
     set.byId.get(p2.id).mac = { accept: true, told: true };
     assert.strictEqual(set.active, set.byId.get(p1.id), 'both watching: the selected one');
 
+    // More screens to one device (shared/screen-ch.js): only when its viewer takes them and stream 0 shares.
+    const one = set.byId.get(p1.id);
+    await set.setTarget(p1.id, { mode: 'mirror', displayId: '1' });
+    assert.strictEqual((await set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '3' })).error, 'multi', 'an older viewer: no extra stream');
+    one.mac = { accept: true, told: true, multi: true };
+    const before = set.all.length;
+    const r1 = await set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '3', place: 'm2' });
+    assert.deepStrictEqual([r1.ok, r1.ch], [true, 1]);
+    const extra = set.extras.get(p1.id).get(1);
+    assert.strictEqual(set.all.length, before + 1);
+    assert.deepStrictEqual([extra.mode, extra.monitorId, extra.place, extra.link.ch, extra.welcomed], ['mirror', '3', 'm2', 1, 1]);
+    assert.strictEqual(one.mode, 'mirror', 'stream 0 untouched');
+    assert.strictEqual(one.monitorId, '1');
+    // what the device sends with ch 1 reaches the extra stream only; without ch, stream 0 only
+    const n0 = one.got.length;
+    p1.client.send({ t: T.SCREEN_POLICY, accept: true, ch: 1 });
+    await waitFor(() => extra.got.length === 1, 'the extra stream heard ch 1');
+    p1.client.send({ t: T.SCREEN_POLICY, accept: true });
+    await waitFor(() => one.got.length === n0 + 1, 'stream 0 heard its own');
+    assert.strictEqual(extra.got.length, 1, 'and the extra one did not');
+    assert.strictEqual(one.got.length, n0 + 1, 'stream 0 did not hear ch 1');
+    assert.deepStrictEqual(set.view().targets.find((x) => x.id === p1.id).more.map((x) => [x.ch, x.monitor, x.place]), [[1, '3', 'm2']]);
+    // moved to another monitor, then off; made again it's the same unit
+    await set.setTarget(p1.id, { ch: 1, mode: 'mirror', displayId: '3', place: 'm1' });
+    assert.strictEqual(extra.place, 'm1');
+    await set.setTarget(p1.id, { ch: 1, mode: 'off' });
+    assert.strictEqual(extra.mode, 'off');
+    assert.deepStrictEqual(set.view().targets.find((x) => x.id === p1.id).more, []);
+    await set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '2' });
+    assert.strictEqual(set.extras.get(p1.id).get(1), extra, 'reused');
+    assert.strictEqual(set.all.length, before + 1);
+    assert.strictEqual((await set.setTarget(p1.id, { add: true, mode: 'mirror', displayId: '99' })).error, 'display');
+
     // one leaves: its choice is dropped, the other stays
     p2.client.close();
     await waitFor(() => !A.hub.sessions.get(p2.id).connected, 'device two is gone');
