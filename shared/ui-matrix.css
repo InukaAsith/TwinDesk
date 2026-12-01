@@ -50,3 +50,5 @@ div.ng-cell:not(.ng-self) { cursor: default; }
 .ng-panel .seg { display: flex; }
 .ng-panel .seg button { flex: 1; }
 @media (max-width: 900px) { .ng-body { flex-direction: column; } .ng-panel { width: auto; align-self: stretch; } }
+.ng-panel > button.small { align-self: flex-start; }
+.ng-apps { max-height: min(60vh, 480px); overflow: hidden auto; margin-top: 10px; outline: none; } /* Configure's pop-up: the apps of one cell */

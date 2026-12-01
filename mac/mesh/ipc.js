@@ -399,6 +399,18 @@ function setupIpc(ctx) {
       save();
       ctx.displays.applyVirtual();
     },
+    // An added virtual display's size (Share screen › Virtual displays): made again at the new size.
+    resizeVirtual(slot, o) {
+      const list = Array.isArray(settings.virtuals) ? settings.virtuals : [];
+      const v = list.find((x) => x && x.slot === slot);
+      if (!v) return;
+      const width = Math.round(clamp(640, 3840, v.width)(o && o.width));
+      const height = Math.round(clamp(480, 2160, v.height)(o && o.height));
+      if (width === v.width && height === v.height && !!(o && o.hiDPI) === !!v.hiDPI) return;
+      settings.virtuals = list.map((x) => (x === v ? { ...v, width, height, hiDPI: !!(o && o.hiDPI) } : x));
+      save();
+      ctx.displays.applyVirtual();
+    },
     // Remove an added virtual display: the devices it was shared to get nothing (not another screen).
     removeVirtual(slot) {
       const list = Array.isArray(settings.virtuals) ? settings.virtuals : [];

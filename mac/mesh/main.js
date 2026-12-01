@@ -443,6 +443,14 @@ function sendScreenState() {
     const m = { ...msg, spaces: Spaces.offerSpaces(look, viewed) };
     const st = svc.stream && svc.stream.byId ? svc.stream.byId.get(pid) : null;
     if (st && st.choice && st.choice.place && msg.on) m.place = st.choice.place; // which of that device's monitors it fills (the sharing map; older viewers ignore it)
+    // Its own choice: Extend (TwinDesk Extend) or Mirror of the main screen keep the Extend | Mirror switch;
+    // another monitor or an added virtual display is just that screen there (no switch).
+    if (st && st.choice && st.choice.mode === 'virtual') m.mode = 'extend';
+    else if (st && st.choice && st.choice.mode === 'mirror') {
+      const d = svc.displays.list().find((x) => Number(x.id) === Number(st.choice.displayId));
+      m.mode = 'mirror';
+      if (!d || !d.primary || d.virtual) m.modes = [];
+    }
     const desktops = Spaces.desktopCatalog(look, viewed, offer.named, { offerDisplays: false });
     if (desktops) m.desktops = desktops;
     if (spaceHold) m.spaceHold = spaceHold;
@@ -490,7 +498,14 @@ function onScreenCtl(m, from) {
   // One-to-one only. Ignore it here so the owner's per-device off or display, and every other
   // viewer's picture, stay as they are. Stop (share false) still runs below.
   if (m.share !== false && displayPick(m)) return;
-  if (m.mode === 'extend' || m.mode === 'mirror') {
+  // Multi-device: Extend or Mirror asked from a viewer is that device's own: Extend gives it TwinDesk Extend,
+  // Mirror the screen Mirror shows (Share screen's main card); the other devices keep what they get.
+  const own = typeof from === 'string' && svc && svc.stream && svc.stream.byId && svc.stream.byId.has(from);
+  if ((m.mode === 'extend' || m.mode === 'mirror') && own) {
+    const main = svc.displays.list().find((d) => d.primary && !d.virtual);
+    const src = settings.virtual.enabled || settings.sharing.displayId == null ? (main && main.id) : settings.sharing.displayId;
+    svc.stream.setTarget(from, m.mode === 'extend' ? { mode: 'virtual' } : src != null ? { mode: 'mirror', displayId: src } : { mode: 'default' });
+  } else if (m.mode === 'extend' || m.mode === 'mirror') {
     if (displayMode() !== m.mode) actions.setDisplayMode(m.mode);
   }
   if (typeof m.share === 'boolean' && m.share !== !!settings.sharing.on) {

@@ -2672,5 +2672,18 @@
   "Stop all here": "Stop all here",
   "Drag a screen onto a monitor of a device. A screen can go to several devices.": "Drag a screen onto a monitor of a device. A screen can go to several devices.",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Activity is off: nothing is read or listed. Turn it on with the switch at the top.",
-  "Up to {count} added virtual displays": "Up to {count} added virtual displays"
+  "Up to {count} added virtual displays": "Up to {count} added virtual displays",
+  "Screens": "Screens",
+  "For every screen this computer shares, each with its own picture": "For every screen this computer shares, each with its own picture",
+  "TwinDesk Extend": "TwinDesk Extend",
+  "The screen Extend gives. Made while a device is on it": "The screen Extend gives. Made while a device is on it",
+  "Virtual display {number}": "Virtual display {number}",
+  "Virtual displays": "Virtual displays",
+  "{shown} of {count} apps": "{shown} of {count} apps",
+  "Configure": "Configure",
+  "Notifications from these apps show here": "Notifications from these apps show here",
+  "Add virtual display": "Add virtual display",
+  "This screen as it is": "This screen as it is",
+  "Appears while this Mac’s screen is shared": "Appears while this Mac’s screen is shared",
+  "Remove {name}": "Remove {name}"
 });

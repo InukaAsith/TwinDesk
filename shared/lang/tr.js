@@ -2672,5 +2672,18 @@
   "Stop all here": "Burada tümünü durdur",
   "Drag a screen onto a monitor of a device. A screen can go to several devices.": "Bir ekranı bir cihazın monitörüne sürükleyin. Bir ekran birden fazla cihaza gidebilir.",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Etkinlik kapalı: hiçbir şey okunmaz veya listelenmez. Üstteki anahtarla açın.",
-  "Up to {count} added virtual displays": "En fazla {count} eklenmiş sanal ekran"
+  "Up to {count} added virtual displays": "En fazla {count} eklenmiş sanal ekran",
+  "Screens": "Ekranlar",
+  "For every screen this computer shares, each with its own picture": "Bu bilgisayarın paylaştığı her ekran için, her biri kendi görüntüsüyle",
+  "TwinDesk Extend": "TwinDesk Extend",
+  "The screen Extend gives. Made while a device is on it": "Genişlet'in verdiği ekran. Bir cihaz kullandığı sürece oluşturulur",
+  "Virtual display {number}": "Sanal ekran {number}",
+  "Virtual displays": "Sanal ekranlar",
+  "{shown} of {count} apps": "{count} uygulamadan {shown}",
+  "Configure": "Yapılandır",
+  "Notifications from these apps show here": "Bu uygulamaların bildirimleri burada gösterilir",
+  "Add virtual display": "Sanal ekran ekle",
+  "This screen as it is": "Bu ekran olduğu gibi",
+  "Appears while this Mac’s screen is shared": "Bu Mac'in ekranı paylaşılırken görünür",
+  "Remove {name}": "{name} kaldır"
 });
