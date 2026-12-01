@@ -1,4 +1,4 @@
-// TwinDesk v3.2.1 ARM64 packaging for Ubuntu 24.04.
+// Native Linux ARM64 packaging for Ubuntu 24.04.
 'use strict';
 
 const fs = require('node:fs');
@@ -81,6 +81,10 @@ function packageArm64({ lin, pkg, fullKvm, systemFiles, tools }) {
   assertArm64(path.join(payload, 'chrome-sandbox'));
   const helperDir = path.join(payload, 'resources', 'app', 'linux-helper', 'bin');
   for (const helper of fs.readdirSync(helperDir)) assertArm64(path.join(helperDir, helper));
+  const iosControl = path.join(payload, 'resources', 'app', 'ios-control', 'bin', 'arm64', 'twindesk-ios-control');
+  if (fs.existsSync(iosControl)) assertArm64(iosControl);
+  const pamModule = path.join(payload, 'resources', 'app', 'linux', 'fullkvm', 'bin', 'pam_twindesk.so');
+  if (fs.existsSync(pamModule)) assertArm64(pamModule);
 
   const workspace = fs.mkdtempSync(path.join(dist, 'arm64-pack-'));
   try {
