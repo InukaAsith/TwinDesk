@@ -150,6 +150,7 @@ let about = null; // shared/about.js, read once for the About page
 let quitting = false;
 let discovery = null;
 let link = null;
+let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let iosNet = null; // shared/iosnet.js: iPhones on a USB cable
 let settings = null;
 const batteryAlerts = createPhoneBatteryWatch({
@@ -285,6 +286,13 @@ function start() {
   require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.WIN, settings: () => settings, save: saveSettings, push: pushState, link }, () => mainWin);
+  // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
+  // computer, or its controller here. Nothing runs until it's shared or one is offered.
+  padShare = new (require('../shared/pad-share.js').PadShare)({
+    ...require('../shared/pad-share.js').PadShare.link(link),
+    getSettings: () => settings, save: saveSettings, loadPad: () => require('./gamepad'), onChange: pushState,
+  });
+  link.on('welcome', () => { const c = link.current; if (c && c.deviceId) padShare.hello(c.deviceId); });
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: saveSettings, push: pushState, getDrive: () => drive, folders: () => folders, loadDrive,
@@ -518,6 +526,7 @@ function start() {
   web = require('./web').setupWeb({ deck: (bus) => (loadDeck() ? deck.web(bus) : null), settings: () => settings, save: saveSettings, pushState, t, device: () => device, helper, smb, notifs, fileClip, vdd, pcScreen,
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
+    padShare: () => padShare, // Controller sharing
     showFileShelf, // File Shelf (shared/file-shelf.js)
     unlocker: () => unlocker,
     batteryAlerts,
@@ -1450,6 +1459,7 @@ function buildState() {
     mount: { ...(phoneDrive ? phoneDrive.view : {}), on: settings.mount.on },
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder },
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
+    pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).

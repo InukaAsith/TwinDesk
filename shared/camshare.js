@@ -74,6 +74,20 @@ class CamShare {
     return this.cfg().share === true && this.cfg().on !== false; // Camera's switch off: nothing shared
   }
 
+  // Multi-device: which computers may see it (settings.camera.shareTo: 'all', the default, or [ids]).
+  allows(id) {
+    const to = this.cfg().shareTo;
+    return !Array.isArray(to) || to.includes(id);
+  }
+
+  setShareTo(v) {
+    this.cfg().shareTo = v === 'all' || !Array.isArray(v) ? 'all' : [...new Set(v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)))].slice(0, 20);
+    this.save();
+    if (this.sender && this.current && !this.allows(this.current())) this._stopSending(true); // the one viewing it no longer may
+    this.sendPolicy();
+    this.onChange();
+  }
+
   sendPolicy() {
     if (this.link.connected()) this.link.send({ t: T.CAM_POLICY, share: this.share });
   }
@@ -106,7 +120,7 @@ class CamShare {
   // ---- ours, to the other computer ----
 
   _open() {
-    if (!this.share) return this.link.send({ t: T.CAM_STATE, status: 'refused' });
+    if (!this.share || (this.current && !this.allows(this.current()))) return this.link.send({ t: T.CAM_STATE, status: 'refused' }); // current(): the device on the link (Multi-device)
     if (this.link.ble()) return this.link.send({ t: T.CAM_STATE, status: 'failed', error: 'needs Wi-Fi or a cable: not through Bluetooth' });
     this._stopSending(false);
     this._toSender({ t: 'start', deviceId: this.cfg().device || '' }, true);
@@ -265,6 +279,7 @@ class CamShare {
       ble: this.link.ble(),
       shareError: this.shareError,
       share: this.share,
+      shareTo: Array.isArray(this.cfg().shareTo) ? this.cfg().shareTo : 'all', // Multi-device: who may see it
       device: this.cfg().device || '',
       devices: this.devices,
       peerShares: this.peerShares,

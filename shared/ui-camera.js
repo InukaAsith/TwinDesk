@@ -53,9 +53,10 @@
     color: 'linear-gradient(#bf5af2, #8944ab)',
     desc: tr('The other device’s camera here, and as a camera other apps can pick. A controller shared between computers.'),
     badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
+    // The whole page: Camera and Controller both. Each has its own switch in its tab too.
     master: {
-      get: (s) => !!(s.camera && s.camera.on),
-      set: (v) => UI.api.camera({ do: 'on', on: v }),
+      get: (s) => !!((s.camera && s.camera.on) || (s.pads && s.pads.on)),
+      set: (v) => { UI.api.camera({ do: 'on', on: v }); if (UI.api.setPads) UI.api.setPads({ on: v }); },
     },
     build(body) {
       const { api, el } = UI;
@@ -110,7 +111,11 @@
       });
       snap.title = tr('Save the picture as it shows here');
       const phoneRow = UI.row(tr('Light and zoom'), '', [light, zoomOut, zoomIn, snap]);
-      const picCard = UI.card('', [box, controls, mirrorRow, qualityRow, phoneRow]);
+      // Multi-device, more than one computer sharing its camera with this one: whose shows here.
+      const fromSel = UI.select([], (v) => cam({ do: 'from', id: v }));
+      fromSel.el.setAttribute('aria-label', tr('Camera from'));
+      const fromRow = UI.row(tr('Camera from'), tr('More than one computer shares its camera with this one'), [fromSel.el]);
+      const picCard = UI.card('', [fromRow, box, controls, mirrorRow, qualityRow, phoneRow]);
 
       // Virtual camera: the picture also goes to a camera other apps can pick.
       const virtual = UI.switch((v) => cam({ do: 'virtual', on: v }), { label: tr('Virtual camera') });
@@ -122,8 +127,21 @@
       const vCard = UI.card(tr('Virtual camera'), [vTargetRow, vRow]);
 
       // This computer's camera there.
-      const share = UI.switch((v) => cam({ do: 'share', on: v }), { label: tr('Share this camera') });
-      const shareRow = UI.row(tr('Let {name} see this camera'), '', [share]);
+      const mesh = () => !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
+      const computers = (s) => (s.peers || []).filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
+      // Multi-device: turning it on asks who may see it, the device picked in the sidebar ticked.
+      const askWho = (s) => {
+        const c = s.camera || {};
+        const devs = computers(s).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected }));
+        const sel = Array.isArray(c.shareTo) ? c.shareTo : c.share ? 'all' : (computers(s).filter((d) => d.selected).map((d) => d.id));
+        UI.pickDevices({ title: tr('Share this camera with'), devs, sel, onSave: (to) => { cam({ do: 'shareTo', to }); if (!c.share) cam({ do: 'share', on: true }); } });
+      };
+      const share = UI.switch((v) => {
+        if (v && mesh() && UI.pickDevices && cur) { share.set(false); return askWho(cur); } // on once they're picked
+        cam({ do: 'share', on: v });
+      }, { label: tr('Share this camera') });
+      const whoBtn = UI.button(tr('Change'), () => cur && askWho(cur));
+      const shareRow = UI.row(tr('Let {name} see this camera'), '', [whoBtn, share]);
       const device = UI.select([{ value: '', label: tr('The default camera') }], (v) => cam({ do: 'device', id: v }));
       const deviceRow = UI.row(tr('Camera'), tr('Which camera on {me} it shows'), [device]);
       const stop = UI.button(tr('Stop'), () => cam({ do: 'stop' }), 'danger');
@@ -139,18 +157,20 @@
       const scanBtn = UI.button(tr('Scan document'), () => api.scanDocument && api.scanDocument());
       const scanRow = UI.row(tr('Scan a document with the phone'), tr('The phone’s camera scans pages into a PDF. It arrives with received files'), [scanBtn]);
       const photoCard = UI.card('', [photoRow, scanRow]);
-      const pads = UI.padCard ? UI.padCard() : null; // Multi-device: Controllers (shared/ui-pads.js)
-      // Multi-device: in two parts, Camera and Controller, listed beside them as the other pages are.
-      if (pads) body.append(UI.groupedSections([
-        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note] },
-        { id: 'controller', title: tr('Controller'), cards: [pads.el] },
-      ]));
+      const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (shared/ui-pads.js)
+      // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
+      const tabs = pads ? UI.tabbed('camera', [
+        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
+        { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
+      ]) : null;
+      if (tabs) body.append(tabs);
       else body.append(photoCard, picCard, vCard, ourCard, note);
 
       let listed = false;
       return (s) => {
         cur = s;
         if (pads) pads.update(s);
+        if (tabs) tabs.update(s);
         const c = s.camera || {};
         const v = s.vcam || {};
         const phone = adbPhone(s);
@@ -165,7 +185,7 @@
         // The picture, or what it's waiting for.
         const why = blocked(s);
         let text = '';
-        if (!c.on) text = tr('Off: turn on Camera at the top');
+        if (!c.on) text = tr('Off: turn on Camera with the switch on its tab');
         else if (!on) text = UI.fill(why || tr('Press Start to run the camera on {name} here'));
         else if (phone && w && w.error) text = tr('It stopped: {error}', { error: w.error });
         else if (!phone && c.viewStatus === 'refused') text = UI.fill(tr('Turn on “Let {me} see this camera” on {name}'));
@@ -224,9 +244,21 @@
 
         // This computer's own camera (not with a phone).
         ourCard.hidden = phone;
+        // Camera from: shown once there's a choice (or one was picked).
+        const srcs = c.sources || [];
+        fromRow.hidden = phone || !(srcs.length > 1 || c.from);
+        if (!fromRow.hidden) {
+          fromSel.options([{ value: '', label: tr('The device picked in the sidebar') }, ...srcs.map((d) => ({ value: d.id, label: d.name }))]);
+          fromSel.set(c.from || '');
+        }
         if (!phone) {
           share.set(!!c.share);
-          shareRow.setHint(tr(c.shareError || '') || (c.share ? tr('{name} can run it there. A popup says so here when it does') : tr('Off: nobody sees it')));
+          whoBtn.hidden = !(mesh() && c.share);
+          if (mesh() && c.share) {
+            const names = Array.isArray(c.shareTo) ? computers(s).filter((d) => c.shareTo.includes(d.id)).map((d) => d.name) : null;
+            shareRow.setHint(names ? (names.length ? tr('Shared with {names}', { names: names.join(', ') }) : tr('Shared with nobody yet: Change picks who')) : tr('Shared with every computer'));
+          }
+          if (!(mesh() && c.share)) shareRow.setHint(tr(c.shareError || '') || (c.share ? tr('{name} can run it there. A popup says so here when it does') : tr('Off: nobody sees it')));
           device.options([{ value: '', label: tr('The default camera') }, ...(c.devices || []).map((d) => ({ value: d.id, label: d.label }))]);
           device.set(c.device || '');
           deviceRow.hidden = !c.share;

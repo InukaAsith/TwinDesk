@@ -699,6 +699,7 @@ function setupIpc(ctx) {
     // asks for the camera when sharing is first turned on.
     camera(m) {
       if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
+      if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
       const { camShare: c, vcam } = ctx.cam();
       if (!c || !m || typeof m !== 'object') return;
       const allowed = async () => {
@@ -710,6 +711,7 @@ function setupIpc(ctx) {
       else if (m.do === 'close') c.closeView();
       else if (m.do === 'share') c.setShare(m.on === true, allowed);
       else if (m.do === 'device') c.setDevice(m.id);
+      else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
       else if (m.do === 'stop') c.stopSending();
       else if (m.do === 'devices') c.listDevices();
       // Camera › Virtual camera (shared/vcam.js).

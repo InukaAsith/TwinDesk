@@ -35,6 +35,11 @@ function busyOf(cam) {
 // A cam.open from a computer the camera isn't with. True: take the camera there; else it's told why not.
 function steer(hub, cam, at, from, log) {
   if (from === at || !isComputer(hub, from)) return false;
+  const c = cam();
+  if (c && c.allows && !c.allows(from)) { // not one it's shared with
+    hub.bus.send(from, { t: T.CAM_STATE, status: 'refused' });
+    return false;
+  }
   if (busyOf(cam)) {
     hub.bus.send(from, { t: T.CAM_STATE, status: 'failed', error: `the camera is in use with ${nameOf(hub, at)}` });
     log(`[camera] ${nameOf(hub, from)} asked for this camera: in use with ${nameOf(hub, at)}`);
@@ -49,26 +54,44 @@ function steer(hub, cam, at, from, log) {
 function tellOthers(hub, cam, at, only = null) {
   const c = cam();
   if (!c) return;
-  const msg = { t: T.CAM_POLICY, share: c.share };
   for (const id of only ? [only] : hub._connectedIds()) {
-    if (id !== at && isComputer(hub, id)) hub.bus.send(id, msg);
+    if (id !== at && isComputer(hub, id)) hub.bus.send(id, { t: T.CAM_POLICY, share: c.share && (!c.allows || c.allows(id)) }); // only the ones it's shared with
   }
 }
+
+// The computers whose camera this one may see (their cam.policy), for Camera's "Camera from" picker when
+// there's more than one. from(): the one picked (settings.camera.from), else the selection as before.
+function sources(hub, onChange) {
+  const on = new Set();
+  hub.bus.on(T.CAM_POLICY, (m, id) => {
+    const had = on.has(id);
+    if (m && m.share === true) on.add(id); else on.delete(id);
+    if (had !== on.has(id) && onChange) onChange();
+  });
+  if (hub.bus.onPeer) hub.bus.onPeer('closed', (id) => { if (on.delete(id) && onChange) onChange(); });
+  return () => [...on].filter((id) => isComputer(hub, id)).map((id) => ({ id, name: nameOf(hub, id) }));
+}
+const picked = (hub, from) => { const id = from ? from() : ''; return id && isComputer(hub, id) ? id : ''; };
 
 // Wraps the CamShare's sendPolicy so every computer hears it, and tells a computer that comes.
 function shareWithAll(hub, cam, at) {
   const c = cam();
   const own = c.sendPolicy.bind(c);
+  c.current = () => at(); // the device on the link: CamShare refuses one it isn't shared with
   c.sendPolicy = () => {
-    own();
-    tellOthers(hub, cam, at());
+    const id = at();
+    if (c.link && c.allows) { if (c.link.connected()) c.link.send({ t: T.CAM_POLICY, share: c.share && c.allows(id) }); }
+    else own();
+    tellOthers(hub, cam, id);
   };
   hub.on('peerAdded', (id) => tellOthers(hub, cam, at(), id));
 }
 
-function camLink(hub, cam, log = (...a) => console.log(...a)) {
+function camLink(hub, cam, log = (...a) => console.log(...a), { from = null, onSources = null } = {}) {
   const busy = () => busyOf(cam);
   const link = hub.sticky(busy, { remember: ['cam.policy'] }); // whether that computer shares its camera
+  link.sources = sources(hub, onSources);
+  link.follow = () => { if (!busy()) link.moveTo(picked(hub, from) || hub.selectedId); }; // the computer picked in Camera from, else the selection
   hub.bus.on(T.CAM_OPEN, (m, from) => {
     if (steer(hub, cam, link.id, from, log)) link.moveTo(from);
   });
@@ -87,15 +110,16 @@ function camLink(hub, cam, log = (...a) => console.log(...a)) {
   return link;
 }
 
-function camRoute(hub, cam, log = (...a) => console.log(...a)) {
+function camRoute(hub, cam, log = (...a) => console.log(...a), { from = null, onSources = null } = {}) {
   const busy = () => busyOf(cam);
   let asked = null; // the computer that opened this camera, until the camera is free again
   let route = null; // hub.route() picks once before it returns
   route = hub.route((h) => {
     if (busy() && route && route.targetId && isComputer(h, route.targetId)) return route.targetId;
     if (asked && isComputer(h, asked)) return asked;
-    return h.selectedId;
+    return picked(h, from) || h.selectedId; // the computer picked in Camera from, else the selection
   }, { remember: ['cam.policy'] }); // whether that computer shares its camera
+  route.sources = sources(hub, onSources);
   hub.bus.on(T.CAM_OPEN, (m, from) => {
     if (!steer(hub, cam, route.targetId, from, log)) return;
     asked = from;
