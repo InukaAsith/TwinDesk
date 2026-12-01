@@ -142,7 +142,7 @@ let helper = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
-let fileShelf = null; // File Shelf: the last files received (shared/file-shelf.js), made when first opened
+let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let sound = null;
@@ -1425,8 +1425,7 @@ let jumpKeys = null; // jump shortcuts at home
 // view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
   if (!fileRecv || modulesAtStart.includes('files')) return;
-  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelf)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
-    file: path.join(app.getPath('userData'), 'file-shelf.json'),
+  fileShelf ||= new (require('../../shared/file-shelf.js').FileShelves)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
     devices: () => (hub ? hub.peers().filter((d) => d.connected).map((d) => ({ id: d.id, name: d.name, os: d.os })) : []),
     send: (paths, id) => { const u = fileDrop.unit && fileDrop.unit(id); (u || fileDrop).send(paths); }, });
   fileShelf.show({ view: o.view || 'recent', at: o.at });
