@@ -342,13 +342,13 @@ const CursorPortalsUI = {
         const ps = kv.portals || null;
         const on = !!(s.kvm && s.kvm.portalsOn);
         const peers = ((ps && ps.peers) || []).filter((x) => !P_isPhone(x.os));
-        // no computer: a phone's session (or nothing) shows no card
-        wrap.hidden = !ps || (UI.isPhone && UI.isPhone(s) && !peers.length);
+        // Always there while the helper can tell: with only a phone (or nothing) connected it says to connect a computer.
+        wrap.hidden = !ps;
         if (!ps) return;
         state = { ...ps, peers, on };
         where = kv.where || kv.mode || 'home';
         sw.set(on);
-        editor.hidden = !on;
+        editor.hidden = !on || !peers.length;
         if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; }
         // the computer picker (Multi-device: several)
         peerSeg.hidden = peers.length < 2;
@@ -362,7 +362,7 @@ const CursorPortalsUI = {
             return b;
           }));
         }
-        note.textContent = !on ? '' : !ps.supported ? t('Update TwinDesk on both computers to use portals.') : !peers.length ? t('Connect a computer to set up a portal.') : '';
+        note.textContent = !peers.length ? t('Connect a computer to set up a portal.') : !on ? '' : !ps.supported ? t('Update TwinDesk on both computers to use portals.') : '';
         note.hidden = !note.textContent;
         paintChips();
         if (key.el.value !== pick.key) key.set(pick.key);
