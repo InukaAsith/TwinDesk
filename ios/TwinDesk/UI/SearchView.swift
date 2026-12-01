@@ -73,7 +73,8 @@ enum NavOrder {
 extension Page {
     // Shown now: with a phone, only what it and this one can do; Messages only then; the Deck while offered.
     func shown(_ core: Core) -> Bool {
-        core.peerMode ? peerShows(self, core.peer) : self != .messages && (self != .deck || core.deck.offered)
+        Modules.isOn(self, core.store) && // General › Modules (ActivityView.swift)
+            (core.peerMode ? peerShows(self, core.peer) : self != .messages && (self != .deck || core.deck.offered))
     }
 }
 

@@ -161,6 +161,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Files("Files", Ico.files, grad(0xFF64D2FF, 0xFF0A84FF), "Share"),
     Rezume("ReZume", Ico.rezume, grad(0xFF64D2FF, 0xFF0A84FF), "Share"),
     Drop("Drop", Ico.message, grad(0xFFFFCC00, 0xFFFF9500), "Share"), // one conversation with every device (Drop.kt)
+    Activity("Activity", Ico.activity, grad(0xFFBF5AF2, 0xFF5E5CE6), "Share"), // clipboard, notifications, files, newest first (ActivityPage.kt); a module
     Sound("Sound", Ico.audio, grad(0xFFFF6482, 0xFFFF2D55), "More"),
     Media("Media", Ico.media, grad(0xFFFF6482, 0xFFBF5AF2), "More"),
     Camera("Camera", Ico.camera, grad(0xFFBF5AF2, 0xFF8944AB), "More"),
@@ -184,6 +185,7 @@ private fun peerShown(core: Core, t: Tab): Boolean {
         Tab.Photos -> p.can("photos") || "photos" in mine
         Tab.FileAccess -> p.can("fs") || "fs" in mine
         Tab.Sound -> p.can("sound")
+        Tab.Activity -> p.can("clip") || p.can("notifs") || p.can("files")
         Tab.Remote -> p.can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
         else -> false // Calls, Mouse, Keyboard, Remote, ReZume, Media, Camera: a computer's
     }
@@ -559,6 +561,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Files -> FilesPage(core, v)
                 Tab.Rezume -> RezumePage(core, v)
                 Tab.Drop -> Unit // above
+                Tab.Activity -> ActivityPage(core, v)
                 Tab.Sound -> SoundPage(core, v)
                 Tab.Media -> MediaPage(core, v)
                 Tab.Camera -> CameraPage(core, v)

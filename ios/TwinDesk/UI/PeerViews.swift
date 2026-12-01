@@ -22,6 +22,7 @@ func peerShows(_ p: Page, _ peer: Peer) -> Bool {
     case .files: return peer.can("files")
     case .photos: return peer.can("photos") || peer.myCaps.contains("photos")
     case .messages: return peer.can("messages")
+    case .activity: return peer.can("clip") || peer.can("notifs") || peer.can("files")
     default: return false // Remote, Audio, Camera, Media, AirPlay & SMB, Shortcuts: a computer's
     }
 }
