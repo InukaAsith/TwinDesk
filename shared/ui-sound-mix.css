@@ -4,8 +4,9 @@
 .smx { display: flex; flex-direction: column; }
 .smx-dev { padding: 12px 16px; border-top: 1px solid var(--row-line, rgba(127, 127, 127, 0.12)); display: flex; flex-direction: column; gap: 8px; }
 .smx-dev:first-child { border-top: 0; }
-.smx-self { flex-direction: row; align-items: center; justify-content: space-between; }
-.smx-self.novol .smx-vol { display: none; }
+/* This device: its system output, then its other speakers (each a copy of its sound) */
+.smx-self .smx-outs { padding-left: 0; }
+.smx-self.novol .smx-sysrow .smx-vol { display: none; }
 .smx-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .smx-line { display: flex; align-items: center; gap: 10px; min-width: 0; cursor: default; }
 .smx-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -19,7 +20,6 @@
 .smx-out.off .smx-oname { color: var(--muted, #888); }
 .smx-oname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .smx-vol { display: flex; align-items: center; gap: 10px; min-width: 160px; }
-.smx-self .smx-vol { width: min(46%, 320px); }
 .smx-vol[hidden] { display: none; }
 .smx-pct { width: 40px; text-align: right; color: var(--muted, #888); font-variant-numeric: tabular-nums; font-size: 12px; }
 .smx-check { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--accent, #0a84ff); }
@@ -40,3 +40,14 @@
 .smx-sec-head { display: flex; align-items: baseline; gap: 8px; padding: 8px 16px 4px; }
 .smx-sec-head .smx-sub { opacity: .6; font-size: 12px; }
 .smx-empty { padding: 12px 4px; }
+/* A speaker's sync: the gear beside its volume opens a delay slider under it */
+.smx-gear { flex: none; width: 26px; height: 26px; padding: 3px; border: 0; border-radius: 7px; background: transparent; color: var(--muted, #888); cursor: pointer; }
+.smx-gear:hover, .smx-gear.on { background: rgba(127, 127, 127, 0.16); color: inherit; }
+.smx-gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.smx-sync { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.6fr) 56px; align-items: center; gap: 12px; padding: 2px 0 6px 26px; }
+.smx-sync[hidden] { display: none; }
+.smx-sync .smx-range { grid-column: 2; }
+.smx-sync-label { color: var(--muted, #888); font-size: 12px; text-align: right; }
+.smx-sync .smx-pct { width: auto; }
+.smx-note { padding-top: 2px; }
+.smx-note[hidden] { display: none; }

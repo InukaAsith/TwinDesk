@@ -7,6 +7,7 @@ try {
 } catch {}
 const Mods = require('../shared/modules.js'); // General › Modules: the ones off at start aren't loaded
 const FolderMenu = require('../shared/foldermenu.js'); // the file manager's Share this folder
+let ownSound = null; // This device's extra speakers (own-sound.js)
 let modulesAtStart = [];
 const Engines = require('../shared/engines.js'); // General › Advanced › Engines in use
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
@@ -374,6 +375,8 @@ function start() {
   smb = new Smb({ link, settings, save: saveSettings, onChange: pushState });
   helper = new Helper();
   require('./syscapture').useHelper(helper); // Send sound: this PC's sound without TwinDesk's own (no loop both ways)
+  ownSound = new (require('./own-sound.js').OwnSound)({ settings: () => settings, save: saveSettings, onChange: pushState }); // This device's extra speakers (the mixer), from the same capture
+  ownSound.apply();
   require('../shared/web/pcmedia.js').PcMedia.useHelper((cmd, args) => helper.request(cmd, args, 8000)); // what plays, without PowerShell
   if (require('../shared/edition.js').fullKvm()) require('./fullkvm/manager.js').attach({ helper, link, name: () => device.name, settings: () => settings, save: saveSettings }); // the Full KVM build: its tab and service (docs/full-kvm.md)
   // Biometric unlock from this PC (shared/unlock-client.js): Windows Hello unlocks the partner when it allows computers.
@@ -527,6 +530,7 @@ function start() {
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   const ipc = setupIpc({
     padShare: () => padShare, // Controller sharing
+    ownSound: () => ownSound, // This device's extra speakers (own-sound.js)
     showFileShelf, // File Shelf (shared/file-shelf.js)
     unlocker: () => unlocker,
     batteryAlerts,
@@ -1445,7 +1449,7 @@ function buildState() {
     updates: updates ? updates.view : null,
     localApi: localApi ? localApi.view() : null,
     firewall: fw,
-    audio: { ...settings.audio, ...sound.view(), mic: mic ? mic.view() : null },
+    audio: { ...settings.audio, ...sound.view(), mic: mic ? mic.view() : null, own: ownSound ? ownSound.view() : null },
     pcScreen: pcScreen.view(),
     pcApps: pcApps.view(),
     macApps: settings.macApps,

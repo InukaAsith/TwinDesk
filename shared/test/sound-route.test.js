@@ -76,11 +76,20 @@ B.r.onRoute({ t: T.AUDIO_ROUTE, sync: SYNC_MS });
 assert.strictEqual(B.win.pop().sync, SYNC_MS);
 assert.deepStrictEqual(B.cfg.routes.A, [{ id: 'usb', vol: 0.5 }], 'sync alone leaves the route');
 
-// Not playing: nothing told (the sender hears again when it plays).
+// Not playing: its speakers are still told (the sender's mixer lists them before any sound plays), with no delay.
 B.play(false);
 B.sent.length = 0;
 B.r.onWin({ outs: [{ id: 'usb', name: 'Headphones (USB)' }], lat: 0 });
-assert.strictEqual(B.sent.length, 0, 'quiet while its sound doesn’t play here');
+assert.strictEqual(B.sent.length, 1, 'told while its sound doesn’t play here');
+assert.strictEqual(B.sent[0].lat, 0);
+
+// Before any sound window: the settings window's list stands in; a speaker's delay is kept in the route.
+const D = end('D', 'A');
+D.r.setOwn([{ id: 'hdmi', name: 'TV (HDMI)', def: true }, { id: 'bt', name: 'Speaker (Bluetooth)' }]);
+assert.deepStrictEqual(D.sent.pop().outs.map((o) => o.id), ['hdmi', 'bt'], 'its speakers, without playing');
+assert.deepStrictEqual(D.r.view().local.outs.map((o) => o.id), ['hdmi', 'bt']);
+D.r.setLocal([{ id: 'bt', vol: 0.8, delay: 180 }, { id: 'hdmi', vol: 1 }]);
+assert.deepStrictEqual(D.cfg.routes.A, [{ id: 'bt', vol: 0.8, delay: 180 }, { id: 'hdmi', vol: 1 }], 'a delay per speaker');
 
 // The delay jitters by a millisecond: not said again.
 const C = end('C', 'A');
