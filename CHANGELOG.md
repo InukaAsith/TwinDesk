@@ -142,8 +142,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   are, held while the shelf is open, and its close button lets them go. Each shake opens a new shelf;
   the tray and Files show the last one open. File Sharing › File Shelf (its own tab) shows how it works and has
   **Shake to open** (off by default): shake a file while dragging it and the shelf opens under the
-  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a short shake does it,
-  three turns, gentler than shaking the pointer home), and it turns on or off with nothing connected.
+  pointer (Mac, Windows, Linux under X11; while off nothing watches the pointer; a firm shake does it,
+  longer and quicker than shaking the pointer home), and it turns on or off with nothing connected.
   The icon at its top
   right switches to Recently received. Files dragged from the shelf into its share corner show the
   devices connected: let go on one to send to its Downloads, or hold for its choices, where **Portal**
