@@ -366,7 +366,7 @@ static int may_cross(int s, double outward) {
 
 static void inj_move(double dx, double dy) {
   int ix = (int)lround(px + dx), iy = (int)lround(py + dy), cx, cy;
-  screens_walk(ix, iy, (int)px, (int)py, &retSide, retArmed ? 1 : 0, &cx, &cy);
+  if (!portals_walk_stop((int)px, (int)py, ix, iy, &cx, &cy)) screens_walk(ix, iy, (int)px, (int)py, &retSide, retArmed && !portals_returning() ? 1 : 0, &cx, &cy);
   px = (cx == ix) ? px + dx : cx;
   py = (cy == iy) ? py + dy : cy;
   abs_to(px, py);
@@ -498,6 +498,24 @@ void wl_arm_return(int on, const char *list, int s, double resistance) {
 
 static void feed_return(double dx, double dy) {
   if (!retArmed) return;
+  if (crossing_return_ok()) { // come in through a cursor portal: its stretch only (portals.c)
+    int ps;
+    double poff;
+    int pr = portals_return_step((int)px, (int)py, dx, dy, retResistance, dwellMs, may_cross, &ps, &poff);
+    if (pr == 1) return;
+    if (pr == 2) {
+      retArmed = 0;
+      lastCross = now_ms();
+      JOut o;
+      jo_begin(&o);
+      jo_str(&o, "event", "return");
+      jo_str(&o, "side", side_name(ps));
+      jo_num(&o, "offset", round(poff * 10000) / 10000);
+      jo_bool(&o, "portal", 1);
+      emit(jo_end(&o));
+      return;
+    }
+  }
   double now = now_ms();
   for (int i = 0; i < nRetSides; i++) {
     int s = retSides[i];
@@ -558,6 +576,7 @@ void wl_config(const JObj *c) {
   doubleTapMs = jnum(c, "doubleTapMs", 400);
   shortcut_config(c);
   crossing_config(c);
+  portals_config(jstr(c, "portalList", NULL)); // cursor portals (portals.c)
 }
 
 void wl_touch(void) { lastCmd = now_ms(); }
@@ -624,6 +643,7 @@ void wl_emergency(void) {
 }
 
 static void on_key(int ev, int value) {
+  portals_key(ev, value != 0); // a portal's key held (portals.c)
   if (ev < 0 || ev > 255) return;
   {
     int cr = crossing_key(ev, value, capturing, capturing && capMouse, forward);
@@ -753,10 +773,26 @@ static void on_motion(double rdx, double rdy, double tMs) {
   int pinned = cx != ix || cy != iy; // pushed against the screens' outline: a crossing may be meant
   if (local_note(rdx, rdy, 0)) { retArmed = 0; return; }
   if (retArmed) { feed_return(rdx, rdy); return; }
-  if (!driveOther || !nEdgeSides || any(localButtons, 8)) { // rule 6
+  if (!driveOther || (!nEdgeSides && !portals_any()) || any(localButtons, 8)) { // rule 6
     if (pinned) edge_why(!driveOther ? "crossing to the other device is off now (not connected, paused, Mouse off, or a phone window has focus)" : !nEdgeSides ? "no edge leads to the other device" : "a mouse button is held");
     memset(pushBy, 0, sizeof pushBy);
     return;
+  }
+  if (portals_any() && crossing_edge_ok()) { // through a cursor portal (portals.c)
+    int pidx, pinX, pinY;
+    double poff;
+    if (portals_step((int)px, (int)py, rdx, rdy, resistancePx, dwellMs, may_cross, &pidx, &poff, &pinX, &pinY)) {
+      memset(pushBy, 0, sizeof pushBy);
+      really_begin(1, edgeKeyboard);
+      wl_move_to(pinX, pinY); // the compositor's pointer went on: back where it left
+      JOut o;
+      jo_begin(&o);
+      jo_str(&o, "event", "portal");
+      jo_str(&o, "id", portals_id(pidx));
+      jo_num(&o, "offset", round(poff * 1e6) / 1e6);
+      emit(jo_end(&o));
+      return;
+    }
   }
   for (int i = 0; i < nEdgeSides; i++) {
     int s = edgeSides[i];
@@ -766,7 +802,7 @@ static void on_motion(double rdx, double rdy, double tMs) {
       pushBy[s] = 0;
       continue;
     }
-    if (outward <= 0 || !screens_on_outer_edge((int)px, (int)py, s) || !zones_contain(edgeZ, nEdgeZ, (int)px, (int)py, s)) {
+    if (outward <= 0 || !screens_on_outer_edge((int)px, (int)py, s) || !zones_contain(edgeZ, nEdgeZ, (int)px, (int)py, s) || portals_covers((int)px, (int)py, s)) {
       if (pinned && i == nEdgeSides - 1) {
         char m[160];
         snprintf(m, sizeof m, "the pointer (%d,%d, as followed here) is at a screen edge, the other device is on the %s side%s", (int)px, (int)py, side_name(s), outward > 0 ? ", outside its zone" : "");

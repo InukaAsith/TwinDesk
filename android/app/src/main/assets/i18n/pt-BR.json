@@ -1418,5 +1418,7 @@
   "New": "Novo",
   "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "Copia os álbuns escolhidos para uma pasta em {name}. Ative em Fotos no {name}, pelo botão de configurações.",
   "Speaker": "Alto-falante",
-  "Wired headphones": "Fones com fio"
+  "Wired headphones": "Fones com fio",
+  "Auto-rotate on": "Girar automaticamente: ligado",
+  "Auto-rotate off": "Girar automaticamente: desligado"
 }

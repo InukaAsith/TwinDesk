@@ -143,7 +143,7 @@
             ? t('Add a connected phone: it asks for its fingerprint or Face ID once') : t('Add a connected computer: it asks for Touch ID or Windows Hello once'), []));
           list.replaceChildren(...rows);
           const free = (u.phones || []).filter((p) => !p.set && (p.cls || 'phone') === cls);
-          pick.options(free.length ? free.map((p) => ({ value: p.id, label: (p.name || p.id) + (p.via ? ' ' + t('(through another computer)') : '') })) : [{ value: '', label: cls === 'phone' ? t('No phone connected') : t('No computer connected') }]);
+          pick.options(free.length ? free.map((p) => ({ value: p.id, label: (p.name || t('Device')) + (p.via ? ' ' + t('(through another computer)') : '') })) : [{ value: '', label: cls === 'phone' ? t('No phone connected') : t('No computer connected') }]);
           const busyText = u.busy === 'phone' ? t('Confirm on the device…') : u.busy === 'admin' ? t('Waiting for the administrator’s approval…') : '';
           row.setHint(busyText || (u.on ? t('The device must be connected on this network') : t('Waiting for the {page} service', { page: t(TITLE) })));
           btn.disabled = m.busy || !!u.busy || !free.length || !u.on;

@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld('macshare', {
   openMonitor: call('openMonitor'),
   remoteScreen: call('remoteScreen'),
   setKvm: call('setKvm'),
+  setPortals: call('setPortals'),
   setLayout: call('setLayout'),
   moveKvm: call('moveKvm'),
   identifyDisplays: call('identifyDisplays'),

@@ -1418,5 +1418,7 @@
   "New": "新",
   "Copies the albums you pick into a folder on {name}. Turn it on in Photos on {name}, with the settings button.": "将所选相册复制到 {name} 上的文件夹。在 {name} 的“照片”中点设置按钮开启。",
   "Speaker": "扬声器",
-  "Wired headphones": "有线耳机"
+  "Wired headphones": "有线耳机",
+  "Auto-rotate on": "自动旋转：开",
+  "Auto-rotate off": "自动旋转：关"
 }

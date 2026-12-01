@@ -255,3 +255,11 @@ int screens_monitor(int x, int y, int *mx, int *my, int *mw, int *mh) {
   *mx = m->x; *my = m->y; *mw = m->w; *mh = m->h;
   return 1;
 }
+
+// The monitors one by one (portals.c).
+int screens_count(void) { return nmon; }
+int screens_get(int i, int *x, int *y, int *w, int *h) {
+  if (i < 0 || i >= nmon) return 0;
+  *x = mons[i].x; *y = mons[i].y; *w = mons[i].w; *h = mons[i].h;
+  return 1;
+}

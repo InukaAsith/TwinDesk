@@ -212,6 +212,7 @@ void capture_config(const JObj *c) {
   shortcut_config(c);
   crossing_config(c);
   drop_config(c);
+  portals_config(jstr(c, "portalList", NULL)); // cursor portals (portals.c)
 #ifdef MULTI
   nsides = parse_sides(jstr(c, "sideList", NULL), side, sides);
   memset(pushBy, 0, sizeof pushBy);
@@ -247,7 +248,7 @@ static int may_cross(int s, double outward) {
 
 // The sides where an injected move stops at the edge rather than jump onto a monitor past it.
 int capture_return_stops(int *out) {
-  if (!retArmed) return 0;
+  if (!retArmed || portals_returning()) return 0; // through a portal: its own stop (portals_walk_stop)
 #ifdef MULTI
   for (int i = 0; i < nret; i++) out[i] = retSides[i];
   return nret;
@@ -588,6 +589,7 @@ void capture_emergency(void) {
 
 static void on_key(int ev, int down) {
   if (ev < 0 || ev > 255) return;
+  portals_key(ev, down); // a portal's key held (portals.c)
   {
     int cr = crossing_key(ev, down, capturing, capturing && capMouse, forward);
     if (cr == 1) return;
@@ -646,11 +648,47 @@ static void on_button(int xb, int down) {
   forward(jo_end(&k));
 }
 
+// Cursor portals (portals.c). At home: through one, capture starts and main hears `portal`.
+static int portal_go(int x, int y, double rdx, double rdy) {
+  if (!portals_any() || !crossing_edge_ok()) return 0;
+  int idx, px, py;
+  double off;
+  if (!portals_step(x, y, rdx, rdy, resistancePx, dwellMs, may_cross, &idx, &off, &px, &py)) return 0;
+  if (!capture_begin(1, edgeKeyboard)) return 0;
+  savedX = px; savedY = py; // home again: where it left
+  JOut o;
+  jo_begin(&o);
+  jo_str(&o, "event", "portal");
+  jo_str(&o, "id", portals_id(idx));
+  jo_num(&o, "offset", round(off * 1e6) / 1e6);
+  emit(jo_end(&o));
+  return 1;
+}
+
+// Driven, come in through a portal: the way back is its stretch only. 1: handled.
+static int portal_return(int x, int y, double dx, double dy) {
+  int s;
+  double off;
+  int r = portals_return_step(x, y, dx, dy, retResistance, dwellMs, may_cross, &s, &off);
+  if (r != 2) return r;
+  retArmed = 0;
+  lastCross = now_ms();
+  JOut o;
+  jo_begin(&o);
+  jo_str(&o, "event", "return");
+  jo_str(&o, "side", side_name(s));
+  jo_num(&o, "offset", round(off * 10000) / 10000);
+  jo_bool(&o, "portal", 1);
+  emit(jo_end(&o));
+  return 1;
+}
+
 // The owner's hand reaching the return edge: local raw motion and injected moves both come here.
 #ifdef MULTI
 // Every armed side counts, summed on its own; the first through says which side it left by.
 void capture_feed_return(int x, int y, double dx, double dy) {
   if (!retArmed || drop_holding()) return;
+  if (crossing_return_ok() && portal_return(x, y, dx, dy)) return;
   double now = now_ms();
   for (int i = 0; i < nret; i++) {
     int s = retSides[i];
@@ -678,13 +716,14 @@ void capture_feed_return(int x, int y, double dx, double dy) {
 
 // At home: the first watched side pushed through takes the pointer there (`edge` names the side).
 static void multi_edge_push(int x, int y, unsigned mask, double rdx, double rdy) {
-  if (!driveOther || !nsides || ((mask & (Button1Mask | Button2Mask | Button3Mask)) && !wins_grabbing())) { memset(pushBy, 0, sizeof pushBy); return; } // rule 6 (a grabbed window may cross)
+  if (!driveOther || ((mask & (Button1Mask | Button2Mask | Button3Mask)) && !wins_grabbing())) { memset(pushBy, 0, sizeof pushBy); return; } // rule 6 (a grabbed window may cross)
+  if (portal_go(x, y, rdx, rdy)) return; // through a cursor portal
   double now = now_ms();
   for (int i = 0; i < nsides; i++) {
     int s = sides[i];
     double outward = screens_outward(s, rdx, rdy);
     if (!may_cross(s, outward) || !crossing_edge_ok()) { pushBy[s] = 0; continue; }
-    if (outward <= 0 || !screens_on_outer_edge(x, y, s) || !zones_contain(edgeZ, nEdgeZ, x, y, s)) { pushBy[s] = 0; continue; }
+    if (outward <= 0 || !screens_on_outer_edge(x, y, s) || !zones_contain(edgeZ, nEdgeZ, x, y, s) || portals_covers(x, y, s)) { pushBy[s] = 0; continue; }
     if (now - lastPushBy[s] > 300) pushBy[s] = 0;
     lastPushBy[s] = now;
     if (pushBy[s] == 0) pushSinceBy[s] = now;
@@ -708,6 +747,7 @@ static void multi_edge_push(int x, int y, unsigned mask, double rdx, double rdy)
 #else
 void capture_feed_return(int x, int y, double dx, double dy) {
   if (!retArmed || drop_holding()) return;
+  if (crossing_return_ok() && portal_return(x, y, dx, dy)) return;
   double outward = screens_outward(retSide, dx, dy);
   if (!may_cross(retSide, outward) || !crossing_return_ok()) { retPush = 0; return; }
   if (outward <= 0 || !screens_on_outer_edge(x, y, retSide) || !zones_contain(retZ, nRetZ, x, y, retSide)) { retPush = 0; return; }
@@ -780,7 +820,9 @@ static void on_motion(double dx, double dy, double rdx, double rdy) {
 #ifdef MULTI
   multi_edge_push(x, y, mask, rdx, rdy);
 #else
-  if (!driveOther || side == SIDE_NONE || ((mask & (Button1Mask | Button2Mask | Button3Mask)) && !wins_grabbing())) { push = 0; return; } // rule 6 (a grabbed window may cross)
+  if (!driveOther || ((mask & (Button1Mask | Button2Mask | Button3Mask)) && !wins_grabbing())) { push = 0; return; } // rule 6 (a grabbed window may cross)
+  if (portal_go(x, y, rdx, rdy)) return; // through a cursor portal
+  if (side == SIDE_NONE || portals_covers(x, y, side)) { push = 0; return; } // a portal owns its stretch
   double outward = screens_outward(side, rdx, rdy);
   if (!may_cross(side, outward) || !crossing_edge_ok()) { push = 0; return; }
   if (outward <= 0 || !screens_on_outer_edge(x, y, side) || !zones_contain(edgeZ, nEdgeZ, x, y, side)) { push = 0; return; }
