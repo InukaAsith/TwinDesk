@@ -21,7 +21,7 @@ const { PadShare } = require('../pad-share.js');
 
   A.fromWindow({ b: 1, lx: 0.5 });
   assert.strictEqual(sent.length, 0, 'no device chosen: nothing sent');
-  A.set({ to: 'B' });
+  A.set({ share: true, to: 'B' });
   A.fromWindow({ b: 1, lx: 0.5 });
   assert.strictEqual(sent.length, 1);
   assert.strictEqual(st(0)[0], 'B');
@@ -62,11 +62,19 @@ const { PadShare } = require('../pad-share.js');
   {
     const out = [];
     const S = new PadShare({ send: (id, m) => out.push([id, m]), on: () => {}, connected: () => true, getSettings: ((o) => () => o)({ pads: { on: true } }) });
-    S.set({ to: ['B', 'C'], padName: 'Pad' });
+    S.set({ share: true, to: ['B', 'C'], padName: 'Pad' });
     S.fromWindow({ b: 4 });
     assert.deepStrictEqual(out.filter((x) => x[1].t === 'pad.state').map((x) => x[0]), ['B', 'C'], 'states go to every computer it is shared with');
     S.set({ to: ['C'] });
     assert.ok(out.some((x) => x[0] === 'B' && x[1].t === 'pad.off'), 'one taken off hears pad.off');
+    // Share my controller off: the picked computers are kept, they hear pad.off, and nothing more goes.
+    S.set({ share: false });
+    assert.ok(out.some((x) => x[0] === 'C' && x[1].t === 'pad.off'), 'switched off: pad.off');
+    const sent = out.length;
+    S.fromWindow({ b: 8 });
+    assert.strictEqual(out.length, sent, 'nothing sent while off');
+    assert.deepStrictEqual(S.view().to, ['C'], 'the picked computers kept');
+    S.set({ share: true });
     const h = {};
     const w = [];
     const drv = { check: async () => ({ supported: true, installed: true }), install: async () => {}, feed: () => ({ stdin: { write: (b) => w.push(b.length), end() {} } }) };
@@ -84,7 +92,7 @@ const { PadShare } = require('../pad-share.js');
   }
   // Settings from before: to as one id, no on → on, the same device.
   const { clean } = require('../pad-share.js');
-  assert.deepStrictEqual(clean({ to: 'B', receive: true }), { on: true, pad: '', to: ['B'], receive: true, from: '', kind: 'xbox' });
+  assert.deepStrictEqual(clean({ to: 'B', receive: true }), { on: true, share: true, pad: '', to: ['B'], receive: true, from: '', kind: 'xbox' });
   // A one-to-one link.
   {
     const { EventEmitter } = require('events');

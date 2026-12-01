@@ -14,7 +14,8 @@
 //   pad.state {n, b, lx, ly, rx, ry, lt, rt} → the same (buttons as remote.pad: A B X Y LB RB Back Start L3 R3
 //                                              Up Down Left Right, bits 0..13; sticks -1..1 with y down; triggers 0..1)
 //   pad.off   {}                             → no longer shared with it: it unplugs and forgets the offer
-// settings.pads = { on: bool (Controller's switch), pad: the chosen controller ('' the first one), to: [device ids],
+// settings.pads = { on: bool (Controller's switch: off, nothing is sent or received), share: bool (Share my controller),
+//                   pad: the chosen controller ('' the first one), to: [device ids] (the computers picked for it),
 //                   receive: bool, from: device id whose controller plays here ('' the first one that plays, as before), kind: 'xbox' | 'ds4' }
 //
 //   const p = new PadShare({ send(id, msg), on(type, fn(msg, from)), connected(id), devices() → [{id, name, os,
@@ -39,6 +40,7 @@ function clean(v) {
   const to = Array.isArray(o.to) ? o.to : typeof o.to === 'string' && o.to ? [o.to] : []; // one device before
   return {
     on: typeof o.on === 'boolean' ? o.on : !!(v && typeof v === 'object'), // settings from before the switch: on, as it was; none yet: off (light by default)
+    share: typeof o.share === 'boolean' ? o.share : to.length > 0, // settings from before its switch: shared where it went
     pad: typeof o.pad === 'string' ? o.pad.slice(0, 200) : '',
     to: [...new Set(to.map(id).filter(Boolean))].slice(0, MAX_TO),
     receive: o.receive === true,
@@ -93,12 +95,13 @@ class PadShare {
     return s.pads;
   }
 
-  get sharing() { const c = this.cfg; return c.on && c.to.length > 0; }
+  get sharing() { const c = this.cfg; return c.on && c.share && c.to.length > 0; }
 
   set(p) {
     const c = this.cfg;
     const before = this.sharing ? c.to.slice() : [];
     if ('on' in p) c.on = p.on === true;
+    if ('share' in p) c.share = p.share === true;
     if ('pad' in p) c.pad = clean({ pad: p.pad }).pad;
     if ('padName' in p) this.padName = name(p.padName);
     if ('to' in p) c.to = clean({ to: p.to }).to;
@@ -108,7 +111,7 @@ class PadShare {
     this.save();
     const now = this.sharing ? c.to : [];
     for (const d of before) if (!now.includes(d)) this.send(d, { t: T.OFF }); // no longer shared with it
-    if ('to' in p || 'on' in p || 'padName' in p || 'pad' in p) this._offerAll(); // what it is, for the ones it goes to
+    if ('to' in p || 'on' in p || 'share' in p || 'padName' in p || 'pad' in p) this._offerAll(); // what it is, for the ones it goes to
     if (!c.on || !c.receive || (this.playing && this.playing !== c.from)) this._unplug();
     if ('kind' in p && this.proc) this._unplug(); // plugged in again as the other one on the next state
     if ((c.receive && c.on) || p.install) this._check(p.install === true);
@@ -279,7 +282,7 @@ class PadShare {
     const devs = this.devices().filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
     const nameOf = (d) => (devs.find((x) => x.id === d) || {}).name || '';
     return {
-      on: c.on, pad: c.pad, to: c.to, receive: c.receive, from: c.from, kind: c.kind,
+      on: c.on, share: c.share, pad: c.pad, to: c.to, receive: c.receive, from: c.from, kind: c.kind,
       devices: devs.map((d) => ({ id: d.id, name: d.name || '', os: d.os || '', connected: !!d.connected })),
       offers: [...this.offers].map(([from, o]) => ({ from, device: nameOf(from), name: o.name })),
       canReceive: !!this.loadPad, driver: this.driverState, busy: this.busy, message: this.message,

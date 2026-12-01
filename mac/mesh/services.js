@@ -118,7 +118,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   const terminal = new Terminal(server, s, { bus: meshHub.bus, consent }); // every device's key, by its own pair
   const smb = new SmbSet({ Smb, hub: meshHub, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // a folder per device, this Mac's to all (smbset.js)
 
-  // This Mac's apps on another computer: their own route (as the camera's, shared/cam-mesh.js). While apps
+  // This Mac's apps on another computer: their own route (as the camera's was before shared/cam-multi.js). While apps
   // are open for a computer it stays with it, so a crossing no longer gives back ReZume's windows, lets
   // the virtual display go and turns sharing off (the facade's 'closed'); a computer that isn't selected
   // can list and open them while they're free (its asks were dropped), and one that asks while they're in

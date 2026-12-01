@@ -220,15 +220,16 @@ selection (`_pickAudioRoute`, Windows, Linux and the Mac). So the shadow's `woul
 microphone are the same, and a crossing that only passes through a device doesn't move it (the
 dwell).
 
-**Camera** (`shared/cam-mesh.js`): its own link instead of the facade, a sticky link on Windows and
-Linux (`camLink`) and a route on the Mac (`camRoute`):
+**Camera** (`shared/cam-multi.js`): one CamShare per connected device, each on the hub's bus for that
+device alone, instead of one link that follows the selection:
 
-- while the camera runs either way it stays with its device, so a crossing no longer ends the call;
-- a computer that isn't selected can open this one's camera: its `cam.open` takes the link there when
-  the camera is free, and gets `cam.state failed` ("in use with …") when it isn't;
-- free again, it follows the selection (the tab views the selected computer's camera);
-- whether the camera is shared (`cam.policy`) goes to every connected computer, and again after a
-  move's goodbye.
+- this computer's camera goes to every computer picked under Share this camera that opens it, several
+  at once (each its own sender window and WebRTC call); a phone is never offered it;
+- the camera shown here is the one picked at the top of Camera (Receive, `settings.camera.from`), the
+  sidebar's device first in the list, whatever the sidebar selects; picking another stops the one before;
+- sending and receiving run at the same time, and a crossing never ends either;
+- each computer hears `cam.policy` for itself (shared with it or not), again on every welcome; taken off
+  the picker, its picture stops at once.
 
 Nothing new on the wire: an older app sees an ordinary one-to-one camera.
 

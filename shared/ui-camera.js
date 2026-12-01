@@ -7,6 +7,10 @@
 // Rotate), in a window with Window (or a click on the picture), and with Virtual camera on, in a
 // camera every app here can pick ("TwinDesk Camera", shared/vcam.js), installed the first time
 // it's turned on. This computer's own camera goes to the other one the same way.
+// Multi-device: the camera that shows here is picked at the top (Receive: the devices sharing one, the
+// sidebar's device first), whatever the sidebar selects; this computer's camera goes to every computer picked
+// under Share this camera, several at once, while another one's shows here. Phones only send: a phone is
+// never offered this computer's camera.
 'use strict';
 
 (() => {
@@ -18,9 +22,33 @@
 
   // An Android phone's camera comes through wireless debugging; an iPhone shares its own as a
   // computer does (its app sends it: camshare.js), so it is treated as one here.
-  const adbPhone = (s) => UI.deviceKind(s) === 'android'; // shared/ui-kinds.js (s.client is the Mac's alone: the PC and Linux sent an iPhone's through ADB)
+  const isMesh = () => !!document.querySelector('.app-name .mesh-pill:not(.portable-pill)');
+  // Multi-device: the cameras that can show here, the sidebar's device first: computers and iPhones sharing
+  // theirs (camshare.js), and Android phones (through wireless debugging).
+  function sources(s) {
+    const c = s.camera || {};
+    const peers = s.peers || [];
+    const list = [
+      ...(c.sources || []).map((d) => ({ id: d.id, name: d.name, kind: d.os === 'ios' ? 'ios' : 'computer' })),
+      ...peers.filter((d) => d && d.id && d.os === 'android' && d.connected).map((d) => ({ id: d.id, name: d.name, kind: 'android' })),
+    ];
+    const sel = peers.find((d) => d.selected);
+    return sel ? [...list.filter((d) => d.id === sel.id), ...list.filter((d) => d.id !== sel.id)] : list;
+  }
+  // The camera picked at the top (Multi-device), else the first one there.
+  const picked = (s) => { const list = sources(s); const from = (s.camera || {}).from; return list.find((d) => d.id === from) || list[0] || null; };
+  const adbPhone = (s) => (isMesh() ? !!(picked(s) && picked(s).kind === 'android') : UI.deviceKind(s) === 'android'); // shared/ui-kinds.js (s.client is the Mac's alone: the PC and Linux sent an iPhone's through ADB)
   const phoneCam = (s) => ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).find((w) => w.kind === 'camera') || null;
   const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!(s.camera && s.camera.viewing));
+  const sourceName = (s) => (isMesh() ? (picked(s) || {}).name || '' : '');
+  // {name}: the camera picked at the top in Multi-device, else the device in session.
+  const fillSrc = (text) => UI.fill(isMesh() ? String(text).replace(/\{name\}/g, sourceName(cur || {})) : text);
+  // A row's label set here, not refilled with the sidebar's device (UI.row's data-peer).
+  function relabel(row, text, template) {
+    if (!row || !row.label) return;
+    if (template) row.label.dataset.peer = template; else delete row.label.dataset.peer;
+    if (row.label.textContent !== text) row.label.textContent = text;
+  }
 
   // Why it can't start now ('' when it can).
   function blocked(s) {
@@ -29,6 +57,11 @@
       const ph = s.phone || {};
       if (!ph.connected) return tr('Not connected');
       if (!ph.bridge || ph.bridge.state !== 'ready') return tr('Needs wireless debugging: set it up on the Phone page');
+      return '';
+    }
+    if (isMesh()) {
+      if (!picked(s)) return tr('No device shares its camera with this one yet');
+      if (c.ble && c.from === picked(s).id) return tr('Through Bluetooth a camera can’t go across: connect over Wi-Fi or a cable');
       return '';
     }
     if (!c.connected) return tr('Not connected');
@@ -40,8 +73,11 @@
   function start(on, show = false) {
     const s = cur;
     if (!s) return;
-    if (adbPhone(s)) UI.api.phoneCamera(on, on ? { facing, show } : undefined);
-    else UI.api.camera({ do: on ? 'view' : 'close', show });
+    const p = isMesh() ? picked(s) : null;
+    if (adbPhone(s)) {
+      if (on && p && UI.api.phonePick) UI.api.phonePick(p.id); // the Mac: that phone's camera
+      UI.api.phoneCamera(on, on ? { facing, show } : undefined);
+    } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
   UI.tab({
@@ -111,10 +147,15 @@
       });
       snap.title = tr('Save the picture as it shows here');
       const phoneRow = UI.row(tr('Light and zoom'), '', [light, zoomOut, zoomIn, snap]);
-      // Multi-device, more than one computer sharing its camera with this one: whose shows here.
-      const fromSel = UI.select([], (v) => cam({ do: 'from', id: v }));
-      fromSel.el.setAttribute('aria-label', tr('Camera from'));
-      const fromRow = UI.row(tr('Camera from'), tr('More than one computer shares its camera with this one'), [fromSel.el]);
+      // Multi-device: which camera shows here, from the devices sharing one (the sidebar's device first).
+      // Changing it stops the one running and leaves the new one ready to start.
+      const fromSel = UI.select([], (v) => {
+        const s = cur;
+        if (s && running(s)) start(false);
+        cam({ do: 'from', id: v });
+      });
+      fromSel.el.setAttribute('aria-label', tr('Receive a camera from'));
+      const fromRow = UI.row(tr('Receive a camera from'), tr('The devices sharing their camera with this one'), [fromSel.el]);
       const picCard = UI.card('', [fromRow, box, controls, mirrorRow, qualityRow, phoneRow]);
 
       // Virtual camera: the picture also goes to a camera other apps can pick.
@@ -146,7 +187,10 @@
       const deviceRow = UI.row(tr('Camera'), tr('Which camera on {me} it shows'), [device]);
       const stop = UI.button(tr('Stop'), () => cam({ do: 'stop' }), 'danger');
       const liveRow = UI.row(tr('{name} is viewing it now'), tr('The camera is on while it’s running there'), [stop]);
-      const ourCard = UI.card(tr('Camera on {me}'), [shareRow, deviceRow, liveRow]);
+      // Multi-device: each computer viewing it now, each with its own Stop.
+      const liveBox = UI.el('div');
+      let liveKey = '';
+      const ourCard = UI.card(tr('Camera on {me}'), [shareRow, deviceRow, liveRow, liveBox]);
 
       const note = UI.note('info', '');
       note.setAttribute('data-literal', '');
@@ -186,12 +230,12 @@
         const why = blocked(s);
         let text = '';
         if (!c.on) text = tr('Off: turn on Camera with the switch on its tab');
-        else if (!on) text = UI.fill(why || tr('Press Start to run the camera on {name} here'));
+        else if (!on) text = fillSrc(why || tr('Press Start to run the camera on {name} here'));
         else if (phone && w && w.error) text = tr('It stopped: {error}', { error: w.error });
-        else if (!phone && c.viewStatus === 'refused') text = UI.fill(tr('Turn on “Let {me} see this camera” on {name}'));
+        else if (!phone && c.viewStatus === 'refused') text = fillSrc(tr('Turn on “Let {me} see this camera” on {name}'));
         else if (!phone && c.viewStatus === 'failed') text = tr('It didn’t start: {error}', { error: c.viewError || tr('unknown') });
-        else if (!phone && c.viewStatus === 'ended') text = UI.fill(tr('{name} stopped its camera'));
-        else if (!v.picture) text = phone ? tr('Starting the phone’s camera…') : UI.fill(tr('Asking {name} for its camera…'));
+        else if (!phone && c.viewStatus === 'ended') text = fillSrc(tr('{name} stopped its camera'));
+        else if (!v.picture) text = phone ? tr('Starting the phone’s camera…') : fillSrc(tr('Asking {name} for its camera…'));
         said.textContent = text;
         said.hidden = !text;
         img.hidden = !on || !!text;
@@ -202,7 +246,7 @@
         }
         startBtn.textContent = on ? tr('Stop') : tr('Start');
         startBtn.disabled = !c.on || (!on && !!why);
-        startBtn.title = !on && why ? UI.fill(why) : '';
+        startBtn.title = !on && why ? fillSrc(why) : '';
         facingSeg.el.hidden = !phone;
         // An Android phone, or an iPhone whose app can (phone.info caps 'capture'; shared/phonephoto.js canCapture)
         const pc = s.phone && s.phone.connected;
@@ -243,17 +287,24 @@
                       : tr(v.message || '') || tr('Off: the picture stays in TwinDesk. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
 
         // This computer's own camera (not with a phone).
-        ourCard.hidden = phone;
-        // Camera from: shown once there's a choice (or one was picked).
-        const srcs = c.sources || [];
-        fromRow.hidden = phone || !(srcs.length > 1 || c.from);
-        if (!fromRow.hidden) {
-          fromSel.options([{ value: '', label: tr('The device picked in the sidebar') }, ...srcs.map((d) => ({ value: d.id, label: d.name }))]);
-          fromSel.set(c.from || '');
-        }
-        if (!phone) {
+        ourCard.hidden = phone && !isMesh();
+        // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
+        const meshOn = isMesh();
+        fromRow.hidden = !meshOn;
+        if (meshOn) {
+          const list = sources(s);
+          const p = picked(s);
+          fromSel.options(list.length ? list.map((d) => ({ value: d.id, label: d.kind === 'computer' ? d.name : tr('{name} (phone)', { name: d.name }) })) : [{ value: '', label: tr('No camera shared with this computer') }]);
+          fromSel.set(p ? p.id : '');
+          fromSel.el.disabled = !list.length;
+          relabel(controls, p ? tr('Camera on {device}', { device: sourceName(s) }) : tr('Camera'));
+        } else relabel(controls, UI.fill(tr('Camera on {name}')), tr('Camera on {name}'));
+        // A phone shows only what it sends: this computer's camera never goes to a phone.
+        if (meshOn || !phone) {
           share.set(!!c.share);
           whoBtn.hidden = !(mesh() && c.share);
+          if (mesh()) relabel(shareRow, tr('Share this camera with other computers'));
+          else relabel(shareRow, UI.fill(tr('Let {name} see this camera')), tr('Let {name} see this camera'));
           if (mesh() && c.share) {
             const names = Array.isArray(c.shareTo) ? computers(s).filter((d) => c.shareTo.includes(d.id)).map((d) => d.name) : null;
             shareRow.setHint(names ? (names.length ? tr('Shared with {names}', { names: names.join(', ') }) : tr('Shared with nobody yet: Change picks who')) : tr('Shared with every computer'));
@@ -262,7 +313,14 @@
           device.options([{ value: '', label: tr('The default camera') }, ...(c.devices || []).map((d) => ({ value: d.id, label: d.label }))]);
           device.set(c.device || '');
           deviceRow.hidden = !c.share;
-          liveRow.hidden = !c.sending;
+          liveRow.hidden = meshOn || !c.sending;
+          const viewers = meshOn ? c.sendingTo || [] : [];
+          const lk = JSON.stringify(viewers);
+          if (lk !== liveKey) {
+            liveKey = lk;
+            liveBox.replaceChildren(...viewers.map((v) => UI.row(tr('{device} is viewing it now', { device: v.name }), v.live ? tr('The camera is on while it’s running there') : tr('Starting…'),
+              [UI.button(tr('Stop'), () => cam({ do: 'stop', id: v.id }), 'danger')], { literal: true })));
+          }
           if (c.share && !listed) {
             listed = true;
             cam({ do: 'devices' });

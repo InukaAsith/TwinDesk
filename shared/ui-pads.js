@@ -1,10 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Camera & Controller › Controller (shared/pad-share.js), one-to-one and Multi-device.
-//   Send: the controllers this computer sees (the Gamepad API shows one once a button is pressed), which one
-//   to share, and the computers it plays on (several at once in Multi-device).
-//   Receive: the controllers other computers share with this one; the one picked plays here as an Xbox 360
+//   Receive (first): the controllers other computers share with this one; the one picked plays here as an Xbox 360
 //   or DualShock 4 controller (Windows: the ViGEmBus driver, Install puts it in; Linux: uinput). A Mac can't
 //   receive one: it says so.
+//   Share: Share my controller with other computers, its switch and the computers picked for it (several at once
+//   in Multi-device); which controller only when this computer sees more than one (the Gamepad API shows one once
+//   a button is pressed). The tab's own switch turns sending and receiving both off.
 // The chosen controller is read here, in this window, only while it's shared and the window is open.
 //   const p = UI.padCard(); body.append(...p.cards); p.update(state)
 'use strict';
@@ -38,31 +39,46 @@
     if (on && !raf) raf = requestAnimationFrame(poll);
   }
 
+  // Is a phone (or a TV) picked: in session one-to-one, or the sidebar's device in Multi-device.
+  const phoneShown = (s) => !!(UI.deviceKind && UI.deviceKind(s) !== 'computer')
+    || (s.peers || []).some((d) => d && d.selected && /^(android|ios|tv)$/.test(d.os || ''));
+
   UI.padCard = () => {
     let last = null;
     let namedAs = null;
-    let devKey = '';
 
-    // ---- send ----
-    const padSel = UI.select([], (v) => { want = v; UI.api.setPads({ pad: v, padName: short(v) }); });
-    padSel.el.setAttribute('aria-label', t('Controller'));
-    const padRow = UI.row(t('Controller to share'), '', [padSel.el]);
-    const devBox = UI.el('div', { class: 'pad-devs' });
-    const devRow = UI.row(t('Plays on'), t('Each computer it’s shared with sees it as its own controller'), []);
-    const sendCard = UI.card(t('Share a controller'), [padRow, devRow, devBox], { cls: 'keep-on' });
-
-    // ---- receive ----
+    // ---- receive: which controller plays here ----
     const macNote = UI.note('info', t('A Mac can’t receive a controller: macOS has no virtual controller driver. It can share its own with Windows and Linux.'));
     const recvSw = UI.switch((v) => UI.api.setPads({ receive: v }), { label: t('Let a shared controller play here') });
     const recvRow = UI.row(t('Let a shared controller play here'), t('Games here see an Xbox 360 or DualShock 4 controller'), [recvSw.el || recvSw]);
     const fromSel = UI.select([], (v) => UI.api.setPads({ from: v }));
-    fromSel.el.setAttribute('aria-label', t('Plays here'));
-    const fromRow = UI.row(t('Plays here'), t('Only one controller plays here at a time'), [fromSel.el]);
+    fromSel.el.setAttribute('aria-label', t('Controller to receive'));
+    const fromRow = UI.row(t('Controller to receive'), t('Only one controller plays here at a time'), [fromSel.el]);
     const kindSel = UI.select([{ value: 'xbox', label: 'Xbox 360' }, { value: 'ds4', label: 'DualShock 4' }], (v) => UI.api.setPads({ kind: v }));
     const kindRow = UI.row(t('Shows up as'), '', [kindSel.el]);
     const installBtn = UI.button(plat === 'win' ? t('Install driver') : t('Set up'), () => UI.api.setPads({ install: true }));
     const driverRow = UI.row(t('Virtual controller'), '', [installBtn]);
     const recvCard = UI.card(t('Receive a controller'), [macNote, recvRow, fromRow, kindRow, driverRow], { cls: 'keep-on' });
+
+    // ---- send: this computer's controller to the computers picked ----
+    const padSel = UI.select([], (v) => { want = v; UI.api.setPads({ pad: v, padName: short(v) }); });
+    padSel.el.setAttribute('aria-label', t('Controller to share'));
+    const padRow = UI.row(t('Controller to share'), '', [padSel.el]);
+    // The computers it plays on, picked in a list (several at once in Multi-device).
+    const pickWho = (p, then) => {
+      const devs = (p.devices || []).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected }));
+      if (!UI.pickDevices || devs.length < 2) return then(devs.map((d) => d.id)); // one computer: that one
+      UI.pickDevices({ title: t('Share my controller with'), devs, sel: (p.to || []).length ? p.to : devs.filter((d) => d.connected).map((d) => d.id), onSave: (to) => then(to === 'all' ? devs.map((d) => d.id) : to) });
+    };
+    const shareSw = UI.switch((v) => {
+      const p = last && last.pads;
+      if (!p) return;
+      if (v && !(p.to || []).length) { shareSw.set(false); return pickWho(p, (to) => UI.api.setPads({ to, share: to.length > 0 })); } // on once they're picked
+      UI.api.setPads({ share: v });
+    }, { label: t('Share my controller with other computers') });
+    const whoBtn = UI.button(t('Change'), () => last && last.pads && pickWho(last.pads, (to) => UI.api.setPads({ to, share: to.length > 0 })), 'small');
+    const shareRow = UI.row(t('Share my controller with other computers'), '', [whoBtn, shareSw.el || shareSw]);
+    const sendCard = UI.card(t('Share a controller'), [shareRow, padRow], { cls: 'keep-on' });
 
     const redraw = () => { if (last) paint(last); };
     window.addEventListener('gamepadconnected', redraw);
@@ -71,28 +87,26 @@
     function paint(s) {
       const p = s.pads;
       want = p.pad || '';
-      // Controllers here.
+      // Controllers here: the picker only when there's more than one.
       const all = pads();
       padSel.options(all.length ? all.map((g) => ({ value: g.id, label: short(g.id) })) : [{ value: '', label: t('None found') }]);
       padSel.set(chosen() ? chosen().id : '');
-      padSel.el.disabled = !all.length;
-      padRow.setHint(all.length ? t('{count} found. Press a button on another to list it too', { count: all.length }) : t('Plug in a controller and press a button on it'));
+      padRow.hidden = all.length < 2;
+      padRow.setHint(t('{count} found. Press a button on another to list it too', { count: all.length }));
       const g = chosen();
       const name = g ? short(g.id) : '';
       if (name && name !== namedAs) { namedAs = name; UI.api.setPads({ padName: name }); } // what the others see it as
-      // Where it plays: one switch per computer (one in one-to-one).
+      // Where it plays.
       const devs = p.devices || [];
-      const dk = JSON.stringify([devs, p.to]);
-      if (dk !== devKey) {
-        devKey = dk;
-        devBox.replaceChildren(...(devs.length ? devs.map((d) => {
-          const sw = UI.switch((v) => UI.api.setPads({ to: v ? [...new Set([...(p.to || []), d.id])] : (p.to || []).filter((x) => x !== d.id) }), { label: d.name });
-          sw.set((p.to || []).includes(d.id));
-          return UI.row(d.name, d.connected ? '' : t('Not connected'), [sw.el], { literal: true });
-        }) : [UI.el('div', { class: 'pad-empty', text: t('No computer to share it with yet') })]));
-      }
-      devRow.hidden = !devs.length;
-      setSending(!!(p.on && (p.to || []).length));
+      const to = devs.filter((d) => (p.to || []).includes(d.id));
+      shareSw.set(!!(p.share && to.length));
+      shareSw.disable(!devs.length);
+      whoBtn.hidden = devs.length < 2;
+      shareRow.setHint(!devs.length ? t('No computer to share it with yet')
+        : !all.length ? t('Plug in a controller and press a button on it')
+          : p.share && to.length ? t('{controller} plays on {names}', { controller: name || t('Controller'), names: to.map((d) => d.name).join(', ') })
+            : t('{controller}: each computer it’s shared with sees it as its own controller', { controller: name || t('Controller') }));
+      setSending(!!(p.on && p.share && to.length));
       // Receive.
       const can = !!p.canReceive;
       macNote.hidden = can;
@@ -121,12 +135,13 @@
     }
 
     return {
-      cards: [sendCard, recvCard],
-      el: sendCard,
+      cards: [recvCard, sendCard],
+      el: recvCard,
       update(s) {
         last = s;
-        // Computers only: with an Android phone, an iPhone or iPad (or a TV) in session, the Controller tab is gone.
-        const phone = !!(UI.deviceKind && UI.deviceKind(s) !== 'computer');
+        // Computers only: with a phone, an iPhone or iPad (or a TV) in session or picked in the sidebar, the
+        // Controller tab is gone.
+        const phone = phoneShown(s);
         sendCard.hidden = recvCard.hidden = !s.pads || phone;
         if (s.pads && !phone) paint(s);
         else if (!s.pads) setSending(false); // a controller already shared to computers keeps playing while a phone is shown
