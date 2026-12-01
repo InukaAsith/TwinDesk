@@ -61,8 +61,8 @@ UI.tab({
     }, 'small');
     const allBtn = UI.button(tr('All'), () => chooseAll(), 'small');
     const clearBtn = UI.button(tr('Done'), () => { chosen.clear(); confirmDelete = false; paint(); }, 'small');
-    const folderBtn = UI.saveFolderButton();
-    const selBar = el('div', { class: 'hub-media-bar hub-fs-sel' }, [selText, el('span', { class: 'hub-grow' }), folderBtn, saveBtn, renameBtn, deleteBtn, allBtn, clearBtn]);
+    const folderRow = UI.saveFolderRow(); // Download location, with the page's settings below the files
+    const selBar = el('div', { class: 'hub-media-bar hub-fs-sel' }, [selText, el('span', { class: 'hub-grow' }), saveBtn, renameBtn, deleteBtn, allBtn, clearBtn]);
 
     // A new folder, named here.
     const newName = el('input', { class: 'hub-input hub-grow', type: 'text', attrs: { 'aria-label': tr('Folder name'), maxlength: '255' } });
@@ -85,13 +85,14 @@ UI.tab({
     const serveSw = UI.switch((v) => api.hub({ do: 'share', a: 'serve', on: v }), { label: tr('Share a folder with the phone') });
     const mineRow = UI.row(tr('Share a folder with the phone'), '', [chooseBtn, defaultBtn, serveSw], { literal: true });
     const shareCard = UI.card(tr('Shared folders'), [phoneRow, mineRow]);
+    const saveCard = UI.card(tr('Saving'), [folderRow]);
     // Explorer's Import from phone (Windows: right-click a folder › TwinDesk): Save goes there.
     const importRow = UI.row('', tr('Choose files on the phone, then Import. They go into this folder.'), [UI.button(tr('Cancel'), () => api.importCancel && api.importCancel(), 'small')]);
     importRow.label.setAttribute('data-literal', '');
     const importCard = UI.card('', [importRow], { cls: 'import-card' });
     importCard.hidden = true;
     let importTo = null;
-    body.append(top.el, importCard, wrap, shareCard); // the files first, the shared folders' settings under them
+    body.append(top.el, importCard, wrap, saveCard, shareCard); // the files first, the settings under them
     const tilde = (p) => String(p || '').replace(/^(\/Users\/[^/]+|\/home\/[^/]+|[A-Z]:\\Users\\[^\\]+)/, '~');
     function renderShare(s) {
       const sh = s.hub && s.hub.share;
@@ -222,8 +223,8 @@ UI.tab({
       selText.textContent = tr('{count} chosen', { count: chosen.size });
       saveBtn.setAttribute('data-literal', '');
       deleteBtn.setAttribute('data-literal', '');
-      folderBtn.hidden = !!importTo;
-      folderBtn.update(UI.state);
+      folderRow.hidden = !!importTo;
+      folderRow.update(UI.state);
       saveBtn.textContent = importTo ? tr('Import to {folder}', { folder: importTo.name }) : tr('Save to {me}', { me: UI.fill('{me}') });
       renameBtn.hidden = chosen.size !== 1;
       deleteBtn.textContent = confirmDelete ? tr(chosen.size === 1 ? 'Delete {file}?' : 'Delete {count} items?', { file: [...chosen][0], count: chosen.size }) : tr('Delete');

@@ -34,8 +34,22 @@
     return dir ? dir.split(/[\\/]/).filter(Boolean).pop() || dir : tr('Downloads');
   };
 
-  // Photos and Phone Files: where Save puts things, and a way to change it (#266). The same folder
-  // as General › Received files (Windows, Linux) or Files › Save to (Mac).
+  // Photos' settings and Phone Files: Download location, where Save puts things, with Change… (#266). The same
+  // folder as General › Received files (Windows, Linux) or Files › Save to (Mac).
+  UI.saveFolderRow = () => {
+    const change = UI.button(tr('Change…'), () => {
+      const api = UI.api || {};
+      if (api.chooseReceivedFolder) api.chooseReceivedFolder();
+      else if (api.pickDropFolder) api.pickDropFolder();
+    }, 'small');
+    const row = UI.row(tr('Download location'), '', [change], { literalHint: true });
+    row.update = (s) => {
+      const f = (s && s.files) || {};
+      row.setHint(f.received || f.folder || tr('Downloads'));
+    };
+    return row;
+  };
+
   UI.saveFolderButton = () => {
     const b = UI.button('', () => {
       const api = UI.api || {};

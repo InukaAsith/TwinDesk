@@ -43,13 +43,13 @@ UI.tab({
     }, 'small');
     const canRemove = () => !!(UI.state && UI.state.hub && UI.state.hub.perm && UI.state.hub.perm.media && UI.state.hub.perm.media.remove);
     const status = el('span', { class: 'hint hub-media-status', attrs: { 'data-literal': '' } });
-    const folderBtn = UI.saveFolderButton();
+    const folderRow0 = UI.saveFolderRow(); // Download location, in the settings (the gear)
     // Photo backup's settings (this computer's side; phones that can say hub.state media.backup).
     const backup = backupView();
     const gearWrap = el('span', { class: 'gear-with-new' }, [UI.gearButton(() => backup.show(true))]);
     const gearNew = UI.newPill ? UI.newPill('photo-backup') : null;
     if (gearNew) gearWrap.append(gearNew);
-    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, folderBtn, removeBtn, saveBtn, selectBtn, gearWrap]);
+    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, removeBtn, saveBtn, selectBtn, gearWrap]);
     const grid = el('div', { class: 'hub-grid' });
     const sentinel = el('div', { class: 'hub-sentinel' });
     // Albums (a phone that lists them: media.albums): All, then each with its cover and count. The
@@ -168,7 +168,8 @@ UI.tab({
       const settingsCard = UI.card(tr('Photo backup'), [onRow, vidRow, delRow, folderRow, stateRow]);
       const albumBox = el('div');
       const albumsCard = UI.card(tr('Albums'), [albumBox]);
-      const view = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [backTo]), note, settingsCard, albumsCard]);
+      const saveCard = UI.card(tr('Saving'), [folderRow0]);
+      const view = el('div', { class: 'gear-settings', hidden: true }, [el('div', { class: 'feed-back' }, [backTo]), saveCard, note, settingsCard, albumsCard]);
       let open = false;
       let picked = {};
       let albumKey = '';
@@ -558,7 +559,7 @@ UI.tab({
     return (s) => {
       top.render(s);
       backup.render(s);
-      folderBtn.update(s);
+      folderRow0.update(s);
       bigSave.say(tr('Save to {me}', { me: UI.fill('{me}') }));
       const ready = UI.hubReady(s, 'media') && !UI.onBle(s); // over Bluetooth: the Wi-Fi Direct note only
       wrap.hidden = !ready;

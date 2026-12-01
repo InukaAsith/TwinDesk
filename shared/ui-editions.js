@@ -3,7 +3,7 @@
 // computer, what each one is, which one this copy is, and that all of them are free and open source.
 //   const ed = UI.editions('win' | 'linux' | 'mac'); body.append(ed.card); ed.render(state) on each state.
 // This copy: TwinDesk Professional when its preload gave window.tdFullKvm (shared/ui-fullkvm.js), on
-// Windows Portable when state.portable is set and the Microsoft Store's when state.updates.store.
+// Windows Portable when state.portable is set; else Standard (the Microsoft Store's copy too).
 'use strict';
 
 (function () {
@@ -17,12 +17,10 @@
       'Everything in Standard, plus Login & admin (the mouse and keyboard on the lock screen, polkit prompts and the login screen), Biometric unlock and mesh managers. It adds a system service.'],
     portable: ['TwinDesk Portable', 'Standard',
       'Standard in one .exe that runs without installing, from any folder or a USB drive. Calls’ sound is left out: it needs an install.'],
-    store: ['TwinDesk from the Microsoft Store', 'Standard',
-      'Standard, installed and updated by the Microsoft Store.'],
     mac: ['TwinDesk for Mac', 'Everything',
       'One edition with everything a Mac can do. Touch ID on this Mac can unlock TwinDesk Professional computers.'],
   };
-  const LISTS = { win: ['std', 'pro', 'portable', 'store'], linux: ['std', 'proLinux'], mac: ['mac', 'pro'] };
+  const LISTS = { win: ['std', 'pro', 'portable'], linux: ['std', 'proLinux'], mac: ['mac', 'pro'] }; // the Store's copy is Standard
 
   UI.editions = (platform) => {
     const { el } = UI;
@@ -46,7 +44,6 @@
       if (platform === 'mac') return 'mac';
       if (window.tdFullKvm) return platform === 'linux' ? 'proLinux' : 'pro';
       if (platform === 'win' && s && s.portable) return 'portable';
-      if (platform === 'win' && s && s.updates && s.updates.store) return 'store';
       return 'std';
     };
     const render = (s) => {
@@ -54,7 +51,7 @@
       for (const k of keys) {
         rows[k].here.hidden = k !== now;
         // The Store's copy comes from the Store, a Mac's other entry is for its PCs: no Download beside this copy.
-        rows[k].get.hidden = k === now || k === 'store' || (platform === 'mac' && k === 'mac');
+        rows[k].get.hidden = k === now || (platform === 'mac' && k === 'mac');
       }
     };
     render(null);
