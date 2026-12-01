@@ -1,9 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The side rail of a screen shown here full screen (the computer's, ViewerActivity; another phone's,
-// PeerViewActivity), as the computers' phone windows have (shared/mirror-rail.js): a column down the
-// right with Auto-rotate (on: this screen turns with the phone; off: it stays the way it is now) and
-// Screenshot (the picture, saved in Pictures › TwinDesk). A small tab at the right edge shows or
-// hides it; both remembered. Nothing runs until a button is pressed.
+// The top bar of a screen shown here full screen (the computer's, ViewerActivity; another phone's,
+// PeerViewActivity), with what the computers' phone windows have on their rail (shared/mirror-rail.js):
+// Auto-rotate (on: this screen turns with the phone; off: it stays the way it is now) and Screenshot
+// (the picture, saved in Pictures › TwinDesk). A small handle at the top edge expands or folds it
+// (out of the picture's way); both remembered. Nothing runs until a button is pressed.
 package com.twindesk.android
 
 import android.app.Activity
@@ -34,29 +34,31 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
     private lateinit var tab: TextView
     private lateinit var rotateBtn: TextView
 
-    // Over the activity's content, at its right edge.
+    // Over the activity's content, at its top edge, centred.
     fun attach() {
         val root = FrameLayout(activity)
         rail = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply { setColor(0xE6202124.toInt()); cornerRadius = 16 * dp }
-            setPadding((6 * dp).toInt(), (8 * dp).toInt(), (6 * dp).toInt(), (8 * dp).toInt())
+            setPadding((10 * dp).toInt(), (2 * dp).toInt(), (10 * dp).toInt(), (2 * dp).toInt())
         }
         rotateBtn = button("⟳") { setAuto(!auto) }
         rail.addView(rotateBtn)
         rail.addView(button("◉") { shot() }.also { it.contentDescription = tr("Screenshot (saved in Pictures › TwinDesk)") })
+        // The handle: a short pill at the top edge; the bar opens under it.
         tab = TextView(activity).apply {
-            text = "‹"
+            text = "⌄"
             setTextColor(Color.WHITE)
-            textSize = 18f
+            textSize = 15f
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(0x55FFFFFF); cornerRadius = 9 * dp }
-            contentDescription = tr("Side rail: rotation and screenshot")
+            includeFontPadding = false
+            background = GradientDrawable().apply { setColor(0x66000000); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, 10 * dp, 10 * dp, 10 * dp, 10 * dp) }
+            contentDescription = tr("Top bar: rotation and screenshot")
             setOnClickListener { show(rail.visibility != View.VISIBLE) }
         }
-        root.addView(rail, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = (28 * dp).toInt() })
-        root.addView(tab, FrameLayout.LayoutParams((18 * dp).toInt(), (72 * dp).toInt(), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = (4 * dp).toInt() })
+        root.addView(tab, FrameLayout.LayoutParams((64 * dp).toInt(), (20 * dp).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        root.addView(rail, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (24 * dp).toInt() })
         activity.addContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.isClickable = false
         show(prefs.getBoolean("shown", false))
@@ -76,7 +78,7 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
 
     private fun show(on: Boolean) {
         rail.visibility = if (on) View.VISIBLE else View.GONE
-        tab.text = if (on) "›" else "‹"
+        tab.text = if (on) "⌃" else "⌄"
         prefs.edit().putBoolean("shown", on).apply()
     }
 

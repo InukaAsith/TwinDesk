@@ -412,7 +412,7 @@
   "Unlock {name}?": "¿Desbloquear {name}?",
   "Unlocked": "Desbloqueado",
   "Unlocked {name}": "{name} desbloqueado",
-  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Biometric unlock page": "Tu huella puede desbloquear equipos con TwinDesk Professional. Añade este teléfono desde la página Desbloqueo biométrico del equipo",
+  "Your fingerprint can unlock computers with TwinDesk Professional. Add this phone from the computer’s Phone unlock page": "Tu huella puede desbloquear equipos con TwinDesk Professional. Añade este teléfono desde la página Desbloqueo con el teléfono del equipo",
   "Your own relay": "Tu propio relé",
   "{count} dropped frames": "{count} fotogramas perdidos",
   "{name} can now be unlocked from this phone. Key {fp}": "Ahora {name} se puede desbloquear desde este teléfono. Clave {fp}",
@@ -1293,7 +1293,7 @@
   "The phone’s wallpaper shows through the Deck, its tiles and widgets see-through": "El fondo de pantalla del teléfono se ve a través del Deck, con sus mosaicos y widgets transparentes",
   "Your wallpaper behind it": "Tu fondo de pantalla detrás",
   "Screenshot (saved in Pictures › TwinDesk)": "Captura de pantalla (guardada en Imágenes › TwinDesk)",
-  "Side rail: rotation and screenshot": "Barra lateral: giro y captura de pantalla",
+  "Top bar: rotation and screenshot": "Barra superior: rotación y captura de pantalla",
   "Auto-rotate is on: the screen turns with this phone": "Girar automáticamente está activado: la pantalla gira con este teléfono",
   "Auto-rotate is off: the screen stays as it is": "Girar automáticamente está desactivado: la pantalla se queda como está",
   "Couldn’t take the screenshot": "No se pudo hacer la captura de pantalla",
@@ -1412,5 +1412,6 @@
   "Copied here": "Copiado aquí",
   "Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes": "Activa Guardar historial en la página Portapapeles o Notificaciones para conservarlo al cerrar TwinDesk",
   "Add this phone on the computer: Phone unlock › Add a device": "Añade este teléfono en el equipo: Desbloqueo con el teléfono › Añadir un dispositivo",
-  "Unlock {computer} with your fingerprint": "Desbloquea {computer} con tu huella"
+  "Unlock {computer} with your fingerprint": "Desbloquea {computer} con tu huella",
+  "Security": "Seguridad"
 }
