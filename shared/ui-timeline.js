@@ -4,6 +4,14 @@
 // only when this page is actually on screen (the same rule as shared/ui-history.js).
 'use strict';
 
+// The page's own switch (at the top): off, the page reads nothing and lists nothing, and Keep history
+// isn't opened for it. Activity keeps nothing of its own, so its switch is this window's (localStorage).
+const tdActivity = {
+  get on() { try { return localStorage.getItem('td.activity.on') !== '0'; } catch (_) { return true; } },
+  set on(v) { try { localStorage.setItem('td.activity.on', v ? '1' : '0'); } catch (_) { /* private storage */ } },
+  repaint: () => {},
+};
+
 UI.tab({
   id: 'activity',
   group: 'Share',
@@ -12,6 +20,7 @@ UI.tab({
   title: I18n.t('Activity'),
   desc: I18n.t('Clipboard, notifications, files and calls, newest first.'),
   color: 'linear-gradient(#bf5af2, #5e5ce6)',
+  master: { get: () => tdActivity.on, set: (v) => { tdActivity.on = v; tdActivity.repaint(); } },
   build(body, page) {
     const TL = window.TDTimeline;
     const { el, api } = UI;
@@ -158,7 +167,14 @@ UI.tab({
       ]);
     }
 
+    const offNote = el('div', { class: 'tl-empty', text: t('Activity is off: nothing is read or listed. Turn it on with the switch at the top.') });
+    body.append(offNote);
     function paint() {
+      const on = tdActivity.on;
+      offNote.hidden = on;
+      bar.parentElement.hidden = !on;
+      if (page) page.classList.toggle('off', !on);
+      if (!on) { list.replaceChildren(); lastKey = ''; return; }
       if (!TL) return;
       const items = TL.build(UI.state || {});
       const c = TL.counts(items, query.trim());
@@ -179,10 +195,11 @@ UI.tab({
       list.replaceChildren(...shownItems.map(row));
     }
 
+    tdActivity.repaint = () => { if (tdActivity.on) maybeUnlock(UI.state); paint(); };
     paint();
     return (s) => {
       UI.state = s;
-      maybeUnlock(s);
+      if (tdActivity.on) maybeUnlock(s);
       paint();
     };
   },
