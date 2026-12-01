@@ -2787,5 +2787,19 @@
   "Couldn’t copy {name}": "无法拷贝 {name}",
   "Couldn’t move {name}": "无法移动 {name}",
   "Hold on a device for more, or let go to send to its Downloads": "在设备上停留可查看更多，松开即发送到它的“下载”",
-  "Portal": "传送门"
+  "Portal": "传送门",
+  "No device shares its camera with this one yet": "还没有设备与此设备共享摄像头",
+  "Receive a camera from": "接收摄像头来自",
+  "The devices sharing their camera with this one": "与此设备共享摄像头的设备",
+  "No camera shared with this computer": "没有与此电脑共享的摄像头",
+  "{name} (phone)": "{name}（手机）",
+  "Camera on {device}": "{device} 上的摄像头",
+  "Share this camera with other computers": "与其他电脑共享此摄像头",
+  "{device} is viewing it now": "{device} 正在查看",
+  "Pick a camera at the top of Camera first": "请先在“摄像头”顶部选择一个摄像头",
+  "Controller to receive": "要接收的手柄",
+  "Share my controller with": "将我的手柄共享给",
+  "Share my controller with other computers": "与其他电脑共享我的手柄",
+  "{controller} plays on {names}": "{controller} 在 {names} 上使用",
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}：共享到的每台电脑都会把它当作自己的手柄"
 });

@@ -2786,5 +2786,19 @@
   "Couldn’t copy {name}": "{name} kopyalanamadı",
   "Couldn’t move {name}": "{name} taşınamadı",
   "Hold on a device for more, or let go to send to its Downloads": "Daha fazlası için bir cihazın üzerinde bekletin veya İndirilenler klasörüne göndermek için bırakın",
-  "Portal": "Portal"
+  "Portal": "Portal",
+  "No device shares its camera with this one yet": "Henüz hiçbir cihaz kamerasını bununla paylaşmıyor",
+  "Receive a camera from": "Kamerayı şuradan al",
+  "The devices sharing their camera with this one": "Kamerasını bununla paylaşan cihazlar",
+  "No camera shared with this computer": "Bu bilgisayarla paylaşılan kamera yok",
+  "{name} (phone)": "{name} (telefon)",
+  "Camera on {device}": "{device} kamerası",
+  "Share this camera with other computers": "Bu kamerayı diğer bilgisayarlarla paylaş",
+  "{device} is viewing it now": "{device} şu anda izliyor",
+  "Pick a camera at the top of Camera first": "Önce Kamera'nın üstünden bir kamera seçin",
+  "Controller to receive": "Alınacak kumanda",
+  "Share my controller with": "Kumandamı şununla paylaş",
+  "Share my controller with other computers": "Kumandamı diğer bilgisayarlarla paylaş",
+  "{controller} plays on {names}": "{controller}, {names} üzerinde oynuyor",
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: paylaşıldığı her bilgisayar onu kendi kumandası olarak görür"
 });

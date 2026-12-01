@@ -2786,5 +2786,19 @@
   "Couldn’t copy {name}": "Не удалось скопировать {name}",
   "Couldn’t move {name}": "Не удалось переместить {name}",
   "Hold on a device for more, or let go to send to its Downloads": "Задержите над устройством, чтобы увидеть больше, или отпустите, чтобы отправить в его «Загрузки»",
-  "Portal": "Портал"
+  "Portal": "Портал",
+  "No device shares its camera with this one yet": "Пока ни одно устройство не делится камерой с этим",
+  "Receive a camera from": "Получать камеру с",
+  "The devices sharing their camera with this one": "Устройства, которые делятся камерой с этим",
+  "No camera shared with this computer": "С этим компьютером не делятся камерой",
+  "{name} (phone)": "{name} (телефон)",
+  "Camera on {device}": "Камера на {device}",
+  "Share this camera with other computers": "Делиться этой камерой с другими компьютерами",
+  "{device} is viewing it now": "{device} сейчас её смотрит",
+  "Pick a camera at the top of Camera first": "Сначала выберите камеру вверху раздела «Камера»",
+  "Controller to receive": "Принимаемый контроллер",
+  "Share my controller with": "Делиться моим контроллером с",
+  "Share my controller with other computers": "Делиться моим контроллером с другими компьютерами",
+  "{controller} plays on {names}": "{controller} играет на {names}",
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: каждый компьютер, с которым он общий, видит его как свой контроллер"
 });

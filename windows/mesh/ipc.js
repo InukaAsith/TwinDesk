@@ -401,12 +401,12 @@ function setupIpc(ctx) {
     if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
     const c = ctx.camShare;
     if (!c || !m || typeof m !== 'object') return;
-    if (m.do === 'view') c.view(m.show === true); // show: its window too
+    if (m.do === 'view') { if (typeof m.id === 'string' && c.setFrom) c.setFrom(m.id); c.view(m.show === true); } // id: the camera picked at the top; show: its window too
     else if (m.do === 'close') c.closeView();
     else if (m.do === 'share') c.setShare(m.on === true);
     else if (m.do === 'device') c.setDevice(m.id);
     else if (m.do === 'shareTo') c.setShareTo(m.to); // who may see it: 'all' or [ids]
-    else if (m.do === 'stop') c.stopSending();
+    else if (m.do === 'stop') c.stopSending(typeof m.id === 'string' ? m.id : undefined); // one computer viewing it, or all
     else if (m.do === 'devices') c.listDevices();
     // Camera › Virtual camera (shared/vcam.js).
     else if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);

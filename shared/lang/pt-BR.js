@@ -2786,5 +2786,19 @@
   "Couldn’t copy {name}": "Não foi possível copiar {name}",
   "Couldn’t move {name}": "Não foi possível mover {name}",
   "Hold on a device for more, or let go to send to its Downloads": "Segure sobre um dispositivo para mais opções, ou solte para enviar para os Downloads dele",
-  "Portal": "Portal"
+  "Portal": "Portal",
+  "No device shares its camera with this one yet": "Nenhum dispositivo compartilha a câmera com este ainda",
+  "Receive a camera from": "Receber a câmera de",
+  "The devices sharing their camera with this one": "Os dispositivos que compartilham a câmera com este",
+  "No camera shared with this computer": "Nenhuma câmera compartilhada com este computador",
+  "{name} (phone)": "{name} (celular)",
+  "Camera on {device}": "Câmera de {device}",
+  "Share this camera with other computers": "Compartilhar esta câmera com outros computadores",
+  "{device} is viewing it now": "{device} está vendo agora",
+  "Pick a camera at the top of Camera first": "Escolha primeiro uma câmera no topo de Câmera",
+  "Controller to receive": "Controle a receber",
+  "Share my controller with": "Compartilhar meu controle com",
+  "Share my controller with other computers": "Compartilhar meu controle com outros computadores",
+  "{controller} plays on {names}": "{controller} joga em {names}",
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: cada computador com que é compartilhado o vê como seu próprio controle"
 });

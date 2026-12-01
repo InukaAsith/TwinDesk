@@ -302,7 +302,7 @@ function publishState() {
     state.deck = svc && svc.deck ? svc.deck.view() : null; // the Deck page: shown while a device has a Deck
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false, sources: svc.camRoute ? svc.camRoute.sources() : [], from: settings.camera.from || '' } : svc ? { on: false } : null; // Camera tab
+    state.camera = svc && svc.camShare ? { ...svc.camShare.state, on: settings.camera.on !== false } : svc ? { on: false } : null; // Camera tab
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.rezume = svc ? { ...(svc.rz ? svc.rz.view : { ...settings.rezume, connected: false }), mesh: svc.rzSolo ? svc.rzSolo.blocked() : '', meshWith: svc.rzSolo ? svc.rzSolo.view() : null } : null;
@@ -1296,39 +1296,27 @@ app.whenReady().then(() => {
   svc.loadCamera = () => {
     if (svc.camShare || settings.camera.on === false) return svc.camShare || null;
     const { CamShare } = require('../../shared/camshare.js');
-    // Its own route: it stays with the computer the camera runs with, goes to a computer that opens this
-    // Mac's camera, else follows the selection (shared/cam-mesh.js). Made first, so it hears cam.open first.
-    const camRoute = require('../../shared/cam-mesh.js').camRoute(hub, () => svc.camShare, undefined, { from: () => settings.camera.from || '', onSources: pushState });
-    svc.camRoute = camRoute; // Camera from (sources, setCameraFrom)
-    const camPeer = new Peer(camRoute, server);
-    // A computer; a phone's camera goes through its own stack.
-    const computer = () => !!camPeer.current && !P.isPhoneOs(camPeer.current.os);
     svc.loadVcam();
-    svc.camShare = new CamShare({
+    // One CamShare per connected device (shared/cam-multi.js): this Mac's camera goes to every computer it's
+    // shared with that opens it, while the camera picked at the top of Camera (Receive) shows here.
+    const { CamMulti } = require('../../shared/cam-multi.js');
+    svc.camShare = new CamMulti({
+      hub,
+      CamShare,
       getLanguage: () => i18n.locale,
-      link: {
-        on: (t, fn) => (t === 'welcome' ? camPeer.on('client', (ctx) => !P.isPhoneOs(ctx.os) && fn()) : camPeer.on(`t:${t}`, (m) => fn(m))),
-        send: (m) => camPeer.sendToClient(m),
-        connected: computer,
-        ble: () => !!(camPeer.current && camPeer.current.transport === 'ble'),
-        closed: (fn) => camPeer.on('closed', fn),
-      },
       cfg: () => settings.camera,
       save: () => store.saveSettings(settings),
       popup: (kind, text, presentation) => hud && hud.show(kind, presentation || text),
-      peerName: () => (camPeer.current && camPeer.current.name) || 'the other computer',
-      onChange: () => { pushState(); camRoute.settle(); },
+      onChange: pushState,
     });
-    camRoute.shareWithAll(); // every connected computer hears whether it's shared, not only the selected one
-    svc.camShare.sendPolicy(); // connected already: they hear it now
     return svc.camShare;
   };
   svc.cam = () => ({ camShare: svc.camShare || null, vcam: svc.vcam || null });
-  // Camera from: whose camera this Mac shows when more than one shares theirs with it ('' the selected one, as before).
+  // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
   svc.setCameraFrom = (id) => {
+    if (svc.camShare) return svc.camShare.setFrom(id);
     settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
     store.saveSettings(settings);
-    if (svc.camRoute) svc.camRoute.refresh();
     pushState();
   };
   // Camera's switch: on loads it; off, whatever runs stops (every phone's camera too) and nothing is shared.

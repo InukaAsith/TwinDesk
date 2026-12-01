@@ -65,7 +65,7 @@ issue when there is one.
 - **Jump to a device** shortcuts work at home as global shortcuts, so not on Linux under Wayland; while
   driving another computer they work everywhere.
 - **Controller sharing** sends only while a TwinDesk window is on screen (not minimized or hidden), to
-  the computers picked (several in Multi-device). A computer plays one shared controller at a time. A Mac
+  the computers picked under Share my controller with other computers (several in Multi-device). A computer plays one shared controller at a time. A Mac
   can send its controller but not receive one (macOS has no virtual controller driver).
 - **More than one screen to the same device** needs TwinDesk 3.3.0 on that device and comes as up to four
   streams; an older device gets the second screen in place of the first.

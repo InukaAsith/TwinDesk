@@ -431,6 +431,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixes
 
+- **Camera, redesigned** (Multi-device): Receive a camera from, at the top of Camera, lists the devices
+  sharing theirs (the sidebar's device first, Android phones too) and the one picked shows here,
+  whatever the sidebar selects. This computer's camera goes to several computers at once, picked under
+  Share this camera with other computers, each listed while viewing it with its own Stop, and one camera
+  can show here at the same time. Phones only send a camera; none is offered a computer's.
+- **Controller, redesigned**: Receive a controller comes first, with the controller to receive; Share my
+  controller with other computers is a switch with a computer picker (several in Multi-device), and the
+  controller to share is picked only when more than one is found. The tab's switch turns both off. The
+  Controller tab is hidden when a phone is picked in the sidebar in Multi-device.
 - **Biometric unlock** asks the phone or computer only when its Unlock is pressed, not as soon as the
   computer locks (Ask the phone when the lock screen opens is now off by default, turned off once on
   every computer). Add a computer and Add a phone list the device by its name instead of its id in

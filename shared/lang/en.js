@@ -2786,5 +2786,19 @@
   "Couldn’t copy {name}": "Couldn’t copy {name}",
   "Couldn’t move {name}": "Couldn’t move {name}",
   "Hold on a device for more, or let go to send to its Downloads": "Hold on a device for more, or let go to send to its Downloads",
-  "Portal": "Portal"
+  "Portal": "Portal",
+  "No device shares its camera with this one yet": "No device shares its camera with this one yet",
+  "Receive a camera from": "Receive a camera from",
+  "The devices sharing their camera with this one": "The devices sharing their camera with this one",
+  "No camera shared with this computer": "No camera shared with this computer",
+  "{name} (phone)": "{name} (phone)",
+  "Camera on {device}": "Camera on {device}",
+  "Share this camera with other computers": "Share this camera with other computers",
+  "{device} is viewing it now": "{device} is viewing it now",
+  "Pick a camera at the top of Camera first": "Pick a camera at the top of Camera first",
+  "Controller to receive": "Controller to receive",
+  "Share my controller with": "Share my controller with",
+  "Share my controller with other computers": "Share my controller with other computers",
+  "{controller} plays on {names}": "{controller} plays on {names}",
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: each computer it’s shared with sees it as its own controller"
 });
