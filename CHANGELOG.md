@@ -53,6 +53,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   use stay below a line, "With {computer}", and open for another computer of the mesh.
 - **Android Settings in sections**: General, Connections, Permissions, Unlock, Security and
   Appearance as a list to open, in place of the row of tabs.
+- **Debug in General** (Multi-device): the Debug page opens from General › Debug, which also shows
+  when someone is debugging this computer, instead of a place of its own in the sidebar.
+- **Phone Files settings behind a gear**: Saving and Shared folders open from the gear at the end of
+  the file bar, so the files fill the page.
 - **Enter sends in every app** (Phone windows › In every app, off, #359): with the phone's
   Accessibility, Enter in any app presses the field's Send, Post, Reply or Comment, else its own
   Enter action (search, go), else adds a new line; Shift+Enter is a new line. Linux gets Enter sends
