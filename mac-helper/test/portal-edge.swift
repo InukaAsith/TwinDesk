@@ -34,15 +34,16 @@ struct PortalEdgeTest {
     precondition(!portalReturnContains(CGPoint(x: 150, y: 198), stop: stop), "not yet at the edge")
     precondition(!portalReturnContains(CGPoint(x: 150, y: 200), stop: stop), "not on the selected display")
     let start = CGPoint(x: 150, y: 180), toNeighbor = CGPoint(x: 150, y: 250)
-    precondition(Screens.walk(from: start, to: toNeighbor, stops: [], portalStop: stop, displays: displays) == CGPoint(x: 150, y: 199),
+    precondition(Screens.walk(from: start, to: toNeighbor, stops: [], portalStops: [stop], displays: displays) == CGPoint(x: 150, y: 199),
                  "injected movement stops at the selected occupied edge for a shortcut-free return")
     precondition(Screens.walk(from: start, to: toNeighbor, stops: [], displays: displays) == toNeighbor,
                  "without an active portal the same move goes to the local display")
     let outsideStart = CGPoint(x: 110, y: 180), outsideTarget = CGPoint(x: 110, y: 250)
-    precondition(Screens.walk(from: outsideStart, to: outsideTarget, stops: [], portalStop: stop, displays: displays) == outsideTarget,
+    precondition(Screens.walk(from: outsideStart, to: outsideTarget, stops: [], portalStops: [stop], displays: displays) == outsideTarget,
                  "outside the configured interval movement reaches the local display")
+    precondition(abs(portalLocalOffset(CGPoint(x: 125, y: 199), stop: stop) - 0.25) < 0.0001, "a quarter along the display, for the driver")
     let otherStop = PortalReturnStop(display: left, side: "bottom", range: 0...1)
-    precondition(Screens.walk(from: start, to: toNeighbor, stops: [], portalStop: otherStop, displays: displays) == toNeighbor,
+    precondition(Screens.walk(from: start, to: toNeighbor, stops: [], portalStops: [otherStop], displays: displays) == toNeighbor,
                  "a portal on another display must not stop this one")
     print("shared-edge portal geometry: ok")
   }

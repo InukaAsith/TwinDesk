@@ -81,11 +81,16 @@ const CursorPortalsUI = {
     const key = UI.select(keyOptions, (v) => { pick.key = v; check(); });
     key.el.setAttribute('aria-label', t('Additional shortcut key'));
     const keysRow = UI.row(t('Hold to go through'), t('Held while the pointer reaches the portal. Needed on an edge that touches another display here.'), [el('div', { class: 'cp-chips' }, chips.map((c) => c.b)), key.el]);
+    // Multi-device on the Mac: when the keys are held (kvm.portalKeys); coming back works through any of the portals there
+    const way = UI.select([{ value: 'there', label: t('Going there') }, { value: 'back', label: t('Coming back') }, { value: 'both', label: t('Both ways') }],
+      (v) => api.setKvm({ portalKeys: v }));
+    way.el.setAttribute('aria-label', t('When to hold the keys'));
+    const wayRow = UI.row(t('When to hold the keys'), t('Coming back works through any portal on the other computer, each to its own place here.'), [way.el]);
     const status = el('span', { class: 'cp-status', attrs: { role: 'status' } });
     const add = UI.button(t('Add portal'), () => addRule());
     const addRow = el('div', { class: 'cp-add' }, [status, add]);
     const list = el('div', { class: 'cp-list' });
-    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysRow, addRow, list]);
+    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysRow, wayRow, addRow, list]);
 
     const wrap = UI.card(t('Cursor portals'), [intro, note, editor]);
     wrap.classList.add('cp-card');
@@ -348,6 +353,8 @@ const CursorPortalsUI = {
         state = { ...ps, peers, on };
         where = kv.where || kv.mode || 'home';
         sw.set(on);
+        wayRow.hidden = !ps.keys;
+        if (ps.keys) way.set(ps.keys);
         editor.hidden = !on || !peers.length;
         if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; }
         // the computer picker (Multi-device: several)
