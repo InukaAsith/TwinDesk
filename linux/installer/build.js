@@ -21,6 +21,12 @@ const electronVersion = require(path.join(LIN, 'node_modules', 'electron', 'pack
 // Every helper is compiled here, so it comes out the same architecture; only adb isn't (Google ships no
 // Linux ARM build): ARM packages use the system's adb (recommended), which linux/adb.js finds on PATH.
 const ARCH = process.env.TWINDESK_ARCH || (process.arch === 'arm64' ? 'arm64' : 'x64');
+// electron-builder's own fpm (the .deb) is an x86-64 build: on ARM it uses the system's (gem install fpm, #385).
+if (ARCH === 'arm64' && !process.env.USE_SYSTEM_FPM) {
+  try { execFileSync('fpm', ['--version'], { stdio: 'ignore' }); process.env.USE_SYSTEM_FPM = 'true'; } catch {
+    console.log('note: no fpm on PATH — the ARM .deb needs it (sudo apt install ruby ruby-dev && sudo gem install fpm)');
+  }
+}
 
 // The Full KVM build (docs/full-kvm.md): `TWINDESK_EDITION=full-kvm npm run dist`. Only it carries
 // linux/fullkvm and shared/fullkvm (the service); the normal packages have none of it, and the
@@ -79,7 +85,8 @@ async function main() {
   if (fs.existsSync(path.join(ROOT, 'ios-signer', 'bin'))) copy(path.join(ROOT, 'ios-signer', 'bin'), path.join(STAGE, 'ios-signer', 'bin'));
   else console.log('note: no ios-signer/bin — iPhone app signing is left out (ios-signer/build.sh, with cargo)');
   // Its own binary only: Windows' .exe is built in the same folder.
-  const iosControl = ['x64', 'arm64'].filter((a) => fs.existsSync(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control')));
+  // Only this package's architecture (shared/iosusb.js picks by process.arch; #385 by Spifey).
+  const iosControl = [ARCH].filter((a) => fs.existsSync(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control')));
   for (const a of iosControl) copy(path.join(ROOT, 'ios-control', 'bin', a, 'twindesk-ios-control'), path.join(STAGE, 'ios-control', 'bin', a, 'twindesk-ios-control'));
   if (!iosControl.length) console.log('note: no ios-control/bin/*/twindesk-ios-control — an iPhone on the cable shows nothing (ios-control/build.sh, with cargo)');
   // Multi-device's helper (several watched edges, docs/multi-device.md): the same sources built with -DMULTI.
