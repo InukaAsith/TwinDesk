@@ -476,7 +476,10 @@ class Kvm extends EventEmitter {
     const c = this.server.current;
     if (!c || Date.now() - c.lastRx > (c.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS)) {
       if (this.mode === 'driving') this.goHome(this._them('{them} stopped answering'));
-      else this._drivenHome(this._them('{them} stopped answering'));
+      else {
+        if (c) this.server.sendToClient({ t: P.T.KVM_HOME, route: this.peerRoute }); // the link may only have hiccupped: tell the driver too, or it goes on driving a computer that let go (only the emergency keys bring it back)
+        this._drivenHome(this._them('{them} stopped answering'));
+      }
     }
   }
 
