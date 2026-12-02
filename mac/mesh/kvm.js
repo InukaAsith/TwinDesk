@@ -94,7 +94,8 @@ class Kvm extends EventEmitter {
     this.drivenMouse = false; // driven with the mouse too (not keyboard only): the edges are watched
     this.helperPortalVersion = 0; // the helper's portalCapabilities (0: an older helper, no portals)
     this.portalIds = new Map(); // the helper's portal id -> { peer, rule }
-    this.portalReturn = null; // driven, come in through a portal: { target } (the way back is its range)
+    this.portalReturn = null; // driven, come in through a portal: { target, id, returns } (the ways back are their ranges)
+    this.portalExits = []; // driven, come over an edge: the driver's portals here, ways back beside the edges
     this.pendingPortal = null;
 
     // Message types -> handler(m, fromId). The bus delivers them; onPartnerMessage() replays a phone bridge's.
@@ -337,11 +338,16 @@ class Kvm extends EventEmitter {
     const offset = Portals.mapOffset(r, ev.offset);
     // side + offset: where a computer without portals (or an older app) places the pointer instead
     const along = Portals.desktopOffset(theirs, r.target, offset);
-    // returns: every portal to that computer is a way back from it, each with the keys held to come back
+    this._take({ where: { portal: { target: r.target, offset, id: r.id, returns: this._portalExits(id) }, side: r.target.side, offset: along === null ? 0.5 : along } }, id, before);
+  }
+
+  // Every portal to computer id is also a way back from it, each with the keys held to come back (kvm.portalKeys).
+  _portalExits(id) {
+    if (!this.cfg.portalsOn) return [];
     const back = this.cfg.portalKeys === 'back' || this.cfg.portalKeys === 'both';
-    const returns = this.rulesFor(id).filter((x) => Portals.usableTarget(theirs, x.target))
+    const theirs = this._theirDisplays(id);
+    return this.rulesFor(id).filter((x) => Portals.usableTarget(theirs, x.target))
       .map((x) => ({ id: x.id, target: x.target, modifiers: back ? x.modifiers : [] }));
-    this._take({ where: { portal: { target: r.target, offset, id: r.id, returns }, side: r.target.side, offset: along === null ? 0.5 : along } }, id, before);
   }
 
   // Driven, a take through a portal: the helper places the pointer on that display's range first.
@@ -678,6 +684,8 @@ class Kvm extends EventEmitter {
     this._setMode('driving', '');
     this.input.releaseAll();
     const take = { t: P.T.KVM_TAKE, route: this.route, mouse: !!k.mouse && !this.keyboardOnly, keyboard: !!k.keyboard, ...fields.where, ...(via ? { via } : {}) };
+    // Come over any other way: the portals there still lead back here (a take through one carries them in portal)
+    if (!take.portal && target) take.portalReturns = this._portalExits(target);
     // Only to a device that takes drags (its drag.policy; the helper picks one up if any device does).
     const takes = this.fileSend.peerDragOf(this.partner);
     const plan = fields.paths && fields.paths.length && takes ? this.fileSend.planDrag(fields.paths) : null;
@@ -909,6 +917,8 @@ class Kvm extends EventEmitter {
     }
     this.portalReturn = m._portal && m._portal !== 'none'
       ? { target: m._portal, id: typeof m.portal.id === 'string' ? m.portal.id : '', returns: this._portalReturns(m.portal.returns, m._portal) } : null;
+    // Come over an ordinary edge (or a shortcut): the driver's portals here are ways back too, beside the edges
+    this.portalExits = this.portalReturn ? [] : this._portalReturns(m.portalReturns, null);
     this.partner = from;
     this.peerRoute = m.route;
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
@@ -941,7 +951,7 @@ class Kvm extends EventEmitter {
     const out = list.filter((x) => x && typeof x.id === 'string' && Portals.usableTarget(mine, x.target) &&
       Array.isArray(x.modifiers) && x.modifiers.every((m) => PORTAL_MODIFIERS.includes(m)))
       .map((x) => ({ id: x.id, target: Portals.endpoint(x.target), modifiers: [...new Set(x.modifiers)] }));
-    return out.length ? out : [{ id: '', target, modifiers: [] }];
+    return out.length || !target ? out : [{ id: '', target, modifiers: [] }];
   }
 
   _armReturn() {
@@ -963,7 +973,9 @@ class Kvm extends EventEmitter {
     const { sides, zones } = this.layoutSync.edgeConfig();
     // side: the first one, for a helper from before several sides (it watches that one; a newer one reads sides)
     this.returnSide = sides[0] || null;
-    this.helper.send('armReturn', { on: true, side: sides[0] || null, sides, zones, resistancePx: this.cfg.resistancePx });
+    const exits = (this.portalExits || []).map((x) => ({ ...x.target, modifiers: x.modifiers }));
+    this.helper.send('armReturn', { on: true, side: sides[0] || null, sides, zones, resistancePx: this.cfg.resistancePx,
+      ...(exits.length ? { portals: exits, portalOnly: false } : {}) });
   }
 
   // The helper saw the pointer leave this Mac (driven) through msg.side. Back to the driver: kvm.home as
@@ -978,6 +990,12 @@ class Kvm extends EventEmitter {
       const out = Number.isInteger(msg.portal) ? this.portalReturn.returns[msg.portal] : null;
       const other = out && out.id && out.id !== this.portalReturn.id && Number.isFinite(msg.portalOffset);
       return this._sendHome(undefined, '', null, other ? { id: out.id, offset: msg.portalOffset } : null);
+    }
+    // Come over an edge, out through one of the driver's portals: onto that portal's stretch there
+    const exit = Number.isInteger(msg.portal) && this.portalExits ? this.portalExits[msg.portal] : null;
+    if (exit && Number.isFinite(msg.portalOffset)) {
+      if (msg.moving && this.onMoveWindow) this.onMoveWindow(msg, this.partner);
+      return this._sendHome(undefined, '', null, { id: exit.id, offset: msg.portalOffset });
     }
     // An older (one-side) helper names none: it watches the first side we armed. Its offset is ours along that
     // side and still needs mapping; sent as it was, the driver read it along its own edge (another monitor).
@@ -1143,6 +1161,7 @@ class Kvm extends EventEmitter {
     this.helper.send('releaseAll');
     this.helper.send('armReturn', { on: false });
     this.portalReturn = null;
+    this.portalExits = [];
     this._setMode('home', message);
     this.clipboard.sendIfChanged('switch');
   }
