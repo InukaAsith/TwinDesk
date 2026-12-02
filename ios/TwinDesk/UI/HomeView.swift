@@ -85,6 +85,14 @@ struct OverviewView: View {
             TileDef(id: "notifHistory", label: tr("Notification history"), symbol: "clock.arrow.circlepath", color: Page.notifications.color,
                     state: tr("{count} items", ["count": core.history.notifs().count])) { ui.history = "notifs" },
         ]
+        // The Deck's pages: a Quick action opens the full-screen Deck on that page.
+        for s in core.deck.spaces where s.str("kind") != "windows" {
+            for p in (s["pages"] as? [JSON]) ?? [] {
+                let pid = p.str("id")
+                defs.append(TileDef(id: "deckpage:" + pid, label: p.str("name", max: 30).isEmpty ? tr("Deck") : p.str("name", max: 30), symbol: "square.grid.2x2.fill",
+                                    color: Color(red: 0.37, green: 0.36, blue: 0.9), has: core.deck.offered, state: tr("Deck page")) { ui.deckPage = pid; ui.cover = .deck })
+            }
+        }
         // Deck tiles added to the quick actions (the Deck's tile editor): they run there as on the Deck page.
         for item in TileLayout.load(core.store).items where item.id.hasPrefix("deck:") {
             let tid = String(item.id.dropFirst(5))

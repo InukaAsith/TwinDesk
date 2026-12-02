@@ -167,3 +167,33 @@
 .deck-look-sw { display: grid; grid-template-columns: repeat(3, 14px); gap: 3px; padding: 6px; border-radius: 8px; }
 .deck-look-sw > span { height: 14px; }
 .deck-templates { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Over the phone's wallpaper (a sample here): darkened by the look's dim, blurred by its blur; the
+   tiles' opacity the look's alpha, or see-through as the phone draws them over a wallpaper */
+.deck-phone { position: relative; overflow: hidden; isolation: isolate; }
+.deck-phone.look-wall { background: #000; }
+.deck-phone.look-wall::before { content: ''; position: absolute; inset: calc(-2 * var(--deck-blur, 0px)); z-index: -2; filter: blur(var(--deck-blur, 0px));
+  background: radial-gradient(circle at 18% 22%, #ff7a59 0, transparent 42%), radial-gradient(circle at 82% 30%, #5b8cff 0, transparent 45%),
+    radial-gradient(circle at 60% 85%, #2fd3a5 0, transparent 40%), linear-gradient(135deg, #3a1c71, #1b2a49 55%, #0d4d5a); }
+.deck-phone.look-wall::after { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(0, 0, 0, var(--deck-dim, 0.28)); }
+.deck-phone.look-wall:not(.has-alpha):not(.look-glass):not(.look-outline) .deck-tile { background: color-mix(in srgb, var(--tile) 80%, transparent); }
+.deck-phone.look-wall:not(.has-alpha):not(.look-glass):not(.look-outline) .deck-tile.widget { background: color-mix(in srgb, var(--tile) 32%, transparent); }
+.deck-phone.has-alpha:not(.look-outline) .deck-tile { background: color-mix(in srgb, var(--tile) var(--deck-alpha, 100%), transparent); }
+
+/* The Mixer, Agents, Usage and Build widgets: a heading and rows */
+.deck-tile.widget-list { align-items: stretch; justify-content: flex-start; flex-direction: column; flex-wrap: nowrap; gap: 6px; }
+.deck-w-head { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--deck-text, 1)); font-weight: 600; opacity: 0.85; white-space: nowrap; overflow: hidden; }
+.deck-w-rows { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: hidden; }
+.deck-w-row { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; row-gap: 3px; font-size: calc(11.5px * var(--deck-text, 1)); min-width: 0; }
+.deck-w-row:not(:has(.deck-w-dot)) { grid-template-columns: 1fr; }
+.deck-w-row.off { opacity: 0.5; }
+.deck-w-row.bad .deck-w-meta { color: #ff6961; opacity: 1; }
+.deck-w-row .deck-tile-bar { grid-column: 1 / -1; height: 4px; }
+.deck-w-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.deck-w-meta { grid-column: 1 / -1; font-size: calc(10.5px * var(--deck-text, 1)); opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-w-row:has(.deck-w-dot) .deck-w-meta { grid-column: 2; }
+.deck-w-dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; flex: none; }
+.deck-w-dot.working { background: #0a84ff; box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25); }
+.deck-w-dot.waiting, .deck-w-dot.ok { background: #30d158; }
+.deck-w-dot.bad { background: #ff453a; }
+.deck-w-runs { display: flex; gap: 4px; margin-top: auto; }

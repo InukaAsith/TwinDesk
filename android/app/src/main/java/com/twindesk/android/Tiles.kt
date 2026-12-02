@@ -189,6 +189,11 @@ fun TilesCard(core: Core) {
         Def("clipHistory", tr("Clipboard history"), Ico.history, g(0xFF64D2FF, 0xFF30B0C7), state = { tr("{count} items", "count" to core.history.clip().size) }) { History.view.value = "clip" },
         Def("notifHistory", tr("Notification history"), Ico.history, g(0xFFFF6961, 0xFFFF3B30), state = { tr("{count} items", "count" to core.history.notifs().size) }) { History.view.value = "notifs" },
     )
+    // The Deck's pages: a shortcut opens the full-screen Deck on that page (a dashboard in a tap).
+    val deckPageDefs = core.deck.spaces.filter { it.optString("kind") != "windows" }.flatMap { s -> s.optJSONArray("pages").objs() }.map { p ->
+        Def("deckpage:${p.optString("id")}", p.str("name", 30).ifEmpty { tr("Deck") }, Ico.deck, g(0xFFBF5AF2, 0xFF5E5CE6),
+            has = { core.deck.offered && core.moduleOn("deck") }, state = { tr("Deck page") }) { DeckActivity.open(ctx, p.optString("id")) }
+    }
     // Deck tiles pinned here: they run on the computer as on the Deck page.
     val deckDefs = Tiles.load(core.store).items.filter { it.id.startsWith("deck:") }.map { item ->
         val tid = item.id.removePrefix("deck:")
@@ -199,7 +204,7 @@ fun TilesCard(core: Core) {
             has = { core.deck.offered && a != null && a.optString("k") !in listOf("nav", "none", "slider") && core.deck.runs(a) },
         ) { core.deck.run(tid) }
     }
-    val byId = (defs + deckDefs).associateBy { it.id }
+    val byId = (defs + deckPageDefs + deckDefs).associateBy { it.id }
 
     var layout by remember { mutableStateOf(Tiles.load(core.store)) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -262,7 +267,7 @@ fun TilesCard(core: Core) {
                     }
                 } else Text(tr("Tap a shortcut to move or resize it, or − to remove it."), color = pal.muted, fontSize = 13.sp)
                 // The rest, to add.
-                val rest = defs.filter { d -> d.has() && layout.items.none { x -> x.id == d.id } }
+                val rest = (defs + deckPageDefs).filter { d -> d.has() && layout.items.none { x -> x.id == d.id } }
                 if (rest.isNotEmpty()) {
                     Text(tr("Add"), color = pal.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

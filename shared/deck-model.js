@@ -5,8 +5,11 @@
 //
 //   layout  { v: 2, swipe: {pages, spaces}, orient, look, spaces: [space] }
 //             look: {style: 'solid'|'glass'|'outline', text 0.8–1.5, gap 0–24, radius 0–28, bg: '' or
-//             '#rrggbb'}: how the device draws the tiles (#362): their fill, the size of their text,
-//             the space between them, their corners, the Deck's background ('' its usual one).
+//             '#rrggbb', dim 0–90, alpha 0 or 10–100, blur 0–30}: how the device draws the tiles
+//             (#362): their fill, the size of their text, the space between them, their corners, the
+//             Deck's background ('' its usual one); over the phone's wallpaper, how much it's
+//             darkened (dim %) and blurred (blur, Android 12 and later), and the tiles' opacity
+//             (alpha %, 0: the device picks, see-through over a wallpaper, solid otherwise).
 //             orient: 'landscape' (the default, held sideways like the gamepad) or 'portrait': how
 //             the phone holds its full-screen Deck.
 //             swipe.pages: a swipe across the grid turns the page; swipe.spaces: a three-finger
@@ -44,9 +47,13 @@
 //            the window in front
 //     clip   {what: copy|cut|paste|send}: send = this computer's clipboard to the device's
 //     nav    {what: page|space|next|prev|nextspace|prevspace, to}: on the device, not sent to the computer
-//     widget {what: clock|media|cpu|ram|temp}: shows, isn't run. The clock is the device's; media is
-//            what plays on this computer (its buttons play, pause and skip); cpu, ram and temp are
-//            this computer's use and heat (deck.state perf), live while the Deck shows
+//     widget {what: clock|media|cpu|ram|temp|mixer|agents|quota|build}: shows, isn't run. The clock is
+//            the device's; media is what plays on this computer (its buttons play, pause and skip);
+//            cpu, ram and temp are this computer's use and heat (deck.state perf), live while the
+//            Deck shows; mixer each app's volume (deck.state mix, a level per app to drag);
+//            agents and quota the coding agents' sessions and their usage limits on this computer
+//            (deck.state agents, shared/deck-agents.js), {tool: ''|'claude'|'codex'}; build a GitHub
+//            repository's latest workflow runs {repo: 'owner/name', branch} (deck.state builds)
 //     none   {}: a label only
 // Paths (files, folders, scripts) stay on this computer: forDevice() leaves them out of what a device gets, and
 // fromDevice() keeps this computer's own (a device can't set or change them).
@@ -72,7 +79,7 @@
     clip: ['copy', 'cut', 'paste', 'send'],
     obs: ['record', 'pause', 'stream', 'replay', 'vcam', 'scene', 'mute'], // OBS Studio (shared/obs.js)
     nav: ['page', 'space', 'next', 'prev', 'nextspace', 'prevspace'],
-    widget: ['clock', 'media', 'cpu', 'ram', 'temp'],
+    widget: ['clock', 'media', 'cpu', 'ram', 'temp', 'mixer', 'agents', 'quota', 'build'],
   };
   const MODS = ['Mod', 'Ctrl', 'Alt', 'Shift', 'Meta'];
   const MOD_CODE = { Ctrl: 'ControlLeft', Alt: 'AltLeft', Shift: 'ShiftLeft', Meta: 'MetaLeft' };
@@ -85,7 +92,8 @@
     'play', 'pause', 'next', 'prev', 'stop', 'volume', 'volumeDown', 'mute', 'mic', 'micOff', 'speaker', 'headphones',
     'bluetooth', 'sun', 'sunDim', 'moon', 'clock', 'cpu', 'memory', 'thermo', 'lock', 'sleep', 'power', 'desktop', 'windows', 'switcher', 'camera', 'crop',
     'keyboard', 'command', 'text', 'macro', 'globe', 'app', 'folder', 'terminal', 'copy', 'cut', 'paste', 'send',
-    'left', 'right', 'up', 'down', 'maximize', 'minimize', 'display', 'grid', 'star', 'bolt', 'bell', 'bellOff', 'record', 'broadcast', 'none',
+    'left', 'right', 'up', 'down', 'maximize', 'minimize', 'display', 'grid', 'star', 'bolt', 'bell', 'bellOff', 'record', 'broadcast',
+    'agent', 'gauge', 'build', 'sliders', 'search', 'none',
   ];
 
   const str = (v, max) => (typeof v === 'string' ? v.replace(/\p{Cc}/gu, (c) => (c === '\n' || c === '\t' ? c : '')).slice(0, max) : '');
@@ -96,6 +104,12 @@
   function spotifyUri(v) {
     const m = /(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?|spotify:)(track|album|playlist|artist|episode|show)[/:]([A-Za-z0-9]{22})/.exec(String(v || ''));
     return m ? `spotify:${m[1]}:${m[2]}` : '';
+  }
+  const TOOLS = ['', 'claude', 'codex']; // the coding agents the agents and quota widgets read
+  // owner/name, or a github.com link to it; '' if neither.
+  function repoOf(v) {
+    const m = /^(?:https?:\/\/github\.com\/)?([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/.exec(String(v || '').trim());
+    return m ? `${m[1]}/${m[2]}` : '';
   }
   const pickOf = (k, v, d) => (WHATS[k].includes(v) ? v : d);
   let seq = 0;
@@ -165,7 +179,12 @@
         if ((w === 'page' || w === 'space') && !to) return { k: 'none' };
         return w === 'page' || w === 'space' ? { k, what: w, to } : { k, what: w };
       }
-      case 'widget': return { k, what: what('clock') };
+      case 'widget': {
+        const w = what('clock');
+        if (w === 'agents' || w === 'quota') return { k, what: w, tool: TOOLS.includes(a.tool) ? a.tool : '' };
+        if (w === 'build') return { k, what: w, repo: repoOf(a.repo), branch: line(a.branch, 100).trim() };
+        return { k, what: w };
+      }
       default: return { k: 'none' };
     }
   }
@@ -286,7 +305,7 @@
   }
 
   // How the tiles are drawn (#362). The defaults are the Deck as it always looked.
-  const LOOK = { style: 'solid', text: 1, gap: 8, radius: 16, bg: '' };
+  const LOOK = { style: 'solid', text: 1, gap: 8, radius: 16, bg: '', dim: 28, alpha: 0, blur: 0 };
   const STYLES = ['solid', 'glass', 'outline'];
   function look(v) {
     const o = v && typeof v === 'object' ? v : {};
@@ -297,56 +316,57 @@
       gap: Math.round(n(o.gap, 0, 24, LOOK.gap)),
       radius: Math.round(n(o.radius, 0, 28, LOOK.radius)),
       bg: /^#[0-9a-f]{6}$/i.test(o.bg) ? o.bg.toLowerCase() : '',
+      dim: Math.round(n(o.dim, 0, 90, LOOK.dim)),
+      alpha: typeof o.alpha === 'number' && o.alpha >= 10 ? Math.round(Math.min(100, o.alpha)) : 0, // under 10: the device picks
+      blur: Math.round(n(o.blur, 0, 30, LOOK.blur)),
     };
   }
   // Ready-made looks for the editor's Look card.
   const LOOKS = {
     classic: { ...LOOK },
-    glass: { style: 'glass', text: 1, gap: 10, radius: 22, bg: '#101826' },
-    minimal: { style: 'outline', text: 0.95, gap: 12, radius: 12, bg: '#000000' },
-    big: { style: 'solid', text: 1.3, gap: 6, radius: 18, bg: '' },
+    glass: { style: 'glass', text: 1, gap: 10, radius: 22, bg: '#101826', dim: 35, alpha: 0, blur: 0 },
+    minimal: { style: 'outline', text: 0.95, gap: 12, radius: 12, bg: '#000000', dim: 55, alpha: 0, blur: 0 },
+    big: { style: 'solid', text: 1.3, gap: 6, radius: 18, bg: '', dim: 28, alpha: 0, blur: 0 },
+    dashboard: { style: 'glass', text: 1.05, gap: 12, radius: 24, bg: '#0b1220', dim: 45, alpha: 55, blur: 18 },
   };
 
   // Ready-made pages (#362), drawn for the Deck held sideways (7 × 4) and turned when it's held
   // upright. Everything on them works without setting anything up; the person edits from there.
   const TEMPLATES = ['media', 'dev', 'gaming', 'stream'];
-  function template(name, orient = 'landscape') {
+  // o: {mixer: false} on a computer without each app's volume (the Mac): the media page's mixer
+  // becomes buttons.
+  function template(name, orient = 'landscape', o = {}) {
     const t = (x, y, w, h, label, icon, color, a) => ({ x, y, w, h, label, icon, color, action: a });
     const D = '#2c2c2e';
     const pages = {
       media: ['Media', [
-        t(0, 0, 4, 3, '', '', '#1c1c1e', { k: 'widget', what: 'media' }),
+        t(0, 0, 4, 4, '', '', '#1c1c1e', { k: 'widget', what: 'media' }),
         t(4, 0, 3, 1, 'Volume', '', D, { k: 'slider', what: 'volume' }),
         t(4, 1, 1, 1, 'Previous', '', D, { k: 'media', what: 'prev' }),
         t(5, 1, 1, 1, 'Play or pause', '', '#0a84ff', { k: 'media', what: 'playpause' }),
         t(6, 1, 1, 1, 'Next', '', D, { k: 'media', what: 'next' }),
-        t(4, 2, 1, 1, 'Mute', '', '#ff3b30', { k: 'volume', what: 'toggle' }),
-        t(5, 2, 1, 1, 'Next output', '', '#5e5ce6', { k: 'output', id: '', name: '' }),
-        t(6, 2, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
-        t(0, 3, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
-        t(2, 3, 2, 1, 'Brightness', '', D, { k: 'slider', what: 'bright' }),
-        t(4, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
-        t(5, 3, 1, 1, 'Stop', '', D, { k: 'media', what: 'stop' }),
-        t(6, 3, 1, 1, 'Lock', '', D, { k: 'sys', what: 'lock' }),
+        ...(o.mixer === false ? [
+          t(4, 2, 1, 1, 'Mute', '', '#ff3b30', { k: 'volume', what: 'toggle' }),
+          t(5, 2, 1, 1, 'Next output', '', '#5e5ce6', { k: 'output', id: '', name: '' }),
+          t(6, 2, 1, 1, 'Microphone', '', '#ff9f0a', { k: 'mic', what: 'toggle' }),
+          t(4, 3, 2, 1, 'Brightness', '', D, { k: 'slider', what: 'bright' }),
+          t(6, 3, 1, 1, 'Do not disturb', '', '#bf5af2', { k: 'sys', what: 'dnd' }),
+        ] : [
+          t(4, 2, 3, 2, '', '', '#1c1c1e', { k: 'widget', what: 'mixer' }),
+        ]),
       ]],
       dev: ['Development', [
-        t(0, 0, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'clock' }),
-        t(2, 0, 3, 1, '', '', '#1c1c1e', { k: 'widget', what: 'cpu' }),
-        t(5, 0, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'ram' }),
-        t(0, 1, 1, 1, 'Commands', 'keyboard', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyP' }),
-        t(1, 1, 1, 1, 'Go to file', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+KeyP' }),
-        t(2, 1, 1, 1, 'Search files', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyF' }),
-        t(3, 1, 1, 1, 'Terminal', 'terminal', D, { k: 'keys', combo: 'Ctrl+Backquote' }),
-        t(4, 1, 1, 1, 'Save', '', D, { k: 'keys', combo: 'Mod+KeyS' }),
-        t(5, 1, 1, 1, 'Run', 'play', '#30b94d', { k: 'keys', combo: 'F5' }),
-        t(6, 1, 1, 1, 'Stop', 'stop', '#ff3b30', { k: 'keys', combo: 'Shift+F5' }),
-        t(0, 2, 1, 1, 'Undo', '', D, { k: 'keys', combo: 'Mod+KeyZ' }),
-        t(1, 2, 1, 1, 'Redo', '', D, { k: 'keys', combo: 'Mod+Shift+KeyZ' }),
-        t(2, 2, 1, 1, 'Comment', '', D, { k: 'keys', combo: 'Mod+Slash' }),
-        t(3, 2, 1, 1, 'Format', '', D, { k: 'keys', combo: 'Shift+Alt+KeyF' }),
-        t(4, 2, 1, 1, 'Split editor', '', D, { k: 'keys', combo: 'Mod+Backslash' }),
-        t(5, 2, 1, 1, 'Close tab', '', D, { k: 'keys', combo: 'Mod+KeyW' }),
-        t(6, 2, 1, 1, 'Find', '', D, { k: 'keys', combo: 'Mod+KeyF' }),
+        t(0, 0, 3, 2, '', '', '#1c1c1e', { k: 'widget', what: 'agents', tool: '' }),
+        t(3, 0, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'quota', tool: '' }),
+        t(5, 0, 2, 2, '', '', '#1c1c1e', { k: 'widget', what: 'build', repo: '', branch: '' }),
+        t(3, 1, 2, 1, '', '', '#1c1c1e', { k: 'widget', what: 'cpu' }),
+        t(0, 2, 1, 1, 'Commands', 'keyboard', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyP' }),
+        t(1, 2, 1, 1, 'Go to file', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+KeyP' }),
+        t(2, 2, 1, 1, 'Search files', 'search', '#0a84ff', { k: 'keys', combo: 'Mod+Shift+KeyF' }),
+        t(3, 2, 1, 1, 'Terminal', 'terminal', D, { k: 'keys', combo: 'Ctrl+Backquote' }),
+        t(4, 2, 1, 1, 'Save', '', D, { k: 'keys', combo: 'Mod+KeyS' }),
+        t(5, 2, 1, 1, 'Run', 'play', '#30b94d', { k: 'keys', combo: 'F5' }),
+        t(6, 2, 1, 1, 'Stop', 'stop', '#ff3b30', { k: 'keys', combo: 'Shift+F5' }),
         t(0, 3, 2, 1, 'Switch apps', '', '#5e5ce6', { k: 'sys', what: 'switcher' }),
         t(2, 3, 1, 1, 'Left half', '', '#5e5ce6', { k: 'win', what: 'left' }),
         t(3, 3, 1, 1, 'Right half', '', '#5e5ce6', { k: 'win', what: 'right' }),
@@ -538,6 +558,12 @@
     for (const s of l.spaces || []) for (const p of s.pages || []) { const t = p.tiles.find((x) => x.id === id); if (t) return t; }
     return null;
   }
+  // The widgets of the layout that show something from this computer (deck.state asks only for those).
+  function widgets(l) {
+    const out = [];
+    for (const s of l.spaces || []) for (const p of s.pages || []) for (const t of p.tiles) if (t.action.k === 'widget') out.push(t.action);
+    return out;
+  }
   // Whether any tile (or a step of a multi-action) uses an action kind.
   function uses(l, k) {
     for (const s of l.spaces || []) for (const p of s.pages || []) for (const t of p.tiles) {
@@ -618,7 +644,7 @@
       case 'win': return { left: 'left', right: 'right', top: 'up', bottom: 'down', max: 'maximize', min: 'minimize', full: 'maximize', nextdisplay: 'display', close: 'none' }[w] || 'grid';
       case 'clip': return { copy: 'copy', cut: 'cut', paste: 'paste', send: 'send' }[w];
       case 'obs': return { record: 'record', pause: 'pause', stream: 'broadcast', replay: 'star', vcam: 'camera', scene: 'display', mute: 'mic' }[w];
-      case 'widget': return { clock: 'clock', media: 'play', cpu: 'cpu', ram: 'memory', temp: 'thermo' }[w];
+      case 'widget': return { clock: 'clock', media: 'play', cpu: 'cpu', ram: 'memory', temp: 'thermo', mixer: 'sliders', agents: 'agent', quota: 'gauge', build: 'build' }[w];
       case 'nav': return { page: 'grid', space: 'windows', next: 'right', prev: 'left', nextspace: 'down', prevspace: 'up' }[w];
       default: return 'none';
     }
@@ -628,7 +654,7 @@
   const api = {
     KINDS, LOCAL, DEVICE, MEDIA, WHATS, MODS, COLORS, SYMBOLS, GRID, SPAN, ZONE_GRID,
     normalize, fit, starter, starterLayouts, look, LOOK, LOOKS, STYLES, template, TEMPLATES, pageFile, deckFile, fromFile, action, combo, codesOf, url, forDevice, fromDevice,
-    space, pageOf, find, uses, where, fits, free, move, resize, symbolOf, iconOf, newId,
+    space, pageOf, find, uses, widgets, repoOf, TOOLS, where, fits, free, move, resize, symbolOf, iconOf, newId,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DeckModel = api;

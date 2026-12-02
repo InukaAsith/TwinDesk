@@ -320,7 +320,7 @@
       DECK_SAVE: 'deck.save', // device->computer {layout}: edited there
       DECK_APPS: 'deck.apps', // device->computer {} / computer->device {apps: [{id, name, icon}]}
       DECK_CLIP: 'deck.clip', // computer->device {text}: Clipboard › Send
-      DECK_SET: 'deck.set', // device->computer {id, value 0-1}: a slider tile, while it's dragged
+      DECK_SET: 'deck.set', // device->computer {id, value 0-1}: a slider tile, while it's dragged; a mixer widget {id, app, value | mute}
       DECK_STATE: 'deck.state', // device->computer {} / computer->device {state: {volume, muted, micVolume, micMuted, outputs, inputs, bt, displays, dark, dnd}}
       DECK_WINS: 'deck.wins', // device->computer {} / computer->device {apps: [{key, name, icon, windows: [{wid, title, display}]}], displays, front}
       DECK_PLACE: 'deck.place', // device->computer {wid, display, zone?: {x, y, w, h} of 12, restore?: a minimized one brought back, op?: close|min|max|full: its own buttons} -> deck.done {id: 'place'}

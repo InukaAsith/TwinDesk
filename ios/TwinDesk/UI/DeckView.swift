@@ -235,6 +235,12 @@ struct DeckScreen: View {
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear {
+            // Opened from a page's Quick action: that page's space, on that page.
+            if !ui.deckPage.isEmpty, let s = core.deck.spaces.first(where: { (($0["pages"] as? [JSON]) ?? []).contains { $0.str("id") == ui.deckPage } }) {
+                spaceId = s.str("id")
+                pageOf[s.str("id")] = ui.deckPage
+            }
+            ui.deckPage = ""
             turn(portrait: core.deck.portrait)
             Awake.hold("deck", true)
             core.media.page(true) // what plays there, for a media widget
@@ -756,7 +762,9 @@ struct DeckTileSpace: View {
                 if i >= 0, i < ss.count { toSpace(ss[i].str("id")) }
             }
         case "none": break
-        case "widget": if a.str("what") == "media" { core.media.ctl("toggle") }
+        case "widget":
+            if a.str("what") == "media" { core.media.ctl("toggle") }
+            if a.str("what") == "build", !a.str("repo").isEmpty { d.run(t.str("id")) } // its latest run, opened on the computer
         default: if d.runs(a) { d.run(t.str("id")) }
         }
     }
@@ -782,7 +790,7 @@ struct DeckTile: View {
         let style = d.lookStyle
         let fg: Color = style == "solid" && isLight(hex) ? Color(white: 0.11) : .white
         let r = d.lookRadius
-        let fill: Color = style == "glass" ? deckColor(hex).opacity(0.38) : style == "outline" ? Color.white.opacity(0.03) : deckColor(hex)
+        let fill: Color = style == "glass" ? deckColor(hex).opacity(d.lookAlpha.map { $0 * 0.6 } ?? 0.38) : style == "outline" ? Color.white.opacity(0.03) : deckColor(hex).opacity(d.lookAlpha ?? 1)
         let runs = d.runs(a)
         let id = tile.str("id")
         let failed = d.done.map { $0.id == id && !$0.why.isEmpty && $0.why != "busy" } ?? false
@@ -793,7 +801,7 @@ struct DeckTile: View {
         let label = deckLabel(tile, d.platform)
         let width = cw * CGFloat(w) + gap * CGFloat(w - 1), height = ch * CGFloat(h) + gap * CGFloat(h - 1)
         Group {
-            if a.str("k") == "widget" { DeckWidget(action: a, w: w, h: h, fg: fg) }
+            if a.str("k") == "widget" { DeckWidget(action: a, w: w, h: h, fg: fg, id: id) }
             else { content(w: w, h: h, fg: fg, label: label, sub: sub, slider: a.str("k") == "slider", value: value) }
         }
             .padding(w == 1 && h == 1 ? 6 : 12)
@@ -858,10 +866,13 @@ struct DeckWidget: View {
     let w: Int
     let h: Int
     let fg: Color
+    var id = ""
 
     var body: some View {
         let big = w > 1 || h > 1
         switch action.str("what") {
+        case "mixer", "agents", "quota", "build":
+            DeckListWidget(action: action, w: w, h: h, fg: fg, id: id)
         case "clock":
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 VStack(spacing: 2) {
@@ -916,6 +927,157 @@ struct DeckWidget: View {
                 }.frame(height: 5)
             }.foregroundStyle(fg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
+    }
+}
+
+// ms → "2 h 13 min", "4 min", "now".
+private func deckDur(_ ms: Double) -> String {
+    let m = Int((max(0, ms) + 30_000) / 60_000)
+    if m < 1 { return tr("now") }
+    if m < 60 { return tr("{n} min", ["n": m]) }
+    return m % 60 != 0 ? tr("{h} h {m} min", ["h": m / 60, "m": m % 60]) : tr("{h} h", ["h": m / 60])
+}
+private let agentNames = ["claude": "Claude Code", "codex": "Codex"]
+private let dotOk = Color(red: 0.19, green: 0.82, blue: 0.35), dotBad = Color(red: 1, green: 0.27, blue: 0.23)
+private let dotRun = Color(red: 0.04, green: 0.52, blue: 1), dotIdle = Color(white: 0.56)
+
+// The Mixer, Agents, Usage and Build widgets (deck.state mix, agents, builds): a heading and rows,
+// as many as the tile has room for.
+struct DeckListWidget: View {
+    @EnvironmentObject var core: Core
+    let action: JSON
+    let w: Int
+    let h: Int
+    let fg: Color
+    let id: String
+    @State private var drag: [String: Double] = [:]
+
+    private func num(_ o: JSON, _ k: String) -> Double? { (o[k] as? NSNumber)?.doubleValue }
+    private func dot(_ c: Color) -> some View { Circle().fill(c).frame(width: 8, height: 8) }
+    private func muted(_ t: String) -> some View { Text(t).font(.system(size: 11)).opacity(0.7).lineLimit(2) }
+
+    var body: some View {
+        let st = core.deck.state
+        let what = action.str("what")
+        let tool = action.str("tool")
+        let rows = h * 2 + (h > 1 ? 1 : 0)
+        let title: String = {
+            switch what {
+            case "mixer": return tr("Volume mixer")
+            case "agents": return agentNames[tool] ?? tr("Coding agents")
+            case "quota": return tr("Agent usage")
+            default: let r = action.str("repo"); return r.isEmpty ? tr("Build status") : String(r.split(separator: "/").last ?? "")
+            }
+        }()
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                DeckGlyph(icon: DeckCatalog.symbolOf(action), size: 14)
+                Text(title).font(.system(size: 12, weight: .semibold)).opacity(0.85).lineLimit(1)
+            }
+            switch what {
+            case "mixer": mixer(st, rows)
+            case "agents": agents(st, tool, rows)
+            case "quota": quota(st, tool, rows)
+            default: build(st)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(fg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private func bar(_ v: Double, _ c: Color, height: CGFloat = 5) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(fg.opacity(0.22))
+                Capsule().fill(c).frame(width: g.size.width * CGFloat(max(0, min(1, v))))
+            }
+        }.frame(height: height)
+    }
+
+    @ViewBuilder private func mixer(_ st: JSON?, _ rows: Int) -> some View {
+        let list = Array(((st?["mix"] as? [JSON]) ?? []).prefix(rows))
+        if list.isEmpty { muted(tr("No app is playing sound")) }
+        ForEach(list.indices, id: \.self) { i in
+            let x = list[i]
+            let name = x.str("name", max: 80)
+            let off = x.bool("muted")
+            let lvl = drag[name] ?? (off ? 0 : num(x, "level") ?? 0)
+            HStack(spacing: 8) {
+                // The symbol mutes or unmutes it; the bar is its level to drag or tap.
+                Button { core.deck.muteApp(id, name, !off) } label: { DeckGlyph(icon: off ? "mute" : "volume", size: 14).frame(width: 26, height: 26) }.buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                    GeometryReader { g in
+                        bar(lvl, fg.opacity(0.95)).frame(maxHeight: .infinity).contentShape(Rectangle())
+                            .gesture(DragGesture(minimumDistance: 0).onChanged { v in
+                                let f = max(0, min(1, v.location.x / max(1, g.size.width)))
+                                drag[name] = f
+                                core.deck.setApp(id, name, f)
+                            }.onEnded { _ in drag[name] = nil })
+                    }.frame(height: 14)
+                }
+            }.opacity(off ? 0.55 : 1)
+        }
+    }
+
+    @ViewBuilder private func agents(_ st: JSON?, _ tool: String, _ rows: Int) -> some View {
+        let all = ((st?.obj("agents")?["sessions"] as? [JSON]) ?? []).filter { tool.isEmpty || $0.str("tool") == tool }
+        let list = Array(all.prefix(rows))
+        if st?.obj("agents") == nil { muted(tr("Loading…")) } else if list.isEmpty { muted(tr("No sessions in the last 6 hours")) }
+        ForEach(list.indices, id: \.self) { i in
+            let x = list[i]
+            let state = x.str("state")
+            let project = x.str("project", max: 80), title = x.str("title", max: 100)
+            let word = state == "working" ? tr("Working") : state == "waiting" ? tr("Your turn") : tr("Idle")
+            let meta = [title.isEmpty ? "" : project, word, state == "working" ? "" : deckDur(num(x, "ago") ?? 0)].filter { !$0.isEmpty }.joined(separator: ", ")
+            HStack(spacing: 8) {
+                dot(state == "working" ? dotRun : state == "waiting" ? dotOk : dotIdle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title.isEmpty ? (project.isEmpty ? agentNames[x.str("tool")] ?? "" : project) : title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                    Text(meta).font(.system(size: 10.5)).opacity(0.7).lineLimit(1)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func quota(_ st: JSON?, _ tool: String, _ rows: Int) -> some View {
+        let list = Array(((st?.obj("agents")?["usage"] as? [JSON]) ?? []).filter { tool.isEmpty || $0.str("tool") == tool }.prefix(rows))
+        if st?.obj("agents") == nil { muted(tr("Loading…")) } else if list.isEmpty { muted(tr("No usage window open")) }
+        ForEach(list.indices, id: \.self) { i in
+            let x = list[i]
+            let limited = x.bool("limited")
+            let left = num(x, "left")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(agentNames[x.str("tool")] ?? ""), \(tr(x.str("label", max: 20)))").font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                if let l = left {
+                    Text(limited ? tr("Limit reached, resets in {time}", ["time": deckDur(l)]) : tr("Resets in {time}", ["time": deckDur(l)]))
+                        .font(.system(size: 10.5)).foregroundStyle(limited ? dotBad : fg.opacity(0.7)).lineLimit(1)
+                }
+                if let u = num(x, "used") { bar(u, u >= 0.9 ? dotBad : u >= 0.7 ? .orange : fg, height: 4) }
+            }
+        }
+    }
+
+    @ViewBuilder private func build(_ st: JSON?) -> some View {
+        let repo = action.str("repo"), branch = action.str("branch")
+        let b = ((st?["builds"] as? [JSON]) ?? []).first { $0.str("repo") == repo && (branch.isEmpty || $0.str("branch") == branch) }
+        let color = { (c: String) -> Color in c == "success" ? dotOk : c == "failure" || c == "timed_out" ? dotBad : ["queued", "in_progress", "waiting", "pending", "requested"].contains(c) ? dotRun : dotIdle }
+        if repo.isEmpty { muted(tr("Choose a repository on {name}’s Deck page", ["name": core.host?.name ?? ""])) }
+        else if let b = b {
+            if b["status"] == nil { muted(tr(b.str("error", max: 120))) }
+            else {
+                let done = b.str("status") == "completed"
+                let c = done ? b.str("conclusion") : b.str("status")
+                let word = !done ? tr("Running") : c == "success" ? tr("Passed") : c == "failure" ? tr("Failed") : c == "cancelled" ? tr("Cancelled") : tr("Skipped")
+                HStack(spacing: 8) { dot(color(c)); Text("\(word), \(b.str("name", max: 60))").font(.system(size: 12, weight: .semibold)).lineLimit(1) }
+                if h > 1 { Text(b.str("title", max: 100)).font(.system(size: 11)).opacity(0.8).lineLimit(2) }
+                Text([b.str("branch", max: 100), num(b, "ago").map(deckDur) ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(.system(size: 10.5)).opacity(0.7).lineLimit(1)
+                if w > 1 {
+                    let runs = ((b["runs"] as? [String]) ?? []).reversed().map { $0 }
+                    HStack(spacing: 4) { ForEach(runs.indices, id: \.self) { i in dot(color(runs[i])) } }
+                }
+            }
+        } else { muted(tr("Loading…")) }
     }
 }
 

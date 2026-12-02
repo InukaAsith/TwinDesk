@@ -38,6 +38,21 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   for the phone held sideways. A page or the whole Deck as a file to share, and Import (files,
   folders and scripts of this computer are left out). On Android the media widget shows the cover,
   and wide CPU, memory and heat widgets a graph of the last minutes.
+- **Deck as a desk dashboard**: new widgets for a tablet beside the monitor. Coding agents lists the
+  Claude Code and Codex sessions on the computer, which are working and which wait for you. Agent
+  usage shows when their usage limits reset (Claude Code's five-hour window; Codex's share used and
+  resets). Build status shows a GitHub repository's latest Actions runs; a tap opens the run, and
+  private repositories take a token kept sealed on the computer. Volume mixer (Windows, Linux) gives
+  each app playing sound its own level and mute. The agents' session files are only read while one of
+  these widgets is on the Deck, and nothing goes anywhere but to the paired device. The Development
+  page now has agents, usage and builds beside the shortcuts; the Media page gives the cover most of
+  the screen, with the mixer beside it. Look: tile opacity, wallpaper dimming and wallpaper blur
+  (Android 12 and later), a Dashboard preset, and the Deck page's preview over a sample wallpaper.
+  Each Deck page can be a shortcut on the phone's Overview that opens the Deck on it.
+- **Multi-device sidebar**: with a TwinDesk TV or a TwinDesk Web device picked, the pages it can't
+  use stay below a line, "With {computer}", and open for another computer of the mesh.
+- **Android Settings in sections**: General, Connections, Permissions, Unlock, Security and
+  Appearance as a list to open, in place of the row of tabs.
 - **Enter sends in every app** (Phone windows › In every app, off, #359): with the phone's
   Accessibility, Enter in any app presses the field's Send, Post, Reply or Comment, else its own
   Enter action (search, go), else adds a new line; Shift+Enter is a new line. Linux gets Enter sends
