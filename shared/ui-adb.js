@@ -73,7 +73,9 @@ UI.adbCard = () => {
         : ready ? t('Screen, apps, touch and keyboard, and the clipboard in the background')
           : br.state === 'idle' ? t('Not needed now: the mouse and keyboard, the screen and the sound are set to Limited. Set it up for Full (ADB), phone apps in windows and the camera.')
             : UI.adbMessage(br.message));
-    const pairable = br.state === 'needsPair' || !!br.canPair;
+    // #387: the code field stays while wireless debugging is off or still being looked for, not only
+    // in the moments canPair is set (it went back to Off each time, so the field showed for an instant).
+    const pairable = ['needsPair', 'waitingWifi', 'connecting', 'error'].includes(br.state) || !!br.canPair;
     howBtn.hidden = ready;
     howBtn.textContent = howOpen ? t('Hide steps') : t('Show steps');
     how.hidden = ready || !howOpen;

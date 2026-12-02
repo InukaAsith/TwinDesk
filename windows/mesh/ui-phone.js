@@ -159,7 +159,7 @@ UI.tab({
       adbPill.textContent = ready && br.inputBlocked ? I18n.t('Touch blocked') : label;
       adbRow.setHint(off ? (/direct Wi-Fi/.test(br.message) ? I18n.t(br.message) : I18n.t('Wireless debugging is off on the phone. The screen and ADB control need it; Accessibility doesn’t.')) : ready && br.inputBlocked ? I18n.t('The screen works, but Xiaomi refuses touch, mouse and keyboard from here. On the phone: Settings › Developer options › USB debugging (Security settings): on (it asks for a Mi account).')
         : ready ? I18n.t('The phone’s screen, touch, mouse and keyboard, and its clipboard in the background') : I18n.t(br.message || ''));
-      pairRow.hidden = br.state !== 'needsPair' && !br.canPair;
+      pairRow.hidden = !['needsPair', 'waitingWifi', 'connecting', 'error'].includes(br.state) && !br.canPair; // #387: also while wireless debugging is off or still looking, not only after 5 misses
       steps.set(br.state === 'needsPair' ? I18n.t('TwinDesk pairs with the phone’s wireless debugging once. After that the phone’s screen, apps, mouse and keyboard work without this step.') : '');
       if (UI.adbBle(s, adbCard, adbRow, adbPill)) { pairRow.hidden = how.hidden = howBtn.hidden = true; steps.set(''); }
 
