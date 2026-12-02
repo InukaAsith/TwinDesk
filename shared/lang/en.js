@@ -2807,5 +2807,10 @@
   "Shortcut to bring everything back to {device}": "Shortcut to bring everything back to {device}",
   "Another app uses the shortcut for {devices}. Pick other keys.": "Another app uses the shortcut for {devices}. Pick other keys.",
   "Choose a page": "Choose a page",
-  "Choose a space": "Choose a space"
+  "Choose a space": "Choose a space",
+  "When to hold the keys": "When to hold the keys",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Coming back works through any portal on the other computer, each to its own place here.",
+  "Going there": "Going there",
+  "Coming back": "Coming back",
+  "Both ways": "Both ways"
 });

@@ -30,6 +30,14 @@ func portalReturnContains(_ p: CGPoint, stop: PortalReturnStop) -> Bool {
   return edge && offset >= stop.range.lowerBound && offset <= stop.range.upperBound
 }
 
+// Where along the stop's display edge p is, 0-1 of that display (the driver maps it back onto its own portal).
+func portalLocalOffset(_ p: CGPoint, stop: PortalReturnStop) -> Double {
+  let d = stop.display
+  let vertical = stop.side == "left" || stop.side == "right"
+  let t = vertical ? (p.y - d.minY) / max(1, d.height) : (p.x - d.minX) / max(1, d.width)
+  return min(max(Double(t), 0), 1)
+}
+
 func portalSharedEdgeHit(from start: CGPoint, to end: CGPoint, display: CGRect, side: String,
                          range: ClosedRange<Double>, displays: [CGRect]) -> PortalEdgeHit? {
   guard display.width >= 4, display.height >= 4, display.contains(start),
