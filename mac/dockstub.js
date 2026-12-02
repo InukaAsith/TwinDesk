@@ -1,9 +1,13 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// One Dock icon per PC app. A tiny generated bundle (`~/Applications/MacShare Apps/<name>.app`:
-// the app's name, a per-app bundle id, its icon; mac-helper's macshare-dockstub as the executable,
-// ad-hoc signed) runs while that app has windows here. Its events: activate / focus <i> / quit.
-// It lives in ~/Applications so it shows in Launchpad and Spotlight and can be kept in
-// the Dock; opened on its own it asks TwinDesk (macshare://pc-app/<id>) to open the PC app.
+// One Dock icon per PC or phone app. A tiny generated bundle (the app's name, a per-app bundle id,
+// its icon; mac-helper's macshare-dockstub as the executable, ad-hoc signed) runs while that app has
+// windows here. Its events: activate / focus <i> / quit. Opened on its own it asks TwinDesk
+// (macshare://pc-app/<id>) to open the app.
+// Where it lives: an icon only shown while the app has windows (ReZume, phone and PC app windows) is
+// built in Application Support/TwinDesk/Dock Apps.noindex, out of Launchpad and Spotlight, and deleted
+// when the icon goes unless it was kept in the Dock. Add to Dock builds it in ~/Applications/MacShare Apps,
+// where Launchpad and Spotlight list it; a running icon of that app then uses that bundle.
+// sweep() at start removes the bundles nothing keeps (#389).
 'use strict';
 
 const fs = require('fs');
@@ -16,18 +20,31 @@ const STUB = path.join(__dirname, '..', 'mac-helper', '.build', 'release', 'macs
 
 const run = (cmd, args) => new Promise((resolve) => execFile(cmd, args, (err) => resolve(!err)));
 const APPS_DIR = path.join(require('os').homedir(), 'Applications', 'MacShare Apps');
+const TEMP_DIR = path.join(require('os').homedir(), 'Library', 'Application Support', 'TwinDesk', 'Dock Apps.noindex');
+const KEPT = 'macshare-kept'; // in Contents: made by Add to Dock
+const live = new Map(); // bundle dir -> running DockStubs using it
 const xml = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// Builds (or reuses) the bundle for one PC app; returns the executable path, or null.
-async function bundle({ id, name, icon }) {
+// The bundle of app `id` in `base` (two apps with one name: the second gets a short suffix).
+function bundleDir(base, id, safe, hash) {
+  const dir = path.join(base, `${safe}.app`);
+  try {
+    const plist = fs.readFileSync(path.join(dir, 'Contents', 'Info.plist'), 'utf8');
+    if (!plist.includes(`<string>${xml(id)}</string>`)) return path.join(base, `${safe} ${hash.slice(0, 4)}.app`);
+  } catch { /* new */ }
+  return dir;
+}
+
+const has = (dir) => fs.existsSync(path.join(dir, 'Contents', 'Info.plist'));
+
+// Builds (or reuses) the bundle for one app; returns the executable path, or null.
+// keep: Add to Dock (~/Applications); otherwise the kept bundle if there is one, else a temporary one.
+async function bundle({ id, name, icon }, keep = false) {
   if (!fs.existsSync(STUB)) return null;
   const hash = crypto.createHash('sha1').update(String(id)).digest('hex').slice(0, 10);
   const safe = String(name || 'PC app').replace(/[/:\\]/g, '-').slice(0, 60);
-  let dir = path.join(APPS_DIR, `${safe}.app`);
-  try { // two PC apps with one name: the second gets a short suffix
-    const plist = fs.readFileSync(path.join(dir, 'Contents', 'Info.plist'), 'utf8');
-    if (!plist.includes(`<string>${xml(id)}</string>`)) dir = path.join(APPS_DIR, `${safe} ${hash.slice(0, 4)}.app`);
-  } catch { /* new */ }
+  const kept = bundleDir(APPS_DIR, id, safe, hash);
+  const dir = keep || (has(kept) && fs.existsSync(path.join(kept, 'Contents', KEPT))) ? kept : bundleDir(TEMP_DIR, id, safe, hash);
   const exe = path.join(dir, 'Contents', 'MacOS', 'dockstub');
   const stamp = crypto.createHash('sha1').update([id, name, icon || '', fs.statSync(STUB).mtimeMs, 'r6'].join('|')).digest('hex');
   const stampFile = path.join(dir, 'Contents', 'macshare-stamp');
@@ -62,9 +79,54 @@ async function bundle({ id, name, icon }) {
 ${iconKey}
 </dict></plist>
 `);
+  if (dir === kept) fs.writeFileSync(path.join(dir, 'Contents', KEPT), '');
   await run('/usr/bin/codesign', ['--force', '--sign', '-', dir]);
   fs.writeFileSync(stampFile, stamp);
   return exe;
+}
+
+// The bundles the Dock keeps (persistent-apps), as paths.
+function dockKept() {
+  return new Promise((resolve) => execFile('/usr/bin/defaults', ['read', 'com.apple.dock', 'persistent-apps'], (err, out) => {
+    const set = new Set();
+    for (const m of String(out || '').matchAll(/"?_CFURLString"?\s*=\s*"([^"]+)"/g)) {
+      try { set.add(decodeURI(m[1].replace(/^file:\/\//, '')).replace(/\/$/, '')); } catch {}
+    }
+    resolve(set);
+  }));
+}
+
+// A temporary bundle goes once nothing runs it and the Dock doesn't keep it.
+async function drop(dir) {
+  if (!dir || !dir.startsWith(TEMP_DIR + path.sep) || live.get(dir)) return;
+  if ((await dockKept()).has(dir) || live.get(dir)) return;
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+// At start: temporary bundles the Dock doesn't keep, and the ones older versions left in
+// ~/Applications/MacShare Apps for every app ever shown (not made by Add to Dock, not in the Dock).
+async function sweep() {
+  const docked = await dockKept();
+  const old = (base, ok) => {
+    let names = [];
+    try { names = fs.readdirSync(base); } catch { return 0; }
+    let n = 0;
+    for (const f of names) {
+      const dir = path.join(base, f);
+      if (!f.endsWith('.app') || live.get(dir) || ok(dir)) continue;
+      if (docked.has(dir)) { // kept in the Dock by hand: from now on it's the app's kept bundle
+        if (base === APPS_DIR) try { fs.writeFileSync(path.join(dir, 'Contents', KEPT), ''); } catch {}
+        continue;
+      }
+      fs.rmSync(dir, { recursive: true, force: true });
+      n++;
+    }
+    return n;
+  };
+  const n = old(TEMP_DIR, () => false) + old(APPS_DIR, (dir) => fs.existsSync(path.join(dir, 'Contents', KEPT)));
+  try { if (!fs.readdirSync(APPS_DIR).some((f) => f.endsWith('.app'))) fs.rmSync(APPS_DIR, { recursive: true, force: true }); } catch {}
+  if (n) console.log(`[dockstub] removed ${n} unused Dock app bundle(s)`);
+  return n;
 }
 
 // One running Dock icon. on(event, arg): 'activate' | 'focus' (index) | 'quit'.
@@ -75,11 +137,19 @@ class DockStub {
     this.gone = false;
     this.titles = [];
     bundle(appInfo).then((exe) => {
-      if (!exe || this.gone) return;
+      if (!exe) return;
+      this.dir = exe.replace(/\/Contents\/MacOS\/dockstub$/, '');
+      if (this.gone) { drop(this.dir).catch(() => {}); return; }
+      live.set(this.dir, (live.get(this.dir) || 0) + 1);
       this.proc = spawn(exe, [], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, MACSHARE_DOCKSTUB: '1' } });
       this.proc.on('error', () => {});
       this.proc.stdin.on('error', () => {}); // EPIPE: it quit from the Dock as we wrote
-      this.proc.on('exit', () => { this.proc = null; });
+      this.proc.on('exit', () => {
+        this.proc = null;
+        const n = (live.get(this.dir) || 1) - 1;
+        if (n > 0) live.set(this.dir, n); else live.delete(this.dir);
+        drop(this.dir).catch(() => {});
+      });
       let buf = '';
       this.proc.stdout.on('data', (d) => {
         buf += d;
@@ -108,7 +178,7 @@ class DockStub {
 
 // Keep a PC app in the Dock before it ever ran (Apps tab › Add to Dock).
 async function addToDock(appInfo) {
-  const exe = await bundle(appInfo);
+  const exe = await bundle(appInfo, true);
   if (!exe) return false;
   const dir = exe.replace(/\/Contents\/MacOS\/dockstub$/, '');
   const url = `file://${encodeURI(dir)}/`;
@@ -118,4 +188,4 @@ async function addToDock(appInfo) {
   return ok;
 }
 
-module.exports = { DockStub, bundle, addToDock };
+module.exports = { DockStub, bundle, addToDock, sweep, APPS_DIR, TEMP_DIR };

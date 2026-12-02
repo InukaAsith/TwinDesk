@@ -906,7 +906,7 @@ class PhoneViews extends EventEmitter {
     }
   }
 
-  // Phone page › an app › Add to Dock (and ~/Applications/MacShare Apps, for Launchpad and Spotlight).
+  // Phone page › an app › Add to Dock (kept in ~/Applications/MacShare Apps, for Launchpad and Spotlight).
   async pin(pkg, name) {
     const info = this._info(pkg, name);
     const ok = await addToDock(info);
