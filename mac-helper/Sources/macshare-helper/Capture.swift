@@ -132,6 +132,8 @@ final class Capture {
 #if MULTI
   // Came in through a portal: every portal from the driver to this Mac is a way back, each to its own place there.
   var portalReturns: [PortalReturn] = []
+  // false: come over an ordinary edge, so the edges lead back too, beside the portals
+  var portalOnly = true
 #endif
   var portals: [Portal] = [] { didSet { portalPush.removeAll(); lastPortalPoint = nil } }
   private var portalPush: [String: (push: Double, at: Double, since: Double)] = [:]
@@ -317,7 +319,7 @@ final class Capture {
 #endif
   var returnStops: [String] {
 #if MULTI
-    return portalReturns.isEmpty ? returnSides : []
+    return portalReturns.isEmpty || !portalOnly ? returnSides : []
 #else
     if portalReturn != nil { return [] }
     if !stopsKnown || stopsSide != returnSide {
@@ -331,7 +333,7 @@ final class Capture {
 
   var portalReturnStops: [PortalReturnStop] {
 #if MULTI
-    guard !returnSides.isEmpty else { return [] }
+    guard !returnSides.isEmpty || !portalReturns.isEmpty else { return [] }
     return portalReturns.compactMap(Capture.stop)
 #else
     guard let portal = portalReturn, returnSide != nil, let stop = Capture.stop(portal) else { return [] }
@@ -361,7 +363,7 @@ final class Capture {
   /// Return-edge check while driven; called for local moves and for injected relative moves.
   /// Any armed side counts: the way back to the driver, or an edge that leads on to another device.
   func checkReturn(_ p: CGPoint, dx: Double, dy: Double, flags: CGEventFlags) {
-    guard !returnSides.isEmpty else { return }
+    guard !returnSides.isEmpty || !portalReturns.isEmpty else { return }
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { retBy.removeAll(); return }
     // Came in through a portal: the ways back are the portals' ranges only, each with its own keys.
     if !portalReturns.isEmpty {
@@ -378,8 +380,10 @@ final class Capture {
         retBy[key] = st
         if hit == nil, let off = off { hit = (i, portal.side, off, portalLocalOffset(p, stop: stop)) }
       }
+      if hit == nil && !portalOnly { return checkEdges(p, dx: dx, dy: dy) }
       guard let portal = hit else { return }
       returnSides = []
+      portalReturns = []
       lastCross = now()
       Flash.shared.leave(at: p, side: portal.side)
       var out: [String: Any] = ["event": "return", "side": portal.side, "offset": portal.offset,
@@ -390,6 +394,11 @@ final class Capture {
       emit(out)
       return
     }
+    checkEdges(p, dx: dx, dy: dy)
+  }
+
+  /// The ordinary return edges: back to the driver, or on to the device behind one.
+  private func checkEdges(_ p: CGPoint, dx: Double, dy: Double) {
     var hit: (side: String, offset: Double)? = nil
     for side in returnSides {
       var st = retBy[side] ?? (push: 0.0, at: 0.0, since: 0.0)
@@ -399,6 +408,7 @@ final class Capture {
     }
     guard let found = hit else { return }
     returnSides = []
+    portalReturns = []
     lastCross = now()
     Flash.shared.leave(at: p, side: found.side)
     var out: [String: Any] = ["event": "return", "side": found.side, "offset": found.offset]
