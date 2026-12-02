@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
-function fixture(touch = 'direct') {
+function fixture(touch = 'direct', touchpadZoom = false) {
   const events = new Map(), docEvents = new Map(), videoEvents = new Map(), sent = [], timers = new Map(), frames = [], videoFrames = [], videoStates = [], peers = [], detailRequests = [];
   let now = 10000, timerId = 0;
   const video = { videoWidth: 1920, videoHeight: 1080, style: {}, play: async () => {}, requestVideoFrameCallback: fn => videoFrames.push(fn), addEventListener(k, fn) { videoEvents.set(k, fn); } };
@@ -35,7 +35,7 @@ function fixture(touch = 'direct') {
   const pointer = (type, id, x, y, extra = {}) => events.get(type)({ pointerId: id, pointerType: 'touch', button: 0,
     clientX: x, clientY: y, preventDefault() {}, ...extra });
   const recv = (m) => window.tdRecv(m);
-  recv({ t: 'opts', touch, tap: true });
+  recv({ t: 'opts', touch, tap: true, touchpadZoom });
   const advance = ms => {
     now += ms;
     for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn(); }
@@ -55,8 +55,9 @@ async function connect(f, session = 40, detail = zoomDetail) {
 }
 function pinch(f, span = 400) {
   f.pointer('pointerdown', 1, 400, 400); f.pointer('pointerdown', 2, 600, 400);
-  f.pointer('pointermove', 2, 400 + span, 400); f.frame();
-  f.pointer('pointerup', 1, 400, 400); f.pointer('pointerup', 2, 400 + span, 400);
+  f.pointer('pointermove', 1, 500 - span / 2, 400); f.pointer('pointermove', 2, 500 + span / 2, 400);
+  f.frame();
+  f.pointer('pointerup', 1, 500 - span / 2, 400); f.pointer('pointerup', 2, 500 + span / 2, 400);
 }
 async function sharperPictureAndRestore() {
   const f = fixture();
@@ -107,6 +108,82 @@ async function unsupportedAndRetiredFrames() {
   legacy.pointer('pointermove', 2, 800, 400); legacy.frame();
   assert.ok(legacy.sent.some(m => m.t === 'in.wh'), 'hosts without detail keep two-finger scroll');
 }
-sharperPictureAndRestore().then(unsupportedAndRetiredFrames).then(() => {
-  console.log('viewer-zoom-detail: sharper owned frames, restore, cancellation, and legacy gestures passed');
+async function phoneTouchpadWithoutDetail() {
+  const f = fixture('pad', true);
+  await connect(f, 12, null);
+  f.sent.length = 0;
+  pinch(f);
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(2)');
+  assert.deepStrictEqual(f.sent, [], 'pinch does not send input to the PC');
+
+  for (let id = 1; id <= 3; id++) f.pointer('pointerdown', id, id * 150, 400);
+  for (let id = 1; id <= 3; id++) f.pointer('pointermove', id, id * 150 - 100, 430);
+  f.frame();
+  for (let id = 1; id <= 3; id++) f.pointer('pointerup', id, id * 150 - 100, 430);
+  assert.strictEqual(f.video.style.transform, 'translate(-100px, 30px) scale(2)');
+  assert.deepStrictEqual(f.sent, [], 'three fingers pan the image locally');
+
+  f.pointer('pointerdown', 1, 400, 400); f.pointer('pointerdown', 2, 600, 400);
+  f.pointer('pointermove', 1, 400, 450); f.pointer('pointermove', 2, 600, 450);
+  f.frame(); f.advance(150);
+  f.pointer('pointerup', 1, 400, 450); f.pointer('pointerup', 2, 600, 450);
+  assert.deepStrictEqual(f.sent.splice(0), [{ t: 'in.wh', dx: 0, dy: -100 }]);
+  assert.strictEqual(f.video.style.transform, 'translate(-100px, 30px) scale(2)');
+
+  f.pointer('pointerdown', 1, 500, 400); f.pointer('pointermove', 1, 625, 400);
+  f.pointer('pointerup', 1, 625, 400);
+  f.pointer('pointerdown', 1, 500, 400); f.pointer('pointerup', 1, 500, 400);
+  f.pointer('pointerdown', 1, 500, 400); f.hold(); f.pointer('pointermove', 1, 625, 400);
+  f.pointer('pointerup', 1, 625, 400);
+  assert.deepStrictEqual(f.sent.splice(0), [
+    { t: 'in.mm', x: 0.625, y: 0.5 },
+    { t: 'in.md', x: 0.625, y: 0.5, b: 0 }, { t: 'in.mu', x: 0.625, y: 0.5, b: 0 },
+    { t: 'in.md', x: 0.625, y: 0.5, b: 0 }, { t: 'in.mm', x: 0.75, y: 0.5 },
+    { t: 'in.mu', x: 0.75, y: 0.5, b: 0 },
+  ], 'move, click and drag use the scaled desktop coordinates');
+
+  f.pointer('pointerdown', 1, 500, 400); f.hold();
+  assert.deepStrictEqual(f.sent, [], 'holding leaves the drag available');
+  f.pointer('pointerup', 1, 500, 400);
+  assert.deepStrictEqual(f.sent.splice(0), [
+    { t: 'in.md', x: 0.75, y: 0.5, b: 1 }, { t: 'in.mu', x: 0.75, y: 0.5, b: 1 },
+  ], 'releasing a stationary hold still right-clicks');
+
+  pinch(f, 100);
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(1)');
+  pinch(f);
+  f.pointer('pointerdown', 1, 500, 400); f.hold(); f.pointer('pointermove', 1, 625, 400);
+  f.pointer('pointercancel', 1, 625, 400);
+  const { x, y } = f.sent.at(-2);
+  assert.deepStrictEqual(f.sent.at(-1), { t: 'in.mu', x, y, b: 0 }, 'cancelling releases the drag at the last pointer position');
+
+  f.recv({ t: 'screen.state', on: true, touch: true });
+  f.recv({ t: 'opts', touch: 'direct', tap: true, touchpadZoom: true });
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(1)', 'leaving Touchpad restores the full picture');
+  f.sent.length = 0;
+  pinch(f);
+  assert.ok(f.sent.some(m => m.t === 'in.tc'), 'Direct forwards touches to the PC');
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(1)');
+  f.recv({ t: 'opts', touch: 'pad', tap: true, touchpadZoom: true });
+  pinch(f);
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(2)');
+  pinch(f);
+  for (let id = 1; id <= 3; id++) f.pointer('pointerdown', id, id * 25, 400);
+  for (let id = 1; id <= 3; id++) f.pointer('pointermove', id, id * 25 + 850, 400);
+  f.frame();
+  for (let id = 1; id <= 3; id++) f.pointer('pointerup', id, id * 25 + 850, 400);
+  f.sent.length = 0;
+  f.pointer('pointerdown', 1, 500, 400); f.pointer('pointerup', 1, 500, 400);
+  assert.strictEqual(f.video.style.transform, 'translate(850px, 0px) scale(4)', 'an offscreen cursor does not recenter the view');
+  const clicks = f.sent.map(m => ({ ...m, x: Number(m.x.toFixed(4)) }));
+  assert.deepStrictEqual(clicks, [
+    { t: 'in.md', x: 0.2875, y: 0.5, b: 0 }, { t: 'in.mu', x: 0.2875, y: 0.5, b: 0 },
+  ], 'when the old cursor is offscreen, the tap clicks at the visible point');
+  f.advance(400);
+  assert.deepStrictEqual(f.detailRequests, [], 'local zoom works without asking for a detail tier');
+  f.recv({ t: 'stream.stop' });
+  assert.strictEqual(f.video.style.transform, 'translate(0px, 0px) scale(1)', 'stopping resets zoom without a detail tier');
+}
+sharperPictureAndRestore().then(unsupportedAndRetiredFrames).then(phoneTouchpadWithoutDetail).then(() => {
+  console.log('viewer-zoom-detail: local zoom, touchpad input, sharper frames, and cancellation passed');
 }).catch(error => { console.error(error); process.exitCode = 1; });
