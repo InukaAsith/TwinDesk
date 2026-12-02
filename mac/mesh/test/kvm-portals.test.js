@@ -193,6 +193,17 @@ test('two portals: in through one, back through the other, the keys only coming 
     b.helper.emit('event', 'return', { side: 'bottom', offset: 0.3, portal: 0, portalOffset: 0.5 });
     await waitFor(() => homes.length === 2, 'home again');
     assert.strictEqual(homes[1].portal, undefined);
+
+    // Over an ordinary edge: the portals still lead back, beside the edges.
+    a.kvm._take({ where: { side: 'left', offset: 0.5 } }, B.id);
+    await waitFor(() => b.kvm.mode === 'driven', 'B driven without a portal');
+    const armEdge = b.helper.last('armReturn');
+    assert.strictEqual(armEdge.portalOnly, false);
+    assert.deepStrictEqual(armEdge.portals.map((x) => x.display), ['9', '8']);
+    b.helper.emit('event', 'return', { side: 'bottom', offset: 0.9, portal: 1, portalOffset: 0.5 });
+    await waitFor(() => homes.length === 3, 'home through a portal');
+    assert.deepStrictEqual(homes[2].portal, { id: 'p2', offset: 0.5 });
+    assert.strictEqual(a.helper.last('placePortal').offset, 0.75);
   } finally {
     close(A, B);
   }

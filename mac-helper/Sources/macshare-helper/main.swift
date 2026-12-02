@@ -195,6 +195,7 @@ func handle(_ line: String) {
     // in order; a return names one by its index), or from an older app the one it came through (portal).
     let listed = (msg["portals"] as? [[String: Any]]) ?? (msg["portal"] as? [String: Any]).map { [$0] } ?? []
     Capture.shared.portalReturns = (msg["on"] as? Bool) == true ? listed.compactMap(portalReturn) : []
+    Capture.shared.portalOnly = (msg["portalOnly"] as? Bool) ?? true
     let sides = (msg["sides"] as? [String]) ?? [(msg["side"] as? String) ?? "right"]
     Capture.shared.armReturn(on: (msg["on"] as? Bool) ?? false, sides: sides, resistance: num("resistancePx", 120))
 #else
