@@ -120,6 +120,12 @@ UI.tab({
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
     const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Modules (shared/ui-modules.js; not in Multi-device)
     const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
+    // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
+    const debugBtn = UI.button(t('Open'), () => UI.go('debug'), 'small');
+    const debugPill = el('span', { class: 'pill good', text: t('On') });
+    debugPill.hidden = true;
+    const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
+    debugCard.hidden = true;
     const sections = UI.sections([
       ...(portable.card ? [portable.card] : []),
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
@@ -154,10 +160,13 @@ UI.tab({
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
+      debugCard,
     ]);
     body.append(sections);
 
     return (s) => {
+      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
+      debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
       engines.update(s);
       modules.update(s);
       portable.update(s);
