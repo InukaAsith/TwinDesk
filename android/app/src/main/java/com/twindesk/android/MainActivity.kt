@@ -1258,6 +1258,8 @@ private fun ScreenPage(core: Core, v: Int) {
             MacRow(tr("Tap"), if (core.remote.tapClick) tr("Clicks") else tr("No action (Tap to click is off in Remote)"))
             MacRow(tr("Touch and hold"), tr("Right-click"))
             MacRow(tr("Two fingers"), tr("Scrolls"))
+            MacRow(tr("Zoom"), tr("Pinch to zoom. Swipe with three fingers to move the enlarged image."))
+            MacRow(tr("Drag"), tr("While zoomed in, hold briefly, then slide to drag."))
         } else {
             MacRow(tr("Tap"), tr("Clicks"))
             MacRow(tr("Touch and hold"), tr("Right-click"))

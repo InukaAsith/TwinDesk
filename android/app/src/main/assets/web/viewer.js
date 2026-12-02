@@ -1,9 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Mac's screen on the phone (like windows/monitor.js): answers the Mac's WebRTC offer and
 // plays the picture (and its sound), and sends input back as in.* (normalized 0–1):
-//   touch   touchpad (opts.touch 'pad', the default): slide = move the pointer (never clicks) ·
+//   touch   touchpad (opts.touch 'pad', the default): slide = move the pointer ·
 //           tap = left click ("Tap to click", on unless switched off) · hold = right click ·
-//           Android/Mac: two fingers scroll, pinch zooms, three fingers pan the view
+//           Android phone: two fingers scroll, pinch zooms, three fingers pan the view ·
+//           while zoomed, hold then slide to drag (release after a hold to right-click)
 //           direct ('direct'): tap = click · hold = right click · drag = drag
 //           (the Mac's pointer follows the finger, so it is a touch screen for the Mac)
 //   mouse   and a hardware keyboard work as on a computer
@@ -54,11 +55,13 @@
   let penFast = false; // Fast writing (opts.penFast): a stroke's samples in one in.mm (pts); off: each its own, paced
   let realTouch = false; // the computer injects real touch (screen.state touch): Direct sends in.tc
   let zoom = 1, panX = 0, panY = 0;
-  let viewGestures = false; // A host advertises per-stream detail sizes to enable local pinch/pan.
+  let touchpadZoom = false; // opts.touchpadZoom, available in the phone viewer
+  let viewGestures = false;
   let detail = null;
   let detailTimer = null;
   let detailRevision = 0;
   let detailHeight = 0;
+  const supportsViewGestures = () => !!detail || (touchpadZoom && touchMode === 'pad');
 
   function cancelDetail() {
     clearTimeout(detailTimer);
@@ -133,7 +136,7 @@
   }
 
   function applyViewport() {
-    const r = fitRect();
+    const r = zoom > 1 ? fitRect() : null;
     const dx = r ? Math.max(0, (r.w * zoom - window.innerWidth) / 2) : 0;
     const dy = r ? Math.max(0, (r.h * zoom - window.innerHeight) / 2) : 0;
     panX = Math.max(-dx, Math.min(dx, panX));
@@ -236,7 +239,7 @@
   function closePc() {
     reportVideo(false);
     videoOwner = null;
-    if (detail) {
+    if (viewGestures) {
       zoom = 1; panX = panY = 0;
       applyViewport();
     }
@@ -264,7 +267,7 @@
     const my = (pc = new RTCPeerConnection(msg.ice || { iceServers: [] }));
     session = msg.session;
     detail = readDetail(msg.detail);
-    viewGestures = !!detail;
+    viewGestures = supportsViewGestures();
     viewerGeneration = msg.viewerGeneration || 0;
     const queue = (pending = []);
     setOverlay(t('Connecting to {name}…', { name }));
@@ -379,9 +382,12 @@
         pacing = ['smooth', 'steady'].includes(msg.pacing) ? msg.pacing : 'fast';
         const touch = msg.touch === 'direct' ? 'direct' : 'pad';
         const wasDirect = real();
+        const leavingTouchpad = touchpadZoom && touchMode === 'pad' && touch === 'direct';
         if (touch !== touchMode) cancelInput();
         touchMode = touch;
-        if (viewGestures && !wasDirect && real()) resetLocalZoom();
+        touchpadZoom = msg.touchpadZoom === true;
+        if (viewGestures && (leavingTouchpad || (!wasDirect && real()))) resetLocalZoom();
+        viewGestures = !!pc && supportsViewGestures();
         if (Number(msg.speed) > 0) speed = Number(msg.speed);
         tapClick = msg.tap === true;
         if (msg.pen === false && penOn) penLeave(); // switched off while it is near
@@ -419,7 +425,7 @@
     return { x, y };
   }
 
-  // Android Mac view: one finger controls, two scroll or pinch, three pan locally.
+  // One finger controls the PC, two scroll or pinch, three pan locally.
   // Other viewers retain two-finger scrolling.
   const touches = new Map(); // pointerId -> {x, y}
   let one = null; // {start, at, moved, dragging, timer, right}
@@ -630,8 +636,8 @@
     one = null;
   }
 
-  // Touchpad: the pointer moves by how far the finger slides (faster flicks go further) and the
-  // finger never clicks; held still it right-clicks. cur is the pointer, normalized like in.mm.
+  // Touchpad: the pointer moves by how far the finger slides (faster flicks go further).
+  // cur is the pointer, normalized like in.mm.
   const cur = { x: 0.5, y: 0.5 };
   let cueFrame = null, cueTimer = null;
   let inputAllowsCue = false, shareAllowsCue = false;
@@ -661,21 +667,39 @@
 
   function padDown(e) {
     if (touches.size === 1) {
-      followCursor();
-      one = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), moved: false, right: false };
-      one.timer = setTimeout(() => { // held still: a right click
+      const zoomed = touchpadZoom && zoom > 1;
+      const r = zoomed ? drawn() : null;
+      const x = e.clientX, y = e.clientY;
+      let reposition = null;
+      if (r) {
+        const cursorX = r.x + cur.x * r.w, cursorY = r.y + cur.y * r.h;
+        // After a manual pan, keep the chosen view if the old pointer is offscreen.
+        if (cursorX < 0 || cursorX > window.innerWidth || cursorY < 0 || cursorY > window.innerHeight) reposition = norm(x, y, true);
+      } else followCursor();
+      one = { id: e.pointerId, sx: x, sy: y, lx: x, ly: y, t0: performance.now(), moved: false, right: false, held: false, reposition };
+      one.timer = setTimeout(() => {
         if (!one || one.moved) return;
-        one.right = true;
-        send({ t: 'in.md', x: cur.x, y: cur.y, b: B.RIGHT });
-        send({ t: 'in.mu', x: cur.x, y: cur.y, b: B.RIGHT });
+        if (zoomed) one.held = true;
+        else padRightClick();
         TD.haptic();
       }, 550);
     } else if (touches.size === 2) {
       hidePointerCue();
-      if (one) { clearTimeout(one.timer); one = null; }
+      cancelFinger();
       const [a, b] = [...touches.values()];
       two = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     }
+  }
+  function placePadPointer() {
+    if (!one.reposition) return;
+    Object.assign(cur, one.reposition);
+    one.reposition = null;
+  }
+  function padRightClick() {
+    one.right = true;
+    placePadPointer();
+    send({ t: 'in.md', x: cur.x, y: cur.y, b: B.RIGHT });
+    send({ t: 'in.mu', x: cur.x, y: cur.y, b: B.RIGHT });
   }
   function padMove(e) {
     if (e.pointerId !== one.id) return;
@@ -685,6 +709,12 @@
       if (Math.hypot(e.clientX - one.sx, e.clientY - one.sy) <= SLOP) return;
       one.moved = true;
       clearTimeout(one.timer);
+      placePadPointer();
+      if (one.held) {
+        one.dragging = true;
+        one.p = cur;
+        send({ t: 'in.md', x: cur.x, y: cur.y, b: B.LEFT });
+      }
       one.lx = one.sx; // the slide counts from where the finger came down
       one.ly = one.sy;
     }
@@ -701,8 +731,11 @@
   function padUp(e) {
     if (e.pointerId !== one.id) return;
     hidePointerCue();
+    if (one.dragging) { cancelFinger(); return; }
     clearTimeout(one.timer);
-    if (tapClick && !one.moved && !one.right && performance.now() - one.t0 < 300) {
+    if (one.held) padRightClick();
+    else if (tapClick && !one.moved && !one.right && performance.now() - one.t0 < 300) {
+      placePadPointer();
       send({ t: 'in.md', x: cur.x, y: cur.y, b: B.LEFT });
       send({ t: 'in.mu', x: cur.x, y: cur.y, b: B.LEFT });
     }
@@ -765,14 +798,7 @@
     if (!penNear) { // the hand comes with it: let go of what fingers were doing
       penNear = true;
       hidePointerCue();
-      if (one) {
-        clearTimeout(one.timer);
-        if (one.dragging) send({ t: 'in.mu', x: one.p.x, y: one.p.y, b: B.LEFT });
-      }
-      one = null;
-      two = null;
-      gesture = null;
-      touches.clear();
+      cancelViewTouch();
       if (slots.size) { slots.clear(); tcSend(); }
     }
   }
@@ -942,11 +968,7 @@
   let mouseLast = { x: 0.5, y: 0.5 };
   function cancelInput() {
     cancelDetail();
-    if (one) {
-      clearTimeout(one.timer);
-      if (one.dragging) send({ t: 'in.mu', x: one.p.x, y: one.p.y, b: B.LEFT });
-    }
-    one = two = null; gesture = null; touches.clear();
+    cancelViewTouch();
     if (slots.size) { slots.clear(); tcSend(); }
     if (penNear || penLast || penHeld.size) penLeave();
     for (const b of held) send({ t: 'in.mu', ...mouseLast, b });

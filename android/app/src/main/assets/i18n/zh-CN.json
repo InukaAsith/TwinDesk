@@ -1447,5 +1447,8 @@
   "Reconnecting, network, Bluetooth, paired computers and Tailscale": "重新连接、网络、蓝牙、已配对的电脑和 Tailscale",
   "Startup, this device, page order, modules and notification": "启动、此设备、页面顺序、模块和通知",
   "Theme, accent colour and language": "主题、强调色和语言",
-  "What TwinDesk may use on this device": "TwinDesk 可在此设备上使用的内容"
+  "What TwinDesk may use on this device": "TwinDesk 可在此设备上使用的内容",
+  "Zoom": "缩放",
+  "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "用双指捏合或张开来缩放。用三指滑动来移动放大的画面。",
+  "While zoomed in, hold briefly, then slide to drag.": "放大后，按住片刻再滑动即可拖动。"
 }
