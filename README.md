@@ -250,70 +250,104 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 
 <a name="whats-new"></a>
 
-# ✨ New in 3.2
+# ✨ New in 3.3
 
 <p align="center">
-  <img src=".github/assets/v32-banner.jpg" alt="TwinDesk 3.2: a Deck on your phone, one map for every screen. The Multi-device monitor map on the Mac and the Deck on an iPhone" width="100%">
+  <img src=".github/assets/v33-banner.jpg" alt="TwinDesk 3.3: your TV, your iPhone, a Deck for your desk. TwinDesk TV and the Deck's Development page on a tablet" width="100%">
+</p>
+
+**Multi-device, reimagined.** Every screen goes where you drag it, a shortcut jumps the pointer to
+any monitor, a manager computer looks after the others, and your phone unlocks them.
+
+<p align="center">
+  <img src=".github/assets/v33-share.jpg" alt="Share screen in Multi-device: this Mac's screen shared to a Linux computer, with an Android tablet on the same map" width="100%">
 </p>
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-**🎛 [Deck](#deck)**<br>
-A grid of buttons on the phone for the computer: shortcuts, sound, brightness, Bluetooth, and a
-window space that arranges the computer's windows.
+**🖥 [Share screen map](#mesh)**<br>
+This computer's screens on one side, every device's own monitors on the other. Drag a screen onto
+the monitor it should fill, or add up to ten virtual displays and send each somewhere else.
 
 </td>
 <td width="33%" valign="top">
 
-**🗂 [TwinDesk Drive](#drive)**<br>
-One folder kept the same on all your computers, with no cloud. Each keeps its own copy and works
-offline.
+**⌨️ [Jump to a monitor](#mouse)**<br>
+Give any device a shortcut of 2 to 4 keys. Pressing it puts the pointer straight on that screen,
+even while you're driving another computer.
 
 </td>
 <td width="33%" valign="top">
 
-**🕸 [Multi-device, out of beta](#mesh)**<br>
-Every monitor of every device on one map, plus fast files, Camera, Remote, Deck, ReZume and Drive.
+**🛡 [Mesh managers](#mesh)**<br>
+One computer locks, sleeps, restarts or shuts down the others, each only after it accepts on its
+own screen. The phone can do it too, behind your fingerprint.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-**🖱 [Hold a key to cross](#mouse)**<br>
-The pointer leaves the screen only while a key is held, and an emergency shortcut brings
-everything home at once.
+**🔓 [Unlock with your phone](#full-kvm)**<br>
+Fingerprint, Face ID or Touch ID unlocks a TwinDesk Pro computer's lock and login screens. A Mac
+with Touch ID or a PC with Windows Hello can unlock other computers too.
 
 </td>
 <td valign="top">
 
-**📍 [Air mouse and laser](#remote)**<br>
-Point the phone to move the pointer, or run your slides from it with a laser pointer.
+**🗂 [File Shelf](#files)**<br>
+A place for files on their way somewhere: drop or paste them in, drag them out, or shake a file
+while dragging it and a shelf opens under the pointer.
 
 </td>
 <td valign="top">
 
-**🧳 [Editions: Professional (free) and Portable](#full-kvm)**<br>
-Windows without installing, and a build that also drives the login screen, UAC and admin windows.
+**🎛 [A better Deck](#remote)**<br>
+Ready-made Media, Development, Gaming and Streaming pages, a look you set yourself, and a desk
+dashboard with coding agents, build status and a volume mixer.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**📤 More ways to share**<br>
+Send with TwinDesk from Finder, Explorer or any file manager, the **phone's internet** for this
+computer, an **iPhone over USB**, and **TwinDesk TV** on Android TV.
+
+</td>
+<td valign="top">
+
+**🎮 Controller sharing**<br>
+Share this computer's controllers with other computers, several at once. Games there see an Xbox
+360 or DualShock 4 controller.
+
+</td>
+<td valign="top">
+
+**🖼 Photo backup**<br>
+Pick the phone's albums and they're copied into a folder on the computer, new photos following
+whenever the phone connects.
 
 </td>
 </tr>
 </table>
 
-Also new: **search everywhere** (<kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd>), **Arrange** the sidebar,
-**General › Modules** to switch off pages you don't use, **encrypted clipboard and notification
-history**, **updates that install in place**, a **tour** for someone new, and a Linux touchpad that
-drives the other device. Everything, with credits, is in the [changelog](CHANGELOG.md).
+<p align="center">
+  <img src=".github/assets/v33-mgr.jpg" alt="Mesh manager: a Linux computer that accepted this Mac as its manager, with Lock, Sleep, Restart and Shut down" width="100%">
+</p>
 
-**New in 3.2.1:** your phone's notifications can show in **TwinDesk's own pop-ups**, with Reply, the
-app's buttons, pictures, a code's Copy and progress that fills in place (the system's stay the
-default). Each phone app can be shown, kept out of pop-ups or hidden, pop-ups can pause on a
-schedule, and one-time codes can copy themselves. **Messages** gets contact pictures, search and
-Delete; **Photos** gets albums; a call **pauses the music** on the computer; the phone's **camera**
-gets mirror, quality, light, zoom and a snapshot; mirroring can **skip adbd** over Wi-Fi; and the
-phone's screen and a shared screen can **stay on top**.
+<p align="center">
+  <img src=".github/assets/v33-shelf.jpg" alt="The File Shelf holding five files, with Share to send them to a device" width="300">
+</p>
+
+Also new: **Activity** on every device, every feature **per device** in Multi-device (sound,
+camera, clipboard, notifications and files with each device at once), **Who shares what** across
+the mesh, a laptop's **battery** on every Overview, **Linux on ARM**, and **Android Settings** in
+sections. Everything, with credits, is in the [changelog](CHANGELOG.md). 3.2 brought the
+[Deck, TwinDesk Drive and the monitor map](https://github.com/InukaAsith/TwinDesk/releases/tag/v3.2.1).
 
 <a name="iphone-headline"></a>
 
@@ -551,6 +585,8 @@ other computer's screen into a window and control it from there.
   <img src=".github/assets/mac-screen-window.jpg" alt="The MacBook Pro's extended screen in a window on the Studio Mac, with the Receive screen settings" width="100%">
 </p>
 
+<a name="files"></a>
+
 ## 📁 Files, shared folders and terminal
 
 **Drag files across the screen edge** and drop them anywhere, or copy with <kbd>⌃⌥C</kbd> and
@@ -630,6 +666,15 @@ each talking straight to the others with no hub in between.
 - **One map for every monitor** (new in 3.2): drag every device's monitors into place, and the
   pointer crosses only where they touch, even through an offline device to the next one.
 - **Pair once, join all.** A new device paired with one computer meets the rest by itself.
+- **Every screen, anywhere** (new in 3.3): drag any of this computer's screens onto any device's
+  monitor, one screen to several devices or two to one monitor, with up to ten virtual displays.
+- **Jump with a shortcut** (new in 3.3): 2 to 4 keys put the pointer straight on any device.
+- **Every feature, per device** (new in 3.3): sound, microphone, camera, clipboard, notifications and
+  files with each device at once, by each pair's own choices, and **Who shares what** across the mesh.
+- **Mesh managers** (new in 3.3): one computer, or your phone, locks, sleeps, restarts or shuts
+  down the others, each only once it has accepted on its own screen.
+- **Pages follow the device** (new in 3.3): pick a TV or a browser, and the pages it can't use stay
+  one click away under the computer that can.
 
 <details>
 <summary><b>What's in Mesh, and how it differs</b></summary>
