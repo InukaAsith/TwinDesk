@@ -118,6 +118,13 @@ service is declared instead (`programs.twindesk.fullKvm`, `nix/fullkvm.nix`, doc
     is turned on (to do).
   - The node never writes or removes the pairing files (`headless.js` pairStore): nobody can pair at
     the login screen, so a host's `bad_token` (it was paired again meanwhile) mustn't forget it for good.
+  - Windows, signing in: the node stops, and the service starts the person's TwinDesk 2 s later (the
+    command of its `Run` entry, if Start with Windows is on and Task Manager's Startup apps hasn't turned
+    it off) rather than waiting for Windows' startup apps, minutes on a busy computer with nothing of
+    TwinDesk meanwhile. Windows' own start later finds it running (`--hidden`: the window stays closed).
+  - Windows, General › Keep the display awake › Always: while the person's TwinDesk isn't running (the
+    login screen, the moments after signing in) the service holds the computer and its display awake
+    (a power request), from their `settings.json` (nobody signed in yet: the machine copy's).
 
 ## Biometric unlock
 

@@ -82,6 +82,10 @@ async function main() {
   const links = new LinkManager({ device, storage: pairStore, resolveAddress: (id) => discovery.get(id) });
   const mesh = new Mesh({ selfId: device.id });
   const hub = new Hub({ device, links, mesh });
+  // Each device's own switches (shared/consent.js), as the app: the settings' flat ones are the pair of
+  // whichever device the person's app had selected (the Mac's "don't drive me" refused the PC driving us
+  // here); with no selection that is theirs, every device goes by its own saved pair.
+  hub.consent = require('../consent.js').consent({ features: mod('pairsync').FEATURES, settings: () => settings, selectedId: () => null });
 
   const id = await identity.load(); // the person's certificate: the same computer to the others
   discovery.self.fp = id.fp;
