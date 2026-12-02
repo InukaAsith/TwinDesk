@@ -595,6 +595,19 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   crossing, as in Multi-device, instead of every edge; on native Wayland, where a window can't tell
   where it is, it never holds the edge (#356).
 - Android's settings search index is up to date again (#371 by [@pengusto](https://github.com/pengusto)).
+- **Dock icons of phone and PC apps on the Mac** no longer fill Launchpad and Spotlight. An icon shown only
+  while the app has windows (ReZume, phone apps, PC apps) is built in Application Support, out of their
+  sight, and deleted when it goes unless you kept it in the Dock. Add to Dock still puts the app in
+  ~/Applications/MacShare Apps. The ones older versions left there are removed at start (#389).
+- **Pairing code** (Connection › Wireless debugging): the code field stays while wireless debugging is off
+  or still being looked for, instead of showing for an instant and going away (#387).
+- **KVM after a network hiccup**: a computer that stops hearing the one driving it tells it, so the
+  pointer comes home instead of staying on a computer that let go, on every platform, one-to-one and
+  Multi-device. Windows Full KVM: TwinDesk is back 2 s after signing in instead of waiting for Windows'
+  startup apps, Keep the display awake › Always covers the login screen, and at the login screen each
+  device goes by its own permission to drive this computer (#388 by [@icariantk](https://github.com/icariantk)).
+- **Linux on ARM**: the .deb builds with the system's fpm, and the package carries only its own
+  architecture's iPhone helper (#385 by [@Spifey](https://github.com/Spifey)).
 
 ### Thanks
 
@@ -611,6 +624,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - [@harafuhub](https://github.com/harafuhub) for the phone's size on the map (#375) and the whole edge (#376).
 - [@Spifey](https://github.com/Spifey) for Linux on ARM, built and tested on a Raspberry Pi 5 (#384).
 - [@looking-16138](https://github.com/looking-16138) for staying while an app is fullscreen (#373).
+- [@nxbeeeel](https://github.com/nxbeeeel) for the Dock bundles report (#389).
+- [@xeshan88](https://github.com/xeshan88) for the pairing code report (#387).
+- [@icariantk](https://github.com/icariantk) for KVM after a network hiccup and Full KVM at sign-in (#388), tested on a four-computer mesh.
+- [@Spifey](https://github.com/Spifey) for the ARM packaging work (#385).
 
 ## 3.2.1 
 
