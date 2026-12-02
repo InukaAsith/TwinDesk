@@ -253,7 +253,7 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 # ✨ New in 3.3
 
 <p align="center">
-  <img src=".github/assets/v33-banner.jpg" alt="TwinDesk 3.3: Mesh mode, reimagined. A reworked File Shelf, TwinDesk TV and more. The Share screen map, the File Shelf and TwinDesk TV" width="100%">
+  <img src=".github/assets/v33-hero.jpg" alt="TwinDesk 3.3: Mesh mode, reimagined. A reworked File Shelf, TwinDesk TV and more. The Share screen map, the File Shelf and TwinDesk TV" width="100%">
 </p>
 
 **Multi-device, reimagined.** Every screen goes where you drag it, a shortcut jumps the pointer to
