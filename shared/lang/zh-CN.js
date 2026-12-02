@@ -2801,5 +2801,10 @@
   "Share my controller with": "将我的手柄共享给",
   "Share my controller with other computers": "与其他电脑共享我的手柄",
   "{controller} plays on {names}": "{controller} 在 {names} 上使用",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}：共享到的每台电脑都会把它当作自己的手柄"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}：共享到的每台电脑都会把它当作自己的手柄",
+  "Jump to a device": "跳转到设备",
+  "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "点击一个设备，为它设置由 2 到 4 个键组成的快捷键。在任意设备的任意位置按下它，指针就会移到那里。",
+  "Shortcut to jump to {device}": "跳转到 {device} 的快捷键",
+  "Shortcut to bring everything back to {device}": "将一切带回 {device} 的快捷键",
+  "Another app uses the shortcut for {devices}. Pick other keys.": "另一个应用正在使用 {devices} 的快捷键。请选择其他按键。"
 });
