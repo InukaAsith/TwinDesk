@@ -124,6 +124,10 @@
     e('widgets', 'CPU', 'How busy this computer’s processor is, live.', { k: 'widget', what: 'cpu' }, { device: true, needs: 'perf' }),
     e('widgets', 'Memory', 'How much of this computer’s memory is in use, live.', { k: 'widget', what: 'ram' }, { device: true, needs: 'perf' }),
     e('widgets', 'Temperature', 'How hot this computer’s processor is, live.', { k: 'widget', what: 'temp' }, { device: true, needs: 'temp' }),
+    e('widgets', 'Volume mixer', 'Each app playing sound, with its own volume to drag and a tap to mute it.', { k: 'widget', what: 'mixer' }, { device: true, needs: 'mixer', wide: true }),
+    e('widgets', 'Coding agents', 'Claude Code and Codex sessions on this computer: which are working and which wait for you.', { k: 'widget', what: 'agents', tool: '' }, { device: true, wide: true }),
+    e('widgets', 'Agent usage', 'When the coding agents’ usage limits reset, and how much is used where the agent reports it.', { k: 'widget', what: 'quota', tool: '' }, { device: true, wide: true }),
+    e('widgets', 'Build status', 'The latest GitHub Actions runs of a repository. Tap to open the run on this computer.', { k: 'widget', what: 'build', repo: '', branch: '' }, { device: true, wide: true }),
 
     e('deck', 'Go to page', 'Opens another page of this space.', { k: 'nav', what: 'page', to: '' }, { device: true }),
     e('deck', 'Go to space', 'Opens another space.', { k: 'nav', what: 'space', to: '' }, { device: true }),

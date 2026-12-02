@@ -48,6 +48,7 @@ api.onSendPick = (fn) => ipcRenderer.on('sendPick', (_e, paths) => fn(paths)); /
 api.unlocker = (op, arg) => ipcRenderer.send('unlocker', { op, arg }); // Unlock other computers (shared/unlock-client.js)
 api.deckApps = () => ipcRenderer.invoke('deckApps'); // the Deck page's app picker
 api.deckState = () => ipcRenderer.invoke('deckState');
+api.deckGitHub = (v) => ipcRenderer.invoke('deckGitHub', v);
 api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js)
 api.soundRoute = (o) => ipcRenderer.invoke('soundRoute', o); // Audio › the mixer
 api.soundSpeakers = (l) => ipcRenderer.invoke('soundSpeakers', l); // this Mac's speakers, for every device's mixer

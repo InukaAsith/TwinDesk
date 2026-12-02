@@ -30,6 +30,9 @@ final class Deck: Feature {
     var lookGap: CGFloat { CGFloat(max(0, min(24, layout?.obj("look")?.int("gap", 8) ?? 8))) }
     var lookRadius: CGFloat { CGFloat(max(0, min(28, layout?.obj("look")?.int("radius", 16) ?? 16))) }
     var lookText: CGFloat { CGFloat(max(0.8, min(1.5, (layout?.obj("look")?["text"] as? NSNumber)?.doubleValue ?? 1))) }
+    // The tiles' opacity (0–1), nil when the Deck picks it (layout.look.alpha; dim and blur are for
+    // a wallpaper behind the Deck, which iOS doesn't give apps).
+    var lookAlpha: Double? { let a = layout?.obj("look")?.int("alpha", 0) ?? 0; return a >= 10 ? Double(min(100, a)) / 100 : nil }
     var lookBg: String { let s = layout?.obj("look")?.str("bg", max: 7) ?? ""; return s.count == 7 && s.hasPrefix("#") ? s : "" }
 
     private func reset() { offered = false; layout = nil; apps = nil; state = nil; wins = nil; done = nil }
@@ -71,6 +74,9 @@ final class Deck: Feature {
 
     func run(_ id: String) { done = nil; _ = core.send(msg("deck.run", ["id": id])) }
     func set(_ id: String, _ value: Double) { _ = core.send(msg("deck.set", ["id": id, "value": value])) }
+    // A mixer widget's row: one app's level, or its mute.
+    func setApp(_ id: String, _ app: String, _ value: Double) { _ = core.send(msg("deck.set", ["id": id, "app": app, "value": value])) }
+    func muteApp(_ id: String, _ app: String, _ mute: Bool) { _ = core.send(msg("deck.set", ["id": id, "app": app, "mute": mute])) }
     func askState(obs: Bool = false) { _ = core.send(obs ? msg("deck.state", ["obs": true]) : msg("deck.state")) } // obs: OBS Studio's scenes and sources too
     func askWins() { _ = core.send(msg("deck.wins")) }
     func askApps() { if apps == nil { _ = core.send(msg("deck.apps")) } }

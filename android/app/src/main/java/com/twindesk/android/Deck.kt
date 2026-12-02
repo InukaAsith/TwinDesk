@@ -34,6 +34,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -182,6 +183,11 @@ class Deck(core: Core) : Feature(core) {
     val lookGap get() = (look?.optInt("gap", 8) ?: 8).coerceIn(0, 24)
     val lookRadius get() = (look?.optInt("radius", 16) ?: 16).coerceIn(0, 28)
     val lookBg: Color? get() = look?.optString("bg")?.takeIf { it.matches(Regex("#[0-9a-fA-F]{6}")) }?.let { deckColor(it) }
+    // Over the wallpaper: how dark (0–0.9) and how blurred (0–30, Android 12 and later); the tiles'
+    // opacity (0–1), null when the Deck picks it (see-through over the wallpaper, solid otherwise).
+    val lookDim get() = ((look?.optInt("dim", 28) ?: 28).coerceIn(0, 90)) / 100f
+    val lookBlur get() = (look?.optInt("blur", 0) ?: 0).coerceIn(0, 30)
+    val lookAlpha: Float? get() = (look?.optInt("alpha", 0) ?: 0).takeIf { it >= 10 }?.let { it.coerceAtMost(100) / 100f }
     // The computer's use over the last few minutes, for the wide CPU, memory and heat widgets' graphs.
     val perfHist = mutableMapOf<String, ArrayDeque<Float>>()
     private fun keepPerf(st: JSONObject) {
@@ -227,6 +233,9 @@ class Deck(core: Core) : Feature(core) {
 
     fun run(id: String) { done = null; core.send(msg(Proto.T.DECK_RUN, "id" to id)) }
     fun set(id: String, value: Float) = core.send(msg(Proto.T.DECK_SET, "id" to id, "value" to value.toDouble()))
+    // A mixer widget's row: one app's level, or its mute.
+    fun setApp(id: String, app: String, value: Float) = core.send(msg(Proto.T.DECK_SET, "id" to id, "app" to app, "value" to value.toDouble()))
+    fun muteApp(id: String, app: String, mute: Boolean) = core.send(msg(Proto.T.DECK_SET, "id" to id, "app" to app, "mute" to mute))
     fun askState(obs: Boolean = false, mix: Boolean = false) = core.send(if (obs) msg(Proto.T.DECK_STATE, "obs" to true) else if (mix) msg(Proto.T.DECK_STATE, "mix" to true) else msg(Proto.T.DECK_STATE)) // obs: OBS Studio's scenes and sources too (an OBS tile's editor)
     fun askWins() = core.send(msg(Proto.T.DECK_WINS))
     fun askApps() { if (apps == null) core.send(msg(Proto.T.DECK_APPS)) }
@@ -423,13 +432,13 @@ private fun DeckEditor(core: Core, d: Deck) {
 // The Deck full screen (DeckActivity): only the tiles, every bit of the screen, and a faint × in a
 // corner. Three fingers along the long side change the space, across it the page, round and round.
 @Composable
-fun DeckFull(core: Core, close: () -> Unit) {
+fun DeckFull(core: Core, start: String = "", close: () -> Unit) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     val d = core.deck
     val spaces = d.spaces
     var touched by remember { mutableStateOf(false) } // the first touch anywhere puts the hint away
-    Box(Modifier.fillMaxSize().background(if (d.wallpaper) Color.Black.copy(alpha = 0.28f) else d.lookBg ?: pal.content).windowInsetsPadding(WindowInsets.safeDrawing).padding(6.dp)
+    Box(Modifier.fillMaxSize().background(if (d.wallpaper) Color.Black.copy(alpha = d.lookDim) else d.lookBg ?: pal.content).windowInsetsPadding(WindowInsets.safeDrawing).padding(6.dp)
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); waitForUpOrCancellation(PointerEventPass.Initial); touched = true } }) {
         if (d.layout == null || spaces.isEmpty()) {
             Text(tr("Waiting for {name}…", "name" to (core.host?.name ?: "")), color = pal.muted, modifier = Modifier.align(Alignment.Center))
@@ -438,9 +447,11 @@ fun DeckFull(core: Core, close: () -> Unit) {
         }
         // Levels, devices and the computer's use for the tiles, while it shows.
         LaunchedEffect(Unit) { while (true) { d.askState(); delay(3000) } }
-        var spaceId by rememberSaveable { mutableStateOf(spaces.first().optString("id")) }
+        // Opened from a page's shortcut: that page's space, on that page.
+        val startSpace = spaces.firstOrNull { s -> start.isNotEmpty() && s.optJSONArray("pages").objs().any { it.optString("id") == start } }
+        var spaceId by rememberSaveable { mutableStateOf((startSpace ?: spaces.first()).optString("id")) }
         val space = spaces.firstOrNull { it.optString("id") == spaceId } ?: spaces.first()
-        val pageOf = remember { mutableStateMapOf<String, String>() } // each space's page
+        val pageOf = remember { mutableStateMapOf<String, String>().apply { startSpace?.let { put(it.optString("id"), start) } } } // each space's page
         var step by remember { mutableStateOf(0 to 0) } // a three-finger page turn: (count, direction)
         var flash by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(flash) { if (flash != null) { delay(900); flash = null } }
@@ -694,7 +705,8 @@ private fun CloseButton(m: Modifier, close: () -> Unit) = Box(
 // (landscape unless it's set to portrait), as the gamepad is held sideways.
 class DeckActivity : ComponentActivity() {
     companion object {
-        fun open(ctx: Context) = ctx.startActivity(Intent(ctx, DeckActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // page: open on that page (an Overview shortcut to it), else where it was.
+        fun open(ctx: Context, page: String = "") = ctx.startActivity(Intent(ctx, DeckActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("page", page))
     }
 
     private fun hold(portrait: Boolean) {
@@ -713,6 +725,7 @@ class DeckActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        val start = intent?.getStringExtra("page").orEmpty()
         setContent {
             Theme {
                 val v by core.version.collectAsState()
@@ -720,8 +733,8 @@ class DeckActivity : ComponentActivity() {
                 // Disconnected, or the computer took the Deck away: closed.
                 if (core.host == null || !core.deck.offered) LaunchedEffect(Unit) { delay(1500); if (core.host == null || !core.deck.offered) finish() }
                 LaunchedEffect(core.deck.portrait) { hold(core.deck.portrait) }
-                LaunchedEffect(core.deck.wallpaper) { wallpaper(core.deck.wallpaper) }
-                DeckFull(core) { finish() }
+                LaunchedEffect(core.deck.wallpaper, core.deck.lookBlur) { wallpaper(core.deck.wallpaper) }
+                DeckFull(core, start) { finish() }
             }
         }
     }
@@ -731,10 +744,19 @@ class DeckActivity : ComponentActivity() {
         if (on) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            blur(Core.get(this).deck.lookBlur)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             window.setBackgroundDrawable(null)
+            blur(0)
         }
+    }
+
+    // The wallpaper blurred behind the Deck (the look's blur): Android 12 and later, where the
+    // system allows blurs (not in battery saver, not on every device).
+    private fun blur(r: Int) {
+        if (Build.VERSION.SDK_INT < 31) return
+        runCatching { window.setBackgroundBlurRadius((r * resources.displayMetrics.density).roundToInt()) }
     }
 
     // What plays on the computer, for a media widget, while the Deck is in front.
@@ -826,7 +848,10 @@ private fun ColumnScope.TileSpace(core: Core, d: Deck, space: JSONObject, pageOf
                             }
                         }
                         a.optString("k") == "none" -> {}
-                        a.optString("k") == "widget" -> if (a.optString("what") == "media") core.pcMedia.control("toggle")
+                        a.optString("k") == "widget" -> when (a.optString("what")) {
+                            "media" -> core.pcMedia.control("toggle")
+                            "build" -> if (a.optString("repo").isNotEmpty()) d.run(t.optString("id")) // its latest run, opened on the computer
+                        }
                         d.runs(a) -> d.run(t.optString("id"))
                     }
                 }
@@ -865,9 +890,9 @@ private fun TileView(d: Deck, t: JSONObject, cw: Dp, ch: Dp, gap: Dp, editing: B
     // See-through: widgets always (glass over the Deck), other tiles a little over the wallpaper;
     // the Look's glass all of them, its outline only a line in the tile's colour.
     val bg = when (style) {
-        "glass" -> solid.copy(alpha = 0.38f)
+        "glass" -> solid.copy(alpha = d.lookAlpha?.let { it * 0.6f } ?: 0.38f)
         "outline" -> Color.White.copy(alpha = 0.03f)
-        else -> solid.copy(alpha = solid.alpha * when { a.optString("k") == "widget" -> if (d.wallpaper) 0.32f else 0.55f; d.wallpaper -> 0.8f; else -> 1f })
+        else -> solid.copy(alpha = solid.alpha * (d.lookAlpha ?: when { a.optString("k") == "widget" -> if (d.wallpaper) 0.32f else 0.55f; d.wallpaper -> 0.8f; else -> 1f }))
     }
     val shape = RoundedCornerShape(d.lookRadius.dp)
     val edge = when (style) { "outline" -> solid; "glass" -> Color.White.copy(alpha = 0.14f); else -> Color.Transparent }
@@ -903,7 +928,7 @@ private fun TileView(d: Deck, t: JSONObject, cw: Dp, ch: Dp, gap: Dp, editing: B
 @Composable
 private fun TileFace(d: Deck, a: JSONObject, t: JSONObject, fg: Color, w: Int, h: Int, slider: Boolean, value: Float?, label: String, icon: String) {
     run {
-        if (a.optString("k") == "widget") { WidgetFace(d, a, fg, w, h); return }
+        if (a.optString("k") == "widget") { WidgetFace(d, a, fg, w, h, t.optString("id")); return }
         val sub = if (slider) value?.let { "${(it * 100).roundToInt()}%" } ?: "" else stateText(a, d.state)
         val iconSize = if (w == 1 && h == 1) 24.dp else 28.dp
         if (w == 1) Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -928,10 +953,11 @@ private fun TileFace(d: Deck, a: JSONObject, t: JSONObject, fg: Color, w: Int, h
 // A widget's face: the time, what plays on the computer (with its buttons), or the computer's
 // processor, memory or heat (deck.state perf) as a number and a bar.
 @Composable
-private fun WidgetFace(d: Deck, a: JSONObject, fg: Color, w: Int, h: Int) {
+private fun WidgetFace(d: Deck, a: JSONObject, fg: Color, w: Int, h: Int, id: String) {
     val ctx = LocalContext.current
     val big = w > 1 || h > 1
     when (val what = a.optString("what")) {
+        "mixer", "agents", "quota", "build" -> ListWidget(d, a, fg, w, h, id)
         "clock" -> {
             var now by remember { mutableStateOf(System.currentTimeMillis()) }
             LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000 - now % 1000) } }
@@ -1012,6 +1038,136 @@ private fun WidgetFace(d: Deck, a: JSONObject, fg: Color, w: Int, h: Int) {
                     drawPath(path, bar, style = Stroke(width = 2.dp.toPx()))
                 } else Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.22f))) {
                     Box(Modifier.fillMaxWidth((frac ?: 0f).coerceIn(0f, 1f)).fillMaxHeight().background(bar))
+                }
+            }
+        }
+    }
+}
+
+// ms → "2 h 13 min", "4 min", "now".
+private fun dur(ms: Long): String {
+    val m = ((ms.coerceAtLeast(0) + 30_000) / 60_000).toInt()
+    if (m < 1) return tr("now")
+    if (m < 60) return tr("{n} min", "n" to m)
+    return if (m % 60 != 0) tr("{h} h {m} min", "h" to m / 60, "m" to m % 60) else tr("{h} h", "h" to m / 60)
+}
+private val agentNames = mapOf("claude" to "Claude Code", "codex" to "Codex")
+private val dotOk = Color(0xFF30D158); private val dotBad = Color(0xFFFF453A); private val dotRun = Color(0xFF0A84FF); private val dotIdle = Color(0xFF8E8E93)
+
+// The Mixer, Agents, Usage and Build widgets (deck.state mix, agents, builds): a heading and rows,
+// as many as the tile has room for.
+@Composable
+private fun ListWidget(d: Deck, a: JSONObject, fg: Color, w: Int, h: Int, id: String) {
+    val st = d.state
+    val what = a.optString("what")
+    val tool = a.optString("tool")
+    val rows = h * 2 + if (h > 1) 1 else 0
+    val dot = @Composable { c: Color -> Box(Modifier.size(8.dp).clip(CircleShape).background(c)) }
+    val muted = @Composable { text: String -> Text(text, color = fg.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val title = when (what) {
+            "mixer" -> tr("Volume mixer")
+            "agents" -> agentNames[tool] ?: tr("Coding agents")
+            "quota" -> tr("Agent usage")
+            else -> a.optString("repo").substringAfter('/').ifEmpty { tr("Build status") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DeckGlyph(DeckCatalog.symbolOf(a), fg, 16.dp)
+            Text(title, color = fg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        when (what) {
+            "mixer" -> {
+                val list = st?.optJSONArray("mix").objs()
+                if (list.isEmpty()) muted(tr("No app is playing sound"))
+                for (x in list.take(rows)) {
+                    val name = x.str("name", 80)
+                    var drag by remember(id, name) { mutableStateOf<Float?>(null) }
+                    val off = x.optBoolean("muted")
+                    val lvl = drag ?: if (off) 0f else x.optDouble("level", 0.0).toFloat()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.alpha(if (off) 0.55f else 1f)) {
+                        // The symbol mutes or unmutes it; the bar is its level to drag or tap.
+                        Box(Modifier.size(26.dp).clip(CircleShape).clickable { d.muteApp(id, name, !off) }, contentAlignment = Alignment.Center) {
+                            DeckGlyph(if (off) "mute" else "volume", fg, 16.dp)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(14.dp)
+                                .pointerInput(id + name) {
+                                    val at = { px: Float -> (px / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) }
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { o -> at(o.x).let { drag = it; d.setApp(id, name, it) } },
+                                        onDragEnd = { drag = null }, onDragCancel = { drag = null },
+                                    ) { c, _ -> c.consume(); at(c.position.x).let { drag = it; d.setApp(id, name, it) } }
+                                }
+                                .pointerInput(id + name + "tap") { detectTapGestures { o -> d.setApp(id, name, (o.x / size.width).coerceIn(0f, 1f)) } },
+                                contentAlignment = Alignment.CenterStart) {
+                                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(fg.copy(alpha = 0.22f))) {
+                                    Box(Modifier.fillMaxWidth(lvl.coerceIn(0f, 1f)).fillMaxHeight().background(fg.copy(alpha = 0.95f)))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "agents" -> {
+                val list = st?.optJSONObject("agents")?.optJSONArray("sessions").objs().filter { tool.isEmpty() || it.optString("tool") == tool }
+                if (st?.has("agents") != true) muted(tr("Loading…")) else if (list.isEmpty()) muted(tr("No sessions in the last 6 hours"))
+                for (x in list.take(rows)) {
+                    val state = x.optString("state")
+                    val project = x.str("project", 80)
+                    val name = x.str("title", 100).ifEmpty { project.ifEmpty { agentNames[x.optString("tool")] ?: "" } }
+                    val word = when (state) { "working" -> tr("Working"); "waiting" -> tr("Your turn"); else -> tr("Idle") }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        dot(when (state) { "working" -> dotRun; "waiting" -> dotOk; else -> dotIdle })
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(project.takeIf { it.isNotEmpty() && x.str("title", 100).isNotEmpty() }, word, if (state == "working") null else dur(x.optLong("ago"))).joinToString(", "),
+                                color = fg.copy(alpha = 0.7f), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            "quota" -> {
+                val list = st?.optJSONObject("agents")?.optJSONArray("usage").objs().filter { tool.isEmpty() || it.optString("tool") == tool }
+                if (st?.has("agents") != true) muted(tr("Loading…")) else if (list.isEmpty()) muted(tr("No usage window open"))
+                for (x in list.take(rows)) {
+                    val limited = x.optBoolean("limited")
+                    val left = if (x.isNull("left")) null else x.optLong("left")
+                    Column {
+                        Text("${agentNames[x.optString("tool")] ?: ""}, ${tr(x.str("label", 20))}", color = fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val line = when { left == null -> ""; limited -> tr("Limit reached, resets in {time}", "time" to dur(left)); else -> tr("Resets in {time}", "time" to dur(left)) }
+                        if (line.isNotEmpty()) Text(line, color = if (limited) dotBad else fg.copy(alpha = 0.7f), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!x.isNull("used")) Box(Modifier.padding(top = 3.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(fg.copy(alpha = 0.22f))) {
+                            val u = x.optDouble("used", 0.0).toFloat().coerceIn(0f, 1f)
+                            Box(Modifier.fillMaxWidth(u).fillMaxHeight().background(when { u >= 0.9f -> dotBad; u >= 0.7f -> Color(0xFFFF9F0A); else -> fg }))
+                        }
+                    }
+                }
+            }
+            else -> {
+                val repo = a.optString("repo")
+                val branch = a.optString("branch")
+                val b = st?.optJSONArray("builds").objs().firstOrNull { it.optString("repo") == repo && (branch.isEmpty() || it.optString("branch") == branch) }
+                val color = { c: String -> when { c == "success" -> dotOk; c == "failure" || c == "timed_out" -> dotBad; c in listOf("queued", "in_progress", "waiting", "pending", "requested") -> dotRun; else -> dotIdle } }
+                when {
+                    repo.isEmpty() -> muted(tr("Choose a repository on {name}’s Deck page", "name" to (d.core.host?.name ?: "")))
+                    b == null -> muted(tr("Loading…"))
+                    b.has("error") && !b.has("status") -> muted(tr(b.str("error", 120)))
+                    else -> {
+                        val done = b.optString("status") == "completed"
+                        val c = if (done) b.optString("conclusion") else b.optString("status")
+                        val word = when { !done -> tr("Running"); c == "success" -> tr("Passed"); c == "failure" -> tr("Failed"); c == "cancelled" -> tr("Cancelled"); else -> tr("Skipped") }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dot(color(c))
+                            Text("$word, ${b.str("name", 60)}", color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (h > 1) Text(b.str("title", 100), color = fg.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(b.str("branch", 100).takeIf { it.isNotEmpty() }, if (b.has("ago")) dur(b.optLong("ago")) else null).joinToString(", "), color = fg.copy(alpha = 0.7f), fontSize = 10.5.sp, maxLines = 1)
+                        if (w > 1) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val runs = b.optJSONArray("runs")
+                            for (i in (0 until (runs?.length() ?: 0)).reversed()) dot(color(runs!!.optString(i)))
+                        }
+                    }
                 }
             }
         }

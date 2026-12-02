@@ -1917,18 +1917,39 @@ private fun LinkedCard(core: Core, v: Int) {
     }
 }
 
-// A row of tabs (pills, scrolling sideways when they don't fit): the chosen one in the accent.
+// Settings' sections, as the system's Settings lists them: an icon, the name and what's in it; a
+// tap opens that section (Back, or its title's arrow, comes back to the list).
+private class SettingsSection(val id: String, val label: String, val hint: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val colors: List<Color>)
+
 @Composable
-private fun SettingsTabs(tab: String, tabs: List<Pair<String, String>>, pick: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for ((id, label) in tabs) {
-            val on = id == tab
-            Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) pal.accent else pal.chip).clickable { pick(id) }
-                .padding(horizontal = 16.dp, vertical = 9.dp)) {
-                Text(label, color = if (on) Color.White else pal.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+private fun SettingsList(sections: List<SettingsSection>, pick: (String) -> Unit) {
+    MacCard {
+        sections.forEachIndexed { i, x ->
+            Column {
+                if (i > 0) Box(Modifier.padding(start = 60.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
+                Row(Modifier.fillMaxWidth().clickable { pick(x.id) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Tile(x.icon, x.colors, 30)
+                    Column(Modifier.weight(1f)) {
+                        Text(x.label, color = pal.text, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
+                        Text(x.hint, color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    Icon(Ico.right, null, tint = pal.muted, modifier = Modifier.size(16.dp))
+                }
             }
         }
+    }
+}
+
+// An open section's title, with the way back to the list.
+@Composable
+private fun SectionHead(title: String, back: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = back)
+    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClick = back), contentAlignment = Alignment.Center) {
+            Icon(Ico.left, tr("Back"), tint = pal.accent, modifier = Modifier.size(20.dp))
+        }
+        Text(title, color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1938,11 +1959,22 @@ private fun GeneralPage(core: Core, v: Int) {
     val ctx = LocalContext.current
     val name = them(core)
     var dev by remember { mutableStateOf(core.store.deviceName) }
-    PageHead(tr("General"), "")
-    // Settings in tabs: only the chosen one's cards are built (and asked for what they show).
-    var tab by rememberSaveable { mutableStateOf("general") }
-    SettingsTabs(tab, listOf("general" to tr("General"), "connections" to tr("Connections"), "permissions" to tr("Permissions"),
-        "unlock" to tr("Unlock"), "security" to tr("Security"), "appearance" to tr("Appearance"))) { tab = it }
+    // Settings in sections: the list first; only the open one's cards are built (and asked for what they show).
+    var tab by rememberSaveable { mutableStateOf("") }
+    val sections = listOf(
+        SettingsSection("general", tr("General"), tr("Startup, this device, page order, modules and notification"), Ico.general, listOf(Color(0xFFAEAEB2), Color(0xFF636366))),
+        SettingsSection("connections", tr("Connections"), tr("Reconnecting, network, Bluetooth, paired computers and Tailscale"), Ico.link, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF))),
+        SettingsSection("permissions", tr("Permissions"), tr("What TwinDesk may use on this device"), Ico.shield, listOf(Color(0xFF5EE07A), Color(0xFF30B94D))),
+        SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
+        SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
+        SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
+    )
+    if (tab.isEmpty() || sections.none { it.id == tab }) {
+        PageHead(tr("General"), "")
+        SettingsList(sections) { tab = it }
+        return
+    }
+    SectionHead(sections.first { it.id == tab }.label) { tab = "" }
     if (tab == "general") {
         MacCard(tr("Startup")) {
             @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content

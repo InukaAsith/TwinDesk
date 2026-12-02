@@ -107,6 +107,10 @@ object DeckCatalog {
         Entry("widget.cpu", "widgets", mapOf("" to "CPU"), mapOf("" to "How busy this computer’s processor is, live."), "{\"k\":\"widget\",\"what\":\"cpu\"}", "perf", false, true, false),
         Entry("widget.ram", "widgets", mapOf("" to "Memory"), mapOf("" to "How much of this computer’s memory is in use, live."), "{\"k\":\"widget\",\"what\":\"ram\"}", "perf", false, true, false),
         Entry("widget.temp", "widgets", mapOf("" to "Temperature"), mapOf("" to "How hot this computer’s processor is, live."), "{\"k\":\"widget\",\"what\":\"temp\"}", "temp", false, true, false),
+        Entry("widget.mixer", "widgets", mapOf("" to "Volume mixer"), mapOf("" to "Each app playing sound, with its own volume to drag and a tap to mute it."), "{\"k\":\"widget\",\"what\":\"mixer\"}", "mixer", false, true, true),
+        Entry("widget.agents", "widgets", mapOf("" to "Coding agents"), mapOf("" to "Claude Code and Codex sessions on this computer: which are working and which wait for you."), "{\"k\":\"widget\",\"what\":\"agents\",\"tool\":\"\"}", "", false, true, true),
+        Entry("widget.quota", "widgets", mapOf("" to "Agent usage"), mapOf("" to "When the coding agents’ usage limits reset, and how much is used where the agent reports it."), "{\"k\":\"widget\",\"what\":\"quota\",\"tool\":\"\"}", "", false, true, true),
+        Entry("widget.build", "widgets", mapOf("" to "Build status"), mapOf("" to "The latest GitHub Actions runs of a repository. Tap to open the run on this computer."), "{\"k\":\"widget\",\"what\":\"build\",\"repo\":\"\",\"branch\":\"\"}", "", false, true, true),
         Entry("nav.page", "deck", mapOf("" to "Go to page"), mapOf("" to "Opens another page of this space."), "{\"k\":\"nav\",\"what\":\"page\",\"to\":\"\"}", "", false, true, false),
         Entry("nav.space", "deck", mapOf("" to "Go to space"), mapOf("" to "Opens another space."), "{\"k\":\"nav\",\"what\":\"space\",\"to\":\"\"}", "", false, true, false),
         Entry("nav.next", "deck", mapOf("" to "Next page"), mapOf("" to "Opens the next page."), "{\"k\":\"nav\",\"what\":\"next\"}", "", false, true, false),
@@ -190,6 +194,11 @@ object DeckCatalog {
         "bolt" to "M13 2.5L5 13.5h6l-1 8 8-11h-6z",
         "bell" to "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0",
         "bellOff" to "M8.5 5.6A6 6 0 0 1 18 11v4M6 11v5.5l-1.5 2H17M10 20.5a2 2 0 0 0 4 0M4 4l16 16",
+        "agent" to "M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9zM18 15l.8 2.2 2.2.8-2.2.8L18 21l-.8-2.2-2.2-.8 2.2-.8z",
+        "gauge" to "M4 17a8 8 0 1 1 16 0M12 17l4-5.5M3.5 20.5h17",
+        "build" to "M14 3.5l6.5 6.5-2.5 2.5L11.5 6zM12.8 7.3L3.9 16.2a1.5 1.5 0 0 0 0 2.1l1.8 1.8a1.5 1.5 0 0 0 2.1 0l8.9-8.9",
+        "sliders" to "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
+        "search" to "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20",
         "none" to "M6.5 12h11",
     )
     private val cache = HashMap<String, ImageVector>()
@@ -198,7 +207,7 @@ object DeckCatalog {
         val d = PATHS[name] ?: return null
         return cache.getOrPut(name) { icon(name, d, name == "play" || name == "stop") }
     }
-    val SYMBOLS = listOf("play", "pause", "next", "prev", "stop", "volume", "volumeDown", "mute", "mic", "micOff", "speaker", "headphones", "bluetooth", "sun", "sunDim", "moon", "clock", "cpu", "memory", "thermo", "lock", "record", "broadcast", "sleep", "power", "desktop", "windows", "switcher", "camera", "crop", "keyboard", "command", "text", "macro", "globe", "app", "folder", "terminal", "copy", "cut", "paste", "send", "left", "right", "up", "down", "maximize", "minimize", "display", "grid", "star", "bolt", "bell", "bellOff")
+    val SYMBOLS = listOf("play", "pause", "next", "prev", "stop", "volume", "volumeDown", "mute", "mic", "micOff", "speaker", "headphones", "bluetooth", "sun", "sunDim", "moon", "clock", "cpu", "memory", "thermo", "lock", "record", "broadcast", "sleep", "power", "desktop", "windows", "switcher", "camera", "crop", "keyboard", "command", "text", "macro", "globe", "app", "folder", "terminal", "copy", "cut", "paste", "send", "left", "right", "up", "down", "maximize", "minimize", "display", "grid", "star", "bolt", "bell", "bellOff", "agent", "gauge", "build", "sliders", "search")
 
     // The symbol a tile shows when it has none of its own (shared/deck-model.js symbolOf).
     fun symbolOf(a: JSONObject?): String {
@@ -226,7 +235,7 @@ object DeckCatalog {
             "clip" -> when (w) { "copy" -> "copy"; "cut" -> "cut"; "paste" -> "paste"; "send" -> "send"; else -> "copy" }
             "obs" -> when (w) { "record" -> "record"; "pause" -> "pause"; "stream" -> "broadcast"; "replay" -> "star"; "vcam" -> "camera"; "scene" -> "display"; "mute" -> "mic"; else -> "record" }
             "nav" -> when (w) { "page" -> "grid"; "space" -> "windows"; "next" -> "right"; "prev" -> "left"; "nextspace" -> "down"; "prevspace" -> "up"; else -> "grid" }
-            "widget" -> when (w) { "clock" -> "clock"; "media" -> "play"; "cpu" -> "cpu"; "ram" -> "memory"; "temp" -> "thermo"; else -> "clock" }
+            "widget" -> when (w) { "clock" -> "clock"; "media" -> "play"; "cpu" -> "cpu"; "ram" -> "memory"; "temp" -> "thermo"; "mixer" -> "sliders"; "agents" -> "agent"; "quota" -> "gauge"; "build" -> "build"; else -> "clock" }
             "none" -> "none"
             else -> "none"
         }

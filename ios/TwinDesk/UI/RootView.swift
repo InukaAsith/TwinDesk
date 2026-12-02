@@ -143,6 +143,7 @@ final class AppUI: ObservableObject {
     @Published var tab: PhoneTab = .page(.overview) // iPhone: the tab bar's
     @Published var paths: [PhoneTab: [Page]] = [:] // iPhone: what's open over each tab
     @Published var cover: Cover?
+    var deckPage = ""                 // the Deck opened on this page (a Quick action to it), read once
     @Published var navVersion = 0     // Arrange saved: the tabs and sidebar again
     @Published var searching = false  // Search as a sheet (More's field, the iPad, ⌘K)
     @Published var arranging = false  // the Arrange sheet

@@ -189,6 +189,15 @@
     }
     // A group with every tab hidden takes its gap with it.
     for (const v of views.values()) if (v.gap) v.gap.hidden = [...views.values()].every((x) => x.gap !== v.gap || !x.navBtn.parentElement || x.navBtn.parentElement.hidden);
+    // A TV or a web device picked: the pages it can't use, below a line, for another computer (shared/ui-mesh-rest.js).
+    if (UI.meshRest) UI.meshRest(nav, views, s, (id, pcId, selected) => {
+      UI.webDev = null;
+      if (goAfter) clearTimeout(goAfter.timer);
+      const go = () => { if (goAfter) clearTimeout(goAfter.timer); goAfter = null; show(id, true); };
+      if (selected && !UI.isTv(UI.state || s)) return go();
+      goAfter = { id: pcId, go, timer: setTimeout(go, 1500) }; // the state push with the new selection runs it
+      Promise.resolve(api.selectPeer(pcId)).catch(() => go());
+    });
     for (const v of views.values()) {
       let b = v.def.badge ? v.def.badge(s) : v.def.phase ? 'P' + v.def.phase : '';
       if (b === 'on' && !linked(s) && !FeatureArt.FREE.includes(v.def.id)) b = 'warn'; // on, but nothing connected: it waits (yellow), it isn't working

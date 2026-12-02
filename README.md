@@ -370,7 +370,7 @@ English, 简体中文, Русский, Türkçe and Português (Brasil), on comp
 </table>
 
 Also new: **Tailscale** when devices aren't on the same network, **mouse and keyboard over
-Bluetooth** for crowded Wi-Fi, **the phone keyboard as a real USB keyboard**, **pens** (an Apple
+Bluetooth** for a steadier pointer on slow Wi-Fi, **the phone keyboard as a real USB keyboard**, **pens** (an Apple
 Pencil, a stylus or a drawing tablet) with pressure and tilt in screen viewers, **4K** screens,
 **idle links that let laptops and phones sleep**, and a round of security hardening. The full list is
 in the [3.0.0 release notes](https://github.com/InukaAsith/TwinDesk/releases/tag/v3.0.0).
