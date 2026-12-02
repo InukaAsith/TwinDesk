@@ -32,7 +32,7 @@ UI.tab({
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => `${v} px` }, (v) => api.setKvm({ resistancePx: v }));
     // Hold a key to cross (#230; in Multi-device, this Mac's own mouse and trackpad at its edges) and
     // the emergency return (#178).
-    const portals = window.CursorPortalsUI ? CursorPortalsUI.create() : null; // Cursor portals (module cursor)
+    const portals = typeof CursorPortalsUI !== "undefined" ? CursorPortalsUI.create() : null; // Cursor portals (module cursor)
     const crossingModifier = UI.select([
       { value: '', label: I18n.t('None') },
       { value: 'Command', label: '⌘ Command' },
