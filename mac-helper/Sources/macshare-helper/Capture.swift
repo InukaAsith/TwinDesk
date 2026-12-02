@@ -126,8 +126,13 @@ final class Capture {
     let display: CGDirectDisplayID
     let side: String
     let from: Double, to: Double
+    var modifiers: [String] = [] // held to go back through it (Multi-device, kvm.portalKeys)
   }
   var portalReturn: PortalReturn?
+#if MULTI
+  // Came in through a portal: every portal from the driver to this Mac is a way back, each to its own place there.
+  var portalReturns: [PortalReturn] = []
+#endif
   var portals: [Portal] = [] { didSet { portalPush.removeAll(); lastPortalPoint = nil } }
   private var portalPush: [String: (push: Double, at: Double, since: Double)] = [:]
   private var lastPortalPoint: (point: CGPoint, at: Double)?
@@ -312,7 +317,7 @@ final class Capture {
 #endif
   var returnStops: [String] {
 #if MULTI
-    return portalReturn != nil ? [] : returnSides
+    return portalReturns.isEmpty ? returnSides : []
 #else
     if portalReturn != nil { return [] }
     if !stopsKnown || stopsSide != returnSide {
@@ -324,14 +329,19 @@ final class Capture {
 #endif
   }
 
-  var portalReturnStop: PortalReturnStop? {
+  var portalReturnStops: [PortalReturnStop] {
 #if MULTI
-    guard let portal = portalReturn, !returnSides.isEmpty, CGDisplayIsActive(portal.display) != 0 else { return nil }
-    return PortalReturnStop(display: CGDisplayBounds(portal.display), side: portal.side, range: portal.from...portal.to)
+    guard !returnSides.isEmpty else { return [] }
+    return portalReturns.compactMap(Capture.stop)
 #else
-    guard let portal = portalReturn, returnSide != nil, CGDisplayIsActive(portal.display) != 0 else { return nil }
-    return PortalReturnStop(display: CGDisplayBounds(portal.display), side: portal.side, range: portal.from...portal.to)
+    guard let portal = portalReturn, returnSide != nil, let stop = Capture.stop(portal) else { return [] }
+    return [stop]
 #endif
+  }
+
+  private static func stop(_ portal: PortalReturn) -> PortalReturnStop? {
+    guard CGDisplayIsActive(portal.display) != 0 else { return nil }
+    return PortalReturnStop(display: CGDisplayBounds(portal.display), side: portal.side, range: portal.from...portal.to)
   }
 
   func warp(_ p: CGPoint) {
@@ -342,7 +352,7 @@ final class Capture {
 #if MULTI
   func armReturn(on: Bool, sides: [String], resistance: Double) {
     watchLocal(on)
-    if !on { portalReturn = nil }
+    if !on { portalReturns = [] }
     returnSides = on ? sides : []
     returnResistance = resistance
     retBy.removeAll()
@@ -353,17 +363,27 @@ final class Capture {
   func checkReturn(_ p: CGPoint, dx: Double, dy: Double, flags: CGEventFlags) {
     guard !returnSides.isEmpty else { return }
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { retBy.removeAll(); return }
-    // Came in through a portal: the way back is that portal's range only.
-    if let portal = portalReturn {
-      let portalEdge = portalReturnStop.map { portalReturnContains(p, stop: $0) } ?? false
-      var st = retBy[portal.side] ?? (push: 0.0, at: 0.0, since: 0.0)
-      let off = push(&st, p, dx, dy, portal.side, returnResistance, returnZones, edgeOverride: portalEdge)
-      retBy[portal.side] = st
-      guard let off = off else { return }
+    // Came in through a portal: the ways back are the portals' ranges only, each with its own keys.
+    if !portalReturns.isEmpty {
+      var hit: (index: Int, side: String, offset: Double, local: Double)? = nil
+      for (i, portal) in portalReturns.enumerated() {
+        let key = "portal\(i)"
+        guard let stop = Capture.stop(portal), portal.modifiers.allSatisfy({ allowsCrossing(required: $0, flags: flags) }) else {
+          retBy[key] = nil
+          continue
+        }
+        let onEdge = portalReturnContains(p, stop: stop)
+        var st = retBy[key] ?? (push: 0.0, at: 0.0, since: 0.0)
+        let off = push(&st, p, dx, dy, portal.side, returnResistance, nil, edgeOverride: onEdge)
+        retBy[key] = st
+        if hit == nil, let off = off { hit = (i, portal.side, off, portalLocalOffset(p, stop: stop)) }
+      }
+      guard let portal = hit else { return }
       returnSides = []
       lastCross = now()
       Flash.shared.leave(at: p, side: portal.side)
-      var out: [String: Any] = ["event": "return", "side": portal.side, "offset": off]
+      var out: [String: Any] = ["event": "return", "side": portal.side, "offset": portal.offset,
+                                "portal": portal.index, "portalOffset": portal.local]
       if let d = returnDrag(at: p) { out["drag"] = d }
       let moving = WindowGrab.shared.take(keepUp: false)
       if moving != 0 { out["moving"] = moving; out["movingPid"] = WindowGrab.shared.pid }
@@ -412,7 +432,7 @@ final class Capture {
   /// Return-edge check while driven; called for local moves and for injected relative moves.
   func checkReturn(_ p: CGPoint, dx: Double, dy: Double, flags: CGEventFlags) {
     guard !returnRequiresModifier || allowsCrossing(required: crossingModifier, flags: flags) else { ret.push = 0; return }
-    let portalEdge: Bool? = portalReturn == nil ? nil : (portalReturnStop.map { portalReturnContains(p, stop: $0) } ?? false)
+    let portalEdge: Bool? = portalReturn == nil ? nil : (portalReturnStops.first.map { portalReturnContains(p, stop: $0) } ?? false)
     guard let side = returnSide, let off = push(&ret, p, dx, dy, side, returnResistance, returnZones, edgeOverride: portalEdge) else { return }
     returnSide = nil
     lastCross = now()

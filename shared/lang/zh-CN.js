@@ -2801,5 +2801,10 @@
   "Share my controller with": "将我的手柄共享给",
   "Share my controller with other computers": "与其他电脑共享我的手柄",
   "{controller} plays on {names}": "{controller} 在 {names} 上使用",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}：共享到的每台电脑都会把它当作自己的手柄"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}：共享到的每台电脑都会把它当作自己的手柄",
+  "When to hold the keys": "何时按住按键",
+  "Coming back works through any portal on the other computer, each to its own place here.": "可以从另一台电脑上的任意传送门返回，每个都回到这里对应的位置。",
+  "Going there": "去程",
+  "Coming back": "返程",
+  "Both ways": "双向"
 });

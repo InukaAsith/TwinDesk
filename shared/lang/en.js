@@ -2800,5 +2800,10 @@
   "Share my controller with": "Share my controller with",
   "Share my controller with other computers": "Share my controller with other computers",
   "{controller} plays on {names}": "{controller} plays on {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: each computer it’s shared with sees it as its own controller"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: each computer it’s shared with sees it as its own controller",
+  "When to hold the keys": "When to hold the keys",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Coming back works through any portal on the other computer, each to its own place here.",
+  "Going there": "Going there",
+  "Coming back": "Coming back",
+  "Both ways": "Both ways"
 });

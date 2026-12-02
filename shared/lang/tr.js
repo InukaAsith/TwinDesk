@@ -2800,5 +2800,10 @@
   "Share my controller with": "Kumandamı şununla paylaş",
   "Share my controller with other computers": "Kumandamı diğer bilgisayarlarla paylaş",
   "{controller} plays on {names}": "{controller}, {names} üzerinde oynuyor",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: paylaşıldığı her bilgisayar onu kendi kumandası olarak görür"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: paylaşıldığı her bilgisayar onu kendi kumandası olarak görür",
+  "When to hold the keys": "Tuşlar ne zaman basılı tutulsun",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Geri dönüş, diğer bilgisayardaki herhangi bir portaldan yapılır; her biri buradaki kendi yerine götürür.",
+  "Going there": "Giderken",
+  "Coming back": "Dönerken",
+  "Both ways": "Her iki yönde"
 });

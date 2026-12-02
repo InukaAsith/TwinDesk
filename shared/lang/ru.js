@@ -2800,5 +2800,10 @@
   "Share my controller with": "Делиться моим контроллером с",
   "Share my controller with other computers": "Делиться моим контроллером с другими компьютерами",
   "{controller} plays on {names}": "{controller} играет на {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: каждый компьютер, с которым он общий, видит его как свой контроллер"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: каждый компьютер, с которым он общий, видит его как свой контроллер",
+  "When to hold the keys": "Когда удерживать клавиши",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Вернуться можно через любой портал на другом компьютере, каждый ведёт в своё место здесь.",
+  "Going there": "Туда",
+  "Coming back": "Обратно",
+  "Both ways": "В обе стороны"
 });

@@ -2800,5 +2800,10 @@
   "Share my controller with": "Compartilhar meu controle com",
   "Share my controller with other computers": "Compartilhar meu controle com outros computadores",
   "{controller} plays on {names}": "{controller} joga em {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: cada computador com que é compartilhado o vê como seu próprio controle"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: cada computador com que é compartilhado o vê como seu próprio controle",
+  "When to hold the keys": "Quando segurar as teclas",
+  "Coming back works through any portal on the other computer, each to its own place here.": "A volta funciona por qualquer portal no outro computador, cada um para o seu próprio lugar aqui.",
+  "Going there": "Na ida",
+  "Coming back": "Na volta",
+  "Both ways": "Nos dois sentidos"
 });
