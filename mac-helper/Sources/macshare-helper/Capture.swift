@@ -5,6 +5,7 @@
 // own injections are skipped; the hotkey stops capture locally first; releases of keys pressed
 // remotely are swallowed at home; no crossing during a drag.
 import Cocoa
+import Darwin
 
 /// A stretch of a side where the pointer may cross (kvmConfig / armReturn zones): side nil = every side.
 struct Zone {
@@ -14,6 +15,10 @@ struct Zone {
 
 private let tapCallback: CGEventTapCallBack = { _, type, event, _ in
   Capture.shared.handle(type, event)
+}
+
+private let sessionTapCallback: CGEventTapCallBack = { _, type, event, _ in
+  Capture.shared.handleSession(type, event)
 }
 
 private func now() -> Double { ProcessInfo.processInfo.systemUptime }
@@ -51,6 +56,11 @@ final class Capture {
   static let shared = Capture()
 
   private var tap: CFMachPort?
+  private var sessionTap: CFMachPort?
+  private var sessionTapEnabled = false
+  private let ownPid = Int32(getpid())
+  private var syntheticMods = SyntheticMods()
+  private var deferredKeys = Set<UInt16>()
   // kvmConfig. The parts inside #if MULTI are Multi-device's helper (macshare-helper-multi, built with
   // -D MULTI, docs/multi-device.md): several watched edges. The #else parts are the one-to-one helper's.
 #if MULTI
@@ -177,6 +187,29 @@ final class Capture {
     return true
   }
 
+  private func ensureSessionTap() -> Bool {
+    if sessionTap != nil { return true }
+    let mask = CGEventMask(1) << CGEventType.keyDown.rawValue | CGEventMask(1) << CGEventType.keyUp.rawValue
+    guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                    eventsOfInterest: mask, callback: sessionTapCallback, userInfo: nil) else {
+      return false
+    }
+    sessionTap = t
+    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+    CGEvent.tapEnable(tap: t, enable: false)
+    return true
+  }
+
+  private func setSessionTapEnabled(_ on: Bool) {
+    if on {
+      sessionTapEnabled = ensureSessionTap()
+      if let t = sessionTap { CGEvent.tapEnable(tap: t, enable: sessionTapEnabled) }
+    } else {
+      sessionTapEnabled = false
+      if let t = sessionTap { CGEvent.tapEnable(tap: t, enable: false) }
+    }
+  }
+
 #if MULTI
   func configure(sides: [String], resistance: Double, edgeEnabled: Bool, keyboard: Bool, dragFiles: Bool, hotkey: String, cooldown: Double) {
     // "AltRight", "AltLeft" or "Alt" (either side); same for Control, Shift, Meta.
@@ -245,6 +278,7 @@ final class Capture {
       self.stopCapture(side: nil, offset: nil)
       emit(["event": "captureEnded", "reason": "deadman"])
     }
+    setSessionTapEnabled(keyboard)
   }
 
   func stopCapture(side: String?, offset: Double?) {
@@ -252,6 +286,12 @@ final class Capture {
     capturing = false
     crossingWatch = false
     hkPending = nil
+    setSessionTapEnabled(false)
+    deferredKeys.removeAll()
+    for action in syntheticMods.releaseAll(remoteDown: &remoteDown) {
+      ev(["t": action.down ? "k.kd" : "k.ku", "code": action.domCode])
+    }
+    syntheticMods.reset()
     deadman?.invalidate()
     deadman = nil
     if capMouse { CGAssociateMouseAndMouseCursorPosition(1) }
@@ -573,6 +613,24 @@ final class Capture {
     }
   }
 
+  func handleSession(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+    let pass = Unmanaged.passUnretained(event)
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      if let t = sessionTap, sessionTapEnabled { CGEvent.tapEnable(tap: t, enable: true) }
+      return pass
+    }
+    guard type == .keyDown || type == .keyUp else { return pass }
+    guard event.getIntegerValueField(.eventSourceUserData) == deferredMark else { return pass }
+    let kc = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+    let down = type == .keyDown
+    if !down { deferredKeys.remove(kc) }
+    if capturing && capKeyboard {
+      _ = forwardCapturedKey(event, keyVK: kc, down: down)
+      return nil
+    }
+    return pass
+  }
+
   private func ev(_ fields: [String: Any]) {
 #if TDFAST
     var f = fields
@@ -632,6 +690,7 @@ final class Capture {
     guard let m = KeyCodes.modifiers[code] else { return capturing && capKeyboard }
     let down = flags & m.device != 0
     if capturing && capKeyboard {
+      if down { syntheticMods.relinquishModifier(vk: kc, remoteDown: &remoteDown) }
       if !down && localDown.remove(kc) != nil { return false } // pressed at home: release at home
       if down { remoteDown.insert(kc) } else { remoteDown.remove(kc) }
       ev(["t": down ? "k.kd" : "k.ku", "code": code])
@@ -700,6 +759,38 @@ final class Capture {
     ev(["t": "k.kd", "code": code])
   }
 
+  @discardableResult
+  private func forwardCapturedKey(_ e: CGEvent, keyVK: UInt16, down: Bool) -> Bool {
+    let kbType = e.getIntegerValueField(.keyboardEventKeyboardType)
+    guard let code = KeyCodes.code(keyVK, kbType: kbType) else { return true }
+    let pid = Int32(e.getIntegerValueField(.eventSourceUnixProcessID))
+    let repeatFlag = e.getIntegerValueField(.keyboardEventAutorepeat) != 0
+    if down {
+      if let planned = syntheticMods.planKeyDown(
+        sourcePid: pid, ownPid: ownPid, flags: e.flags.rawValue, keyVK: keyVK, keyDom: code,
+        isAutorepeat: repeatFlag, remoteDown: remoteDown, localDown: localDown) {
+        for action in planned {
+          if action.down { remoteDown.insert(action.vk) }
+          ev(["t": action.down ? "k.kd" : "k.ku", "code": action.domCode])
+        }
+        return true
+      }
+      remoteDown.insert(keyVK)
+      ev(["t": "k.kd", "code": code])
+    } else {
+      if let planned = syntheticMods.planKeyUp(
+        sourcePid: pid, ownPid: ownPid, keyVK: keyVK, keyDom: code, remoteDown: &remoteDown) {
+        for action in planned {
+          ev(["t": action.down ? "k.kd" : "k.ku", "code": action.domCode])
+        }
+        return true
+      }
+      remoteDown.remove(keyVK)
+      ev(["t": "k.ku", "code": code])
+    }
+    return true
+  }
+
   private func onKey(_ e: CGEvent, down: Bool) -> Bool {
     hkStage = 0
     if down { flushHotkey() }
@@ -732,10 +823,22 @@ final class Capture {
     if down && swallowUps.contains(kc) { return true } // suppress autorepeat until the release
     if capturing && capKeyboard {
       if !down && localDown.remove(kc) != nil { return false }
-      guard let code = KeyCodes.code(kc, kbType: e.getIntegerValueField(.keyboardEventKeyboardType)) else { return true }
-      if down { remoteDown.insert(kc) } else { remoteDown.remove(kc) }
-      ev(["t": down ? "k.kd" : "k.ku", "code": code])
-      return true
+      let pid = Int32(e.getIntegerValueField(.eventSourceUnixProcessID))
+      let userData = e.getIntegerValueField(.eventSourceUserData)
+      if down,
+         shouldDeferSyntheticKeyDown(
+           capturing: capturing, capKeyboard: capKeyboard, sessionTapEnabled: sessionTapEnabled,
+           sourcePid: pid, ownPid: ownPid, userData: userData, injectedMark: injectedMark,
+           blockedByEmergency: false, localKeyRelease: false, flags: e.flags.rawValue) {
+        e.setIntegerValueField(.eventSourceUserData, value: deferredMark)
+        deferredKeys.insert(kc)
+        return false
+      }
+      if !down, deferredKeys.contains(kc) {
+        e.setIntegerValueField(.eventSourceUserData, value: deferredMark)
+        return false
+      }
+      return forwardCapturedKey(e, keyVK: kc, down: down)
     }
     if !down && swallowUps.remove(kc) != nil { return true } // pressed on the other machine
     if down { localDown.insert(kc) } else { localDown.remove(kc) }
