@@ -670,6 +670,9 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
     if (Modern.on) HeroCard { HeroBody(core, v, me, host, link, heroAccent) } else MacCard { HeroBody(core, v, me, host, link, heroAccent) }
 
 
+    // Android blocks TwinDesk from the network (#411): say so and how to allow it, wherever it shows.
+    if (core.discovery.lanBlocked) LanBlockedNote()
+
     if (connection) ConnectionDoctorCard(core, v)
 
     // The computer's own controls (dev.state, DevCtl.kt): ring, lock, sleep, Bluetooth, Do not disturb, volume.
@@ -745,6 +748,22 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
 
     // Connect with Android (PeerUi.kt): another phone, beside the computer, at the bottom.
     if (connection) AndroidSection(core, v)
+}
+
+// Discovery.lanBlocked: Android refuses TwinDesk's packets to the network. On Android 17 that is local
+// network protection, lifted by Nearby devices in TwinDesk's permissions (the app's own page: a
+// runtime request can't ask for it while targetSdk is 36).
+@Composable
+private fun LanBlockedNote() {
+    val ctx = LocalContext.current
+    Note(tr("Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow."), "warn")
+    Row(Modifier.padding(bottom = 14.dp)) {
+        Primary(tr("Open permissions")) {
+            runCatching {
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
 }
 
 @Composable
@@ -2088,8 +2107,10 @@ private fun GeneralPage(core: Core, v: Int) {
                 },
                 core.adb.autoOffEnabled, enabled = core.adb.canEnable,
             ) { core.adb.setAutoOff(it) }
-            Setup(tr("Nearby devices"), tr("Bluetooth and Wi-Fi Direct, when {name} isn’t on this network", "name" to name), nearbyAllowed, tr("Allow")) {
-                askNearby.launch(nearbyPerms)
+            val lanBlocked = core.discovery.lanBlocked
+            Setup(tr("Nearby devices"), if (lanBlocked) tr("Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow") else tr("Bluetooth and Wi-Fi Direct, when {name} isn’t on this network", "name" to name), nearbyAllowed && !lanBlocked, tr("Allow")) {
+                if (lanBlocked) ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+                else askNearby.launch(nearbyPerms)
             }
             if (core.input.supported) Setup(tr("Mouse and keyboard"), tr("Accessibility service: control from {name} without wireless debugging", "name" to name), core.input.on, tr("Allow")) { core.input.openSettings() }
             else MacRow(tr("Mouse and keyboard"), tr("Uses wireless debugging. The Accessibility service requires the full version of TwinDesk"))

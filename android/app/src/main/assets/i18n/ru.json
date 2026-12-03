@@ -1450,5 +1450,8 @@
   "What TwinDesk may use on this device": "Что TwinDesk может использовать на этом устройстве",
   "Zoom": "Масштаб",
   "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "Сводите и разводите два пальца, чтобы менять масштаб. Сдвигайте увеличенное изображение тремя пальцами.",
-  "While zoomed in, hold briefly, then slide to drag.": "При увеличенном изображении ненадолго задержите палец на экране, затем сдвиньте его для перетаскивания."
+  "While zoomed in, hold briefly, then slide to drag.": "При увеличенном изображении ненадолго задержите палец на экране, затем сдвиньте его для перетаскивания.",
+  "Open permissions": "Открыть разрешения",
+  "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android блокирует TwinDesk доступ к вашей сети Wi-Fi, поэтому компьютеры находят это устройство только по Bluetooth. В разделе «Разрешения» установите для «Устройства поблизости» значение «Разрешить».",
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android блокирует TwinDesk доступ к вашей сети Wi-Fi. Установите для «Устройства поблизости» значение «Разрешить»"
 }
