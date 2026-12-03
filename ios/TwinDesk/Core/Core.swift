@@ -228,6 +228,22 @@ final class Core: ObservableObject, LinkEvents {
 
     // The computer asked over Bluetooth (its invite on CTRL, which also wakes the app): back on it
     // unless we left it on purpose or are with another.
+    // A computer that can't advertise opened a pipe to us (BleServe: its invite, as bleInvite for one
+    // that can): the session through it, with the same guards. False: not taken, the pipe closes.
+    func bleServed(_ id: String, _ port: UInt16) -> Bool {
+        guard let h = store.host(id), link.pair == nil, !peer.connected,
+              store.lastHostId == id || store.lastHostId == nil && store.flag("autoConnect", true) else { return false }
+        if link.host?.id == id && (link.state == "connected" || link.state == "connecting") { return false }
+        if link.connected { return false }
+        resumeUntil = .distantPast
+        var b = h
+        b.address = "127.0.0.1"
+        b.port = port
+        NSLog("TwinDesk: session through Bluetooth (%@ linked to us)", h.name)
+        link.connect(b, force: true, ble: true)
+        return true
+    }
+
     func bleInvite(_ id: String) {
         guard let h = store.host(id), link.pair == nil, store.lastHostId == id || store.lastHostId == nil && store.flag("autoConnect", true) else { return }
         if link.host?.id == id && (link.state == "connected" || link.state == "connecting") { return }

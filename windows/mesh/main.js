@@ -824,6 +824,9 @@ async function startHost() {
       && P.isPhoneOs(ctx.os) && server.clients.get(ctx.deviceId) === ctx && hub.sessions.get(ctx.deviceId)?.ctx === ctx;
     server.on('client', (ctx) => { if (livePhone(ctx)) batteryAlerts.begin(ctx); });
     server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on('client', (ctx) => { if (ctx && ctx.os === P.OS.IOS) { iosCtxs.add(ctx); tellBleHost(ctx); } });
+    server.on('closed', (ctx) => iosCtxs.delete(ctx));
+    pairedIds = () => pairing.list().map((p) => p.id);
     server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => { if (livePhone(ctx)) batteryAlerts.info(msg, ctx); });
     bleHost = new BleHost({
       helper, server,
@@ -837,6 +840,7 @@ async function startHost() {
       holdAds: () => iosSessions().some((s) => !bleHost.list().some((g) => g.id === s.id)),
     });
     bleHost.on('change', pushState);
+    bleHost.on('state', () => { for (const c of iosCtxs) tellBleHost(c); }); // advertising came or went: the iPhones know
     discovery.extras.unshift(bleHost);
     blePhones = new BlePhones({ helper, server, hello: bleHost.info });
     blePhones.on('change', pushState);
@@ -1247,15 +1251,28 @@ function setupNet() {
     const near = link.snapshot().link.state !== 'connected' && !link.hosting && !bleOff;
     // looking for a host only while there's no session, or, with mouse and keyboard over Bluetooth, for the hosts it rides to
     bleGuest.scan((near || settings.net.bleInput === true) && settings.net.blePc);
-    if (blePhones) blePhones.scan(near && settings.net.ble); // … and for phones
+    // … and for phones; also while an iPhone is here and this computer can't advertise: linked to it now,
+    // the session has Bluetooth to go on with when the iPhone's Wi-Fi goes
+    if (blePhones) blePhones.scan((near || (iosNear() && !bleAds() && !bleOff)) && settings.net.ble);
   }, 2000);
 }
 
 // iPhones and iPads in a session (their Bluetooth link is held through quiet: BleHost hold).
 const iosSessions = () => (hub ? hub.sessions.list().filter((s) => s.connected && s.peerOs === P.OS.IOS) : []);
 const iosNow = () => iosSessions().length > 0;
-// …or one linked over Bluetooth (BleHost): Bluetooth is never quieted for it (applyQuiet).
-const iosNear = () => iosNow() || (!!bleHost && bleHost.list().some((g) => g.os === P.OS.IOS));
+// …or one linked over Bluetooth, to us or we to it (BlePhones): Bluetooth is never quieted for it (applyQuiet).
+const iosNear = () => iosNow() || (!!bleHost && bleHost.list().some((g) => g.os === P.OS.IOS)) || (!!blePhones && blePhones.list().some((f) => f.os === P.OS.IOS));
+// This computer's Bluetooth advertises (BleHost on): an adapter Windows aborts it on can't (Realtek here).
+const bleAds = () => !!bleHost && bleHost.state === 'on';
+
+// iPhones and iPads in a session here, told whether this computer advertises (ble.host {ads, ble}):
+// while it can't, they advertise instead and BlePhones links to them, also while their session is on Wi-Fi.
+const iosCtxs = new Set();
+let pairedIds = () => [];
+function tellBleHost(ctx) {
+  if (!hostServer || !ctx) return;
+  try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: bleAds(), ble: !!settings.net.ble }); } catch (_) { /* gone */ }
+}
 
 // An iPhone or iPad linked over Bluetooth but not in a session (it links only to computers it's
 // paired with): invited now and then, which wakes TwinDesk there to come back (its Ble.swift).
@@ -1267,6 +1284,15 @@ function inviteIos() {
     if (g.os !== P.OS.IOS || on.has(g.id)) continue;
     iosInvitedAt = Date.now();
     bleHost.invite(g.id);
+  }
+  // An iPhone that advertises for us (we can't), linked and paired here, not in a session: a pipe,
+  // which wakes it to come back.
+  if (!blePhones || !settings.net.ble) return;
+  const paired = new Set(pairedIds());
+  for (const f of blePhones.list()) {
+    if (f.os !== P.OS.IOS || on.has(f.id) || !paired.has(f.id) || !blePhones.linked(f.id)) continue;
+    iosInvitedAt = Date.now();
+    blePhones.invite(f.id);
   }
 }
 // Cursor › Mouse and keyboard over Bluetooth (#158): shared/bleinput.js only while it's on, for every
