@@ -20,6 +20,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   longer declare it, as in 3.2.1. Thanks to [@nxbeeeel](https://github.com/nxbeeeel) for tracking it
   down to the phone's socket, and to [@abdelmoumenegue](https://github.com/abdelmoumenegue) and
   [@clxud-code](https://github.com/clxud-code) for the reports.
+- **Deck: OBS Connect did nothing in Multi-device** (#394): the computer's Deck page had no way to
+  save OBS's port and password there. It does now on the Mac, Windows and Linux, and OBS tiles show
+  OBS's scenes and sources in Multi-device too.
+- **Deck: a new Go to page tile turned into a Label** (#394): it stays a Go to page tile with
+  Choose a page until one is picked. A tile whose page was removed waits for another the same way.
+- **Deck brightness on Windows laptops** (#395): the built-in display is also found through Windows'
+  own brightness (WMI), which most Windows 11 laptops answer, when the display driver's doesn't.
+- **Multi-device: the Cursor portals card shows on the Mouse page** (#398, #399 by
+  [@pengusto](https://github.com/pengusto)), and the Jump to a device card is translated and padded
+  (#400 by [@pengusto](https://github.com/pengusto)).
 
 ## 3.3.0 
 

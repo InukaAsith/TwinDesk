@@ -22,7 +22,7 @@ set WINRT=/r:"%UM%\Windows.winmd" /r:"%FW%\System.Runtime.WindowsRuntime.dll" /r
   /r:"%FW%\System.Threading.Tasks.dll" /r:"%FW%\System.Runtime.InteropServices.WindowsRuntime.dll" /r:System.Security.dll
 if not exist "%BIN%" mkdir "%BIN%"
 "%CSC%" /nologo /optimize+ /platform:anycpu /target:exe /out:"%BIN%\macshare-winhelper.new.exe" ^
-  /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
+  /r:System.Web.Extensions.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
 rem The previous build may still be running (old.exe): then park the current one under another name.
 del /q "%BIN%\macshare-winhelper.old*.exe" 2>nul
 set OLD=macshare-winhelper.old.exe
@@ -32,7 +32,7 @@ ren "%BIN%\macshare-winhelper.new.exe" macshare-winhelper.exe
 rem Multi-device's helper (docs/multi-device.md): the same sources with MULTI, several watched sides
 rem (CaptureMulti.cs); only windows/mesh starts it. Without MULTI the code above is the one-to-one helper's.
 "%CSC%" /nologo /optimize+ /platform:anycpu /target:exe /define:MULTI /out:"%BIN%\macshare-winhelper-multi.new.exe" ^
-  /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
+  /r:System.Web.Extensions.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
 del /q "%BIN%\macshare-winhelper-multi.old*.exe" 2>nul
 set OLD=macshare-winhelper-multi.old.exe
 if exist "%BIN%\%OLD%" set OLD=macshare-winhelper-multi.old-%RANDOM%.exe
@@ -66,5 +66,5 @@ rem The Full KVM build only (docs/full-kvm.md, TWINDESK_EDITION=full-kvm): the a
 rem on every desktop (Agent.cs, FULLKVM) and the service itself (windows\fullkvm\build.cmd).
 if /i not "%TWINDESK_EDITION%"=="full-kvm" exit /b 0
 "%CSC%" /nologo /optimize+ /platform:anycpu /target:exe /define:MULTI;FULLKVM /out:"%BIN%\macshare-winhelper-agent.exe" ^
-  /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
+  /r:System.Web.Extensions.dll /r:System.Management.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll %UIA% %WINRT% "%~dp0src\*.cs" || exit /b 1
 call "%~dp0..\windows\fullkvm\build.cmd" || exit /b 1

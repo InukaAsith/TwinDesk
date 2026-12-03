@@ -8,7 +8,7 @@
 //   deckBtRadio {on}; deckBtConnect {id, on}: an audio device's services on or off (as Settings'
 //     Connect and Disconnect do)
 //   deckBright -> {displays: [{id, name, level, internal}]}; deckBrightSet {id, level} (id "" = all):
-//     the built-in panel through the display driver, external monitors through DDC/CI
+//     the built-in panel through the display driver, else WMI; external monitors through DDC/CI
 //   deckWinFront -> {wid}; deckMinWins -> {windows}: the minimized ones; deckWinFrame {wid, x, y, w, h}: restored, then to that visible frame;
 //     deckWinOp {wid, op: min|max|close|restore}
 //   deckSys {what: lock|sleep|screenoff|darkmode|dnd, on?}
@@ -18,6 +18,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Management; // WMI brightness (build.cmd references System.Management.dll)
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -319,7 +320,45 @@ namespace MacShare
             return levels;
         }
 
+        // Most Windows 11 laptops answer only here (#395): the panel's WMI brightness, what the Settings
+        // slider uses. \\.\LCD comes first, and this when it has no panel (or doesn't open for this user).
+        static int WmiGet()
+        {
+            try
+            {
+                using (ManagementObjectSearcher q = new ManagementObjectSearcher("root\\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"))
+                    foreach (ManagementObject o in q.Get()) using (o) return Convert.ToInt32(o["CurrentBrightness"]);
+            }
+            catch (Exception) { }
+            return -1;
+        }
+
+        static bool WmiSet(int level)
+        {
+            bool any = false;
+            try
+            {
+                using (ManagementObjectSearcher q = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE"))
+                    foreach (ManagementObject o in q.Get()) using (o) { o.InvokeMethod("WmiSetBrightness", new object[] { (uint)1, (byte)Math.Max(0, Math.Min(100, level)) }); any = true; }
+            }
+            catch (Exception) { }
+            return any;
+        }
+
         static int PanelGet()
+        {
+            int lcd = LcdGet();
+            return lcd >= 0 ? lcd : WmiGet();
+        }
+
+        static void PanelSet(int level)
+        {
+            Exception lcd = null;
+            try { LcdSet(level); return; } catch (Exception e) { lcd = e; }
+            if (!WmiSet(level)) throw lcd;
+        }
+
+        static int LcdGet()
         {
             IntPtr h = Lcd();
             if (h == INVALID) return -1;
@@ -334,7 +373,7 @@ namespace MacShare
             finally { CloseHandle(h); }
         }
 
-        static void PanelSet(int level)
+        static void LcdSet(int level)
         {
             IntPtr h = Lcd();
             if (h == INVALID) throw new Exception("No built-in display");

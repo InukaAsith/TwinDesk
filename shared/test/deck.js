@@ -29,7 +29,7 @@ assert.deepStrictEqual(M.action({ k: 'sys', what: 'shutdown' }), { k: 'sys', wha
 assert.deepStrictEqual(M.action({ k: 'cmd', command: 'rm -rf /' }), { k: 'none' }, 'no command actions at all');
 assert.deepStrictEqual(M.action({ k: 'evil' }), { k: 'none' });
 assert.deepStrictEqual(M.action({ k: 'volume', what: 'set', level: 140 }), { k: 'volume', what: 'set', level: 100, step: 6 });
-assert.deepStrictEqual(M.action({ k: 'nav', what: 'page' }), { k: 'none' }, 'a page to go to');
+assert.deepStrictEqual(M.action({ k: 'nav', what: 'page' }), { k: 'nav', what: 'page', to: '' }, 'a Go to page tile before its page is picked (#394)');
 const macro = M.action({ k: 'macro', steps: [{ action: { k: 'keys', combo: 'Mod+KeyC' }, wait: 99999 }, { action: { k: 'macro', steps: [] } }, { action: { k: 'nav', what: 'next' } }, { action: { k: 'slider', what: 'volume' } }] });
 assert.strictEqual(macro.steps.length, 1, 'no device steps, sliders or macros in a macro');
 assert.strictEqual(macro.steps[0].wait, 10000, 'waits clamped');

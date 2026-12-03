@@ -2805,5 +2805,7 @@
   "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Нажмите на устройство, чтобы назначить ему сочетание из 2–4 клавиш. Нажмите его где угодно, на любом устройстве, чтобы перенести туда указатель.",
   "Shortcut to jump to {device}": "Сочетание для перехода к {device}",
   "Shortcut to bring everything back to {device}": "Сочетание, чтобы вернуть всё на {device}",
-  "Another app uses the shortcut for {devices}. Pick other keys.": "Другое приложение использует сочетание для {devices}. Выберите другие клавиши."
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Другое приложение использует сочетание для {devices}. Выберите другие клавиши.",
+  "Choose a page": "Выберите страницу",
+  "Choose a space": "Выберите пространство"
 });

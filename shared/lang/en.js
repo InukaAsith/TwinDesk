@@ -2805,5 +2805,7 @@
   "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.",
   "Shortcut to jump to {device}": "Shortcut to jump to {device}",
   "Shortcut to bring everything back to {device}": "Shortcut to bring everything back to {device}",
-  "Another app uses the shortcut for {devices}. Pick other keys.": "Another app uses the shortcut for {devices}. Pick other keys."
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Another app uses the shortcut for {devices}. Pick other keys.",
+  "Choose a page": "Choose a page",
+  "Choose a space": "Choose a space"
 });
