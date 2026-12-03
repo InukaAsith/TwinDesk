@@ -23,3 +23,5 @@
 .mm-dev.narrow .mm-name { display: none; }
 .mm-caption { position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; pointer-events: none; z-index: 1; }
 .mm-dev.narrow .mm-label .mm-badge { margin-top: 0; }
+/* Jump to a device: the hint under the map sits inside the card's padding, as a row's hint does. */
+.jump-hint { padding: 8px 14px 12px; color: var(--muted); font-size: 12px; }
