@@ -145,8 +145,11 @@ UI.tab({
       el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
-    const mainView = el('div', { class: 'gear-main' }, [top.el, wrap, viewer]);
-    body.append(mainView, backup.el);
+    const mainView = el('div', { class: 'gear-main' }, [top.el, wrap]);
+    // The viewer beside .gear-main, not in it (#413): the page's entry animation (rise, fill both) stays
+    // on each child of .page-body, and Chromium then holds a position: fixed descendant inside that
+    // child, so the viewer covered only the scrolled grid with the photo below it, not the window.
+    body.append(mainView, backup.el, viewer);
 
     // ---- Photo backup ----
     function backupView() {
