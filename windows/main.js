@@ -1125,7 +1125,9 @@ function setupNet(guest) {
     if (phoneViews && !phoneViews.list().length && !pendingView) net.release('phone');
     if (!smb.drive && !smbWait) net.release('smb');
     link.useBleInput(settings.net.bleInput === true); // Cursor › Mouse and keyboard over Bluetooth (shared/bleinput.js)
-    applyQuiet(bleQuiet({ on: settings.net.bleWifiOff && !settings.net.bleInput, current: () => link.current, onGroup: () => net.onGroup }));
+    // Never with an iPhone or iPad, in the session or linked: iOS ends its Wi-Fi socket in the background, and
+    // Bluetooth is what keeps it (and brings it back), so its link stays fully on beside the Wi-Fi.
+    applyQuiet(bleQuiet({ on: settings.net.bleWifiOff && !settings.net.bleInput && !iosNear(), current: () => link.current, onGroup: () => net.onGroup }));
     inviteIos();
     const near = link.snapshot().link.state !== 'connected' && !link.hosting && !bleOff;
     bleGuest.scan(near && settings.net.blePc); // looking for a host only while there's no session
@@ -1134,6 +1136,8 @@ function setupNet(guest) {
 }
 
 // An iPhone or iPad as the session (its Bluetooth link is held through quiet: BleHost hold).
+// …or one linked over Bluetooth (BleHost): Bluetooth is never quieted for it (applyQuiet).
+const iosNear = () => iosNow() || (!!bleHost && bleHost.list().some((g) => g.os === P.OS.IOS));
 const iosNow = () => !!link.current && link.current.os === P.OS.IOS;
 
 // No session, and an iPhone or iPad linked over Bluetooth (it links only to computers it's paired
