@@ -9,6 +9,13 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+### Fixed
+- **Photos: the viewer opened below the grid instead of over the window** (#413): since 3.3.1 it
+  sat inside the page's animated part, which held it to the scrolled grid, so a photo showed half
+  off screen or not at all. Mac, Windows, Linux and Multi-device.
+
 ## 3.3.1
 
 ### Fixed
