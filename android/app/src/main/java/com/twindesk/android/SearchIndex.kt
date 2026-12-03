@@ -102,6 +102,7 @@ object SearchIndex {
         Entry("Tap", { tr("Tap") }, "Touch", "Screen", ""),
         Entry("Touch and hold", { tr("Touch and hold") }, "Touch", "Screen", ""),
         Entry("Two fingers", { tr("Two fingers") }, "Touch", "Screen", ""),
+        Entry("Zoom", { tr("Zoom") }, "Touch", "Screen", ""),
         Entry("Drag", { tr("Drag") }, "Touch", "Screen", ""),
         Entry("Input is off", { tr("Input is off") }, "Touch", "Screen", ""),
         Entry("Stylus", { tr("Stylus") }, "", "Screen", ""),
