@@ -191,16 +191,11 @@ func handle(_ line: String) {
     Capture.shared.returnZones = zones(msg["zones"])
     Capture.shared.returnRequiresModifier = (msg["requireModifier"] as? Bool) ?? false
 #if MULTI
-    // Came in through a portal (kvm.take portal): the way back is its range (`sides` is its side alone).
-    if (msg["on"] as? Bool) == true, let value = msg["portal"] as? [String: Any],
-       let display = value["display"] as? String, let displayID = UInt32(display), CGDisplayIsActive(displayID) != 0,
-       let side = value["side"] as? String, ["left", "right", "top", "bottom"].contains(side),
-       let from = (value["from"] as? NSNumber)?.doubleValue, let to = (value["to"] as? NSNumber)?.doubleValue,
-       from.isFinite, to.isFinite, from >= 0, to <= 1, from < to {
-      Capture.shared.portalReturn = Capture.PortalReturn(display: displayID, side: side, from: from, to: to)
-    } else {
-      Capture.shared.portalReturn = nil
-    }
+    // Came in through a portal (kvm.take portal): the ways back are the driver's portals to this Mac (portals,
+    // in order; a return names one by its index), or from an older app the one it came through (portal).
+    let listed = (msg["portals"] as? [[String: Any]]) ?? (msg["portal"] as? [String: Any]).map { [$0] } ?? []
+    Capture.shared.portalReturns = (msg["on"] as? Bool) == true ? listed.compactMap(portalReturn) : []
+    Capture.shared.portalOnly = (msg["portalOnly"] as? Bool) ?? true
     let sides = (msg["sides"] as? [String]) ?? [(msg["side"] as? String) ?? "right"]
     Capture.shared.armReturn(on: (msg["on"] as? Bool) ?? false, sides: sides, resistance: num("resistancePx", 120))
 #else
@@ -504,3 +499,16 @@ signal(SIGPIPE, SIG_IGN) // main closed a pipe (e.g. the audio fd): just stop wr
 NSApplication.shared.setActivationPolicy(.prohibited)
 log("ready")
 NSApplication.shared.run()
+
+#if MULTI
+/// One way back through a portal (armReturn portals): a display's edge range and the keys held to cross it.
+func portalReturn(_ value: [String: Any]) -> Capture.PortalReturn? {
+  guard let display = value["display"] as? String, let displayID = UInt32(display), CGDisplayIsActive(displayID) != 0,
+        let side = value["side"] as? String, ["left", "right", "top", "bottom"].contains(side),
+        let from = (value["from"] as? NSNumber)?.doubleValue, let to = (value["to"] as? NSNumber)?.doubleValue,
+        from.isFinite, to.isFinite, from >= 0, to <= 1, from < to else { return nil }
+  let modifiers = (value["modifiers"] as? [String]) ?? []
+  guard modifiers.allSatisfy({ ["Command", "Control", "Alt", "Shift"].contains($0) }) else { return nil }
+  return Capture.PortalReturn(display: displayID, side: side, from: from, to: to, modifiers: modifiers)
+}
+#endif

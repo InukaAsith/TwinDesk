@@ -2807,5 +2807,10 @@
   "Shortcut to bring everything back to {device}": "Her şeyi {device} cihazına geri getirme kısayolu",
   "Another app uses the shortcut for {devices}. Pick other keys.": "Başka bir uygulama {devices} için kısayolu kullanıyor. Başka tuşlar seçin.",
   "Choose a page": "Bir sayfa seçin",
-  "Choose a space": "Bir alan seçin"
+  "Choose a space": "Bir alan seçin",
+  "When to hold the keys": "Tuşlar ne zaman basılı tutulsun",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Geri dönüş, diğer bilgisayardaki herhangi bir portaldan yapılır; her biri buradaki kendi yerine götürür.",
+  "Going there": "Giderken",
+  "Coming back": "Dönerken",
+  "Both ways": "Her iki yönde"
 });

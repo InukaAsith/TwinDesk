@@ -102,13 +102,13 @@ enum Screens {
   /// Where a relative move from `from` to `to` ends: like `clamp`, but it follows the path display
   /// by display and stops on the edge of a `stops` side where it is an outer edge, so a large jump
   /// can't land on a display past the return edge (the rest counts toward the resistance).
-  static func walk(from: CGPoint, to: CGPoint, stops: [String], portalStop: PortalReturnStop? = nil) -> CGPoint {
-    walk(from: from, to: to, stops: stops, portalStop: portalStop, displays: displays())
+  static func walk(from: CGPoint, to: CGPoint, stops: [String], portalStops: [PortalReturnStop] = []) -> CGPoint {
+    walk(from: from, to: to, stops: stops, portalStops: portalStops, displays: displays())
   }
 
   // Geometry with an explicit display list also allows deterministic tests without an event tap.
-  static func walk(from: CGPoint, to: CGPoint, stops: [String], portalStop: PortalReturnStop? = nil, displays ds: [CGRect]) -> CGPoint {
-    if stops.isEmpty && portalStop == nil { return clamp(to, from: from, displays: ds) }
+  static func walk(from: CGPoint, to: CGPoint, stops: [String], portalStops: [PortalReturnStop] = [], displays ds: [CGRect]) -> CGPoint {
+    if stops.isEmpty && portalStops.isEmpty { return clamp(to, from: from, displays: ds) }
     var p = from
     for _ in 0..<8 {
       guard let d = containing(p, ds) else { break }
@@ -121,7 +121,7 @@ enum Screens {
       if vy < 0, to.y < d.minY { let k = (d.minY - p.y) / vy; if k < t { t = k; side = "top" } }
       if side.isEmpty { break }
       let e = CGPoint(x: min(max(p.x + vx * t, d.minX), d.maxX - 1), y: min(max(p.y + vy * t, d.minY), d.maxY - 1))
-      if let portal = portalStop, portal.display == d, portal.side == side, portalReturnContains(e, stop: portal) { return e }
+      if portalStops.contains(where: { $0.display == d && $0.side == side && portalReturnContains(e, stop: $0) }) { return e }
       if stops.contains(side) && isOuterEdge(e, side: side, displays: ds) { return e }
       // Step just over the edge, onto the next display (or off the desktop: clamp below).
       let next = CGPoint(x: side == "right" ? d.maxX : side == "left" ? d.minX - 1 : e.x,

@@ -2805,5 +2805,10 @@
   "Shortcut to bring everything back to {device}": "Atajo para traer todo de vuelta a {device}",
   "Another app uses the shortcut for {devices}. Pick other keys.": "Otra app usa el atajo de {devices}. Elige otras teclas.",
   "Choose a page": "Elige una página",
-  "Choose a space": "Elige un espacio"
+  "Choose a space": "Elige un espacio",
+  "When to hold the keys": "Cuándo mantener las teclas",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Se vuelve por cualquier portal del otro ordenador, cada uno a su propio lugar aquí.",
+  "Going there": "Al ir",
+  "Coming back": "Al volver",
+  "Both ways": "En ambos sentidos"
 });

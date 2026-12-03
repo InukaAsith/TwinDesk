@@ -2807,5 +2807,10 @@
   "Shortcut to bring everything back to {device}": "Сочетание, чтобы вернуть всё на {device}",
   "Another app uses the shortcut for {devices}. Pick other keys.": "Другое приложение использует сочетание для {devices}. Выберите другие клавиши.",
   "Choose a page": "Выберите страницу",
-  "Choose a space": "Выберите пространство"
+  "Choose a space": "Выберите пространство",
+  "When to hold the keys": "Когда удерживать клавиши",
+  "Coming back works through any portal on the other computer, each to its own place here.": "Вернуться можно через любой портал на другом компьютере, каждый ведёт в своё место здесь.",
+  "Going there": "Туда",
+  "Coming back": "Обратно",
+  "Both ways": "В обе стороны"
 });

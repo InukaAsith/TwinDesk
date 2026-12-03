@@ -32,7 +32,7 @@ extension Injector {
     if remoteOverview { return }
     let cur = CGEvent(source: nil)?.location ?? .zero
     let to = Screens.walk(from: cur, to: CGPoint(x: cur.x + dx, y: cur.y + dy), stops: Capture.shared.returnStops,
-                          portalStop: Capture.shared.portalReturnStop)
+                          portalStops: Capture.shared.portalReturnStops)
     var type = CGEventType.mouseMoved
     var b = 0
     if let held = heldButtons.min() {
@@ -50,6 +50,11 @@ extension Injector {
     e?.flags = flags
     post(e)
     if WindowGrab.shared.grabbing { WindowGrab.shared.move(to: to) } // a grabbed window follows (Grab.swift)
+#if MULTI
+    // Multi-device sends no modifier state with moves: the keys the driver holds are the ones injected here.
+    Capture.shared.checkReturn(to, dx: dx, dy: dy, flags: Capture.shared.remoteCrossingFlags.union(flags))
+#else
     Capture.shared.checkReturn(to, dx: dx, dy: dy, flags: Capture.shared.remoteCrossingFlags)
+#endif
   }
 }
