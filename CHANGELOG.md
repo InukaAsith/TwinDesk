@@ -42,6 +42,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   reconnecting, Bluetooth in the background and Bluetooth-only pairing work. The Windows helper
   reports the advertising state as Windows does, retries an aborted one with a growing pause, and
   stops after five aborts in a row. Macs are unchanged.
+- **Windows: "Location is not available" for Z:\ at every phone connect** (#415): with the phone's
+  shared folder set to mount by itself, each connect opened Explorer on its drive, and Windows said
+  the drive was unavailable when the phone's server didn't answer yet. The automatic mount now maps
+  it quietly; Open still shows it. Mac and Linux the same (no Finder or file manager window each time).
+- **Photos › Copy did nothing on the computer** (#414): Electron 44 took out the call it used; the
+  picture goes on the clipboard as every other picture does. Pictures sent from TwinDesk Web too.
+- **Windows: copying files selected on the desktop with the copy shortcut** (#410): the desktop's
+  selection is read through a typed call to Windows' shell, as the late-bound one could fail and
+  gave nothing to copy. When it can't be read, the log says why.
 
 ## 3.3.1
 

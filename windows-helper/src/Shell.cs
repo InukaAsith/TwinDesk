@@ -87,9 +87,39 @@ namespace MacShare
             return null;
         }
 
+        // IShellWindows, typed: late-bound FindWindowSW (an out argument through IDispatch) can fail
+        // and left the desktop's selection empty (#410). The slots before FindWindowSW are only
+        // there to keep the vtable's order; they're never called.
+        [ComImport, Guid("85CB6900-4D95-11CF-960C-0080C7F4EE85"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+        interface IShellWindows
+        {
+            void _Count(); void _Item(); void _NewEnum(); void _Register(); void _RegisterPending();
+            void _Revoke(); void _OnNavigate(); void _OnActivated();
+            [PreserveSig]
+            int FindWindowSW(ref object pvarloc, ref object pvarlocRoot, int swClass, out int phwnd, int swfwOptions,
+                [MarshalAs(UnmanagedType.IDispatch)] out object ppdispOut);
+        }
+
+        static bool deskWarned;
+
         // The desktop's own view: IShellWindows.FindWindowSW(CSIDL_DESKTOP, SWC_DESKTOP, SWFO_NEEDDISPATCH).
         static object DesktopView(object windows)
         {
+            try
+            {
+                IShellWindows sw = windows as IShellWindows;
+                if (sw != null)
+                {
+                    object loc = 0, root = null, disp;
+                    int hwnd;
+                    if (sw.FindWindowSW(ref loc, ref root, 8, out hwnd, 1, out disp) == 0 && disp != null)
+                    {
+                        object d = Get(disp, "Document");
+                        if (d != null) return d;
+                    }
+                }
+            }
+            catch (Exception e) { if (!deskWarned) { deskWarned = true; try { Console.Error.WriteLine("[files] the desktop's view, typed: " + e.Message); } catch (Exception) { } } }
             try
             {
                 object[] args = new object[] { 0, null, 8, 0, 1 }; // pvarloc = CSIDL_DESKTOP, swClass = SWC_DESKTOP, phwnd, SWFO_NEEDDISPATCH
@@ -98,7 +128,11 @@ namespace MacShare
                 object w = windows.GetType().InvokeMember("FindWindowSW", BindingFlags.InvokeMethod, null, windows, args, new ParameterModifier[] { mod }, null, null);
                 return Get(w, "Document");
             }
-            catch (Exception) { return null; }
+            catch (Exception e)
+            {
+                try { Console.Error.WriteLine("[files] no view of the desktop, its selected files can't be read: " + e.Message); } catch (Exception) { }
+                return null;
+            }
         }
 
         // The files selected in the Explorer window (or on the desktop) in front; frontExplorer =

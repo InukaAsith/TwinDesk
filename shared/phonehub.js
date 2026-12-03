@@ -274,7 +274,9 @@ class PhoneHub extends EventEmitter {
   copyImage(data) {
     const img = photoImage(data);
     if (!img) return false;
-    require('electron').clipboard.writeImage(img);
+    // Electron 44 has no clipboard.writeImage (#414): clipimage.js writes a ClipboardItem there.
+    const { writeClipImage } = require('./clipimage.js');
+    writeClipImage(require('electron').clipboard, img, img.toPNG()).catch((e) => console.warn('[hub] copy picture:', e.message));
     return true;
   }
 

@@ -146,9 +146,12 @@ class FolderShare extends EventEmitter {
     return name.replace(/[/:\\"<>|?*%#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Phone';
   }
 
+  // Open waiting for Wi-Fi Direct opens the folder once mounted; the automatic mount of a phone
+  // that shares one (shareMount, at every connect) maps it quietly: no file manager window each
+  // time, nor Windows' "Location is not available" when the phone's server isn't answering yet (#415).
   _auto() {
     if (this.offer && this.wantMount && !this.mountPath && !this.busy && this._ctx()) return this.mount();
-    if (this.offer && this.settings.shareMount && !this.mountPath && !this.busy && this._ctx()) this.mount();
+    if (this.offer && this.settings.shareMount && !this.mountPath && !this.busy && this._ctx()) this.mount({ quiet: true });
   }
 
   // Cable in or out moves the session (a new address): the phone sends its offer again then; this
@@ -165,9 +168,9 @@ class FolderShare extends EventEmitter {
 
   // ---- the phone's folder here ----
 
-  async mount() {
+  async mount({ quiet = false } = {}) {
     if (this.busy) return;
-    if (this.mountPath) return this.reveal();
+    if (this.mountPath) return quiet ? undefined : this.reveal();
     const c = this.hub.phone;
     if (c && c.transport === 'ble' && this.offerBle && this.wifi) {
       // Wi-Fi Direct first: the phone offers it again there, and _auto mounts it then.
@@ -200,7 +203,7 @@ class FolderShare extends EventEmitter {
       this.mountPort = local;
       this.mountPath = await this.mounter.mount(url, { user: 'twindesk', password: secret, port: local, host: '127.0.0.1', volume: name });
       this._set('', '');
-      this.reveal();
+      if (!quiet) this.reveal();
     } catch (e) {
       this._set('', `Couldn’t open it: ${String(e.message).split('\n')[0]}`);
       if (this.wifi) this.wifi(false);
