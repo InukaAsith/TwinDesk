@@ -2803,5 +2803,7 @@
   "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Klicke auf ein Gerät, um ihm ein Tastenkürzel aus 2 bis 4 Tasten zu geben. Drückst du es irgendwo auf einem beliebigen Gerät, springt der Zeiger dorthin.",
   "Shortcut to jump to {device}": "Tastenkürzel, um zu {device} zu springen",
   "Shortcut to bring everything back to {device}": "Tastenkürzel, um alles zu {device} zurückzuholen",
-  "Another app uses the shortcut for {devices}. Pick other keys.": "Eine andere App nutzt das Tastenkürzel für {devices}. Wähle andere Tasten."
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Eine andere App nutzt das Tastenkürzel für {devices}. Wähle andere Tasten.",
+  "Choose a page": "Seite wählen",
+  "Choose a space": "Bereich wählen"
 });

@@ -383,7 +383,10 @@ function setupIpc(ctx) {
     return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
   });
   handle('deckRun', (a) => { const d = ctx.deck && ctx.deck(); return d && a && typeof a === 'object' ? d.exec(a).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false }; }); // Try
-  handle('deckState', (o) => { const d = ctx.deck && ctx.deck(); return d ? d.state(false, o === 'mix').catch(() => ({})) : {}; }); // sound devices, Bluetooth devices, displays
+  handle('deckState', (o) => { const d = ctx.deck && ctx.deck(); return d ? d.state(o === true, o === 'mix').catch(() => ({})) : {}; }); // sound devices, Bluetooth devices, displays (OBS's: true; each app's volume: 'mix')
+  // OBS Studio's port and password (#394): Multi-device had no way to set them, so Connect did nothing.
+  handle('deckObs', () => { const d = ctx.deck && ctx.deck(); return d ? d.obsConfig() : null; });
+  handle('deckSetObs', (v) => { const d = ctx.deck && ctx.deck(); return d && v && typeof v === 'object' ? d.setObs(v) : { on: false }; }); // → OBS's state with them
   handle('deckGitHub', (v) => { const d = ctx.deck && ctx.deck(); return d && d.gitHub && (v === undefined || v === null || typeof v === 'string') ? d.gitHub(v) : { hasToken: false }; }); // the Build widget's GitHub token: kept sealed, never sent back
   // Remote tab: each phone's Remote page here (shared/perphone.js phoneRemote).
   handle('setRemote', (m) => {

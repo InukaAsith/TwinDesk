@@ -2805,5 +2805,7 @@
   "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Clique em um dispositivo para dar a ele um atalho de 2 a 4 teclas. Pressione-o em qualquer lugar, em qualquer dispositivo, para levar o ponteiro até lá.",
   "Shortcut to jump to {device}": "Atalho para ir para {device}",
   "Shortcut to bring everything back to {device}": "Atalho para trazer tudo de volta para {device}",
-  "Another app uses the shortcut for {devices}. Pick other keys.": "Outro app usa o atalho de {devices}. Escolha outras teclas."
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Outro app usa o atalho de {devices}. Escolha outras teclas.",
+  "Choose a page": "Escolha uma página",
+  "Choose a space": "Escolha um espaço"
 });

@@ -176,8 +176,9 @@
       case 'nav': {
         const w = what('next');
         const to = idOf(a.to);
-        if ((w === 'page' || w === 'space') && !to) return { k: 'none' };
-        return w === 'page' || w === 'space' ? { k, what: w, to } : { k, what: w };
+        // No page or space picked yet (a Go to page tile just added, #394): still that tile, its editor
+        // offers the pick, and the devices do nothing with it until then. It used to become a Label.
+        return w === 'page' || w === 'space' ? { k, what: w, to: to || '' } : { k, what: w };
       }
       case 'widget': {
         const w = what('clock');
@@ -295,9 +296,9 @@
     }).filter(Boolean);
     const out = { v: 2, swipe: { pages: sw.pages !== false, spaces: sw.spaces !== false }, orient, look: look(src.look), spaces };
     if (!spaces.length) return normalize(starter());
-    // Navigate to a page or space that's gone: nothing.
+    // Navigate to a page or space that's gone: no target, the tile stays to be pointed elsewhere.
     const fix = (a) => {
-      if (a.k === 'nav' && (a.what === 'page' || a.what === 'space') && !ids.has(a.to)) return { k: 'none' };
+      if (a.k === 'nav' && (a.what === 'page' || a.what === 'space') && a.to && !ids.has(a.to)) return { ...a, to: '' };
       return a;
     };
     for (const s of spaces) for (const p of s.pages || []) for (const t of p.tiles) t.action = fix(t.action);

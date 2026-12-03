@@ -2806,5 +2806,7 @@
   "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "点击一个设备，为它设置由 2 到 4 个键组成的快捷键。在任意设备的任意位置按下它，指针就会移到那里。",
   "Shortcut to jump to {device}": "跳转到 {device} 的快捷键",
   "Shortcut to bring everything back to {device}": "将一切带回 {device} 的快捷键",
-  "Another app uses the shortcut for {devices}. Pick other keys.": "另一个应用正在使用 {devices} 的快捷键。请选择其他按键。"
+  "Another app uses the shortcut for {devices}. Pick other keys.": "另一个应用正在使用 {devices} 的快捷键。请选择其他按键。",
+  "Choose a page": "选择页面",
+  "Choose a space": "选择空间"
 });

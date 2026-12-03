@@ -618,8 +618,9 @@
             }
             break;
           case 'nav':
-            if (a.what === 'page') out.push(field(t('Page'), pick(space().pages.map((x) => ({ value: x.id, label: x.name })), a.to, (to) => act({ to }))));
-            if (a.what === 'space') out.push(field(t('Space'), pick(L.spaces.map((x) => ({ value: x.id, label: x.name })), a.to, (to) => act({ to }))));
+            // No target yet (just added, or its page was removed): a first entry to pick from (#394).
+            if (a.what === 'page') out.push(field(t('Page'), pick([...(a.to ? [] : [{ value: '', label: t('Choose a page') }]), ...space().pages.map((x) => ({ value: x.id, label: x.name }))], a.to, (to) => act({ to }))));
+            if (a.what === 'space') out.push(field(t('Space'), pick([...(a.to ? [] : [{ value: '', label: t('Choose a space') }]), ...L.spaces.map((x) => ({ value: x.id, label: x.name }))], a.to, (to) => act({ to }))));
             break;
           default:
         }
