@@ -27,9 +27,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Choose a page until one is picked. A tile whose page was removed waits for another the same way.
 - **Deck brightness on Windows laptops** (#395): the built-in display is also found through Windows'
   own brightness (WMI), which most Windows 11 laptops answer, when the display driver's doesn't.
-- **Multi-device: the Cursor portals card shows on the Mouse page** (#398, #399 by
-  [@pengusto](https://github.com/pengusto)), and the Jump to a device card is translated and padded
+- **The Cursor portals card shows on the Mouse page** (#398, #399 by
+  [@pengusto](https://github.com/pengusto)): it was missing in Multi-device on the Mac, and on every
+  Windows and Linux Mouse page. And the Jump to a device card is translated and padded
   (#400 by [@pengusto](https://github.com/pengusto)).
+- **Shortcuts from Logi Options+, Stream Deck and other tools keep their modifiers** when they go to
+  another computer from a Mac (#396, #397 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+- **Windows: the pointer keeps up with fast moves** over the fast input lane when Windows is slow to
+  take each move (#392, #393 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
 
 ## 3.3.0 
 
