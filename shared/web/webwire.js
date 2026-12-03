@@ -98,7 +98,7 @@ function startWeb(o) {
     onImage: (file) => {
       const { nativeImage, clipboard } = require('electron');
       const img = nativeImage.createFromPath(file);
-      if (!img.isEmpty()) clipboard.writeImage(img);
+      if (!img.isEmpty()) require('../clipimage.js').writeClipImage(clipboard, img, img.toPNG()).catch((e) => console.warn('[web] picture:', e.message));
     },
     say: (title, body) => o.say(title, body),
     capture, camRecv, notifSource: o.notifs || null, devLocal: o.devLocal || null,
