@@ -9,7 +9,17 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## Unreleased
+## 3.3.2
+
+### Improved
+- **Multi-device portals: back through any portal, and when to hold the keys** (#401, #408 by
+  [@pengusto](https://github.com/pengusto)): the pointer can come back through any of the driving
+  computer's portals and lands on that portal's own stretch, also after coming over an ordinary
+  edge. The Cursor portals card has a new "When to hold the keys": going there, coming back or both.
+- **Android screen viewer: zoom in Touchpad mode on any screen** (#390 by
+  [@alexlsilva7](https://github.com/alexlsilva7)): pinch to enlarge the picture even when the
+  computer can't send a sharper one, three fingers to pan, and clicks and drags still work while
+  zoomed.
 
 ### Fixed
 - **Photos: the viewer opened below the grid instead of over the window** (#413): since 3.3.1 it
@@ -26,6 +36,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   allowed, or restricted network access), Overview now says computers only find the phone over
   Bluetooth and opens TwinDesk's permissions to allow Nearby devices. General › Permissions no
   longer shows Nearby devices as Allowed meanwhile. Before, the packets were dropped silently.
+- **iPhone and Windows PCs whose Bluetooth can't advertise**: some Windows adapters abort Bluetooth
+  advertising every time, so an iPhone never found that computer and its session had nothing to fall
+  back on when Wi-Fi went. The iPhone now advertises for such a computer and Windows links to it, so
+  reconnecting, Bluetooth in the background and Bluetooth-only pairing work. The Windows helper
+  reports the advertising state as Windows does, retries an aborted one with a growing pause, and
+  stops after five aborts in a row. Macs are unchanged.
 
 ## 3.3.1
 
