@@ -123,6 +123,7 @@ namespace MacShare
                 case "driven": td_driven(U32(c, "route"), Json.Num(c, "speed", 1)); break;
                 case "hold": td_hold(Json.Bool(c, "on", false) ? 1 : 0); break;
                 case "fence":
+                    Drain();
                     double fx, fy;
                     if (td_fence_apply(U32(c, "route"), U32(c, "mn"), Json.Num(c, "cx", 0), Json.Num(c, "cy", 0), out fx, out fy) == 1) inject(fx, fy);
                     break;
@@ -172,6 +173,7 @@ namespace MacShare
                 case "driven": td_lane_driven(lid, U32(c, "route"), Json.Num(c, "speed", 1)); break;
                 case "hold": td_lane_hold(lid, Json.Bool(c, "on", false) ? 1 : 0); break;
                 case "fence":
+                    Drain();
                     double fx, fy;
                     if (td_lane_fence_apply(lid, U32(c, "route"), U32(c, "mn"), Json.Num(c, "cx", 0), Json.Num(c, "cy", 0), out fx, out fy) == 1) inject(fx, fy);
                     break;
@@ -238,32 +240,35 @@ namespace MacShare
                         ev["event"] = "laneEv";
                         ev["msg"] = msg;
                         if (lane > 0) ev["lane"] = (double)lane;
-                        emit(ev);
+                        QueueEmit(ev);
                         break;
                     case TD_UP:
                         Dictionary<string, object> up = new Dictionary<string, object>();
                         up["event"] = "lane"; up["up"] = true; up["rtt"] = dx;
                         if (lane > 0) up["lane"] = (double)lane;
-                        emit(up);
+                        QueueEmit(up);
                         break;
                     case TD_DOWN:
                         Dictionary<string, object> down = new Dictionary<string, object>();
                         down["event"] = "lane"; down["up"] = false;
                         if (lane > 0) down["lane"] = (double)lane;
-                        emit(down);
+                        QueueEmit(down);
                         break;
                 }
             }
             catch (Exception) { /* never throw into the lane's thread */ }
         }
 
-        // The lane's moves to the UI thread without allocating: a fixed ring, and one posted message
-        // to a message-only window per batch (not a delegate per move, as BeginInvoke would be).
-        const int RING = 1024;
+        // The lane's moves to the UI thread without allocating: a fixed ring, one posted message per batch
+        // (not a delegate per move, as BeginInvoke would be). Each drain sums pending moves into one inject
+        // (mac-helper's Lane.swift). Lane events go through the same window after a drain so clicks keep
+        // the pointer they followed.
         const uint WM_LANE = 0x8000 + 0x4C; // WM_APP + 'L'
-        static readonly double[] ring = new double[RING * 2];
-        static readonly object ringGate = new object();
-        static int head, tail, posted;
+        const uint WM_LANE_EMIT = 0x8000 + 0x4D; // WM_APP + 'M'
+        static readonly LaneMoveRing moveRing = new LaneMoveRing();
+        static readonly List<Dictionary<string, object>> pendingEmit = new List<Dictionary<string, object>>();
+        static readonly object emitGate = new object();
+        static int posted;
         static Sink sink;
         static readonly IntPtr HWND_MESSAGE = new IntPtr(-3);
 
@@ -280,47 +285,47 @@ namespace MacShare
             protected override void WndProc(ref Message m)
             {
                 if (m.Msg == (int)WM_LANE) { Drain(); return; }
+                if (m.Msg == (int)WM_LANE_EMIT) { Drain(); FlushEmit(); return; }
                 base.WndProc(ref m);
             }
         }
 
         static void Queue(double dx, double dy)
         {
-            lock (ringGate)
-            {
-                if (head - tail < RING)
-                {
-                    int i = (head % RING) * 2;
-                    ring[i] = dx;
-                    ring[i + 1] = dy;
-                    head++;
-                }
-                else // full (the UI thread is stuck): add to the newest, nothing is lost
-                {
-                    int i = ((head - 1) % RING) * 2;
-                    ring[i] += dx;
-                    ring[i + 1] += dy;
-                }
-            }
+            moveRing.Enqueue(dx, dy);
             if (sink != null && Interlocked.Exchange(ref posted, 1) == 0) PostMessage(sink.Handle, WM_LANE, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        static void QueueEmit(Dictionary<string, object> ev)
+        {
+            if (sink == null)
+            {
+                if (emit != null) emit(ev);
+                return;
+            }
+            lock (emitGate) pendingEmit.Add(ev);
+            PostMessage(sink.Handle, WM_LANE_EMIT, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        static void FlushEmit()
+        {
+            if (emit == null) return;
+            Dictionary<string, object>[] batch;
+            lock (emitGate)
+            {
+                if (pendingEmit.Count == 0) return;
+                batch = pendingEmit.ToArray();
+                pendingEmit.Clear();
+            }
+            for (int i = 0; i < batch.Length; i++) emit(batch[i]);
         }
 
         static void Drain()
         {
             Interlocked.Exchange(ref posted, 0); // a move from now on posts again
-            for (;;)
-            {
-                double dx, dy;
-                lock (ringGate)
-                {
-                    if (tail == head) return;
-                    int i = (tail % RING) * 2;
-                    dx = ring[i];
-                    dy = ring[i + 1];
-                    tail++;
-                }
-                inject(dx, dy);
-            }
+            if (inject == null) return;
+            double dx, dy;
+            if (moveRing.TryDrainCoalesced(out dx, out dy)) inject(dx, dy);
         }
     }
 }
