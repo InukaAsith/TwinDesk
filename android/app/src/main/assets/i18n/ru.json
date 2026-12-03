@@ -1447,5 +1447,8 @@
   "Reconnecting, network, Bluetooth, paired computers and Tailscale": "Переподключение, сеть, Bluetooth, сопряжённые компьютеры и Tailscale",
   "Startup, this device, page order, modules and notification": "Запуск, это устройство, порядок страниц, модули и уведомление",
   "Theme, accent colour and language": "Тема, цвет акцента и язык",
-  "What TwinDesk may use on this device": "Что TwinDesk может использовать на этом устройстве"
+  "What TwinDesk may use on this device": "Что TwinDesk может использовать на этом устройстве",
+  "Zoom": "Масштаб",
+  "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "Сводите и разводите два пальца, чтобы менять масштаб. Сдвигайте увеличенное изображение тремя пальцами.",
+  "While zoomed in, hold briefly, then slide to drag.": "При увеличенном изображении ненадолго задержите палец на экране, затем сдвиньте его для перетаскивания."
 }

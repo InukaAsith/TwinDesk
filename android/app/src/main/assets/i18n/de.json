@@ -1447,5 +1447,8 @@
   "Reconnecting, network, Bluetooth, paired computers and Tailscale": "Wiederverbinden, Netzwerk, Bluetooth, gekoppelte Computer und Tailscale",
   "Startup, this device, page order, modules and notification": "Start, dieses Gerät, Seitenreihenfolge, Module und Mitteilung",
   "Theme, accent colour and language": "Design, Akzentfarbe und Sprache",
-  "What TwinDesk may use on this device": "Was TwinDesk auf diesem Gerät verwenden darf"
+  "What TwinDesk may use on this device": "Was TwinDesk auf diesem Gerät verwenden darf",
+  "Zoom": "Zoom",
+  "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "Mit zwei Fingern zoomen. Mit drei Fingern das vergrößerte Bild verschieben.",
+  "While zoomed in, hold briefly, then slide to drag.": "Bei vergrößerter Ansicht kurz gedrückt halten und dann ziehen."
 }
