@@ -2800,5 +2800,10 @@
   "Share my controller with": "Compartilhar meu controle com",
   "Share my controller with other computers": "Compartilhar meu controle com outros computadores",
   "{controller} plays on {names}": "{controller} joga em {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: cada computador com que é compartilhado o vê como seu próprio controle"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: cada computador com que é compartilhado o vê como seu próprio controle",
+  "Jump to a device": "Ir para um dispositivo",
+  "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Clique em um dispositivo para dar a ele um atalho de 2 a 4 teclas. Pressione-o em qualquer lugar, em qualquer dispositivo, para levar o ponteiro até lá.",
+  "Shortcut to jump to {device}": "Atalho para ir para {device}",
+  "Shortcut to bring everything back to {device}": "Atalho para trazer tudo de volta para {device}",
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Outro app usa o atalho de {devices}. Escolha outras teclas."
 });

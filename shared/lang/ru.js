@@ -2800,5 +2800,10 @@
   "Share my controller with": "Делиться моим контроллером с",
   "Share my controller with other computers": "Делиться моим контроллером с другими компьютерами",
   "{controller} plays on {names}": "{controller} играет на {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: каждый компьютер, с которым он общий, видит его как свой контроллер"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: каждый компьютер, с которым он общий, видит его как свой контроллер",
+  "Jump to a device": "Перейти к устройству",
+  "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Нажмите на устройство, чтобы назначить ему сочетание из 2–4 клавиш. Нажмите его где угодно, на любом устройстве, чтобы перенести туда указатель.",
+  "Shortcut to jump to {device}": "Сочетание для перехода к {device}",
+  "Shortcut to bring everything back to {device}": "Сочетание, чтобы вернуть всё на {device}",
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Другое приложение использует сочетание для {devices}. Выберите другие клавиши."
 });

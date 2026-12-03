@@ -2800,5 +2800,10 @@
   "Share my controller with": "Kumandamı şununla paylaş",
   "Share my controller with other computers": "Kumandamı diğer bilgisayarlarla paylaş",
   "{controller} plays on {names}": "{controller}, {names} üzerinde oynuyor",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: paylaşıldığı her bilgisayar onu kendi kumandası olarak görür"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: paylaşıldığı her bilgisayar onu kendi kumandası olarak görür",
+  "Jump to a device": "Bir cihaza atla",
+  "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Bir cihaza 2 ila 4 tuşluk bir kısayol vermek için tıklayın. İşaretçiyi oraya taşımak için kısayola herhangi bir cihazda, herhangi bir yerde basın.",
+  "Shortcut to jump to {device}": "{device} cihazına atlama kısayolu",
+  "Shortcut to bring everything back to {device}": "Her şeyi {device} cihazına geri getirme kısayolu",
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Başka bir uygulama {devices} için kısayolu kullanıyor. Başka tuşlar seçin."
 });

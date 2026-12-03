@@ -2800,5 +2800,10 @@
   "Share my controller with": "Share my controller with",
   "Share my controller with other computers": "Share my controller with other computers",
   "{controller} plays on {names}": "{controller} plays on {names}",
-  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: each computer it’s shared with sees it as its own controller"
+  "{controller}: each computer it’s shared with sees it as its own controller": "{controller}: each computer it’s shared with sees it as its own controller",
+  "Jump to a device": "Jump to a device",
+  "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.": "Click a device to give it a shortcut of 2 to 4 keys. Press it anywhere, on any device, to move the pointer there.",
+  "Shortcut to jump to {device}": "Shortcut to jump to {device}",
+  "Shortcut to bring everything back to {device}": "Shortcut to bring everything back to {device}",
+  "Another app uses the shortcut for {devices}. Pick other keys.": "Another app uses the shortcut for {devices}. Pick other keys."
 });
