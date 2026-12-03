@@ -1447,5 +1447,8 @@
   "Reconnecting, network, Bluetooth, paired computers and Tailscale": "Yeniden bağlanma, ağ, Bluetooth, eşlenen bilgisayarlar ve Tailscale",
   "Startup, this device, page order, modules and notification": "Başlangıç, bu cihaz, sayfa sırası, modüller ve bildirim",
   "Theme, accent colour and language": "Tema, vurgu rengi ve dil",
-  "What TwinDesk may use on this device": "TwinDesk’in bu cihazda kullanabilecekleri"
+  "What TwinDesk may use on this device": "TwinDesk’in bu cihazda kullanabilecekleri",
+  "Zoom": "Yakınlaştırma",
+  "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "Yakınlaştırmak veya uzaklaştırmak için iki parmağınızı açıp kapatın. Büyütülen görüntüyü taşımak için üç parmağınızı kaydırın.",
+  "While zoomed in, hold briefly, then slide to drag.": "Görüntü yakınlaştırılmışken sürüklemek için kısa süre basılı tutun, sonra parmağınızı kaydırın."
 }
