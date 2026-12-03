@@ -361,6 +361,11 @@
       NET_RELEASE: 'net.release', // either {why}: I don't need it any more; {all: true}: Back to Bluetooth, nobody does
       NET_LAN: 'net.lan', // phone->computer {}: its own Wi-Fi network is back while it hosts a link for 'fallback' (General › Network fallback): the link can go
       NET_HOTSPOT: 'net.hotspot', // computer->phone {on}: ask the person to switch the phone's hotspot on (the screen through adb)
+      // computer->iPhone or iPad {ads, ble}, as its session starts and when it changes: ads false: this
+      // computer's Bluetooth can't advertise (Windows aborts it on some adapters), so the phone advertises
+      // instead and the computer links to it (shared/blepipe.js BlePhones, ios BleServe.swift); ble: Bluetooth
+      // with phones is on here. Older phones ignore it and keep linking only to a computer that advertises.
+      BLE_HOST: 'ble.host',
       // Calls, Messages and Media from a phone (shared/phonehub.js here, Hub.kt on the phone). Each is
       // off until switched on (its page here, or the phone's Overview); while one is off the phone
       // keeps nothing running for it: no listener, no observer, no query.

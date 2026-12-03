@@ -43,7 +43,30 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var tried: [UUID: Date] = [:] // unpaired ones read lately: not again for a while
     private(set) var radio = "off" // main: on, off, unauthorized, unsupported
     private(set) var near: [String: String] = [:] // main: host id -> name, linked and paired
-    private(set) var unpaired: [String: String] = [:] // main: host id -> name, linked, not paired (Pair over Bluetooth)
+    private(set) var unpairedLinked: [String: String] = [:] // main: host id -> name, linked, not paired (Pair over Bluetooth)
+    // main: …and the ones linked to us (BleServe), for a computer that can't advertise
+    var unpaired: [String: String] {
+        var m = unpairedLinked
+        for (id, n) in serve.found where Store.shared.host(id) == nil { m[id] = n }
+        return m
+    }
+
+    // We advertise for the computers that can't (BleServe): made only when one needs it.
+    private(set) var serve: BleServe!
+
+    override init(_ core: Core) {
+        super.init(core)
+        serve = BleServe(
+            hello: { [unowned self] in ["id": self.core.store.deviceId, "name": self.core.store.deviceName, "os": Proto.os] },
+            onChange: { [unowned self] in self.core.changed(); self.updateServe() },
+            onOpen: { [unowned self] id, port in self.core.bleServed(id, port) })
+    }
+    // Paired computers that said ble.host {ads: false}: their Bluetooth can't advertise, so we do.
+    private var noAds: Set<String> {
+        get { Set((UserDefaults.standard.array(forKey: "ble.noAds") as? [String]) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "ble.noAds") }
+    }
+    private var serving = false // q: BleServe asked to advertise
     private var looking = false // q: Connection is on screen: unpaired computers are kept linked, for Pair
     // q: when the scan last (re)started. iOS reports a peripheral once per scan, so one that was read
     // and let go (unpaired then, a failed connect) is seen again only after a fresh scan.
@@ -54,7 +77,10 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     var on: Bool { core.store.flag("ble", true) }
     // When bytes last came through a pipe (Link's liveness counts them: a big message takes a while).
-    var lastDown: Date { lock.lock(); defer { lock.unlock() }; return downAt }
+    var lastDown: Date {
+        lock.lock(); let d = downAt; lock.unlock()
+        return serving ? max(d, serve.lastRx) : d
+    }
 
     // Peripheral → host id, to reconnect without scanning (retrievePeripherals).
     private var known: [String: String] {
@@ -95,6 +121,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
                 for c in self.conns.values where c.guest && c.sock == nil && c.listener == nil { self.drop(c) }
             }
             self.scan()
+            self.updateServe() // we advertise too while Connection looks: a computer that can't still finds us
         }
     }
 
@@ -105,6 +132,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             for c in self.conns.values { self.closePipe(c, tell: false); cm.cancelPeripheralConnection(c.p) }
             self.conns.removeAll()
             self.publish()
+            if self.serving { self.serving = false; self.serve.stop() }
         }
     }
 
@@ -114,7 +142,37 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         core.changed()
     }
 
-    func has(_ hostId: String) -> Bool { near[hostId] != nil }
+    func has(_ hostId: String) -> Bool { near[hostId] != nil || (serve.has(hostId) && Store.shared.host(hostId) != nil) }
+
+    // We advertise (BleServe) while a paired computer that can't isn't linked the usual way, or while
+    // Connection looks (pairing with nothing but Bluetooth). Off for everything else: nothing changes
+    // with a computer that advertises. On q.
+    private func updateServe() {
+        q.async {
+            let linked = Set(self.conns.values.filter { $0.ready }.map { $0.hostId })
+            let need = self.noAds.filter { Store.shared.host($0) != nil && !linked.contains($0) }
+            let on = self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty)
+            if on == self.serving { return }
+            self.serving = on
+            self.serve.want(on)
+        }
+    }
+
+    // ble.host {ads, ble} from the computer in the session: whether we advertise for it from now on.
+    override func onMessage(_ t: String, _ m: JSON) -> Bool {
+        guard t == Proto.T.bleHost else { return false }
+        DispatchQueue.main.async {
+            guard let id = self.core.link.host?.id, self.core.store.host(id) != nil else { return }
+            var s = self.noAds
+            if m.bool("ble") && !m.bool("ads") { s.insert(id) } else { s.remove(id) }
+            if s != self.noAds {
+                self.noAds = s
+                NSLog("TwinDesk: %@ %@ advertise over Bluetooth", self.core.link.host?.name ?? id, s.contains(id) ? "can't" : "can")
+            }
+            self.updateServe()
+        }
+        return true
+    }
 
     // ---- central ----
 
@@ -131,10 +189,12 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             for c in conns.values { closePipe(c, tell: false) }
             conns.removeAll()
             publish()
+            updateServe()
             return
         }
         relink()
         scan()
+        updateServe()
     }
 
     // The computers we linked to before: connected again directly (a pending connection never
@@ -317,7 +377,8 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         for c in conns.values where c.ready { m[c.hostId] = Store.shared.host(c.hostId)?.name ?? "Computer" }
         for c in conns.values where c.guest { u[c.hostId] = c.name }
         DispatchQueue.main.async {
-            if self.near != m || self.unpaired != u { self.near = m; self.unpaired = u; self.core.changed() }
+            if self.near != m || self.unpairedLinked != u { self.near = m; self.unpairedLinked = u; self.core.changed() }
+            self.updateServe()
         }
     }
 
@@ -348,7 +409,8 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         q.async {
             guard let c = self.conns.values.first(where: { ($0.ready || $0.guest) && $0.hostId == hostId }) else {
                 self.scan()
-                return DispatchQueue.main.async { done(nil) }
+                // Linked to us instead (a computer that can't advertise): through BleServe, nil if not.
+                return self.serve.open(hostId, done)
             }
             self.closePipe(c, tell: true)
             let params = NWParameters.tcp
@@ -427,6 +489,6 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
     }
 
     func piped(_ hostId: String) -> Bool {
-        q.sync { conns.values.contains { $0.hostId == hostId && $0.sock != nil } }
+        q.sync { conns.values.contains { $0.hostId == hostId && $0.sock != nil } } || serve.piped(hostId)
     }
 }
