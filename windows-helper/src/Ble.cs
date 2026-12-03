@@ -88,8 +88,32 @@ namespace MacShare
             GattLocalCharacteristicParameters ip = new GattLocalCharacteristicParameters();
             ip.CharacteristicProperties = GattCharacteristicProperties.Read;
             ip.ReadProtectionLevel = GattProtectionLevel.Plain;
-            ip.StaticValue = Encoding.UTF8.GetBytes(info).AsBuffer();
-            await p.Service.CreateCharacteristicAsync(BleIds.Info, ip);
+            // Answered here, not as a static value: each read is a device that reached this service, in the
+            // log (an iPhone that never linked: did it get this far?).
+            byte[] infoBytes = Encoding.UTF8.GetBytes(info);
+            GattLocalCharacteristic ic = (await p.Service.CreateCharacteristicAsync(BleIds.Info, ip)).Characteristic;
+            ic.ReadRequested += (s, e) =>
+            {
+                Windows.Foundation.Deferral rd = e.GetDeferral();
+                string who = e.Session.DeviceId.Id;
+                Task.Run(async () =>
+                {
+                    try
+                    {
+                        GattReadRequest req = await e.GetRequestAsync();
+                        if (req != null)
+                        {
+                            int off = (int)Math.Min(req.Offset, (uint)infoBytes.Length);
+                            byte[] part = new byte[infoBytes.Length - off];
+                            Buffer.BlockCopy(infoBytes, off, part, 0, part.Length);
+                            req.RespondWithValue(part.AsBuffer());
+                            if (off == 0) Net.Log("info read by " + who);
+                        }
+                    }
+                    catch (Exception x) { Net.Log("info read: " + x.GetBaseException().Message); }
+                    finally { rd.Complete(); }
+                });
+            };
 
             GattLocalCharacteristicParameters cp = new GattLocalCharacteristicParameters();
             cp.CharacteristicProperties = GattCharacteristicProperties.Write | GattCharacteristicProperties.Notify;
@@ -346,10 +370,27 @@ namespace MacShare
                 }
             }
 
+            // The guest's subscription to that characteristic: a GattSubscribedClient is one
+            // characteristic's (`client` is DOWN's). CTRL's invites and closes sent with DOWN's failed
+            // every time ("One or more errors occurred"), so an iPhone was never woken over Bluetooth.
+            GattSubscribedClient ClientFor(GattLocalCharacteristic chr)
+            {
+                if (chr == down) return client;
+                try
+                {
+                    foreach (GattSubscribedClient c in chr.SubscribedClients)
+                        if (c.Session.DeviceId.Id == dev) return c;
+                }
+                catch (Exception) { }
+                return null;
+            }
+
             void Send(KeyValuePair<GattLocalCharacteristic, byte[]> item)
             {
+                GattSubscribedClient to = ClientFor(item.Key);
+                if (to == null) { Net.Log("notify: " + dev + " isn't listening on " + (item.Key == down ? "DOWN" : "CTRL")); return; }
                 int max = 20;
-                try { max = Math.Max(20, (int)client.MaxNotificationSize); } catch (Exception) { }
+                try { max = Math.Max(20, (int)to.MaxNotificationSize); } catch (Exception) { }
                 byte[] data = item.Value;
                 int sent = 0;
                 for (int i = 0; i < data.Length && !stopped; i += max)
@@ -359,10 +400,10 @@ namespace MacShare
                     Buffer.BlockCopy(data, i, chunk, 0, n);
                     try
                     {
-                        GattClientNotificationResult r = item.Key.NotifyValueAsync(chunk.AsBuffer(), client).AsTask().Result;
-                        if (r.Status != GattCommunicationStatus.Success) { Net.Log("notify: " + r.Status); break; }
+                        GattClientNotificationResult r = item.Key.NotifyValueAsync(chunk.AsBuffer(), to).AsTask().Result;
+                        if (r.Status != GattCommunicationStatus.Success) { Net.Log("notify: " + r.Status + (r.ProtocolError.HasValue ? " (" + r.ProtocolError.Value + ")" : "")); break; }
                     }
-                    catch (Exception e) { Net.Log("notify: " + e.Message); break; }
+                    catch (Exception e) { Net.Log("notify: " + e.GetBaseException().Message); break; } // not the AggregateException's "One or more errors occurred"
                     sent += n;
                 }
                 if (item.Key == down && sent > 0) Net.Event("ble.sent", dev, "bytes", sent);

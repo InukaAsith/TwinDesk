@@ -15,6 +15,17 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Photos: the viewer opened below the grid instead of over the window** (#413): since 3.3.1 it
   sat inside the page's animated part, which held it to the scrolled grid, so a photo showed half
   off screen or not at all. Mac, Windows, Linux and Multi-device.
+- **Windows: an iPhone's Bluetooth link stays up beside Wi-Fi**: Bluetooth no longer goes quiet on
+  the same Wi-Fi while an iPhone or iPad is in the session or linked, since iOS ends its Wi-Fi
+  socket in the background and Bluetooth is what keeps the session. The computer's invites to a
+  linked iPhone failed every time (sent with the wrong Bluetooth subscription), so it was never
+  woken to come back. The log now says when this computer advertises, which phone links or goes,
+  and which device read its Bluetooth service.
+- **Android: says when Android blocks TwinDesk from the Wi-Fi network** (#411): when Android refuses
+  every discovery packet (EPERM: Android 17's local network protection while Nearby devices isn't
+  allowed, or restricted network access), Overview now says computers only find the phone over
+  Bluetooth and opens TwinDesk's permissions to allow Nearby devices. General › Permissions no
+  longer shows Nearby devices as Allowed meanwhile. Before, the packets were dropped silently.
 
 ## 3.3.1
 

@@ -173,6 +173,7 @@ class BleHost extends EventEmitter {
     const dev = str(m.dev, 64);
     switch (name) {
       case 'ble.state':
+        if (str(m.state, 20) !== this.state) console.log(`[ble] advertising here: ${str(m.state, 20)}`); // on, off (Windows gave up: Aborted), unsupported
         this.state = str(m.state, 20);
         if (this.state !== 'on') {
           for (const d of [...this.pipes.keys()]) this._closePipe(d);
@@ -194,7 +195,7 @@ class BleHost extends EventEmitter {
         }
         this.refused.delete(dev);
         this.guests.set(dev, g);
-        if (!old || old.id !== h.id) this.emit('change');
+        if (!old || old.id !== h.id) { console.log(`[ble] ${g.name} (${g.os}) linked over Bluetooth`); this.emit('change'); }
         return;
       }
       case 'ble.open':
@@ -216,11 +217,13 @@ class BleHost extends EventEmitter {
         return;
       }
       case 'ble.close': return this._closePipe(dev);
-      case 'ble.gone':
+      case 'ble.gone': {
         this._closePipe(dev);
         this.refused.delete(dev);
-        if (this.guests.delete(dev)) this.emit('change');
+        const g = this.guests.get(dev);
+        if (this.guests.delete(dev)) { console.log(`[ble] ${g.name}'s Bluetooth link went`); this.emit('change'); }
         return;
+      }
     }
   }
 
