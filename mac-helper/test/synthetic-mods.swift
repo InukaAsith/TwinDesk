@@ -96,7 +96,7 @@ struct SyntheticModsTest {
     remote = [0x3B, 0x0D]
     let rel = sm.releaseAll(remoteDown: &remote)
     precondition(doms(rel) == ["u:ControlLeft"])
-    precondition(remote.isEmpty)
+    precondition(remote == [0x0D]) // only the synthesized modifier: the key itself goes with stopCapture's own release
     sm.reset()
     remote = []
     precondition(sm.releaseAll(remoteDown: &remote).isEmpty)
@@ -182,7 +182,7 @@ struct SyntheticModsTest {
     remote = [0x37, 0x01, 0x37, 0x02]
     let clean = sm.releaseAll(remoteDown: &remote)
     precondition(doms(clean).filter { $0.hasPrefix("u:") }.count >= 1)
-    precondition(remote.isEmpty)
+    precondition(remote == [0x01, 0x02]) // the keys themselves go with stopCapture's own release
     sm.reset()
     precondition(sm.releaseAll(remoteDown: &remote).isEmpty)
 
