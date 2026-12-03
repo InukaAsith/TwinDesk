@@ -1450,5 +1450,8 @@
   "What TwinDesk may use on this device": "TwinDesk’in bu cihazda kullanabilecekleri",
   "Zoom": "Yakınlaştırma",
   "Pinch to zoom. Swipe with three fingers to move the enlarged image.": "Yakınlaştırmak veya uzaklaştırmak için iki parmağınızı açıp kapatın. Büyütülen görüntüyü taşımak için üç parmağınızı kaydırın.",
-  "While zoomed in, hold briefly, then slide to drag.": "Görüntü yakınlaştırılmışken sürüklemek için kısa süre basılı tutun, sonra parmağınızı kaydırın."
+  "While zoomed in, hold briefly, then slide to drag.": "Görüntü yakınlaştırılmışken sürüklemek için kısa süre basılı tutun, sonra parmağınızı kaydırın.",
+  "Open permissions": "İzinleri aç",
+  "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor, bu yüzden bilgisayarlar bu cihazı yalnızca Bluetooth ile buluyor. İzinler'de Yakındaki cihazlar'ı İzin ver olarak ayarlayın.",
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor. Yakındaki cihazlar'ı İzin ver olarak ayarlayın"
 }

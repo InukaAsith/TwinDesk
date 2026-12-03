@@ -63,6 +63,12 @@ class Discovery(
     @Volatile var onPeerAsk: ((Found, JSONObject) -> Unit)? = null // another phone's peer.* (Peer.kt)
     @Volatile var onHost: ((Found) -> Unit)? = null // every computer beacon, including one whose fields did not change
     @Volatile var error = ""
+    // Android refuses our packets to the network (EPERM on every beacon): Android 17's local network
+    // protection while Nearby devices isn't allowed (#411), or the app's network access restricted.
+    // Computers then see this phone only over Bluetooth, and an address or a QR code times out.
+    // Overview says so (LanBlockedNote); a packet heard from the network clears it.
+    @Volatile var lanBlocked = false
+        private set
     @Volatile private var sock: DatagramSocket? = null
     @Volatile private var running = false
     private var lock: WifiManager.MulticastLock? = null
@@ -141,7 +147,7 @@ class Discovery(
         .apply { if (peerOn) { put("ap", 1); if (peerPort > 0) put("phost", peerPort) } } // a phone for other phones (computers ignore both)
 
     // A packet to one address (Peer.kt's peer.ask to another phone).
-    fun sendTo(m: JSONObject, address: String) = send(m, address)
+    fun sendTo(m: JSONObject, address: String) { send(m, address) }
 
     fun probe(address: String? = null) {
         val m = JSONObject().put("t", Proto.T.PROBE).put("v", Proto.VERSION).put("id", self().getString("id"))
@@ -150,7 +156,17 @@ class Discovery(
 
     fun beacon() {
         val m = beaconMsg()
-        for (t in targets()) send(m, t)
+        var sent = 0
+        var refused = 0
+        for (t in targets()) when (send(m, t)) { Sent.OK -> sent++; Sent.REFUSED -> refused++; else -> {} }
+        if (sock != null && (sent > 0 || refused > 0)) blocked(refused > 0 && sent == 0)
+    }
+
+    private fun blocked(on: Boolean) {
+        if (lanBlocked == on) return
+        lanBlocked = on
+        Log.w("TwinDesk", if (on) "discovery: Android refuses packets to the network (EPERM): local network access is blocked for TwinDesk (Nearby devices permission)" else "discovery: the network is reachable again")
+        onChange()
     }
 
     fun clearInvite(id: String) {
@@ -173,12 +189,29 @@ class Discovery(
         return out
     }
 
-    private fun send(m: JSONObject, address: String, port: Int = Proto.DISCOVERY_PORT) {
-        val s = sock ?: return
-        runCatching {
+    private enum class Sent { OK, REFUSED, FAILED, NO_SOCKET }
+
+    private fun send(m: JSONObject, address: String, port: Int = Proto.DISCOVERY_PORT): Sent {
+        val s = sock ?: return Sent.NO_SOCKET
+        return try {
             val b = m.toString().toByteArray()
             s.send(DatagramPacket(b, b.size, InetAddress.getByName(address), port))
+            Sent.OK
+        } catch (e: Exception) {
+            if (refusedByAndroid(e)) Sent.REFUSED else Sent.FAILED
         }
+    }
+
+    // EPERM on a send: Android's own block (local network protection, restricted network access),
+    // not the network's. Other errors (no route, no broadcast on this interface) don't count.
+    private fun refusedByAndroid(e: Throwable): Boolean {
+        var c: Throwable? = e
+        while (c != null) {
+            if (c is android.system.ErrnoException && c.errno == android.system.OsConstants.EPERM) return true
+            if (c.message?.contains("EPERM") == true) return true
+            c = c.cause
+        }
+        return false
     }
 
     private fun receiveLoop() {
@@ -201,6 +234,7 @@ class Discovery(
                     val text = String(p.data, 0, p.length)
                     val from = p.address.hostAddress ?: continue
                     val port = p.port
+                    if (lanBlocked && !p.address.isLoopbackAddress) blocked(false)
                     dispatch { handle(text, from, port) }
                 }
             } catch (e: Exception) {
@@ -219,7 +253,7 @@ class Discovery(
         val me = self().getString("id")
         if (m.optInt("v") != Proto.VERSION || m.optString("id").isEmpty() || m.optString("id") == me) return
         val t = m.optString("t")
-        if (t == Proto.T.PROBE) return send(beaconMsg(), address, port)
+        if (t == Proto.T.PROBE) { send(beaconMsg(), address, port); return }
         if (t.startsWith("peer.")) { // another phone (Peer.kt)
             if (!peerOn) return
             val f = phones[m.optString("id")]?.copy(address = address) ?: Found(m.optString("id"), m.optString("name").take(100).ifEmpty { "Phone" }, Proto.OS, address, 0, "", System.currentTimeMillis(), false)
