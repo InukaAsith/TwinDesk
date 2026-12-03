@@ -17,8 +17,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16 Live Updates: a file transfer's progress on the lock screen and in the status bar (Notify.files) -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
-    <!-- Android 17 (target 37): finding and reaching computers on this network (Discovery.kt, Link.kt) -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- No ACCESS_LOCAL_NETWORK while targetSdk is 36: Android 17 grants it on its own to an app with
+         INTERNET that doesn't declare it. Declared, it became a runtime permission nobody asked for, and
+         Android 17 dropped every packet from the network (beacons, Wi-Fi sessions; 3.3.0, #403 #405).
+         Declare it and request it at runtime together with targetSdk 37 (shared/test/android-lnp.js). -->
     <!-- General › Linked with Android (CompanionLink.kt): while a computer is linked, Android lets TwinDesk run, use data and start its service in the background; and tells it when that computer is near -->
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
     <uses-permission android:name="android.permission.REQUEST_COMPANION_USE_DATA_IN_BACKGROUND" />

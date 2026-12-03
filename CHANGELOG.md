@@ -9,6 +9,18 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.3.1
+
+### Fixed
+- **Phones on Android 17 couldn't connect over Wi-Fi** (#403, #405): 3.3.0 declared Android 17's new
+  local network permission without asking for it, and that switched off the permission Android 17
+  otherwise gives the app by itself. Android then blocked every packet between the phone and the
+  computers on the network: no discovery, a session that stayed on Bluetooth, QR and address pairing
+  that timed out, and screens that fell back to Wi-Fi Direct and failed. The phone and TV apps no
+  longer declare it, as in 3.2.1. Thanks to [@nxbeeeel](https://github.com/nxbeeeel) for tracking it
+  down to the phone's socket, and to [@abdelmoumenegue](https://github.com/abdelmoumenegue) and
+  [@clxud-code](https://github.com/clxud-code) for the reports.
+
 ## 3.3.0 
 
 ### New
