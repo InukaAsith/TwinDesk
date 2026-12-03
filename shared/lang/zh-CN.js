@@ -2808,5 +2808,10 @@
   "Shortcut to bring everything back to {device}": "将一切带回 {device} 的快捷键",
   "Another app uses the shortcut for {devices}. Pick other keys.": "另一个应用正在使用 {devices} 的快捷键。请选择其他按键。",
   "Choose a page": "选择页面",
-  "Choose a space": "选择空间"
+  "Choose a space": "选择空间",
+  "When to hold the keys": "何时按住按键",
+  "Coming back works through any portal on the other computer, each to its own place here.": "可以从另一台电脑上的任意传送门返回，每个都回到这里对应的位置。",
+  "Going there": "去程",
+  "Coming back": "返程",
+  "Both ways": "双向"
 });

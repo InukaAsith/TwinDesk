@@ -2807,5 +2807,10 @@
   "Shortcut to bring everything back to {device}": "Atalho para trazer tudo de volta para {device}",
   "Another app uses the shortcut for {devices}. Pick other keys.": "Outro app usa o atalho de {devices}. Escolha outras teclas.",
   "Choose a page": "Escolha uma página",
-  "Choose a space": "Escolha um espaço"
+  "Choose a space": "Escolha um espaço",
+  "When to hold the keys": "Quando segurar as teclas",
+  "Coming back works through any portal on the other computer, each to its own place here.": "A volta funciona por qualquer portal no outro computador, cada um para o seu próprio lugar aqui.",
+  "Going there": "Na ida",
+  "Coming back": "Na volta",
+  "Both ways": "Nos dois sentidos"
 });
