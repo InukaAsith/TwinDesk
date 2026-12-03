@@ -146,6 +146,9 @@ namespace MacShare
                     // Windows gave up (this PC's Realtek adapter now and then; the same provider can't
                     // start again: 0x8000000E): a new service in 5 s, 10, 20… up to a minute, while
                     // this is still the one and nothing replaced or stopped it.
+                    // Five in a row: this adapter can't (phones advertise for it instead, BlePhones); the
+                    // next Start from the app (Bluetooth switched, the helper again) tries once more.
+                    if (aborts >= 5) { if (aborts++ == 5) Net.Log("advertising: Windows aborts it every time here; phones advertise instead"); return; }
                     int wait = Math.Min(60000, 5000 << Math.Min(4, aborts++));
                     string again = infoNow;
                     Task.Delay(wait).ContinueWith(async _ =>
