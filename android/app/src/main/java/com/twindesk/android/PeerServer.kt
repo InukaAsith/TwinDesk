@@ -41,19 +41,28 @@ class PeerServer(private val handler: Handler) {
     @Synchronized
     fun start(): Boolean {
         if (server != null) return true
-        val ssl = runCatching { ShareKey.ssl() }.getOrElse { Log.w("TwinDesk", "peer: no key (${it.message})"); return false }
+        Log.i(TAG, "Starting server")
+        val ssl = runCatching { ShareKey.ssl() }.getOrElse { Log.w(TAG, "no key (${it.message})"); return false }
         val s = ssl.serverSocketFactory.createServerSocket() as SSLServerSocket
         s.reuseAddress = true
-        // Its own port, else any (the beacon says which).
-        if (runCatching { s.bind(InetSocketAddress(PEER_PORT)) }.isFailure) {
-            if (runCatching { s.bind(InetSocketAddress(0)) }.isFailure) { runCatching { s.close() }; return false }
+        // Its own port, else any (the beacon says which). InetSocketAddress(port) is the wildcard address, so Wi-Fi reaches it.
+        Log.i(TAG, "Requested bind: 0.0.0.0:$PEER_PORT")
+        val first = runCatching { s.bind(InetSocketAddress(PEER_PORT)) }
+        if (first.isFailure) {
+            Log.w(TAG, "Bind on $PEER_PORT failed, trying any port", first.exceptionOrNull())
+            val any = runCatching { s.bind(InetSocketAddress(0)) }
+            if (any.isFailure) { Log.e(TAG, "Bind failed", any.exceptionOrNull()); runCatching { s.close() }; return false }
         }
         server = s
+        Log.i(TAG, "Bound successfully: ${s.inetAddress.hostAddress}:${s.localPort}; Wi-Fi IPv4: ${Lan.mine().joinToString()}")
+        Log.i(TAG, "READY endpoint=${Lan.mine().firstOrNull() ?: "?"}:${s.localPort}")
         thread(isDaemon = true, name = "td-peer-srv") {
             while (!s.isClosed) {
                 val c = runCatching { s.accept() }.getOrNull() ?: break
-                thread(isDaemon = true, name = "td-peer-c") { runCatching { serve(c) }.onFailure { runCatching { c.close() } } }
+                Log.i(TAG, "Incoming connection accepted from ${c.inetAddress?.hostAddress}")
+                thread(isDaemon = true, name = "td-peer-c") { runCatching { serve(c) }.onFailure { Log.w(TAG, "connection ended", it); runCatching { c.close() } } }
             }
+            Log.i(TAG, "Accept loop ended")
         }
         Log.i("TwinDesk", "peer: hosting on $port")
         return true
@@ -61,6 +70,7 @@ class PeerServer(private val handler: Handler) {
 
     @Synchronized
     fun stop() {
+        if (server != null) Log.i(TAG, "Listener shutdown")
         runCatching { server?.close() }
         server = null
     }
@@ -264,6 +274,7 @@ class PeerServer(private val handler: Handler) {
 
     companion object {
         const val PEER_PORT = 47806
+        private const val TAG = "ReversePoC"
         private const val WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
         fun readLine(inp: InputStream): String? {
