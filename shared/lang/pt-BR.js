@@ -3407,5 +3407,6 @@
   "Microphone is off for web devices on {name}": "O microfone está desativado para dispositivos Web em {name}",
   "{file} · copied to the clipboard": "{file} · copiado para a área de transferência",
   "{file} · paste it with the Paste Files shortcut": "{file} · cole usando o atalho Colar arquivos",
-  "Stopped on {name}": "Interrompido em {name}"
+  "Stopped on {name}": "Interrompido em {name}",
+  "Choose a different display for the destination.": "Escolha outro monitor para o destino."
 });

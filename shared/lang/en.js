@@ -2820,5 +2820,6 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Coming back works through any portal on the other computer, each to its own place here.",
   "Going there": "Going there",
   "Coming back": "Coming back",
-  "Both ways": "Both ways"
+  "Both ways": "Both ways",
+  "Choose a different display for the destination.": "Choose a different display for the destination."
 });

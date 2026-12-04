@@ -121,6 +121,33 @@ button('Add portal').click();
 assert.equal(saved.peer, 'mac2');
 assert.equal(saved.rules[0].target.display, '4');
 
+// Local portals: "This Mac" as a destination next to another computer, and alone without any remote peer.
+const localPeer = { id: 'self', name: 'This Mac', os: 'mac', local: true, displays: mine, rules: [] };
+const withLocal = { kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, keys: 'there', mine, peers: [pc, localPeer] } } };
+editor.update(withLocal);
+button('This Mac').click();
+const wayRow = all(editor.el).find((n) => n.className === 'row' && all(n).some((c) => c.textContent === 'When to hold the keys'));
+assert.equal(wayRow.hidden, true, 'coming-back key timing is hidden for local portals');
+// Picking the same display on both sides is refused.
+byLabel('This Mac, display 1, left edge').onclick();
+byLabel('Destination, display 1, right edge').onclick();
+assert.equal(button('Add portal').disabled, true, 'same display refused for local portal');
+assert.equal(status(), 'Choose a different display for the destination.');
+// Picking display 2 as destination works and saves under 'self'.
+byLabel('Destination, display 2, right edge').onclick();
+assert.equal(button('Add portal').disabled, false, status());
+saved = null;
+button('Add portal').click();
+assert.equal(saved.peer, 'self');
+assert.equal(saved.rules[0].source.display, '1');
+assert.equal(saved.rules[0].target.display, '2');
+
+// Standalone local portals (no remote computer connected): editor stays open with "This Mac".
+const localOnly = { kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, rules: saved.rules }] } } };
+editor.update(localOnly);
+assert.equal(editorEl().hidden, false, 'local portals work without another computer connected');
+assert.ok(all(editor.el).some((n) => n.className === 'cp-rule-text' && n.textContent.includes('This Mac')));
+
 console.log('cursor portal editor: switch, visual pick, keys, add, remove, shared edge, old peer, phone, Multi-device passed');
 
 // Windows and Linux: the state comes as s.kvmState (s.input is the mode there), with Windows' key names.

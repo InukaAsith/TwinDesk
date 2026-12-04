@@ -2820,5 +2820,6 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Вернуться можно через любой портал на другом компьютере, каждый ведёт в своё место здесь.",
   "Going there": "Туда",
   "Coming back": "Обратно",
-  "Both ways": "В обе стороны"
+  "Both ways": "В обе стороны",
+  "Choose a different display for the destination.": "Выберите другой дисплей для назначения."
 });

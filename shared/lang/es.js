@@ -2818,5 +2818,6 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Se vuelve por cualquier portal del otro ordenador, cada uno a su propio lugar aquí.",
   "Going there": "Al ir",
   "Coming back": "Al volver",
-  "Both ways": "En ambos sentidos"
+  "Both ways": "En ambos sentidos",
+  "Choose a different display for the destination.": "Elige otra pantalla como destino."
 });

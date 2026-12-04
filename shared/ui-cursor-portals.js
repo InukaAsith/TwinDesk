@@ -117,6 +117,7 @@ const CursorPortalsUI = {
     const snap = (v) => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
 
     const peer = () => (state && state.peers || []).find((p) => p.id === peerId) || null;
+    const peerName = (p) => (!p ? t('Other computer') : p.local ? HERE : p.name);
     const rules = () => { const p = peer(); return p && Array.isArray(p.rules) ? p.rules : []; };
 
     // ---- drawing one panel ----
@@ -155,7 +156,7 @@ const CursorPortalsUI = {
           const L = edgeLine(r, side);
           const b = at(L, 1);
           const hit = svgEl('line', { x1: L.x, y1: L.y, x2: b.x, y2: b.y, class: 'cp-edge', tabindex: 0, role: 'button',
-            'aria-label': `${mine ? HERE : t('Other computer')}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
+            'aria-label': `${mine ? HERE : (peer() && peer().local ? t('Destination') : t('Other computer'))}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
           const choose = () => {
             const cur = pick[end];
             pick[end] = cur && cur.display === d.id && cur.side === side ? cur : { display: d.id, side, from: 0, to: 1 };
@@ -287,10 +288,14 @@ const CursorPortalsUI = {
       if (!state || !state.supported) return t('Update TwinDesk on both computers to use portals.');
       if (where !== 'home') return OS === 'mac' ? t('Bring the pointer back to this Mac to change portals.') : OS === 'win' ? t('Bring the pointer back to this PC to change portals.') : t('Bring the pointer back to this computer to change portals.');
       if (!p) return t('Connect a computer to set up a portal.');
-      if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: p.name });
-      if (!CursorPortals.normalize([...rules(), rule])) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: peerName(p) });
+      if (p.local && rule.source.display === rule.target.display) return t('Choose a different display for the destination.');
+      const localPeer = state.peers.find((other) => other.local);
+      const reserved = p.local ? p.reservedSources || [] : localPeer ? localPeer.rules.map((r) => r.source) : [];
+      const conflicts = reserved.some((source) => CursorPortals.overlaps(source, rule.source));
+      if (conflicts || !CursorPortals.normalize([...rules(), rule], { local: !!p.local })) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
       if (!CursorPortals.usableSource(state.mine || [], rule)) return t('This edge touches another display here: choose a key to hold.');
-      if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: p.name });
+      if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: peerName(p) });
       return '';
     }
     function check() {
@@ -301,7 +306,8 @@ const CursorPortalsUI = {
     function addRule() {
       const rule = draft();
       if (problem(rule)) return check();
-      const next = CursorPortals.normalize([...rules(), rule]);
+      const p = peer();
+      const next = CursorPortals.normalize([...rules(), rule], { local: !!(p && p.local) });
       api.setPortals({ rules: next, peer: peerId });
       pick.src = null; pick.dst = null;
       drawKey = '';
@@ -313,7 +319,7 @@ const CursorPortalsUI = {
       list.replaceChildren(...rules().map((rule, i) => {
         const shortcut = [...rule.modifiers.map((m) => (MODS.find((x) => x.name === m) || { label: m }).label), rule.key].filter(Boolean).join(' ') || t('No key');
         const pct = (e) => `${Math.round(e.from * 100)}–${Math.round(e.to * 100)}%`;
-        const text = `${t('Display')} ${dispLabel(state.mine || [], rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)} → ${p ? p.name : ''} ${t('display')} ${dispLabel(p ? p.displays : [], rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+        const text = `${t('Display')} ${dispLabel(state.mine || [], rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)} → ${p ? peerName(p) : ''} ${t('display')} ${dispLabel(p ? p.displays : [], rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
         const remove = el('button', { class: 'cp-remove', title: t('Remove'), attrs: { type: 'button', 'aria-label': t('Remove') } }, [xIcon()]);
         remove.disabled = where !== 'home';
         remove.onclick = () => api.setPortals({ rules: rules().filter((r) => r.id !== rule.id), peer: peerId });
@@ -327,7 +333,7 @@ const CursorPortalsUI = {
     }
     function redraw() {
       const p = peer();
-      theirsP.title.textContent = p ? p.name : t('Other computer');
+      theirsP.title.textContent = peerName(p);
       mineP.sel = null; theirsP.sel = null;
       drawPanel(mineP, (state && state.mine) || [], 'src', rules(), true);
       drawPanel(theirsP, (p && p.displays) || [], 'dst', rules(), false);
@@ -353,17 +359,17 @@ const CursorPortalsUI = {
         state = { ...ps, peers, on };
         where = kv.where || kv.mode || 'home';
         sw.set(on);
-        wayRow.hidden = !ps.keys;
-        if (ps.keys) way.set(ps.keys);
         editor.hidden = !on || !peers.length;
         if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; }
+        wayRow.hidden = !ps.keys || !!(peer() && peer().local);
+        if (ps.keys) way.set(ps.keys);
         // the computer picker (Multi-device: several)
         peerSeg.hidden = peers.length < 2;
-        const segKey = JSON.stringify(peers.map((x) => [x.id, x.name])) + peerId;
+        const segKey = JSON.stringify(peers.map((x) => [x.id, peerName(x)])) + peerId;
         if (peerSeg.dataset.k !== segKey) {
           peerSeg.dataset.k = segKey;
           peerSeg.replaceChildren(...peers.map((x) => {
-            const b = el('button', { text: x.name, attrs: { role: 'radio', type: 'button', 'aria-checked': String(x.id === peerId) } });
+            const b = el('button', { text: peerName(x), attrs: { role: 'radio', type: 'button', 'aria-checked': String(x.id === peerId) } });
             b.classList.toggle('on', x.id === peerId);
             b.onclick = () => { peerId = x.id; pick.dst = null; drawKey = ''; peerSeg.dataset.k = ''; this.update(s); };
             return b;
