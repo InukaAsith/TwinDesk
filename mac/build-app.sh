@@ -24,10 +24,9 @@ TWINDESK_SIGNER_ANY_IPA=1 ../ios-signer/build.sh "$ARCH" || echo "note: no iOS s
 # A cabled iPhone's input (ios-control/, iosusb.js). Optional too: without it its screen shows, untouchable.
 ../ios-control/build.sh "$ARCH" || echo "note: no iOS control helper in this build" >&2
 
-# TwinDesk for Android with notification access, which the Mac installs on a phone over wireless
-# debugging (phone-bridge.js): the newest full build from android/dist, if one was built.
-FULL_APK=$(ls "$ROOT"/android/dist/*-full.apk 2>/dev/null | sort | tail -1)
-if [ -n "$FULL_APK" ]; then cp "$FULL_APK" vendor/twindesk-android-full.apk; else echo "note: no android/dist/*-full.apk — the app won't offer the full Android build"; fi
+# TwinDesk for Android with notification access isn't in the app: Install downloads it from the
+# release (shared/androidfull.js). An earlier build's copy goes.
+rm -f vendor/twindesk-android-full.apk
 
 # adb for wireless debugging (phone-bridge.js), fetched once into mac/vendor/adb (scripts/fetch-adb.sh).
 sh scripts/fetch-adb.sh

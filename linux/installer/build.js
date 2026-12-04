@@ -105,12 +105,8 @@ async function main() {
     copy(path.join(ROOT, 'mac', 'vendor', 'twindesk-relay.jar'), path.join(STAGE, 'linux', 'vendor', 'twindesk-relay.jar'));
   }
   if (ARCH === 'x64') await fetchAdb(path.join(STAGE, 'linux', 'vendor', 'adb'));
-  // The Android app with notification access, installed over the phone's through wireless debugging
-  // (phone-bridge.js installFull).
-  const dist = path.join(ROOT, 'android', 'dist');
-  const full = fs.existsSync(dist) && fs.readdirSync(dist).filter((n) => /-full\.apk$/.test(n)).sort().pop();
-  if (full) copy(path.join(dist, full), path.join(STAGE, 'linux', 'vendor', 'twindesk-android-full.apk'));
-  else console.log('note: no android/dist/*-full.apk — the package won’t offer the full Android build');
+  // The Android app with notification access isn't packaged: Install downloads it from the release
+  // (shared/androidfull.js).
   for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES', 'README.md', 'licenses']) {
     if (fs.existsSync(path.join(ROOT, f))) copy(path.join(ROOT, f), path.join(STAGE, f));
   }

@@ -50,18 +50,16 @@ function readJson(file, fallback) {
 }
 // TwinDesk for Android with notification access (the "full" build). People download the standard
 // build (Play Protect blocks downloaded apps that read notifications); this one we install over it
-// through wireless debugging, which Play Protect doesn't check. In the app: vendor/ (installer/build.js
-// copies it there); from a checkout: the Android build's dist/.
-function fullApk() {
-  const vendor = path.join(__dirname, 'vendor', 'twindesk-android-full.apk');
-  if (fs.existsSync(vendor)) return vendor;
-  const dist = path.join(__dirname, '..', 'android', 'dist');
-  try {
-    const f = fs.readdirSync(dist).filter((n) => /-full\.apk$/.test(n)).sort().pop();
-    return f ? path.join(dist, f) : null;
-  } catch {
-    return null;
-  }
+// through wireless debugging, which Play Protect doesn't check. Downloaded from this version's
+// release when Install is pressed, checked and kept (shared/androidfull.js); a copy in vendor/ (an
+// older installer) or the checkout's android/dist comes first.
+function fullApk(onProgress) {
+  return require('../shared/androidfull.js').fullApk({
+    vendor: path.join(__dirname, 'vendor', 'twindesk-android-full.apk'),
+    dist: path.join(__dirname, '..', 'android', 'dist'),
+    ...require('../shared/androidfull.js').appContext(path.join(__dirname, '.')),
+    onProgress,
+  });
 }
 
 class PhoneBridge extends EventEmitter {
@@ -178,7 +176,7 @@ class PhoneBridge extends EventEmitter {
       mirror: this.mirrorVia, mirrorMode: this.mirrorMode, nativeMirror: this.nativeMirrorOk,
       soundVia: this.soundVia, soundMode: this.soundMode, need: this.need,
       control: !!(this.control && !this.control.closed), driving: !!this.kvm,
-      install: this.install, fullApk: !!fullApk(), appInstall: this.appInstall || null, // appInstall: Phone › Apps › Install Apps (shared/apkinstall.js)
+      install: this.install, fullApk: true, appInstall: this.appInstall || null, // appInstall: Phone › Apps › Install Apps (shared/apkinstall.js)
       windows: this.views ? this.views.list() : [],
       // the phone's sound without adb: asked for, playing, waiting for Start on the phone, or why not
       sound: { net: this.netSound.asked, on: this.netSound.on, waiting: this.netSound.waiting, error: this.netSound.error },
@@ -561,12 +559,19 @@ class PhoneBridge extends EventEmitter {
   // Install the full build over the phone's TwinDesk: settings and pairing stay (same app, same
   // signature). The app restarts, so we grant notification access, open it and invite it back.
   async installFull() {
-    const apk = fullApk();
     const c = this.server.current;
     if (!this.serial || !isPhone(c)) return this._install('failed', 'Set up wireless debugging first.', { key: 'Set up wireless debugging first.' });
-    if (!apk) return this._install('failed', 'This build of TwinDesk doesn’t carry the Android app.', { key: 'This build of TwinDesk doesn’t carry the Android app.' });
     const id = c.deviceId;
     const serial = this.serial;
+    this._install('installing', 'Downloading the Android app…');
+    let apk;
+    try {
+      apk = await fullApk((p) => { this.install = { state: 'installing', message: `Downloading the Android app… ${Math.round(p * 100)}%` }; this.emit('change'); });
+    } catch (e) {
+      console.warn('[phone] full APK:', e.message);
+      return this._install('failed', `Couldn’t install (${e.message})`, { key: 'Couldn’t install ({error})', vars: { error: e.message } });
+    }
+    if (this.serial !== serial) return this._install('failed', 'Set up wireless debugging first.', { key: 'Set up wireless debugging first.' }); // the phone went meanwhile
     this._install('installing', `Installing on ${c.name}…`);
     const r = await this.adb.run(['-s', serial, 'install', '-r', apk], { timeout: 180000 });
     const text = `${r.out}${r.err}`.trim();

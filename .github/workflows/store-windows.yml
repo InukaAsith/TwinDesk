@@ -12,7 +12,7 @@ on:
         required: false
         default: main
 
-# Write: the full Android APK may come from a draft release (.github/actions/android-full).
+# Write: as before.
 permissions:
   contents: write
 
@@ -28,10 +28,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
-      - uses: ./.github/actions/android-full
-        with:
-          keystore: ${{ secrets.ANDROID_KEYSTORE }}
 
       # Rust for the input lane and the iOS signer (built without any-ipa for the Store), both architectures.
       - name: Rust (x64 and arm64 targets)

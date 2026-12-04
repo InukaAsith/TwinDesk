@@ -21,7 +21,7 @@ on:
         options: [normal, full-kvm]
         default: normal
 
-# Write: the installers go onto the release, and the full Android APK can come from a draft one.
+# Write: the installers go onto the release (a draft one too).
 permissions:
   contents: write
 
@@ -37,10 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
-      - uses: ./.github/actions/android-full
-        with:
-          keystore: ${{ secrets.ANDROID_KEYSTORE }}
 
       # Rust for the input lane, both architectures, and cargo on PATH for tdfast.cmd.
       - name: Rust (x64 and arm64 targets)
