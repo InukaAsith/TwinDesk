@@ -92,6 +92,7 @@ class Kvm extends EventEmitter {
     this.lockKey = new CL.LockKey(() => this.getSettings().keys.lockKeys);
     this.jumpKeys = new (require('../../shared/jumpkeys.js').JumpKeys)(() => this.cfg.jumps, (id) => this.jumpTo(id)); // jump shortcuts while driving
     this.drivenMouse = false; // driven with the mouse too (not keyboard only): the edges are watched
+    this.helperLocalPortals = false;
     this.helperPortalVersion = 0; // the helper's portalCapabilities (0: an older helper, no portals)
     this.portalIds = new Map(); // the helper's portal id -> { peer, rule }
     this.portalReturn = null; // driven, come in through a portal: { target, id, returns } (the ways back are their ranges)
@@ -158,12 +159,14 @@ class Kvm extends EventEmitter {
     setInterval(() => this._tick(), 250);
     const checkPortals = () => this.helper.request('portalCapabilities', {}, 1000).then((r) => {
       this.helperPortalVersion = r && r.version === PORTAL_VERSION ? PORTAL_VERSION : 0;
+      this.helperLocalPortals = !!this.helperPortalVersion && r.localDisplays === true;
       this.config();
       this.emit('change');
-    }, () => { this.helperPortalVersion = 0; });
+    }, () => { this.helperPortalVersion = 0; this.helperLocalPortals = false; });
     helper.on('ready', () => { meshNative(helper); checkPortals(); setTimeout(() => this.config(), 150); }); // each device's own helper lane (#273)
     if (helper.running) { meshNative(helper); checkPortals(); }
     helper.on('exit', () => {
+      this.helperLocalPortals = false;
       this.helperPortalVersion = 0;
       if (this.mode === 'driving') this.goHome('The helper stopped');
       else if (this.mode === 'driven') this._drivenHome('The helper stopped');
@@ -268,61 +271,84 @@ class Kvm extends EventEmitter {
 
   rulesFor(id) {
     const byPeer = this.cfg.portalsByPeer || {};
-    return (byPeer[id] !== undefined && Portals.normalize(byPeer[id])) || [];
+    return (byPeer[id] !== undefined && Portals.normalize(byPeer[id], { local: id === Portals.LOCAL_PEER })) || [];
   }
 
-  // What the helper watches: every usable rule towards a computer we may drive now. A rule whose source range
-  // overlaps one already taken (another computer's on the same edge) is left out.
+  _remotePortalSources() {
+    return Object.keys(this.cfg.portalsByPeer || {}).filter((id) => id !== Portals.LOCAL_PEER)
+      .flatMap((id) => this.rulesFor(id).map((rule) => rule.source));
+  }
+
+  // What the helper watches: every usable rule towards a computer we may drive now, plus local rules
+  // between displays of this Mac. A rule whose source range overlaps one already taken is left out.
   _portalList() {
     this.portalIds = new Map();
     const k = this.cfg;
     if (!k.portalsOn || this.helperPortalVersion !== PORTAL_VERSION || !k.mouse || (this.locked && this.mode === 'home')) return [];
     const mine = this._myDisplays();
     const out = [];
+    const add = (peer, local, theirs, rules) => {
+      for (const rule of rules) {
+        // Keys only for coming back: going there needs none, except on an edge that touches another display here.
+        // Local portals always keep their own keys (there is no remote return direction).
+        const free = { ...rule, modifiers: [], key: '' };
+        const r = !local && k.portalKeys === 'back' && Portals.usableSource(mine, free) ? free : rule;
+        if (local ? !Portals.usableLocal(mine, r) : (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target))) continue;
+        if (out.some((o) => Portals.overlaps(o.source, r.source))) continue;
+        const hid = `${out.length}-${r.id}`;
+        if (!local) this.portalIds.set(hid, { peer, rule: r });
+        out.push(local ? { ...r, id: hid, local: true } : { ...r, id: hid });
+      }
+    };
     for (const id of this._portalPeers()) {
       if (!this._canDriveTo(id)) continue;
-      const theirs = this._theirDisplays(id);
-      for (const rule of this.rulesFor(id)) {
-        // Keys only for coming back: going there needs none, except on an edge that touches another display here.
-        const free = { ...rule, modifiers: [], key: '' };
-        const r = k.portalKeys === 'back' && Portals.usableSource(mine, free) ? free : rule;
-        if (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) continue;
-        if (out.some((o) => o.source.display === r.source.display && o.source.side === r.source.side &&
-          Math.max(o.source.from, r.source.from) < Math.min(o.source.to, r.source.to))) continue;
-        const hid = `${out.length}-${r.id}`;
-        this.portalIds.set(hid, { peer: id, rule: r });
-        out.push({ ...r, id: hid });
-      }
+      add(id, false, this._theirDisplays(id), this.rulesFor(id));
+    }
+    if (this.helperLocalPortals && this.linked && this.mode === 'home') {
+      add(Portals.LOCAL_PEER, true, mine, this.rulesFor(Portals.LOCAL_PEER));
     }
     return out;
   }
 
   portalView() {
+    const mine = this._myDisplays();
+    const localRules = this.rulesFor(Portals.LOCAL_PEER);
+    const peers = this._portalPeers().map((id) => {
+      const sess = this._session(id);
+      return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.rulesFor(id) };
+    });
+    if (this.helperLocalPortals && (mine.length >= 2 || localRules.length > 0)) {
+      peers.push({ id: Portals.LOCAL_PEER, name: 'This Mac', os: P.OS.MAC, local: true, displays: mine, rules: localRules, reservedSources: this._remotePortalSources() });
+    }
     return {
       supported: this.helperPortalVersion === PORTAL_VERSION,
       on: !!this.cfg.portalsOn,
       keys: this.cfg.portalKeys || 'there', // when the portals' keys are held: going there, coming back or both
-      mine: this._myDisplays(),
-      peers: this._portalPeers().map((id) => {
-        const sess = this._session(id);
-        return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.rulesFor(id) };
-      }),
+      mine,
+      peers,
     };
   }
 
   // The page saved a computer's portals (ipc setPortals): checked against both sides' displays.
   setPortals(value, id) {
-    const rules = Portals.normalize(value);
-    if (!rules || typeof id !== 'string' || !this._portalPeers().includes(id) || this.mode !== 'home') return false;
-    const mine = this._myDisplays(), theirs = this._theirDisplays(id);
+    const local = id === Portals.LOCAL_PEER;
+    if (local && !this.helperLocalPortals) return false;
+    const rules = Portals.normalize(value, { local });
+    if (!rules || typeof id !== 'string' || (!local && !this._portalPeers().includes(id)) || this.mode !== 'home') return false;
+    const mine = this._myDisplays(), theirs = local ? mine : this._theirDisplays(id);
     const previous = this.rulesFor(id);
-    if (rules.some((r) => (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) &&
-      !previous.some((p) => JSON.stringify(p) === JSON.stringify(r)))) return false;
+    const reserved = local ? this._remotePortalSources() : this.rulesFor(Portals.LOCAL_PEER).map((r) => r.source);
+    for (const rule of rules) {
+      // Previously saved rules with disconnected displays may still be kept or removed.
+      if (previous.some((p) => JSON.stringify(p) === JSON.stringify(rule))) continue;
+      if (!(local ? Portals.usableLocal(mine, rule) : Portals.usableSource(mine, rule) && Portals.usableTarget(theirs, rule.target))) return false;
+      if (reserved.some((source) => Portals.overlaps(source, rule.source))) return false;
+    }
     this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: rules };
     return true;
   }
 
-  // The helper crossed a portal: take the computer behind it, the pointer placed on the portal's far range.
+  // The helper crossed a portal: warp locally for a same-Mac portal, or take the computer behind a remote one.
   _onPortal(ev) {
     const hit = this.portalIds.get(ev.id);
     const r = hit && hit.rule;
@@ -610,10 +636,11 @@ class Kvm extends EventEmitter {
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
     this._markBusy(mode === 'home' ? null : this.partner);
+    const wasLockedAtHome = this.locked && prev === 'home';
     if (prev !== mode && this.locked) { // moved by the hotkey, the menu bar or a disconnect: the lock was for where it was
       this.locked = false;
-      if (prev === 'home') this.config();
     }
+    if (prev !== mode && (wasLockedAtHome || (this.helperLocalPortals && this.rulesFor(Portals.LOCAL_PEER).length))) this.config();
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)

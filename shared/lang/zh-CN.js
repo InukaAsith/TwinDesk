@@ -2821,5 +2821,6 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "可以从另一台电脑上的任意传送门返回，每个都回到这里对应的位置。",
   "Going there": "去程",
   "Coming back": "返程",
-  "Both ways": "双向"
+  "Both ways": "双向",
+  "Choose a different display for the destination.": "请选择另一个显示器作为目标。"
 });

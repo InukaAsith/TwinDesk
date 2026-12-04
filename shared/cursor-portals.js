@@ -5,6 +5,7 @@
 
 const SIDES = new Set(['left', 'right', 'top', 'bottom']);
 const MODIFIERS = new Set(['Command', 'Control', 'Alt', 'Shift']);
+const LOCAL_PEER = 'self';
 // DOM physical-key codes avoid tying a portal to one keyboard layout. Modifier-only chords use ''.
 const KEY = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|20)|Space|Tab|Escape|Enter|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Arrow(?:Up|Down|Left|Right))$/;
 
@@ -15,15 +16,20 @@ function endpoint(value) {
   return { display: value.display, side: value.side, from: value.from, to: value.to };
 }
 
-function normalize(value) {
+function overlaps(a, b) {
+  return a.display === b.display && a.side === b.side && Math.max(a.from, b.from) < Math.min(a.to, b.to);
+}
+
+function normalize(value, opts) {
   if (!Array.isArray(value) || value.length > 32) return null;
+  const local = !!(opts && opts.local);
   const seen = new Set();
   const rules = [];
   for (const rule of value) {
     if (!rule || typeof rule.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(rule.id) || seen.has(rule.id)) return null;
     const source = endpoint(rule.source), target = endpoint(rule.target);
     const key = rule.key === undefined ? '' : rule.key;
-    if (!source || !target || typeof key !== 'string' || (key && !KEY.test(key)) ||
+    if (!source || !target || (local && source.display === target.display) || typeof key !== 'string' || (key && !KEY.test(key)) ||
         !Array.isArray(rule.modifiers) || rule.modifiers.some((m) => !MODIFIERS.has(m)) ||
         new Set(rule.modifiers).size !== rule.modifiers.length) return null;
     seen.add(rule.id);
@@ -32,8 +38,7 @@ function normalize(value) {
   // Ambiguous rules are refused rather than silently changing where the cursor goes.
   for (let i = 0; i < rules.length; i++) for (let j = i + 1; j < rules.length; j++) {
     const a = rules[i], b = rules[j];
-    if (a.source.display === b.source.display && a.source.side === b.source.side &&
-        Math.max(a.source.from, b.source.from) < Math.min(a.source.to, b.source.to)) return null;
+    if (overlaps(a.source, b.source)) return null;
   }
   return rules;
 }
@@ -117,6 +122,12 @@ function usableTarget(displays, target) {
   return !!endpoint(target) && !!entryPoint(displays, target, target.from);
 }
 
+// A local portal links two different displays on this computer.
+function usableLocal(displays, rule) {
+  if (!rule || !endpoint(rule.source) || !endpoint(rule.target) || rule.source.display === rule.target.display) return false;
+  return usableSource(displays, rule) && usableTarget(displays, rule.target);
+}
+
 // For the Windows and Linux helpers (Portals.cs, portals.c), which know neither Electron's display ids
 // nor its points: a display named by where its middle is, 0–1 of the bounding box of all of them.
 function center(displays, id) {
@@ -155,7 +166,7 @@ function helperList(rules) {
   }).join(';');
 }
 
-const api = { normalize, endpoint, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, center, helperEnd, helperRules, helperList };
+const api = { LOCAL_PEER, overlaps, normalize, endpoint, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);

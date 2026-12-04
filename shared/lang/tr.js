@@ -2820,5 +2820,6 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Geri dönüş, diğer bilgisayardaki herhangi bir portaldan yapılır; her biri buradaki kendi yerine götürür.",
   "Going there": "Giderken",
   "Coming back": "Dönerken",
-  "Both ways": "Her iki yönde"
+  "Both ways": "Her iki yönde",
+  "Choose a different display for the destination.": "Hedef için farklı bir ekran seçin."
 });
