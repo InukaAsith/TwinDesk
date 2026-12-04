@@ -7,7 +7,9 @@
   "headerURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v30-banner.jpg",
   "website": "https://twin-desk.vercel.app",
   "tintColor": "#5E5CE6",
-  "featuredApps": ["com.twindesk.ios"],
+  "featuredApps": [
+    "com.twindesk.ios"
+  ],
   "apps": [
     {
       "name": "TwinDesk",
@@ -27,6 +29,15 @@
         "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/ios/screen-6.jpg"
       ],
       "versions": [
+        {
+          "version": "3.3.3",
+          "buildVersion": "121",
+          "date": "2026-12-04",
+          "localizedDescription": "Fixes the iPhone's Bluetooth link with Windows PCs, including ones whose Bluetooth can't advertise (the iPhone advertises for them). Since 3.0: Multi-device, iPhone over USB, the File Shelf, the Deck and more.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.3.3/TwinDesk.ipa",
+          "size": 4315769,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "3.0.0",
           "buildVersion": "46",
