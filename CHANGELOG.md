@@ -9,7 +9,7 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## 3.3.2
+## 3.3.3
 
 ### Improved
 - **Multi-device portals: back through any portal, and when to hold the keys** (#401, #408 by
