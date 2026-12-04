@@ -17,7 +17,7 @@ on:
           - release-signing
           - none
 
-# Write: the full Android APK can come from a draft release, which a read-only token can't see.
+# Write: as before; the installers end up in the run's artifacts.
 # actions: read lets SignPath fetch the unsigned workflow artifact and check the run.
 # The installers end up in the run's artifacts only; releases are put together by hand.
 permissions:
@@ -37,10 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-
-      - uses: ./.github/actions/android-full
-        with:
-          keystore: ${{ secrets.ANDROID_KEYSTORE }}
 
       # The app's PowerShell scripts (ps.js runs only these): each one parses in Windows PowerShell.
       - name: Check the PowerShell scripts

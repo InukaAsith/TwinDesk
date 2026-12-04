@@ -12,6 +12,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## 3.3.3
 
 ### Improved
+- **Smaller downloads for every computer**: the Mac, Windows and Linux apps no longer carry the
+  full Android app (about 30 MB). **Install** under the phone's notifications downloads it from the
+  release of the same version, checks it against the release's SHA-256 and keeps it, as the iPhone's
+  app is fetched. The first install needs the internet; later ones don't.
 - **Multi-device portals: back through any portal, and when to hold the keys** (#401, #408 by
   [@pengusto](https://github.com/pengusto)): the pointer can come back through any of the driving
   computer's portals and lands on that portal's own stretch, also after coming over an ordinary

@@ -34,10 +34,6 @@ jobs:
         with:
           python-version: '3.x'
 
-      - uses: ./.github/actions/android-full
-        with:
-          keystore: ${{ secrets.ANDROID_KEYSTORE }}
-
       - name: Configure Developer ID certificate (if secret provided)
         id: signing-setup
         env:

@@ -17,7 +17,7 @@ on:
         options: [normal, full-kvm]
         default: normal
 
-# Write: the full Android APK can come from a draft release, which a read-only token can't see.
+# Write: the packages go onto the release (a draft one too).
 permissions:
   contents: write
 
@@ -88,10 +88,6 @@ jobs:
           done
           nm linux-helper/bin/macshare-linuxhelper | grep -q tdfast || { echo "no tdfast lane in the helper"; bad=1; }
           exit $bad
-
-      - uses: ./.github/actions/android-full
-        with:
-          keystore: ${{ secrets.ANDROID_KEYSTORE }}
 
       - name: Install dependencies
         working-directory: linux
