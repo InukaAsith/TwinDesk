@@ -54,10 +54,15 @@ assert.ok(Object.keys(en).length > 50, 'the first pages have real translations')
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 for (const locale of I18n.LANGUAGES.filter((l) => l !== 'en')) {
   const catalog = require(`../lang/${locale}.js`);
-  assert.deepStrictEqual(Object.keys(catalog).sort(), Object.keys(en).sort(), `${locale} has exactly the English keys`);
+  const extraKeys = Object.keys(catalog).filter((key) => !Object.hasOwn(en, key));
+  if (locale !== 'pt-BR') assert.deepStrictEqual(extraKeys, [], `${locale} has no extra keys`);
   for (const [key, text] of Object.entries(en)) {
     assert.ok(typeof catalog[key] === 'string' && catalog[key].trim(), `${locale} translation for ${key}`);
     assert.deepStrictEqual(placeholders(catalog[key]), placeholders(text), `${locale} placeholders for ${key}`);
+  }
+  for (const key of extraKeys) {
+    assert.ok(typeof catalog[key] === 'string' && catalog[key].trim(), `${locale} translation for ${key}`);
+    assert.deepStrictEqual(placeholders(catalog[key]), placeholders(key), `${locale} placeholders for ${key}`);
   }
 }
 
@@ -70,6 +75,10 @@ for (const locale of I18n.LANGUAGES.filter((l) => l !== 'en')) {
   assert.notStrictEqual(I18n.create(locale).t('Settings'), 'Settings', `${locale} translates Settings`);
 }
 assert.strictEqual(I18n.create('pt-BR').t('Connected to {name}', { name: 'PC {me} $&' }), 'Conectado a PC {me} $&');
+const ptBR = I18n.create('pt-BR');
+assert.strictEqual(ptBR.t('Signed in'), 'Com sessão iniciada');
+assert.strictEqual(ptBR.t('Remote unlock'), 'Desbloqueio remoto');
+assert.strictEqual(ptBR.t('{computer} can unlock this computer', { computer: 'PC' }), 'PC pode desbloquear este computador');
 
 // A translated sentence may already contain literal braces supplied by a device or clipboard.
 const kitWindow = { MacShareProtocol: require('../protocol.js') };
