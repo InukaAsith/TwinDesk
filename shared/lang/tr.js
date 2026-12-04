@@ -2821,5 +2821,11 @@
   "Going there": "Giderken",
   "Coming back": "Dönerken",
   "Both ways": "Her iki yönde",
-  "Choose a different display for the destination.": "Hedef için farklı bir ekran seçin."
+  "Choose a different display for the destination.": "Hedef için farklı bir ekran seçin.",
+  "Source: {source} → Destination: {destination}": "Kaynak: {source} → Hedef: {destination}",
+  "Portal actions": "Portal işlemleri",
+  "Reverse direction": "Yönü ters çevir",
+  "Swap source and destination": "Kaynak ve hedefi değiştir",
+  "Delete portal": "Portalı sil",
+  "Reverse is only available for local portals on this computer.": "Ters çevirme yalnızca bu bilgisayardaki yerel portallar için kullanılabilir."
 });
