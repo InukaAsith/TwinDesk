@@ -2822,5 +2822,11 @@
   "Going there": "去程",
   "Coming back": "返程",
   "Both ways": "双向",
-  "Choose a different display for the destination.": "请选择另一个显示器作为目标。"
+  "Choose a different display for the destination.": "请选择另一个显示器作为目标。",
+  "Source: {source} → Destination: {destination}": "源：{source} → 目标：{destination}",
+  "Portal actions": "传送门操作",
+  "Reverse direction": "反转方向",
+  "Swap source and destination": "交换源和目标",
+  "Delete portal": "删除传送门",
+  "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。"
 });

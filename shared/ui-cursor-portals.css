@@ -6,6 +6,9 @@
 .cp-peers { align-self: flex-start; }
 .cp-stage { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cp-panel { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cp-panel-head { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.cp-panel-role { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 99px; background: var(--accent-soft, rgba(10,132,255,.14)); color: var(--accent, #0a84ff); }
+.cp-theirs .cp-panel-role { background: var(--track-off, rgba(127,127,127,.16)); color: var(--muted); }
 .cp-panel-title { font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
 .cp-arrow { color: var(--muted); font-size: 18px; flex: none; }
 .cp-svg { width: 100%; height: auto; aspect-ratio: 300 / 180; display: block; touch-action: none; user-select: none; background: var(--control, rgba(127,127,127,.08)); border-radius: 10px; }
@@ -28,13 +31,26 @@
 .cp-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .cp-add { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .cp-status { flex: 1; font-size: 12px; color: var(--muted); }
+.cp-list-status:empty { display: none; }
+.cp-list-status { font-size: 12px; color: var(--warn, #ff9f0a); padding: 2px 2px 0; }
 .cp-list { display: flex; flex-direction: column; gap: 6px; }
 .cp-list:empty { display: none; }
 .cp-rule { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--control, rgba(127,127,127,.08)); font-size: 12.5px; }
+.cp-rule:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-soft, rgba(10,132,255,.35)); }
+.cp-rule-open { box-shadow: inset 0 0 0 1px var(--accent, #0a84ff); }
 .cp-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .cp-rule-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cp-keys { color: var(--muted); font-size: 13px; flex: none; }
-.cp-remove { width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; flex: none; }
+.cp-actions, .cp-remove { width: 26px; height: 26px; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; flex: none; }
+.cp-actions:hover, .cp-actions:focus-visible, .cp-actions[aria-expanded="true"] { background: var(--nav-hover, rgba(127,127,127,.15)); color: var(--text); outline: none; }
+.cp-actions:focus-visible, .cp-remove:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft, rgba(10,132,255,.35)); outline: none; }
+.cp-actions svg { width: 14px; height: 14px; fill: currentColor; }
 .cp-remove:hover { background: var(--nav-hover, rgba(127,127,127,.15)); color: var(--bad, #ff453a); }
 .cp-remove svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.cp-menu { position: fixed; z-index: 40; min-width: 184px; max-width: 260px; padding: 4px; border-radius: 10px; background: var(--card, #2a2a2c); border: 1px solid var(--line, rgba(127,127,127,.25)); box-shadow: 0 10px 28px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 2px; }
+.cp-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; font-size: 12.5px; cursor: pointer; }
+.cp-menu-item:hover:not(:disabled), .cp-menu-item:focus-visible:not(:disabled) { background: var(--accent-soft, rgba(10,132,255,.16)); outline: none; }
+.cp-menu-item.danger:hover:not(:disabled), .cp-menu-item.danger:focus-visible:not(:disabled) { background: rgba(229,55,58,.14); color: var(--bad, #ff453a); }
+.cp-menu-item:disabled { opacity: 0.45; cursor: default; }
+.cp-menu-note { padding: 4px 10px 6px; font-size: 11px; line-height: 1.35; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .cp-cursor, .cp-portal { transition: none; } }

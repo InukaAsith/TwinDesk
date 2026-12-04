@@ -2821,5 +2821,11 @@
   "Going there": "Туда",
   "Coming back": "Обратно",
   "Both ways": "В обе стороны",
-  "Choose a different display for the destination.": "Выберите другой дисплей для назначения."
+  "Choose a different display for the destination.": "Выберите другой дисплей для назначения.",
+  "Source: {source} → Destination: {destination}": "Источник: {source} → Назначение: {destination}",
+  "Portal actions": "Действия с порталом",
+  "Reverse direction": "Поменять направление",
+  "Swap source and destination": "Поменять источник и назначение местами",
+  "Delete portal": "Удалить портал",
+  "Reverse is only available for local portals on this computer.": "Смена направления доступна только для локальных порталов на этом компьютере."
 });
