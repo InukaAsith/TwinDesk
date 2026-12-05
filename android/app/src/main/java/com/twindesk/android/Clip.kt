@@ -66,7 +66,7 @@ class Clip(core: Core) : Feature(core) {
     }
 
     // A picture of ours would go now.
-    val canSendPictures: Boolean get() = picturesOn && peerImages && core.sync.get("clipboard", "out") && core.link.connected && !core.link.ble
+    val canSendPictures: Boolean get() = picturesOn && peerImages && core.sync.get("clipboard", "out") && core.computerConnected && !core.link.ble
 
     fun sendPolicy() {
         val accept = core.sync.get("clipboard", "in")
@@ -111,18 +111,18 @@ class Clip(core: Core) : Feature(core) {
 
     private fun flushQueue(route: Link.TrustedRoute?) {
         if (route == null) return
-        if (!core.link.accepts(route)) return
+        if (!core.routeAccepts(route)) return
         val batch = away.beginFlush(route.id, route.fp, queueOn, core.sync.get("clipboard", "out"), peerAccepts, ::knownPair) ?: return
         val arr = org.json.JSONArray()
         for (item in batch.items) arr.put(JSONObject().put("text", item.text).put("at", item.at))
-        if (!core.link.sendFor(route, msg(Proto.T.CLIP_QUEUE, "items" to arr)) || !away.commit(batch)) return
+        if (!core.sendFor(route, msg(Proto.T.CLIP_QUEUE, "items" to arr)) || !away.commit(batch)) return
         for (item in batch.items) remember(Item("out", item.text))
         core.changed()
     }
 
     private fun receiveQueue(m: JSONObject, route: Link.TrustedRoute?) {
         if (!core.sync.get("clipboard", "in")) return
-        if (route == null || !core.link.accepts(route)) return
+        if (route == null || !core.routeAccepts(route)) return
         val arr = m.optJSONArray("items") ?: return
         var last: String? = null
         for (i in maxOf(0, arr.length() - 50) until arr.length()) {
@@ -136,7 +136,7 @@ class Clip(core: Core) : Feature(core) {
         val ticket = latest.issue()
         main.post {
             if (!latest.current(ticket) || !queueLatest || !core.sync.get("clipboard", "in")) return@post
-            if (!core.link.accepts(route)) return@post
+            if (!core.routeAccepts(route)) return@post
             lastIn = l
             lastOut = null
             runCatching { cm.setPrimaryClip(ClipData.newPlainText("TwinDesk", l)) }
@@ -149,6 +149,14 @@ class Clip(core: Core) : Feature(core) {
         latest.drop()
         val saved = core.store.hosts().find { it.id == host.id }
         away.bind(host.id, host.fp, saved?.fp)
+        sendPolicy()
+    }
+
+    // A computer that dialed this device (Peer.kt): the policy goes out, as at a welcome.
+    fun sessionStarted() {
+        peerAccepts = false
+        peerImages = false
+        latest.drop()
         sendPolicy()
     }
 
@@ -187,8 +195,8 @@ class Clip(core: Core) : Feature(core) {
 
     fun sendText(text: String, force: Boolean = true): Boolean {
         runCatching { core.peer.clipOut(text) } // a phone connected with Connect with Android too (Peer.kt)
-        if (!core.link.connected && text != lastIn && text != lastOut) { enqueue(text); return false } // away: queued
-        if (!core.link.connected || text.isEmpty()) return false
+        if (!core.computerConnected && text != lastIn && text != lastOut) { enqueue(text); return false } // away: queued
+        if (!core.computerConnected || text.isEmpty()) return false
         if (!force && (text == lastOut || text == lastIn)) return false
         if (text.toByteArray().size > Proto.CLIP_MAX_BYTES) return false
         if (!force && !peerAccepts) return false
@@ -212,7 +220,7 @@ class Clip(core: Core) : Feature(core) {
         val live = { outId == id && canSendPictures }
         core.send(msg(Proto.T.CLIP_IMAGE, "id" to id, "w" to p.w, "h" to p.h, "bytes" to p.bytes.size, "parts" to parts).apply { if (shot) put("shot", true) })
         for (i in 0 until parts) {
-            while (core.link.queued() > 512 * 1024) {
+            while (core.queued() > 512 * 1024) {
                 if (!live()) return false
                 Thread.sleep(10)
             }

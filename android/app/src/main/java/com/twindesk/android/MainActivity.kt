@@ -546,7 +546,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = 820.dp)) {
-            if (core.peer.computerHosted && tab == Tab.Screen) ScreenPage(core, v) // the computer that dialed us: its screen, as over Link
+            if (core.peer.computerHosted && (tab == Tab.Screen || tab == Tab.Activity || tab == Tab.Clipboard)) { if (tab == Tab.Screen) ScreenPage(core, v) else if (tab == Tab.Activity) ActivityPage(core, v) else ClipboardPage(core, v) } // the computer that dialed us: its screen, as over Link
             else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
                 Tab.Overview -> OverviewPage(core, v, connection = false)
@@ -1595,7 +1595,7 @@ private fun ClipboardPage(core: Core, v: Int) {
     val me = core.store.deviceName
     val ctx = LocalContext.current
     PageHead(tr("Clipboard"), tr("Copy on one device and paste on the other."))
-    if (core.host == null) NotConnected(core, v)
+    if (core.host == null && !core.computerConnected) NotConnected(core, v)
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         DirHead(name, false, me, true)

@@ -420,6 +420,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         if (computerHosted) {
             core.input.sessionStarted()
             core.screen.sessionStarted()
+            core.clip.sessionStarted()
             core.info.sendInfo(true) // its display, for the computer's cursor
         }
         // One session: the computer's ends (Core.connect and Core.onWelcome end ours the other way).
@@ -429,7 +430,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
 
     private fun ended() {
         Log.i("TwinDesk", "peer: session with $peerName ended")
-        if (computerHosted) { core.input.onClosed(); core.pointer.onClosed(); core.screen.onClosed() }
+        if (computerHosted) { core.input.onClosed(); core.pointer.onClosed(); core.screen.onClosed(); core.clip.onClosed() }
         role = ""
         key = ""
         peerCaps = null
@@ -497,6 +498,11 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     private fun dispatch(m: JSONObject) {
         val type = m.optString("t")
         // The computer's screen on this device: the same viewer as over Link (Web.kt Screen), its messages here.
+        if (computerHosted && (type == "clip" || type.startsWith("clip."))) {
+            val route = computerRoute()
+            main.post { core.clip.onMessage(type, m, route) }
+            return
+        }
         if (computerHosted && (type.startsWith("rtc.") || type.startsWith("screen.") || type.startsWith("stream."))) {
             val route = computerRoute()
             main.post { if (type == "rtc.offer") core.screen.onOffer(m, route) else core.screen.onMessage(type, m) }

@@ -284,6 +284,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val computerConnected: Boolean get() = link.connected || peer.computerHosted
     val computerName: String get() = host?.name ?: peer.peerName.ifEmpty { tr("Your computer") }
     fun send(m: JSONObject): Boolean = net.holdOut(m) || if (link.connected) link.send(m) else peer.sendToComputer(m)
+    fun queued(): Long = if (link.connected) link.queued() else peer.queued()
     val computerOs: String? get() = host?.os ?: peer.computerOs()
     // The screen viewer's checks that a message belongs to the session still open, over either kind.
     fun routeAccepts(route: Link.TrustedRoute?): Boolean = route != null && (link.accepts(route) || peer.ownsMarker(route.marker))
