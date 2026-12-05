@@ -113,7 +113,7 @@ class PhoneInfo(core: Core) : Feature(core) {
     }
 
     fun sendInfo(withWallpaper: Boolean) {
-        if (!core.link.connected) return
+        if (!core.computerConnected) return
         core.bg.execute {
             val m = msg(
                 Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },

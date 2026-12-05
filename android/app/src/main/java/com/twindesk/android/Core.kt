@@ -280,7 +280,10 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
-    fun send(m: JSONObject): Boolean = net.holdOut(m) || link.send(m)
+    // A computer that dialed this phone (client-initiated mode) is Peer's host session, not Link's.
+    val computerConnected: Boolean get() = link.connected || peer.computerHosted
+    val computerName: String get() = host?.name ?: peer.peerName.ifEmpty { tr("Your computer") }
+    fun send(m: JSONObject): Boolean = net.holdOut(m) || if (link.connected) link.send(m) else peer.sendToComputer(m)
 
     fun hosts(): List<Host> = store.hosts()
 

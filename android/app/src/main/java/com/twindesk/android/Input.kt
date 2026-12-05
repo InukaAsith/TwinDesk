@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.provider.Settings
+import android.os.SystemClock
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -76,7 +77,7 @@ class InputService : AccessibilityService() {
 
     fun resend() {
         val core = Core.get(this)
-        if (activePackage.isNotEmpty() && core.link.connected) core.send(msg(Proto.T.PHONE_ACTIVE_APP, "pkg" to activePackage))
+        if (activePackage.isNotEmpty() && core.computerConnected) core.send(msg(Proto.T.PHONE_ACTIVE_APP, "pkg" to activePackage))
     }
     override fun onInterrupt() {}
 
@@ -165,9 +166,11 @@ class InputService : AccessibilityService() {
             }
             return
         }
-        val t = text(node)
-        var s = node.textSelectionStart.takeIf { it >= 0 } ?: t.length
-        var e = node.textSelectionEnd.takeIf { it >= 0 } ?: t.length
+        // The field reports its text and cursor late: for a moment after our own edit, the edit is the truth.
+        val fresh = wrote != null && SystemClock.uptimeMillis() - wroteAt < 800 && wroteId == node.viewIdResourceName
+        val t = if (fresh) wrote!! else text(node)
+        var s = if (fresh) wroteCursor else node.textSelectionStart.takeIf { it >= 0 } ?: t.length
+        var e = if (fresh) wroteCursor else node.textSelectionEnd.takeIf { it >= 0 } ?: t.length
         if (s > e) s = e.also { e = s }
         s = s.coerceIn(0, t.length)
         e = e.coerceIn(0, t.length)
@@ -269,13 +272,26 @@ class InputService : AccessibilityService() {
     }
 
     // The field's text (not its hint, which some fields report as their text while empty).
-    private fun text(node: AccessibilityNodeInfo): String =
-        if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) "" else node.text?.toString() ?: ""
+    // A placeholder isn't text: some fields report it as their text without the hint flag.
+    private fun text(node: AccessibilityNodeInfo): String {
+        val t = node.text?.toString() ?: ""
+        if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) return ""
+        if (Build.VERSION.SDK_INT >= 26 && t.isNotEmpty() && t == node.hintText?.toString()) return ""
+        // WhatsApp: an empty field reports its placeholder as the text, with no hint and no cursor.
+        if (t.isNotEmpty() && node.textSelectionStart < 0 && node.textSelectionEnd < 0) return ""
+        return t
+    }
 
     private fun insert(node: AccessibilityNodeInfo, t: String, s: Int, e: Int, add: String) =
         setText(node, t.substring(0, s) + add + t.substring(e), s + add.length)
 
+    private var wrote: String? = null
+    private var wroteCursor = 0
+    private var wroteAt = 0L
+    private var wroteId: String? = null
+
     private fun setText(node: AccessibilityNodeInfo, t: String, cursor: Int) {
+        wrote = t; wroteCursor = cursor; wroteAt = SystemClock.uptimeMillis(); wroteId = node.viewIdResourceName
         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t)
         })
@@ -283,6 +299,7 @@ class InputService : AccessibilityService() {
     }
 
     private fun select(node: AccessibilityNodeInfo, s: Int, e: Int) {
+        if (wrote != null && SystemClock.uptimeMillis() - wroteAt < 800 && s == e) { wroteCursor = s; wroteAt = SystemClock.uptimeMillis() }
         node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, s)
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, e)
@@ -313,9 +330,9 @@ class Input(core: Core) : Feature(core) {
     }
 
     fun changed() {
-        if (core.link.connected && told != "$on/$via") {
+        if (core.computerConnected && told != "$on/$via") {
             told = "$on/$via"
-            core.link.send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to via))
+            core.send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to via))
         }
         if (on) Notify.cancelInput(core.ctx)
         core.changed()
@@ -324,9 +341,11 @@ class Input(core: Core) : Feature(core) {
     // Keyboard › Hide the on-screen keyboard (off): while a computer is connected (#359).
     val hideSoftKeyboard get() = core.store.flag("hideSoftKb", false)
     fun setHideSoftKeyboard(on: Boolean) { core.store.setFlag("hideSoftKb", on); applySoftKeyboard(); core.changed() }
-    fun applySoftKeyboard() { InputService.running?.softKeyboard(hideSoftKeyboard && core.link.connected) }
+    fun applySoftKeyboard() { InputService.running?.softKeyboard(hideSoftKeyboard && core.computerConnected) }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         told = null
         loggedInput = false
         changed()
@@ -365,7 +384,7 @@ class Input(core: Core) : Feature(core) {
                     changed()
                 }
             }
-            Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.host?.name ?: tr("Your computer"), supported) else changed()
+            Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.computerName, supported) else changed()
             Proto.T.PHONE_INPUT_VIA -> {
                 val v = m.optString("via")
                 if (v == "adb" || v == "phone" || v == "auto") { core.store.setPrefsString("inputVia", v); told = "$on/$v"; core.changed() }
