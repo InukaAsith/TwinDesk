@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Caps Lock follows the input (shared/capsync.js, #131): the side handing its input over sends its
-// Caps Lock; the side getting it turns its own that way, only right after a take it accepted or its
-// input coming home; Linux reads the keyboard light and taps Caps Lock; an older helper changes nothing.
+// Caps Lock and Num Lock follow the input (shared/capsync.js, #131): the side handing its input over
+// sends its Caps Lock and Num Lock; the side getting it turns its own that way, only right after a take
+// it accepted or its input coming home; Linux reads the keyboard lights and taps Caps Lock or Num Lock;
+// a Mac hands over num: true (its numpad always types digits) and leaves one it gets; an older helper
+// changes nothing.
 // Run with: node shared/test/capsync.js
 'use strict';
 
@@ -9,7 +11,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { CapsSync, linuxCaps } = require('../capsync.js');
+const { CapsSync, linuxCaps, linuxLed } = require('../capsync.js');
 const P = require('../protocol.js');
 
 const tick = () => new Promise((r) => setImmediate(r));
@@ -41,6 +43,48 @@ const tick = () => new Promise((r) => setImmediate(r));
   await tick();
   assert.strictEqual(on, false, 'too late: ignored');
 
+  // Num Lock: a Windows helper that knows it (Native.Num)
+  let caps = false, num = true;
+  const wcalls = [];
+  const wh = { request: async (cmd, a) => { wcalls.push(a); if ('set' in a) caps = a.set; if ('num' in a) num = a.num; return { ok: true, on: caps, num }; } };
+  const w = new CapsSync({ helper: wh, platform: 'win' });
+  const wo = [];
+  await w.handOver((m) => wo.push(m));
+  assert.deepStrictEqual(wo, [{ t: P.T.KVM_CAPS, on: false, num: true }], 'hands over its Num Lock too');
+  num = false;
+  w.expect();
+  w.onPeer({ t: P.T.KVM_CAPS, on: false, num: true });
+  await tick();
+  assert.strictEqual(num, true, 'Num Lock turned on: the numpad types digits here');
+  assert.deepStrictEqual(wcalls[wcalls.length - 1], { set: false, num: true });
+  num = false;
+  w.expect();
+  w.onPeer({ t: P.T.KVM_CAPS, on: true });
+  await tick();
+  assert.strictEqual(caps, true);
+  assert.strictEqual(num, false, 'an older peer (no num): Num Lock left as it is');
+  assert.deepStrictEqual(wcalls[wcalls.length - 1], { set: true }, 'no num asked of the helper');
+  w.expect();
+  w.onPeer({ t: P.T.KVM_CAPS, num: true });
+  await tick();
+  assert.strictEqual(num, true, 'num alone (a Linux with no Caps Lock light)');
+  assert.deepStrictEqual(wcalls[wcalls.length - 1], { num: true });
+
+  // a Mac: no Num Lock, its numpad types digits: num: true over there; one it gets is left alone
+  const mcalls = [];
+  const m = new CapsSync({ helper: { request: async (cmd, a) => { mcalls.push(a); return { ok: true, on: true }; } }, platform: 'mac' });
+  const mo = [];
+  await m.handOver((x) => mo.push(x));
+  assert.deepStrictEqual(mo, [{ t: P.T.KVM_CAPS, on: true, num: true }], 'a Mac hands over num: true');
+  m.expect();
+  m.onPeer({ t: P.T.KVM_CAPS, on: false, num: false });
+  await tick();
+  assert.deepStrictEqual(mcalls[mcalls.length - 1], { set: false }, 'a Mac sets only Caps Lock');
+  m.expect();
+  m.onPeer({ t: P.T.KVM_CAPS, num: false });
+  await tick();
+  assert.strictEqual(mcalls.length, 2, 'num alone: nothing to do on a Mac');
+
   // an older helper: nothing sent
   const old = new CapsSync({ helper: { request: async () => { throw new Error('unknown command'); } }, platform: 'mac' });
   const none = [];
@@ -64,7 +108,8 @@ const tick = () => new Promise((r) => setImmediate(r));
     const lx = new CapsSync({ helper: { send: (cmd, a) => sent.push([cmd, a]) }, platform: 'linux', leds: dir });
     const lo = [];
     await lx.handOver((m) => lo.push(m));
-    assert.deepStrictEqual(lo, [{ t: P.T.KVM_CAPS, on: false }]);
+    assert.strictEqual(linuxLed('numlock', dir), true);
+    assert.deepStrictEqual(lo, [{ t: P.T.KVM_CAPS, on: false, num: true }]);
     lx.expect();
     lx.onPeer({ on: false });
     await tick();
@@ -73,6 +118,15 @@ const tick = () => new Promise((r) => setImmediate(r));
     lx.onPeer({ on: true });
     await tick();
     assert.deepStrictEqual(sent.map(([, a]) => a.ev), [{ t: P.T.K_KEY_DOWN, code: 'CapsLock' }, { t: P.T.K_KEY_UP, code: 'CapsLock' }], 'different: a Caps Lock tap');
+    sent.length = 0;
+    lx.expect();
+    lx.onPeer({ on: false, num: true });
+    await tick();
+    assert.deepStrictEqual(sent, [], 'Num Lock the same: no tap');
+    lx.expect();
+    lx.onPeer({ on: false, num: false });
+    await tick();
+    assert.deepStrictEqual(sent.map(([, a]) => a.ev), [{ t: P.T.K_KEY_DOWN, code: 'NumLock' }, { t: P.T.K_KEY_UP, code: 'NumLock' }], 'different: a Num Lock tap');
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
