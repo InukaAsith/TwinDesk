@@ -115,6 +115,9 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     val connected get() = role.isNotEmpty()
     val computerHosted get() = role == "host" && peerOs.isNotEmpty() && peerOs != Proto.OS
     fun sendToComputer(m: JSONObject): Boolean = computerHosted && send(m)
+    fun computerOs(): String? = peerOs.takeIf { computerHosted }
+    fun ownsMarker(marker: Any?): Boolean = marker != null && computerHosted && hostWs === marker
+    private fun computerRoute(): Link.TrustedRoute? = hostWs?.takeIf { computerHosted }?.let { Link.TrustedRoute(it, peerId, "peer") }
     // The other phone: its os (from pairing or its hello) and what it can do (peer.info's caps).
     @Volatile var peerOs = ""; private set
     @Volatile private var peerCaps: Set<String>? = null
@@ -416,6 +419,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         send(msg("peer.info", "model" to android.os.Build.MODEL, "os" to Proto.OS, "caps" to JSONArray(myCaps().toList())))
         if (computerHosted) {
             core.input.sessionStarted()
+            core.screen.sessionStarted()
             core.info.sendInfo(true) // its display, for the computer's cursor
         }
         // One session: the computer's ends (Core.connect and Core.onWelcome end ours the other way).
@@ -425,7 +429,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
 
     private fun ended() {
         Log.i("TwinDesk", "peer: session with $peerName ended")
-        if (computerHosted) { core.input.onClosed(); core.pointer.onClosed() }
+        if (computerHosted) { core.input.onClosed(); core.pointer.onClosed(); core.screen.onClosed() }
         role = ""
         key = ""
         peerCaps = null
@@ -491,7 +495,14 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     fun tvKey(k: String) { send(msg("tv.key", "k" to k)) }
 
     private fun dispatch(m: JSONObject) {
-        when (m.optString("t")) {
+        val type = m.optString("t")
+        // The computer's screen on this device: the same viewer as over Link (Web.kt Screen), its messages here.
+        if (computerHosted && (type.startsWith("rtc.") || type.startsWith("screen.") || type.startsWith("stream."))) {
+            val route = computerRoute()
+            main.post { if (type == "rtc.offer") core.screen.onOffer(m, route) else core.screen.onMessage(type, m) }
+            return
+        }
+        when (type) {
             "peer.key" -> key = m.optString("key").take(64)
             // A computer that dialed us (client-initiated mode) drives this device through the same Accessibility path.
             Proto.T.PHONE_IN, Proto.T.PHONE_INPUT_ASK, Proto.T.PHONE_INPUT_VIA, Proto.T.PHONE_SEND, Proto.T.PHONE_POINTER ->

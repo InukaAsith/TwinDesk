@@ -237,7 +237,7 @@ private fun isOnPc(core: Core, t: Tab): Boolean = when (t) {
     else -> false
 } && core.host != null
 
-private fun them(core: Core) = core.host?.name ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
+private fun them(core: Core) = core.host?.name ?: core.peer.takeIf { it.computerHosted }?.peerName ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
 
 // Pages that can't work over Bluetooth and don't move the session onto Wi-Fi by themselves
 // (sound streams over the network; the computer's Photos): shown as they are while the session
@@ -546,7 +546,8 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = 820.dp)) {
-            if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
+            if (core.peer.computerHosted && tab == Tab.Screen) ScreenPage(core, v) // the computer that dialed us: its screen, as over Link
+            else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
                 Tab.Overview -> OverviewPage(core, v, connection = false)
                 Tab.Connection -> OverviewPage(core, v, connection = true)
@@ -1213,7 +1214,7 @@ private fun ScreenPage(core: Core, v: Int) {
     val ctx = LocalContext.current
     val name = them(core)
     PageHead(tr("Screen"), tr("Use this device as a display for {name}, either mirroring its screen or extending it.", "name" to name))
-    if (host == null) return NotConnected(core, v)
+    if (host == null && !core.computerConnected) return NotConnected(core, v)
     // The other way round: this device's screen in a window on the computer, over wireless debugging.
     // Paired now or before: the computer brings it back by itself (on Bluetooth, onto Wi-Fi first).
     val adb = core.adb
