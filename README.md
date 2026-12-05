@@ -537,7 +537,7 @@ and its own switch, and nothing runs until you turn it on.
 ## 🖱 One mouse and keyboard
 
 Push the pointer off the edge of your screen and **keep working on the other computer**, as if they
-were one. Your keyboard follows the pointer, and so do Caps Lock, media keys, volume and brightness.
+were one. Your keyboard follows the pointer, and so do Caps Lock, Num Lock, media keys, volume and brightness.
 Trackpad gestures (Spaces swipes, pinch to zoom, show desktop) carry over. Each computer's own
 trackpad takes its pointer back, shake the mouse to find the pointer, and a double-tap of the hotkey
 brings everything home.
