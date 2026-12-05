@@ -217,6 +217,9 @@ class Discovery extends EventEmitter {
       os: o,
       address: rinfo.address,
       port,
+      // Android's optional phone-peer endpoint (PeerServer.kt). Keep the legacy
+      // control port untouched; callers opt into this endpoint explicitly.
+      peerPort: o === P.OS.ANDROID && m.ap === 1 && Number.isInteger(m.phost) && m.phost > 0 && m.phost < 65536 ? m.phost : 0,
       fp: P.normFingerprint(m.fp),
       lastSeen: Date.now(),
       invited: (old && old.invited) || m.t === P.T.INVITE,
@@ -226,7 +229,7 @@ class Discovery extends EventEmitter {
     const w = this.waiters.get(rinfo.address);
     if (w) w(d);
     if (m.t === P.T.INVITE) this.emit('invite', d);
-    if (!old || old.name !== d.name || old.address !== d.address || old.os !== d.os || old.invited !== d.invited) this.emit('change');
+    if (!old || old.name !== d.name || old.address !== d.address || old.os !== d.os || old.peerPort !== d.peerPort || old.invited !== d.invited) this.emit('change');
   }
 
   _prune() {

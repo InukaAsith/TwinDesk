@@ -280,7 +280,27 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
-    fun send(m: JSONObject): Boolean = net.holdOut(m) || link.send(m)
+    // A computer that dialed this phone (client-initiated mode) is Peer's host session, not Link's.
+    val computerConnected: Boolean get() = link.connected || peer.computerHosted
+    val computerName: String get() = host?.name ?: peer.peerName.ifEmpty { tr("Your computer") }
+    fun send(m: JSONObject): Boolean = net.holdOut(m) || if (link.connected) link.send(m) else peer.sendToComputer(m)
+    fun queued(): Long = if (link.connected) link.queued() else peer.queued()
+    val computerOs: String? get() = host?.os ?: peer.computerOs()
+    // The screen viewer's checks that a message belongs to the session still open, over either kind.
+    fun routeAccepts(route: Link.TrustedRoute?): Boolean = route != null && (link.accepts(route) || peer.ownsMarker(route.marker))
+    fun ownsVideoSession(marker: Any?): Boolean = link.ownsVideoSession(marker) || peer.ownsMarker(marker)
+    fun sendFor(marker: Any?, m: JSONObject): Boolean = link.sendFor(marker, m) || (peer.ownsMarker(marker) && peer.sendToComputer(m))
+    fun sendMove(kind: Int, a: Double, b: Double, smooth: Boolean): Boolean {
+        if (link.connected) return link.sendMove(kind, a, b, smooth)
+        if (!a.isFinite() || !b.isFinite()) return false
+        val m = when (kind) {
+            0 -> JSONObject().put("t", "remote.mm").put("dx", a).put("dy", b).put("smooth", smooth)
+            1 -> JSONObject().put("t", "remote.wh").put("dx", a).put("dy", b)
+            2 -> JSONObject().put("t", "in.mm").put("x", a).put("y", b)
+            else -> return false
+        }
+        return peer.sendToComputer(m)
+    }
 
     fun hosts(): List<Host> = store.hosts()
 

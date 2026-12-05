@@ -113,6 +113,11 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     @Volatile private var hostWs: PeerServer.Ws? = null
     @Volatile private var key = "" // the session's key for its HTTPS requests
     val connected get() = role.isNotEmpty()
+    val computerHosted get() = role == "host" && peerOs.isNotEmpty() && peerOs != Proto.OS
+    fun sendToComputer(m: JSONObject): Boolean = computerHosted && send(m)
+    fun computerOs(): String? = peerOs.takeIf { computerHosted }
+    fun ownsMarker(marker: Any?): Boolean = marker != null && computerHosted && hostWs === marker
+    private fun computerRoute(): Link.TrustedRoute? = hostWs?.takeIf { computerHosted }?.let { Link.TrustedRoute(it, peerId, "peer") }
     // The other phone: its os (from pairing or its hello) and what it can do (peer.info's caps).
     @Volatile var peerOs = ""; private set
     @Volatile private var peerCaps: Set<String>? = null
@@ -412,6 +417,14 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         Log.i("TwinDesk", "peer: session with $peerName as $role")
         message = ""
         send(msg("peer.info", "model" to android.os.Build.MODEL, "os" to Proto.OS, "caps" to JSONArray(myCaps().toList())))
+        if (computerHosted) {
+            core.input.sessionStarted()
+            core.screen.sessionStarted()
+            core.clip.sessionStarted()
+            core.rezume.sessionStarted()
+            core.adb.sessionStarted()
+            core.info.sendInfo(true) // its display, for the computer's cursor
+        }
         // One session: the computer's ends (Core.connect and Core.onWelcome end ours the other way).
         if (core.link.connected || core.link.state == "connecting") { Log.i("TwinDesk", "peer: ending the computer's session for $peerName"); core.disconnect() }
         core.changed()
@@ -419,6 +432,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
 
     private fun ended() {
         Log.i("TwinDesk", "peer: session with $peerName ended")
+        if (computerHosted) { core.input.onClosed(); core.pointer.onClosed(); core.screen.onClosed(); core.clip.onClosed(); core.rezume.onClosed(); core.adb.onClosed() }
         role = ""
         key = ""
         peerCaps = null
@@ -484,8 +498,31 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     fun tvKey(k: String) { send(msg("tv.key", "k" to k)) }
 
     private fun dispatch(m: JSONObject) {
-        when (m.optString("t")) {
+        val type = m.optString("t")
+        // The computer's screen on this device: the same viewer as over Link (Web.kt Screen), its messages here.
+        if (computerHosted && (type == "clip" || type.startsWith("clip."))) {
+            val route = computerRoute()
+            main.post { core.clip.onMessage(type, m, route) }
+            return
+        }
+        if (computerHosted && (type == Proto.T.ADB_ENABLE || type == Proto.T.ADB_BRIDGE)) {
+            main.post { core.adb.onMessage(type, m) }
+            return
+        }
+        if (computerHosted && type.startsWith("rz.")) {
+            main.post { core.rezume.onMessage(type, m) }
+            return
+        }
+        if (computerHosted && (type.startsWith("rtc.") || type.startsWith("screen.") || type.startsWith("stream."))) {
+            val route = computerRoute()
+            main.post { if (type == "rtc.offer") core.screen.onOffer(m, route) else core.screen.onMessage(type, m) }
+            return
+        }
+        when (type) {
             "peer.key" -> key = m.optString("key").take(64)
+            // A computer that dialed us (client-initiated mode) drives this device through the same Accessibility path.
+            Proto.T.PHONE_IN, Proto.T.PHONE_INPUT_ASK, Proto.T.PHONE_INPUT_VIA, Proto.T.PHONE_SEND, Proto.T.PHONE_POINTER ->
+                if (computerHosted) main.post { val t = m.optString("t"); if (!core.input.onMessage(t, m)) core.pointer.onMessage(t, m) }
             "peer.info" -> {
                 peerModel = m.optString("model").take(80)
                 m.optString("os").take(20).takeIf { it.isNotEmpty() }?.let { peerOs = it }

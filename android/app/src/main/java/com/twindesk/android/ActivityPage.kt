@@ -36,7 +36,7 @@ private data class Act(val at: Long, val kind: String, val title: String, val te
 @Composable
 internal fun ActivityPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change
-    val name = core.host?.name ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
+    val name = core.host?.name ?: core.peer.takeIf { it.computerHosted }?.peerName ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
     var kind by rememberSaveable { mutableStateOf("all") }
     // Its own switch: off, nothing is read or listed (History isn't opened for it).
     var on by rememberSaveable { mutableStateOf(core.store.flag("activity.on", true)) }

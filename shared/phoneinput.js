@@ -7,7 +7,7 @@
 // open across messages); moves while a button is down are thinned to keep Bluetooth light.
 //   phone.in {a: 'd'|'m'|'u', x, y}            touch down / move / up (phone pixels)
 //   phone.in {a: 's', x, y, h, v}              scroll (wheel steps, + = up / left)
-//   phone.in {a: 'k', d: 0|1, k, m}            key (Android keycode, meta state)
+//   phone.in {a: 'k', d: 0|1, k, m, c?}        key (Android keycode, meta state); c: the text it types on this computer's layout
 //   phone.in {a: 'z', x, y, from, to, vert}    pinch: two fingers from `from` px off (x, y) to `to`,
 //                                              up and down when vert is 1 (shared/pinch.js)
 'use strict';
@@ -28,8 +28,9 @@ class PhoneInput {
   }
 
   mouse(action, x, y, w, h, actionButton, buttons) {
-    x = Math.round(x);
-    y = Math.round(y);
+    if (![x, y, w, h].every(Number.isFinite)) return;
+    x = Math.max(0, Math.min(Math.max(0, w - 1), Math.round(x)));
+    y = Math.max(0, Math.min(Math.max(0, h - 1), Math.round(y)));
     if (action === ACTION.HOVER_MOVE || action === ACTION.HOVER_EXIT) return; // only the pointer moves (phone.pointer)
     if (action === ACTION.MOVE) {
       const now = Date.now();
@@ -42,9 +43,10 @@ class PhoneInput {
   }
 
   scroll(x, y, w, h, hs, vs) {
+    if (![x, y, w, h, hs, vs].every(Number.isFinite)) return;
     const acc = this.scrollAcc || (this.scrollAcc = { x, y, h: 0, v: 0 });
-    acc.h += hs;
-    acc.v += vs;
+    acc.h = Math.max(-1000, Math.min(1000, acc.h + hs));
+    acc.v = Math.max(-1000, Math.min(1000, acc.v + vs));
     if (acc.timer) return;
     acc.timer = setTimeout(() => {
       this.scrollAcc = null;
@@ -53,11 +55,15 @@ class PhoneInput {
   }
 
   pinch(x, y, from, to, vertical) {
+    if (![x, y, from, to].every(Number.isFinite)) return;
     if (!this.closed) this.send({ t: P.T.PHONE_IN, a: 'z', x: Math.round(x), y: Math.round(y), from: Math.round(from), to: Math.round(to), vert: vertical ? 1 : 0 });
   }
 
-  key(action, keycode, meta = 0) {
-    this.send({ t: P.T.PHONE_IN, a: 'k', d: action === ACTION.DOWN ? 1 : 0, k: keycode, m: meta });
+  key(action, keycode, meta = 0, text = '') {
+    if (!Number.isFinite(keycode) || !Number.isFinite(meta)) return;
+    const m = { t: P.T.PHONE_IN, a: 'k', d: action === ACTION.DOWN ? 1 : 0, k: keycode, m: meta };
+    if (text && action === ACTION.DOWN) m.c = String(text).slice(0, 8);
+    this.send(m);
   }
 
   tap(keycode, meta = 0) {

@@ -66,7 +66,7 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         // write out again for each one. kind: 0 remote.mm {dx: a, dy: b, smooth}, 1 remote.wh {dx, dy},
         // 2 in.mm {x: a, y: b}.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {
-            core.link.sendMove(kind, a, b, smooth)
+            core.sendMove(kind, a, b, smooth)
         }
         @JavascriptInterface fun ready() = main.post {
             ready = true
@@ -294,7 +294,7 @@ class Screen(core: Core) : Feature(core) {
             val ok = runCatching { ctx.startActivity(android.content.Intent(ctx, ViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
             if (ok) return
         }
-        Notify.screen(ctx, core.host?.name ?: tr("Your computer"))
+        Notify.screen(ctx, core.computerName.takeIf { core.computerConnected } ?: tr("Your computer"))
     }
 
     fun detach(h: WebHost) {
@@ -307,7 +307,7 @@ class Screen(core: Core) : Feature(core) {
         wantStart = false
         waitWifi = null
         core.net.release("screen")
-        if (core.link.connected) {
+        if (core.computerConnected) {
             core.send(msg("screen.policy", "accept" to false))
             if (startedByUs && sharing) control(share = false)
         }
@@ -321,7 +321,7 @@ class Screen(core: Core) : Feature(core) {
 
     private fun pointerInput(): Boolean {
         val input = state?.opt("input") as? Boolean
-        return when (core.host?.os) {
+        return when (core.computerOs) {
             "mac" -> inputOn && input != false // older Macs already report stream.input
             "win", "linux" -> input == true
             else -> false
@@ -335,7 +335,7 @@ class Screen(core: Core) : Feature(core) {
     // pen: a stylus is a pen on the computer (its pressure, tilt, eraser), else a mouse; penFast: a
     // stroke's samples batched per event (Fast writing), else each its own, paced (every point lands).
     fun opts(): JSONObject = msg("opts", "sound" to core.store.flag("screen.sound", false), "pacing" to (core.store.flag("screen.smooth", false).let { if (it) "smooth" else "fast" }),
-        "inputOn" to pointerInput(), "name" to (core.host?.name ?: "the computer"), "touch" to (if (core.store.flag("screen.touchpad", true)) "pad" else "direct"),
+        "inputOn" to pointerInput(), "name" to (core.computerName.takeIf { core.computerConnected } ?: "the computer"), "touch" to (if (core.store.flag("screen.touchpad", true)) "pad" else "direct"),
         "speed" to core.remote.speed.toDouble(), "tap" to core.remote.tapClick, "pen" to core.store.flag("screen.pen", true),
         "penFast" to core.store.flag("screen.penFast", false), "touchpadZoom" to true)
 
@@ -359,7 +359,7 @@ class Screen(core: Core) : Feature(core) {
 
     internal fun onOffer(m: JSONObject, route: Link.TrustedRoute?) {
         // Link's socket can change while Core hands this message to the UI thread.
-        if (route == null || !core.link.accepts(route)) return
+        if (route == null || !core.routeAccepts(route)) return
         resetVideo()
         videoSession = m.optInt("session", -1)
         videoMarker = route.marker
@@ -375,16 +375,16 @@ class Screen(core: Core) : Feature(core) {
     // epoch and clear the pictures. A locked or unknown Mac console is refused on the
     // Mac before a shot, and the clear that follows drops what this open stored.
     fun previewSheet(open: Boolean) {
-        val allowed = open && viewing && sharing && inputOn && remote && core.link.connected
+        val allowed = open && viewing && sharing && inputOn && remote && core.computerConnected
         if (allowed == ask.wanted) return
         if (allowed) {
             previewSealed = false
             val epoch = ask.open()
-            if (core.link.connected) core.send(msg("screen.preview.want", "on" to true, "epoch" to epoch))
+            if (core.computerConnected) core.send(msg("screen.preview.want", "on" to true, "epoch" to epoch))
         } else {
             val epoch = ask.epoch
             ask.close()
-            if (epoch > 0L && core.link.connected) core.send(msg("screen.preview.want", "on" to false, "epoch" to epoch))
+            if (epoch > 0L && core.computerConnected) core.send(msg("screen.preview.want", "on" to false, "epoch" to epoch))
         }
         core.changed()
     }
@@ -399,7 +399,7 @@ class Screen(core: Core) : Feature(core) {
             previewSession++
         }
         if (dirty) desktopPreviews = DesktopPreview.empty(previewSession)
-        if (cancel && epoch > 0L && core.link.connected) core.send(msg("screen.preview.want", "on" to false, "epoch" to epoch))
+        if (cancel && epoch > 0L && core.computerConnected) core.send(msg("screen.preview.want", "on" to false, "epoch" to epoch))
         if (cancel || dirty) {
             previewEpoch++
             core.changed()
@@ -408,7 +408,7 @@ class Screen(core: Core) : Feature(core) {
 
     fun videoState(h: WebHost, generation: Int, session: Int, playing: Boolean, w: Int, height: Int) {
         if (host !== h || !viewing || videoGeneration != generation || videoSession != session ||
-            !core.link.ownsVideoSession(videoMarker)) return
+            !core.ownsVideoSession(videoMarker)) return
         // The decoded frame of this capture: a desktop change waits for it (#264).
         if (playing) decodedCapture = session.toLong() else if (decodedCapture == session.toLong()) decodedCapture = null
         if (videoPlaying != playing) {
@@ -424,22 +424,22 @@ class Screen(core: Core) : Feature(core) {
 
     fun videoDetail(h: WebHost, generation: Int, session: Int, height: Int) {
         if (host !== h || !viewing || !sharing || !videoPlaying ||
-            core.host?.os !in listOf("mac", "win", "linux") ||
+            core.computerOs !in listOf("mac", "win", "linux") ||
             videoGeneration != generation || videoSession != session ||
-            height !in 0..2160 || !core.link.ownsVideoSession(videoMarker)) return
-        core.link.sendFor(videoMarker, msg("rtc.detail", "session" to session, "height" to height))
+            height !in 0..2160 || !core.ownsVideoSession(videoMarker)) return
+        core.sendFor(videoMarker, msg("rtc.detail", "session" to session, "height" to height))
     }
 
     private data class DoctorReading(val marker: Any, val sample: StreamDoctorSample)
     @Volatile private var doctorReading: DoctorReading? = null
     val lastDoctorSample: StreamDoctorSample?
-        get() = doctorReading?.takeIf { core.link.ownsVideoSession(it.marker) }?.sample
+        get() = doctorReading?.takeIf { core.ownsVideoSession(it.marker) }?.sample
 
     val doctorSummary: String? get() = lastDoctorSample?.summary()
 
     fun doctorLinkChanged() {
         val reading = doctorReading ?: return
-        if (!core.link.ownsVideoSession(reading.marker)) clearDoctor()
+        if (!core.ownsVideoSession(reading.marker)) clearDoctor()
     }
 
     private fun clearDoctor() { doctorReading = null }
@@ -447,7 +447,7 @@ class Screen(core: Core) : Feature(core) {
     fun videoMetrics(h: WebHost, generation: Int, session: Int, width: Int, height: Int, fps: Int, kbps: Int, dropped: Long) {
         val marker = videoMarker ?: return
         if (host !== h || !viewing || !sharing || !videoPlaying ||
-            videoGeneration != generation || videoSession != session || !core.link.ownsVideoSession(marker) ||
+            videoGeneration != generation || videoSession != session || !core.ownsVideoSession(marker) ||
             width !in 1..16384 || height !in 1..16384) return
         val sample = StreamDoctorSample(width, height, fps.takeIf { it in 0..240 },
             kbps.takeIf { it in 0..1_000_000 }, dropped.takeIf { it in 0..1_000_000_000 })
@@ -499,7 +499,7 @@ class Screen(core: Core) : Feature(core) {
     // The viewer's Close: the computer stops sharing too (whoever started it; close: even when it
     // doesn't let us start and switch it).
     fun end() {
-        if (core.link.connected && sharing) control(share = false, close = true)
+        if (core.computerConnected && sharing) control(share = false, close = true)
     }
 
     // Mirror / Extend tapped in the viewer.
@@ -602,7 +602,7 @@ class Screen(core: Core) : Feature(core) {
     }
 
     fun refreshDesktops(followUp: Boolean = false) {
-        if (!viewing || !core.link.connected || core.host?.os != "mac") return
+        if (!viewing || !core.computerConnected || core.computerOs != "mac") return
         if (!followUp) refreshFollowups = 0
         refreshEpoch = (refreshEpoch + 1) and 0x7fffffff
         if (refreshEpoch == 0) refreshEpoch = 1
@@ -750,7 +750,9 @@ class Screen(core: Core) : Feature(core) {
         else -> tr("Couldn’t change the desktop")
     }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         resetVideo()
         this.host?.post(msg("stream.stop"))
         // A new session: a desktop wait of the last one is dropped, its decoded frame forgotten (#264).

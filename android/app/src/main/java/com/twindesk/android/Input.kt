@@ -15,7 +15,9 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.provider.Settings
+import android.os.SystemClock
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -75,7 +77,7 @@ class InputService : AccessibilityService() {
 
     fun resend() {
         val core = Core.get(this)
-        if (activePackage.isNotEmpty() && core.link.connected) core.send(msg(Proto.T.PHONE_ACTIVE_APP, "pkg" to activePackage))
+        if (activePackage.isNotEmpty() && core.computerConnected) core.send(msg(Proto.T.PHONE_ACTIVE_APP, "pkg" to activePackage))
     }
     override fun onInterrupt() {}
 
@@ -143,7 +145,8 @@ class InputService : AccessibilityService() {
 
     // ---- keys ----
 
-    fun key(down: Boolean, code: Int, meta: Int) {
+    // typed: the text the computer's layout makes of the key (its own letters, ç, @, shifted symbols), else the key's code decides.
+    fun key(down: Boolean, code: Int, meta: Int, typed: String = "") {
         if (!down) return
         when (code) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { performGlobalAction(GLOBAL_ACTION_BACK); return }
@@ -154,45 +157,100 @@ class InputService : AccessibilityService() {
         }
         val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
         if (!node.isEditable) return
-        val ctrl = meta and KeyEvent.META_CTRL_ON != 0
-        if (ctrl) {
-            when (code) {
-                KeyEvent.KEYCODE_A -> select(node, 0, text(node).length)
-                KeyEvent.KEYCODE_C -> node.performAction(AccessibilityNodeInfo.ACTION_COPY)
-                KeyEvent.KEYCODE_X -> node.performAction(AccessibilityNodeInfo.ACTION_CUT)
-                KeyEvent.KEYCODE_V -> node.performAction(AccessibilityNodeInfo.ACTION_PASTE)
-            }
-            return
-        }
-        val t = text(node)
-        var s = node.textSelectionStart.takeIf { it >= 0 } ?: t.length
-        var e = node.textSelectionEnd.takeIf { it >= 0 } ?: t.length
+        // Cmd on a Mac (or Ctrl: the computer may swap them) is the shortcut key; Option is Alt.
+        val cmd = meta and (KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON) != 0
+        val alt = meta and KeyEvent.META_ALT_ON != 0
+        val shift = meta and KeyEvent.META_SHIFT_ON != 0
+        if (cmd && code == KeyEvent.KEYCODE_C) { node.performAction(AccessibilityNodeInfo.ACTION_COPY); return }
+        if (cmd && code == KeyEvent.KEYCODE_X) { node.performAction(AccessibilityNodeInfo.ACTION_CUT); return }
+        if (cmd && code == KeyEvent.KEYCODE_V) { node.performAction(AccessibilityNodeInfo.ACTION_PASTE); return }
+        // The field reports its text and cursor late: for a moment after our own edit, the edit is the truth.
+        val fresh = wrote != null && SystemClock.uptimeMillis() - wroteAt < 800 && wroteId == node.viewIdResourceName
+        val t = if (fresh) wrote!! else text(node)
+        var s = if (fresh) wroteS else node.textSelectionStart.takeIf { it >= 0 } ?: t.length
+        var e = if (fresh) wroteE else node.textSelectionEnd.takeIf { it >= 0 } ?: t.length
         if (s > e) s = e.also { e = s }
         s = s.coerceIn(0, t.length)
         e = e.coerceIn(0, t.length)
+        // The side the selection grows from (shift+arrows): ours when it still matches, else the start.
+        val keep = fresh && anchor in s..e && focus in s..e && (anchor == s && focus == e || anchor == e && focus == s)
+        val from = if (s == e) s else if (keep) anchor else s
+        val at = if (s == e) s else if (keep) focus else e
+        fun go(to: Int) {
+            val p = to.coerceIn(0, t.length)
+            if (shift) move(node, t, from, p) else move(node, t, p, p)
+        }
+        fun cut(a: Int, b: Int) = setText(node, t.removeRange(a, b), a)
+        if (cmd && code == KeyEvent.KEYCODE_A) return move(node, t, 0, t.length)
         when (code) {
             KeyEvent.KEYCODE_DEL -> when {
-                s != e -> setText(node, t.removeRange(s, e), s)
-                s > 0 -> setText(node, t.removeRange(s - 1, s), s - 1)
+                s != e -> cut(s, e)
+                cmd -> cut(lineStart(t, s).let { if (it == s && s > 0) s - 1 else it }, s)
+                alt -> cut(wordBack(t, s), s)
+                s > 0 -> cut(s - 1, s)
             }
             KeyEvent.KEYCODE_FORWARD_DEL -> when {
-                s != e -> setText(node, t.removeRange(s, e), s)
-                s < t.length -> setText(node, t.removeRange(s, s + 1), s)
+                s != e -> cut(s, e)
+                cmd -> cut(s, lineEnd(t, s).takeIf { it > s } ?: (s + 1).coerceAtMost(t.length))
+                alt -> cut(s, wordForward(t, s))
+                s < t.length -> cut(s, s + 1)
             }
-            KeyEvent.KEYCODE_DPAD_LEFT -> select(node, (s - 1).coerceAtLeast(0), (s - 1).coerceAtLeast(0))
-            KeyEvent.KEYCODE_DPAD_RIGHT -> select(node, (e + 1).coerceAtMost(t.length), (e + 1).coerceAtMost(t.length))
-            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_DPAD_UP -> select(node, 0, 0)
-            KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_DPAD_DOWN -> select(node, t.length, t.length)
+            KeyEvent.KEYCODE_DPAD_LEFT -> when {
+                cmd -> go(lineStart(t, at))
+                alt -> go(wordBack(t, at))
+                !shift && s != e -> go(s)
+                else -> go(at - 1)
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> when {
+                cmd -> go(lineEnd(t, at))
+                alt -> go(wordForward(t, at))
+                !shift && s != e -> go(e)
+                else -> go(at + 1)
+            }
+            KeyEvent.KEYCODE_MOVE_HOME -> go(if (cmd) 0 else lineStart(t, at))
+            KeyEvent.KEYCODE_MOVE_END -> go(if (cmd) t.length else lineEnd(t, at))
+            KeyEvent.KEYCODE_DPAD_UP -> go(if (cmd || !node.isMultiLine) 0 else lineUp(t, at))
+            KeyEvent.KEYCODE_DPAD_DOWN -> go(if (cmd || !node.isMultiLine) t.length else lineDown(t, at))
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 val ime = Build.VERSION.SDK_INT >= 30 && node.actionList.any { it.id == android.R.id.accessibilityActionImeEnter }
                 if (ime) node.performAction(android.R.id.accessibilityActionImeEnter)
                 else if (node.isMultiLine) insert(node, t, s, e, "\n")
             }
             else -> {
+                if (cmd) return // a shortcut this field has no action for
+                if (typed.isNotEmpty()) return insert(node, t, s, e, typed)
                 val ch = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).get(code, meta and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON))
                 if (ch > 0 && ch and KeyCharacterMap.COMBINING_ACCENT == 0) insert(node, t, s, e, ch.toChar().toString())
             }
         }
+    }
+
+    private fun lineStart(t: String, p: Int) = t.lastIndexOf('\n', p - 1) + 1
+    private fun lineEnd(t: String, p: Int) = t.indexOf('\n', p).let { if (it < 0) t.length else it }
+    private fun lineUp(t: String, p: Int): Int {
+        val ls = lineStart(t, p)
+        if (ls == 0) return 0
+        val ps = lineStart(t, ls - 1)
+        return minOf(ps + (p - ls), ls - 1)
+    }
+    private fun lineDown(t: String, p: Int): Int {
+        val le = lineEnd(t, p)
+        if (le >= t.length) return t.length
+        val ls = lineStart(t, p)
+        return minOf(le + 1 + (p - ls), lineEnd(t, le + 1))
+    }
+    private fun isWord(c: Char) = c.isLetterOrDigit() || c == '_'
+    private fun wordBack(t: String, p: Int): Int {
+        var i = p
+        while (i > 0 && !isWord(t[i - 1])) i--
+        while (i > 0 && isWord(t[i - 1])) i--
+        return i
+    }
+    private fun wordForward(t: String, p: Int): Int {
+        var i = p
+        while (i < t.length && !isWord(t[i])) i++
+        while (i < t.length && isWord(t[i])) i++
+        return i
     }
 
     // The computer's Enter in a chat app (phone.send): the app's own Send button, found by its id
@@ -268,17 +326,40 @@ class InputService : AccessibilityService() {
     }
 
     // The field's text (not its hint, which some fields report as their text while empty).
-    private fun text(node: AccessibilityNodeInfo): String =
-        if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) "" else node.text?.toString() ?: ""
+    // A placeholder isn't text: some fields report it as their text without the hint flag.
+    private fun text(node: AccessibilityNodeInfo): String {
+        val t = node.text?.toString() ?: ""
+        if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) return ""
+        if (Build.VERSION.SDK_INT >= 26 && t.isNotEmpty() && t == node.hintText?.toString()) return ""
+        // WhatsApp: an empty field reports its placeholder as the text, with no hint and no cursor.
+        if (t.isNotEmpty() && node.textSelectionStart < 0 && node.textSelectionEnd < 0) return ""
+        return t
+    }
 
     private fun insert(node: AccessibilityNodeInfo, t: String, s: Int, e: Int, add: String) =
         setText(node, t.substring(0, s) + add + t.substring(e), s + add.length)
 
+    private var wrote: String? = null
+    private var wroteS = 0
+    private var wroteE = 0
+    private var anchor = 0
+    private var focus = 0
+    private var wroteAt = 0L
+    private var wroteId: String? = null
+
     private fun setText(node: AccessibilityNodeInfo, t: String, cursor: Int) {
+        wrote = t; wroteS = cursor; wroteE = cursor; anchor = cursor; focus = cursor; wroteAt = SystemClock.uptimeMillis(); wroteId = node.viewIdResourceName
         node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t)
         })
         select(node, cursor, cursor)
+    }
+
+    // The selection from `from` to `to` (the caret when equal), remembered for a moment: the field reports it late.
+    private fun move(node: AccessibilityNodeInfo, t: String, from: Int, to: Int) {
+        wrote = t; wroteS = minOf(from, to); wroteE = maxOf(from, to); anchor = from; focus = to
+        wroteAt = SystemClock.uptimeMillis(); wroteId = node.viewIdResourceName
+        select(node, wroteS, wroteE)
     }
 
     private fun select(node: AccessibilityNodeInfo, s: Int, e: Int) {
@@ -303,6 +384,7 @@ class Input(core: Core) : Feature(core) {
     // What the computer's mouse and keyboard go through now.
     val effective get() = if (via == "auto") (if (core.adb.wifiDebugging || core.adb.paired) "adb" else "phone") else via
     private var told: String? = null
+    private var loggedInput = false
 
     fun setVia(v: String) {
         if (v != "adb" && v != "phone" && v != "auto" || v == via) return
@@ -311,9 +393,9 @@ class Input(core: Core) : Feature(core) {
     }
 
     fun changed() {
-        if (core.link.connected && told != "$on/$via") {
+        if (core.computerConnected && told != "$on/$via") {
             told = "$on/$via"
-            core.link.send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to via))
+            core.send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to via))
         }
         if (on) Notify.cancelInput(core.ctx)
         core.changed()
@@ -322,31 +404,50 @@ class Input(core: Core) : Feature(core) {
     // Keyboard › Hide the on-screen keyboard (off): while a computer is connected (#359).
     val hideSoftKeyboard get() = core.store.flag("hideSoftKb", false)
     fun setHideSoftKeyboard(on: Boolean) { core.store.setFlag("hideSoftKb", on); applySoftKeyboard(); core.changed() }
-    fun applySoftKeyboard() { InputService.running?.softKeyboard(hideSoftKeyboard && core.link.connected) }
+    fun applySoftKeyboard() { InputService.running?.softKeyboard(hideSoftKeyboard && core.computerConnected) }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         told = null
+        loggedInput = false
         changed()
         applySoftKeyboard()
         InputService.running?.resend() // the app in front, for Enter in a chat app there
     }
 
-    override fun onClosed() { told = null; InputService.running?.softKeyboard(false) }
+    override fun onClosed() { told = null; loggedInput = false; InputService.running?.softKeyboard(false) }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
             Proto.T.PHONE_IN -> {
+                if (!loggedInput) {
+                    Log.i("TwinDesk", "phone.in accessibility=$on")
+                    loggedInput = true
+                }
                 val s = InputService.running ?: return true
                 val x = m.optDouble("x", 0.0).toFloat()
                 val y = m.optDouble("y", 0.0).toFloat()
                 when (val a = m.optString("a")) {
-                    "d", "m", "u" -> s.touch(a, x, y)
-                    "s" -> s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0))
-                    "z" -> s.pinch(x, y, m.optDouble("from", 0.0).toFloat(), m.optDouble("to", 0.0).toFloat(), m.optInt("vert") == 1)
-                    "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"))
+                    "d", "m", "u" -> if (x.isFinite() && y.isFinite()) s.touch(a, x, y)
+                    "s" -> {
+                        val h = m.optDouble("h", 0.0)
+                        val v = m.optDouble("v", 0.0)
+                        if (x.isFinite() && y.isFinite() && h.isFinite() && v.isFinite()) s.scroll(x, y, h, v)
+                    }
+                    "z" -> {
+                        val from = m.optDouble("from", 0.0).toFloat()
+                        val to = m.optDouble("to", 0.0).toFloat()
+                        if (x.isFinite() && y.isFinite() && from.isFinite() && to.isFinite()) s.pinch(x, y, from, to, m.optInt("vert") == 1)
+                    }
+                    "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"), m.optString("c").take(8))
+                }
+                if (!on) {
+                    told = null
+                    changed()
                 }
             }
-            Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.host?.name ?: tr("Your computer"), supported) else changed()
+            Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.computerName, supported) else changed()
             Proto.T.PHONE_INPUT_VIA -> {
                 val v = m.optString("via")
                 if (v == "adb" || v == "phone" || v == "auto") { core.store.setPrefsString("inputVia", v); told = "$on/$v"; core.changed() }

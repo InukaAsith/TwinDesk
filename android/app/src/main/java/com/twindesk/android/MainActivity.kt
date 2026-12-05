@@ -186,6 +186,7 @@ private fun peerShown(core: Core, t: Tab): Boolean {
         Tab.Photos -> p.can("photos") || "photos" in mine
         Tab.FileAccess -> p.can("fs") || "fs" in mine
         Tab.Sound -> p.can("sound")
+        Tab.Rezume -> p.computerHosted
         Tab.Activity -> p.can("clip") || p.can("notifs") || p.can("files")
         Tab.Remote -> p.can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
         else -> false // Calls, Mouse, Keyboard, Remote, ReZume, Media, Camera: a computer's
@@ -237,7 +238,7 @@ private fun isOnPc(core: Core, t: Tab): Boolean = when (t) {
     else -> false
 } && core.host != null
 
-private fun them(core: Core) = core.host?.name ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
+private fun them(core: Core) = core.host?.name ?: core.peer.takeIf { it.computerHosted }?.peerName ?: core.hosts().firstOrNull()?.name ?: tr("the computer")
 
 // Pages that can't work over Bluetooth and don't move the session onto Wi-Fi by themselves
 // (sound streams over the network; the computer's Photos): shown as they are while the session
@@ -546,7 +547,8 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = 820.dp)) {
-            if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
+            if (core.peer.computerHosted && (tab == Tab.Screen || tab == Tab.Activity || tab == Tab.Clipboard || tab == Tab.Rezume)) { if (tab == Tab.Screen) ScreenPage(core, v) else if (tab == Tab.Activity) ActivityPage(core, v) else if (tab == Tab.Rezume) RezumePage(core, v) else ClipboardPage(core, v) } // the computer that dialed us: its screen, as over Link
+            else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
                 Tab.Overview -> OverviewPage(core, v, connection = false)
                 Tab.Connection -> OverviewPage(core, v, connection = true)
@@ -1213,7 +1215,7 @@ private fun ScreenPage(core: Core, v: Int) {
     val ctx = LocalContext.current
     val name = them(core)
     PageHead(tr("Screen"), tr("Use this device as a display for {name}, either mirroring its screen or extending it.", "name" to name))
-    if (host == null) return NotConnected(core, v)
+    if (host == null && !core.computerConnected) return NotConnected(core, v)
     // The other way round: this device's screen in a window on the computer, over wireless debugging.
     // Paired now or before: the computer brings it back by itself (on Bluetooth, onto Wi-Fi first).
     val adb = core.adb
@@ -1451,7 +1453,7 @@ private fun RezumePage(core: Core, v: Int) {
     val name = them(core)
     PageHead("ReZume", tr("Continue the web page, document or app you were using, on this phone or on {name}.", "name" to name), r.on) { r.set("on", it) }
     if (!r.on) return Note(tr("Off. When on, the page or app you’re using is offered to {name}, and what you’re using on {name} is offered here.", "name" to name))
-    if (core.host == null) return NotConnected(core, v)
+    if (core.host == null && !core.computerConnected) return NotConnected(core, v)
     val o = r.incoming
     if (o != null) MacCard(tr("Continue from {name}", "name" to name)) {
         MacRow(o.title, if (o.kind == "web") (android.net.Uri.parse(o.url).host ?: o.url) else o.name, first = true) {
@@ -1594,7 +1596,7 @@ private fun ClipboardPage(core: Core, v: Int) {
     val me = core.store.deviceName
     val ctx = LocalContext.current
     PageHead(tr("Clipboard"), tr("Copy on one device and paste on the other."))
-    if (core.host == null) NotConnected(core, v)
+    if (core.host == null && !core.computerConnected) NotConnected(core, v)
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         DirHead(name, false, me, true)

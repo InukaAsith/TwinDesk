@@ -30,18 +30,22 @@ class Peer extends EventEmitter {
       server.fx2Port = () => this.fx2.port;
       server.fx2Wait = (ms) => this.fx2.whenReady(ms);
       server.https.on('secureConnection', () => this.fx2.warm());
-      link.fx2Hello = () => { this.fx2.warm(); return this.fx2.client; };
+      link.fx2Hello = () => {
+        if (link.host && link.host.os === P.OS.ANDROID) return null;
+        this.fx2.warm();
+        return this.fx2.client;
+      };
     }
     this.fx = new FastFiles({ session: () => this._fxSession(), deliver: (m) => this.current && this._deliver(m, this.current), send: (m) => this.sendNow(m), fx2: this.fx2 });
     server.fxOn = true;
     // Unencrypted file transfers (Files › Encrypt file transfers off; setPlain).
     server.fxPlainOffer = (ctx) => this.fx.plainOffer(ctx);
-    link.fxPlainHello = () => this.fx.plainHello();
+    link.fxPlainHello = () => link.host && link.host.os === P.OS.ANDROID ? {} : this.fx.plainHello();
     // The input lane (shared/inputlane.js): moves and input over UDP with an app that can.
     this.il = laneOff() ? null : new InputLane();
     if (this.il) {
       this.il.bind();
-      link.ilHello = () => this.il.helloField();
+      link.ilHello = () => link.host && link.host.os === P.OS.ANDROID ? null : this.il.helloField();
       server.ilOffer = (ctx) => (ctx.ilOn = this.il.offer(ctx.ilWanted, ctx.address));
     }
     server.https.on('request', (req, res) => {
@@ -72,11 +76,12 @@ class Peer extends EventEmitter {
     server.on('message', (msg, ctx, ws) => (ctx !== server.current || !this.fx.incoming(msg)) && this._deliver(msg, ctx, ws));
 
     link.on('welcome', (ctx) => {
-      this.swapIn = P.newRoleSwapState(ctx.name);
-      this.swapOut = P.newRoleSwapState(ctx.name);
-      if (this.fx2) this.fx2.need('guest', true);
+      const android = ctx.os === P.OS.ANDROID;
+      this.swapIn = android ? null : P.newRoleSwapState(ctx.name);
+      this.swapOut = android ? null : P.newRoleSwapState(ctx.name);
+      if (this.fx2 && !android) this.fx2.need('guest', true);
       this.fx.reset();
-      if (this.il && !(ctx.il && this.il.accept(ctx.il, (ctx.ws && ctx.ws._socket && ctx.ws._socket.remoteAddress) || ctx.address))) this.il.stop();
+      if (this.il && (android || !(ctx.il && this.il.accept(ctx.il, (ctx.ws && ctx.ws._socket && ctx.ws._socket.remoteAddress) || ctx.address)))) this.il.stop();
       this.emit('client', ctx);
     });
     link.on('closed', (ctx) => {
@@ -89,7 +94,8 @@ class Peer extends EventEmitter {
     link.on('message', (msg, ws) => {
       const ctx = link.ctx;
       if (!ctx) return;
-      for (const m of P.swapRole(msg, this.swapIn)) if (!this.fx.incoming(m)) this._deliver(m, ctx, ws);
+      const messages = ctx.os === P.OS.ANDROID ? [msg] : P.swapRole(msg, this.swapIn);
+      for (const m of messages) if (ctx.os === P.OS.ANDROID || !this.fx.incoming(m)) this._deliver(m, ctx, ws);
     });
   }
 
@@ -101,6 +107,7 @@ class Peer extends EventEmitter {
   // For fast files: {host, token, transport, address, port?, fp?}, or null (an older app).
   _fxSession() {
     const c = this.current;
+    if (c && c.os === P.OS.ANDROID) return null;
     if (!c || !c.fx) return null;
     if (c === this.link.ctx) return { host: false, token: c.fx, transport: 'ip', address: this.link.address, port: this.link.host.port, fp: this.link.host.fp, fx2: !!c.fx2Port, fx2Port: c.fx2Port, plain: FastFiles.parsePlain({ fxPlain: c.fxPlainMsg }) };
     return { host: true, token: c.fx, plainToken: c.fxPlain || '', transport: c.transport, address: c.address, fx2: !!c.fx2 };
@@ -160,9 +167,10 @@ class Peer extends EventEmitter {
 
   _send(ctx, msg) {
     if (!ctx) return;
-    if (msg.t === P.T.FILE_CHUNK && ctx === this.current) this.fx.sentChunk();
+    if (msg.t === P.T.FILE_CHUNK && ctx === this.current && ctx.os !== P.OS.ANDROID) this.fx.sentChunk();
     if (ctx === this.link.ctx) {
-      for (const m of P.swapRole(msg, this.swapOut)) this.link.send(m);
+      const messages = ctx.os === P.OS.ANDROID ? [msg] : P.swapRole(msg, this.swapOut);
+      for (const m of messages) this.link.send(m);
     } else {
       this.server.send(ctx, msg);
     }

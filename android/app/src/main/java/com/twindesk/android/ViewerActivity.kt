@@ -111,7 +111,7 @@ class ViewerActivity : ComponentActivity() {
         val core = Core.get(this)
         // The measured WebView follows folds, split windows and cutouts. Mac Extend can use
         // portrait; other hosts keep the landscape policy their virtual monitors already expect.
-        val next = if (core.host?.os == "mac") w to hpx else maxOf(w, hpx) to minOf(w, hpx)
+        val next = if (core.computerOs == "mac") w to hpx else maxOf(w, hpx) to minOf(w, hpx)
         if (viewport == next) return
         viewport = next
         if (attached) core.screen.resize(h, next.first, next.second)
@@ -142,7 +142,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
     var bar by remember { mutableStateOf(true) }
     var keyboard by remember { mutableStateOf(false) }
     var autoRotate by remember { mutableStateOf(rail.autoOn) }
-    var overview by remember(core.host?.id) { mutableStateOf(false) }
+    var overview by remember(core.computerName) { mutableStateOf(false) }
     val reduceMotion = android.provider.Settings.Global.getFloat(
         LocalContext.current.contentResolver,
         android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -158,13 +158,13 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
     val desks = s.desktopCatalog
     // A catalog from this Mac, while it is sharing and taking input, is the new sheet.
     // The bar then drops the controls that sheet already has.
-    val sheetReady = desks != null && desks.displays.isNotEmpty() && core.host?.os == "mac" && s.sharing && s.inputOn
+    val sheetReady = desks != null && desks.displays.isNotEmpty() && core.computerOs == "mac" && s.sharing && s.inputOn
     LaunchedEffect(overview) { if (overview) s.refreshDesktops() }
     LaunchedEffect(sheetReady) { if (!sheetReady) overview = false }
     LaunchedEffect(overview, sheetReady, started, s.previewEpoch) {
         s.previewSheet(overview && sheetReady && started)
     }
-    val name = core.host?.name ?: "Mac"
+    val name = core.computerName.takeIf { core.computerConnected } ?: "Mac"
     // Opened because the computer started sharing: it closes when the computer stops.
     var seenOn by remember { mutableStateOf(false) }
     LaunchedEffect(s.sharing, v) {
@@ -231,7 +231,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                         MacDisplayPick(s.displays, if (s.sharing && s.mode != "extend") s.displayId else "", onDark = true) { s.pickDisplay(it); bar = true }
                     }
                 }
-                if (!sheetReady && s.spaces && s.sharing && s.inputOn && core.host?.os == "mac") {
+                if (!sheetReady && s.spaces && s.sharing && s.inputOn && core.computerOs == "mac") {
                     MacDesktopRow(
                         onPrev = { s.space("prev"); bar = true },
                         onNext = { s.space("next"); bar = true },

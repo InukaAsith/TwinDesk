@@ -132,6 +132,15 @@ fun AndroidSection(core: Core, v: Int) {
     }) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         SwitchRow(tr("Connect with Android"), if (peer.on) tr("Discoverable by nearby phones and tablets with TwinDesk") else tr("Off: hidden from other phones"), peer.on, first = true) { peer.setOn(it) }
+        if (peer.on) {
+            val listening = peer.server.running
+            SwitchRow(
+                tr("Let computers connect"),
+                if (listening) tr("Listening on {addr}. In TwinDesk on a Mac, connect to this address.", "addr" to "${Lan.mine().firstOrNull() ?: "?"}:${peer.server.port}")
+                else tr("Off: this phone does not listen"),
+                peer.hostOn,
+            ) { peer.setHostOn(it) }
+        }
         if (peer.on) for (f in near) {
             val isPaired = peer.isPaired(f.id)
             val here = peer.connected && peer.peerId == f.id

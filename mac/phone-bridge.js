@@ -816,6 +816,7 @@ class PhoneBridge extends EventEmitter {
   get need() {
     const c = this.server.current;
     if (!isPhone(c)) return false;
+    if (c.role === 'host') return false; // client-initiated Android sessions never use ADB
     const audio = this.getSettings().audio || {};
     const views = this.views ? this.views.list() : [];
     const adbOnly = views.some((v) => v.kind === 'app' || v.kind === 'camera') || !!audio.micReceive
@@ -872,7 +873,7 @@ class PhoneBridge extends EventEmitter {
   _pointer(on) {
     const k = this.kvm;
     const now = Date.now();
-    const gap = this.ctl === this.input ? 40 : 8; // through the session (maybe Bluetooth): fewer
+    const gap = this.ctl === this.input ? 40 : 16; // through the session (maybe Bluetooth): fewer
     if (on && now - (this.lastPointer || 0) < gap) {
       clearTimeout(this.pointerTimer);
       this.pointerTimer = setTimeout(() => this._pointer(true), gap);
@@ -1002,7 +1003,7 @@ class PhoneBridge extends EventEmitter {
     if (!uhid) code = (this.keyType || (this.keyType = new (require('../shared/phonetype.js').PhoneType)())).fromHelper(code, down, m.ch).code || code;
     const e = this.keys.event(code, down);
     if (uhidKey(this.ctl, uhid, code, down)) return;
-    if (e) this.ctl.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta);
+    if (e) this.ctl.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta, !uhid && this.ctl === this.input && !chat.isEnter(code) ? m.tc : '');
   }
 
   _gesture(m) {

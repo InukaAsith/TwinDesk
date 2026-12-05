@@ -20,6 +20,7 @@ class Phone extends EventEmitter {
     super();
     Object.assign(this, { server, raw, discovery, pairing });
     this.info = null; // phone.info
+    this.peerKey = '';
     this.adb = null; // adb.state
     this.apps = []; // phone.apps
     this.assets = 0; // bumps when the wallpaper or the app list changed (the window fetches them: assetsView)
@@ -39,7 +40,7 @@ class Phone extends EventEmitter {
       this._reset();
     });
     const on = (t, fn) => server.on(`t:${t}`, (m, ctx) => isPhone(ctx) && fn(m, ctx));
-    on(T.PHONE_INFO, (m) => {
+    const onInfo = (m) => {
       const colors = Array.isArray(m.colors) ? m.colors.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 3) : [];
       const wallpaper = typeof m.wallpaper === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(m.wallpaper) && m.wallpaper.length < 400000 ? m.wallpaper : (this.info && this.info.wallpaper) || '';
       const prev = this.info;
@@ -54,6 +55,12 @@ class Phone extends EventEmitter {
       };
       if (wallpaper !== ((prev && prev.wallpaper) || '')) this.assets++;
       this.emit('info', this.info);
+      this.emit('change');
+    };
+    on(T.PHONE_INFO, onInfo);
+    on('peer.info', onInfo);
+    on('peer.key', (m) => {
+      this.peerKey = str(m.key, 64);
       this.emit('change');
     });
     on(T.ADB_STATE, (m) => {
@@ -90,7 +97,7 @@ class Phone extends EventEmitter {
     }
     for (const d of this.discovery.list()) {
       if (!P.isPhoneOs(d.os) || !paired.has(d.id) || out.some((x) => x.id === d.id)) continue;
-      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, connected: false, tv: !!d.tv });
+      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, port: d.port, peerPort: d.peerPort || 0, connected: false, tv: !!d.tv });
     }
     return out;
   }
@@ -147,6 +154,7 @@ class Phone extends EventEmitter {
   _reset() {
     if (!this.info && !this.adb && !this.apps.length) return this.emit('change');
     this.info = null;
+    this.peerKey = '';
     this.adb = null;
     this.apps = [];
     this.assets++;
@@ -169,6 +177,7 @@ class Phone extends EventEmitter {
       message: this.message,
       held: !isPhone(c) && this.raw.phoneHolds(), // the phone dropped and may come back
       info: this.info && { ...this.info, wallpaper: !!this.info.wallpaper },
+      peerKey: !!this.peerKey,
       adb: this.adb,
       apps: this.apps.length,
       assets: this.assets,

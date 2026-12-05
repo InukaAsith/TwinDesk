@@ -27,6 +27,22 @@ UI.tab({
     const ipBtn = UI.button(tr('Connect'), () => api.connectAddress(ipInput.value), 'small primary');
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
     const ipRow = UI.row(tr('Connect by address'), '', [ipInput, ipBtn], { literal: true });
+    const androidHostInput = el('input', { type: 'text', placeholder: '192.168.1.20', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Android address or host') } });
+    const androidPortInput = el('input', { type: 'number', value: '47806', min: '1', max: '65535', inputmode: 'numeric', attrs: { 'aria-label': tr('Port') } });
+    const androidBtn = UI.button(tr('Connect'), () => api.connectAddress({ address: androidHostInput.value, port: androidPortInput.value }), 'small primary');
+    const androidRow = UI.row(tr('Connect to Android by address'), '', [androidHostInput, androidPortInput, androidBtn], { literal: true });
+    const clientSw = UI.switch((v) => api.setConnection({ mode: v ? 'client' : 'legacy' }), { label: tr('Connect to Android by address') });
+    clientSw.el.classList.add('local-setting'); // works with nothing connected (shared/feature-art.js)
+    const androidMode = UI.row(tr('Connect to Android by address'), tr('Client-initiated'), [clientSw], { literal: true });
+    const androidEndpoint = UI.row(tr('Endpoint'), '', [], { literal: true });
+    const androidAuth = UI.row(tr('Authenticated'), '', [], { literal: true });
+    const androidEncryption = UI.row(tr('Encryption'), '', [], { literal: true });
+    const androidError = UI.row(tr('Last error'), '', [], { literal: true });
+    const androidCode = el('span', { class: 'value', attrs: { 'data-literal': '' } });
+    const androidConfirm = UI.button(tr('Confirm'), () => api.confirmGuestCode(), 'small primary');
+    const androidCancel = UI.button(tr('Cancel'), () => api.cancelGuestPair(), 'small');
+    const androidPairing = UI.row(tr('Pairing code'), '', [androidCode, androidConfirm, androidCancel], { literal: true });
+    const androidStatus = UI.card(tr('Android connection'), [androidMode, androidEndpoint, androidPairing, androidAuth, androidEncryption, androidError]);
 
     // ---- nearby ----
     const discRow = UI.row('', '', [], { literal: true });
@@ -97,7 +113,8 @@ UI.tab({
     body.append(UI.groupedSections([
       { id: 'nearby', title: tr('Nearby'), cards: [
           permCard,
-          UI.card('', [addrRow, ipRow]),
+          UI.card('', [addrRow, ipRow, androidRow]),
+          androidStatus,
           UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
           hero,
@@ -196,6 +213,21 @@ UI.tab({
       copyBtn.hidden = !s.addresses.length;
       const cn = s.connect || {};
       const gp = g.pairing;
+      const clientMode = s.connection && s.connection.mode === 'client';
+      clientSw.set(!!clientMode);
+      androidRow.hidden = !clientMode;
+      for (const r of [androidEndpoint, androidAuth, androidEncryption, androidError]) r.hidden = !clientMode;
+      ipRow.hidden = clientMode;
+      const endpoint = g.endpoint;
+      const pairing = g.pairing;
+      androidEndpoint.setHint(endpoint ? `${endpoint.address}:${endpoint.port}` : tr('Not connected'));
+      androidPairing.hidden = !clientMode || !pairing || pairing.phase === 'failed';
+      androidCode.textContent = pairing && pairing.phase === 'code' ? pairing.code.slice(0, 3) + ' ' + pairing.code.slice(3) : pairing && pairing.phase === 'waiting' ? tr('Waiting for Android…') : tr('Connecting…');
+      androidConfirm.hidden = !pairing || pairing.phase !== 'code';
+      androidCancel.hidden = !pairing || pairing.phase === 'failed';
+      androidAuth.setHint(g.authenticated ? tr('Yes') : tr('No'));
+      androidEncryption.setHint(g.encrypted ? `${tr('Yes')} · ${g.fingerprint}` : tr('No'));
+      androidError.setHint(g.lastErrorCode ? `${g.lastErrorCode}: ${g.lastError || g.status.message || ''}` : g.lastError || g.status.message || '');
       ipBtn.disabled = !!cn.busy || !!(gp && gp.phase !== 'failed');
       const staleHint = c && ((cn.pending && cn.pending.id === c.id) || (cn.inviting && cn.inviting.id === c.id));
       ipRow.setHint(gp && gp.phase === 'failed' ? gp.error : staleHint ? '' : cn.messageKey ? tr(cn.messageKey, cn.messageVars) : cn.error ? cn.message : tr(cn.message || ''));
@@ -296,6 +328,7 @@ UI.tab({
               // Wake it over the network (it told us how while connected).
               !online && wk[x.id] ? UI.button(s.wake.last && s.wake.last.id === x.id && Date.now() - s.wake.last.at < 20000 ? tr('Waking…') : tr('Wake'), () => api.wakePeer(x.id), 'small') : null,
               // Switch to it (nearby): whatever the session is now, it ends.
+              !online && x.host && x.os === 'android' ? UI.button(tr('Reconnect'), () => api.connectAgain(), 'small') : null,
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
               UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));

@@ -79,7 +79,9 @@ class Rezume(core: Core) : Feature(core) {
         )
     }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         incoming = null
         outId = ""; outKey = ""; seenKey = ""
         detectSaid = null
@@ -106,7 +108,7 @@ class Rezume(core: Core) : Feature(core) {
     }
 
     private fun sendPolicy() {
-        if (!core.link.connected) return
+        if (!core.computerConnected) return
         val detect = InputService.running != null
         detectSaid = detect
         core.send(msg(Proto.T.RZ_POLICY, "on" to (on && opt("receive")), "web" to opt("web"), "docs" to opt("docs"), "apps" to false, "push" to opt("push"), "detect" to (on && opt("send") && detect)))
@@ -114,7 +116,7 @@ class Rezume(core: Core) : Feature(core) {
 
     private fun timers() {
         val p = peer
-        val want = on && opt("send") && core.link.connected && p != null && p.optBoolean("on")
+        val want = on && opt("send") && core.computerConnected && p != null && p.optBoolean("on")
         if (want && poll == null) poll = core.bg.scheduleWithFixedDelay({ runCatching { tick() }.onFailure { Log.e("TwinDesk", "rezume", it) } }, 1500, 1500, TimeUnit.MILLISECONDS)
         else if (!want) {
             poll?.cancel(false)
@@ -186,7 +188,7 @@ class Rezume(core: Core) : Feature(core) {
     }.getOrDefault("")
 
     private fun icon(pkg: String): String = icons.getOrPut(pkg) {
-        if (core.link.ble) return "" // slow there: the computer has the phone's app list
+        if (core.link.connected && core.link.ble) return "" // slow there: the computer has the phone's app list
         runCatching {
             val d = core.ctx.packageManager.getApplicationIcon(pkg)
             val size = 64
@@ -223,7 +225,7 @@ class Rezume(core: Core) : Feature(core) {
     fun pushUrl(text: String): String? {
         val url = URL_IN.find(text)?.value ?: return tr("That has no link to open")
         val p = peer
-        val name = core.host?.name ?: tr("your computer")
+        val name = core.computerName
         if (p == null) return tr("{name} has no ReZume yet: update TwinDesk there", "name" to name)
         if (!p.optBoolean("on") || !p.optBoolean("web", true)) return tr("ReZume is off on {name}", "name" to name)
         send(JSONObject().put("kind", "web").put("url", url).put("title", Uri.parse(url).host?.removePrefix("www.") ?: url).put("app", "").put("appName", ""), true)
@@ -280,7 +282,7 @@ class Rezume(core: Core) : Feature(core) {
         Log.i("TwinDesk", "rezume: ${o.kind} from the computer${if (m.optBoolean("push")) " (sent)" else ""}")
         if (push && Settings.canDrawOverlays(core.ctx)) return take(o) // Android lets an app with the overlay open things
         incoming = o
-        if (opt("notify") || push) Notify.rezume(core.ctx, core.host?.name ?: tr("your computer"), o, loud = push)
+        if (opt("notify") || push) Notify.rezume(core.ctx, core.computerName, o, loud = push)
         core.changed()
     }
 
