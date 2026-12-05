@@ -816,6 +816,7 @@ class PhoneBridge extends EventEmitter {
   get need() {
     const c = this.server.current;
     if (!isPhone(c)) return false;
+    if (c.role === 'host') return false; // client-initiated Android sessions never use ADB
     const audio = this.getSettings().audio || {};
     const views = this.views ? this.views.list() : [];
     const adbOnly = views.some((v) => v.kind === 'app' || v.kind === 'camera') || !!audio.micReceive

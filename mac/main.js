@@ -269,6 +269,7 @@ function pushState() {
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null;
     state.btAudio = null; // macOS can't be a phone's Bluetooth speaker
     state.ui = settings.ui;
+    state.connection = settings.connection;
     state.look = Look.view(settings.ui, systemPreferences); // General › Appearance
     state.app = settings.app;
     if (kvm) state.input = kvm.view;
@@ -805,7 +806,7 @@ app.whenReady().then(() => {
   peer.on('rtt', pushState);
 
   svc = startServices({ server: peer, getSettings: () => settings, pushState, onHelperReady: refreshPermissions,
-    clipboardPair: (ctx) => !ctx ? null : ctx.role === 'host'
+    clipboardPair: (ctx) => !ctx || P.isPhoneOs(ctx.os) ? null : ctx.role === 'host'
       ? !link.stopped && link.hosts.find((it) => it.id === ctx.deviceId)
       : pairing.paired.find((it) => it.id === ctx.deviceId),
   });

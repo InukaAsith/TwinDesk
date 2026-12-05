@@ -5,6 +5,35 @@
 'use strict';
 
 const P = require('../shared/protocol.js');
+const ANDROID_PORT = 47806;
+
+function validAddress(value) {
+  const address = String(value || '').trim();
+  if (!address || /\s/.test(address)) return false;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address)) return address.split('.').every((part) => Number(part) <= 255);
+  return /^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/.test(address)
+    && !address.includes('..')
+    && address.split('.').every((part) => part.length <= 63 && !part.startsWith('-') && !part.endsWith('-'));
+}
+
+function validPort(value) {
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
+function androidPlan(address, port, name = address) {
+  return {
+    action: 'android',
+    address,
+    port,
+    name,
+    allowAndroid: true,
+    pending: pendingOf('', name, address),
+    message: `Connecting to ${name}…`,
+    messageKey: 'Connecting to {name}…',
+    messageVars: { name },
+  };
+}
 
 function pendingOf(id, name, address) {
   return id ? { id, name: name || '', address: address || '' } : null;
@@ -12,11 +41,16 @@ function pendingOf(id, name, address) {
 
 // dev: discovery device or null (the address did not answer). hosts: [{id, name, address, port}].
 // pairedIds: device ids that pair with this Mac and dial it.
-function planConnect({ dev = null, address = '', pairedIds = [], hosts = [] } = {}) {
+function planConnect({ dev = null, address = '', port = ANDROID_PORT, mode = 'legacy', pairedIds = [], hosts = [] } = {}) {
   const paired = new Set(pairedIds);
   const host = (dev && dev.id && hosts.find((h) => h.id === dev.id))
     || (!dev && address && hosts.find((h) => h.address === address))
     || null;
+  const clientMode = mode === 'client';
+
+  if (clientMode && (!dev || dev.os === P.OS.ANDROID || host?.os === P.OS.ANDROID)) {
+    if (!dev || !paired.has(dev.id)) return androidPlan(dev ? dev.address : address, dev?.port || host?.port || port, dev?.name || host?.name || address);
+  }
 
   // Already paired with us: a phone is opened, any other computer is invited and dials us.
   if (dev && paired.has(dev.id)) {
@@ -96,4 +130,4 @@ function sessionIsUp(id, { current = null, clients = [], guest = null, authedHos
   return authedHostIds.includes(id);
 }
 
-module.exports = { planConnect, settleConnect, sessionIsUp };
+module.exports = { ANDROID_PORT, validAddress, validPort, planConnect, settleConnect, sessionIsUp };

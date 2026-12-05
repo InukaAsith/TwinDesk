@@ -44,6 +44,7 @@ const DEFAULT_SETTINGS = {
   macId: null,
   macName: null,
   rev: 9, // settings revision: older files are upgraded once in loadSettings
+  connection: { mode: 'legacy' }, // 'legacy' (hosted) or 'client' (client-initiated)
   // `on` is reset to false at every start. remote: the other computer may start/stop
   // sharing and switch Extend/Mirror (screen.ctl). pace: playback of shared screens, both
   // directions, the same on both computers (pair.sync): 'fast' (shown the moment it arrives) |
@@ -135,7 +136,8 @@ function loadSettings() {
   const s = read('settings.json', {});
   if (s.sharing) s.sharing.on = false; // screen sharing never starts by itself
   const out = { ...DEFAULT_SETTINGS, ...s };
-  for (const k of ['wake', 'sharing', 'virtual', 'kvm', 'keys', 'clipboard', 'ui', 'app', 'audio', 'terminal', 'files', 'smb', 'apps', 'receive', 'papps', 'notifs', 'updates', 'phone', 'mount', 'drive', 'hub', 'camera', 'remote', 'web']) out[k] = { ...DEFAULT_SETTINGS[k], ...(s[k] || {}) };
+  for (const k of ['wake', 'sharing', 'virtual', 'kvm', 'keys', 'clipboard', 'ui', 'app', 'audio', 'terminal', 'files', 'smb', 'apps', 'receive', 'papps', 'notifs', 'updates', 'phone', 'mount', 'drive', 'hub', 'camera', 'remote', 'web', 'connection']) out[k] = { ...DEFAULT_SETTINGS[k], ...(s[k] || {}) };
+  if (!['legacy', 'client'].includes(out.connection.mode)) out.connection.mode = 'legacy';
   out.app.proximityLock = out.app.proximityLock === true;
   if (!['', 'Command', 'Control', 'Alt', 'Shift'].includes(out.kvm.crossingModifier)) out.kvm.crossingModifier = '';
   out.rezume = require('../shared/rezume.js').normalize(s.rezume);

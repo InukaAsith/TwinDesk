@@ -37,6 +37,7 @@ class Link extends EventEmitter {
     this.authed = false;
     this.host = null; // the stored host we are connected/connecting to
     this.ctx = null; // peer context while authed
+    this.lastErrorCode = '';
     this.attempt = 0;
     // Disconnect here, or the host let us go / another device took over: no reconnecting by itself
     // until connect(). {why: 'local' | released | replaced, message}
@@ -61,6 +62,12 @@ class Link extends EventEmitter {
     return {
       status: { ...this.status, busy: this.authed ? '' : this.busyBy },
       pairing: this.pairState ? { ...this.pairState } : null,
+      endpoint: this.host ? { address: this.host.address, port: this.host.port } : this.pairState ? { address: this.pairState.address, port: this.pairState.port } : null,
+      authenticated: this.authed,
+      encrypted: this.authed && !!this.seenFp,
+      fingerprint: this.authed && this.seenFp ? P.normFingerprint(this.seenFp).slice(0, 12) : '',
+      lastError: this.lastError || '',
+      errorCode: this.lastErrorCode || '',
       hosts: this.hosts.map(({ id, name, os, address, lastSeen }) => ({ id, name, os, address, lastSeen })),
     };
   }
@@ -71,9 +78,12 @@ class Link extends EventEmitter {
     this.ws.send(JSON.stringify(obj));
   }
 
-  startPairing({ address, port, name }) {
+  startPairing({ address, port, name, allowAndroid = false }) {
     clearTimeout(this.timers.reconnect);
-    this.pairState = { phase: 'connecting', address, port: port || P.PORT, name: name || address, code: '', error: '' };
+    this.pairState = {
+      phase: 'connecting', address, port: port || P.PORT, name: name || address, code: '', error: '',
+      allowAndroid: allowAndroid === true,
+    };
     this._connect('pair');
     this._changed();
   }
@@ -168,6 +178,7 @@ class Link extends EventEmitter {
     this.address = address;
     this.lastRx = Date.now();
     this.lastError = '';
+    this.lastErrorCode = '';
     if (this.mode === 'pair') {
       this.nw = P.randomHex(16);
       this._raw({ t: T.PAIR_START, v: P.PROTOCOL_VERSION, id: this.id.macId, name: this.id.macName, os: P.OS.MAC, commit: P.commitOf(this.nw) });
@@ -200,6 +211,7 @@ class Link extends EventEmitter {
     try {
       msg = JSON.parse(text);
     } catch {
+      if (this.mode === 'pair') return this._pairFailed('The other device sent malformed JSON.');
       return;
     }
     if (!msg || typeof msg.t !== 'string') return;
@@ -229,7 +241,13 @@ class Link extends EventEmitter {
     if (typeof msg.nonce !== 'string' || !/^[0-9a-f]{32,128}$/.test(msg.nonce) || msg.nonce.length % 2) {
       return this._pairFailed('The other computer sent a bad pairing message.');
     }
-    if (msg.os && msg.os !== P.OS.MAC) return this._pairFailed('That computer isn’t a Mac. Pair from TwinDesk on it instead.');
+    const os = msg.os || P.OS.MAC;
+    if (os !== P.OS.MAC && (os !== P.OS.ANDROID || !ps.allowAndroid)) {
+      return this._pairFailed(os === P.OS.ANDROID
+        ? 'Android pairing is disabled in Legacy mode.'
+        : 'That computer isn’t a Mac. Pair from TwinDesk on it instead.');
+    }
+    ps.os = os;
     this.nm = msg.nonce;
     this._raw({ t: T.PAIR_REVEAL, nonce: this.nw });
     ps.code = P.sasCode(this.seenFp, this.nw, this.nm);
@@ -247,7 +265,7 @@ class Link extends EventEmitter {
     const host = {
       id: msg.macId,
       name: typeof msg.macName === 'string' && msg.macName ? msg.macName.slice(0, 64) : ps.name,
-      os: msg.os || P.OS.MAC,
+      os: msg.os || ps.os || P.OS.MAC,
       address: ps.address,
       port: ps.port,
       fp: this.seenFp,
@@ -311,9 +329,10 @@ class Link extends EventEmitter {
 
   _onError(msg) {
     const code = msg.code;
+    this.lastErrorCode = typeof code === 'string' ? code : '';
     if (this.mode === 'pair') {
       const name = (this.pairState && this.pairState.name) || 'The other computer';
-      return this._pairFailed((code === P.E.VERSION_MISMATCH && versionMessage(msg, name)) || PAIR_ERRORS[code] || `Pairing failed (${code}).`);
+      return this._pairFailed((code === P.E.VERSION_MISMATCH && versionMessage(msg, name)) || PAIR_ERRORS[code] || `Pairing failed (${code}).`, code);
     }
     if (code === P.E.BAD_TOKEN && this.host) {
       const name = this.host.name;
@@ -326,9 +345,10 @@ class Link extends EventEmitter {
     else this.lastError = `Closed (${code})`;
   }
 
-  _pairFailed(error) {
+  _pairFailed(error, code = '') {
     const ps = this.pairState;
     if (!ps) return;
+    this.lastErrorCode = code;
     Object.assign(ps, { phase: 'failed', error, code: '' });
     this._closeSocket();
     this._changed();

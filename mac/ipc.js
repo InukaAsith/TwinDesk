@@ -9,7 +9,7 @@ const emergencyShortcut = require('./emergency-shortcut');
 const Portals = require('../shared/cursor-portals.js');
 const { LINKS } = require('../shared/about.js');
 const store = require('./store');
-const { planConnect, settleConnect, sessionIsUp } = require('./connect-plan');
+const { ANDROID_PORT, validAddress, validPort, planConnect, settleConnect, sessionIsUp } = require('./connect-plan');
 
 const SETTINGS_URLS = {
   screen: 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
@@ -36,6 +36,7 @@ const accel = (dflt) => (v) => (typeof v === 'string' && KEY.test(v) && /Control
 
 // Allowed keys and their validators, per settings group.
 const SCHEMA = {
+  connection: { mode: oneOf(['legacy', 'client'], 'legacy') },
   virtual: { enabled: bool, width: (v) => Math.round(clamp(640, 3840, 1920)(v)), height: (v) => Math.round(clamp(480, 2160, 1080)(v)), hiDPI: bool, hz: oneOf([30, 60], 60) },
   kvm: {
     pcSide: oneOf(P.SIDES, 'right'), mouse: bool, keyboard: bool, driveOther: bool, beDriven: bool,
@@ -94,11 +95,13 @@ function setupIpc(ctx) {
     Object.assign(connect, next);
     pushState();
   });
-  async function connectTo(dev, address) {
+  async   function connectTo(dev, address, port) {
     const { link, discovery, pairing } = ctx;
     const plan = planConnect({
       dev,
       address,
+      port,
+      mode: settings.connection.mode,
       pairedIds: pairing.list().map((p) => p.id),
       hosts: link.hosts,
     });
@@ -127,8 +130,17 @@ function setupIpc(ctx) {
       } else link.connect(true, prefer);
       return report(plan.message, false, plan.pending, plan.messageKey, plan.messageVars);
     }
+    if (plan.action === 'android') {
+      report(plan.message, false, plan.pending, plan.messageKey, plan.messageVars);
+      return link.startPairing({ address: plan.address, port: plan.port, name: plan.name, allowAndroid: settings.connection.mode === 'client' });
+    }
     report('');
-    link.startPairing({ address: plan.address, port: plan.port || P.PORT, name: plan.name });
+    link.startPairing({
+      address: plan.address,
+      port: plan.port || P.PORT,
+      name: plan.name,
+      allowAndroid: settings.connection.mode === 'client',
+    });
   }
 
   const actions = {
@@ -141,13 +153,17 @@ function setupIpc(ctx) {
       else if (op === 'unlock') u.want(String(arg));
     },
     async connectAddress(text) {
-      const address = String(text || '').trim();
-      if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) return report('Type an address like 192.168.1.20.', true);
+      const input = text && typeof text === 'object' ? text : { address: text };
+      const address = String(input.address || '').trim();
+      const clientMode = settings.connection.mode === 'client';
+      const port = input.port === undefined || input.port === '' ? (clientMode ? ANDROID_PORT : P.PORT) : Number(input.port);
+      if (!validAddress(address)) return report('Type a valid address or host name.', true);
+      if (!validPort(port)) return report('Type a port from 1 to 65535.', true);
       if (ctx.state.addresses.includes(address)) return report('That’s this Mac.', true);
       Object.assign(connect, { busy: true, message: `Looking at ${address}…`, error: false, messageKey: 'Looking at {address}…', messageVars: { address } });
       pushState();
       const dev = await ctx.discovery.ask(address);
-      connectTo(dev, address); // no answer: try the WSS port directly (a Mac host answers there)
+      connectTo(dev, address, port); // no answer: try the WSS port directly
     },
     connectPhone(deviceId) {
       ctx.proximityLock?.cancel();
@@ -238,7 +254,7 @@ function setupIpc(ctx) {
     },
     pairWith(deviceId) {
       const dev = ctx.discovery.get(String(deviceId));
-      if (dev) connectTo(dev);
+      if (dev) connectTo(dev, dev.address, dev.port);
     },
     confirmGuestCode() {
       ctx.link.confirmCode();
@@ -380,6 +396,9 @@ function setupIpc(ctx) {
       if (partial && typeof partial.shared === 'boolean') ctx.kvm.setShared(partial.shared); // the Cursor tab's switch (Over Bluetooth through it)
       if (partial && typeof partial.locked === 'boolean') ctx.kvm.setLocked(partial.locked); // cursor lock: not a setting
       if (partial && 'keyboard' in partial) (ctx.remote() ? ctx.remote().refresh() : ctx.loadRemote()); // voice typing follows Keyboard
+    },
+    setConnection(partial) {
+      setGroup('connection', partial);
     },
     setTerminal(partial) {
       const prev = settings.terminal.connectPc;

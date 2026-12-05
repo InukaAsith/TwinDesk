@@ -76,6 +76,12 @@ function run(opts, log = console.log, confirm = () => ask('Do both screens show 
     function startHeartbeat() {
       log(`welcome received; exchanging pings for ${opts.seconds}s`);
       const end = Date.now() + opts.seconds * 1000;
+      const tap = typeof opts.tap === 'string' && /^\d+,\d+$/.test(opts.tap) ? opts.tap.split(',').map(Number) : null;
+      if (tap) { // one tap in screen pixels, through Accessibility on the device
+        send({ t: T.PHONE_IN, a: 'd', x: tap[0], y: tap[1] });
+        send({ t: T.PHONE_IN, a: 'u', x: tap[0], y: tap[1] });
+        log(`sent tap at ${tap[0]},${tap[1]}`);
+      }
       timers.push(setInterval(() => {
         if (Date.now() - lastRx > P.TIMEOUT_MS) return fail('timeout', 'Stopped answering');
         if (Date.now() >= end) return finish();
@@ -137,7 +143,7 @@ module.exports = { run, parseArgs, DEFAULT_PORT };
 if (require.main === module) {
   const o = parseArgs(process.argv.slice(2));
   if (!o.host) {
-    console.error('usage: node mac/tools/outbound-poc.js <host> [port=47806] [--seconds 60] [--id ID --token T --fp FP]');
+    console.error('usage: node mac/tools/outbound-poc.js <host> [port=47806] [--seconds 60] [--id ID --token T --fp FP] [--tap X,Y]');
     process.exit(2);
   }
   run(o).then((s) => {

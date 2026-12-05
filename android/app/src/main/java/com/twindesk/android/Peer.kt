@@ -486,6 +486,8 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
     private fun dispatch(m: JSONObject) {
         when (m.optString("t")) {
             "peer.key" -> key = m.optString("key").take(64)
+            // A computer that dialed us (client-initiated mode) drives this device through the same Accessibility path.
+            Proto.T.PHONE_IN -> if (role == "host") main.post { core.input.onMessage(Proto.T.PHONE_IN, m) }
             "peer.info" -> {
                 peerModel = m.optString("model").take(80)
                 m.optString("os").take(20).takeIf { it.isNotEmpty() }?.let { peerOs = it }

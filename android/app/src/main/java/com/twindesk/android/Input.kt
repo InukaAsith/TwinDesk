@@ -15,6 +15,7 @@ import android.content.Intent
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.provider.Settings
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -303,6 +304,7 @@ class Input(core: Core) : Feature(core) {
     // What the computer's mouse and keyboard go through now.
     val effective get() = if (via == "auto") (if (core.adb.wifiDebugging || core.adb.paired) "adb" else "phone") else via
     private var told: String? = null
+    private var loggedInput = false
 
     fun setVia(v: String) {
         if (v != "adb" && v != "phone" && v != "auto" || v == via) return
@@ -326,24 +328,41 @@ class Input(core: Core) : Feature(core) {
 
     override fun onWelcome(host: Host) {
         told = null
+        loggedInput = false
         changed()
         applySoftKeyboard()
         InputService.running?.resend() // the app in front, for Enter in a chat app there
     }
 
-    override fun onClosed() { told = null; InputService.running?.softKeyboard(false) }
+    override fun onClosed() { told = null; loggedInput = false; InputService.running?.softKeyboard(false) }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
             Proto.T.PHONE_IN -> {
+                if (!loggedInput) {
+                    Log.i("TwinDesk", "phone.in accessibility=$on")
+                    loggedInput = true
+                }
                 val s = InputService.running ?: return true
                 val x = m.optDouble("x", 0.0).toFloat()
                 val y = m.optDouble("y", 0.0).toFloat()
                 when (val a = m.optString("a")) {
-                    "d", "m", "u" -> s.touch(a, x, y)
-                    "s" -> s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0))
-                    "z" -> s.pinch(x, y, m.optDouble("from", 0.0).toFloat(), m.optDouble("to", 0.0).toFloat(), m.optInt("vert") == 1)
+                    "d", "m", "u" -> if (x.isFinite() && y.isFinite()) s.touch(a, x, y)
+                    "s" -> {
+                        val h = m.optDouble("h", 0.0)
+                        val v = m.optDouble("v", 0.0)
+                        if (x.isFinite() && y.isFinite() && h.isFinite() && v.isFinite()) s.scroll(x, y, h, v)
+                    }
+                    "z" -> {
+                        val from = m.optDouble("from", 0.0).toFloat()
+                        val to = m.optDouble("to", 0.0).toFloat()
+                        if (x.isFinite() && y.isFinite() && from.isFinite() && to.isFinite()) s.pinch(x, y, from, to, m.optInt("vert") == 1)
+                    }
                     "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"))
+                }
+                if (!on) {
+                    told = null
+                    changed()
                 }
             }
             Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.host?.name ?: tr("Your computer"), supported) else changed()
