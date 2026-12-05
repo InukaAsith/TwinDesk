@@ -597,7 +597,7 @@ class Kvm extends EventEmitter {
 
   // Input while driving goes to the other computer, or to the phone bridge when a phone is the peer.
   _drive(msg) {
-    if (this.local && this.local.drives()) this.local.handle(msg);
+    if (this.local && this.local.drives()) this.local.handle(msg.t === P.T.K_KEY_DOWN && msg.code ? { ...msg, tc: this.keys.typed(msg.code) } : msg);
     else this.server.sendToClient(msg);
   }
 

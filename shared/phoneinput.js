@@ -7,7 +7,7 @@
 // open across messages); moves while a button is down are thinned to keep Bluetooth light.
 //   phone.in {a: 'd'|'m'|'u', x, y}            touch down / move / up (phone pixels)
 //   phone.in {a: 's', x, y, h, v}              scroll (wheel steps, + = up / left)
-//   phone.in {a: 'k', d: 0|1, k, m}            key (Android keycode, meta state)
+//   phone.in {a: 'k', d: 0|1, k, m, c?}        key (Android keycode, meta state); c: the text it types on this computer's layout
 //   phone.in {a: 'z', x, y, from, to, vert}    pinch: two fingers from `from` px off (x, y) to `to`,
 //                                              up and down when vert is 1 (shared/pinch.js)
 'use strict';
@@ -59,9 +59,11 @@ class PhoneInput {
     if (!this.closed) this.send({ t: P.T.PHONE_IN, a: 'z', x: Math.round(x), y: Math.round(y), from: Math.round(from), to: Math.round(to), vert: vertical ? 1 : 0 });
   }
 
-  key(action, keycode, meta = 0) {
+  key(action, keycode, meta = 0, text = '') {
     if (!Number.isFinite(keycode) || !Number.isFinite(meta)) return;
-    this.send({ t: P.T.PHONE_IN, a: 'k', d: action === ACTION.DOWN ? 1 : 0, k: keycode, m: meta });
+    const m = { t: P.T.PHONE_IN, a: 'k', d: action === ACTION.DOWN ? 1 : 0, k: keycode, m: meta };
+    if (text && action === ACTION.DOWN) m.c = String(text).slice(0, 8);
+    this.send(m);
   }
 
   tap(keycode, meta = 0) {

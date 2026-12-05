@@ -114,6 +114,13 @@ class KeyLayout {
     return ev;
   }
 
+  // The text a key types here now (its layout, Shift held), none with Ctrl, Cmd or Alt held: a phone types it as it is.
+  typed(code) {
+    if (this.outMods.size) return '';
+    const c = this.shift.size ? this._shifted(code) : this.map[code];
+    return PRINTABLE(c) && [...c].length === 1 ? c : '';
+  }
+
   // What a key types here with Shift: the helper's shift map, else its capital (an older helper).
   _shifted(code) {
     const ch = this.map[code];

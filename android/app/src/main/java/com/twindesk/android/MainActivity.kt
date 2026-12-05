@@ -186,6 +186,7 @@ private fun peerShown(core: Core, t: Tab): Boolean {
         Tab.Photos -> p.can("photos") || "photos" in mine
         Tab.FileAccess -> p.can("fs") || "fs" in mine
         Tab.Sound -> p.can("sound")
+        Tab.Rezume -> p.computerHosted
         Tab.Activity -> p.can("clip") || p.can("notifs") || p.can("files")
         Tab.Remote -> p.can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
         else -> false // Calls, Mouse, Keyboard, Remote, ReZume, Media, Camera: a computer's
@@ -546,7 +547,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     }
     Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
         Column(Modifier.widthIn(max = 820.dp)) {
-            if (core.peer.computerHosted && (tab == Tab.Screen || tab == Tab.Activity || tab == Tab.Clipboard)) { if (tab == Tab.Screen) ScreenPage(core, v) else if (tab == Tab.Activity) ActivityPage(core, v) else ClipboardPage(core, v) } // the computer that dialed us: its screen, as over Link
+            if (core.peer.computerHosted && (tab == Tab.Screen || tab == Tab.Activity || tab == Tab.Clipboard || tab == Tab.Rezume)) { if (tab == Tab.Screen) ScreenPage(core, v) else if (tab == Tab.Activity) ActivityPage(core, v) else if (tab == Tab.Rezume) RezumePage(core, v) else ClipboardPage(core, v) } // the computer that dialed us: its screen, as over Link
             else if (peerMode(core) && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
                 Tab.Overview -> OverviewPage(core, v, connection = false)
@@ -1452,7 +1453,7 @@ private fun RezumePage(core: Core, v: Int) {
     val name = them(core)
     PageHead("ReZume", tr("Continue the web page, document or app you were using, on this phone or on {name}.", "name" to name), r.on) { r.set("on", it) }
     if (!r.on) return Note(tr("Off. When on, the page or app you’re using is offered to {name}, and what you’re using on {name} is offered here.", "name" to name))
-    if (core.host == null) return NotConnected(core, v)
+    if (core.host == null && !core.computerConnected) return NotConnected(core, v)
     val o = r.incoming
     if (o != null) MacCard(tr("Continue from {name}", "name" to name)) {
         MacRow(o.title, if (o.kind == "web") (android.net.Uri.parse(o.url).host ?: o.url) else o.name, first = true) {

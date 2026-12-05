@@ -303,7 +303,7 @@ class Adb(core: Core) : Feature(core) {
 
     fun sendState() {
         val on = wifiDebugging
-        if (on && core.link.connected) watchConnectPort() else { stopConnectWatch(); connectPort = 0 }
+        if (on && core.computerConnected) watchConnectPort() else { stopConnectWatch(); connectPort = 0 }
         val hotspot = isHotspotActive
         core.send(msg(Proto.T.ADB_STATE, "devOptions" to devOptions, "wifi" to on, "canEnable" to canEnable, "address" to address(), "full" to BuildConfig.NOTIF_LISTENER, "port" to connectPort, "net" to onWifiNetwork, "hotspot" to hotspot))
         core.changed()
@@ -371,6 +371,12 @@ class Adb(core: Core) : Feature(core) {
         off = isOff
         if (isOff) Notify.adbOff(core.ctx, core.host?.name ?: tr("your computer")) else Notify.cancelAdbOff(core.ctx)
         core.changed()
+    }
+
+    // The computer that dialed us: its apps window through wireless debugging too (ReZume's phone apps).
+    fun sessionStarted() {
+        need = null
+        sendState()
     }
 
     override fun onWelcome(host: Host) {
