@@ -3,7 +3,9 @@
 // P on A, phone Q on C. A message reaches everyone once; one to Q only isn't shown to P (nor sent to it),
 // though A and B pass it on; a computer that was away catches up with drop.hi; the order is the same
 // everywhere; delete for everyone works only for the sender; delete for me stays here; a blocked device
-// isn't shown; a phone can't speak for another device; files up to MAX_FILE travel with the message.
+// isn't shown; a phone can't speak for another device, nor a computer for a device on a link of our own;
+// names shown are the ones this device knows; file names can't read otherwise than they are; a program
+// from another device is shown in its folder rather than opened; files up to MAX_FILE travel with the message.
 // Run: node shared/test/drop.js
 'use strict';
 
@@ -168,6 +170,23 @@ assert.strictEqual(who[1].members[0].id, 'A');
 assert.ok(!who[1].members.some((d) => d.id === 'P'));
 run();
 
+// An item from A that B passes on to C (C has no link to A) is taken; B speaking for Q, the phone on a
+// link of C's own, isn't: Q sends C its items itself. Nor can B delete Q's message for C.
+const spoof = (id, from, text) => ({ item: { id, from, name: 'Your laptop', os: 'mac', at: (clock += 10), to: '*', text } });
+rooms.C.heard(T.MSG, spoof('relayed-000001', 'A', 'from A, through B'), 'B');
+assert.ok(texts('C').includes('from A, through B'), 'a relayed item from a device without a link here');
+rooms.C.heard(T.MSG, spoof('spoofed-000001', 'Q', 'not really Q'), 'B');
+assert.ok(!texts('C').includes('not really Q'), 'B speaking for Q, which is on a link of C');
+assert.ok(rooms.Q.post({ text: 'Q keeps this' }).ok);
+run();
+const qItem = rooms.C.view().items.find((x) => x.text === 'Q keeps this');
+rooms.C.heard(T.DEL, { id: qItem.id, from: 'Q', at: (clock += 10), to: '*' }, 'B');
+assert.ok(texts('C').includes('Q keeps this'), 'B can’t delete Q’s message for C');
+// The name shown is the one this device knows, not the one in the item.
+assert.strictEqual(rooms.C.view().items.find((x) => x.text === 'from A, through B').name, 'Dev A');
+// A file name can't read otherwise than it is (right-to-left override, invisible characters).
+rooms.C.heard(T.MSG, { item: { id: 'rtlo-file-0001', from: 'B', at: (clock += 10), to: '*', file: { name: 'Report\u202efdp.exe', size: 1, mime: 'application/pdf', data: Buffer.from('x').toString('base64') } } }, 'B');
+assert.strictEqual(rooms.C.view().items.find((x) => x.id === 'rtlo-file-0001').file.name, 'Reportfdp.exe');
 // Off (a new install): nothing heard, nothing sent.
 const offS = { drop: {} };
 const off = new DropRoom({ selfId: 'O', name: 'O', dir: path.join(base, 'O'), settings: () => offS, save: () => {}, neighbors: () => ['A'], send: () => { throw new Error('sent while off'); } });
@@ -176,5 +195,18 @@ off.heard(T.MSG, { item: { id: 'whileoff-00001', from: 'A', at: 5, to: '*', text
 assert.strictEqual(off.post({ text: 'x' }).why, 'off');
 assert.deepStrictEqual(off.view().items, []);
 
-fs.rmSync(base, { recursive: true, force: true });
-console.log('drop: ok');
+(async () => {
+  // Opening a program from another device shows it in its folder instead (drop-host.js).
+  const { dropHost } = require('../drop-host.js');
+  const did = [];
+  const host = dropHost({ selfId: 'H', name: () => 'H', os: 'win', dir: path.join(base, 'H'), settings: () => ({ drop: { on: true } }), save: () => {}, push: () => {},
+    link: { on() {}, send() { return true; }, current: null }, open: (p) => did.push(['open', path.basename(p)]), reveal: (p) => did.push(['reveal', path.basename(p)]) });
+  host.room.heard(T.MSG, { item: { id: 'host-exe-00001', from: 'X', at: (clock += 10), to: '*', file: { name: 'setup.exe', size: 1, mime: 'application/octet-stream', data: Buffer.from('x').toString('base64') } } }, 'X');
+  host.room.heard(T.MSG, { item: { id: 'host-pdf-00001', from: 'X', at: (clock += 10), to: '*', file: { name: 'notes.pdf', size: 1, mime: 'application/pdf', data: Buffer.from('x').toString('base64') } } }, 'X');
+  assert.strictEqual((await host.act({ do: 'open', id: 'host-exe-00001' })).shown, true);
+  await host.act({ do: 'open', id: 'host-pdf-00001' });
+  assert.deepStrictEqual(did.map((d) => d[0]), ['reveal', 'open']);
+
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log('drop: ok');
+})();
