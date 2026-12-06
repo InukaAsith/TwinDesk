@@ -16,7 +16,7 @@
     "dist:portable": "node installer/build.js portable"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "electron": "^44.10.1",
