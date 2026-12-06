@@ -15,7 +15,9 @@
 // the Home Screen, which has storage of its own, has them too). Either side can forget the other.
 //
 // One WebSocket per open page (/ws): JSON messages {t, ...}:
-//   phone → here: hello {id, key, name, os, model} | pair {code, name, os, model} | forget
+//   phone → here: hello {id, proof, name, os, model} | pair {code, qk, name, os, model} | forget
+//     (proof: HMAC-SHA256 of the nonce, keyed with the hex SHA-256 of its key: the key itself never goes
+//     again after pairing. qk: the QR code's key, when it came from the QR code)
 //     clip.set {text} | chat {text} | chat.del {id} | notifs {on} | screen.start {video, audio, maxH}
 //     screen.stop | rtc.answer {sdp} | rtc.ice {candidate} | remote.* (shared/phone-remote.js)
 //     cam.offer/cam.ice/cam.stop, mic.offer/mic.ice/mic.stop (the phone's camera and microphone here)
@@ -24,7 +26,7 @@
 //     dev.get | dev.do {do, on, level} (ring, lock, sleep… this computer: shared/devlocal.js)
 //     scr.offer/scr.ice/scr.stop (the device's own screen here: a browser that can share it)
 //     mount.get | media.do {cmd} (play, pause, next, previous: what plays here)
-//   here → phone: welcome {pc, token, device} | paired {id, key, pc, token} | unknown | bad-code {wait}
+//   here → phone: nonce {n} (first, on every socket) | welcome {pc, token, device} | paired {id, key, pc, token} | unknown | bad-code {wait}
 //     forgotten | clip {text, at} | chat.all {items} | chat.add {item} | chat.gone {id}
 //     notif {item} | notifs.all {items} | screen.state {status} | rtc.offer {sdp} | rtc.ice {candidate}
 //     cam.answer/cam.ice, mic.answer/mic.ice | remote.state | pong {at}
@@ -55,6 +57,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const net = require('net');
 const { EventEmitter } = require('events');
 const webca = require('./webca.js');
 const { MdnsHost, ipv4s } = require('./mdnshost.js');
@@ -76,6 +79,8 @@ const CHAT_KEEP = 300;
 const NOTIF_KEEP = 100;
 const CLIP_POLL_MS = 700;
 const CODE_TRIES = 5;
+const LOCK_MS = 60000; // after CODE_TRIES wrong codes, typing waits this long; twice as long each time after
+const LOCK_MAX_MS = 3600000; // …up to this (and a quiet hour starts it over)
 const CODE_MS = 10 * 60000; // a pairing code (and the QR code with it) lasts this long unused
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -101,6 +106,10 @@ const ALERT_DEFAULTS = { clip: true, drop: true, files: true, notifs: false, pre
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/heic': '.heic', 'image/gif': '.gif', 'image/webp': '.webp', 'video/quicktime': '.mov', 'video/mp4': '.mp4', 'application/pdf': '.pdf', 'text/plain': '.txt', 'audio/mp4': '.m4a', 'application/zip': '.zip' };
 const OSES = new Set(['ios', 'ipados', 'android', 'mac', 'win', 'linux', 'other']);
 const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+// The QR code's key beside its code: it can't be guessed, so a device with the QR code pairs even while
+// typing is locked out (someone guessing codes can't keep everyone from pairing).
+const newQk = () => crypto.randomBytes(16).toString('hex');
+const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // USB-C: a phone or tablet on a cable (its hotspot over USB, Android USB tethering) reaches this
 // computer on an address of its own. The page moves its socket there when it can (web/app.js), and
@@ -147,8 +156,9 @@ class WebHub extends EventEmitter {
     this.devices = readJson(this.files, []).filter((d) => d && d.id && d.keyHash);
     this.secret = this._secret();
     this.code = newCode();
+    this.qk = newQk();
     this.codeAt = Date.now();
-    this.tries = { n: 0, until: 0 };
+    this.tries = { n: 0, until: 0, locks: 0, last: 0 };
     this.socks = new Map(); // device id -> Set of sockets (a page open in two tabs: two)
     this.pending = new Set(); // sockets before hello/pair
     this.chats = new Map(); // device id -> [items], loaded on first use
@@ -225,6 +235,30 @@ class WebHub extends EventEmitter {
     return this.devices.find((d) => crypto.timingSafeEqual(Buffer.from(this._token(d)), Buffer.from(t))) || null;
   }
 
+  // A Host header (or an Origin's host) that names this computer: one of its addresses, its .local
+  // names or localhost. A page on another site that has its name point at this computer (DNS
+  // rebinding) has its own name there, and is refused. anyIp: any address (a Host header can't be
+  // rebound); an Origin must be one of this computer's own, where its pages are.
+  _ownHost(h, anyIp) {
+    let host = String(h || '').toLowerCase();
+    host = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '');
+    if (host === this.host || host === ALIAS || host === 'localhost') return true;
+    if (!net.isIP(host)) return false;
+    return anyIp || host === '127.0.0.1' || host === '::1' || ipv4s().some((i) => i.address === host);
+  }
+
+  // A request from a browser page that isn't one of this computer's (no Origin: not a browser's fetch).
+  _foreign(req) {
+    const o = req.headers.origin;
+    if (o === undefined) return false;
+    try { return !this._ownHost(new URL(o).host, false); } catch (_) { return true; }
+  }
+
+  // CORS for this computer's own pages only (the page asks /api/ping on its other addresses).
+  _cors(req) {
+    return req.headers.origin && !this._foreign(req) ? { 'Access-Control-Allow-Origin': req.headers.origin, Vary: 'Origin' } : { Vary: 'Origin' };
+  }
+
   _saveDevices() {
     try { writeJson(this.files, this.devices); } catch (e) { console.warn('[web] devices:', e.message); }
   }
@@ -260,6 +294,7 @@ class WebHub extends EventEmitter {
       srv.keepAliveTimeout = 30000;
       srv.on('upgrade', (req, sock, head) => {
         if (!req.url.startsWith('/ws')) return sock.destroy();
+        if ((req.headers.host && !this._ownHost(req.headers.host, true)) || this._foreign(req)) return sock.destroy(); // another site's page
         this.wss.handleUpgrade(req, sock, head, (ws) => this._socket(ws, req));
       });
       srv.on('error', (e) => {
@@ -350,13 +385,14 @@ class WebHub extends EventEmitter {
     const u = new URL(req.url, 'http://x');
     const p = decodeURIComponent(u.pathname);
     const head = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+    if (req.headers.host && !this._ownHost(req.headers.host, true)) { res.writeHead(421, head); return res.end(); } // another name for this address: DNS rebinding
     if (p === '/api/ping') {
-      res.writeHead(200, { ...head, 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.writeHead(200, { ...head, 'Content-Type': 'application/json', ...this._cors(req) });
       return res.end(JSON.stringify({ ok: true, id: this.self().id, name: this.self().name, os: this.self().os, version: this.self().version || '', secure, host: this.host, port: this.port, ip: this.links().ip }));
     }
     // The TwinDesk Web computers on this network, this one first: the page's computer picker.
     if (p === '/api/peers') {
-      res.writeHead(200, { ...head, 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.writeHead(200, { ...head, 'Content-Type': 'application/json', ...this._cors(req) });
       return res.end(JSON.stringify(this.peers(req)));
     }
     if (p === '/twindesk.mobileconfig') {
@@ -544,7 +580,9 @@ class WebHub extends EventEmitter {
     ws.local = String(req.socket.localAddress || '').replace(/^::ffff:/, '');
     ws.link = linkOf(ws.local);
     ws.alive = true;
+    ws.nonce = crypto.randomBytes(16).toString('hex'); // hello answers it (_message)
     this.pending.add(ws);
+    this._sendWs(ws, { t: 'nonce', n: ws.nonce });
     const helloTimer = setTimeout(() => { if (!ws.dev) ws.close(4000, 'hello'); }, 15000);
     ws.on('pong', () => { ws.alive = true; });
     ws.on('message', (data, binary) => {
@@ -653,23 +691,35 @@ class WebHub extends EventEmitter {
   _message(ws, m) {
     if (!ws.dev) {
       if (m.t === 'hello') {
+        // The page proves it has the key (an HMAC of this socket's nonce) rather than send it: on the plain
+        // http page anyone on the network could read it. {key}: an older page.
         const dev = this.devices.find((d) => d.id === m.id);
-        if (!dev || typeof m.key !== 'string' || sha(m.key) !== dev.keyHash) return this._sendWs(ws, { t: 'unknown' });
+        const nonce = ws.nonce;
+        ws.nonce = null; // one answer per socket
+        const ok = dev && (typeof m.proof === 'string'
+          ? !!nonce && same(m.proof, crypto.createHmac('sha256', dev.keyHash).update(nonce).digest('hex'))
+          : typeof m.key === 'string' && sha(m.key) === dev.keyHash);
+        if (!ok) return this._sendWs(ws, { t: 'unknown' });
         return this._welcome(ws, dev, m);
       }
       if (m.t === 'pair') {
         if (!this.cfg.on) return this._sendWs(ws, { t: 'bad-code', why: 'off' });
         const now = Date.now();
-        if (now < this.tries.until) return this._sendWs(ws, { t: 'bad-code', wait: Math.ceil((this.tries.until - now) / 1000) });
+        const qr = same(m.qk, this.qk); // the QR code's: typing's lockout doesn't hold it up
+        if (!qr && now < this.tries.until) return this._sendWs(ws, { t: 'bad-code', wait: Math.ceil((this.tries.until - now) / 1000) });
         const code = String(m.code || '').replace(/\D/g, '');
         if (code.length !== 6 || !crypto.timingSafeEqual(Buffer.from(code), Buffer.from(this.code))) {
+          if (now - this.tries.last > LOCK_MAX_MS) this.tries.locks = 0; // a quiet hour: from the start
+          this.tries.last = now;
           if (++this.tries.n >= CODE_TRIES) {
-            this.tries = { n: 0, until: now + 60000 };
+            // Longer each time: a code is 1 in a million, and this keeps guessing to a few hundred a day.
+            const locks = this.tries.locks + 1;
+            this.tries = { n: 0, until: now + Math.min(LOCK_MS * 2 ** (locks - 1), LOCK_MAX_MS), locks, last: now };
             this._rotate(); // a code someone is guessing at isn't the code any more
           }
           return this._sendWs(ws, { t: 'bad-code', wait: 0 });
         }
-        this.tries = { n: 0, until: 0 };
+        this.tries = { n: 0, until: 0, locks: 0, last: 0 };
         const key = crypto.randomBytes(24).toString('base64url');
         const dev = {
           id: crypto.randomUUID(), keyHash: sha(key), name: str(m.name, 60).trim() || 'Web device',
@@ -1120,13 +1170,14 @@ class WebHub extends EventEmitter {
   // ---- pairing, from here ----
   _rotate() {
     this.code = newCode();
+    this.qk = newQk();
     this.codeAt = Date.now();
     this.emit('change');
   }
 
   newCode() {
     this._rotate();
-    this.tries = { n: 0, until: 0 };
+    this.tries = { n: 0, until: 0, locks: 0, last: 0 };
     this.emit('change');
   }
 
@@ -1168,7 +1219,7 @@ class WebHub extends EventEmitter {
     const ips = ipv4s();
     const lan = ips.find((i) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.address)) || ips[0];
     const ip = lan ? lan.address : '127.0.0.1';
-    const q = `#pair=${this.code}`;
+    const q = `#pair=${this.code}&qk=${this.qk}`;
     return {
       // The QR code: plain http on the address (works before the certificate is trusted and where
       // .local names don't resolve); the page moves itself to the secure name when it can.
