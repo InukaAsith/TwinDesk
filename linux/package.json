@@ -14,7 +14,7 @@
     "dist": "node installer/build.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "electron": "^44.10.1",
