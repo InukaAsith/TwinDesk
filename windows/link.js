@@ -52,6 +52,10 @@ class Link {
     this.networkRetryAt = 0;
     this.seq = 0; // connection attempts: a Bluetooth pipe that opens late is dropped
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token} or null
+    // Where discovery last saw the host is tried but not believed till a session is up there (pairing.address
+    // becomes it then); a different certificate there only makes it an address not to try again (_seen).
+    this.badAt = new Set(); // 'address:port' where something else answered, till the next session
+    this.dialSeen = null; // discovery's entry this attempt went by
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
     this.status = { state: this.pairing ? 'connecting' : 'not_paired', rtt: null, message: '' };
     this.ws = null;
@@ -218,9 +222,11 @@ class Link {
     this.mode = mode;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
+    this.dialSeen = null;
     if (mode === 'session') {
-      const seen = this.resolveAddress(target.macId);
+      const seen = this._seen();
       if (seen && !isBle(seen.address)) target = { ...target, address: seen.address, port: seen.port };
+      this.dialSeen = seen;
     }
     if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt }; // this attempt only (Tailnet.pick)
     // Every network the host is seen on, the chosen route first: one that can't be reached moves on to
@@ -228,8 +234,7 @@ class Link {
     this.routeQueue = [];
     this.routeMissed = '';
     if (mode === 'session' && !this.dialAt && !isBle(target.address)) {
-      const seen = this.resolveAddress(target.macId);
-      const list = routesOf(seen, this.pairing.route, this.pairing.address);
+      const list = routesOf(this.dialSeen, this.pairing.route, this.pairing.address).filter((a) => !this.badAt.has(a + ':' + target.port));
       if (list.length) {
         target = { ...target, address: list[0] };
         this.routeQueue = list.slice(1);
@@ -327,7 +332,7 @@ class Link {
   // On another network than the chosen route, and the host is seen on that one again: move back to it.
   _tryResume() {
     if (!this.authed || this.pending || !this.resumeKey || Date.now() < Math.max(this.resumeAt || 0, this.networkRetryAt)) return;
-    const seen = this.resolveAddress(this.pairing.macId);
+    const seen = this._seen();
     if (!seen || isBle(seen.address)) return;
     let address = seen.address;
     if (this.transport === 'ip') {
@@ -394,7 +399,14 @@ class Link {
       return this._scheduleReconnect();
     }
     if (!seenFp || seenFp !== this.pairing.fp) {
+      const ws = this.ws;
       this._closeSocket();
+      if (ws.transport !== 'ip' || ws.address !== this.pairing.address || ws.port !== this.pairing.port) {
+        // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
+        this.badAt.add(ws.address + ':' + ws.port);
+        this.lastError = 'Another device answered at ' + ws.address;
+        return this._scheduleReconnect();
+      }
       this._setStatus('identity_changed', 'This Mac looks different now. Forget it and pair again.');
       return;
     }
@@ -529,6 +541,14 @@ class Link {
     this.timers.ping = setInterval(beat, P.PING_MS);
     this.takeover = false;
     this.busyBy = '';
+    this.badAt.clear();
+    const seen = this.dialSeen;
+    if (seen && this.ws.transport === 'ip' && this.ws.address === seen.address && this.ws.port === seen.port
+      && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {
+      this.pairing.address = seen.address; // the host is here now: proven
+      this.pairing.port = seen.port;
+      this.store.save(this.pairing);
+    }
     this._setStatus('connected', '');
     this._emit('welcome', msg);
   }
@@ -598,6 +618,13 @@ class Link {
     }
   }
 
+  // Where discovery sees the host, unless something else answered there since the last session: anyone on
+  // the network can send a beacon with its id (and its fingerprint, which beacons show).
+  _seen() {
+    const seen = this.resolveAddress(this.pairing.macId);
+    return seen && !this.badAt.has(seen.address + ':' + seen.port) ? seen : null;
+  }
+
   _scheduleReconnect() {
     clearTimeout(this.timers.reconnect);
     const delays = P.RECONNECT_MS;
@@ -608,12 +635,7 @@ class Link {
     this._setStatus('reconnecting', this.lastError || '');
     this.timers.reconnect = setTimeout(() => {
       if (!this.pairing || this.pairingActive) return;
-      const seen = this.resolveAddress(this.pairing.macId);
-      if (seen && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {
-        this.pairing.address = seen.address;
-        this.pairing.port = seen.port;
-        this.store.save(this.pairing);
-      }
+      const seen = this._seen(); // tried first (_connect), saved once a session is up there
       // Not seen here: every other attempt through Tailscale, when both are on it.
       const at = Tailnet.pick({ address: this.pairing.address, seen, tail: this.pairing.tail, attempt: this.attempt });
       this.dialAt = at !== this.pairing.address ? at : '';

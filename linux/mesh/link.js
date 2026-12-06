@@ -52,6 +52,10 @@ class Link {
     this.resumeKey = '';
     this.seq = 0; // connection attempts: a Bluetooth pipe that opens late is dropped
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token} or null
+    // Where discovery last saw the host, tried but not yet believed: anyone on the network can send a
+    // beacon with its id (and its fingerprint, which beacons show). pairing.address becomes it once a
+    // session is up there; a different certificate there only makes it an address not to try again.
+    this.badAt = new Set(); // 'address:port' where something else answered, till the next session
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
     this.pairLimit = new PairLimit((why) => this._pairFailed(why)); // each waiting phase has a time limit (shared/pairlimit.js)
     this.status = { state: this.pairing ? 'connecting' : 'not_paired', rtt: null, message: '' };
@@ -201,14 +205,21 @@ class Link {
     this.mode = mode;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
-    if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt }; // this attempt only (Tailnet.pick)
+    if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt, port: this.dialPort || target.port }; // this attempt only (Tailnet.pick, discovery)
+    const fromSeen = mode === 'session' && !!this.fromSeen;
     this.dialAt = '';
+    this.dialPort = 0;
+    this.fromSeen = false;
     const seq = ++this.seq;
     // Bluetooth: a host met there (pairing), or a paired one that isn't on the network but is near.
     const hostId = mode === 'pair' ? target.id : target.macId;
     const near = this.ble && hostId && this.ble.get(hostId);
     const viaBle = isBle(target.address) || (mode === 'session' && near && !this.resolveAddress(hostId));
-    if (!viaBle) return this._open(target.address, target.port, 'ip');
+    if (!viaBle) {
+      this._open(target.address, target.port, 'ip');
+      this.ws.fromSeen = fromSeen; // discovery's address: saved once a session is up there
+      return;
+    }
     if (!near) {
       this.lastError = '{Name} isn’t nearby';
       return mode === 'pair' ? this._pairFailed('{Name} isn’t nearby any more.') : this._scheduleReconnect();
@@ -237,7 +248,7 @@ class Link {
       maxPayload: P.MAX_PAYLOAD,
       handshakeTimeout: transport === 'ble' ? P.BLE_TIMEOUT_MS : 5000,
     });
-    Object.assign(ws, { transport, fp: '', lastRx: Date.now() });
+    Object.assign(ws, { transport, address, port, fp: '', lastRx: Date.now() });
     ws.on('upgrade', (res) => {
       ws.fp = P.normFingerprint(res.socket.getPeerCertificate().fingerprint256);
     });
@@ -286,7 +297,7 @@ class Link {
   // On Bluetooth and the host is on the network now: move the session there.
   _tryResume() {
     if (!this.authed || this.transport !== 'ble' || this.pending || !this.resumeKey || Date.now() < (this.resumeAt || 0)) return;
-    const seen = this.resolveAddress(this.pairing.macId);
+    const seen = this._seen();
     if (!seen || isBle(seen.address)) return;
     const ws = this._socket(seen.address, seen.port, 'ip');
     this.pending = ws;
@@ -340,7 +351,14 @@ class Link {
       return this._scheduleReconnect();
     }
     if (!seenFp || seenFp !== this.pairing.fp) {
+      const ws = this.ws;
       this._closeSocket();
+      if (ws.transport !== 'ip' || ws.address !== this.pairing.address || ws.port !== this.pairing.port) {
+        // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
+        this.badAt.add(ws.address + ':' + ws.port);
+        this.lastError = 'Another device answered at ' + ws.address;
+        return this._scheduleReconnect();
+      }
       this._setStatus('identity_changed', 'This Mac looks different now. Forget it and pair again.');
       return;
     }
@@ -449,6 +467,12 @@ class Link {
     if (!this.unquiet) this.unquiet = Quiet.onChange(() => { if (this.authed) this._keepalive(); }); // a hold reaches the other end at once
     this.takeover = false;
     this.busyBy = '';
+    this.badAt.clear();
+    if (this.ws.fromSeen && (this.ws.address !== this.pairing.address || this.ws.port !== this.pairing.port)) {
+      this.pairing.address = this.ws.address; // the host is here now: proven
+      this.pairing.port = this.ws.port;
+      this.store.save(this.pairing);
+    }
     this._setStatus('connected', '');
     // The input lane, when the host offered it (older hosts: none): started for this session.
     if (this.ilLane && !(msg.il && typeof msg.il === 'object' && this.transport !== 'ble' && this.ilLane.accept(msg.il, peerIp(this.ws, this.pairing.address)))) this.ilLane.stop();
@@ -529,6 +553,12 @@ class Link {
     }
   }
 
+  // Where discovery sees the host, unless something else answered there since the last session.
+  _seen() {
+    const seen = this.resolveAddress(this.pairing.macId);
+    return seen && !this.badAt.has(seen.address + ':' + seen.port) ? seen : null;
+  }
+
   _scheduleReconnect() {
     if (this.destroyed) return;
     clearTimeout(this.timers.reconnect);
@@ -540,15 +570,13 @@ class Link {
     this._setStatus('reconnecting', this.lastError || '');
     this.timers.reconnect = setTimeout(() => {
       if (!this.pairing || this.pairState) return;
-      const seen = this.resolveAddress(this.pairing.macId);
-      if (seen && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {
-        this.pairing.address = seen.address;
-        this.pairing.port = seen.port;
-        this.store.save(this.pairing);
-      }
+      const seen = this._seen();
+      const moved = seen && (seen.address !== this.pairing.address || seen.port !== this.pairing.port);
       // Not seen here: every other attempt through Tailscale, when both are on it.
       const at = Tailnet.pick({ address: this.pairing.address, seen, tail: this.pairing.tail, attempt: this.attempt });
-      this.dialAt = at !== this.pairing.address ? at : '';
+      this.dialAt = moved ? seen.address : at !== this.pairing.address ? at : '';
+      this.dialPort = moved ? seen.port : 0;
+      this.fromSeen = !!moved;
       this._connect('session');
     }, delay);
   }
