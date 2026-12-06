@@ -52,7 +52,7 @@ namespace MacShare
         // quiet, this PC's Bluetooth takes the service down with the advertising: advertising stays on.
         bool holding, holdBroken, holdAds; // holdAds: bleHold {advertise}, the session's iPhone not linked yet
         string infoNow = "";
-        int aborts; // advertising aborted by Windows in a row (each new service waits longer)
+        readonly BleAdvertiseBackoff backoff = new BleAdvertiseBackoff(); // aborts in a row and the wait before trying again
         GattServiceProviderAdvertisingParameters adParams;
         DateTime quietAt = DateTime.MinValue;
 
@@ -146,10 +146,11 @@ namespace MacShare
                     // Windows gave up (this PC's Realtek adapter now and then; the same provider can't
                     // start again: 0x8000000E): a new service in 5 s, 10, 20… up to a minute, while
                     // this is still the one and nothing replaced or stopped it.
-                    // Five in a row: this adapter can't (phones advertise for it instead, BlePhones); the
-                    // next Start from the app (Bluetooth switched, the helper again) tries once more.
-                    if (aborts >= 5) { if (aborts++ == 5) Net.Log("advertising: Windows aborts it every time here; phones advertise instead"); return; }
-                    int wait = Math.Min(60000, 5000 << Math.Min(4, aborts++));
+                    // Five in a row without a sustained recovery in between: this adapter can't (phones
+                    // advertise for it instead, BlePhones); the next Start from the app (Bluetooth
+                    // switched, the helper again) tries once more.
+                    int wait = backoff.Aborted();
+                    if (wait < 0) { if (backoff.Aborts == BleAdvertiseBackoff.GiveUpAfter + 1) Net.Log("advertising: Windows aborts it every time here; phones advertise instead"); return; }
                     string again = infoNow;
                     Task.Delay(wait).ContinueWith(async _ =>
                     {
@@ -158,7 +159,7 @@ namespace MacShare
                         catch (Exception x) { Net.Log("advertising again: " + x.GetBaseException().Message); }
                     });
                 }
-                else if (e.Status == GattServiceProviderAdvertisementStatus.Started || e.Status == GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData) { aborts = 0; State("on"); }
+                else if (e.Status == GattServiceProviderAdvertisementStatus.Started || e.Status == GattServiceProviderAdvertisementStatus.StartedWithoutAllAdvertisementData) { backoff.Started(); State("on"); }
             };
             GattServiceProviderAdvertisingParameters ap = new GattServiceProviderAdvertisingParameters();
             ap.IsConnectable = true;
