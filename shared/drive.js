@@ -453,6 +453,20 @@ class Drive extends EventEmitter {
     else this.pending.delete(pull.p);
   }
 
+  // Every part of rel inside the folder is a folder or file of its own, not a link (a symlink, or a
+  // junction on Windows, which Node sees as one) that leads somewhere else: a download, a deletion or a
+  // file served through one would reach a file outside the Drive folder. The scan skips links too.
+  async _within(rel) {
+    let at = this.folder;
+    for (const part of (this.disk.get(rel) || rel).split('/')) {
+      at = path.join(at, part);
+      let st;
+      try { st = await fsp.lstat(at); } catch { return true; } // not there from here on: made as folders
+      if (st.isSymbolicLink()) return false;
+    }
+    return true;
+  }
+
   async _exists(rel) {
     try { await fsp.lstat(this.abs(rel)); return true; } catch { return false; }
   }
@@ -468,6 +482,7 @@ class Drive extends EventEmitter {
   }
 
   async _trash(rel) {
+    if (!(await this._within(rel))) return;
     const abs = this.abs(rel);
     try { await fsp.lstat(abs); } catch { return; }
     await this.trashFn(abs);
@@ -489,6 +504,7 @@ class Drive extends EventEmitter {
   }
 
   async _keepAsConflict(rel) {
+    if (!(await this._within(rel))) return;
     let name = conflictName(rel, this.meName, this.now());
     for (let i = 2; await this._exists(name); i++) name = conflictName(rel, `${this.meName} ${i}`, this.now());
     await fsp.rename(this.abs(rel), path.join(this.folder, ...name.split('/')));
@@ -527,6 +543,7 @@ class Drive extends EventEmitter {
     const L = this.index.get(pull.p);
     // Something newer came in meanwhile, or the file here changed since the merge: not this one.
     if (L && cmp(pull.entry.v, L.v) === 'lt') { await drop(); return false; }
+    if (!(await this._within(pull.p))) { await drop(); this.skipped.add(pull.p); return false; } // through a link: elsewhere
     const abs = this.abs(pull.p);
     let st = null;
     try { st = await fsp.stat(abs); } catch { /* not there */ }
@@ -562,7 +579,7 @@ class Drive extends EventEmitter {
   async open(rel, h) {
     const p = cleanRel(rel);
     const L = p && this.index.get(p);
-    if (!L || L.d || L.h !== h) return null;
+    if (!L || L.d || L.h !== h || !(await this._within(p))) return null;
     try {
       const st = await fsp.stat(this.abs(p));
       if (st.size !== L.s || Math.floor(st.mtimeMs) !== L.m) return null; // changed: a scan will say so
