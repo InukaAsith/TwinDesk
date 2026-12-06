@@ -43,6 +43,7 @@ Add TwinDesk to your system flake inputs and enable the NixOS module:
           # Enable TwinDesk
           programs.twindesk = {
             enable = true; # the helper alone gets input access (a setgid wrapper); no user joins a group
+            user = "alice"; # your user name: only you can run that wrapper
           };
         }
       ];
@@ -63,7 +64,7 @@ Add TwinDesk to your system flake inputs and enable the NixOS module:
 |---|---|---|---|
 | `programs.twindesk.enable` | `bool` | `false` | Enable TwinDesk application and system integration. |
 | `programs.twindesk.package` | `package` | `twindesk` | The TwinDesk package derivation to use. |
-| `programs.twindesk.user` | `nullOr str` | `null` | Your username. Only used with `inputGroups`. |
+| `programs.twindesk.user` | `nullOr str` | `null` | Your username. The helper's setgid wrapper is yours and only you can run it (unset: any account can, and read the keyboard through it). |
 | `programs.twindesk.inputGroups` | `bool` | `false` | Also add `user` to the `input` and `uinput` groups. **Not needed**, and it lets every program that user runs read the keyboard and inject input (see below). |
 | `programs.twindesk.openFirewall` | `bool` | `true` | Automatically opens TCP port `47800` (peer traffic) and UDP ports `47801` (discovery) & `5353` (mDNS). |
 | `programs.twindesk.uinput` | `bool` | `true` | Wayland mouse and keyboard sharing: loads uinput, gives `/dev/uinput` to the `input` group, and installs the helper as `/run/wrappers/bin/twindesk-linuxhelper` (setgid `input`). |
@@ -87,8 +88,9 @@ exactly that to *every* program the user runs, and it stays after TwinDesk is go
 puts you in those groups:
 
 - The module installs the helper as a setgid wrapper, `/run/wrappers/bin/twindesk-linuxhelper` (and
-  `-multi`), owner `root`, group `input`. Only that helper gets the `input` group. TwinDesk runs it when
-  it's there.
+  `-multi`), group `input`. Only that helper gets the `input` group. TwinDesk runs it when it's there.
+  Set `programs.twindesk.user` to your user name: the wrapper is then yours and only you can run it.
+  Without it, any account on the computer can run it and read the keyboard (the module warns).
 - `/dev/uinput` is given to the `input` group (mode `0660`), and `hardware.uinput.enable` loads the module.
 - `programs.twindesk.user` no longer adds anyone to a group. Set `programs.twindesk.inputGroups = true;`
   only if you want the old behaviour.
@@ -98,7 +100,8 @@ older version of the module added you to `input`/`uinput`, rebuilding with this 
 groups are declarative); log out and back in. Check with `id`.
 
 **Other distributions.** Setup › Input access › Fix does the same through one password prompt: a
-root-owned, setgid-`input` copy of the helper in `/usr/local/libexec/twindesk/`, a udev rule giving
+setgid-`input` copy of the helper in `/usr/local/libexec/twindesk/<your uid>/` that only your account
+can run (mode `2510`, owned by you; a chmod or write by you drops the setgid bit), a udev rule giving
 `/dev/uinput` to `input` (`/etc/udev/rules.d/70-twindesk-uinput.rules`), and `uinput` loaded at boot
 (`/etc/modules-load.d/twindesk-uinput.conf`). After an update TwinDesk asks once more, for the new helper.
 General › Input access › **Remove** undoes all of it, and takes your account out of `input` if an older
