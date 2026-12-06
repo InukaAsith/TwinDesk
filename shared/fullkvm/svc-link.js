@@ -16,6 +16,7 @@ const { EventEmitter } = require('events');
 const KVM = new Set(['ping', 'keepalive', 'kvmConfig', 'screens', 'capture', 'place', 'armReturn', 'inject', 'pen', 'touch', 'releaseAll', 'watchRelease', 'moveTo', 'info',
   'dragCross', 'dragHold', 'unswallow', // Windows: file drags our helper's strip catches (shared/fullkvm/route.js); _write sends nothing else
   'serviceLog', // Debug (docs/debug.md): a piece of the service's own log, which only it may read; it answers itself
+  'caps', // Windows: Caps Lock and Num Lock (shared/capsync.js) by the agent, on the lock and login screens too
   'unlockInfo', 'unlockReach', 'unlockChallenge', 'unlockSign', 'unlockNo']); // Biometric unlock (shared/fullkvm/unlock-host.js): the service answers these itself
 const RETRY_MS = 2000;
 const REQUEST_MS = 3000;
