@@ -15,6 +15,7 @@
     if (e.win.closed) return;
     playerI18n.literal(e.win.document.querySelector('title'), e.rect.title || playerI18n.t('Mac app'));
     e.win.document.documentElement.lang = playerI18n.locale;
+    e.win.document.documentElement.dir = playerI18n.dir;
   }
   playerI18n.onChange(() => { for (const e of open.values()) title(e); });
 

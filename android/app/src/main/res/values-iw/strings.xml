@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hebrew for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">ניפוי שגיאות אלחוטי</string>
+    <string name="sc_adb_long">הפעלת ניפוי שגיאות אלחוטי</string>
+    <string name="sc_screen_short">מסך ה-Mac</string>
+    <string name="sc_screen_long">הצגת מסך ה-Mac</string>
+    <string name="input_service">TwinDesk: העכבר והמקלדת של המחשב שלך</string>
+    <string name="input_service_desc">מאפשר למחשב שקישרת ב-TwinDesk להקיש, לגלול ולהקליד בטלפון הזה באמצעות העכבר והמקלדת שלו כאשר ניפוי שגיאות אלחוטי אינו זמין (למשל דרך Bluetooth). TwinDesk פועל רק לפי מה שהמחשב הזה שולח בזמן שיתוף הסמן, ואינו קורא את המסך שלך.</string>
+    <string name="label_screen">מסך ה-Mac</string>
+    <string name="label_remote">שלט רחוק</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">שלח למחשב</string>
+    <string name="label_copy">העתק למחשב</string>
+    <string name="label_open">פתח במחשב</string>
+    <string name="label_clip_tile">שלח לוח העתקה</string>
+</resources>

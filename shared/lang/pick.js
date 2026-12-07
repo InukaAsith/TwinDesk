@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var language = new URLSearchParams(location.search).get('language');
-  if (['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es'].indexOf(language) < 0) return;
+  if (['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he'].indexOf(language) < 0) return;
   var src = document.currentScript.src.replace(/pick\.js([?#].*)?$/, language + '.js');
   document.write('<script src="' + src + '"></' + 'script>');
 })();

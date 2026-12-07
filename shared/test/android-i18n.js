@@ -69,7 +69,7 @@ const wanted = keys();
 assert.ok(wanted.length > 500, 'the app wraps its text in tr()');
 for (const k of wanted) assert.ok(!/\$\{|\$[A-Za-z]/.test(k), `no Kotlin template left in a key: ${k}`);
 
-const LANGS = { 'zh-CN': 'zh-rCN', ru: 'ru', tr: 'tr', 'pt-BR': 'pt-rBR', de: 'de', es: 'es' };
+const LANGS = { 'zh-CN': 'zh-rCN', ru: 'ru', tr: 'tr', 'pt-BR': 'pt-rBR', de: 'de', es: 'es', he: 'iw' };
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 const resNames = [...fs.readFileSync(path.join(APP, 'res/values/strings.xml'), 'utf8').matchAll(/<string name="([^"]+)"/g)].map((m) => m[1]);
 for (const [lang, res] of Object.entries(LANGS)) {
@@ -89,9 +89,10 @@ for (const [lang, res] of Object.entries(LANGS)) {
 
 // The language picker and the fallbacks (I18n.kt): English keys, the phone's language first.
 const i18n = fs.readFileSync(path.join(KT, 'I18n.kt'), 'utf8');
-for (const [code, name] of [['zh-CN', '简体中文'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pt-BR', 'Português (Brasil)'], ['de', 'Deutsch'], ['es', 'Español']]) {
+for (const [code, name] of [['zh-CN', '简体中文'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pt-BR', 'Português (Brasil)'], ['de', 'Deutsch'], ['es', 'Español'], ['he', 'עברית']]) {
   assert.ok(i18n.includes(`"${code}" to "${name}"`), `General offers ${name}`);
 }
 assert.ok(/system\.language == "pt" -> "pt-BR"/.test(i18n), 'a Portuguese phone starts in Brazilian Portuguese');
 assert.ok(/system\.language == "ru" -> "ru"/.test(i18n) && /system\.language == "tr" -> "tr"/.test(i18n), 'Russian and Turkish phones start in their language');
+assert.ok(/system\.language == "he" \|\| system\.language == "iw" -> "he"/.test(i18n), 'a Hebrew phone starts in Hebrew');
 console.log(`android-i18n: ${wanted.length} texts in ${Object.keys(LANGS).length} languages, placeholders and Android's labels checked`);

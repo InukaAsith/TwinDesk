@@ -38,6 +38,7 @@
     tick() {},
     haptic: () => haptic(),
     // The page's language (web/lang), as the app's TD.tr gives it: {name} parts from vars.
+    lang: () => { try { return (window.parent !== window && window.parent.document && window.parent.document.documentElement.lang) || 'en'; } catch (_) { return 'en'; } },
     tr: (text, vars) => { const h = host(); return h && typeof h.tr === 'function' ? h.tr(text, vars) : text.replace(/^[^|]*\|/, ''); },
   };
   // iOS plays sound only after a touch: the first one on the page starts it (and a pill asks for it).
