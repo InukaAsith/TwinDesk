@@ -65,11 +65,24 @@ class RemoteInput {
       ev({ t: T.K_WHEEL, dx, dy, mode: 'pixel' });
     } else if ((m.t === T.IN_KEY_DOWN || m.t === T.IN_KEY_UP) && typeof m.code === 'string') {
       if (m.t === T.IN_KEY_DOWN && before) before();
+      if (m.t === T.IN_KEY_DOWN && Number.isInteger(m.mods)) this._settleMods(m.mods, m.code, ev);
       const code = this.keyCodes.get(m.code) || (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.WIN, this.link.peerOs) ? P.mapKeyFromOtherPlatform(m.code) : m.code);
       if (m.t === T.IN_KEY_DOWN) this.keyCodes.set(m.code, code);
       else this.keyCodes.delete(m.code);
       ev({ t: m.t === T.IN_KEY_DOWN ? T.K_KEY_DOWN : T.K_KEY_UP, code });
       this.held = true;
+    }
+  }
+
+  // in.kd's mods (1 Shift, 2 Control, 4 Option/Alt, 8 Command/Meta): the modifiers down on the Mac. One
+  // held here that isn't down there lost its key-up on the way (macOS keeps some to itself): let go.
+  // A stuck Shift made digits symbols and Enter Shift+Enter, and Caps Lock seemed dead.
+  _settleMods(mods, pressing, ev) {
+    for (const [mac, code] of [...this.keyCodes]) {
+      const bit = RemoteInput.MOD_BIT[mac.replace(/(Left|Right)$/, '')];
+      if (!bit || mac === pressing || (mods & bit)) continue;
+      this.keyCodes.delete(mac);
+      ev({ t: T.K_KEY_UP, code });
     }
   }
 
@@ -86,6 +99,8 @@ class RemoteInput {
 // The helper's `touch` command: in.tc's fingers at the helper's pixels (at(x, y) → {x, y}), as
 // "id,x,y;id,x,y" (the helpers' JSON readers take no arrays).
 RemoteInput.touchCmd = (list, at) => ({ p: list.map(([i, x, y]) => { const a = at(x, y); return `${i},${a.x},${a.y}`; }).join(';') });
+
+RemoteInput.MOD_BIT = { Shift: 1, Control: 2, Alt: 4, Meta: 8 };
 
 RemoteInput.TYPES = [T.IN_TOUCH, T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP];
 module.exports = RemoteInput;
