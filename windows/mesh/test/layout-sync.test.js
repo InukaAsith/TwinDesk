@@ -6,6 +6,12 @@
 
 const assert = require('assert');
 const crypto = require('crypto');
+const fs = require('fs');
+const http = require('http');
+const os = require('os');
+const path = require('path');
+const { LocalApi } = require('../../../shared/localapi.js');
+const { createMeshLayoutApi } = require('../../../shared/mesh-layout-api.js');
 const P = require('../../../shared/protocol.js');
 const L = require('../../../shared/layout.js');
 const { Mesh } = require('../../../shared/mesh.js');
@@ -419,6 +425,98 @@ test('the same arrangement on five computers, a full mesh: each edit arrives onc
     }
     assert.deepStrictEqual(N.C.ls.neighbors(), { left: N.B.id, right: N.D.id, top: null, bottom: null });
     assert.strictEqual(N.E.ls.across('left'), N.D.id);
+  } finally {
+    closeAll(N);
+  }
+});
+
+test('POST /v1/layout over LocalApi updates the mesh live (no restart)', async () => {
+  const N = await world(['A', 'B'], [['A', 'B']]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-layout-api-'));
+  try {
+    const { A, B } = N;
+    A.ls.place(A.id, 0, 0);
+    A.ls.place(B.id, 1, 0);
+    await waitFor(() => sameStored(N), 'initial layout');
+    const rev0 = A.ls.layout.rev;
+    const consent = { get: () => true, set: () => true };
+    const api = new LocalApi({
+      dir,
+      actions: {
+        status: () => ({ connected: true, device: B.name }),
+        send: () => null,
+        clipboard: () => {},
+        layout: createMeshLayoutApi({
+          layoutSync: () => A.ls,
+          consent: () => consent,
+          hub: A.hub,
+          syncAction: () => {},
+          selfId: A.id,
+          knownIds: () => [A.id, B.id],
+        }),
+      },
+    });
+    await api.start();
+    const info = JSON.parse(fs.readFileSync(api.file, 'utf8'));
+    const req = (method, route, body) => new Promise((resolve, reject) => {
+      const data = body ? Buffer.from(JSON.stringify(body)) : null;
+      const r = http.request({
+        host: '127.0.0.1', port: api.port, path: route, method,
+        headers: {
+          authorization: `Bearer ${info.key}`,
+          host: `127.0.0.1:${api.port}`,
+          ...(data ? { 'content-type': 'application/json', 'content-length': data.length } : {}),
+        },
+      }, (res) => {
+        let s = '';
+        res.on('data', (c) => { s += c; });
+        res.on('end', () => resolve({ code: res.statusCode, body: s ? JSON.parse(s) : null }));
+      });
+      r.on('error', reject);
+      if (data) r.write(data);
+      r.end();
+    });
+    assert.strictEqual((await req('GET', '/v1/layout')).body.rev, rev0);
+    const posted = await req('POST', '/v1/layout', { cells: [{ id: A.id, x: 0, y: 0 }, { id: B.id, x: 0, y: 1 }] });
+    assert.strictEqual(posted.code, 200);
+    assert.ok(posted.body.rev > rev0);
+    await waitFor(() => B.ls.view().cells[B.id].y === 1, 'peer layout after POST');
+    await api.stop();
+  } finally {
+    closeAll(N);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('setCells applies a bulk edit and syncs across the mesh (Local API path)', async () => {
+  const N = await world(['A', 'B', 'C'], full(['A', 'B', 'C']));
+  try {
+    const { A, B } = N;
+    A.ls.place(A.id, 0, 0);
+    A.ls.place(B.id, 1, 0);
+    A.ls.place(N.C.id, 2, 0);
+    await waitFor(() => sameStored(N), 'initial line');
+    const rev0 = A.ls.layout.rev;
+    const r = A.ls.setCells({ [A.id]: { x: 0, y: 0 }, [B.id]: { x: 0, y: 1 }, [N.C.id]: { x: 1, y: 0 } });
+    assert.strictEqual(r.ok, true);
+    assert.ok(A.ls.layout.rev > rev0);
+    await waitFor(() => sameStored(N) && B.ls.view().cells[B.id].y === 1, 'bulk move on every node');
+  } finally {
+    closeAll(N);
+  }
+});
+
+test('importIfNewer adopts a newer stored layout and publishes to peers', async () => {
+  const N = await world(['A', 'B'], full(['A', 'B']));
+  try {
+    const { A, B } = N;
+    A.ls.place(A.id, 0, 0);
+    A.ls.place(B.id, 1, 0);
+    await waitFor(() => sameStored(N), 'paired');
+    const external = { ...A.ls.get(), rev: A.ls.layout.rev + 5, by: B.id, cells: { [A.id]: { x: 0, y: 1 }, [B.id]: { x: 0, y: 0 } } };
+    assert.strictEqual(A.ls.importIfNewer(external), true);
+    await waitFor(() => B.ls.layout.rev === external.rev, 'peer got the external layout');
+    assert.strictEqual(A.ls.importIfNewer({ ...external, rev: external.rev - 1 }), false, 'older rev ignored');
   } finally {
     closeAll(N);
   }
