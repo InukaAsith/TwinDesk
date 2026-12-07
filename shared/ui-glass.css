@@ -116,3 +116,80 @@
 /* The coloured icons, a shade deeper so they sit with the accent rather than shout over it. */
 .glass .tile { box-shadow: var(--icon-dim), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.15); }
 .glass .dv-tile:not(.on) .dv-tile-ico { box-shadow: var(--icon-dim), inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 0, 0, 0.18); }
+
+/* ---------- RTL layout (Hebrew) ---------- */
+html[dir="rtl"] #sidebar { border-right: 0; border-left: 1px solid var(--line); }
+html[dir="rtl"].glass #sidebar { border-right: 0; border-left: 1px solid var(--line); box-shadow: inset 1px 0 0 var(--lit); }
+html[dir="rtl"] .identity { padding: 6px 4px 20px 8px; }
+html[dir="rtl"] .app-name,
+html[dir="rtl"] .phone-tile,
+html[dir="rtl"] .nav-item,
+html[dir="rtl"] .phone-hero-text .hero-name,
+html[dir="rtl"] .phone-hero-text .hero-status,
+html[dir="rtl"] .hub-menu-item,
+html[dir="rtl"] .np,
+html[dir="rtl"] .hub-album,
+html[dir="rtl"] .deck-menu-item,
+html[dir="rtl"] .deck-tile.wide .deck-tile-label,
+html[dir="rtl"] .deck-tile.big .deck-tile-label,
+html[dir="rtl"] .deck-action-row,
+html[dir="rtl"] .deck-preset,
+html[dir="rtl"] .tour-actions .btn.wide { text-align: right; }
+html[dir="rtl"] .row .value,
+html[dir="rtl"] .slider output,
+html[dir="rtl"] .npop-pct,
+html[dir="rtl"] .smx-pct,
+html[dir="rtl"] .smx-sync-label { text-align: left; }
+html[dir="rtl"] .row + .row::before { left: 0; right: 14px; }
+html[dir="rtl"] .app-name .mesh-pill,
+html[dir="rtl"] .app-name .pro-pill,
+html[dir="rtl"] .pill,
+html[dir="rtl"] .new-pill,
+html[dir="rtl"] .btn .new-pill { margin-left: 0; margin-right: 6px; letter-spacing: normal; }
+html[dir="rtl"] .mesh-pop .pill { margin-left: 0; margin-right: 4px; }
+html[dir="rtl"] .code-label,
+html[dir="rtl"] .page-gear,
+html[dir="rtl"] .web-save { margin-left: 0; margin-right: 8px; }
+html[dir="rtl"] .np-more { margin-left: 0; margin-right: 2px; }
+html[dir="rtl"] .np-volbox { margin-left: 0; margin-right: 4px; }
+html[dir="rtl"] .ng-key:not(:first-child) { margin-left: 0; margin-right: 10px; }
+html[dir="rtl"] .rezume-icon { margin-right: 0; margin-left: 12px; }
+html[dir="rtl"] .notif-ico { margin-right: 0; margin-left: 8px; }
+html[dir="rtl"] .hub-from .notif-ico { margin-right: 0; margin-left: 6px; }
+html[dir="rtl"] .sm-os.on::before { margin-right: 0; margin-left: 5px; }
+html[dir="rtl"] .ios-steps li .pct,
+html[dir="rtl"] .msg-bar > .gear-btn,
+html[dir="rtl"] .sm-card-head .sm-os,
+html[dir="rtl"] .gear-btn,
+html[dir="rtl"] .tab-toggle { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .gear-top { padding-right: 0; padding-left: 14px; }
+html[dir="rtl"] select { padding: 3px 8px 3px 24px; }
+html[dir="rtl"] .switch::after { left: auto; right: 2px; }
+html[dir="rtl"] .switch:checked::after { transform: translateX(-16px); }
+html[dir="rtl"] .switch:checked:active:not(:disabled)::after { transform: translateX(-12px); }
+html[dir="rtl"] .chev { display: inline-block; transform: scaleX(-1); }
+html[dir="rtl"] .row.clickable:hover .chev { transform: scaleX(-1) translateX(2px); }
+html[dir="rtl"] .route .flow { background: linear-gradient(270deg, transparent, var(--line) 30%, var(--muted)); }
+html[dir="rtl"] .route .flow::after { right: auto; left: -1px; transform: rotate(225deg); }
+html[dir="rtl"] .hub-side,
+html[dir="rtl"] .deck-sheet-groups { border-right: 0; border-left: 1px solid var(--line); }
+html[dir="rtl"] .mgr-sub-row { padding-left: 14px; padding-right: 32px; }
+html[dir="rtl"] .row.route-row { padding-left: 14px; padding-right: 44px; }
+html[dir="rtl"] .smx-outs { padding-left: 0; padding-right: 30px; }
+html[dir="rtl"] .smx-self .smx-outs { padding-right: 0; }
+html[dir="rtl"] .shelf-steps { padding-left: 0; padding-right: 18px; }
+html[dir="rtl"] .tour-steps,
+html[dir="rtl"] .web-steps { padding-left: 0; padding-right: 20px; }
+html[dir="rtl"] .mono,
+html[dir="rtl"] code,
+html[dir="rtl"] pre,
+html[dir="rtl"] kbd,
+html[dir="rtl"] .search-keys,
+html[dir="rtl"] .wt-bar,
+html[dir="rtl"] .code,
+html[dir="rtl"] .code-hint { direction: ltr; unicode-bidi: isolate; }
+html[dir="rtl"] input[type="text"],
+html[dir="rtl"] input[type="search"],
+html[dir="rtl"] textarea { unicode-bidi: plaintext; }
+html[dir="rtl"] .page-head h1,
+html[dir="rtl"] .app-name { letter-spacing: normal; }

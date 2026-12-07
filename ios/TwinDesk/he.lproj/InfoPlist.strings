@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk מאתר את המחשבים שלך ברשת המקומית ומתחבר אליהם.";
+NSLocationWhenInUseUsageDescription = "TwinDesk משתמש במיקום משוער (ללא GPS) רק כדי להישאר מחובר למחשב שלך כשהאפליקציה אינה על המסך. המיקום לעולם אינו נשמר או נשלח.";
+NSPhotoLibraryUsageDescription = "שלח תמונות וסרטונים למחשב שלך, ואפשר לו להציג ולשמור אותם (בלשונית תמונות במחשב, כל עוד האפשרות פעילה).";
+NSCameraUsageDescription = "השתמש במצלמה זו במחשב שלך (בלשונית מצלמה ובמצלמה הווירטואלית), כל עוד אתה מאשר זאת.";
+NSMicrophoneUsageDescription = "שלח את השמע ממיקרופון זה למחשב שלך, כל עוד אתה מאשר זאת.";
+NSBluetoothAlwaysUsageDescription = "TwinDesk שומר על חיבור Bluetooth למחשב שלך כדי שהתראות יגיעו ברקע והחיבור יימשך גם ללא Wi-Fi.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk משתמש במיקום משוער (ללא GPS) רק כדי להישאר מחובר למחשב שלך כשהאפליקציה אינה על המסך. המיקום לעולם אינו נשמר או נשלח.";
+"NSPhotoLibraryAddUsageDescription" = "לשמירת צילומי מסך של מסך המחשב.";
+"NSFaceIDUsageDescription" = "אימות שזהותך לפני הפעלה מחדש, כיבוי או ביטול נעילה של מחשב ברשת ה-Mesh שלך, או לפני אישור קישור.";

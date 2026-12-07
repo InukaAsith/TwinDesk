@@ -38,13 +38,15 @@
     if (!window.TwinDeskI18n.savedLanguage(language) || language === current.locale) return;
     current = window.TwinDeskI18n.create(language);
     document.documentElement.lang = current.locale;
+    document.documentElement.dir = current.dir;
     translate();
     for (const [element, binding] of bindings) element.textContent = t(binding.key, binding.vars);
     for (const listener of listeners) listener();
   }
 
-  window.PlayerI18n = { t, text, literal, translate, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, get locale() { return current.locale; } };
+  window.PlayerI18n = { t, text, literal, translate, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, get locale() { return current.locale; }, get dir() { return current.dir; } };
   document.documentElement.lang = current.locale;
+  document.documentElement.dir = current.dir;
   translate();
   if (window.playerLanguage) window.playerLanguage.onChange(change);
 })();

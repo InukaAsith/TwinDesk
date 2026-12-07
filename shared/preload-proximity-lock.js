@@ -6,6 +6,7 @@ const { ipcRenderer } = require('electron');
 window.addEventListener('DOMContentLoaded', () => {
   const labels = new URLSearchParams(location.search);
   document.documentElement.lang = labels.get('lang');
+  document.documentElement.dir = labels.get('lang') === 'he' ? 'rtl' : 'ltr';
   document.title = labels.get('title');
   document.getElementById('title').textContent = document.title;
   const remaining = document.getElementById('remaining');

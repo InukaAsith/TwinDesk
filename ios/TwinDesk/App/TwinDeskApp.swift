@@ -34,6 +34,7 @@ struct TwinDeskApp: App {
         WindowGroup {
             RootView()
                 .id(i18n.lang)
+                .environment(\.layoutDirection, i18n.isRtl ? .rightToLeft : .leftToRight)
                 .environmentObject(core)
                 .onOpenURL { core.openURL($0) }
                 .preferredColorScheme((Appearance(rawValue: appearance) ?? .system).scheme)

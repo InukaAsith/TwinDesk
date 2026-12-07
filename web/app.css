@@ -466,3 +466,34 @@ html.presenting .page { padding-bottom: 90px; }
 /* About: who made it, under the name */
 .about-hero .muted { max-width: 420px; margin: 0 auto; }
 .about-hero .about-by { color: var(--accent); font-weight: 600; font-size: 13px; margin: 8px 0 0; }
+
+/* ---- RTL layout (Hebrew) ---- */
+html[dir="rtl"].wide .sheet { border-radius: 0 26px 0 0; }
+html[dir="rtl"] .side { padding: calc(var(--top) + 14px) calc(10px + var(--right)) 14px 10px; }
+html[dir="rtl"] .nav-item,
+html[dir="rtl"] .promo-grid .promo { text-align: right; }
+@media (max-width: 900px) { html[dir="rtl"] .promo-grid .promo { text-align: center; } }
+html[dir="rtl"] .row .value { text-align: left; }
+html[dir="rtl"] .row .chev { display: inline-block; transform: scaleX(-1); }
+html[dir="rtl"] .pill-tag { margin-left: 0; margin-right: 6px; }
+html[dir="rtl"] .sw::after { left: auto; right: 3px; }
+html[dir="rtl"] .sw:checked::after { transform: translateX(calc(var(--sw-h) - var(--sw-w))); }
+html[dir="rtl"] .msg.me .bubble { border-bottom-right-radius: 20px; border-bottom-left-radius: 6px; }
+html[dir="rtl"] .msg.them .bubble { border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+html[dir="rtl"] .steps { padding: 14px 40px 16px 20px; }
+html[dir="rtl"] .copybox { padding: 8px 12px 8px 8px; }
+html[dir="rtl"] .copy-bar { padding: 10px 16px 10px 10px; }
+html[dir="rtl"] .more-row .tile { margin-right: 0; margin-left: 2px; }
+html[dir="rtl"] .qtile .dot { right: auto; left: 10px; }
+html[dir="rtl"] .nav .pill .dot { right: auto; left: 12px; }
+html[dir="rtl"] .nav .pill .count { right: auto; left: 6px; }
+html[dir="rtl"] .peers-title { text-transform: none; letter-spacing: normal; }
+html[dir="rtl"] .code-boxes,
+html[dir="rtl"] .mono,
+html[dir="rtl"] code,
+html[dir="rtl"] pre { direction: ltr; unicode-bidi: isolate; }
+html[dir="rtl"] input.field,
+html[dir="rtl"] textarea.field { unicode-bidi: plaintext; }
+html[dir="rtl"] h1.head,
+html[dir="rtl"] .promo h1,
+html[dir="rtl"] .identity .name { letter-spacing: normal; }

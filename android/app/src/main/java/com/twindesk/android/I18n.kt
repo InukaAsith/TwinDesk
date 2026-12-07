@@ -15,14 +15,15 @@ import java.util.Locale
 object I18n {
     // What General offers, each in its own language.
     val LANGUAGES = listOf(
-        "en" to "English", "zh-CN" to "简体中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español",
+        "en" to "English", "zh-CN" to "简体中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית",
     )
     // Shown before each name in the picker.
-    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸")
+    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱")
     private const val PREF = "language"
 
     // Read by every tr(): Compose redraws what it drew with it when the language changes.
     var lang by mutableStateOf("en"); private set
+    val isRtl: Boolean get() = lang == "he"
     @Volatile private var messages: Map<String, String> = emptyMap()
     private var app: Context? = null
 
@@ -54,6 +55,7 @@ object I18n {
         system.language == "pt" -> "pt-BR"
         system.language == "de" -> "de"
         system.language == "es" -> "es"
+        system.language == "he" || system.language == "iw" -> "he"
         else -> "en"
     }
 

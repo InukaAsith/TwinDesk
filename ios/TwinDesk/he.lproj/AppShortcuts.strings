@@ -1,0 +1,7 @@
+/* Siri and Spotlight phrases. */
+"Send clipboard with ${applicationName}" = "שלח לוח העתקה עם ${applicationName}";
+"Save copied files with ${applicationName}" = "שמור קבצים מועתקים עם ${applicationName}";
+"Connect with ${applicationName}" = "התחבר עם ${applicationName}";
+"Show computer screen with ${applicationName}" = "הצג מסך מחשב עם ${applicationName}";
+"Play or pause with ${applicationName}" = "נגן או השהה עם ${applicationName}";
+"Lock computer with ${applicationName}" = "נעל מחשב עם ${applicationName}";
