@@ -1768,11 +1768,17 @@ async function fixFirewall() {
 
 // In development the login item starts electron.exe with this app's folder.
 const loginItem = () => ({ path: Store.launcher(), args: app.isPackaged ? ['--hidden'] : [app.getAppPath(), '--hidden'] });
+// Electron's getLoginItemSettings leaves a registry handle open (Explorer\StartupApproved\Run) at
+// every call, and the state is built many times a second in a session: 70,000 handles after a few
+// days (#445). Read once, again when it's set, and when the window opens (Task Manager can turn it off).
+let startupSeen = null;
 function getStartup() {
-  return app.getLoginItemSettings(loginItem()).openAtLogin;
+  if (startupSeen === null) startupSeen = !!app.getLoginItemSettings(loginItem()).openAtLogin;
+  return startupSeen;
 }
 function setStartup(on) {
   app.setLoginItemSettings({ openAtLogin: !!on, ...loginItem() });
+  startupSeen = null;
   pushState();
 }
 
@@ -1796,6 +1802,7 @@ function statusLine(s) {
 // ---- windows and tray ----
 
 function createMainWindow() {
+  startupSeen = null; // General › Start at login as it is now (getStartup)
   const b = settings.windows.main || {};
   mainWin = new BrowserWindow({
     width: b.width || 900,
