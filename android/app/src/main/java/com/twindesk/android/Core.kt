@@ -42,7 +42,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen)
     init {
         link.bleRx = { maxOf(ble.lastDown, serve.lastRx) }
-        discovery.onHost = { returnTick() }
+        discovery.onHost = { returnTick(); lateResume() }
     }
 
     // An unpaired computer asked us to pair (shown until acted on).
@@ -138,6 +138,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         updates.start()
         if (store.flag("remote.btpad", false)) btPad.start()
         runCatching { bank.start() }.onFailure { Log.e("TwinDesk", "bank", it) }
+        bg.scheduleWithFixedDelay({ runCatching { performanceTick() }.onFailure { Log.e("TwinDesk", "performance", it) } }, 2, 2, TimeUnit.SECONDS)
         bg.scheduleWithFixedDelay({ runCatching { bleTick() }.onFailure { Log.e("TwinDesk", "ble", it) } }, 2, 2, TimeUnit.SECONDS)
         // Quiet links (Link.kt, shared/quiet.js, #143): what keeps the session pinging every second.
         // Clipboard, notifications and cursor sharing switched on don't: their messages go when
@@ -568,7 +569,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         }
         // Legacy peers retain the existing thirty-second retry behavior.
         val accidental = code == null || code !in setOf("local", "paused", "reclaim", Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.BAD_TOKEN, Proto.E.BUSY, Proto.E.ASLEEP)
-        if (!accidental || link.state == "failed") return
+        if (!accidental || link.state == "failed") { resumeHost = null; return } // not one to take up again later either (lateResume)
         if (inBackground()) { resumeLater = host; Log.i("TwinDesk", "dropped in the background: reconnecting when TwinDesk opens"); return }
         if (resumeUntil == 0L) resumeUntil = System.currentTimeMillis() + Proto.PHONE_GRACE_MS
         resumeHost = host
@@ -642,7 +643,52 @@ class Core private constructor(val ctx: Context) : Link.Events {
         resumeUntil = until // connect() clears it; keep the window open for the next drop
     }
 
+    // A drop the grace window didn't mend (the phone dozing: its Wi-Fi asleep, the computer not
+    // answering yet): taken up again as soon as discovery sees that computer again, at most every
+    // LATE_RESUME_MS, instead of waiting for Connect (#439). Never after Disconnect, Forget, another
+    // device taking the session or the computer letting go (resumeHost is cleared then).
+    @Volatile private var lateTried = 0L
+    private fun lateResume() {
+        val h = resumeHost ?: return
+        val now = System.currentTimeMillis()
+        if (now <= resumeUntil || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
+        if (now - lateTried < LATE_RESUME_MS || discovery.found[h.id] == null) return
+        lateTried = now
+        Log.i("TwinDesk", "${h.name} is back on the network: reconnecting")
+        resumeUntil = now + Proto.PHONE_GRACE_MS
+        bg.execute { resume() }
+    }
+
+    // General › Connections › Prioritize performance over battery life, while connected over the
+    // network: the CPU and the Wi-Fi radio stay awake. Without them Doze stopped the second-by-second
+    // pings with the screen off, and the computer closed the session after 8 s of silence (#439).
+    private val perfWake = runCatching {
+        (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "TwinDesk:performance")
+    }.getOrNull()?.apply { setReferenceCounted(false) }
+    @Suppress("DEPRECATION")
+    private val perfWifi = runCatching {
+        (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "TwinDesk:performance")
+    }.getOrNull()?.apply { setReferenceCounted(false) }
+    private var perfHeld = false
+    private var perfAt = 0L
+    @Synchronized private fun performanceTick() {
+        val on = performance && link.connected && !link.ble
+        val now = System.currentTimeMillis()
+        if (on) {
+            // Taken for PERF_HOLD_MS at a time and renewed: a lock that's never let go can't outlive the app.
+            if (!perfHeld || now - perfAt > PERF_HOLD_MS / 2) { runCatching { perfWake?.acquire(PERF_HOLD_MS) }; perfAt = now }
+            if (!perfHeld) { runCatching { perfWifi?.acquire() }; perfHeld = true; Log.i("TwinDesk", "performance: the CPU and Wi-Fi stay awake while connected") }
+        } else if (perfHeld) {
+            perfHeld = false
+            runCatching { if (perfWake?.isHeld == true) perfWake.release() }
+            runCatching { if (perfWifi?.isHeld == true) perfWifi.release() }
+            Log.i("TwinDesk", "performance: may sleep")
+        }
+    }
+
     companion object {
+        private const val LATE_RESUME_MS = 30_000L
+        private const val PERF_HOLD_MS = 10 * 60_000L
         // Computers that take a paired phone back by itself after a long drop (hello rc:1,
         // #192/#266). Each still has to advertise rc, so an older computer is never dialed this way.
         val RETURN_OS = setOf("mac", "win", "linux")
