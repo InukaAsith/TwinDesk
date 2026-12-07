@@ -7,6 +7,8 @@
 //   POST /v1/task-alert/start|finish|cancel → terminal task alerts to the phones (shared/task-alerts.js);
 //        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
+//   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
+//   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
@@ -115,6 +117,11 @@ class LocalApi {
     const route = `${req.method} ${String(req.url || '').split('?')[0]}`;
     const answer = (p) => Promise.resolve(p).then((v) => send(200, v), (e) => send(500, { error: e.message || String(e) }));
     if (route === 'GET /v1/status') return answer(this.actions.status());
+    if (route === 'GET /v1/layout') {
+      if (!this.actions.layout || !this.actions.layout.get) return send(404, { error: 'not in Multi-device' });
+      const v = this.actions.layout.get();
+      return v && v.error ? send(404, { error: v.error }) : answer(v);
+    }
     if (route === 'GET /v1/debug/devices') return this.actions.debug ? answer(this.actions.debug.devices()) : send(404, { error: 'not in Multi-device' });
     if (req.method !== 'POST') return send(404, { error: 'not found' });
     if (!/^application\/json\b/i.test(String(h['content-type'] || ''))) return send(415, { error: 'JSON only' });
@@ -162,6 +169,12 @@ class LocalApi {
           if (typeof body.text !== 'string' || body.text.length > 200000) return send(400, { error: 'text' });
           this.actions.clipboard(body.text);
           return send(200, { ok: true });
+        }
+        if (route === 'POST /v1/layout') {
+          if (!this.actions.layout || !this.actions.layout.post) return send(404, { error: 'not in Multi-device' });
+          const r = this.actions.layout.post(body);
+          if (!r.ok) return send(r.status || 400, { error: r.error || 'layout' });
+          return answer(r.body);
         }
       } catch (e) { return send(500, { error: e.message }); }
       return send(404, { error: 'not found' });

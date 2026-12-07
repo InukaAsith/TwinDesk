@@ -201,6 +201,8 @@ let sshd = null;
 let kvm = null;
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
+let meshLayoutApi = null; // GET/POST /v1/layout (shared/mesh-layout-api.js)
+let layoutWatch = null; // multi.json hot-reload (shared/multi-layout-watch.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
@@ -461,11 +463,12 @@ function start() {
   if (migrateKvm(settings, hub.peers().map((p) => p.id))) saveSettings();
   // The shared layout: one map of the paired devices for the whole mesh (its own pool, docs/mesh.md).
   // The layout is drawn for the paired devices; a forgotten one leaves it.
+  let noteLayoutWrite = () => {};
   layoutSync = new LayoutSync({
     bus: hub.bus,
     mesh,
     selfId: device.id,
-    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; saveSettings(); } },
+    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; noteLayoutWrite(); saveSettings(); } },
     knownIds: () => hub.peers({ indirect: true }).map((p) => p.id), // with those known through a peer: one map everywhere
     canDrive: (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected; }, // the Multi-device tab's reach
     // A phone known through another device (a peer's, or an iPhone on a Mac's cable) is one too.
@@ -483,6 +486,14 @@ function start() {
     legacyEdges: () => settings.kvm.edges, // settings from before the layout: once
     onChange: () => { if (kvm) kvm.layoutChanged(); pushState(); },
   });
+  layoutWatch = require('../../shared/multi-layout-watch.js').watchMultiLayout({
+    filePath: store.filePath('multi.json'),
+    readLayout: () => (store.read('multi.json', {}) || {}).layout,
+    layoutSync,
+    onApplied: () => pushState(),
+  });
+  noteLayoutWrite = () => layoutWatch.noteWrite();
+  layoutWatch.start();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   kvm = new Kvm({ hub, layoutSync, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   const shadow = new MeshShadow({ hub, kvm: () => kvm, sound: () => sound, mic: () => mic, settings: () => settings }).start(); // the graph beside today's routing, logs only (docs/mesh-graph.md, step 1)
@@ -748,6 +759,15 @@ function start() {
   }
   // The whole mesh's two-way switches, every device telling the others (shared/mesh-edges.js): the
   // Multi-device tab's matrix. The features whose pair each device's features read (shared/consent.js).
+  meshLayoutApi = require('../../shared/mesh-layout-api.js').createMeshLayoutApi({
+    layoutSync: () => layoutSync,
+    consent: () => consent,
+    hub,
+    syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
+    selfId: device.id,
+    knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+  });
+  if (localApi) localApi.actions.layout = meshLayoutApi;
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,
     features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),

@@ -397,7 +397,23 @@ function reach(layout, selfId, canDrive, endsChain = () => false) {
   return out;
 }
 
+// A person's edit: move several devices at once (Local API › layout). `cellsMap` is { [id]: { x, y } };
+// every id must already be on the layout. After pack the devices must still be one piece.
+function setCells(layout, cellsMap, by) {
+  const l = normalize(layout);
+  if (!cellsMap || typeof cellsMap !== 'object' || Array.isArray(cellsMap)) return { ok: false, layout: l, error: 'cells' };
+  const cells = { ...l.cells };
+  for (const id of Object.keys(cellsMap)) {
+    const c = cellsMap[id];
+    if (!id || id.length > 64 || !cells[id] || !c || !isCoord(c.x) || !isCoord(c.y)) return { ok: false, layout: l, error: 'cell' };
+    cells[id] = { x: c.x, y: c.y };
+  }
+  const packed = pack(cells);
+  if (!joined({ ...l, cells: packed })) return { ok: false, layout: l, error: 'disconnected' };
+  return { ok: true, layout: { rev: (l.rev > 0 ? l.rev : 0) + 1, by: by || '', cells: packed, ...(l.world ? { world: { ...l.world } } : {}), ...flags(l) } };
+}
+
 module.exports = {
   SIDES, OPPOSITE, empty, normalize, canonical, newer, merge, neighbors, across, sideTo, view, place, arrange, remove, fromEdges, grid,
-  pieces, pack, joined, targets, reach, keepUnknown, setSkip, setWhole,
+  pieces, pack, joined, targets, reach, keepUnknown, setSkip, setWhole, setCells,
 };

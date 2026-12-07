@@ -20,7 +20,11 @@ const taskAlerts = {
   cancel: (b) => { got.tasks.push(['cancel', b]); return { code: 200, body: { ok: true } }; },
   finish: (b) => { got.tasks.push(['finish', b]); return { code: 200, body: { ok: true } }; },
 };
-const api = new LocalApi({ dir, actions: { status: () => ({ connected: true, device: 'Studio' }), send: (p) => { got.sent.push(p); return 'sent'; }, clipboard: (t) => got.clip.push(t), taskAlerts } });
+const layout = {
+  get: () => ({ rev: 2, by: 'x', cells: [{ id: 'x', x: 0, y: 0 }], grid: { minX: -1, maxX: 1, minY: -1, maxY: 1, cells: [] }, cursor: {} }),
+  post: (body) => (Array.isArray(body.cells) ? { ok: true, body: { rev: 3, cells: body.cells } } : { ok: false, status: 400, error: 'cells' }),
+};
+const api = new LocalApi({ dir, actions: { status: () => ({ connected: true, device: 'Studio' }), send: (p) => { got.sent.push(p); return 'sent'; }, clipboard: (t) => got.clip.push(t), taskAlerts, layout } });
 
 function call(method, p, { headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -61,6 +65,8 @@ function call(method, p, { headers = {}, body } = {}) {
   assert.deepStrictEqual((await call('POST', '/v1/task-alert/cancel', { headers: json, body: JSON.stringify({ id: 'a'.repeat(32) }) })).body, { ok: true });
   assert.deepStrictEqual((await call('POST', '/v1/task-alert/finish', { headers: json, body: JSON.stringify({ id: 'a'.repeat(32), ok: true }) })).body, { ok: true });
   assert.deepStrictEqual(got.tasks, [['start', { title: 'Build' }], ['cancel', { id: 'a'.repeat(32) }], ['finish', { id: 'a'.repeat(32), ok: true }]]);
+  assert.strictEqual((await call('GET', '/v1/layout', { headers: auth })).body.rev, 2);
+  assert.strictEqual((await call('POST', '/v1/layout', { headers: json, body: JSON.stringify({ cells: [{ id: 'a', x: 0, y: 0 }] }) })).body.rev, 3);
   assert.strictEqual((await call('POST', '/v1/nope', { headers: json, body: '{}' })).code, 404);
 
   const port = api.port;
