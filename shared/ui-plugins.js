@@ -1,0 +1,176 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Plugins in the window (docs/plugins.md, shared/plugin-host.js): the Plugins page (what's installed,
+// on and off, what each one asked for, install and remove) and a page for every plugin that has one.
+// A plugin never runs code here: its page is data (state.plugins.list[].cards, shared/plugin-model.js
+// page()) drawn with the window's own parts, its buttons call its handlers in the main process, and
+// its settings are drawn from its manifest.
+// The plugin pages come in the window's query (?plugins=[{id, title, icon, desc}]): pages are
+// registered at load, so one installed while the window is open is there after a restart.
+'use strict';
+
+(function () {
+  if (typeof UI === 'undefined' || !UI.tab || !window.TdPlugins) return;
+  const t = (...args) => (typeof I18n === 'undefined' ? args[0] : I18n.t(...args));
+  const TP = window.TdPlugins;
+  const call = (a) => (UI.api && UI.api.plugin ? UI.api.plugin(a) : Promise.resolve(null));
+  const of = (s, id) => ((s && s.plugins && s.plugins.list) || []).find((p) => p.id === id) || null;
+  const lit = { literal: true };
+
+  // One control per setting, from its definition; set() follows the state unless the person is in it.
+  function settingRow(p, d) {
+    const save = (value) => call({ do: 'setting', id: p.id, key: d.key, value });
+    let ctl;
+    if (d.type === 'bool') ctl = UI.switch((v) => save(v), { label: d.label });
+    else if (d.type === 'choice') ctl = UI.select(d.options, (v) => save(v));
+    else {
+      const input = UI.el('input', { type: d.type === 'number' ? 'number' : d.secret ? 'password' : 'text', spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': d.label } });
+      if (d.type === 'number') { input.min = d.min; input.max = d.max; }
+      input.onchange = () => save(d.type === 'number' ? Number(input.value) : input.value);
+      ctl = { el: input, set: (v) => { if (document.activeElement !== input) input.value = d.secret ? '' : v; } };
+      if (d.secret) input.placeholder = '';
+    }
+    const row = UI.row(d.label, d.hint, [ctl], lit);
+    row.update = (pl) => {
+      const v = pl.values[d.key];
+      ctl.set(v);
+      if (d.secret && ctl.el.tagName === 'INPUT') ctl.el.placeholder = v ? t('Saved') : '';
+      if (ctl.disable) ctl.disable(!pl.running);
+      else ctl.el.disabled = !pl.running;
+    };
+    return row;
+  }
+
+  // A plugin's own cards (TdPlugins.page): rows with a value, a button or one of its settings.
+  function cardsOf(p, defs) {
+    return p.cards.map((c) => {
+      const rows = [];
+      if (c.note && c.note.text) rows.push(UI.note(c.note.kind, c.note.text, lit));
+      for (const r of c.rows) {
+        let controls = [];
+        if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: r.value.text, attrs: { 'data-literal': '' } })];
+        else if (r.button) {
+          const b = UI.button(r.button.label, () => {
+            b.disabled = true;
+            call({ do: 'call', id: p.id, op: r.button.op, args: r.button.args }).then((res) => {
+              b.disabled = false;
+              if (res && !res.ok && res.error) b.title = res.error;
+            });
+          }, r.button.primary ? 'small primary' : 'small');
+          controls = [b];
+        } else if (r.setting) {
+          const d = defs.find((x) => x.key === r.setting);
+          if (d) { const row = settingRow(p, d); row.update(p); rows.push(row); continue; }
+        }
+        rows.push(UI.row(r.label, r.hint, controls, lit));
+      }
+      return UI.card(c.title, rows, { cls: 'keep-on' });
+    });
+  }
+
+  // What a plugin asked for, in words.
+  const capsText = (p) => {
+    const names = (list) => list.map((c) => t(TP.CAPS[c] ? TP.CAPS[c].label : c)).join(', ');
+    const parts = [];
+    if (p.needs.length) parts.push(t('Needs: {list}', { list: names(p.needs) }));
+    if (p.wants.length) parts.push(t('Uses when there: {list}', { list: names(p.wants) }));
+    return parts.join(' · ');
+  };
+  const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : t('Off'));
+
+  // ---- one page per plugin that has one ----
+
+  let pages = [];
+  try { pages = JSON.parse(new URLSearchParams(location.search).get('plugins') || '[]'); } catch (_) { pages = []; }
+  for (const pg of Array.isArray(pages) ? pages.slice(0, 30) : []) {
+    if (!pg || !TP.ID.test(pg.id || '')) continue;
+    UI.tab({
+      id: 'plugin-' + pg.id,
+      order: 90,
+      title: String(pg.title || pg.id).slice(0, 40),
+      icon: TP.ICONS.includes(pg.icon) ? pg.icon : 'apps',
+      color: 'linear-gradient(#a78bfa, #6d28d9)',
+      desc: String(pg.desc || '').slice(0, 300),
+      master: { get: (s) => { const p = of(s, pg.id); return !!(p && p.on); }, set: (v) => call({ do: 'set', id: pg.id, on: v }), disabled: (s) => { const p = of(s, pg.id); return !p || !p.ok; } },
+      badge: (s) => { const p = of(s, pg.id); return p && p.running ? 'on' : ''; },
+      build(body) {
+        body.setAttribute('data-literal', '');
+        const note = UI.note('info', '', lit);
+        note.hidden = true;
+        const box = UI.el('div');
+        body.append(note, box);
+        let key = '';
+        return (s) => {
+          const p = of(s, pg.id);
+          note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
+          if (!p) { box.replaceChildren(); key = ''; return; }
+          const k = JSON.stringify([p.running, p.cards, p.settings]);
+          if (k !== key && !box.contains(document.activeElement)) {
+            key = k;
+            const shown = new Set(p.cards.flatMap((c) => c.rows.map((r) => r.setting).filter(Boolean)));
+            const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
+            box.replaceChildren(...cardsOf(p, p.settings), ...(rest.length ? [UI.card(t('Settings'), rest)] : []));
+          }
+          for (const row of box.querySelectorAll('.row')) if (row.update) row.update(p);
+        };
+      },
+    });
+  }
+
+  // ---- the Plugins page ----
+
+  UI.tab({
+    id: 'plugins',
+    order: 99,
+    bottom: true,
+    title: 'Plugins',
+    icon: 'apps',
+    color: 'linear-gradient(#a78bfa, #6d28d9)',
+    desc: 'Features you add to TwinDesk. Each one runs on this computer and, when it talks to your other devices, on theirs too.',
+    build(body) {
+      const list = UI.el('div');
+      const folderRow = UI.row(t('Install a plugin'), t('Pick a plugin’s folder (one with twindesk-plugin.json). It’s copied into TwinDesk and stays off until you switch it on.'), [
+        UI.button(t('Choose folder…'), () => call({ do: 'install' }).then((r) => { installNote.set(r && !r.ok && r.error ? r.error : ''); }), 'small primary'),
+      ]);
+      const installNote = UI.note('bad', '', lit);
+      installNote.hidden = true;
+      const add = UI.card(t('Add plugins'), [
+        folderRow,
+        installNote,
+        UI.row(t('Plugins folder'), '', [UI.button(t('Open'), () => call({ do: 'folder' }), 'small'), UI.button(t('Look again'), () => call({ do: 'reload' }), 'small')]),
+        UI.note('warn', t('A plugin you add runs with TwinDesk’s own access to this computer. Install only plugins you trust.')),
+      ]);
+      const systems = UI.card(t('Where plugins run'), Object.values(TP.SYSTEMS).map((sys) => UI.row(t(sys.label), sys.runs ? '' : t(sys.why), [
+        UI.el('span', { class: `value${sys.runs ? ' good' : ''}`, text: sys.runs ? t('Runs plugins') : t('Built-in features only') }),
+      ])));
+      body.append(list, add, systems);
+      let key = '';
+      return (s) => {
+        const v = s && s.plugins;
+        if (!v) return;
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : p.settings]));
+        if (k !== key && !list.contains(document.activeElement)) {
+          key = k;
+          const rows = v.list.map((p) => {
+            const sw = UI.switch((on) => call({ do: 'set', id: p.id, on }), { label: p.name, disabled: !p.ok });
+            sw.set(p.on);
+            const controls = [sw];
+            if (p.page) controls.unshift(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'));
+            if (p.source === 'user') controls.unshift(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'));
+            const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
+            controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
+            return UI.row(p.name, [p.description, meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
+          });
+          // A plugin without a page of its own: its settings here, a card each.
+          const own = v.list.filter((p) => !p.page && p.settings.length).map((p) => UI.card(p.name, p.settings.map((d) => {
+            const r = settingRow(p, d);
+            r.plugin = p.id;
+            r.update(p);
+            return r;
+          })));
+          list.replaceChildren(UI.card(t('Installed'), rows.length ? rows : [UI.row(t('No plugins yet'), t('Plugins that come with TwinDesk and the ones you add are listed here.'))]), ...own);
+        }
+        for (const row of list.querySelectorAll('.row')) { const p = row.update && v.list.find((x) => x.id === row.plugin); if (p) row.update(p); }
+      };
+    },
+  });
+})();

@@ -1,0 +1,174 @@
+# Investigation: a computer-use plugin on the plugin host
+
+Status: investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
+is a plugin that lets an LLM agent see and operate any computer of the mesh, following the "Computer Use
+Agent — Tool Architecture" spec. The spec covers observation, grounding, execution and verification,
+exposed as about 25 MCP tools. This page covers:
+
+1. what TwinDesk already has for each part;
+2. what the plugin host gives a plugin today, and what it lacks;
+3. what has to be added to the host first;
+4. how the plugin itself would be built, in phases.
+
+**Short answer.** About 70% of the spec's Phase 1 already exists inside TwinDesk on all three
+desktop systems:
+- screenshots of every display, already sent across the mesh by Debug;
+- absolute pointer moves, buttons, wheel and keys through the native helpers, the same path KVM uses;
+- typing text;
+- listing, raising, moving, resizing and closing windows, and launching and closing apps;
+- the clipboard;
+- an emergency shortcut that blocks injected input;
+- an MCP server that already reaches every device.
+
+None of it is reachable from a plugin yet. The plugin host is the right place for the computer-use
+logic: routing to a device, consent, snapshots, coordinate mapping, verification and the action log.
+But the host needs **seven additions** first (section 3). The biggest are four capabilities that give
+first-party plugins the screen, input, windows and binary messages, plus MCP tools declared by plugins.
+Accessibility trees and visual grounding (spec Phases 2–3) need new native code or an external model.
+
+## 1. What TwinDesk already has, per tool
+
+Columns: **Mac**, **Win** (Windows), **X11** (Linux on X11), **Wayland** (Linux on Wayland; nitro runs
+KDE Wayland). ✓ = exists today, ~ = partly, — = not there.
+
+| Spec tool (§15) | What exists | Where | Mac | Win | X11 | Wayland |
+|---|---|---|---|---|---|---|
+| `observe` (screenshot) | a PNG of each display | `shared/debuglocal.js` `shot()`: Electron's desktopCapturer; on Wayland spectacle / grim / gnome-screenshot | ✓ | ✓ | ✓ | ~ (external tool, whole screen, slower) |
+| `observe` (window metadata) | app windows and pop-ups, with process, title and bounds | helper `windows` / `appWindows` (`windows-helper/src/AppWindows.cs`, `linux-helper/src/wins.c`, `mac-helper/.../Apps.swift` via AX) | ✓ | ✓ | ✓ | — (wins.c is X11 only) |
+| `get_displays` | monitors, bounds, scale | Electron `screen`; helper `screens` | ✓ | ✓ | ✓ | ✓ |
+| `inspect_region` | — | (crop and zoom of a shot: nativeImage, easy) | ~ | ~ | ~ | ~ |
+| `click`, `move_mouse`, `drag`, `scroll` | absolute `moveTo`; `inject` with `k.md`/`k.mu` (buttons), `k.mm`, `k.wh` (wheel) | helpers: `Injector.MoveTo` (Win), `inject.c` XTest (X11), `wl.c` uinput absolute pointer (Wayland), `Inject.swift` | ✓ | ✓ | ✓ | ✓ |
+| `press_keys` | `inject` `k.kd`/`k.ku` with DOM key codes | the same `inject`, as Deck's keyboard shortcuts do | ✓ | ✓ | ✓ | ✓ |
+| `type_text` | `type`: text as it is, whatever the keyboard layout | `Program.cs` `type`; `keys.c` `keys_type` (needs an X display) | ✓ | ✓ | ✓ | ~ (no `type`: per-key codes from `keyLayout`, or a clipboard paste) |
+| `clipboard` | read and write | the plugin capability `clipboard` (exists) | ✓ | ✓ | ✓ | ✓ |
+| `list_windows`, `manage_window` | `windows`, `appFocus`, `winRaise`, `winMove`, `winSize`, `winClose`, `appPlace` | Apps / PC apps (`*/pcapps.js`, `*/apps.js`) | ✓ | ✓ | ✓ | — |
+| `manage_application` | `appsList`, `appLaunch`, `appClose` | the same | ✓ | ✓ | ✓ | ~ |
+| `release_inputs` | `releaseAll` | every helper | ✓ | ✓ | ✓ | ✓ |
+| Emergency stop (§16) | the emergency shortcut: injected input is blocked until the session ends | `kvmConfig emergencyKeys`, `crossing.c` (`crossing_blocked()` gates `inject`), Mac `EmergencyShortcut.swift` | ✓ | ✓ | ✓ | ✓ |
+| Human interference (§16) | the helper already sees physical input (KVM capture) | capture / `wl.c` evdev | ✓ | ✓ | ✓ | ✓ (input group) |
+| Reaching any device | request/answer across the mesh, relayed up to 4 hops, big answers in 128 KB pieces, never over Bluetooth | `shared/meshdebug.js` | ✓ | ✓ | ✓ | ✓ |
+| MCP | an MCP server on the agent's computer, reaching every device through the Local API | `tools/twindesk-mcp/server.js` (11 fixed tools) | ✓ | ✓ | ✓ | ✓ |
+| Accessibility tree, `invoke`, `select` | only point uses: AX for windows and Spaces (Mac); UI Automation for a browser's address bar (Win, `Activity.cs`); nothing on Linux | — | ~ | ~ | — | — |
+| OCR, element detection (OmniParser), Set-of-Mark | none | — | — | — | — | — |
+| `wait_for`, `verify`, `compare_states` | none (would be built on shots and windows) | — | — | — | — | — |
+| UAC prompts, lock screen, sign-in screen | only Full KVM's service reaches the secure desktop | `*/fullkvm/` | n/a | ~ | ~ | ~ |
+
+Phones: Android's screen and input already reach the computer (scrcpy, adb, Phone screen), but no plugin
+runs there. A phone would be operated through its computer, later.
+
+## 2. What the plugin host gives a plugin today
+
+| Need of a computer-use plugin | Plugin host today | Enough? |
+|---|---|---|
+| Expose tools to the agent | `ctx.handle(op)` answers `POST /v1/plugins/<id>/<op>` on the Local API | ~ : the MCP server doesn't know plugin ops (fixed tool list), and there's no input schema |
+| Reach another computer | `ctx.peer.ask(device, op, data)`, any device with the plugin on | ~ : JSON only, **256 KB per message**, **60 s at most**: one 4K screenshot is several MB |
+| Screen capture | — | no |
+| Pointer and keyboard | — (the helper isn't given to plugins) | no |
+| Windows and apps | — | no |
+| Clipboard | `ctx.clipboard` | yes |
+| Settings (grounding model URL, limits, allowed apps) | manifest `settings` | yes |
+| A page: on or off, who may control, the action log, Stop | `ctx.page` cards, buttons, settings | yes (a live preview would need an image row) |
+| A grounding or OCR service (OmniParser on the vLLM box) | Node's `fetch`, declared as `net` | yes (declared, not enforced) |
+| Consent on the computer being controlled | the plugin being on there | ~ : nothing asks the person, shows that an agent is in control, or ties it to the KVM state |
+| Action history, audit | `ctx.log`, `ctx.dataDir()` | yes |
+
+So the logic of the spec (snapshots, element ids, locator fallback, coordinate mapping, waits,
+verification, history) fits a plugin well, in plain JS. What it can't reach is the computer itself.
+
+## 3. What the host needs first
+
+Each addition below is general: a remote-help plugin, a macro recorder or a test runner would use it
+too. They're first-party only (`kind: first-party`, bundled and signed). The proposal says no community
+plugin gets keystrokes or the screen, and that stays true.
+
+| # | Addition | What it is | Built from |
+|---|---|---|---|
+| H1 | capability `screen` | `ctx.screen.displays()` → `[{id, bounds, scale, primary}]`; `ctx.screen.capture({display \| window \| region, maxSide})` → `{png: Buffer, meta: {display, origin, physical size, captured size, scale, at}}`; `ctx.image.crop/resize/diff/annotate` on nativeImage bitmaps | `debuglocal.shot()`, Electron `screen`, `nativeImage` (bitmap rectangles and numbers for Set-of-Mark) |
+| H2 | capability `input` | `ctx.input.move(x, y)` (desktop physical pixels), `button(which, down)`, `click(x, y, {button, count})`, `wheel(dx, dy)`, `keys(['ControlLeft', 'KeyS'])`, `type(text)`, `releaseAll()`. Refused while this computer is driving or driven (KVM) and after the emergency shortcut; every call logged | helper `moveTo`, `inject` (`k.*`), `type`, `releaseAll`; `kvm.js` mode; `crossing_blocked` |
+| H3 | capability `windows` | `ctx.windows.list()`, `.front()`, `.focus(id)`, `.place(id, rect)`, `.close(id)`, `ctx.apps.list() / launch(name) / close(id)` | helper `windows`, `appFocus`, `winRaise`, `winSize`, `winMove`, `winClose`, `appsList`, `appLaunch`, `appClose` |
+| H4 | binary messages | `ctx.peer.ask` may answer `{data, bin: Buffer}` up to 16 MB, sent in pieces under a high-water mark and never over Bluetooth; asks may take up to 130 s | copy `meshdebug.js`'s PIECE / HIGH_WATER / Quiet.hold logic into the host's envelope |
+| H5 | MCP tools declared by plugins | manifest `tools: [{op, description, inputSchema}]`; `GET /v1/plugins` lists them; `tools/twindesk-mcp` adds each one as `<plugin>_<op>` with a `device` argument, and returns `bin` PNGs as MCP image content | `tools/twindesk-mcp/server.js`, `localapi.js` |
+| H6 | consent and an indicator | on the controlled computer: "Let these devices control this computer" (as Debug's list), a banner or tray badge while an agent is in control, its Stop button, and the emergency shortcut also stops the plugin. A grant can expire like Allow any command (1 h) | `shared/consent.js`, Debug's allow list, the HUD |
+| H7 | progress | `ctx.peer.ask` with progress messages, so `execute_sequence` and `wait_for` can report each step and be cancelled | a `p` (progress) field in the envelope |
+
+Without H6, input control between computers must not ship. It's the line between a feature and a remote
+access tool.
+
+## 4. The plugin: `computer-use`
+
+```
+Claude Code / any MCP client
+   │  MCP (stdio)
+tools/twindesk-mcp ── generic: every plugin tool from GET /v1/plugins (H5)
+   │  Local API (127.0.0.1, key)
+TwinDesk on the agent's computer ── plugin `computer-use`: routes to {device}
+   │  plugin messages, binary pieces (H4)
+TwinDesk on the target computer ── plugin `computer-use`: snapshot store, resolver, verifier
+   │  ctx.screen / ctx.input / ctx.windows (H1–H3), consent (H6)
+native helper ── capture, inject, windows
+   ↘ optional: grounding service (OmniParser / UI-TARS / OCR on the vLLM box), setting `groundingUrl`, via `net`
+```
+
+Manifest outline: `needs: ["peer", "localApi", "screen", "input", "windows", "page"]`, `wants: ["clipboard", "net", "notify"]`. Its settings are:
+- `groundingUrl`
+- `maxSide` (the long side of the image sent to the model, default 1568)
+- `confirmTypes` (ask before typing into password fields, once Phase 2 can tell)
+- `allowedApps`
+- `idleStop` (minutes)
+
+### Coordinates (spec §4, §16)
+
+Every observation gets a `snapshot_id` and records the display's origin (which can be negative),
+its physical size, its scale and the size of the image sent. The model may answer in:
+- image pixels of that snapshot;
+- normalized 0–1000;
+- an element id from that snapshot.
+
+The plugin maps any of them to desktop physical pixels: the helpers' `moveTo` space. Windows'
+AppWindows and wins.c already report physical pixels. Before a click, the target is checked again:
+- the snapshot is less than N seconds old;
+- the window under the point is still the one it was;
+- with Phase 2, the element under the point is still the one meant.
+
+If any check fails, the click isn't made and the plugin answers `stale`.
+
+### Phases, with what TwinDesk gives
+
+| Phase | Tools | Needs |
+|---|---|---|
+| **1. Basic** | `observe` (shot + windows + displays + metadata), `inspect_region`, `click`, `move_mouse`, `drag`, `scroll`, `type_text`, `press_keys`, `clipboard`, `list_windows`, `manage_window`, `manage_application`, `get_displays`, `wait_for` (screen change / stable by diff), `compare_states`, `release_inputs`, `get_capabilities`, `get_action_history` | H1–H7. All on Mac, Windows and Linux X11. Wayland: no windows, `type` through key codes or paste, shots through an external tool |
+| **2. Semantic** | `find_elements`, `inspect_element`, `resolve_locator`, `invoke`, `select`, element ids in `observe` | new helper commands per system: `axTree(window, depth)`, `axAt(x, y)`, `axInvoke(id, action)`, `axSetValue`. Mac: AXUIElement (TwinDesk already has the Accessibility permission). Windows: UI Automation (Activity.cs already loads it). Linux: AT-SPI over D-Bus, the only route on Wayland too |
+| **3. Visual grounding** | Set-of-Mark annotated screenshots, OCR, `find_elements` by description or image | a grounding service at `groundingUrl` (OmniParser v2 or UI-TARS on the vLLM server), and boxes drawn with H1's `annotate`. On the computer: optional Windows.Media.Ocr (Win) and Vision (Mac) |
+| **4. Autonomy** | `execute_sequence`, `verify`, retries, duplicate-action guard | H7; all plugin JS |
+| **5. Hardening** | permissions per app, confirmation gates, benchmarks (ScreenSpot-Pro, OSWorld subsets) | H6 extended; a test harness that drives a fake helper (as `shared/test/plugins.js` fakes the mesh) |
+
+### Safety, mapped to what exists (spec §16)
+
+| Requirement | In TwinDesk |
+|---|---|
+| Emergency stop | the emergency shortcut, which already blocks `inject` in every helper; H6 makes it stop the plugin and release inputs |
+| Human interference | the helper's physical input: a real mouse move or key while the agent acts pauses it, and the next call answers `interrupted` |
+| Confirmation gates, permissions | H6 grant per asking device; `allowedApps`; Phase 2's control types (password fields) |
+| Not while KVM is in use | H2 refuses while this computer drives or is driven |
+| Audit | every action in TwinDesk.log (`[plugin computer-use]`) and the plugin's history file; screenshots never written to disk unless asked |
+| Prompt injection | text read from screens (OCR, AX names) is returned as data, marked untrusted, never as instructions |
+| Isolation | not provided: the agent works on the real desktop. A VM or a second desktop is the person's choice |
+
+### Order of work
+
+1. H4 (binary messages) and H5 (plugin MCP tools). These are useful alone: Ping could return a screenshot.
+2. H1 (`screen`) and H6 (consent + indicator), then the plugin's `observe`, `inspect_region` and `get_displays`. These are read-only, so they're safe to try on the mesh.
+3. H2 (`input`) and H3 (`windows`), then the rest of Phase 1, Mac/Windows/X11 first.
+4. Phase 2 helper commands, one system at a time (Windows UIA first: it's the richest tree).
+5. Phase 3 with the user's grounding model on the vLLM server.
+
+### Open questions
+
+- **Wayland windows.** wins.c can't list windows on Wayland. The options are a KWin script on KDE
+  (nitro), the GNOME Shell introspect D-Bus on GNOME, or AT-SPI's frames. Which desktops matter beyond
+  nitro's KDE?
+- **Where the agent loop runs.** In Claude Code (the MCP client decides, the plugin only acts), or
+  inside the plugin with its own model calls? The spec and this design assume the first. The second
+  would need `net` plus an API key in the settings.
+- **Mac permissions.** Screen Recording and Accessibility already belong to TwinDesk.app. A plugin
+  inherits them, which is one more reason to keep H1–H3 first-party.

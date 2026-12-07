@@ -25,6 +25,8 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `GET /v1/status` | | `{"connected": true, "device": "Pixel"}` |
 | `POST /v1/send` | `{"paths": ["/full/path/a.pdf", …]}` | `{"ok": true, "status": "sent"}`, or `"queued"` when the device isn't connected and Keep files to send is on |
 | `POST /v1/clipboard` | `{"text": "…"}` | `{"ok": true}`; it then goes to the other device by Clipboard's own rules |
+| `GET /v1/plugins` | | `[{"id", "version", "on", "ops"}]`: the plugins ([plugins.md](plugins.md)) and the actions each answers here |
+| `POST /v1/plugins/<id>/<op>` | the plugin's own | what the plugin's action returns; 404 when it's off or has no such action, 403 when it didn't ask for `localApi` |
 | `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when a connected phone has Task alerts on |
 | `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
 | `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |

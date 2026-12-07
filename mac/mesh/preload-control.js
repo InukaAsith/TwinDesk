@@ -52,6 +52,7 @@ api.deckObs = () => ipcRenderer.invoke('deckObs');
 api.deckSetObs = (v) => ipcRenderer.invoke('deckSetObs', v);
 api.deckGitHub = (v) => ipcRenderer.invoke('deckGitHub', v);
 api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js)
+api.plugin = (a) => ipcRenderer.invoke('plugin', a); // Plugins (shared/plugin-host.js)
 api.soundRoute = (o) => ipcRenderer.invoke('soundRoute', o); // Audio › the mixer
 api.soundSpeakers = (l) => ipcRenderer.invoke('soundSpeakers', l); // this Mac's speakers, for every device's mixer
 api.soundOwn = (v) => ipcRenderer.invoke('soundOwn', v); // This Mac: System default or Choose devices

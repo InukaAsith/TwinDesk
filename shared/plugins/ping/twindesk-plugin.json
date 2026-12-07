@@ -1,0 +1,17 @@
+{
+  "id": "ping",
+  "name": "Ping",
+  "version": "1.0.0",
+  "description": "How long a message takes to reach each of your devices and come back. An example of a plugin: messages between devices, a page, settings, the Local API.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "needs": ["peer", "localApi"],
+  "wants": ["notify"],
+  "page": { "title": "Ping", "icon": "link", "desc": "How long a message takes to reach each of your devices and come back." },
+  "settings": [
+    { "key": "every", "type": "number", "label": "Ping every (seconds)", "hint": "0: only when you press Ping now", "default": 0, "min": 0, "max": 3600 },
+    { "key": "alert", "type": "bool", "label": "Tell me when a device stops answering", "default": false }
+  ]
+}

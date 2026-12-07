@@ -1,0 +1,312 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Plugins (shared/plugin-model.js, shared/plugin-host.js): manifests, capabilities per system, two hosts
+// talking through a fake mesh and a fake session, the example plugin (shared/plugins/ping), install and
+// remove, and the Local API's plugin routes. Run with: node shared/test/plugins.js
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const M = require('../plugin-model.js');
+const { PluginHost } = require('../plugin-host.js');
+const { LocalApi } = require('../localapi.js');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-plugins-'));
+const BUNDLED = path.join(__dirname, '..', 'plugins');
+const quiet = () => {};
+const tick = () => new Promise((r) => setTimeout(r, 5));
+
+function writePlugin(dir, manifest, main) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify(manifest));
+  fs.writeFileSync(path.join(dir, manifest.main || 'main.js'), main);
+  return dir;
+}
+
+// ---- the model ----
+
+{
+  const ok = M.manifest({ id: 'obs', name: 'OBS', version: '1.2.0', needs: ['peer', 'nope'], wants: ['peer', 'notify'], page: { title: 'OBS', icon: 'zzz' } });
+  assert.ok(ok.ok, ok.why);
+  assert.deepStrictEqual(ok.m.needs, ['peer', 'page'], 'unknown caps dropped; a page needs page');
+  assert.deepStrictEqual(ok.m.wants, ['notify'], 'a need isn’t a want too');
+  assert.strictEqual(ok.m.page.icon, 'apps', 'unknown icon');
+  assert.strictEqual(ok.m.default, false, 'only bundled ones are on by default');
+  assert.strictEqual(M.manifest({ id: 'x', name: 'X', version: '1.0.0' }).ok, false, 'id too short');
+  assert.strictEqual(M.manifest({ id: 'Bad', name: 'X', version: '1.0.0' }).ok, false, 'uppercase id');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: 'one' }).ok, false, 'version');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', main: '../evil.js' }).ok, false, 'main outside');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', main: '/etc/x.js' }).ok, false, 'absolute main');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', engines: { api: 99 } }).ok, false, 'a newer API');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', platforms: ['android'] }).ok, false, 'phones don’t run plugins');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', settings: [{ key: 'a', type: 'bool' }, { key: 'a', type: 'text' }] }).ok, false, 'two settings, one key');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', default: true }, { bundled: true }).m.default, true);
+
+  assert.ok(M.satisfies('3.3.3', '>=3.3.0'));
+  assert.ok(!M.satisfies('3.2.9', '>=3.3.0'));
+  assert.ok(M.satisfies('3.3.3', '>=3.0 <4'));
+  assert.ok(!M.satisfies('4.0.0', '>=3.0 <4'));
+  assert.ok(M.satisfies('3.3.3', '3.3.3'));
+  assert.ok(!M.satisfies('3.3.3', '^3.0.0'), 'unknown ranges refuse');
+
+  const m = M.manifest({ id: 'abc', name: 'X', version: '1.0.0', needs: ['peer'], wants: ['clipboard'], platforms: ['linux'], engines: { twindesk: '>=3.3.0' } }).m;
+  assert.deepStrictEqual(M.fit(m, 'linux', '3.3.3'), { ok: true, why: '', missing: [], granted: ['peer', 'clipboard'] });
+  assert.strictEqual(M.fit(m, 'mac', '3.3.3').ok, false, 'not made for the Mac');
+  assert.strictEqual(M.fit(m, 'linux', '3.2.0').ok, false, 'too old a TwinDesk');
+  assert.strictEqual(M.fit(m, 'ios', '3.3.3').ok, false, 'iOS runs none');
+  for (const id of M.PLATFORMS) assert.ok(M.SYSTEMS[id].runs, id);
+  for (const [id, s] of Object.entries(M.SYSTEMS)) if (!s.runs) assert.ok(s.why, `${id} says why`);
+
+  const s = M.manifest({ id: 'abc', name: 'X', version: '1.0.0', settings: [
+    { key: 'n', type: 'number', min: 1, max: 10, default: 50 },
+    { key: 'c', type: 'choice', options: [{ value: 'a' }, { value: 'b' }], default: 'z' },
+    { key: 'b', type: 'bool' },
+    { key: 't', type: 'text', max: 3, default: 'hello' },
+    { key: 'bad', type: 'color' },
+  ] }).m;
+  assert.deepStrictEqual(s.settings.map((d) => d.key), ['n', 'c', 'b', 't'], 'unknown type dropped');
+  assert.deepStrictEqual(M.settings(s, {}), { n: 10, c: 'a', b: false, t: 'hel' }, 'defaults kept in range');
+  assert.deepStrictEqual(M.settings(s, { n: 0, c: 'b', b: 'yes', t: 'abcdef', other: 1 }), { n: 1, c: 'b', b: false, t: 'abc' });
+
+  const pg = M.page([{ title: 'T', note: { kind: 'evil', text: 'n' }, rows: [
+    { label: 'a', value: 3, kind: 'good' },
+    { label: 'b', button: { op: 'go now', label: 'Go' } },
+    { label: 'c', button: { op: 'go', label: 'Go' } },
+    { setting: 'n' },
+    { label: '<b>x</b>', html: '<script>' },
+  ] }]);
+  assert.strictEqual(pg[0].note.kind, 'info');
+  assert.deepStrictEqual(pg[0].rows[0].value, { text: '3', kind: 'good' });
+  assert.strictEqual(pg[0].rows[1].button, undefined, 'a bad op: no button');
+  assert.strictEqual(pg[0].rows[2].button.op, 'go');
+  assert.strictEqual(pg[0].rows[3].setting, 'n');
+  assert.deepStrictEqual(Object.keys(pg[0].rows[4]), ['label', 'hint'], 'only known parts');
+}
+
+// ---- two hosts: a fake mesh (hub.bus) between A and B ----
+
+function fakeMesh() {
+  const nodes = new Map(); // id -> {handlers, peerHandlers, connected:Set}
+  const node = (id) => {
+    const n = { id, handlers: new Map(), peer: new Map(), connected: new Set(), name: id.toUpperCase() };
+    nodes.set(id, n);
+    n.hub = {
+      bus: {
+        on: (t, fn) => { if (!n.handlers.has(t)) n.handlers.set(t, []); n.handlers.get(t).push(fn); },
+        onPeer: (e, fn) => { if (!n.peer.has(e)) n.peer.set(e, []); n.peer.get(e).push(fn); },
+        send: (to, m) => {
+          if (!n.connected.has(to)) return false;
+          const json = JSON.stringify(m); // the wire: JSON
+          setImmediate(() => { const dst = nodes.get(to); for (const fn of dst.handlers.get(m.t) || []) fn(JSON.parse(json), id); });
+          return true;
+        },
+        connectedIds: () => [...n.connected],
+      },
+      peers: () => [...n.connected].map((x) => ({ id: x, name: nodes.get(x).name, os: 'linux', connected: true })),
+    };
+    return n;
+  };
+  const connect = (a, b) => {
+    a.connected.add(b.id); b.connected.add(a.id);
+    for (const fn of a.peer.get('welcome') || []) fn(b.id);
+    for (const fn of b.peer.get('welcome') || []) fn(a.id);
+  };
+  const cut = (a, b) => {
+    a.connected.delete(b.id); b.connected.delete(a.id);
+    for (const fn of a.peer.get('closed') || []) fn(b.id);
+    for (const fn of b.peer.get('closed') || []) fn(a.id);
+  };
+  return { node, connect, cut };
+}
+
+function host(name, system, extra = {}) {
+  const dir = path.join(tmp, name);
+  fs.mkdirSync(dir, { recursive: true });
+  let pushes = 0;
+  const h = new PluginHost({ system, version: '3.3.3', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services: extra.services || {}, push: () => { pushes += 1; }, log: quiet });
+  h.pushes = () => pushes;
+  return h;
+}
+
+async function meshTest() {
+  const net = fakeMesh();
+  const a = net.node('a'), b = net.node('b');
+  const A = host('A', 'linux'), B = host('B', 'win');
+  A.start(); B.start();
+  A.attach({ hub: a.hub }); B.attach({ hub: b.hub });
+
+  const ping = A.view().list.find((p) => p.id === 'ping');
+  assert.ok(ping, 'the bundled example is found');
+  assert.strictEqual(ping.on, false, 'off until switched on');
+  assert.strictEqual(ping.running, false);
+  assert.deepStrictEqual(JSON.parse(A.pageQuery()).map((p) => p.id), ['ping'], 'its page is registered even while off');
+
+  assert.deepStrictEqual(await A.act({ do: 'set', id: 'ping', on: true }), { ok: true, error: '' });
+  await B.act({ do: 'set', id: 'ping', on: true });
+  net.connect(a, b);
+  await tick();
+  assert.strictEqual(A.view().list.find((p) => p.id === 'ping').devices, 1, 'B said it has Ping');
+
+  const r = await A.act({ do: 'call', id: 'ping', op: 'now' });
+  assert.ok(r.ok, r.error);
+  assert.strictEqual(r.value.length, 1);
+  assert.strictEqual(r.value[0].id, 'b');
+  assert.strictEqual(r.value[0].has, true);
+  assert.strictEqual(typeof r.value[0].ms, 'number', 'a round trip');
+  const cards = A.view().list.find((p) => p.id === 'ping').cards;
+  assert.strictEqual(cards[0].rows[0].label, 'B');
+  assert.strictEqual(cards[0].rows[0].value.kind, 'good');
+
+  // Settings: saved through the host, out of range clamped, the plugin hears it.
+  assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
+  assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
+  const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins.json'), 'utf8'));
+  assert.deepStrictEqual(saved, { on: { ping: true }, settings: { ping: { every: 3600 } } });
+
+  // B switches it off: A hears so, and a question to B is refused, not left hanging.
+  await B.act({ do: 'set', id: 'ping', on: false });
+  await tick();
+  assert.strictEqual(A.view().list.find((p) => p.id === 'ping').devices, 0);
+  const r2 = await A.act({ do: 'call', id: 'ping', op: 'now' });
+  assert.deepStrictEqual(r2.value, [{ id: 'b', name: 'B', has: false }], 'not asked: B doesn’t have it on');
+
+  // A message for a plugin that's off there gets an error answer.
+  await B.act({ do: 'set', id: 'ping', on: true });
+  await tick();
+  await B.act({ do: 'set', id: 'ping', on: false }); // B off, but A hasn't heard yet when it asks
+  const ctxless = await new Promise((resolve) => {
+    const p = A.plugins.get('ping');
+    A.peers.set('b', { ping: '1.0.0' }); // A still thinks B has it
+    A._peerApi(p).ask('b', 'ping', {}).then(() => resolve('answered'), (e) => resolve(e.message));
+  });
+  assert.strictEqual(ctxless, 'not on there');
+
+  net.cut(a, b);
+  assert.strictEqual(A.peers.size, 0, 'a device gone: forgotten');
+  A.stopAll(); B.stopAll();
+}
+
+// ---- one session (link) and a plugin the person installs ----
+
+function fakeLinks() {
+  const mk = () => ({ handlers: new Map(), current: null, other: null,
+    on(t, fn) { if (!this.handlers.has(t)) this.handlers.set(t, []); this.handlers.get(t).push(fn); },
+    emit(t, m) { for (const fn of this.handlers.get(t) || []) fn(m); },
+    send(m) { const o = this.other; if (!o.current) return false; const j = JSON.stringify(m); setImmediate(() => o.emit(m.t, JSON.parse(j))); return true; } });
+  const x = mk(), y = mk();
+  x.other = y; y.other = x;
+  return {
+    x, y,
+    up() { x.current = { deviceId: 'y', name: 'Y', os: 'mac' }; y.current = { deviceId: 'x', name: 'X', os: 'linux' }; x.emit('welcome', {}); y.emit('welcome', {}); },
+    down() { x.current = null; y.current = null; x.emit('closed', {}); y.emit('closed', {}); },
+  };
+}
+
+async function sessionTest() {
+  const src = writePlugin(path.join(tmp, 'src', 'echo'), {
+    id: 'echo', name: 'Echo', version: '1.0.0', needs: ['peer', 'localApi'], wants: ['clipboard', 'exec'],
+    settings: [{ key: 'prefix', type: 'text', default: '>' }],
+  }, `exports.activate = (ctx) => {
+    global.echoCtx = ctx;
+    ctx.peer.on('echo', (d) => ctx.settings().prefix + d);
+    ctx.handle('ask', (b) => ctx.peer.ask(ctx.peer.devices()[0].id, 'echo', b.text));
+    ctx.handle('boom', () => { throw new Error('boom'); });
+    return { dispose() { global.echoDisposed = (global.echoDisposed || 0) + 1; } };
+  };`);
+  const L = fakeLinks();
+  const X = host('X', 'linux'), Y = host('Y', 'mac');
+  for (const [H, link] of [[X, L.x], [Y, L.y]]) { H.start(); H.attach({ link }); }
+
+  assert.deepStrictEqual(await X.act({ do: 'install', path: path.join(tmp, 'nothing') }), { ok: false, error: 'No twindesk-plugin.json in that folder' });
+  for (const H of [X, Y]) {
+    const r = await H.act({ do: 'install', path: src });
+    assert.deepStrictEqual(r, { ok: true, id: 'echo', version: '1.0.0' });
+    const v = H.view().list.find((p) => p.id === 'echo');
+    assert.strictEqual(v.source, 'user');
+    assert.strictEqual(v.on, false, 'installed off');
+    assert.deepStrictEqual(v.granted, ['peer', 'localApi', 'clipboard', 'exec'], 'the system gives its wants too');
+    await H.act({ do: 'set', id: 'echo', on: true });
+  }
+  assert.ok(!global.echoCtx.notify, 'not asked for: not given');
+  assert.ok(!global.echoCtx.open);
+  assert.strictEqual(typeof global.echoCtx.peer.send, 'function');
+
+  L.up();
+  await tick();
+  await Y.act({ do: 'setting', id: 'echo', key: 'prefix', value: 'Y says ' });
+  assert.deepStrictEqual(await X.act({ do: 'call', id: 'echo', op: 'ask', args: { text: 'hi' } }), { ok: true, value: 'Y says hi' });
+  assert.deepStrictEqual(await X.act({ do: 'call', id: 'echo', op: 'boom' }), { ok: false, error: 'boom' }, 'a handler’s error, not a crash');
+  assert.deepStrictEqual(await X.act({ do: 'call', id: 'echo', op: 'missing' }), { ok: false, error: 'no missing' });
+
+  // The Local API: GET /v1/plugins and POST /v1/plugins/<id>/<op>.
+  const api = new LocalApi({ dir: path.join(tmp, 'X'), actions: { status: () => ({}), send: () => null, clipboard: () => {}, plugins: X } });
+  await api.start();
+  const req = (method, url, body) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port: api.port, path: url, method, headers: { authorization: `Bearer ${api.token}`, 'content-type': 'application/json' } }, (res) => {
+      let s = '';
+      res.on('data', (c) => { s += c; });
+      res.on('end', () => resolve({ code: res.statusCode, body: JSON.parse(s) }));
+    });
+    r.on('error', reject);
+    r.end(body ? JSON.stringify(body) : undefined);
+  });
+  const list = await req('GET', '/v1/plugins');
+  assert.deepStrictEqual(list.body.find((p) => p.id === 'echo'), { id: 'echo', version: '1.0.0', on: true, ops: ['ask', 'boom'] });
+  assert.deepStrictEqual(await req('POST', '/v1/plugins/echo/ask', { text: 'api' }), { code: 200, body: 'Y says api' });
+  assert.deepStrictEqual(await req('POST', '/v1/plugins/echo/boom', {}), { code: 500, body: { error: 'boom' } });
+  assert.strictEqual((await req('POST', '/v1/plugins/ping/now', {})).code, 404, 'off');
+  assert.strictEqual((await req('POST', '/v1/plugins/nope/x', {})).code, 404);
+  await api.stop();
+
+  // Off: disposed, its handlers gone; removed: its folder and its settings too.
+  await X.act({ do: 'set', id: 'echo', on: false });
+  assert.strictEqual(global.echoDisposed, 1);
+  assert.deepStrictEqual(await X.act({ do: 'call', id: 'echo', op: 'ask', args: {} }), { ok: false, error: 'off' });
+  assert.deepStrictEqual(await X.act({ do: 'remove', id: 'echo' }), { ok: true });
+  assert.ok(!fs.existsSync(path.join(tmp, 'X', 'plugins', 'echo')));
+  assert.ok(!X.view().list.some((p) => p.id === 'echo'));
+  assert.deepStrictEqual(await X.act({ do: 'remove', id: 'ping' }), { ok: false }, 'a bundled one can’t be removed');
+
+  L.down();
+  assert.strictEqual(Y.peers.size, 0);
+  X.stopAll(); Y.stopAll();
+}
+
+// ---- a plugin that can't run here, one that fails, one that clashes ----
+
+async function edgesTest() {
+  const H = host('E', 'mac');
+  const user = path.join(tmp, 'E', 'plugins');
+  writePlugin(path.join(user, 'linux-only'), { id: 'linux-only', name: 'L', version: '1.0.0', platforms: ['linux'] }, 'exports.activate = () => {};');
+  writePlugin(path.join(user, 'crash'), { id: 'crash', name: 'C', version: '1.0.0' }, 'exports.activate = () => { throw new Error("nope"); };');
+  writePlugin(path.join(user, 'late'), { id: 'late', name: 'Late', version: '1.0.0' }, 'exports.activate = async () => { await null; throw new Error("later"); };');
+  writePlugin(path.join(user, 'ping'), { id: 'ping', name: 'Fake ping', version: '9.0.0' }, 'exports.activate = () => {};');
+  writePlugin(path.join(user, 'broken'), { id: 'broken' }, '');
+  H.start();
+  const v = (id) => H.view().list.find((p) => p.id === id);
+  assert.strictEqual(v('linux-only').ok, false);
+  assert.strictEqual(v('linux-only').why, 'Not made for Mac');
+  assert.deepStrictEqual(await H.act({ do: 'set', id: 'linux-only', on: true }), { ok: false, error: 'Not made for Mac' });
+  assert.strictEqual(await H.act({ do: 'set', id: 'crash', on: true }).then((r) => r.error), 'nope');
+  assert.strictEqual(v('crash').running, false);
+  await H.act({ do: 'set', id: 'late', on: true });
+  await tick();
+  assert.strictEqual(v('late').running, false, 'a promise that fails stops it too');
+  assert.strictEqual(v('late').error, 'later');
+  assert.strictEqual(v('ping').version, '1.0.0', 'the bundled one wins');
+  assert.ok(!v('broken'), 'a bad manifest is skipped');
+  H.stopAll();
+}
+
+(async () => {
+  try {
+    await meshTest();
+    await sessionTest();
+    await edgesTest();
+    console.log('plugins: ok');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+})().catch((e) => { console.error(e); process.exit(1); });
