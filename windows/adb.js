@@ -7,28 +7,59 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const adbmdns = require('../shared/adbmdns.js');
 const { AdbTrack, parse } = require('../shared/adbtrack.js');
+
+// platform-tools 37.0.0 shipped alongside Android 15's "ADB Wi-Fi 2.0", reworking the wireless
+// debugging pairing/connect protocol. A client older than this talking to a newer phone doesn't
+// get a clear version error: pairing just fails with an opaque "protocol fault (couldn't read
+// status message): No error" (#387, #403).
+const MIN_ADB_VERSION = [37, 0, 0];
+
+function adbVersion(bin) {
+  try {
+    const out = execFileSync(bin, ['version'], { timeout: 5000, windowsHide: true }).toString();
+    const m = /Version (\d+)\.(\d+)\.(\d+)/.exec(out);
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  } catch {
+    return null;
+  }
+}
+
+function atLeast(version, min) {
+  if (!version) return false;
+  for (let i = 0; i < min.length; i++) {
+    if (version[i] !== min[i]) return version[i] > min[i];
+  }
+  return true;
+}
 
 // A developer's own adb comes first: the one named by ADB (scrcpy's setting), else the Android
 // SDK's platform-tools, which Flutter, Android Studio and a terminal use. Two different adb
 // builds on one machine keep killing each other's server on port 5037, dropping every device on
 // both sides. The bundled one is for everyone else; any other adb on PATH comes last.
+// ADB itself is a deliberate choice and always wins, whatever its version. A developer's SDK adb
+// only wins over the bundled one when it is new enough for wireless debugging pairing to work
+// (MIN_ADB_VERSION); an older one there is still better than nothing if there's no bundled copy.
 function findAdb() {
   const local = process.env.LOCALAPPDATA || '';
   const onPath = String(process.env.PATH || '').split(path.delimiter).filter(Boolean).map((d) => path.join(d, 'adb.exe'));
   const sdk = (p) => path.basename(path.dirname(p)).toLowerCase() === 'platform-tools';
-  const candidates = [
-    process.env.ADB,
+  const explicit = process.env.ADB;
+  if (explicit && fs.existsSync(explicit)) return explicit;
+  const sdkCandidates = [
     process.env.ANDROID_HOME && path.join(process.env.ANDROID_HOME, 'platform-tools', 'adb.exe'),
     process.env.ANDROID_SDK_ROOT && path.join(process.env.ANDROID_SDK_ROOT, 'platform-tools', 'adb.exe'),
     local && path.join(local, 'Android', 'Sdk', 'platform-tools', 'adb.exe'),
     ...onPath.filter(sdk),
-    path.join(__dirname, 'vendor', 'adb', 'adb.exe'),
-    ...onPath.filter((p) => !sdk(p)),
-  ];
-  return candidates.find((p) => p && fs.existsSync(p)) || null;
+  ].filter((p) => p && fs.existsSync(p));
+  const vendor = path.join(__dirname, 'vendor', 'adb', 'adb.exe');
+  const goodSdk = sdkCandidates.find((p) => atLeast(adbVersion(p), MIN_ADB_VERSION));
+  if (goodSdk) return goodSdk;
+  if (fs.existsSync(vendor)) return vendor;
+  if (sdkCandidates.length) return sdkCandidates[0];
+  return onPath.find((p) => !sdk(p) && fs.existsSync(p)) || null;
 }
 
 function findServer() {
@@ -139,4 +170,4 @@ class Adb {
   }
 }
 
-module.exports = { Adb };
+module.exports = { Adb, findAdb };
