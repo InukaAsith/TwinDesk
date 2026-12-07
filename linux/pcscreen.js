@@ -254,7 +254,11 @@ class PcScreen {
     if (!d) this._why(this.mode === 'extend' ? 'the virtual monitor isn’t among the displays (its position as the helper sees it didn’t match any)' : 'no display to share');
     if (!d) return this._stopSend(true);
     const rect = screenRect(d);
-    const [width, height] = this._streamSize(rect);
+    // Wayland: rect is in logical pixels (right for input), so a scaled screen (1920 × 1080 at 1.6×
+    // is 1200 × 675) was captured below its real size. The stream is in physical pixels (#421).
+    const k = WAYLAND ? d.scaleFactor || 1 : 1;
+    const even = (v) => Math.round(v / 2) * 2;
+    const [width, height] = this._streamSize({ width: even(rect.width * k), height: even(rect.height * k) });
     const fps = PcScreen.fps(d, this.cfg.fps);
     // Playback › Steady is set up per session (shared/screencodec.js steady()): a change starts a new one.
     const steady = !!(this.settings.monitor && this.settings.monitor.pacing === 'steady');
