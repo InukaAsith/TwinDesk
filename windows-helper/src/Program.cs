@@ -337,6 +337,7 @@ namespace MacShare
                         capture.DeadmanMs = (int)Json.Num(c, "deadmanMs", 1500);
                         capture.DoubleTapMs = (int)Json.Num(c, "doubleTapMs", 400);
                         capture.Gestures = Json.Bool(c, "gestures", true);
+                        Shake.Home.SetLevel(Json.Str(c, "shake", "normal")); // Mouse › Shake strength (Shake.cs)
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
                         capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));

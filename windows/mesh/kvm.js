@@ -433,6 +433,7 @@ class Kvm {
       dragFiles: !!(this.settings.files.edgeDrag && this.settings.files.dropToMac),
       dragSides,
       gestures: k.gestures !== false, // Touchpad gestures go over as k.ge while capturing
+      shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
     // Our switches, for every connected device (it doesn't pick up drags towards us while they're off):
