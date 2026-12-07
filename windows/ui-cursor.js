@@ -32,6 +32,10 @@ UI.tab({
     const syncRow = UI.row(t('Sync touchpads'), t('On: every computer’s mouse and trackpad move the one pointer, wherever it is. Off: using a computer’s own trackpad takes its pointer back. The same on both'), [syncPads]);
     const shake = UI.switch((v) => set({ shakeHome: v }), { label: t('Shake to bring the pointer back') });
     const shakeRow = UI.row(t('Shake to bring the pointer back'), t('While you use another computer, shake this computer’s mouse or trackpad left and right: the pointer comes back here'), [shake]);
+    const shakeLevel = UI.select([
+      { value: 'gentle', label: t('Gentle') }, { value: 'normal', label: t('Normal') }, { value: 'firm', label: t('Firm') },
+    ], (v) => set({ shakeLevel: v }));
+    const shakeLevelRow = UI.row(t('Shake strength'), t('Gentle: a short, light shake is enough. Firm: only a long, hard one, so it never happens by chance'), [shakeLevel]);
     const ble = UI.switch((v) => set({ ble: v }), { label: t('Over Bluetooth') });
     const bleRow = UI.row(t('Over Bluetooth'), t('When {name} isn’t on this network and you’re connected through Bluetooth (slower). Off: nothing crosses until you’re on Wi-Fi again. The same on both'), [ble]);
     // #158: the pointer and keys over Bluetooth while the rest stays on Wi-Fi (shared/bleinput.js), for
@@ -96,7 +100,7 @@ UI.tab({
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
           crossing.card,
-          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow]),
+          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, shakeLevelRow]),
         ] },
         { id: 'more', title: t('More'), cards: [
           UI.card(t('Not on the same network'), [bleRow]),
@@ -132,6 +136,8 @@ UI.tab({
       gestures.set(k.gestures !== false);
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
+      shakeLevel.set(k.shakeLevel || 'normal');
+      shakeLevelRow.hidden = k.shakeHome === false;
       ble.set(k.ble !== false);
       resistance.set(k.resistancePx);
       // kvm.layout says where this computer is seen from the other one; the other one is opposite.

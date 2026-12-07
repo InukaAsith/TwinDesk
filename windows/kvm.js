@@ -290,6 +290,7 @@ class Kvm {
       ...this._portalCfg(), // cursor portals (portals, portalList)
       dragFiles: this._dragsOut(), // the edge strip that picks up file drags
       gestures: k.gestures !== false, // Touchpad gestures go over as k.ge while capturing
+      shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
     // Our switch, for the Mac (it doesn't pick up drags towards us while it's off).

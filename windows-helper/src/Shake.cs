@@ -16,10 +16,28 @@ namespace MacShare
         // The shelf's is firmer: a file dragged about mustn't open it by chance; longer strokes, quicker.
         public static readonly Shake Home = new Shake(80, 4, 800, 200), Shelf = new Shake(120, 4, 750, 180);
         const int CooldownMs = 1000;
-        readonly double Stroke;
-        readonly int Reversals, WindowMs, GapMs;
-        readonly int[] turns; // a ring of the last Reversals turns
-        Shake(double stroke, int reversals, int windowMs, int gapMs) { Stroke = stroke; Reversals = reversals; WindowMs = windowMs; GapMs = gapMs; turns = new int[reversals]; }
+        const int MaxReversals = 6;
+        double Stroke;
+        int Reversals, WindowMs, GapMs;
+        readonly int[] turns = new int[MaxReversals]; // a ring of the last Reversals turns
+        Shake(double stroke, int reversals, int windowMs, int gapMs) { Set(stroke, reversals, windowMs, gapMs); }
+
+        void Set(double stroke, int reversals, int windowMs, int gapMs)
+        {
+            Stroke = stroke; Reversals = Math.Max(2, Math.Min(MaxReversals, reversals)); WindowMs = windowMs; GapMs = gapMs;
+            head = 0; Reset();
+        }
+
+        // Mouse › Shake strength (kvmConfig "shake"): gentle, normal or firm. Home only; the shelf's stays.
+        string level = "normal";
+        public void SetLevel(string l)
+        {
+            if (l == level) return;
+            if (l == "gentle") Set(50, 3, 900, 220);
+            else if (l == "firm") Set(130, 5, 900, 180);
+            else { l = "normal"; Set(80, 4, 800, 200); }
+            level = l;
+        }
         int dir, nTurns, head, last, quiet;
         double run;
         bool quieting;
