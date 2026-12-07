@@ -61,6 +61,13 @@ test('picture polling resumes when the clipboard helper exits', () => {
   helper.emit('event', 'clipboard'); assert.equal(f.clip.watched, true);
   helper.emit('exit'); assert.equal(f.clip.watched, false);
 });
+test('a helper whose ready says it watches the clipboard stops the picture polling from the start', () => {
+  const f = fixture(), helper = new EventEmitter(); f.clip.useHelper(helper);
+  helper.emit('ready', { event: 'ready' }); assert.equal(f.clip.watched, false, 'an older helper says nothing: still polled');
+  helper.emit('ready', { event: 'ready', clipWatch: false }); assert.equal(f.clip.watched, false, 'no watch there');
+  helper.emit('ready', { event: 'ready', clipWatch: true }); assert.equal(f.clip.watched, true, 'watched before any copy');
+  helper.emit('exit'); assert.equal(f.clip.watched, false);
+});
 test('received clipboard text is recorded without echoing it to the peer', async () => {
   const f = fixture(); read = () => 'remote';
   await f.clip._onClip({ text: 'remote' }); await f.clip.sendIfChanged();
