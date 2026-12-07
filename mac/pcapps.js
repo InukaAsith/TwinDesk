@@ -15,6 +15,10 @@ const I18n = require('../shared/i18n.js');
 const { attachKeys } = require('./viewer-keys');
 const { DockStub, addToDock } = require('./dockstub');
 
+// Quitting: a PC app's window closes with the app (its close otherwise waits for the PC's word, and held the quit, #429).
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
+
 const T = P.T;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
@@ -270,7 +274,7 @@ class PcApps extends EventEmitter {
     });
     // The red button closes the PC window; this one goes when the PC's list drops it.
     win.on('close', (e) => {
-      if (w.closing) return;
+      if (w.closing || quitting) return;
       e.preventDefault();
       if (this.server.current) this.server.sendToClient({ t: T.PAPP_CLOSE, wid: w.info.wid });
     });

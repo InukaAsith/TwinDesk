@@ -1789,7 +1789,15 @@ app.on('window-all-closed', () => {}); // keep running in the menu bar
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
 });
+// A quit that doesn't finish (a window that cancels its close, something before-quit waits on): the
+// restart's relauncher waited for hours with the old copy's ports closed (#429). It exits.
+const FORCE_QUIT_MS = 15000;
+let forceQuit = null;
 app.on('before-quit', () => {
+  if (!forceQuit) {
+    forceQuit = setTimeout(() => { console.log(`[app] still running ${FORCE_QUIT_MS / 1000} s after quitting: exiting`); app.exit(0); }, FORCE_QUIT_MS);
+    forceQuit.unref();
+  }
   if (svc && svc.mic) svc.mic.shutdown();
   if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
   if (svc && svc.rzShelf) svc.rzShelf.shutdown();
