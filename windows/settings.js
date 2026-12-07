@@ -254,6 +254,7 @@ function normalize(s) {
       bitrateMbps: Math.round(num(ph.bitrateMbps, 8, 2, 40)),
       maxSize: [0, 1920, 1600, 1280, 1024].includes(ph.maxSize) ? ph.maxSize : 0,
       wallpaper: bool(ph.wallpaper, true),
+      appDensity: [100, 85, 75, 66].includes(ph.appDensity) ? ph.appDensity : 100, // Phone › App size: an app window's dpi, in % (phoneview.js openApp, #437)
       input: ph.input === 'phone' ? 'phone' : 'adb', // the mouse and keyboard through adb, or the phone's Accessibility service
       inputPicked: bool(ph.inputPicked, false), // not picked: automatic (phone-bridge.js inputMode)
       // The screen and the sound: through wireless debugging or the phone itself (shared/phonemodes.js)

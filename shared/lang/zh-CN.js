@@ -1814,6 +1814,8 @@
   "{count} screenshots": "{count} 张截图",
   "{count} sent": "已发送 {count} 条",
   "{count} times": "{count} 次",
+  "App size": "应用大小",
+  "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "应用在自己的窗口中显示的大小。越小显示的内容越多，就像在平板上。对下一个打开的应用生效",
   "{count} shown": "已显示 {count} 条",
   "{count} videos": "{count} 个视频",
   "{count} window": "{count} 个窗口",

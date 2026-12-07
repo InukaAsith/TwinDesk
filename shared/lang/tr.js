@@ -1814,6 +1814,8 @@
   "{count} screenshots": "{count} ekran görüntüsü",
   "{count} sent": "{count} gönderildi",
   "{count} times": "{count} kez",
+  "App size": "Uygulama boyutu",
+  "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "Bir uygulamanın kendi penceresinde ne kadar büyük görüneceği. Küçük, tablette olduğu gibi daha fazlasını sığdırır. Açacağınız bir sonraki uygulama için",
   "{count} shown": "{count} gösteriliyor",
   "{count} videos": "{count} video",
   "{count} window": "{count} pencere",

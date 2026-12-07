@@ -346,7 +346,9 @@ class PhoneViews extends EventEmitter {
     // app's text is as big as this computer's. The window's resizes use the same rule.
     const scale = Math.max(2, screen.getPrimaryDisplay().scaleFactor || 1);
     const [dw, dh] = require('../shared/appsize.js').appSize(w * scale, h * scale); // a phone-like size (shared/appsize.js)
-    const newDisplay = `${dw}x${dh}/${Math.round(160 * scale)}`;
+    // Phone › App size (#437): a lower dpi shows more of the app in the same window, as on a tablet.
+    const density = ((this.getSettings().phone || {}).appDensity || 100) / 100;
+    const newDisplay = `${dw}x${dh}/${Math.round(160 * scale * density)}`;
     this._open({ kind: 'app', app: pkg, title: name || pkg, width: w + c.w, height: h + c.h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
   }
 

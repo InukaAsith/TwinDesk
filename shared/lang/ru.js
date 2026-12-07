@@ -1814,6 +1814,8 @@
   "{count} screenshots": "Снимков экрана: {count}",
   "{count} sent": "Отправлено: {count}",
   "{count} times": "{count} раз(а)",
+  "App size": "Размер приложений",
+  "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "Насколько крупно приложение выглядит в своём окне. Меньше вмещает больше, как на планшете. Для следующего открытого приложения",
   "{count} shown": "Показано: {count}",
   "{count} videos": "Видео: {count}",
   "{count} window": "Окон: {count}",

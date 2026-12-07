@@ -1808,6 +1808,8 @@
   "{count} screenshots": "{count} capturas de pantalla",
   "{count} sent": "{count} enviados",
   "{count} times": "{count} veces",
+  "App size": "Tamaño de las apps",
+  "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "Lo grande que se ve una app en su propia ventana. Más pequeño muestra más, como en una tableta. Para la próxima app que abras",
   "{count} shown": "{count} mostrados",
   "{count} videos": "{count} vídeos",
   "{count} window": "{count} ventana",

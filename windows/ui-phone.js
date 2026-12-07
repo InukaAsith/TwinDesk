@@ -89,6 +89,10 @@ UI.tab({
       { value: '16', label: I18n.t('Sharp (16 Mb/s)') }, { value: '24', label: I18n.t('Sharpest (24 Mb/s)') },
     ], (v) => api.setPhone({ bitrateMbps: Number(v) }));
     const wall = UI.switch((v) => api.setPhone({ wallpaper: v }), { label: I18n.t('Wallpaper') });
+    // #437: an app window's density (phoneview.js openApp); smaller shows more of the app, as on a tablet.
+    const appDensity = UI.select([
+      { value: '100', label: I18n.t('Default') }, { value: '85', label: '85%' }, { value: '75', label: '75%' }, { value: '66', label: '66%' },
+    ], (v) => api.setPhone({ appDensity: Number(v) }));
     const enterSends = UI.switch((v) => api.setPhone({ enterSends: v }), { label: I18n.t('Enter sends messages') });
     const arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: I18n.t('Arrow keys swipe') });
     // #123: keys as a real USB keyboard on the phone (shared/uhidkbd.js), in the phone's own layout.
@@ -99,6 +103,7 @@ UI.tab({
     const optsCard = UI.card(I18n.t('Settings'), [
       UI.row(I18n.t('Phone sound in the screen window'), I18n.t('Android 11 or later'), [sound]),
       UI.row(I18n.t('Picture'), I18n.t('For the screen window and app windows'), [quality]),
+      UI.row(I18n.t('App size'), I18n.t('How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open'), [appDensity]),
       UI.row(I18n.t('Window controls'), I18n.t('Title bar: Back, Home, Recents and the main ones up top. Side panel: those, volume, rotate, screenshot and more down the right of each phone window. Bottom bar: Back, Home and Recents under the picture'), [controls]),
       UI.row(I18n.t('Enter sends messages'), I18n.t('In WhatsApp, Instagram and Telegram, in a phone window or with this keyboard on the phone. Shift+Enter: a new line'), [enterSends]),
       UI.row(I18n.t('Arrow keys swipe'), I18n.t('In a phone window: up and down through feeds, Reels and Shorts, left and right through pages. Off: they move the cursor'), [arrowSwipe]),
@@ -179,6 +184,7 @@ UI.tab({
 
       const settings = ph.settings || {};
       sound.set(!!settings.sound);
+      appDensity.set(String(settings.appDensity || 100));
       quality.set(String(settings.bitrateMbps || 8));
       wall.set(settings.wallpaper !== false);
       enterSends.set(settings.enterSends !== false);
