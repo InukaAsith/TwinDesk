@@ -11,7 +11,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-fkcaps-'));
-const SOCK = path.join(dir, 'kvm.sock');
+const SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\' + path.basename(dir) : path.join(dir, 'kvm.sock'); // a named pipe on Windows
 process.env.TWINDESK_KVM_SOCK = SOCK;
 const { CapsSync } = require('../capsync.js');
 
