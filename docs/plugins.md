@@ -45,6 +45,10 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `localApi` | its `ctx.handle()` ops answer `POST /v1/plugins/<id>/<op>` | ✓ | ✓ | ✓ | — |
 | `net` | declared only: the network through Node | ✓ | ✓ | ✓ | — |
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ | — |
+| `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
+
+A capability marked first-party (`screen`; later the pointer and keyboard) is never given to a plugin added
+by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
 something a system doesn't give says so on the Plugins page and can't be switched on there. Phones,
@@ -89,6 +93,7 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 | `main` | a `.js` file inside the folder (default `main.js`) |
 | `needs`, `wants` | capabilities, above. A `page` adds `page` to `needs` |
 | `page` | `title`, `desc`, `icon` (one of `ICONS` in `plugin-model.js`; else `apps`) |
+| `tools` | tools for AI agents (MCP): `[{op, description, input, remote}]`. `op` is one of its `ctx.handle()` ops, `input` a JSON Schema object of its arguments, `remote: true` lets other devices of the mesh call it here (only those the person allowed, below). Adds `localApi` to `needs` |
 | `settings` | `bool`, `text` (`max`, `secret`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`); each with `key`, `label`, `hint`, `default` |
 | `default` | bundled plugins only: on until the person switches it off |
 
@@ -130,6 +135,9 @@ functions, clears its timers and forgets its handlers.
 | `ctx.page(fn() → cards)`, `ctx.refresh()` | its page, read again with every state push; refresh() pushes now |
 | `ctx.every(ms, fn)`, `ctx.after(ms, fn)` → cancel | timers stopped with it (every: at least 250 ms) |
 | `ctx.onStop(fn)` | run when it's switched off or TwinDesk quits |
+| `ctx.bin(data, buffer, mime)` | an answer with bytes (a picture): from `ctx.handle()` or `peer.on()`; arrives as `{data, bin, mime}`, in MCP as an image. At most 16 MB, in 128 KB pieces; through Bluetooth at most 64 KB |
+| `ctx.onRevoke(fn(device?))` | the person here took back a device's permission, or pressed Stop: let go of what it was doing |
+| `ctx.deviceName(id)` | a device's name (a handler's second argument is the calling device's id; none on this computer) |
 | `ctx.peer.devices()` | `[{id, name, os, has, version}]` every connected device; `has`: the plugin is on there |
 | `ctx.peer.send(to, op, data)` → count | to a device id, or `'*'` (every device that has it) |
 | `ctx.peer.ask(to, op, data, ms?)` → Promise | the other side's `peer.on(op)` return value, or its error; 10 s by default |
@@ -166,6 +174,8 @@ them):
 | `plugin.hi` | `{v: 1, pl: {id: version}}` | the plugins on here that use `peer`; sent when a device connects and whenever one is switched on or off |
 | `plugin` | `{p: id, op, d, q?}` | a message for plugin `p`; with `q`, a question |
 | `plugin` | `{p: id, r: q, d \| e}` | the answer to question `q`, or its error |
+| `plugin` | `{p: id, r: q, x: 1, part, more, d?, m?, b}` | an answer with bytes (`ctx.bin()`): part 0 has `d` and the type `m`; `b` is a base64 piece of 128 KB at most; the next piece goes only while the socket has under 512 KB queued |
+| `plugin` | `{p: id, tool: op, d: args, q}` | an agent's call of a remote tool, from another device; refused (`not allowed`) unless the person here allowed that device |
 
 A message goes only to the plugin of that id, and only while it's on with `peer`. A question to a
 plugin that's off is answered with an error at once.
@@ -182,6 +192,21 @@ curl -s -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '
   http://127.0.0.1:$PORT/v1/plugins/ping/now
 ```
 
+## Tools for agents, and other devices
+
+A plugin's `tools` are what an AI agent (Claude Code, any MCP client) can call:
+
+- `POST /v1/plugins/<id>/tools/<op>` with `{device, args}` → `{data}`, or `{data, bin, mime}` for `ctx.bin()`.
+  `device`: `self` (or nothing) for this computer, or a connected device's name or id.
+- `tools/twindesk-mcp` lists every tool of the plugins on here as `<plugin>_<op>`, with a `device`
+  argument for remote ones, and returns pictures as MCP images.
+
+A tool marked `remote` runs on another computer only if **the person there** allowed this computer, on the
+plugin's page (or the Plugins page) under **Other devices**. They choose **for an hour** or **until I switch it off**,
+see who's using it now and the last thing it did, and **Stop** takes every permission back at once
+(the plugin hears `ctx.onRevoke`). A device that asks and isn't allowed is shown there too. The first use
+by a device (and again after 5 minutes without one) shows a notification on that computer.
+
 ## Writing a new feature as a plugin
 
 1. Make `shared/plugins/<id>/` (to ship it with TwinDesk) or any folder (to install it on your own).
@@ -190,7 +215,7 @@ curl -s -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
 5. Switch it on in Plugins; its page appears after a restart.
 
-What a plugin can't do yet: use the native helper (input, screens, Bluetooth, sound), add Deck tiles,
+What a plugin can't do yet: use the native helper (input, windows, Bluetooth, sound), add Deck tiles,
 or run code on phones. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
 feature that needs them is built in the usual way. [computer-use-plugin.md](computer-use-plugin.md)
 works out the screen, input and windows capabilities for a computer-use plugin.

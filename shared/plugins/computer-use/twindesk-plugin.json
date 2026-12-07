@@ -1,0 +1,75 @@
+{
+  "id": "computer-use",
+  "name": "Computer use",
+  "version": "0.1.0",
+  "description": "Lets an AI agent see the computers of your mesh: a picture of a screen with what it takes to point at things on it, a closer look at part of it, and waiting for it to change. Each computer decides which devices may use it.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "needs": ["screen"],
+  "wants": ["notify"],
+  "page": { "title": "Computer use", "icon": "display", "desc": "What an AI agent sees of this computer, and which devices may look. It can’t move the pointer or type yet." },
+  "settings": [
+    { "key": "maxSide", "type": "number", "label": "Picture size (longer side, pixels)", "hint": "What an agent gets unless it asks for another size. Smaller is faster and cheaper; larger shows small text.", "default": 1568, "min": 512, "max": 4096 },
+    { "key": "format", "type": "choice", "label": "Picture format", "hint": "PNG keeps text sharp; JPEG is smaller over the network.", "default": "png", "options": [{ "value": "png", "label": "PNG" }, { "value": "jpeg", "label": "JPEG" }] }
+  ],
+  "tools": [
+    {
+      "op": "observe",
+      "description": "A picture of one of the computer's displays, with a snapshot_id and how its pixels map onto the desktop. Points you give later (resolve_point, inspect_region) are in this picture's pixels (0,0 top left) or normalized 0–1000, with its snapshot_id.",
+      "input": { "type": "object", "properties": {
+        "display": { "type": "integer", "description": "Which display (get_displays: its index). Default: the primary one." },
+        "max_side": { "type": "integer", "description": "The picture's longer side at most, in pixels (256–4096). Default: the computer's setting (1568)." }
+      } },
+      "remote": true
+    },
+    {
+      "op": "inspect_region",
+      "description": "A closer look: part of a snapshot's area, taken again now at full detail. x, y, width, height in that snapshot's pixels (or 0–1000 with space: normalized). Returns a new snapshot_id for the region.",
+      "input": { "type": "object", "properties": {
+        "snapshot_id": { "type": "string" },
+        "x": { "type": "number" }, "y": { "type": "number" }, "width": { "type": "number" }, "height": { "type": "number" },
+        "space": { "type": "string", "enum": ["image", "normalized"], "description": "Default: image (the snapshot's pixels)." },
+        "max_side": { "type": "integer" }
+      }, "required": ["snapshot_id", "x", "y", "width", "height"] },
+      "remote": true
+    },
+    {
+      "op": "resolve_point",
+      "description": "Where a point of a snapshot is on the desktop: its desktop coordinates (points), the display it's on and that display's physical pixels.",
+      "input": { "type": "object", "properties": {
+        "snapshot_id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" },
+        "space": { "type": "string", "enum": ["image", "normalized"] }
+      }, "required": ["snapshot_id", "x", "y"] },
+      "remote": true
+    },
+    {
+      "op": "get_displays",
+      "description": "The computer's displays: index, whether primary, bounds in desktop points, scale, physical pixels.",
+      "remote": true
+    },
+    {
+      "op": "wait_for",
+      "description": "Wait until a display changes (until: change) or stops changing (until: stable, e.g. after a page loads). Returns how long it took and the regions that changed, in desktop points.",
+      "input": { "type": "object", "properties": {
+        "until": { "type": "string", "enum": ["change", "stable"] },
+        "display": { "type": "integer" },
+        "timeout_ms": { "type": "integer", "description": "At most 60000. Default 10000." },
+        "stable_ms": { "type": "integer", "description": "until stable: how long nothing may change. Default 1000." }
+      }, "required": ["until"] },
+      "remote": true
+    },
+    {
+      "op": "get_capabilities",
+      "description": "What this plugin can do on that computer now (the screen; not yet the pointer, keyboard, windows, accessibility or OCR) and anything that limits it there.",
+      "remote": true
+    },
+    {
+      "op": "get_action_history",
+      "description": "The last actions done through this plugin on that computer: when, by which device, what, and the result.",
+      "input": { "type": "object", "properties": { "limit": { "type": "integer" } } },
+      "remote": true
+    }
+  ]
+}

@@ -141,7 +141,7 @@ async function meshTest() {
   assert.ok(ping, 'the bundled example is found');
   assert.strictEqual(ping.on, false, 'off until switched on');
   assert.strictEqual(ping.running, false);
-  assert.deepStrictEqual(JSON.parse(A.pageQuery()).map((p) => p.id), ['ping'], 'its page is registered even while off');
+  assert.ok(JSON.parse(A.pageQuery()).some((p) => p.id === 'ping'), 'its page is registered even while off');
 
   assert.deepStrictEqual(await A.act({ do: 'set', id: 'ping', on: true }), { ok: true, error: '' });
   await B.act({ do: 'set', id: 'ping', on: true });
@@ -163,7 +163,7 @@ async function meshTest() {
   assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
   assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins.json'), 'utf8'));
-  assert.deepStrictEqual(saved, { on: { ping: true }, settings: { ping: { every: 3600 } } });
+  assert.deepStrictEqual(saved, { on: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {} });
 
   // B switches it off: A hears so, and a question to B is refused, not left hanging.
   await B.act({ do: 'set', id: 'ping', on: false });
@@ -253,7 +253,7 @@ async function sessionTest() {
     r.end(body ? JSON.stringify(body) : undefined);
   });
   const list = await req('GET', '/v1/plugins');
-  assert.deepStrictEqual(list.body.find((p) => p.id === 'echo'), { id: 'echo', version: '1.0.0', on: true, ops: ['ask', 'boom'] });
+  assert.deepStrictEqual(list.body.find((p) => p.id === 'echo'), { id: 'echo', name: 'Echo', version: '1.0.0', on: true, ops: ['ask', 'boom'], tools: [], devices: [] });
   assert.deepStrictEqual(await req('POST', '/v1/plugins/echo/ask', { text: 'api' }), { code: 200, body: 'Y says api' });
   assert.deepStrictEqual(await req('POST', '/v1/plugins/echo/boom', {}), { code: 500, body: { error: 'boom' } });
   assert.strictEqual((await req('POST', '/v1/plugins/ping/now', {})).code, 404, 'off');
@@ -300,8 +300,149 @@ async function edgesTest() {
   H.stopAll();
 }
 
+// ---- bytes in answers, tools for agents, and the person's permission ----
+
+async function toolsTest() {
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', tools: [{ op: 'go' }] }).ok, false, 'a tool says what it does');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', tools: [{ op: 'go', description: 'd', input: { type: 'array' } }] }).ok, false, 'input: an object schema');
+  assert.strictEqual(M.manifest({ id: 'abc', name: 'X', version: '1.0.0', tools: [{ op: 'go', description: 'd' }, { op: 'go', description: 'e' }] }).ok, false, 'one op, one tool');
+  const tm = M.manifest({ id: 'abc', name: 'X', version: '1.0.0', tools: [{ op: 'go', description: 'd' }] }).m;
+  assert.ok(tm.needs.includes('localApi'), 'tools are reached through the Local API');
+  assert.deepStrictEqual(tm.tools[0], { op: 'go', description: 'd', input: { type: 'object', properties: {} }, remote: false });
+
+  const net = fakeMesh();
+  const a = net.node('a'), b = net.node('b'), c = net.node('c');
+  const plugin = {
+    id: 'shots', name: 'Shots', version: '1.0.0', needs: ['peer'],
+    tools: [
+      { op: 'shot', description: 'A picture', input: { type: 'object', properties: { size: { type: 'number' } } }, remote: true },
+      { op: 'local', description: 'Only here' },
+    ],
+  };
+  const main = `exports.activate = (ctx) => {
+    const pic = (n) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = i % 251; return b; };
+    ctx.handle('shot', (args, from) => ctx.bin({ w: 10, from: from || 'self' }, pic(Number(args.size) || 10), 'image/png'));
+    ctx.handle('local', () => 'here');
+    ctx.peer.on('big', (n) => ctx.bin({ n }, pic(n)));
+    ctx.onRevoke(() => { global.revoked = (global.revoked || 0) + 1; });
+    global['ctx_' + ctx.system.os] = ctx;
+  };`;
+  const hosts = {};
+  for (const [name, sys, node] of [['TA', 'linux', a], ['TB', 'win', b], ['TC', 'mac', c]]) {
+    const H = host(name, sys);
+    writePlugin(path.join(tmp, name, 'plugins', 'shots'), plugin, main);
+    H.start();
+    H.attach({ hub: node.hub });
+    await H.act({ do: 'set', id: 'shots', on: true });
+    hosts[name] = H;
+  }
+  const { TA, TB, TC } = hosts;
+  net.connect(a, b);
+  net.connect(a, c);
+  await tick();
+
+  // 5 MB through peer.ask, in pieces, back as {data, bin, mime}.
+  const big = await global.ctx_linux.peer.ask('b', 'big', 5 * 1024 * 1024 + 7);
+  assert.strictEqual(big.bin.length, 5 * 1024 * 1024 + 7);
+  assert.strictEqual(big.bin[1000], 1000 % 251);
+  assert.deepStrictEqual(big.data, { n: 5 * 1024 * 1024 + 7 });
+  await assert.rejects(global.ctx_linux.peer.ask('b', 'big', 17 * 1024 * 1024), /answer too large/, 'at most 16 MB');
+
+  // Through Bluetooth: small ones only.
+  b.hub.sessions = new Map([['a', { transport: 'ble', bufferedAmount: 0 }]]);
+  await assert.rejects(global.ctx_linux.peer.ask('b', 'big', 100000), /bluetooth/);
+  assert.strictEqual((await global.ctx_linux.peer.ask('b', 'big', 1000)).bin.length, 1000);
+  delete b.hub.sessions;
+
+  // An agent's call here, and the list the MCP server reads.
+  const here = await TA.tool('shots', 'shot', 'self', { size: 3 });
+  assert.deepStrictEqual(here, { code: 200, body: { data: { w: 10, from: 'self' }, bin: Buffer.from([0, 1, 2]).toString('base64'), mime: 'image/png' } });
+  assert.deepStrictEqual(await TA.tool('shots', 'local', '', {}), { code: 200, body: { data: 'here' } });
+  const listed = TA.apiList().find((p) => p.id === 'shots');
+  assert.deepStrictEqual(listed.tools.map((t) => [t.op, t.remote]), [['shot', true], ['local', false]]);
+  assert.deepStrictEqual(listed.devices.sort(), ['B', 'C'], 'the devices it can be used on');
+
+  // On B: not without B's person's permission.
+  const no = await TA.tool('shots', 'shot', 'B', {});
+  assert.strictEqual(no.code, 403);
+  assert.match(no.body.error, /doesn’t let this computer use Shots there/);
+  assert.strictEqual(TB.view().list.find((p) => p.id === 'shots').refused.name, 'A', 'B shows who asked');
+  assert.strictEqual((await TA.tool('shots', 'local', 'b', {})).code, 400, 'a local tool isn’t for other devices');
+  assert.strictEqual((await TA.tool('shots', 'shot', 'nobody', {})).code, 404);
+
+  // B allows A (for an hour): by name or id, 2 MB back.
+  await TB.act({ do: 'grant', id: 'shots', device: 'a', on: true });
+  const g = TB.view().list.find((p) => p.id === 'shots').grants.find((x) => x.id === 'a');
+  assert.ok(g.allowed && g.until > Date.now() + 3500e3 && g.until <= Date.now() + 3600e3, 'an hour');
+  const yes = await TA.tool('shots', 'shot', 'b', { size: 2 * 1024 * 1024 });
+  assert.strictEqual(yes.code, 200);
+  assert.strictEqual(Buffer.from(yes.body.bin, 'base64').length, 2 * 1024 * 1024);
+  assert.deepStrictEqual(yes.body.data, { w: 10, from: 'a' }, 'the handler knows who asked');
+  const use = TB.view().list.find((p) => p.id === 'shots').use;
+  assert.strictEqual(use.name, 'A');
+  assert.strictEqual(use.now, true, 'in use now');
+  assert.strictEqual((await TA.tool('shots', 'shot', 'C', {})).code, 403, 'C didn’t allow it');
+
+  // Until switched off; an expired grant goes; Stop takes them all back and tells the plugin.
+  await TB.act({ do: 'grantFor', id: 'shots', value: 'always' });
+  await TB.act({ do: 'grant', id: 'shots', device: 'a', on: true });
+  assert.strictEqual(TB.view().list.find((p) => p.id === 'shots').grants.find((x) => x.id === 'a').until, 0);
+  TC.cfg.grants.shots = { a: Date.now() - 1 };
+  assert.strictEqual((await TA.tool('shots', 'shot', 'c', {})).code, 403, 'expired');
+  assert.deepStrictEqual(TC.cfg.grants.shots, {}, 'and forgotten');
+  global.revoked = 0;
+  await TB.act({ do: 'stopUse', id: 'shots' });
+  assert.strictEqual(global.revoked, 1);
+  assert.strictEqual((await TA.tool('shots', 'shot', 'b', {})).code, 403, 'Stop');
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'TB', 'plugins.json'), 'utf8')).grants.shots, 'saved');
+
+  // Off on B: A is told it isn't there.
+  await TB.act({ do: 'set', id: 'shots', on: false });
+  await tick();
+  assert.strictEqual((await TA.tool('shots', 'shot', 'b', {})).code, 409);
+  for (const H of [TA, TB, TC]) H.stopAll();
+}
+
+// The MCP server lists a plugin's tools and calls them (a real Local API, its file in a temp folder).
+async function mcpTest() {
+  const H = host('MCP', 'linux');
+  writePlugin(path.join(tmp, 'MCP', 'plugins', 'pic'), { id: 'pic', name: 'Pic', version: '1.0.0', tools: [{ op: 'snap', description: 'A picture of the screen', input: { type: 'object', properties: { scale: { type: 'number' } } }, remote: true }] },
+    'exports.activate = (ctx) => { ctx.handle("snap", (a) => ctx.bin({ scale: a.scale || 1 }, Buffer.from("png!"), "image/png")); };');
+  H.start();
+  await H.act({ do: 'set', id: 'pic', on: true });
+  const api = new LocalApi({ dir: path.join(tmp, 'MCP'), actions: { status: () => ({}), send: () => null, clipboard: () => {}, plugins: H } });
+  await api.start();
+  process.env.TWINDESK_API_FILE = api.file;
+  const mcp = require('../../tools/twindesk-mcp/server.js');
+  const out = [];
+  const write = process.stdout.write;
+  process.stdout.write = (l) => { out.push(JSON.parse(l)); return true; };
+  try {
+    await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    const t = out.pop().result.tools.find((x) => x.name === 'pic_snap');
+    assert.ok(t, 'listed as <plugin>_<op>');
+    assert.ok(t.description.includes('A picture of the screen'));
+    assert.ok(t.inputSchema.properties.device && t.inputSchema.properties.scale, 'its arguments, and which device');
+    await mcp.handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'pic_snap', arguments: { scale: 2 } } });
+    const r = out.pop().result;
+    assert.deepStrictEqual(r.content.find((x) => x.type === 'image'), { type: 'image', data: Buffer.from('png!').toString('base64'), mimeType: 'image/png' });
+    assert.ok(r.content.find((x) => x.type === 'text').text.includes('"scale": 2'));
+    await mcp.handle({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'pic_snap', arguments: { device: 'Nowhere' } } });
+    const e = out.pop().result;
+    assert.strictEqual(e.isError, true);
+    assert.match(e.content[0].text, /no connected device Nowhere/);
+  } finally {
+    process.stdout.write = write;
+    delete process.env.TWINDESK_API_FILE;
+    await api.stop();
+    H.stopAll();
+  }
+}
+
 (async () => {
   try {
+    await toolsTest();
+    await mcpTest();
     await meshTest();
     await sessionTest();
     await edgesTest();

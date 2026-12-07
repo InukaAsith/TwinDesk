@@ -8,6 +8,8 @@
 //        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
 //   GET  /v1/plugins                     → [{id, version, on, ops}] (shared/plugin-host.js)
 //   POST /v1/plugins/<id>/<op>  {…}      → what the plugin's handler answers (a plugin on, with localApi)
+//   POST /v1/plugins/<id>/tools/<op> {device, args} → {data} or {data, bin (base64), mime}: one of a
+//        plugin's tools, here or on a device of the mesh (tools/twindesk-mcp lists them for agents)
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
 //   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
 //   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
@@ -167,6 +169,12 @@ class LocalApi {
         if (route === 'POST /v1/debug/job') {
           if (!this.actions.debug || !this.actions.debug.job) return send(404, { error: 'not in Multi-device' });
           return answer(this.actions.debug.job(body.job));
+        }
+        const tool = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/tools\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
+        if (tool) {
+          if (!this.actions.plugins) return send(404, { error: 'no plugins' });
+          if (body.device !== undefined && typeof body.device !== 'string') return send(400, { error: 'device' });
+          return Promise.resolve(this.actions.plugins.tool(tool[1], tool[2], body.device, body.args)).then((r) => send(r.code, r.body), (e) => send(500, { error: e.message || String(e) }));
         }
         const plug = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
         if (plug) {

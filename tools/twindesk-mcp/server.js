@@ -9,6 +9,8 @@
 // Debug › Let these devices debug this computer, with this computer on. No dependencies.
 //   claude mcp add twindesk -- node tools/twindesk-mcp/server.js     (or .mcp.json, at the repository's root)
 // TWINDESK_API_FILE: another local-api.json (a second profile, tests).
+// Plugins (docs/plugins.md): every tool of the plugins on in TwinDesk is listed too, as <plugin>_<op>,
+// with a `device` argument for the ones that work on other devices of the mesh.
 'use strict';
 
 const fs = require('fs');
@@ -213,6 +215,44 @@ const TOOLS = [
   },
 ];
 
+// ---- plugin tools ----
+
+let pluginTools = [];
+
+// The plugins' tools, read from TwinDesk at each tools/list (and when a call names one not seen yet).
+// TwinDesk not running, or without plugins: none, and the debug tools still work.
+async function loadPluginTools() {
+  let list;
+  try { list = await call('GET', 'plugins'); } catch (_) { return (pluginTools = []); }
+  const fixed = new Set(TOOLS.map((t) => t.name));
+  pluginTools = [];
+  for (const p of Array.isArray(list) ? list : []) {
+    for (const t of (p && p.on && Array.isArray(p.tools) ? p.tools : [])) {
+      const name = `${p.id}_${t.op}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+      if (fixed.has(name) || pluginTools.some((x) => x.name === name)) continue;
+      const input = JSON.parse(JSON.stringify(t.input || { type: 'object', properties: {} }));
+      input.properties = input.properties || {};
+      const where = t.remote ? ` Runs on this computer, or on another one with device${p.devices && p.devices.length ? ` (${p.devices.join(', ')})` : ''}; that computer must allow this one (its ${p.name} page, Other devices).` : ' Runs on this computer only.';
+      if (t.remote) input.properties.device = DEVICE;
+      pluginTools.push({ name, plugin: p.id, op: t.op, description: `${t.description} (TwinDesk plugin ${p.name}.${where})`, inputSchema: input });
+    }
+  }
+  return pluginTools;
+}
+
+async function runPluginTool(t, args) {
+  const a = { ...(args || {}) };
+  const device = typeof a.device === 'string' ? a.device : undefined;
+  delete a.device;
+  const r = await call('POST', `plugins/${t.plugin}/tools/${t.op}`, { device, args: a });
+  const content = [];
+  if (r.bin && /^image\//.test(r.mime || '')) content.push({ type: 'image', data: r.bin, mimeType: r.mime });
+  else if (r.bin) content.push({ type: 'text', text: `(${Math.round((r.bin.length * 3) / 4)} bytes of ${r.mime || 'data'})` });
+  if (r.data !== null && r.data !== undefined) content.push({ type: 'text', text: cut(typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2)) });
+  if (!content.length) content.push({ type: 'text', text: 'done' });
+  return { content };
+}
+
 // An update job (device_update): polled until it ends or `wait` seconds pass; one line of what it did.
 async function follow(job, wait) {
   const until = Date.now() + wait * 1000;
@@ -243,16 +283,22 @@ async function handle(msg) {
         protocolVersion: (params && params.protocolVersion) || '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'twindesk', version: VERSION },
-        instructions: 'Debug every device of the TwinDesk mesh from this computer. Start with mesh_devices. A device answers only if it lets this computer debug it (its Debug tab).',
+        instructions: 'Debug every device of the TwinDesk mesh from this computer. Start with mesh_devices. A device answers only if it lets this computer debug it (its Debug tab). Tools named <plugin>_<op> belong to TwinDesk plugins switched on here.',
       });
     }
     if (method === 'ping') return reply(id, {});
-    if (method === 'tools/list') return reply(id, { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    if (method === 'tools/list') {
+      await loadPluginTools();
+      return reply(id, { tools: [...TOOLS, ...pluginTools].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    }
     if (method === 'tools/call') {
-      const tool = TOOLS.find((t) => t.name === (params && params.name));
-      if (!tool) return reply(id, null, { code: -32602, message: 'unknown tool' });
+      const name = params && params.name;
+      let tool = TOOLS.find((t) => t.name === name);
+      if (!tool && !pluginTools.some((t) => t.name === name)) await loadPluginTools();
+      const pt = tool ? null : pluginTools.find((t) => t.name === name);
+      if (!tool && !pt) return reply(id, null, { code: -32602, message: 'unknown tool' });
       try {
-        return reply(id, await tool.run((params && params.arguments) || {}));
+        return reply(id, tool ? await tool.run((params && params.arguments) || {}) : await runPluginTool(pt, params && params.arguments));
       } catch (e) {
         return reply(id, { content: [{ type: 'text', text: e.message }], isError: true });
       }
@@ -283,4 +329,4 @@ if (require.main === module) {
   process.stdin.on('end', () => Promise.allSettled([...pending]).then(() => process.exit(0)));
 }
 
-module.exports = { TOOLS, handle, apiFile };
+module.exports = { TOOLS, handle, apiFile, loadPluginTools };

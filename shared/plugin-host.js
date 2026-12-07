@@ -13,8 +13,15 @@
 //   host.attach({ hub } | { link })        the devices (any time; plugins see none before)
 //   host.start()                           scan, and run what's on
 //   state.plugins = host.view()            with every push
-//   ipc 'plugin' (a) → host.act(a)         {do: set | setting | call | reload | install | remove | folder}
-//   Local API: host.apiList(), host.api(id, op, body)
+//   ipc 'plugin' (a) → host.act(a)         {do: set | setting | call | reload | install | remove | folder |
+//                                           grant | grantFor | stopUse}
+//   Local API: host.apiList(), host.api(id, op, body), host.tool(id, op, device, args) (agents, MCP)
+//
+// Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), sent in pieces as Debug's are
+// (shared/meshdebug.js): at most 16 MB, the next piece only while the socket has room, not through
+// Bluetooth beyond 64 KB. A plugin's tools marked remote run here for another device only if the person
+// here allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop
+// takes every grant back and tells the plugin (ctx.onRevoke).
 //   Window query: plugins = host.pageQuery() (the pages are registered at load, as every page)
 //   In an Electron app: start({system, push, hub | link}, () => window) does all of it.
 //
@@ -26,11 +33,20 @@
 const fs = require('fs');
 const path = require('path');
 const M = require('./plugin-model.js');
+const Quiet = require('./quiet.js');
 
 const FILE = 'plugins.json';
 const MANIFEST = 'twindesk-plugin.json';
 const ASK_MS = 10000; // peer.ask(): no answer by then = refused
+const ASK_MAX_MS = 130000; // a question (a tool) may wait this long at most
 const MIN_EVERY_MS = 250;
+const PIECE = 128 * 1024; // bytes of an answer's binary part in one message
+const HIGH_WATER = 512 * 1024; // queued on a socket: the next piece waits
+const BLE_BIN_MAX = 64 * 1024; // through Bluetooth, binary answers at most this big
+const HOUR_MS = 3600e3;
+const USE_MS = 30000; // a device that used a remote tool this recently is using the plugin here now
+const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
+const BIN = Symbol('bin'); // ctx.bin()'s answers
 
 // The session or the mesh, the way Drop sees them: who's connected, send to one, hear a type, and
 // devices coming and going.
@@ -47,6 +63,8 @@ function transportOf(o) {
         const d = (hub.peers ? hub.peers() || [] : []).find((x) => x.id === id);
         return d ? { name: d.name || '', os: d.os || '' } : { name: '', os: '' };
       },
+      queued: (id) => { const x = hub.sessions && hub.sessions.get(id); return x ? x.bufferedAmount || 0 : 0; },
+      ble: (id) => { const x = hub.sessions && hub.sessions.get(id); return !!x && x.transport === 'ble'; },
     };
   }
   const link = o.link;
@@ -62,6 +80,8 @@ function transportOf(o) {
     onUp: (fn) => ups.push(fn),
     onDown: (fn) => downs.push(fn),
     info: (id) => { const c = cur(); return c && c.deviceId === id ? { name: c.name || '', os: c.os || '' } : { name: '', os: '' }; },
+    queued: () => link.bufferedAmount || 0,
+    ble: () => { const c = cur(); return !!c && (c.transport === 'ble' || String(c.address || '').startsWith('ble:')); },
   };
 }
 
@@ -85,8 +105,11 @@ class PluginHost {
     this.peers = new Map(); // device id -> {plugin id: version}, from its plugin.hi
     this.net = null;
     this.mesh = false;
-    this.asks = new Map(); // q -> {resolve, reject, timer}
+    this.asks = new Map(); // q -> {resolve, reject, timer, to, plugin, and an answer's pieces so far}
     this.seq = 0;
+    this.queues = new Map(); // device id -> the last paced send to it
+    this.uses = new Map(); // plugin id -> {from, op, at}: the last remote tool run here
+    this.denied = new Map(); // plugin id -> {from, op, at}: the last one refused (not allowed)
     this.cfg = this._load();
   }
 
@@ -106,10 +129,10 @@ class PluginHost {
     for (const id of this.net.ids()) this._sayHi(id);
   }
 
-  // The plugins on with 'peer', as the other devices are told.
+  // The plugins on with 'peer' or remote tools, as the other devices are told.
   _mine() {
     const out = {};
-    for (const [id, p] of this.plugins) if (p.live && p.fit.granted.includes('peer')) out[id] = p.m.version;
+    for (const [id, p] of this.plugins) if (p.live && (p.fit.granted.includes('peer') || p.m.tools.some((t) => t.remote))) out[id] = p.m.version;
     return out;
   }
 
@@ -134,24 +157,92 @@ class PluginHost {
 
   _msg(m, from) {
     if (!m || typeof m.p !== 'string' || typeof from !== 'string') return;
+    if (m.r !== undefined) return void this._answered(m, from);
     const p = this.plugins.get(m.p);
-    if (m.r !== undefined) { // an answer to our ask()
-      const a = this.asks.get(m.r);
-      if (!a || a.to !== from || a.plugin !== m.p) return;
-      this.asks.delete(m.r);
-      clearTimeout(a.timer);
-      if (m.e) a.reject(new Error(String(m.e).slice(0, 300)));
-      else a.resolve(m.d);
-      return;
+    const ask = m.q !== undefined;
+    const fail = (e) => (ask ? this._send(from, { t: M.T.MSG, p: m.p, r: m.q, e }) : null);
+    if (!p || !p.live) return void fail('not on there');
+    let fn;
+    let what;
+    if (m.tool !== undefined) { // another device's agent, through its Local API: only if the person here allowed it
+      what = String(m.tool).slice(0, 64);
+      const t = M.OP.test(what) && p.m.tools.find((x) => x.op === what && x.remote);
+      if (!t) return void fail(`no tool ${what} there`);
+      if (!this._granted(p, from)) { this._refused(p, from, what); return void fail('not allowed'); }
+      fn = p.live.handlers.get(what);
+      if (fn) this._used(p, from, what);
+    } else {
+      if (!p.fit.granted.includes('peer') || !M.OP.test(m.op || '')) return void fail('not on there');
+      what = m.op;
+      fn = p.live.peerOps.get(what);
     }
-    const reply = (fields) => (m.q !== undefined ? this.net.send(from, { t: M.T.MSG, p: m.p, r: m.q, ...fields }) : false);
-    if (!p || !p.live || !p.fit.granted.includes('peer') || !M.OP.test(m.op || '')) return void reply({ e: 'not on there' });
-    const fn = p.live.peerOps.get(m.op);
-    if (!fn) return void reply({ e: `no ${m.op} there` });
-    Promise.resolve().then(() => fn(m.d, from)).then(
-      (d) => { if (m.q !== undefined) reply(this._fits(d) ? { d } : { e: 'answer too large' }); },
-      (e) => reply({ e: errText(e) }),
+    if (!fn) return void fail(`no ${what} there`);
+    const arg = m.tool !== undefined ? (m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? m.d : {}) : m.d;
+    Promise.resolve().then(() => fn(arg, from)).then(
+      (d) => (ask ? this._answer(from, m.p, m.q, d) : null),
+      (e) => fail(errText(e)),
     );
+  }
+
+  // To one device, in order, each message only once its socket has room (big answers don't hold up
+  // the session's pings).
+  _send(id, msg) {
+    const prev = this.queues.get(id) || Promise.resolve();
+    const next = prev.then(async () => {
+      for (let i = 0; i < 600 && this.net && this.net.queued(id) > HIGH_WATER; i++) await new Promise((r) => setTimeout(r, 50));
+      if (this.net) this.net.send(id, msg);
+    }).catch(() => {});
+    this.queues.set(id, next);
+    next.then(() => { if (this.queues.get(id) === next) this.queues.delete(id); });
+    return next;
+  }
+
+  // The answer to question q: JSON, or with ctx.bin() its bytes in pieces.
+  async _answer(to, pid, q, value) {
+    const head = { t: M.T.MSG, p: pid, r: q };
+    if (!(value && value[BIN])) return this._send(to, this._fits(value) ? { ...head, d: value === undefined ? null : value } : { ...head, e: 'answer too large' });
+    const bin = value.bin;
+    if (bin.length > M.MAX_BIN || !this._fits(value.data)) return this._send(to, { ...head, e: 'answer too large' });
+    if (this.net.ble(to) && bin.length > BLE_BIN_MAX) return this._send(to, { ...head, e: 'bluetooth' });
+    const key = `plugin:${pid}:${q}`;
+    Quiet.hold(key, true); // the link stays awake while the pieces go
+    try {
+      for (let at = 0, part = 0; part === 0 || at < bin.length; at += PIECE, part++) {
+        const end = Math.min(bin.length, at + PIECE);
+        await this._send(to, { ...head, x: 1, part, more: end < bin.length, ...(part === 0 ? { d: value.data === undefined ? null : value.data, m: value.mime } : {}), b: bin.subarray(at, end).toString('base64') });
+      }
+    } finally {
+      Quiet.hold(key, false);
+    }
+  }
+
+  // An answer (or a piece of one) to our question.
+  _answered(m, from) {
+    const a = this.asks.get(m.r);
+    if (!a || a.to !== from || a.plugin !== m.p) return;
+    const end = (fn, v) => { this.asks.delete(m.r); clearTimeout(a.timer); fn(v); };
+    if (m.e) return end(a.reject, new Error(String(m.e).slice(0, 300)));
+    if (!m.x) return end(a.resolve, m.d);
+    if (m.part !== (a.part || 0)) return end(a.reject, new Error('pieces out of order'));
+    if (m.part === 0) { a.data = m.d; a.mime = typeof m.m === 'string' ? m.m.slice(0, 100) : ''; a.bufs = []; a.size = 0; }
+    const b = Buffer.from(typeof m.b === 'string' ? m.b : '', 'base64');
+    a.size += b.length;
+    if (a.size > M.MAX_BIN) return end(a.reject, new Error('answer too large'));
+    a.bufs.push(b);
+    a.part = m.part + 1;
+    if (!m.more) end(a.resolve, { [BIN]: true, data: a.data, bin: Buffer.concat(a.bufs), mime: a.mime });
+  }
+
+  // A question to plugin pid on device `to` (fields: {op, d} or {tool, d}).
+  _ask(to, pid, fields, ms) {
+    return new Promise((resolve, reject) => {
+      if (!this.net) return reject(new Error('not connected'));
+      const q = ++this.seq;
+      const msg = { t: M.T.MSG, p: pid, ...fields, q };
+      const timer = setTimeout(() => { this.asks.delete(q); reject(new Error('no answer')); }, Math.min(ASK_MAX_MS, Math.max(500, Number(ms) || ASK_MS)));
+      this.asks.set(q, { resolve, reject, timer, to, plugin: pid });
+      if (!this.net.send(to, msg)) { clearTimeout(timer); this.asks.delete(q); reject(new Error('not connected')); }
+    });
   }
 
   _fits(d) {
@@ -207,7 +298,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], page: null };
+    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], page: null };
     try {
       if (p.source === 'user') delete require.cache[file]; // switched off and on: its new code
       const mod = require(file);
@@ -264,6 +355,7 @@ class PluginHost {
       system: { os: this.system, mesh: this.mesh, version: this.version, api: M.API },
       dir: p.dir,
       can,
+      deviceName: (dev) => (dev ? this._nameOf(dev) : ''), // a device's name, for a handler's `from`
       log: (...a) => this.log(`[plugin ${id}]`, ...a),
       dataDir: () => {
         const d = path.join(this.dataDir, 'plugin-data', id);
@@ -279,11 +371,23 @@ class PluginHost {
       every: timer(setInterval, clearInterval),
       after: timer(setTimeout, clearTimeout),
       onStop: (fn) => { if (typeof fn === 'function') live.stops.push(fn); },
+      // An answer with bytes (a tool's or peer.on()'s): {data, bin, mime} at the other end, an image in MCP.
+      bin: (data, buf, mime = 'application/octet-stream') => {
+        if (!Buffer.isBuffer(buf)) throw new Error('ctx.bin: a Buffer');
+        return { [BIN]: true, data, bin: buf, mime: String(mime).slice(0, 100) };
+      },
+      // The person here pressed Stop (or a grant was taken back): let go of whatever a device was doing.
+      onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
     if (can('peer')) ctx.peer = this._peerApi(p);
     if (can('notify') && this.services.notify) ctx.notify = (title, body) => this.services.notify(String(title || p.m.name).slice(0, 100), String(body || '').slice(0, 300));
     if (can('open') && this.services.open) ctx.open = (target) => this.services.open(String(target || ''));
     if (can('files') && this.services.pick) ctx.pickFiles = () => this.services.pick();
+    if (can('screen') && this.services.screen) {
+      const sc = this.services.screen;
+      ctx.screen = { displays: () => sc.displays(), capture: (o) => sc.capture(o || {}) };
+      if (this.services.image) ctx.image = this.services.image;
+    }
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
     return ctx;
   }
@@ -309,14 +413,14 @@ class PluginHost {
         return n;
       },
       // A question to one device: its handler's return value (or its error).
-      ask: (to, op, d, ms = ASK_MS) => new Promise((resolve, reject) => {
-        if (!this.net || !has(to) || p.live !== live) return reject(new Error('not on there'));
-        const q = ++this.seq;
-        const msg = { ...envelope(op, d), q };
-        const timer = setTimeout(() => { this.asks.delete(q); reject(new Error('no answer')); }, Math.min(60000, Math.max(500, Number(ms) || ASK_MS)));
-        this.asks.set(q, { resolve, reject, timer, to, plugin: id });
-        if (!this.net.send(to, msg)) { clearTimeout(timer); this.asks.delete(q); reject(new Error('not connected')); }
-      }),
+      // A question to one device: its handler's return value (or its error); ctx.bin() answers come as
+      // {data, bin, mime}.
+      ask: (to, op, d, ms = ASK_MS) => {
+        if (!this.net || !has(to) || p.live !== live) return Promise.reject(new Error('not on there'));
+        let msg;
+        try { msg = envelope(op, d); } catch (e) { return Promise.reject(e); }
+        return this._ask(to, id, { op: msg.op, d: msg.d }, ms);
+      },
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => { if (typeof fn === 'function') live.onPeers.push(fn); },
     };
@@ -337,6 +441,64 @@ class PluginHost {
     if (p.live) for (const fn of p.live.onSettings) this._safe(p, fn, M.settings(p.m, cur));
     this.push();
     return true;
+  }
+
+  // ---- other devices using a plugin's tools here ----
+
+  // Whether the person here let device `from` use plugin p's remote tools (an expired grant goes).
+  _granted(p, from) {
+    const g = this.cfg.grants[p.m.id] || {};
+    if (!(from in g)) return false;
+    if (g[from] && g[from] < Date.now()) {
+      delete g[from];
+      this._save();
+      this.push();
+      return false;
+    }
+    return true;
+  }
+
+  _nameOf(id) {
+    const n = this.net ? this.net.info(id).name : '';
+    return n || String(id).slice(0, 8);
+  }
+
+  _used(p, from, op) {
+    const was = this.uses.get(p.m.id);
+    const now = Date.now();
+    this.uses.set(p.m.id, { from, op, at: now });
+    if (!was || was.from !== from || now - was.at > NOTE_MS) {
+      this.log(`[plugins] ${p.m.id}: ${this._nameOf(from)} uses it here (${op})`);
+      if (this.services.notify) this.services.notify(p.m.name, `${this._nameOf(from)} is using it on this computer`);
+    }
+    this.push();
+  }
+
+  _refused(p, from, op) {
+    const was = this.denied.get(p.m.id);
+    this.denied.set(p.m.id, { from, op, at: Date.now() });
+    if (!was || was.from !== from || Date.now() - was.at > NOTE_MS) this.log(`[plugins] ${p.m.id}: ${this._nameOf(from)} asked for ${op}, not allowed here`);
+    this.push();
+  }
+
+  // Every grant of plugin p taken back, and the plugin told (it lets go of what a device was doing).
+  stopUse(p) {
+    delete this.cfg.grants[p.m.id];
+    this.uses.delete(p.m.id);
+    this._save();
+    if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn);
+    this.log(`[plugins] ${p.m.id}: stopped, every device's permission taken back`);
+    this.push();
+  }
+
+  // A device: '' (this computer: 'self' or nothing), a connected device's id, or its name; null: none.
+  _resolve(device) {
+    const d = typeof device === 'string' ? device.trim() : '';
+    if (!d || d === 'self') return '';
+    const ids = this.net ? this.net.ids() : [];
+    if (ids.includes(d)) return d;
+    const low = d.toLowerCase();
+    return ids.find((id) => (this.net.info(id).name || '').toLowerCase() === low) || null;
   }
 
   // ---- the page, the window, the Local API ----
@@ -366,7 +528,7 @@ class PluginHost {
         return { ok: this._setSettings(p, { [a.key]: a.value }) };
       case 'call':
         if (!p || !M.OP.test(a.op || '')) return { ok: false, error: 'no such plugin' };
-        return this._call(p, a.op, a.args);
+        return this._call(p, a.op, a.args).then((r) => (r.ok && r.value && r.value[BIN] ? { ok: true, value: r.value.data } : r)); // the page has no use for the bytes
       case 'reload':
         this.start();
         this.push();
@@ -375,6 +537,28 @@ class PluginHost {
         if (!this.userDir || !this.services.open) return { ok: false };
         fs.mkdirSync(this.userDir, { recursive: true });
         this.services.open(this.userDir);
+        return { ok: true };
+      case 'grant': { // the plugin's page, Other devices: device a.device may (a.on) use its tools here
+        if (!p || typeof a.device !== 'string' || !a.device || a.device.length > 100) return { ok: false };
+        const g = this.cfg.grants[p.m.id] || (this.cfg.grants[p.m.id] = {});
+        if (a.on === true) g[a.device] = this.cfg.grantFor[p.m.id] === 'always' ? 0 : Date.now() + HOUR_MS;
+        else {
+          delete g[a.device];
+          if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn, a.device);
+        }
+        this._save();
+        this.push();
+        return { ok: true };
+      }
+      case 'grantFor':
+        if (!p || !['hour', 'always'].includes(a.value)) return { ok: false };
+        this.cfg.grantFor[p.m.id] = a.value;
+        this._save();
+        this.push();
+        return { ok: true };
+      case 'stopUse':
+        if (!p) return { ok: false };
+        this.stopUse(p);
         return { ok: true };
       case 'install': return this.install(typeof a.path === 'string' ? a.path : this.services.pickFolder ? await this.services.pickFolder() : '');
       case 'remove': return this.remove(p);
@@ -411,6 +595,8 @@ class PluginHost {
     this.plugins.delete(p.m.id);
     delete this.cfg.on[p.m.id];
     delete this.cfg.settings[p.m.id];
+    delete this.cfg.grants[p.m.id];
+    delete this.cfg.grantFor[p.m.id];
     this._save();
     this._sayHi();
     this.push();
@@ -431,10 +617,29 @@ class PluginHost {
         source: p.source, on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
+        tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
+        ...(p.m.tools.some((t) => t.remote) ? this._remoteView(p) : {}),
       });
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
     return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list };
+  }
+
+  // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
+  _remoteView(p) {
+    const g = this.cfg.grants[p.m.id] || {};
+    const now = Date.now();
+    const ids = [...new Set([...(this.net ? this.net.ids() : []), ...Object.keys(g)])];
+    const at = (u) => (u ? { name: this._nameOf(u.from), op: u.op, at: u.at, now: now - u.at < USE_MS } : null);
+    return {
+      grantFor: this.cfg.grantFor[p.m.id] === 'always' ? 'always' : 'hour',
+      grants: ids.map((id) => ({
+        id, name: this._nameOf(id), os: this.net ? this.net.info(id).os : '', has: !!(this.peers.get(id) || {})[p.m.id],
+        allowed: id in g && (!g[id] || g[id] > now), until: id in g ? g[id] : null,
+      })),
+      use: at(this.uses.get(p.m.id)),
+      refused: at(this.denied.get(p.m.id)),
+    };
   }
 
   // The plugin pages for the window's query: registered at load like every page (installed while the
@@ -449,6 +654,9 @@ class PluginHost {
     return [...this.plugins.values()].map((p) => ({
       id: p.m.id, version: p.m.version, on: !!p.live,
       ops: p.live && p.fit.granted.includes('localApi') ? [...p.live.handlers.keys()] : [],
+      name: p.m.name,
+      tools: p.live ? p.m.tools : [],
+      devices: p.live && p.m.tools.some((t) => t.remote) ? (this.net ? this.net.ids() : []).filter((d) => (this.peers.get(d) || {})[p.m.id]).map((d) => this._nameOf(d)) : [],
     }));
   }
 
@@ -458,7 +666,37 @@ class PluginHost {
     if (!p || !p.live) return Promise.resolve({ code: 404, body: { error: 'no such plugin on' } });
     if (!p.fit.granted.includes('localApi')) return Promise.resolve({ code: 403, body: { error: 'this plugin doesn’t answer the Local API' } });
     if (!M.OP.test(op || '') || !p.live.handlers.has(op)) return Promise.resolve({ code: 404, body: { error: `no ${op}` } });
-    return this._call(p, op, body).then((r) => (r.ok ? { code: 200, body: r.value === undefined ? { ok: true } : r.value } : { code: 500, body: { error: r.error } }));
+    return this._call(p, op, body).then((r) => (r.ok ? { code: 200, body: r.value && r.value[BIN] ? this._out(r.value) : r.value === undefined ? { ok: true } : r.value } : { code: 500, body: { error: r.error } }));
+  }
+
+  // A tool's answer for the Local API: {data}, or {data, bin (base64), mime} for ctx.bin().
+  _out(v) {
+    if (v && v[BIN]) return { data: v.data === undefined ? null : v.data, bin: v.bin.toString('base64'), mime: v.mime };
+    return { data: v === undefined ? null : v };
+  }
+
+  // POST /v1/plugins/<id>/tools/<op> {device, args}: an agent's call (tools/twindesk-mcp), here or on a
+  // device of the mesh that has the plugin on and allowed this computer.
+  async tool(id, op, device, args) {
+    const p = this.plugins.get(id);
+    if (!p || !p.live) return { code: 404, body: { error: 'no such plugin on' } };
+    const t = p.m.tools.find((x) => x.op === op);
+    if (!t) return { code: 404, body: { error: `no tool ${op}` } };
+    const a = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+    const to = this._resolve(device);
+    if (to === null) return { code: 404, body: { error: `no connected device ${device}` } };
+    if (to === '') {
+      const r = await this._call(p, op, a);
+      return r.ok ? { code: 200, body: this._out(r.value) } : { code: 500, body: { error: r.error } };
+    }
+    if (!t.remote) return { code: 400, body: { error: `${op} works only on this computer` } };
+    if (!(this.peers.get(to) || {})[id]) return { code: 409, body: { error: `${p.m.name} isn’t on on ${this._nameOf(to)}` } };
+    try {
+      return { code: 200, body: this._out(await this._ask(to, id, { tool: op, d: a }, ASK_MAX_MS)) };
+    } catch (e) {
+      const why = errText(e);
+      return { code: why === 'not allowed' ? 403 : 502, body: { error: why === 'not allowed' ? `${this._nameOf(to)} doesn’t let this computer use ${p.m.name} there (on that computer: ${p.m.name} › Other devices)` : why } };
+    }
   }
 
   // ---- plugins.json ----
@@ -470,9 +708,17 @@ class PluginHost {
       for (const [k, b] of Object.entries((v && v.on) || {})) if (M.ID.test(k) && typeof b === 'boolean') on[k] = b;
       const settings = {};
       for (const [k, s] of Object.entries((v && v.settings) || {})) if (M.ID.test(k) && s && typeof s === 'object') settings[k] = s;
-      return { on, settings };
+      const grants = {};
+      for (const [k, g] of Object.entries((v && v.grants) || {})) {
+        if (!M.ID.test(k) || !g || typeof g !== 'object') continue;
+        grants[k] = {};
+        for (const [d, until] of Object.entries(g).slice(0, 50)) if (d.length <= 100 && Number.isFinite(until)) grants[k][d] = until;
+      }
+      const grantFor = {};
+      for (const [k, f] of Object.entries((v && v.grantFor) || {})) if (M.ID.test(k) && (f === 'hour' || f === 'always')) grantFor[k] = f;
+      return { on, settings, grants, grantFor };
     } catch (_) {
-      return { on: {}, settings: {} };
+      return { on: {}, settings: {}, grants: {}, grantFor: {} };
     }
   }
 
@@ -492,6 +738,8 @@ function electronServices(getWin) {
     pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
+    screen: require('./plugin-screen.js').electronScreen(),
+    image: require('./plugin-screen.js').electronImage(),
   };
 }
 

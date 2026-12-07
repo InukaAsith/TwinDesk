@@ -1,6 +1,11 @@
 # Investigation: a computer-use plugin on the plugin host
 
-Status: investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
+Status (2026-12-07): **H4, H5, H1 and the consent part of H6 are built**, with the plugin's first part:
+`shared/plugins/computer-use` (observe, inspect_region, resolve_point, get_displays, wait_for,
+get_capabilities, get_action_history). It only looks. Next: H2 (input) with the emergency shortcut
+stopping it, H3 (windows), and the indicator in the tray.
+
+Investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
 is a plugin that lets an LLM agent see and operate any computer of the mesh, following the "Computer Use
 Agent — Tool Architecture" spec. The spec covers observation, grounding, execution and verification,
 exposed as about 25 MCP tools. This page covers:

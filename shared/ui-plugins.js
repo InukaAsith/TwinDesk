@@ -67,12 +67,41 @@
     });
   }
 
+  // Other devices (a plugin with tools other devices may use here): who may, for how long, who's using
+  // it now (Stop takes every permission back), who asked and wasn't allowed.
+  function remoteCard(p) {
+    if (!p.grants) return null;
+    const rows = [];
+    const ops = p.tools.filter((x) => x.remote).map((x) => x.op).join(', ');
+    rows.push(UI.note('info', t('A device switched on here can use {plugin} on this computer ({tools}). Nothing else of this computer is opened to it.', { plugin: p.name, tools: ops }), lit));
+    if (p.use && p.use.now) {
+      rows.push(UI.row(t('In use by {name}', { name: p.use.name }), t('Last: {op}', { op: p.use.op }), [UI.button(t('Stop'), () => call({ do: 'stopUse', id: p.id }), 'small primary')], lit));
+    }
+    if (p.refused && Date.now() - p.refused.at < 10 * 60e3 && !p.grants.some((g) => g.name === p.refused.name && g.allowed)) {
+      rows.push(UI.note('warn', t('{name} asked to use it here and wasn’t allowed.', { name: p.refused.name }), lit));
+    }
+    const forSel = UI.select([{ value: 'hour', label: t('For an hour') }, { value: 'always', label: t('Until I switch it off') }], (v) => call({ do: 'grantFor', id: p.id, value: v }));
+    forSel.set(p.grantFor);
+    rows.push(UI.row(t('Allow'), t('How long a device you switch on below may use it'), [forSel]));
+    for (const g of p.grants) {
+      const sw = UI.switch((on) => call({ do: 'grant', id: p.id, device: g.id, on }), { label: g.name, disabled: !p.running });
+      sw.set(g.allowed);
+      const hint = g.allowed ? (g.until ? t('Allowed until {time}', { time: new Date(g.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }) : t('Allowed until you switch it off'))
+        : !g.has ? t('{plugin} isn’t on there', { plugin: p.name }) : '';
+      rows.push(UI.row(g.name, hint, [sw], lit));
+    }
+    if (!p.grants.length) rows.push(UI.row(t('No other device connected'), ''));
+    return UI.card(t('Other devices'), rows);
+  }
+  const remoteKey = (p) => (p.grants ? [p.grantFor, p.grants, p.use && [p.use.name, p.use.op, p.use.now], p.refused && [p.refused.name, p.refused.at]] : null);
+
   // What a plugin asked for, in words.
   const capsText = (p) => {
     const names = (list) => list.map((c) => t(TP.CAPS[c] ? TP.CAPS[c].label : c)).join(', ');
     const parts = [];
     if (p.needs.length) parts.push(t('Needs: {list}', { list: names(p.needs) }));
     if (p.wants.length) parts.push(t('Uses when there: {list}', { list: names(p.wants) }));
+    if (p.tools && p.tools.length) parts.push(t('Tools for agents: {list}', { list: p.tools.map((x) => x.op).join(', ') }));
     return parts.join(' · ');
   };
   const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : t('Off'));
@@ -103,12 +132,13 @@
           const p = of(s, pg.id);
           note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
           if (!p) { box.replaceChildren(); key = ''; return; }
-          const k = JSON.stringify([p.running, p.cards, p.settings]);
+          const k = JSON.stringify([p.running, p.cards, p.settings, remoteKey(p)]);
           if (k !== key && !box.contains(document.activeElement)) {
             key = k;
             const shown = new Set(p.cards.flatMap((c) => c.rows.map((r) => r.setting).filter(Boolean)));
             const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
-            box.replaceChildren(...cardsOf(p, p.settings), ...(rest.length ? [UI.card(t('Settings'), rest)] : []));
+            const remote = remoteCard(p);
+            box.replaceChildren(...(remote ? [remote] : []), ...cardsOf(p, p.settings), ...(rest.length ? [UI.card(t('Settings'), rest)] : []));
           }
           for (const row of box.querySelectorAll('.row')) if (row.update) row.update(p);
         };
@@ -147,7 +177,7 @@
       return (s) => {
         const v = s && s.plugins;
         if (!v) return;
-        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : p.settings]));
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
         if (k !== key && !list.contains(document.activeElement)) {
           key = k;
           const rows = v.list.map((p) => {
@@ -160,13 +190,16 @@
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
             return UI.row(p.name, [p.description, meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
           });
-          // A plugin without a page of its own: its settings here, a card each.
-          const own = v.list.filter((p) => !p.page && p.settings.length).map((p) => UI.card(p.name, p.settings.map((d) => {
-            const r = settingRow(p, d);
-            r.plugin = p.id;
-            r.update(p);
-            return r;
-          })));
+          // A plugin without a page of its own: its settings and Other devices here, a card each.
+          const own = v.list.filter((p) => !p.page).flatMap((p) => [
+            ...(p.settings.length ? [UI.card(p.name, p.settings.map((d) => {
+              const r = settingRow(p, d);
+              r.plugin = p.id;
+              r.update(p);
+              return r;
+            }))] : []),
+            ...(p.grants ? [remoteCard(p)] : []),
+          ]);
           list.replaceChildren(UI.card(t('Installed'), rows.length ? rows : [UI.row(t('No plugins yet'), t('Plugins that come with TwinDesk and the ones you add are listed here.'))]), ...own);
         }
         for (const row of list.querySelectorAll('.row')) { const p = row.update && v.list.find((x) => x.id === row.plugin); if (p) row.update(p); }

@@ -1,0 +1,175 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The computer-use plugin (shared/plugins/computer-use) on a fake screen of two displays, asked from
+// another device through the mesh, and the screen's pure parts (shared/plugin-screen.js). The screen
+// capability is only for plugins that come with TwinDesk. Run with: node shared/test/plugin-computer-use.js
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const M = require('../plugin-model.js');
+const { PluginHost } = require('../plugin-host.js');
+const { gridDiff, toPixels, union } = require('../plugin-screen.js');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-cu-'));
+const BUNDLED = path.join(__dirname, '..', 'plugins');
+const tick = () => new Promise((r) => setTimeout(r, 5));
+
+// ---- plugin-screen's arithmetic ----
+assert.deepStrictEqual(union([{ bounds: { x: -1280, y: 0, width: 1280, height: 1024 } }, { bounds: { x: 0, y: -100, width: 1920, height: 1080 } }]), { x: -1280, y: -100, width: 3200, height: 1124 }, 'negative origins');
+assert.deepStrictEqual(toPixels({ x: 100, y: 50, width: 200, height: 100 }, { x: 0, y: 0, width: 1000, height: 500 }, { width: 2000, height: 1000 }), { x: 200, y: 100, width: 400, height: 200 }, 'points to pixels at 2×');
+assert.deepStrictEqual(toPixels({ x: -1180, y: 0, width: 100, height: 100 }, { x: -1280, y: 0, width: 1280, height: 1024 }, { width: 1280, height: 1024 }), { x: 100, y: 0, width: 100, height: 100 });
+{
+  const w = 8, h = 8;
+  const a = Buffer.alloc(w * h * 4), b = Buffer.alloc(w * h * 4);
+  assert.deepStrictEqual(gridDiff(a, b, w, h, 2, { width: 80, height: 80 }), { changed: 0, cells: [] });
+  for (let y = 4; y < 8; y++) for (let x = 4; x < 8; x++) b[(y * w + x) * 4] = 200; // bottom right
+  assert.deepStrictEqual(gridDiff(a, b, w, h, 2, { width: 80, height: 80 }), { changed: 0.25, cells: [{ x: 40, y: 40, width: 40, height: 40 }] });
+}
+
+// ---- a fake screen: display 0 at 1920×1080 (1×), display 1 to its right at 1280×800 points (2×) ----
+function fakeScreen() {
+  const list = [
+    { index: 0, id: 10, primary: true, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, scale: 1, pixels: { width: 1920, height: 1080 } },
+    { index: 1, id: 11, primary: false, bounds: { x: 1920, y: 0, width: 1280, height: 800 }, scale: 2, pixels: { width: 2560, height: 1600 } },
+  ];
+  const s = { frame: 0, calls: [] };
+  s.displays = () => list.map((d) => JSON.parse(JSON.stringify(d)));
+  s.capture = async ({ display, rect, maxSide, format }) => {
+    s.calls.push({ display, rect, maxSide, format });
+    const d = list[Number.isInteger(display) ? display : 0];
+    const bounds = rect || d.bounds;
+    let w = Math.round(bounds.width * d.scale), h = Math.round(bounds.height * d.scale);
+    if (maxSide && Math.max(w, h) > maxSide) { const k = maxSide / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+    return { bin: Buffer.from(`frame ${s.frame}`), mime: format === 'jpeg' ? 'image/jpeg' : 'image/png', meta: { display: d.index, bounds, taken: d.pixels, width: w, height: h, scale: w / bounds.width, tool: 'fake', at: Date.now() } };
+  };
+  const image = { diff: (x, y) => (x.equals(y) ? { changed: 0, cells: [] } : { changed: 0.1, cells: [{ x: 0, y: 0, width: 64, height: 32 }] }) };
+  return { screen: s, image };
+}
+
+function fakeMesh() {
+  const nodes = new Map();
+  const node = (id) => {
+    const n = { id, handlers: new Map(), peer: new Map(), connected: new Set() };
+    nodes.set(id, n);
+    n.hub = {
+      bus: {
+        on: (t, fn) => { if (!n.handlers.has(t)) n.handlers.set(t, []); n.handlers.get(t).push(fn); },
+        onPeer: (e, fn) => { if (!n.peer.has(e)) n.peer.set(e, []); n.peer.get(e).push(fn); },
+        send: (to, m) => {
+          if (!n.connected.has(to)) return false;
+          const j = JSON.stringify(m);
+          setImmediate(() => { for (const fn of nodes.get(to).handlers.get(m.t) || []) fn(JSON.parse(j), id); });
+          return true;
+        },
+        connectedIds: () => [...n.connected],
+      },
+      peers: () => [...n.connected].map((x) => ({ id: x, name: x.toUpperCase(), os: 'win' })),
+    };
+    return n;
+  };
+  const connect = (a, b) => {
+    a.connected.add(b.id); b.connected.add(a.id);
+    for (const fn of a.peer.get('welcome') || []) fn(b.id);
+    for (const fn of b.peer.get('welcome') || []) fn(a.id);
+  };
+  return { node, connect };
+}
+
+(async () => {
+  try {
+    const net = fakeMesh();
+    const a = net.node('a'), b = net.node('b');
+    const fake = fakeScreen();
+    const mk = (name, sys, services) => {
+      const dir = path.join(tmp, name);
+      fs.mkdirSync(dir, { recursive: true });
+      return new PluginHost({ system: sys, version: '3.3.3', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services, push: () => {}, log: () => {} });
+    };
+    const A = mk('A', 'linux', {});
+    const B = mk('B', 'win', { screen: fake.screen, image: fake.image });
+    for (const [H, n] of [[A, a], [B, b]]) { H.start(); H.attach({ hub: n.hub }); }
+    const v = B.view().list.find((p) => p.id === 'computer-use');
+    assert.ok(v && v.ok, 'bundled, fits Windows');
+    assert.strictEqual(v.on, false, 'off until switched on');
+    assert.ok(v.granted.includes('screen'));
+    for (const H of [A, B]) await H.act({ do: 'set', id: 'computer-use', on: true });
+    net.connect(a, b);
+    await tick();
+
+    // Not without B's permission.
+    const no = await A.tool('computer-use', 'observe', 'B', {});
+    assert.strictEqual(no.code, 403);
+    await B.act({ do: 'grant', id: 'computer-use', device: 'a', on: true });
+
+    // observe display 1 at max 1000: 2560×1600 taken, 1000×625 sent, 1.28 points per pixel.
+    const o = await A.tool('computer-use', 'observe', 'B', { display: 1, max_side: 1000 });
+    assert.strictEqual(o.code, 200, JSON.stringify(o.body));
+    assert.strictEqual(o.body.mime, 'image/png');
+    assert.strictEqual(Buffer.from(o.body.bin, 'base64').toString(), 'frame 0');
+    const snap = o.body.data;
+    assert.deepStrictEqual(snap.image, { width: 1000, height: 625 });
+    assert.deepStrictEqual(snap.covers, { x: 1920, y: 0, width: 1280, height: 800, space: 'desktop points' });
+    assert.strictEqual(snap.desktop_points_per_pixel, 1.28);
+    assert.strictEqual(fake.screen.calls.pop().maxSide, 1000);
+
+    // resolve_point: the picture's centre is the display's centre; normalized the same.
+    const r = await A.tool('computer-use', 'resolve_point', 'B', { snapshot_id: snap.snapshot_id, x: 500, y: 312.5 });
+    assert.deepStrictEqual(r.body.data.desktop, { x: 2560, y: 400, space: 'desktop points' });
+    assert.strictEqual(r.body.data.display, 1);
+    assert.deepStrictEqual(r.body.data.display_pixel, { x: 1280, y: 800 }, 'physical pixels at 2×');
+    const rn = await A.tool('computer-use', 'resolve_point', 'B', { snapshot_id: snap.snapshot_id, x: 500, y: 500, space: 'normalized' });
+    assert.deepStrictEqual(rn.body.data.desktop, { x: 2560, y: 400, space: 'desktop points' });
+
+    // inspect_region: pixels 100,100 + 200×100 of that picture = points 2048,128 + 256×128, taken again.
+    const ir = await A.tool('computer-use', 'inspect_region', 'B', { snapshot_id: snap.snapshot_id, x: 100, y: 100, width: 200, height: 100 });
+    assert.strictEqual(ir.code, 200, JSON.stringify(ir.body));
+    assert.deepStrictEqual(fake.screen.calls.pop().rect, { x: 2048, y: 128, width: 256, height: 128 });
+    assert.deepStrictEqual(ir.body.data.covers, { x: 2048, y: 128, width: 256, height: 128, space: 'desktop points' });
+    assert.notStrictEqual(ir.body.data.snapshot_id, snap.snapshot_id, 'a new snapshot');
+    const bad = await A.tool('computer-use', 'inspect_region', 'B', { snapshot_id: 'nope', x: 0, y: 0, width: 1, height: 1 });
+    assert.strictEqual(bad.code, 502);
+    assert.match(bad.body.error, /no snapshot nope/);
+
+    // wait_for change: the third picture differs.
+    setTimeout(() => { fake.screen.frame = 1; }, 400);
+    const w = await A.tool('computer-use', 'wait_for', 'B', { until: 'change', timeout_ms: 5000 });
+    assert.strictEqual(w.body.data.ok, true);
+    assert.deepStrictEqual(w.body.data.regions, [{ x: 0, y: 0, width: Math.round(64 / (512 / 1920)), height: Math.round(32 / (512 / 1920)) }], 'in desktop points');
+    const ws = await A.tool('computer-use', 'wait_for', 'B', { until: 'stable', stable_ms: 300, timeout_ms: 5000 });
+    assert.strictEqual(ws.body.data.ok, true);
+    const wt = await A.tool('computer-use', 'wait_for', 'B', { until: 'change', timeout_ms: 400 });
+    assert.deepStrictEqual([wt.body.data.ok, wt.body.data.why], [false, 'timeout']);
+
+    // displays, capabilities, history: who did what.
+    assert.strictEqual((await A.tool('computer-use', 'get_displays', 'B', {})).body.data.displays.length, 2);
+    const caps = (await A.tool('computer-use', 'get_capabilities', 'B', {})).body.data;
+    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer], ['win', true, false]);
+    const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 50 })).body.data;
+    assert.ok(hist.length >= 8);
+    assert.ok(hist.every((h) => h.by === 'A'), 'B knows it was A');
+    assert.deepStrictEqual(hist.find((h) => !h.ok).op, 'inspect_region');
+    const page = B.view().list.find((p) => p.id === 'computer-use');
+    assert.strictEqual(page.use.name, 'A');
+    assert.ok(page.cards.find((c) => c.title === 'Recent actions').rows.length > 0);
+
+    // On A (no screen service): it fits, but has nothing to look with here.
+    const local = await A.tool('computer-use', 'observe', 'self', {});
+    assert.strictEqual(local.code, 500);
+
+    // The same plugin added by hand: the screen isn't for it.
+    const copy = M.manifest(JSON.parse(fs.readFileSync(path.join(BUNDLED, 'computer-use', 'twindesk-plugin.json'), 'utf8')));
+    assert.ok(copy.ok);
+    assert.deepStrictEqual(M.fit(copy.m, 'win', '3.3.3').ok, false);
+    assert.match(M.fit(copy.m, 'win', '3.3.3').why, /Only plugins that come with TwinDesk can use: screen/);
+
+    // Stop: permission gone.
+    await B.act({ do: 'stopUse', id: 'computer-use' });
+    assert.strictEqual((await A.tool('computer-use', 'observe', 'B', {})).code, 403);
+    A.stopAll(); B.stopAll();
+    console.log('plugin-computer-use: ok');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -8,6 +8,7 @@
 //   fit(m, system, version) → {ok, why, missing, granted}   can it run here, and with what
 //   settings(m, saved) → values                     the plugin's settings, defaults filled, out of range dropped
 //   page(model) → cards                             a page as a plugin describes it, kept to known shapes
+//   tool(raw) → {op, description, input, remote} | null   one of the manifest's tools (MCP, docs/plugins.md)
 // CommonJS in main and tests, a plain <script> in renderers (window.TdPlugins).
 'use strict';
 
@@ -15,7 +16,8 @@
   const API = 1; // the host API's version (engines.api); a change old plugins can't ignore raises it
 
   // risk: how it's shown when a plugin asks for it. enforced: false where the host can't stop a plugin
-  // that doesn't ask (a plugin runs in TwinDesk's own process): it's listed so people know.
+  // that doesn't ask (a plugin runs in TwinDesk's own process): it's listed so people know. firstParty:
+  // only plugins that come with TwinDesk get it (the screen, later input): never one added by hand.
   const CAPS = {
     peer: { label: 'Talk to this plugin on your other devices', risk: 'low', enforced: true },
     page: { label: 'A page in the sidebar', risk: 'low', enforced: true },
@@ -26,6 +28,7 @@
     localApi: { label: 'Answer your scripts through the Local API', risk: 'medium', enforced: true },
     net: { label: 'Use the network', risk: 'medium', enforced: false },
     exec: { label: 'Run programs on this computer', risk: 'high', enforced: false },
+    screen: { label: 'See this computer’s screen', risk: 'high', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -48,6 +51,7 @@
   // for every plugin's own messages. An app without plugins ignores both.
   const T = { HI: 'plugin.hi', MSG: 'plugin' };
   const MAX_MSG = 256 * 1024; // a plugin message's JSON, either way
+  const MAX_BIN = 16 * 1024 * 1024; // the bytes of an answer made with ctx.bin() (a screenshot), in pieces
 
   const ID = /^[a-z][a-z0-9-]{1,39}$/;
   const OP = /^[a-zA-Z][\w.-]{0,63}$/;
@@ -103,6 +107,20 @@
     return o;
   }
 
+  // A tool for agents (MCP): an op of the plugin's ctx.handle(), what it does, its arguments as JSON
+  // Schema (an object), and remote: other devices may call it here (only those the person allowed).
+  function tool(t) {
+    if (!t || typeof t !== 'object' || !OP.test(t.op || '')) return null;
+    const description = str(t.description, 1000);
+    if (!description) return null;
+    const input = t.input === undefined ? { type: 'object', properties: {} } : t.input;
+    if (!input || typeof input !== 'object' || Array.isArray(input) || input.type !== 'object') return null;
+    let json;
+    try { json = JSON.stringify(input); } catch (_) { return null; }
+    if (json.length > 8192) return null;
+    return { op: t.op, description, input: JSON.parse(json), remote: t.remote === true };
+  }
+
   // A twindesk-plugin.json. bundled: one that came with the app (may be on by default).
   function manifest(raw, { bundled = false } = {}) {
     const bad = (why) => ({ ok: false, m: null, why });
@@ -126,14 +144,19 @@
     }
     const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 40).map(setting).filter(Boolean);
     if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
+    const tools = (Array.isArray(raw.tools) ? raw.tools : []).slice(0, 40).map(tool);
+    if (tools.some((x) => !x)) return bad('tools: each one an op, a description and input as a JSON Schema object');
+    if (new Set(tools.map((x) => x.op)).size !== tools.length) return bad('tools: two with the same op');
+    if (tools.length && !needs.includes('localApi')) needs.push('localApi'); // agents reach them through the Local API
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
+        bundled: !!bundled,
       },
     };
   }
@@ -148,7 +171,10 @@
     if (m.twindesk && version && !satisfies(version, m.twindesk)) return no(`Needs TwinDesk ${m.twindesk}`);
     const missing = m.needs.filter((c) => !sys.caps.includes(c));
     if (missing.length) return no(`${sys.label} can’t give it: ${missing.join(', ')}`, missing);
-    return { ok: true, why: '', missing: [], granted: [...m.needs, ...m.wants.filter((c) => sys.caps.includes(c))] };
+    const own = (c) => !CAPS[c].firstParty || m.bundled;
+    const theirs = m.needs.filter((c) => !own(c));
+    if (theirs.length) return no(`Only plugins that come with TwinDesk can use: ${theirs.join(', ')}`, theirs);
+    return { ok: true, why: '', missing: [], granted: [...m.needs, ...m.wants.filter((c) => sys.caps.includes(c) && own(c))] };
   }
 
   // The plugin's settings: saved values that fit, defaults for the rest.
@@ -186,7 +212,7 @@
     }));
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, ID, OP, compare, satisfies, manifest, fit, settings, value, page };
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, fit, settings, value, page };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);
