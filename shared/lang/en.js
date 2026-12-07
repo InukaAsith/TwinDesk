@@ -1814,6 +1814,8 @@
   "{count} screenshots": "{count} screenshots",
   "{count} sent": "{count} sent",
   "{count} times": "{count} times",
+  "App size": "App size",
+  "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open",
   "{count} shown": "{count} shown",
   "{count} videos": "{count} videos",
   "{count} window": "{count} window",
