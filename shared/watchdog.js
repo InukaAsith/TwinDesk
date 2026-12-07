@@ -11,6 +11,9 @@
 // instance lock) and says in its log that it was started again, and why. Stuck MAX_RESTARTS times in
 // RESTART_WINDOW_MS: ended, not started again (a loop helps nobody; the log says so).
 // A computer asleep (or a debugger's pause) stops the worker too: a gap in its own ticks is not a stall.
+// Nothing counts before the first beat: the app's own start (its modules, a slow disk, an antivirus
+// scanning a new build) is not a stall to end it for; WARN_MS or more of it is a line of its own, and
+// only START_LIMIT_MS without one (a start that never ends) counts as stuck.
 //
 // start(app) as early as possible, after applog.start(app). Packaged builds only, or TWINDESK_WATCHDOG=1;
 // TWINDESK_WATCHDOG=0 turns it off.
@@ -24,6 +27,7 @@ const { Worker, isMainThread, workerData, parentPort } = require('worker_threads
 const BEAT_MS = 1000; // the main thread's counter
 const WARN_MS = 5000; // held up this long and back: a line
 const LIMIT_MS = 30000; // held up this long: started again
+const START_LIMIT = 4; // × the limit, before the first beat
 const PAUSE_MS = 3000; // the worker's own tick this late: the whole process was paused (sleep), not stuck
 const MAX_RESTARTS = 3;
 const RESTART_WINDOW_MS = 10 * 60 * 1000;
@@ -101,6 +105,7 @@ function start(app, opts = {}) {
   worker.on('error', (e) => console.warn('[watchdog] the watch ended: ' + (e && e.message)));
   worker.on('message', (m) => {
     if (m && m.t === 'held') console.warn(`[watchdog] the main thread was held up ${secs(m.ms)} (from ${m.since}), and is back`);
+    if (m && m.t === 'start') console.warn(`[watchdog] the main thread took ${secs(m.ms)} to start (to its first beat)`);
   });
   const tick = setInterval(() => Atomics.add(beat, 0, 1), beatMs);
   if (tick.unref) tick.unref();
@@ -129,11 +134,24 @@ class Judge {
     this.stuck = 0; // ms the counter hasn't moved, counted in the worker's own normal ticks only
     this.since = 0; // when it stopped moving (Date.now())
     this.fired = false;
+    this.boot = 0; // ms before the first beat (the worker's normal ticks)
   }
 
-  // -> null, {t: 'held', ms, since} (it moved again after warnMs or more) or {t: 'stuck', ms, since}.
+  // -> null, {t: 'held', ms, since} (it moved again after warnMs or more), {t: 'stuck', ms, since}, or
+  // {t: 'start', ms} (the first beat came warnMs or more after the watch began).
   judge(count, dt, now) {
-    if (this.seen === null || count !== this.seen) {
+    if (this.seen === null) {
+      if (!count) {
+        if (dt > this.pauseMs) return null;
+        this.boot += dt;
+        if (this.boot < this.limitMs * START_LIMIT || this.fired) return null;
+        this.fired = true;
+        return { t: 'stuck', ms: this.boot, since: new Date(now - this.boot).toISOString(), start: true };
+      }
+      this.seen = count;
+      return this.boot >= this.warnMs ? { t: 'start', ms: this.boot } : null;
+    }
+    if (count !== this.seen) {
       const held = this.stuck >= this.warnMs ? { t: 'held', ms: this.stuck, since: new Date(this.since).toISOString() } : null;
       this.seen = count;
       this.stuck = 0;
@@ -166,7 +184,7 @@ function runWorker(w) {
     last = now;
     const r = judge.judge(Atomics.load(w.beat, 0), dt, now);
     if (!r) return;
-    if (r.t === 'held') return parentPort.postMessage(r);
+    if (r.t === 'held' || r.t === 'start') return parentPort.postMessage(r);
     stuck(r);
   }, Math.max(50, Math.round(w.beatMs / 2)));
 
@@ -175,7 +193,7 @@ function runWorker(w) {
     const kids = procs.map((p) => `${p.type}${p.name ? ' ' + p.name : ''} ${p.pid} ${alive(p.pid) ? 'there' : 'gone'}${p.cpu !== null && p.cpu !== undefined ? ` (cpu ${p.cpu}% before)` : ''}`).join(', ');
     let rss = '';
     try { rss = `, rss ${Math.round(process.memoryUsage.rss() / 1048576)} MB`; } catch (_) { /* old Node */ }
-    line(`watchdog: the main thread stopped answering at ${r.since} and has been stuck ${secs(r.ms)}`, true);
+    line(r.start ? `watchdog: the main thread never got going (started ${r.since}, no beat in ${secs(r.ms)})` : `watchdog: the main thread stopped answering at ${r.since} and has been stuck ${secs(r.ms)}`, true);
     line(`[watchdog] pid ${w.pid}, up ${secs(now - w.startedAt)}, computer up ${Math.round(os.uptime() / 60)} min, memory free ${Math.round(os.freemem() / 1048576)} of ${Math.round(os.totalmem() / 1048576)} MB${rss}`);
     if (kids) line(`[watchdog] Electron's processes (as of the last look): ${kids}`);
     const recent = w.history.filter((t) => now - t < RESTART_WINDOW_MS);

@@ -139,6 +139,9 @@ class Clip {
   // after another one, whose formats are the same, still goes. Without it the poll looks now and then.
   useHelper(helper) {
     helper.on('exit', () => { this.watched = false; });
+    // Its watch is up from the start (ready says so): no picture re-read on a timer until the first copy.
+    // That re-read (every 3 s, all on the main thread) held it 26 s at a start with a big picture copied.
+    helper.on('ready', (m) => { if (m && m.clipWatch === true) this.watched = true; });
     helper.on('event', (name) => {
       if (name !== 'clipboard') return;
       this.watched = true;

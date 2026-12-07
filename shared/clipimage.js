@@ -322,7 +322,7 @@ class MeshClipImages extends ClipImages {
     this.o = o;
     this.peers = new Map(); // id → {images, out: ImageOut, in: ImageIn}
     this.log = o.log || ((line) => console.log(line));
-    this.kept = ''; // the last picture that stayed here (sigOf): logged once
+    this.kept = ''; // why the last picture stayed here: logged once
   }
   _name(id) {
     return this.o.peerName(id) || String(id).slice(0, 8);
@@ -345,17 +345,28 @@ class MeshClipImages extends ClipImages {
     if (this.o.ble(id)) return 'over Bluetooth';
     return (this.peers.get(id) || {}).images ? 'takes pictures' : 'Pictures is off there (or an older TwinDesk)';
   }
-  // No device takes it: the picture stays here, and the log says why (once per picture).
+  // No device takes it: the picture stays here, and the log says why (once, until the reason changes or
+  // another copy comes or goes). Not read for that: a read (and its signature) is all on the main
+  // thread, and a big picture held it 6.6 s at every start, before any device was there to take it.
   async offerClipboard(concealed) {
     if (this.canSend) return super.offerClipboard(concealed);
-    const img = await this._read();
-    if (img.isEmpty()) return '';
-    const sig = sigOf(img);
-    if (sig === this.kept || sig === this.sig.sent || sig === this.sig.received) return '';
-    this.kept = sig;
-    const { width, height } = img.getSize();
-    this.log(`[clip] a picture copied here (${width}x${height}) stays here: ${this.why()}`);
+    if (!(await this._hasPicture())) return '';
+    const why = this.why();
+    if (why === this.kept) return '';
+    this.kept = why;
+    this.log(`[clip] a picture copied here stays here: ${why}`);
     return '';
+  }
+  // The clipboard's formats say so without reading the picture; a clipboard without availableFormats() reads it.
+  async _hasPicture() {
+    if (typeof this.clipboard.availableFormats === 'function') {
+      try { return this.clipboard.availableFormats().some((f) => /^image\//.test(f)); } catch (_) { return false; }
+    }
+    return !(await this._read()).isEmpty();
+  }
+  text() {
+    this.kept = '';
+    for (const p of this.peers.values()) { p.out.cancel(); p.in.drop(); }
   }
   _peer(id) {
     let p = this.peers.get(id);
@@ -391,9 +402,6 @@ class MeshClipImages extends ClipImages {
     p.out.cancel();
     p.in.drop();
   }
-  text() {
-    for (const p of this.peers.values()) { p.out.cancel(); p.in.drop(); }
-  }
   header(m, from) {
     if (!from) return;
     this._gotFrom(this._peer(from).in.header(m), from).catch((e) => console.error('[clip] picture not copied:', e.message));
@@ -417,6 +425,7 @@ class MeshClipImages extends ClipImages {
     this.log(`[clip] picture ${p.w}x${p.h}, ${Math.round(p.png.length / 1024)} KB: ` +
       ids.map((id, i) => `${this._name(id)} ${went[i] ? 'sent' : 'not sent (a newer copy, or it left)'}`).join(', ') +
       (others.length ? '; not to ' + others.map((id) => `${this._name(id)} (${this.why(id)})`).join(', ') : ''));
+    this.kept = '';
     if (!ok) return '';
     this.o.remember('out', this._item(p, img, false), '');
     this.o.onChange();
@@ -430,6 +439,7 @@ class MeshClipImages extends ClipImages {
     if (img.isEmpty()) return void this.log(`${what}: not a picture this computer can read`);
     if (this.o.newest && !this.o.newest(pic)) return void this.log(`${what}: older than the newest copy here, not applied`);
     for (const p of this.peers.values()) p.out.cancel(); // theirs is newer than a picture of ours still going
+    this.kept = '';
     this.sig.received = sigOf(img);
     if (this.o.onReceiveStart) this.o.onReceiveStart();
     let written = false;

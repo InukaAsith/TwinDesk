@@ -38,6 +38,30 @@ const { Judge, start } = require('../watchdog.js');
   assert.ok(back && back.t === 'held', 'back after all (a dry run): the near miss line too');
 }
 
+// The start: nothing counts before the first beat, a slow one is a line of its own, and one that
+// never comes is stuck at 4× the limit.
+{
+  const j = new Judge({ warnMs: 2000, limitMs: 5000, pauseMs: 1500 });
+  let now = 0;
+  const tick = (count, dt = 500) => { now += dt; return j.judge(count, dt, now); };
+  for (let i = 0; i < 12; i++) assert.strictEqual(tick(0), null, 'starting: 6 s, past the limit, not stuck');
+  assert.strictEqual(tick(0, 60 * 60 * 1000), null, 'asleep while starting: not counted');
+  const slow = tick(1);
+  assert.ok(slow && slow.t === 'start' && slow.ms === 6000, 'a slow start, said once it beats: ' + JSON.stringify(slow));
+  assert.strictEqual(tick(2), null, 'then as usual');
+
+  const quick = new Judge({ warnMs: 2000, limitMs: 5000, pauseMs: 1500 });
+  assert.strictEqual(quick.judge(0, 500, 500), null);
+  assert.strictEqual(quick.judge(1, 500, 1000), null, 'a quick start: no line');
+
+  const never = new Judge({ warnMs: 2000, limitMs: 5000, pauseMs: 1500 });
+  let r = null;
+  let t = 0;
+  for (let i = 0; i < 50 && !r; i++) { t += 500; r = never.judge(0, 500, t); }
+  assert.ok(r && r.t === 'stuck' && r.start && r.ms === 20000, 'no beat in 4× the limit: stuck');
+  assert.strictEqual(never.judge(0, 500, t + 500), null, 'reported once');
+}
+
 // A real worker: the main thread held 1.6 s (Atomics.wait), the limit 1 s.
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-watchdog-'));
