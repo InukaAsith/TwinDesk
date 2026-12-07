@@ -22,7 +22,10 @@ class BleAdvertiseBackoffTest
         FlapsForeverWithoutEscalatingOrGivingUp();
         EscalatesWhenAdvertisingNeverStaysUp();
         AGenuineRecoveryResetsTheBackoff();
-        Console.WriteLine("BLE advertise backoff: flapping escalates and gives up, a sustained Started resets it. All passed.");
+        AStartedAfterTheAbortCancelsTheRetry();
+        AnAbortThatStaysAbortedIsRetried();
+        OnlyTheLastAbortsRetryRuns();
+        Console.WriteLine("BLE advertise backoff: flapping escalates and gives up, a sustained Started resets it, a Started after an Aborted cancels its retry. All passed.");
     }
 
     // The exact bug: Started fires right before each Aborted, every time. Old code reset aborts to
@@ -68,6 +71,47 @@ class BleAdvertiseBackoffTest
         int wait = b.Aborted();
         Check(wait == 5000, "a sustained Started should reset the backoff to 5 s, got " + wait);
         Check(b.Aborts == 1, "aborts count should reset too, got " + b.Aborts);
+    }
+
+    // The Intel adapter's loop (8.6 s, for days): a new service is aborted while the old one lets
+    // go, then starts 60 ms later. Its retry, 5 s on, must not run: it would take the working
+    // service down, and the next new one would be aborted the same way.
+    static void AStartedAfterTheAbortCancelsTheRetry()
+    {
+        double t = 0;
+        BleAdvertiseBackoff b = new BleAdvertiseBackoff(() => DateTimeFrom(t));
+        b.Started(); t += 8.5;
+        int retry;
+        int wait = b.Aborted(out retry);
+        Check(wait == 5000, "a retry is asked for, got " + wait);
+        Check(b.Still(retry), "nothing since the abort: the retry is still wanted");
+        t += 0.06; b.Started(); // up after all
+        t += 5;
+        Check(!b.Still(retry), "a Started after the abort cancels its retry");
+    }
+
+    // Aborted and nothing after: 5 s on, the new service is wanted.
+    static void AnAbortThatStaysAbortedIsRetried()
+    {
+        double t = 0;
+        BleAdvertiseBackoff b = new BleAdvertiseBackoff(() => DateTimeFrom(t));
+        b.Started(); t += 10;
+        int retry;
+        b.Aborted(out retry);
+        t += 5;
+        Check(b.Still(retry), "still aborted at the retry's time: it runs");
+    }
+
+    // Two aborts in a row (the second before the first's retry ran): only the newest one's retry
+    // runs, so the two never start two new services.
+    static void OnlyTheLastAbortsRetryRuns()
+    {
+        BleAdvertiseBackoff b = new BleAdvertiseBackoff(() => DateTimeFrom(0));
+        int first, second;
+        b.Aborted(out first);
+        b.Aborted(out second);
+        Check(!b.Still(first), "the first abort's retry is stale");
+        Check(b.Still(second), "the second abort's retry runs");
     }
 
     static DateTime DateTimeFrom(double seconds)
