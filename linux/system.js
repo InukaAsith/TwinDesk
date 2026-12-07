@@ -206,20 +206,35 @@ async function fixInput() {
   if (nixos()) {
     throw new Error('On NixOS, set programs.twindesk.enable = true; in configuration.nix (docs/nixos.md): it gives the helper alone the input group.');
   }
-  const bins = HELPERS.map((n) => path.join(BIN_DIR, n)).filter((p) => fs.existsSync(p));
-  if (!bins.length) throw new Error('the helper isn’t built');
-  await asRoot([
-    'set -e',
-    'getent group input >/dev/null || groupadd -r input',
-    'modprobe uinput || true',
-    'echo uinput > /etc/modules-load.d/twindesk-uinput.conf',
-    `echo '${UINPUT_RULE}' > /etc/udev/rules.d/70-twindesk-uinput.rules`,
-    'udevadm control --reload-rules || true',
-    'udevadm trigger --action=change --sysname-match=uinput || true',
-    'udevadm settle --timeout=5 || true',
-    `install -d -m 0755 -o root -g root ${SCOPED_DIR}`,
-    `for f in "$@"; do install -m 2755 -o root -g input "$f" "${SCOPED_DIR}/$(basename "$f")"; done`,
-  ].join('\n'), bins);
+  const found = HELPERS.map((n) => path.join(BIN_DIR, n)).filter((p) => fs.existsSync(p));
+  if (!found.length) throw new Error('the helper isn’t built');
+  // An AppImage's files are on its FUSE mount, which root can't read (#432): copied out as this user
+  // first, and root installs those copies. They go in before anything else changes, so a Fix that
+  // fails there leaves no rules or empty folder behind.
+  const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'twindesk-fix-'));
+  try {
+    fs.chmodSync(tmp, 0o755);
+    const bins = found.map((p) => {
+      const to = path.join(tmp, path.basename(p));
+      fs.copyFileSync(p, to);
+      fs.chmodSync(to, 0o755);
+      return to;
+    });
+    await asRoot([
+      'set -e',
+      'getent group input >/dev/null || groupadd -r input',
+      `install -d -m 0755 -o root -g root ${SCOPED_DIR}`,
+      `for f in "$@"; do install -m 2755 -o root -g input "$f" "${SCOPED_DIR}/$(basename "$f")" || { rmdir ${SCOPED_DIR} 2>/dev/null; exit 1; }; done`,
+      'modprobe uinput || true',
+      'echo uinput > /etc/modules-load.d/twindesk-uinput.conf',
+      `echo '${UINPUT_RULE}' > /etc/udev/rules.d/70-twindesk-uinput.rules`,
+      'udevadm control --reload-rules || true',
+      'udevadm trigger --action=change --sysname-match=uinput || true',
+      'udevadm settle --timeout=5 || true',
+    ].join('\n'), bins);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
   digests.clear();
   return true;
 }
