@@ -149,12 +149,16 @@ namespace MacShare
                     // Five in a row without a sustained recovery in between: this adapter can't (phones
                     // advertise for it instead, BlePhones); the next Start from the app (Bluetooth
                     // switched, the helper again) tries once more.
-                    int wait = backoff.Aborted();
+                    int ticket;
+                    int wait = backoff.Aborted(out ticket);
                     if (wait < 0) { if (backoff.Aborts == BleAdvertiseBackoff.GiveUpAfter + 1) Net.Log("advertising: Windows aborts it every time here; phones advertise instead"); return; }
                     string again = infoNow;
                     Task.Delay(wait).ContinueWith(async _ =>
                     {
                         if (s != provider || holding) return;
+                        // Started since (the same service, up after all: BleAdvertiseBackoff): a new one would
+                        // only take the working one down, and be aborted itself while it lets go.
+                        if (!backoff.Still(ticket)) { Net.Log("advertising: up again by itself, no new service"); return; }
                         try { await Start(again); Net.Log("advertising: a new service after " + wait / 1000 + " s"); }
                         catch (Exception x) { Net.Log("advertising again: " + x.GetBaseException().Message); }
                     });
