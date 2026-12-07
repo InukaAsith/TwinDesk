@@ -179,6 +179,24 @@
 .feed-room .hub-conv { height: var(--drop-h, calc(100vh - 300px)); min-height: 300px; }
 .feed-title { font-weight: 600; }
 .hub-from .notif-ico { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.nf-list { display: flex; flex-direction: column; gap: 6px; }
+.nf-day { font-size: 12px; font-weight: 600; color: var(--muted, #888); margin: 10px 2px 2px; }
+.nf-day:first-child { margin-top: 0; }
+.nf-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--track-off, rgba(127,127,127,.12)); }
+.nf-row:hover { background: color-mix(in srgb, var(--track-off, rgba(127,127,127,.12)) 80%, currentColor 8%); }
+.nf-ico { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; object-fit: contain; }
+.nf-ico-letter { display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; background: rgba(127,127,127,.22); }
+.nf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nf-head { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--muted, #888); min-width: 0; }
+.nf-app { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-dev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nf-dev:not(:empty)::before { content: '\00b7'; margin-right: 6px; }
+.nf-count { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 9px; background: rgba(127,127,127,.22); }
+.nf-time { margin-left: auto; padding-left: 8px; white-space: nowrap; flex-shrink: 0; }
+.nf-title { font-weight: 600; overflow-wrap: anywhere; }
+.nf-body { color: var(--muted, #888); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-acts { display: flex; align-items: center; gap: 2px; align-self: center; opacity: 0; transition: opacity .15s; }
+.nf-row:hover .nf-acts, .nf-row:focus-within .nf-acts { opacity: 1; }
 
 /* A feature's two directions in one card (UI.dirSection / UI.dirOne): main row, then a full-width Options row */
 .card.dir-one { padding: 0; }

@@ -205,7 +205,7 @@
     const top = el('div', { class: 'card feed-top' }, [...pk.items, more]);
 
     // ---- the feed: Drop's bubbles ----
-    const bubbles = el('div', { class: 'hub-bubbles' });
+    const bubbles = el('div', { class: o.kind === 'clip' ? 'hub-bubbles' : 'nf-list' });
     const empty = el('div', { class: 'hub-conv-empty hint', text: o.kind === 'clip' ? t('Nothing copied yet. What you copy here and on the other devices shows up here.') : t('No notifications yet. Notifications from the other devices show up here.') });
     const scroll = el('div', { class: 'hub-conv-scroll' }, [empty, bubbles]);
     const clear = UI.button(t('Clear'), () => (o.kind === 'clip' ? api.clearHistory && api.clearHistory() : api.clearNotifHistory && api.clearNotifHistory()), 'small');
@@ -252,21 +252,44 @@
       return el('div', { class: `hub-bubble ${out ? 'out' : 'in'}` }, kids);
     }
 
-    function notifBubble(x, s) {
+    // A notification as Windows' and macOS' own lists show one, not a chat bubble: the app's icon, the
+    // app and the device, the time on the right, the title, the text below (three lines at most).
+    function notifRow(x, s, times) {
       const icons = (s.notifs && s.notifs.historyIcons) || {};
-      const head = el('div', { class: 'hub-from' }, [
-        ...(icons[x.app] ? [el('img', { class: 'notif-ico', src: icons[x.app], alt: '' })] : []),
-        el('span', { text: [x.on || UI.peer(s).name, x.appName || x.app].filter(Boolean).join(', ') }),
+      const appName = x.appName || x.app || '';
+      const ico = icons[x.app]
+        ? el('img', { class: 'nf-ico', src: icons[x.app], alt: '' })
+        : el('div', { class: 'nf-ico nf-ico-letter', text: (appName.trim()[0] || '•').toUpperCase() });
+      const head = el('div', { class: 'nf-head' }, [
+        el('span', { class: 'nf-app', text: appName }),
+        el('span', { class: 'nf-dev', text: x.on || UI.peer(s).name || '' }),
+        ...(times > 1 ? [el('span', { class: 'nf-count', text: `×${times}`, title: t('{count} times', { count: times }) })] : []),
+        el('span', { class: 'nf-time', text: time(x.at), title: new Date(x.at).toLocaleString() }),
       ]);
-      const kids = [head];
-      if (x.title) kids.push(el('div', { class: 'hub-text feed-title', text: x.title }));
       const sub = [x.subtitle, x.body].filter(Boolean).join(' — ');
-      if (sub) kids.push(el('div', { class: 'hub-text', text: sub }));
-      const acts = el('div', { class: 'drop-acts' }, [el('span', { class: 'drop-time', text: time(x.at), title: new Date(x.at).toLocaleString() })]);
-      if (x.text || sub) acts.append(act('copy', t('Copy'), () => (api.copyText ? api.copyText(sub) : navigator.clipboard.writeText(sub).catch(() => {}))));
+      const text = [head];
+      if (x.title) text.push(el('div', { class: 'nf-title', text: x.title }));
+      if (sub) text.push(el('div', { class: 'nf-body', text: sub }));
+      const acts = el('div', { class: 'nf-acts' });
+      const copy = [x.title, sub].filter(Boolean).join('\n');
+      if (copy) acts.append(act('copy', t('Copy'), () => (api.copyText ? api.copyText(copy) : navigator.clipboard.writeText(copy).catch(() => {}))));
       if (o.open) { const b = o.open(x, s); if (b) acts.append(b); }
-      kids.push(acts);
-      return el('div', { class: 'hub-bubble in' }, kids);
+      return el('div', { class: 'nf-row' }, [ico, el('div', { class: 'nf-main' }, text), acts]);
+    }
+
+    // The same notification again (a calendar's reminder, an app that posts it anew): one row, the newest, ×n.
+    function collapse(list) {
+      const seen = new Map();
+      const out = [];
+      for (const x of list) {
+        const k = JSON.stringify([x.on || '', x.app || '', x.title || '', x.subtitle || '', x.body || '', new Date(x.at).toDateString()]);
+        const had = seen.get(k);
+        if (had) { had.times++; continue; }
+        const e = { x, times: 1 };
+        seen.set(k, e);
+        out.push(e);
+      }
+      return out;
     }
 
     let feedKey = '';
@@ -278,14 +301,26 @@
       const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
       empty.hidden = items.length > 0;
       clear.disabled = !items.length;
-      // Oldest at the top, as a conversation; a day line between days.
-      const list = items.map((x, i) => [x, i]).slice(0, 100).reverse();
       const nodes = [];
       let day = '';
+      if (o.kind !== 'clip') {
+        // Notifications: newest at the top, as a notification list; a day heading between days.
+        for (const { x, times } of collapse(items.slice(0, 100))) {
+          const d = new Date(x.at).toDateString();
+          if (d !== day) { day = d; nodes.push(el('div', { class: 'nf-day', text: clock(x.at) })); }
+          nodes.push(notifRow(x, s, times));
+        }
+        bubbles.replaceChildren(...nodes);
+        if (paint.first) scroll.scrollTop = 0;
+        paint.first = false;
+        return;
+      }
+      // Oldest at the top, as a conversation; a day line between days.
+      const list = items.map((x, i) => [x, i]).slice(0, 100).reverse();
       for (const [x, i] of list) {
         const d = new Date(x.at).toDateString();
         if (d !== day) { day = d; nodes.push(el('div', { class: 'hub-day', text: clock(x.at) })); }
-        nodes.push(o.kind === 'clip' ? clipBubble(x, i, s) : notifBubble(x, s));
+        nodes.push(clipBubble(x, i, s));
       }
       bubbles.replaceChildren(...nodes);
       if (atEnd || paint.first) scroll.scrollTop = scroll.scrollHeight;
