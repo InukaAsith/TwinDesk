@@ -71,6 +71,20 @@ namespace MacShare
             }
             return on;
         }
+
+        // Num Lock, as Caps (#131): the numpad's keys go over as their scan codes, which type digits only
+        // with Num Lock on here. An extended key (E0 45): without it, scan 0x45 is Pause.
+        public static bool Num(bool? set)
+        {
+            bool on = (GetKeyState(0x90) & 1) != 0;
+            if (set.HasValue && set.Value != on)
+            {
+                keybd_event(0x90, 0x45, KEYEVENTF_EXTENDEDKEY, MARK);
+                keybd_event(0x90, 0x45, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, MARK);
+                on = set.Value;
+            }
+            return on;
+        }
         [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
         public const int SM_XVIRTUALSCREEN = 76, SM_YVIRTUALSCREEN = 77, SM_CXVIRTUALSCREEN = 78, SM_CYVIRTUALSCREEN = 79;
 
