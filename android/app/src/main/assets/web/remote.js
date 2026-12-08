@@ -195,7 +195,9 @@
     mx += dx; my += dy;
     queue();
   }
+  // The page follows the fingers, as on a phone; Reverse scrolling (opts.flip): the other way, as a mouse wheel.
   function scroll(dx, dy) {
+    if (opts.flip === true) { dx = -dx; dy = -dy; }
     wx += dx; wy += dy;
     queue();
   }

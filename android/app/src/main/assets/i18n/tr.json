@@ -1453,5 +1453,7 @@
   "While zoomed in, hold briefly, then slide to drag.": "Görüntü yakınlaştırılmışken sürüklemek için kısa süre basılı tutun, sonra parmağınızı kaydırın.",
   "Open permissions": "İzinleri aç",
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor, bu yüzden bilgisayarlar bu cihazı yalnızca Bluetooth ile buluyor. İzinler'de Yakındaki cihazlar'ı İzin ver olarak ayarlayın.",
-  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor. Yakındaki cihazlar'ı İzin ver olarak ayarlayın"
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor. Yakındaki cihazlar'ı İzin ver olarak ayarlayın",
+  "Reverse touchpad scrolling": "Dokunmatik yüzeyde ters kaydırma",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi"
 }

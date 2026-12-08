@@ -1533,6 +1533,7 @@ private fun RemotePage(core: Core, v: Int) {
             MacSlider(speed, 0.3f..3f, 0, { "%.1f×".format(java.util.Locale.ROOT, it) }) { r.setSpeed(it) }
         }
         SwitchRow(tr("Tap to click"), tr("Tap to click. When off, use the click buttons."), r.tapClick) { r.setTapClick(it) }
+        SwitchRow(tr("Reverse touchpad scrolling"), tr("Scroll the other way: fingers down scroll down, as a mouse wheel"), r.flipScroll) { r.setFlipScroll(it) }
         SwitchRow(tr("Smooth motion"), tr("Smoother pointer movement on {name}, with about one frame of added delay", "name" to name), r.smooth) { r.setSmooth(it) }
     }
     BtPadCard(core)

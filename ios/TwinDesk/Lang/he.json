@@ -1079,5 +1079,7 @@
   "now": "עכשיו",
   "{h} h": "{h} שע'",
   "{h} h {m} min": "{h} שע' {m} דק'",
-  "{n} min": "{n} דק'"
+  "{n} min": "{n} דק'",
+  "Reverse touchpad scrolling": "גלילה הפוכה במשטח המגע",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר"
 }

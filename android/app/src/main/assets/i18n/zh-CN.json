@@ -1453,5 +1453,7 @@
   "While zoomed in, hold briefly, then slide to drag.": "放大后，按住片刻再滑动即可拖动。",
   "Open permissions": "打开权限",
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android 正在阻止 TwinDesk 访问你的 Wi-Fi 网络，因此电脑只能通过蓝牙找到此设备。请在“权限”中将“附近的设备”设为“允许”。",
-  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android 正在阻止 TwinDesk 访问你的 Wi-Fi 网络。请将“附近的设备”设为“允许”"
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android 正在阻止 TwinDesk 访问你的 Wi-Fi 网络。请将“附近的设备”设为“允许”",
+  "Reverse touchpad scrolling": "触控板反向滚动",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向滚动：手指向下即向下滚动，与鼠标滚轮相同"
 }

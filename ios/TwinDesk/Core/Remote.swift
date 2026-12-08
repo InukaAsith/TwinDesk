@@ -29,6 +29,8 @@ final class Remote: Feature {
     func setSmooth(_ on: Bool) { core.store.setFlag("remote.smooth", on); push() }
     var tapClick: Bool { core.store.flag("remote.tapClick", true) }
     func setTapClick(_ on: Bool) { core.store.setFlag("remote.tapClick", on); push() }
+    var flipScroll: Bool { core.store.flag("remote.flipScroll", false) } // the touchpad's and air mouse's scrolling the other way
+    func setFlipScroll(_ on: Bool) { core.store.setFlag("remote.flipScroll", on); push() }
     var controllerOn: Bool { core.store.flag("remote.controller", true) }
     func setControllerOn(_ on: Bool) { core.store.setFlag("remote.controller", on); watchControllers(); core.changed() }
     var controllerName: String? { controller?.vendorName ?? (controller != nil ? "Controller" : nil) }
@@ -57,7 +59,7 @@ final class Remote: Feature {
         var pads: JSON = [:]
         for (id, _) in Self.controls { pads[id] = padKey(id) }
         return msg("opts", ["mode": mode, "name": core.host?.name ?? tr("the computer"), "me": core.store.deviceName, "connected": core.connected,
-                            "os": core.host?.os ?? "", "ble": false, "speed": speed, "tap": tapClick, "smooth": smooth, "pad": pads,
+                            "os": core.host?.os ?? "", "ble": false, "speed": speed, "tap": tapClick, "flip": flipScroll, "smooth": smooth, "pad": pads,
                             "layout": layout(), "bt": false, "btName": "",
                             "controls": Self.controls.map { [$0.0, $0.1] }, "keys": Self.keys.map { [$0.0, $0.1] }])
     }

@@ -1079,5 +1079,7 @@
   "now": "şimdi",
   "{h} h": "{h} sa",
   "{h} h {m} min": "{h} sa {m} dk",
-  "{n} min": "{n} dk"
+  "{n} min": "{n} dk",
+  "Reverse touchpad scrolling": "Dokunmatik yüzeyde ters kaydırma",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi"
 }
