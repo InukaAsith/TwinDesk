@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -195,7 +195,7 @@
     },
     {
       "op": "get_capabilities",
-      "description": "What this plugin can do on that computer now (screen, pointer, keys, typing, windows) and what limits it there.",
+      "description": "What this plugin can do on that computer now (screen, pointer, keys, typing, windows), its language (keyboard shortcuts follow it) and what limits it there.",
       "remote": true
     },
     {
@@ -410,7 +410,7 @@
     },
     {
       "op": "press_keys",
-      "description": "Press a key or a combination, e.g. \"Enter\", \"Ctrl+S\", \"Alt+F4\", \"Win\", or key codes like [\"ControlLeft\", \"KeyS\"]. With window_id, only into that window (brought to the front and checked); the answer says which window is in front afterwards.",
+      "description": "Press a key or a combination, e.g. \"Enter\", \"Ctrl+S\", \"Alt+F4\", \"Win\", or key codes like [\"ControlLeft\", \"KeyS\"]. With window_id, only into that window (brought to the front and checked); the answer says which window is in front afterwards. Shortcuts follow the computer's language (get_capabilities: language); in Spanish Windows, Notepad's new document is Ctrl+U.",
       "input": {
         "type": "object",
         "properties": {

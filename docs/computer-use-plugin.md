@@ -12,7 +12,9 @@ moved across all three displays. What that taught, now in the code:
   says which window it landed on.
 - Nothing while mouse and keyboard sharing drives or is driven, or while someone uses the computer's own
   mouse or keyboard (system idle time under a second that wasn't ours).
-Open: injected Ctrl combinations (Ctrl+N) don't reach Windows 11 Notepad while single keys do: to find.
+- Keyboard shortcuts follow the system's language: Spanish Windows' Notepad makes a new document with
+  Ctrl+U, not Ctrl+N (the Ctrl+N that "did nothing" reached it fine). get_capabilities says the language;
+  an agent reads the menu, or clicks the control, when unsure.
 Coordinates still come from the agent reading the picture: Phase 2 (UI Automation) and Phase 3 (a
 grounding model) replace that guessing with elements.
 

@@ -223,6 +223,7 @@ function fakeMesh() {
     assert.strictEqual((await A.tool('computer-use', 'get_displays', 'B', {})).body.data.displays.length, 2);
     const caps = (await A.tool('computer-use', 'get_capabilities', 'B', {})).body.data;
     assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows], ['win', true, true, true]);
+    assert.ok(caps.language && caps.notes.some((n) => /Ctrl\+U/.test(n)), 'shortcuts follow the language');
     const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 200 })).body.data;
     assert.ok(hist.length >= 8);
     assert.ok(hist.every((h) => h.by === 'A'), 'B knows it was A');
