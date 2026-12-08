@@ -660,7 +660,7 @@ class PhoneViews extends EventEmitter {
     const size = v.size;
     if (!s || s.closed) return;
     // A camera's picture isn't the phone's screen: touches and keys there would land on whatever the screen shows.
-    if (v.kind === 'camera' && (m.t === 'touch' || m.t === 'scroll' || m.t === 'key')) return;
+    if (v.kind === 'camera' && (m.t === 'touch' || m.t === 'scroll' || m.t === 'key' || m.t === 'text')) return;
     const num = (x) => (Number.isFinite(x) ? x : 0);
     switch (m.t) {
       case 'touch': // a finger (pointer ≥ 0) or the mouse (-1) at video coordinates
@@ -695,6 +695,13 @@ class PhoneViews extends EventEmitter {
         if (e) s.key(m.down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta, m.repeat ? 1 : 0);
         break;
       }
+      case 'text': // what this computer's IME composed (phoneview-renderer.js, #447)
+        if (typeof m.text !== 'string' || !m.text || m.text.length > 1000) return;
+        // scrcpy types only what Android's virtual keyboard map has (Latin letters and their accents);
+        // Hangul, Han characters, kana go through the phone's clipboard and a paste, as Ctrl+V does.
+        if (/^[\x20-\x7e -ɏ]*$/.test(m.text) || typeof s.setClipboard !== 'function') { if (typeof s.text === 'function') s.text(m.text); }
+        else s.setClipboard(m.text, true);
+        break;
       case 'nav': {
         const k = {
           back: ANDROID.BACK, home: ANDROID.HOME, recents: ANDROID.APP_SWITCH, power: ANDROID.POWER,
