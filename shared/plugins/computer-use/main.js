@@ -458,7 +458,7 @@ exports.activate = (ctx) => {
     const infos = await Promise.all(devs.map(async (d) => {
       const c = lenderInfo.get(d.id);
       if (c && now - c.at < INFO_MS) return { d, info: c.info };
-      const info = await ctx.peer.ask(d.id, 'ocr.info', {}, 3000).catch(() => ({ lend: false }));
+      const info = await ctx.peer.ask(d.id, 'ocr.info', {}, 8000).catch(() => ({ lend: false }));
       lenderInfo.set(d.id, { at: now, info });
       return { d, info };
     }));
@@ -472,8 +472,11 @@ exports.activate = (ctx) => {
     ctx.peer.onChange(() => lenderInfo.clear());
     // A lender's person changed what it lends: the others ask it again at once, not 20 s later.
     ctx.peer.on('ocr.changed', (d, from) => { lenderInfo.delete(from); });
+    // Lending: PaddleOCR started now (it takes seconds), so a borrower's "are you lending?" is answered at once.
+    const ready = () => { if (ctx.settings().ocrLend !== 'off' && !ctx.screen.ocrWhy().paddle) ctx.screen.ocrInfo().catch(() => {}); };
+    ready();
     let lend = ctx.settings().ocrLend;
-    ctx.onSettings((v) => { if (v.ocrLend !== lend) { lend = v.ocrLend; ctx.peer.send('*', 'ocr.changed', {}); } });
+    ctx.onSettings((v) => { if (v.ocrLend !== lend) { lend = v.ocrLend; ready(); ctx.peer.send('*', 'ocr.changed', {}); } });
   }
 
   async function ocrChain(png, lang) {
