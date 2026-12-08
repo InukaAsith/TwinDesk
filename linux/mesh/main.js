@@ -483,6 +483,10 @@ function start() {
       bridge: { state: u.bridge.state, message: u.bridge.message },
     })),
     app, hub, device, settings, save: saveSettings, kvm: () => kvm, shadow, helper, onChange: () => pushState(),
+    // Asking (shared/perm-asks.js): what other devices may ask this one to switch on, and where it's answered.
+    plugins: () => plugins, open: () => goTab('debug'),
+    localApi: { on: () => !!settings.app.localApi, set: (on) => { settings.app.localApi = !!on; saveSettings(); applyLocalApi(); } },
+    language: () => I18n.resolveLanguage(settings.ui.language, app.getLocale()),
     updates: () => updates, // its SelfUpdate: an update sent through the mesh installs as the app's own would
     fullkvm: require('../../shared/edition.js').fullKvm() ? require('../fullkvm/manager.js') : null,
   });

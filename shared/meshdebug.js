@@ -55,8 +55,8 @@ class MeshDebug {
   // bus: the hub's (on, send(id, msg), connectedIds()). self: this device's id.
   // route(id) -> the id of the connected device to send to for `id` (itself when direct), or null.
   // transportOf(id) -> 'ble' | 'ip'; queued(id) -> bytes waiting on its socket.
-  // allowed(): ids let in (Debug › Let other devices debug this computer); anyCommand(): *Allow any
-  // command* on now. local: this device's tools (shared/debuglocal.js and the platform's parts):
+  // allowed(): ids let in now (Debug › Let other devices debug this computer); anyCommand(id): *Allow any
+  // command* on now for that device (each device has its own: shared/debug-settings.js). local: this device's tools (shared/debuglocal.js and the platform's parts):
   //   hello() -> {}, status() -> {}, verbose({tags, minutes}) -> {}, files() -> [{name, size, path?}],
   //   read?(name, from, len) -> Promise<Buffer> (a file without path), shot(args) -> Promise<{data, bin}>,
   //   diag(args) -> Promise<{}>, run(args) -> Promise<{}>, restart(args) -> Promise<{}>.
@@ -262,7 +262,7 @@ class MeshDebug {
     try {
       const bin = op === 'put' && typeof m.bin === 'string' && m.bin.length <= BIN_IN ? Buffer.from(m.bin, 'base64') : null;
       if (op === 'put' && !bin) throw err('bad piece');
-      out = await this._do(op, clean(m.args), { allowed, ble, bin }, phone || this.local);
+      out = await this._do(op, clean(m.args), { allowed, ble, bin, from: m.from }, phone || this.local);
     } catch (e) {
       entry.error = String((e && (e.code || e.message)) || e).slice(0, 200);
       this.onServed(entry);
@@ -298,15 +298,15 @@ class MeshDebug {
     return { data: out ? out.data : null, bin: out && Buffer.isBuffer(out.bin) ? out.bin : null };
   }
 
-  async _do(op, args, { allowed, ble, self, bin }, L = this.local) {
+  async _do(op, args, { allowed, ble, self, bin, from }, L = this.local) {
     // An update that began while Allow any command was on goes on to its end (its later pieces, then its
     // install), even if the switch turns itself off meanwhile: a 130 MB file took longer than what was left
     // of that hour.
     const begun = (op === 'put' && Number(args.at) > 0) || op === 'update' ? !!(L.granted && L.granted(op, args)) : false;
-    if (COMMAND.has(op) && !self && !begun && !this.anyCommand()) throw err('any command is off');
+    if (COMMAND.has(op) && !self && !begun && !this.anyCommand(from)) throw err('any command is off');
     switch (op) {
       case 'hello':
-        return { data: { ...(await L.hello()), ops: OPS, allowed, anyCommand: !!this.anyCommand(), transport: ble ? 'ble' : 'ip' } };
+        return { data: { ...(await L.hello()), ops: OPS, allowed, anyCommand: !!(self || this.anyCommand(from)), transport: ble ? 'ble' : 'ip' } };
       case 'status':
         return { data: await L.status() };
       case 'verbose':

@@ -635,9 +635,11 @@ class PluginHost {
         this.services.open(this.userDir);
         return { ok: true };
       case 'grant': { // the plugin's page, Other devices: device a.device may (a.on) use its tools here
+        // a.until: an ask answered (shared/perm-asks.js): 0 Always, else until then; without it, as grantFor says.
         if (!p || typeof a.device !== 'string' || !a.device || a.device.length > 100) return { ok: false };
         const g = this.cfg.grants[p.m.id] || (this.cfg.grants[p.m.id] = {});
-        if (a.on === true) g[a.device] = this.cfg.grantFor[p.m.id] === 'always' ? 0 : Date.now() + HOUR_MS;
+        if (a.on === true && Number.isFinite(a.until) && a.until >= 0) g[a.device] = a.until;
+        else if (a.on === true) g[a.device] = this.cfg.grantFor[p.m.id] === 'always' ? 0 : Date.now() + HOUR_MS;
         else {
           delete g[a.device];
           if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn, a.device);
@@ -792,7 +794,7 @@ class PluginHost {
       return { code: 200, body: this._out(await this._ask(to, id, { tool: op, d: a }, ASK_MAX_MS)) };
     } catch (e) {
       const why = errText(e);
-      return { code: why === 'not allowed' ? 403 : 502, body: { error: why === 'not allowed' ? `${this._nameOf(to)} doesn’t let this computer use ${p.m.name} there (on that computer: ${p.m.name} › Other devices)` : why } };
+      return { code: why === 'not allowed' ? 403 : 502, body: { error: why === 'not allowed' ? `${this._nameOf(to)} doesn’t let this computer use ${p.m.name} there (on that computer: ${p.m.name} › Other devices; or ask for it: device_request what=plugin.grant plugin=${p.m.id})` : why } };
     }
   }
 

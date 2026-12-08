@@ -232,7 +232,9 @@ A plugin's `tools` are what an AI agent (Claude Code, any MCP client) can call:
 A tool marked `remote` runs on another computer only if **the person there** allowed this computer, on the
 plugin's page (or the Plugins page) under **Other devices**. They choose **for an hour** or **until I switch it off**,
 see who's using it now and the last thing it did, and **Stop** takes every permission back at once
-(the plugin hears `ctx.onRevoke`). A device that asks and isn't allowed is shown there too. The first use
+(the plugin hears `ctx.onRevoke`). A device that asks and isn't allowed is shown there too. It can also
+**ask** for it (`device_request what=plugin.grant`, docs/debug.md, Asking): the person here answers For an
+hour or Always in a notification, and Debug › Permissions lists it with Revoke. The first use
 by a device (and again after 5 minutes without one) shows a notification on that computer.
 
 ## Writing a new feature as a plugin

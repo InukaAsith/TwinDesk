@@ -70,11 +70,11 @@ const ask = (device, op, args = {}) => call('POST', 'debug/ask', { to: device, o
 
 function explain(e) {
   return {
-    'not allowed': 'it doesn’t let this computer debug it (on that device: Debug › Let these devices debug this computer)',
+    'not allowed': 'it doesn’t let this computer debug it (on that device: Debug › Let these devices debug this computer; or ask for it: device_request what=debug)',
     'no answer': 'no answer: an older TwinDesk (a phone: on a computer with an older TwinDesk)',
     unreachable: 'not reachable now (not connected, directly or through another device)',
     bluetooth: 'connected through Bluetooth only: too slow for this',
-    'any command is off': 'Allow any command is off on that device (its Debug tab; it turns itself off after an hour)',
+    'any command is off': 'Allow any command is off on that device for this computer (ask for it: device_request what=commands; or on that device: Debug › This computer)',
     'no such device': 'no device of that name or id (mesh_devices lists them)',
     timeout: 'it didn’t answer in time (it did before: busy, or its link is in trouble)',
   }[e] || e;
@@ -210,6 +210,28 @@ const TOOLS = [
     description: 'How an update started by device_update goes: sending (bytes sent), installing, restarting, done (with the version it came back as) or failed (why). Waits up to `wait` seconds for it to end.',
     inputSchema: { type: 'object', properties: { job: { type: 'string' }, wait: { type: 'number', minimum: 0, maximum: 600 } }, required: ['job'] },
     run: async ({ job, wait }) => text(await follow(job, wait || 0)),
+  },
+  {
+    name: 'device_request',
+    description: 'Ask a device of the mesh to allow something this computer needs there, when a tool said it\'s off or not allowed. The person on that device sees who asks, for what and your `why`, and answers For an hour, Always, or Don\'t allow; nothing is allowed without them. what: debug (status, logs, screenshots, diagnostics), commands (device_run, device_update), plugin.grant (a plugin\'s tools there, e.g. plugin=computer-use), plugin.on (switch on a plugin installed there), localApi (TwinDesk\'s Local API there). Ask once, say exactly why, and tell the person to answer on that device; after Don\'t allow, don\'t ask again. Waits up to `wait` seconds (default 120) for the answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        device: DEVICE,
+        what: { type: 'string', enum: ['debug', 'commands', 'plugin.grant', 'plugin.on', 'localApi'] },
+        plugin: { type: 'string', description: 'for plugin.grant and plugin.on: the plugin\'s id, e.g. computer-use' },
+        why: { type: 'string', description: 'what you need it for, in one sentence: the person reads it before answering' },
+        wait: { type: 'number', minimum: 1, maximum: 140, description: 'seconds (default 120); the ask still waits there for 10 minutes' },
+      },
+      required: ['device', 'what', 'why'],
+    },
+    run: async ({ device, what, plugin, why, wait }) => {
+      wait = Math.min(140, Math.max(1, Number(wait) || 120));
+      const r = await call('POST', 'debug/request', { to: device, what, args: plugin ? { plugin } : {}, why, wait });
+      if (r.ok) return text(`${r.device}: allowed ${r.until ? `until ${new Date(r.until).toLocaleTimeString()}` : 'until switched off there'}`);
+      if (r.error === 'waiting') return text(`${r.device}: ${r.note}`);
+      throw new Error(`${r.device || device}: ${explain(r.error)}`);
+    },
   },
   {
     name: 'device_restart',

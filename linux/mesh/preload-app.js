@@ -155,6 +155,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controllers (shared/pad-share.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
+  permAct: call('permAct'), // Debug › Requests and Permissions (shared/perm-asks.js)
   debugShow: call('debugShow'), // Debug: show a kept log or screenshot in its folder
   netCancel: call('netCancel'),
   netWifi: call('netWifi'),

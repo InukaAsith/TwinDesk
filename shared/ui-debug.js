@@ -1,6 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Debug tab (Multi-device; Windows, Linux and the Mac): any device of the mesh from this one (docs/debug.md).
-// This computer: which devices may debug it, Allow any command, its own verbose log. Devices: every
+// Requests: what other devices ask this one to allow (shared/perm-asks.js), answered here as in the
+// notification. Permissions: everything other devices may do here, each with Revoke.
+// This computer: which devices may debug it, Allow any command (each device its own), its own verbose log. Devices: every
 // device of the mesh (direct or through another), whether it lets us in, and for the one picked its live
 // status, verbose log, logs (whole, the end, a search), a screenshot, the diagnostics, a command, a
 // restart. Activity: what was asked, both ways. The work is shared/meshdebug.js, through api.debugAsk.
@@ -49,11 +51,62 @@ UI.tab({
       timeout: I18n.t('It took too long'),
     }[e] || e || I18n.t('It didn’t work'));
 
+    const clock = (t) => new Date(t).toLocaleTimeString(I18n.locale, { hour: '2-digit', minute: '2-digit' });
+    const untilText = (until) => (until ? I18n.t('until {time}', { time: clock(until) }) : I18n.t('always, until you turn it off'));
+
+    // ---- Requests (asked here) ----
+    const reqBox = el('div', { class: 'debug-requests' });
+    const reqCard = UI.card(I18n.t('Requests'), [reqBox]);
+    reqCard.hidden = true;
+    function drawRequests(s) {
+      const list = (s.debug && s.debug.requests && s.debug.requests.pending) || [];
+      reqCard.hidden = !list.length;
+      const key = JSON.stringify(list.map((a) => a.id));
+      if (reqBox.dataset.key === key) return;
+      reqBox.dataset.key = key;
+      reqBox.replaceChildren(...list.map((a) => {
+        const answer = (choice) => () => api.permAct({ answer: { id: a.id, choice } });
+        const row = UI.row(I18n.t('{name} asks to {what}', { name: a.name, what: a.label }),
+          [a.why ? `“${a.why}”` : '', I18n.t('You can turn it off at any time in {where}.', { where: a.where })].filter(Boolean).join(' '), [
+            UI.button(I18n.t('For an hour'), answer('hour'), 'small'),
+            UI.button(I18n.t('Always'), answer('always'), 'small primary'),
+            UI.button(I18n.t('Don’t allow'), answer('no'), 'small'),
+          ], { literal: true });
+        return row;
+      }));
+    }
+
+    // ---- Permissions (what other devices may do here) ----
+    const permBox = el('div', { class: 'debug-perms' });
+    const permCard = UI.card(I18n.t('Permissions'), [
+      UI.row('', I18n.t('What other devices may do on this computer, and what was switched on for them. Revoke takes it back at once.'), []),
+      permBox,
+    ]);
+    const WHAT = {
+      debug: () => I18n.t('Debug this computer'),
+      commands: () => I18n.t('Run any command and update TwinDesk'),
+      'plugin.grant': (x) => I18n.t('Use {plugin}', { plugin: x.pluginName || x.plugin }),
+      'plugin.on': (x) => I18n.t('{plugin} switched on', { plugin: x.pluginName || x.plugin }),
+      localApi: () => I18n.t('Local API on'),
+    };
+    function drawPermissions(s) {
+      const list = (s.debug && s.debug.permissions) || [];
+      const key = JSON.stringify(list);
+      if (permBox.dataset.key === key) return;
+      permBox.dataset.key = key;
+      permBox.replaceChildren(...(list.length ? list.map((x) => {
+        const who = x.name ? (x.what === 'plugin.on' || x.what === 'localApi' ? I18n.t('asked by {name}', { name: x.name }) : x.name) : '';
+        const revoke = UI.button(I18n.t('Revoke'), async () => {
+          revoke.disabled = true;
+          await api.permAct({ revoke: { what: x.what, id: x.id, plugin: x.plugin } });
+        }, 'small');
+        return UI.row(`${(WHAT[x.what] || (() => x.what))(x)}${who ? ' · ' + who : ''}`, untilText(x.until), [revoke], { literal: true });
+      }) : [UI.note('info', I18n.t('No other device may do anything here'))]));
+    }
+
     // ---- This computer ----
     const beingNote = UI.note('warn', '', { literal: true });
     const allowBox = el('div', { class: 'debug-allow' });
-    const anySw = UI.switch((v) => api.setDebug({ any: v }), { label: I18n.t('Allow any command') });
-    const anyRow = UI.row(I18n.t('Allow any command'), '', [anySw]);
     const vTag = UI.select([], () => {});
     const vTime = UI.segmented([
       { value: 0, label: I18n.t('Off') }, { value: 15, label: I18n.t('15 min') }, { value: 60, label: I18n.t('1 h') }, { value: 120, label: I18n.t('2 h') },
@@ -62,9 +115,8 @@ UI.tab({
     const logsBtn = UI.button(I18n.t('Open log folder'), () => api.openLink('logs'), 'small');
     const thisCard = UI.card(I18n.t('This computer'), [
       beingNote,
-      UI.row(I18n.t('Let these devices debug this computer'), I18n.t('They can read its status and logs, take screenshots and run the diagnostics. Off for every device until you turn it on'), []),
+      UI.row(I18n.t('Let these devices debug this computer'), I18n.t('They can read its status and logs, take screenshots and run the diagnostics. Off for every device until you turn it on. Commands: what a device you let in may run here, as you'), []),
       allowBox,
-      anyRow,
       vRow,
       UI.row(I18n.t('Logs'), I18n.t('What Debug fetches from a device is kept beside its logs, under peers'), [logsBtn]),
     ]);
@@ -75,7 +127,8 @@ UI.tab({
       beingNote.set(by.length ? I18n.t('{names} debugged this computer in the last 2 minutes', { names: by.join(', ') }) : '');
       const allow = new Set(d.allow || []);
       const devs = peersOf(s).filter((p) => !isPhone(p.os));
-      const key = JSON.stringify(devs.map((p) => [p.id, p.name, allow.has(p.id)]));
+      const cmds = d.anyCommand || {};
+      const key = JSON.stringify(devs.map((p) => [p.id, p.name, allow.has(p.id), p.id in cmds ? cmds[p.id] : null]));
       if (allowBox.dataset.key !== key) {
         allowBox.dataset.key = key;
         allowBox.replaceChildren(...(devs.length ? devs.map((p) => {
@@ -85,17 +138,22 @@ UI.tab({
             api.setDebug({ allow: [...next] });
           }, { label: p.name });
           sw.set(allow.has(p.id));
-          const row = UI.row(p.name || p.id.slice(0, 8), p.state === 'via' ? I18n.t('Through {names}', { names: (p.via || []).join(', ') }) : '', [sw], { literal: true });
+          // Allow any command, for this device: Off, For an hour, Always.
+          const has = p.id in cmds;
+          const cmd = UI.select([
+            { value: 'off', label: I18n.t('Commands: off') },
+            { value: 'hour', label: has && cmds[p.id] ? I18n.t('Commands until {time}', { time: clock(cmds[p.id]) }) : I18n.t('Commands for an hour') },
+            { value: 'always', label: I18n.t('Commands: always') },
+          ], (v) => api.setDebug({ any: { id: p.id, for: v } }));
+          cmd.set(!has ? 'off' : cmds[p.id] ? 'hour' : 'always');
+          cmd.el.hidden = !allow.has(p.id);
+          const hint = [p.state === 'via' ? I18n.t('Through {names}', { names: (p.via || []).join(', ') }) : ''].filter(Boolean).join(' · ');
+          const row = UI.row(p.name || p.id.slice(0, 8), hint, [cmd, sw], { literal: true });
           row.prepend(UI.osIcon(p.os));
           row.classList.add('with-ico');
           return row;
         }) : [UI.note('info', I18n.t('No other computer is paired yet'))]));
       }
-      const until = d.anyCommandUntil || 0;
-      anySw.set(until > Date.now());
-      anyRow.setHint(until > Date.now()
-        ? I18n.t('On for {count} more min. A device you let in can run any command here, as you', { count: Math.max(1, Math.round((until - Date.now()) / 60000)) })
-        : I18n.t('Off: the devices you let in run the fixed diagnostics only. On, it turns itself off after an hour'));
       const tags = ['all', ...(d.tags || [])];
       vTag.options(tags.map((t) => ({ value: t, label: t === 'all' ? I18n.t('Everything') : t })));
       const v = d.verbose || { tags: [], until: 0 };
@@ -139,7 +197,9 @@ UI.tab({
         if (h && h.ok && h.data.version) bits.push(`TwinDesk ${h.data.version}`);
         const open = UI.button(picked === p.id ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === p.id ? null : p.id), 'small');
         open.disabled = !(h && h.ok && h.data.allowed) && picked !== p.id;
-        const row = UI.row(p.name || p.id.slice(0, 8), bits.join(', '), [el('span', { class: `pill ${st.pill}`, text: st.text }), open], { literal: true });
+        const controls = [el('span', { class: `pill ${st.pill}`, text: st.text }), open];
+        if (h && h.ok && !h.data.allowed && !isPhone(p.os)) controls.splice(1, 0, askButton(p.id, 'debug'));
+        const row = UI.row(p.name || p.id.slice(0, 8), bits.join(', '), controls, { literal: true });
         row.prepend(UI.osIcon(p.os));
         row.classList.add('with-ico');
         return row;
@@ -147,6 +207,20 @@ UI.tab({
       const selfBtn = UI.button(picked === me ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === me ? null : me), 'small');
       const selfRow = UI.row(nameOf(me), I18n.t('This computer'), [selfBtn], { literal: true });
       devList.replaceChildren(selfRow, ...rows);
+    }
+
+    // Asking that device to allow it here (shared/perm-asks.js): the person there answers; the button says how
+    // it went (what was asked, both ways, is in the state: debug.requests.asked).
+    function askButton(id, what) {
+      const b = UI.button(I18n.t('Ask'), async () => {
+        b.disabled = true;
+        b.textContent = I18n.t('Asked…');
+        const r = await api.permAct({ request: { to: id, what, why: what === 'commands' ? I18n.t('To run commands there from Debug') : I18n.t('To debug it from {name}', { name: nameOf(me) }) } });
+        b.textContent = r && r.ok ? I18n.t('Allowed') : r && r.error === 'waiting' ? I18n.t('Asked: answer it there') : I18n.t('Not allowed');
+        if (r && r.ok) setTimeout(helloAll, 500);
+      }, 'small');
+      b.title = I18n.t('Asks the person on that device; they answer For an hour, Always, or Don’t allow');
+      return b;
     }
 
     async function helloAll() {
@@ -250,9 +324,11 @@ UI.tab({
       const r = await api.debugAsk(picked, 'run', { cmd, timeout: 60 });
       cmdBtn.disabled = false;
       say(cmdBox, r.ok ? `$ ${cmd}\n${r.data.out}${r.data.code ? `\n(exit ${r.data.code})` : ''}` : errText(r.error));
+      cmdAsk.replaceChildren(...(!r.ok && r.error === 'any command is off' && picked !== me ? [askButton(picked, 'commands')] : []));
     }, 'small');
+    const cmdAsk = el('span');
     cmdIn.onkeydown = (e) => { if (e.key === 'Enter') cmdBtn.onclick(); };
-    const cmdRow = UI.row(I18n.t('Command'), '', [cmdIn, cmdBtn]);
+    const cmdRow = UI.row(I18n.t('Command'), '', [cmdIn, cmdBtn, cmdAsk]);
 
     // Restart: a second click within 5 s does it (no dialog: a dialog would stop the window).
     const restartBtn = (what, label) => {
@@ -374,7 +450,7 @@ UI.tab({
     }
 
     const back = el('div', { class: 'feed-back' }, [UI.button(I18n.t('Back'), () => UI.go('general'), 'small')]);
-    body.append(back, thisCard, devCard, pickCard, actCard);
+    body.append(back, reqCard, thisCard, permCard, devCard, pickCard, actCard);
 
     // Every HELLO_MS while on screen; at once when the page comes up.
     helloTimer = setInterval(helloAll, HELLO_MS);
@@ -385,7 +461,9 @@ UI.tab({
       const first = !last;
       last = s;
       me = s.device ? s.device.id : s.macId || '';
+      drawRequests(s);
       drawThis(s);
+      drawPermissions(s);
       drawDevices(s);
       drawActivity(s);
       if (first && onScreen()) helloAll();

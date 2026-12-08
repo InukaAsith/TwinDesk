@@ -156,6 +156,7 @@ contextBridge.exposeInMainWorld('macshare', {
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
+  permAct: call('permAct'), // Debug › Requests and Permissions (shared/perm-asks.js)
   debugShow: call('debugShow'), // Debug: show a kept log or screenshot in its folder
   netCancel: call('netCancel'),
   netLocation: call('netLocation'),

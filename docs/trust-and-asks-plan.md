@@ -14,6 +14,17 @@ Two things that today make working across your own computers slow, most of all f
 
 This plan does both, in four phases. Each phase can ship alone. The open decisions are at the end.
 
+> **Decided, 2026-12-08, and built (phases 1 and 2).**
+> - **Every ask lets the person choose how long:** For an hour, Always, or Don't allow, for every kind of
+>   ask (commands included). It says where it's turned off again: Multi-device › Debug › Permissions.
+> - **Nothing is allowed without a click.**
+> - **No "mine" marking (phase 3):** the per-ask choice replaces it.
+> - **No network key (phase 4).**
+> - **The asks show in TwinDesk's own notification window.**
+>
+> How it works now is in [debug.md](debug.md) (Asking, and Permissions). The rest of this page is the plan
+> as it was proposed.
+
 ## What there is today
 
 | Gate | Where | How long | Who changes it |

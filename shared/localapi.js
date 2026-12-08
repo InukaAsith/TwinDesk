@@ -15,6 +15,8 @@
 //   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
+//   POST /v1/debug/request {to, what, args, why, wait} → {ok, until?, error?} asks that device to allow it
+//     (shared/perm-asks.js); waits up to `wait` s for the person there
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
 // request (Authorization: Bearer <key>). Both are written to local-api.json in TwinDesk's own folder
 // (readable by this user only), and the key is new each time it starts. A web page can't use it:
@@ -160,6 +162,11 @@ class LocalApi {
           if (!this.actions.debug) return send(404, { error: 'not in Multi-device' });
           if (typeof body.to !== 'string' || typeof body.op !== 'string') return send(400, { error: 'to and op' });
           return answer(this.actions.debug.ask(body.to, body.op, body.args && typeof body.args === 'object' ? body.args : {}));
+        }
+        if (route === 'POST /v1/debug/request') {
+          if (!this.actions.debug || !this.actions.debug.request) return send(404, { error: 'not in Multi-device' });
+          if (typeof body.to !== 'string' || typeof body.what !== 'string') return send(400, { error: 'to and what' });
+          return answer(this.actions.debug.request(body.to, body.what, body.args && typeof body.args === 'object' ? body.args : {}, typeof body.why === 'string' ? body.why : '', Number(body.wait) || 120));
         }
         if (route === 'POST /v1/debug/update') { // an installer of this computer, sent and installed there (docs/debug.md)
           if (!this.actions.debug || !this.actions.debug.update) return send(404, { error: 'not in Multi-device' });

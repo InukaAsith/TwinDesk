@@ -12,8 +12,11 @@
 //   pop.show(item, { icon, from, code })   new, or the same id again: changed in place
 //   pop.gone(id)                           gone from the phone: its window goes
 //   pop.closeAll()
-// item: {id, app, appName, title, subtitle, body, at, reply, actions, pic?, avatar?, live?}
+// item: {id, app, appName, title, subtitle, body, at, reply, actions, pic?, avatar?, live?, sticky?}
 //   live: {v, max, ind?, done?} a progress bar (ind: no known end; done: it finished)
+//   sticky: stays until answered or gone() (an ask for a permission, shared/perm-pop.js)
+// More than one NotifPop may run (the phone's notifications, the asks): the windows' messages are wired
+// once, and each goes to the NotifPop whose window sent it.
 // Main process only (Electron). richOf(m) checks what the phone sent; used without Electron too.
 'use strict';
 
@@ -27,6 +30,7 @@ const SHOW_MS = 7000; // as long as a system notification stays
 const DONE_MS = 4000; // a finished progress bar, then it goes
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+const pops = new Set(); // every NotifPop that has shown a window (wire())
 const PIC = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 // The extras a phone's notif may carry, checked: a picture (big picture style), a person's or a
@@ -49,46 +53,11 @@ class NotifPop {
     this.opts = opts || {};
     this.wins = []; // newest first: {id, win, item, extra, timer, hover, typing, h}
     this.closed = new Set(); // live ones closed here: their next updates don't bring them back
-    this._wired = false;
   }
 
   _wire() {
-    if (this._wired) return;
-    this._wired = true;
-    const { ipcMain } = require('electron');
-    const of = (e) => this.wins.find((w) => w.win && !w.win.isDestroyed() && w.win.webContents === e.sender);
-    ipcMain.handle('notifpop:get', (e) => { const w = of(e); return w ? this._view(w) : null; });
-    ipcMain.on('notifpop:size', (e, h) => {
-      const w = of(e);
-      if (!w) return;
-      w.h = Math.max(w.capsule ? 40 : 60, Math.min(560, Math.round(Number(h) || 0)));
-      this._place();
-      if (!w.shown && w.win && !w.win.isDestroyed()) { w.shown = true; w.win.showInactive(); }
-    });
-    ipcMain.on('notifpop:hover', (e, on) => { const w = of(e); if (w) { w.hover = !!on; this._arm(w); } });
-    ipcMain.on('notifpop:typing', (e) => {
-      const w = of(e);
-      if (!w) return;
-      w.typing = true;
-      this._arm(w);
-      try { w.win.setFocusable(true); w.win.focus(); w.win.webContents.focus(); } catch (_) { /* typed after a click */ }
-    });
-    ipcMain.on('notifpop:act', (e, i) => { const w = of(e); if (w && this.opts.act) { this.opts.act(w.id, Number(i)); this._close(w); } });
-    ipcMain.on('notifpop:reply', (e, text) => {
-      const w = of(e);
-      if (!w || !this.opts.reply || typeof text !== 'string' || !text.trim()) return;
-      this.opts.reply(w.id, text.slice(0, 5000));
-      this._close(w);
-    });
-    ipcMain.on('notifpop:copy', (e) => {
-      const w = of(e);
-      if (!w || !w.extra.code) return;
-      if (this.opts.copy) this.opts.copy(w.extra.code);
-      else require('electron').clipboard.writeText(w.extra.code);
-    });
-    ipcMain.on('notifpop:open', (e) => { const w = of(e); if (w) { if (this.opts.open) this.opts.open(w.item); this._close(w); } });
-    ipcMain.on('notifpop:close', (e) => { const w = of(e); if (w) this._close(w); });
-    ipcMain.on('notifpop:dismiss', (e) => { const w = of(e); if (w) { if (this.opts.dismiss) this.opts.dismiss(w.id); this._close(w); } });
+    pops.add(this);
+    wire();
   }
 
   _view(w) {
@@ -96,7 +65,7 @@ class NotifPop {
     return {
       app: it.appName || it.app || '', from: w.extra.from || '', title: it.title || '', subtitle: it.subtitle || '', body: it.body || '',
       at: it.at || Date.now(), icon: w.extra.icon || '', pic: it.pic || '', avatar: it.avatar || '', live: it.live || null,
-      code: w.extra.code || '', actions: it.actions || [], reply: !!(it.reply && this.opts.reply), dismiss: !!this.opts.dismiss,
+      code: w.extra.code || '', actions: it.actions || [], reply: !!(it.reply && this.opts.reply), dismiss: !!this.opts.dismiss, sticky: !!it.sticky,
     };
   }
 
@@ -133,7 +102,7 @@ class NotifPop {
   // open; a progress bar stays until it's done.
   _arm(w) {
     clearTimeout(w.timer);
-    if (w.hover || w.typing) return;
+    if (w.hover || w.typing || w.item.sticky) return;
     const l = w.item.live;
     if (l && !l.done) return;
     w.timer = setTimeout(() => this._close(w), l && l.done ? DONE_MS : SHOW_MS);
@@ -204,6 +173,50 @@ class NotifPop {
 // (no window, and the phone sends no pictures or progress: notifs.js's policy, rich).
 function popupOn(cfg) {
   return !!cfg && cfg.style === 'twindesk';
+}
+
+// The windows' messages, once for every NotifPop: each to the one whose window sent it.
+let wired = false;
+function wire() {
+  if (wired) return;
+  wired = true;
+  const { ipcMain } = require('electron');
+  const find = (e) => {
+    for (const pop of pops) {
+      const w = pop.wins.find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
+      if (w) return [pop, w];
+    }
+    return [null, null];
+  };
+  const on = (name, fn) => ipcMain.on(name, (e, ...a) => { const [pop, w] = find(e); if (w) fn(pop, w, ...a); });
+  ipcMain.handle('notifpop:get', (e) => { const [pop, w] = find(e); return w ? pop._view(w) : null; });
+  on('notifpop:size', (pop, w, h) => {
+    w.h = Math.max(w.capsule ? 40 : 60, Math.min(560, Math.round(Number(h) || 0)));
+    pop._place();
+    if (!w.shown && w.win && !w.win.isDestroyed()) { w.shown = true; w.win.showInactive(); }
+  });
+  on('notifpop:hover', (pop, w, hover) => { w.hover = !!hover; pop._arm(w); });
+  on('notifpop:typing', (pop, w) => {
+    w.typing = true;
+    pop._arm(w);
+    try { w.win.setFocusable(true); w.win.focus(); w.win.webContents.focus(); } catch (_) { /* typed after a click */ }
+  });
+  on('notifpop:act', (pop, w, i) => { if (pop.opts.act) { pop.opts.act(w.id, Number(i)); pop._close(w); } });
+  on('notifpop:reply', (pop, w, text) => {
+    if (!pop.opts.reply || typeof text !== 'string' || !text.trim()) return;
+    pop.opts.reply(w.id, text.slice(0, 5000));
+    pop._close(w);
+  });
+  on('notifpop:copy', (pop, w) => {
+    if (!w.extra.code) return;
+    if (pop.opts.copy) pop.opts.copy(w.extra.code);
+    else require('electron').clipboard.writeText(w.extra.code);
+  });
+  // A sticky one (an ask) stays when it's clicked (it opens the window) and is only put away by ×: still
+  // waiting there, in the window's list.
+  on('notifpop:open', (pop, w) => { if (pop.opts.open) pop.opts.open(w.item); if (!w.item.sticky) pop._close(w); });
+  on('notifpop:close', (pop, w) => pop._close(w));
+  on('notifpop:dismiss', (pop, w) => { if (pop.opts.dismiss) pop.opts.dismiss(w.id); pop._close(w); });
 }
 
 module.exports = { NotifPop, richOf, popupOn, str };

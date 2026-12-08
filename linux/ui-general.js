@@ -172,7 +172,11 @@ UI.tab({
 
     return (s) => {
       debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
-      debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
+      // Someone debugging this computer now, or asking it for something (Debug › Requests).
+      const asking = (s.debug && s.debug.requests && s.debug.requests.pending && s.debug.requests.pending.length) || 0;
+      debugPill.textContent = asking ? t('{count} asking', { count: asking }) : t('On');
+      debugPill.className = `pill ${asking ? 'warn' : 'good'}`;
+      debugPill.hidden = !asking && !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length);
       engines.update(s);
       modules.update(s);
       if (s.app) {

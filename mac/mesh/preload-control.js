@@ -61,6 +61,7 @@ api.deckPick = (o) => ipcRenderer.invoke('deckPick', o); // a file, folder or sc
 api.deckRun = (action) => ipcRenderer.invoke('deckRun', action); // Try: {ok, why}
 api.debugAsk = (to, op, args) => ipcRenderer.invoke('debugAsk', to, op, args); // Debug: ask a device of the mesh (or 'self')
 api.setDebug = (o) => ipcRenderer.invoke('setDebug', o); // Debug › This computer: who may debug it, Allow any command
+api.permAct = (o) => ipcRenderer.invoke('permAct', o); // Debug › Requests and Permissions (shared/perm-asks.js)
 api.debugShow = (p) => ipcRenderer.invoke('debugShow', p); // Debug: show a kept log or screenshot in its folder
 api.qrPair = () => ipcRenderer.invoke('qrPair'); // Connection: pair a phone with a QR code (its link)
 api.phoneListCameras = () => ipcRenderer.invoke('phoneListCameras');

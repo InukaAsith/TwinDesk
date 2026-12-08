@@ -939,6 +939,11 @@ function setupIpc(ctx) {
     if (!d || typeof to !== 'string' || typeof op !== 'string') return { ok: false, error: 'off' };
     return d.ask(to, op, args && typeof args === 'object' ? args : {});
   });
+  // Asking (shared/perm-asks.js): an answer, taking a permission back, or asking another device.
+  ipcMain.handle('permAct', (_e, o) => {
+    const d = ctx.dbg && ctx.dbg();
+    return d && o && typeof o === 'object' ? d.perm(o) : { ok: false };
+  });
   ipcMain.handle('setDebug', (_e, o) => {
     const d = ctx.dbg && ctx.dbg();
     if (!d || !o || typeof o !== 'object') return;

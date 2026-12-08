@@ -948,6 +948,10 @@ app.whenReady().then(() => {
     })),
     app, hub, device: { id: id.macId, name: id.macName }, settings, save: () => store.saveSettings(settings),
     kvm: () => svc.kvm, shadow, onChange: () => pushState(),
+    // Asking (shared/perm-asks.js): what other devices may ask this one to switch on, and where it's answered.
+    plugins: () => plugins, open: () => goTab('debug'),
+    localApi: { on: () => !!settings.app.localApi, set: (on) => { settings.app.localApi = !!on; store.saveSettings(settings); applyLocalApi(); } },
+    language: () => I18n.resolveLanguage(settings.ui.language, app.getLocale()),
     updates: () => updates, // its SelfUpdate: an update sent through the mesh installs as the app's own would
   });
   { // General › Local API (shared/localapi.js): in Multi-device, Debug's too, for the code agent's MCP server (docs/debug.md)
