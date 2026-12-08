@@ -28,7 +28,7 @@ const KVM = new Set(['ping', 'keepalive', 'kvmConfig', 'screens', 'capture', 'pl
 const RETRY_MS = 2000;
 const REQUEST_MS = 3000;
 const isPipe = (p) => p.startsWith('\\\\.\\pipe\\');
-const PIPE_KEY = path.join(process.env.ProgramData || 'C:\\ProgramData', 'TwinDesk', 'kvm.key'); // Service.cs Paths.PipeKey
+const PIPE_KEY = process.env.TWINDESK_KVM_KEY || path.join(process.env.ProgramData || 'C:\\ProgramData', 'TwinDesk', 'kvm.key'); // Service.cs Paths.PipeKey
 
 class SvcLink extends EventEmitter {
   constructor(where, { exists = (p) => isPipe(p) || fs.existsSync(p), keyFile = isPipe(where) ? PIPE_KEY : null } = {}) {
