@@ -60,6 +60,9 @@ Which OCR reads is each computer's person's choice (Computer use › Reading the
 1. **Other computers' PaddleOCR** (`ocrMesh`: their GPUs | their GPUs or idle CPUs | no): the devices of the
    mesh that lend theirs, GPUs first, the larger first (by memory). The picture goes to the lender, is read
    there and the lines come back (questions with bytes: `ctx.peer.ask(…, bytes)`). If it fails, the next.
+   A GPU here (when `ocrLocal` allows one) goes before every lender whose GPU is no larger, so the picture
+   stays on this computer: Ryzen9 reads with its own RTX 5080 even while nitro lends its GTX 1050, and nitro
+   still borrows Ryzen9's. Those lenders are tried after it if reading here fails.
 2. **This computer's PaddleOCR** (`ocrLocal`: its GPU, else its CPU | only its GPU | its CPU | no).
 3. **The system's OCR** (`ocrSystem`): Windows' or the Mac's; Linux has none.
 

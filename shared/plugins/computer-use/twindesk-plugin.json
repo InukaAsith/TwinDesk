@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -70,7 +70,7 @@
       "key": "ocrMesh",
       "type": "choice",
       "label": "Use other computers’ PaddleOCR",
-      "hint": "First choice for reading text: a computer of the mesh that lends its PaddleOCR (its Computer use page). The picture goes to it.",
+      "hint": "First choice for reading text: a computer of the mesh that lends its PaddleOCR (its Computer use page), unless this one has a GPU at least as large. The picture goes to it.",
       "default": "gpu",
       "options": [
         {

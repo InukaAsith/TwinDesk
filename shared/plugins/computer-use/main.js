@@ -466,7 +466,7 @@ exports.activate = (ctx) => {
     // GPUs first, the larger first (memory stands for strength: an RTX 5080's 16 GB before a GTX 1050's 4 GB).
     ok.sort((x, y) => ((x.info.device === 'gpu' ? 0 : 1) - (y.info.device === 'gpu' ? 0 : 1)) || ((y.info.gpu_mem_mb || 0) - (x.info.gpu_mem_mb || 0)));
     lastLenders = ok.map(({ d, info }) => ({ name: d.name || d.id, device: info.device, gpu_name: info.gpu_name || '' }));
-    return ok.map(({ d, info }) => ({ id: d.id, name: d.name || d.id, device: info.device }));
+    return ok.map(({ d, info }) => ({ id: d.id, name: d.name || d.id, device: info.device, gpu_mem_mb: info.gpu_mem_mb || 0 }));
   }
   if (ctx.peer) {
     ctx.peer.onChange(() => lenderInfo.clear());
@@ -479,11 +479,18 @@ exports.activate = (ctx) => {
     ctx.onSettings((v) => { if (v.ocrLend !== lend) { lend = v.ocrLend; ready(); ctx.peer.send('*', 'ocr.changed', {}); } });
   }
 
+  // This computer's own GPU, when its PaddleOCR may use one: {gpu_mem_mb} or null.
+  async function ownGpu(s) {
+    if (s.ocrLocal === 'off' || s.ocrLocal === 'cpu' || ctx.screen.ocrWhy().paddle) return null;
+    const info = await ctx.screen.ocrInfo().catch(() => ({}));
+    return info.gpu ? { gpu_mem_mb: info.gpu_mem_mb || 0 } : null;
+  }
+
   async function ocrChain(png, lang) {
     const s = ctx.settings();
     const tried = [];
-    if (s.ocrMesh !== 'off') {
-      for (const l of await lenders(s.ocrMesh)) {
+    const borrow = async (list) => {
+      for (const l of list) {
         try {
           const r = await ctx.peer.ask(l.id, 'ocr.read', { lang }, 120000, png);
           return { ...r, via: l.name };
@@ -492,11 +499,25 @@ exports.activate = (ctx) => {
           lenderInfo.delete(l.id);
         }
       }
+      return null;
+    };
+    let after = []; // the lenders no stronger than a GPU here: tried only if reading here fails
+    if (s.ocrMesh !== 'off') {
+      // A GPU here goes before the lenders' that are no stronger: the picture then stays on this computer
+      // (an RTX 5080 doesn't send its screen to a GTX 1050).
+      const own = await ownGpu(s);
+      const all = await lenders(s.ocrMesh);
+      const i = own ? all.findIndex((l) => !(l.device === 'gpu' && l.gpu_mem_mb > own.gpu_mem_mb)) : -1;
+      after = i < 0 ? [] : all.slice(i);
+      const r = await borrow(i < 0 ? all : all.slice(0, i));
+      if (r) return r;
     }
     const why = ctx.screen.ocrWhy();
     if (s.ocrLocal !== 'off' && !why.paddle) {
       try { return await ctx.screen.ocr(png, { lang, engine: 'paddle', device: s.ocrLocal }); } catch (e) { tried.push(`here: ${e.message}`); }
     }
+    const r = await borrow(after);
+    if (r) return r;
     if (s.ocrSystem && !why.system) return { ...(await ctx.screen.ocr(png, { lang, engine: 'system' })), ...(tried.length ? { tried } : {}) };
     throw new Error(`no OCR to read with${tried.length ? ` (${tried.join('; ')})` : ''}: that computer’s Computer use › Reading the picture`);
   }

@@ -327,7 +327,8 @@ function fakeMesh() {
     // C doesn't lend (its default): B reads with its own PaddleOCR (auto).
     let rr = (await t('read_text', { display: 0 })).body.data;
     assert.deepStrictEqual([rr.engine, rr.device, rr.read_by], ['paddleocr', 'gpu:0', undefined]);
-    // C lends its GPU: B's picture goes there, read on C's GPU.
+    // C lends its GPU, stronger than B's: B's picture goes there, read on C's GPU.
+    fc.screen.gpuMem = 16384;
     await setC({ ocrLend: 'gpu' }); // B hears it at once
     fc.screen.ocrReads.length = 0;
     rr = (await t('read_text', { display: 0 })).body.data;
@@ -335,6 +336,19 @@ function fakeMesh() {
     assert.deepStrictEqual(fc.screen.ocrReads.map((x) => [x.engine, x.device]), [['paddle', 'gpu']], 'read on C, with its GPU');
     assert.ok(fc.screen.ocrReads[0].n > 0, 'with B’s picture');
     assert.strictEqual(C.view().list.find((p) => p.id === 'computer-use').cards.find((x) => x.title === 'Reading the picture').rows.find((r) => r.label === 'Lent').value.text, '1×');
+    // C's GPU no stronger than B's: B reads with its own (its picture stays there), C only if that fails.
+    fc.screen.gpuMem = 4096;
+    await C.act({ do: 'setting', id: 'computer-use', key: 'ocrLend', value: 'off' }); await setC({ ocrLend: 'gpu' }); // C says so again
+    fc.screen.ocrReads.length = 0;
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.deepStrictEqual([rr.engine, rr.device, rr.read_by], ['paddleocr', 'gpu:0', undefined]);
+    assert.strictEqual(fc.screen.ocrReads.length, 0, 'not sent to C');
+    const ownRead = fake.screen.ocr.read;
+    fake.screen.ocr.read = async (png, o) => { if (o.engine === 'paddle') throw new Error('out of memory'); return ownRead(png, o); };
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.strictEqual(rr.read_by, 'C', 'B’s own failed: C’s');
+    fake.screen.ocr.read = ownRead;
+    fake.screen.noGpu = true; // from here B has no GPU of its own
     // C has no GPU: only lent when idle, and only to a B that takes CPUs.
     fc.screen.noGpu = true;
     await setC({ ocrLend: 'idle' });
@@ -362,6 +376,7 @@ function fakeMesh() {
     rr = (await t('read_text', { display: 0 })).body.data;
     assert.strictEqual(rr.engine, 'windows', 'the system’s');
     delete B.cfg.settings['computer-use'];
+    fake.screen.noGpu = false;
     C.stopAll();
 
     // A grounding model (a stand-in OmniParser server): its elements, clickable, and its numbered picture.
