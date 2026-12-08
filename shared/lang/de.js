@@ -2818,5 +2818,12 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Zurück geht es durch jedes Portal auf dem anderen Computer, jeweils an seine eigene Stelle hier.",
   "Going there": "Auf dem Hinweg",
   "Coming back": "Auf dem Rückweg",
-  "Both ways": "In beide Richtungen"
+  "Both ways": "In beide Richtungen",
+  "Choose a different display for the destination.": "Wähle ein anderes Display als Ziel.",
+  "Source: {source} → Destination: {destination}": "Quelle: {source} → Ziel: {destination}",
+  "Portal actions": "Portal-Aktionen",
+  "Reverse direction": "Richtung umkehren",
+  "Swap source and destination": "Quelle und Ziel tauschen",
+  "Delete portal": "Portal löschen",
+  "Reverse is only available for local portals on this computer.": "Umkehren ist nur für lokale Portale auf diesem Computer verfügbar."
 });

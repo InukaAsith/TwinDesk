@@ -2820,5 +2820,12 @@
   "Coming back works through any portal on the other computer, each to its own place here.": "Coming back works through any portal on the other computer, each to its own place here.",
   "Going there": "Going there",
   "Coming back": "Coming back",
-  "Both ways": "Both ways"
+  "Both ways": "Both ways",
+  "Choose a different display for the destination.": "Choose a different display for the destination.",
+  "Source: {source} → Destination: {destination}": "Source: {source} → Destination: {destination}",
+  "Portal actions": "Portal actions",
+  "Reverse direction": "Reverse direction",
+  "Swap source and destination": "Swap source and destination",
+  "Delete portal": "Delete portal",
+  "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer."
 });

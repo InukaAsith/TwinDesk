@@ -45,6 +45,11 @@ const CursorPortalsUI = {
     let peerId = '';
     const pick = { src: null, dst: null, mods: new Set(['Command']), key: '' };
     let drawKey = '';
+    let openMenuId = '';
+    let menuTrigger = null;
+    let menuItems = [];
+    let menuIndex = -1;
+    const rowControls = new Map();
 
     // ---- the switch and the card ----
     const sw = UI.switch((v) => api.setKvm({ portalsOn: v }), { label: t('Cursor portals') });
@@ -54,13 +59,15 @@ const CursorPortalsUI = {
     const peerSeg = el('div', { class: 'seg cp-peers', attrs: { role: 'radiogroup', 'aria-label': t('Computer') } });
 
     // ---- the drawing: two panels ----
-    const panel = (cls, label) => {
-      const svg = svgEl('svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'cp-svg', role: 'group', 'aria-label': label });
-      const title = el('div', { class: 'cp-panel-title', text: label });
-      return { svg, title, el: el('div', { class: `cp-panel ${cls}` }, [title, svg]), box: null, displays: [] };
+    const panel = (cls, roleLabel, label) => {
+      const svg = svgEl('svg', { viewBox: `0 0 ${VW} ${VH}`, class: 'cp-svg', role: 'group', 'aria-label': `${roleLabel}: ${label}` });
+      const role = el('span', { class: 'cp-panel-role', text: roleLabel });
+      const title = el('span', { class: 'cp-panel-title', text: label });
+      const head = el('div', { class: 'cp-panel-head' }, [role, title]);
+      return { svg, role, title, head, el: el('div', { class: `cp-panel ${cls}` }, [head, svg]), box: null, displays: [] };
     };
-    const mineP = panel('cp-mine', HERE);
-    const theirsP = panel('cp-theirs', t('Other computer'));
+    const mineP = panel('cp-mine', t('Source'), HERE);
+    const theirsP = panel('cp-theirs', t('Destination'), t('Other computer'));
     const arrow = el('div', { class: 'cp-arrow', text: '→', attrs: { 'aria-hidden': 'true' } });
     const stage = el('div', { class: 'cp-stage' }, [mineP.el, arrow, theirsP.el]);
     const stageHint = el('div', { class: 'cp-hint', text: t('Click an edge on each side, then drag the handles to set how much of it the portal covers.') });
@@ -89,8 +96,11 @@ const CursorPortalsUI = {
     const status = el('span', { class: 'cp-status', attrs: { role: 'status' } });
     const add = UI.button(t('Add portal'), () => addRule());
     const addRow = el('div', { class: 'cp-add' }, [status, add]);
+    const listStatus = el('div', { class: 'cp-list-status', hidden: true, attrs: { role: 'status' } });
     const list = el('div', { class: 'cp-list' });
-    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysRow, wayRow, addRow, list]);
+    const menuId = 'cp-portal-menu';
+    const menu = el('div', { class: 'cp-menu', hidden: true, attrs: { id: menuId, role: 'menu', 'aria-label': t('Portal actions') } });
+    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysRow, wayRow, addRow, listStatus, list, menu]);
 
     const wrap = UI.card(t('Cursor portals'), [intro, note, editor]);
     wrap.classList.add('cp-card');
@@ -117,7 +127,12 @@ const CursorPortalsUI = {
     const snap = (v) => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
 
     const peer = () => (state && state.peers || []).find((p) => p.id === peerId) || null;
+    const peerName = (p) => (!p ? t('Other computer') : p.local ? HERE : p.name);
     const rules = () => { const p = peer(); return p && Array.isArray(p.rules) ? p.rules : []; };
+    const setListStatus = (msg) => {
+      listStatus.textContent = msg || '';
+      listStatus.hidden = !msg;
+    };
 
     // ---- drawing one panel ----
     function drawPanel(P, displays, end, otherRules, mine) {
@@ -155,7 +170,7 @@ const CursorPortalsUI = {
           const L = edgeLine(r, side);
           const b = at(L, 1);
           const hit = svgEl('line', { x1: L.x, y1: L.y, x2: b.x, y2: b.y, class: 'cp-edge', tabindex: 0, role: 'button',
-            'aria-label': `${mine ? HERE : t('Other computer')}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
+            'aria-label': `${mine ? HERE : (peer() && peer().local ? t('Destination') : t('Other computer'))}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
           const choose = () => {
             const cur = pick[end];
             pick[end] = cur && cur.display === d.id && cur.side === side ? cur : { display: d.id, side, from: 0, to: 1 };
@@ -275,22 +290,43 @@ const CursorPortalsUI = {
       anim = requestAnimationFrame(frame);
     };
 
-    const xIcon = () => { const v = svgEl('svg', { viewBox: '0 0 20 20' }); v.append(svgEl('path', { d: 'M5 5 15 15 M15 5 5 15' })); return v; };
-    // ---- checks, add, list ----
+    const xIcon = () => { const v = svgEl('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }); v.append(svgEl('path', { d: 'M5 5 15 15 M15 5 5 15' })); return v; };
+    const moreIcon = () => {
+      const v = svgEl('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' });
+      v.append(svgEl('circle', { cx: 4.5, cy: 10, r: 1.5 }), svgEl('circle', { cx: 10, cy: 10, r: 1.5 }), svgEl('circle', { cx: 15.5, cy: 10, r: 1.5 }));
+      return v;
+    };
+
+    // ---- checks, add, reverse, remove, context menu, list ----
+    function reservedSourcesFor(p) {
+      if (!state || !p) return [];
+      const peers = state.peers || [];
+      if (p.local) {
+        const explicit = Array.isArray(p.reservedSources) ? p.reservedSources : [];
+        const remote = peers.filter((other) => !other.local).flatMap((other) => (other.rules || []).map((r) => r.source));
+        return [...explicit, ...remote];
+      }
+      const localPeer = peers.find((other) => other.local);
+      return localPeer && Array.isArray(localPeer.rules) ? localPeer.rules.map((r) => r.source) : [];
+    }
     function draft() {
       if (!pick.src || !pick.dst) return null;
       return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
         source: { ...pick.src }, target: { ...pick.dst }, modifiers: [...pick.mods].sort(), key: pick.key };
     }
-    function problem(rule) {
+    function problem(rule, next = rule && [...rules(), rule]) {
       const p = peer();
       if (!state || !state.supported) return t('Update TwinDesk on both computers to use portals.');
       if (where !== 'home') return OS === 'mac' ? t('Bring the pointer back to this Mac to change portals.') : OS === 'win' ? t('Bring the pointer back to this PC to change portals.') : t('Bring the pointer back to this computer to change portals.');
       if (!p) return t('Connect a computer to set up a portal.');
-      if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: p.name });
-      if (!CursorPortals.normalize([...rules(), rule])) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: peerName(p) });
+      if (p.local && rule.source.display === rule.target.display) return t('Choose a different display for the destination.');
+      const reserved = reservedSourcesFor(p);
+      const conflicts = reserved.some((source) => CursorPortals.overlaps(source, rule.source));
+      if (conflicts || !CursorPortals.normalize(next, { local: !!p.local })) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      if (p.local && !CursorPortals.usableTarget(state.mine || [], rule.source)) return t('That display isn’t available on {name}.', { name: HERE });
       if (!CursorPortals.usableSource(state.mine || [], rule)) return t('This edge touches another display here: choose a key to hold.');
-      if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: p.name });
+      if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: peerName(p) });
       return '';
     }
     function check() {
@@ -301,33 +337,270 @@ const CursorPortalsUI = {
     function addRule() {
       const rule = draft();
       if (problem(rule)) return check();
-      const next = CursorPortals.normalize([...rules(), rule]);
+      const p = peer();
+      const next = CursorPortals.normalize([...rules(), rule], { local: !!(p && p.local) });
+      setListStatus('');
+      closeMenu();
       api.setPortals({ rules: next, peer: peerId });
       pick.src = null; pick.dst = null;
       drawKey = '';
       redraw();
     }
+    function removeRule(id) {
+      if (where !== 'home') return;
+      setListStatus('');
+      closeMenu();
+      api.setPortals({ rules: rules().filter((r) => r.id !== id), peer: peerId });
+    }
+    function reverseRule(rule) {
+      if (!peer().local) return;
+      const swapped = { ...rule, source: rule.target, target: rule.source };
+      const next = rules().map((r) => (r.id === rule.id ? swapped : r));
+      const why = problem(swapped, next);
+      setListStatus(why);
+      closeMenu({ restoreFocus: true });
+      if (!why) api.setPortals({ rules: next, peer: peerId });
+    }
+
+    // ---- per-portal context menu ----
+    function syncMenuExpanded() {
+      for (const [id, entry] of rowControls.entries()) {
+        const isOpen = !menu.hidden && id === openMenuId;
+        entry.actions.setAttribute('aria-expanded', String(isOpen));
+        entry.row.classList.toggle('cp-rule-open', isOpen);
+      }
+    }
+    function focusMenuItem(index) {
+      if (!menuItems.length || index < 0 || index >= menuItems.length) return;
+      menuIndex = index;
+      menuItems.forEach((item, i) => item.setAttribute('tabindex', i === index ? '0' : '-1'));
+      const item = menuItems[index];
+      if (item && typeof item.focus === 'function') item.focus();
+    }
+    function enabledMenuIndexes() {
+      const out = [];
+      for (let i = 0; i < menuItems.length; i++) if (!menuItems[i].disabled) out.push(i);
+      return out;
+    }
+    function moveMenuFocus(dir) {
+      const enabled = enabledMenuIndexes();
+      if (!enabled.length) return;
+      const pos = enabled.indexOf(menuIndex);
+      const nextPos = pos < 0 ? (dir > 0 ? 0 : enabled.length - 1) : (pos + dir + enabled.length) % enabled.length;
+      focusMenuItem(enabled[nextPos]);
+    }
+    function closeMenu({ restoreFocus = false } = {}) {
+      const trigger = menuTrigger;
+      openMenuId = '';
+      menuTrigger = null;
+      menuItems = [];
+      menuIndex = -1;
+      menu.hidden = true;
+      delete menu.dataset.ruleId;
+      menu.replaceChildren();
+      syncMenuExpanded();
+      if (restoreFocus && trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+    function handleMenuKey(ev) {
+      if (menu.hidden || !ev) return;
+      const k = ev.key;
+      if (k === 'Escape') {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        closeMenu({ restoreFocus: true });
+      } else if (k === 'ArrowDown') {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        moveMenuFocus(1);
+      } else if (k === 'ArrowUp') {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        moveMenuFocus(-1);
+      } else if (k === 'Home') {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        const enabled = enabledMenuIndexes();
+        if (enabled.length) focusMenuItem(enabled[0]);
+      } else if (k === 'End') {
+        if (ev.preventDefault) ev.preventDefault();
+        if (ev.stopPropagation) ev.stopPropagation();
+        const enabled = enabledMenuIndexes();
+        if (enabled.length) focusMenuItem(enabled[enabled.length - 1]);
+      } else if (k === 'Tab') {
+        closeMenu();
+      } else if (k === 'Enter' || k === ' ') {
+        const current = menuItems[menuIndex];
+        if (current && !current.disabled) {
+          if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
+          current.click();
+        }
+      }
+    }
+    menu.onkeydown = handleMenuKey;
+
+    function positionMenu(x, y, anchor) {
+      let left = Number.isFinite(x) ? x : null;
+      let top = Number.isFinite(y) ? y : null;
+      if ((left === null || top === null) && anchor && typeof anchor.getBoundingClientRect === 'function') {
+        const rect = anchor.getBoundingClientRect();
+        left = rect.left;
+        top = rect.bottom + 4;
+      }
+      if (left !== null && top !== null) {
+        const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 0;
+        const vh = typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ? window.innerHeight : 0;
+        if (vw > 0) left = Math.max(8, Math.min(left, vw - 220));
+        if (vh > 0) top = Math.max(8, Math.min(top, vh - 120));
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(top)}px`;
+      }
+    }
+    function openMenu(rule, { trigger = null, x = NaN, y = NaN, focus = 'first' } = {}) {
+      const p = peer();
+      const isLocal = !!(p && p.local);
+      const lockedAway = where !== 'home';
+      const canReverse = isLocal && !lockedAway;
+      const remoteNoteText = !isLocal ? t('Reverse is only available for local portals on this computer.') : '';
+
+      const reverseAttrs = { type: 'button', role: 'menuitem', tabindex: '-1', 'aria-disabled': String(!canReverse) };
+      let availNote = null;
+      if (remoteNoteText) {
+        const noteId = 'cp-reverse-note';
+        reverseAttrs['aria-describedby'] = noteId;
+        availNote = el('div', { class: 'cp-menu-note', text: remoteNoteText, attrs: { id: noteId } });
+      }
+      const reverseBtn = el('button', {
+        class: 'cp-menu-item cp-menu-reverse',
+        text: t('Reverse direction'),
+        title: remoteNoteText || t('Swap source and destination'),
+        disabled: !canReverse,
+        attrs: reverseAttrs,
+      });
+      reverseBtn.onclick = () => { if (canReverse) reverseRule(rule); };
+      reverseBtn.onkeydown = handleMenuKey;
+
+      const deleteBtn = el('button', {
+        class: 'cp-menu-item cp-menu-delete danger',
+        text: t('Delete portal'),
+        disabled: lockedAway,
+        attrs: { type: 'button', role: 'menuitem', tabindex: '-1', 'aria-disabled': String(lockedAway) },
+      });
+      deleteBtn.onclick = () => { if (!lockedAway) removeRule(rule.id); };
+      deleteBtn.onkeydown = handleMenuKey;
+
+      const nodes = availNote ? [reverseBtn, availNote, deleteBtn] : [reverseBtn, deleteBtn];
+      menu.replaceChildren(...nodes);
+      menuItems = [reverseBtn, deleteBtn];
+      menuIndex = -1;
+      openMenuId = rule.id;
+      menuTrigger = trigger;
+      menu.dataset.ruleId = rule.id;
+      menu.hidden = false;
+      positionMenu(x, y, trigger);
+      syncMenuExpanded();
+
+      const enabled = enabledMenuIndexes();
+      if (enabled.length) {
+        focusMenuItem(focus === 'last' ? enabled[enabled.length - 1] : enabled[0]);
+      }
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('pointerdown', (ev) => {
+        if (menu.hidden) return;
+        const target = ev && ev.target;
+        if (target && typeof menu.contains === 'function' && menu.contains(target)) return;
+        if (target && menuTrigger && typeof menuTrigger.contains === 'function' && menuTrigger.contains(target)) return;
+        closeMenu();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (!menu.hidden && ev && ev.key === 'Escape') {
+          if (ev.preventDefault) ev.preventDefault();
+          closeMenu({ restoreFocus: true });
+        }
+      });
+    }
+
     const dot = (c) => { const d = el('span', { class: 'cp-dot' }); d.style.background = c; return d; };
     function drawList() {
       const p = peer();
-      list.replaceChildren(...rules().map((rule, i) => {
+      const currentRules = rules();
+      if (openMenuId) closeMenu(); // rows and their action callbacks belong to this state snapshot
+      rowControls.clear();
+      list.replaceChildren(...currentRules.map((rule, i) => {
         const shortcut = [...rule.modifiers.map((m) => (MODS.find((x) => x.name === m) || { label: m }).label), rule.key].filter(Boolean).join(' ') || t('No key');
         const pct = (e) => `${Math.round(e.from * 100)}–${Math.round(e.to * 100)}%`;
-        const text = `${t('Display')} ${dispLabel(state.mine || [], rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)} → ${p ? p.name : ''} ${t('display')} ${dispLabel(p ? p.displays : [], rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+        const srcText = `${HERE} ${t('display')} ${dispLabel(state.mine || [], rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
+        const dstText = `${p ? peerName(p) : ''} ${t('display')} ${dispLabel(p ? p.displays : [], rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+        const text = t('Source: {source} → Destination: {destination}', { source: srcText, destination: dstText });
+
+        const actions = el('button', {
+          class: 'cp-actions',
+          title: t('Portal actions'),
+          attrs: {
+            type: 'button',
+            'aria-label': t('Portal actions'),
+            'aria-haspopup': 'menu',
+            'aria-expanded': String(!menu.hidden && openMenuId === rule.id),
+            'aria-controls': menuId,
+          },
+        }, [moreIcon()]);
+        actions.onclick = (ev) => {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (!menu.hidden && openMenuId === rule.id) closeMenu({ restoreFocus: false });
+          else openMenu(rule, { trigger: actions, focus: 'first' });
+        };
+        actions.onkeydown = (ev) => {
+          if (!ev) return;
+          if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.preventDefault) ev.preventDefault();
+            openMenu(rule, { trigger: actions, focus: 'first' });
+          } else if (ev.key === 'ArrowUp') {
+            if (ev.preventDefault) ev.preventDefault();
+            openMenu(rule, { trigger: actions, focus: 'last' });
+          } else if (ev.key === 'Escape' && !menu.hidden && openMenuId === rule.id) {
+            if (ev.preventDefault) ev.preventDefault();
+            closeMenu({ restoreFocus: true });
+          }
+        };
+
         const remove = el('button', { class: 'cp-remove', title: t('Remove'), attrs: { type: 'button', 'aria-label': t('Remove') } }, [xIcon()]);
         remove.disabled = where !== 'home';
-        remove.onclick = () => api.setPortals({ rules: rules().filter((r) => r.id !== rule.id), peer: peerId });
-        return el('div', { class: 'cp-rule' }, [
+        remove.onclick = () => removeRule(rule.id);
+
+        const row = el('div', { class: 'cp-rule', attrs: { tabindex: '0' } }, [
           dot(COLORS[i % COLORS.length]),
           el('span', { class: 'cp-rule-text', text }),
           el('span', { class: 'cp-keys', text: shortcut }),
+          actions,
           remove,
         ]);
+        row.oncontextmenu = (ev) => {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          openMenu(rule, { trigger: actions, x: ev && ev.clientX, y: ev && ev.clientY, focus: 'first' });
+        };
+        row.onkeydown = (ev) => {
+          if (!ev) return;
+          if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) {
+            if (ev.preventDefault) ev.preventDefault();
+            openMenu(rule, { trigger: row, focus: 'first' });
+          } else if (ev.key === 'Escape' && !menu.hidden && openMenuId === rule.id) {
+            if (ev.preventDefault) ev.preventDefault();
+            closeMenu({ restoreFocus: true });
+          }
+        };
+
+        rowControls.set(rule.id, { row, actions });
+        return row;
       }));
+      syncMenuExpanded();
     }
     function redraw() {
       const p = peer();
-      theirsP.title.textContent = p ? p.name : t('Other computer');
+      const targetName = peerName(p);
+      theirsP.title.textContent = targetName;
+      theirsP.svg.setAttribute('aria-label', `${t('Destination')}: ${targetName}`);
       mineP.sel = null; theirsP.sel = null;
       drawPanel(mineP, (state && state.mine) || [], 'src', rules(), true);
       drawPanel(theirsP, (p && p.displays) || [], 'dst', rules(), false);
@@ -349,23 +622,23 @@ const CursorPortalsUI = {
         const peers = ((ps && ps.peers) || []).filter((x) => !P_isPhone(x.os));
         // Always there while the helper can tell: with only a phone (or nothing) connected it says to connect a computer.
         wrap.hidden = !ps;
-        if (!ps) return;
+        if (!ps) { closeMenu(); return; }
         state = { ...ps, peers, on };
         where = kv.where || kv.mode || 'home';
         sw.set(on);
-        wayRow.hidden = !ps.keys;
-        if (ps.keys) way.set(ps.keys);
         editor.hidden = !on || !peers.length;
-        if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; }
+        if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; setListStatus(''); closeMenu(); }
+        wayRow.hidden = !ps.keys || !!(peer() && peer().local);
+        if (ps.keys) way.set(ps.keys);
         // the computer picker (Multi-device: several)
         peerSeg.hidden = peers.length < 2;
-        const segKey = JSON.stringify(peers.map((x) => [x.id, x.name])) + peerId;
+        const segKey = JSON.stringify(peers.map((x) => [x.id, peerName(x)])) + peerId;
         if (peerSeg.dataset.k !== segKey) {
           peerSeg.dataset.k = segKey;
           peerSeg.replaceChildren(...peers.map((x) => {
-            const b = el('button', { text: x.name, attrs: { role: 'radio', type: 'button', 'aria-checked': String(x.id === peerId) } });
+            const b = el('button', { text: peerName(x), attrs: { role: 'radio', type: 'button', 'aria-checked': String(x.id === peerId) } });
             b.classList.toggle('on', x.id === peerId);
-            b.onclick = () => { peerId = x.id; pick.dst = null; drawKey = ''; peerSeg.dataset.k = ''; this.update(s); };
+            b.onclick = () => { peerId = x.id; pick.dst = null; drawKey = ''; peerSeg.dataset.k = ''; setListStatus(''); closeMenu(); this.update(s); };
             return b;
           }));
         }
@@ -373,7 +646,7 @@ const CursorPortalsUI = {
         note.hidden = !note.textContent;
         paintChips();
         if (key.el.value !== pick.key) key.set(pick.key);
-        if (!on) { if (anim && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(anim); anim = 0; return; }
+        if (!on) { closeMenu(); if (anim && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(anim); anim = 0; return; }
         const k = JSON.stringify([ps.mine, peers, peerId, where, ps.supported]);
         if (k === drawKey) return;
         drawKey = k;

@@ -41,11 +41,11 @@ const T = P.T;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class RecHelper extends EventEmitter {
-  constructor() { super(); this.running = true; this.sent = []; }
+  constructor() { super(); this.running = true; this.sent = []; this.capabilities = { version: 3, localDisplays: true }; }
   send(name, args) { this.sent.push({ name, args }); }
   request(name, args) {
     this.sent.push({ name, args });
-    return Promise.resolve(name === 'portalCapabilities' ? { version: 3 } : {});
+    return Promise.resolve(name === 'portalCapabilities' ? this.capabilities : {});
   }
   stop() {}
   last(name) { for (let i = this.sent.length - 1; i >= 0; i--) if (this.sent[i].name === name) return this.sent[i].args; return undefined; }
@@ -206,6 +206,77 @@ test('two portals: in through one, back through the other, the keys only coming 
     assert.strictEqual(a.helper.last('placePortal').offset, 0.75);
   } finally {
     close(A, B);
+  }
+});
+
+test('local portals between displays on this Mac: validation, warp without switching, modifiers kept, missing display ignored', async () => {
+  const A = await node('A');
+  try {
+    let displays = [
+      { id: '10', name: 'Left', x: -1920, y: 0, w: 1920, h: 1080, primary: false },
+      { id: '11', name: 'Built-in', x: 0, y: 98, w: 1512, h: 982, primary: true },
+      { id: '12', name: 'Right', x: 1512, y: 0, w: 1920, h: 1080, primary: false },
+    ];
+    const a = mac(A, displays);
+    a.layoutSync.myDisplays = () => displays;
+    a.layoutSync.displaysChanged();
+    await sleep(50);
+
+    // Local destination is offered when this Mac has 2+ displays, even with no other computer connected.
+    const view0 = a.kvm.view.portals;
+    assert.strictEqual(view0.peers.length, 1);
+    assert.strictEqual(view0.peers[0].id, 'self');
+    assert.strictEqual(view0.peers[0].local, true);
+
+    // Same-display and missing-display local rules are rejected.
+    const sameDisplay = { id: 'bad1', source: { display: '10', side: 'left', from: 0, to: 1 }, target: { display: '10', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    const missingDisplay = { id: 'bad2', source: { display: '10', side: 'left', from: 0, to: 1 }, target: { display: '99', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    assert.strictEqual(a.kvm.setPortals([sameDisplay], 'self'), false, 'same display refused');
+    assert.strictEqual(a.kvm.setPortals([missingDisplay], 'self'), false, 'missing display refused');
+
+    // Valid local wrap-around rules with Command held.
+    const lr = { id: 'lr', source: { display: '10', side: 'left', from: 0.2, to: 0.8 }, target: { display: '12', side: 'right', from: 0.1, to: 0.7 }, modifiers: ['Command'], key: '' };
+    const rl = { id: 'rl', source: { display: '12', side: 'right', from: 0, to: 1 }, target: { display: '10', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    a.settings.kvm.portalsByPeer.offline = [lr];
+    assert.strictEqual(a.kvm.setPortals([lr, rl], 'self'), false, 'a saved remote portal already owns this edge');
+    delete a.settings.kvm.portalsByPeer.offline;
+    assert.strictEqual(a.kvm.setPortals([lr, rl], 'self'), true, 'local rules saved');
+
+    a.settings.kvm.portalsOn = true;
+    a.settings.kvm.portalKeys = 'back'; // must NOT strip modifiers from local portals
+    a.kvm.config();
+    const cfg = a.helper.last('kvmConfig');
+    assert.strictEqual(cfg.driveOther, true, 'helper watches edges for local portals even with no remote peer');
+    assert.strictEqual(cfg.portals.length, 2);
+    assert.strictEqual(cfg.portals[0].local, true);
+    assert.deepStrictEqual(cfg.portals[0].modifiers, ['Command'], 'local portal keeps its held modifier');
+    assert.strictEqual(cfg.portals[0].target.display, '12');
+
+    assert.strictEqual(a.kvm.portalIds.has(cfg.portals[0].id), false, 'local warps never select a remote session');
+    a.settings.kvm.linked = false;
+    a.kvm.config();
+    assert.deepStrictEqual(a.helper.last('kvmConfig').portals, []);
+    a.settings.kvm.linked = true;
+
+    // An older v3 helper supports remote portals but must never receive local rules as remote captures.
+    a.helper.capabilities = { version: 3 };
+    a.helper.emit('ready');
+    await waitFor(() => !a.kvm.helperLocalPortals, 'old v3 helper');
+    assert.strictEqual(a.kvm.portalView().supported, true);
+    assert.deepStrictEqual(a.kvm.portalView().peers, []);
+    assert.deepStrictEqual(a.helper.last('kvmConfig').portals, []);
+    assert.strictEqual(a.kvm.setPortals([lr, rl], 'self'), false);
+    a.helper.capabilities.localDisplays = true;
+    a.helper.emit('ready');
+    await waitFor(() => a.kvm.helperLocalPortals, 'local-capable helper');
+
+    // Disconnecting display 12 removes local portals referencing it from kvmConfig.
+    displays = displays.slice(0, 2);
+    a.layoutSync.displaysChanged();
+    a.kvm.config();
+    assert.deepStrictEqual(a.helper.last('kvmConfig').portals, [], 'rules with disconnected displays are ignored');
+  } finally {
+    close(A);
   }
 });
 
