@@ -3719,4 +3719,11 @@
   "{count} times": "{count} פעמים",
   "App size": "גודל אפליקציה",
   "How big an app looks in its own window. Smaller fits more, as on a tablet. For the next app you open": "עד כמה גדולה תיראה אפליקציה בחלון שלה. קטן יותר מכניס יותר תוכן, כמו בטאבלט. יחול על האפליקציה הבאה שתיפתח",
+  "Choose a different display for the destination.": "בחר מסך אחר ליעד.",
+  "Source: {source} → Destination: {destination}": "מקור: {source} ← יעד: {destination}",
+  "Portal actions": "פעולות שער",
+  "Reverse direction": "הפוך כיוון",
+  "Swap source and destination": "החלף בין המקור ליעד",
+  "Delete portal": "מחק שער",
+  "Reverse is only available for local portals on this computer.": "היפוך זמין רק לשערים מקומיים במחשב זה.",
 });
