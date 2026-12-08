@@ -1,4 +1,4 @@
-Status (2026-12-08): **H1–H6 are built** (H6 without a tray indicator), and **Phase 2 has started**:
+Status (2026-12-08): **H1–H6 are built**, the tray indicator included, and **Phase 2 is on all three systems**:
 `shared/plugins/computer-use` 0.3.0 sees, acts, and reads controls with Windows' UI Automation
 (windows-helper/src/Uia.cs: uiaTree, uiaAt, uiaAct; capability `accessibility`). Tools: observe (with
 `elements: true`, the controls of the window in front and where each one is in the picture),
@@ -6,8 +6,20 @@ inspect_region, resolve_point, get_displays, wait_for, click (a point, or an `el
 be there), move_mouse, drag, scroll, type_text, press_keys, list_windows, manage_window, launch_app,
 release_inputs, find_elements, inspect_element, invoke (invoke, toggle, expand, collapse, select,
 set_value, focus, scroll_into_view without the pointer), get_capabilities (with the language),
-get_action_history. Pointer and windows on Windows and Linux (windows: X11); controls on Windows only;
-the Mac sees only.
+get_action_history. Pointer and windows on Windows and Linux (windows: X11). Controls on all three, the same
+commands and shapes everywhere: Windows' UI Automation (windows-helper/src/Uia.cs), the Mac's accessibility
+(mac-helper/Sources/macshare-helper/Ax.swift: AXPress, AXValue, AXFocused…), Linux's AT-SPI
+(linux/atspi-agent.py, run with the system's python3 and PyGObject, through shared/plugin-atspi.js).
+
+While another device uses a plugin here, an orange ring appears in the tray (the menu bar on the Mac):
+who is using what, and Stop (shared/plugin-host.js electronIndicator). It goes 30 s after the last use.
+
+Linux notes, from nitro (KDE Plasma on Wayland, Gentoo):
+- Qt apps show their controls only when Qt was built with accessibility (Gentoo: `dev-qt/qtbase`
+  USE=accessibility; nitro's isn't) and the session's accessibility switch is on (org.a11y.Status
+  IsEnabled). The switch is the person's: Computer use's page has Turn on; an agent can't.
+- GTK apps work: read, a button pressed, a field's text read and set. GTK 4's check box offers no action.
+- Wayland gives no screen positions to toolkits: controls come without bounds; invoke still works.
 
 On Ryzen9 (Spanish Windows), with elements: Notepad's 51 controls by name, “Agregar nueva pestaña”
 (#AddButton) pressed through UI Automation, the new tab checked by its title, its text set through the

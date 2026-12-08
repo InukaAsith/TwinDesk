@@ -381,6 +381,9 @@ async function toolsTest() {
   const use = TB.view().list.find((p) => p.id === 'shots').use;
   assert.strictEqual(use.name, 'A');
   assert.strictEqual(use.now, true, 'in use now');
+  assert.deepStrictEqual(TB.inUse().map((u) => [u.id, u.device, u.op]), [['shots', 'A', 'shot']], 'the indicator’s list');
+  let shown = 0;
+  TB.indicator = { update: () => { shown += 1; } };
   assert.strictEqual((await TA.tool('shots', 'shot', 'C', {})).code, 403, 'C didn’t allow it');
 
   // Until switched off; an expired grant goes; Stop takes them all back and tells the plugin.
@@ -393,6 +396,8 @@ async function toolsTest() {
   global.revoked = 0;
   await TB.act({ do: 'stopUse', id: 'shots' });
   assert.strictEqual(global.revoked, 1);
+  assert.ok(shown >= 1, 'Stop updates the indicator');
+  assert.deepStrictEqual(TB.inUse(), [], 'and it has nothing left to show');
   assert.strictEqual((await TA.tool('shots', 'shot', 'b', {})).code, 403, 'Stop');
   assert.ok(!JSON.parse(fs.readFileSync(path.join(tmp, 'TB', 'plugins.json'), 'utf8')).grants.shots, 'saved');
 

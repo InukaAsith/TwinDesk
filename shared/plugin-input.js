@@ -19,8 +19,10 @@
 //            keys(['ControlLeft', 'KeyS']) (held in order, let go in reverse); type(text); releaseAll()
 //   windows: can() → {list, place, why}; list() → [{id, title, app, pid, bounds (points), popup}];
 //            focus(id); place(id, {x, y, width?, height?}) (points); close(id); launch(name)
-//   ui (capability `accessibility`, Windows' UI Automation, windows-helper/src/Uia.cs):
-//            can() → {tree, act, why}; tree(windowId?, {depth, max}) → {window_id, elements, truncated};
+//   ui (capability `accessibility`: Windows' UI Automation, windows-helper/src/Uia.cs; the Mac's accessibility,
+//            mac-helper/.../Ax.swift; Linux's AT-SPI, linux/atspi-agent.py through shared/plugin-atspi.js):
+//            can() → {tree, act, why}; tree(windowId?, {depth, max}) → {window_id, title, app, elements, truncated};
+//            status() → {enabled} and enable(on) (Linux: the session's accessibility switch);
 //            at(x, y) → {element, path}; act(rid, action, value?) → {element}. Elements: {rid, role, name,
 //            automation_id, class, bounds (points), enabled, focused, focusable, offscreen, password, actions,
 //            value?, toggled?, expanded?, selected?, parent, depth}. act is refused as input is.
@@ -236,20 +238,22 @@ function launcher(platform = process.platform) {
   });
 }
 
-// UI Automation (Windows). o: as helperInput's, guard(): throws when input isn't possible now.
+// The controls of apps. o: as helperInput's (helper(): the native helper, or on Linux the AT-SPI companion,
+// whose available() says why not), guard(): throws when input isn't possible now.
 function helperUi(o) {
   const platform = o.platform || process.platform;
   const el = o.el;
   const log = o.log || console.log;
-  const supported = platform === 'win32';
   const can = () => {
-    const why = !supported ? (platform === 'darwin' ? 'not on the Mac yet' : 'not on Linux yet') : !o.helper() ? 'the helper isn’t running' : '';
-    return { tree: supported && !why, act: supported && !why && !o.busy(), why: why || o.busy() || '' };
+    const x = o.helper();
+    const why = !x ? 'the helper isn’t running' : x.available ? x.available() : '';
+    return { tree: !why, act: !why && !o.busy(), why: why || o.busy() || '' };
   };
   const h = () => {
-    if (!supported) throw new Error(`accessibility: ${can().why}`);
     const x = o.helper();
     if (!x) throw new Error('the helper isn’t running');
+    const why = x.available ? x.available() : '';
+    if (why) throw new Error(`reading controls: ${why}`);
     return x;
   };
   const toPoints = (r) => (platform === 'win32' && el && el.screen.screenToDipRect ? el.screen.screenToDipRect(null, r) : r);
@@ -268,9 +272,12 @@ function helperUi(o) {
   return {
     can,
     async tree(windowId, { depth = 12, max = 800 } = {}) {
-      const r = await h().request('uiaTree', { wid: Number(windowId) || 0, depth, max }, 12000);
-      return { window_id: String(r.wid), elements: (r.elements || []).map(shape), truncated: !!r.truncated };
+      const wid = platform === 'win32' ? Number(windowId) || 0 : windowId ? String(windowId) : undefined; // Linux: "app.frame"; the Mac: an app's pid
+      const r = await h().request('uiaTree', { ...(wid !== undefined ? (platform === 'darwin' ? { pid: Number(wid) || undefined } : { wid }) : {}), depth, max }, 12000);
+      return { window_id: String(r.wid), title: r.title || '', app: r.app || '', elements: (r.elements || []).map(shape), truncated: !!r.truncated };
     },
+    async status() { return platform === 'linux' ? { enabled: !!(await h().request('uiaStatus', {}, 4000)).enabled } : { enabled: true }; },
+    async enable(on) { if (platform !== 'linux') return { enabled: true }; return { enabled: !!(await h().request('uiaEnable', { on: !!on }, 4000)).enabled }; },
     async at(x, y) {
       const p = toPixel(Number(x), Number(y));
       const r = await h().request('uiaAt', { x: Math.round(p.x), y: Math.round(p.y) }, 6000);

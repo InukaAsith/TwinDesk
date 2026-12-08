@@ -474,7 +474,19 @@ class PluginHost {
       this.log(`[plugins] ${p.m.id}: ${this._nameOf(from)} uses it here (${op})`);
       if (this.services.notify) this.services.notify(p.m.name, `${this._nameOf(from)} is using it on this computer`);
     }
+    if (this.indicator) this.indicator.update();
     this.push();
+  }
+
+  // The plugins other devices are using here now: [{id, name, device, op, at}] (the indicator, Debug).
+  inUse() {
+    const now = Date.now();
+    const out = [];
+    for (const [id, u] of this.uses) {
+      const p = this.plugins.get(id);
+      if (p && p.live && now - u.at < USE_MS) out.push({ id, name: p.m.name, device: this._nameOf(u.from), op: u.op, at: u.at });
+    }
+    return out;
   }
 
   _refused(p, from, op) {
@@ -492,6 +504,7 @@ class PluginHost {
     if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn);
     if (p.fit.granted.includes('input') && this.services.input) this._safe(p, () => this.services.input.releaseAll()); // nothing left held down
     this.log(`[plugins] ${p.m.id}: stopped, every device's permission taken back`);
+    if (this.indicator) this.indicator.update();
     this.push();
   }
 
@@ -750,9 +763,64 @@ function electronServices(getWin, o = {}) {
       const el = require('electron');
       const parts = { helper: () => { try { return o.helper() || null; } catch (_) { return null; } }, busy: () => { try { return (o.busy && o.busy()) || ''; } catch (_) { return ''; } }, idle: () => el.powerMonitor.getSystemIdleTime(), el, log: console.log };
       const input = I.helperInput(parts);
-      return { input, windows: I.helperWindows({ ...parts, launch: I.launcher() }), ui: I.helperUi({ ...parts, guard: () => input.guard() }) };
+      // Linux reads controls with AT-SPI (linux/atspi-agent.py), not its helper; started at the first use.
+      let atspi = null;
+      const uiHelper = process.platform === 'linux' ? () => (atspi ||= require('./plugin-atspi.js').atspiAgent()) : parts.helper;
+      return { input, windows: I.helperWindows({ ...parts, launch: I.launcher() }), ui: I.helperUi({ ...parts, helper: uiHelper, guard: () => input.guard() }) };
     })() : {}),
   };
+}
+
+// While another device uses a plugin here: an icon of its own in the tray (the menu bar on the Mac), with
+// who is using what and Stop; gone USE_MS after the last use. The apps' own tray menus are untouched.
+function electronIndicator(host, { open } = {}) {
+  const { Tray, Menu, nativeImage } = require('electron');
+  let tray = null;
+  let timer = null;
+  let key = '';
+  // A filled orange ring with a white centre, drawn here (no file to ship): 32×32 at 2×.
+  const icon = () => {
+    const n = 32;
+    const buf = Buffer.alloc(n * n * 4);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const d = Math.hypot(x - 15.5, y - 15.5);
+        const i = (y * n + x) * 4;
+        const a = Math.max(0, Math.min(1, 15.5 - d)); // the edge, smoothed
+        const white = d < 6;
+        buf[i] = white ? 255 : 0x10; buf[i + 1] = white ? 255 : 0x7a; buf[i + 2] = white ? 255 : 0xff; buf[i + 3] = Math.round(a * 255); // BGRA: orange
+      }
+    }
+    return nativeImage.createFromBitmap(buf, { width: n, height: n, scaleFactor: 2 });
+  };
+  function update() {
+    const live = host.inUse();
+    if (!live.length) {
+      if (tray) { tray.destroy(); tray = null; key = ''; }
+      if (timer) { clearInterval(timer); timer = null; }
+      return;
+    }
+    if (!tray) {
+      tray = new Tray(icon());
+      host.log('[plugins] indicator: on');
+    }
+    const tip = live.map((u) => `${u.device} is using ${u.name} on this computer`).join('\n');
+    tray.setToolTip(tip);
+    const k = JSON.stringify(live.map((u) => [u.id, u.device]));
+    if (k !== key) { // a new menu only when it changes: some Linux trays redraw an open one
+      key = k;
+      tray.setContextMenu(Menu.buildFromTemplate([
+        ...live.flatMap((u) => [
+          { label: `${u.device} is using ${u.name} here`, enabled: false },
+          { label: `Stop ${u.name}`, click: () => host.act({ do: 'stopUse', id: u.id }) },
+          { type: 'separator' },
+        ]),
+        ...(open ? [{ label: 'Open TwinDesk…', click: () => open() }] : []),
+      ]));
+    }
+    if (!timer) timer = setInterval(update, 2000);
+  }
+  return { update };
 }
 
 // Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
@@ -769,10 +837,11 @@ function start(o, getWin) {
     push: o.push,
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));
+  host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
   app.on('before-quit', () => host.stopAll());
   host.start();
   if (o.hub || o.link) host.attach(o);
   return host;
 }
 
-module.exports = { PluginHost, transportOf, electronServices, start };
+module.exports = { PluginHost, transportOf, electronServices, electronIndicator, start };

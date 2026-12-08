@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -516,7 +516,7 @@
     },
     {
       "op": "find_elements",
-      "description": "The controls of a window (Windows' UI Automation): buttons, fields, menus, tabs, list items, with role, name, value, state, what can be done with each, and bounds in desktop points. Filter by name (part of it, any case), role (Button, Edit, MenuItem, TabItem, …) or automation_id. Each has an element_id for click or invoke. The window in front unless window_id.",
+      "description": "The controls of a window (Windows' UI Automation, the Mac's accessibility, Linux's AT-SPI): buttons, fields, menus, tabs, list items, with role, name, value, state, what can be done with each, and bounds in desktop points. Filter by name (part of it, any case), role (Button, Edit, MenuItem, TabItem, …) or automation_id. Each has an element_id for click or invoke. The window in front unless window_id.",
       "input": {
         "type": "object",
         "properties": {
