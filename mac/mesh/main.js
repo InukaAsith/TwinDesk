@@ -109,6 +109,8 @@ let proximityLock = null;
 let web = null; // TwinDesk Web (shared/web/webwire.js), beside the mesh as in the one-to-one app
 let dbg = null; // Debug (shared/debug-start.js): this computer's tools and the mesh's
 let localApi = null; // General › Local API (shared/localapi.js), with Debug's calls
+let meshLayoutApi = null; // GET/POST /v1/layout (shared/mesh-layout-api.js)
+let layoutWatch = null; // multi.json hot-reload (shared/multi-layout-watch.js)
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 function applyLocalApi() {
   if (!localApi) return;
@@ -809,11 +811,12 @@ app.whenReady().then(() => {
   });
   // The shared layout (docs/mesh.md, "Shared layout"): where every device sits. The cursor's edges come from it.
   // A Mac from before the layout: its one PC on pcSide becomes the layout once (legacyEdges).
+  let noteLayoutWrite = () => {};
   layoutSync = new LayoutSync({
     bus: hub.bus,
     mesh,
     selfId: id.macId,
-    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; store.saveSettings(settings); } },
+    storage: { get: () => settings.layout, set: (l) => { settings.layout = l; noteLayoutWrite(); store.saveSettings(settings); } },
     knownIds: () => hub.peers().map((p) => p.id),
     canDrive: (pid) => { const s = hub.sessions.get(pid); return !!s && s.connected; }, // the Multi-device tab's reach
     endsChain: (pid) => { const s = hub.sessions.get(pid); return !!s && P.isPhoneOs(s.peerOs); },
@@ -838,6 +841,14 @@ app.whenReady().then(() => {
       pushState();
     },
   });
+  layoutWatch = require('../../shared/multi-layout-watch.js').watchMultiLayout({
+    filePath: store.filePath('multi.json'),
+    readLayout: () => (store.read('multi.json', {}) || {}).layout,
+    layoutSync,
+    onApplied: () => pushState(),
+  });
+  noteLayoutWrite = () => layoutWatch.noteWrite();
+  layoutWatch.start();
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) require('electron').screen.on(ev, () => layoutSync.displaysChanged());
   // One-to-one features follow the SELECTED device; the phone follows the phone (see hub.js).
   peer = new Peer(hub.facade, server);
@@ -1400,6 +1411,15 @@ app.whenReady().then(() => {
   // Multi-device tab's matrix. The features whose pair each device's features read (shared/consent.js).
   {
     const known = (pid) => hub.peers().find((x) => x.id === pid) || mesh.known().find((x) => x.id === pid) || {};
+    meshLayoutApi = require('../../shared/mesh-layout-api.js').createMeshLayoutApi({
+      layoutSync: () => layoutSync,
+      consent: () => consent,
+      hub,
+      syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on),
+      selfId: id.macId,
+      knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
+    });
+    if (localApi) localApi.actions.layout = meshLayoutApi;
     edges = require('../../shared/mesh-edges.js').meshEdges({
       bus: hub.bus, mesh, selfId: id.macId, consent,
       features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),

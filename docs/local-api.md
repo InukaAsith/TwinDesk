@@ -29,6 +29,25 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
 | `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |
 
+### Multi-device layout (live)
+
+With **Multi-device** on and **General › Local API** enabled, scripts on this computer can read and
+change the shared screen grid without restarting TwinDesk or dropping active keyboard and mouse
+control. Changes go through the same layout sync as the Multi-device tab (a higher `rev` wins on
+every device).
+
+| Call | Body | Answer |
+|---|---|---|
+| `GET /v1/layout` | | `{"rev":2,"by":"…","cells":[{"id":"…","x":0,"y":0},…],"grid":{…},"cursor":{"deviceId":true,…}}` |
+| `POST /v1/layout` | `{"cells":[{"id":"…","x":0,"y":0},…],"cursor":{"deviceId":true,…}}` | the new layout (same shape as GET). `cursor` is optional; each boolean turns pointer sharing both ways for that device |
+
+Every `id` in `cells` must already be on the layout (a device the mesh knows). Coordinates must keep
+all devices in one connected piece. Unknown ids, overlapping edits from a web page, or a missing key
+are refused the same way as other Local API calls.
+
+TwinDesk also watches `multi.json` (debounced): if another program writes a **newer** `layout` there,
+this app adopts it and publishes to the mesh, ignoring its own writes.
+
 ```sh
 f="$HOME/Library/Application Support/TwinDesk/local-api.json"   # the path under the switch
 url=$(jq -r .url "$f"); key=$(jq -r .key "$f")
