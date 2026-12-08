@@ -130,6 +130,7 @@ object SearchIndex {
         Entry("Voice typing", { tr("Voice typing") }, "", "Remote", ""),
         Entry("Presentation", { tr("Presentation") }, "", "Remote", ""),
         Entry("Tap to click", { tr("Tap to click") }, "Touchpad", "Remote", ""),
+        Entry("Reverse touchpad scrolling", { tr("Reverse touchpad scrolling") }, "Touchpad", "Remote", ""),
         Entry("As a Bluetooth gamepad", { tr("As a Bluetooth gamepad") }, "", "Remote", ""),
         Entry("Status", { tr("Status") }, "As a Bluetooth gamepad", "Remote", ""),
         Entry("Pair it once", { tr("Pair it once") }, "As a Bluetooth gamepad", "Remote", ""),
