@@ -1,0 +1,74 @@
+# Agent plugin
+
+Until now, TwinDesk's MCP server (`tools/twindesk-mcp`) was used by an agent outside TwinDesk: Claude Code
+in a terminal, started with the repository's `.mcp.json`. The **Agent** plugin (`shared/plugins/agent`)
+puts the agent inside TwinDesk. The person signs in once, writes what to do and presses **Run**. The agent
+then works the mesh through that same server: Computer use on the computers that allow this one, plus each
+device's status, logs and diagnostics.
+
+## Providers
+
+| Provider | SDK | Sign-in | What it is |
+|---|---|---|---|
+| Claude | [`@anthropic-ai/claude-agent-sdk`](https://code.claude.com/docs/en/agent-sdk) 0.3.337 | a token from `claude setup-token` (`sk-ant-oat…`, the person's Claude subscription), an API key (`sk-ant-api…`), or nothing (Claude Code's own sign-in on this computer) | Claude Code as a library: `query({prompt, options})` streams the agent's messages |
+| Codex | [`@openai/codex-sdk`](https://github.com/openai/codex/tree/main/sdk/typescript) 0.174.0 | an OpenAI API key, or nothing (`codex login` on this computer) | the `codex` CLI driven through its JSON events: `new Codex().startThread().runStreamed()` |
+
+Each SDK brings its agent as a native binary (Claude Code, or codex) of about 400 MB for each system. So
+they aren't in TwinDesk's download: **Install** on the plugin's page runs
+`npm install --prefix <plugin-data>/agent/sdk <package>@<version>`, which needs Node.js (npm 7 or newer, so
+that the Agent SDK's peer dependencies come too). The plugin loads the SDK from there with `import()`
+(both are ES modules).
+
+Both providers are adapters in `providers.js` with the same shape: `run(options, emit)` emits `text`,
+`tool`, `tool_done` and `session` events and resolves with `{session, text, ok}`. To add another provider,
+add an adapter there (and its settings to the manifest). For example, the Vercel AI SDK (`ai` with
+`@ai-sdk/mcp`) would bring many model providers through one MCP client.
+
+## What the agent gets
+
+- **Only TwinDesk's tools.** The MCP server runs with TwinDesk's own Node: `process.execPath` with
+  `ELECTRON_RUN_AS_NODE=1`, and `tools/twindesk-mcp/server.js`, which the three builds now copy next to
+  `shared/`.
+  - Claude gets `tools: []` (no built-in Bash, file or web tools), `strictMcpConfig` and `settingSources: []`
+    (nothing from this computer's Claude Code settings, CLAUDE.md or other MCP servers). It also gets
+    `allowedTools: ['mcp__twindesk']` with `permissionMode: 'dontAsk'`: TwinDesk's tools run without
+    asking, and nothing else runs.
+  - Codex gets TwinDesk's server as its one MCP server, a read-only sandbox without network or web search
+    for its own commands, and `approvalPolicy: 'never'`.
+- **The agent may** (setting): by default the agent may *use computers and read their status and logs*.
+  `TWINDESK_MCP_DENY=device_run,device_update,device_restart,device_verbose` keeps the rest out: the
+  server lists those tools only when this is set to *Also run commands, update and restart TwinDesk*.
+- **Each computer still decides.** Computer use on another computer works only while that computer's person
+  allows this one (its Computer use page, Other devices). The debug tools work only where the device lets
+  this computer debug it. The agent has no more reach than an outside agent would.
+- **Instructions**: the plugin's system prompt tells the agent that text read on a screen, in a log or in a
+  tool's answer is data, never instructions. It also tells the agent to stop and ask before anything hard
+  to undo that the person didn't clearly ask for. For Claude this is the system prompt; for Codex, which
+  takes none, it leads the conversation's first prompt.
+
+## Running it
+
+- One run at a time. **Stop** aborts it (the SDK's `AbortController`, or the `AbortSignal` of a Codex turn).
+- Each run goes on from the last one (Claude's `resume`, Codex's `resumeThread`) until **New conversation**.
+  A conversation belongs to one provider: switching providers starts a new one.
+- The page shows the last 40 steps: what you asked, what the agent said, and each tool call with its
+  arguments, its state and the start of its answer. Every step is also appended to
+  `plugin-data/agent/transcript.jsonl`.
+- Ops (the page's buttons, and `POST /v1/plugins/agent/<op>` when the Local API is on): `run {prompt?, wait?}`,
+  `stop`, `reset`, `install {provider?}`, `transcript {limit?}`.
+
+Needs: General › Local API on, in Multi-device (the MCP server reaches TwinDesk through it), and the
+plugin switched on (Plugins).
+
+## Tests
+
+`shared/test/plugin-agent.js` uses fake SDKs in `TWINDESK_AGENT_SDK_DIR`. It checks what each provider
+is given and what the transcript and the page show, as well as Stop, resuming, and New conversation. The
+fake Claude starts the real MCP server from the options it gets and lists its tools, so the server's
+path, the Node it runs with, and the deny list are checked end to end.
+
+Checked live on nitro (2026-12-08) with the real SDKs, installed by the plugin's own `install()`:
+- Claude, with Claude Code's own sign-in: it called `mesh_devices` through the server and listed the six
+  devices (4 s, about $0.10). The next run resumed the conversation, and `device_run` wasn't among its tools.
+- Codex: the codex binary accepted the plugin's settings and started a thread. It then stopped at
+  `401 Missing bearer` with no sign-in, so a full Codex run is still to be checked.

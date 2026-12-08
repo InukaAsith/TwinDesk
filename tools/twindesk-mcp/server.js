@@ -11,6 +11,8 @@
 // TWINDESK_API_FILE: another local-api.json (a second profile, tests).
 // Plugins (docs/plugins.md): every tool of the plugins on in TwinDesk is listed too, as <plugin>_<op>,
 // with a `device` argument for the ones that work on other devices of the mesh.
+// TWINDESK_MCP_DENY: tools left out, by name, comma-separated; `prefix*` leaves out every one that starts
+// so (the Agent plugin, shared/plugins/agent, keeps commands and updates from its agent this way).
 'use strict';
 
 const fs = require('fs');
@@ -20,6 +22,8 @@ const path = require('path');
 
 const VERSION = '1.0.0';
 const TEXT_MAX = 200 * 1024; // of a log or an output, what goes back to the agent (the rest: say so)
+const DENY = String(process.env.TWINDESK_MCP_DENY || '').split(',').map((x) => x.trim()).filter(Boolean);
+const denied = (name) => DENY.some((d) => (d.endsWith('*') ? name.startsWith(d.slice(0, -1)) : name === d));
 
 function apiFile() {
   if (process.env.TWINDESK_API_FILE) return process.env.TWINDESK_API_FILE;
@@ -289,10 +293,11 @@ async function handle(msg) {
     if (method === 'ping') return reply(id, {});
     if (method === 'tools/list') {
       await loadPluginTools();
-      return reply(id, { tools: [...TOOLS, ...pluginTools].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      return reply(id, { tools: [...TOOLS, ...pluginTools].filter((t) => !denied(t.name)).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
     }
     if (method === 'tools/call') {
       const name = params && params.name;
+      if (denied(String(name))) return reply(id, { content: [{ type: 'text', text: `${name} isn't allowed here (TWINDESK_MCP_DENY)` }], isError: true });
       let tool = TOOLS.find((t) => t.name === name);
       if (!tool && !pluginTools.some((t) => t.name === name)) await loadPluginTools();
       const pt = tool ? null : pluginTools.find((t) => t.name === name);

@@ -86,6 +86,8 @@ async function main() {
       copy(path.join(ROOT, f), path.join(STAGE, f));
     }
   }
+  // TwinDesk's MCP server (tools/twindesk-mcp): the Agent plugin (shared/plugins/agent) gives it to its agent.
+  copy(path.join(ROOT, 'tools', 'twindesk-mcp', 'server.js'), path.join(STAGE, 'tools', 'twindesk-mcp', 'server.js'));
   // TwinDesk Web (shared/web/webwire.js): its server pieces, the page a browser loads (web/), and the
   // phone app's viewer and remote it reuses (android-web/).
   copy(path.join(ROOT, 'web'), path.join(STAGE, 'web'), (name) => name !== 'shortcuts-src');

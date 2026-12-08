@@ -13,7 +13,7 @@ part that's built.
 | What a plugin may ask for, which systems give it, the checks on a manifest, its settings and its page | `shared/plugin-model.js` |
 | Finding, running and stopping plugins; their messages; the Plugins page's actions; the Local API | `shared/plugin-host.js` |
 | The Plugins page and each plugin's page | `shared/ui-plugins.js` |
-| The plugins that come with TwinDesk | `shared/plugins/<id>/` (today: `ping`, the example) |
+| The plugins that come with TwinDesk | `shared/plugins/<id>/` (today: `ping`, the example; `computer-use`, [computer-use-plugin.md](computer-use-plugin.md); `agent`, an AI agent inside TwinDesk, [agent-plugin.md](agent-plugin.md)) |
 | Tests | `shared/test/plugins.js` |
 
 ## Where they live
