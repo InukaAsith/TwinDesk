@@ -544,6 +544,11 @@ struct ConnectionView: View {
                      divider: false) {
                 if core.link.wired { Pill(text: tr("In use")) } else if core.usb.ready { Pill(text: tr("Ready"), color: TDColor.accent) }
             }
+            // On the cable and not seen on the network: without the cable it wouldn't be found (#448).
+            if core.link.wired, let h = core.link.host, core.discovery.get(h.id) == nil {
+                DenseRow(symbol: "wifi.exclamationmark", title: tr("Not found on Wi-Fi yet"),
+                         hint: tr("To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.", ["name": h.name])) { EmptyView() }
+            }
             // On the cable to a computer not paired yet: pair through it (no Wi-Fi needed).
             if let u = core.usb.unpaired, !core.link.wired {
                 let going = core.pair?.name == u.name

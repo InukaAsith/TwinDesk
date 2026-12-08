@@ -1081,5 +1081,8 @@
   "{h} h {m} min": "{h} sa {m} dk",
   "{n} min": "{n} dk",
   "Reverse touchpad scrolling": "Dokunmatik yüzeyde ters kaydırma",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi",
+  "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "{names} okunamadı. iCloud’daysa önce Fotoğraflar’da açın.",
+  "Not found on Wi-Fi yet": "Henüz Wi-Fi’da bulunamadı",
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Kablo olmadan da bağlanmak için {name} ile aynı Wi-Fi’a katılın ve Ayarlar › TwinDesk’te Yerel Ağ’a izin verin."
 }

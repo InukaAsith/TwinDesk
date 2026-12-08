@@ -1,5 +1,7 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
-:root { color-scheme: dark; --bg: #0b0b0d; --card: #1c1c1e; --pad: #151517; --line: #2c2c2e; --text: #f5f5f7; --muted: #98989d; --accent: #0a84ff; }
+:root { color-scheme: dark; --bg: #0b0b0d; --card: #1c1c1e; --pad: #151517; --line: #2c2c2e; --text: #f5f5f7; --muted: #98989d; --accent: #0a84ff;
+  /* The screen's own edges (an iPhone's Dynamic Island and home bar, drawn under: the page is edge to edge) */
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
 html, body {
   margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 15px system-ui, sans-serif;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
@@ -8,17 +10,17 @@ button { font: inherit; color: var(--text); background: var(--card); border: 1px
 button.down, button.on { background: var(--accent); border-color: var(--accent); }
 body:not(.pad):not(.air) .kbd-only, body:not(.pad) .pad-only, body:not(.gamepad) .game-only, body:not(.voice) .voice-only, body:not(.air) .air-only, body:not(.present) .present-only { display: none !important; }
 
-#top { position: fixed; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 14px; box-sizing: border-box; background: var(--card); z-index: 2; }
+#top { position: fixed; top: 0; left: 0; right: 0; height: calc(48px + var(--st)); display: flex; align-items: center; gap: 8px; padding: var(--st) calc(10px + var(--sr)) 0 calc(14px + var(--sl)); box-sizing: border-box; background: var(--card); z-index: 2; }
 #name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #top button { height: 34px; padding: 0 12px; font-size: 14px; }
 #b-close { width: 40px; padding: 0; }
-#note { position: fixed; top: 56px; left: 12px; right: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 159, 10, 0.18); font-size: 13.5px; line-height: 1.4; z-index: 3; pointer-events: none; }
+#note { position: fixed; top: calc(56px + var(--st)); left: 12px; right: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 159, 10, 0.18); font-size: 13.5px; line-height: 1.4; z-index: 3; pointer-events: none; }
 /* Remote off on the computer: turned on from here (pair.sync, like every two-way switch). */
 #note-on { display: block; margin-top: 8px; height: 34px; padding: 0 14px; font-size: 14px; background: var(--accent); border-color: var(--accent); pointer-events: auto; }
 #note-on[hidden] { display: none; }
 
 /* ---- touchpad ---- */
-#pad-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box; }
+#pad-view { position: fixed; top: calc(48px + var(--st)); left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 10px; padding: 10px calc(12px + var(--sr)) calc(14px + var(--sb)) calc(12px + var(--sl)); box-sizing: border-box; }
 #keys { flex: none; display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
 #keys::-webkit-scrollbar { display: none; }
 #keys button { flex: none; min-width: 46px; height: 40px; padding: 0 10px; font-size: 14px; }
@@ -105,7 +107,7 @@ body.editing #top, body.editing #note, body.editing #pad-note { display: none !i
 
 /* ---- voice typing: a real box at the top (the keyboard comes up under it), the keys a box can't send ---- */
 body.voice { touch-action: auto; }
-#voice-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; box-sizing: border-box; overflow-y: auto; }
+#voice-view { position: fixed; top: calc(48px + var(--st)); left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)); box-sizing: border-box; overflow-y: auto; }
 #voice-card { flex: 1 1 auto; min-height: 140px; max-height: 46vh; display: flex; flex-direction: column; border-radius: 20px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
 #voice-card:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.22); }
 #voice { flex: 1; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: transparent; color: var(--text); font: 20px/1.45 system-ui, sans-serif; padding: 16px 18px 6px;
@@ -123,7 +125,7 @@ body.voice { touch-action: auto; }
 #v-clear { touch-action: manipulation; }
 
 /* ---- air mouse: a big area held while pointing, a scroll strip beside it, the clicks under it ---- */
-#air-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: grid; grid-template: 1fr 72px / 1fr 64px; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box; }
+#air-view { position: fixed; top: calc(48px + var(--st)); left: 0; right: 0; bottom: 0; display: grid; grid-template: 1fr 72px / 1fr 64px; gap: 10px; padding: 10px calc(12px + var(--sr)) calc(14px + var(--sb)) calc(12px + var(--sl)); box-sizing: border-box; }
 #air { grid-area: 1 / 1; border-radius: 22px; background: var(--pad); border: 1px solid var(--line); display: grid; place-items: center; text-align: center; color: #6c6c70; font-size: 13.5px; line-height: 1.6; padding: 16px; transition: background-color 0.15s, border-color 0.15s; }
 #air b { color: var(--text); font-size: 17px; font-weight: 600; }
 #air.live { background: #10243d; border-color: var(--accent); }
@@ -134,7 +136,7 @@ body.voice { touch-action: auto; }
 @media (orientation: landscape) { #air-view { grid-template: 1fr 64px / 1fr 80px; } }
 
 /* ---- presentation remote: Next big under the thumb, Previous above it, the pointer at the bottom ---- */
-#present-view { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; display: grid; gap: 10px; padding: 10px 12px 14px; box-sizing: border-box;
+#present-view { position: fixed; top: calc(48px + var(--st)); left: 0; right: 0; bottom: 0; display: grid; gap: 10px; padding: 10px calc(12px + var(--sr)) calc(14px + var(--sb)) calc(12px + var(--sl)); box-sizing: border-box;
   grid-template: "row row" 48px "timer timer" 64px "prev prev" 1fr "next next" 2fr "point point" 72px / 1fr 1fr; }
 #p-row { grid-area: row; display: flex; gap: 8px; }
 #p-row button { flex: 1; font-size: 14px; touch-action: manipulation; }
@@ -150,7 +152,7 @@ body.voice { touch-action: auto; }
 }
 
 /* The browser asks before it gives the phone's motion (iPhone): asked from a tap, here. */
-#motion-ask { position: fixed; left: 16px; right: 16px; bottom: 96px; z-index: 4; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+#motion-ask { position: fixed; left: 16px; right: 16px; bottom: calc(96px + var(--sb)); z-index: 4; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: center; }
 #motion-ask[hidden] { display: none; }
 #motion-ask p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 #motion-ask button { height: 40px; padding: 0 18px; background: var(--accent); border-color: var(--accent); touch-action: manipulation; }

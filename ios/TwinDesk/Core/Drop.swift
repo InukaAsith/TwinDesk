@@ -295,12 +295,33 @@ final class Drop: Feature {
         post(to: to, files: picked)
     }
 
-    // A picture or file already in hand (the photo picker).
+    // A picture from the photo picker as a JPEG of at most maxFile: smaller, a step at a time, until it
+    // fits. nil: not a picture (a video goes as it is).
+    static func jpeg(_ d: Data) -> Data? {
+        guard let src = CGImageSourceCreateWithData(d as CFData, nil), let type = CGImageSourceGetType(src),
+              UTType(type as String)?.conforms(to: .image) == true else { return nil }
+        var side = 4096
+        while side >= 1024 {
+            let opts = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side,
+                        kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary
+            guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts) else { return nil }
+            let out = NSMutableData()
+            guard let dst = CGImageDestinationCreateWithData(out as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(dst, cg, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+            guard CGImageDestinationFinalize(dst) else { return nil }
+            if out.length <= maxFile { return out as Data }
+            side = side * 3 / 4
+        }
+        return nil
+    }
+
+    // A picture or file already in hand (the photo picker). No bytes and not too big: it couldn't be read.
     func post(to: String, files: [(String, Data?, Bool)]) {
         q.async {
             var big: [String] = []
+            var bad: [String] = []
             for (name, data, tooBig) in files {
-                guard !tooBig, let bytes = data else { if tooBig { big.append(name) }; continue }
+                guard !tooBig, let bytes = data else { if tooBig { big.append(name) } else { bad.append(name) }; continue }
                 self.load()
                 let mime = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream"
                 let it = self.newItem(to, "", FileInfo(name: self.safeName(name), size: Int64(bytes.count), mime: mime))
@@ -309,7 +330,9 @@ final class Drop: Feature {
                 self.insert(it); self.readK = self.k; self.save()
                 self.send(it, bytes)
             }
-            let n = big.isEmpty ? "" : tr("Too large for Drop (5 MB at most): {names}. Send it from Files instead.", ["names": big.joined(separator: ", ")])
+            let n = [big.isEmpty ? "" : tr("Too large for Drop (5 MB at most): {names}. Send it from Files instead.", ["names": big.joined(separator: ", ")]),
+                     bad.isEmpty ? "" : tr("Couldn’t read {names}. If it’s in iCloud, open it in Photos first.", ["names": bad.joined(separator: ", ")])]
+                .filter { !$0.isEmpty }.joined(separator: " ")
             DispatchQueue.main.async { self.note = n; self.core.changed() }
         }
     }

@@ -1081,5 +1081,8 @@
   "{h} h {m} min": "{h} Std. {m} Min.",
   "{n} min": "{n} Min.",
   "Reverse touchpad scrolling": "Touchpad-Scrollen umkehren",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad",
+  "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "Konnte {names} nicht lesen. Wenn es in iCloud liegt, öffne es zuerst in Fotos.",
+  "Not found on Wi-Fi yet": "Noch nicht im WLAN gefunden",
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Um auch ohne Kabel zu verbinden, tritt demselben WLAN wie {name} bei und erlaube „Lokales Netzwerk“ unter Einstellungen › TwinDesk."
 }

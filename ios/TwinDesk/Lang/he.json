@@ -1081,5 +1081,8 @@
   "{h} h {m} min": "{h} שע' {m} דק'",
   "{n} min": "{n} דק'",
   "Reverse touchpad scrolling": "גלילה הפוכה במשטח המגע",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר",
+  "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "לא ניתן לקרוא את {names}. אם זה ב-iCloud, פתח את זה קודם באפליקציית תמונות.",
+  "Not found on Wi-Fi yet": "עדיין לא נמצא ב-Wi-Fi",
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "כדי להתחבר גם בלי כבל, הצטרף לאותה רשת Wi-Fi כמו {name} ואשר גישה לרשת המקומית בהגדרות › TwinDesk."
 }
