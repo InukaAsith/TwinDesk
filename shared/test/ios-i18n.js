@@ -73,7 +73,7 @@ if (process.argv.includes('--keys')) {
 const wanted = keys();
 assert.ok(wanted.length > 500, 'the app wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
-const LANGS = ['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es'];
+const LANGS = ['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he'];
 for (const lang of LANGS) {
   const catalog = JSON.parse(fs.readFileSync(path.join(LANG, `${lang}.json`), 'utf8'));
   assert.deepStrictEqual(wanted.filter((k) => !(k in catalog)), [], `every text has ${lang}`);
@@ -87,7 +87,7 @@ for (const lang of LANGS) {
 
 // The picker (with flags), the iPhone's language first, and the extensions get the catalogs too.
 const i18n = fs.readFileSync(path.join(IOS, 'TwinDesk/Core/I18n.swift'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']]) {
   assert.ok(i18n.includes(`("${code}", "${name}", "${flag}")`), `General offers ${name} with its flag`);
 }
 const project = fs.readFileSync(path.join(IOS, 'project.yml'), 'utf8');
@@ -101,7 +101,7 @@ const phrases = [...intents.matchAll(/phrases: \["([^"]+)"\]/g)].map((m) => m[1]
 const usage = [...fs.readFileSync(path.join(IOS, 'TwinDesk/Info.plist'), 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((m) => m[1]);
 assert.ok(titles.length >= 10 && phrases.length >= 6 && usage.length >= 6);
 const strings = (f) => Object.fromEntries([...fs.readFileSync(f, 'utf8').matchAll(/^"?([^"=\n]+?)"? = "((?:[^"\\]|\\.)*)";$/gm)].map((m) => [m[1], m[2]]));
-for (const lp of ['zh-Hans', 'ru', 'tr', 'pt-BR', 'de', 'es']) {
+for (const lp of ['zh-Hans', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he']) {
   const dir = path.join(IOS, `TwinDesk/${lp}.lproj`);
   for (const [file, want] of [['Localizable.strings', titles], ['AppShortcuts.strings', phrases], ['InfoPlist.strings', usage]]) {
     const have = strings(path.join(dir, file));
