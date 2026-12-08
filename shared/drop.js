@@ -54,7 +54,9 @@ const ITEM_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
-const safeName = (n) => (str(n, 200).replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '_').trim() || 'file');
+// Also without the characters that make a name read otherwise than it is: right-to-left overrides
+// ("Report\u202efdp.exe" shows as "Reportexe.pdf") and invisible ones.
+const safeName = (n) => (str(n, 200).replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u061c]/g, '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '_').trim() || 'file');
 const byTime = (a, b) => (a.at - b.at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 // A received item, checked; null when it isn't one. Keeps the file's data (base64) when there is one.
@@ -263,6 +265,9 @@ class DropRoom extends EventEmitter {
     const it = clean(raw);
     if (!it) return false;
     if (this.isLeaf(from) && it.from !== from) return false; // a phone only speaks for itself
+    // A computer passes on others' items, but not of a device on a link of our own: that one sends us
+    // its items itself, so another claiming to be it is lying (nothing in an item proves who wrote it).
+    if (it.from !== from && it.from !== this.self && this.neighbors().includes(it.from)) return false;
     if (it.from === this.self && !this.byId.has(it.id) && !it.gone) return false; // ours, cleared here: not back
     const old = this.byId.get(it.id);
     if (old) {
@@ -283,7 +288,7 @@ class DropRoom extends EventEmitter {
     // Passed on: the wire form again (the data still in hand).
     const w = it.gone ? { t: T.DEL, id: it.id, from: it.from, at: it.at, to: it.to } : { t: T.MSG, item: { ...this._strip(it), ...(it.file ? { file: { name: it.file.name, size: it.file.size, mime: it.file.mime, data: data.toString('base64') } } : {}) } };
     this._flood(w, from, it);
-    if (this._shown(it) && it.from !== this.self) this.onNew(this._public(it));
+    if (this._shown(it) && it.from !== this.self) this.onNew(this._public(it, this._names()));
     return true;
   }
 
@@ -405,8 +410,18 @@ class DropRoom extends EventEmitter {
     return n;
   }
 
-  _public(x) {
-    const p = { id: x.id, from: x.from, name: x.name, os: x.os, at: x.at, to: x.to, mine: x.from === this.self };
+  _members() {
+    return (this.members() || []).filter((d) => d && d.id && d.id !== this.self).map((d) => ({ id: d.id, name: str(d.name, 64) || d.id.slice(0, 8), os: str(d.os, 10), online: !!d.online }));
+  }
+
+  _names() {
+    return new Map(this._members().map((d) => [d.id, d.name]));
+  }
+
+  // names: id → the name this device knows it by (the one in the item is whatever its sender wrote).
+  _public(x, names) {
+    const known = names && names.get(x.from);
+    const p = { id: x.id, from: x.from, name: known || x.name, os: x.os, at: x.at, to: x.to, mine: x.from === this.self };
     if (x.text) p.text = x.text;
     if (x.file) p.file = { name: x.file.name, size: x.file.size, mime: x.file.mime, image: /^image\/(?:png|jpe?g|gif|webp|bmp)$/.test(x.file.mime || '') };
     return p;
@@ -416,10 +431,10 @@ class DropRoom extends EventEmitter {
   view() {
     const on = this.isOn;
     if (on) this._load();
-    const members = (this.members() || []).filter((d) => d && d.id && d.id !== this.self).map((d) => ({ id: d.id, name: str(d.name, 64) || d.id.slice(0, 8), os: str(d.os, 10), online: !!d.online }));
+    const members = this._members();
     const names = new Map(members.map((d) => [d.id, d.name]));
     const items = on ? this.items.filter((x) => this._shown(x)).slice(-VIEW).map((x) => {
-      const p = this._public(x);
+      const p = this._public(x, names);
       if (x.to !== '*') p.toName = x.to === this.self ? str(this.myName, 64) : names.get(x.to) || '';
       return p;
     }) : [];

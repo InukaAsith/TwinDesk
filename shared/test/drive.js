@@ -228,6 +228,25 @@ async function sync(...ds) {
   assert.strictEqual(await c.adopt(slow, t2), true);
   for (const x of pulls) if (x !== slow) c.release(x);
 
+  // A folder in the Drive folder that is a link to somewhere else (a symlink; a junction on Windows):
+  // nothing another device sends goes through it, nothing there is deleted or served through it.
+  const away = path.join(base, 'away');
+  fs.mkdirSync(away, { recursive: true });
+  fs.writeFileSync(path.join(away, '.bashrc'), 'mine');
+  fs.symlinkSync(away, file(c, 'linkdir'));
+  tick();
+  write(b, 'linkdir/.bashrc', 'evil');
+  write(b, 'linkdir/new.sh', 'evil');
+  await b.scan();
+  await oneWay(b, c);
+  assert.strictEqual(fs.readFileSync(path.join(away, '.bashrc'), 'utf8'), 'mine', 'not overwritten through the link');
+  assert.ok(!fs.existsSync(path.join(away, 'new.sh')), 'not written through the link');
+  await c.merge([{ p: 'linkdir/.bashrc', s: 4, m: clock, h: '', d: true, v: { [b.me || 'B']: 99 }, by: 'B' }], 'PC');
+  assert.ok(fs.existsSync(path.join(away, '.bashrc')), 'not deleted through the link');
+  c.index.set('linkdir/.bashrc', { p: 'linkdir/.bashrc', s: 4, m: 1, h: 'x', v: {} });
+  assert.strictEqual(await c.open('linkdir/.bashrc', 'x'), null, 'not served through the link');
+  c.index.delete('linkdir/.bashrc');
+
   for (const d of [a, b, c, w]) if (d) await d.stop();
   fs.rmSync(base, { recursive: true, force: true });
   console.log('drive: ok');

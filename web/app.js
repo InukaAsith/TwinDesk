@@ -32,6 +32,53 @@
     return tr(text).split(/(\{\w+\})/).map((p) => { const k = /^\{(\w+)\}$/.exec(p); return k && k[1] in nodes ? nodes[k[1]] : p; }).filter((p) => p !== '');
   }
 
+  // ---------------------------------------------------------------- hello's proof
+  // The computer's hello asks for an HMAC of its nonce rather than the key, so the key doesn't cross the
+  // network again after pairing (on the plain http page anyone on it could read it). Its own SHA-256:
+  // crypto.subtle is only there on https.
+  const sha256 = (() => {
+    const K = [], H = [];
+    for (let n = 2; K.length < 64; n++) {
+      let prime = true;
+      for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+      if (!prime) continue;
+      if (H.length < 8) H.push((Math.pow(n, 1 / 2) % 1) * 4294967296 | 0);
+      K.push((Math.pow(n, 1 / 3) % 1) * 4294967296 | 0);
+    }
+    const rot = (x, r) => (x >>> r) | (x << (32 - r));
+    return (msg) => { // Uint8Array → Uint8Array(32)
+      const l = msg.length, words = new Uint32Array((((l + 8) >> 6) + 1) * 16), w = new Uint32Array(64), h = H.slice();
+      for (let i = 0; i < l; i++) words[i >> 2] |= msg[i] << (24 - (i % 4) * 8);
+      words[l >> 2] |= 0x80 << (24 - (l % 4) * 8);
+      words[words.length - 1] = l * 8;
+      for (let j = 0; j < words.length; j += 16) {
+        for (let i = 0; i < 64; i++) {
+          w[i] = i < 16 ? words[j + i] : w[i - 16] + (rot(w[i - 15], 7) ^ rot(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (rot(w[i - 2], 17) ^ rot(w[i - 2], 19) ^ (w[i - 2] >>> 10));
+        }
+        let [a, b, c, d, e, f, g, k] = h;
+        for (let i = 0; i < 64; i++) {
+          const t1 = (k + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+          const t2 = ((rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+          k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        [a, b, c, d, e, f, g, k].forEach((v, i) => { h[i] = (h[i] + v) | 0; });
+      }
+      const out = new Uint8Array(32);
+      h.forEach((v, i) => { out[i * 4] = v >>> 24; out[i * 4 + 1] = v >>> 16; out[i * 4 + 2] = v >>> 8; out[i * 4 + 3] = v; });
+      return out;
+    };
+  })();
+  const utf8 = (s) => new TextEncoder().encode(s);
+  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  function hmacSha256(key, msg) {
+    let k = key.length > 64 ? sha256(key) : key;
+    const pad = (x) => { const p = new Uint8Array(64).fill(x); k.forEach((v, i) => { p[i] ^= v; }); return p; };
+    const join = (a, b) => { const c = new Uint8Array(a.length + b.length); c.set(a); c.set(b, a.length); return c; };
+    return sha256(join(pad(0x5c), sha256(join(pad(0x36), msg))));
+  }
+  // hello's proof: keyed with what the computer keeps of the key (its hex SHA-256).
+  const helloProof = (key, nonce) => hex(hmacSha256(utf8(hex(sha256(utf8(key)))), utf8(nonce)));
+
   // ---------------------------------------------------------------- the kit
   const $ = (id) => document.getElementById(id);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -386,6 +433,7 @@
     else if (stored.creds && stored.creds.id) S.creds = stored.creds;
     S.pc = stored.pc || null;
     S.pairCode = (h.get('pair') || '').replace(/\D/g, '').slice(0, 6);
+    S.pairQk = (h.get('qk') || '').replace(/[^0-9a-f]/g, '').slice(0, 64); // the QR code's key with it
   }
 
   // The address carries the pairing: the Home Screen app is added with it.
@@ -479,12 +527,16 @@
     if (S.creds && !quiet) { S.conn = S.conn === 'offline' ? 'offline' : 'connecting'; render(); }
     sock.onopen = () => {
       tries = 0;
-      if (S.creds) sock.send(JSON.stringify({ t: 'hello', id: S.creds.id, key: S.creds.key, os: ME.os, model: ME.model, name: load().name || '' }));
-      else if (S.pairCode && S.pairCode.length === 6 && !holdForInstall()) pair(S.pairCode);
+      if (S.creds) return; // hello answers the computer's nonce, its first message
+      if (S.pairCode && S.pairCode.length === 6 && !holdForInstall()) pair(S.pairCode);
     };
     sock.onmessage = (e) => {
       if (ws !== sock && !(prev && prev.sock === sock)) return;
       let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (m.t === 'nonce') {
+        if (S.creds && typeof m.n === 'string') sock.send(JSON.stringify({ t: 'hello', id: S.creds.id, proof: helloProof(S.creds.key, m.n), os: ME.os, model: ME.model, name: load().name || '' }));
+        return;
+      }
       // During a move the old socket still carries everything until the new one is welcomed.
       if (prev && prev.sock !== sock && m.t !== 'welcome' && m.t !== 'unknown' && m.t !== 'forgotten') return;
       if (prev && prev.sock === sock && (m.t === 'welcome' || m.t === 'paired')) return;
@@ -535,7 +587,7 @@
   function pair(code) {
     S.pairErr = '';
     if (!ws || ws.readyState !== 1) { S.pairCode = code; return connect(); }
-    send({ t: 'pair', code, os: ME.os, model: ME.model, name: load().name || ME.model });
+    send({ t: 'pair', code, ...(code === S.pairCode && S.pairQk ? { qk: S.pairQk } : {}), os: ME.os, model: ME.model, name: load().name || ME.model });
   }
 
   let pingTimer;
@@ -956,6 +1008,8 @@
       const host = h.get('h');
       const here = (S.serving && S.serving.host) || location.hostname;
       if (host && host !== here && u.host !== location.host) return location.assign(u.href); // another computer
+      S.pairCode = code;
+      S.pairQk = (h.get('qk') || '').replace(/[^0-9a-f]/g, '').slice(0, 64);
       input.value = code;
       paint();
       submit();
@@ -1002,6 +1056,7 @@
   function pendingFrag() {
     const h = new URLSearchParams();
     if (S.pairCode) h.set('pair', S.pairCode);
+    if (S.pairCode && S.pairQk) h.set('qk', S.pairQk);
     const q = hashParams();
     for (const k of ['h', 'p', 'hop']) if (q.get(k)) h.set(k, q.get(k));
     return h.toString();

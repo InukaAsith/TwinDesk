@@ -31,6 +31,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
@@ -50,6 +51,8 @@ namespace TwinDesk.FullKvm
         public const string Pipe = "TwinDesk.kvm";
         public static string Data { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TwinDesk"); } }
         public static string Config { get { return Path.Combine(Data, "fullkvm.json"); } }
+        // The kvm pipe's key (shared/fullkvm/svc-link.js): a client makes sure the pipe is ours with it.
+        public static string PipeKey { get { return Path.Combine(Data, "kvm.key"); } }
         public static string Machine { get { return Path.Combine(Data, "machine"); } }
         public static string Exe { get { return Process.GetCurrentProcess().MainModule.FileName; } }
         // <app>\windows\fullkvm\bin\twindesk-fullkvm.exe -> <app>
@@ -132,6 +135,7 @@ namespace TwinDesk.FullKvm
         Thread loop;
         volatile bool stopping;
         string ownerSid = null; // who the pipe is for now
+        byte[] pipeKey; // the one in kvm.key, for the pipe open now
         string lastUser = null; // the last person signed in at the console: the machine node's pairings come from their TwinDesk
         NamedPipeServerStream pipe;
         Client client;
@@ -256,6 +260,8 @@ namespace TwinDesk.FullKvm
 
         void OpenPipe(string sid)
         {
+            try { pipeKey = WritePipeKey(sid); }
+            catch (Exception e) { pipeKey = null; Log.Line("kvm.key: " + e.Message); return; } // no key, no pipe: a client would refuse it
             PipeSecurity ps = new PipeSecurity();
             ps.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(sid), PipeAccessRights.ReadWrite, AccessControlType.Allow));
             ps.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
@@ -263,6 +269,32 @@ namespace TwinDesk.FullKvm
             NamedPipeServerStream p = new NamedPipeServerStream(Paths.Pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, ps);
             pipe = p;
             p.BeginWaitForConnection(delegate (IAsyncResult ar) { OnConnect(p, ar); }, null);
+        }
+
+        // Another account can make a pipe of our name while ours isn't there (between two clients, at a
+        // change of user) and have the client send it the keys typed. So each time the pipe opens, a new
+        // key that only SYSTEM and the pipe's person (sid) may read: the client reads it and has us answer
+        // its nonce with its HMAC (Client.Hello) before it sends or believes anything.
+        static byte[] WritePipeKey(string sid)
+        {
+            byte[] key = new byte[32];
+            using (RandomNumberGenerator rng = RandomNumberGenerator.Create()) rng.GetBytes(key);
+            FileSecurity fs = new FileSecurity();
+            fs.SetAccessRuleProtection(true, false);
+            fs.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), FileSystemRights.FullControl, AccessControlType.Allow));
+            fs.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid), FileSystemRights.Read, AccessControlType.Allow));
+            Directory.CreateDirectory(Paths.Data);
+            if (File.Exists(Paths.PipeKey)) File.Delete(Paths.PipeKey);
+            byte[] hex = Encoding.ASCII.GetBytes(Hex(key));
+            using (FileStream f = new FileStream(Paths.PipeKey, FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, fs)) f.Write(hex, 0, hex.Length);
+            return key;
+        }
+
+        internal static string Hex(byte[] b)
+        {
+            StringBuilder sb = new StringBuilder(b.Length * 2);
+            foreach (byte x in b) sb.Append(x.ToString("x2"));
+            return sb.ToString();
         }
 
         void ClosePipe()
@@ -288,7 +320,7 @@ namespace TwinDesk.FullKvm
                     return;
                 }
                 pipe = null; // this instance is the client's now; the next comes when it goes
-                client = new Client(this, p);
+                client = new Client(this, p, pipeKey);
                 client.Start();
             }
         }
@@ -335,6 +367,7 @@ namespace TwinDesk.FullKvm
         {
             readonly KvmService svc;
             readonly NamedPipeServerStream pipe;
+            readonly byte[] key; // kvm.key when it connected (Hello)
             readonly Dictionary<string, string> kept = new Dictionary<string, string>();
             readonly object agentGate = new object();
             Win.Agent agent;
@@ -343,7 +376,7 @@ namespace TwinDesk.FullKvm
             string desktop = "Default"; // where the next agent starts (the last one said where to)
             bool ctrl, alt;
 
-            public Client(KvmService svc, NamedPipeServerStream pipe) { this.svc = svc; this.pipe = pipe; }
+            public Client(KvmService svc, NamedPipeServerStream pipe, byte[] key) { this.svc = svc; this.pipe = pipe; this.key = key; }
 
             public void Start()
             {
@@ -389,6 +422,7 @@ namespace TwinDesk.FullKvm
                         if (c == null) continue;
                         object cmdObj;
                         string cmd = c.TryGetValue("cmd", out cmdObj) ? cmdObj as string : null;
+                        if (cmd == "hello") { ToClient(Hello(c)); continue; } // the client making sure we are the service (WritePipeKey)
                         if (cmd == "serviceLog") { ToClient(ServiceLog(c)); continue; } // Debug: its own log, answered here
                         if (Unlock.Is(cmd)) { string res = svc.unlock != null ? svc.unlock.FromClient(c) : null; if (res != null) ToClient(res); continue; } // Biometric unlock (Unlock.cs)
                         if (cmd == null || !Allowed.Contains(cmd))
@@ -406,6 +440,15 @@ namespace TwinDesk.FullKvm
                 catch (Exception) { }
                 Stop();
                 svc.ClientGone(this);
+            }
+
+            // {"cmd":"hello","nonce":hex} -> {"event":"hello","proof":HMAC-SHA256(kvm.key, nonce)}
+            string Hello(Dictionary<string, object> c)
+            {
+                object n;
+                string nonce = c.TryGetValue("nonce", out n) ? n as string : null;
+                if (nonce == null || nonce.Length < 32 || nonce.Length > 128 || key == null) return "{\"event\":\"hello\",\"proof\":\"\"}";
+                using (HMACSHA256 h = new HMACSHA256(key)) return "{\"event\":\"hello\",\"proof\":\"" + KvmService.Hex(h.ComputeHash(Encoding.UTF8.GetBytes(nonce))) + "\"}";
             }
 
             // Debug > Logs > Full KVM service (docs/debug.md): a piece (128 KB at most) of fullkvm.log or the
