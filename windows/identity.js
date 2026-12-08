@@ -50,8 +50,11 @@ function readPass(passFile) {
   return raw.toString('utf8').trim();
 }
 
+// The passphrase doesn't open the certificate (BoringSSL: INCORRECT_PASSWORD; OpenSSL: mac verify failure).
+const wrongPass = (e) => /INCORRECT_PASSWORD|mac verify|bad decrypt|pkcs12/i.test(String((e && (e.message || e.code)) || ''));
+
 // Returns {pfx, passphrase, fp}; makes the certificate the first time.
-async function load() {
+async function load(again = false) {
   const pfxFile = path.join(dir(), 'identity.pfx');
   const passFile = path.join(dir(), 'identity.pass');
   if (!fs.existsSync(pfxFile) || !fs.existsSync(passFile)) {
@@ -61,7 +64,19 @@ async function load() {
   }
   const pfx = fs.readFileSync(pfxFile);
   const passphrase = readPass(passFile);
-  const der = certOf(pfx, passphrase);
+  let der;
+  try {
+    der = certOf(pfx, passphrase);
+  } catch (e) {
+    // The saved passphrase no longer opens the certificate (#409): its seal can't be opened any more
+    // (Windows' key for this app's data changed), or one of the two files was replaced. Nothing
+    // would ever open it, and without it the session server never starts: no QR code, and no phone
+    // connects. So a new certificate, the old one kept aside; paired devices see a new one and pair again.
+    if (again || !wrongPass(e)) throw e;
+    console.log(`[identity] the certificate's passphrase doesn't open it (${e.message}): a new certificate; paired devices pair again`);
+    for (const f of [pfxFile, passFile]) { try { fs.renameSync(f, f + '.old'); } catch { try { fs.unlinkSync(f); } catch { /* gone */ } } }
+    return load(true);
+  }
   if (!der) throw new Error('could not read the certificate');
   const fp = P.normFingerprint(new crypto.X509Certificate(der).fingerprint256);
   return { pfx, passphrase, fp };
