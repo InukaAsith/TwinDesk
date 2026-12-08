@@ -339,6 +339,23 @@ class LayoutSync {
     return true;
   }
 
+  // Local API › POST /v1/layout: several cells at once (shared/layout-api.js).
+  setCells(cellsMap) {
+    const r = L.setCells(this.view(), cellsMap, this.selfId);
+    if (!r.ok) return { ok: false, error: r.error };
+    this._commit(L.keepUnknown(r.layout, this.layout, this._known()));
+    return { ok: true };
+  }
+
+  // multi.json edited outside TwinDesk (shared/multi-layout-watch.js): mesh sync when newer.
+  importIfNewer(incoming) {
+    const next = accept(incoming);
+    if (!next || !L.newer(next, this.layout)) return false;
+    this._adopt(next);
+    this._publish();
+    return true;
+  }
+
   _commit(layout) {
     this.layout = L.normalize(layout);
     this.storage.set(this.get());
