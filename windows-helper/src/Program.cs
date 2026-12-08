@@ -117,6 +117,7 @@ namespace MacShare
 
             Dictionary<string, object> ready = new Dictionary<string, object>();
             ready["event"] = "ready";
+            if (!agent) ready["clipWatch"] = clipWatch != null; // every copy is told: clip.js stops looking for one by itself
 #if FULLKVM
             if (agent) ready["desktop"] = Agent.Desktop;
 #endif
