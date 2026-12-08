@@ -30,6 +30,15 @@
       ],
       "versions": [
         {
+          "version": "3.3.4",
+          "buildVersion": "126",
+          "date": "2026-12-08",
+          "localizedDescription": "Hebrew with right-to-left layout, Remote pages clear the Dynamic Island, Drop sends HEIC and 48 MP photos as JPEGs, security fixes.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.3.4/TwinDesk.ipa",
+          "size": 4414945,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.3.3",
           "buildVersion": "121",
           "date": "2026-12-04",
