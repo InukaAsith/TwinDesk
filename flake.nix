@@ -47,7 +47,7 @@
         rec {
           twindesk = pkgs.stdenv.mkDerivation rec {
             pname = "twindesk";
-            version = "3.3.3";
+            version = "3.3.4";
 
             src = self;
 

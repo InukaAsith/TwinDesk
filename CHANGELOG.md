@@ -9,6 +9,75 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.3.4
+
+### New
+- **Hebrew, with right-to-left layout** (#440 by [@181aff](https://github.com/181aff)): every app
+  in Hebrew (Mac, Windows, Linux, Android, iPhone and iPad, TwinDesk Web), mirrored for reading
+  right to left. Pairing codes, addresses and the phone's mouse buttons stay left to right.
+- **Multi-device: cursor portals between displays of the same Mac** (#454 by
+  [@pengusto](https://github.com/pengusto)): a portal can lead to *This Mac*, so two monitors whose
+  edges don't touch can still pass the pointer, with or without a held key. Each rule shows its
+  direction; right-click one to delete it or, for a rule on this Mac, reverse it.
+- **Local API: read and change the Multi-device layout live** (#455 by
+  [@hughesyadaddy](https://github.com/hughesyadaddy)): `GET` and `POST /v1/layout` rearrange the
+  screen grid from a script without a restart, and an outside edit of `multi.json` is picked up.
+  See [docs/local-api.md](docs/local-api.md).
+- **Phone windows: type Korean, Chinese and Japanese with this computer's input method** (#447):
+  what can't go over as keys is pasted. Thanks to [@tyjs1876-bit](https://github.com/tyjs1876-bit).
+- **Windows: Phone › App size** (#437): an Android app window at 85%, 75% or 66% density shows more
+  of the app, as on a tablet. Applies to the next app opened. Thanks to
+  [@m-mddev](https://github.com/m-mddev).
+- **Windows: Mouse › Shake strength**: gentle, normal or firm, for Shake to bring the pointer back.
+- **Remote (Android, iPhone): the Keyboard button in Air mouse, and Reverse touchpad scrolling** for
+  the touchpad and the air mouse's strip (#449). Thanks to [@uqfktcehyef](https://github.com/uqfktcehyef).
+
+### Improved
+- **Notifications › Recent is a notification list**: the app's icon, app and device, time, title and
+  up to three lines; newest first under a heading per day, repeats folded into one row with ×n.
+- **iPhone** (#448, thanks to [@uqfktcehyef](https://github.com/uqfktcehyef)): Remote pages stay
+  clear of the Dynamic Island and the home bar; Drop sends photos as JPEGs that fit (HEIC, 48 MP)
+  and says when one can't be read; the model shows by name (iPhone 16 Pro, not iPhone17,1); a Wi-Fi
+  tip on the cable card.
+- **Better Brazilian Portuguese on the desktop** (#424 by [@alexlsilva7](https://github.com/alexlsilva7)).
+
+### Fixed
+- **Security fixes** (#450 by [@icariantk](https://github.com/icariantk)): ws 8.23.0, so no one on
+  the network can exhaust memory through unanswered pings; the Linux helper's input copy runs only
+  for its own user; the Full KVM client on Windows checks the pipe belongs to the service; a
+  beacon's address is tried, not trusted, until a session authenticates there; TwinDesk Web locks
+  typing for longer after each wrong code, never sends the device key and refuses other sites;
+  Drop can't be used to pose as another device and cleans misleading file names; Drive never
+  follows a link out of its folder.
+- **A frozen TwinDesk after a graphics driver update** (#452 by [@icariantk](https://github.com/icariantk)):
+  a watchdog notices a main thread stuck for good, logs it and starts TwinDesk again. Clipboard
+  pictures no longer hold up the start.
+- **Windows: wireless debugging pairing failed with Android Studio or another SDK installed**
+  (#441, #387, #403, #405; #442 by [@ChrisMorris26](https://github.com/ChrisMorris26)): an SDK's adb
+  older than 37.0.0 no longer shadows TwinDesk's own.
+- **Windows: Bluetooth advertising restarted every 8.6 s for days** (#453 by
+  [@icariantk](https://github.com/icariantk), #443 by [@ChrisMorris26](https://github.com/ChrisMorris26)):
+  a working service is kept, and the retry pause grows and gives up on a flapping adapter.
+- **Windows: a handle leak in TwinDesk.exe** (#445): about one registry handle a second while
+  connected, 70,000 after a few days. Thanks to [@yq101101](https://github.com/yq101101).
+- **Windows: two TwinDesk items in the right-click menu** (#451) where Windows 11's full menu is
+  turned back on. Thanks to [@caliban511](https://github.com/caliban511).
+- **Android: a dozing phone's dropped session comes back by itself** (#439): the phone dials again
+  when it sees the computer, and Prioritize performance keeps Wi-Fi awake while connected. Thanks
+  to [@Deeptanil](https://github.com/Deeptanil).
+- **Mac: a restart that never finished** (#429): Mesh mode, a new language or Restart could leave
+  the old copy running with its ports closed and the phone disconnected. A quit now ends within
+  15 s. Thanks to [@nxbeeeel](https://github.com/nxbeeeel).
+- **Linux: Input access › Fix failed from the AppImage** (#432) with "Permission denied". Thanks to
+  [@arangaran](https://github.com/arangaran).
+- **Linux: Share screen on Wayland with fractional scaling was blurry** (#421, #423 by
+  [@skylightlim](https://github.com/skylightlim)): it streams at physical pixels.
+- **Num Lock follows the input, as Caps Lock does**, Full KVM too (#435 by
+  [@icariantk](https://github.com/icariantk)).
+- **Share screen from a Mac: a stuck Shift on the PC**: a modifier whose key-up macOS kept to
+  itself no longer stays down (digits as symbols, capitals, Shift+Enter), and Caps Lock toggles
+  off on the PC.
+
 ## 3.3.3
 
 ### Improved
