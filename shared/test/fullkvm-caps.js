@@ -13,6 +13,9 @@ const { EventEmitter } = require('events');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-fkcaps-'));
 const SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\' + path.basename(dir) : path.join(dir, 'kvm.sock'); // a named pipe on Windows
 process.env.TWINDESK_KVM_SOCK = SOCK;
+// Windows: the service proves itself with an HMAC of our nonce under its key (Service.cs, svc-link.js)
+const KEY = require('crypto').randomBytes(32);
+if (process.platform === 'win32') { process.env.TWINDESK_KVM_KEY = path.join(dir, 'kvm.key'); fs.writeFileSync(process.env.TWINDESK_KVM_KEY, KEY.toString('hex')); }
 const { CapsSync } = require('../capsync.js');
 
 const own = [];
@@ -26,6 +29,7 @@ const Helper = require('../fullkvm/route.js')(Base);
 const heard = [];
 const state = { on: false, num: false };
 const server = net.createServer((sock) => {
+  sock.on('error', () => {});
   sock.write(JSON.stringify({ event: 'ready', backend: 'agent' }) + '\n');
   let buf = '';
   sock.on('data', (d) => {
@@ -34,6 +38,7 @@ const server = net.createServer((sock) => {
     while ((i = buf.indexOf('\n')) >= 0) {
       const m = JSON.parse(buf.slice(0, i));
       buf = buf.slice(i + 1);
+      if (m.cmd === 'hello') { sock.write(JSON.stringify({ event: 'hello', proof: require('crypto').createHmac('sha256', KEY).update(m.nonce).digest('hex') }) + '\n'); continue; }
       heard.push(m);
       if (m.cmd !== 'caps') continue;
       if (typeof m.set === 'boolean') state.on = m.set;
