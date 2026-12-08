@@ -47,6 +47,17 @@ const png = Buffer.from('not really a png');
     withPaddle.stop();
     assert.deepStrictEqual(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith(`twindesk-ocr-${process.pid}-`)), [], 'the picture is gone');
 
+    // Installed while TwinDesk runs: seen within a minute, not never.
+    let installed = false;
+    const realNow = Date.now;
+    const later = ocrService({ platform: 'win32', python: 'python3', script: fake, helper, check: () => (installed ? '' : 'PaddleOCR isn’t installed for python3'), log: () => {} });
+    assert.strictEqual(later.engine(), 'windows');
+    installed = true;
+    assert.strictEqual(later.engine(), 'windows', 'not looked at again at once');
+    Date.now = () => realNow() + 61000;
+    try { assert.strictEqual(later.engine(), 'paddleocr', 'a minute later: there'); } finally { Date.now = realNow; }
+    later.stop();
+
     // Windows without PaddleOCR: the helper's OCR.
     const native = ocrService({ platform: 'win32', python: '', helper, log: () => {} });
     assert.strictEqual(native.engine(), 'windows');

@@ -20,6 +20,7 @@ const { spawnSync } = require('child_process');
 const { pythonAgent } = require('./plugin-atspi.js');
 
 const PADDLE_SCRIPT = path.join(__dirname, 'ocr', 'paddleocr-agent.py');
+const RECHECK_MS = 60000;
 // A locale's language as PaddleOCR names its models (es-MX → es, zh → ch).
 const PADDLE = { en: 'en', es: 'es', fr: 'fr', de: 'de', pt: 'pt', it: 'it', nl: 'nl', zh: 'ch', ja: 'japan', ko: 'korean', ru: 'ru', uk: 'uk', pl: 'pl', tr: 'tr', ar: 'ar' };
 
@@ -40,10 +41,12 @@ function hasPaddle(py) {
 
 function ocrService({ helper = () => null, platform = process.platform, locale = Intl.DateTimeFormat().resolvedOptions().locale, python = null, script = PADDLE_SCRIPT, check = hasPaddle, log = console.log } = {}) {
   let paddle = null; // Linux: the PaddleOCR companion, started at the first read (its models load once)
-  let missing = null; // why PaddleOCR isn't there ('' when it is), looked at once without loading it
+  let missing = null; // why PaddleOCR isn't there ('' when it is), looked at without loading it
+  let missingAt = 0; // a 'not there' is looked at again after RECHECK_MS: it may be being installed now
   const py = python !== null ? python : paddlePython(process.env, os.homedir(), platform);
   const paddleWhy = () => {
-    if (missing !== null) return missing;
+    if (missing === '' || (missing !== null && Date.now() - missingAt < RECHECK_MS)) return missing;
+    missingAt = Date.now();
     if (!py) return (missing = 'PaddleOCR isn’t installed');
     if (!fs.existsSync(script)) return (missing = 'the PaddleOCR companion isn’t in this build');
     return (missing = check(py));
