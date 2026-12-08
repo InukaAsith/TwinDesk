@@ -7,7 +7,9 @@
 // TwinDesk is; the installer trusts its certificate, the calls' one). The DLL reads what to start,
 // its labels (in this app's language) and the devices from HKCU\Software\TwinDesk\ShellMenu, which
 // this writes (only when they change). Windows 10, the Store's MSIX (which would declare its own) and
-// the portable build keep the classic menu only.
+// the portable build keep the classic menu only. So does a Windows 11 with its old full menu brought
+// back (CLASSIC_KEY, as tweak tools set it): that menu would list both, the classic one and ours (#451),
+// so ours is taken away there, and comes back when the old menu goes.
 'use strict';
 
 const { app } = require('electron');
@@ -24,6 +26,10 @@ const PKG = 'TwinDesk.Shell';
 const PKG_VERSION = '1.0.0.0'; // as windows-helper/shellmenu/AppxManifest.xml
 const KEY = 'HKCU\\Software\\TwinDesk\\ShellMenu';
 const ARCH = process.arch === 'arm64' ? 'arm64' : 'x64';
+const CLASSIC_KEY = 'HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'; // Windows 10's menu on 11
+
+// Whether Windows 11's old full right-click menu is brought back for this user.
+const classicMenu = () => new Promise((resolve) => execFile('reg.exe', ['query', CLASSIC_KEY], { windowsHide: true }, (e) => resolve(!e)));
 
 // Windows 11 is 10.0.22000 and later.
 const win11 = () => process.platform === 'win32' && Number(String(os.release()).split('.')[2] || 0) >= 22000;
@@ -47,8 +53,21 @@ class ShellMenu {
     this._set('Icon', 'REG_SZ', `${process.execPath},0`);
     let mark = {};
     try { mark = JSON.parse(fs.readFileSync(this.markFile, 'utf8')); } catch {}
+    classicMenu().then((classic) => {
+      if (classic) { // the old full menu: the classic entry (explorer.js) is enough
+        if (mark.classic) return; // taken away already
+        console.log('[shellmenu] Windows’ old full menu is on: only the classic TwinDesk entry');
+        return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Remove: true }, 90000)
+          .then(() => { try { fs.writeFileSync(this.markFile, JSON.stringify({ classic: true })); } catch {} }) // back (registered again) when it goes
+          .catch((e) => console.log(`[shellmenu] package: ${e.message}`));
+      }
+      return this._register(mark);
+    });
+  }
+
+  _register(mark) {
     const force = mark.root !== ROOT || mark.arch !== ARCH; // moved, or another architecture's: registered again
-    require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Force: force }, 90000)
+    return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Force: force }, 90000)
       .then((out) => {
         let r = {};
         try { r = JSON.parse(String(out).trim().split('\n').pop()) || {}; } catch {}
