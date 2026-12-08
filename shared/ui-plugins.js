@@ -279,7 +279,7 @@
     if (p.tools && p.tools.length) parts.push(t('Tools for agents: {list}', { list: p.tools.map((x) => x.op).join(', ') }));
     return parts.join(' · ');
   };
-  const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : t('Off'));
+  const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : p.enabled && p.page ? t('In the sidebar, off') : t('Off'));
 
   // ---- one page per plugin that has one ----
 
@@ -294,7 +294,8 @@
       icon: TP.ICONS.includes(pg.icon) ? pg.icon : 'apps',
       color: 'linear-gradient(#a78bfa, #6d28d9)',
       desc: String(pg.desc || '').slice(0, 300),
-      master: { get: (s) => { const p = of(s, pg.id); return !!(p && p.on); }, set: (v) => call({ do: 'set', id: pg.id, on: v }), disabled: (s) => { const p = of(s, pg.id); return !p || !p.ok; } },
+      master: { get: (s) => { const p = of(s, pg.id); return !!(p && p.on); }, set: (v) => call({ do: 'set', id: pg.id, on: v }), disabled: (s) => { const p = of(s, pg.id); return !p || !p.ok || !p.enabled; } },
+      hidden: (s) => { const p = of(s, pg.id); return !(p && p.ok && p.enabled); }, // in the sidebar once enabled on the Plugins page
       badge: (s) => { const p = of(s, pg.id); return p && p.running ? 'on' : ''; },
       build(body) {
         body.setAttribute('data-literal', '');
@@ -361,14 +362,14 @@
       return (s) => {
         const v = s && s.plugins;
         if (!v) return;
-        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
+        const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
         if (k !== key && !list.contains(document.activeElement)) {
           key = k;
           const rows = v.list.map((p) => {
-            const sw = UI.switch((on) => call({ do: 'set', id: p.id, on }), { label: p.name, disabled: !p.ok });
-            sw.set(p.on);
+            const sw = UI.switch((on) => call({ do: 'enable', id: p.id, on }), { label: p.name, disabled: !p.ok });
+            sw.set(p.enabled);
             const controls = [sw];
-            if (p.page) controls.unshift(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'));
+            if (p.page && p.enabled) controls.unshift(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'));
             if (p.source === 'user') controls.unshift(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'));
             const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));

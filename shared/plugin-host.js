@@ -321,9 +321,20 @@ class PluginHost {
     for (const [id, p] of this.plugins) if (!seen.has(id)) { this._stop(p); this.plugins.delete(id); }
   }
 
-  wanted(p) {
+  // Two switches: enabled (the Plugins page: its page in the sidebar) and on (its page's switch: it runs).
+  // It runs only while both are. Before enabled was kept, a plugin switched on counts as enabled.
+  onWanted(p) {
     const v = this.cfg.on[p.m.id];
     return typeof v === 'boolean' ? v : p.m.default;
+  }
+
+  enabled(p) {
+    const v = this.cfg.enabled[p.m.id];
+    return typeof v === 'boolean' ? v : this.onWanted(p);
+  }
+
+  wanted(p) {
+    return this.enabled(p) && this.onWanted(p);
   }
 
   start() {
@@ -583,8 +594,23 @@ class PluginHost {
     if (!a || typeof a !== 'object') return null;
     const p = typeof a.id === 'string' ? this.plugins.get(a.id) : null;
     switch (a.do) {
+      case 'enable': {
+        // The Plugins page: a page shows in the sidebar, off until its own switch; one without a page
+        // has no other switch, so it's switched on as well.
+        if (!p || typeof a.on !== 'boolean') return { ok: false };
+        this.cfg.enabled[p.m.id] = a.on;
+        if (a.on && !p.m.page) this.cfg.on[p.m.id] = true;
+        this._save();
+        const run = this.wanted(p);
+        if (run && !p.live && p.fit.ok) this._run(p);
+        if (!run) { this._stop(p); p.error = ''; }
+        this._sayHi();
+        this.push();
+        return { ok: !run || !!p.live, error: p.error || p.fit.why };
+      }
       case 'set': {
         if (!p || typeof a.on !== 'boolean') return { ok: false };
+        if (a.on) this.cfg.enabled[p.m.id] = true; // on (its page's switch, the tests, the API) is enabled too
         this.cfg.on[p.m.id] = a.on;
         this._save();
         if (a.on && !p.live && p.fit.ok) this._run(p);
@@ -664,6 +690,7 @@ class PluginHost {
     try { fs.rmSync(p.dir, { recursive: true, force: true }); } catch (e) { return { ok: false, error: errText(e) }; }
     this.plugins.delete(p.m.id);
     delete this.cfg.on[p.m.id];
+    delete this.cfg.enabled[p.m.id];
     delete this.cfg.settings[p.m.id];
     delete this.cfg.grants[p.m.id];
     delete this.cfg.grantFor[p.m.id];
@@ -684,7 +711,7 @@ class PluginHost {
       }
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
-        source: p.source, on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
+        source: p.source, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
@@ -776,6 +803,8 @@ class PluginHost {
       const v = JSON.parse(fs.readFileSync(path.join(this.dataDir, FILE), 'utf8'));
       const on = {};
       for (const [k, b] of Object.entries((v && v.on) || {})) if (M.ID.test(k) && typeof b === 'boolean') on[k] = b;
+      const enabled = {};
+      for (const [k, b] of Object.entries((v && v.enabled) || {})) if (M.ID.test(k) && typeof b === 'boolean') enabled[k] = b;
       const settings = {};
       for (const [k, s] of Object.entries((v && v.settings) || {})) if (M.ID.test(k) && s && typeof s === 'object') settings[k] = s;
       const grants = {};
@@ -786,9 +815,9 @@ class PluginHost {
       }
       const grantFor = {};
       for (const [k, f] of Object.entries((v && v.grantFor) || {})) if (M.ID.test(k) && (f === 'hour' || f === 'always')) grantFor[k] = f;
-      return { on, settings, grants, grantFor };
+      return { on, enabled, settings, grants, grantFor };
     } catch (_) {
-      return { on: {}, settings: {}, grants: {}, grantFor: {} };
+      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {} };
     }
   }
 

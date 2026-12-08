@@ -180,7 +180,21 @@ async function meshTest() {
   assert.deepStrictEqual(await A.act({ do: 'setting', id: 'ping', key: 'every', value: 99999 }), { ok: true });
   assert.strictEqual(A.view().list.find((p) => p.id === 'ping').values.every, 3600);
   const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'A', 'plugins.json'), 'utf8'));
-  assert.deepStrictEqual(saved, { on: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {} });
+  assert.deepStrictEqual(saved, { on: { ping: true }, enabled: { ping: true }, settings: { ping: { every: 3600 } }, grants: {}, grantFor: {} });
+
+  // Enabled (the Plugins page) and on (its page's switch): a page shows once enabled, and runs only
+  // while both are; disabled, it stops and its page goes; on again needs nothing more.
+  const pingA = () => A.view().list.find((p) => p.id === 'ping');
+  await A.act({ do: 'enable', id: 'ping', on: false });
+  assert.deepStrictEqual([pingA().enabled, pingA().on, pingA().running], [false, false, false]);
+  await A.act({ do: 'enable', id: 'ping', on: true });
+  assert.deepStrictEqual([pingA().enabled, pingA().on, pingA().running], [true, true, true], 'its own switch was still on');
+  await A.act({ do: 'set', id: 'ping', on: false });
+  await A.act({ do: 'enable', id: 'ping', on: false });
+  await A.act({ do: 'enable', id: 'ping', on: true });
+  assert.deepStrictEqual([pingA().enabled, pingA().running], [true, false], 'enabling a page only shows it');
+  await A.act({ do: 'set', id: 'ping', on: true });
+  assert.strictEqual(pingA().running, true);
 
   // B switches it off: A hears so, and a question to B is refused, not left hanging.
   await B.act({ do: 'set', id: 'ping', on: false });

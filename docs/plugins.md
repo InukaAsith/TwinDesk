@@ -25,6 +25,12 @@ part that's built.
 - **What's on, and the settings:** `<TwinDesk's folder>/plugins.json`. A plugin's own files go in
   `ctx.dataDir()` (`<TwinDesk's folder>/plugin-data/<id>/`).
 
+A plugin has two switches. **Enabled**, on the Plugins page, puts its page in the sidebar; disabled, the
+page goes and the plugin stops. **On**, the switch on its own page, runs it, and only works while it's
+enabled. A plugin without a page has only the first, which then switches it on as well. (A plugin that
+was on before there were two counts as enabled.) `act({do: 'enable'})` is the Plugins page's switch;
+`act({do: 'set'})` is the page's, and on enables it too.
+
 Switching a plugin on or off takes effect at once. A plugin installed while the window is open gets
 its sidebar page after a restart: pages are registered when the window loads, like every page.
 
@@ -234,7 +240,7 @@ by a device (and again after 5 minutes without one) shows a notification on that
 2. Write the manifest: ask only for what it needs.
 3. `exports.activate = (ctx) => { … }`: handlers, page, peer messages.
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
-5. Switch it on in Plugins; its page appears after a restart.
+5. Enable it in Plugins (its page appears in the sidebar; after a restart if it was installed while the window was open), then switch it on there.
 
 What a plugin can't do yet: use the rest of the native helper (Bluetooth, sound), add Deck tiles,
 or run code on phones. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
