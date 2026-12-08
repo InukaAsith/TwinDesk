@@ -43,6 +43,10 @@ class Link extends EventEmitter {
     this.store = opts.store;
     this.resolveAddress = opts.resolveAddress || (() => null);
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token, os} or null
+    // Where discovery last saw the host, tried but not yet believed: anyone on the network can send a
+    // beacon with its id (and its fingerprint, which beacons show). pairing.address becomes it once a
+    // session is up there; a different certificate there only makes it an address not to try again.
+    this.badAt = new Set(); // 'address:port' where something else answered, till the next session
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
     this.pairLimit = new PairLimit((why) => this._pairFailed(why)); // each waiting phase has a time limit (shared/pairlimit.js)
     this.status = { state: this.pairing ? 'connecting' : 'not_paired', rtt: null, message: '' };
@@ -193,13 +197,17 @@ class Link extends EventEmitter {
     this.mode = mode;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
-    if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt }; // this attempt only (Tailnet.pick)
+    if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt, port: this.dialPort || target.port }; // this attempt only (Tailnet.pick, discovery)
+    const fromSeen = mode === 'session' && !!this.fromSeen;
     this.dialAt = '';
+    this.dialPort = 0;
+    this.fromSeen = false;
     const ws = new WebSocket(`wss://${target.address}:${target.port}`, {
       rejectUnauthorized: false, // self-signed; the fingerprint is pinned instead
       maxPayload: P.MAX_PAYLOAD,
       handshakeTimeout: 5000,
     });
+    Object.assign(ws, { address: target.address, port: target.port, fromSeen }); // fromSeen: discovery's address, saved once a session is up there
     this.ws = ws;
     let seenFp = '';
     ws.on('upgrade', (res) => { seenFp = P.normFingerprint(res.socket.getPeerCertificate().fingerprint256); });
@@ -224,7 +232,14 @@ class Link extends EventEmitter {
       return this._scheduleReconnect();
     }
     if (!seenFp || seenFp !== this.pairing.fp) {
+      const ws = this.ws;
       this._closeSocket();
+      if (ws.address !== this.pairing.address || ws.port !== this.pairing.port) {
+        // Not where the host was: whatever told us it was there (a beacon) was wrong. Not that one again.
+        this.badAt.add(ws.address + ':' + ws.port);
+        this.lastError = 'Another device answered at ' + ws.address;
+        return this._scheduleReconnect();
+      }
       return this._setStatus('identity_changed', `${this.pairing.macName} looks different now. Forget it and pair again.`);
     }
     this._hello();
@@ -327,6 +342,12 @@ class Link extends EventEmitter {
     if (!this.unquiet) this.unquiet = Quiet.onChange(() => { if (this.authed) this._keepalive(); }); // a hold reaches the other end at once
     this.takeover = false;
     this.busyBy = '';
+    this.badAt.clear();
+    if (this.ws.fromSeen && (this.ws.address !== this.pairing.address || this.ws.port !== this.pairing.port)) {
+      this.pairing.address = this.ws.address; // the host is here now: proven
+      this.pairing.port = this.ws.port;
+      this.store.save(this.pairing);
+    }
     this._setStatus('connected', '');
     // The input lane, when the host offered it (older hosts: none): started for this session.
     if (this.ilLane && !(msg.il && typeof msg.il === 'object' && this.transport !== 'ble' && this.ilLane.accept(msg.il, peerIp(this.ws, this.pairing.address)))) this.ilLane.stop();
@@ -408,14 +429,13 @@ class Link extends EventEmitter {
     this.timers.reconnect = setTimeout(() => {
       if (!this.pairing || this.pairState || this.destroyed) return;
       const seen = this.resolveAddress(this.pairing.macId);
-      if (seen && (seen.address !== this.pairing.address || seen.port !== this.pairing.port)) {
-        this.pairing.address = seen.address;
-        this.pairing.port = seen.port;
-        this.store.save(this.pairing);
-      }
+      const ok = seen && !this.badAt.has(seen.address + ':' + seen.port) ? seen : null;
+      const moved = ok && (ok.address !== this.pairing.address || ok.port !== this.pairing.port);
       // Not seen here: every other attempt through Tailscale, when both are on it.
-      const at = Tailnet.pick({ address: this.pairing.address, seen, tail: this.pairing.tail, attempt: this.attempt });
-      this.dialAt = at !== this.pairing.address ? at : '';
+      const at = Tailnet.pick({ address: this.pairing.address, seen: ok, tail: this.pairing.tail, attempt: this.attempt });
+      this.dialAt = moved ? ok.address : at !== this.pairing.address ? at : '';
+      this.dialPort = moved ? ok.port : 0;
+      this.fromSeen = !!moved;
       this._connect('session');
     }, delay);
   }

@@ -115,7 +115,27 @@ test('a discovered address still has to pass certificate pinning', async (t) => 
   wss.on('connection', (ws) => ws.on('message', () => messages++));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(); });
-  const { link } = fixture(t, { address: '127.0.0.1', port: server.address().port });
+  const { link, saved } = fixture(t, { address: '127.0.0.1', port: server.address().port });
+  link.start();
+  // A beacon anyone can send: nothing goes to that address, it isn't saved, and the pairing isn't given up.
+  await waitFor(() => link.badAt.has('127.0.0.1:' + server.address().port));
+  assert.equal(messages, 0);
+  assert.notEqual(link.status.state, 'identity_changed');
+  assert.equal(link.pairing.address, 'ble:peer');
+  assert.equal(saved.length, 0);
+  assert.equal(link._seen(), null);
+});
+
+test('a different certificate at the saved address is an identity change', async (t) => {
+  const cert = loadTestCert();
+  const server = https.createServer(cert);
+  const wss = new WebSocketServer({ server });
+  let messages = 0;
+  wss.on('connection', (ws) => ws.on('message', () => messages++));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(); });
+  const { link } = fixture(t, null);
+  Object.assign(link.pairing, { address: '127.0.0.1', port: server.address().port });
   link.start();
   await waitFor(() => link.status.state === 'identity_changed');
   assert.equal(messages, 0);

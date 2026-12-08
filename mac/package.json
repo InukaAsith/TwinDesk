@@ -17,7 +17,7 @@
     "dmg:intel": "./build-app.sh x64 && ./build-dmg.sh"
   },
   "dependencies": {
-    "ws": "^8.22.0"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",

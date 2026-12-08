@@ -6,10 +6,13 @@
 // Input access (#144): on Wayland the helper reads /dev/input/event* (to see the mouse cross an edge
 // and the hotkey; it grabs the devices only while this computer drives the other) and writes
 // /dev/uinput. Both belong to the `input` group. That group is given to the helper alone, never to
-// the user: Fix installs a root-owned copy of it, setgid `input`, in /usr/local/libexec/twindesk (on
+// the user: Fix installs a copy of it, setgid `input`, in /usr/local/libexec/twindesk/<uid> (on
 // NixOS the module's security.wrappers), and /dev/uinput goes to the `input` group. Other programs
-// the user runs can't read the keyboard. Remove undoes everything Fix (or an older Fix, which added
-// the user to `input`) did.
+// the user runs can't read the keyboard. The copy is the user's own and only they can run it (mode
+// 2510): other accounts on the computer can't use it to read the keyboard. Its owner can't open it
+// up either: a chmod or a write by someone outside `input` drops the setgid bit. Remove undoes
+// everything Fix (or an older Fix, which added the user to `input`, or left a copy any account could
+// run in /usr/local/libexec/twindesk) did.
 'use strict';
 
 const { execFile } = require('child_process');
@@ -120,7 +123,8 @@ function inputBlocker(s) {
 
 const BIN_DIR = path.join(__dirname, '..', 'linux-helper', 'bin');
 const HELPERS = ['macshare-linuxhelper', 'macshare-linuxhelper-multi'];
-const SCOPED_DIR = '/usr/local/libexec/twindesk'; // Fix's setgid copies
+const SCOPED_ROOT = '/usr/local/libexec/twindesk'; // an older Fix's setgid copies, any account could run them
+const SCOPED_DIR = path.join(SCOPED_ROOT, String(process.getuid())); // Fix's setgid copies, this user's
 const NIX_WRAPPERS = '/run/wrappers/bin'; // the NixOS module's (flake.nix security.wrappers)
 const NIX_NAMES = { 'macshare-linuxhelper': 'twindesk-linuxhelper', 'macshare-linuxhelper-multi': 'twindesk-linuxhelper-multi' };
 const UINPUT_RULE = 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"';
@@ -135,11 +139,12 @@ function inputGid() {
   } catch (_) { return null; }
 }
 
-// Root's, setgid, group input: a helper with the input group of its own.
+// Root's (the NixOS wrapper) or this user's (Fix's copy), setgid, group input: a helper with the
+// input group of its own.
 function setgidInput(p) {
   try {
     const st = fs.statSync(p);
-    return st.isFile() && st.uid === 0 && (st.mode & 0o2000) !== 0 && st.gid === inputGid();
+    return st.isFile() && (st.uid === 0 || st.uid === process.getuid()) && (st.mode & 0o2000) !== 0 && st.gid === inputGid();
   } catch (_) { return false; }
 }
 
@@ -183,7 +188,8 @@ function inputAccess() {
   const scoped = helperBin(bundled) !== bundled;
   const uinput = can('/dev/uinput', fs.constants.W_OK) || (scoped && byGroup('/dev/uinput', 0o020));
   const read = events.some((p) => can(p, fs.constants.R_OK) || (scoped && byGroup(p, 0o040)));
-  const stale = !scoped && !nixos() && fs.existsSync(path.join(SCOPED_DIR, HELPERS[0]));
+  // Another version's copy, or an older Fix's that any account could run (Fix takes it away).
+  const stale = !scoped && !nixos() && [SCOPED_DIR, SCOPED_ROOT].some((d) => fs.existsSync(path.join(d, HELPERS[0])));
   const group = gid !== null && process.getgroups().includes(gid);
   return { uinput, read, scoped, stale, group };
 }
@@ -200,8 +206,8 @@ async function asRoot(script, args = []) {
   throw new Error(r.code === 126 ? 'the password prompt was closed' : r.err || 'pkexec failed');
 }
 
-// Once, as root: uinput at boot and in the input group, and the helpers' setgid input copies. The
-// user stays out of the group. Works at once (no logging out).
+// Once, as root: uinput at boot and in the input group, and the helpers' setgid input copies, which
+// only this user can run. The user stays out of the group. Works at once (no logging out).
 async function fixInput() {
   if (nixos()) {
     throw new Error('On NixOS, set programs.twindesk.enable = true; in configuration.nix (docs/nixos.md): it gives the helper alone the input group.');
@@ -223,15 +229,17 @@ async function fixInput() {
     await asRoot([
       'set -e',
       'getent group input >/dev/null || groupadd -r input',
-      `install -d -m 0755 -o root -g root ${SCOPED_DIR}`,
-      `for f in "$@"; do install -m 2755 -o root -g input "$f" "${SCOPED_DIR}/$(basename "$f")" || { rmdir ${SCOPED_DIR} 2>/dev/null; exit 1; }; done`,
+      'u="$1"; shift',
+      `install -d -m 0755 -o root -g root ${SCOPED_ROOT} ${SCOPED_DIR}`,
+      `for f in "$@"; do install -m 2510 -o "$u" -g input "$f" "${SCOPED_DIR}/$(basename "$f")" || { rmdir ${SCOPED_DIR} 2>/dev/null; exit 1; }; done`,
+      `rm -f ${HELPERS.map((n) => `${SCOPED_ROOT}/${n}`).join(' ')}`, // an older Fix's, any account could run them
       'modprobe uinput || true',
       'echo uinput > /etc/modules-load.d/twindesk-uinput.conf',
       `echo '${UINPUT_RULE}' > /etc/udev/rules.d/70-twindesk-uinput.rules`,
       'udevadm control --reload-rules || true',
       'udevadm trigger --action=change --sysname-match=uinput || true',
       'udevadm settle --timeout=5 || true',
-    ].join('\n'), bins);
+    ].join('\n'), [user(), ...bins]);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -250,8 +258,9 @@ async function leaveInputGroup() {
 async function removeInput() {
   if (nixos()) throw new Error('On NixOS, remove programs.twindesk from configuration.nix and rebuild (docs/nixos.md).');
   await asRoot([
-    `rm -f ${HELPERS.map((n) => `${SCOPED_DIR}/${n}`).join(' ')}`,
+    `rm -f ${HELPERS.flatMap((n) => [`${SCOPED_DIR}/${n}`, `${SCOPED_ROOT}/${n}`]).join(' ')}`,
     `rmdir ${SCOPED_DIR} 2>/dev/null || true`,
+    `rmdir ${SCOPED_ROOT} 2>/dev/null || true`,
     'rm -f /etc/udev/rules.d/70-twindesk-uinput.rules /etc/udev/rules.d/60-twindesk-uinput.rules /etc/modules-load.d/twindesk-uinput.conf',
     'udevadm control --reload-rules || true',
     'udevadm trigger --action=change --sysname-match=uinput || true',

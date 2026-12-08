@@ -334,7 +334,10 @@ EOF
               user = mkOption {
                 type = types.nullOr types.str;
                 default = null;
-                description = "Your user name. Only used with inputGroups.";
+                description = ''
+                  Your user name. With uinput, the helper's setgid wrapper is yours and only you can run it
+                  (otherwise any account on the computer can, and read the keyboard through it).
+                '';
               };
 
               inputGroups = mkOption {
@@ -367,6 +370,11 @@ EOF
             };
 
             cfg = if config.programs.twindesk.enable then config.programs.twindesk else config.services.twindesk;
+            # The helper's setgid input wrapper: cfg.user's alone when it's set (a chmod or write by them,
+            # outside input, drops the setgid bit), else any account's.
+            helperWrapper = if cfg.user != null
+              then { owner = cfg.user; permissions = "u+rx,g+x"; }
+              else { owner = "root"; permissions = "u+rx,g+x,o+x"; };
             enabled = config.services.twindesk.enable || config.programs.twindesk.enable;
           in
           {
@@ -419,7 +427,9 @@ EOF
                 '';
               };
 
-              warnings = optional (cfg.user != null && !cfg.inputGroups)
+              warnings = optional (cfg.uinput && cfg.user == null)
+                "programs.twindesk.user isn't set: any account on this computer can run the TwinDesk helper's setgid input wrapper, and read the keyboard through it. Set programs.twindesk.user to your user name so only you can."
+              ++ optional (cfg.user != null && !cfg.inputGroups)
                 "programs.twindesk.user no longer adds ${cfg.user} to the input and uinput groups: the TwinDesk helper has the input group on its own (a setgid wrapper). Set programs.twindesk.inputGroups = true only if you want the old behaviour.";
 
               security.wrappers = mkMerge [
@@ -429,13 +439,13 @@ EOF
                   twindesk-linuxhelper = {
                     source = "${cfg.package}/share/twindesk/linux-helper/bin/macshare-linuxhelper";
                     setgid = true;
-                    owner = "root";
+                    inherit (helperWrapper) owner permissions;
                     group = "input";
                   };
                   twindesk-linuxhelper-multi = {
                     source = "${cfg.package}/share/twindesk/linux-helper/bin/macshare-linuxhelper-multi";
                     setgid = true;
-                    owner = "root";
+                    inherit (helperWrapper) owner permissions;
                     group = "input";
                   };
                 })
