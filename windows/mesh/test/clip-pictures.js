@@ -44,6 +44,20 @@ function make() {
     assert.strictEqual(clip.watched, false);
   }
 
+  // A helper whose ready says its watch is up: no looking every 3 s before the first copy (each look a
+  // read on the main thread: 26 s held at a start with a big picture copied).
+  {
+    const { clip, looks } = make();
+    const helper = new EventEmitter();
+    clip.useHelper(helper);
+    helper.emit('ready', { event: 'ready', clipWatch: true });
+    assert.strictEqual(clip.watched, true);
+    await clip.pollOnce();
+    const first = looks();
+    for (let i = 0; i < 8; i++) await clip.pollOnce();
+    assert.strictEqual(looks(), first, 'watched from the start: no looking on a timer');
+  }
+
   // Formats that change still count; without a helper, a picture is looked at every 3 s while one
   // can go (offerClipboard sends each picture once).
   {

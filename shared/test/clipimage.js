@@ -154,11 +154,22 @@ function png(size) {
     assert.ok(/from PC-A: on the clipboard/.test(got), got);
 
     clipboard.img = fakeImg(Buffer.concat([png(9), Buffer.alloc(40, 0x30)])); // copied here; A takes no pictures
+    // Staying here, the picture isn't read: its formats say there is one (a big picture's read held the main thread).
+    let reads = 0;
+    clipboard.availableFormats = () => (clipboard.img.isEmpty() ? ['text/plain'] : ['image/png']);
+    const readImage = clipboard.readImage;
+    clipboard.readImage = function () { reads++; return readImage.call(this); };
     assert.strictEqual(await imgs.offerClipboard(false), '');
     const why = logs.pop();
-    assert.ok(/stays here: PC-A: Pictures is off there/.test(why), why);
+    assert.ok(/a picture copied here stays here: PC-A: Pictures is off there/.test(why), why);
     assert.strictEqual(await imgs.offerClipboard(false), '');
-    assert.strictEqual(logs.length, 0, 'once per picture');
+    assert.strictEqual(logs.length, 0, 'once, while the reason is the same');
+    assert.strictEqual(reads, 0, 'not read to say it stays');
+    const had = clipboard.img;
+    clipboard.img = fakeImg(null);
+    assert.strictEqual(await imgs.offerClipboard(false), '');
+    assert.strictEqual(logs.length, 0, 'no picture: nothing to say');
+    clipboard.img = had;
     imgs.policy({ images: true }, 'A');
     const out = [];
     imgs.o.send = (id, m) => out.push(m);
