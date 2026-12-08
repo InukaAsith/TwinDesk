@@ -125,12 +125,18 @@ final class Capture {
   var edgeZones: [Zone]?
   var returnZones: [Zone]?
   // Explicit portals are opt-in (one-to-one and Multi-device). Invalid or disconnected displays are ignored by the callback.
+  struct PortalTarget {
+    let display: CGDirectDisplayID
+    let side: String
+    let from: Double, to: Double
+  }
   struct Portal {
     let id: String, side: String
     let display: CGDirectDisplayID
     let from: Double, to: Double
     let flags: CGEventFlags
     let key: UInt16?
+    let localTarget: PortalTarget?
   }
   struct PortalReturn {
     let display: CGDirectDisplayID
@@ -158,7 +164,7 @@ final class Capture {
   // is over by then, a push meant to cross goes on.
   var dwell = 0.15
   private var lastCross = 0.0
-  private var arrival: (side: String, at: Double, inward: Double)?
+  private var arrival: PortalArrivalGuard?
   private var dragPbCount = -1             // drag pasteboard changeCount when the left button went down
   // hotkey: a right-hand modifier, double-tapped (kvmConfig `hotkey`; default Right Option, kVK 0x3D, device flag 0x40)
   private var hkStage = 0, hkAt = 0.0
@@ -340,7 +346,9 @@ final class Capture {
   /// the hotkey (nil). Starts the cooldown and the arrival guard, and clears every push.
   func arrived(side: String?) {
     lastCross = now()
-    arrival = side.map { (side: $0, at: lastCross, inward: 0.0) }
+    arrival = side.map { PortalArrivalGuard(side: $0, at: lastCross, inward: 0.0) }
+    portalPush.removeAll()
+    lastPortalPoint = nil
 #if MULTI
     edgeBy.removeAll()
     retBy.removeAll()
@@ -579,9 +587,17 @@ final class Capture {
     return Screens.offset(p, side: side)
   }
 
+  private func portalIsActive(_ portal: Portal) -> Bool {
+    guard CGDisplayIsActive(portal.display) != 0 else { return false }
+    if let target = portal.localTarget {
+      return target.display != portal.display && CGDisplayIsActive(target.display) != 0
+    }
+    return true
+  }
+
   private func portalCovers(_ p: CGPoint, side: String) -> Bool {
     portals.contains { portal in
-      guard portal.side == side, CGDisplayIsActive(portal.display) != 0 else { return false }
+      guard portal.side == side, portalIsActive(portal) else { return false }
       let rect = CGDisplayBounds(portal.display)
       guard rect.contains(p) else { return false }
       let vertical = side == "left" || side == "right"
@@ -592,10 +608,10 @@ final class Capture {
     }
   }
 
-  private func portalCrossing(_ event: CGEvent, dx: Double, dy: Double, previous: CGPoint?) -> (id: String, side: String, offset: Double, pin: CGPoint?)? {
+  private func portalCrossing(_ event: CGEvent, dx: Double, dy: Double, previous: CGPoint?) -> (id: String, side: String, offset: Double, pin: CGPoint?, sourceRange: ClosedRange<Double>, localTarget: PortalTarget?)? {
     let p = event.location
     for portal in portals {
-      guard CGDisplayIsActive(portal.display) != 0 else { continue }
+      guard portalIsActive(portal) else { portalPush.removeValue(forKey: portal.id); continue }
       let rect = CGDisplayBounds(portal.display)
       let vertical = portal.side == "left" || portal.side == "right"
       let coord = vertical ? p.y : p.x
@@ -603,12 +619,12 @@ final class Capture {
       let length = vertical ? rect.height : rect.width
       if let previous = previous, (portal.flags.rawValue != 0 || portal.key != nil),
          event.flags.contains(portal.flags), portal.key.map({ localDown.contains($0) }) ?? true,
-         now() - lastCross >= cooldown,
-         !(arrival.map { $0.side == portal.side && now() - $0.at < guardWindow && $0.inward < 8 } ?? false),
+         !portalShouldSuppress(now: now(), lastCross: lastCross, cooldown: cooldown,
+                               arrival: arrival, side: portal.side, guardWindow: guardWindow),
          let hit = portalSharedEdgeHit(from: previous, to: p, display: rect, side: portal.side,
                                        range: portal.from...portal.to, displays: Screens.displays()) {
         portalPush.removeValue(forKey: portal.id)
-        return (portal.id, portal.side, hit.offset, hit.pin)
+        return (portal.id, portal.side, hit.offset, hit.pin, portal.from...portal.to, portal.localTarget)
       }
       guard rect.contains(p), length > 0 else { portalPush.removeValue(forKey: portal.id); continue }
       let offset = Double((coord - origin) / length)
@@ -620,9 +636,31 @@ final class Capture {
       var state = portalPush[portal.id] ?? (push: 0.0, at: 0.0, since: 0.0)
       let hit = push(&state, p, dx, dy, portal.side, resistance, nil)
       portalPush[portal.id] = state
-      if hit != nil { return (portal.id, portal.side, offset, nil) }
+      if hit != nil { return (portal.id, portal.side, offset, nil, portal.from...portal.to, portal.localTarget) }
     }
     return nil
+  }
+
+  private func handlePortalHit(_ hit: (id: String, side: String, offset: Double, pin: CGPoint?,
+                                       sourceRange: ClosedRange<Double>, localTarget: PortalTarget?),
+                               at location: CGPoint) -> Bool {
+    if let target = hit.localTarget {
+      guard CGDisplayIsActive(target.display) != 0,
+            let to = portalLocalDestination(offset: hit.offset, sourceRange: hit.sourceRange,
+                                            targetDisplay: CGDisplayBounds(target.display),
+                                            targetSide: target.side, targetRange: target.from...target.to) else {
+        return false
+      }
+      Flash.shared.leave(at: hit.pin ?? location, side: hit.side)
+      warp(to)
+      arrived(side: target.side)
+      Flash.shared.arrive(at: to, side: target.side)
+      return true
+    }
+    startCapture(mouse: true, keyboard: cfgKeyboard, pin: hit.pin)
+    Flash.shared.leave(at: hit.pin ?? location, side: hit.side)
+    emit(["event": "portal", "id": hit.id, "offset": hit.offset])
+    return true
   }
 
   // MARK: tap callback
@@ -994,10 +1032,7 @@ final class Capture {
       lastPortalPoint = (e.location, now())
       if !capturing, edgeEnabled, allowed, !portals.isEmpty, NSEvent.pressedMouseButtons == 0,
          let hit = portalCrossing(e, dx: dx, dy: dy, previous: previous) {
-        startCapture(mouse: true, keyboard: cfgKeyboard, pin: hit.pin)
-        Flash.shared.leave(at: hit.pin ?? e.location, side: hit.side)
-        emit(["event": "portal", "id": hit.id, "offset": hit.offset])
-        return true
+        return handlePortalHit(hit, at: e.location)
       }
       if !capturing, edgeEnabled, allowed, NSEvent.pressedMouseButtons == 0 || grab.grabbing,
          let hit = edgeCrossing(e.location, dx: dx, dy: dy) {
@@ -1014,10 +1049,7 @@ final class Capture {
       lastPortalPoint = (e.location, now())
       if !capturing, edgeEnabled, allowed, !portals.isEmpty, NSEvent.pressedMouseButtons == 0,
          let hit = portalCrossing(e, dx: dx, dy: dy, previous: previous) {
-        startCapture(mouse: true, keyboard: cfgKeyboard, pin: hit.pin)
-        Flash.shared.leave(at: hit.pin ?? e.location, side: hit.side)
-        emit(["event": "portal", "id": hit.id, "offset": hit.offset])
-        return true
+        return handlePortalHit(hit, at: e.location)
       }
       // A portal owns its range: the automatic path must not bypass its shortcut.
       if portalCovers(e.location, side: side) { checkReturn(e.location, dx: dx, dy: dy, flags: e.flags); return false }

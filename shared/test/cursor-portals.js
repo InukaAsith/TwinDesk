@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget } = require('../cursor-portals.js');
+const { LOCAL_PEER, normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal } = require('../cursor-portals.js');
 const { KvmMap } = require('../kvm-map.js');
 
 const laptop = { id: 'laptop', source: { display: '1', side: 'top', from: 0, to: 0.5 },
@@ -76,4 +76,35 @@ map.reset();
 assert.equal(map.peerPortalVersion, 0, 'a reconnect does not inherit the prior peer capability');
 map.onDisplays({ displays: [], portalVersion: '1' });
 assert.equal(map.peerPortalVersion, 0, 'malformed capability is not trusted');
+
+// Local portals: two external monitors flanking a MacBook, wrapping outer left <-> outer right with Command.
+assert.equal(LOCAL_PEER, 'self');
+const desk = [
+  { id: 'left', x: -1920, y: 0, w: 1920, h: 1080 },
+  { id: 'mbp', x: 0, y: 98, w: 1512, h: 982 },
+  { id: 'right', x: 1512, y: 0, w: 1920, h: 1080 },
+];
+const wrapLR = { id: 'wrap-lr', source: { display: 'left', side: 'left', from: 0, to: 1 },
+  target: { display: 'right', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+const wrapRL = { id: 'wrap-rl', source: { display: 'right', side: 'right', from: 0, to: 1 },
+  target: { display: 'left', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+const sameDisp = { id: 'self-loop', source: { display: 'left', side: 'left', from: 0, to: 1 },
+  target: { display: 'left', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+assert.deepEqual(normalize([wrapLR, wrapRL], { local: true }), [wrapLR, wrapRL]);
+assert.equal(normalize([sameDisp], { local: true }), null, 'local portal must link two different displays');
+assert.ok(normalize([sameDisp]), 'remote portal may reuse the same display id across computers');
+assert.equal(usableLocal(desk, wrapLR), true);
+assert.equal(usableLocal(desk, sameDisp), false);
+assert.equal(usableLocal(desk.slice(0, 2), wrapLR), false, 'missing target display makes local portal unusable');
+assert.equal(usableLocal(desk.slice(1), wrapLR), false, 'missing source display makes local portal unusable');
+const sharedLocal = { id: 'shared-local', source: { display: 'left', side: 'right', from: 0, to: 1 },
+  target: { display: 'right', side: 'right', from: 0, to: 1 }, modifiers: [], key: '' };
+assert.equal(usableLocal(desk, sharedLocal), false, 'occupied local source edge still requires a held key');
+assert.equal(usableLocal(desk, { ...sharedLocal, modifiers: ['Command'] }), true);
+const localRules = normalize([wrapLR, wrapRL], { local: true });
+assert.equal(route(localRules, { display: 'left', side: 'left', offset: 0.4 }, { modifiers: [], keys: [] }), null,
+  'without Command held, normal pointer behaviour stays unchanged');
+const routedLocal = route(localRules, { display: 'left', side: 'left', offset: 0.4 }, { modifiers: ['Command'], keys: [] });
+assert.deepEqual(routedLocal, { id: 'wrap-lr', display: 'right', side: 'right', offset: 0.4 });
+assert.deepEqual(entryPoint(desk, routedLocal, routedLocal.offset), { x: 3430, y: 432 });
 console.log('cursor portal geometry and validation passed');
