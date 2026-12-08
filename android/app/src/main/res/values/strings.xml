@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android itself shows (launcher shortcuts, the share sheet, Quick Settings, Accessibility),
-     in the phone's language: values-zh-rCN, values-ru, values-tr, values-pt-rBR, values-de and values-es have the translations. The app's own pages use I18n.kt. -->
+     in the phone's language: values-zh-rCN, values-ru, values-tr, values-pt-rBR, values-de, values-es and values-iw have the translations. The app's own pages use I18n.kt. -->
 <resources>
     <string name="sc_adb_short">Wireless debugging</string>
     <string name="sc_adb_long">Turn on wireless debugging</string>

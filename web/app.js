@@ -19,10 +19,11 @@
   // As in the apps: the English text is the key; web/lang/<language>.js (written in by web/lang/pick.js
   // before this script) gives another language's; anything missing stays English. {name} parts are
   // filled once, so braces in a computer's name stay as they are. What goes to the computer stays English.
-  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸']];
+  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']];
   const LANG = (window.TwinDeskWeb && window.TwinDeskWeb.lang) || 'en';
   const MESSAGES = (window.TwinDeskWeb && window.TwinDeskWeb.messages) || {};
   document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'he' ? 'rtl' : 'ltr';
   function tr(text, vars) {
     const s = MESSAGES[text] || text.replace(/^[^|]*\|/, '');
     return vars ? s.replace(/\{(\w+)\}/g, (x, k) => (k in vars ? String(vars[k]) : x)) : s;

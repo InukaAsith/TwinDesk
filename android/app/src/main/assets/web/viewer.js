@@ -30,9 +30,12 @@
   video.addEventListener('resize', hidePointerCue);
   for (const event of ['waiting', 'stalled', 'emptied', 'ended']) video.addEventListener(event, hidePointerCue);
   // The app's language (I18n.kt through TD.tr): {name} parts filled from vars, English without the app.
+  const TD = window.TD;
+  const lang = typeof TD.lang === 'function' ? TD.lang() : 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
   const t = (text, vars = {}) => (typeof TD.tr === 'function' ? TD.tr(text, JSON.stringify(vars))
     : text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)));
-  const TD = window.TD;
   const send = (m) => TD.send(JSON.stringify(m));
   // in.mm straight to the socket (WebHost's TD.move): no object or JSON per pointer event.
   const sendAt = typeof TD.move === 'function' ? (x, y) => TD.move(2, x, y, false) : (x, y) => send({ t: 'in.mm', x, y });
