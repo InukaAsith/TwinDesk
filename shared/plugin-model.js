@@ -217,6 +217,7 @@
       messages: msgs,
       busy: c.busy ? { text: str(c.busy.text, 120) } : null,
       send, stop: button(c.stop),
+      link: c.link && OP.test(c.link.op || '') ? { op: c.link.op } : null, // a link in a message: this op gets {url}
       disabled: str(c.disabled, 300),
       actions: (Array.isArray(c.actions) ? c.actions : []).slice(0, 4).map(button).filter(Boolean),
       suggestions: (Array.isArray(c.suggestions) ? c.suggestions : []).slice(0, 6).map((x) => str(x, 200)).filter(Boolean),

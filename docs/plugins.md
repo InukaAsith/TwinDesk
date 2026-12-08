@@ -186,6 +186,7 @@ changes it in place, so what's being written, the scroll and the opened steps st
   busy: { text: 'Working · 12 s' }, stop: { op: 'stop', label: 'Stop' }, // while busy, Send is Stop
   disabled: 'Install it first.',                              // the box is off, and says why
   actions: [{ label: 'New conversation', op: 'reset' }], suggestions: ['…'], empty: { title, text },
+  link: { op: 'open' },                                       // a link clicked in a message: ctx.handle('open') gets {url}
 } }
 ```
 

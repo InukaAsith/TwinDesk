@@ -116,6 +116,8 @@ const until = async (fn, ms = 10000) => {
     assert.deepStrictEqual(c.options.allowedTools, ['mcp__twindesk']);
     assert.deepStrictEqual([c.options.permissionMode, c.options.strictMcpConfig, c.options.settingSources], ['dontAsk', true, []]);
     assert.strictEqual(c.options.model, 'claude-opus-5-5');
+    const bundled = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'agent', 'CLAUDE.md'), 'utf8').trim();
+    assert.strictEqual(c.options.systemPrompt, bundled, 'its instructions: the bundled CLAUDE.md');
     assert.strictEqual(c.options.env.CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-abc');
     assert.strictEqual(c.options.env.ANTHROPIC_API_KEY, undefined);
     assert.strictEqual(c.options.resume, undefined, 'a new conversation');
@@ -138,10 +140,18 @@ const until = async (fn, ms = 10000) => {
     assert.strictEqual(fs.readFileSync(path.join(tmp, 'plugin-data', 'agent', 'transcript.jsonl'), 'utf8').trim().split('\n').length, 5);
 
     // The next run goes on from it, with commands allowed now and an API key instead.
+    const own = (await call('instructions', {})).value.file;
+    assert.match(fs.readFileSync(own, 'utf8'), /^<!-- Your instructions/, 'Edit makes it from the template');
+    fs.appendFileSync(own, 'The AMX is the office PC.\n');
+    assert.deepStrictEqual((await call('open', { url: 'file:///etc/passwd' })).value, { opened: false }, 'links: web pages only');
+    assert.deepStrictEqual(page()[0].chat.link, { op: 'open' });
     await host.act({ do: 'setting', id: 'agent', key: 'reach', value: 'all' });
     await host.act({ do: 'setting', id: 'agent', key: 'claudeAuth', value: 'sk-ant-api03-xyz' });
     await call('run', { prompt: 'and then?', wait: true });
     const c2 = global.__claude[1];
+    assert.ok(c2.options.systemPrompt.startsWith(bundled) && c2.options.systemPrompt.endsWith('## From the person (their own CLAUDE.md)\n\nThe AMX is the office PC.'),
+      'then the person’s own, without its comments');
+    assert.ok(!c2.options.systemPrompt.includes('Lines inside'), 'the template’s comment left out');
     assert.strictEqual(c2.options.resume, 'sess-1');
     assert.strictEqual(c2.options.env.ANTHROPIC_API_KEY, 'sk-ant-api03-xyz');
     assert.strictEqual(c2.options.env.CLAUDE_CODE_OAUTH_TOKEN, undefined);

@@ -40,41 +40,170 @@
     return row;
   }
 
-  // A little Markdown, drawn as text: paragraphs, - and 1. lists, # headings, **bold**, `code`, ``` blocks.
-  function inline(text) {
+  // Markdown, drawn as elements with text in them (never as HTML): # headings, paragraphs, lists (nested,
+  // numbered, [ ] tasks), > quotes, tables, --- rules, ``` code with a Copy button; **bold**, *italic*,
+  // ~~struck~~, `code`, [links](…) and bare URLs (opened through onLink: the window doesn't follow them),
+  // images as their link (nothing is loaded).
+  const INLINE = new RegExp([
+    '(`+)([^`]|[^`][\\s\\S]*?[^`])\\1(?!`)', // 1, 2: code
+    '!\\[([^\\]]*)\\]\\(<?([^)\\s>]+)>?(?:\\s+"[^"]*")?\\)', // 3, 4: image
+    '\\[((?:[^\\[\\]]|\\[[^\\]]*\\])+)\\]\\(<?([^)\\s>]+)>?(?:\\s+"[^"]*")?\\)', // 5, 6: link
+    '<(https?:\\/\\/[^>\\s]+)>', // 7: autolink
+    '(https?:\\/\\/[^\\s<]*[^\\s<.,;:!?)\\]\'"*_~])', // 8: a bare URL
+    '\\*\\*\\*(?=\\S)([\\s\\S]*?\\S)\\*\\*\\*', // 9: bold italic
+    '\\*\\*(?=\\S)([\\s\\S]*?\\S)\\*\\*', // 10: bold
+    '(?<![\\w\\\\])__(?=\\S)([\\s\\S]*?\\S)__(?!\\w)', // 11: bold
+    '~~(?=\\S)([\\s\\S]*?\\S)~~', // 12: struck
+    '\\*(?=[^\\s*])([\\s\\S]*?[^\\s*])\\*', // 13: italic
+    '(?<![\\w\\\\])_(?=[^\\s_])([\\s\\S]*?[^\\s_])_(?!\\w)', // 14: italic
+    '\\\\([\\\\`*_{}\\[\\]()#+\\-.!~|>])', // 15: an escaped character
+  ].join('|'), 'g');
+  function inline(text, onLink, depth = 0) {
     const out = [];
-    for (const part of String(text).split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
-      if (!part) continue;
-      if (/^`[^`]+`$/.test(part)) out.push(UI.el('code', { text: part.slice(1, -1) }));
-      else if (/^\*\*[^*]+\*\*$/.test(part)) out.push(UI.el('strong', { text: part.slice(2, -2) }));
-      else out.push(document.createTextNode(part));
+    const src = String(text);
+    let at = 0;
+    const link = (label, url) => {
+      if (!/^https?:\/\//i.test(url)) return UI.el('span', {}, label);
+      const a = UI.el('a', { class: 'pchat-link', href: url, title: url }, label);
+      a.onclick = (e) => { e.preventDefault(); if (onLink) onLink(url); };
+      return a;
+    };
+    const inner = (s) => (depth < 6 ? inline(s, onLink, depth + 1) : [document.createTextNode(s)]);
+    const re = new RegExp(INLINE.source, 'g'); // its own: the calls for **bold** and the like nest
+    for (let m = re.exec(src); m; m = re.exec(src)) {
+      if (m.index > at) out.push(document.createTextNode(src.slice(at, m.index)));
+      at = re.lastIndex;
+      if (m[2] !== undefined) out.push(UI.el('code', { text: m[2].length > 2 && m[2][0] === ' ' && m[2].at(-1) === ' ' ? m[2].slice(1, -1) : m[2] }));
+      else if (m[4] !== undefined) out.push(link([document.createTextNode(m[3] || m[4])], m[4]));
+      else if (m[6] !== undefined) out.push(link(inner(m[5]), m[6]));
+      else if (m[7] !== undefined) out.push(link([document.createTextNode(m[7])], m[7]));
+      else if (m[8] !== undefined) out.push(link([document.createTextNode(m[8])], m[8]));
+      else if (m[9] !== undefined) out.push(UI.el('strong', {}, [UI.el('em', {}, inner(m[9]))]));
+      else if (m[10] !== undefined || m[11] !== undefined) out.push(UI.el('strong', {}, inner(m[10] !== undefined ? m[10] : m[11])));
+      else if (m[12] !== undefined) out.push(UI.el('del', {}, inner(m[12])));
+      else if (m[13] !== undefined || m[14] !== undefined) out.push(UI.el('em', {}, inner(m[13] !== undefined ? m[13] : m[14])));
+      else if (m[15] !== undefined) out.push(document.createTextNode(m[15]));
+      if (m[0] === '') re.lastIndex++;
+    }
+    if (at < src.length) out.push(document.createTextNode(src.slice(at)));
+    return out;
+  }
+  // Lines with breaks between them (a chat's single line breaks are meant).
+  const lines = (list, onLink) => list.flatMap((l, i) => [...(i ? [UI.el('br')] : []), ...inline(l.trim(), onLink)]);
+
+  const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/;
+  const HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+  const HEAD = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+  const QUOTE = /^ {0,3}>/;
+  const ITEM = /^( *)([-*+]|\d{1,9}[.)])(?:[ \t]+(.*))?$/;
+  const ROW_SEP = /^ *\|? *:?-{1,}:? *(\| *:?-{1,}:? *)*\|? *$/;
+  const cells = (l) => {
+    let s = l.trim();
+    if (s.startsWith('|')) s = s.slice(1);
+    if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+    return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
+  };
+  const starts = (l, next) => FENCE.test(l) || HR.test(l) || HEAD.test(l) || QUOTE.test(l) || ITEM.test(l) || (l.includes('|') && next !== undefined && ROW_SEP.test(next) && next.includes('-'));
+
+  function copyButton(text) {
+    const b = UI.el('button', { class: 'pchat-copy', type: 'button', text: t('Copy') });
+    b.onclick = () => {
+      Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => {
+        b.textContent = t('Copied');
+        setTimeout(() => { b.textContent = t('Copy'); }, 1500);
+      }, () => {});
+    };
+    return b;
+  }
+
+  function blocks(src, onLink, depth = 0) {
+    const L = src.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
+    const out = [];
+    let i = 0;
+    while (i < L.length) {
+      const l = L[i];
+      if (!l.trim()) { i++; continue; }
+      let m = FENCE.exec(l);
+      if (m) {
+        const fence = m[1];
+        const body = [];
+        for (i++; i < L.length && !new RegExp(`^ {0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}\\s*$`).test(L[i]); i++) body.push(L[i]);
+        i++;
+        const code = body.join('\n');
+        out.push(UI.el('div', { class: 'pchat-code' }, [
+          UI.el('div', { class: 'pchat-code-head' }, [UI.el('span', { text: m[2] || '' }), copyButton(code)]),
+          UI.el('pre', {}, [UI.el('code', { text: code })]),
+        ]));
+        continue;
+      }
+      if (HR.test(l)) { out.push(UI.el('hr')); i++; continue; }
+      m = HEAD.exec(l);
+      if (m) { out.push(UI.el('h' + m[1].length, { class: 'pchat-h' }, inline(m[2] || '', onLink))); i++; continue; }
+      if (QUOTE.test(l)) {
+        const body = [];
+        while (i < L.length && L[i].trim() && (QUOTE.test(L[i]) || !starts(L[i], L[i + 1]))) { body.push(L[i].replace(/^ {0,3}> ?/, '')); i++; }
+        out.push(UI.el('blockquote', {}, depth < 8 ? blocks(body.join('\n'), onLink, depth + 1) : lines(body, onLink)));
+        continue;
+      }
+      if (l.includes('|') && i + 1 < L.length && ROW_SEP.test(L[i + 1]) && L[i + 1].includes('-')) {
+        const head = cells(l);
+        const align = cells(L[i + 1]).map((c) => (/^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : /^:/.test(c) ? 'left' : ''));
+        const row = (list, tag) => UI.el('tr', {}, head.map((_, k) => {
+          const td = UI.el(tag, {}, inline(list[k] || '', onLink));
+          if (align[k]) td.style.textAlign = align[k];
+          return td;
+        }));
+        const body = [];
+        for (i += 2; i < L.length && L[i].trim() && L[i].includes('|'); i++) body.push(row(cells(L[i]), 'td'));
+        out.push(UI.el('div', { class: 'pchat-table' }, [UI.el('table', {}, [UI.el('thead', {}, [row(head, 'th')]), UI.el('tbody', {}, body)])]));
+        continue;
+      }
+      m = ITEM.exec(l);
+      if (m) {
+        const ordered = /\d/.test(m[2]);
+        const list = UI.el(ordered ? 'ol' : 'ul');
+        if (ordered && parseInt(m[2], 10) !== 1) list.start = parseInt(m[2], 10);
+        const indent = m[1].length;
+        let loose = false;
+        let gap = false; // a blank line after the last item: loose if another item follows
+        while (i < L.length) {
+          const im = ITEM.exec(L[i]);
+          if (!im || im[1].length !== indent || /\d/.test(im[2]) !== ordered) break;
+          if (gap) loose = true;
+          const pad = indent + im[2].length + 1;
+          const body = [im[3] || ''];
+          let blank = false;
+          for (i++; i < L.length; i++) {
+            const x = L[i];
+            if (!x.trim()) { blank = true; body.push(''); continue; }
+            const lead = x.length - x.trimStart().length;
+            if (lead >= Math.min(pad, indent + 2)) { body.push(x.slice(Math.min(lead, pad))); blank = false; continue; }
+            if (!blank && !starts(x, L[i + 1])) { body.push(x.trim()); continue; } // the paragraph goes on
+            break;
+          }
+          gap = false;
+          while (body.length && !body[body.length - 1].trim()) { body.pop(); gap = true; }
+          const li = UI.el('li');
+          const task = /^\[([ xX])\][ \t]+/.exec(body[0]);
+          if (task) {
+            body[0] = body[0].slice(task[0].length);
+            li.classList.add('pchat-task');
+            li.append(UI.el('input', { type: 'checkbox', checked: task[1] !== ' ', disabled: true }));
+          }
+          li.append(...(depth < 8 ? blocks(body.join('\n'), onLink, depth + 1) : lines(body, onLink)));
+          list.append(li);
+        }
+        if (loose) list.classList.add('loose');
+        out.push(list);
+        continue;
+      }
+      const para = [];
+      while (i < L.length && L[i].trim() && !(para.length && starts(L[i], L[i + 1]))) { para.push(L[i]); i++; }
+      out.push(UI.el('p', {}, lines(para, onLink)));
     }
     return out;
   }
-  function markdown(text) {
-    const blocks = [];
-    const parts = String(text).split(/^```[^\n]*\n?/m);
-    parts.forEach((part, i) => {
-      if (i % 2) { blocks.push(UI.el('pre', { text: part.replace(/\n$/, '') })); return; }
-      let list = null;
-      let para = [];
-      const flush = () => { if (para.length) blocks.push(UI.el('p', {}, inline(para.join('\n')))); para = []; };
-      for (const line of part.split('\n')) {
-        const item = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
-        const head = /^#{1,4}\s+(.*)$/.exec(line);
-        if (item) {
-          flush();
-          const tag = item[1] ? 'ol' : 'ul';
-          if (!list || list.tagName.toLowerCase() !== tag) { list = UI.el(tag); blocks.push(list); }
-          list.append(UI.el('li', {}, inline(item[2])));
-        } else if (head) { flush(); list = null; blocks.push(UI.el('p', { class: 'pchat-h' }, inline(head[1]))); }
-        else if (!line.trim()) { flush(); list = null; }
-        else { list = null; para.push(line); }
-      }
-      flush();
-    });
-    return blocks;
-  }
+  const markdown = (text, onLink) => blocks(String(text || ''), onLink);
 
   // A chat card (TdPlugins.page chat): the conversation, the busy line, the box. Kept across state
   // pushes and changed in place, so what's being written, the scroll and the opened steps stay.
@@ -124,6 +253,7 @@
       });
     }
 
+    const openLink = (url) => { if (model && model.link) call({ do: 'call', id: p.id, op: model.link.op, args: { url } }); };
     const made = new Map(); // a message's key -> { sig, el }: unchanged ones are kept (an opened step stays open)
     const STATE = { running: '', ok: '✓', failed: '✕', stopped: '–' };
     function message(m, key) {
@@ -140,7 +270,7 @@
           m.detail ? UI.el('pre', { class: 'pchat-pre', text: m.detail }) : null,
           m.result ? UI.el('pre', { class: 'pchat-pre result', text: m.result }) : null]);
         if (had && had.el.open) el.open = true;
-      } else if (m.from === 'agent') el = UI.el('div', { class: 'pchat-msg agent', title: when }, markdown(m.text));
+      } else if (m.from === 'agent') el = UI.el('div', { class: 'pchat-msg agent', title: when }, markdown(m.text, openLink));
       else if (m.from === 'you') el = UI.el('div', { class: 'pchat-msg you', title: when, text: m.text });
       else if (m.from === 'error') el = UI.el('div', { class: 'pchat-msg error', title: when, text: m.text });
       else el = UI.el('div', { class: 'pchat-note', title: when }, [UI.el('span', { text: m.text })]);
