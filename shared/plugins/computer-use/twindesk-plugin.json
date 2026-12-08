@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -21,7 +21,8 @@
   ],
   "wants": [
     "notify",
-    "accessibility"
+    "accessibility",
+    "net"
   ],
   "page": {
     "title": "Computer use",
@@ -63,6 +64,14 @@
       "default": 120,
       "min": 5,
       "max": 3600
+    },
+    {
+      "key": "groundingUrl",
+      "type": "text",
+      "label": "Grounding model",
+      "hint": "An OmniParser server (http://host:port) that finds buttons and icons in pictures, for detect_elements. Empty: none. The pictures go to it.",
+      "default": "",
+      "max": 300
     }
   ],
   "tools": [
@@ -90,6 +99,13 @@
           "window_id": {
             "type": "string",
             "description": "With elements: this window's controls instead of the one in front."
+          },
+          "text": {
+            "type": "boolean",
+            "description": "Also the text on the display (this computer's OCR): each line with its element_id and its place in this picture."
+          },
+          "lang": {
+            "type": "string"
           }
         }
       },
@@ -596,6 +612,91 @@
         "required": [
           "element_id"
         ]
+      },
+      "remote": true
+    },
+    {
+      "op": "read_text",
+      "description": "The text on a display or a part of a snapshot: PaddleOCR where it's installed (on a CUDA GPU when there is one), else the computer's own OCR (Windows, the Mac). Each line or match: text, bounds (desktop points), poly (its four corners, PaddleOCR's, following slanted text), score, and an element_id to click (at the centre of its poly). With find, only the words holding it (case and accents aside). For apps that show no controls (games, remote desktops, canvases); prefer find_elements where there are controls.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "description": "With x, y, width, height: only that part of the snapshot."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          },
+          "display": {
+            "type": "integer"
+          },
+          "find": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string",
+            "description": "e.g. es, en (default: the computer's language and English)"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "detect_elements",
+      "description": "Buttons, icons and text found in a picture of a display by a grounding model (OmniParser), when that computer has one set: each with an element_id to click, and the model's numbered picture. For apps with no controls and little text.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "description": "With x, y, width, height: only that part of the snapshot."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          },
+          "display": {
+            "type": "integer"
+          },
+          "max_side": {
+            "type": "integer"
+          }
+        }
       },
       "remote": true
     }

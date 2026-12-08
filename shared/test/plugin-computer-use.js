@@ -44,6 +44,16 @@ function fakeScreen() {
     if (maxSide && Math.max(w, h) > maxSide) { const k = maxSide / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
     return { bin: Buffer.from(`frame ${s.frame}`), mime: format === 'jpeg' ? 'image/jpeg' : 'image/png', meta: { display: d.index, bounds, taken: d.pixels, width: w, height: h, scale: w / bounds.width, tool: 'fake', at: Date.now() } };
   };
+  // OCR of display 0 (1920×1080 at 1×, the picture as taken): a menu line and a button's label.
+  s.ocr = {
+    available: () => s.noOcr || '',
+    read: async () => ({ language: 'es', lines: [
+      { text: 'Archivo Editar Ver', x: 10, y: 20, w: 200, h: 16, words: [{ text: 'Archivo', x: 10, y: 20, w: 60, h: 16 }, { text: 'Editar', x: 80, y: 20, w: 50, h: 16 }, { text: 'Ver', x: 140, y: 20, w: 30, h: 16 }] },
+      { text: 'Guardar como…', x: 300, y: 500, w: 120, h: 20, words: [{ text: 'Guardar', x: 300, y: 500, w: 70, h: 20 }, { text: 'como…', x: 375, y: 500, w: 45, h: 20 }] },
+      // slanted (PaddleOCR's quadrilateral): its centre isn't its box's
+      { text: 'Inclinado', score: 0.97, x: 600, y: 600, w: 100, h: 40, poly: [[600, 630], [690, 600], [700, 610], [610, 640]], words: [] },
+    ], engine: 'paddleocr', device: 'gpu:0' }),
+  };
   const image = { diff: (x, y) => (x.equals(y) ? { changed: 0, cells: [] } : { changed: 0.1, cells: [{ x: 0, y: 0, width: 64, height: 32 }] }) };
   // The pointer, keys and windows, recorded.
   const did = [];
@@ -269,6 +279,61 @@ function fakeMesh() {
     const p2 = oe.elements.list.find((e) => e.name === 'Agregar nueva pestaña');
     assert.deepStrictEqual(p2.in_picture, { x: Math.round(240 * 1000 / 1920), y: Math.round(106 * 1000 / 1920), width: Math.round(30 * 1000 / 1920), height: Math.round(28 * 1000 / 1920) });
 
+    // Text read from the picture: a word found (accents aside), clicked at its centre on the window it was on.
+    const rt = await t('read_text', { display: 0, find: 'EDITAR' });
+    assert.strictEqual(rt.code, 200, JSON.stringify(rt.body));
+    assert.deepStrictEqual(rt.body.data.lines.map((l) => [l.text, l.bounds]), [['Editar', { x: 80, y: 20, width: 50, height: 16 }]]);
+    fake.wins.unshift({ id: '11', title: 'Game', app: 'game.exe', pid: 3, popup: false, bounds: { x: 0, y: 0, width: 600, height: 600 } });
+    const rt2 = (await t('read_text', { display: 0, find: 'guardar como' })).body.data.lines[0];
+    assert.deepStrictEqual([rt2.text, rt2.window], ['Guardar como…', 'Game']);
+    const okc = await t('click', { element_id: rt2.element_id });
+    assert.strictEqual(okc.code, 200, JSON.stringify(okc.body));
+    assert.deepStrictEqual(fake.did.pop(), ['click', 360, 510, 'left', 1]);
+    fake.wins[0].bounds = { x: 900, y: 900, width: 100, height: 100 }; // the window moved: the text isn't on it any more
+    const moved = await t('click', { element_id: rt2.element_id });
+    assert.strictEqual(moved.code, 502);
+    assert.match(moved.body.error, /not window 11/);
+    fake.wins.shift();
+    const all = (await t('read_text', { display: 0 })).body.data;
+    assert.deepStrictEqual(all.lines.map((l) => l.text), ['Archivo Editar Ver', 'Guardar como…', 'Inclinado']);
+    assert.deepStrictEqual([all.engine, all.device], ['paddleocr', 'gpu:0']);
+    const slant = all.lines[2];
+    assert.deepStrictEqual([slant.poly, slant.score], [[[600, 630], [690, 600], [700, 610], [610, 640]], 0.97], 'its four corners, in desktop points');
+    await t('click', { element_id: slant.element_id });
+    assert.deepStrictEqual(fake.did.pop(), ['click', 650, 620, 'left', 1], 'at the centre of its corners');
+    const ot = (await t('observe', { display: 0, max_side: 960, text: true })).body.data.text;
+    assert.deepStrictEqual(ot.lines[1].in_picture, { x: 150, y: 250, width: 60, height: 10 }, 'half size: half the box');
+    fake.screen.noOcr = 'Tesseract isn’t installed';
+    assert.match((await t('read_text', {})).body.error, /Tesseract isn’t installed/);
+    assert.match((await t('observe', { display: 0, text: true })).body.data.text.error, /Tesseract/);
+    fake.screen.noOcr = '';
+
+    // A grounding model (a stand-in OmniParser server): its elements, clickable, and its numbered picture.
+    const http = require('http');
+    let posted = null;
+    const gm = http.createServer((req, res) => {
+      let b = '';
+      req.on('data', (d) => { b += d; });
+      req.on('end', () => {
+        posted = { url: req.url, body: JSON.parse(b) };
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ parsed_content_list: [{ type: 'icon', bbox: [0.5, 0.5, 0.55, 0.6], interactivity: true, content: 'settings gear' }, { type: 'text', bbox: [0, 0, 0.1, 0.05], interactivity: false, content: 'Title' }], som_image_base64: Buffer.from('som').toString('base64') }));
+      });
+    }).listen(0, '127.0.0.1');
+    await new Promise((r) => gm.once('listening', r));
+    assert.match((await t('detect_elements', {})).body.error, /no grounding model set/);
+    B.cfg.settings['computer-use'] = { groundingUrl: `http://127.0.0.1:${gm.address().port}/` };
+    const de = await t('detect_elements', { display: 0, max_side: 1920 });
+    gm.close();
+    assert.strictEqual(de.code, 200, JSON.stringify(de.body));
+    assert.strictEqual(posted.url, '/parse/');
+    assert.ok(posted.body.base64_image, 'the picture went');
+    assert.deepStrictEqual(de.body.data.elements.map((e) => [e.role, e.name, e.interactive, e.bounds]), [['Icon', 'settings gear', true, { x: 960, y: 540, width: 96, height: 108 }], ['Text', 'Title', false, { x: 0, y: 0, width: 192, height: 54 }]]);
+    assert.strictEqual(Buffer.from(de.body.bin, 'base64').toString(), 'som');
+    await t('click', { element_id: de.body.data.elements[0].element_id });
+    assert.deepStrictEqual(fake.did.pop(), ['click', 1008, 594, 'left', 1]);
+    delete B.cfg.settings['computer-use'];
+
     // While mouse and keyboard sharing is in use: no.
     fake.screen.busy = 'Mouse and keyboard sharing is in use on this computer: not now';
     const busy = await t('click', { space: 'desktop', x: 10, y: 10 });
@@ -280,7 +345,7 @@ function fakeMesh() {
     // displays, capabilities, history: who did what.
     assert.strictEqual((await A.tool('computer-use', 'get_displays', 'B', {})).body.data.displays.length, 2);
     const caps = (await A.tool('computer-use', 'get_capabilities', 'B', {})).body.data;
-    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows, caps.accessibility], ['win', true, true, true, true]);
+    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows, caps.accessibility, caps.ocr, caps.grounding_model], ['win', true, true, true, true, true, false]);
     assert.ok(caps.language && caps.notes.some((n) => /Ctrl\+U/.test(n)), 'shortcuts follow the language');
     const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 200 })).body.data;
     assert.ok(hist.length >= 8);

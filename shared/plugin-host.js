@@ -385,7 +385,11 @@ class PluginHost {
     if (can('files') && this.services.pick) ctx.pickFiles = () => this.services.pick();
     if (can('screen') && this.services.screen) {
       const sc = this.services.screen;
-      ctx.screen = { displays: () => sc.displays(), capture: (o) => sc.capture(o || {}) };
+      ctx.screen = {
+        displays: () => sc.displays(), capture: (o) => sc.capture(o || {}),
+        ocrAvailable: () => (sc.ocr ? sc.ocr.available() : 'not on this computer'), // text on a picture (shared/plugin-ocr.js)
+        ocr: (png, o) => (sc.ocr ? sc.ocr.read(png, o || {}) : Promise.reject(new Error('reading text isn’t there on this computer'))),
+      };
       if (this.services.image) ctx.image = this.services.image;
     }
     if (can('input') && this.services.input) ctx.input = this.services.input;
@@ -756,7 +760,9 @@ function electronServices(getWin, o = {}) {
     pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
-    screen: require('./plugin-screen.js').electronScreen(),
+    screen: Object.assign(require('./plugin-screen.js').electronScreen(), {
+      ocr: require('./plugin-ocr.js').ocrService({ helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
+    }),
     image: require('./plugin-screen.js').electronImage(),
     ...(o.helper ? (() => {
       const I = require('./plugin-input.js');

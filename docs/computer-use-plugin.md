@@ -42,6 +42,41 @@ Coordinates no longer have to come from the agent reading the picture on Windows
 element_id. Still to do: AX on the Mac, AT-SPI on Linux, and Phase 3 (a grounding model, OCR) for apps
 without UI Automation (games, remote desktops, canvas apps).
 
+## Reading the picture: PaddleOCR, and a grounding model
+
+For apps that show no controls (games, remote desktops, canvases) Computer use reads the picture:
+
+- `read_text` (and `observe` with `text: true`): **PaddleOCR** wherever it's installed, on a CUDA GPU when
+  PaddlePaddle's GPU build sees one; else the system's own OCR (Windows.Media.Ocr in the Windows helper,
+  Vision in the Mac's). Linux has no OCR of its own: PaddleOCR or nothing. Each line keeps PaddleOCR's
+  structure: `text`, `score`, `bounds` (its `rec_boxes`), `poly` (its `rec_polys`: the four corners, which
+  follow slanted text) and words (`return_word_box`), all in desktop points; a click on one lands at the
+  centre of its `poly`. The companion is `shared/ocr/paddleocr-agent.py`, run by `shared/plugin-ocr.js`
+  with the Python that has PaddleOCR, models loaded once and kept.
+- `detect_elements`: a grounding model at the `groundingUrl` setting (an OmniParser server), for icons.
+
+Installing PaddleOCR in its own virtual environment (where TwinDesk looks; `TWINDESK_PADDLEOCR_PYTHON`
+names another Python). PaddlePaddle wheels are for Python 3.9–3.13; `paddlepaddle-gpu` from PaddlePaddle's
+CUDA 12.6 index runs on GTX 10xx and newer with a CUDA 12/13 driver, and on the CPU without a GPU:
+
+```sh
+# Linux (nitro): ~/.local/share/TwinDesk/paddleocr
+uv venv -p python3.12 ~/.local/share/TwinDesk/paddleocr
+uv pip install -p ~/.local/share/TwinDesk/paddleocr/bin/python paddleocr "paddlepaddle-gpu==3.2.2" \
+  --index-url https://pypi.org/simple --extra-index-url https://www.paddlepaddle.org.cn/packages/stable/cu126/
+```
+
+```bat
+rem Windows (Ryzen9): %LOCALAPPDATA%\TwinDesk\paddleocr, with Python 3.12 installed (winget install Python.Python.3.12)
+py -3.12 -m venv "%LOCALAPPDATA%\TwinDesk\paddleocr"
+"%LOCALAPPDATA%\TwinDesk\paddleocr\Scripts\python.exe" -m pip install paddleocr "paddlepaddle-gpu==3.2.2" -i https://www.paddlepaddle.org.cn/packages/stable/cu126/ --extra-index-url https://pypi.org/simple
+```
+
+Without a GPU: `paddlepaddle==3.2.2` (CPU). Not 3.3: its oneDNN kernels fail on CPU
+("ConvertPirAttribute2RuntimeAttribute not support"); the companion then turns oneDNN off, which works but
+is slow. The first read downloads PaddleOCR's models (PP-OCRv5: the server detection model on a GPU, the
+mobile one on the CPU; the recognition model of the computer's language).
+
 Investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
 is a plugin that lets an LLM agent see and operate any computer of the mesh, following the "Computer Use
 Agent — Tool Architecture" spec. The spec covers observation, grounding, execution and verification,

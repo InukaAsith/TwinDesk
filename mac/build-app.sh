@@ -36,6 +36,7 @@ rsync -a --exclude node_modules --exclude dist --exclude dev --exclude test --ex
 cp "$ROOT"/shared/*.js "$ROOT"/shared/*.css "$ROOT"/shared/*.html "$STAGE/shared/"
 cp -R "$ROOT/shared/lang" "$STAGE/shared/"
 cp -R "$ROOT/shared/plugins" "$STAGE/shared/" # the bundled plugins (docs/plugins.md)
+cp -R "$ROOT/shared/ocr" "$STAGE/shared/" # PaddleOCR's companion (shared/plugin-ocr.js)
 # TwinDesk Web (shared/web/webwire.js): its server, the page (web/, without the Shortcuts sources) and
 # the phone app's screen viewer and remote, which the page shows as they are.
 mkdir -p "$STAGE/shared/web" "$STAGE/web" "$STAGE/android-web"

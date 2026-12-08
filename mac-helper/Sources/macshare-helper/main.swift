@@ -241,6 +241,7 @@ func handle(_ line: String) {
   case "uiaTree": Ax.tree(msg, id: id)
   case "uiaAt": Ax.at(msg, id: id)
   case "uiaAct": Ax.act(msg, id: id)
+  case "ocr": Ocr.read(msg, id: id) // text on a picture (Ocr.swift)
   case "type": // text as it is, whatever the layout
     if let text = msg["text"] as? String { injector.type(text) }
   case "permissions":

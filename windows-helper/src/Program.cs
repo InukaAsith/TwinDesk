@@ -434,6 +434,7 @@ namespace MacShare
                     case "uiaTree": Async(c, delegate (Dictionary<string, object> r) { Uia.Tree(c, r); }); return;
                     case "uiaAt": Async(c, delegate (Dictionary<string, object> r) { Uia.At(c, r); }); return;
                     case "uiaAct": Async(c, delegate (Dictionary<string, object> r) { Uia.Act(c, r); }); return;
+                    case "ocr": Async(c, delegate (Dictionary<string, object> r) { Ocr.Read(c, r); }); return; // text on a picture (Ocr.cs)
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":
