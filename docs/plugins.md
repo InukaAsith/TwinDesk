@@ -161,8 +161,26 @@ to these shapes, text only):
     { label: 'Gaming PC', hint: 'win', value: '2 ms', kind: 'good' },        // a value on the right
     { label: 'Ping all', button: { label: 'Ping now', op: 'now', args: {}, primary: true } }, // calls ctx.handle('now')
     { setting: 'every' },                                                    // one of its settings, here
-  ] },
+  ], hide: ['key'] },             // settings that don't apply now: not drawn, not even under Settings
 ]
+```
+
+A card may be a chat instead (the Agent plugin's page): the window keeps it while the page is open and
+changes it in place, so what's being written, the scroll and the opened steps stay.
+
+```js
+{ chat: {
+  status: { text: 'Claude · ready', kind: 'good' },          // a line on top
+  messages: [
+    { from: 'you', text: 'What’s on my mesh?', at },         // you | agent | step | error | note
+    { from: 'step', label: 'Mesh devices', sub: 'nitro', state: 'ok', detail: '{…}', result: '…', at },
+    { from: 'agent', text: 'Two computers:\n- nitro\n- Ryzen9', at }, // **bold**, `code`, lists, ``` blocks
+  ],
+  send: { op: 'run', arg: 'prompt', placeholder: '…' },     // the box: ctx.handle('run') gets {prompt}
+  busy: { text: 'Working · 12 s' }, stop: { op: 'stop', label: 'Stop' }, // while busy, Send is Stop
+  disabled: 'Install it first.',                              // the box is off, and says why
+  actions: [{ label: 'New conversation', op: 'reset' }], suggestions: ['…'], empty: { title, text },
+} }
 ```
 
 So a plugin can't put HTML or script in the window, and the same page could later be drawn by a phone.

@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Agent (docs/agent-plugin.md): an AI agent inside TwinDesk. Until now TwinDesk's MCP server
 // (tools/twindesk-mcp) was used by an agent outside it (Claude Code in a terminal); here the person signs
-// in once, writes what to do and presses Run, and the agent works the mesh through that same server:
+// in once, writes what to do in the page's chat, and the agent works the mesh through that same server:
 // Computer use on the computers that allow this one, the devices' status, logs and diagnostics.
 //
 // Providers (providers.js): Claude through the Claude Agent SDK, Codex through the Codex SDK, each installed
@@ -9,7 +9,7 @@
 // and TWINDESK_MCP_DENY keeps commands, updates and restarts from the agent unless the person allows them
 // (The agent may). One run at a time; Stop ends it; each run goes on from the last until New conversation.
 //
-// Ops (the page's buttons; POST /v1/plugins/agent/<op> with localApi): run {prompt?}, stop, reset,
+// Ops (the page's chat and buttons; POST /v1/plugins/agent/<op> with localApi): run {prompt, wait?}, stop, reset,
 // install {provider?}, transcript.
 'use strict';
 
@@ -19,7 +19,6 @@ const path = require('path');
 const P = require('./providers.js');
 
 const KEEP = 300; // transcript entries remembered
-const SHOWN = 40; // on the page
 const DENY_USE = ['device_run', 'device_update', 'device_restart', 'device_verbose']; // reach: use
 
 const SYSTEM = [
@@ -66,6 +65,16 @@ exports.activate = (ctx) => {
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   };
 
+  // What went into a tool and what came back, for the page: JSON laid out, long text cut.
+  const pretty = (v, n) => {
+    let x = v;
+    if (typeof x === 'string') { try { x = JSON.parse(x); } catch (_) { /* text */ } }
+    let out;
+    try { out = typeof x === 'string' ? x : JSON.stringify(x, null, 2); } catch (_) { out = String(x); }
+    out = String(out || '').trim();
+    return out === '{}' ? '' : out.length > n ? out.slice(0, n - 1) + '…' : out;
+  };
+
   function mcp() {
     const file = serverPath(ctx.dir);
     if (!fs.existsSync(file)) throw new Error(`TwinDesk’s MCP server isn’t in this build (${file})`);
@@ -82,8 +91,8 @@ exports.activate = (ctx) => {
     if (state.installing) throw new Error(`installing ${state.installing}: wait for it`);
     const s = ctx.settings();
     const id = P.PROVIDERS[s.provider] ? s.provider : 'claude';
-    prompt = String(prompt || s.task || '').trim();
-    if (!prompt) throw new Error('nothing to do: write it in What to do');
+    prompt = String(prompt || '').trim();
+    if (!prompt) throw new Error('nothing to do: write what the agent should do');
     if (!P.installed(ctx.dataDir(), id)) throw new Error(`${P.PROVIDERS[id].name} isn’t installed here: press Install`);
     if (!fs.existsSync(apiFile())) throw new Error('TwinDesk’s Local API is off: turn on General › Local API (in Multi-device), then Run again');
     const server = mcp();
@@ -98,10 +107,14 @@ exports.activate = (ctx) => {
     const emit = (ev) => {
       if (ev.kind === 'session') { state.session = ev.id; return; }
       if (ev.kind === 'text') add('agent', ev.text);
-      else if (ev.kind === 'tool') { state.running.tools++; tools.set(ev.id, add('tool', brief(ev.input, 160), { tool: ev.tool, state: 'running' })); }
+      else if (ev.kind === 'tool') {
+        state.running.tools++;
+        const device = ev.input && typeof ev.input.device === 'string' ? ev.input.device : '';
+        tools.set(ev.id, add('tool', brief(ev.input, 160), { tool: ev.tool, state: 'running', args: pretty(ev.input, 2000), ...(device ? { device } : {}) }));
+      }
       else if (ev.kind === 'tool_done') {
         const e = tools.get(ev.id);
-        if (e) { e.state = ev.ok ? 'ok' : 'failed'; e.result = brief(ev.text, 200); tools.delete(ev.id); ctx.refresh(); }
+        if (e) { e.state = ev.ok ? 'ok' : 'failed'; e.result = brief(ev.text, 200); e.out = pretty(ev.text, 2000); tools.delete(ev.id); ctx.refresh(); }
       }
     };
     const done = (async () => {
@@ -178,7 +191,18 @@ exports.activate = (ctx) => {
 
   ctx.onStop(() => { if (state.running) state.running.abort.abort(); });
 
-  const LABEL = { you: 'You', agent: 'Agent', tool: 'Tool', error: 'Error', done: '—' };
+  // A tool's name as people read it: computer-use_launch_app -> Launch app (Computer use).
+  const words = (x) => { const w = String(x || '').replace(/[_-]+/g, ' ').trim(); return w.charAt(0).toUpperCase() + w.slice(1); };
+  const own = (tool) => /^(?:mesh|device)_/.test(tool || '');
+  const toolName = (tool) => { const m = /^([a-z][a-z0-9-]*)_(.+)$/.exec(tool || ''); return words(m && !own(tool) ? m[2] : tool); };
+  const pluginOf = (tool) => { const m = /^([a-z][a-z0-9-]*)_/.exec(tool || ''); return m && !own(tool) ? words(m[1]) : ''; };
+  const SUGGEST = [
+    'Which of my computers can you use right now?',
+    'Check every device’s TwinDesk version and tell me which are behind.',
+    'Look at the last hour of each device’s log and tell me about any errors.',
+    'What’s on the screen of my other computer?',
+  ];
+
   ctx.page(() => {
     const s = ctx.settings();
     const id = P.PROVIDERS[s.provider] ? s.provider : 'claude';
@@ -187,29 +211,37 @@ exports.activate = (ctx) => {
     const api = fs.existsSync(apiFile());
     const server = fs.existsSync(serverPath(ctx.dir));
     const r = state.running;
-    const note = !server ? { kind: 'bad', text: 'TwinDesk’s MCP server isn’t in this build, so the agent has no tools.' }
-      : !api ? { kind: 'warn', text: 'Turn on General › Local API (in Multi-device): the agent reaches TwinDesk through it.' }
-        : !have ? { kind: 'warn', text: `Install ${pv.name} first (below).` }
-          : r ? { kind: 'info', text: `${pv.name} is working: ${Math.round((Date.now() - r.t0) / 1000)} s, ${r.tools} tool calls.` }
-            : state.last ? { kind: state.last.ok ? 'good' : 'warn', text: `Last run ${state.last.text}.` }
-              : { kind: 'info', text: 'Write what to do and press Run. It uses the computers that allow this one (their Computer use page, Other devices).' };
-    const cards = [
+    const model = (id === 'claude' ? s.claudeModel : s.codexModel) || 'default model';
+    const blocked = !server ? 'TwinDesk’s MCP server isn’t in this build, so the agent has no tools.'
+      : !api ? 'Turn on General › Local API (in Multi-device) first: the agent reaches TwinDesk through it.'
+        : state.installing ? `Installing ${state.installing}: ${state.installLine}`
+          : !have ? `Install ${pv.name} first, in Setup below.` : '';
+    const messages = log.map((e) => {
+      if (e.kind === 'tool') return { from: 'step', at: e.at, text: e.tool, label: toolName(e.tool), sub: e.device || pluginOf(e.tool), state: e.state, detail: e.args || e.text, result: e.out || e.result || '' };
+      if (e.kind === 'done') return { from: 'note', at: e.at, text: e.text.charAt(0).toUpperCase() + e.text.slice(1) };
+      return { from: e.kind === 'you' ? 'you' : e.kind === 'error' ? 'error' : 'agent', at: e.at, text: e.text };
+    });
+    const secs = r ? Math.round((Date.now() - r.t0) / 1000) : 0;
+    return [
       {
-        title: 'Agent', note, rows: [
+        chat: {
+          status: r ? { text: `${pv.name} · ${model} · working` }
+            : blocked ? { text: `${pv.name} · not ready`, kind: 'warn' }
+              : { text: `${pv.name} · ${model}${state.session ? ' · goes on from the last run' : ''}`, kind: 'good' },
+          messages,
+          busy: r ? { text: `Working · ${secs} s · ${r.tools} ${r.tools === 1 ? 'step' : 'steps'}` } : null,
+          send: { op: 'run', arg: 'prompt', placeholder: `Tell ${pv.name} what to do on your computers…` },
+          stop: { op: 'stop', label: 'Stop' },
+          disabled: blocked,
+          actions: log.length && !r ? [{ label: 'New conversation', op: 'reset' }] : [],
+          suggestions: SUGGEST,
+          empty: { title: `What should ${pv.name} do?`, text: 'It works on the computers that allow this one (their Computer use page, Other devices), and reads your devices’ status and logs.' },
+        },
+      },
+      {
+        title: 'Setup', note: blocked && !state.installing ? { kind: 'warn', text: blocked } : null,
+        hide: id === 'claude' ? ['openaiKey', 'codexModel'] : ['claudeAuth', 'claudeModel'], rows: [
           { setting: 'provider' },
-          { setting: 'task' },
-          r ? { label: 'Running', hint: 'Stop ends it at once.', button: { label: 'Stop', op: 'stop' } }
-            : { label: 'Run it', hint: state.session ? 'Goes on from the last run.' : 'A new conversation.', button: { label: 'Run', op: 'run', primary: true } },
-          { label: 'Conversation', hint: state.session ? `${pv.name} ${state.session.slice(0, 12)}…` : 'new', button: { label: 'New conversation', op: 'reset' } },
-        ],
-      },
-      {
-        title: 'Transcript', rows: log.length ? log.slice(-SHOWN).map((e) => (e.kind === 'tool'
-          ? { label: `${e.tool} · ${e.state}`, hint: e.text, value: e.result || '', kind: e.state === 'ok' ? 'good' : e.state === 'failed' ? 'bad' : '' }
-          : { label: LABEL[e.kind] || e.kind, hint: e.text.slice(0, 300), ...(e.kind === 'error' ? { value: 'error', kind: 'bad' } : {}) })) : [{ label: 'Nothing yet' }],
-      },
-      {
-        title: 'Sign-in', rows: [
           ...(id === 'claude' ? [{ setting: 'claudeAuth' }, { setting: 'claudeModel' }] : [{ setting: 'openaiKey' }, { setting: 'codexModel' }]),
           state.installing ? { label: `Installing ${state.installing}`, hint: state.installLine, value: '…' }
             : { label: `${pv.name} SDK`, hint: have ? `${pv.pkg} ${have}, in this plugin’s folder` : `${pv.pkg} ${pv.version}, with npm, into this plugin’s folder`, button: { label: have ? 'Reinstall' : 'Install', op: 'install', args: { provider: id }, primary: !have } },
@@ -223,7 +255,6 @@ exports.activate = (ctx) => {
         ],
       },
     ];
-    return cards;
   });
   ctx.every(1000, () => { if (state.running) ctx.refresh(); }); // the seconds while it works
 

@@ -129,8 +129,12 @@ const until = async (fn, ms = 10000) => {
     assert.deepStrictEqual(tr.map((e) => e.kind), ['you', 'agent', 'tool', 'agent', 'done']);
     assert.deepStrictEqual([tr[2].tool, tr[2].state, tr[2].result], ['mesh_devices', 'ok', 'nitro (linux): this computer']);
     assert.match(tr[4].text, /done in \d+ s, 1 tool calls, about \$0\.01/);
-    const rows = page().find((x) => x.title === 'Transcript').rows;
-    assert.deepStrictEqual(rows.map((x) => x.label), ['You', 'Agent', 'mesh_devices · ok', 'Agent', '—']);
+    const chat = page()[0].chat;
+    assert.deepStrictEqual(chat.messages.map((x) => x.from), ['you', 'agent', 'step', 'agent', 'note']);
+    assert.deepStrictEqual([chat.messages[2].label, chat.messages[2].state, chat.messages[2].result], ['Mesh devices', 'ok', 'nitro (linux): this computer']);
+    assert.match(chat.messages[4].text, /^Done in /);
+    assert.deepStrictEqual([chat.send.op, chat.send.arg, chat.busy, chat.disabled], ['run', 'prompt', null, '']);
+    assert.deepStrictEqual(chat.actions.map((a) => a.op), ['reset'], 'New conversation once there is one');
     assert.strictEqual(fs.readFileSync(path.join(tmp, 'plugin-data', 'agent', 'transcript.jsonl'), 'utf8').trim().split('\n').length, 5);
 
     // The next run goes on from it, with commands allowed now and an API key instead.
@@ -147,10 +151,10 @@ const until = async (fn, ms = 10000) => {
     const started = await call('run', { prompt: 'wait' });
     assert.strictEqual(started.value.started, true);
     assert.match((await call('run', { prompt: 'x' })).error, /already running/);
-    assert.strictEqual(page()[0].rows[2].button.op, 'stop');
+    assert.ok(page()[0].chat.busy && page()[0].chat.stop.op === 'stop', 'busy, with Stop');
     await until(() => global.__claude[2] && global.__claude[2].tools);
     assert.strictEqual((await call('stop', {})).value.stopped, true);
-    await until(() => page()[0].rows[2].button.op === 'run');
+    await until(() => !page()[0].chat.busy);
     tr = await transcript();
     assert.deepStrictEqual([tr[tr.length - 1].kind, tr[tr.length - 1].text], ['done', 'stopped']);
 
@@ -178,8 +182,10 @@ const until = async (fn, ms = 10000) => {
     // Not installed: says so.
     fs.rmSync(path.join(SDK, 'node_modules', '@openai'), { recursive: true });
     assert.match((await call('run', { prompt: 'x' })).error, /Codex isn’t installed here: press Install/);
-    const signin = page().find((p) => p.title === 'Sign-in').rows;
-    assert.deepStrictEqual(signin.map((r) => r.setting || (r.button && r.button.label)), ['openaiKey', 'codexModel', 'Install']);
+    const setup = page().find((p) => p.title === 'Setup').rows;
+    assert.deepStrictEqual(setup.map((r) => r.setting || (r.button && r.button.label)), ['provider', 'openaiKey', 'codexModel', 'Install']);
+    assert.match(page()[0].chat.disabled, /Install Codex first/, 'the box says why it is off');
+    assert.deepStrictEqual(page().find((p) => p.title === 'Setup').hide, ['claudeAuth', 'claudeModel'], 'Claude’s sign-in isn’t drawn under Settings');
 
     host.stop && host.stop();
     console.log('plugin-agent: ok');

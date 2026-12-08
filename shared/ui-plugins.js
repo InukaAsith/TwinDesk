@@ -40,9 +40,184 @@
     return row;
   }
 
+  // A little Markdown, drawn as text: paragraphs, - and 1. lists, # headings, **bold**, `code`, ``` blocks.
+  function inline(text) {
+    const out = [];
+    for (const part of String(text).split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
+      if (!part) continue;
+      if (/^`[^`]+`$/.test(part)) out.push(UI.el('code', { text: part.slice(1, -1) }));
+      else if (/^\*\*[^*]+\*\*$/.test(part)) out.push(UI.el('strong', { text: part.slice(2, -2) }));
+      else out.push(document.createTextNode(part));
+    }
+    return out;
+  }
+  function markdown(text) {
+    const blocks = [];
+    const parts = String(text).split(/^```[^\n]*\n?/m);
+    parts.forEach((part, i) => {
+      if (i % 2) { blocks.push(UI.el('pre', { text: part.replace(/\n$/, '') })); return; }
+      let list = null;
+      let para = [];
+      const flush = () => { if (para.length) blocks.push(UI.el('p', {}, inline(para.join('\n')))); para = []; };
+      for (const line of part.split('\n')) {
+        const item = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
+        const head = /^#{1,4}\s+(.*)$/.exec(line);
+        if (item) {
+          flush();
+          const tag = item[1] ? 'ol' : 'ul';
+          if (!list || list.tagName.toLowerCase() !== tag) { list = UI.el(tag); blocks.push(list); }
+          list.append(UI.el('li', {}, inline(item[2])));
+        } else if (head) { flush(); list = null; blocks.push(UI.el('p', { class: 'pchat-h' }, inline(head[1]))); }
+        else if (!line.trim()) { flush(); list = null; }
+        else { list = null; para.push(line); }
+      }
+      flush();
+    });
+    return blocks;
+  }
+
+  // A chat card (TdPlugins.page chat): the conversation, the busy line, the box. Kept across state
+  // pushes and changed in place, so what's being written, the scroll and the opened steps stay.
+  function chatView(p) {
+    let model = null;
+    const status = UI.el('span', { class: 'pchat-status' });
+    const actions = UI.el('span', { class: 'pchat-actions' });
+    const head = UI.el('div', { class: 'pchat-head' }, [status, actions]);
+    const list = UI.el('div', { class: 'pchat-list', attrs: { 'data-literal': '', role: 'log', 'aria-live': 'polite' } });
+    const busy = UI.el('div', { class: 'pchat-busy' }, [UI.el('span', { class: 'pchat-dots' }, [UI.el('i'), UI.el('i'), UI.el('i')]), UI.el('span')]);
+    busy.hidden = true;
+    const scroll = UI.el('div', { class: 'pchat-scroll' }, [list, busy]);
+    const box = UI.el('textarea', { class: 'pchat-input', rows: 1, spellcheck: true, attrs: { 'aria-label': t('Message') } });
+    const send = UI.button(t('Send'), () => submit(), 'primary');
+    const why = UI.el('div', { class: 'pchat-why' });
+    why.hidden = true;
+    const compose = UI.el('div', { class: 'pchat-compose' }, [box, send]);
+    const foot = UI.el('div', { class: 'pchat-foot' }, [why, compose, UI.el('div', { class: 'pchat-tip', text: t('Enter to send · Shift+Enter for a new line') })]);
+    const card = UI.el('div', { class: 'card pchat' }, [head, scroll, foot]);
+    const wrap = UI.el('div', { class: 'card-wrap' }, [card]);
+
+    const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 200) + 'px'; };
+    const atEnd = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 40;
+    let err = ''; // why the last message didn't go, until the box changes
+    const say = () => {
+      const text = err || (model && model.disabled) || '';
+      if (why.textContent !== text) why.textContent = text;
+      why.hidden = !text;
+      why.classList.toggle('bad', !!err);
+    };
+    box.addEventListener('input', () => { grow(); if (err) { err = ''; say(); } });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!model || !model.busy) submit(); }
+    });
+    function submit() {
+      if (!model) return;
+      if (model.busy && model.stop) { send.disabled = true; call({ do: 'call', id: p.id, op: model.stop.op, args: model.stop.args }).then(() => { send.disabled = false; }); return; }
+      const text = box.value.trim();
+      if (!text || !model.send || model.disabled) return;
+      send.disabled = true;
+      call({ do: 'call', id: p.id, op: model.send.op, args: { [model.send.arg]: text } }).then((res) => {
+        send.disabled = false;
+        if (res && !res.ok) { err = res.error || t('It didn’t start.'); say(); return; }
+        box.value = '';
+        grow();
+        scroll.scrollTop = scroll.scrollHeight;
+      });
+    }
+
+    const made = new Map(); // a message's key -> { sig, el }: unchanged ones are kept (an opened step stays open)
+    const STATE = { running: '', ok: '✓', failed: '✕', stopped: '–' };
+    function message(m, key) {
+      const sig = JSON.stringify(m);
+      const had = made.get(key);
+      if (had && had.sig === sig) return had.el;
+      let el;
+      const when = m.at ? new Date(m.at).toLocaleString() : '';
+      if (m.from === 'step') {
+        const mark = UI.el('span', { class: `pchat-mark ${m.state}`, text: STATE[m.state] || '' });
+        const sum = UI.el('summary', {}, [mark, UI.el('span', { class: 'pchat-step-name', text: m.label || m.text }), m.sub ? UI.el('span', { class: 'pchat-step-sub', text: m.sub }) : null,
+          m.result ? UI.el('span', { class: 'pchat-step-result', text: m.result.replace(/\s+/g, ' ') }) : null]);
+        el = UI.el('details', { class: `pchat-step ${m.state}`, title: when }, [sum,
+          m.detail ? UI.el('pre', { class: 'pchat-pre', text: m.detail }) : null,
+          m.result ? UI.el('pre', { class: 'pchat-pre result', text: m.result }) : null]);
+        if (had && had.el.open) el.open = true;
+      } else if (m.from === 'agent') el = UI.el('div', { class: 'pchat-msg agent', title: when }, markdown(m.text));
+      else if (m.from === 'you') el = UI.el('div', { class: 'pchat-msg you', title: when, text: m.text });
+      else if (m.from === 'error') el = UI.el('div', { class: 'pchat-msg error', title: when, text: m.text });
+      else el = UI.el('div', { class: 'pchat-note', title: when }, [UI.el('span', { text: m.text })]);
+      made.set(key, { sig, el });
+      return el;
+    }
+    function empty(c) {
+      const chips = c.suggestions.map((s) => {
+        const b = UI.el('button', { class: 'pchat-chip', text: s, type: 'button' });
+        b.onclick = () => { box.value = s; grow(); box.focus(); };
+        return b;
+      });
+      return UI.el('div', { class: 'pchat-empty' }, [
+        c.empty && c.empty.title ? UI.el('div', { class: 'pchat-empty-title', text: c.empty.title }) : null,
+        c.empty && c.empty.text ? UI.el('div', { class: 'pchat-empty-text', text: c.empty.text }) : null,
+        chips.length ? UI.el('div', { class: 'pchat-chips' }, chips) : null,
+      ]);
+    }
+    let listKey = '';
+    let actionsKey = '';
+    wrap.update = (c) => {
+      model = c;
+      status.textContent = c.status ? c.status.text : '';
+      status.className = `pchat-status${c.status && c.status.kind ? ' ' + c.status.kind : ''}${c.busy ? ' busy' : ''}`;
+      const ak = JSON.stringify(c.actions);
+      if (ak !== actionsKey) {
+        actionsKey = ak;
+        actions.replaceChildren(...c.actions.map((a) => {
+          const b = UI.button(a.label, () => { b.disabled = true; call({ do: 'call', id: p.id, op: a.op, args: a.args }).then(() => { b.disabled = false; }); }, a.primary ? 'small primary' : 'small');
+          return b;
+        }));
+      }
+      const end = atEnd();
+      const lk = JSON.stringify([c.messages, c.messages.length ? 0 : [c.suggestions, c.empty]]);
+      if (lk !== listKey) {
+        listKey = lk;
+        const keep = new Set();
+        const nodes = [];
+        let steps = null;
+        const seen = new Map();
+        c.messages.forEach((m) => {
+          const base = `${m.at}:${m.from}`;
+          const n = (seen.get(base) || 0) + 1;
+          seen.set(base, n);
+          const key = `${base}:${n}`;
+          keep.add(key);
+          const el = message(m, key);
+          if (m.from === 'step') {
+            if (!steps) { steps = UI.el('div', { class: 'pchat-steps' }); nodes.push(steps); }
+            steps.append(el);
+          } else { steps = null; nodes.push(el); }
+        });
+        for (const k of made.keys()) if (!keep.has(k)) made.delete(k);
+        list.replaceChildren(...(nodes.length ? nodes : [empty(c)]));
+      }
+      busy.hidden = !c.busy;
+      if (c.busy) busy.lastChild.textContent = c.busy.text;
+      const off = !!c.disabled || !c.send;
+      box.disabled = off && !c.busy;
+      box.placeholder = (c.send && c.send.placeholder) || '';
+      say();
+      const stopping = !!(c.busy && c.stop);
+      send.textContent = stopping ? c.stop.label : (c.send && c.send.label) || t('Send');
+      send.className = `btn ${stopping ? 'pchat-stop' : 'primary'}`;
+      send.disabled = !stopping && off;
+      if (end) scroll.scrollTop = scroll.scrollHeight;
+    };
+    return wrap;
+  }
+
   // A plugin's own cards (TdPlugins.page): rows with a value, a button or one of its settings.
-  function cardsOf(p, defs) {
-    return p.cards.map((c) => {
+  function cardsOf(p, defs, chats) {
+    return p.cards.map((c, i) => {
+      if (c.chat) {
+        if (!chats.has(i)) chats.set(i, chatView(p));
+        return chats.get(i);
+      }
       const rows = [];
       if (c.note && c.note.text) rows.push(UI.note(c.note.kind, c.note.text, lit));
       for (const r of c.rows) {
@@ -128,18 +303,27 @@
         const box = UI.el('div');
         body.append(note, box);
         let key = '';
+        const chats = new Map(); // card index -> its chat, kept while the page is open
         return (s) => {
           const p = of(s, pg.id);
           note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
-          if (!p) { box.replaceChildren(); key = ''; return; }
-          const k = JSON.stringify([p.running, p.cards, p.settings, remoteKey(p)]);
-          if (k !== key && !box.contains(document.activeElement)) {
+          if (!p) { box.replaceChildren(); chats.clear(); key = ''; return; }
+          // A chat changes in place (below), so only the other cards count here, and writing in a chat
+          // doesn't hold them back.
+          const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p)]);
+          const typing = box.contains(document.activeElement) && !document.activeElement.closest('.pchat');
+          if (k !== key && !typing) {
             key = k;
-            const shown = new Set(p.cards.flatMap((c) => c.rows.map((r) => r.setting).filter(Boolean)));
+            const shown = new Set(p.cards.flatMap((c) => [...c.rows.map((r) => r.setting).filter(Boolean), ...(c.hide || [])]));
             const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
             const remote = remoteCard(p);
-            box.replaceChildren(...(remote ? [remote] : []), ...cardsOf(p, p.settings), ...(rest.length ? [UI.card(t('Settings'), rest)] : []));
+            for (const i of [...chats.keys()]) if (!(p.cards[i] && p.cards[i].chat)) chats.delete(i);
+            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
+            // In place: a chat that stays isn't moved, so its box keeps the focus.
+            for (const n of [...box.children]) if (!nodes.includes(n)) n.remove();
+            nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
           }
+          p.cards.forEach((c, i) => { if (c.chat && chats.has(i)) chats.get(i).update(c.chat); });
           for (const row of box.querySelectorAll('.row')) if (row.update) row.update(p);
         };
       },

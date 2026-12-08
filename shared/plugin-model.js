@@ -198,17 +198,44 @@
   // A page as a plugin describes it: cards of rows, each row a label, a hint, and at most one of a
   // value (text), a button (an op of the plugin) or a setting (by key). Everything else is dropped,
   // so the window only ever draws known parts with text in them (no HTML).
+  // A card may instead be a chat (an agent, a bot): its messages, a box whose text goes to an op, and
+  // while busy a line saying so and Stop. Agent text is drawn with a little Markdown (paragraphs,
+  // lists, **bold**, `code`, code blocks), still as text.
   const KINDS = ['', 'good', 'warn', 'bad'];
+  const FROM = ['you', 'agent', 'step', 'error', 'note'];
+  const STEP = ['running', 'ok', 'failed', 'stopped'];
+  const button = (b) => (b && OP.test(b.op || '') ? { label: str(b.label, 40) || b.op, op: b.op, args: b.args && typeof b.args === 'object' ? b.args : {}, primary: b.primary === true } : null);
+  function chat(c) {
+    const msgs = (Array.isArray(c.messages) ? c.messages : []).slice(-150).filter((m) => m && FROM.includes(m.from)).map((m) => {
+      const out = { from: m.from, text: str(m.text, 6000), at: Number.isFinite(m.at) ? m.at : 0 };
+      if (m.from === 'step') Object.assign(out, { label: str(m.label, 80), sub: str(m.sub, 80), state: STEP.includes(m.state) ? m.state : 'ok', detail: str(m.detail, 2000), result: str(m.result, 2000) });
+      return out;
+    });
+    const send = c.send && OP.test(c.send.op || '') ? { op: c.send.op, arg: /^[a-z]\w{0,30}$/i.test(c.send.arg || '') ? c.send.arg : 'text', placeholder: str(c.send.placeholder, 120), label: str(c.send.label, 20) } : null;
+    return {
+      status: c.status ? { text: str(c.status.text, 120), kind: KINDS.includes(c.status.kind) ? c.status.kind : '' } : null,
+      messages: msgs,
+      busy: c.busy ? { text: str(c.busy.text, 120) } : null,
+      send, stop: button(c.stop),
+      disabled: str(c.disabled, 300),
+      actions: (Array.isArray(c.actions) ? c.actions : []).slice(0, 4).map(button).filter(Boolean),
+      suggestions: (Array.isArray(c.suggestions) ? c.suggestions : []).slice(0, 6).map((x) => str(x, 200)).filter(Boolean),
+      empty: c.empty ? { title: str(c.empty.title, 80), text: str(c.empty.text, 300) } : null,
+    };
+  }
   function page(model) {
     const cards = Array.isArray(model) ? model : model && Array.isArray(model.cards) ? model.cards : [];
     return cards.slice(0, 20).map((c) => ({
       title: str(c && c.title, 80),
       note: c && c.note ? { kind: KINDS.includes(c.note.kind) ? c.note.kind || 'info' : 'info', text: str(c.note.text, 500) } : null,
+      ...(c && c.chat && typeof c.chat === 'object' ? { chat: chat(c.chat) } : {}),
+      // Settings that don't apply now (another provider's key): not drawn under Settings either.
+      ...(c && Array.isArray(c.hide) ? { hide: c.hide.filter((k) => typeof k === 'string').slice(0, 40).map((k) => k.slice(0, 40)) } : {}),
       rows: (c && Array.isArray(c.rows) ? c.rows : []).slice(0, 50).map((r) => {
         const row = { label: str(r && r.label, 120), hint: str(r && r.hint, 300) };
         if (!r || typeof r !== 'object') return row;
         if (r.value !== undefined) row.value = { text: str(String(r.value), 200), kind: KINDS.includes(r.kind) ? r.kind : '' };
-        else if (r.button && OP.test(r.button.op || '')) row.button = { label: str(r.button.label, 40) || r.button.op, op: r.button.op, args: r.button.args && typeof r.button.args === 'object' ? r.button.args : {}, primary: r.button.primary === true };
+        else if (button(r.button)) row.button = button(r.button);
         else if (typeof r.setting === 'string') row.setting = r.setting.slice(0, 40);
         return row;
       }),

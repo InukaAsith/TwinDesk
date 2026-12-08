@@ -2,7 +2,7 @@
 
 Until now, TwinDesk's MCP server (`tools/twindesk-mcp`) was used by an agent outside TwinDesk: Claude Code
 in a terminal, started with the repository's `.mcp.json`. The **Agent** plugin (`shared/plugins/agent`)
-puts the agent inside TwinDesk. The person signs in once, writes what to do and presses **Run**. The agent
+puts the agent inside TwinDesk. The person signs in once, writes what to do in the page's chat and presses Enter. The agent
 then works the mesh through that same server: Computer use on the computers that allow this one, plus each
 device's status, logs and diagnostics.
 
@@ -51,10 +51,12 @@ add an adapter there (and its settings to the manifest). For example, the Vercel
 - One run at a time. **Stop** aborts it (the SDK's `AbortController`, or the `AbortSignal` of a Codex turn).
 - Each run goes on from the last one (Claude's `resume`, Codex's `resumeThread`) until **New conversation**.
   A conversation belongs to one provider: switching providers starts a new one.
-- The page shows the last 40 steps: what you asked, what the agent said, and each tool call with its
-  arguments, its state and the start of its answer. Every step is also appended to
+- The page is a chat: what you asked, what the agent said (with its Markdown), and the tool calls between
+  them, one line each, opened for what went in and what came back. While it works, a line says for how
+  long and how many steps, and Send becomes **Stop**. Setup (the agent, its sign-in and model, Install)
+  and what it may use are below the chat. Every step is also appended to
   `plugin-data/agent/transcript.jsonl`.
-- Ops (the page's buttons, and `POST /v1/plugins/agent/<op>` when the Local API is on): `run {prompt?, wait?}`,
+- Ops (the page's buttons, and `POST /v1/plugins/agent/<op>` when the Local API is on): `run {prompt, wait?}`,
   `stop`, `reset`, `install {provider?}`, `transcript {limit?}`.
 
 Needs: General › Local API on, in Multi-device (the MCP server reaches TwinDesk through it), and the

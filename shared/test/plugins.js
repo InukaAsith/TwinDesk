@@ -83,6 +83,23 @@ function writePlugin(dir, manifest, main) {
   assert.strictEqual(pg[0].rows[2].button.op, 'go');
   assert.strictEqual(pg[0].rows[3].setting, 'n');
   assert.deepStrictEqual(Object.keys(pg[0].rows[4]), ['label', 'hint'], 'only known parts');
+
+  // A chat card: known message kinds and step states, an op for the box and Stop, text only.
+  const [ch] = M.page([{ chat: {
+    messages: [{ from: 'you', text: ' hi ', at: 5 }, { from: 'html', text: '<b>' }, { from: 'step', label: 'Look', state: 'evil', detail: '{}', html: 'x' }, { from: 'agent', text: '**ok**\n- a' }],
+    send: { op: 'run', arg: 'prompt; drop', placeholder: 'Say' }, stop: { op: 'stop now' }, busy: { text: 'Working' },
+    actions: [{ op: 'reset', label: 'New' }, { op: 'bad op' }], suggestions: ['x', 3, ''],
+  } }]);
+  assert.deepStrictEqual(ch.chat.messages.map((m) => m.from), ['you', 'step', 'agent'], 'unknown kinds dropped');
+  assert.deepStrictEqual([ch.chat.messages[0].text, ch.chat.messages[0].at], ['hi', 5]);
+  assert.strictEqual(ch.chat.messages[1].state, 'ok', 'an unknown state: ok');
+  assert.strictEqual(ch.chat.messages[1].html, undefined);
+  assert.strictEqual(ch.chat.messages[2].text, '**ok**\n- a', 'Markdown kept as text, lines and all');
+  assert.deepStrictEqual(ch.chat.send, { op: 'run', arg: 'text', placeholder: 'Say', label: '' }, 'a bad arg name: text');
+  assert.strictEqual(ch.chat.stop, null, 'a bad op: no Stop');
+  assert.deepStrictEqual(ch.chat.actions.map((a) => a.op), ['reset']);
+  assert.deepStrictEqual(ch.chat.suggestions, ['x']);
+  assert.deepStrictEqual(ch.rows, []);
 }
 
 // ---- two hosts: a fake mesh (hub.bus) between A and B ----

@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
@@ -15,7 +15,6 @@
       { "value": "claude", "label": "Claude (Claude Agent SDK)" },
       { "value": "codex", "label": "Codex (OpenAI Codex SDK)" }
     ] },
-    { "key": "task", "type": "text", "label": "What to do", "hint": "Then press Run. Each run goes on from the last one until New conversation.", "default": "", "max": 2000 },
     { "key": "claudeAuth", "type": "text", "secret": true, "label": "Claude sign-in", "hint": "A token from `claude setup-token` (sk-ant-oat…, your Claude subscription) or an API key (sk-ant-api…). Empty: Claude Code's own sign-in on this computer.", "default": "", "max": 400 },
     { "key": "claudeModel", "type": "text", "label": "Claude model", "hint": "Empty: Claude Code's default. E.g. claude-opus-5-5, claude-sonnet-5-5.", "default": "", "max": 80 },
     { "key": "openaiKey", "type": "text", "secret": true, "label": "OpenAI API key", "hint": "Empty: Codex's own sign-in on this computer (`codex login`).", "default": "", "max": 400 },
