@@ -444,11 +444,34 @@
   // arrows that swipe are worked out in phoneview.js (shared/phonechat.js).
   const onKey = (e) => {
     if (e.altKey && e.code === 'F4') return;
+    if (e.isComposing || e.keyCode === 229) return; // the IME's (Korean, Chinese, Japanese): its text comes from ime below
     e.preventDefault();
     api.send({ t: 'key', code: e.code, down: e.type === 'keydown', repeat: e.repeat, key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, altGr: !!(e.getModifierState && e.getModifierState('AltGraph')) }); // key: what it types here (shared/phonetype.js)
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
+
+  // This computer's IME (Korean, Chinese, Japanese…, #447): it composes only into a text field, so
+  // one stays focused out of sight. What it commits goes to the phone as text (the phone's keyboard
+  // never sees the keys it took); the keys it doesn't take are kept from the field (onKey) and go as keys.
+  const ime = document.createElement('textarea');
+  ime.setAttribute('aria-hidden', 'true');
+  ime.tabIndex = -1;
+  ime.style.cssText = 'position:fixed;left:-1000px;top:0;width:10px;height:10px;opacity:0;pointer-events:none';
+  document.body.appendChild(ime);
+  const typed = (text) => { if (text) api.send({ t: 'text', text: String(text).slice(0, 1000) }); };
+  const tapKey = (code) => { api.send({ t: 'key', code, key: code, down: true }); api.send({ t: 'key', code, key: code, down: false }); };
+  ime.addEventListener('compositionend', (e) => { typed(e.data); setTimeout(() => { ime.value = ''; }, 0); });
+  ime.addEventListener('beforeinput', (e) => {
+    if (e.inputType === 'insertCompositionText') return; // being composed: it comes at compositionend
+    e.preventDefault();
+    if (e.inputType === 'insertText') typed(e.data); // committed without a composition
+    else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') tapKey('Enter'); // Enter that ended a composition
+  });
+  const imeFocus = () => { if (document.activeElement !== ime) ime.focus({ preventScroll: true }); };
+  window.addEventListener('focus', imeFocus);
+  document.addEventListener('pointerup', () => setTimeout(imeFocus, 0));
+  imeFocus();
   window.addEventListener('blur', () => {
     if (rightDown) {
       if (rightDragging) api.send({ t: 'touch', action: ACTION.UP, pointer: FINGER, x: 0, y: 0 });
