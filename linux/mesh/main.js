@@ -753,7 +753,7 @@ function start() {
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
-  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, hub }, () => mainWin);
+  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), hub }, () => mainWin);
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.

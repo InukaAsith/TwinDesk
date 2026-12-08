@@ -45,7 +45,30 @@ function fakeScreen() {
     return { bin: Buffer.from(`frame ${s.frame}`), mime: format === 'jpeg' ? 'image/jpeg' : 'image/png', meta: { display: d.index, bounds, taken: d.pixels, width: w, height: h, scale: w / bounds.width, tool: 'fake', at: Date.now() } };
   };
   const image = { diff: (x, y) => (x.equals(y) ? { changed: 0, cells: [] } : { changed: 0.1, cells: [{ x: 0, y: 0, width: 64, height: 32 }] }) };
-  return { screen: s, image };
+  // The pointer, keys and windows, recorded.
+  const did = [];
+  const { codesOf } = require('../plugin-input.js');
+  const wins = [{ id: '7', title: 'Untitled - Notepad', app: 'notepad.exe', pid: 1, popup: false, bounds: { x: 100, y: 100, width: 800, height: 600 } }];
+  const input = {
+    can: () => ({ pointer: true, keys: true, type: true, why: s.busy || '' }),
+    click: async (x, y, o) => { if (s.busy) throw new Error(s.busy); did.push(['click', Math.round(x), Math.round(y), o.button, o.count]); },
+    move: (x, y) => did.push(['move', Math.round(x), Math.round(y)]),
+    drag: async (x0, y0, x1, y1) => did.push(['drag', x0, y0, x1, y1]),
+    wheel: (dx, dy) => did.push(['wheel', dx, dy]),
+    keys: async (k) => { const c = codesOf(k); if (!c) throw new Error('keys'); did.push(['keys', c]); },
+    type: (t) => did.push(['type', t]),
+    releaseAll: () => did.push(['releaseAll']),
+  };
+  const windows = {
+    can: () => ({ list: true, place: true, why: '' }),
+    list: async () => wins.map((w) => JSON.parse(JSON.stringify(w))),
+    front: async () => (wins[0] ? { id: wins[0].id, title: wins[0].title, app: wins[0].app } : null),
+    focus: (id) => did.push(['focus', id]),
+    place: (id, r) => { const w = wins.find((x) => x.id === id); Object.assign(w.bounds, { x: r.x, y: r.y }, r.width ? { width: r.width, height: r.height } : {}); did.push(['place', id, r]); },
+    close: (id) => did.push(['close', id]),
+    launch: async (n) => { did.push(['launch', n]); return { started: n }; },
+  };
+  return { screen: s, image, input, windows, did, wins };
 }
 
 function fakeMesh() {
@@ -88,7 +111,7 @@ function fakeMesh() {
       return new PluginHost({ system: sys, version: '3.3.3', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services, push: () => {}, log: () => {} });
     };
     const A = mk('A', 'linux', {});
-    const B = mk('B', 'win', { screen: fake.screen, image: fake.image });
+    const B = mk('B', 'win', { screen: fake.screen, image: fake.image, input: fake.input, windows: fake.windows });
     for (const [H, n] of [[A, a], [B, b]]) { H.start(); H.attach({ hub: n.hub }); }
     const v = B.view().list.find((p) => p.id === 'computer-use');
     assert.ok(v && v.ok, 'bundled, fits Windows');
@@ -142,11 +165,65 @@ function fakeMesh() {
     const wt = await A.tool('computer-use', 'wait_for', 'B', { until: 'change', timeout_ms: 400 });
     assert.deepStrictEqual([wt.body.data.ok, wt.body.data.why], [false, 'timeout']);
 
+    // Acting: a click at the centre of display 1's snapshot lands at 2560,400; a stale one is refused.
+    const t = (op, args) => A.tool('computer-use', op, 'B', args);
+    const o2 = await t('observe', { display: 1, max_side: 1000 });
+    const sid = o2.body.data.snapshot_id;
+    assert.strictEqual((await t('click', { snapshot_id: sid, x: 500, y: 312.5, count: 2 })).code, 200);
+    assert.deepStrictEqual(fake.did.pop(), ['click', 2560, 400, 'left', 2]);
+    assert.strictEqual((await t('click', { space: 'desktop', x: -1, y: 5000 })).code, 502, 'off every display');
+    // window_id: the point must be on that window. Notepad (7) covers 100,100 800×600; a menu over it at 150,150.
+    const onIt = await t('click', { space: 'desktop', x: 120, y: 120, window_id: '7' });
+    assert.strictEqual(onIt.code, 200);
+    assert.deepStrictEqual(onIt.body.data.on, { id: '7', title: 'Untitled - Notepad', app: 'notepad.exe' });
+    fake.did.pop();
+    fake.wins.unshift({ id: '9', title: 'Discord', app: 'Discord.exe', pid: 2, popup: false, bounds: { x: 0, y: 0, width: 400, height: 400 } });
+    const before = fake.did.length;
+    const covered = await t('click', { space: 'desktop', x: 120, y: 120, window_id: '7' });
+    assert.strictEqual(covered.code, 502);
+    assert.match(covered.body.error, /is on “Discord” \(Discord.exe\), not window 7: nothing done/);
+    assert.strictEqual(fake.did.length, before, 'not clicked');
+    fake.wins.shift();
+    await t('click', { space: 'desktop', x: 10, y: 20, button: 'right' });
+    assert.deepStrictEqual(fake.did.pop(), ['click', 10, 20, 'right', 1]);
+    assert.strictEqual((await t('type_text', { text: 'Hello from nitro' })).code, 200);
+    assert.deepStrictEqual(fake.did.pop(), ['type', 'Hello from nitro']);
+    await t('press_keys', { keys: 'Ctrl+S' });
+    assert.deepStrictEqual(fake.did.pop(), ['keys', ['ControlLeft', 'KeyS']]);
+    assert.strictEqual((await t('press_keys', { keys: 'Ctrl+Banana' })).code, 502);
+    await t('scroll', { snapshot_id: sid, x: 0, y: 0, dy: 3 });
+    assert.deepStrictEqual(fake.did.slice(-2), [['move', 1920, 0], ['wheel', 0, 3]]);
+    const realNow = Date.now;
+    Date.now = () => realNow() + 121e3; // two minutes on: older than maxAge (120 s)
+    try {
+      const stale = await t('click', { snapshot_id: sid, x: 1, y: 1 });
+      assert.strictEqual(stale.code, 502);
+      assert.match(stale.body.error, /observe again before acting/);
+    } finally { Date.now = realNow; }
+
+    // Windows: listed with their display, moved to display 2 (left of the primary), centred.
+    const wl = (await t('list_windows', {})).body.data.windows;
+    assert.deepStrictEqual([wl[0].id, wl[0].display], ['7', 0]);
+    const mv = await t('manage_window', { window_id: '7', action: 'move_to_display', display: 1 });
+    assert.strictEqual(mv.code, 200, JSON.stringify(mv.body));
+    assert.deepStrictEqual(mv.body.data.window.bounds, { x: 1920 + 240, y: 100, width: 800, height: 600 });
+    assert.strictEqual(mv.body.data.window.display, 1);
+    assert.strictEqual((await t('manage_window', { window_id: '99', action: 'focus' })).code, 502);
+    await t('launch_app', { name: 'notepad' });
+    assert.deepStrictEqual(fake.did.pop(), ['launch', 'notepad']);
+
+    // While mouse and keyboard sharing is in use: no.
+    fake.screen.busy = 'Mouse and keyboard sharing is in use on this computer: not now';
+    const busy = await t('click', { space: 'desktop', x: 10, y: 10 });
+    assert.strictEqual(busy.code, 502);
+    assert.match(busy.body.error, /sharing is in use/);
+    fake.screen.busy = '';
+
     // displays, capabilities, history: who did what.
     assert.strictEqual((await A.tool('computer-use', 'get_displays', 'B', {})).body.data.displays.length, 2);
     const caps = (await A.tool('computer-use', 'get_capabilities', 'B', {})).body.data;
-    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer], ['win', true, false]);
-    const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 50 })).body.data;
+    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows], ['win', true, true, true]);
+    const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 200 })).body.data;
     assert.ok(hist.length >= 8);
     assert.ok(hist.every((h) => h.by === 'A'), 'B knows it was A');
     assert.deepStrictEqual(hist.find((h) => !h.ok).op, 'inspect_region');
@@ -164,8 +241,9 @@ function fakeMesh() {
     assert.deepStrictEqual(M.fit(copy.m, 'win', '3.3.3').ok, false);
     assert.match(M.fit(copy.m, 'win', '3.3.3').why, /Only plugins that come with TwinDesk can use: screen/);
 
-    // Stop: permission gone.
+    // Stop: permission gone, everything let go.
     await B.act({ do: 'stopUse', id: 'computer-use' });
+    assert.ok(fake.did.some((d) => d[0] === 'releaseAll'), 'released');
     assert.strictEqual((await A.tool('computer-use', 'observe', 'B', {})).code, 403);
     A.stopAll(); B.stopAll();
     console.log('plugin-computer-use: ok');

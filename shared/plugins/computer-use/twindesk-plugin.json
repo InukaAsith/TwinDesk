@@ -1,47 +1,160 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.1.0",
-  "description": "Lets an AI agent see the computers of your mesh: a picture of a screen with what it takes to point at things on it, a closer look at part of it, and waiting for it to change. Each computer decides which devices may use it.",
+  "version": "0.2.3",
+  "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
-  "engines": { "api": 1, "twindesk": ">=3.3.0" },
-  "platforms": ["mac", "win", "linux"],
+  "engines": {
+    "api": 1,
+    "twindesk": ">=3.3.0"
+  },
+  "platforms": [
+    "mac",
+    "win",
+    "linux"
+  ],
   "main": "main.js",
-  "needs": ["screen"],
-  "wants": ["notify"],
-  "page": { "title": "Computer use", "icon": "display", "desc": "What an AI agent sees of this computer, and which devices may look. It can’t move the pointer or type yet." },
+  "needs": [
+    "screen",
+    "input",
+    "windows"
+  ],
+  "wants": [
+    "notify"
+  ],
+  "page": {
+    "title": "Computer use",
+    "icon": "display",
+    "desc": "What an AI agent may do on this computer, and which devices may. Nothing happens while mouse and keyboard sharing is in use here."
+  },
   "settings": [
-    { "key": "maxSide", "type": "number", "label": "Picture size (longer side, pixels)", "hint": "What an agent gets unless it asks for another size. Smaller is faster and cheaper; larger shows small text.", "default": 1568, "min": 512, "max": 4096 },
-    { "key": "format", "type": "choice", "label": "Picture format", "hint": "PNG keeps text sharp; JPEG is smaller over the network.", "default": "png", "options": [{ "value": "png", "label": "PNG" }, { "value": "jpeg", "label": "JPEG" }] }
+    {
+      "key": "maxSide",
+      "type": "number",
+      "label": "Picture size (longer side, pixels)",
+      "hint": "What an agent gets unless it asks for another size. Smaller is faster and cheaper; larger shows small text.",
+      "default": 1568,
+      "min": 512,
+      "max": 4096
+    },
+    {
+      "key": "format",
+      "type": "choice",
+      "label": "Picture format",
+      "hint": "PNG keeps text sharp; JPEG is smaller over the network.",
+      "default": "png",
+      "options": [
+        {
+          "value": "png",
+          "label": "PNG"
+        },
+        {
+          "value": "jpeg",
+          "label": "JPEG"
+        }
+      ]
+    },
+    {
+      "key": "maxAge",
+      "type": "number",
+      "label": "Oldest picture to act on (seconds)",
+      "hint": "A click on a point of an older picture is refused: the agent looks again first.",
+      "default": 120,
+      "min": 5,
+      "max": 3600
+    }
   ],
   "tools": [
     {
       "op": "observe",
       "description": "A picture of one of the computer's displays, with a snapshot_id and how its pixels map onto the desktop. Points you give later (resolve_point, inspect_region) are in this picture's pixels (0,0 top left) or normalized 0–1000, with its snapshot_id.",
-      "input": { "type": "object", "properties": {
-        "display": { "type": "integer", "description": "Which display (get_displays: its index). Default: the primary one." },
-        "max_side": { "type": "integer", "description": "The picture's longer side at most, in pixels (256–4096). Default: the computer's setting (1568)." }
-      } },
+      "input": {
+        "type": "object",
+        "properties": {
+          "display": {
+            "type": "integer",
+            "description": "Which display (get_displays: its index). Default: the primary one."
+          },
+          "max_side": {
+            "type": "integer",
+            "description": "The picture's longer side at most, in pixels (256–4096). Default: the computer's setting (1568)."
+          }
+        }
+      },
       "remote": true
     },
     {
       "op": "inspect_region",
       "description": "A closer look: part of a snapshot's area, taken again now at full detail. x, y, width, height in that snapshot's pixels (or 0–1000 with space: normalized). Returns a new snapshot_id for the region.",
-      "input": { "type": "object", "properties": {
-        "snapshot_id": { "type": "string" },
-        "x": { "type": "number" }, "y": { "type": "number" }, "width": { "type": "number" }, "height": { "type": "number" },
-        "space": { "type": "string", "enum": ["image", "normalized"], "description": "Default: image (the snapshot's pixels)." },
-        "max_side": { "type": "integer" }
-      }, "required": ["snapshot_id", "x", "y", "width", "height"] },
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ],
+            "description": "Default: image (the snapshot's pixels)."
+          },
+          "max_side": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "x",
+          "y",
+          "width",
+          "height"
+        ]
+      },
       "remote": true
     },
     {
       "op": "resolve_point",
       "description": "Where a point of a snapshot is on the desktop: its desktop coordinates (points), the display it's on and that display's physical pixels.",
-      "input": { "type": "object", "properties": {
-        "snapshot_id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" },
-        "space": { "type": "string", "enum": ["image", "normalized"] }
-      }, "required": ["snapshot_id", "x", "y"] },
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "x",
+          "y"
+        ]
+      },
       "remote": true
     },
     {
@@ -52,23 +165,340 @@
     {
       "op": "wait_for",
       "description": "Wait until a display changes (until: change) or stops changing (until: stable, e.g. after a page loads). Returns how long it took and the regions that changed, in desktop points.",
-      "input": { "type": "object", "properties": {
-        "until": { "type": "string", "enum": ["change", "stable"] },
-        "display": { "type": "integer" },
-        "timeout_ms": { "type": "integer", "description": "At most 60000. Default 10000." },
-        "stable_ms": { "type": "integer", "description": "until stable: how long nothing may change. Default 1000." }
-      }, "required": ["until"] },
+      "input": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "enum": [
+              "change",
+              "stable"
+            ]
+          },
+          "display": {
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "At most 60000. Default 10000."
+          },
+          "stable_ms": {
+            "type": "integer",
+            "description": "until stable: how long nothing may change. Default 1000."
+          }
+        },
+        "required": [
+          "until"
+        ]
+      },
       "remote": true
     },
     {
       "op": "get_capabilities",
-      "description": "What this plugin can do on that computer now (the screen; not yet the pointer, keyboard, windows, accessibility or OCR) and anything that limits it there.",
+      "description": "What this plugin can do on that computer now (screen, pointer, keys, typing, windows) and what limits it there.",
       "remote": true
     },
     {
       "op": "get_action_history",
       "description": "The last actions done through this plugin on that computer: when, by which device, what, and the result.",
-      "input": { "type": "object", "properties": { "limit": { "type": "integer" } } },
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "click",
+      "description": "Click at a point: of a snapshot (its pixels, or 0–1000), or desktop points. button: left (default), right, middle; count 2 for a double click. The answer says which window it landed on; give window_id to refuse a click on any other.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "move_mouse",
+      "description": "Move the pointer to a point (hover), as click takes it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "drag",
+      "description": "Press at one point, move to another and let go (as click takes points: x, y and to_x, to_y in the same space).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "to_x": {
+            "type": "number"
+          },
+          "to_y": {
+            "type": "number"
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "to_x",
+          "to_y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "scroll",
+      "description": "Scroll by lines (dy: + down, dx: + right), at a point if given (the pointer moves there first).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "dx": {
+            "type": "number"
+          },
+          "dy": {
+            "type": "number"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "type_text",
+      "description": "Type text into the window in front, as it is (any keyboard layout; line breaks are Enter). Give window_id (list_windows) to have that window brought to the front and checked first: nothing is typed if it isn't the one in front. Click the field first if the window has several.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window that must be in front (list_windows)."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "press_keys",
+      "description": "Press a key or a combination, e.g. \"Enter\", \"Ctrl+S\", \"Alt+F4\", \"Win\", or key codes like [\"ControlLeft\", \"KeyS\"]. With window_id, only into that window (brought to the front and checked); the answer says which window is in front afterwards.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "description": "\"Ctrl+S\" or [\"ControlLeft\", \"KeyS\"]"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window that must be in front (list_windows)."
+          },
+          "repeat": {
+            "type": "integer",
+            "description": "Press it this many times (1–500), e.g. Backspace 20 times."
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "list_windows",
+      "description": "The computer's windows: id, title, app, bounds in desktop points, and which display each is on.",
+      "remote": true
+    },
+    {
+      "op": "manage_window",
+      "description": "Do something with a window (list_windows: its id): focus, move (x, y), resize (width, height), place (x, y, width, height), move_to_display (display: an index, centred there), close.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "focus",
+              "move",
+              "resize",
+              "place",
+              "move_to_display",
+              "close"
+            ]
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "display": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_id",
+          "action"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "launch_app",
+      "description": "Open an app by its plain name, e.g. notepad, calc, firefox. Then wait_for or list_windows to find its window.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "release_inputs",
+      "description": "Let go of every key and mouse button held on that computer.",
       "remote": true
     }
   ]

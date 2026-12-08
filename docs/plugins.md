@@ -45,9 +45,11 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `localApi` | its `ctx.handle()` ops answer `POST /v1/plugins/<id>/<op>` | ✓ | ✓ | ✓ | — |
 | `net` | declared only: the network through Node | ✓ | ✓ | ✓ | — |
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ | — |
+| `input` | `ctx.input`: `move`, `click`, `drag`, `wheel`, `keys`, `type`, `releaseAll` (desktop points) — **only plugins that come with TwinDesk**; refused while mouse and keyboard sharing drives or is driven here, or someone used this computer's own mouse or keyboard in the last second | — (not yet) | ✓ | ✓ (Wayland: no `type`) | — |
+| `windows` | `ctx.windows`: `list`, `front`, `focus`, `place`, `close`, `launch` — **only plugins that come with TwinDesk** | — (not yet) | ✓ | ✓ (X11) | — |
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
 
-A capability marked first-party (`screen`; later the pointer and keyboard) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs
@@ -215,7 +217,7 @@ by a device (and again after 5 minutes without one) shows a notification on that
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
 5. Switch it on in Plugins; its page appears after a restart.
 
-What a plugin can't do yet: use the native helper (input, windows, Bluetooth, sound), add Deck tiles,
+What a plugin can't do yet: use the rest of the native helper (Bluetooth, sound), add Deck tiles,
 or run code on phones. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
 feature that needs them is built in the usual way. [computer-use-plugin.md](computer-use-plugin.md)
 works out the screen, input and windows capabilities for a computer-use plugin.

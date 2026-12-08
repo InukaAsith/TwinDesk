@@ -29,6 +29,8 @@
     net: { label: 'Use the network', risk: 'medium', enforced: false },
     exec: { label: 'Run programs on this computer', risk: 'high', enforced: false },
     screen: { label: 'See this computer’s screen', risk: 'high', enforced: true, firstParty: true },
+    input: { label: 'Move the pointer, click and type on this computer', risk: 'high', enforced: true, firstParty: true },
+    windows: { label: 'See, move and close this computer’s windows, and open apps', risk: 'high', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 

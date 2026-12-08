@@ -388,6 +388,8 @@ class PluginHost {
       ctx.screen = { displays: () => sc.displays(), capture: (o) => sc.capture(o || {}) };
       if (this.services.image) ctx.image = this.services.image;
     }
+    if (can('input') && this.services.input) ctx.input = this.services.input;
+    if (can('windows') && this.services.windows) ctx.windows = this.services.windows;
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
     return ctx;
   }
@@ -487,6 +489,7 @@ class PluginHost {
     this.uses.delete(p.m.id);
     this._save();
     if (p.live) for (const fn of p.live.onRevoke) this._safe(p, fn);
+    if (p.fit.granted.includes('input') && this.services.input) this._safe(p, () => this.services.input.releaseAll()); // nothing left held down
     this.log(`[plugins] ${p.m.id}: stopped, every device's permission taken back`);
     this.push();
   }
@@ -728,8 +731,9 @@ class PluginHost {
   }
 }
 
-// The Electron parts every app passes the same way.
-function electronServices(getWin) {
+// The Electron parts every app passes the same way. o: {helper() → the native helper, busy() → '' or why
+// input isn't possible now (mouse and keyboard sharing in use)}.
+function electronServices(getWin, o = {}) {
   const { dialog, shell, Notification, clipboard } = require('electron');
   const parent = () => { const w = getWin(); return w && !w.isDestroyed() ? w : undefined; };
   return {
@@ -740,10 +744,17 @@ function electronServices(getWin) {
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
     screen: require('./plugin-screen.js').electronScreen(),
     image: require('./plugin-screen.js').electronImage(),
+    ...(o.helper ? (() => {
+      const I = require('./plugin-input.js');
+      const el = require('electron');
+      const parts = { helper: () => { try { return o.helper() || null; } catch (_) { return null; } }, busy: () => { try { return (o.busy && o.busy()) || ''; } catch (_) { return ''; } }, idle: () => el.powerMonitor.getSystemIdleTime(), el, log: console.log };
+      return { input: I.helperInput(parts), windows: I.helperWindows({ ...parts, launch: I.launcher() }) };
+    })() : {}),
   };
 }
 
-// Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link}.
+// Everything at once: the host, the window's 'plugin' call, stopping at quit. o: {system, push, hub | link,
+// helper?(), busy?()}.
 function start(o, getWin) {
   const { app, ipcMain } = require('electron');
   const host = new PluginHost({
@@ -752,7 +763,7 @@ function start(o, getWin) {
     bundledDir: path.join(__dirname, 'plugins'),
     userDir: path.join(app.getPath('userData'), 'plugins'),
     dataDir: app.getPath('userData'),
-    services: electronServices(getWin),
+    services: electronServices(getWin, o),
     push: o.push,
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));

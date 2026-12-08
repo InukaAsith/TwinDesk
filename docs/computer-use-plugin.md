@@ -1,9 +1,20 @@
-# Investigation: a computer-use plugin on the plugin host
+Status (2026-12-08): **H1–H6 are built** (H6 without a tray indicator), and `shared/plugins/computer-use`
+0.2.3 sees and acts: observe, inspect_region, resolve_point, get_displays, wait_for, click, move_mouse, drag,
+scroll, type_text, press_keys, list_windows, manage_window, launch_app, release_inputs, get_capabilities,
+get_action_history. Pointer and windows on Windows and Linux (windows: X11); the Mac sees only.
 
-Status (2026-12-07): **H4, H5, H1 and the consent part of H6 are built**, with the plugin's first part:
-`shared/plugins/computer-use` (observe, inspect_region, resolve_point, get_displays, wait_for,
-get_capabilities, get_action_history). It only looks. Next: H2 (input) with the emergency shortcut
-stopping it, H3 (windows), and the indicator in the tray.
+Tried on the mesh (nitro's agent on Ryzen9, three monitors): a new Notepad tab, typed text, the window
+moved across all three displays. What that taught, now in the code:
+- The Windows helper's `type` takes 64 characters at most, and Windows 11 Notepad garbles characters
+  sent in one burst: text goes one character at a time, 12 ms apart; line breaks as Enter.
+- `type_text` / `press_keys` with `window_id` bring that window to the front and check it before any key.
+- `click` (and move, drag, scroll) with `window_id` refuse a point another window covers; every click
+  says which window it landed on.
+- Nothing while mouse and keyboard sharing drives or is driven, or while someone uses the computer's own
+  mouse or keyboard (system idle time under a second that wasn't ours).
+Open: injected Ctrl combinations (Ctrl+N) don't reach Windows 11 Notepad while single keys do: to find.
+Coordinates still come from the agent reading the picture: Phase 2 (UI Automation) and Phase 3 (a
+grounding model) replace that guessing with elements.
 
 Investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
 is a plugin that lets an LLM agent see and operate any computer of the mesh, following the "Computer Use
