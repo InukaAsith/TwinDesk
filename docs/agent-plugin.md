@@ -15,9 +15,24 @@ device's status, logs and diagnostics.
 
 Each SDK brings its agent as a native binary (Claude Code, or codex) of about 400 MB for each system. So
 they aren't in TwinDesk's download: **Install** on the plugin's page runs
-`npm install --prefix <plugin-data>/agent/sdk <package>@<version>`, which needs Node.js (npm 7 or newer, so
-that the Agent SDK's peer dependencies come too). The plugin loads the SDK from there with `import()`
-(both are ES modules).
+`npm install --prefix <plugin-data>/agent/sdk --os=<this system> --cpu=<its arch> <package>@<version>`
+(npm 7 or newer, so that the Agent SDK's peer dependencies come too; `--os`/`--cpu` so the native binary is
+TwinDesk's own system's, whatever node runs npm). The plugin loads the SDK from there with `import()` (both
+are ES modules); Node.js is needed only for npm.
+
+Where npm comes from (`findNpm`, `downloadNode`). An app opened from the Dock, the Start menu or a desktop
+file doesn't get a terminal's PATH (on the Mac, Homebrew's `/opt/homebrew/bin` isn't on it), and npm needs
+its node next to it. Install looks, in order:
+1. TwinDesk's own PATH;
+2. the login shell's (`$SHELL -ilc`: Homebrew, nvm, Volta, fnm);
+3. the usual places (Homebrew, `/usr/local/bin`, nvm, Volta, fnm, asdf; on Windows Program Files\nodejs,
+   nvm-windows, Scoop, Chocolatey).
+
+A node older than 18.14 is passed over. On Windows npm runs as `node.exe npm-cli.js`, with no `npm.cmd` and no
+shell, which breaks on `Program Files`. Found nowhere: the newest Node.js LTS is downloaded from nodejs.org
+into `plugin-data/agent/node`, its SHA-256 checked against the release's `SHASUMS256.txt`, and unpacked with
+the system's `tar` (Windows 10 and later have one, which reads the .zip). Nothing is installed for the rest
+of the computer. npm runs with its own folder first on PATH.
 
 Both providers are adapters in `providers.js` with the same shape: `run(options, emit)` emits `text`,
 `tool`, `tool_done` and `session` events and resolves with `{session, text, ok}`. To add another provider,

@@ -1,7 +1,7 @@
 {
   "id": "agent",
   "name": "Agent",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
   "author": "TwinDesk",
   "engines": { "api": 1, "twindesk": ">=3.3.4" },
