@@ -42,6 +42,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Better Brazilian Portuguese on the desktop** (#424 by [@alexlsilva7](https://github.com/alexlsilva7)).
 
 ### Fixed
+- **Windows: stuck on “starting”, no QR code, phones can’t connect to port 47800** (#409): when
+  this PC’s certificate could no longer be opened with its saved passphrase (INCORRECT_PASSWORD in
+  the log), the session server never started. TwinDesk now makes a new certificate; devices paired
+  before pair again once. Thanks to [@freakingdan](https://github.com/freakingdan) and
+  [@szokwei](https://github.com/szokwei).
 - **Security fixes** (#450 by [@icariantk](https://github.com/icariantk)): ws 8.23.0, so no one on
   the network can exhaust memory through unanswered pings; the Linux helper's input copy runs only
   for its own user; the Full KVM client on Windows checks the pipe belongs to the service; a
