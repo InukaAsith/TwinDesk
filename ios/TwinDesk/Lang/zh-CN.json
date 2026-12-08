@@ -1081,5 +1081,8 @@
   "{h} h {m} min": "{h} 小时 {m} 分钟",
   "{n} min": "{n} 分钟",
   "Reverse touchpad scrolling": "触控板反向滚动",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向滚动：手指向下即向下滚动，与鼠标滚轮相同"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向滚动：手指向下即向下滚动，与鼠标滚轮相同",
+  "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "无法读取 {names}。如果它在 iCloud 中，请先在“照片”中打开。",
+  "Not found on Wi-Fi yet": "尚未在 Wi-Fi 上找到",
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "要在不用数据线时也能连接，请加入与 {name} 相同的 Wi-Fi，并在“设置 › TwinDesk”中允许“本地网络”。"
 }

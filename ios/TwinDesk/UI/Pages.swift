@@ -869,6 +869,6 @@ struct AboutView: View {
         var u = utsname()
         uname(&u)
         let id = withUnsafeBytes(of: &u.machine) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
-        return tr("{model} · {id}", ["model": UIDevice.current.model, "id": id])
+        return tr("{model} · {id}", ["model": Store.models[id] ?? UIDevice.current.model, "id": id])
     }()
 }
