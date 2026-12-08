@@ -5,7 +5,10 @@
 // Vision in the Mac's (mac-helper/.../Ocr.swift). Linux has no OCR of its own: PaddleOCR or none.
 // The picture goes through a temporary file only this user can read, deleted at once.
 //   const ocr = ocrService({helper() → the native helper, platform, locale})
-//   ocr.available() → '' | why not; ocr.read(png, {lang}) → {language, width, height, lines: [{text, score?,
+//   ocr.available() → '' | why not (any engine); ocr.paddleWhy(), ocr.systemWhy() → '' | why not that one;
+//   ocr.info() → {paddle, gpu, gpu_name, device} (PaddleOCR's, here);
+//   ocr.read(png, {lang, engine: 'auto' | 'paddle' | 'system', device: 'auto' | 'gpu' | 'cpu'}) →
+//   {engine, device, language, width, height, lines: [{text, score?,
 //   x, y, w, h, poly? ([[x, y] × 4], PaddleOCR's quadrilateral), words: [{text, x, y, w, h, poly?}]}]}, in the
 //   picture's pixels
 // PaddleOCR's Python: TWINDESK_PADDLEOCR_PYTHON, else the virtual environment docs/computer-use-plugin.md
@@ -52,31 +55,38 @@ function ocrService({ helper = () => null, platform = process.platform, locale =
     return (missing = check(py));
   };
   const usePaddle = () => !paddleWhy() && !(paddle && paddle.available());
-  const available = () => {
-    if (usePaddle()) return '';
-    if (platform === 'linux') return paddleWhy() || paddle.available();
-    return helper() ? '' : 'the helper isn’t running';
-  };
+  const systemWhy = () => (platform === 'linux' ? 'Linux has no OCR of its own' : helper() ? '' : 'the helper isn’t running');
+  const paddleNow = () => (paddleWhy() || (paddle && paddle.available()) || '');
+  const available = () => (usePaddle() ? '' : platform === 'linux' ? paddleNow() : systemWhy());
+  const agent = () => (paddle ||= pythonAgent({ script, python: py, label: 'PaddleOCR', log }));
+  let infoCache = null;
+  async function info() {
+    if (!usePaddle()) return { paddle: false, gpu: false, gpu_name: '', device: '' };
+    if (!infoCache) {
+      const r = await agent().request('info', {}, 120000); // starting it loads PaddlePaddle: seconds
+      infoCache = { paddle: true, gpu: !!r.gpu, gpu_name: r.gpu_name || '', gpu_mem_mb: Number(r.gpu_mem_mb) || 0, device: r.device || '' };
+    }
+    return infoCache;
+  }
   const temp = (png) => {
     const f = path.join(os.tmpdir(), `twindesk-ocr-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.png`);
     fs.writeFileSync(f, png, { mode: 0o600 });
     return f;
   };
 
-  async function read(png, { lang = '' } = {}) {
-    const why = available();
+  async function read(png, { lang = '', engine = 'auto', device = 'auto' } = {}) {
+    const why = engine === 'paddle' ? paddleNow() : engine === 'system' ? systemWhy() : available();
     if (why) throw new Error(`reading text: ${why}`);
     const file = temp(png);
     try {
-      if (usePaddle()) {
-        paddle ||= pythonAgent({ script, python: py, label: 'PaddleOCR', log });
+      if (engine === 'paddle' || (engine === 'auto' && usePaddle())) {
         const l = PADDLE[String(lang || locale).split('-')[0].toLowerCase()] || 'en';
         try {
           // The first read loads (and the very first downloads) the models: minutes, not seconds.
-          const r = await paddle.request('ocr', { path: file, lang: l }, 300000);
+          const r = await agent().request('ocr', { path: file, lang: l, device: device === 'auto' ? '' : device }, 300000);
           return { engine: 'paddleocr', device: r.device || '', language: r.language || l, width: r.width, height: r.height, lines: r.lines || [] };
         } catch (e) {
-          if (platform === 'linux' || !paddle.available()) throw e; // a failed read, not a missing PaddleOCR
+          if (engine === 'paddle' || platform === 'linux' || !paddle.available()) throw e; // a failed read, not a missing PaddleOCR
           log(`[plugins] PaddleOCR: ${paddle.available()}: the system's OCR instead`);
         }
       }
@@ -89,7 +99,7 @@ function ocrService({ helper = () => null, platform = process.platform, locale =
     }
   }
 
-  return { available, read, engine: () => (usePaddle() ? 'paddleocr' : platform === 'linux' ? '' : platform === 'darwin' ? 'vision' : 'windows'), stop: () => paddle && paddle.stop() };
+  return { available, paddleWhy: paddleNow, systemWhy, info, read, engine: () => (usePaddle() ? 'paddleocr' : platform === 'linux' ? '' : platform === 'darwin' ? 'vision' : 'windows'), stop: () => paddle && paddle.stop() };
 }
 
 module.exports = { ocrService, paddlePython, PADDLE, PADDLE_SCRIPT };

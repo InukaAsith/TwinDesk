@@ -17,9 +17,10 @@
 //                                           grant | grantFor | stopUse}
 //   Local API: host.apiList(), host.api(id, op, body), host.tool(id, op, device, args) (agents, MCP)
 //
-// Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), sent in pieces as Debug's are
-// (shared/meshdebug.js): at most 16 MB, the next piece only while the socket has room, not through
-// Bluetooth beyond 64 KB. A plugin's tools marked remote run here for another device only if the person
+// Answers may carry bytes (ctx.bin(data, buffer, mime): a screenshot), and so may questions
+// (ctx.peer.ask(to, op, data, ms, bytes): the handler gets them as its third argument), sent in pieces as
+// Debug's are (shared/meshdebug.js): at most 16 MB, the next piece only while the socket has room, not
+// through Bluetooth beyond 64 KB. A plugin's tools marked remote run here for another device only if the person
 // here allowed that device (the plugin's page: Other devices), for an hour or until switched off; Stop
 // takes every grant back and tells the plugin (ctx.onRevoke).
 //   Window query: plugins = host.pageQuery() (the pages are registered at load, as every page)
@@ -110,6 +111,7 @@ class PluginHost {
     this.queues = new Map(); // device id -> the last paced send to it
     this.uses = new Map(); // plugin id -> {from, op, at}: the last remote tool run here
     this.denied = new Map(); // plugin id -> {from, op, at}: the last one refused (not allowed)
+    this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
     this.cfg = this._load();
   }
 
@@ -158,6 +160,34 @@ class PluginHost {
   _msg(m, from) {
     if (!m || typeof m.p !== 'string' || typeof from !== 'string') return;
     if (m.r !== undefined) return void this._answered(m, from);
+    if (m.x && m.q !== undefined) return void this._piece(m, from); // a question with bytes, in pieces
+    this._dispatch(m, from, null);
+  }
+
+  // A piece of a question with bytes; the last one dispatches it with them.
+  _piece(m, from) {
+    const key = `${from}|${m.p}|${m.q}`;
+    const fail = (e) => { this.incoming.delete(key); this._send(from, { t: M.T.MSG, p: m.p, r: m.q, e }); };
+    let q = this.incoming.get(key);
+    if (m.part === 0) {
+      if (q) clearTimeout(q.timer);
+      q = { head: { p: m.p, q: m.q, op: m.op, tool: m.tool, d: m.d }, bufs: [], size: 0, part: 0 };
+      q.timer = setTimeout(() => this.incoming.delete(key), 60000); // the rest never came
+      this.incoming.set(key, q);
+    }
+    if (!q || m.part !== q.part) return void fail('pieces out of order');
+    const b = Buffer.from(typeof m.b === 'string' ? m.b : '', 'base64');
+    q.size += b.length;
+    if (q.size > M.MAX_BIN) return void fail('question too large');
+    q.bufs.push(b);
+    q.part += 1;
+    if (m.more) return;
+    clearTimeout(q.timer);
+    this.incoming.delete(key);
+    this._dispatch(q.head, from, Buffer.concat(q.bufs));
+  }
+
+  _dispatch(m, from, bin) {
     const p = this.plugins.get(m.p);
     const ask = m.q !== undefined;
     const fail = (e) => (ask ? this._send(from, { t: M.T.MSG, p: m.p, r: m.q, e }) : null);
@@ -178,7 +208,7 @@ class PluginHost {
     }
     if (!fn) return void fail(`no ${what} there`);
     const arg = m.tool !== undefined ? (m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? m.d : {}) : m.d;
-    Promise.resolve().then(() => fn(arg, from)).then(
+    Promise.resolve().then(() => fn(arg, from, bin || undefined)).then(
       (d) => (ask ? this._answer(from, m.p, m.q, d) : null),
       (e) => fail(errText(e)),
     );
@@ -234,14 +264,28 @@ class PluginHost {
   }
 
   // A question to plugin pid on device `to` (fields: {op, d} or {tool, d}).
-  _ask(to, pid, fields, ms) {
+  _ask(to, pid, fields, ms, bin = null) {
     return new Promise((resolve, reject) => {
       if (!this.net) return reject(new Error('not connected'));
+      if (bin && bin.length > M.MAX_BIN) return reject(new Error('question too large'));
+      if (bin && this.net.ble(to) && bin.length > BLE_BIN_MAX) return reject(new Error('bluetooth'));
       const q = ++this.seq;
       const msg = { t: M.T.MSG, p: pid, ...fields, q };
       const timer = setTimeout(() => { this.asks.delete(q); reject(new Error('no answer')); }, Math.min(ASK_MAX_MS, Math.max(500, Number(ms) || ASK_MS)));
       this.asks.set(q, { resolve, reject, timer, to, plugin: pid });
-      if (!this.net.send(to, msg)) { clearTimeout(timer); this.asks.delete(q); reject(new Error('not connected')); }
+      if (!bin) {
+        if (!this.net.send(to, msg)) { clearTimeout(timer); this.asks.delete(q); reject(new Error('not connected')); }
+        return;
+      }
+      // With bytes: in pieces, paced as answers are; the link stays awake meanwhile.
+      const key = `plugin-ask:${pid}:${q}`;
+      Quiet.hold(key, true);
+      (async () => {
+        for (let at = 0, part = 0; part === 0 || at < bin.length; at += PIECE, part++) {
+          const end = Math.min(bin.length, at + PIECE);
+          await this._send(to, { ...(part === 0 ? msg : { t: M.T.MSG, p: pid, q }), x: 1, part, more: end < bin.length, b: bin.subarray(at, end).toString('base64') });
+        }
+      })().finally(() => Quiet.hold(key, false));
     });
   }
 
@@ -389,6 +433,9 @@ class PluginHost {
         displays: () => sc.displays(), capture: (o) => sc.capture(o || {}),
         ocrAvailable: () => (sc.ocr ? sc.ocr.available() : 'not on this computer'), // text on a picture (shared/plugin-ocr.js)
         ocr: (png, o) => (sc.ocr ? sc.ocr.read(png, o || {}) : Promise.reject(new Error('reading text isn’t there on this computer'))),
+        ocrWhy: () => (sc.ocr && sc.ocr.paddleWhy ? { paddle: sc.ocr.paddleWhy(), system: sc.ocr.systemWhy() } : { paddle: 'not on this computer', system: 'not on this computer' }),
+        ocrInfo: () => (sc.ocr && sc.ocr.info ? sc.ocr.info() : Promise.resolve({ paddle: false, gpu: false, gpu_name: '', device: '' })),
+        idleSeconds: () => (sc.idle ? sc.idle() : 0), // nobody's touched this computer for: lending its CPU only then
       };
       if (this.services.image) ctx.image = this.services.image;
     }
@@ -422,11 +469,13 @@ class PluginHost {
       // A question to one device: its handler's return value (or its error).
       // A question to one device: its handler's return value (or its error); ctx.bin() answers come as
       // {data, bin, mime}.
-      ask: (to, op, d, ms = ASK_MS) => {
+      // bin: bytes to send with the question (a picture): the other side's handler gets them third.
+      ask: (to, op, d, ms = ASK_MS, bin = null) => {
         if (!this.net || !has(to) || p.live !== live) return Promise.reject(new Error('not on there'));
+        if (bin !== null && !Buffer.isBuffer(bin)) return Promise.reject(new Error('peer.ask: bytes as a Buffer'));
         let msg;
         try { msg = envelope(op, d); } catch (e) { return Promise.reject(e); }
-        return this._ask(to, id, { op: msg.op, d: msg.d }, ms);
+        return this._ask(to, id, { op: msg.op, d: msg.d }, ms, bin);
       },
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => { if (typeof fn === 'function') live.onPeers.push(fn); },
@@ -762,6 +811,7 @@ function electronServices(getWin, o = {}) {
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
     screen: Object.assign(require('./plugin-screen.js').electronScreen(), {
       ocr: require('./plugin-ocr.js').ocrService({ helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
+      idle: () => { try { return require('electron').powerMonitor.getSystemIdleTime(); } catch (_) { return 0; } },
     }),
     image: require('./plugin-screen.js').electronImage(),
     ...(o.helper ? (() => {

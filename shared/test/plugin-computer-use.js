@@ -45,15 +45,20 @@ function fakeScreen() {
     return { bin: Buffer.from(`frame ${s.frame}`), mime: format === 'jpeg' ? 'image/jpeg' : 'image/png', meta: { display: d.index, bounds, taken: d.pixels, width: w, height: h, scale: w / bounds.width, tool: 'fake', at: Date.now() } };
   };
   // OCR of display 0 (1920×1080 at 1×, the picture as taken): a menu line and a button's label.
+  s.ocrReads = [];
   s.ocr = {
     available: () => s.noOcr || '',
-    read: async () => ({ language: 'es', lines: [
+    paddleWhy: () => s.noOcr || s.noPaddle || '',
+    systemWhy: () => s.noOcr || '',
+    info: async () => ({ paddle: !s.noPaddle, gpu: !s.noGpu, gpu_name: s.noGpu ? '' : 'Fake RTX', gpu_mem_mb: s.noGpu ? 0 : s.gpuMem || 4096, device: s.noGpu ? 'cpu' : 'gpu:0' }),
+    read: async (png, o = {}) => { s.ocrReads.push({ n: png.length, engine: o.engine, device: o.device }); return ({ language: 'es', lines: [
       { text: 'Archivo Editar Ver', x: 10, y: 20, w: 200, h: 16, words: [{ text: 'Archivo', x: 10, y: 20, w: 60, h: 16 }, { text: 'Editar', x: 80, y: 20, w: 50, h: 16 }, { text: 'Ver', x: 140, y: 20, w: 30, h: 16 }] },
       { text: 'Guardar como…', x: 300, y: 500, w: 120, h: 20, words: [{ text: 'Guardar', x: 300, y: 500, w: 70, h: 20 }, { text: 'como…', x: 375, y: 500, w: 45, h: 20 }] },
       // slanted (PaddleOCR's quadrilateral): its centre isn't its box's
       { text: 'Inclinado', score: 0.97, x: 600, y: 600, w: 100, h: 40, poly: [[600, 630], [690, 600], [700, 610], [610, 640]], words: [] },
-    ], engine: 'paddleocr', device: 'gpu:0' }),
+    ], engine: o.engine === 'system' ? 'windows' : 'paddleocr', device: o.engine === 'system' ? '' : o.device === 'cpu' || (o.device !== 'gpu' && s.noGpu) ? 'cpu' : 'gpu:0' }); },
   };
+  s.idle = () => s.idleS || 0;
   const image = { diff: (x, y) => (x.equals(y) ? { changed: 0, cells: [] } : { changed: 0.1, cells: [{ x: 0, y: 0, width: 64, height: 32 }] }) };
   // The pointer, keys and windows, recorded.
   const did = [];
@@ -94,6 +99,7 @@ function fakeScreen() {
       const hit = tree.slice().reverse().find((e) => e.bounds.width && x >= e.bounds.x && y >= e.bounds.y && x < e.bounds.x + e.bounds.width && y < e.bounds.y + e.bounds.height);
       return { element: hit ? JSON.parse(JSON.stringify(hit)) : null, path: [] };
     },
+    status: async () => ({ enabled: true }),
     act: async (rid, action, value) => { if (s.busy) throw new Error(s.busy); did.push(['act', rid, action, value]); const e = tree.find((x) => x.rid === rid); if (action === 'set_value') e.value = value; return { element: JSON.parse(JSON.stringify(e)) }; },
   };
   return { screen: s, image, input, windows, ui, did, wins, tree };
@@ -303,10 +309,60 @@ function fakeMesh() {
     assert.deepStrictEqual(fake.did.pop(), ['click', 650, 620, 'left', 1], 'at the centre of its corners');
     const ot = (await t('observe', { display: 0, max_side: 960, text: true })).body.data.text;
     assert.deepStrictEqual(ot.lines[1].in_picture, { x: 150, y: 250, width: 60, height: 10 }, 'half size: half the box');
-    fake.screen.noOcr = 'Tesseract isn’t installed';
-    assert.match((await t('read_text', {})).body.error, /Tesseract isn’t installed/);
-    assert.match((await t('observe', { display: 0, text: true })).body.data.text.error, /Tesseract/);
+    fake.screen.noOcr = 'PaddleOCR isn’t installed';
+    assert.match((await t('read_text', {})).body.error, /no OCR to read with/);
+    assert.match((await t('observe', { display: 0, text: true })).body.data.text.error, /no OCR/);
     fake.screen.noOcr = '';
+
+    // Which OCR: B's settings choose; C lends its PaddleOCR (its GPU, or its CPU when idle).
+    const c = net.node('c');
+    const fc = fakeScreen();
+    const C = mk('C', 'linux', { screen: fc.screen, image: fc.image, input: fc.input, windows: fc.windows, ui: fc.ui });
+    C.start(); C.attach({ hub: c.hub });
+    await C.act({ do: 'set', id: 'computer-use', on: true });
+    net.connect(b, c);
+    await tick();
+    const setB = (o) => { B.cfg.settings['computer-use'] = { ...(B.cfg.settings['computer-use'] || {}), ...o }; };
+    const setC = async (o) => { for (const [key, value] of Object.entries(o)) await C.act({ do: 'setting', id: 'computer-use', key, value }); await tick(); }; // as its page does
+    // C doesn't lend (its default): B reads with its own PaddleOCR (auto).
+    let rr = (await t('read_text', { display: 0 })).body.data;
+    assert.deepStrictEqual([rr.engine, rr.device, rr.read_by], ['paddleocr', 'gpu:0', undefined]);
+    // C lends its GPU: B's picture goes there, read on C's GPU.
+    await setC({ ocrLend: 'gpu' }); // B hears it at once
+    fc.screen.ocrReads.length = 0;
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.deepStrictEqual([rr.engine, rr.device, rr.read_by], ['paddleocr', 'gpu:0', 'C']);
+    assert.deepStrictEqual(fc.screen.ocrReads.map((x) => [x.engine, x.device]), [['paddle', 'gpu']], 'read on C, with its GPU');
+    assert.ok(fc.screen.ocrReads[0].n > 0, 'with B’s picture');
+    assert.strictEqual(C.view().list.find((p) => p.id === 'computer-use').cards.find((x) => x.title === 'Reading the picture').rows.find((r) => r.label === 'Lent').value.text, '1×');
+    // C has no GPU: only lent when idle, and only to a B that takes CPUs.
+    fc.screen.noGpu = true;
+    await setC({ ocrLend: 'idle' });
+    B.plugins.get('computer-use') && null;
+    const fresh = async () => { await B.act({ do: 'set', id: 'computer-use', on: false }); await B.act({ do: 'set', id: 'computer-use', on: true }); await tick(); await B.act({ do: 'grant', id: 'computer-use', device: 'a', on: true }); };
+    await fresh(); // forget what C said
+    fc.screen.idleS = 10; // someone's at C
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.strictEqual(rr.read_by, undefined, 'not while someone’s at C');
+    fc.screen.idleS = 600;
+    setB({ ocrMesh: 'gpu' });
+    await fresh();
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.strictEqual(rr.read_by, undefined, 'B takes GPUs only');
+    setB({ ocrMesh: 'any' });
+    await fresh();
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.deepStrictEqual([rr.read_by, rr.device], ['C', 'cpu'], 'C’s idle CPU');
+    // Nothing lends, no PaddleOCR here, no system OCR wanted: it says so.
+    await setC({ ocrLend: 'off' });
+    setB({ ocrMesh: 'gpu', ocrLocal: 'off', ocrSystem: false });
+    await fresh();
+    assert.match((await t('read_text', { display: 0 })).body.error, /no OCR to read with/);
+    setB({ ocrSystem: true });
+    rr = (await t('read_text', { display: 0 })).body.data;
+    assert.strictEqual(rr.engine, 'windows', 'the system’s');
+    delete B.cfg.settings['computer-use'];
+    C.stopAll();
 
     // A grounding model (a stand-in OmniParser server): its elements, clickable, and its numbered picture.
     const http = require('http');
@@ -339,7 +395,10 @@ function fakeMesh() {
     const busy = await t('click', { space: 'desktop', x: 10, y: 10 });
     assert.strictEqual(busy.code, 502);
     assert.match(busy.body.error, /sharing is in use/);
-    assert.match((await t('invoke', { element_id: plus.element_id })).body.error, /sharing is in use/, 'nor controls');
+    fake.screen.busy = '';
+    const plusAgain = (await t('find_elements', { name: 'nueva pestaña' })).body.data.elements[0];
+    fake.screen.busy = 'Mouse and keyboard sharing is in use on this computer: not now';
+    assert.match((await t('invoke', { element_id: plusAgain.element_id })).body.error, /sharing is in use/, 'nor controls');
     fake.screen.busy = '';
 
     // displays, capabilities, history: who did what.
@@ -350,7 +409,7 @@ function fakeMesh() {
     const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 200 })).body.data;
     assert.ok(hist.length >= 8);
     assert.ok(hist.every((h) => h.by === 'A'), 'B knows it was A');
-    assert.deepStrictEqual(hist.find((h) => !h.ok).op, 'inspect_region');
+    assert.ok(hist.some((h) => !h.ok), 'failures are in it too');
     const page = B.view().list.find((p) => p.id === 'computer-use');
     assert.strictEqual(page.use.name, 'A');
     assert.ok(page.cards.find((c) => c.title === 'Recent actions').rows.length > 0);

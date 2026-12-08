@@ -324,6 +324,7 @@ async function toolsTest() {
     ctx.handle('shot', (args, from) => ctx.bin({ w: 10, from: from || 'self' }, pic(Number(args.size) || 10), 'image/png'));
     ctx.handle('local', () => 'here');
     ctx.peer.on('big', (n) => ctx.bin({ n }, pic(n)));
+    ctx.peer.on('size', (d, from, bin) => ({ d, n: bin ? bin.length : 0, b5: bin ? bin[5] : null, last: bin ? bin[bin.length - 1] : null }));
     ctx.onRevoke(() => { global.revoked = (global.revoked || 0) + 1; });
     global['ctx_' + ctx.system.os] = ctx;
   };`;
@@ -348,10 +349,21 @@ async function toolsTest() {
   assert.deepStrictEqual(big.data, { n: 5 * 1024 * 1024 + 7 });
   await assert.rejects(global.ctx_linux.peer.ask('b', 'big', 17 * 1024 * 1024), /answer too large/, 'at most 16 MB');
 
+  // A question with bytes (3 MB, in pieces): the handler gets them whole.
+  const q3 = Buffer.alloc(3 * 1024 * 1024 + 3, 7);
+  q3[5] = 42;
+  q3[q3.length - 1] = 99;
+  assert.deepStrictEqual(await global.ctx_linux.peer.ask('b', 'size', { lang: 'es' }, 10000, q3), { d: { lang: 'es' }, n: q3.length, b5: 42, last: 99 });
+  assert.deepStrictEqual(await global.ctx_linux.peer.ask('b', 'size', 1), { d: 1, n: 0, b5: null, last: null }, 'without bytes, as before');
+  await assert.rejects(global.ctx_linux.peer.ask('b', 'size', 1, 1000, 'text'), /Buffer/);
+
   // Through Bluetooth: small ones only.
   b.hub.sessions = new Map([['a', { transport: 'ble', bufferedAmount: 0 }]]);
   await assert.rejects(global.ctx_linux.peer.ask('b', 'big', 100000), /bluetooth/);
   assert.strictEqual((await global.ctx_linux.peer.ask('b', 'big', 1000)).bin.length, 1000);
+  a.hub.sessions = new Map([['b', { transport: 'ble', bufferedAmount: 0 }]]);
+  await assert.rejects(global.ctx_linux.peer.ask('b', 'size', 1, 1000, Buffer.alloc(100000)), /bluetooth/, 'nor big questions');
+  delete a.hub.sessions;
   delete b.hub.sessions;
 
   // An agent's call here, and the list the MCP server reads.

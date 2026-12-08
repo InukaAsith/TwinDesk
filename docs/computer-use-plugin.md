@@ -55,6 +55,20 @@ For apps that show no controls (games, remote desktops, canvases) Computer use r
   with the Python that has PaddleOCR, models loaded once and kept.
 - `detect_elements`: a grounding model at the `groundingUrl` setting (an OmniParser server), for icons.
 
+Which OCR reads is each computer's person's choice (Computer use › Reading the picture), tried in order:
+
+1. **Other computers' PaddleOCR** (`ocrMesh`: their GPUs | their GPUs or idle CPUs | no): the devices of the
+   mesh that lend theirs, GPUs first, the larger first (by memory). The picture goes to the lender, is read
+   there and the lines come back (questions with bytes: `ctx.peer.ask(…, bytes)`). If it fails, the next.
+2. **This computer's PaddleOCR** (`ocrLocal`: its GPU, else its CPU | only its GPU | its CPU | no).
+3. **The system's OCR** (`ocrSystem`): Windows' or the Mac's; Linux has none.
+
+A computer lends only if its person chose to (`ocrLend`: no | with its GPU | with its GPU, or its CPU when
+nobody has used it for 5 minutes); it tells the others at once when that changes. `read_text` says which
+engine and device read, and `read_by` the lender. So a computer without a GPU (the AMX) reads with
+Ryzen9's RTX 5080 while it's connected, with nitro's GTX 1050 otherwise, and with Windows' OCR when neither
+lends.
+
 Measured: Ryzen9 (RTX 5080) PaddleOCR, a full 1920×1080 display in ~1 s, 106–154 lines; nitro (GTX 1050)
 a 1080×700 strip in 3 s; the Mac (M5) Vision, a full Retina display in 0.9 s, 41 lines — after its very
 first reading, which prepares Vision's model once (~20 s). The Mac's controls were tried too: TextEdit's

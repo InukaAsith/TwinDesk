@@ -3,7 +3,8 @@
 # Text on a picture for the plugins (shared/plugin-ocr.js, capability `screen`): PaddleOCR
 # (https://github.com/PaddlePaddle/PaddleOCR), on any computer where it's installed, kept running so its models
 # load once, JSON lines both ways:
-#   {"id": n, "cmd": "ocr", "path": "...png", "lang": "es"} ->
+#   {"id": n, "cmd": "info"} -> {"id": n, "ok": true, "gpu": bool, "gpu_name": "...", "gpu_mem_mb": n, "device": the default}
+#   {"id": n, "cmd": "ocr", "path": "...png", "lang": "es", "device": "gpu" | "cpu" | ""} ->
 #   {"id": n, "ok": true, "language": "es", "device": "gpu:0" | "cpu", "lines": [{"text", "score",
 #     "x", "y", "w", "h",            the line's box (PaddleOCR's rec_boxes: x1, y1, x2, y2), in the picture's pixels
 #     "poly": [[x, y] × 4],         its quadrilateral (rec_polys: top left, top right, bottom right, bottom left),
@@ -29,40 +30,46 @@ engines = {}
 onednn = [True]  # PaddlePaddle 3.3's oneDNN kernels fail on CPU ("ConvertPirAttribute2RuntimeAttribute"): off then
 
 
-def device():
-    want = os.environ.get('TWINDESK_PADDLEOCR_DEVICE', '')
-    if want:
-        return want
+def gpu():
     try:
         import paddle
         if paddle.is_compiled_with_cuda() and paddle.device.cuda.device_count() > 0:
-            return 'gpu:0'
+            return paddle.device.cuda.get_device_name(0) or 'GPU'
     except Exception:  # noqa: BLE001
         pass
-    return 'cpu'
+    return ''
 
 
-DEVICE = device()
+GPU = gpu()
 
 
-def engine(lang):
-    if lang not in engines:
-        det = os.environ.get('TWINDESK_PADDLEOCR_DET') or ('PP-OCRv5_server_det' if DEVICE.startswith('gpu') else 'PP-OCRv5_mobile_det')
-        engines[lang] = PaddleOCR(lang=lang, device=DEVICE, text_detection_model_name=det, use_doc_orientation_classify=False,
-                                  use_doc_unwarping=False, use_textline_orientation=False, return_word_box=True,
-                                  enable_mkldnn=onednn[0])
-    return engines[lang]
-
-
-def predict(lang, path):
+def gpu_mem():
     try:
-        return list(engine(lang).predict(path))
+        import paddle
+        return int(paddle.device.cuda.get_device_properties(0).total_memory // (1024 * 1024)) if GPU else 0
+    except Exception:  # noqa: BLE001
+        return 0
+DEVICE = os.environ.get('TWINDESK_PADDLEOCR_DEVICE', '') or ('gpu:0' if GPU else 'cpu')
+
+
+def engine(lang, dev):
+    if (lang, dev) not in engines:
+        det = os.environ.get('TWINDESK_PADDLEOCR_DET') or ('PP-OCRv5_server_det' if dev.startswith('gpu') else 'PP-OCRv5_mobile_det')
+        engines[(lang, dev)] = PaddleOCR(lang=lang, device=dev, text_detection_model_name=det, use_doc_orientation_classify=False,
+                                         use_doc_unwarping=False, use_textline_orientation=False, return_word_box=True,
+                                         enable_mkldnn=onednn[0])
+    return engines[(lang, dev)]
+
+
+def predict(lang, dev, path):
+    try:
+        return list(engine(lang, dev).predict(path))
     except NotImplementedError as e:
         if 'ConvertPirAttribute' not in str(e) or not onednn[0]:
             raise
         onednn[0] = False  # once, for every language from now on
         engines.clear()
-        return list(engine(lang).predict(path))
+        return list(engine(lang, dev).predict(path))
 
 
 def plain(v):
@@ -80,15 +87,19 @@ def read(c):
     if not os.path.isfile(path):
         raise Exception('no picture')
     lang = str(c.get('lang') or 'en')
+    want = str(c.get('device') or '')
+    if want.startswith('gpu') and not GPU:
+        raise Exception('no GPU here')
+    dev = 'gpu:0' if want.startswith('gpu') else 'cpu' if want == 'cpu' else DEVICE
     try:
-        results = predict(lang, path)
+        results = predict(lang, dev, path)
     except NotImplementedError:
         raise
     except Exception:  # noqa: BLE001 (a language PaddleOCR doesn't have: its English)
         if lang == 'en':
             raise
         lang = 'en'
-        results = predict(lang, path)
+        results = predict(lang, dev, path)
     lines = []
     width = height = None
     for res in results:
@@ -129,7 +140,7 @@ def read(c):
                         words.append(dict(text=str(wt), poly=q, **box_of(q)))
             line['words'] = words
             lines.append(line)
-    out = {'language': lang, 'device': DEVICE, 'lines': lines}
+    out = {'language': lang, 'device': dev, 'lines': lines}
     if width:
         out.update(width=width, height=height)
     return out
@@ -144,9 +155,12 @@ def main():
             continue
         rid = c.get('id')
         try:
-            if c.get('cmd') != 'ocr':
+            if c.get('cmd') == 'info':
+                r = {'gpu': bool(GPU), 'gpu_name': GPU, 'gpu_mem_mb': gpu_mem(), 'device': DEVICE}
+            elif c.get('cmd') == 'ocr':
+                r = read(c)
+            else:
                 raise Exception('unknown command')
-            r = read(c)
             r.update(id=rid, ok=True)
         except Exception as e:  # noqa: BLE001
             r = {'id': rid, 'ok': False, 'error': str(e)[:300]}

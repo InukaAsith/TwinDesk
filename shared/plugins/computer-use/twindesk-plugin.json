@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -22,7 +22,8 @@
   "wants": [
     "notify",
     "accessibility",
-    "net"
+    "net",
+    "peer"
   ],
   "page": {
     "title": "Computer use",
@@ -64,6 +65,80 @@
       "default": 120,
       "min": 5,
       "max": 3600
+    },
+    {
+      "key": "ocrMesh",
+      "type": "choice",
+      "label": "Use other computers’ PaddleOCR",
+      "hint": "First choice for reading text: a computer of the mesh that lends its PaddleOCR (its Computer use page). The picture goes to it.",
+      "default": "gpu",
+      "options": [
+        {
+          "value": "gpu",
+          "label": "Their GPUs"
+        },
+        {
+          "value": "any",
+          "label": "Their GPUs, or idle CPUs"
+        },
+        {
+          "value": "off",
+          "label": "No"
+        }
+      ]
+    },
+    {
+      "key": "ocrLocal",
+      "type": "choice",
+      "label": "This computer’s PaddleOCR",
+      "hint": "Next, when none lends: PaddleOCR here (installed per docs/computer-use-plugin.md). The CPU is slow: a minute for a whole screen.",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Its GPU, else its CPU"
+        },
+        {
+          "value": "gpu",
+          "label": "Only its GPU"
+        },
+        {
+          "value": "cpu",
+          "label": "Its CPU"
+        },
+        {
+          "value": "off",
+          "label": "No"
+        }
+      ]
+    },
+    {
+      "key": "ocrSystem",
+      "type": "bool",
+      "label": "Then the system’s OCR",
+      "hint": "Windows’ own or the Mac’s Vision: fast, reads less than PaddleOCR. Linux has none.",
+      "default": true
+    },
+    {
+      "key": "ocrLend",
+      "type": "choice",
+      "label": "Lend my PaddleOCR to other devices",
+      "hint": "Other computers of the mesh read their screens’ text with it. Their pictures come here to be read, and nowhere else.",
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": "No"
+        },
+        {
+          "value": "gpu",
+          "label": "With its GPU"
+        },
+        {
+          "value": "idle",
+          "label": "With its GPU, or its CPU when idle"
+        }
+      ]
     },
     {
       "key": "groundingUrl",
@@ -617,7 +692,7 @@
     },
     {
       "op": "read_text",
-      "description": "The text on a display or a part of a snapshot: PaddleOCR where it's installed (on a CUDA GPU when there is one), else the computer's own OCR (Windows, the Mac). Each line or match: text, bounds (desktop points), poly (its four corners, PaddleOCR's, following slanted text), score, and an element_id to click (at the centre of its poly). With find, only the words holding it (case and accents aside). For apps that show no controls (games, remote desktops, canvases); prefer find_elements where there are controls.",
+      "description": "The text on a display or a part of a snapshot: as that computer's person chose: another computer's PaddleOCR (its GPU, or an idle CPU), this one's, or the computer's own OCR (Windows, the Mac). Each line or match: text, bounds (desktop points), poly (its four corners, PaddleOCR's, following slanted text), score, and an element_id to click (at the centre of its poly). With find, only the words holding it (case and accents aside). For apps that show no controls (games, remote desktops, canvases); prefer find_elements where there are controls. The answer says which engine and device read it (read_by: the computer that lent it).",
       "input": {
         "type": "object",
         "properties": {
