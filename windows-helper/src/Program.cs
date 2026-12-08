@@ -430,6 +430,10 @@ namespace MacShare
                     case "displayExtend": c["changed"] = Display.ExtendIfDuplicated(Json.Str(c, "monitor", "")); break;
                     // PC apps on the Mac
                     case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(); }); return;
+                    // UI Automation for the plugins (Uia.cs): a window's controls, the control at a point, an action on one
+                    case "uiaTree": Async(c, delegate (Dictionary<string, object> r) { Uia.Tree(c, r); }); return;
+                    case "uiaAt": Async(c, delegate (Dictionary<string, object> r) { Uia.At(c, r); }); return;
+                    case "uiaAct": Async(c, delegate (Dictionary<string, object> r) { Uia.Act(c, r); }); return;
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":

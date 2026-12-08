@@ -19,6 +19,11 @@
 //            keys(['ControlLeft', 'KeyS']) (held in order, let go in reverse); type(text); releaseAll()
 //   windows: can() → {list, place, why}; list() → [{id, title, app, pid, bounds (points), popup}];
 //            focus(id); place(id, {x, y, width?, height?}) (points); close(id); launch(name)
+//   ui (capability `accessibility`, Windows' UI Automation, windows-helper/src/Uia.cs):
+//            can() → {tree, act, why}; tree(windowId?, {depth, max}) → {window_id, elements, truncated};
+//            at(x, y) → {element, path}; act(rid, action, value?) → {element}. Elements: {rid, role, name,
+//            automation_id, class, bounds (points), enabled, focused, focusable, offscreen, password, actions,
+//            value?, toggled?, expanded?, selected?, parent, depth}. act is refused as input is.
 'use strict';
 
 const path = require('path');
@@ -102,6 +107,7 @@ function helperInput(o) {
   return {
     can,
     codesOf,
+    guard: () => { helper(); }, // throws when input isn't possible now (sharing in use, someone at it)
     move(x, y) { const p = at(x, y); log(`[plugins] input: move to ${p.x},${p.y}`); },
     button(b, down) { inject({ t: down ? 'k.md' : 'k.mu', b: BUTTONS[b] !== undefined ? BUTTONS[b] : 0 }); },
     async click(x, y, { button = 'left', count = 1 } = {}) {
@@ -230,4 +236,53 @@ function launcher(platform = process.platform) {
   });
 }
 
-module.exports = { helperInput, helperWindows, launcher, codesOf };
+// UI Automation (Windows). o: as helperInput's, guard(): throws when input isn't possible now.
+function helperUi(o) {
+  const platform = o.platform || process.platform;
+  const el = o.el;
+  const log = o.log || console.log;
+  const supported = platform === 'win32';
+  const can = () => {
+    const why = !supported ? (platform === 'darwin' ? 'not on the Mac yet' : 'not on Linux yet') : !o.helper() ? 'the helper isn’t running' : '';
+    return { tree: supported && !why, act: supported && !why && !o.busy(), why: why || o.busy() || '' };
+  };
+  const h = () => {
+    if (!supported) throw new Error(`accessibility: ${can().why}`);
+    const x = o.helper();
+    if (!x) throw new Error('the helper isn’t running');
+    return x;
+  };
+  const toPoints = (r) => (platform === 'win32' && el && el.screen.screenToDipRect ? el.screen.screenToDipRect(null, r) : r);
+  const toPixel = (x, y) => (platform === 'win32' && el && el.screen.dipToScreenPoint ? el.screen.dipToScreenPoint({ x, y }) : { x, y });
+  const shape = (e) => {
+    if (!e) return null;
+    const out = {
+      rid: e.rid, role: e.role || '', name: e.name || '', automation_id: e.aid || '', class: e.cls || '',
+      bounds: e.w !== undefined ? toPoints({ x: e.x, y: e.y, width: e.w, height: e.h }) : null,
+      enabled: !!e.enabled, focused: !!e.focused, focusable: !!e.focusable, offscreen: !!e.offscreen, password: !!e.password,
+      actions: Array.isArray(e.actions) ? e.actions : [],
+    };
+    for (const k of ['value', 'toggled', 'expanded', 'selected', 'parent', 'depth']) if (e[k] !== undefined) out[k] = e[k];
+    return out;
+  };
+  return {
+    can,
+    async tree(windowId, { depth = 12, max = 800 } = {}) {
+      const r = await h().request('uiaTree', { wid: Number(windowId) || 0, depth, max }, 12000);
+      return { window_id: String(r.wid), elements: (r.elements || []).map(shape), truncated: !!r.truncated };
+    },
+    async at(x, y) {
+      const p = toPixel(Number(x), Number(y));
+      const r = await h().request('uiaAt', { x: Math.round(p.x), y: Math.round(p.y) }, 6000);
+      return { element: shape(r.element), path: (r.path || []).map((a) => ({ role: a.role, name: a.name, window_id: a.handle ? String(a.handle) : '' })) };
+    },
+    async act(rid, action, value) {
+      if (o.guard) o.guard();
+      const r = await h().request('uiaAct', { rid: String(rid), action: String(action), ...(value !== undefined ? { value: String(value) } : {}) }, 8000);
+      log(`[plugins] accessibility: ${action} ${rid}`);
+      return { element: shape(r.element) };
+    },
+  };
+}
+
+module.exports = { helperInput, helperWindows, helperUi, launcher, codesOf };

@@ -1,7 +1,18 @@
-Status (2026-12-08): **H1–H6 are built** (H6 without a tray indicator), and `shared/plugins/computer-use`
-0.2.3 sees and acts: observe, inspect_region, resolve_point, get_displays, wait_for, click, move_mouse, drag,
-scroll, type_text, press_keys, list_windows, manage_window, launch_app, release_inputs, get_capabilities,
-get_action_history. Pointer and windows on Windows and Linux (windows: X11); the Mac sees only.
+Status (2026-12-08): **H1–H6 are built** (H6 without a tray indicator), and **Phase 2 has started**:
+`shared/plugins/computer-use` 0.3.0 sees, acts, and reads controls with Windows' UI Automation
+(windows-helper/src/Uia.cs: uiaTree, uiaAt, uiaAct; capability `accessibility`). Tools: observe (with
+`elements: true`, the controls of the window in front and where each one is in the picture),
+inspect_region, resolve_point, get_displays, wait_for, click (a point, or an `element_id` checked to still
+be there), move_mouse, drag, scroll, type_text, press_keys, list_windows, manage_window, launch_app,
+release_inputs, find_elements, inspect_element, invoke (invoke, toggle, expand, collapse, select,
+set_value, focus, scroll_into_view without the pointer), get_capabilities (with the language),
+get_action_history. Pointer and windows on Windows and Linux (windows: X11); controls on Windows only;
+the Mac sees only.
+
+On Ryzen9 (Spanish Windows), with elements: Notepad's 51 controls by name, “Agregar nueva pestaña”
+(#AddButton) pressed through UI Automation, the new tab checked by its title, its text set through the
+Document's value: no pointer, no coordinates. The same read showed “Negrita (Ctrl+N)”: Ctrl+N is bold in
+Spanish Notepad, which is what the first attempt's Ctrl+N did.
 
 Tried on the mesh (nitro's agent on Ryzen9, three monitors): a new Notepad tab, typed text, the window
 moved across all three displays. What that taught, now in the code:
@@ -15,8 +26,9 @@ moved across all three displays. What that taught, now in the code:
 - Keyboard shortcuts follow the system's language: Spanish Windows' Notepad makes a new document with
   Ctrl+U, not Ctrl+N (the Ctrl+N that "did nothing" reached it fine). get_capabilities says the language;
   an agent reads the menu, or clicks the control, when unsure.
-Coordinates still come from the agent reading the picture: Phase 2 (UI Automation) and Phase 3 (a
-grounding model) replace that guessing with elements.
+Coordinates no longer have to come from the agent reading the picture on Windows: find_elements and
+element_id. Still to do: AX on the Mac, AT-SPI on Linux, and Phase 3 (a grounding model, OCR) for apps
+without UI Automation (games, remote desktops, canvas apps).
 
 Investigation (2026-12-07), before committing the plugin host ([plugins.md](plugins.md)). The goal
 is a plugin that lets an LLM agent see and operate any computer of the mesh, following the "Computer Use

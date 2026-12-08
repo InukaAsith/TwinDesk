@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -20,7 +20,8 @@
     "windows"
   ],
   "wants": [
-    "notify"
+    "notify",
+    "accessibility"
   ],
   "page": {
     "title": "Computer use",
@@ -78,6 +79,17 @@
           "max_side": {
             "type": "integer",
             "description": "The picture's longer side at most, in pixels (256–4096). Default: the computer's setting (1568)."
+          },
+          "elements": {
+            "type": "boolean",
+            "description": "Also the controls of the window in front (Windows): role, name, element_id, and where each is in this picture."
+          },
+          "elements_limit": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "With elements: this window's controls instead of the one in front."
           }
         }
       },
@@ -213,7 +225,7 @@
     },
     {
       "op": "click",
-      "description": "Click at a point: of a snapshot (its pixels, or 0–1000), or desktop points. button: left (default), right, middle; count 2 for a double click. The answer says which window it landed on; give window_id to refuse a click on any other.",
+      "description": "Click a control (element_id, from find_elements: checked to still be there) or a point: of a snapshot (its pixels, or 0–1000), or desktop points. button: left (default), right, middle; count 2 for a double click. The answer says which window it landed on; give window_id to refuse a click on any other.",
       "input": {
         "type": "object",
         "properties": {
@@ -250,12 +262,13 @@
           "window_id": {
             "type": "string",
             "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          },
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
           }
         },
-        "required": [
-          "x",
-          "y"
-        ]
+        "required": []
       },
       "remote": true
     },
@@ -499,6 +512,91 @@
     {
       "op": "release_inputs",
       "description": "Let go of every key and mouse button held on that computer.",
+      "remote": true
+    },
+    {
+      "op": "find_elements",
+      "description": "The controls of a window (Windows' UI Automation): buttons, fields, menus, tabs, list items, with role, name, value, state, what can be done with each, and bounds in desktop points. Filter by name (part of it, any case), role (Button, Edit, MenuItem, TabItem, …) or automation_id. Each has an element_id for click or invoke. The window in front unless window_id.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "automation_id": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Every element, not only the ones that do something or are named text."
+          },
+          "include_offscreen": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "depth": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "inspect_element",
+      "description": "One element of find_elements in full: its properties, its children, and whether it's still the control at its centre now.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
+          }
+        },
+        "required": [
+          "element_id"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "invoke",
+      "description": "Do what a control offers, without the pointer: invoke (press a button, a menu item), toggle, expand, collapse, select, set_value (a field's text: value), focus, scroll_into_view. Default: invoke when it can. Shortcuts and labels follow the computer's language; this works whatever they are.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "invoke",
+              "toggle",
+              "expand",
+              "collapse",
+              "select",
+              "set_value",
+              "focus",
+              "scroll_into_view"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id"
+        ]
+      },
       "remote": true
     }
   ]

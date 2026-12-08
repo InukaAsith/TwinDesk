@@ -47,9 +47,10 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ | — |
 | `input` | `ctx.input`: `move`, `click`, `drag`, `wheel`, `keys`, `type`, `releaseAll` (desktop points) — **only plugins that come with TwinDesk**; refused while mouse and keyboard sharing drives or is driven here, or someone used this computer's own mouse or keyboard in the last second | — (not yet) | ✓ | ✓ (Wayland: no `type`) | — |
 | `windows` | `ctx.windows`: `list`, `front`, `focus`, `place`, `close`, `launch` — **only plugins that come with TwinDesk** | — (not yet) | ✓ | ✓ (X11) | — |
+| `accessibility` | `ctx.ui`: `tree(windowId)`, `at(x, y)`, `act(rid, action, value)` — the controls of apps (UI Automation) — **only plugins that come with TwinDesk**; `act` refused as input is | — | ✓ | — | — |
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
 
-A capability marked first-party (`screen`, `input`, `windows`) is never given to a plugin added
+A capability marked first-party (`screen`, `input`, `windows`, `accessibility`) is never given to a plugin added
 by hand, whatever it asks: the Plugins page says "Only plugins that come with TwinDesk can use: screen".
 
 The systems and their capabilities are `SYSTEMS` in `shared/plugin-model.js`. A plugin that needs

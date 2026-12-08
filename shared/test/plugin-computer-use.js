@@ -68,7 +68,25 @@ function fakeScreen() {
     close: (id) => did.push(['close', id]),
     launch: async (n) => { did.push(['launch', n]); return { started: n }; },
   };
-  return { screen: s, image, input, windows, did, wins };
+  // UI Automation of Notepad (window 7): its tabs, the + (new tab) and the document.
+  const tree = [
+    { rid: '42.7', role: 'Window', name: 'Untitled - Notepad', actions: [], parent: -1, depth: 0, bounds: { x: 100, y: 100, width: 800, height: 600 }, enabled: true },
+    { rid: '42.7.1', role: 'Tab', name: '', actions: [], parent: 0, depth: 1, bounds: { x: 110, y: 105, width: 600, height: 30 }, enabled: true },
+    { rid: '42.7.2', role: 'TabItem', name: 'readme.txt', actions: ['select'], selected: true, parent: 1, depth: 2, bounds: { x: 112, y: 106, width: 120, height: 28 }, enabled: true },
+    { rid: '42.7.3', role: 'Button', name: 'Agregar nueva pestaña', automation_id: 'AddButton', actions: ['invoke', 'focus'], parent: 1, depth: 2, bounds: { x: 240, y: 106, width: 30, height: 28 }, enabled: true },
+    { rid: '42.7.4', role: 'Document', name: 'Editor de texto', actions: ['set_value', 'focus'], value: 'hello', parent: 0, depth: 1, bounds: { x: 110, y: 160, width: 780, height: 520 }, enabled: true },
+    { rid: '42.7.5', role: 'Pane', name: '', actions: [], parent: 0, depth: 1, bounds: { x: 0, y: 0, width: 0, height: 0 }, enabled: true },
+  ];
+  const ui = {
+    can: () => ({ tree: true, act: !s.busy, why: s.busy || '' }),
+    tree: async (wid) => ({ window_id: String(wid || '7'), elements: tree.map((e) => JSON.parse(JSON.stringify(e))), truncated: false }),
+    at: async (x, y) => {
+      const hit = tree.slice().reverse().find((e) => e.bounds.width && x >= e.bounds.x && y >= e.bounds.y && x < e.bounds.x + e.bounds.width && y < e.bounds.y + e.bounds.height);
+      return { element: hit ? JSON.parse(JSON.stringify(hit)) : null, path: [] };
+    },
+    act: async (rid, action, value) => { if (s.busy) throw new Error(s.busy); did.push(['act', rid, action, value]); const e = tree.find((x) => x.rid === rid); if (action === 'set_value') e.value = value; return { element: JSON.parse(JSON.stringify(e)) }; },
+  };
+  return { screen: s, image, input, windows, ui, did, wins, tree };
 }
 
 function fakeMesh() {
@@ -111,7 +129,7 @@ function fakeMesh() {
       return new PluginHost({ system: sys, version: '3.3.3', bundledDir: BUNDLED, userDir: path.join(dir, 'plugins'), dataDir: dir, services, push: () => {}, log: () => {} });
     };
     const A = mk('A', 'linux', {});
-    const B = mk('B', 'win', { screen: fake.screen, image: fake.image, input: fake.input, windows: fake.windows });
+    const B = mk('B', 'win', { screen: fake.screen, image: fake.image, input: fake.input, windows: fake.windows, ui: fake.ui });
     for (const [H, n] of [[A, a], [B, b]]) { H.start(); H.attach({ hub: n.hub }); }
     const v = B.view().list.find((p) => p.id === 'computer-use');
     assert.ok(v && v.ok, 'bundled, fits Windows');
@@ -212,17 +230,57 @@ function fakeMesh() {
     await t('launch_app', { name: 'notepad' });
     assert.deepStrictEqual(fake.did.pop(), ['launch', 'notepad']);
 
+    fake.wins[0].bounds = { x: 100, y: 100, width: 800, height: 600 }; // Notepad back where its controls are
+    // Elements: the + found by name (any case, a part of it), clicked at its centre once checked.
+    const fe = await t('find_elements', { name: 'nueva pestaña' });
+    assert.strictEqual(fe.code, 200, JSON.stringify(fe.body));
+    assert.strictEqual(fe.body.data.window.id, '7', 'the window in front');
+    assert.strictEqual(fe.body.data.elements.length, 1);
+    const plus = fe.body.data.elements[0];
+    assert.deepStrictEqual([plus.role, plus.name, plus.automation_id, plus.actions], ['Button', 'Agregar nueva pestaña', 'AddButton', ['invoke', 'focus']]);
+    assert.match(plus.in, /Tab/);
+    const byRole = (await t('find_elements', { role: 'tabitem' })).body.data.elements;
+    assert.deepStrictEqual(byRole.map((e) => [e.name, e.selected]), [['readme.txt', true]]);
+    const plain = (await t('find_elements', {})).body.data.elements.map((e) => e.role);
+    assert.ok(!plain.includes('Pane') && !plain.includes('Tab'), 'only what does something, or named text');
+    const ce = await t('click', { element_id: plus.element_id });
+    assert.strictEqual(ce.code, 200, JSON.stringify(ce.body));
+    assert.deepStrictEqual(fake.did.pop(), ['click', 255, 120, 'left', 1], 'its centre');
+    // invoke without the pointer; set_value; a toggle it can't do.
+    assert.strictEqual((await t('invoke', { element_id: plus.element_id })).code, 200);
+    assert.deepStrictEqual(fake.did.pop(), ['act', '42.7.3', 'invoke', undefined]);
+    const doc = (await t('find_elements', { role: 'Document' })).body.data.elements[0];
+    const sv = await t('invoke', { element_id: doc.element_id, action: 'set_value', value: 'Hola' });
+    assert.deepStrictEqual(sv.body.data.element.value, 'Hola');
+    assert.match((await t('invoke', { element_id: doc.element_id, action: 'toggle' })).body.error, /can’t toggle/);
+    // stale: the + moved (something else is at its old centre now) → not clicked.
+    fake.tree[3].bounds = { x: 600, y: 106, width: 30, height: 28 };
+    const before2 = fake.did.length;
+    const st = await t('click', { element_id: plus.element_id });
+    assert.strictEqual(st.code, 502);
+    assert.match(st.body.error, /find_elements again/);
+    assert.strictEqual(fake.did.length, before2);
+    fake.tree[3].bounds = { x: 240, y: 106, width: 30, height: 28 };
+    assert.match((await t('inspect_element', { element_id: 'u999.1' })).body.error, /no element u999.1/);
+    const ins = (await t('inspect_element', { element_id: fe.body.data.elements[0].element_id })).body.data;
+    assert.strictEqual(ins.at_its_centre_now.same, true);
+    // observe with elements: where each one is in the picture (display 0 at 1920×1080 → 1000 wide: ×0.5208).
+    const oe = (await t('observe', { display: 0, max_side: 1000, elements: true })).body.data;
+    const p2 = oe.elements.list.find((e) => e.name === 'Agregar nueva pestaña');
+    assert.deepStrictEqual(p2.in_picture, { x: Math.round(240 * 1000 / 1920), y: Math.round(106 * 1000 / 1920), width: Math.round(30 * 1000 / 1920), height: Math.round(28 * 1000 / 1920) });
+
     // While mouse and keyboard sharing is in use: no.
     fake.screen.busy = 'Mouse and keyboard sharing is in use on this computer: not now';
     const busy = await t('click', { space: 'desktop', x: 10, y: 10 });
     assert.strictEqual(busy.code, 502);
     assert.match(busy.body.error, /sharing is in use/);
+    assert.match((await t('invoke', { element_id: plus.element_id })).body.error, /sharing is in use/, 'nor controls');
     fake.screen.busy = '';
 
     // displays, capabilities, history: who did what.
     assert.strictEqual((await A.tool('computer-use', 'get_displays', 'B', {})).body.data.displays.length, 2);
     const caps = (await A.tool('computer-use', 'get_capabilities', 'B', {})).body.data;
-    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows], ['win', true, true, true]);
+    assert.deepStrictEqual([caps.os, caps.screen, caps.pointer, caps.windows, caps.accessibility], ['win', true, true, true, true]);
     assert.ok(caps.language && caps.notes.some((n) => /Ctrl\+U/.test(n)), 'shortcuts follow the language');
     const hist = (await A.tool('computer-use', 'get_action_history', 'B', { limit: 200 })).body.data;
     assert.ok(hist.length >= 8);

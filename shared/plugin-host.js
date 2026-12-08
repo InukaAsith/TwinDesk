@@ -390,6 +390,7 @@ class PluginHost {
     }
     if (can('input') && this.services.input) ctx.input = this.services.input;
     if (can('windows') && this.services.windows) ctx.windows = this.services.windows;
+    if (can('accessibility') && this.services.ui) ctx.ui = this.services.ui;
     if (can('clipboard') && this.services.clipboard) ctx.clipboard = { read: () => this.services.clipboard.read(), write: (text) => this.services.clipboard.write(String(text || '').slice(0, 1e6)) };
     return ctx;
   }
@@ -748,7 +749,8 @@ function electronServices(getWin, o = {}) {
       const I = require('./plugin-input.js');
       const el = require('electron');
       const parts = { helper: () => { try { return o.helper() || null; } catch (_) { return null; } }, busy: () => { try { return (o.busy && o.busy()) || ''; } catch (_) { return ''; } }, idle: () => el.powerMonitor.getSystemIdleTime(), el, log: console.log };
-      return { input: I.helperInput(parts), windows: I.helperWindows({ ...parts, launch: I.launcher() }) };
+      const input = I.helperInput(parts);
+      return { input, windows: I.helperWindows({ ...parts, launch: I.launcher() }), ui: I.helperUi({ ...parts, guard: () => input.guard() }) };
     })() : {}),
   };
 }
