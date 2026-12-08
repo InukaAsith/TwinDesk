@@ -124,7 +124,7 @@ function inputBlocker(s) {
 const BIN_DIR = path.join(__dirname, '..', 'linux-helper', 'bin');
 const HELPERS = ['macshare-linuxhelper', 'macshare-linuxhelper-multi'];
 const SCOPED_ROOT = '/usr/local/libexec/twindesk'; // an older Fix's setgid copies, any account could run them
-const SCOPED_DIR = path.join(SCOPED_ROOT, String(process.getuid())); // Fix's setgid copies, this user's
+const SCOPED_DIR = path.join(SCOPED_ROOT, String(process.getuid ? process.getuid() : 0)); // Fix's setgid copies, this user's
 const NIX_WRAPPERS = '/run/wrappers/bin'; // the NixOS module's (flake.nix security.wrappers)
 const NIX_NAMES = { 'macshare-linuxhelper': 'twindesk-linuxhelper', 'macshare-linuxhelper-multi': 'twindesk-linuxhelper-multi' };
 const UINPUT_RULE = 'KERNEL=="uinput", SUBSYSTEM=="misc", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"';
