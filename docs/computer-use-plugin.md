@@ -55,6 +55,11 @@ For apps that show no controls (games, remote desktops, canvases) Computer use r
   with the Python that has PaddleOCR, models loaded once and kept.
 - `detect_elements`: a grounding model at the `groundingUrl` setting (an OmniParser server), for icons.
 
+Measured: Ryzen9 (RTX 5080) PaddleOCR, a full 1920×1080 display in ~1 s, 106–154 lines; nitro (GTX 1050)
+a 1080×700 strip in 3 s; the Mac (M5) Vision, a full Retina display in 0.9 s, 41 lines — after its very
+first reading, which prepares Vision's model once (~20 s). The Mac's controls were tried too: TextEdit's
+Open dialog's “Nuevo documento” pressed, the new document's text set through AXValue, then keys typed into it.
+
 Installing PaddleOCR in its own virtual environment (where TwinDesk looks; `TWINDESK_PADDLEOCR_PYTHON`
 names another Python). PaddlePaddle wheels are for Python 3.9–3.13; `paddlepaddle-gpu` from PaddlePaddle's
 CUDA 12.6 index runs on GTX 10xx and newer with a CUDA 12/13 driver, and on the CPU without a GPU:

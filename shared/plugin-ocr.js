@@ -80,7 +80,9 @@ function ocrService({ helper = () => null, platform = process.platform, locale =
           log(`[plugins] PaddleOCR: ${paddle.available()}: the system's OCR instead`);
         }
       }
-      const r = await helper().request('ocr', { path: file, ...(lang ? { lang } : {}) }, 30000);
+      // 120 s: the very first reading on a computer prepares the system's model (the Mac's Vision: ~20 s
+      // on an M5 once, then 0.1 s), and the helper answers only when it's done.
+      const r = await helper().request('ocr', { path: file, ...(lang ? { lang } : {}) }, 120000);
       return { engine: platform === 'darwin' ? 'vision' : 'windows', language: r.language || '', width: r.width, height: r.height, lines: r.lines || [] };
     } finally {
       try { fs.unlinkSync(file); } catch (_) { /* already gone */ }
