@@ -309,6 +309,27 @@ function fakeMesh() {
     assert.deepStrictEqual(fake.did.pop(), ['click', 650, 620, 'left', 1], 'at the centre of its corners');
     const ot = (await t('observe', { display: 0, max_side: 960, text: true })).body.data.text;
     assert.deepStrictEqual(ot.lines[1].in_picture, { x: 150, y: 250, width: 60, height: 10 }, 'half size: half the box');
+    // wait_for text: read at once, then again when the screen changes; the match comes with an element_id.
+    const baseRead = fake.screen.ocr.read;
+    fake.screen.ocr.read = async (png, o) => {
+      const r = await baseRead(png, o);
+      return fake.screen.frame === 7 ? { ...r, lines: [...r.lines, { text: 'Mensaje enviado', x: 400, y: 700, w: 150, h: 20, words: [] }] } : r;
+    };
+    setTimeout(() => { fake.screen.frame = 7; }, 400);
+    const wtx = (await t('wait_for', { display: 0, text: 'mensaje ENVIADO', timeout_ms: 5000 })).body.data;
+    assert.deepStrictEqual([wtx.ok, wtx.until, wtx.matches.map((m) => m.text)], [true, 'text', ['Mensaje enviado']]);
+    assert.ok(wtx.reads >= 2, 'read again once the screen changed');
+    await t('click', { element_id: wtx.matches[0].element_id });
+    assert.deepStrictEqual(fake.did.pop(), ['click', 475, 710, 'left', 1]);
+    const wno = (await t('wait_for', { display: 0, text: 'no such words', timeout_ms: 600 })).body.data;
+    assert.deepStrictEqual([wno.ok, wno.why], [false, 'timeout']);
+    const onOther = (await t('wait_for', { display: 0, text: 'mensaje enviado', window_id: '999', timeout_ms: 600 })).body.data;
+    assert.strictEqual(onOther.ok, false, 'not on that window');
+    setTimeout(() => { fake.screen.frame = 8; }, 400);
+    const gone = (await t('wait_for', { display: 0, until: 'text_gone', text: 'mensaje enviado', timeout_ms: 5000 })).body.data;
+    assert.deepStrictEqual([gone.ok, gone.until], [true, 'text_gone']);
+    assert.match((await t('wait_for', { until: 'text' })).body.error, /text, the words/);
+    fake.screen.ocr.read = baseRead;
     fake.screen.noOcr = 'PaddleOCR isn’t installed';
     assert.match((await t('read_text', {})).body.error, /no OCR to read with/);
     assert.match((await t('observe', { display: 0, text: true })).body.data.text.error, /no OCR/);

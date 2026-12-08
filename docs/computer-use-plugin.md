@@ -149,7 +149,7 @@ KDE Wayland). ✓ = exists today, ~ = partly, — = not there.
 | MCP | an MCP server on the agent's computer, reaching every device through the Local API | `tools/twindesk-mcp/server.js` (11 fixed tools) | ✓ | ✓ | ✓ | ✓ |
 | Accessibility tree, `invoke`, `select` | only point uses: AX for windows and Spaces (Mac); UI Automation for a browser's address bar (Win, `Activity.cs`); nothing on Linux | — | ~ | ~ | — | — |
 | OCR, element detection (OmniParser), Set-of-Mark | none | — | — | — | — | — |
-| `wait_for`, `verify`, `compare_states` | none (would be built on shots and windows) | — | — | — | — | — |
+| `wait_for` (change, stable, text, text_gone), `verify`, `compare_states` | wait_for: built (text through read_text's OCR, 0.7.0); the rest: none (would be built on shots and windows) | — | — | — | — | — |
 | UAC prompts, lock screen, sign-in screen | only Full KVM's service reaches the secure desktop | `*/fullkvm/` | n/a | ~ | ~ | ~ |
 
 Phones: Android's screen and input already reach the computer (scrcpy, adb, Phone screen), but no plugin

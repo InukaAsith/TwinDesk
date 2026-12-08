@@ -1,7 +1,7 @@
 {
   "id": "computer-use",
   "name": "Computer use",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
   "author": "TwinDesk",
   "engines": {
@@ -267,7 +267,7 @@
     },
     {
       "op": "wait_for",
-      "description": "Wait until a display changes (until: change) or stops changing (until: stable, e.g. after a page loads). Returns how long it took and the regions that changed, in desktop points.",
+      "description": "Wait until a display changes (until: change), stops changing (until: stable, e.g. after a page loads), shows some words (until: text, with text: read with the OCR read_text uses, again each time the screen changes) or no longer shows them (until: text_gone). change returns the regions that changed, in desktop points; text returns each match with an element_id to click.",
       "input": {
         "type": "object",
         "properties": {
@@ -275,24 +275,36 @@
             "type": "string",
             "enum": [
               "change",
-              "stable"
-            ]
+              "stable",
+              "text",
+              "text_gone"
+            ],
+            "description": "Default: text when text is given, else change."
           },
           "display": {
             "type": "integer"
           },
           "timeout_ms": {
             "type": "integer",
-            "description": "At most 60000. Default 10000."
+            "description": "At most 60000. Default 10000 (text, text_gone: 20000)."
           },
           "stable_ms": {
             "type": "integer",
             "description": "until stable: how long nothing may change. Default 1000."
+          },
+          "text": {
+            "type": "string",
+            "description": "until text / text_gone: the words (case and accents aside), e.g. a message just sent or a dialog's title."
+          },
+          "window_id": {
+            "type": "string",
+            "description": "until text / text_gone: only words on this window (list_windows)."
+          },
+          "lang": {
+            "type": "string",
+            "description": "until text / text_gone: the OCR language, as read_text."
           }
-        },
-        "required": [
-          "until"
-        ]
+        }
       },
       "remote": true
     },
