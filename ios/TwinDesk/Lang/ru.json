@@ -1079,5 +1079,7 @@
   "now": "сейчас",
   "{h} h": "{h} ч",
   "{h} h {m} min": "{h} ч {m} мин",
-  "{n} min": "{n} мин"
+  "{n} min": "{n} мин",
+  "Reverse touchpad scrolling": "Обратная прокрутка тачпада",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Прокрутка в другую сторону: пальцы вниз — прокрутка вниз, как колёсиком мыши"
 }

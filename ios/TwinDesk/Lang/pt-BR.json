@@ -1079,5 +1079,7 @@
   "now": "agora",
   "{h} h": "{h} h",
   "{h} h {m} min": "{h} h {m} min",
-  "{n} min": "{n} min"
+  "{n} min": "{n} min",
+  "Reverse touchpad scrolling": "Inverter rolagem do touchpad",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Rolar no sentido contrário: dedos para baixo rolam para baixo, como a roda do mouse"
 }

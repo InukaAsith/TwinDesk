@@ -1453,5 +1453,7 @@
   "While zoomed in, hold briefly, then slide to drag.": "בזמן תקריב, החזק לרגע ואז החלק כדי לגרור.",
   "Open permissions": "פתח הרשאות",
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android חוסם את TwinDesk מרשת ה-Wi-Fi שלך, כך שמחשבים מוצאים מכשיר זה רק דרך Bluetooth. תחת הרשאות, הגדר מכשירים בקרבת מקום לאפשר.",
-  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android חוסם את TwinDesk מרשת ה-Wi-Fi שלך. הגדר מכשירים בקרבת מקום לאפשר"
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android חוסם את TwinDesk מרשת ה-Wi-Fi שלך. הגדר מכשירים בקרבת מקום לאפשר",
+  "Reverse touchpad scrolling": "גלילה הפוכה במשטח המגע",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר"
 }

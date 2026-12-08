@@ -35,6 +35,8 @@ class Remote(core: Core) : Feature(core) {
     // A quick tap left-clicks (a slide never does). Off: only the click buttons click.
     val tapClick: Boolean get() = core.store.flag("remote.tapClick", true)
     fun setTapClick(on: Boolean) { core.store.setFlag("remote.tapClick", on); push() }
+    val flipScroll: Boolean get() = core.store.flag("remote.flipScroll", false) // the touchpad's and air mouse's scrolling the other way
+    fun setFlipScroll(on: Boolean) { core.store.setFlag("remote.flipScroll", on); push() }
 
     // An older TwinDesk on a Mac or Linux doesn't take the remote (it never answers remote.hello).
     val unsupported: Boolean get() = allowed == null && active && core.host?.os.let { it == "mac" || it == "linux" }
@@ -61,7 +63,7 @@ class Remote(core: Core) : Feature(core) {
     fun opts(): JSONObject {
         ble = core.link.ble
         return msg("opts", "mode" to mode, "name" to (core.host?.name ?: tr("the computer")), "me" to core.store.deviceName, "connected" to (core.host != null),
-            "os" to (core.host?.os ?: ""), "ble" to core.link.ble, "speed" to speed.toDouble(), "tap" to tapClick, "smooth" to smooth, "pad" to padMap(), "layout" to layout(),
+            "os" to (core.host?.os ?: ""), "ble" to core.link.ble, "speed" to speed.toDouble(), "tap" to tapClick, "flip" to flipScroll, "smooth" to smooth, "pad" to padMap(), "layout" to layout(),
             "bt" to (core.btPadMade && core.btPad.connected), "btName" to (if (core.btPadMade) core.btPad.hostName else ""),
             // The gamepad's Keys: its controls and what each can press.
             "controls" to org.json.JSONArray(CONTROLS.map { org.json.JSONArray(listOf(it.first, it.second)) }),

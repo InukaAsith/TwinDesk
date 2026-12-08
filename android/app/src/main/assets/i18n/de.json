@@ -1453,5 +1453,7 @@
   "While zoomed in, hold briefly, then slide to drag.": "Bei vergrößerter Ansicht kurz gedrückt halten und dann ziehen.",
   "Open permissions": "Berechtigungen öffnen",
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android sperrt TwinDesk den Zugriff auf dein WLAN, daher finden Computer dieses Gerät nur über Bluetooth. Setze unter Berechtigungen „Geräte in der Nähe“ auf Zulassen.",
-  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android sperrt TwinDesk den Zugriff auf dein WLAN. Setze „Geräte in der Nähe“ auf Zulassen"
+  "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android sperrt TwinDesk den Zugriff auf dein WLAN. Setze „Geräte in der Nähe“ auf Zulassen",
+  "Reverse touchpad scrolling": "Touchpad-Scrollen umkehren",
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad"
 }
