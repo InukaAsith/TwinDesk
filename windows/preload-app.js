@@ -66,6 +66,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
   drop: call('drop'), // Drop (shared/drop-host.js)
+  plugin: call('plugin'), // Plugins (shared/plugin-host.js)
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
   deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page

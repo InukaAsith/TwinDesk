@@ -265,23 +265,7 @@ class DebugLocal {
     return { data: { display: i, displays: sources.length, width: size.width, height: size.height, names: sources.map((s) => s.name) }, bin: png };
   }
 
-  async _waylandShot() {
-    const file = path.join(os.tmpdir(), `twindesk-shot-${process.pid}-${Date.now()}.png`);
-    const tools = [
-      ['spectacle', ['-b', '-n', '-f', '-o', file]],
-      ['grim', [file]],
-      ['gnome-screenshot', ['-f', file]],
-    ].filter(([c]) => which(c));
-    if (!tools.length) throw new Error('wayland: no screenshot tool (spectacle, grim or gnome-screenshot)');
-    try {
-      const [cmd, args] = tools[0];
-      const r = await exec(cmd, args, { timeout: 20000 });
-      if (!fs.existsSync(file)) throw new Error(`${cmd}: ${r.out.trim().split('\n')[0] || 'no picture'}`);
-      return { data: { display: 0, displays: 1, tool: cmd }, bin: fs.readFileSync(file) };
-    } finally {
-      try { fs.unlinkSync(file); } catch (_) { /* never written */ }
-    }
-  }
+  _waylandShot() { return waylandShot(); }
 
   // ---- diagnostics ----
 
@@ -532,4 +516,24 @@ class DebugLocal {
   }
 }
 
-module.exports = { decode, DebugLocal, DIAGS, exec };
+// Wayland: no app may read the screen, so an installed tool takes the picture (all the screens in one).
+// Also the plugins' screen (shared/plugin-screen.js).
+async function waylandShot() {
+  const file = path.join(os.tmpdir(), `twindesk-shot-${process.pid}-${Date.now()}.png`);
+  const tools = [
+    ['spectacle', ['-b', '-n', '-f', '-o', file]],
+    ['grim', [file]],
+    ['gnome-screenshot', ['-f', file]],
+  ].filter(([c]) => which(c));
+  if (!tools.length) throw new Error('wayland: no screenshot tool (spectacle, grim or gnome-screenshot)');
+  try {
+    const [cmd, args] = tools[0];
+    const r = await exec(cmd, args, { timeout: 20000 });
+    if (!fs.existsSync(file)) throw new Error(`${cmd}: ${r.out.trim().split('\n')[0] || 'no picture'}`);
+    return { data: { display: 0, displays: 1, tool: cmd }, bin: fs.readFileSync(file) };
+  } finally {
+    try { fs.unlinkSync(file); } catch (_) { /* never written */ }
+  }
+}
+
+module.exports = { decode, DebugLocal, DIAGS, exec, waylandShot };

@@ -165,6 +165,7 @@ let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js), only once it's on
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
+let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let unlocker = null; // Biometric unlock from this PC (shared/unlock-client.js)
 let screen = null;
 let clip = null;
@@ -289,6 +290,8 @@ function start() {
   require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.WIN, settings: () => settings, save: saveSettings, push: pushState, link }, () => mainWin);
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
+  plugins = require('../shared/plugin-host.js').start({ system: 'win', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link }, () => mainWin);
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer, or its controller here. Nothing runs until it's shared or one is offered.
   padShare = new (require('../shared/pad-share.js').PadShare)({
@@ -362,6 +365,7 @@ function start() {
     const { LocalApi } = require('../shared/localapi.js');
     if (!taskAlerts) taskAlerts = new (require('../shared/task-alerts.js').TaskAlerts)();
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
+      get plugins() { return plugins; }, // /v1/plugins (shared/plugin-host.js)
       status: () => ({ connected: link.snapshot().link.state === 'connected', device: link.snapshot().link.state === 'connected' ? peerName() : '' }),
       send: (paths) => fileDrop.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
@@ -1516,6 +1520,7 @@ function buildState() {
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     pads: padShare ? padShare.view() : null, // Camera & Controller › Controller (shared/pad-share.js)
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
+    plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },
@@ -1659,7 +1664,7 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: Mods.offQuery({ off: modulesAtStart }) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }) } });
   const win = mainWin;
   let shown = false;
   const show = () => {

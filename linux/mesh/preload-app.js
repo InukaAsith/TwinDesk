@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setAudio: call('setAudio'),
   camera: call('camera'),
   drop: call('drop'), // Drop (shared/drop-host.js)
+  plugin: call('plugin'), // Plugins (shared/plugin-host.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
   deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
@@ -154,6 +155,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controllers (shared/pad-share.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
+  permAct: call('permAct'), // Debug › Requests and Permissions (shared/perm-asks.js)
   debugShow: call('debugShow'), // Debug: show a kept log or screenshot in its folder
   netCancel: call('netCancel'),
   netWifi: call('netWifi'),

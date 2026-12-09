@@ -124,6 +124,7 @@ let proximityLock = null;
 let web = null; // TwinDesk Web: this Mac as a page for iPhones and browsers (setupWeb)
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
+let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
@@ -289,6 +290,7 @@ function pushState() {
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
     state.pads = padShare ? padShare.view() : null; // Camera & Controller › Controller (shared/pad-share.js)
     state.drop = drop ? drop.state() : null; // Drop (shared/drop-host.js): the page asks for the room when rev changes
+    state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
     state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
@@ -560,7 +562,7 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: Mods.offQuery({ off: modulesAtStart }) } });
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: Mods.offQuery({ off: modulesAtStart }) } });
   win.once('ready-to-show', showWindow);
   // In the Dock and ⌘-Tab only while the window is open; menu bar only otherwise.
   const w = win;
@@ -849,6 +851,7 @@ app.whenReady().then(() => {
     const { TaskAlerts } = require('../shared/task-alerts.js'); // terminal task alerts to the phone (twindesk-notify)
     const taskAlerts = new TaskAlerts(peer, { typed: true, socketOf: (c) => peer.outbound(c) });
     const api = new LocalApi({ dir: app.getPath('userData'), actions: {
+      get plugins() { return plugins; }, // /v1/plugins (shared/plugin-host.js)
       status: () => ({ connected: !!peer.current, device: peer.current ? peer.current.name : '' }),
       send: (paths) => svc.fileSend.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
@@ -883,6 +886,8 @@ app.whenReady().then(() => {
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
+  plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {

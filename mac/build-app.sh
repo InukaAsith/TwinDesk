@@ -35,6 +35,9 @@ rm -rf "$STAGE" && mkdir -p "$STAGE/mac" "$STAGE/shared" "$STAGE/mac-helper/.bui
 rsync -a --exclude node_modules --exclude dist --exclude dev --exclude test --exclude dmg --exclude build-app.sh --exclude build-dmg.sh --exclude scripts/signing-identity.sh --exclude entitlements.plist ./ "$STAGE/mac/"
 cp "$ROOT"/shared/*.js "$ROOT"/shared/*.css "$ROOT"/shared/*.html "$STAGE/shared/"
 cp -R "$ROOT/shared/lang" "$STAGE/shared/"
+cp -R "$ROOT/shared/plugins" "$STAGE/shared/" # the bundled plugins (docs/plugins.md)
+cp -R "$ROOT/shared/ocr" "$STAGE/shared/" # PaddleOCR's companion (shared/plugin-ocr.js)
+mkdir -p "$STAGE/tools/twindesk-mcp" && cp "$ROOT/tools/twindesk-mcp/server.js" "$STAGE/tools/twindesk-mcp/" # the Agent plugin's MCP server (shared/plugins/agent)
 # TwinDesk Web (shared/web/webwire.js): its server, the page (web/, without the Shortcuts sources) and
 # the phone app's screen viewer and remote, which the page shows as they are.
 mkdir -p "$STAGE/shared/web" "$STAGE/web" "$STAGE/android-web"

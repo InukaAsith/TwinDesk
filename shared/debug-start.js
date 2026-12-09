@@ -3,8 +3,11 @@
 // tools (shared/debuglocal.js), what the status snapshot reads (its parts), and the mesh side
 // (shared/meshdebug.js) on the hub's bus. Returns {debug, local, activity()}.
 //
-// settings.mesh.debug: {allow: [ids], anyCommandUntil: ms, verbose: {tags, until}} (multi.json; the
-// platform's mesh/settings.js keeps it). save(): the platform's saveSettings.
+// settings.mesh.debug: shared/debug-settings.js (multi.json; the platform's mesh/settings.js keeps it).
+// save(): the platform's saveSettings.
+//
+// Asking (shared/perm-asks.js, docs/debug.md): what another device may ask this one for, what allowing
+// it does here (describe, apply), what's allowed (Debug › Permissions) and taking it back (revoke).
 'use strict';
 
 const { MeshDebug } = require('./meshdebug.js');
@@ -12,6 +15,8 @@ const { DebugLocal } = require('./debuglocal.js');
 const applog = require('./applog.js');
 const Quiet = require('./quiet.js');
 const P = require('./protocol.js');
+const DS = require('./debug-settings.js');
+const { PermAsks } = require('./perm-asks.js');
 
 const ACTIVITY = 50;
 const TEXT_MAX = 256 * 1024; // of a log or an output, what the window shows (all of it is in the file)
@@ -19,13 +24,12 @@ const TAGS = ['link', 'lane', 'quiet', 'bus']; // Verbose log's tags (shared/app
 const age = (now, t) => (t ? now - t : null);
 
 // The debug settings, always whole.
+// The debug settings, always whole (an older one, or one set by hand, made whole: shared/debug-settings.js).
 function debugSettings(settings) {
   const m = settings.mesh || (settings.mesh = {});
-  const d = m.debug && typeof m.debug === 'object' ? m.debug : (m.debug = {});
-  if (!Array.isArray(d.allow)) d.allow = [];
-  if (!Number.isFinite(d.anyCommandUntil)) d.anyCommandUntil = 0;
-  if (!d.verbose || typeof d.verbose !== 'object') d.verbose = { tags: [], until: 0 };
-  return d;
+  const d = m.debug;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.allow) || !d.allowUntil || !d.anyCommand || !Array.isArray(d.timers) || 'anyCommandUntil' in d) m.debug = DS.normalizeDebug(d);
+  return m.debug;
 }
 
 // One socket, for the status: what 11-25 needed to see at a glance.
@@ -75,6 +79,8 @@ function sessionsView(hub) {
 // platform's fullkvm/manager.js) | null, ps (windows/ps.js script) | null, helper (the service's logs) | null,
 // phones(): the Android phones connected here, answered for here (shared/phone-debug.js; [] until the
 // phones start), onChange(): push the window's state (the Activity list, who is debugging this computer).
+// For asking: plugins() (shared/plugin-host.js, once started), localApi: {on(), set(on)} (General › Local
+// API), open() (shows the window at Debug), language() (the window's).
 function startDebug(opts) {
   const { app, hub, device, settings, save } = opts;
   const activity = [];
@@ -166,8 +172,8 @@ function startDebug(opts) {
     nameOf,
     transportOf: (id) => { const s = hub.sessions.get(id); return s ? s.transport : 'ip'; },
     queued: (id) => { const s = hub.sessions.get(id); return s ? s.bufferedAmount || 0 : 0; },
-    allowed: () => debugSettings(settings).allow,
-    anyCommand: () => debugSettings(settings).anyCommandUntil > Date.now(),
+    allowed: () => DS.allowedNow(debugSettings(settings)),
+    anyCommand: (id) => DS.commandsNow(debugSettings(settings), id),
     phone,
     hold: (k, on) => Quiet.hold(k, on),
     local,
@@ -216,13 +222,164 @@ function startDebug(opts) {
     }
   }
 
-  // Debug › This computer: {allow: [ids]} | {any: true | false} -> the next settings.mesh.debug.
+  // Debug › This computer: {allow: [ids]} (its switches: on until switched off) | {any: {id, for: 'off' |
+  // 'hour' | 'always'}} (Allow any command for that device) -> the next settings.mesh.debug.
   function next(o) {
-    const d = { ...debugSettings(settings) };
-    if (o && Array.isArray(o.allow)) d.allow = o.allow;
-    if (o && typeof o.any === 'boolean') d.anyCommandUntil = o.any ? Date.now() + require('./debug-settings.js').ANY_MAX : 0;
+    const cur = debugSettings(settings);
+    const d = { ...cur, allowUntil: { ...cur.allowUntil }, anyCommand: { ...cur.anyCommand } };
+    if (o && Array.isArray(o.allow)) {
+      for (const id of o.allow) if (!cur.allow.includes(id)) delete d.allowUntil[id]; // switched on here: until switched off
+      for (const id of cur.allow) if (!o.allow.includes(id)) { delete d.allowUntil[id]; delete d.anyCommand[id]; }
+      d.allow = o.allow;
+    }
+    if (o && o.any && typeof o.any === 'object' && typeof o.any.id === 'string') {
+      const { id } = o.any;
+      if (o.any.for === 'off') delete d.anyCommand[id];
+      else if (o.any.for === 'hour' || o.any.for === 'always') {
+        if (!d.allow.includes(id)) d.allow = [...d.allow, id];
+        d.anyCommand[id] = o.any.for === 'always' ? 0 : Date.now() + DS.ANY_MAX;
+      }
+    }
     return d;
   }
+
+  // ---- asking (shared/perm-asks.js) ----
+  const plugin = (id) => { const h = opts.plugins && opts.plugins(); return h ? h.view().list.find((x) => x.id === id) || null : null; };
+  const act = (a) => { const h = opts.plugins && opts.plugins(); if (!h) throw new Error('plugins aren’t running here'); return h.act(a); };
+  const changed = () => { save(); if (opts.onChange) opts.onChange(); };
+  const WHERE = 'Multi-device › Debug › Permissions';
+  // What allowing `what` means here, for the person's answer; {already: until} when it's allowed already.
+  function describe(what, args, from) {
+    const d = debugSettings(settings);
+    const now = Date.now();
+    const allowed = DS.allowedNow(d, now).includes(from);
+    const untilOf = (o, id) => (id in o ? o[id] : null);
+    if (what === 'debug') {
+      if (allowed) return { already: untilOf(d.allowUntil, from) || 0 };
+      return { label: 'debug this computer (read its status and logs, take screenshots, run its diagnostics)', where: WHERE };
+    }
+    if (what === 'commands') {
+      if (DS.commandsNow(d, from, now)) return { already: d.anyCommand[from] };
+      return { label: 'run any command here and update TwinDesk here, as you', where: WHERE };
+    }
+    if (what === 'plugin.grant' || what === 'plugin.on') {
+      const p = plugin(args.plugin);
+      if (!p || !p.ok) return { error: `${args.plugin} isn’t installed here` };
+      if (what === 'plugin.on') {
+        if (p.running) return { already: 0 };
+        return { label: `switch on ${p.name} here`, where: `Plugins, or ${WHERE}` };
+      }
+      if (!p.grants) return { error: `${p.name} has no tools for other devices` };
+      const g = p.grants.find((x) => x.id === from);
+      if (g && g.allowed) return { already: g.until || 0 };
+      return { label: `use ${p.name} on this computer (${p.tools.filter((x) => x.remote).map((x) => x.op).slice(0, 6).join(', ')}…)`, where: `${p.name} › Other devices, or ${WHERE}` };
+    }
+    if (what === 'localApi') {
+      if (!opts.localApi) return { error: 'no Local API here' };
+      if (opts.localApi.on()) return { already: 0 };
+      return { label: 'turn on the Local API (programs on this computer, such as an AI agent, can use TwinDesk here)', where: `General › Local API, or ${WHERE}` };
+    }
+    return { error: 'not something that can be asked for' };
+  }
+  // Allowing it: until 0 (Always) or the time it ends.
+  async function apply(what, args, from, until) {
+    const d = debugSettings(settings);
+    if (what === 'debug' || what === 'commands') {
+      const had = d.allow.includes(from) && !(from in d.allowUntil); // let in for good already: kept so
+      if (!d.allow.includes(from)) d.allow.push(from);
+      if (!had) { if (until) d.allowUntil[from] = Math.max(until, d.allowUntil[from] || 0); else delete d.allowUntil[from]; }
+      if (what === 'commands') d.anyCommand[from] = until;
+      return changed();
+    }
+    if (what === 'plugin.grant') {
+      const r = await act({ do: 'grant', id: args.plugin, device: from, on: true, until });
+      if (!r || !r.ok) throw new Error('the plugin didn’t take it');
+      return changed();
+    }
+    const timer = (x) => { d.timers = d.timers.filter((t) => !(t.what === x.what && t.plugin === x.plugin)); d.timers.push({ ...x, until, by: from }); };
+    if (what === 'plugin.on') {
+      await act({ do: 'enable', id: args.plugin, on: true });
+      const r = await act({ do: 'set', id: args.plugin, on: true });
+      if (r && !r.ok) throw new Error(r.error || 'it didn’t start');
+      timer({ what, plugin: args.plugin });
+      return changed();
+    }
+    if (what === 'localApi') {
+      await opts.localApi.set(true);
+      timer({ what });
+      return changed();
+    }
+    throw new Error('not something that can be asked for');
+  }
+  // Debug › Permissions: what other devices may do here, and what was switched on for them.
+  function permissions() {
+    const d = debugSettings(settings);
+    const now = Date.now();
+    const out = [];
+    for (const id of DS.allowedNow(d, now)) {
+      out.push({ what: 'debug', id, name: nameOf(id), until: d.allowUntil[id] || 0 });
+      if (DS.commandsNow(d, id, now)) out.push({ what: 'commands', id, name: nameOf(id), until: d.anyCommand[id] });
+    }
+    const h = opts.plugins && opts.plugins();
+    if (h) {
+      for (const p of h.view().list) {
+        for (const g of p.grants || []) if (g.allowed) out.push({ what: 'plugin.grant', plugin: p.id, pluginName: p.name, id: g.id, name: g.name, until: g.until || 0 });
+      }
+    }
+    for (const t of d.timers) {
+      const p = t.what === 'plugin.on' ? plugin(t.plugin) : null;
+      if (t.what === 'plugin.on' && !(p && p.running)) continue;
+      if (t.what === 'localApi' && !(opts.localApi && opts.localApi.on())) continue;
+      out.push({ what: t.what, ...(p ? { plugin: p.id, pluginName: p.name } : {}), id: t.by, name: t.by ? nameOf(t.by) : '', until: t.until });
+    }
+    return out;
+  }
+  // Taking one back (Debug › Permissions › Revoke): {what, id?, plugin?}.
+  async function revoke(o) {
+    const d = debugSettings(settings);
+    if (!o || typeof o !== 'object') return { ok: false };
+    if (o.what === 'debug' && typeof o.id === 'string') {
+      d.allow = d.allow.filter((x) => x !== o.id);
+      delete d.allowUntil[o.id];
+      delete d.anyCommand[o.id];
+    } else if (o.what === 'commands' && typeof o.id === 'string') delete d.anyCommand[o.id];
+    else if (o.what === 'plugin.grant' && typeof o.plugin === 'string' && typeof o.id === 'string') await act({ do: 'grant', id: o.plugin, device: o.id, on: false });
+    else if (o.what === 'plugin.on' && typeof o.plugin === 'string') {
+      d.timers = d.timers.filter((t) => !(t.what === 'plugin.on' && t.plugin === o.plugin));
+      await act({ do: 'set', id: o.plugin, on: false });
+    } else if (o.what === 'localApi' && opts.localApi) {
+      d.timers = d.timers.filter((t) => t.what !== 'localApi');
+      await opts.localApi.set(false);
+    } else return { ok: false };
+    console.log(`[perm] taken back: ${o.what}${o.plugin ? ' ' + o.plugin : ''}${o.id ? ' from ' + nameOf(o.id) : ''}`);
+    changed();
+    return { ok: true };
+  }
+  // An hour that's up: what it allowed goes (and what an ask switched on, off).
+  async function expire() {
+    const d = debugSettings(settings);
+    const now = Date.now();
+    let gone = DS.sweep(d, now);
+    for (const t of d.timers.filter((x) => x.until && x.until <= now)) {
+      d.timers = d.timers.filter((x) => x !== t);
+      gone = true;
+      try {
+        if (t.what === 'plugin.on') await act({ do: 'set', id: t.plugin, on: false });
+        if (t.what === 'localApi' && opts.localApi) await opts.localApi.set(false);
+        console.log(`[perm] the hour is up: ${t.what}${t.plugin ? ' ' + t.plugin : ''} off`);
+      } catch (e) { console.log(`[perm] switching ${t.what} off: ${e.message}`); }
+    }
+    if (gone) changed();
+  }
+  const sweeper = setInterval(() => { expire().catch(() => {}); }, 30 * 1000);
+  if (sweeper.unref) sweeper.unref();
+  let asks = null;
+  const pop = require('./perm-pop.js').permPop({
+    answer: (id, choice) => asks && asks.answer(id, choice),
+    open: () => { if (opts.open) opts.open(); },
+    getLanguage: () => (opts.language ? opts.language() : 'en'),
+  });
+  asks = new PermAsks({ bus: hub.bus, self: device.id, nameOf, describe, apply, prompt: pop, onChange: () => { if (opts.onChange) opts.onChange(); } }).start();
 
   // The Local API's (shared/localapi.js; the code agent's MCP server): a device by id, by name (any case),
   // or 'self'; answers whole, with bin as base64.
@@ -333,6 +490,13 @@ function startDebug(opts) {
         ...peers.map((p, i) => ({ id: p.id, name: p.name, os: p.os, state: p.state, rtt: p.rtt, via: p.via || null, hello: hellos[i] })),
       ];
     },
+    // Asking another device (device_request): {to, what, args, why, wait (s)} -> {ok, until?, error?}.
+    request: async (to, what, args, why, wait) => {
+      const id = idOf(to);
+      if (!id || id === device.id) return { ok: false, error: id ? 'this computer: switch it on here' : 'no such device' };
+      const r = await asks.ask(id, what, args || {}, why, Number(wait) > 0 ? Number(wait) * 1000 : undefined);
+      return { device: nameOf(id), ...r };
+    },
     ask: async (to, op, args) => {
       const id = idOf(to);
       if (!id) return { ok: false, error: 'no such device' };
@@ -352,12 +516,22 @@ function startDebug(opts) {
     api,
     ask: uiAsk,
     next,
+    asks,
+    // The window's: {answer: {id, choice}} | {revoke: {what, id?, plugin?}} | {request: {to, what, args, why}}.
+    perm: async (o) => {
+      if (o && o.answer && typeof o.answer.id === 'string') return asks.answer(o.answer.id, o.answer.choice);
+      if (o && o.revoke) return revoke(o.revoke);
+      if (o && o.request && typeof o.request.to === 'string') return api.request(o.request.to, o.request.what, o.request.args, o.request.why, 1);
+      return { ok: false };
+    },
     // For the window's state.
     view: () => {
       const d = debugSettings(settings);
       return {
-        allow: d.allow,
-        anyCommandUntil: d.anyCommandUntil > Date.now() ? d.anyCommandUntil : 0,
+        allow: DS.allowedNow(d),
+        anyCommand: Object.fromEntries(Object.entries(d.anyCommand).filter(([id]) => DS.commandsNow(d, id))),
+        permissions: permissions(),
+        requests: asks.view(),
         verbose: applog.verboseState(),
         tags: TAGS,
         diags: local.diagNames(),

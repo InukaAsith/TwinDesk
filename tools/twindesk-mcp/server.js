@@ -9,6 +9,10 @@
 // Debug › Let these devices debug this computer, with this computer on. No dependencies.
 //   claude mcp add twindesk -- node tools/twindesk-mcp/server.js     (or .mcp.json, at the repository's root)
 // TWINDESK_API_FILE: another local-api.json (a second profile, tests).
+// Plugins (docs/plugins.md): every tool of the plugins on in TwinDesk is listed too, as <plugin>_<op>,
+// with a `device` argument for the ones that work on other devices of the mesh.
+// TWINDESK_MCP_DENY: tools left out, by name, comma-separated; `prefix*` leaves out every one that starts
+// so (the Agent plugin, shared/plugins/agent, keeps commands and updates from its agent this way).
 'use strict';
 
 const fs = require('fs');
@@ -18,6 +22,8 @@ const path = require('path');
 
 const VERSION = '1.0.0';
 const TEXT_MAX = 200 * 1024; // of a log or an output, what goes back to the agent (the rest: say so)
+const DENY = String(process.env.TWINDESK_MCP_DENY || '').split(',').map((x) => x.trim()).filter(Boolean);
+const denied = (name) => DENY.some((d) => (d.endsWith('*') ? name.startsWith(d.slice(0, -1)) : name === d));
 
 function apiFile() {
   if (process.env.TWINDESK_API_FILE) return process.env.TWINDESK_API_FILE;
@@ -64,11 +70,11 @@ const ask = (device, op, args = {}) => call('POST', 'debug/ask', { to: device, o
 
 function explain(e) {
   return {
-    'not allowed': 'it doesn’t let this computer debug it (on that device: Debug › Let these devices debug this computer)',
+    'not allowed': 'it doesn’t let this computer debug it (on that device: Debug › Let these devices debug this computer; or ask for it: device_request what=debug)',
     'no answer': 'no answer: an older TwinDesk (a phone: on a computer with an older TwinDesk)',
     unreachable: 'not reachable now (not connected, directly or through another device)',
     bluetooth: 'connected through Bluetooth only: too slow for this',
-    'any command is off': 'Allow any command is off on that device (its Debug tab; it turns itself off after an hour)',
+    'any command is off': 'Allow any command is off on that device for this computer (ask for it: device_request what=commands; or on that device: Debug › This computer)',
     'no such device': 'no device of that name or id (mesh_devices lists them)',
     timeout: 'it didn’t answer in time (it did before: busy, or its link is in trouble)',
   }[e] || e;
@@ -206,12 +212,72 @@ const TOOLS = [
     run: async ({ job, wait }) => text(await follow(job, wait || 0)),
   },
   {
+    name: 'device_request',
+    description: 'Ask a device of the mesh to allow something this computer needs there, when a tool said it\'s off or not allowed. The person on that device sees who asks, for what and your `why`, and answers For an hour, Always, or Don\'t allow; nothing is allowed without them. what: debug (status, logs, screenshots, diagnostics), commands (device_run, device_update), plugin.grant (a plugin\'s tools there, e.g. plugin=computer-use), plugin.on (switch on a plugin installed there), localApi (TwinDesk\'s Local API there). Ask once, say exactly why, and tell the person to answer on that device; after Don\'t allow, don\'t ask again. Waits up to `wait` seconds (default 120) for the answer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        device: DEVICE,
+        what: { type: 'string', enum: ['debug', 'commands', 'plugin.grant', 'plugin.on', 'localApi'] },
+        plugin: { type: 'string', description: 'for plugin.grant and plugin.on: the plugin\'s id, e.g. computer-use' },
+        why: { type: 'string', description: 'what you need it for, in one sentence: the person reads it before answering' },
+        wait: { type: 'number', minimum: 1, maximum: 140, description: 'seconds (default 120); the ask still waits there for 10 minutes' },
+      },
+      required: ['device', 'what', 'why'],
+    },
+    run: async ({ device, what, plugin, why, wait }) => {
+      wait = Math.min(140, Math.max(1, Number(wait) || 120));
+      const r = await call('POST', 'debug/request', { to: device, what, args: plugin ? { plugin } : {}, why, wait });
+      if (r.ok) return text(`${r.device}: allowed ${r.until ? `until ${new Date(r.until).toLocaleTimeString()}` : 'until switched off there'}`);
+      if (r.error === 'waiting') return text(`${r.device}: ${r.note}`);
+      throw new Error(`${r.device || device}: ${explain(r.error)}`);
+    },
+  },
+  {
     name: 'device_restart',
     description: 'Restart TwinDesk on a device (what: app). It answers first, then restarts; its links come back by themselves.',
     inputSchema: { type: 'object', properties: { device: DEVICE, what: { type: 'string', enum: ['app'] } }, required: ['device'] },
     run: async ({ device, what }) => text(JSON.stringify((await ask(device, 'restart', { what: what || 'app' })).data)),
   },
 ];
+
+// ---- plugin tools ----
+
+let pluginTools = [];
+
+// The plugins' tools, read from TwinDesk at each tools/list (and when a call names one not seen yet).
+// TwinDesk not running, or without plugins: none, and the debug tools still work.
+async function loadPluginTools() {
+  let list;
+  try { list = await call('GET', 'plugins'); } catch (_) { return (pluginTools = []); }
+  const fixed = new Set(TOOLS.map((t) => t.name));
+  pluginTools = [];
+  for (const p of Array.isArray(list) ? list : []) {
+    for (const t of (p && p.on && Array.isArray(p.tools) ? p.tools : [])) {
+      const name = `${p.id}_${t.op}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+      if (fixed.has(name) || pluginTools.some((x) => x.name === name)) continue;
+      const input = JSON.parse(JSON.stringify(t.input || { type: 'object', properties: {} }));
+      input.properties = input.properties || {};
+      const where = t.remote ? ` Runs on this computer, or on another one with device${p.devices && p.devices.length ? ` (${p.devices.join(', ')})` : ''}; that computer must allow this one (its ${p.name} page, Other devices).` : ' Runs on this computer only.';
+      if (t.remote) input.properties.device = DEVICE;
+      pluginTools.push({ name, plugin: p.id, op: t.op, description: `${t.description} (TwinDesk plugin ${p.name}.${where})`, inputSchema: input });
+    }
+  }
+  return pluginTools;
+}
+
+async function runPluginTool(t, args) {
+  const a = { ...(args || {}) };
+  const device = typeof a.device === 'string' ? a.device : undefined;
+  delete a.device;
+  const r = await call('POST', `plugins/${t.plugin}/tools/${t.op}`, { device, args: a });
+  const content = [];
+  if (r.bin && /^image\//.test(r.mime || '')) content.push({ type: 'image', data: r.bin, mimeType: r.mime });
+  else if (r.bin) content.push({ type: 'text', text: `(${Math.round((r.bin.length * 3) / 4)} bytes of ${r.mime || 'data'})` });
+  if (r.data !== null && r.data !== undefined) content.push({ type: 'text', text: cut(typeof r.data === 'string' ? r.data : JSON.stringify(r.data, null, 2)) });
+  if (!content.length) content.push({ type: 'text', text: 'done' });
+  return { content };
+}
 
 // An update job (device_update): polled until it ends or `wait` seconds pass; one line of what it did.
 async function follow(job, wait) {
@@ -243,16 +309,23 @@ async function handle(msg) {
         protocolVersion: (params && params.protocolVersion) || '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'twindesk', version: VERSION },
-        instructions: 'Debug every device of the TwinDesk mesh from this computer. Start with mesh_devices. A device answers only if it lets this computer debug it (its Debug tab).',
+        instructions: 'Debug every device of the TwinDesk mesh from this computer. Start with mesh_devices. A device answers only if it lets this computer debug it (its Debug tab). Tools named <plugin>_<op> belong to TwinDesk plugins switched on here.',
       });
     }
     if (method === 'ping') return reply(id, {});
-    if (method === 'tools/list') return reply(id, { tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    if (method === 'tools/list') {
+      await loadPluginTools();
+      return reply(id, { tools: [...TOOLS, ...pluginTools].filter((t) => !denied(t.name)).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    }
     if (method === 'tools/call') {
-      const tool = TOOLS.find((t) => t.name === (params && params.name));
-      if (!tool) return reply(id, null, { code: -32602, message: 'unknown tool' });
+      const name = params && params.name;
+      if (denied(String(name))) return reply(id, { content: [{ type: 'text', text: `${name} isn't allowed here (TWINDESK_MCP_DENY)` }], isError: true });
+      let tool = TOOLS.find((t) => t.name === name);
+      if (!tool && !pluginTools.some((t) => t.name === name)) await loadPluginTools();
+      const pt = tool ? null : pluginTools.find((t) => t.name === name);
+      if (!tool && !pt) return reply(id, null, { code: -32602, message: 'unknown tool' });
       try {
-        return reply(id, await tool.run((params && params.arguments) || {}));
+        return reply(id, tool ? await tool.run((params && params.arguments) || {}) : await runPluginTool(pt, params && params.arguments));
       } catch (e) {
         return reply(id, { content: [{ type: 'text', text: e.message }], isError: true });
       }
@@ -283,4 +356,4 @@ if (require.main === module) {
   process.stdin.on('end', () => Promise.allSettled([...pending]).then(() => process.exit(0)));
 }
 
-module.exports = { TOOLS, handle, apiFile };
+module.exports = { TOOLS, handle, apiFile, loadPluginTools };

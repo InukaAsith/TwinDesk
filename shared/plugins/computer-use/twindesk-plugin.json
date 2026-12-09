@@ -1,0 +1,791 @@
+{
+  "id": "computer-use",
+  "name": "Computer use",
+  "version": "0.7.0",
+  "description": "Lets an AI agent use the computers of your mesh: see a screen, point, click, type, press keys, move and close windows, open apps. Each computer decides which devices may use it, and Stop takes it back at once.",
+  "author": "TwinDesk",
+  "engines": {
+    "api": 1,
+    "twindesk": ">=3.3.0"
+  },
+  "platforms": [
+    "mac",
+    "win",
+    "linux"
+  ],
+  "main": "main.js",
+  "needs": [
+    "screen",
+    "input",
+    "windows"
+  ],
+  "wants": [
+    "notify",
+    "accessibility",
+    "net",
+    "peer"
+  ],
+  "page": {
+    "title": "Computer use",
+    "icon": "display",
+    "desc": "What an AI agent may do on this computer, and which devices may. Nothing happens while mouse and keyboard sharing is in use here."
+  },
+  "settings": [
+    {
+      "key": "maxSide",
+      "type": "number",
+      "label": "Picture size (longer side, pixels)",
+      "hint": "What an agent gets unless it asks for another size. Smaller is faster and cheaper; larger shows small text.",
+      "default": 1568,
+      "min": 512,
+      "max": 4096
+    },
+    {
+      "key": "format",
+      "type": "choice",
+      "label": "Picture format",
+      "hint": "PNG keeps text sharp; JPEG is smaller over the network.",
+      "default": "png",
+      "options": [
+        {
+          "value": "png",
+          "label": "PNG"
+        },
+        {
+          "value": "jpeg",
+          "label": "JPEG"
+        }
+      ]
+    },
+    {
+      "key": "maxAge",
+      "type": "number",
+      "label": "Oldest picture to act on (seconds)",
+      "hint": "A click on a point of an older picture is refused: the agent looks again first.",
+      "default": 120,
+      "min": 5,
+      "max": 3600
+    },
+    {
+      "key": "ocrMesh",
+      "type": "choice",
+      "label": "Use other computers’ PaddleOCR",
+      "hint": "First choice for reading text: a computer of the mesh that lends its PaddleOCR (its Computer use page), unless this one has a GPU at least as large. The picture goes to it.",
+      "default": "gpu",
+      "options": [
+        {
+          "value": "gpu",
+          "label": "Their GPUs"
+        },
+        {
+          "value": "any",
+          "label": "Their GPUs, or idle CPUs"
+        },
+        {
+          "value": "off",
+          "label": "No"
+        }
+      ]
+    },
+    {
+      "key": "ocrLocal",
+      "type": "choice",
+      "label": "This computer’s PaddleOCR",
+      "hint": "Next, when none lends: PaddleOCR here (installed per docs/computer-use-plugin.md). The CPU is slow: a minute for a whole screen.",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Its GPU, else its CPU"
+        },
+        {
+          "value": "gpu",
+          "label": "Only its GPU"
+        },
+        {
+          "value": "cpu",
+          "label": "Its CPU"
+        },
+        {
+          "value": "off",
+          "label": "No"
+        }
+      ]
+    },
+    {
+      "key": "ocrSystem",
+      "type": "bool",
+      "label": "Then the system’s OCR",
+      "hint": "Windows’ own or the Mac’s Vision: fast, reads less than PaddleOCR. Linux has none.",
+      "default": true
+    },
+    {
+      "key": "ocrLend",
+      "type": "choice",
+      "label": "Lend my PaddleOCR to other devices",
+      "hint": "Other computers of the mesh read their screens’ text with it. Their pictures come here to be read, and nowhere else.",
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": "No"
+        },
+        {
+          "value": "gpu",
+          "label": "With its GPU"
+        },
+        {
+          "value": "idle",
+          "label": "With its GPU, or its CPU when idle"
+        }
+      ]
+    },
+    {
+      "key": "groundingUrl",
+      "type": "text",
+      "label": "Grounding model",
+      "hint": "An OmniParser server (http://host:port) that finds buttons and icons in pictures, for detect_elements. Empty: none. The pictures go to it.",
+      "default": "",
+      "max": 300
+    }
+  ],
+  "tools": [
+    {
+      "op": "observe",
+      "description": "A picture of one of the computer's displays, with a snapshot_id and how its pixels map onto the desktop. Points you give later (resolve_point, inspect_region) are in this picture's pixels (0,0 top left) or normalized 0–1000, with its snapshot_id.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "display": {
+            "type": "integer",
+            "description": "Which display (get_displays: its index). Default: the primary one."
+          },
+          "max_side": {
+            "type": "integer",
+            "description": "The picture's longer side at most, in pixels (256–4096). Default: the computer's setting (1568)."
+          },
+          "elements": {
+            "type": "boolean",
+            "description": "Also the controls of the window in front (Windows): role, name, element_id, and where each is in this picture."
+          },
+          "elements_limit": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "With elements: this window's controls instead of the one in front."
+          },
+          "text": {
+            "type": "boolean",
+            "description": "Also the text on the display (this computer's OCR): each line with its element_id and its place in this picture."
+          },
+          "lang": {
+            "type": "string"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "inspect_region",
+      "description": "A closer look: part of a snapshot's area, taken again now at full detail. x, y, width, height in that snapshot's pixels (or 0–1000 with space: normalized). Returns a new snapshot_id for the region.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ],
+            "description": "Default: image (the snapshot's pixels)."
+          },
+          "max_side": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "x",
+          "y",
+          "width",
+          "height"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "resolve_point",
+      "description": "Where a point of a snapshot is on the desktop: its desktop coordinates (points), the display it's on and that display's physical pixels.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "x",
+          "y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "get_displays",
+      "description": "The computer's displays: index, whether primary, bounds in desktop points, scale, physical pixels.",
+      "remote": true
+    },
+    {
+      "op": "wait_for",
+      "description": "Wait until a display changes (until: change), stops changing (until: stable, e.g. after a page loads), shows some words (until: text, with text: read with the OCR read_text uses, again each time the screen changes) or no longer shows them (until: text_gone). change returns the regions that changed, in desktop points; text returns each match with an element_id to click.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "enum": [
+              "change",
+              "stable",
+              "text",
+              "text_gone"
+            ],
+            "description": "Default: text when text is given, else change."
+          },
+          "display": {
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "description": "At most 60000. Default 10000 (text, text_gone: 20000)."
+          },
+          "stable_ms": {
+            "type": "integer",
+            "description": "until stable: how long nothing may change. Default 1000."
+          },
+          "text": {
+            "type": "string",
+            "description": "until text / text_gone: the words (case and accents aside), e.g. a message just sent or a dialog's title."
+          },
+          "window_id": {
+            "type": "string",
+            "description": "until text / text_gone: only words on this window (list_windows)."
+          },
+          "lang": {
+            "type": "string",
+            "description": "until text / text_gone: the OCR language, as read_text."
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "get_capabilities",
+      "description": "What this plugin can do on that computer now (screen, pointer, keys, typing, windows), its language (keyboard shortcuts follow it) and what limits it there.",
+      "remote": true
+    },
+    {
+      "op": "get_action_history",
+      "description": "The last actions done through this plugin on that computer: when, by which device, what, and the result.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "click",
+      "description": "Click a control (element_id, from find_elements: checked to still be there) or a point: of a snapshot (its pixels, or 0–1000), or desktop points. button: left (default), right, middle; count 2 for a double click. The answer says which window it landed on; give window_id to refuse a click on any other.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          },
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
+          }
+        },
+        "required": []
+      },
+      "remote": true
+    },
+    {
+      "op": "move_mouse",
+      "description": "Move the pointer to a point (hover), as click takes it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "drag",
+      "description": "Press at one point, move to another and let go (as click takes points: x, y and to_x, to_y in the same space).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "to_x": {
+            "type": "number"
+          },
+          "to_y": {
+            "type": "number"
+          },
+          "button": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "middle"
+            ]
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "to_x",
+          "to_y"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "scroll",
+      "description": "Scroll by lines (dy: + down, dx: + right), at a point if given (the pointer moves there first).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "description": "The observe (or inspect_region) the point is from. Not needed with space: desktop."
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized",
+              "desktop"
+            ],
+            "description": "image: that snapshot's pixels (default); normalized: 0–1000 of it; desktop: desktop points (get_displays, list_windows)."
+          },
+          "dx": {
+            "type": "number"
+          },
+          "dy": {
+            "type": "number"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window the point must be on (list_windows). If another window covers that point, nothing is done."
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "type_text",
+      "description": "Type text into the window in front, as it is (any keyboard layout; line breaks are Enter). Give window_id (list_windows) to have that window brought to the front and checked first: nothing is typed if it isn't the one in front. Click the field first if the window has several.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window that must be in front (list_windows)."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "press_keys",
+      "description": "Press a key or a combination, e.g. \"Enter\", \"Ctrl+S\", \"Alt+F4\", \"Win\", or key codes like [\"ControlLeft\", \"KeyS\"]. With window_id, only into that window (brought to the front and checked); the answer says which window is in front afterwards. Shortcuts follow the computer's language (get_capabilities: language); in Spanish Windows, Notepad's new document is Ctrl+U.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "description": "\"Ctrl+S\" or [\"ControlLeft\", \"KeyS\"]"
+          },
+          "window_id": {
+            "type": "string",
+            "description": "The window that must be in front (list_windows)."
+          },
+          "repeat": {
+            "type": "integer",
+            "description": "Press it this many times (1–500), e.g. Backspace 20 times."
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "list_windows",
+      "description": "The computer's windows: id, title, app, bounds in desktop points, and which display each is on.",
+      "remote": true
+    },
+    {
+      "op": "manage_window",
+      "description": "Do something with a window (list_windows: its id): focus, move (x, y), resize (width, height), place (x, y, width, height), move_to_display (display: an index, centred there), close.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "focus",
+              "move",
+              "resize",
+              "place",
+              "move_to_display",
+              "close"
+            ]
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "display": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_id",
+          "action"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "launch_app",
+      "description": "Open an app by its plain name, e.g. notepad, calc, firefox. Then wait_for or list_windows to find its window.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "release_inputs",
+      "description": "Let go of every key and mouse button held on that computer.",
+      "remote": true
+    },
+    {
+      "op": "find_elements",
+      "description": "The controls of a window (Windows' UI Automation, the Mac's accessibility, Linux's AT-SPI): buttons, fields, menus, tabs, list items, with role, name, value, state, what can be done with each, and bounds in desktop points. Filter by name (part of it, any case), role (Button, Edit, MenuItem, TabItem, …) or automation_id. Each has an element_id for click or invoke. The window in front unless window_id.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "window_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "automation_id": {
+            "type": "string"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Every element, not only the ones that do something or are named text."
+          },
+          "include_offscreen": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "depth": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "inspect_element",
+      "description": "One element of find_elements in full: its properties, its children, and whether it's still the control at its centre now.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
+          }
+        },
+        "required": [
+          "element_id"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "invoke",
+      "description": "Do what a control offers, without the pointer: invoke (press a button, a menu item), toggle, expand, collapse, select, set_value (a field's text: value), focus, scroll_into_view. Default: invoke when it can. Shortcuts and labels follow the computer's language; this works whatever they are.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "element_id": {
+            "type": "string",
+            "description": "An element of find_elements (or observe with elements: true), e.g. u3.17."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "invoke",
+              "toggle",
+              "expand",
+              "collapse",
+              "select",
+              "set_value",
+              "focus",
+              "scroll_into_view"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "element_id"
+        ]
+      },
+      "remote": true
+    },
+    {
+      "op": "read_text",
+      "description": "The text on a display or a part of a snapshot: as that computer's person chose: another computer's PaddleOCR (its GPU, or an idle CPU), this one's, or the computer's own OCR (Windows, the Mac). Each line or match: text, bounds (desktop points), poly (its four corners, PaddleOCR's, following slanted text), score, and an element_id to click (at the centre of its poly). With find, only the words holding it (case and accents aside). For apps that show no controls (games, remote desktops, canvases); prefer find_elements where there are controls. The answer says which engine and device read it (read_by: the computer that lent it).",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "description": "With x, y, width, height: only that part of the snapshot."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          },
+          "display": {
+            "type": "integer"
+          },
+          "find": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string",
+            "description": "e.g. es, en (default: the computer's language and English)"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    },
+    {
+      "op": "detect_elements",
+      "description": "Buttons, icons and text found in a picture of a display by a grounding model (OmniParser), when that computer has one set: each with an element_id to click, and the model's numbered picture. For apps with no controls and little text.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "description": "With x, y, width, height: only that part of the snapshot."
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "space": {
+            "type": "string",
+            "enum": [
+              "image",
+              "normalized"
+            ]
+          },
+          "display": {
+            "type": "integer"
+          },
+          "max_side": {
+            "type": "integer"
+          }
+        }
+      },
+      "remote": true
+    }
+  ]
+}

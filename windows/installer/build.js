@@ -79,13 +79,15 @@ async function main() {
   copy(WIN, path.join(STAGE, 'windows'), (name) => !SKIP.has(name));
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles and the call window (phonehub.css, callpop.html).
-  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'lang' || name === 'web' || name === 'airplay' || name === 'playfair.wasm' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // airplay: the AirPlay receiver
+  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'lang' || name === 'web' || name === 'airplay' || name === 'plugins' || name === 'ocr' || name === 'playfair.wasm' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // airplay: the AirPlay receiver; plugins: the bundled plugins (docs/plugins.md)
   if (FULL_KVM) {
     for (const f of [path.join('windows-helper', 'bin', 'macshare-winhelper-agent.exe'), path.join('windows', 'fullkvm', 'bin', 'twindesk-fullkvm.exe')]) {
       if (!fs.existsSync(path.join(ROOT, f))) throw new Error('The Full KVM build needs ' + f + ' (windows-helper\\build.cmd with TWINDESK_EDITION=full-kvm, on Windows)');
       copy(path.join(ROOT, f), path.join(STAGE, f));
     }
   }
+  // TwinDesk's MCP server (tools/twindesk-mcp): the Agent plugin (shared/plugins/agent) gives it to its agent.
+  copy(path.join(ROOT, 'tools', 'twindesk-mcp', 'server.js'), path.join(STAGE, 'tools', 'twindesk-mcp', 'server.js'));
   // TwinDesk Web (shared/web/webwire.js): its server pieces, the page a browser loads (web/), and the
   // phone app's viewer and remote it reuses (android-web/).
   copy(path.join(ROOT, 'web'), path.join(STAGE, 'web'), (name) => name !== 'shortcuts-src');

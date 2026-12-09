@@ -133,6 +133,7 @@ let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js createMesh), only once it's on
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
+let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let web = null; // TwinDesk Web (../web.js), beside the mesh as in the one-to-one app
 let screen = null;
 let viewers = null; // Monitor 2 per device (shared/screen-viewers.js, #256)
@@ -482,6 +483,10 @@ function start() {
       bridge: { state: u.bridge.state, message: u.bridge.message },
     })),
     app, hub, device, settings, save: saveSettings, kvm: () => kvm, shadow, helper, onChange: () => pushState(),
+    // Asking (shared/perm-asks.js): what other devices may ask this one to switch on, and where it's answered.
+    plugins: () => plugins, open: () => goTab('debug'),
+    localApi: { on: () => !!settings.app.localApi, set: (on) => { settings.app.localApi = !!on; saveSettings(); applyLocalApi(); } },
+    language: () => I18n.resolveLanguage(settings.ui.language, app.getLocale()),
     updates: () => updates, // its SelfUpdate: an update sent through the mesh installs as the app's own would
     fullkvm: require('../../shared/edition.js').fullKvm() ? require('../fullkvm/manager.js') : null,
   });
@@ -489,6 +494,7 @@ function start() {
     const { LocalApi } = require('../../shared/localapi.js');
     if (!taskAlerts) taskAlerts = new (require('../../shared/task-alerts.js').TaskAlerts)();
     localApi = new LocalApi({ dir: app.getPath('userData'), actions: {
+      get plugins() { return plugins; }, // /v1/plugins (shared/plugin-host.js)
       status: () => { const s = hub.selectedId && hub.sessions.get(hub.selectedId); return { connected: !!(s && s.connected), device: s && s.connected ? s.displayName() : '' }; },
       send: () => null, // Send files of the selected device is the window's; not here yet
       clipboard: (text) => require('electron').clipboard.writeText(text), // then Clipboard shares it by its rules
@@ -750,6 +756,8 @@ function start() {
   });
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.LINUX, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
+  // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
+  plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), hub }, () => mainWin);
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1694,6 +1702,7 @@ function buildState() {
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder }, // File Sharing › TwinDesk Drive
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     drop: drop ? drop.state() : null, // Drop (shared/drop-host.js): the page asks for the room when rev changes
+    plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: phoneHub ? phoneHub.view : { ...settings.hub, connected: false },
     net: { ...(net ? net.view : {}), ...hotspotView(), side: wifi ? wifi.side : null, location: false, ble: settings.net.ble, blePc: false, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.radio : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, iface: settings.net.iface || '', ifaces: ifaceChoices() },
@@ -1813,7 +1822,7 @@ function createMainWindow() {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(',') } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), plugins: plugins ? plugins.pageQuery() : '', off: modulesAtStart.join(',') } });
   const win = mainWin;
   let shown = false;
   const show = () => {

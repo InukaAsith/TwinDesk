@@ -6,11 +6,17 @@
 //   POST /v1/clipboard  {"text": "…"}    → on this computer's clipboard, shared by Clipboard's rules
 //   POST /v1/task-alert/start|finish|cancel → terminal task alerts to the phones (shared/task-alerts.js);
 //        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
+//   GET  /v1/plugins                     → [{id, version, on, ops}] (shared/plugin-host.js)
+//   POST /v1/plugins/<id>/<op>  {…}      → what the plugin's handler answers (a plugin on, with localApi)
+//   POST /v1/plugins/<id>/tools/<op> {device, args} → {data} or {data, bin (base64), mime}: one of a
+//        plugin's tools, here or on a device of the mesh (tools/twindesk-mcp lists them for agents)
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
 //   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
 //   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
+//   POST /v1/debug/request {to, what, args, why, wait} → {ok, until?, error?} asks that device to allow it
+//     (shared/perm-asks.js); waits up to `wait` s for the person there
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
 // request (Authorization: Bearer <key>). Both are written to local-api.json in TwinDesk's own folder
 // (readable by this user only), and the key is new each time it starts. A web page can't use it:
@@ -122,6 +128,7 @@ class LocalApi {
       const v = this.actions.layout.get();
       return v && v.error ? send(404, { error: v.error }) : answer(v);
     }
+    if (route === 'GET /v1/plugins') return this.actions.plugins ? answer(this.actions.plugins.apiList()) : send(404, { error: 'no plugins' });
     if (route === 'GET /v1/debug/devices') return this.actions.debug ? answer(this.actions.debug.devices()) : send(404, { error: 'not in Multi-device' });
     if (req.method !== 'POST') return send(404, { error: 'not found' });
     if (!/^application\/json\b/i.test(String(h['content-type'] || ''))) return send(415, { error: 'JSON only' });
@@ -156,6 +163,11 @@ class LocalApi {
           if (typeof body.to !== 'string' || typeof body.op !== 'string') return send(400, { error: 'to and op' });
           return answer(this.actions.debug.ask(body.to, body.op, body.args && typeof body.args === 'object' ? body.args : {}));
         }
+        if (route === 'POST /v1/debug/request') {
+          if (!this.actions.debug || !this.actions.debug.request) return send(404, { error: 'not in Multi-device' });
+          if (typeof body.to !== 'string' || typeof body.what !== 'string') return send(400, { error: 'to and what' });
+          return answer(this.actions.debug.request(body.to, body.what, body.args && typeof body.args === 'object' ? body.args : {}, typeof body.why === 'string' ? body.why : '', Number(body.wait) || 120));
+        }
         if (route === 'POST /v1/debug/update') { // an installer of this computer, sent and installed there (docs/debug.md)
           if (!this.actions.debug || !this.actions.debug.update) return send(404, { error: 'not in Multi-device' });
           if (typeof body.to !== 'string' || typeof body.path !== 'string' || !path.isAbsolute(body.path) || !fs.existsSync(body.path)) return send(400, { error: 'to and an absolute path' });
@@ -164,6 +176,17 @@ class LocalApi {
         if (route === 'POST /v1/debug/job') {
           if (!this.actions.debug || !this.actions.debug.job) return send(404, { error: 'not in Multi-device' });
           return answer(this.actions.debug.job(body.job));
+        }
+        const tool = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/tools\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
+        if (tool) {
+          if (!this.actions.plugins) return send(404, { error: 'no plugins' });
+          if (body.device !== undefined && typeof body.device !== 'string') return send(400, { error: 'device' });
+          return Promise.resolve(this.actions.plugins.tool(tool[1], tool[2], body.device, body.args)).then((r) => send(r.code, r.body), (e) => send(500, { error: e.message || String(e) }));
+        }
+        const plug = /^POST \/v1\/plugins\/([a-z][a-z0-9-]{1,39})\/([a-zA-Z][\w.-]{0,63})$/.exec(route);
+        if (plug) {
+          if (!this.actions.plugins) return send(404, { error: 'no plugins' });
+          return Promise.resolve(this.actions.plugins.api(plug[1], plug[2], body)).then((r) => send(r.code, r.body), (e) => send(500, { error: e.message || String(e) }));
         }
         if (route === 'POST /v1/clipboard') {
           if (typeof body.text !== 'string' || body.text.length > 200000) return send(400, { error: 'text' });

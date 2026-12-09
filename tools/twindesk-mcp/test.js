@@ -93,7 +93,7 @@ function mcp(apiFile) {
     const init = await m.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.strictEqual(init.result.serverInfo.name, 'twindesk');
     const tools = (await m.req('tools/list', {})).result.tools.map((t) => t.name);
-    assert.deepStrictEqual(tools, ['mesh_devices', 'device_status', 'device_verbose', 'device_files', 'device_log', 'device_screenshot', 'device_diag', 'device_run', 'device_update', 'device_update_status', 'device_restart']);
+    assert.deepStrictEqual(tools, ['mesh_devices', 'device_status', 'device_verbose', 'device_files', 'device_log', 'device_screenshot', 'device_diag', 'device_run', 'device_update', 'device_update_status', 'device_request', 'device_restart']);
 
     // Not let in yet: the list says so, and a status says what to do.
     let r = await m.tool('mesh_devices', {});

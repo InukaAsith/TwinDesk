@@ -19,10 +19,50 @@ one switch per paired computer (`mesh.debug.allow` in `multi.json`).
 - A device not let in gets `not allowed` for everything but `hello`, which says `allowed: false`.
 - A request that came through another device counts only if the asker **and** the device that passed
   it on are let in: a relay is a paired device, but it could claim to speak for another.
-- *Allow any command* (`mesh.debug.anyCommandUntil`) is a second switch: on for an hour, then off by
-  itself. Without it, only the fixed diagnostics run.
+- *Allow any command* is a second switch, **for each device** (`mesh.debug.anyCommand: {id: until | 0}`):
+  *Commands: off · for an hour · always* beside that device's switch. Without it, only the fixed
+  diagnostics run. A device let in by an ask *for an hour* (`allowUntil`) is out again when the hour is up.
+  The single switch of before (`anyCommandUntil`, every device at once) becomes that time for each device
+  that was let in.
 - Every request served is one line in that device's log (`[debug] nitro asked status`); a command is
   written in full. The tab says *{name} debugged this computer in the last 2 minutes*, with a badge.
+
+## Asking, and Permissions
+
+When something is off on another device, this one can **ask** for it, instead of someone walking over
+(`shared/perm-asks.js`). Examples: Allow any command, letting it debug, a plugin's tools there, a plugin
+switched on, the Local API.
+
+- **Where to ask:**
+  - the Debug tab: **Ask** beside a device that doesn't let this computer in, and after *Allow any command
+    is off*;
+  - the MCP server's `device_request`;
+  - `POST /v1/debug/request {to, what, args, why, wait}`.
+- **What can be asked for** is a closed list: `debug`, `commands`, `plugin.grant {plugin}`,
+  `plugin.on {plugin}`, `localApi`. Nothing installs anything.
+- **The person there answers** in TwinDesk's own notification window (`shared/perm-pop.js` over
+  `shared/notifpop.js`, the same on every system), or in Debug › Requests if it was put away.
+  - It says who asks, for what, their reason in quotes, and *you can turn it off at any time in
+    Multi-device › Debug › Permissions* (or the setting's own place).
+  - The buttons: **For an hour**, **Always**, **Don't allow**. Nothing is allowed without an answer.
+  - General › Debug shows *N asking* while some wait.
+- **Debug › Permissions** lists everything other devices may do here, and what an ask switched on, each
+  with its end (*until 15:40*, or *always*) and **Revoke**. When an hour is up, what it allowed goes, and
+  a plugin or the Local API switched on by the ask is switched off again (`timers`, kept across restarts).
+- **Limits:**
+  - an ask counts only from the device itself (its own session, never passed on), as what's allowed is
+    for that device;
+  - one at a time for the same thing;
+  - at most 5 shown a minute from a device;
+  - unanswered after 10 minutes, dropped (the asker hears *no answer*);
+  - after **Don't allow**, the same ask is refused for 10 minutes without showing again;
+  - allowed already: answered at once.
+- A locked computer's screen covers the notification: nobody answers it without unlocking.
+
+```
+perm.ask {req, from, to, what, args, why}
+perm.res {req, from, to, ok, until?, error?}     until: ms, or 0 (Always)
+```
 
 ## Wire
 
@@ -197,8 +237,9 @@ Setup on the computer the agent runs on:
 
 Tools: `mesh_devices`, `device_status`, `device_verbose`, `device_files`, `device_log`,
 `device_screenshot`, `device_diag`, `device_run`, `device_update` (`file`: an installer's path here;
-it waits up to `wait` seconds), `device_update_status` (`job`), `device_restart`. Each takes `device`,
-except `device_update_status`.
+it waits up to `wait` seconds), `device_update_status` (`job`), `device_restart`, `device_request`
+(`what`, `plugin?`, `why`, `wait`: asking that device to allow it, above). Each takes `device`, except
+`device_update_status`. An error that means "off there" names the `device_request` to ask for it.
 
 ## Tests
 
