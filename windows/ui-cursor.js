@@ -134,6 +134,9 @@ UI.tab({
       speed.set(k.speed);
       reverse.set(k.reverseScroll);
       gestures.set(k.gestures !== false);
+      gestureRow.setHint(UI.peer(s).phone && br.launcherAction === 'home-fallback'
+        ? t('Pinch to zoom, swipe between desktops, Task View / Mission Control, back and forward — done the native way on {name}. On this Android version, the launcher gesture opens Home (app drawer unsupported).')
+        : t('Pinch to zoom, swipe between desktops, Task View / Mission Control, back and forward — done the native way on {name}. The same on both'));
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
       shakeLevel.set(k.shakeLevel || 'normal');

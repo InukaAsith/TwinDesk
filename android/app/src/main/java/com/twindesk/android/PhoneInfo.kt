@@ -115,12 +115,16 @@ class PhoneInfo(core: Core) : Feature(core) {
     fun sendInfo(withWallpaper: Boolean) {
         if (!core.link.connected) return
         core.bg.execute {
+            val caps = mutableListOf("mirror.native", "debug.log") // debug.log: DebugLog.kt
+            val hasAllApps = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ||
+                runCatching { core.ctx.packageManager.resolveActivity(Intent(Intent.ACTION_ALL_APPS), 0) != null }.getOrDefault(false)
+            if (hasAllApps) caps += "allApps"
             val m = msg(
                 Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
                 "colors" to jsonArray(colors()), "display" to display(),
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log")), // debug.log: DebugLog.kt
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(caps),
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth
