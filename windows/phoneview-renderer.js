@@ -105,28 +105,65 @@
     return 'avc1.42e01f';
   }
 
+  let appFrame = null;
+  let recorder = null;
+  let minimized = false;
+  let heldFrame = null;
+  let videoEpoch = 0;
+
+  function releaseHeldFrame() {
+    if (heldFrame) heldFrame.close();
+    heldFrame = null;
+  }
+
+  function paintFrame(frame) {
+    // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
+    // without saying so in the stream): the screen's part only.
+    const fw = frame.displayWidth;
+    const fh = frame.displayHeight;
+    const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
+    const cw = crop ? size.width : fw;
+    const ch = crop ? size.height : fh;
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+      fit();
+    }
+    ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
+  }
+
+  function paintHeldFrame() {
+    if (!heldFrame) return;
+    try { paintFrame(heldFrame); } finally { releaseHeldFrame(); }
+  }
+
+  window.addEventListener('beforeunload', () => { videoEpoch++; releaseHeldFrame(); });
   function makeDecoder(codec) {
     if (decoder && decoder.state !== 'closed') try { decoder.close(); } catch {}
+    releaseHeldFrame();
+    const epoch = ++videoEpoch;
     decoder = new VideoDecoder({
       output: (frame) => {
-        // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
-        // without saying so in the stream): the screen's part only.
-        const fw = frame.displayWidth;
-        const fh = frame.displayHeight;
-        const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
-        const cw = crop ? size.width : fw;
-        const ch = crop ? size.height : fh;
-        if (canvas.width !== cw || canvas.height !== ch) {
-          canvas.width = cw;
-          canvas.height = ch;
-          fit();
+        if (epoch !== videoEpoch) { frame.close(); return; }
+        if (kind === 'app' && minimized && !recorder?.recording()) {
+          releaseHeldFrame();
+          heldFrame = frame;
+        } else {
+          releaseHeldFrame();
+          try {
+            paintFrame(frame);
+            if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
+          } finally { frame.close(); }
         }
-        ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
-        if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
-        frame.close();
         if (!status.hidden) setStatus('');
+        if (kind === 'app' && appFrame) {
+          api.send({ t: 'appFrame', capture: appFrame });
+          appFrame = null;
+        }
       },
       error: (e) => {
+        if (epoch !== videoEpoch) return;
+        releaseHeldFrame();
         console.warn('decoder', e.message);
         // The GPU's decoder refused this stream (some drivers, a high H.264 level): the window waited
         // for the picture for good (#233), as a closed decoder takes nothing more. Software from then on.
@@ -171,6 +208,7 @@
   });
 
   api.on('status', (s) => {
+    if (kind === 'app' && typeof s.appFrame === 'string') appFrame = s.appFrame;
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';
@@ -179,6 +217,8 @@
       playerI18n.translate(el);
       el.hidden = false;
     }
+    if (s.closed || s.error) { appFrame = null; releaseHeldFrame(); }
+    if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
       if (s.errorKey) setStatus(s.errorKey, s.errorVars);
@@ -350,6 +390,7 @@
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     down = true;
+    api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
     api.send({ t: 'touch', action: ACTION.DOWN, pointer: FINGER, ...at(e) });
   });
 
@@ -529,7 +570,16 @@
   const PHONE = ['screen', 'app'];
   const CAMERA = ['torch', 'flip', 'zoomIn', 'zoomOut'];
   // Record (shared/mirror-rail.js, its recorder without a rail of its own: the side panel is ours).
-  const recorder = window.MirrorRail && !['sound', 'mic', 'netsound'].includes(kind) ? window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }) : null;
+  recorder = window.MirrorRail && !['sound', 'mic', 'netsound'].includes(kind) ? window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }) : null;
+  if (recorder) {
+    for (const control of recorder.controls || []) {
+      if (control.k === 'shot' || control.k === 'rec') {
+        const orig = control.el.onclick;
+        if (typeof orig === 'function') control.el.onclick = function (e) { paintHeldFrame(); return orig.call(this, e); };
+        control.el.addEventListener('click', paintHeldFrame, { capture: true });
+      }
+    }
+  }
   const CONTROLS = [
     { k: 'volumeUp', title: 'Volume up' },
     { k: 'volumeDown', title: 'Volume down' },
@@ -567,7 +617,7 @@
     c.el.innerHTML = `<svg viewBox="0 0 20 20">${ICONS[c.k]}</svg>`;
     c.el.onclick = () => {
       if (c.k === 'shot') return shot();
-      if (c.k === 'rec') return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); // shared/mirror-rail.js
+      if (c.k === 'rec') { paintHeldFrame(); return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); } // shared/mirror-rail.js
       if (c.k === 'pin') return api.send({ t: 'pin' });
       if (c.k === 'enterSends' || c.k === 'arrowSwipe' || c.k === 'autoRotate') api.send({ t: 'toggle', what: c.k });
       else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });
@@ -585,7 +635,7 @@
   if (sideBtn) sideBtn.onclick = () => { api.send({ t: 'sidePanel' }); canvas.focus(); };
   window.addEventListener('keydown', (e) => { if (e.key === 'F11') { e.preventDefault(); e.stopPropagation(); api.send({ t: 'full' }); } }, true);
   function layout(mode) {
-    mode = mode === 'side' ? 'side' : 'top';
+    mode = mode === 'side' || mode === 'bottom' ? mode : 'top';
     document.body.dataset.controls = mode;
     const panel = document.getElementById('panel');
     const tools = document.querySelector('#bar .tools');
@@ -595,13 +645,20 @@
       const gap = document.createElement('div');
       gap.className = 'gap';
       panel.append(...els(CONTROLS.filter((c) => !c.nav)), gap, ...nav);
+    } else if (mode === 'bottom') {
+      panel.append(...nav);
+      tools.append(...els(TOP.map((k) => CONTROLS.find((c) => c.k === k)).filter(Boolean)));
     } else tools.append(...nav, ...els(TOP.map((k) => CONTROLS.find((c) => c.k === k)).filter(Boolean)));
   }
   layout(q.get('controls'));
   if (sideBtn) sideBtn.classList.toggle('on', q.get('controls') === 'side');
   api.on('opts', (m) => {
     if (!m) return;
-    if (m.controls) layout(m.controls);
+    if (kind === 'app' && typeof m.minimized === 'boolean') {
+      minimized = m.minimized;
+      if (!minimized) paintHeldFrame();
+    }
+    if (m.controls) { layout(m.controls); fit(); }
     if (m.controls && sideBtn) { sideBtn.classList.toggle('on', m.controls === 'side'); sideBtn.setAttribute('aria-pressed', String(m.controls === 'side')); }
     if (typeof m.full === 'boolean') { document.body.classList.toggle('full', m.full); fit(); }
     for (const c of CONTROLS) if (c.toggle && typeof m[OPT[c.k]] === 'boolean') c.el.classList.toggle('on', m[OPT[c.k]]);
@@ -609,6 +666,7 @@
 
   // The picture as it is now, as a PNG (phoneview.js puts it on the clipboard).
   function shot() {
+    paintHeldFrame();
     if (!canvas.width || !canvas.height) return;
     canvas.toBlob((blob) => { if (blob) blob.arrayBuffer().then((b) => api.send({ t: 'shot', png: new Uint8Array(b), save: true })); }, 'image/png');
   }
