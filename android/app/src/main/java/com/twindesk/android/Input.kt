@@ -12,9 +12,13 @@ package com.twindesk.android
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Path
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
@@ -23,6 +27,30 @@ import android.view.accessibility.AccessibilityNodeInfo
 import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.hypot
+
+// Decides how KEYCODE_ALL_APPS should open the app drawer: Android 12+ has
+// GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS, but on a phone in an app that toggles the background
+// launcher's drawer without bringing it forward, so return Home first before invoking it.
+object AllAppsPolicy {
+    enum class Step { GLOBAL_ALL_APPS, HOME_THEN_ALL_APPS, INTENT_ALL_APPS, HOME_FALLBACK }
+
+    fun plan(
+        sdkInt: Int,
+        activePackage: String?,
+        homePackage: String?,
+        smallestScreenWidthDp: Int,
+        hasAllAppsActivity: Boolean,
+    ): Step {
+        if (sdkInt >= Build.VERSION_CODES.S) {
+            val inAppOnPhone = smallestScreenWidthDp < 600 &&
+                !activePackage.isNullOrEmpty() &&
+                !homePackage.isNullOrEmpty() &&
+                activePackage != homePackage
+            return if (inAppOnPhone) Step.HOME_THEN_ALL_APPS else Step.GLOBAL_ALL_APPS
+        }
+        return if (hasAllAppsActivity) Step.INTENT_ALL_APPS else Step.HOME_FALLBACK
+    }
+}
 
 class InputService : AccessibilityService() {
     companion object {
@@ -34,6 +62,9 @@ class InputService : AccessibilityService() {
         )
         private val CHATS = SEND_IDS.keys + setOf("com.instagram.lite", "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "com.facebook.orca", "com.facebook.mlite")
     }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var pendingAllApps: Runnable? = null
 
     override fun onServiceConnected() {
         running = this
@@ -49,13 +80,19 @@ class InputService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        pendingAllApps?.let(main::removeCallbacks)
+        pendingAllApps = null
         if (running === this) running = null
+        Core.get(this).pointer.hide()
         Core.get(this).input.changed()
         super.onDestroy()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        pendingAllApps?.let(main::removeCallbacks)
+        pendingAllApps = null
         if (running === this) running = null
+        Core.get(this).pointer.hide()
         Core.get(this).input.changed()
         return super.onUnbind(intent)
     }
@@ -141,6 +178,62 @@ class InputService : AccessibilityService() {
         dispatchGesture(g, null, null)
     }
 
+    fun quickSettings() {
+        performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+    }
+
+    private fun homePackage(): String? = runCatching {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }.getOrNull()
+
+    private fun launchAllAppsIntent(): Boolean {
+        val i = Intent(Intent.ACTION_ALL_APPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (packageManager.resolveActivity(i, 0) == null) return false
+        return runCatching { startActivity(i); true }.getOrDefault(false)
+    }
+
+    private fun openAllApps() {
+        pendingAllApps?.let(main::removeCallbacks)
+        pendingAllApps = null
+        val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        val homePkg = homePackage()
+        val swDp = resources.configuration.smallestScreenWidthDp
+        val hasIntent = packageManager.resolveActivity(Intent(Intent.ACTION_ALL_APPS), 0) != null
+        when (AllAppsPolicy.plan(Build.VERSION.SDK_INT, activePkg, homePkg, swDp, hasIntent)) {
+            AllAppsPolicy.Step.HOME_THEN_ALL_APPS -> {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                val r = Runnable {
+                    pendingAllApps = null
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !performGlobalAction(GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS)) {
+                        if (!launchAllAppsIntent()) performGlobalAction(GLOBAL_ACTION_HOME)
+                    }
+                }
+                pendingAllApps = r
+                main.postDelayed(r, 220)
+            }
+            AllAppsPolicy.Step.GLOBAL_ALL_APPS -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !performGlobalAction(GLOBAL_ACTION_ACCESSIBILITY_ALL_APPS)) {
+                    if (!launchAllAppsIntent()) performGlobalAction(GLOBAL_ACTION_HOME)
+                }
+            }
+            AllAppsPolicy.Step.INTENT_ALL_APPS -> {
+                if (!launchAllAppsIntent()) performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+            AllAppsPolicy.Step.HOME_FALLBACK -> performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
+    private fun adjustVolume(code: Int) {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        val dir = when (code) {
+            KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
+            KeyEvent.KEYCODE_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
+            else -> AudioManager.ADJUST_TOGGLE_MUTE
+        }
+        runCatching { am.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI) }
+    }
+
     // ---- keys ----
 
     fun key(down: Boolean, code: Int, meta: Int) {
@@ -150,7 +243,9 @@ class InputService : AccessibilityService() {
             KeyEvent.KEYCODE_HOME -> { performGlobalAction(GLOBAL_ACTION_HOME); return }
             KeyEvent.KEYCODE_APP_SWITCH -> { performGlobalAction(GLOBAL_ACTION_RECENTS); return }
             KeyEvent.KEYCODE_NOTIFICATION -> { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS); return }
-            KeyEvent.KEYCODE_ALL_APPS -> { performGlobalAction(GLOBAL_ACTION_HOME); return }
+            KeyEvent.KEYCODE_ALL_APPS -> { openAllApps(); return }
+            KeyEvent.KEYCODE_POWER -> { if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN); return }
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> { adjustVolume(code); return }
         }
         val node = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
         if (!node.isEditable) return
@@ -344,6 +439,7 @@ class Input(core: Core) : Feature(core) {
                     "s" -> s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0))
                     "z" -> s.pinch(x, y, m.optDouble("from", 0.0).toFloat(), m.optDouble("to", 0.0).toFloat(), m.optInt("vert") == 1)
                     "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"))
+                    "qs" -> s.quickSettings()
                 }
             }
             Proto.T.PHONE_INPUT_ASK -> if (!on) Notify.input(core.ctx, core.host?.name ?: tr("Your computer"), supported) else changed()

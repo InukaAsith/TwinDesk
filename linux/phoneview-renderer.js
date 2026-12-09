@@ -105,28 +105,65 @@
     return 'avc1.42e01f';
   }
 
+  let appFrame = null;
+  let rail = null;
+  let minimized = false;
+  let heldFrame = null;
+  let videoEpoch = 0;
+
+  function releaseHeldFrame() {
+    if (heldFrame) heldFrame.close();
+    heldFrame = null;
+  }
+
+  function paintFrame(frame) {
+    // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
+    // without saying so in the stream): the screen's part only.
+    const fw = frame.displayWidth;
+    const fh = frame.displayHeight;
+    const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
+    const cw = crop ? size.width : fw;
+    const ch = crop ? size.height : fh;
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+      fit();
+    }
+    ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
+  }
+
+  function paintHeldFrame() {
+    if (!heldFrame) return;
+    try { paintFrame(heldFrame); } finally { releaseHeldFrame(); }
+  }
+
+  window.addEventListener('beforeunload', () => { videoEpoch++; releaseHeldFrame(); });
   function makeDecoder(codec) {
     if (decoder && decoder.state !== 'closed') try { decoder.close(); } catch {}
+    releaseHeldFrame();
+    const epoch = ++videoEpoch;
     decoder = new VideoDecoder({
       output: (frame) => {
-        // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
-        // without saying so in the stream): the screen's part only.
-        const fw = frame.displayWidth;
-        const fh = frame.displayHeight;
-        const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
-        const cw = crop ? size.width : fw;
-        const ch = crop ? size.height : fh;
-        if (canvas.width !== cw || canvas.height !== ch) {
-          canvas.width = cw;
-          canvas.height = ch;
-          fit();
+        if (epoch !== videoEpoch) { frame.close(); return; }
+        if (kind === 'app' && minimized && !rail?.recording()) {
+          releaseHeldFrame();
+          heldFrame = frame;
+        } else {
+          releaseHeldFrame();
+          try {
+            paintFrame(frame);
+            if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
+          } finally { frame.close(); }
         }
-        ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
-        if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
-        frame.close();
         if (!status.hidden) setStatus('');
+        if (kind === 'app' && appFrame) {
+          api.send({ t: 'appFrame', capture: appFrame });
+          appFrame = null;
+        }
       },
       error: (e) => {
+        if (epoch !== videoEpoch) return;
+        releaseHeldFrame();
         console.warn('decoder', e.message);
         // A decoder that failed (a broken VA-API driver, a high H.264 level) takes nothing more: the
         // window waited for the picture for good (#233). Software from then on.
@@ -179,6 +216,7 @@
   });
 
   api.on('status', (s) => {
+    if (kind === 'app' && typeof s.appFrame === 'string') appFrame = s.appFrame;
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';
@@ -187,6 +225,8 @@
       playerI18n.translate(el);
       el.hidden = false;
     }
+    if (s.closed || s.error) { appFrame = null; releaseHeldFrame(); }
+    if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
       if (s.errorKey) setStatus(s.errorKey, s.errorVars);
@@ -347,6 +387,7 @@
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     down = true;
+    api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
     api.send({ t: 'touch', action: ACTION.DOWN, pointer: FINGER, ...at(e) });
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -478,6 +519,10 @@
   if (swipeBtn) swipeBtn.onclick = () => api.send({ t: 'toggle', what: 'arrowSwipe' });
   api.on('opts', (m) => {
     if (!m) return;
+    if (kind === 'app' && typeof m.minimized === 'boolean') {
+      minimized = m.minimized;
+      if (!minimized) paintHeldFrame();
+    }
     if (powerBtn && typeof m.screenOff === 'boolean') powerBtn.classList.toggle('active', m.screenOff);
     if (enterBtn && typeof m.enterSends === 'boolean') enterBtn.classList.toggle('active', m.enterSends);
     if (swipeBtn && typeof m.arrowSwipe === 'boolean') swipeBtn.classList.toggle('active', m.arrowSwipe);
@@ -507,7 +552,15 @@
   // The side rail (shared/mirror-rail.js): Screenshot, Record, volume, Rotate, Power; its button sits
   // next to Keep on top. Not in the hidden sound and mic windows.
   if (window.MirrorRail && kind !== 'sound' && kind !== 'mic' && kind !== 'netsound') {
-    const r = window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }).mount(null);
+    rail = window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) });
+    for (const control of rail.controls || []) {
+      if (control.k === 'shot' || control.k === 'rec') {
+        const orig = control.el.onclick;
+        if (typeof orig === 'function') control.el.onclick = function (e) { paintHeldFrame(); return orig.call(this, e); };
+        control.el.addEventListener('click', paintHeldFrame, { capture: true });
+      }
+    }
+    const r = rail.mount(null);
     const pin = document.getElementById('b-pin');
     pin.parentNode.insertBefore(r.btn, pin);
   }
