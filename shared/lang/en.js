@@ -2827,5 +2827,20 @@
   "Reverse direction": "Reverse direction",
   "Swap source and destination": "Swap source and destination",
   "Delete portal": "Delete portal",
-  "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer."
+  "Reverse is only available for local portals on this computer.": "Reverse is only available for local portals on this computer.",
+  "Edit portal": "Edit portal",
+  "Choose new target": "Choose new target",
+  "Make room": "Make room",
+  "Split edge": "Split edge",
+  "Undo": "Undo",
+  "Portal removed.": "Portal removed.",
+  "Return path is ambiguous: two portals share this destination edge.": "Return path is ambiguous: two portals share this destination edge.",
+  "top half": "top half",
+  "bottom half": "bottom half",
+  "left half": "left half",
+  "right half": "right half",
+  "Editing: {portal}": "Editing: {portal}",
+  "Keys for this portal": "Keys for this portal",
+  "Changes apply immediately to this portal.": "Changes apply immediately to this portal.",
+  "Built-in": "Built-in"
 });

@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 pengusto, inukaasith. GPL-3.0, see LICENSE.
 // The Cursor portals card (Mouse, at the bottom), for one-to-one and Multi-device alike: a switch, and
 // when it's on a drawing of this computer's displays and the other computer's. Click an edge on each side, drag
-// the two handles to pick the part of it, choose the keys to hold, Add. The preview plays the crossing: the
-// pointer comes close, the portal opens on that edge, it goes through and comes out on the other computer.
+// the two handles to pick the part of it, choose the keys to hold, Add — or click any existing portal (graphic
+// or list) to edit it in place, drag its line to move it, or right-click for actions.
 //
 //   const p = CursorPortalsUI.create();  body.append(p.el);  p.update(state)
 //   state.input.portals (the Mac) or state.kvmState.portals (Windows, Linux) = { supported, on, mine: [displays], peers: [{ id, name, os, displays, rules }] }
@@ -19,6 +19,11 @@ const CursorPortalsUI = {
       const e = document.createElementNS(NS, tag);
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
       return e;
+    };
+    const setStyleVar = (node, name, value) => {
+      if (!node || !node.style) return;
+      if (typeof node.style.setProperty === 'function') node.style.setProperty(name, value);
+      else node.style[name] = value;
     };
 
     const VW = 300, VH = 180, PAD = 16;
@@ -44,12 +49,18 @@ const CursorPortalsUI = {
     let where = 'home';
     let peerId = '';
     const pick = { src: null, dst: null, mods: new Set(['Command']), key: '' };
+    let editingId = '';
+    let retargetMode = false;
+    let hoveredId = '';
+    let conflictIds = new Set();
+    let lastRemoved = null;
     let drawKey = '';
     let openMenuId = '';
     let menuTrigger = null;
     let menuItems = [];
     let menuIndex = -1;
     const rowControls = new Map();
+    const portalEls = new Map();
 
     // ---- the switch and the card ----
     const sw = UI.switch((v) => api.setKvm({ portalsOn: v }), { label: t('Cursor portals') });
@@ -75,7 +86,11 @@ const CursorPortalsUI = {
     // ---- keys and add ----
     const chips = MODS.map((m) => {
       const b = el('button', { class: 'cp-chip', text: m.label, title: m.title, attrs: { type: 'button', 'aria-label': m.name, 'aria-pressed': 'false' } });
-      b.onclick = () => { if (pick.mods.has(m.name)) pick.mods.delete(m.name); else pick.mods.add(m.name); paintChips(); check(); };
+      b.onclick = () => {
+        if (pick.mods.has(m.name)) pick.mods.delete(m.name); else pick.mods.add(m.name);
+        paintChips();
+        if (editingId) applyEdit(); else check();
+      };
       return { m, b };
     });
     const paintChips = () => { for (const { m, b } of chips) { b.classList.toggle('on', pick.mods.has(m.name)); b.setAttribute('aria-pressed', String(pick.mods.has(m.name))); } };
@@ -85,27 +100,41 @@ const CursorPortalsUI = {
       ...['Space', 'Tab', 'Escape', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown',
         'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash',
         'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].map((value) => ({ value, label: value }))];
-    const key = UI.select(keyOptions, (v) => { pick.key = v; check(); });
+    const key = UI.select(keyOptions, (v) => { pick.key = v; if (editingId) applyEdit(); else check(); });
     key.el.setAttribute('aria-label', t('Additional shortcut key'));
     const keysRow = UI.row(t('Hold to go through'), t('Held while the pointer reaches the portal. Needed on an edge that touches another display here.'), [el('div', { class: 'cp-chips' }, chips.map((c) => c.b)), key.el]);
+    const editDot = el('span', { class: 'cp-dot' });
+    const editLabel = el('span', { class: 'cp-edit-label' });
+    const editBanner = el('div', { class: 'cp-edit-banner', hidden: true, attrs: { role: 'status' } }, [editDot, editLabel]);
+    const keysGroup = el('div', { class: 'cp-keys-group' }, [editBanner, keysRow]);
     // Multi-device on the Mac: when the keys are held (kvm.portalKeys); coming back works through any of the portals there
     const way = UI.select([{ value: 'there', label: t('Going there') }, { value: 'back', label: t('Coming back') }, { value: 'both', label: t('Both ways') }],
       (v) => api.setKvm({ portalKeys: v }));
     way.el.setAttribute('aria-label', t('When to hold the keys'));
     const wayRow = UI.row(t('When to hold the keys'), t('Coming back works through any portal on the other computer, each to its own place here.'), [way.el]);
     const status = el('span', { class: 'cp-status', attrs: { role: 'status' } });
+    const makeRoomBtn = UI.button(t('Make room'), () => doMakeRoom(), 'cp-make-room');
+    makeRoomBtn.hidden = true;
     const add = UI.button(t('Add portal'), () => addRule());
-    const addRow = el('div', { class: 'cp-add' }, [status, add]);
-    const listStatus = el('div', { class: 'cp-list-status', hidden: true, attrs: { role: 'status' } });
+    const doneBtn = UI.button(t('Done'), () => cancelDraft(), 'cp-done');
+    doneBtn.hidden = true;
+    const addRow = el('div', { class: 'cp-add' }, [status, makeRoomBtn, add, doneBtn]);
+    const warnText = el('span', { class: 'cp-warn-text' });
+    const splitBtn = UI.button(t('Split edge'), () => doSplitTarget(), 'cp-split');
+    const warnRow = el('div', { class: 'cp-warn', hidden: true, attrs: { role: 'status' } }, [warnText, splitBtn]);
+    const listStatus = el('span', { class: 'cp-list-status', hidden: true, attrs: { role: 'status' } });
+    const undoBtn = UI.button(t('Undo'), () => undoRemove(), 'cp-undo');
+    undoBtn.hidden = true;
+    const listStatusBar = el('div', { class: 'cp-list-bar', hidden: true }, [listStatus, undoBtn]);
     const list = el('div', { class: 'cp-list' });
     const menuId = 'cp-portal-menu';
     const menu = el('div', { class: 'cp-menu', hidden: true, attrs: { id: menuId, role: 'menu', 'aria-label': t('Portal actions') } });
-    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysRow, wayRow, addRow, listStatus, list, menu]);
+    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysGroup, wayRow, addRow, warnRow, listStatusBar, list, menu]);
 
     const wrap = UI.card(t('Cursor portals'), [intro, note, editor]);
     wrap.classList.add('cp-card');
 
-    // ---- geometry ----
+    // ---- geometry & naming ----
     const fit = (displays) => {
       if (!displays.length) return null;
       const x0 = Math.min(...displays.map((d) => d.x)), y0 = Math.min(...displays.map((d) => d.y));
@@ -121,20 +150,398 @@ const CursorPortalsUI = {
       if (side === 'left') return { x: r.x, y: r.y, dx: 0, dy: 1, len: r.h, nx: -1, ny: 0 };
       return { x: r.x + r.w, y: r.y, dx: 0, dy: 1, len: r.h, nx: 1, ny: 0 };
     };
+    const offsetLine = (L, inset) => (inset ? { ...L, x: L.x - L.nx * inset, y: L.y - L.ny * inset } : L);
     const at = (e, f) => ({ x: e.x + e.dx * e.len * f, y: e.y + e.dy * e.len * f });
     const order = (displays) => displays.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-    const dispLabel = (displays, id) => { const i = order(displays).findIndex((d) => d.id === id); return i < 0 ? t('Display unavailable') : `${i + 1}`; };
+    const rawDispName = (d) => (d && typeof d.name === 'string' && d.name.trim() && d.name.trim() !== String(d.id) ? d.name.trim() : '');
+    const isBuiltInDisp = (d) => {
+      if (!d) return false;
+      if (d.internal) return true;
+      const named = rawDispName(d);
+      if (!named) return false;
+      return /^built[- ]?in\b/i.test(named) ||
+        /^color lcd$/i.test(named) ||
+        /^(?:integriert\w*|eingebaut\w*|intern\w*)\s+.*(?:display|bildschirm)/i.test(named) ||
+        named === t('Built-in display') || named === t('Built-in screen');
+    };
+    const dispName = (displays, id) => {
+      const ds = Array.isArray(displays) ? displays : [];
+      const d = ds.find((x) => x.id === id);
+      if (!d) return t('Display unavailable');
+      const named = rawDispName(d);
+      if (named) return named;
+      const i = order(ds).findIndex((x) => x.id === id);
+      return `${t('display')} ${i + 1}`;
+    };
+    const shortDispName = (displays, id, os = OS) => {
+      const ds = Array.isArray(displays) ? displays : [];
+      const d = ds.find((x) => x.id === id);
+      if (!d) return t('Display unavailable');
+      if (isBuiltInDisp(d)) return os === 'mac' ? 'MacBook' : t('Built-in');
+      return dispName(displays, id);
+    };
+    const dispSvgLabel = (displays, id, rectW, os = OS) => {
+      const ds = Array.isArray(displays) ? displays : [];
+      const d = ds.find((x) => x.id === id);
+      if (!d) return '?';
+      const named = isBuiltInDisp(d) ? (os === 'mac' ? 'MacBook' : t('Built-in')) : rawDispName(d);
+      if (named) {
+        const maxChars = Math.max(4, Math.floor((rectW - 8) / 5.5));
+        return named.length > maxChars ? `${named.slice(0, maxChars - 1)}…` : named;
+      }
+      const i = order(ds).findIndex((x) => x.id === id);
+      return `${i + 1}`;
+    };
     const snap = (v) => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20;
+    const pct = (e) => `${Math.round(e.from * 100)}–${Math.round(e.to * 100)}%`;
+    const rangeLabel = (e) => {
+      const f = Math.round(e.from * 100), u = Math.round(e.to * 100);
+      if (f === 0 && u === 100) return '';
+      const vertical = e.side === 'left' || e.side === 'right';
+      if (f === 0 && u === 50) return vertical ? t('top half') : t('left half');
+      if (f === 50 && u === 100) return vertical ? t('bottom half') : t('right half');
+      return `${f}–${u}%`;
+    };
 
     const peer = () => (state && state.peers || []).find((p) => p.id === peerId) || null;
     const peerName = (p) => (!p ? t('Other computer') : p.local ? HERE : p.name);
+    const peerOs = (p) => (!p || p.local ? OS : (p.os || ''));
     const rules = () => { const p = peer(); return p && Array.isArray(p.rules) ? p.rules : []; };
-    const setListStatus = (msg) => {
+    const awayMessage = () => (OS === 'mac' ? t('Bring the pointer back to this Mac to change portals.') : OS === 'win' ? t('Bring the pointer back to this PC to change portals.') : t('Bring the pointer back to this computer to change portals.'));
+
+    // Same-Mac two-way portal pair helpers: two normalized local rules with swapped endpoints and identical keys.
+    const sameEnd = (a, b) => !!a && !!b && a.display === b.display && a.side === b.side &&
+      Math.abs(a.from - b.from) < 1e-6 && Math.abs(a.to - b.to) < 1e-6;
+    const sameMods = (a, b) => {
+      const ma = [...(a || [])].sort(), mb = [...(b || [])].sort();
+      return ma.length === mb.length && ma.every((m, i) => m === mb[i]);
+    };
+    const isReversePair = (a, b) => !!a && !!b && a.id !== b.id &&
+      sameEnd(a.source, b.target) && sameEnd(a.target, b.source) &&
+      (a.key || '') === (b.key || '') && sameMods(a.modifiers, b.modifiers);
+    const localPairOf = (rule, list = rules(), p = peer()) => {
+      if (!p || !p.local || !rule) return null;
+      return list.find((other) => isReversePair(rule, other)) || null;
+    };
+    const makeReverseId = (baseId, existing) => {
+      const used = new Set((existing || []).map((r) => r.id));
+      const cand = `${baseId}_r`;
+      if (cand.length <= 64 && !used.has(cand)) return cand;
+      for (let i = 0; i < 10; i++) {
+        const alt = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        if (!used.has(alt)) return alt;
+      }
+      return `${baseId.slice(0, 60)}_rev`;
+    };
+    const portalEntries = (list = rules(), p = peer()) => {
+      const seen = new Set();
+      const out = [];
+      for (const rule of list) {
+        if (seen.has(rule.id)) continue;
+        const pair = localPairOf(rule, list, p);
+        seen.add(rule.id);
+        if (pair) seen.add(pair.id);
+        out.push({ rule, pair, color: COLORS[out.length % COLORS.length] });
+      }
+      return out;
+    };
+    const canonicalEntry = (id, list = rules(), p = peer()) =>
+      portalEntries(list, p).find((e) => e.rule.id === id || (e.pair && e.pair.id === id)) || null;
+    const canonicalId = (id, list = rules(), p = peer()) => {
+      const entry = canonicalEntry(id, list, p);
+      return entry ? entry.rule.id : id;
+    };
+    const ruleColor = (id) => {
+      const entry = canonicalEntry(id);
+      return entry ? entry.color : COLORS[0];
+    };
+    const compactRuleLabel = (rule, p = peer(), list = rules()) => {
+      const mine = (state && state.mine) || [];
+      const theirs = (p && p.displays) || [];
+      const srcEnd = [shortDispName(mine, rule.source.display, OS), SIDE_NAMES[rule.source.side], rangeLabel(rule.source)].filter(Boolean).join(' ');
+      const dstEnd = [shortDispName(theirs, rule.target.display, peerOs(p)), SIDE_NAMES[rule.target.side], rangeLabel(rule.target)].filter(Boolean).join(' ');
+      const returns = !p || !p.local || !!localPairOf(rule, list, p);
+      return `${srcEnd} ${returns ? '↔' : '→'} ${dstEnd}`;
+    };
+    const fullRuleLabel = (rule, p = peer()) => {
+      const mine = (state && state.mine) || [];
+      const theirs = (p && p.displays) || [];
+      const srcText = `${HERE} ${dispName(mine, rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
+      const dstText = `${p ? peerName(p) : ''} ${dispName(theirs, rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+      return t('Source: {source} → Destination: {destination}', { source: srcText, destination: dstText });
+    };
+    const ruleSummary = (rule, p = peer()) => compactRuleLabel(rule, p);
+    const setListStatus = (msg, { undo = false } = {}) => {
       listStatus.textContent = msg || '';
       listStatus.hidden = !msg;
+      undoBtn.hidden = !undo;
+      listStatusBar.hidden = !msg && !undo;
     };
 
+    const ensurePortalEntry = (id, color) => {
+      const keyId = canonicalId(id);
+      let entry = portalEls.get(keyId);
+      if (!entry) { entry = { lines: [], row: null, color }; portalEls.set(keyId, entry); }
+      if (color) entry.color = color;
+      return entry;
+    };
+    function paintHighlight() {
+      const hoverKey = hoveredId ? canonicalId(hoveredId) : '';
+      const editKey = editingId ? canonicalId(editingId) : '';
+      const conflictKeys = new Set([...conflictIds].map((id) => canonicalId(id)));
+      for (const [id, entry] of portalEls.entries()) {
+        const isHover = !!hoverKey && id === hoverKey;
+        const isEdit = !!editKey && id === editKey;
+        const isConflict = conflictKeys.has(id);
+        for (const line of entry.lines) {
+          if (!line) continue;
+          line.classList.toggle('cp-hover', isHover);
+          line.classList.toggle('cp-conflict', isConflict);
+          line.classList.toggle('cp-editing', isEdit);
+        }
+        if (entry.row) {
+          entry.row.classList.toggle('cp-hover', isHover);
+          entry.row.classList.toggle('cp-conflict', isConflict);
+          entry.row.classList.toggle('cp-editing', isEdit);
+          setStyleVar(entry.row, '--cp-color', entry.color || COLORS[0]);
+        }
+      }
+    }
+    const setHover = (id) => { const k = canonicalId(id); if (hoveredId !== k) { hoveredId = k; paintHighlight(); } };
+    const clearHover = (id) => { const k = canonicalId(id); if (hoveredId === k) { hoveredId = ''; paintHighlight(); } };
+
+    // Nearest display edge in SVG space for dragging a portal onto another edge or display.
+    function nearestEdge(displays, g, vx, vy) {
+      let best = null;
+      for (const d of displays) {
+        const r = g.rect(d);
+        for (const side of ['top', 'bottom', 'left', 'right']) {
+          const L = edgeLine(r, side);
+          const rawF = L.dx ? (vx - L.x) / Math.max(1, L.len) : (vy - L.y) / Math.max(1, L.len);
+          const f = Math.max(0, Math.min(1, rawF));
+          const q = at(L, f);
+          const dist = Math.hypot(vx - q.x, vy - q.y);
+          if (!best || dist < best.dist) best = { display: d.id, side, f, dist, L };
+        }
+      }
+      return best;
+    }
+
+    function commitRules(next, { keepUndo = false } = {}) {
+      if (!keepUndo) lastRemoved = null;
+      if (state && Array.isArray(state.peers)) {
+        state = { ...state, peers: state.peers.map((x) => (x.id === peerId ? { ...x, rules: next } : x)) };
+      }
+      drawKey = '';
+      api.setPortals({ rules: next, peer: peerId });
+    }
+
+    function startEdit(rule, { retarget = false } = {}) {
+      if (!rule) return;
+      editingId = rule.id;
+      retargetMode = !!retarget;
+      pick.src = { ...rule.source };
+      pick.dst = retarget ? null : { ...rule.target };
+      pick.mods = new Set(rule.modifiers || []);
+      pick.key = rule.key || '';
+      paintChips();
+      if (key.el.value !== pick.key) key.set(pick.key);
+      setListStatus('');
+      closeMenu();
+      redraw();
+    }
+
+    function cancelDraft() {
+      editingId = '';
+      retargetMode = false;
+      pick.src = null;
+      pick.dst = null;
+      pick.mods = new Set(['Command']);
+      pick.key = '';
+      conflictIds = new Set();
+      paintChips();
+      if (key.el.value !== pick.key) key.set(pick.key);
+      closeMenu();
+      redraw();
+    }
+
+    function buildEditedList(cur, candidate, baseRules = rules()) {
+      const pair = localPairOf(cur, baseRules);
+      if (!pair) return { next: baseRules.map((r) => (r.id === cur.id ? candidate : r)), pair: null, updatedPair: null };
+      const updatedPair = {
+        id: pair.id,
+        source: { ...candidate.target },
+        target: { ...candidate.source },
+        modifiers: [...candidate.modifiers],
+        key: candidate.key,
+      };
+      const next = baseRules.map((r) => (r.id === cur.id ? candidate : r.id === pair.id ? updatedPair : r));
+      return { next, pair, updatedPair };
+    }
+
+    function applyEdit() {
+      if (!editingId) return;
+      const cur = rules().find((r) => r.id === editingId);
+      if (!cur) { editingId = ''; redraw(); return; }
+      if (!pick.src || !pick.dst) { redraw(); return; }
+      const candidate = {
+        id: editingId,
+        source: { ...pick.src },
+        target: { ...pick.dst },
+        modifiers: [...pick.mods].sort(),
+        key: pick.key,
+      };
+      const { next } = buildEditedList(cur, candidate);
+      const why = problem(candidate, next, editingId);
+      if (why) { redraw(); return; }
+      const p = peer();
+      const norm = CursorPortals.normalize(next, { local: !!(p && p.local) });
+      if (!norm) { redraw(); return; }
+      if (JSON.stringify(rules()) !== JSON.stringify(norm)) {
+        retargetMode = false;
+        setListStatus('');
+        commitRules(norm);
+      }
+      redraw();
+    }
+
+    function startLineDrag(ev, P, end, sel, ruleForDrag, bar, handles) {
+      if (!ev || (ev.button !== undefined && ev.button !== 0)) return;
+      if (ev.preventDefault) ev.preventDefault();
+      const svg = P.svg;
+      const g = P.box;
+      if (!g || typeof svg.getBoundingClientRect !== 'function') {
+        if (ruleForDrag) startEdit((canonicalEntry(ruleForDrag.id) || { rule: ruleForDrag }).rule);
+        return;
+      }
+      const target = ev.currentTarget || bar;
+      if (target && target.setPointerCapture && ev.pointerId !== undefined) target.setPointerCapture(ev.pointerId);
+      const toSvg = (e) => {
+        const rect = svg.getBoundingClientRect();
+        return {
+          vx: (e.clientX - rect.left) * VW / Math.max(1, rect.width),
+          vy: (e.clientY - rect.top) * VH / Math.max(1, rect.height),
+        };
+      };
+      const startPt = toSvg(ev);
+      let activeSel = sel;
+      const span = Math.max(0.05, snap(activeSel.to - activeSel.from));
+      const initFrom = activeSel.from;
+      const initDisp = activeSel.display;
+      const initSide = activeSel.side;
+      const initDispObj = P.displays.find((x) => x.id === initDisp);
+      const initL = initDispObj ? edgeLine(g.rect(initDispObj), initSide) : null;
+      let moved = false;
+
+      const move = (e) => {
+        const pt = toSvg(e);
+        if (!moved && Math.hypot(pt.vx - startPt.vx, pt.vy - startPt.vy) < 3) return;
+        if (!moved) {
+          moved = true;
+          if (ruleForDrag && editingId !== ruleForDrag.id) {
+            editingId = ruleForDrag.id;
+            retargetMode = false;
+            pick.src = { ...ruleForDrag.source };
+            pick.dst = { ...ruleForDrag.target };
+            pick.mods = new Set(ruleForDrag.modifiers || []);
+            pick.key = ruleForDrag.key || '';
+            activeSel = pick[end];
+            paintChips();
+            if (key.el.value !== pick.key) key.set(pick.key);
+          }
+        }
+        const near = nearestEdge(P.displays, g, pt.vx, pt.vy);
+        const curDispObj = P.displays.find((x) => x.id === activeSel.display);
+        const curL = curDispObj ? edgeLine(g.rect(curDispObj), activeSel.side) : null;
+        let curDist = Infinity;
+        if (curL) {
+          const cf = Math.max(0, Math.min(1, curL.dx ? (pt.vx - curL.x) / Math.max(1, curL.len) : (pt.vy - curL.y) / Math.max(1, curL.len)));
+          const cq = at(curL, cf);
+          curDist = Math.hypot(pt.vx - cq.x, pt.vy - cq.y);
+        }
+        if (near && (near.display !== activeSel.display || near.side !== activeSel.side) && curDist > 18 && near.dist < 28) {
+          activeSel.display = near.display;
+          activeSel.side = near.side;
+          const f0 = snap(Math.max(0, Math.min(1 - span, near.f - span / 2)));
+          activeSel.from = f0;
+          activeSel.to = snap(Math.min(1, f0 + span));
+          if (activeSel.to <= activeSel.from) activeSel.to = snap(Math.min(1, activeSel.from + 0.05));
+          const nL = near.L;
+          if (bar) {
+            const a2 = at(nL, activeSel.from), b2 = at(nL, activeSel.to);
+            bar.setAttribute('x1', a2.x); bar.setAttribute('y1', a2.y); bar.setAttribute('x2', b2.x); bar.setAttribute('y2', b2.y);
+          }
+          if (handles) {
+            const p0 = at(nL, activeSel.from), p1 = at(nL, activeSel.to);
+            if (handles.from) { handles.from.setAttribute('cx', p0.x); handles.from.setAttribute('cy', p0.y); }
+            if (handles.to) { handles.to.setAttribute('cx', p1.x); handles.to.setAttribute('cy', p1.y); }
+          }
+          return;
+        }
+        const L = curL || initL;
+        if (!L) return;
+        let f0;
+        if (activeSel.display === initDisp && activeSel.side === initSide && initL) {
+          const df = initL.dx ? (pt.vx - startPt.vx) / Math.max(1, initL.len) : (pt.vy - startPt.vy) / Math.max(1, initL.len);
+          f0 = snap(Math.max(0, Math.min(1 - span, initFrom + df)));
+        } else {
+          const cf = L.dx ? (pt.vx - L.x) / Math.max(1, L.len) : (pt.vy - L.y) / Math.max(1, L.len);
+          f0 = snap(Math.max(0, Math.min(1 - span, cf - span / 2)));
+        }
+        activeSel.from = f0;
+        activeSel.to = snap(Math.min(1, f0 + span));
+        if (activeSel.to <= activeSel.from) activeSel.to = snap(Math.min(1, activeSel.from + 0.05));
+        const a2 = at(L, activeSel.from), b2 = at(L, activeSel.to);
+        if (bar) { bar.setAttribute('x1', a2.x); bar.setAttribute('y1', a2.y); bar.setAttribute('x2', b2.x); bar.setAttribute('y2', b2.y); }
+        if (handles) {
+          if (handles.from) { handles.from.setAttribute('cx', a2.x); handles.from.setAttribute('cy', a2.y); }
+          if (handles.to) { handles.to.setAttribute('cx', b2.x); handles.to.setAttribute('cy', b2.y); }
+        }
+      };
+      const up = () => {
+        if (target) { target.onpointermove = null; target.onpointerup = null; target.onpointercancel = null; }
+        if (moved) {
+          if (editingId) applyEdit(); else redraw();
+        } else if (ruleForDrag) {
+          startEdit((canonicalEntry(ruleForDrag.id) || { rule: ruleForDrag }).rule);
+        }
+      };
+      if (target) {
+        target.onpointermove = move;
+        target.onpointerup = up;
+        target.onpointercancel = up;
+      }
+    }
+
     // ---- drawing one panel ----
+    function computeSegmentInsets(segments) {
+      const insets = new Map();
+      const oppositeCoincident = (u, v) => {
+        if (u.L.dx !== v.L.dx || u.L.dy !== v.L.dy || u.L.nx !== -v.L.nx || u.L.ny !== -v.L.ny) return false;
+        if (u.L.dx) return Math.abs(u.L.y - v.L.y) < 1.5 && Math.max(u.a.x, v.a.x) < Math.min(u.b.x, v.b.x) - 0.5;
+        return Math.abs(u.L.x - v.L.x) < 1.5 && Math.max(u.a.y, v.a.y) < Math.min(u.b.y, v.b.y) - 0.5;
+      };
+      const sameEdgeOverlaps = (u, v) =>
+        u.display === v.display && u.side === v.side && Math.max(u.from, v.from) < Math.min(u.to, v.to) - 1e-6;
+      const slots = new Map();
+      for (let i = 0; i < segments.length; i++) {
+        const u = segments[i];
+        const hasOpposite = segments.some((v, j) => j !== i && oppositeCoincident(u, v));
+        const usedSlots = new Set();
+        for (let j = 0; j < i; j++) {
+          if (sameEdgeOverlaps(u, segments[j])) usedSlots.add(slots.get(segments[j].key));
+        }
+        let slot = 0;
+        while (usedSlots.has(slot)) slot++;
+        slots.set(u.key, slot);
+        const perp = u.L.dx ? u.r.h : u.r.w;
+        const base = hasOpposite ? Math.min(4, Math.max(2, perp * 0.18)) : 0;
+        const extra = slot > 0 ? slot * Math.min(4.5, Math.max(2, perp * 0.14)) : 0;
+        insets.set(u.key, { inset: base + extra, coincident: hasOpposite || slot > 0 });
+      }
+      return insets;
+    }
+
     function drawPanel(P, displays, end, otherRules, mine) {
       P.displays = displays;
       const svg = P.svg;
@@ -147,48 +554,127 @@ const CursorPortalsUI = {
         svg.append(txt);
         return;
       }
+      const p = peer();
+      const panelOs = mine ? OS : peerOs(p);
       for (const d of order(displays)) {
         const r = g.rect(d);
-        svg.append(svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 4, class: 'cp-disp' }));
-        const label = svgEl('text', { x: r.x + r.w / 2, y: r.y + r.h / 2 + 5, 'text-anchor': 'middle', class: 'cp-disp-n' });
-        label.textContent = dispLabel(displays, d.id);
+        const rect = svgEl('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 4, class: 'cp-disp' });
+        const titleEl = svgEl('title');
+        titleEl.textContent = dispName(displays, d.id);
+        rect.append(titleEl);
+        svg.append(rect);
+        const labelText = dispSvgLabel(displays, d.id, r.w, panelOs);
+        const label = svgEl('text', { x: r.x + r.w / 2, y: r.y + r.h / 2 + 4, 'text-anchor': 'middle', class: (rawDispName(d) || isBuiltInDisp(d)) ? 'cp-disp-n cp-disp-name' : 'cp-disp-n' });
+        label.textContent = labelText;
         svg.append(label);
       }
-      // saved portals, each in its colour
-      otherRules.forEach((rule, i) => {
-        const e = mine ? rule.source : rule.target;
-        const d = displays.find((x) => x.id === e.display);
-        if (!d) return;
-        const L = edgeLine(g.rect(d), e.side);
-        const a = at(L, e.from), b = at(L, e.to);
-        svg.append(svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'cp-saved', stroke: COLORS[i % COLORS.length] }));
-      });
-      // the edges to click
+      // the edges to click (drawn before saved portals so clicking/dragging a saved portal takes priority)
       for (const d of order(displays)) {
         const r = g.rect(d);
         for (const side of ['top', 'bottom', 'left', 'right']) {
           const L = edgeLine(r, side);
           const b = at(L, 1);
           const hit = svgEl('line', { x1: L.x, y1: L.y, x2: b.x, y2: b.y, class: 'cp-edge', tabindex: 0, role: 'button',
-            'aria-label': `${mine ? HERE : (peer() && peer().local ? t('Destination') : t('Other computer'))}, ${t('display')} ${dispLabel(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
+            'aria-label': `${mine ? HERE : (p && p.local ? t('Destination') : t('Other computer'))}, ${dispName(displays, d.id)}, ${SIDE_NAMES[side]} ${t('edge')}` });
           const choose = () => {
             const cur = pick[end];
             pick[end] = cur && cur.display === d.id && cur.side === side ? cur : { display: d.id, side, from: 0, to: 1 };
-            redraw();
+            if (editingId && pick.src && pick.dst) applyEdit();
+            else redraw();
           };
           hit.onclick = choose;
           hit.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { if (ev.preventDefault) ev.preventDefault(); choose(); } };
           svg.append(hit);
         }
       }
-      // the chosen edge: its range and two handles
+      // Collect visible portal segments (saved + active selection) so coincident edges offset inward into each display.
+      const editingCur = editingId ? otherRules.find((r) => r.id === editingId) : null;
+      const editingPair = editingCur ? localPairOf(editingCur, otherRules, p) : null;
+      const hiddenEditIds = new Set(editingId ? (editingPair ? [editingId, editingPair.id] : [editingId]) : []);
+      const segments = [];
+      for (const rule of otherRules) {
+        if (hiddenEditIds.has(rule.id)) continue;
+        const e = mine ? rule.source : rule.target;
+        const d = displays.find((x) => x.id === e.display);
+        if (!d) continue;
+        const r = g.rect(d);
+        const L = edgeLine(r, e.side);
+        segments.push({ key: rule.id, display: e.display, side: e.side, from: e.from, to: e.to, r, L, a: at(L, e.from), b: at(L, e.to) });
+      }
       const sel = pick[end];
-      const d = sel && displays.find((x) => x.id === sel.display);
+      const selDisp = sel && displays.find((x) => x.id === sel.display);
+      if (selDisp) {
+        const r = g.rect(selDisp);
+        const L = edgeLine(r, sel.side);
+        segments.push({ key: '__sel__', display: sel.display, side: sel.side, from: sel.from, to: sel.to, r, L, a: at(L, sel.from), b: at(L, sel.to) });
+      }
+      const insets = computeSegmentInsets(segments);
+
+      // saved portals, each in its colour: click to edit, right-click for menu, hover to highlight, drag to move
+      otherRules.forEach((rule) => {
+        const color = ruleColor(rule.id);
+        const entry = ensurePortalEntry(rule.id, color);
+        if (hiddenEditIds.has(rule.id)) return; // drawn below as the active editable range with handles
+        const e = mine ? rule.source : rule.target;
+        const d = displays.find((x) => x.id === e.display);
+        if (!d) return;
+        const info = insets.get(rule.id) || { inset: 0, coincident: false };
+        const L = offsetLine(edgeLine(g.rect(d), e.side), info.inset);
+        const a = at(L, e.from), b = at(L, e.to);
+        const summary = ruleSummary(rule);
+        const line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'cp-saved', stroke: color, 'data-rule-id': rule.id });
+        setStyleVar(line, '--cp-color', color);
+        const hitAttrs = {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          class: 'cp-saved-hit', tabindex: 0, role: 'button',
+          'data-rule-id': rule.id,
+          'aria-label': `${t('Edit portal')}: ${summary}`,
+        };
+        if (info.coincident) hitAttrs['data-coincident'] = 'true';
+        const hitLine = svgEl('line', hitAttrs);
+        const tip = svgEl('title');
+        tip.textContent = summary;
+        hitLine.append(tip);
+        const primary = (canonicalEntry(rule.id, otherRules, p) || { rule }).rule;
+        hitLine.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); startEdit(primary); };
+        hitLine.oncontextmenu = (ev) => {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          openMenu(primary, { trigger: hitLine, x: ev && ev.clientX, y: ev && ev.clientY, focus: 'first' });
+        };
+        hitLine.onpointerenter = () => setHover(rule.id);
+        hitLine.onpointerleave = () => clearHover(rule.id);
+        hitLine.onfocus = () => setHover(rule.id);
+        hitLine.onblur = () => clearHover(rule.id);
+        hitLine.onkeydown = (ev) => {
+          if (!ev) return;
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.preventDefault) ev.preventDefault();
+            startEdit(primary);
+          } else if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) {
+            if (ev.preventDefault) ev.preventDefault();
+            openMenu(primary, { trigger: hitLine, focus: 'first' });
+          }
+        };
+        hitLine.onpointerdown = (ev) => startLineDrag(ev, P, end, { ...e }, rule, line, null);
+        entry.lines.push(line);
+        svg.append(line, hitLine);
+      });
+      // the chosen edge (new draft or active in-place edit): its range and two handles
+      const d = selDisp;
       if (!d) { if (sel) pick[end] = null; return; }
-      const L = edgeLine(g.rect(d), sel.side);
+      const activeColor = editingId ? ruleColor(editingId) : COLORS[0];
+      const baseL = edgeLine(g.rect(d), sel.side);
+      const selInfo = insets.get('__sel__') || { inset: 0, coincident: false };
+      const L = offsetLine(baseL, selInfo.inset);
       const a = at(L, sel.from), b = at(L, sel.to);
-      svg.append(svgEl('line', { x1: L.x, y1: L.y, x2: at(L, 1).x, y2: at(L, 1).y, class: 'cp-edge-on' }));
-      const bar = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'cp-range' });
+      svg.append(svgEl('line', { x1: baseL.x, y1: baseL.y, x2: at(baseL, 1).x, y2: at(baseL, 1).y, class: 'cp-edge-on' }));
+      const bar = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'cp-range', 'data-end': end });
+      setStyleVar(bar, '--cp-color', activeColor);
+      if (editingId) {
+        const entry = ensurePortalEntry(editingId, activeColor);
+        entry.lines.push(bar);
+      }
       svg.append(bar);
       // the portal shape that opens in the preview
       const mid = at(L, (sel.from + sel.to) / 2);
@@ -198,17 +684,31 @@ const CursorPortalsUI = {
       P.portal = portal;
       P.line = L;
       P.sel = sel;
+      const handles = {};
+      bar.onpointerdown = (ev) => startLineDrag(ev, P, end, sel, null, bar, handles);
+      bar.oncontextmenu = (ev) => {
+        if (!editingId) return;
+        const r = rules().find((x) => x.id === editingId);
+        if (!r) return;
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        openMenu(r, { trigger: bar, x: ev && ev.clientX, y: ev && ev.clientY, focus: 'first' });
+      };
+      bar.onpointerenter = () => { if (editingId) setHover(editingId); };
+      bar.onpointerleave = () => { if (editingId) clearHover(editingId); };
       for (const which of ['from', 'to']) {
         const p = at(L, sel[which]);
         const h = svgEl('circle', { cx: p.x, cy: p.y, r: 6.5, class: 'cp-handle', tabindex: 0, role: 'slider',
           'aria-label': `${end === 'src' ? t('Source') : t('Destination')} ${which === 'from' ? t('start') : t('end')}`,
           'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(sel[which] * 100) });
+        setStyleVar(h, '--cp-color', activeColor);
+        handles[which] = h;
         const setTo = (v) => {
           v = snap(v);
           if (which === 'from') sel.from = Math.min(v, sel.to - 0.05);
           else sel.to = Math.max(v, sel.from + 0.05);
           sel.from = Math.max(0, snap(sel.from)); sel.to = Math.min(1, snap(sel.to));
-          redraw();
+          if (editingId) applyEdit(); else redraw();
         };
         h.onkeydown = (ev) => {
           const step = { ArrowLeft: -0.05, ArrowDown: -0.05, ArrowRight: 0.05, ArrowUp: 0.05 }[ev.key];
@@ -218,10 +718,12 @@ const CursorPortalsUI = {
         };
         h.onpointerdown = (ev) => {
           if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
           if (h.setPointerCapture && ev.pointerId !== undefined) h.setPointerCapture(ev.pointerId);
           const move = (e) => {
+            if (typeof svg.getBoundingClientRect !== 'function') return;
             const rect = svg.getBoundingClientRect();
-            const vx = (e.clientX - rect.left) * VW / rect.width, vy = (e.clientY - rect.top) * VH / rect.height;
+            const vx = (e.clientX - rect.left) * VW / Math.max(1, rect.width), vy = (e.clientY - rect.top) * VH / Math.max(1, rect.height);
             const f = L.dx ? (vx - L.x) / L.len : (vy - L.y) / L.len;
             const v = snap(f);
             if (which === 'from') sel.from = Math.max(0, Math.min(v, sel.to - 0.05));
@@ -231,7 +733,10 @@ const CursorPortalsUI = {
             const a2 = at(L, sel.from), b2 = at(L, sel.to);
             bar.setAttribute('x1', a2.x); bar.setAttribute('y1', a2.y); bar.setAttribute('x2', b2.x); bar.setAttribute('y2', b2.y);
           };
-          const up = () => { h.onpointermove = null; h.onpointerup = null; redraw(); };
+          const up = () => {
+            h.onpointermove = null; h.onpointerup = null; h.onpointercancel = null;
+            if (editingId) applyEdit(); else redraw();
+          };
           h.onpointermove = move;
           h.onpointerup = up;
           h.onpointercancel = up;
@@ -297,7 +802,7 @@ const CursorPortalsUI = {
       return v;
     };
 
-    // ---- checks, add, reverse, remove, context menu, list ----
+    // ---- checks, conflicts, make room, shared target warning, add, edit, reverse, remove, undo ----
     function reservedSourcesFor(p) {
       if (!state || !p) return [];
       const peers = state.peers || [];
@@ -311,55 +816,333 @@ const CursorPortalsUI = {
     }
     function draft() {
       if (!pick.src || !pick.dst) return null;
-      return { id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
-        source: { ...pick.src }, target: { ...pick.dst }, modifiers: [...pick.mods].sort(), key: pick.key };
+      return {
+        id: editingId || `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+        source: { ...pick.src }, target: { ...pick.dst }, modifiers: [...pick.mods].sort(), key: pick.key,
+      };
     }
-    function problem(rule, next = rule && [...rules(), rule]) {
+    function excludeIdsFor(excludeId) {
+      const ids = new Set();
+      if (!excludeId) return ids;
+      ids.add(excludeId);
+      const cur = rules().find((r) => r.id === excludeId);
+      const pair = cur ? localPairOf(cur) : null;
+      if (pair) ids.add(pair.id);
+      return ids;
+    }
+    function sourceConflicts(src, excludeId = editingId) {
+      if (!src) return { own: [], reserved: false };
+      const p = peer();
+      const skip = excludeId instanceof Set ? excludeId : excludeIdsFor(excludeId);
+      const own = rules().filter((r) => !skip.has(r.id) && CursorPortals.overlaps(r.source, src));
+      const reserved = reservedSourcesFor(p).some((source) => CursorPortals.overlaps(source, src));
+      return { own, reserved };
+    }
+    function makeRoomPlan(src, excludeId = editingId) {
+      const p = peer();
+      if (!p || !src || where !== 'home') return null;
+      const skip = excludeIdsFor(excludeId);
+      const { own, reserved } = sourceConflicts(src, skip);
+      if (reserved || !own.length) return null;
+      const mine = (state && state.mine) || [];
+      let adjustedSrc = { ...src };
+      const updates = new Map();
+      const pairTargetUpdates = new Map();
+      for (const r of own) {
+        const eFrom = r.source.from, eTo = r.source.to;
+        const iFrom = adjustedSrc.from, iTo = adjustedSrc.to;
+        const leftLen = iFrom - eFrom, rightLen = eTo - iTo;
+        let nextSrc;
+        if (leftLen >= 0.05 || rightLen >= 0.05) {
+          nextSrc = leftLen >= rightLen
+            ? { ...r.source, to: Math.min(iFrom, snap(iFrom)) }
+            : { ...r.source, from: Math.max(iTo, snap(iTo)) };
+          if (!(nextSrc.to - nextSrc.from >= 0.049)) return null;
+        } else if (own.length === 1 && eTo - eFrom >= 0.1) {
+          const mid = snap((eFrom + eTo) / 2);
+          if (!(mid > eFrom && mid < eTo)) return null;
+          nextSrc = { ...r.source, from: eFrom, to: mid };
+          adjustedSrc = { ...adjustedSrc, from: mid, to: eTo };
+        } else {
+          return null;
+        }
+        updates.set(r.id, { ...r, source: nextSrc });
+        const rp = localPairOf(r);
+        if (rp && !skip.has(rp.id) && !updates.has(rp.id)) {
+          pairTargetUpdates.set(rp.id, { ...rp, target: { ...nextSrc } });
+        }
+      }
+      const nextBase = rules().map((r) => updates.get(r.id) || pairTargetUpdates.get(r.id) || r);
+      let forNorm = nextBase;
+      if (excludeId) {
+        const cur = nextBase.find((r) => r.id === excludeId);
+        if (cur) {
+          const cand = { ...cur, source: adjustedSrc, ...(pick.dst ? { target: { ...pick.dst } } : {}), modifiers: [...pick.mods].sort(), key: pick.key };
+          forNorm = buildEditedList(cur, cand, nextBase).next;
+        }
+      }
+      if (!CursorPortals.normalize(forNorm, { local: !!p.local })) return null;
+      for (const updated of updates.values()) {
+        if (!CursorPortals.usableSource(mine, updated)) return null;
+      }
+      return { nextBase, adjustedSrc };
+    }
+    function doMakeRoom() {
+      const plan = makeRoomPlan(pick.src, editingId);
+      if (!plan) return;
+      const p = peer();
+      pick.src = { ...plan.adjustedSrc };
+      if (editingId && pick.dst) {
+        const cur = plan.nextBase.find((r) => r.id === editingId);
+        const candidate = {
+          id: editingId, source: { ...pick.src }, target: { ...pick.dst },
+          modifiers: [...pick.mods].sort(), key: pick.key,
+        };
+        const next = cur ? buildEditedList(cur, candidate, plan.nextBase).next : plan.nextBase.map((r) => (r.id === editingId ? candidate : r));
+        const norm = CursorPortals.normalize(next, { local: !!(p && p.local) });
+        if (norm && !problem(candidate, norm, editingId)) {
+          commitRules(norm);
+        } else {
+          const normBase = CursorPortals.normalize(plan.nextBase, { local: !!(p && p.local) });
+          if (normBase) commitRules(normBase);
+        }
+      } else {
+        const normBase = CursorPortals.normalize(plan.nextBase, { local: !!(p && p.local) });
+        if (normBase) commitRules(normBase);
+      }
+      setListStatus('');
+      redraw();
+    }
+
+    function sharedTargetGroup() {
+      const p = peer();
+      if (p && p.local) return null; // local portals have explicit reverse rules rather than remote return exits
+      const listRules = rules();
+      const entries = listRules.map((r) => ({
+        id: r.id,
+        target: (editingId === r.id && pick.dst) ? pick.dst : r.target,
+        isDraft: false,
+      }));
+      if (!editingId && pick.dst) entries.push({ id: '__draft__', target: pick.dst, isDraft: true });
+      for (let i = 0; i < entries.length; i++) {
+        for (let j = i + 1; j < entries.length; j++) {
+          if (CursorPortals.overlaps(entries[i].target, entries[j].target)) {
+            const seed = entries[i].target;
+            const group = entries.filter((e) => e.target.display === seed.display && e.target.side === seed.side &&
+              entries.some((other) => other !== e && CursorPortals.overlaps(other.target, e.target)));
+            return group;
+          }
+        }
+      }
+      return null;
+    }
+    function doSplitTarget() {
+      const p = peer();
+      const group = sharedTargetGroup();
+      if (!p || !group || group.length < 2 || where !== 'home') return;
+      const lo = Math.min(...group.map((g) => g.target.from));
+      const hi = Math.max(...group.map((g) => g.target.to));
+      const span = hi - lo;
+      if (span < group.length * 0.05) return;
+      const updates = new Map();
+      for (let i = 0; i < group.length; i++) {
+        const f0 = i === 0 ? lo : snap(lo + (span * i) / group.length);
+        const f1 = i === group.length - 1 ? hi : snap(lo + (span * (i + 1)) / group.length);
+        if (!(f1 > f0)) return;
+        updates.set(group[i].id, { ...group[i].target, from: f0, to: f1 });
+      }
+      if (updates.has('__draft__')) pick.dst = updates.get('__draft__');
+      if (editingId && updates.has(editingId)) pick.dst = updates.get(editingId);
+      const next = rules().map((r) => (updates.has(r.id) ? { ...r, target: updates.get(r.id) } : r));
+      const norm = CursorPortals.normalize(next, { local: !!p.local });
+      if (norm) commitRules(norm);
+      redraw();
+    }
+
+    function problem(rule, next = null, excludeId = editingId) {
       const p = peer();
       if (!state || !state.supported) return t('Update TwinDesk on both computers to use portals.');
-      if (where !== 'home') return OS === 'mac' ? t('Bring the pointer back to this Mac to change portals.') : OS === 'win' ? t('Bring the pointer back to this PC to change portals.') : t('Bring the pointer back to this computer to change portals.');
+      if (where !== 'home') return awayMessage();
       if (!p) return t('Connect a computer to set up a portal.');
       if (!rule) return !pick.src ? (OS === 'mac' ? t('Click an edge of a display on this Mac.') : OS === 'win' ? t('Click an edge of a display on this PC.') : t('Click an edge of a display on this computer.')) : t('Click an edge of a display on {name}.', { name: peerName(p) });
       if (p.local && rule.source.display === rule.target.display) return t('Choose a different display for the destination.');
-      const reserved = reservedSourcesFor(p);
-      const conflicts = reserved.some((source) => CursorPortals.overlaps(source, rule.source));
-      if (conflicts || !CursorPortals.normalize(next, { local: !!p.local })) return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      const cur = excludeId ? rules().find((r) => r.id === excludeId) : null;
+      const pair = cur ? localPairOf(cur) : null;
+      const skip = excludeIdsFor(excludeId);
+      const candidateList = next || (cur ? buildEditedList(cur, rule).next : [...rules(), rule]);
+      const { own, reserved } = sourceConflicts(rule.source, skip);
+      if (reserved || own.length || !CursorPortals.normalize(candidateList, { local: !!p.local })) {
+        return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      }
       if (p.local && !CursorPortals.usableTarget(state.mine || [], rule.source)) return t('That display isn’t available on {name}.', { name: HERE });
       if (!CursorPortals.usableSource(state.mine || [], rule)) return t('This edge touches another display here: choose a key to hold.');
       if (!CursorPortals.usableTarget(p.displays || [], rule.target)) return t('That display isn’t available on {name}.', { name: peerName(p) });
+      if (pair) {
+        const updatedPair = { id: pair.id, source: { ...rule.target }, target: { ...rule.source }, modifiers: [...rule.modifiers], key: rule.key };
+        const pairConf = sourceConflicts(updatedPair.source, skip);
+        if (pairConf.reserved || pairConf.own.length) {
+          return t('This part of the edge already has a portal. Move the handles or remove the other one.');
+        }
+        if (!CursorPortals.usableSource(state.mine || [], updatedPair)) return t('This edge touches another display here: choose a key to hold.');
+      }
       return '';
     }
+    function updateEditUI() {
+      const cur = editingId ? rules().find((r) => r.id === editingId) : null;
+      const isEditing = !!cur;
+      editBanner.hidden = !isEditing;
+      keysGroup.classList.toggle('cp-editing', isEditing);
+      if (isEditing) {
+        const color = ruleColor(cur.id);
+        editDot.style.background = color;
+        setStyleVar(keysGroup, '--cp-color', color);
+        editLabel.textContent = t('Editing: {portal}', { portal: compactRuleLabel(cur) });
+        if (keysRow.label) keysRow.label.textContent = t('Keys for this portal');
+        if (typeof keysRow.setHint === 'function') keysRow.setHint(t('Changes apply immediately to this portal.'));
+      } else {
+        editLabel.textContent = '';
+        if (keysRow.label) keysRow.label.textContent = t('Hold to go through');
+        if (typeof keysRow.setHint === 'function') keysRow.setHint(t('Held while the pointer reaches the portal. Needed on an edge that touches another display here.'));
+      }
+    }
     function check() {
-      const why = problem(draft());
+      updateEditUI();
+      const d = draft();
+      const skip = excludeIdsFor(editingId);
+      const srcConf = pick.src ? sourceConflicts(pick.src, skip) : { own: [], reserved: false };
+      const cur = editingId ? rules().find((r) => r.id === editingId) : null;
+      const dstPairConf = (cur && localPairOf(cur) && pick.dst) ? sourceConflicts(pick.dst, skip) : { own: [], reserved: false };
+      conflictIds = new Set([...srcConf.own, ...dstPairConf.own].map((r) => r.id));
+      let why = problem(d);
+      if (!d && pick.src && (srcConf.own.length || srcConf.reserved)) {
+        why = t('This part of the edge already has a portal. Move the handles or remove the other one.');
+      }
       status.textContent = why;
+      const roomPlan = pick.src ? makeRoomPlan(pick.src, editingId) : null;
+      makeRoomBtn.hidden = !roomPlan;
+      add.hidden = !!editingId;
+      doneBtn.hidden = !editingId;
       add.disabled = !!why;
+
+      const shared = sharedTargetGroup();
+      if (shared) {
+        warnText.textContent = t('Return path is ambiguous: two portals share this destination edge.');
+        const lo = Math.min(...shared.map((g) => g.target.from));
+        const hi = Math.max(...shared.map((g) => g.target.to));
+        splitBtn.hidden = where !== 'home' || (hi - lo) < shared.length * 0.05;
+        warnRow.hidden = false;
+      } else {
+        warnText.textContent = '';
+        warnRow.hidden = true;
+      }
+      paintHighlight();
     }
     function addRule() {
       const rule = draft();
       if (problem(rule)) return check();
       const p = peer();
-      const next = CursorPortals.normalize([...rules(), rule], { local: !!(p && p.local) });
+      const isLocal = !!(p && p.local);
+      let next = CursorPortals.normalize([...rules(), rule], { local: isLocal });
+      if (isLocal && next) {
+        const rev = {
+          id: makeReverseId(rule.id, next),
+          source: { ...rule.target },
+          target: { ...rule.source },
+          modifiers: [...rule.modifiers],
+          key: rule.key,
+        };
+        const revConf = sourceConflicts(rev.source, '');
+        if (!revConf.own.length && !revConf.reserved && CursorPortals.usableLocal((state && state.mine) || [], rev)) {
+          const paired = CursorPortals.normalize([...next, rev], { local: true });
+          if (paired) next = paired;
+        }
+      }
       setListStatus('');
       closeMenu();
-      api.setPortals({ rules: next, peer: peerId });
       pick.src = null; pick.dst = null;
-      drawKey = '';
+      commitRules(next);
       redraw();
     }
     function removeRule(id) {
-      if (where !== 'home') return;
-      setListStatus('');
+      if (where !== 'home') {
+        setListStatus(awayMessage());
+        closeMenu({ restoreFocus: true });
+        return;
+      }
+      const prev = rules();
+      const removed = prev.find((r) => r.id === id) || null;
+      if (!removed) return;
+      const pair = localPairOf(removed, prev);
+      const removeIds = new Set(pair ? [removed.id, pair.id] : [removed.id]);
+      const next = prev.filter((r) => !removeIds.has(r.id));
+      if (removeIds.has(editingId)) {
+        editingId = '';
+        retargetMode = false;
+        pick.src = null;
+        pick.dst = null;
+      }
+      lastRemoved = { peerId, rules: prev, rule: removed };
       closeMenu();
-      api.setPortals({ rules: rules().filter((r) => r.id !== id), peer: peerId });
+      commitRules(next, { keepUndo: true });
+      setListStatus(t('Portal removed.'), { undo: true });
+      redraw();
+    }
+    function undoRemove() {
+      if (!lastRemoved || lastRemoved.peerId !== peerId) return;
+      if (where !== 'home') { setListStatus(awayMessage()); return; }
+      const p = peer();
+      const restored = CursorPortals.normalize(lastRemoved.rules, { local: !!(p && p.local) });
+      lastRemoved = null;
+      setListStatus('');
+      if (restored) {
+        commitRules(restored);
+        redraw();
+      }
     }
     function reverseRule(rule) {
-      if (!peer().local) return;
-      const swapped = { ...rule, source: rule.target, target: rule.source };
-      const next = rules().map((r) => (r.id === rule.id ? swapped : r));
-      const why = problem(swapped, next);
+      if (!peer() || !peer().local) return;
+      const swapped = { ...rule, source: { ...rule.target }, target: { ...rule.source } };
+      const { next } = buildEditedList(rule, swapped);
+      const why = problem(swapped, next, rule.id);
       setListStatus(why);
       closeMenu({ restoreFocus: true });
-      if (!why) api.setPortals({ rules: next, peer: peerId });
+      if (!why) {
+        if (editingId === rule.id) { pick.src = { ...swapped.source }; pick.dst = { ...swapped.target }; }
+        commitRules(next);
+        redraw();
+      }
+    }
+    function wholeEdgeRule(rule) {
+      if (where !== 'home') {
+        setListStatus(awayMessage());
+        closeMenu({ restoreFocus: true });
+        return;
+      }
+      const expanded = {
+        ...rule,
+        source: { ...rule.source, from: 0, to: 1 },
+        target: { ...rule.target, from: 0, to: 1 },
+      };
+      const { next } = buildEditedList(rule, expanded);
+      const why = problem(expanded, next, rule.id);
+      closeMenu({ restoreFocus: true });
+      if (!why) {
+        setListStatus('');
+        if (editingId === rule.id) { pick.src = { ...expanded.source }; pick.dst = { ...expanded.target }; }
+        commitRules(next);
+        redraw();
+      } else {
+        // Open in place with the requested 0–1 range so the conflicting portal highlights red and "Make room" appears.
+        editingId = rule.id;
+        retargetMode = false;
+        pick.src = { ...expanded.source };
+        pick.dst = { ...expanded.target };
+        pick.mods = new Set(rule.modifiers || []);
+        pick.key = rule.key || '';
+        paintChips();
+        if (key.el.value !== pick.key) key.set(pick.key);
+        redraw();
+      }
     }
 
     // ---- per-portal context menu ----
@@ -451,7 +1234,7 @@ const CursorPortalsUI = {
         const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 0;
         const vh = typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ? window.innerHeight : 0;
         if (vw > 0) left = Math.max(8, Math.min(left, vw - 220));
-        if (vh > 0) top = Math.max(8, Math.min(top, vh - 120));
+        if (vh > 0) top = Math.max(8, Math.min(top, vh - 220));
         menu.style.left = `${Math.round(left)}px`;
         menu.style.top = `${Math.round(top)}px`;
       }
@@ -463,37 +1246,45 @@ const CursorPortalsUI = {
       const canReverse = isLocal && !lockedAway;
       const remoteNoteText = !isLocal ? t('Reverse is only available for local portals on this computer.') : '';
 
-      const reverseAttrs = { type: 'button', role: 'menuitem', tabindex: '-1', 'aria-disabled': String(!canReverse) };
+      const makeItem = (cls, label, onClick, { disabled = false, title = '', extraAttrs = {} } = {}) => {
+        const btn = el('button', {
+          class: `cp-menu-item ${cls}`.trim(),
+          text: label,
+          ...(title ? { title } : {}),
+          disabled,
+          attrs: { type: 'button', role: 'menuitem', tabindex: '-1', 'aria-disabled': String(disabled), ...extraAttrs },
+        });
+        btn.onclick = () => { if (!disabled) onClick(); };
+        btn.onkeydown = handleMenuKey;
+        return btn;
+      };
+
+      const editBtn = makeItem('cp-menu-edit', t('Edit'), () => startEdit(rule));
+      const retargetBtn = makeItem('cp-menu-retarget', t('Choose new target'), () => startEdit(rule, { retarget: true }), { disabled: lockedAway });
+
+      const reverseAttrs = {};
       let availNote = null;
       if (remoteNoteText) {
         const noteId = 'cp-reverse-note';
         reverseAttrs['aria-describedby'] = noteId;
         availNote = el('div', { class: 'cp-menu-note', text: remoteNoteText, attrs: { id: noteId } });
       }
-      const reverseBtn = el('button', {
-        class: 'cp-menu-item cp-menu-reverse',
-        text: t('Reverse direction'),
-        title: remoteNoteText || t('Swap source and destination'),
+      const reverseBtn = makeItem('cp-menu-reverse', t('Reverse direction'), () => reverseRule(rule), {
         disabled: !canReverse,
-        attrs: reverseAttrs,
+        title: remoteNoteText || t('Swap source and destination'),
+        extraAttrs: reverseAttrs,
       });
-      reverseBtn.onclick = () => { if (canReverse) reverseRule(rule); };
-      reverseBtn.onkeydown = handleMenuKey;
+      const wholeBtn = makeItem('cp-menu-whole', t('Whole edge'), () => wholeEdgeRule(rule), { disabled: lockedAway });
+      // Remove is always enabled; if away from home, clicking explains why instead of silently graying out.
+      const deleteBtn = makeItem('cp-menu-delete danger', t('Remove'), () => removeRule(rule.id));
 
-      const deleteBtn = el('button', {
-        class: 'cp-menu-item cp-menu-delete danger',
-        text: t('Delete portal'),
-        disabled: lockedAway,
-        attrs: { type: 'button', role: 'menuitem', tabindex: '-1', 'aria-disabled': String(lockedAway) },
-      });
-      deleteBtn.onclick = () => { if (!lockedAway) removeRule(rule.id); };
-      deleteBtn.onkeydown = handleMenuKey;
-
-      const nodes = availNote ? [reverseBtn, availNote, deleteBtn] : [reverseBtn, deleteBtn];
+      const nodes = availNote
+        ? [editBtn, retargetBtn, reverseBtn, availNote, wholeBtn, deleteBtn]
+        : [editBtn, retargetBtn, reverseBtn, wholeBtn, deleteBtn];
       menu.replaceChildren(...nodes);
-      menuItems = [reverseBtn, deleteBtn];
+      menuItems = [editBtn, retargetBtn, reverseBtn, wholeBtn, deleteBtn];
       menuIndex = -1;
-      openMenuId = rule.id;
+      openMenuId = canonicalId(rule.id);
       menuTrigger = trigger;
       menu.dataset.ruleId = rule.id;
       menu.hidden = false;
@@ -515,9 +1306,24 @@ const CursorPortalsUI = {
         closeMenu();
       });
       document.addEventListener('keydown', (ev) => {
-        if (!menu.hidden && ev && ev.key === 'Escape') {
-          if (ev.preventDefault) ev.preventDefault();
-          closeMenu({ restoreFocus: true });
+        if (!ev) return;
+        if (ev.key === 'Escape') {
+          if (!menu.hidden) {
+            if (ev.preventDefault) ev.preventDefault();
+            closeMenu({ restoreFocus: true });
+          } else if (editingId || pick.src || pick.dst) {
+            if (ev.preventDefault) ev.preventDefault();
+            cancelDraft();
+          }
+          return;
+        }
+        const mod = OS === 'mac' ? (ev.metaKey && !ev.ctrlKey) : (ev.ctrlKey && !ev.metaKey);
+        if (mod && !ev.shiftKey && !ev.altKey && (ev.key === 'z' || ev.key === 'Z') && lastRemoved && lastRemoved.peerId === peerId) {
+          const tag = ev.target && ev.target.tagName ? String(ev.target.tagName).toLowerCase() : '';
+          if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+            if (ev.preventDefault) ev.preventDefault();
+            undoRemove();
+          }
         }
       });
     }
@@ -526,14 +1332,13 @@ const CursorPortalsUI = {
     function drawList() {
       const p = peer();
       const currentRules = rules();
+      const entries = portalEntries(currentRules, p);
       if (openMenuId) closeMenu(); // rows and their action callbacks belong to this state snapshot
       rowControls.clear();
-      list.replaceChildren(...currentRules.map((rule, i) => {
+      list.replaceChildren(...entries.map(({ rule, color }) => {
         const shortcut = [...rule.modifiers.map((m) => (MODS.find((x) => x.name === m) || { label: m }).label), rule.key].filter(Boolean).join(' ') || t('No key');
-        const pct = (e) => `${Math.round(e.from * 100)}–${Math.round(e.to * 100)}%`;
-        const srcText = `${HERE} ${t('display')} ${dispLabel(state.mine || [], rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
-        const dstText = `${p ? peerName(p) : ''} ${t('display')} ${dispLabel(p ? p.displays : [], rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
-        const text = t('Source: {source} → Destination: {destination}', { source: srcText, destination: dstText });
+        const compactText = compactRuleLabel(rule, p, currentRules);
+        const fullText = fullRuleLabel(rule, p);
 
         const actions = el('button', {
           class: 'cp-actions',
@@ -555,34 +1360,50 @@ const CursorPortalsUI = {
           if (!ev) return;
           if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') {
             if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopPropagation) ev.stopPropagation();
             openMenu(rule, { trigger: actions, focus: 'first' });
           } else if (ev.key === 'ArrowUp') {
             if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopPropagation) ev.stopPropagation();
             openMenu(rule, { trigger: actions, focus: 'last' });
           } else if (ev.key === 'Escape' && !menu.hidden && openMenuId === rule.id) {
             if (ev.preventDefault) ev.preventDefault();
+            if (ev.stopPropagation) ev.stopPropagation();
             closeMenu({ restoreFocus: true });
           }
         };
 
         const remove = el('button', { class: 'cp-remove', title: t('Remove'), attrs: { type: 'button', 'aria-label': t('Remove') } }, [xIcon()]);
-        remove.disabled = where !== 'home';
-        remove.onclick = () => removeRule(rule.id);
+        remove.disabled = false;
+        remove.onclick = (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); removeRule(rule.id); };
 
-        const row = el('div', { class: 'cp-rule', attrs: { tabindex: '0' } }, [
-          dot(COLORS[i % COLORS.length]),
-          el('span', { class: 'cp-rule-text', text }),
+        const row = el('div', {
+          class: 'cp-rule',
+          title: fullText,
+          attrs: { tabindex: '0', 'data-rule-id': rule.id, 'aria-label': fullText },
+        }, [
+          dot(color),
+          el('span', { class: 'cp-rule-text', text: compactText }),
           el('span', { class: 'cp-keys', text: shortcut }),
           actions,
           remove,
         ]);
+        setStyleVar(row, '--cp-color', color);
+        row.onclick = () => startEdit(rule);
+        row.onpointerenter = () => setHover(rule.id);
+        row.onpointerleave = () => clearHover(rule.id);
+        row.onfocus = () => setHover(rule.id);
+        row.onblur = () => clearHover(rule.id);
         row.oncontextmenu = (ev) => {
           if (ev && ev.preventDefault) ev.preventDefault();
           openMenu(rule, { trigger: actions, x: ev && ev.clientX, y: ev && ev.clientY, focus: 'first' });
         };
         row.onkeydown = (ev) => {
           if (!ev) return;
-          if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.preventDefault) ev.preventDefault();
+            startEdit(rule);
+          } else if (ev.key === 'ContextMenu' || (ev.key === 'F10' && ev.shiftKey)) {
             if (ev.preventDefault) ev.preventDefault();
             openMenu(rule, { trigger: row, focus: 'first' });
           } else if (ev.key === 'Escape' && !menu.hidden && openMenuId === rule.id) {
@@ -592,6 +1413,7 @@ const CursorPortalsUI = {
         };
 
         rowControls.set(rule.id, { row, actions });
+        ensurePortalEntry(rule.id, color).row = row;
         return row;
       }));
       syncMenuExpanded();
@@ -601,6 +1423,11 @@ const CursorPortalsUI = {
       const targetName = peerName(p);
       theirsP.title.textContent = targetName;
       theirsP.svg.setAttribute('aria-label', `${t('Destination')}: ${targetName}`);
+      if (editingId && !rules().some((r) => r.id === editingId)) {
+        editingId = '';
+        retargetMode = false;
+      }
+      portalEls.clear();
       mineP.sel = null; theirsP.sel = null;
       drawPanel(mineP, (state && state.mine) || [], 'src', rules(), true);
       drawPanel(theirsP, (p && p.displays) || [], 'dst', rules(), false);
@@ -627,7 +1454,12 @@ const CursorPortalsUI = {
         where = kv.where || kv.mode || 'home';
         sw.set(on);
         editor.hidden = !on || !peers.length;
-        if (!peers.some((x) => x.id === peerId)) { peerId = peers.length ? peers[0].id : ''; pick.dst = null; setListStatus(''); closeMenu(); }
+        if (!peers.some((x) => x.id === peerId)) {
+          peerId = peers.length ? peers[0].id : '';
+          editingId = ''; retargetMode = false;
+          pick.dst = null; lastRemoved = null;
+          setListStatus(''); closeMenu();
+        }
         wayRow.hidden = !ps.keys || !!(peer() && peer().local);
         if (ps.keys) way.set(ps.keys);
         // the computer picker (Multi-device: several)
@@ -638,7 +1470,12 @@ const CursorPortalsUI = {
           peerSeg.replaceChildren(...peers.map((x) => {
             const b = el('button', { text: peerName(x), attrs: { role: 'radio', type: 'button', 'aria-checked': String(x.id === peerId) } });
             b.classList.toggle('on', x.id === peerId);
-            b.onclick = () => { peerId = x.id; pick.dst = null; drawKey = ''; peerSeg.dataset.k = ''; setListStatus(''); closeMenu(); this.update(s); };
+            b.onclick = () => {
+              peerId = x.id; editingId = ''; retargetMode = false;
+              pick.src = null; pick.dst = null; drawKey = ''; peerSeg.dataset.k = '';
+              lastRemoved = null; setListStatus(''); closeMenu();
+              this.update(s);
+            };
             return b;
           }));
         }
