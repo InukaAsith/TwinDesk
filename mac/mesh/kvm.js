@@ -92,6 +92,7 @@ class Kvm extends EventEmitter {
     this.lockKey = new CL.LockKey(() => this.getSettings().keys.lockKeys);
     this.jumpKeys = new (require('../../shared/jumpkeys.js').JumpKeys)(() => this.cfg.jumps, (id) => this.jumpTo(id)); // jump shortcuts while driving
     this.drivenMouse = false; // driven with the mouse too (not keyboard only): the edges are watched
+    this.drivenModifierState = false; // partner sends live physical crossing modifier state (k.mod / crossingFlags)
     this.helperLocalPortals = false;
     this.helperPortalVersion = 0; // the helper's portalCapabilities (0: an older helper, no portals)
     this.portalIds = new Map(); // the helper's portal id -> { peer, rule }
@@ -100,13 +101,17 @@ class Kvm extends EventEmitter {
     this.pendingPortal = null;
 
     // Message types -> handler(m, fromId). The bus delivers them; onPartnerMessage() replays a phone bridge's.
-    const K = [P.T.K_MOVE, P.T.K_DOWN, P.T.K_UP, P.T.K_WHEEL, P.T.K_KEY_DOWN, P.T.K_KEY_UP];
+    const K = [P.T.K_MOVE, P.T.K_DOWN, P.T.K_UP, P.T.K_WHEEL, P.T.K_KEY_DOWN, P.T.K_KEY_UP, P.T.K_CROSSING_MODIFIERS];
     this.handlers = {
       [P.T.KVM_TAKE]: (m, from) => this._onTake(m, from),
       [P.T.KVM_LINK]: (m, from) => this._onLink(m, from), // the other side switched it: follow, no echo
       [P.T.KVM_LAYOUT]: (m, from) => this._onOldLayout(m, from), // a one-to-one app's edge: placed as it says
       [P.T.KVM_ACCEPT]: (m, from) => {
-        if (this.mode === 'driving' && from === this.partner && m.route === this.route) { clearTimeout(this.acceptTimer); this.selBack = null; }
+        if (this.mode === 'driving' && from === this.partner && m.route === this.route) {
+          clearTimeout(this.acceptTimer);
+          this.selBack = null;
+          if (m.portalMods === true) this.helper.send('crossingWatch', {});
+        }
       },
       [P.T.KVM_REFUSE]: (m, from) => {
         if (this.mode !== 'driving' || from !== this.partner || m.route !== this.route) return;
@@ -364,7 +369,7 @@ class Kvm extends EventEmitter {
     const offset = Portals.mapOffset(r, ev.offset);
     // side + offset: where a computer without portals (or an older app) places the pointer instead
     const along = Portals.desktopOffset(theirs, r.target, offset);
-    this._take({ where: { portal: { target: r.target, offset, id: r.id, returns: this._portalExits(id) }, side: r.target.side, offset: along === null ? 0.5 : along } }, id, before);
+    this._take({ where: { portal: { target: r.target, offset, id: r.id, returns: this._portalExits(id) }, side: r.target.side, offset: along === null ? 0.5 : along }, crossingFlags: ev.crossingFlags }, id, before);
   }
 
   // Every portal to computer id is also a way back from it, each with the keys held to come back (kvm.portalKeys).
@@ -713,6 +718,10 @@ class Kvm extends EventEmitter {
     const take = { t: P.T.KVM_TAKE, route: this.route, mouse: !!k.mouse && !this.keyboardOnly, keyboard: !!k.keyboard, ...fields.where, ...(via ? { via } : {}) };
     // Come over any other way: the portals there still lead back here (a take through one carries them in portal)
     if (!take.portal && target) take.portalReturns = this._portalExits(target);
+    if (take.portal || (take.portalReturns && take.portalReturns.length)) {
+      take.portalMods = true;
+      take.crossingFlags = Crossing.bits(fields.crossingFlags);
+    }
     // Only to a device that takes drags (its drag.policy; the helper picks one up if any device does).
     const takes = this.fileSend.peerDragOf(this.partner);
     const plan = fields.paths && fields.paths.length && takes ? this.fileSend.planDrag(fields.paths) : null;
@@ -922,7 +931,7 @@ class Kvm extends EventEmitter {
       this.helper.send('capture', { on: false });
       return;
     }
-    this._take({ where: { side: P.opposite(side), offset: r.offset }, paths: ev.drag && ev.drag.paths }, id, before);
+    this._take({ where: { side: P.opposite(side), offset: r.offset }, paths: ev.drag && ev.drag.paths, crossingFlags: ev.crossingFlags }, id, before);
     if (ev.moving && this.onMoveWindow) this.onMoveWindow(ev, id); // a window grabbed with the move key (main.js)
   }
 
@@ -951,10 +960,12 @@ class Kvm extends EventEmitter {
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
-    this._send(from, { t: P.T.KVM_ACCEPT, route: m.route });
+    this._send(from, { t: P.T.KVM_ACCEPT, route: m.route, ...(m.portalMods === true ? { portalMods: true } : {}) });
     this.lanes.take(from, m.route); // the lane's totals start again (a move that came ahead goes now)
     if (first) this.input.releaseAll();
     this.drivenMouse = m.mouse !== false;
+    this.drivenModifierState = m.portalMods === true;
+    this.helper.send('crossingFlags', { flags: this.drivenModifierState ? Crossing.bits(m.crossingFlags) : 0 });
     if (m.mouse !== false) {
       if (this.portalReturn) { /* placed by placePortal */ }
       else if (typeof m.side === 'string') this.helper.send('place', { side: m.side, offset: Number(m.offset) || 0.5 });
@@ -1063,6 +1074,12 @@ class Kvm extends EventEmitter {
     const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
     let ev;
     switch (m.t) {
+      case P.T.K_CROSSING_MODIFIERS:
+        if (this.drivenModifierState && Crossing.validBits(m.flags)) {
+          this.injectMoves.flush();
+          this.helper.send('crossingFlags', { flags: m.flags });
+        }
+        return;
       case P.T.K_MOVE:
         ev = { t: m.t, dx: num(m.dx) * k.speed, dy: num(m.dy) * k.speed };
         break;
@@ -1187,6 +1204,8 @@ class Kvm extends EventEmitter {
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');
     this.helper.send('armReturn', { on: false });
+    this.drivenModifierState = false;
+    this.helper.send('crossingFlags', { flags: 0 });
     this.portalReturn = null;
     this.portalExits = [];
     this._setMode('home', message);

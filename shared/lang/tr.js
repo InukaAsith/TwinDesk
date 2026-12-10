@@ -2827,5 +2827,20 @@
   "Reverse direction": "Yönü ters çevir",
   "Swap source and destination": "Kaynak ve hedefi değiştir",
   "Delete portal": "Portalı sil",
-  "Reverse is only available for local portals on this computer.": "Ters çevirme yalnızca bu bilgisayardaki yerel portallar için kullanılabilir."
+  "Reverse is only available for local portals on this computer.": "Ters çevirme yalnızca bu bilgisayardaki yerel portallar için kullanılabilir.",
+  "Edit portal": "Portalı düzenle",
+  "Choose new target": "Yeni hedef seç",
+  "Make room": "Yer aç",
+  "Split edge": "Kenarı böl",
+  "Undo": "Geri al",
+  "Portal removed.": "Portal kaldırıldı.",
+  "Return path is ambiguous: two portals share this destination edge.": "Dönüş yolu belirsiz: İki portal bu hedef kenarı paylaşıyor.",
+  "top half": "üst yarı",
+  "bottom half": "alt yarı",
+  "left half": "sol yarı",
+  "right half": "sağ yarı",
+  "Editing: {portal}": "Düzenleniyor: {portal}",
+  "Keys for this portal": "Bu portal için tuşlar",
+  "Changes apply immediately to this portal.": "Değişiklikler bu portala hemen uygulanır.",
+  "Built-in": "Yerleşik"
 });
