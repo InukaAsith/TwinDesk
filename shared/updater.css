@@ -1,5 +1,5 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
-/* Quotio/Sparkle-style in-app updater notification modal and top banner */
+/* Quotio/Sparkle-style in-app updater notification modal and sidebar update button */
 
 /* ---------- Modal Backdrop & Dialog ---------- */
 .updater-overlay {
@@ -324,79 +324,101 @@
   padding: 5px 18px;
 }
 
-/* ---------- In-App Banner (Top of Content) ---------- */
-.updater-banner {
-  position: sticky;
-  top: 10px;
-  z-index: 20;
-  margin: 0 28px 10px;
-  padding: 10px 14px;
-  border-radius: 11px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 14%, var(--card)), var(--card) 85%);
-  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  animation: updater-pop-in 0.25s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+/* ---------- Sidebar Update Button ---------- */
+.updater-side-foot {
+  flex: none;
+  margin: 8px -10px 0;
+  padding: 8px 10px 0;
+  border-top: 1px solid var(--line);
+  -webkit-app-region: no-drag;
 }
 
-.updater-banner[hidden] {
+#side-scroll + .updater-side-foot {
+  margin-top: 0;
+  padding-bottom: 10px;
+}
+
+.updater-side-foot[hidden] {
   display: none !important;
 }
 
-.updater-banner-text {
+.updater-side-btn {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 8px;
+  background: var(--accent-soft);
   color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: start;
+  cursor: default;
+  outline: none;
+}
+
+.updater-side-btn:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.updater-side-btn:active {
+  filter: brightness(0.95);
+}
+
+.updater-side-btn:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.updater-side-ico {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
+}
+
+.updater-side-ico svg {
+  width: 13px;
+  height: 13px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.updater-side-text {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.updater-side-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-width: 0;
 }
 
-.updater-banner-spark {
-  font-size: 15px;
-  flex: none;
-}
-
-.updater-banner-lead {
-  font-weight: 600;
-}
-
-.updater-banner-sub {
+.updater-side-ver {
   color: var(--muted);
-  font-size: 12px;
-}
-
-.updater-banner-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   flex: none;
-}
-
-.updater-banner-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  background: none;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 15px;
-  cursor: default;
-  padding: 0;
-}
-
-.updater-banner-close:hover {
-  background: var(--nav-hover);
-  color: var(--text);
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 /* The dark icon on a dark appearance (the light one above). */
 @media (prefers-color-scheme: dark) {
   .updater-icon { background-image: image-set(url(assets/sidebar-icon@1x.png) 1x, url(assets/sidebar-icon@2x.png) 2x, url(assets/sidebar-icon@3x.png) 3x, url(assets/sidebar-icon@4x.png) 4x); }
+  .updater-side-btn:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 }
