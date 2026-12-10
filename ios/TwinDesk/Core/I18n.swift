@@ -11,7 +11,7 @@ final class I18n: ObservableObject {
 
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
-        ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("ru", "Русский", "🇷🇺"),
+        ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
         ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"),
     ]
     private static let key = "language"
@@ -39,12 +39,15 @@ final class I18n: ObservableObject {
 
     static func known(_ code: String) -> Bool { languages.contains { $0.code == code } }
 
-    // As on the desktop and Android: Simplified Chinese (not Traditional), Russian, Turkish, and any
-    // Portuguese (Brazil, Portugal…) as Brazilian Portuguese; the rest English.
+    // As on the desktop and Android: an explicit Chinese script takes priority over the region.
     static func resolve(_ pref: String, preferred: [String] = Locale.preferredLanguages) -> String {
         if known(pref) { return pref }
-        guard let first = preferred.first?.lowercased() else { return "en" }
-        if first.hasPrefix("zh") { return first.contains("hant") || first.hasSuffix("-tw") || first.hasSuffix("-hk") || first.hasSuffix("-mo") ? "en" : "zh-CN" }
+        guard let first = preferred.first?.replacingOccurrences(of: "_", with: "-").lowercased() else { return "en" }
+        if first.hasPrefix("zh") {
+            let parts = first.split(separator: "-")
+            let traditional = parts.contains("hant") || (!parts.contains("hans") && (parts.contains("tw") || parts.contains("hk") || parts.contains("mo")))
+            return traditional ? "zh-TW" : "zh-CN"
+        }
         if first.hasPrefix("ru") { return "ru" }
         if first.hasPrefix("tr") { return "tr" }
         if first.hasPrefix("pt") { return "pt-BR" }
