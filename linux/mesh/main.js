@@ -741,6 +741,12 @@ function start() {
     knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
   });
   if (localApi) localApi.actions.layout = meshLayoutApi;
+  if (localApi) localApi.actions.control = require('../../shared/mesh-control-api.js').createMeshControlApi({
+    hub, consent: () => consent, features: PAIR_FEATURES, settings: () => settings,
+    syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
+    setAudio: (partial) => ipc.set('audio', partial), reapplyAudio: () => sound && sound.apply(),
+    kvm: () => kvm, selfId: device.id, knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+  });
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,
     features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),

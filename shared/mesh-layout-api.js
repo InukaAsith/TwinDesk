@@ -3,18 +3,13 @@
 'use strict';
 
 const LAPI = require('./layout-api.js');
+const { setPair } = require('./mesh-control-api.js');
 
 function createMeshLayoutApi({ layoutSync, consent, hub, syncAction, selfId, knownIds }) {
+  // One switch the way the Multi-device tab sets it (shared/mesh-control-api.js); consent is a getter.
   const syncCursor = (id, on) => {
-    if (hub && id === hub.selectedId) {
-      if (syncAction) {
-        syncAction('cursor', 'out', on);
-        syncAction('cursor', 'in', on);
-      }
-    } else if (consent) {
-      consent.set(id, 'cursor', 'out', on);
-      consent.set(id, 'cursor', 'in', on);
-    }
+    setPair({ hub, consent, syncAction }, id, 'cursor', 'out', on);
+    setPair({ hub, consent, syncAction }, id, 'cursor', 'in', on);
   };
   return {
     get: () => LAPI.getLayoutResponse(layoutSync(), consent && consent()),
