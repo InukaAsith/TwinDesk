@@ -1034,7 +1034,7 @@ class LanePool {
 }
 
 // Message types that go numbered (es) and fenced when there's a lane.
-const LANE_TYPES = new Set(['k.md', 'k.mu', 'k.wh', 'k.kd', 'k.ku', 'k.ge']);
+const LANE_TYPES = new Set(['k.md', 'k.mu', 'k.wh', 'k.kd', 'k.ku', 'k.ge', 'k.mod']);
 
 // The multi-device kvm.js glue: the lane of whichever device is the partner. o:
 //   lane(id) -> that device's lane while it can carry input (null: none, Bluetooth, the phone bridge);

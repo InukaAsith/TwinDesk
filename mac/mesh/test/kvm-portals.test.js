@@ -280,4 +280,51 @@ test('local portals between displays on this Mac: validation, warp without switc
   }
 });
 
+test('hold-key fluidity: held Command crosses to peer and stays live for immediate return without re-pressing', async () => {
+  const A = await node('A');
+  const B = await node('B');
+  try {
+    await pair(B, A);
+    await waitFor(() => linked(A, B), 'linked');
+    const a = mac(A, [{ id: '1', name: 'Built-in', x: 0, y: 0, w: 1000, h: 600, primary: true }]);
+    const b = mac(B, [{ id: '9', name: 'Studio', x: 0, y: 0, w: 2000, h: 1000, primary: true }]);
+    a.layoutSync.displaysChanged(); b.layoutSync.displaysChanged();
+    await waitFor(() => (a.layoutSync.allDisplays()[B.id] || []).length && (b.layoutSync.allDisplays()[A.id] || []).length, 'displays exchanged');
+    await sleep(50);
+
+    const rule = { id: 'cmd1', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '9', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    assert.ok(a.kvm.setPortals([rule], B.id), 'saved');
+    a.settings.kvm.portalsOn = true;
+    a.settings.kvm.portalKeys = 'both';
+    a.kvm.config();
+    const cfg = a.helper.last('kvmConfig');
+
+    // Cross while Command (bit 1) is already held before capture starts.
+    const takes = [];
+    B.hub.bus.on(T.KVM_TAKE, (m) => takes.push(m));
+    a.helper.emit('event', 'portal', { id: cfg.portals[0].id, offset: 0.5, crossingFlags: 1 });
+    await waitFor(() => b.kvm.mode === 'driven', 'B driven');
+    await waitFor(() => a.helper.sent.some((c) => c.name === 'crossingWatch'), 'A starts watching modifier changes');
+
+    assert.strictEqual(takes[0].portalMods, true, 'KVM_TAKE advertises portal modifier state');
+    assert.strictEqual(takes[0].crossingFlags, 1, 'held Command travels with KVM_TAKE');
+    assert.deepStrictEqual(b.helper.last('crossingFlags'), { flags: 1 }, 'B helper immediately sees held Command for return');
+    const arm = b.helper.last('armReturn');
+    assert.deepStrictEqual(arm.portals[0].modifiers, ['Command'], 'return portal requires Command');
+
+    // Releasing and re-pressing Command while driving streams k.mod live to B.
+    a.helper.emit('event', 'ev', { ev: { t: T.K_CROSSING_MODIFIERS, flags: 0 } });
+    await waitFor(() => b.helper.last('crossingFlags')?.flags === 0, 'B sees Command released');
+    a.helper.emit('event', 'ev', { ev: { t: T.K_CROSSING_MODIFIERS, flags: 1 } });
+    await waitFor(() => b.helper.last('crossingFlags')?.flags === 1, 'B sees Command held again');
+
+    // Returning home resets B helper crossingFlags to 0.
+    b.helper.emit('event', 'return', { side: 'left', offset: 0.5, portal: 0, portalOffset: 0.5 });
+    await waitFor(() => a.kvm.mode === 'home' && b.kvm.mode === 'home', 'both home');
+    assert.deepStrictEqual(b.helper.last('crossingFlags'), { flags: 0 }, 'B clears crossingFlags on release');
+  } finally {
+    close(A, B);
+  }
+});
+
 runTests(tests);
