@@ -173,5 +173,97 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(old.driveOther, false, 'do not silently bypass configured shortcuts with an older peer');
   A.helper.emit('event', 'edge', { offset: 0.5 });
   assert.equal(A.kvm.mode, 'home', 'a stale edge event cannot bypass shortcut settings');
+
+  // Hold-key fluidity in 1:1 mac/kvm.js: portal crossing carries crossingFlags (held Command).
+  A.kvm.map.onDisplays({ displays: B.kvm.map.mine, portalVersion: 3 });
+  A.kvm.config();
+  A.helper.emit('event', 'portal', { id: 'laptop', offset: 0.25, crossingFlags: 1 });
+  await tick();
+  assert.equal(B.kvm.mode, 'driven');
+  assert.deepEqual(B.helper.commands.filter((c) => c.cmd === 'crossingFlags').at(-1).args, { flags: 1 },
+    '1:1 portal handover forwards held Command to peer helper');
+  assert.ok(A.helper.commands.some((c) => c.cmd === 'crossingWatch'), '1:1 driver watches live crossing modifier changes');
+  B.helper.emit('event', 'return', { offset: 0.5 });
+  await tick();
+  assert.equal(A.kvm.mode, 'home');
+  assert.equal(B.kvm.mode, 'home');
+
+  // Hold-key fluidity in Multi-device mac/mesh/kvm.js (dependency-free bus):
+  // held Command crosses to peer, stays live without re-pressing, streams k.mod, and clears on return.
+  {
+    const { Kvm: MeshKvm } = require('../../mac/mesh/kvm.js');
+    const mkBus = () => {
+      const b = new EventEmitter();
+      b.peerHandlers = new Map();
+      b.onPeer = (ev, fn) => { (b.peerHandlers.get(ev) || b.peerHandlers.set(ev, []).get(ev)).push(fn); };
+      b.connectedIds = () => (b.peerId ? [b.peerId] : []);
+      b.send = (id, msg) => { if (b.other && id === b.peerId) setImmediate(() => b.other.emit(msg.t, msg, b.selfId)); };
+      return b;
+    };
+    const mkMeshNode = (selfId, peerId, myDisplays, theirDisplays) => {
+      const bus = mkBus();
+      bus.selfId = selfId; bus.peerId = peerId;
+      const sess = { id: peerId, connected: true, peerOs: P.OS.MAC, transport: 'ip', lastRx: Date.now(), displayName: () => peerId, lane: () => null };
+      const hub = Object.assign(new EventEmitter(), {
+        device: { id: selfId }, bus, sessions: new Map([[peerId, sess]]),
+        selectedId: peerId, select: () => true, setBusy() {},
+      });
+      const h = helper();
+      h.running = true;
+      h.request = (cmd, args) => {
+        h.commands.push({ cmd, args });
+        return Promise.resolve(cmd === 'portalCapabilities' ? { version: 3, localDisplays: true } : { ok: true });
+      };
+      const settings = {
+        kvm: { mouse: true, keyboard: true, driveOther: true, beDriven: true, linked: true, linkedBy: {},
+          portalsOn: true, portalKeys: 'both', portalsByPeer: {}, resistancePx: 120, speed: 1, ble: true },
+        keys: { hotkey: 'AltRight', lockKeys: 'F14' },
+      };
+      const layoutSync = {
+        selfId,
+        allDisplays: () => ({ [selfId]: myDisplays, [peerId]: theirDisplays }),
+        neighbors: () => ({}),
+        edgeConfig: () => ({ sides: [], zones: 'none' }),
+        cross: () => null,
+        sideTo: () => null,
+        land: (_s, o) => o,
+      };
+      const fileSend = Object.assign(new EventEmitter(), { dragOn: false, anyPeerDrag: false, peerDragOf: () => false, planDrag: () => null });
+      const drop = { dragIn: { dragging: false, onDriven() {}, cancel() {} }, cancelDrag() {}, armDrag() {} };
+      const origInt = global.setInterval; global.setInterval = () => null;
+      const kvm = new MeshKvm({ hub, layoutSync, helper: h, getSettings: () => settings, clipboard: { sendIfChanged() {} }, input: { releaseAll() {} }, drop, fileSend });
+      global.setInterval = origInt;
+      return { bus, helper: h, settings, kvm };
+    };
+    const mA = mkMeshNode('A', 'B', [{ id: '1', x: 0, y: 0, w: 1000, h: 600 }], [{ id: '9', x: 0, y: 0, w: 1000, h: 600 }]);
+    const mB = mkMeshNode('B', 'A', [{ id: '9', x: 0, y: 0, w: 1000, h: 600 }], [{ id: '1', x: 0, y: 0, w: 1000, h: 600 }]);
+    mA.bus.other = mB.bus; mB.bus.other = mA.bus;
+    await tick();
+    const rule = { id: 'cmd', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '9', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    assert.equal(mA.kvm.setPortals([rule], 'B'), true);
+    mA.kvm.config();
+    const cfg = mA.helper.commands.filter((c) => c.cmd === 'kvmConfig').at(-1).args;
+    mA.helper.emit('event', 'portal', { id: cfg.portals[0].id, offset: 0.5, crossingFlags: 1 });
+    await tick();
+    assert.equal(mA.kvm.mode, 'driving');
+    assert.equal(mB.kvm.mode, 'driven');
+    assert.deepEqual(mB.helper.commands.filter((c) => c.cmd === 'crossingFlags').at(-1).args, { flags: 1 },
+      'mesh peer immediately receives held Command from KVM_TAKE');
+    assert.ok(mA.helper.commands.some((c) => c.cmd === 'crossingWatch'), 'mesh driver starts crossingWatch on KVM_ACCEPT');
+    mA.helper.emit('event', 'ev', { ev: { t: P.T.K_CROSSING_MODIFIERS, flags: 0 } });
+    await tick();
+    assert.deepEqual(mB.helper.commands.filter((c) => c.cmd === 'crossingFlags').at(-1).args, { flags: 0 },
+      'mesh streams live modifier release (k.mod)');
+    mA.helper.emit('event', 'ev', { ev: { t: P.T.K_CROSSING_MODIFIERS, flags: 1 } });
+    await tick();
+    assert.deepEqual(mB.helper.commands.filter((c) => c.cmd === 'crossingFlags').at(-1).args, { flags: 1 },
+      'mesh streams live modifier press (k.mod)');
+    mB.helper.emit('event', 'return', { side: 'left', offset: 0.5, portal: 0, portalOffset: 0.5 });
+    await tick();
+    assert.equal(mA.kvm.mode, 'home');
+    assert.equal(mB.kvm.mode, 'home');
+    assert.deepEqual(mB.helper.commands.filter((c) => c.cmd === 'crossingFlags').at(-1).args, { flags: 0 },
+      'mesh clears crossingFlags when returning home');
+  }
   console.log('cursor portals: two-peer routing and return passed');
 })().catch((err) => { console.error(err); process.exitCode = 1; });
