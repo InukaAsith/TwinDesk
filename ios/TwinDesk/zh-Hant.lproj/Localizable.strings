@@ -1,0 +1,12 @@
+/* Shortcuts: the actions' titles and descriptions (iOS shows them in the iPhone's language). */
+"Send Clipboard to Computer" = "將剪貼簿傳送到電腦";
+"Sends what you copied on this iPhone to the connected computer." = "將你在這部 iPhone 上複製的內容傳送到已連線的電腦。";
+"Save Files Copied on Computer" = "儲存電腦上複製的檔案";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "將電腦上複製的檔案（在電腦上按 ⌃⌥C）儲存到「檔案 › TwinDesk」。";
+"Connect to Computer" = "連線到電腦";
+"Send Files to Computer" = "將檔案傳送到電腦";
+"Sends files or photos to the connected computer (its Downloads)." = "將檔案或照片傳送到已連線電腦的「下載項目」檔案夾。";
+Files = "檔案";
+"Show Computer’s Screen" = "顯示電腦螢幕";
+"Play or Pause on Computer" = "在電腦上播放或暫停";
+"Lock Computer" = "鎖定電腦";

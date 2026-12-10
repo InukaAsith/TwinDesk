@@ -15,7 +15,7 @@ import java.util.Locale
 object I18n {
     // What General offers, each in its own language.
     val LANGUAGES = listOf(
-        "en" to "English", "zh-CN" to "简体中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית",
+        "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית",
     )
     // Shown before each name in the picker.
     val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱")
@@ -45,11 +45,11 @@ object I18n {
 
     private fun known(code: String) = LANGUAGES.any { it.first == code }
 
-    // As on the desktop: Chinese in Simplified Chinese (Traditional scripts and regions stay English),
-    // Russian, Turkish, and any Portuguese (Brazil, Portugal…) in Brazilian Portuguese.
+    // An explicit Chinese script takes priority over the region.
     fun resolve(pref: String, system: Locale = Locale.getDefault()): String = when {
         known(pref) -> pref
-        system.language == "zh" && system.script != "Hant" && system.country !in setOf("TW", "HK", "MO") -> "zh-CN"
+        system.language == "zh" && (system.script == "Hant" || system.script != "Hans" && system.country in setOf("TW", "HK", "MO")) -> "zh-TW"
+        system.language == "zh" -> "zh-CN"
         system.language == "ru" -> "ru"
         system.language == "tr" -> "tr"
         system.language == "pt" -> "pt-BR"
