@@ -24,7 +24,12 @@ const layout = {
   get: () => ({ rev: 2, by: 'x', cells: [{ id: 'x', x: 0, y: 0 }], grid: { minX: -1, maxX: 1, minY: -1, maxY: 1, cells: [] }, cursor: {} }),
   post: (body) => (Array.isArray(body.cells) ? { ok: true, body: { rev: 3, cells: body.cells } } : { ok: false, status: 400, error: 'cells' }),
 };
-const api = new LocalApi({ dir, actions: { status: () => ({ connected: true, device: 'Studio' }), send: (p) => { got.sent.push(p); return 'sent'; }, clipboard: (t) => got.clip.push(t), taskAlerts, layout } });
+const control = {
+  pair: { get: () => ({ a: { audio: { out: false, in: true } } }), post: (b) => (b.id === 'a' ? { ok: true, body: { id: 'a' } } : { ok: false, status: 400, error: 'unknown device' }) },
+  audio: { get: () => ({ micSend: true }), post: (b) => ({ ok: true, body: { micSend: !!b.micSend } }) },
+  kvm: { get: () => ({ mode: 'home', partner: null, selected: 'a' }) },
+};
+const api = new LocalApi({ dir, actions: { status: () => ({ connected: true, device: 'Studio' }), send: (p) => { got.sent.push(p); return 'sent'; }, clipboard: (t) => got.clip.push(t), taskAlerts, layout, control } });
 
 function call(method, p, { headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
@@ -68,6 +73,13 @@ function call(method, p, { headers = {}, body } = {}) {
   assert.strictEqual((await call('GET', '/v1/layout', { headers: auth })).body.rev, 2);
   assert.strictEqual((await call('POST', '/v1/layout', { headers: json, body: JSON.stringify({ cells: [{ id: 'a', x: 0, y: 0 }] }) })).body.rev, 3);
   assert.strictEqual((await call('POST', '/v1/nope', { headers: json, body: '{}' })).code, 404);
+  assert.deepStrictEqual((await call('GET', '/v1/kvm', { headers: auth })).body, { mode: 'home', partner: null, selected: 'a' });
+  assert.deepStrictEqual((await call('GET', '/v1/audio', { headers: auth })).body, { micSend: true });
+  assert.deepStrictEqual((await call('GET', '/v1/pair', { headers: auth })).body.a.audio, { out: false, in: true });
+  assert.deepStrictEqual((await call('POST', '/v1/audio', { headers: json, body: '{"micSend":false}' })).body, { micSend: false });
+  assert.strictEqual((await call('POST', '/v1/pair', { headers: json, body: '{"id":"b"}' })).code, 400);
+  assert.strictEqual((await call('POST', '/v1/kvm', { headers: json, body: '{}' })).code, 404);
+  assert.strictEqual((await call('GET', '/v1/kvm')).code, 401);
 
   const port = api.port;
   await api.stop();
