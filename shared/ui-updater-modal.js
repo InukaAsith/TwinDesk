@@ -2,7 +2,7 @@
 // Quotio/Sparkle-style in-app updater notification:
 // Presents a rich update modal with release notes, version comparison, asset details,
 // "Skip this version", "Remind me later", and "Download & Install" actions.
-// Also provides a sleek in-app banner at the top of content.
+// Also provides a compact update button pinned at the bottom of the sidebar.
 (function () {
   'use strict';
 
@@ -10,10 +10,9 @@
     : String(key).replace(/\{(\w+)\}/g, (match, name) => vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match);
 
   let overlay = null;
-  let banner = null;
+  let sideFoot = null;
   let lastUpdates = null;
   let dismissedPromptFor = '';
-  let bannerDismissedFor = '';
 
   function escapeHtml(str) {
     return String(str || '')
@@ -216,7 +215,7 @@
         window.macshare.skipUpdate(u.latest);
       }
       hide();
-      if (banner) banner.hidden = true;
+      if (sideFoot) sideFoot.hidden = true;
     };
     linkBtn.onclick = () => {
       const u = lastUpdates;
@@ -260,72 +259,51 @@
       linkBtn,
     };
 
-    // --- Top In-App Banner ---
-    createBanner();
+    // --- Sidebar Update Button ---
+    createSideButton();
   }
 
-  function createBanner() {
-    if (banner) return;
-    const content = document.getElementById('content');
-    if (!content) return;
+  function createSideButton() {
+    if (sideFoot) return;
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
 
-    banner = document.createElement('section');
-    banner.className = 'updater-banner';
-    banner.hidden = true;
-    banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-label', t('Software update notification'));
+    sideFoot = document.createElement('div');
+    sideFoot.className = 'updater-side-foot';
+    sideFoot.hidden = true;
 
-    const text = document.createElement('div');
-    text.className = 'updater-banner-text';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'updater-side-btn';
+    btn.onclick = () => show();
 
-    const spark = document.createElement('span');
-    spark.className = 'updater-banner-spark';
-    spark.textContent = '✨';
+    const ico = document.createElement('span');
+    ico.className = 'updater-side-ico';
+    ico.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M10 15V5M5.5 9.5L10 5l4.5 4.5');
+    svg.append(path);
+    ico.append(svg);
 
-    const lead = document.createElement('span');
-    lead.className = 'updater-banner-lead';
+    const text = document.createElement('span');
+    text.className = 'updater-side-text';
 
-    const sub = document.createElement('span');
-    sub.className = 'updater-banner-sub';
+    const label = document.createElement('span');
+    label.className = 'updater-side-label';
+    label.textContent = t('Update');
 
-    text.append(spark, lead, sub);
+    const ver = document.createElement('span');
+    ver.className = 'updater-side-ver';
+    ver.setAttribute('data-literal', '');
 
-    const bannerActions = document.createElement('div');
-    bannerActions.className = 'updater-banner-actions';
+    text.append(label, ver);
+    btn.append(ico, text);
+    sideFoot.append(btn);
 
-    const viewBtn = document.createElement('button');
-    viewBtn.className = 'btn small';
-    viewBtn.textContent = t('Release notes');
-    viewBtn.onclick = () => show();
-
-    const getBtn = document.createElement('button');
-    getBtn.className = 'btn small primary';
-    getBtn.textContent = t('Download');
-    getBtn.onclick = () => {
-      if (window.macshare && window.macshare.openUpdate) {
-        window.macshare.openUpdate();
-      }
-    };
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'updater-banner-close';
-    closeBtn.textContent = '✕';
-    closeBtn.title = t('Dismiss banner');
-    closeBtn.setAttribute('aria-label', t('Dismiss banner'));
-    closeBtn.onclick = () => {
-      banner.hidden = true;
-      if (lastUpdates && lastUpdates.latest) {
-        bannerDismissedFor = lastUpdates.latest;
-      }
-    };
-
-    bannerActions.append(viewBtn, getBtn, closeBtn);
-    banner.append(text, bannerActions);
-
-    banner._refs = { lead, sub, getBtn };
-
-    const firstChild = content.firstElementChild;
-    content.insertBefore(banner, firstChild);
+    sideFoot._refs = { btn, label, ver };
+    sidebar.append(sideFoot);
   }
 
   function show(updatesState) {
@@ -384,16 +362,19 @@
     lastUpdates = u;
 
     createElements();
+    createSideButton();
 
-    // Check banner visibility
-    if (banner && banner._refs) {
-      const showBanner = u.available && !u.skipped && bannerDismissedFor !== u.latest;
-      banner.hidden = !showBanner;
-      if (showBanner) {
-        banner._refs.lead.textContent = t('TwinDesk {version} is available.', { version: u.latest });
-        banner._refs.sub.textContent = u.current ? t('(current: v{version})', { version: u.current }) : '';
-        banner._refs.getBtn.textContent = u.canInstall ? t('Install now') : u.download ? t('Download') : t('Update');
-        banner._refs.getBtn.disabled = u.stage === 'downloading' || u.stage === 'installing';
+    // Update sidebar button visibility
+    if (sideFoot && sideFoot._refs) {
+      const showSide = Boolean(u.available && !u.skipped);
+      sideFoot.hidden = !showSide;
+      if (showSide) {
+        sideFoot._refs.label.textContent = t('Update');
+        sideFoot._refs.ver.textContent = u.latest || '';
+        sideFoot._refs.ver.hidden = !u.latest;
+        const tip = u.latest ? t('TwinDesk {version} is available', { version: u.latest }) : t('Update');
+        sideFoot._refs.btn.title = tip;
+        sideFoot._refs.btn.setAttribute('aria-label', tip);
       }
     }
 
@@ -417,6 +398,9 @@
   if (window.macshare && window.macshare.onState) {
     window.macshare.onState((s) => syncState(s));
   }
+  if (window.macshare && window.macshare.getState) {
+    window.macshare.getState().then((s) => syncState(s)).catch(() => {});
+  }
 
   // Public API
   window.UpdaterModal = {
@@ -425,7 +409,7 @@
     sync: syncState,
   };
 
-  // Ensure DOM is ready before creating banner/modal
+  // Ensure DOM is ready before creating sidebar button/modal
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', createElements);
   } else {

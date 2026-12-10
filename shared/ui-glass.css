@@ -104,6 +104,13 @@
 }
 .glass .nav-item.active .state, .glass .phone-tile.active .phone-sub { color: var(--muted); }
 .glass .nav-item.active .state.on::before { background: var(--good, #30d158); }
+.glass .updater-side-btn {
+  background: linear-gradient(180deg, var(--sheen), transparent), color-mix(in srgb, var(--accent) 14%, var(--control));
+  border-color: transparent;
+  box-shadow: var(--shadow);
+}
+.glass .updater-side-btn:hover { background: color-mix(in srgb, var(--accent) 22%, var(--control)); }
+.glass .updater-side-ico { background: var(--accent-fill); box-shadow: var(--accent-lift); }
 /* A tile that's on, the way Control Center has it: the accent itself (a faint sheen, no haze or
    glow), its icon a white disc with the glyph in the accent. */
 .glass .dv-tile.on {
