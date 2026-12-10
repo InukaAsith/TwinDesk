@@ -335,7 +335,9 @@ fun LanguageCard(core: Core) {
                     val on = I18n.lang == code
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (on) pal.card else Color.Transparent)
                         .clickable { core.setLanguage(code) }.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(I18n.FLAGS[code].orEmpty(), fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+                        I18n.FLAGS[code]?.let { flag ->
+                            Text(flag, fontSize = 18.sp, modifier = Modifier.padding(end = 10.dp))
+                        }
                         Text(label, color = if (on) pal.text else pal.muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
                         if (on) Text("✓", color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }

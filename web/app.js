@@ -19,7 +19,7 @@
   // As in the apps: the English text is the key; web/lang/<language>.js (written in by web/lang/pick.js
   // before this script) gives another language's; anything missing stays English. {name} parts are
   // filled once, so braces in a computer's name stay as they are. What goes to the computer stays English.
-  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']];
+  const LANGUAGES = [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']];
   const LANG = (window.TwinDeskWeb && window.TwinDeskWeb.lang) || 'en';
   const MESSAGES = (window.TwinDeskWeb && window.TwinDeskWeb.messages) || {};
   document.documentElement.lang = LANG;
@@ -2209,7 +2209,7 @@
     const hd = head(tr('General'));
     const nameRow = row(tr('Device name'), '', [nameIn]);
     // The language: kept in this browser (pick.js reads it before the page), and the page opens again in it.
-    const langs = card(tr('Language'), LANGUAGES.map(([code, name, flag]) => row(`${flag}  ${name}`, '', code === LANG ? [icon('check')] : null, () => {
+    const langs = card(tr('Language'), LANGUAGES.map(([code, name, flag]) => row(flag ? `${flag}  ${name}` : name, '', code === LANG ? [icon('check')] : null, () => {
       if (code === LANG) return;
       try { localStorage.setItem('twindesk.web.lang', code); } catch (_) {}
       location.reload();

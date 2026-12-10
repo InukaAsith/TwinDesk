@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. macOS owns the surrounding permission dialog. */
+"NSLocalNetworkUsageDescription" = "TwinDesk 需要在區域網路上尋找並連線到你的其他電腦。";
+"NSMicrophoneUsageDescription" = "TwinDesk 需要在 Mac 與其他電腦之間傳送聲音。";
+"NSAudioCaptureUsageDescription" = "TwinDesk 需要將這部 Mac 的聲音傳送到其他電腦。";
+"NSCameraUsageDescription" = "共用相機時，TwinDesk 需要將這部 Mac 的相機畫面顯示在其他電腦上。";
+"NSAppleEventsUsageDescription" = "TwinDesk 需要向 Finder 查詢目前的檔案夾，以便在該檔案夾中複製及貼上檔案。";
+"NSBluetoothAlwaysUsageDescription" = "手機或電腦不在同一網路時，TwinDesk 需要透過藍牙連線到這些裝置。";
+"NSLocationUsageDescription" = "macOS 只會向獲准存取位置的 App 顯示 Wi-Fi 網路。手機或電腦不在同一網路時，TwinDesk 需要加入其 Wi-Fi 網路以傳送檔案。";
+"NSLocationWhenInUseUsageDescription" = "macOS 只會向獲准存取位置的 App 顯示 Wi-Fi 網路。手機或電腦不在同一網路時，TwinDesk 需要加入其 Wi-Fi 網路以傳送檔案。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS 只會向獲准存取位置的 App 顯示 Wi-Fi 網路。手機或電腦不在同一網路時，TwinDesk 需要加入其 Wi-Fi 網路以傳送檔案。";
