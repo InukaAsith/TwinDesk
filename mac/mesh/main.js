@@ -1420,6 +1420,12 @@ app.whenReady().then(() => {
       knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
     });
     if (localApi) localApi.actions.layout = meshLayoutApi;
+    if (localApi) localApi.actions.control = require('../../shared/mesh-control-api.js').createMeshControlApi({
+      hub, consent: () => consent, features: PAIR_FEATURES, settings: () => settings,
+      syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on),
+      setAudio: (partial) => actions.setAudio(partial), reapplyAudio: () => svc.audio && svc.audio.applySettings(),
+      kvm: () => svc.kvm, selfId: id.macId, knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
+    });
     edges = require('../../shared/mesh-edges.js').meshEdges({
       bus: hub.bus, mesh, selfId: id.macId, consent,
       features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),
