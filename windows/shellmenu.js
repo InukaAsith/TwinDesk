@@ -58,7 +58,12 @@ class ShellMenu {
         if (mark.classic) return; // taken away already
         console.log('[shellmenu] Windows’ old full menu is on: only the classic TwinDesk entry');
         return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Remove: true }, 90000)
-          .then(() => { try { fs.writeFileSync(this.markFile, JSON.stringify({ classic: true })); } catch {} }) // back (registered again) when it goes
+          .then((out) => {
+            let r = {};
+            try { r = JSON.parse(String(out).trim().split('\n').pop()) || {}; } catch {}
+            if (r.ok) { try { fs.writeFileSync(this.markFile, JSON.stringify({ classic: true })); } catch {} } // back (registered again) when it goes
+            else console.log(`[shellmenu] package: ${r.error || 'not removed'}`); // no mark: the next start tries again
+          })
           .catch((e) => console.log(`[shellmenu] package: ${e.message}`));
       }
       return this._register(mark);
