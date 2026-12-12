@@ -42,6 +42,10 @@
 //             (shared/plugins/clipboard)
 //   audio     on(v): sound both ways, the microphone and this device's extra speakers (each engine's setOff)
 //             switched by the Audio plugin (shared/plugins/audio)
+//   remote    running(v): the Remote plugin on or off (Remote and its gamepad as if switched off while it's off;
+//             Keyboard's voice typing goes on) (shared/plugins/remote)
+//   apps      running(v): the Apps plugin on or off (its engines read their switches off while it's off)
+//             (shared/plugins/apps)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.

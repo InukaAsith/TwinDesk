@@ -41,6 +41,7 @@ try {
 } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
 let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
 const qrKnows = (nonce) => !!qrPair && typeof nonce === 'string' && nonce === qrPair.nonce && Date.now() < qrPair.until;
@@ -646,7 +647,7 @@ function updateTray() {
   trayKey = key;
   tray.setToolTip(c ? `TwinDesk: ${c.name}` : 'TwinDesk');
   const model = {
-    off: [...modulesAtStart, ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.transport === 'ble' ? ' · ' + t('Bluetooth') : '') : t('Not connected'),
@@ -886,7 +887,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (settings.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
+    if (svc.appsView.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
   };
   afterLane().then(() => {
     server.listen();
@@ -1015,8 +1016,7 @@ app.whenReady().then(() => {
     if (svc.mic || !(settings.audio.micSend || settings.audio.micReceive)) return svc.mic || null;
     const { Mic } = require('../shared/mic.js');
     const askMic = () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone'));
-    svc.mic = new Mic({ server: peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic });
-    svc.mic.switchedOff = !!svc.audio.switchedOff; // the Audio plugin's switch
+    svc.mic = new Mic({ switchedOff: !!svc.audio.switchedOff, server: peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic });
     return svc.mic;
   };
   svc.loadMic();
@@ -1089,9 +1089,9 @@ app.whenReady().then(() => {
   // No Real gamepad: a virtual controller on macOS needs a DriverKit driver, which needs Apple's paid signing.
   // Loaded only while Remote or Keyboard (voice typing) is on (both off, its page hears so); ipc reaches it through svc.remote().
   svc.loadRemote = () => {
-    if (svc.phoneRemote || (settings.remote.allow === false && !settings.kvm.keyboard)) return svc.phoneRemote || null;
+    if (svc.phoneRemote || (!(remotePlugin && settings.remote.allow !== false) && !settings.kvm.keyboard)) return svc.phoneRemote || null;
     const { PhoneRemote } = require('../shared/phone-remote.js');
-    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
+    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' });
     svc.phoneRemote.refresh(); // its page may be open already
     return svc.phoneRemote;
@@ -1110,6 +1110,23 @@ app.whenReady().then(() => {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = svc.loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
+  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
+  Hooks.serve('apps', {
+    running: (on) => {
+      svc.appsRunning(on);
+      pushState();
+    },
+  });
   Hooks.serve('audio', {
     on: (v) => {
       svc.audio.setOff(!v);

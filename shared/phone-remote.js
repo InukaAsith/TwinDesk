@@ -46,8 +46,10 @@ function padBytes(m) {
 const PAD_ZERO = padBytes({});
 
 class PhoneRemote {
-  constructor({ server, helper, getSettings, atHome, onChange = () => {}, loadPad = null, padNote = '', save = () => {} }) {
-    Object.assign(this, { server, helper, getSettings, atHome, onChange, loadPad, padNote, save });
+  // remoteOff(): true while the Remote plugin is off (shared/plugins/remote): Remote and its gamepad as if switched off,
+  // the settings kept. Keyboard's voice typing is Keyboard's: it goes on.
+  constructor({ server, helper, getSettings, atHome, onChange = () => {}, loadPad = null, padNote = '', save = () => {}, remoteOff = () => false }) {
+    Object.assign(this, { server, helper, getSettings, atHome, onChange, loadPad, padNote, save, remoteOff });
     this.pad = null; // the driver, once Real gamepad was turned on
     this.padProc = null; // its feed process
     this.padBusy = ''; // 'Checking…', 'Installing…'
@@ -107,6 +109,7 @@ class PhoneRemote {
   }
 
   get allow() {
+    if (this.remoteOff && this.remoteOff()) return false;
     const r = this.getSettings().remote;
     return !(r && r.allow === false);
   }
@@ -136,6 +139,7 @@ class PhoneRemote {
   }
 
   get padOn() {
+    if (this.remoteOff && this.remoteOff()) return false;
     const r = this.getSettings().remote;
     return !!(r && r.pad === true);
   }
@@ -221,6 +225,15 @@ class PhoneRemote {
   refresh() {
     this._state();
     this.onChange();
+  }
+
+  // The Remote plugin turned on or off (remoteOff()): off, what the phone holds is let go and the gamepad
+  // unplugged; on, the gamepad back if it's on; the phone told either way.
+  pluginChanged() {
+    if (!this.allow) this.release();
+    if (this.padOn) this._padStart();
+    else this._padStop();
+    this.refresh();
   }
 
   _state() {
