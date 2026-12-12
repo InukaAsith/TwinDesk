@@ -7,6 +7,7 @@
   "engines": { "api": 1, "twindesk": ">=3.3.0" },
   "platforms": ["mac", "win", "linux"],
   "main": "main.js",
+  "pair": { "mode": "one", "devices": "phones" },
   "default": true,
   "needs": ["app"],
   "places": ["remote"]

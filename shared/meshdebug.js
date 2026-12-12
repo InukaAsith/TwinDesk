@@ -46,7 +46,7 @@ const RUN_LIMIT_MS = 130000;
 const BLE_MAX = 64 * 1024; // what may go through Bluetooth in one answer
 const GREP_SCAN = 16 * 1024 * 1024; // a search reads at most this much of a file
 const OUT_MAX = 16 * 1024 * 1024; // an answer's bytes, at most
-const OPS = ['hello', 'status', 'verbose', 'files', 'log', 'shot', 'diag', 'run', 'restart', 'put', 'update'];
+const OPS = ['hello', 'status', 'verbose', 'files', 'log', 'shot', 'diag', 'run', 'restart', 'put', 'update', 'plugins'];
 const COMMAND = new Set(['run', 'put', 'update']); // only while Allow any command is on there
 const BIN_IN = Math.ceil(PIECE / 3) * 4; // a put's piece, as base64
 const BIG = new Set(['log', 'shot']); // their answers may be big: not through Bluetooth beyond BLE_MAX
@@ -309,6 +309,9 @@ class MeshDebug {
         return { data: { ...(await L.hello()), ops: OPS, allowed, anyCommand: !!(self || this.anyCommand(from)), transport: ble ? 'ble' : 'ip' } };
       case 'status':
         return { data: await L.status() };
+      case 'plugins': // every device it knows and whether each of its plugins works with it (shared/plugin-pairs.js)
+        if (!L.plugins) throw err('unknown op');
+        return { data: await L.plugins() };
       case 'verbose':
         return { data: await L.verbose(args) };
       case 'files':

@@ -14,6 +14,7 @@
     "linux"
   ],
   "main": "main.js",
+  "pair": { "mode": "both", "devices": "computers" },
   "needs": [
     "screen",
     "input",

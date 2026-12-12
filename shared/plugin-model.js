@@ -181,11 +181,21 @@
     // places: the app's pages it adds to or takes from (their ids: 'deck', 'media' …), which light up in the
     // sidebar when it's turned on or off (shared/ui-plugin-moves.js); its own page lights up anyway.
     const places = [...new Set(Array.isArray(raw.places) ? raw.places.slice(0, 12) : [])].filter((x) => typeof x === 'string' && /^[a-z][\w-]{0,40}$/.test(x));
+    // pair: what it needs on the other device to work with it (shared/plugin-pairs.js): 'both' (itself there too:
+    // Clipboard), 'one' (this side is enough: Phone screen), 'none' (no other device: the default), or an object
+    // {mode?, with?, devices?}: with: another plugin there instead (Share screen needs Receive screen); devices:
+    // 'all' (the default), 'phones' or 'computers': the devices it's for (Phone screen: phones only).
+    const pr = raw.pair && typeof raw.pair === 'object' ? raw.pair : { mode: raw.pair };
+    const pair = {
+      mode: ID.test(pr.with || '') ? 'with' : ['both', 'one', 'none'].includes(pr.mode) ? pr.mode : 'none',
+      ...(ID.test(pr.with || '') ? { with: pr.with } : {}),
+      devices: ['phones', 'computers'].includes(pr.devices) ? pr.devices : 'all',
+    };
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui, places,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui, places, pair,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,

@@ -154,6 +154,8 @@ function startDebug(opts) {
       return { mode: k.mode, partner: k.partner ? nameOf(k.partner) : null, paused: !!k.paused, onBle: !!k.onBle, view: k.view ? k.view() : null };
     });
   if (opts.shadow) local.part('graph', async () => ({ ...opts.shadow.last }));
+  // Debug's plugins (device_plugins): every device this one knows and whether each plugin works with it.
+  local.plugins = async () => { const h = opts.plugins && opts.plugins(); if (!h || !h.pairsView) throw new Error('plugins aren’t running here'); return h.pairsView(); };
   if (opts.fullkvm) local.part('fullkvm', () => opts.fullkvm.state());
 
   const route = (id) => {

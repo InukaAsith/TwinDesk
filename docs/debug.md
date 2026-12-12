@@ -235,7 +235,8 @@ Setup on the computer the agent runs on:
 3. The repository's `.mcp.json` registers the server for Claude Code, or:
    `claude mcp add twindesk -- node tools/twindesk-mcp/server.js`.
 
-Tools: `mesh_devices`, `device_status`, `device_verbose`, `device_files`, `device_log`,
+Tools: `mesh_devices`, `device_status`, `device_plugins` (what works between that device and every other, plugin by
+plugin, with the fix for each: docs/plugins.md, Devices and pairs), `device_verbose`, `device_files`, `device_log`,
 `device_screenshot`, `device_diag`, `device_run`, `device_update` (`file`: an installer's path here;
 it waits up to `wait` seconds), `device_update_status` (`job`), `device_restart`, `device_request`
 (`what`, `plugin?`, `why`, `wait`: asking that device to allow it, above). Each takes `device`, except
