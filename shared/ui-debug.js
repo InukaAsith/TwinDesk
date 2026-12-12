@@ -12,8 +12,12 @@
 // is asked again only after a while (meshdebug.js).
 'use strict';
 
+// The Debug plugin (shared/plugins/debug) shows it. TdPlugin (shared/plugin-ui.js) loads after the page scripts.
+const DebugPlugin = () => (window.TdPlugin ? window.TdPlugin('debug') : null);
+
 UI.tab({
   id: 'debug',
+  hidden: (s) => !!DebugPlugin() && !DebugPlugin().running(s), // the Debug plugin off: no page
   order: 96,
   title: I18n.t('Debug'),
   color: 'linear-gradient(#8e8e93, #48484a)',

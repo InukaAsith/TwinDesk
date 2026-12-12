@@ -18,31 +18,11 @@
   const LIST = [
     { id: 'share', label: 'Share screen', pages: ['share', 'pc-mac'] },
     { id: 'receive', label: 'Receive screen', pages: ['receive', 'mac-pc'] },
-    { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
-    { id: 'remote', label: 'Remote', pages: ['remote'] },
-    { id: 'activity', label: 'Activity', pages: ['activity'] },
-    { id: 'clipboard', label: 'Clipboard', pages: ['clipboard'] },
-    { id: 'notifications', label: 'Notifications', pages: ['notifications'] },
     { id: 'files', label: 'Files', pages: ['files'] },
-    { id: 'mount', label: 'Mount', pages: ['mount'] },
-    { id: 'audio', label: 'Audio', pages: ['audio'] },
-    { id: 'camera', label: 'Camera', pages: ['camera'] },
-    { id: 'rezume', label: 'ReZume', pages: ['rezume'] },
-    { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
-    { id: 'calls', label: 'Calls', pages: ['calls'] },
-    { id: 'messages', label: 'Messages', pages: ['messages'] },
-    { id: 'media', label: 'Media', pages: ['media'] },
-    { id: 'pfiles', label: 'Phone files', pages: ['pfiles'] },
-    { id: 'papps', label: 'Phone apps', pages: ['papps'] },
     { id: 'mirror', label: 'Phone screen', pages: ['mirror', 'ios-mirror'] },
-    { id: 'deck', label: 'Deck', pages: ['deck'] },
-    { id: 'drop', label: 'Drop', pages: ['drop'] }, // off: no conversation with other devices (shared/drop-host.js isn't started)
-    { id: 'debug', label: 'Debug', pages: ['debug'] }, // off: no Debug page (remote debugging of this device stays as set)
-    { id: 'web', label: 'TwinDesk Web', pages: ['web', 'wd-overview', 'wd-drop'] },
     { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
-    { id: 'iossign', label: 'TwinDesk iPhone', pages: ['iossign'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
     { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
     { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
@@ -54,20 +34,18 @@
     'ui-display.js': ['share'], 'ui-share.js': ['share'], 'ui-fullkvm.js': ['fullkvm', 'phoneunlock'],
     'ui-display-pc.js': ['receive'], 'ui-receive.js': ['receive'],
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
-    'ui-keyboard.js': ['keyboard'], 'ui-timeline.js': ['activity'], 'timeline.js': ['activity'], 'ui-clipboard.js': ['clipboard'], 'ui-notifs.js': ['notifications'],
-    'ui-mic.js': ['audio'], 'ui-audio.js': ['audio'], 'ui-camera.js': ['camera'], 'ui-pads.js': ['camera'], 'ui-remote.js': ['remote'],
-    'ui-terminal.js': ['terminal'], 'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
-    'ui-mirror.js': ['mirror', 'papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
-    'ui-calls.js': ['calls'], 'ui-messages.js': ['messages'], 'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
-    'ui-deck.js': ['deck'], 'deck-model.js': ['deck'], 'deck-catalog.js': ['deck'], 'deck-icons.js': ['deck'],
-    'ui-ios-sign.js': ['iossign'],
-    'ui-drop.js': ['drop'], 'ui-debug.js': ['debug'],
+    'ui-keyboard.js': ['keyboard'],
+    'ui-files.js': ['files'], 'ui-drive.js': ['files'],
+    'ui-mirror.js': ['mirror'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
   };
   const IDS = LIST.map((m) => m.id);
+  // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
+  // it was off and stays off (shared/plugin-host.js); never listed here again.
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 
-  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => IDS.includes(x)))];
+  const ids = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => IDS.includes(x) || MOVED.includes(x)))];
   // settings.modules from a file or the UI, always well-formed.
   const normalize = (v) => ({ off: ids(v && v.off), was: ids(v && v.was) });
   const isOn = (cfg, id) => !normalize(cfg).off.includes(id);
@@ -106,7 +84,7 @@
     return { off: c.off, atStart: a, restart: c.off.length !== a.length || c.off.some((x) => !a.includes(x)), restore: restore(c, a) };
   }
 
-  const api = { view, LIST, FIXED, IDS, SCRIPTS, normalize, isOn, ofPage, pageOff, scriptOn, offQuery, set, restore, restored };
+  const api = { view, LIST, FIXED, IDS, MOVED, SCRIPTS, normalize, isOn, ofPage, pageOff, scriptOn, offQuery, set, restore, restored };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdModules = api;
 })(typeof window !== 'undefined' ? window : globalThis);

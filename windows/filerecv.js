@@ -90,7 +90,7 @@ class FileRecv {
     if (typeof m.id !== 'string' || !m.id || m.id.length > 128 || this.files.has(m.id) || this.bfiles.has(m.id) || m.drop === 'drag') return; // drags: dragrecv.js
     if (this.claims && this.claims(m)) return; // a paste Windows copies itself (dragrecv.js)
     const refuse = (why) => this.link.send({ t: T.FILE_REFUSE, id: m.id, why });
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/plugins/photo-backup/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     const size = Number(m.size);
     if (!Number.isSafeInteger(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
@@ -222,7 +222,7 @@ class FileRecv {
   // This PC pressed paste: the files of that batch go to `dir`. bytes: the batch's size from
   // fclip.offer, for the progress popup. app: they're for an app (fclip.js puts them on the
   // clipboard): no Explorer window to select them in.
-  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // Photo backup asked the phone for one file (shared/plugins/photo-backup/photo-backup.js): it goes straight into `dir`,
   // without a window, Recent or a notification, and onBackup({batch, ok, placed}) tells it.
   expectBackup(batch, dir) {
     const e = { dir, bytes: 0, backup: true };

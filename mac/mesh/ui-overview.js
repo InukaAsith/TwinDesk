@@ -73,10 +73,11 @@ UI.tab({
     ]);
 
     // ---- feature switches ----
+    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps']; // pages that are a plugin's (by its id): their rows go while it's off
     const sw = (label, tab, get, set, { phone = true } = {}) => {
       const c = UI.switch(set, { label });
       const row = UI.row(label, '', [c, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
-      return { c, row, get, phone }; // phone: false = hidden while a phone is the peer
+      return { c, row, get, phone, tab }; // phone: false = hidden while a phone is the peer
     };
     const notPhone = { phone: false };
     const m2w = [
@@ -261,7 +262,7 @@ UI.tab({
 
       for (const x of quick) {
         x.c.set(x.get(s));
-        x.row.hidden = !!(x.phone === false && p.phone);
+        x.row.hidden = !!(x.phone === false && p.phone) || (PLUGGED.includes(x.tab) && !!window.TdPlugin && !window.TdPlugin(x.tab).running(s)); // its plugin off
       }
 
       // paired: guests (they connect to us) and hosts (we connect to them)

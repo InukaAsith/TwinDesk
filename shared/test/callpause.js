@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Calls › Pause what plays here (shared/callpause.js): pauses only what plays, plays again only what it paused.
+// Calls › Pause what plays here (shared/plugins/calls/callpause.js): pauses only what plays, plays again only what it paused.
 'use strict';
 const assert = require('assert');
-const { CallPause } = require('../callpause.js');
+const { CallPause } = require('../plugins/calls/callpause.js');
 
 (async () => {
   const log = [];

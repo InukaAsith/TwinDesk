@@ -1,0 +1,13 @@
+{
+  "id": "rezume",
+  "name": "ReZume",
+  "version": "1.0.0",
+  "description": "What's in use on one device, to go on with on the other: a browser tab, a document, a phone app, an app's window. Off until turned on.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "tray", "hooks", "electron", "exec"],
+  "ui": ["ui.js"]
+}

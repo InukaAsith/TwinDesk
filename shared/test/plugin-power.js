@@ -242,6 +242,18 @@ async function pluginTest() {
   await tick();
   assert.deepStrictEqual(old.seen.filter((m) => m.t === 'lock.now').length, 1);
 
+  // Attached with a computer already connected (a main that starts its links first): told at once.
+  const late = net.node('late', 'linux');
+  net.connect(late, b);
+  const L = host('late', { app: { keepAwake: true } });
+  L.start();
+  assert.strictEqual(L.power.held, false, 'not attached yet: no devices');
+  L.attach({ hub: late.hub });
+  assert.strictEqual(L.power.held, true, 'B is there: kept awake at once');
+  await tick();
+  assert.ok(b.seen.some((m) => m.t === 'wol.info'), 'and told how to wake it');
+  L.stopAll();
+
   // Migrated once: settings.json isn't read again.
   const A2 = host('a', { app: { keepAwake: false, lockTogether: false } });
   A2.start();

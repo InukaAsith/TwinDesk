@@ -1,0 +1,14 @@
+{
+  "id": "pad-share",
+  "name": "Controller sharing",
+  "version": "1.0.0",
+  "description": "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "devices"],
+  "messages": ["pad"],
+  "ui": ["ui.js"]
+}

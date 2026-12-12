@@ -6,7 +6,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const TL = require('../timeline.js');
+const TL = require('../plugins/activity/timeline.js');
 const Modules = require('../modules.js');
 const Side = require('../sidebar-model.js');
 const Search = require('../search-index.js');
@@ -69,10 +69,12 @@ const state = {
   },
   drop: { recent: [{ name: 'Report.PDF', path: '/Users/a/Report.PDF', at: 3500, ok: true }] },
   outbox: [{ id: 'ob1', state: 'paused', name: '', files: 2, peerName: 'MacBook', at: 100 }],
-  hub: {
-    calls: true,
+  plugins: { state: { calls: { // the call going on and the one just ended: the Calls plugin's
     call: { state: 'offhook', number: '+15551212', name: 'Ada', dir: 'out', since: 4500 },
     ended: { state: 'ringing', number: '+15550000', name: 'Bea', dir: 'in', missed: true, at: 500 },
+  } } },
+  hub: {
+    calls: true,
     callLog: [
       { number: '123', name: 'Cy', type: 'missed', at: 700, dur: 0 },
       { number: 404, type: 'out', at: 650 },
@@ -85,7 +87,7 @@ const boom = {};
 Object.defineProperty(boom, 'text', { get() { throw new Error('boom'); } });
 assert.doesNotThrow(() => TL.build({
   clipboard: { history: [boom] }, notifs: null, files: 'nope', drop: 4,
-  hub: { calls: true, call: 'nope', ended: [], callLog: 'x' }, calls: { no: true },
+  hub: { calls: true, callLog: 'x' }, plugins: { state: { calls: { call: 'nope', ended: [] } } }, calls: { no: true },
 }));
 
 const items = TL.build(state);
@@ -230,7 +232,7 @@ meta.ok = true;
 assert.doesNotThrow(() => TL.build({ files: { recent: [{ name: 'm', path: '/m', at: 3, ok: true, extra: meta }] } }));
 
 // Wiring: Mac, Windows and Linux, one-to-one and Mesh. No new protocol. Phones stay out.
-const pageSrc = read('shared/ui-timeline.js'); // one page for every computer
+const pageSrc = read('shared/plugins/activity/ui.js'); // one page for every computer: the Activity plugin's
 assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pageSrc));
 assert.ok(!/search\.value\s*=/.test(pageSrc));
 assert.ok(!/shell\.|exec\(|spawn\(/.test(pageSrc));
@@ -241,10 +243,16 @@ for (const f of ['mac/ipc.js', 'mac/mesh/ipc.js']) {
   assert.ok(!/copyLiteral\(text\) \{[^}]*shell/.test(s), f);
 }
 for (const f of ['mac/preload-control.js', 'mac/mesh/preload-control.js']) assert.ok(read(f).includes("'copyLiteral'"), f);
-assert.strictEqual(Modules.ofPage('activity'), 'activity');
-assert.ok(!Modules.scriptOn(['activity'], 'ui-timeline.js'));
-assert.ok(Modules.scriptOn([], 'shared/ui-timeline.js'));
-assert.ok(!Modules.scriptOn(['activity'], 'timeline.js')); // the data part too: nothing of Activity loads while it's off
+// A plugin now: General › Modules' Activity is its on and off (kept for its migrate), and its window scripts are
+// the data part, then the page (shared/plugins/activity, manifest ui), not loaded by the app's own pages.
+assert.strictEqual(Modules.ofPage('activity'), null);
+assert.ok(Modules.normalize({ off: ['activity'] }).off.includes('activity'));
+const activityManifest = JSON.parse(read('shared/plugins/activity/twindesk-plugin.json'));
+assert.deepStrictEqual(activityManifest.ui, ['timeline.js', 'ui.js']);
+assert.deepStrictEqual(require('../plugins/activity/main.js').migrate({ modules: { off: ['activity'] } }), { $enabled: false });
+assert.deepStrictEqual(require('../plugins/activity/main.js').migrate({ modules: { off: [] } }), {});
+assert.ok(/places\(\['activity'\]\)/.test(pageSrc), 'Activity lights up when it’s turned on or off');
+assert.ok(/hidden: \(s\) => .*running\(s\)/.test(pageSrc), 'the plugin off: the page goes');
 assert.ok(!Side.isScoped('activity'));
 assert.ok(Side.sectionVisible('activity', 'phone') && Side.sectionVisible('activity', 'computer'));
 assert.ok(Search.forApp('mac').some((e) => e.id === 'activity' && e.t === 'Activity'));
@@ -258,7 +266,7 @@ assert.strictEqual(Search.match('activity timeline', Search.forApp('mac'))[0].t,
 assert.strictEqual(Search.match('activity timeline', Search.forApp('windows'))[0].t, 'Activity');
 assert.strictEqual(Search.match('activity timeline', Search.forApp('linux'))[0].t, 'Activity');
 assert.ok(read('mac/control.js').includes("activity:"));
-const pageSrcWin = read('shared/ui-timeline.js');
+const pageSrcWin = read('shared/plugins/activity/ui.js');
 assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML|document\.write/.test(pageSrcWin));
 assert.ok(!/search\.value\s*=/.test(pageSrcWin));
 assert.ok(!/shell\.|exec\(|spawn\(/.test(pageSrcWin));
@@ -267,9 +275,7 @@ assert.ok(pageSrcWin.includes('TL.revealItem'));
 assert.ok(!pageSrcWin.includes('showItemInFolder'));
 for (const html of ['mac/control.html', 'mac/mesh/control.html', 'windows/app.html', 'windows/mesh/app.html', 'linux/app.html', 'linux/mesh/app.html']) {
   const s = read(html);
-  assert.ok(s.includes('data-src="../shared/timeline.js"'), html); // through modload: not loaded while Activity is off
-  assert.ok(s.includes('data-src="../shared/ui-timeline.js"'), html);
-  assert.ok(s.indexOf('../shared/timeline.js') < s.indexOf('data-src="../shared/ui-timeline.js"'), html);
+  assert.ok(!s.includes('timeline.js'), html); // the plugin's window scripts (shared/plugin-ui.js), not the page's own
 }
 for (const f of ['windows/ipc.js', 'windows/mesh/ipc.js', 'linux/ipc.js', 'linux/mesh/ipc.js']) {
   const s = read(f);
@@ -312,7 +318,7 @@ for (const locale of ['zh-CN', 'ru', 'pt-BR', 'tr']) {
 }
 
 // The page: literal text, search caret, copy and reveal, history unlock only while it is open.
-function harness(api, src = 'shared/ui-timeline.js', platform = 'MacIntel') {
+function harness(api, src = 'shared/plugins/activity/ui.js', platform = 'MacIntel') {
   class El {
     constructor(tag, props = {}, children = []) {
       this.tag = tag; this.children = []; this.attrs = {}; this.hidden = false; this._text = '';
@@ -343,7 +349,7 @@ function harness(api, src = 'shared/ui-timeline.js', platform = 'MacIntel') {
   };
   const I18n = { t: (s, v) => (v && v.count != null ? String(s).replace('{count}', v.count) : s) };
   const window = {};
-  vm.runInNewContext(read('shared/timeline.js') + '\n' + read(src), { UI, I18n, window, navigator: { platform } }, { filename: src });
+  vm.runInNewContext(read('shared/plugins/activity/timeline.js') + '\n' + read(src), { UI, I18n, window, navigator: { platform } }, { filename: src });
   const page = { isConnected: false, hidden: true, offsetParent: null };
   const body = el('div');
   const render = tab.build(body, page);
@@ -417,7 +423,8 @@ function harness(api, src = 'shared/ui-timeline.js', platform = 'MacIntel') {
       sent: [{ name: 'c.txt', path: '/tmp/c.txt', at: 48, ok: true, where: 'there' }],
       outbox: [{ id: 'w', state: 'queued', files: 3, peerName: 'Other', at: 47 }],
     },
-    hub: { calls: false, call: { state: 'ringing', dir: 'in', since: 60 }, ended: { state: 'idle', number: '+100', name: 'Ada', dir: 'out', at: 10 } },
+    hub: { calls: false },
+    plugins: { state: { calls: { call: { state: 'ringing', dir: 'in', since: 60 }, ended: { state: 'idle', number: '+100', name: 'Ada', dir: 'out', at: 10 } } } },
   };
   h.render(sample);
   assert.strictEqual(h.empty.hidden, true);
@@ -490,7 +497,7 @@ for (const [platform, label] of [['Win32', 'Show in Explorer'], ['Linux x86_64',
     history: (m) => calls.push(m),
     copyLiteral: (t) => calls.push(['lit', t]),
     revealDrop: (i) => calls.push(['reveal', i]),
-  }, 'shared/ui-timeline.js', platform);
+  }, 'shared/plugins/activity/ui.js', platform);
   assert.strictEqual(h.tab.id, 'activity');
   h.render({ history: { save: true, open: {} }, clipboard: { history: [{ at: 1, text: 'hidden' }] } });
   assert.deepStrictEqual(calls, [], platform + ' stays locked until the page is open');

@@ -1,0 +1,13 @@
+{
+  "id": "mount",
+  "name": "Mount",
+  "version": "1.0.0",
+  "description": "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings"],
+  "ui": ["ui.js", "ui-mac.js"]
+}

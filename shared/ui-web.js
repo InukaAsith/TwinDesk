@@ -1,5 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// TwinDesk Web in the window (Mac, PC and Linux; state.web from shared/web/webwire.js):
+// TwinDesk Web in the window (Mac, PC and Linux): the TwinDesk Web plugin's (shared/plugins/web), drawn by the app as
+// the shells place its tiles and pages (TdPlugin('web'): its state, shared/web/webwire.js's view, and its actions,
+// webwire's web*). Off, there's nothing of it: no page, no tiles, no web device, and AirPlay & SMB without its folder.
 //   - TwinDesk Web: the switch, the QR code and pairing code, the addresses, what web devices may do,
 //     and the paired devices (rename, forget).
 //   - AirPlay & SMB: this computer's shared folder for the Files app on an iPhone (and any SMB client).
@@ -14,7 +16,11 @@
     : text.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
   const { el } = UI;
   const api = () => UI.api;
-  const W = (s) => (s && s.web) || { cfg: {}, devices: [] };
+  const Web = () => (window.TdPlugin ? window.TdPlugin('web') : null);
+  const webDo = (op, a) => { const w = Web(); return w ? w.call(op, { a }) : Promise.resolve(null); }; // webwire's actions (a platform without one: refused)
+  const on = (s) => !!(Web() && Web().state(s)); // the plugin runs
+  const W = (s) => (Web() && Web().state(s)) || { cfg: {}, devices: [] };
+  window.addEventListener('DOMContentLoaded', () => { if (Web()) Web().places(['web', 'airplay', 'connection']); }); // turned on or off: these light up
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('this computer');
   const OS = { ios: 'iPhone', ipados: 'iPad', android: 'Android', mac: 'Mac', win: 'Windows', linux: 'Linux', other: 'Browser' };
   const kind = (d) => d.model || OS[d.os] || tr('Browser');
@@ -27,7 +33,7 @@
 
   const copyBtn = (get) => {
     const b = UI.button(tr('Copy'), () => {
-      api().webCopy(get());
+      webDo('webCopy', get());
       b.textContent = tr('Copied');
       setTimeout(() => { b.textContent = tr('Copy'); }, 1500);
     }, 'small');
@@ -111,7 +117,8 @@
     heading: 'twindesk.local (TwinDesk Web)', // the page's title; the sidebar keeps TwinDesk Web
     desc: 'Use an iPhone, iPad or any device with a web browser with this computer: no app to install. Pair it once with the QR code.',
     color: 'linear-gradient(#5ac8fa, #007aff)',
-    master: { get: (s) => !!W(s).cfg.on, set: (v) => api().webSet({ on: v }) },
+    hidden: (s) => !on(s), // the plugin off (Plugins): gone
+    master: { get: (s) => !!W(s).cfg.on, set: (v) => webDo('webSet', { on: v }) },
     badge: (s) => (W(s).running ? (W(s).devices.some((d) => d.online) ? 'on' : '') : ''),
     build(body) {
       const err = el('div', { class: 'note warn', hidden: true });
@@ -120,14 +127,14 @@
       const codeHint = el('div', { class: 'hint', text: tr('Scan the QR code with the phone’s camera, or open one of the addresses below and enter this code.') });
       const pairCard = UI.card(tr('Pair a device'), [el('div', { class: 'web-pair' }, [qrBox, el('div', { class: 'web-pair-text' }, [
         el('div', { class: 'hint', text: tr('Pairing code') }), code, codeHint,
-        el('div', { class: 'web-pair-btns' }, [UI.button(tr('New Code'), () => api().webNewCode(), 'small')]),
+        el('div', { class: 'web-pair-btns' }, [UI.button(tr('New Code'), () => webDo('webNewCode'), 'small')]),
       ])])]);
       const shortRow = UI.row(tr('Type in the browser'), '', [copyBtn(() => `http://${(last.links || {}).short}`)], { literalHint: true });
       const secureRow = UI.row(tr('Secure address'), '', [copyBtn(() => (last.links || {}).secure || '')], { literalHint: true });
       const plainRow = UI.row(tr('Address'), '', [copyBtn(() => (last.links || {}).plain || '')], { literalHint: true });
       const certRow = UI.row(tr('Certificate'), tr('For the secure address, install TwinDesk’s certificate once on the device: its page offers it. Notifications and installing to the Home Screen need it.'), []);
       const addrCard = UI.card(tr('Addresses'), [shortRow, secureRow, plainRow, certRow]);
-      const sw = (key) => UI.switch((v) => api().webSet({ [key]: v }));
+      const sw = (key) => UI.switch((v) => webDo('webSet', { [key]: v }));
       const screenSw = sw('screen');
       const controlSw = sw('control');
       const camSw = sw('camera');
@@ -178,93 +185,12 @@
           const hint = [kind(d), status(d), d.ip, d.online && d.link === 'USB-C' ? 'USB-C' : '', d.online ? (d.secure ? tr('Secure') : tr('Not secure')) : '', d.push ? tr('Notifications on') : ''].filter(Boolean).join(', ');
           return UI.row(d.name, hint, [
             UI.button(tr('Open'), () => UI.openWebDev(d.id), 'small'),
-            UI.button(tr('Forget'), () => api().webForget(d.id), 'small'),
+            UI.button(tr('Forget'), () => webDo('webForget', d.id), 'small'),
           ], { literal: true });
         }) : [UI.row(tr('No devices yet'), tr('Paired devices appear here and in the sidebar.'), [])]));
       };
     },
   });
-
-  // ---------------------------------------------------------------- Mac → this computer with AirPlay
-  // On Receive screen while the other computer is a Mac (a PC or Linux computer here): the Mac can show
-  // its screen here by itself, from its own Screen Mirroring, while Receive AirPlay is on (AirPlay &
-  // SMB, shared/airplay). A picture of it, the steps, and a button that turns the receiver on.
-  // Hide is remembered on this computer. UI.airplayMacTip() → {el, update(state)}.
-  UI.airplayMacTip = () => {
-    const KEY = 'twindesk.airplayMacTip.hidden';
-    let gone = false;
-    try { gone = localStorage.getItem(KEY) === '1'; } catch (_) {}
-    const pic = el('div', { class: 'apt-pic', attrs: { 'aria-hidden': 'true' } });
-    // The Mac (left) mirrors to this computer (right): the AirPlay sign between, waves going across.
-    const rep = 'repeatCount="indefinite"';
-    const wave = (d) => `<path class="apt-wave" d="M188 88q12 -12 24 0">`
-      + `<animate attributeName="opacity" values="0;1;0" dur="1.8s" begin="${d}s" ${rep}/>`
-      + `<animateTransform attributeName="transform" type="translate" values="-30 0;30 0" dur="1.8s" begin="${d}s" ${rep}/></path>`;
-    pic.innerHTML = '<svg viewBox="0 0 400 150">'
-      // the Mac: a laptop with a menu bar and a dock
-      + '<rect class="apt-dev" x="40" y="34" width="118" height="76" rx="7"/>'
-      + '<rect class="apt-scr" x="46" y="40" width="106" height="64" rx="3"/>'
-      + '<rect class="apt-bar" x="46" y="40" width="106" height="6"/>'
-      + '<rect class="apt-dock" x="76" y="96" width="46" height="5" rx="2.5"/>'
-      + '<path class="apt-dev" d="M26 112h146l-9 10H35z"/>'
-      // this computer: a monitor showing the same screen
-      + '<rect class="apt-dev" x="236" y="26" width="132" height="84" rx="7"/>'
-      + '<rect class="apt-scr on" x="242" y="32" width="120" height="72" rx="3"/>'
-      + '<rect class="apt-bar" x="242" y="32" width="120" height="6"/>'
-      + '<rect class="apt-dock" x="278" y="96" width="48" height="5" rx="2.5"/>'
-      + '<rect class="apt-dev" x="295" y="110" width="14" height="12"/>'
-      + '<rect class="apt-dev" x="278" y="122" width="48" height="6" rx="3"/>'
-      // AirPlay: a screen with a triangle at its foot
-      + '<g class="apt-ap"><path d="M190 66h-4a3 3 0 0 1-3-3V45a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3h-4"/>'
-      + '<path class="fill" d="M200 58l9 11h-18z"/></g>'
-      + wave(0) + wave(0.6) + wave(1.2)
-      + '</svg>';
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const svg = pic.firstChild;
-      if (svg && svg.pauseAnimations) svg.pauseAnimations();
-    }
-    const head = el('div', { class: 'apt-head', text: tr('Mirror the Mac with AirPlay, no app needed') });
-    const steps = el('ol', { class: 'web-steps apt-steps' });
-    const state = el('div', { class: 'apt-state' });
-    const onBtn = UI.button(tr('Turn on Receive AirPlay'), () => api().webAirplaySet(true), 'small primary');
-    const setBtn = UI.button(tr('AirPlay settings'), () => UI.go('airplay'), 'small');
-    let card = null;
-    const hide = UI.button(tr('Hide'), () => {
-      gone = true;
-      try { localStorage.setItem(KEY, '1'); } catch (_) {}
-      card.hidden = true;
-    }, 'small');
-    card = el('div', { class: 'card apt', hidden: true }, [
-      pic,
-      el('div', { class: 'apt-body' }, [head, steps, state, el('div', { class: 'apt-actions' }, [onBtn, setBtn, hide])]),
-    ]);
-    let key = '';
-    return {
-      el: card,
-      update(s) {
-        const a = W(s).airplay;
-        const peer = s && s.peer;
-        card.hidden = gone || !a || !peer || peer.os !== 'mac';
-        if (card.hidden) return;
-        const name = a.name || me(s);
-        const mac = peer.name || tr('the Mac');
-        const live = a.session && a.session.mirroring !== false ? a.session.name : '';
-        const k = [name, mac, !!a.on, live].join('|');
-        if (k === key) return;
-        key = k;
-        steps.replaceChildren(
-          el('li', { text: tr('On {mac}, open Control Center (top right of the menu bar) and click Screen Mirroring.', { mac }) }),
-          el('li', { text: tr('Pick {name}. The Mac’s screen and its sound show in a window here.', { name }) }),
-          el('li', { text: tr('Or choose Use As Separate Display there, for a second screen. Over Wi-Fi or a cable between the two.') }),
-        );
-        state.textContent = live
-          ? tr('{device} is mirroring now.', { device: live })
-          : a.on ? tr('Receive AirPlay is on: the Mac lists {name}.', { name }) : tr('Receive AirPlay is off, so the Mac doesn’t list this computer yet.');
-        state.classList.toggle('on', !!a.on);
-        onBtn.hidden = !!a.on;
-      },
-    };
-  };
 
   // ---------------------------------------------------------------- AirPlay & SMB
   UI.tab({
@@ -275,11 +201,11 @@
     title: 'AirPlay & SMB',
     desc: 'This computer’s shared folder in the Files app on an iPhone or iPad, and AirPlay.',
     color: 'linear-gradient(#ffd60a, #ff9f0a)',
-    badge: (s) => ((W(s).share && W(s).share.on) || (W(s).airplay && W(s).airplay.on) ? 'on' : ''),
+    badge: (s) => { const a = window.TdPlugin && TdPlugin('airplay').state(s); return (W(s).share && W(s).share.on) || (a && a.on) ? 'on' : ''; },
     build(body) {
-      const shareSw = UI.switch((v) => api().webShareSet(v));
+      const shareSw = UI.switch((v) => webDo('webShareSet', v));
       const shareRow = UI.row(tr('Share a folder'), '', [shareSw], { literalHint: true });
-      const folderRow = UI.row(tr('Folder'), '', [UI.button(tr('Choose…'), () => api().webShareFolder(), 'small')], { literalHint: true });
+      const folderRow = UI.row(tr('Folder'), '', [UI.button(tr('Choose…'), () => webDo('webShareFolder'), 'small')], { literalHint: true });
       const addrRow = UI.row(tr('Server address'), '', [copyBtn(() => addr)], { literalHint: true });
       const userRow = UI.row(tr('User name'), '', [], { literalHint: true });
       const pwRow = UI.row(tr('Password'), tr('Shown on the device’s Mount page in TwinDesk Web, with the steps.'), []);
@@ -291,31 +217,13 @@
         el('li', { text: tr('The folder stays under Shared in Files.') }),
       ]);
       const howCard = UI.card(tr('In the Files app'), [el('div', { class: 'web-pad' }, [steps])]);
-      // The Mac receives AirPlay itself (System Settings), so TwinDesk only points there.
+      // The Mac receives AirPlay itself (System Settings), so TwinDesk only points there. A PC or Linux
+      // computer: the AirPlay receiver plugin's card (shared/plugins/airplay/ui.js), while it's on.
       const mac = /Mac/.test(navigator.platform);
-      // A PC or Linux computer: TwinDesk's own receiver (shared/airplay): screen mirroring, with sound.
-      const airSw = mac ? null : UI.switch((v) => api().webAirplaySet(v));
-      const airRow = mac
-        ? UI.row(tr('AirPlay Receiver'), tr('This Mac receives AirPlay itself: System Settings › General › AirDrop & Handoff › AirPlay Receiver. An iPhone or iPad then mirrors to it from Control Center.'))
-        : UI.row(tr('Receive AirPlay'), '', [airSw.el], { literalHint: true });
-      const liveRow = mac ? null : UI.row(tr('Mirroring'), '', [UI.button(tr('Stop'), () => api().webAirplayStop(), 'small')], { literalHint: true });
-      // The receiver's switches (settings.web.airplayMusic / airplaySound / airplayFull).
-      const opt = (k) => UI.switch((v) => api().webAirplayOpt({ [k]: v }));
-      const musicSw = mac ? null : opt('music');
-      const soundSw = mac ? null : opt('sound');
-      const fullSw = mac ? null : opt('full');
-      const optRows = mac ? [] : [
-        UI.row(tr('Music from apps'), tr('Spotify, Music, YouTube and other apps can play to this computer as a speaker, from their AirPlay button.'), [musicSw.el]),
-        UI.row(tr('Mirroring sound'), tr('A mirrored screen’s sound from this computer’s speakers. Off: the picture only (the window’s Sound button mutes just that session).'), [soundSw.el]),
-        UI.row(tr('Open full screen'), tr('The mirrored screen fills the display. Esc leaves full screen, F11 goes back.'), [fullSw.el]),
-      ];
-      const airErr = el('div', { class: 'note warn', hidden: true });
-      // Where Screen Mirroring is on the iPhone or iPad, right under the switch.
-      const guide = UI.mirrorGuide();
-      const airCard = UI.card(tr('AirPlay'), mac ? [airRow, guide.el] : [airRow, guide.el, liveRow, ...optRows]);
-      // What a device plays here (music from an app), with its controls (shared/ui-nowplaying.js).
-      const playing = !mac && UI.airplayPlaying ? UI.airplayPlaying() : null;
-      body.append(shareErr, ...(playing ? [playing.el] : []), smbCard, howCard, airErr, airCard);
+      const guide = mac ? UI.mirrorGuide() : null;
+      const macCard = mac ? UI.card(tr('AirPlay'), [UI.row(tr('AirPlay Receiver'), tr('This Mac receives AirPlay itself: System Settings › General › AirDrop & Handoff › AirPlay Receiver. An iPhone or iPad then mirrors to it from Control Center.')), guide.el]) : null;
+      const air = !mac && UI.airplayCard ? UI.airplayCard() : null;
+      body.append(shareErr, ...(air ? [air.els[0]] : []), smbCard, howCard, ...(air ? air.els.slice(1) : macCard ? [macCard] : []));
       let addr = '';
       return (s) => {
         const w = W(s);
@@ -330,30 +238,12 @@
         const host = (w.links && w.links.host) || (w.links && w.links.ip) || '';
         addr = host ? `smb://${host}/${m.name || 'MacShare'}` : '';
         addrRow.hidden = userRow.hidden = pwRow.hidden = howCard.hidden = !on;
+        smbCard.hidden = !Web() || !Web().state(s); // the folder is TwinDesk Web's (its actions): off, none
+        if (smbCard.hidden) howCard.hidden = true;
         addrRow.setHint(addr || tr('Turn on TwinDesk Web to get this computer’s network name'));
         userRow.setHint(m.user || 'macshare');
-        guide.target((w.airplay && w.airplay.name) || me(s));
-        if (!mac) {
-          const a = w.airplay || {};
-          airSw.set(!!a.on);
-          airRow.setHint(a.on
-            ? tr('On iPhone or iPad: Control Center › Screen Mirroring › {name}. The screen and its sound show in a window here.', { name: a.name || me(s) })
-            : tr('Shows an iPhone’s, iPad’s or Mac’s screen here with Screen Mirroring, for anyone on the same network.'));
-          musicSw.set(a.music !== false);
-          soundSw.set(a.sound !== false);
-          fullSw.set(a.full === true);
-          for (const r of optRows) r.hidden = !a.on;
-          liveRow.hidden = !a.session;
-          if (a.session) {
-            liveRow.label.textContent = a.session.mirroring === false ? tr('Playing') : tr('Mirroring');
-            const VIA = { ethernet: tr('over Ethernet'), wifi: tr('over Wi-Fi') };
-            const via = VIA[a.session.via] ? ', ' + VIA[a.session.via] : '';
-            liveRow.setHint(tr('{name} · since {when}', { name: a.session.name, when: new Date(a.session.since).toLocaleTimeString() }) + via);
-          }
-          if (playing) playing.update(s);
-          airErr.hidden = !a.error;
-          airErr.textContent = a.error ? tr('AirPlay couldn’t start: {why}', { why: a.error }) : '';
-        }
+        if (guide) guide.target(me(s));
+        if (air) air.update(s);
       };
     },
   });
@@ -372,7 +262,7 @@
   const devPage = (id, base, extra) => UI.tab({ id, web: true, icon: (LOOK[base] || [])[0] || like(base, 'icon') || base, color: (LOOK[base] || [])[1] || like(base, 'color') || 'linear-gradient(#8e8e93, #636366)', ...extra });
   // A switch of this device's settings, and its row.
   const allowSw = (key) => {
-    const sw = UI.switch((v) => UI.webDev && api().webAllow({ id: UI.webDev, [key]: v }));
+    const sw = UI.switch((v) => UI.webDev && webDo('webAllow', { id: UI.webDev, [key]: v }));
     sw.key = key;
     return sw;
   };
@@ -422,10 +312,10 @@
       const name = el('div', { class: 'hero-name' });
       const sub = el('div', { class: 'hero-status' });
       const facts = el('dl', { class: 'dv-facts' });
-      const dropBtn = iconed(UI.button(tr('Send files'), () => UI.webDev && api().webChooseFiles({ id: UI.webDev, kind: 'files' }), 'primary'), 'files');
+      const dropBtn = iconed(UI.button(tr('Send files'), () => UI.webDev && webDo('webChooseFiles', { id: UI.webDev, kind: 'files' }), 'primary'), 'files');
       const chatBtn = iconed(UI.button(tr('Drop'), () => UI.go('wd-drop')), 'drop');
-      const stopBtn = iconed(UI.button(tr('Stop screen'), () => UI.webDev && api().webStopScreen(UI.webDev)), 'stop');
-      const offBtn = iconed(UI.button(tr('Disconnect'), () => UI.webDev && api().webDisconnect(UI.webDev)), 'disconnect');
+      const stopBtn = iconed(UI.button(tr('Stop screen'), () => UI.webDev && webDo('webStopScreen', UI.webDev)), 'stop');
+      const offBtn = iconed(UI.button(tr('Disconnect'), () => UI.webDev && webDo('webDisconnect', UI.webDev)), 'disconnect');
       const hero = el('div', { class: 'card dv-hero' }, [pic, el('div', { class: 'dv-hero-main' }, [name, sub, el('div', { class: 'dv-actions' }, [dropBtn, chatBtn, stopBtn, offBtn])]), facts]);
 
       // Shortcuts, as a phone's or a computer's Overview has them (shared/ui-device-parts.js tiles):
@@ -444,7 +334,7 @@
       const clipCard = UI.card(tr('Clipboard'), [clipText], { actions: [UI.button(tr('See all'), () => UI.go('wd-clipboard'), 'small link')] });
       const zoneHint = el('div', { class: 'hint' });
       const zone = el('div', { class: 'dropzone dv-drop' }, [el('div', {}, [el('div', { class: 'big', text: tr('Drop files here') }), zoneHint])]);
-      const sendCard = UI.card(tr('Send files'), [zone], { actions: [UI.button(tr('Choose…'), () => UI.webDev && api().webChooseFiles({ id: UI.webDev, kind: 'files' }), 'small link')] });
+      const sendCard = UI.card(tr('Send files'), [zone], { actions: [UI.button(tr('Choose…'), () => UI.webDev && webDo('webChooseFiles', { id: UI.webDev, kind: 'files' }), 'small link')] });
       let canSend = false;
       zone.ondragover = (e) => { e.preventDefault(); if (canSend) zone.classList.add('over'); };
       zone.ondragleave = () => zone.classList.remove('over');
@@ -452,17 +342,17 @@
         e.preventDefault();
         zone.classList.remove('over');
         const paths = api().pathsOf ? api().pathsOf([...e.dataTransfer.files]) : [];
-        if (canSend && paths.length && UI.webDev) api().webSendFiles({ id: UI.webDev, paths, kind: 'files' });
+        if (canSend && paths.length && UI.webDev) webDo('webSendFiles', { id: UI.webDev, paths, kind: 'files' });
       };
       const lower = el('div', { class: 'dv-two' }, [el('div', { class: 'dv-col' }, [dropCard, sendCard]), el('div', { class: 'dv-col' }, [clipCard])]);
 
       // Its pairing (the rest of its connection is in Connection, as for every device).
       const nameIn = el('input', { class: 'web-name', type: 'text', maxLength: 60, attrs: { 'aria-label': tr('Name') } });
-      nameIn.onchange = () => UI.webDev && nameIn.value.trim() && api().webRename({ id: UI.webDev, name: nameIn.value });
+      nameIn.onchange = () => UI.webDev && nameIn.value.trim() && webDo('webRename', { id: UI.webDev, name: nameIn.value });
       const pairCard = UI.card(tr('This device'), [
         UI.row(tr('Name'), tr('How this device appears on this computer'), [nameIn]),
-        UI.row(tr('Disconnect'), tr('Ends the connection. The device stays paired and reconnects when Connect is pressed on it.'), [UI.button(tr('Disconnect'), () => UI.webDev && api().webDisconnect(UI.webDev), 'small')]),
-        UI.row(tr('Forget this device'), tr('Removes the pairing on both devices, with its messages and file list. Connecting again requires a new pairing code.'), [UI.button(tr('Forget'), () => UI.webDev && api().webForget(UI.webDev), 'small')]),
+        UI.row(tr('Disconnect'), tr('Ends the connection. The device stays paired and reconnects when Connect is pressed on it.'), [UI.button(tr('Disconnect'), () => UI.webDev && webDo('webDisconnect', UI.webDev), 'small')]),
+        UI.row(tr('Forget this device'), tr('Removes the pairing on both devices, with its messages and file list. Connecting again requires a new pairing code.'), [UI.button(tr('Forget'), () => UI.webDev && webDo('webForget', UI.webDev), 'small')]),
       ]);
       const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music this device plays here (AirPlay)
       body.append(hero, ...(airplay ? [airplay.el] : []), shortcuts.el, lower, pairCard);
@@ -480,9 +370,9 @@
         const w = W(s);
         shortcuts.render([
           { id: 'files', label: tr('Send files'), icon: GL.files, color: 'linear-gradient(#64d2ff, #0a84ff)', has: !!d.online && al.files !== false,
-            state: tr('To {name}', { name: d.name }), run: () => api().webChooseFiles({ id: d.id, kind: 'files' }) },
-          { id: 'stop', label: tr('Stop screen'), icon: GL.stop, color: 'linear-gradient(#ff6961, #ff3b30)', has: !!d.watching, run: () => api().webStopScreen(d.id) },
-          { id: 'disconnect', label: tr('Disconnect'), icon: GL.disconnect, color: 'linear-gradient(#8e8e93, #636366)', has: !!d.online, run: () => api().webDisconnect(d.id) },
+            state: tr('To {name}', { name: d.name }), run: () => webDo('webChooseFiles', { id: d.id, kind: 'files' }) },
+          { id: 'stop', label: tr('Stop screen'), icon: GL.stop, color: 'linear-gradient(#ff6961, #ff3b30)', has: !!d.watching, run: () => webDo('webStopScreen', d.id) },
+          { id: 'disconnect', label: tr('Disconnect'), icon: GL.disconnect, color: 'linear-gradient(#8e8e93, #636366)', has: !!d.online, run: () => webDo('webDisconnect', d.id) },
           ...webPages(s),
         ]);
         stopBtn.hidden = !d.watching;
@@ -527,11 +417,11 @@
       const screenSw = allowSw('screen');
       const extendSw = allowSw('extend');
       const controlSw = allowSw('control');
-      const q = UI.select ? UI.select([[0, tr('As the device asks')], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']].map(([value, label]) => ({ value, label })), (v) => UI.webDev && api().webAllow({ id: UI.webDev, maxH: Number(v) })) : null;
-      const stRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && api().webStopScreen(UI.webDev), 'small')], { literalHint: true });
+      const q = UI.select ? UI.select([[0, tr('As the device asks')], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']].map(([value, label]) => ({ value, label })), (v) => UI.webDev && webDo('webAllow', { id: UI.webDev, maxH: Number(v) })) : null;
+      const stRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && webDo('webStopScreen', UI.webDev), 'small')], { literalHint: true });
       const extRow = UI.row(tr('Extend'), '', [extendSw]);
       // Sharing settings, as for a computer or a phone: which display, how smooth, how sharp.
-      const set = (k) => (v) => UI.webDev && api().webAllow({ id: UI.webDev, [k]: v });
+      const set = (k) => (v) => UI.webDev && webDo('webAllow', { id: UI.webDev, [k]: v });
       let dispKey = '';
       const dispSel = UI.select ? UI.select([{ value: '', label: tr('Main display') }], set('display')) : null;
       const dispRow = dispSel ? UI.row(tr('Display'), tr('The display shown in Mirror mode. Extend always adds a separate display.'), [dispSel]) : null;
@@ -582,11 +472,11 @@
       const fullSw = allowSw('scrFull');
       const topSw = allowSw('scrTop');
       const soundSw = allowSw('scrSound');
-      const set = (k) => (v) => UI.webDev && api().webAllow({ id: UI.webDev, [k]: Number(v) });
+      const set = (k) => (v) => UI.webDev && webDo('webAllow', { id: UI.webDev, [k]: Number(v) });
       const resSel = UI.select ? UI.select([[0, tr('Automatic')], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']].map(([value, label]) => ({ value: String(value), label })), set('scrMaxH')) : null;
       const fpsSeg = UI.segmented ? UI.segmented([{ value: '0', label: tr('Auto') }, { value: '15', label: '15 fps' }, { value: '30', label: '30 fps' }, { value: '60', label: '60 fps' }], set('scrFps')) : null;
-      const showBtn = UI.button(tr('Show Window'), () => api().webShowScr && api().webShowScr(), 'small');
-      const stopBtn = UI.button(tr('Stop'), () => UI.webDev && api().webStopCam({ id: UI.webDev, kind: 'scr' }), 'small');
+      const showBtn = UI.button(tr('Show Window'), () => webDo('webShowScr'), 'small');
+      const stopBtn = UI.button(tr('Stop'), () => UI.webDev && webDo('webStopCam', { id: UI.webDev, kind: 'scr' }), 'small');
       const stRow = UI.row(tr('Status'), '', [showBtn, stopBtn], { literalHint: true });
       const howRow = UI.row(tr('How to start'), '', [], { literalHint: true });
       body.append(
@@ -628,7 +518,7 @@
     build(body) {
       const sw = allowSw('control');
       const stRow = UI.row(tr('Status'), '', [], { literalHint: true });
-      const padSw = UI.switch((v) => api().webRemotePad && api().webRemotePad(v));
+      const padSw = UI.switch((v) => webDo('webRemotePad', v));
       const padRow = UI.row(tr('Real gamepad'), '', [padSw]);
       const padNote = UI.note ? UI.note('info', '') : null;
       body.append(
@@ -699,11 +589,11 @@
     desc: 'Files from the device, and where they go.',
     build(body) {
       const sw = allowSw('files');
-      const folderRow = UI.row(tr('Save them in'), '', [UI.button(tr('Choose…'), () => UI.webDev && api().webChooseFolder(UI.webDev), 'small'), UI.button(tr('Default'), () => UI.webDev && api().webAllow({ id: UI.webDev, folder: '' }), 'small')], { literalHint: true });
+      const folderRow = UI.row(tr('Save them in'), '', [UI.button(tr('Choose…'), () => UI.webDev && webDo('webChooseFolder', UI.webDev), 'small'), UI.button(tr('Default'), () => UI.webDev && webDo('webAllow', { id: UI.webDev, folder: '' }), 'small')], { literalHint: true });
       // At the top, as on a phone's or a computer's Files page: drop files here to send them.
       const zoneHint = el('div', { class: 'hint' });
       const zone = el('div', { class: 'dropzone dv-drop web-files-zone' }, [el('div', {}, [el('div', { class: 'big', text: tr('Drop files here to send') }), zoneHint])]);
-      zone.onclick = () => UI.webDev && api().webChooseFiles({ id: UI.webDev, kind: 'files' });
+      zone.onclick = () => UI.webDev && webDo('webChooseFiles', { id: UI.webDev, kind: 'files' });
       let canSend = false;
       zone.ondragover = (e) => { e.preventDefault(); if (canSend) zone.classList.add('over'); };
       zone.ondragleave = () => zone.classList.remove('over');
@@ -711,10 +601,10 @@
         e.preventDefault();
         zone.classList.remove('over');
         const paths = api().pathsOf ? api().pathsOf([...e.dataTransfer.files]) : [];
-        if (canSend && paths.length && UI.webDev) api().webSendFiles({ id: UI.webDev, paths, kind: 'files' });
+        if (canSend && paths.length && UI.webDev) webDo('webSendFiles', { id: UI.webDev, paths, kind: 'files' });
       };
       body.append(
-        UI.card(tr('Send files'), [zone], { actions: [UI.button(tr('Choose…'), () => UI.webDev && api().webChooseFiles({ id: UI.webDev, kind: 'files' }), 'small link')] }),
+        UI.card(tr('Send files'), [zone], { actions: [UI.button(tr('Choose…'), () => UI.webDev && webDo('webChooseFiles', { id: UI.webDev, kind: 'files' }), 'small link')] }),
         UI.card(tr('Files'), [
           UI.row(tr('Receive files from this device'), tr('Each file is also available to the Paste Files shortcut: press it in a folder or app to paste it there. Photos are placed on the clipboard too.'), [sw]),
           folderRow,
@@ -741,8 +631,8 @@
           fill.style.width = `${pc ? (f.saved ? 100 : f.size ? Math.floor((100 * (f.got || 0)) / f.size) : 0) : 100}%`; // CSSOM: the window's CSP blocks style attributes
           const bar = el('div', { class: 'web-xfer-bar' }, [fill]);
           const acts = [];
-          if (x.path) acts.push(UI.button(pc ? tr('Show') : tr('Open'), () => api().webOpenItem({ id: d.id, item: x.id, reveal: pc }), 'small'));
-          acts.push(UI.button(pc && !f.saved ? tr('Cancel') : tr('Remove'), () => api().webDeleteItem({ id: d.id, item: x.id }), 'small'));
+          if (x.path) acts.push(UI.button(pc ? tr('Show') : tr('Open'), () => webDo('webOpenItem', { id: d.id, item: x.id, reveal: pc }), 'small'));
+          acts.push(UI.button(pc && !f.saved ? tr('Cancel') : tr('Remove'), () => webDo('webDeleteItem', { id: d.id, item: x.id }), 'small'));
           return el('div', { class: `web-xfer ${pc ? 'out' : 'in'}` }, [
             UI.icon('doc'),
             el('div', { class: 'web-xfer-text' }, [el('div', { class: 'web-file-name', text: `${pc ? '↑' : '↓'} ${f.name}` }), el('div', { class: 'hint', text: `${bytes(f.size || 0)}, ${state}` }), bar]),
@@ -776,16 +666,16 @@
       const send = () => {
         const text = box.value.trim();
         if (!text || !UI.webDev) return;
-        api().webSendText({ id: UI.webDev, text });
+        webDo('webSendText', { id: UI.webDev, text });
         box.value = '';
         box.style.height = '';
       };
       box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
       box.oninput = () => { box.style.height = ''; box.style.height = `${Math.min(140, box.scrollHeight)}px`; };
-      const attach = UI.button('+', () => UI.webDev && api().webChooseFiles({ id: UI.webDev, kind: 'drop' }), 'hub-attach-btn');
+      const attach = UI.button('+', () => UI.webDev && webDo('webChooseFiles', { id: UI.webDev, kind: 'drop' }), 'hub-attach-btn');
       attach.title = tr('Send files');
       const sendBtn = UI.button(tr('Send'), send, 'primary');
-      const head = el('div', { class: 'hub-conv-head web-conv-head' }, [el('div', { class: 'hub-conv-name' }), UI.button(tr('Clear All'), () => UI.webDev && api().webClearChat(UI.webDev), 'small')]);
+      const head = el('div', { class: 'hub-conv-head web-conv-head' }, [el('div', { class: 'hub-conv-name' }), UI.button(tr('Clear All'), () => UI.webDev && webDo('webClearChat', UI.webDev), 'small')]);
       const conv = el('div', { class: 'hub-conv' }, [head, scroll, el('div', { class: 'hub-compose-row' }, [attach, el('div', { class: 'hub-compose-col' }, [box]), sendBtn])]);
       const card = el('div', { class: 'card web-drop' }, [conv]);
       body.append(card);
@@ -795,7 +685,7 @@
         e.preventDefault();
         conv.classList.remove('hub-drop');
         const paths = api().pathsOf ? api().pathsOf(e.dataTransfer.files) : [];
-        if (paths.length && UI.webDev) api().webSendFiles({ id: UI.webDev, paths, kind: 'drop' });
+        if (paths.length && UI.webDev) webDo('webSendFiles', { id: UI.webDev, paths, kind: 'drop' });
       });
       const clock = (at) => (UI.clock ? UI.clock(at) : new Date(at).toLocaleString());
       let key = '';
@@ -814,20 +704,20 @@
           const day = new Date(x.at).toDateString();
           if (day !== lastDay) { lastDay = day; nodes.push(el('div', { class: 'hub-day', text: clock(x.at) })); }
           const del = el('button', { class: 'web-del', title: tr('Delete'), text: '×' });
-          del.onclick = (e) => { e.stopPropagation(); api().webDeleteItem({ id: d.id, item: x.id }); };
+          del.onclick = (e) => { e.stopPropagation(); webDo('webDeleteItem', { id: d.id, item: x.id }); };
           const kids = x.file
             ? [el('div', { class: 'web-file' }, [UI.icon('doc'), el('div', { class: 'web-file-text' }, [el('div', { class: 'web-file-name', text: x.file.name }), el('div', { class: 'hub-status', text: bytes(x.file.size || 0) })])])]
             : [el('div', { class: 'hub-text', text: x.text || '' })];
           if (x.file && x.path && x.from !== 'pc') {
             const save = el('button', { class: 'web-save', text: tr('Save…') });
-            save.onclick = (e) => { e.stopPropagation(); api().webSaveItem({ id: d.id, item: x.id }); };
+            save.onclick = (e) => { e.stopPropagation(); webDo('webSaveItem', { id: d.id, item: x.id }); };
             kids[0].append(save);
           }
           const b = el('div', { class: `hub-bubble ${x.from === 'pc' ? 'out' : 'in'}${x.file ? ' web-bubble-file' : ''}`, title: new Date(x.at).toLocaleString() }, [...kids, del]);
           if (x.file && x.path) {
             b.title = tr('Open · right-click to show in the folder');
-            b.onclick = () => api().webOpenItem({ id: d.id, item: x.id });
-            b.oncontextmenu = (e) => { e.preventDefault(); api().webOpenItem({ id: d.id, item: x.id, reveal: true }); };
+            b.onclick = () => webDo('webOpenItem', { id: d.id, item: x.id });
+            b.oncontextmenu = (e) => { e.preventDefault(); webDo('webOpenItem', { id: d.id, item: x.id, reveal: true }); };
           }
           nodes.push(b);
         }
@@ -841,9 +731,9 @@
   // muting this computer while it does, offered only where the engine can (the helper's on a Mac,
   // Windows' loopback). On the Audio tab and on a web device's Audio page.
   UI.audioCaptureCard = (o = {}) => {
-    const sel = UI.select([], (v) => api().webAudio && api().webAudio({ engine: v }));
+    const sel = UI.select([], (v) => webDo('webAudio', { engine: v }));
     const engRow = UI.row(tr('Capture engine'), '', [sel]);
-    const muteSw = UI.switch((v) => api().webAudio && api().webAudio({ mute: v }));
+    const muteSw = UI.switch((v) => webDo('webAudio', { mute: v }));
     const muteRow = UI.row(tr('Mute this computer while sending'), tr('Its speakers stay silent while its sound plays on another device.'), [muteSw]);
     const card = UI.card(tr('Capture'), [engRow, muteRow]);
     return {
@@ -869,7 +759,7 @@
     build(body) {
       const snd = allowSw('sound');
       const mic = allowSw('mic');
-      const micRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && api().webStopCam({ id: UI.webDev, kind: 'mic' }), 'small')], { literalHint: true });
+      const micRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && webDo('webStopCam', { id: UI.webDev, kind: 'mic' }), 'small')], { literalHint: true });
       const cap = UI.audioCaptureCard();
       body.append(
         UI.card(tr('Computer audio'), [UI.row(tr('Allow this device to play this computer’s audio'), tr('With the screen, or on its own from the device’s Audio page.'), [snd])]),
@@ -904,7 +794,7 @@
           img.src = url;
         });
       }
-      const camRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && api().webStopCam({ id: UI.webDev, kind: 'cam' }), 'small')], { literalHint: true });
+      const camRow = UI.row(tr('Status'), '', [UI.button(tr('Stop'), () => UI.webDev && webDo('webStopCam', { id: UI.webDev, kind: 'cam' }), 'small')], { literalHint: true });
       const picCard = UI.card('', [el('div', { class: 'web-cam-box' }, [img])]);
       body.append(
         UI.card(tr('Camera'), [
@@ -939,7 +829,7 @@
     const meDev = el('div', { class: 'device pc' });
     const devPic = el('div', { class: 'device phone' });
     const status = el('div', { class: 'hero-status', attrs: { 'data-literal': '' } });
-    const offBtn = UI.button(tr('Disconnect'), () => UI.webDev && api().webDisconnect(UI.webDev), 'small');
+    const offBtn = UI.button(tr('Disconnect'), () => UI.webDev && webDo('webDisconnect', UI.webDev), 'small');
     const openBtn = UI.button(tr('Overview'), () => UI.go('wd-overview'), 'small');
     const hero = el('div', { class: 'card hero web-hero' }, [
       el('div', { class: 'hero-devices' }, [
@@ -1001,7 +891,7 @@
         key = k;
         list.replaceChildren(...(w.devices.length ? w.devices.map((d) => UI.row(d.name, [kind(d) !== d.name ? kind(d) : '', status(d)].filter(Boolean).join(', '), [
           d.online ? el('span', { class: 'pill good', text: tr('Connected') }) : el('span', { class: 'pill muted', text: tr('Paired') }),
-          UI.button(tr('Forget'), () => api().webForget(d.id), 'small'),
+          UI.button(tr('Forget'), () => webDo('webForget', d.id), 'small'),
         ], { literal: true })) : [UI.row(tr('No web devices yet'), w.running ? tr('Pair an iPhone, iPad or any browser with the QR code in TwinDesk Web.') : tr('Turn on TwinDesk Web to pair an iPhone, iPad or any browser.'), [])]));
       },
     };

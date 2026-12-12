@@ -78,7 +78,7 @@ class Wired extends EventEmitter {
   }
 
   // This phone's USB serial while it's on a cable here, whichever way its session runs (Internet
-  // over USB, shared/tether.js), or null.
+  // over USB, shared/plugins/phone-internet/tether.js), or null.
   cableSerial(deviceId) {
     return deviceId ? this._serialFor(deviceId) : null;
   }

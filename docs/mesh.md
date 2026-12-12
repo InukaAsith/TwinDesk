@@ -309,7 +309,7 @@ the middle of the edge it's reached by, as a crossing would; `self` comes home.
 
 ### Controller sharing
 
-Camera and controllers (`shared/pad-share.js`, `shared/ui-pads.js`): the window reads the Gamepad API
+Camera and controllers (the Controller sharing plugin: `shared/plugins/pad-share/pad-share.js`, its `ui.js`): the window reads the Gamepad API
 while a device is picked and sends `pad.state` only when it changes (at most every 8 ms, else once a
 second), straight to that computer: on the input lane (`PAD`) when it's up and on the session as well;
 the receiver keeps the newest number. A Windows or Linux computer with **Let other computers'

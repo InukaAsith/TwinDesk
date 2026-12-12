@@ -3,8 +3,14 @@
 // as native notifications. Sending needs Full Disk Access (there is no API for it on macOS).
 'use strict';
 
+// The Notifications plugin (shared/plugins/notifications) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const NotifsPlugin = () => (window.TdPlugin ? window.TdPlugin('notifications') : null);
+window.addEventListener('DOMContentLoaded', () => { if (NotifsPlugin()) NotifsPlugin().places(['notifications']); });
+
 UI.tab({
   id: 'notifications',
+  hidden: (s) => !!NotifsPlugin() && !NotifsPlugin().state(s), // the Notifications plugin off: no page (shared/plugins/notifications)
   group: 'Share',
   order: 45,
   title: I18n.t('Notifications'),
@@ -40,14 +46,11 @@ UI.tab({
       takeAll: (on) => api.setNotifs({ takeAll: on }),
     }) : null;
     if (across) across.el.hidden = true;
-    // The phone's own battery, not the other device's notifications. Stays on the page when
-    // notification sync is off (that hides the body below).
-    const batSw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: I18n.t('Phone battery alerts') });
-    const batCard = UI.card(I18n.t('Phone battery alerts'), [
-      UI.row(I18n.t('Phone battery alerts'), I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batSw]),
-    ], { cls: 'keep-on' });
-    if (page && body.parentNode && typeof body.parentNode.insertBefore === 'function') page.insertBefore(batCard, body);
-    else body.append(batCard);
+    // The phone's own battery, not the other device's notifications (the Notifications plugin's,
+    // shared/plugins/notifications/ui.js). Stays on the page when notification sync is off (that hides the body below).
+    const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard(I18n.t('Phone battery alerts')) : null;
+    if (battery && page && body.parentNode && typeof body.parentNode.insertBefore === 'function') page.insertBefore(battery.el, body);
+    else if (battery) body.append(battery.el);
 
     // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
     // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
@@ -65,7 +68,7 @@ UI.tab({
     let key = '';
     return (s) => {
       const n = s.notifs;
-      batSw.set(!!(n && n.batteryAlerts));
+      if (battery) battery.update(s);
       if (showing && n) showing.update(s);
       hist.update(s);
       feed.render(s);

@@ -1,31 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What the Calls, Messages, Photos and Files pages share, on the Mac, PC and Linux alike (they use only
 // the UI kit's common API): the line at the top of each saying what's missing — the phone, its
-// permission (Allow asks on the phone, only now), the right TwinDesk on it — and the phone's
-// answers (phonehub.js passes them on as 'hub' messages) by type.
+// permission (Allow asks on the phone, only now), the right TwinDesk on it. Each page's plugin asks the phone
+// and passes its answers on (TdPlugin(id).call('ask'), .on: Calls, Messages, Photos, Phone Files).
 'use strict';
 
 (() => {
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
-  const handlers = new Map(); // type -> [fn]
-  let listening = false;
-
-  // fn(msg) for each answer of this type from the phone.
-  UI.hubOn = (t, fn) => {
-    if (!handlers.has(t)) handlers.set(t, []);
-    handlers.get(t).push(fn);
-    if (listening || !UI.api.onHub) return;
-    listening = true;
-    UI.api.onHub((m) => {
-      for (const f of handlers.get(m && m.t) || []) {
-        try { f(m); } catch (e) { console.error(`hub ${m.t}:`, e); }
-      }
-    });
-  };
-
-  // Ask the phone (only while that page's switch is on: phonehub.js checks).
-  UI.hubAsk = (msg) => UI.api.hub({ do: 'send', msg });
-
   // The folder saved files go to here, by its name: General › Received files on Windows and Linux
   // (files.received, the one in use), Files › Save to on the Mac (files.folder, '' = Downloads).
   UI.receivedName = (s) => {

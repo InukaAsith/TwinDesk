@@ -1,0 +1,13 @@
+{
+  "id": "photo-backup",
+  "name": "Photo backup",
+  "version": "1.0.0",
+  "description": "The albums you pick on your phone, copied into a folder on this computer whenever the phone is connected over USB or Wi-Fi.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "electron", "hooks"],
+  "ui": ["ui.js"]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "debug",
+  "name": "Debug",
+  "version": "1.0.0",
+  "description": "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": [],
+  "places": ["debug", "general"]
+}

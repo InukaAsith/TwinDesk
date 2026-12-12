@@ -63,7 +63,7 @@ UI.tab({
     const btPill = el('span', { class: 'pill' });
     const btRow = UI.row(t('Bluetooth'), t('For a phone or computer that isn’t on this network'), [btPill, UI.button(t('Open'), () => api.openBluetoothSettings(), 'small')]);
     const locRow = UI.row(t('Location'), t('To join a phone’s or computer’s Wi-Fi Direct (Windows shows Wi-Fi networks only with it)'), [UI.button(t('Open'), () => api.netLocation(), 'small')]);
-    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
+    const media = UI.mediaControlsRow ? UI.mediaControlsRow() : null; // a phone's media controls on the Phone page (the Phone media plugin's)
     const deviceName = el('span', { class: 'value', attrs: { 'data-literal': '' } });
     const deviceRow = UI.row(t('Computer name'), t('How other computers see this one'), [deviceName]);
 
@@ -134,7 +134,7 @@ UI.tab({
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         wallRow,
-        media.el,
+        ...(media ? [media.el] : []),
       ]),
       UI.card(t('Language'), [
         UI.row(t('Language'), t('Some pages are still in English. Changing the language restarts TwinDesk.'), [language]),
@@ -156,7 +156,7 @@ UI.tab({
     body.append(sections);
 
     return (s) => {
-      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
+      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug') || (!!window.TdPlugin && !window.TdPlugin('debug').running(s)); // Debug's page: Multi-device, while its plugin runs
       // Someone debugging this computer now, or asking it for something (Debug › Requests).
       const asking = (s.debug && s.debug.requests && s.debug.requests.pending && s.debug.requests.pending.length) || 0;
       debugPill.textContent = asking ? t('{count} asking', { count: asking }) : t('On');
@@ -182,7 +182,7 @@ UI.tab({
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
       sections.spy();
-      media.update(s);
+      if (media) media.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
       const ov = (s.ui && s.ui.overview) || {};
       for (const k of Object.keys(partSw)) partSw[k].set(ov[k] !== false);

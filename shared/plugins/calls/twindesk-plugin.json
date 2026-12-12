@@ -1,0 +1,13 @@
+{
+  "id": "calls",
+  "name": "Calls",
+  "version": "1.0.0",
+  "description": "Answer and make your phone's calls on this computer: who's calling in a small window, the history, and calling a name or a number.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "hooks", "electron"],
+  "ui": ["ui.js"]
+}

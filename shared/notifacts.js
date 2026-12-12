@@ -19,6 +19,9 @@ function actionsOf(m) {
 // (newest first), live (an Array or a Set of shown Notifications, each with tdId), a way to send
 // (send(m)) and to say they changed (changed()).
 function withPhoneActions(Cls) {
+  // The Notifications plugin's switch (shared/feature-off.js): off, nothing is read, sent or shown here and every
+  // device is told this one takes none (notif.policy).
+  require('./feature-off.js').withOffSwitch(Cls);
   Object.assign(Cls.prototype, {
     // Gone here: from the list, and its notification closed.
     gone(id) {

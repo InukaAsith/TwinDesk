@@ -1,4 +1,4 @@
-// Internet over USB (#277): shared/tetherrelay.js answering a phone's packets. This plays the
+// Internet over USB (#277): shared/plugins/phone-internet/tetherrelay.js answering a phone's packets. This plays the
 // phone's TCP stack: handshake, a megabyte each way with a small window, FIN both ways, a refused
 // port, a reset, UDP and the DNS redirect.
 'use strict';
@@ -7,7 +7,7 @@ const assert = require('assert');
 const net = require('net');
 const dgram = require('dgram');
 const crypto = require('crypto');
-const R = require('../tetherrelay.js');
+const R = require('../plugins/phone-internet/tetherrelay.js');
 
 const PHONE = '10.215.173.1';
 const sum = (p, s, e, a) => R.sum16(p, s, e, a);

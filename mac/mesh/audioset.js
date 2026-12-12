@@ -14,9 +14,10 @@ const { sendsTo, mixOf } = require('../../shared/sound-mesh.js');
 
 class AudioSet extends EventEmitter {
   // Audio: ../audio.js's; Peer: ./peer.js's; hub: the mesh hub; audioHub, stream, getSettings: as Audio takes.
-  constructor({ Audio, Peer, hub, audioHub, stream, getSettings, saveSettings = () => {} }) {
+  // switchedOff: the Audio plugin off (setOff): every device's Audio off too.
+  constructor({ Audio, Peer, hub, audioHub, stream, getSettings, saveSettings = () => {}, switchedOff = false }) {
     super();
-    Object.assign(this, { Audio, Peer, hub, audioHub, stream, getSettings, saveSettings });
+    Object.assign(this, { Audio, Peer, hub, audioHub, stream, getSettings, saveSettings, switchedOff });
     this.byId = new Map(); // device id -> Audio
     // What each Audio reads of the hub: the selection, for whose switches are in settings.audio.
     // Nothing holds sound to a device (no sticky route): every device has its own.
@@ -39,8 +40,9 @@ class AudioSet extends EventEmitter {
       server: new this.Peer(route, this.hub.server), hub: this.audioHub, stream: this.stream,
       getSettings: this.getSettings, saveSettings: this.saveSettings, meshHub: this.meshHub, capName: 'audio:' + id,
     });
+    a.switchedOff = this.switchedOff;
     const on = a._on.bind(a);
-    a._on = (key) => (key === 'send' ? sendsTo(this.hub, this.getSettings(), id) : on(key));
+    a._on = (key) => (a.switchedOff ? false : key === 'send' ? sendsTo(this.hub, this.getSettings(), id) : on(key));
     a.on('change', () => this.emit('change'));
     this.byId.set(id, a);
     if (this.speakers) a.setSpeakers(this.speakers);
@@ -54,6 +56,16 @@ class AudioSet extends EventEmitter {
 
   applySettings() {
     for (const a of this.byId.values()) a.applySettings();
+  }
+
+  // The Audio plugin's switch (shared/feature-off.js): every device's Audio, and the ones made later.
+  setOff(off) {
+    off = !!off;
+    if (off === !!this.switchedOff) return false;
+    this.switchedOff = off;
+    for (const a of this.byId.values()) a.switchedOff = off;
+    this.applySettings();
+    return true;
   }
 
   get view() {

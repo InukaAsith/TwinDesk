@@ -178,7 +178,7 @@ class Drop extends EventEmitter {
   async _offer(m, ctx, ws) {
     const refuse = (why) => this.server.sendToClient({ t: P.T.FILE_REFUSE, id: m.id, why });
     if (typeof m.id !== 'string' || this.active.has(m.id)) return;
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse, ctx, ws); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse, ctx, ws); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/plugins/photo-backup/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     const size = Number(m.size);
     if (!Number.isFinite(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
@@ -208,7 +208,7 @@ class Drop extends EventEmitter {
     setTimeout(() => this.expected.delete(batch), 10 * 60 * 1000);
   }
 
-  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // Photo backup asked the phone for one file (shared/plugins/photo-backup/photo-backup.js): it goes straight into `dir`,
   // without Finder, Recent or a notification, and 'backup' {batch, ok, placed} tells it.
   expectBackup(batch, dir) {
     this.expected.set(batch, { dir, app: false, backup: true });

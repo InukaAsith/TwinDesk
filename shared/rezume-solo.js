@@ -15,9 +15,7 @@
 // was with before is told it's over (rz.partner {on: false}). Picked while apart, the newer pick wins
 // when they meet again (said again with again: true). A phone takes no part in that: picking it is this computer's alone. With no
 // partner picked, a phone that is the only device connected is the one, as before.
-//
-// phoneAdb(bridge): the phone through wireless debugging for ReZume (its app in front, a page
-// opened there), or null.
+
 'use strict';
 
 const P = require('./protocol.js');
@@ -110,17 +108,4 @@ function soloLink({ bus, sessions, partner = null }) {
   };
 }
 
-function phoneAdb(b) {
-  if (!b || b.state !== 'ready' || !b.serial) return null;
-  return {
-    ready: true,
-    front: async () => {
-      const r = await b.adb.shell(b.serial, 'dumpsys activity activities | grep -m 1 -E "topResumedActivity|mResumedActivity"', { timeout: 4000 });
-      const m = /\s([\w.]+)\/[\w.$]+/.exec(r.out || '');
-      return m ? m[1] : '';
-    },
-    openUrl: (u) => b.adb.shell(b.serial, `am start -a android.intent.action.VIEW -d '${String(u).replace(/'/g, "'\\''")}'`, { timeout: 6000 }),
-  };
-}
-
-module.exports = { soloLink, phoneAdb };
+module.exports = { soloLink };

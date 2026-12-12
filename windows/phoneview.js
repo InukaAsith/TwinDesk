@@ -39,9 +39,10 @@ let quitting = false; // a camera's window hides on close, but not on quit
 app.on('before-quit', () => { quitting = true; });
 
 class PhoneViews extends EventEmitter {
-  constructor({ bridge, phone, getSettings, server, fileSend }) {
+  // cameraOff(): true while the Camera plugin is off (Camera as if its switch were off, its setting kept).
+  constructor({ bridge, phone, getSettings, server, fileSend, cameraOff = () => false }) {
     super();
-    Object.assign(this, { bridge, phone, getSettings, server, fileSend });
+    Object.assign(this, { bridge, phone, getSettings, server, fileSend, cameraOff });
     this.views = new Map(); // id -> {id, kind, app, title, win, session, keys, size}
     bridge.views = this;
     this.on('change', () => bridge._tellPhone()); // its Screen and Camera pages follow the windows here
@@ -326,6 +327,7 @@ class PhoneViews extends EventEmitter {
   // For the phone's Camera page (phone-bridge.js): its camera here, which one, and the virtual camera.
   // The Camera tab's switch (settings.camera.on): off, no camera runs here.
   get cameraOn() {
+    if (this.cameraOff && this.cameraOff()) return false;
     const c = this.getSettings().camera;
     return !c || c.on !== false;
   }

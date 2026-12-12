@@ -8,6 +8,7 @@ const vm = require('vm');
 const { createRequire } = require('module');
 const ROOT = path.resolve(__dirname, '../..');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-i18n-mac-'));
+(async () => {
 try {
   for (const mode of ['mac', 'mac/mesh']) {
     const local = createRequire(path.join(ROOT, mode, 'ipc.js'));
@@ -99,7 +100,7 @@ try {
       tray: { setToolTip() {}, setContextMenu(value) { menu = value; } }, trayKey: '',
       Menu: { buildFromTemplate: (x) => x, setApplicationMenu() {} }, P: require('../protocol'),
       CL: require('../cursorlock'), trayMenu: require('../traymenu'),
-      i18n, t: (...args) => i18n.t(...args), rezumeItems: () => [], displayMode: () => 'mirror', shareAs() {},
+      i18n, t: (...args) => i18n.t(...args), plugins: null, displayMode: () => 'mirror', shareAs() {},
       actions: {}, showWindow() {}, showUpdateWindow() {}, app: {}, modulesAtStart: [],
     };
     vm.runInNewContext(code + '\nupdateTray();', context);
@@ -133,16 +134,24 @@ try {
     const device = 'Phone $& {name}';
     assert.strictEqual(UI.adbMessage(`Installing on ${device}…`, device), language ? language.t('Installing on {device}…', { device }) : `Installing on ${device}…`);
   }
-  const mainSource = fs.readFileSync(path.join(ROOT, 'mac/main.js'), 'utf8');
-  const rezumeCode = mainSource.slice(mainSource.indexOf('function rezumeItems()'), mainSource.indexOf('function phoneAdb('));
-  const rz = { view: { connected: true, incoming: { title: 'Doc {name} $&' }, last: { title: 'Page {me}' }, send: true }, take() {}, push() {} };
+  // ReZume's tray items (the ReZume plugin, shared/plugins/rezume): translated, the names kept literal.
   const t = (...args) => require('../i18n').create('zh-CN').t(...args);
-  const items = vm.runInNewContext(rezumeCode + '\nrezumeItems();', {
-    svc: { rz }, settings: { rezume: { tray: true } }, peer: { current: { name: 'Peer {me} $&' } }, t,
-  });
+  const rz = { view: { connected: true, incoming: { title: 'Doc {name} $&' }, last: { title: 'Page {me}' }, send: true }, take() {}, push() {}, on() {}, apply() {} };
+  let tray = null;
+  const noop = () => {};
+  const ctx = {
+    t, log: noop, refresh: noop, onStop: noop, state: noop, handle: noop, system: { language: () => 'zh-CN' },
+    electron: { shell: {}, app: { getPath: () => temp } },
+    app: { ready: async () => ({ link: { on: noop, send: noop, peer: () => null }, activity: () => ({ detect: noop, appIcon: noop }), files: {}, phone: () => null, peerName: () => 'Peer {me} $&' }), service: () => null },
+    appSettings: () => ({ get: () => ({ on: true, tray: true }), set: noop, save: noop, onChange: noop }),
+    hooks: { provide: noop }, tray: { items: (fn) => { tray = fn; } },
+  };
+  await require('../plugins/rezume/main.js').activate(ctx, { engine: function () { return rz; }, shelf: function () {} });
+  const items = tray();
   assert.strictEqual(items[0].label, '继续 Peer {me} $& 上的 Doc {name} $&');
   assert.strictEqual(items[1].label, t('Send {title} to {name}', { title: 'Page {me}', name: 'Peer {me} $&' }));
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
 console.log('i18n-mac: normal/Mesh settings, IPC, preload and resource inclusion passed');
+})().catch((e) => { console.error(e); process.exit(1); });

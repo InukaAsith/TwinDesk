@@ -487,8 +487,34 @@ async function mcpTest() {
   }
 }
 
+// A plugin that says its state only once the app has served it what it waits for: the window gets that state as soon
+// as it has started, not at some later push (the sidebar's slide-in waits for it: shared/ui-plugin-moves.js).
+async function startedTest() {
+  const dir = path.join(tmp, 'started');
+  const states = [];
+  const h = new PluginHost({ system: 'linux', version: '3.3.3', bundledDir: path.join(dir, 'plugins'), userDir: path.join(dir, 'user'), dataDir: dir, services: {}, push: () => states.push(h.view().state.late || null), log: quiet });
+  writePlugin(path.join(dir, 'plugins', 'late'), { id: 'late', name: 'Late', version: '1.0.0', main: 'main.js' },
+    "exports.activate = async (ctx) => { await new Promise((r) => setTimeout(r, 20)); ctx.state(() => ({ ready: true })); };");
+  writePlugin(path.join(dir, 'plugins', 'stops'), { id: 'stops', name: 'Stops', version: '1.0.0', main: 'main.js' },
+    "exports.activate = async (ctx) => { await new Promise((r) => setTimeout(r, 20)); ctx.state(() => ({ ready: true })); };");
+  h.start();
+  await h.act({ do: 'set', id: 'late', on: true });
+  assert.strictEqual(h.view().state.late, undefined, 'running, no state yet');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepStrictEqual(states[states.length - 1], { ready: true }, 'pushed once started, with its state');
+  // Negative: stopped before it finished starting: no push for it afterwards.
+  await h.act({ do: 'set', id: 'stops', on: false });
+  await h.act({ do: 'set', id: 'stops', on: true });
+  await h.act({ do: 'set', id: 'stops', on: false });
+  const n = states.length;
+  await new Promise((r) => setTimeout(r, 60));
+  assert.strictEqual(states.length, n, 'stopped meanwhile: nothing pushed for it');
+  h.stopAll();
+}
+
 (async () => {
   try {
+    await startedTest();
     await toolsTest();
     await mcpTest();
     await meshTest();

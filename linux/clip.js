@@ -77,8 +77,10 @@ class Clip {
     });
   }
 
+  // The Clipboard plugin off (setOff, shared/feature-off.js): enabled reads false, so nothing is read, sent or taken.
   get cfg() {
-    return this.getSettings();
+    const c = this.getSettings();
+    return this.switchedOff ? { ...c, enabled: false } : c;
   }
 
   // Windows' helper says when anything is copied (pictures too: ClipWatch.cs); without it the
@@ -290,5 +292,7 @@ class Clip {
     };
   }
 }
+
+require('../shared/feature-off.js').withOffSwitch(Clip); // the Clipboard plugin's switch
 
 module.exports = Clip;

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/drop.js, the Drop room over a small mesh: computers A–B–C in a line (A and C not linked), phone
+// shared/plugins/drop/room.js, the Drop room over a small mesh: computers A–B–C in a line (A and C not linked), phone
 // P on A, phone Q on C. A message reaches everyone once; one to Q only isn't shown to P (nor sent to it),
 // though A and B pass it on; a computer that was away catches up with drop.hi; the order is the same
 // everywhere; delete for everyone works only for the sender; delete for me stays here; a blocked device
@@ -13,7 +13,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { DropRoom, T, MAX_FILE } = require('../drop.js');
+const { DropRoom, T, MAX_FILE } = require('../plugins/drop/room.js');
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'td-drop-'));
 const links = new Map(); // id -> Set of ids
@@ -197,7 +197,7 @@ assert.deepStrictEqual(off.view().items, []);
 
 (async () => {
   // Opening a program from another device shows it in its folder instead (drop-host.js).
-  const { dropHost } = require('../drop-host.js');
+  const { dropHost } = require('../plugins/drop/host.js');
   const did = [];
   const host = dropHost({ selfId: 'H', name: () => 'H', os: 'win', dir: path.join(base, 'H'), settings: () => ({ drop: { on: true } }), save: () => {}, push: () => {},
     link: { on() {}, send() { return true; }, current: null }, open: (p) => did.push(['open', path.basename(p)]), reveal: (p) => did.push(['reveal', path.basename(p)]) });

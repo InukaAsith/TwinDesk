@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/obs.js against a stand-in obs-websocket 5 server: the password challenge, a tile's request,
+// shared/plugins/obs/obs.js against a stand-in obs-websocket 5 server: the password challenge, a tile's request,
 // the state for the Deck, OBS not running, a wrong password, and the Deck's obs action.
 // Run with: node shared/test/obs.js
 'use strict';
@@ -7,7 +7,7 @@
 const assert = require('assert');
 const path = require('path');
 const crypto = require('crypto');
-const { Obs, authOf } = require('../obs.js');
+const { Obs, authOf } = require('../plugins/obs/obs.js');
 const M = require('../deck-model.js');
 
 let WS;

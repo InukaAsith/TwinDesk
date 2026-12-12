@@ -9,7 +9,7 @@ const { EventEmitter } = require('events');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ReZume, normalize, httpUrl, STABLE_MS, TTL_MS } = require('../rezume.js');
+const { ReZume, normalize, httpUrl, STABLE_MS, TTL_MS } = require('../plugins/rezume/engine.js');
 const tabs = require('../browsertabs.js');
 
 let now = 1e12;

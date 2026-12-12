@@ -1,0 +1,13 @@
+{
+  "id": "clipboard",
+  "name": "Clipboard",
+  "version": "1.0.0",
+  "description": "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["clipboard"]
+}

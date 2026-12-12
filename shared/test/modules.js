@@ -15,30 +15,33 @@ for (const id of M.FIXED) assert.strictEqual(M.ofPage(id), null, `${id} is never
 assert.strictEqual(M.ofPage('pc-mac'), 'share');
 assert.strictEqual(M.ofPage('mac-pc'), 'receive');
 assert.strictEqual(M.ofPage('ios-mirror'), 'mirror');
-assert.ok(M.pageOff(['web'], 'wd-overview'));
-assert.ok(!M.pageOff(['web'], 'general'));
+assert.ok(M.pageOff(['airplay'], 'airplay'));
+assert.ok(!M.pageOff(['airplay'], 'general'));
+assert.ok(!M.pageOff(['web'], 'wd-overview'), 'TwinDesk Web is a plugin: its pages follow it, not a module');
 
 // Scripts: a module's own is skipped, a shared one stays while any of its modules is on.
-assert.ok(!M.scriptOn(['terminal'], 'ui-terminal.js'));
+assert.ok(M.MOVED.includes('terminal') && !M.IDS.includes('terminal'), 'Terminal is a plugin everywhere');
 for (const src of ['../shared/cursor-portals.js', 'ui-cursor-portals.js']) {
   assert.ok(!M.scriptOn(['cursor'], src), `${src} follows the cursor module`);
   assert.ok(M.scriptOn([], src), `${src} loads when the cursor module is enabled`);
 }
-assert.ok(!M.scriptOn(['calls'], '../shared/ui-calls.js'));
+assert.ok(!M.scriptOn(['files'], '../shared/ui-drive.js'));
+assert.ok(M.scriptOn(['debug'], '../shared/ui-debug.js'), 'Debug is a plugin: its page script always loads');
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
-assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone apps still needs it');
-assert.ok(M.scriptOn(['web', 'airplay'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
+assert.ok(!M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Mirroring’s own: Apps is the Phone apps plugin’s');
+assert.ok(M.MOVED.includes('papps') && !M.IDS.includes('papps'), 'Phone apps is a plugin');
+assert.ok(M.scriptOn(['airplay'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
 
 // Off remembers whether its page was on; on again restores it after the restart.
-let c = M.set({}, 'camera', false, true);
-assert.deepStrictEqual(c, { off: ['camera'], was: ['camera'] });
-assert.deepStrictEqual(M.view(c, []), { off: ['camera'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
-assert.strictEqual(M.view(c, ['camera']).restart, false, 'restarted');
-c = M.set(c, 'camera', true);
-assert.deepStrictEqual(M.view(c, ['camera']).restore, [], 'switched back on, not yet restarted');
-assert.deepStrictEqual(M.view(c, []).restore, ['camera'], 'after the restart: its page goes back on');
-c = M.restored(c, 'camera');
+let c = M.set({}, 'mirror', false, true);
+assert.deepStrictEqual(c, { off: ['mirror'], was: ['mirror'] });
+assert.deepStrictEqual(M.view(c, []), { off: ['mirror'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
+assert.strictEqual(M.view(c, ['mirror']).restart, false, 'restarted');
+c = M.set(c, 'mirror', true);
+assert.deepStrictEqual(M.view(c, ['mirror']).restore, [], 'switched back on, not yet restarted');
+assert.deepStrictEqual(M.view(c, []).restore, ['mirror'], 'after the restart: its page goes back on');
+c = M.restored(c, 'mirror');
 assert.deepStrictEqual(c, { off: [], was: [] });
 assert.deepStrictEqual(M.set({}, 'files', false, false).was, [], 'it was off: stays off');
 assert.strictEqual(M.offQuery({ off: ['a', 'terminal', 'deck'] }), 'terminal,deck');
@@ -69,3 +72,8 @@ const cs = tray.template(model(['audio'])).find((i) => i.label === 'Clipboard an
 assert.deepStrictEqual(cs.submenu.map((i) => i.label), ['Share Clipboard']);
 
 console.log('modules: ok');
+
+// Modules that became plugins: kept as they were, so the plugin's migrate sees one that was off (and they're not listed).
+assert.deepStrictEqual(M.normalize({ off: ['drop', 'rezume', 'iossign', 'gone'] }).off, ['drop', 'rezume', 'iossign']);
+assert.ok(!M.LIST.some((m) => ['drop', 'rezume', 'iossign'].includes(m.id)));
+console.log('modules: moved ones kept');

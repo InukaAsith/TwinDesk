@@ -13,11 +13,9 @@ const P = require('../shared/protocol.js');
 const Spaces = require('../shared/mac-spaces.js');
 const { Clipboard } = require('./clipboard');
 const { Kvm } = require('./kvm');
-const { Terminal } = require('./terminal');
 const { Drop } = require('./drop');
 const { Smb } = require('./smb');
 const { Apps } = require('./apps');
-const { SshClient } = require('./ssh-client');
 const { AudioHub } = require('./audiohub');
 const { Audio } = require('./audio');
 const { FileSend } = require('./filesend');
@@ -63,32 +61,39 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   });
 
   const clipboard = new Clipboard(server, helper, s, clipboardPair);
+  clipboard.switchedOff = true; // until the Clipboard plugin turns it on (Hooks 'clipboard')
   const drop = new Drop({ server, helper, displays, getSettings: s });
   const fileSend = new FileSend(server, s, { outboxFile: require('path').join(require('electron').app.getPath('userData'), 'outbox.json') });
   kvm = new Kvm({ server, helper, getSettings: s, clipboard, input, drop, fileSend });
   require('../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
-  const terminal = new Terminal(server, s);
   const smb = new Smb({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
 
-  const apps = new Apps({ server, helper, displays, stream, getSettings: s });
-  const sshClient = new SshClient(server, s);
+  // The settings as the Apps engines read them: while the Apps plugin is off (appsOff, set through appsRunning),
+  // offering this Mac's apps, Move windows and the PC's apps here read off (shared/feature-off.js; the settings kept).
+  let appsOff = true;
+  const appsView = require('../shared/feature-off.js').gatedSettings(s, () => appsOff, { apps: { offer: false, moveWindows: false }, papps: { on: false } });
+  const sApps = () => appsView;
+  const apps = new Apps({ server, helper, displays, stream, getSettings: sApps });
   const audio = new Audio({ server, hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // save: the mixer's routes
+  audio.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
   // which leaves TwinDesk out: nothing played here is heard again.
   const ownSound = new (require('../shared/own-sound.js').OwnSound)({ settings: s, save: () => store.saveSettings(s()), onChange: () => audio.emit('change'), capture: hub, dir: __dirname, unsupported: 'The Mac’s sound capture isn’t running (Screen Recording for TwinDesk?), so nothing plays on more speakers' });
+  ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   const pcView = new PcView({ server, getSettings: s, saveSettings: () => store.saveSettings(s()) });
-  const pcApps = new PcApps({ server, getSettings: s });
+  const pcApps = new PcApps({ server, getSettings: sApps });
   const notifs = new Notifs({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
+  notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   const fileClip = new FileClip({ server, helper, fileSend, drop, getSettings: s });
   kvm.fileClip = fileClip;
   fileClip.kvm = kvm; // the shortcut while the pointer is over there (keyboard not shared)
-  const appSend = new AppSend({ server, helper, displays, getSettings: s }); // This Mac's apps on another computer
+  const appSend = new AppSend({ server, helper, displays, getSettings: sApps }); // This Mac's apps on another computer
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
-  for (const x of [stream, clipboard, kvm, terminal, drop, fileSend, smb, apps, sshClient, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
+  for (const x of [stream, clipboard, kvm, drop, fileSend, smb, apps, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
   displays.on('change', () => {
     input.releaseAll(); // the shared display moved or changed size mid-press
     pushState();
@@ -116,7 +121,15 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
 
   return {
     ownSound,
-    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, terminal, drop, smb, apps, sshClient, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
+    appsView, // what the Apps engines read (Move windows: main.js)
+    // The Apps plugin (shared/plugins/apps) on or off: its engines' switches read off while it's off.
+    appsRunning(on) {
+      appsOff = !on;
+      apps.applySettings();
+      appSend.applySettings();
+      pcApps.applySettings();
+    },
+    helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();
       pcApps.shutdown();

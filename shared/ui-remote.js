@@ -12,8 +12,13 @@
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
+  // The Remote plugin (shared/plugins/remote) switches it. TdPlugin (shared/plugin-ui.js) loads after the page scripts.
+  const remotePlugin = () => (window.TdPlugin ? window.TdPlugin('remote') : null);
+  window.addEventListener('DOMContentLoaded', () => { if (remotePlugin()) remotePlugin().places(['remote']); });
+
 UI.tab({
   id: 'remote',
+  hidden: (s) => { const p = remotePlugin(); return !!p && !p.running(s); }, // the Remote plugin off: no page
   group: 'Input',
   order: 28,
   title: tr('Remote'),

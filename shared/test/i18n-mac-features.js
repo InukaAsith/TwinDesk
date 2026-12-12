@@ -7,6 +7,8 @@ const vm = require('vm');
 const runtime = require('../i18n.js');
 const I18n = runtime.create('zh-CN');
 
+// A plugin's page (shared/plugins/<id>/ui*.js) reads its state as TdPlugin(id).state(s): here, s[id].
+const TdPlugin = (id) => ({ places() {}, state: (s) => (s && s[id]) || null, call() {}, on() {} });
 function load(file, language = I18n) {
   let tab;
   const rows = [];
@@ -37,7 +39,7 @@ function load(file, language = I18n) {
     pickRow: () => ({ el: node('div'), render() {} }), dirSection: (rows) => node('div', {}, rows), inMesh: () => false,
     peer: (s) => ({ name: s.client.name }), icon: () => node('icon'), fill: (s) => s, ago: () => '刚刚', bytes: (v) => String(v),
   };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-adb.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), { UI, I18n: language, window: { I18n: language, addEventListener() {} } }, { filename: file });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-adb.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), { UI, I18n: language, navigator: { platform: 'MacIntel' }, window: { I18n: language, addEventListener() {}, TdPlugin } }, { filename: file });
   const render = tab.build(node('body'), node('page'));
   return { tab, render(s) { UI.state = s; render(s); }, rows, nodes };
 }
@@ -66,7 +68,7 @@ const messageLanguage = runtime.create('zh-CN', { en: {}, 'zh-CN': {
   'files aren’t sent by ⌘C: copy them with {copy}, paste with {paste}': '⌘C 不发送文件：请用 {copy} 复制，再用 {paste} 粘贴',
   '{device} doesn’t take the clipboard': '{device} 不接收剪贴板',
 } });
-const mount = load('mac/ui-mount.js', messageLanguage);
+const mount = load('shared/plugins/mount/ui-mac.js', messageLanguage);
 mount.render({ mount: { on: true, message: `Couldn’t mount the phone: ${diagnostic}` } });
 assert.ok(mount.rows.some((r) => r.hint.textContent === `无法挂载手机：${diagnostic}` && r.literalHint));
 const phone = load('mac/ui-phone.js', messageLanguage);

@@ -10,7 +10,7 @@
 //   set.of(u)        that phone's, or null;  set.each(fn)
 //
 //   phoneMedia({ NowPlaying, cfg, onChange, phones: () => PhoneSet }) → the ipc's `nowPlaying`
-//     (apply(), control(a, pos), view) over one shared/nowplaying.js per phone, plus unit(u).
+//     (apply(), control(a, pos), view) over one shared/plugins/phone-media/nowplaying.js per phone, plus unit(u).
 //   anyPhone({ want(ctx) }) → { unit(u), link }: a one-to-one link (on 'welcome'|'closed'|type, send,
 //     current) with ONE phone at a time, as the one-to-one app has one peer (TwinDesk iPhone's
 //     signing: a second iPhone never cuts into the first one's run). The first wanted phone that
@@ -106,6 +106,7 @@ function phoneRemote({ PhoneRemote, opts, wanted, phones }) {
     setPad(on) { const r = active(); if (r) r.setPad(on); },
     setPadKind(kind) { const r = active(); if (r) r.setPadKind(kind); }, // Xbox 360 or DualShock 4 (#266)
     refresh() { set.each((r) => r.refresh()); },
+    pluginChanged() { set.each((r) => r.pluginChanged()); }, // the Remote plugin turned on or off
     get view() { const r = active() || set.made.values().next().value; return r ? r.view : null; },
   };
 }

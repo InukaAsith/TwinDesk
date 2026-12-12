@@ -12,7 +12,143 @@ done: Keep the display awake, Lock together and Wake-on-LAN are the bundled **Po
 the host gained capabilities the next waves reuse: `power`, `messages` (a prefix of TwinDesk's own
 messages, G1 for computers), `devices` (connected devices, buttons on them in Overview: part of G7),
 `network`, `shell` (programs, and the administrator's password: part of G4 and G6), `migrate()` (G3), and
-switches and `{vars}` on plugin pages.
+switches and `{vars}` on plugin pages. Wave 2 is done too: OBS Studio, Spotify and Coding agents and
+builds left the Deck for plugins of their own, on `deck` (the Deck's extension point: G5), `helper` (the
+native helper's ops a manifest names: G4), secret settings sealed at rest (`safeStorage`: G6), and
+`schemes` for `ctx.open`. Wave 3 started with the AirPlay receiver, out of TwinDesk Web and into a plugin
+(Windows and Linux), on window scripts for bundled plugins (`ui`: G2), `ctx.state`, `ctx.t`, `electron`
+and `hooks` (named places in the app's code a plugin answers). Then TwinDesk iPhone (the signer) left
+General › Modules for a plugin, on `app` (what only a main has, served by name and waited for: the
+iPhones' session, Bluetooth and cable) and `migrate()`'s `$enabled: false` (a module that was off stays
+off). Terminal/SSH waits for a capability first: in Multi-device it is made of the pairs' permissions
+(Terminal in/out per pair, nicknames, one terminal per computer, Forget revoking its key), so those have to
+be a service plugins can use before it can move. TwinDesk Web is closer to a kind of device (the browser
+as a phone, with its own Deck, Remote and notifications) than to a feature: better as Core, with AirPlay
+already out of it. Taking optional plugins out of the default download is Step 5.
+
+Wave 4 started with Drop (a module, with phones in its room): its drop.* messages stay as they are, so
+phones and TwinDesks without plugins share the room, on `devices.known()` (every device the mesh knows),
+`onUp`/`onDown` with the device, and `system.id()`. Then ReZume, the first move that shrinks every main:
+its engine, shelf, chooser, live documents and page went into a plugin, and each main serves only what is
+its own (`rezume`: its link, activity watcher, phone, files, app windows; `hud`), on `appSettings` (its
+settings stay the app's, which pairs sync), `tray` (TwinDesk's tray), the app's events (a pair changed a
+setting), the `fileReceived` hook and `system.language()`. Then Phone media: what plays on the phone
+(its controls on the Phone page) and this computer as the phone's Bluetooth speaker, on the same
+`appSettings` (Audio's switches) and the `phones` service (the phone's session, Multi-device's phone set,
+the platform's speaker backend), with a `phoneUnit` event for each new phone of the set. The Audio tab's
+phone card stays the app's (`shared/ui-phone-audio.js`): the plugin fills its rows, so the phone's own
+sound route is there with the plugin off. Then Controller sharing (Camera & Controller › Controller): its
+pad.* messages stay as they are (`messages`, on `devices`), its settings went into its own file, and the
+main serves only `gamepad` (the platform's virtual controller driver; Multi-device, the UDP input lane).
+Then Camera sharing (a computer's camera on another, and an iPhone's: CamShare, CamMulti and their two
+hidden windows). Camera's switch, Receive's pick, the virtual camera and a phone's camera stay the app's:
+the plugin follows the switch (`appSettings`, the `settings` event), takes Receive's pick while it runs (the
+`cameraFrom` hook), and the main serves only `camera` (its link and the other device's name, or the mesh).
+The Camera page sends sharing's actions to the plugin and reads its state under the app's switch.
+
+Then Terminal, Windows and Linux first, then the Mac (its client and its Remote Login keys, out of its services): both sides
+(`terminal.js`, `sshd.js`) and its page, on a new first-party capability, `pairs` (Multi-device's per-pair
+switches, read and heard), and `shared/plugin-gate.js` (the app's link and mesh, gated, for engines that never let
+go of a listener). Its switches, the nicknames and the requests stay the app's, which pairs sync and the Mac
+shares. Turned off, the keys it let in are taken out.
+
+Then the Phone hub, a piece at a time. First Phone internet: Internet over USB (`tether.js`, `tetherrelay.js`) and
+the phone's internet here (`phonenet.js`), out of `phonehub.js`, which made them. They run on a stand-in for the
+hub (its session, its phone, `settings.hub`, save), on the `phoneLink` service: the phone link one-to-one, and in
+Multi-device the one phone the Phone pages show (`phonehub-link.js`), now made once and shared by the hub and the
+plugin so both follow the same phone. Then Photo backup (`photo-backup.js` and its cards in Photos › settings): the
+same `phoneLink` serves it the file receiver, what the phone said it can and `hub.policy`, and the hub asks it
+(the `hubBackup` hook) whether the phone should watch its library. `photo-backup.json` stays where it was. Then Phone
+folders (`foldershare.js` and Phone Files' Shared folders card): `phoneLink` serves its options (`folders()`), the
+folders shared with the phone reach it as the app's `settings` event for `drive`, and the hub is no longer loaded for
+them. Every plugin now says where it shows (`places`, in its window script or its manifest), so turning it on or off
+lights that up, the same way for every plugin (CLAUDE.md): on, its tabs slide in and glow; off, red with a line
+through, a tab that goes folding away; a tab not in the sidebar (a phone's while a computer is picked, the Deck
+without tiles) as a copy where it would be, with a note naming it; Plugins glows only when none is in the window. Then Call sound (this computer as the phone's hands-free over Bluetooth, out of the hub; later merged into Calls as
+its sound, shared/plugins/calls/sound.js, so the two have one plugin and one tab): the
+plugin runs it, its pairing watch and Forget, moves a call's sound here as it starts (the app's `phoneCall` event),
+and answers hub.policy's `bt` and Mute through hooks. Each system's `callaudio.js` stays where it is (its native
+helper is found from where the app is installed); the main serves only its maker, as it does the controller driver.
+Then Messages (the phone's texts, and its page with them): the plugin asks the phone for its conversations and
+passes its answers to the page through a new `ctx.toWindow` (a bundled plugin's messages to its window scripts,
+`TdPlugin(id).on`); the hub asks it (`phoneMessages`) whether the phone sends texts. Messages' switch and the phone's
+permissions stay the hub's; General › Modules' Messages became the plugin's on and off. Every plugin is now out of
+memory while it's off (`shared/test/plugins-off.js`).
+Then Calls: the call going on, its actions, the history and contacts, the small call window and Pause what plays
+here, out of the hub and the six mains. Each main serves only `calls()` (open a tab, the call window's corner, the
+language, what plays here); the plugin emits `phoneCall` as a call starts, changes and ends (its own sound, and
+Multi-device, which keeps the phone that has a call through `phoneCallNow`), and the Activity timeline reads the call
+from its state. Calls' switches and permissions stay the hub's; General › Modules' Calls became the plugin's on and off.
+Then Photos (the phone's photos and videos by album, the viewer's Copy, Share and Open): the plugin asks the phone,
+passes its answers to the page, and makes the viewer's picture a file for Share and Open. Each main serves `asked(phone)`
+(a Save's files come back as a Send, #239, through the hub as before) and `photos()` (the system's Share sheet; none on
+Linux). Photo backup's cards stay in its page. Photos' switch and permissions stay the hub's; General › Modules' Media
+became the plugin's on and off.
+Then Phone Files (the phone's storage, folder by folder, Save and Upload), the hub's last piece: each main serves
+`files()` (Upload's sender, and picking files here). What's left of `shared/phonehub.js` is the four switches, the
+phone's permissions, Allow and `hub.policy`, which asks each plugin's hook (`phoneCalls`, `phoneMessages`,
+`phonePhotos`, `phoneFiles`), so the phone offers a feature only while its plugin runs. Nothing goes to the window
+through the hub any more: each page talks to its own plugin.
+Then Mount (an Android phone's storage as a drive, through ADB): the plugin holds the drive and its page (Windows' and
+Linux's, and the Mac's), and each main serves only its maker (`phoneLink.mount()`), as the drive and its mounter
+(`shared/phonedrive.js` and each system's) stay the app's: Phone folders and ReZume mount with them too. Its switch
+stays the app's setting (`settings.mount.on`, through `ctx.appSettings`); General › Modules' Mount became the plugin's.
+Then Activity, a plugin of window scripts only (`timeline.js`, then its page): it reads what the window's state
+already has, so its main holds nothing; turned off, none of it loads in the window either.
+Then the Deck: its page and its editor's actions are the plugin's, and the plugin gives each phone's session (and
+TwinDesk Web's bus) a Deck of its own. The engine (`shared/deck.js`, its model and `deck-sys.js`) stays the app's, as
+TwinDesk Web, the sound and the Power plugin use its parts, made through each main's `deck` service only when the
+plugin asks; turned off, every Deck takes its listeners off, so TwinDesk Web says its Deck is off. The Deck plugins
+(OBS Studio, Spotify, Coding agents and builds) still add to it through `ctx.deck`, the host's. The phones' Deck
+catalogs are still generated from `shared/deck-catalog.js` and `deck-icons.js`, which the windows load as the app's.
+Then Phone apps (an Android phone's Apps page and Install Apps, .apk files over ADB): the plugin holds the page and the
+installer (`shared/plugins/phone-apps/install.js`, was `shared/apkinstall.js`) and what it shows; each main serves only
+the phone's bridge now (`phoneLink.apps()`). The phone's windows, its app list with icons and the right-click menu stay
+the app's, as the Phone page opens apps with them too. General › Modules' Phone apps became the plugin's on and off.
+Then Phone battery alerts (a desktop alert when a phone's battery falls to 15% or is full while charging; later merged
+into Notifications): the plugin held the watch (`shared/plugins/battery-alerts/watch.js`, was `shared/battery-alerts.js`) and its switch on the
+Notifications page, which stays the app's setting (`settings.notifs.batteryAlerts`, synced by pairs). The mains still
+hear the phones, each their own way, and tell it through the `phoneBattery` hook; `hud.window()` shows the window
+when an alert is clicked.
+Then TwinDesk Web (Wave 3's last): the plugin starts it when it's turned on and shuts it down when it's turned off;
+the engine stays the app's (`shared/web/`), as each system gives it its own screen, sound, input and Extend
+(`linux/web.js`, `windows/web.js`, the Mac mains' `setupWeb`), so each main serves only its maker (`web` {make, stop}).
+Its window part stays `shared/ui-web.js`, which the shells call to place web devices' tiles and pages; it reads the
+plugin's state (webwire's view) and calls the plugin's actions (webwire's `web*`), no longer the app's ipc. Its shutdown
+now lets go of everything it made (its capture and receive windows, their ipc listeners, the notifications' listener),
+so it can start afresh. AirPlay & SMB's shared folder is TwinDesk Web's (its actions), so it shows while the plugin runs.
+Then Notifications (Wave 4's first), with Phone battery alerts merged in, as both live on the one page: the plugin
+switches notification sync on and off (each main makes its `notifs.js` off and serves `notifs` {on(v)}; off, the engine
+reads, sends and shows nothing and tells every device it takes none, while `settings.notifs` stays as it was) and holds
+the battery alerts (`shared/plugins/notifications/battery.js`, was the Phone battery alerts plugin's `watch.js`). The
+engine, its history, Reply and Multi-device's pool stay the app's, as do the Notifications page (`ui-notifs.js`), whose
+tab is there only while the plugin runs, and Overview's Notifications rows. General › Modules' Notifications became the
+plugin's on and off.
+Then Clipboard, the same way: the engines stay the app's (each system's `clip.js` / `clipboard.js`: the system's
+clipboard, pictures, the history, the queue, Multi-device's pool) and the plugin switches them (`clipboard` {on(v)},
+`shared/feature-off.js`, which Notifications uses too: off, `cfg.enabled` reads false, so every path already gated on
+it stops). Off, the Clipboard page, Overview's Clipboard rows and the tray's Share Clipboard item are gone.
+Then Audio: the plugin switches every engine of the Audio page (the sound both ways, Multi-device's sets of them, the
+microphone, this device's extra speakers), each with `shared/feature-off.js`'s switch (the method it applies with
+named), served as `audio` {on(v)}. Off, nothing is sent, played or captured, the other devices hear this one takes no
+sound or microphone, and the page, Overview's Sound rows and the tray's Send Sound are gone.
+Then Camera, with Camera sharing merged in (one feature, one page; `shared/plugins/camera`, was `cam-share`): turned
+on, it tells the app Camera runs (`camera` {running(v)}); while it's off each main treats Camera as if its switch were
+off (`cameraOn()`: no virtual camera loaded for it, the phones' cameras closed and the phones told, the phone views'
+`cameraOff()`), with `settings.camera` kept. The Camera page (`shared/ui-camera.js`) stays the app's; its tab is there
+while the plugin runs.
+Then Remote: the engine (`shared/phone-remote.js`) stays the app's, since Keyboard's voice typing uses it too. Turned
+on, the plugin tells the app Remote runs (`remote` {running(v)}); while it's off Remote and Real gamepad read off
+(the engine's `remoteOff()`), the phone hears so and what it held is let go, the settings kept; voice typing goes on.
+The Remote page (`shared/ui-remote.js`) is there while the plugin runs.
+Then Debug: only its page, as General › Modules' Debug was. `shared/meshdebug.js`, the permission asks and whether
+other devices may debug this one stay the app's; the plugin holds nothing, and the page and General's Debug card are
+there while it runs.
+Then Apps: its engines stay the app's (they share the screen's streams and input, and ReZume sends windows through
+them). They read their switches through a view of the settings (`shared/feature-off.js` gatedSettings): while the
+plugin is off, letting another open this computer's apps, Move windows and Open its apps here read off (each device's
+own pair too), the settings kept; ReZume's windows still go. Served as `apps` {running(v)}; the Apps page and Overview's
+Apps rows are there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

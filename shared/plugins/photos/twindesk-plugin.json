@@ -1,0 +1,13 @@
+{
+  "id": "photos",
+  "name": "Photos",
+  "version": "1.0.0",
+  "description": "Your phone's photos and videos on this computer, by album: view them, save them here, delete them, and copy, share or open a picture.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "hooks", "electron"],
+  "ui": ["ui.js"]
+}

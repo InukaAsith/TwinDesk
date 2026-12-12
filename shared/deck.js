@@ -2,7 +2,7 @@
 // The Deck on this computer (Mac, Windows, Linux): a phone or a TwinDesk Web device shows the tiles,
 // this computer keeps the layout (settings.deck, shared/deck-model.js) and runs them through
 // shared/deck-sys.js (no command lines, nothing an antivirus could take for malware). Loaded only
-// while the Deck module is on (shared/modules.js); nothing else of it runs.
+// while the Deck plugin runs (shared/plugins/deck, which makes it through each main); nothing else of it runs.
 //
 // Wire (shared/protocol.js DECK_*), only between this computer and a phone or web device:
 //   computer → device  deck.offer {v}: on its welcome. A device without a Deck says nothing back,
@@ -11,7 +11,8 @@
 //                      deck.run {id}: a tile → deck.done {id, ok, why?}
 //                      deck.set {id, value}: a slider tile being dragged (the last one wins)
 //                      deck.state {obs?}: → deck.state {state}: levels, devices, switches, for its tiles
-//                      (OBS Studio's too, shared/obs.js, when a tile uses it or obs: true, its editor)
+//                      (and what plugins add, shared/deck-ext.js: OBS Studio's when a tile uses it or
+//                      obs: true, its editor; the coding agents' and builds while a widget shows them)
 //                      deck.save {layout}: edited on the device → deck.layout to every device
 //                      deck.apps {}: → deck.apps {apps: [{id, name, icon}]}
 //                      deck.wins {}: the window space → deck.wins {apps, displays, front}
@@ -21,18 +22,17 @@
 //   computer → device  deck.clip {text}: Clipboard › Send to the device
 // One Deck per session kind (the phones', TwinDesk Web's): a layout saved through one goes to the
 // others' devices too. Deck.view() → {surface: names of the devices with a Deck, layout, can, caps}
+// Plugins (shared/deck-ext.js) run some kinds (OBS Studio's obs, Spotify's spotify), fill some of
+// deck.state (obs, agents, builds), answer some widgets' taps (build) and add caps; without the plugin
+// on, its kind isn't offered and its state isn't there.
 'use strict';
 
 const P = require('./protocol.js');
 const M = require('./deck-model.js');
-// OBS Studio (obs.js) loads when a Deck has its widget or its settings are opened, not with the Deck.
-const obsMod = () => require('./obs.js');
-// The Deck's OBS client, made on first use: state() and run() connect; close() before that does nothing.
-const lazyObs = (config) => {
-  let obs = null;
-  const get = () => obs || (obs = new (obsMod().Obs)({ config }));
-  return { state: () => get().state(), run: (what, name) => get().run(what, name), close: () => { if (obs) obs.close(); } };
-};
+const X = require('./deck-ext.js');
+
+// The kinds the phones know that a plugin runs: offered only while one does.
+const PLUGIN_KINDS = ['obs', 'spotify'];
 
 const T = P.T;
 const RUN_GAP_MS = 40; // one tile at a time: a burst of taps can't pile up key presses
@@ -47,9 +47,12 @@ class Deck {
     this.slide = new Map(); // tile id → {value, timer, at}
     this.micLevel = null;
     Deck.all.add(this);
-    const on = (t, fn) => this.server.on(`t:${t}`, (m) => fn(m || {}));
-    this.server.on('client', (ctx) => this.offer(ctx));
-    this.server.on('closed', () => { this.surface = null; this.onChange(); });
+    // Its listeners, taken off again by shutdown() (TwinDesk Web counts deck.hello's to know a Deck is on).
+    this.subs = [];
+    const listen = (ev, fn) => { this.server.on(ev, fn); this.subs.push([ev, fn]); };
+    const on = (t, fn) => listen(`t:${t}`, (m) => fn(m || {}));
+    listen('client', (ctx) => this.offer(ctx));
+    listen('closed', () => { this.surface = null; this.onChange(); });
     on(T.DECK_HELLO, () => {
       const c = this.server.current;
       this.surface = { name: (c && c.name) || '' };
@@ -65,6 +68,12 @@ class Deck {
     on(T.DECK_PLACE, (m) => this.surface && this._place(m));
     on(T.DECK_ARRANGE, (m) => this.surface && this._arrange(m));
     if (this.server.current) this.offer(this.server.current); // loaded with a device already there
+    // A plugin switched on or off: what the editor and the device offer changed; its state moved.
+    if (!Deck.ext) {
+      Deck.ext = true;
+      X.onChange(() => { for (const d of Deck.all) d._layout(); const d = [...Deck.all][0]; if (d && d.onChange) d.onChange(); }); // a live one's (the first may be stopped)
+      X.onRefresh(() => { for (const d of Deck.all) if (d.surface) d.pushState().catch(() => {}); });
+    }
   }
 
   offer(ctx) {
@@ -72,11 +81,11 @@ class Deck {
   }
 
   get layout() { return M.normalize(this.load ? this.load() : null); }
-  get caps() { return this.sys.caps(); }
+  get caps() { return { ...this.sys.caps(), ...X.allCaps() }; }
   // The kinds of action this computer runs (the editor offers only these).
   get can() {
     const c = this.caps;
-    return M.KINDS.filter((k) => ({
+    return M.KINDS.filter((k) => (PLUGIN_KINDS.includes(k) ? X.hasKind(k) : true) && ({
       volume: c.audio, mic: c.mic, output: c.outputs, input: c.outputs, bt: c.bt, bright: c.bright,
       slider: c.audio || c.bright, mix: c.mixer, spotify: c.spotify,
     }[k] !== false));
@@ -109,25 +118,20 @@ class Deck {
   }
 
   // Levels, devices and switches for the device's tiles (and its pickers).
-  // OBS's only when a tile uses it or an editor asks (obs): nothing is tried otherwise.
+  // A plugin's (shared/deck-ext.js) only while it wants: OBS's when a tile uses it or an editor asks
+  // (obs), the agents' and builds while a widget shows them. Nothing is tried otherwise.
   async state(obs = false, mix = false) {
     const c = this.caps;
-    const wantObs = this.obs && (obs || M.uses(this.layout, 'obs'));
     // Each app's volume: only while a tile shows one, or an editor picks an app (mix).
     const ws = M.widgets(this.layout);
     const wantMix = c.mixer && (mix || M.uses(this.layout, 'mix') || appSliders(this.layout) || ws.some((w) => w.what === 'mixer'));
-    // The coding agents' logs and GitHub: only while a widget shows them (shared/deck-agents.js).
-    const wantAgents = ws.some((w) => w.what === 'agents' || w.what === 'quota');
-    const repos = [...new Map(ws.filter((w) => w.what === 'build' && w.repo).map((w) => [`${w.repo}#${w.branch}`, w])).values()].slice(0, 6);
-    const [audio, bt, bright, st, ob, apps, ag, bd] = await Promise.all([
+    const [audio, bt, bright, st, apps, ext] = await Promise.all([
       c.audio ? this.sys.audio().catch(() => null) : null,
       c.bt ? this.sys.bt().catch(() => null) : null,
       c.bright ? this.sys.bright().catch(() => null) : null,
       this.sys.state().catch(() => ({})),
-      wantObs ? this.obs.state() : null,
       wantMix && this.sys.mix ? this.sys.mix().catch(() => null) : null,
-      wantAgents && this.agents ? this.agents({ quota: ws.some((w) => w.what === 'quota') }).catch(() => null) : null,
-      repos.length && this.build ? Promise.all(repos.map((w) => this.build(w.repo, w.branch).catch(() => null))) : null,
+      X.states({ widgets: ws, uses: (k) => M.uses(this.layout, k), req: { obs, mix } }),
     ]);
     return {
       ...(audio || {}),
@@ -135,10 +139,8 @@ class Deck {
       ...(bright ? { displays: bright.displays || [] } : {}),
       dark: !!(st && st.dark), ...(st && st.dnd !== undefined ? { dnd: !!st.dnd } : {}),
       perf: this.sys.perf ? this.sys.perf(st || {}) : undefined,
-      ...(ob ? { obs: ob } : {}),
       ...(apps ? { mix: apps.slice(0, 40).map((x) => ({ name: x.name, level: x.level, muted: x.muted })) } : {}),
-      ...(ag ? { agents: ag } : {}),
-      ...(bd ? { builds: bd.filter(Boolean) } : {}),
+      ...ext,
     };
   }
   async pushState(obs = false, mix = false) {
@@ -162,7 +164,7 @@ class Deck {
       setTimeout(() => { this.busy = false; }, RUN_GAP_MS);
     }
     if (['volume', 'mic', 'output', 'input', 'bt', 'bright', 'sys', 'mix'].includes(t.action.k)) this.pushState().catch(() => {});
-    else if (t.action.k === 'obs') setTimeout(() => this.pushState().catch(() => {}), 400); // OBS takes a moment to start or stop
+    else if (X.afterKind(t.action.k)) setTimeout(() => this.pushState().catch(() => {}), X.afterKind(t.action.k)); // a plugin's: OBS takes a moment to start or stop
   }
 
   // A slider tile: its level now, then at most every SET_GAP_MS while it's dragged.
@@ -268,25 +270,23 @@ class Deck {
         if (!app) throw new Error(`${a.name} isn’t playing sound now`);
         return s.mixSet({ name: a.name, mute: !app.muted });
       }
-      case 'spotify': return s.spotify(a);
       case 'url': if (!a.url) throw new Error('No website set for this tile'); return s.url(a.url);
       case 'open': if (!a.path) throw new Error('No file or folder set for this tile'); return s.open(a.path);
       case 'script': if (!a.path) throw new Error('No script set for this tile'); return s.script(a.path);
       case 'sys': return this._sys(a.what);
       case 'win': return this._win(a.what);
-      case 'obs':
-        if (!this.obs) throw new Error('Not on this computer');
-        return this.obs.run(a.what, a.name);
       case 'clip':
         if (a.what === 'send') return this.server.sendToClient({ t: T.DECK_CLIP, text: String(this.readClipboard() || '').slice(0, 100000) });
         return this._press(M.codesOf(`Mod+Key${{ copy: 'C', cut: 'X', paste: 'V' }[a.what]}`, mac));
       case 'widget': {
-        // A build widget opens its latest run on GitHub; the others are the device's.
-        if (a.what !== 'build' || !a.repo || !this.build) return undefined;
-        const b = await this.build(a.repo, a.branch);
-        return s.url(b && b.url ? b.url : `https://github.com/${a.repo}/actions`);
+        // A plugin's widget answers its tap (a build opens its latest run); the others are the device's.
+        const run = X.widgetRun(a.what);
+        return run ? run(a) : undefined;
       }
-      default: return undefined; // nav (the device's), none
+      default:
+        if (X.hasKind(a.k)) return X.runKind(a); // a plugin's (OBS Studio, Spotify)
+        if (PLUGIN_KINDS.includes(a.k)) throw new Error('Not on this computer');
+        return undefined; // nav (the device's), none
     }
   }
 
@@ -516,7 +516,12 @@ class Deck {
     for (const c of codes.slice().reverse()) ev(T.K_KEY_UP, c);
   }
 
-  shutdown() { this.surface = null; for (const s of this.slide.values()) clearTimeout(s.timer); Deck.all.delete(this); }
+  shutdown() {
+    this.surface = null;
+    for (const s of this.slide.values()) clearTimeout(s.timer);
+    for (const [ev, fn] of this.subs.splice(0)) if (this.server.removeListener) this.server.removeListener(ev, fn);
+    Deck.all.delete(this);
+  }
 }
 
 Deck.all = new Set();
@@ -548,8 +553,9 @@ function displayOf(ds, w) {
   return best;
 }
 
-// The three apps' one call, only while the Deck module is on (main.js): the phones' Deck now, and
-// web(bus) for TwinDesk Web's (webwire o.deck). settings.deck holds the layout.
+// The Deck plugin's one call (shared/plugins/deck, through the main's 'deck' service): a Deck per phone's session
+// (attach, add) and web(bus) for TwinDesk Web's (webwire o.deck); stop() when it's turned off. settings.deck holds
+// the layout.
 //   o: {platform, helper (or () → helper), server (the phones' session; null in Multi-device, where
 //       add(link) makes one per phone), settings() → settings,
 //       saveSettings(), readClipboard() → text, onChange(), sys (tests: a stand-in for deck-sys)}
@@ -560,53 +566,32 @@ function startDeck(o) {
     request: (...a) => (h() ? h().request(...a) : Promise.reject(new Error('TwinDesk’s helper isn’t running'))),
   };
   let deckOne = null;
-  let agentsFn = null;
-  const press = (codes) => (deckOne || [...Deck.all][0])._press(codes);
+  const press = (codes) => any()._press(codes);
   const base = {
     helper, platform: o.platform,
     load: () => o.settings().deck,
     save: (l) => { o.settings().deck = l; o.saveSettings(); },
     sys: o.sys || require('./deck-sys.js').sys(o.platform, { helper, press }),
     readClipboard: o.readClipboard, onChange: o.onChange,
-    // OBS Studio (shared/obs.js): settings.deckObs {port, pass: sealed}, from this computer's Deck page.
-    // The Agents, Usage and Build widgets (shared/deck-agents.js), made on first use. settings.deckGitHub:
-    // a token for private repositories, sealed like OBS's password, set on this computer's Deck page.
-    agents: (w) => (agentsFn || (agentsFn = require('./deck-agents.js').Agents()))(w),
-    build: (repo, branch) => require('./deck-agents.js').build(repo, branch, obsMod().unseal(o.settings().deckGitHub || '')),
-    obs: o.obs === false ? null : lazyObs(() => { const c = o.settings().deckObs || {}; return { port: c.port, pass: obsMod().unseal(c.pass) }; }),
   };
-  const any = () => deckOne || [...Deck.all][0] || (deckOne = new Deck({ ...base, server: new (require('events').EventEmitter)() }));
+  const made = new Set(); // every Deck this made, for stop()
+  const make = (x) => { const d = new Deck({ ...base, ...x }); made.add(d); return d; };
+  const any = () => deckOne || [...made][0] || (deckOne = make({ server: new (require('events').EventEmitter)() }));
   let phone = null;
   const api = {
     // The phones' session: now or once it's there (Windows and Linux make it after TwinDesk Web).
-    attach(server) { if (!phone && server) { phone = new Deck({ ...base, server }); deckOne = deckOne || phone; } return api; },
+    attach(server) { if (!phone && server) { phone = make({ server }); deckOne = deckOne || phone; } return api; },
     // Multi-device (mac|windows|linux/mesh): one more phone's session, a Deck of its own (each phone's buttons run here).
-    add(server) { const d = new Deck({ ...base, server }); deckOne = deckOne || d; return d; },
-    web: (bus) => new Deck({ ...base, server: bus, web: true }),
+    add(server) { const d = make({ server }); deckOne = deckOne || d; return d; },
+    web: (bus) => make({ server: bus, web: true }),
+    // The Deck plugin turned off: every Deck this made lets go of its session (its listeners taken off).
+    stop() { for (const d of made) d.shutdown(); made.clear(); deckOne = null; phone = null; },
     view: () => Deck.view(),
     // This computer's Deck page: save the layout, try a tile here, its pickers' lists.
     save: (l) => any().setLayout(l),
     exec: (a) => any().exec(a),
     apps: () => base.sys.apps(),
     state: (obs) => any().state(!!obs),
-    // OBS Studio's port and password ({port, pass}: pass '' keeps it, null clears it), and whether it answers.
-    // A GitHub token for the Build widget: '' keeps it, null clears it. → whether one is kept.
-    gitHub: (v) => {
-      if (v === null) o.settings().deckGitHub = '';
-      else if (typeof v === 'string' && v.trim()) o.settings().deckGitHub = obsMod().seal(v.trim().slice(0, 300));
-      if (v !== undefined) o.saveSettings();
-      return { hasToken: !!o.settings().deckGitHub };
-    },
-    obsConfig: () => { const c = o.settings().deckObs || {}; return { port: c.port || obsMod().DEFAULT_PORT, hasPass: !!c.pass }; },
-    setObs: async (v) => {
-      const was = o.settings().deckObs || {};
-      const port = Number.isInteger(Number(v && v.port)) && Number(v.port) > 0 && Number(v.port) < 65536 ? Number(v.port) : obsMod().DEFAULT_PORT;
-      const pass = v && v.pass === null ? '' : v && v.pass ? obsMod().seal(String(v.pass).slice(0, 200)) : was.pass || '';
-      o.settings().deckObs = { port, pass };
-      o.saveSettings();
-      if (base.obs) { base.obs.close(); return base.obs.state(); }
-      return { on: false };
-    },
   };
   return api.attach(o.server);
 }

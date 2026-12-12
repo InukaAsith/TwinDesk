@@ -1,0 +1,13 @@
+{
+  "id": "messages",
+  "name": "Messages",
+  "version": "1.0.0",
+  "description": "Read and send your phone's texts on this computer, with pictures and group texts, and chat apps next to them.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "hooks"],
+  "ui": ["ui.js"]
+}

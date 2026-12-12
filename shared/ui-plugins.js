@@ -371,7 +371,7 @@
       if (c.note && c.note.text) rows.push(UI.note(c.note.kind, tx(p, c.note.text), lit));
       for (const r of c.rows) {
         let controls = [];
-        if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: r.vars ? fill(r.value.text, r.vars) : r.value.text, attrs: { 'data-literal': '' } })];
+        if (r.value) controls = [UI.el('span', { class: `value${r.value.kind ? ' ' + r.value.kind : ''}`, text: tx(p, r.value.text, r.vars), attrs: { 'data-literal': '' } })];
         else if (r.toggle) {
           const sw = UI.switch((on) => call({ do: 'call', id: p.id, op: r.toggle.op, args: { on } }), { label: tx(p, r.label, r.vars), disabled: r.toggle.disabled || !p.running });
           sw.set(r.toggle.on);
@@ -440,7 +440,7 @@
   let pages = [];
   try { pages = JSON.parse(new URLSearchParams(location.search).get('plugins') || '[]'); } catch (_) { pages = []; }
   for (const pg of Array.isArray(pages) ? pages.slice(0, 30) : []) {
-    if (!pg || !TP.ID.test(pg.id || '')) continue;
+    if (!pg || !TP.ID.test(pg.id || '') || pg.page === false) continue; // window scripts only (shared/plugin-ui.js)
     UI.tab({
       id: 'plugin-' + pg.id,
       order: 90,

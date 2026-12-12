@@ -33,7 +33,7 @@ class Server extends EventEmitter {
     this.phoneGrace = null; // {id, until}: a phone's session just dropped, it may come back (P.PHONE_GRACE_MS)
     this.sockets = new Set();
     this.blePorts = new Map(); // local ports of our own connections that carry a Bluetooth pipe (blepipe.js) -> last bytes
-    this.tls = { key: keyPem, cert: certPem }; // also the shared folder's server (shared/foldershare.js)
+    this.tls = { key: keyPem, cert: certPem }; // also the shared folder's server (shared/plugins/phone-folders/foldershare.js)
     this.https = https.createServer(this.tls);
     this.https.requestTimeout = 0; // not Node's 5-min cap on a whole request: fast files' PUTs (a phone's, a guest's) outlast it
     this.wss = new WebSocketServer({ server: this.https, maxPayload: P.MAX_PAYLOAD });

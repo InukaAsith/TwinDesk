@@ -4,8 +4,14 @@
 // database by the helper). Two direction cards, then the apps seen sending.
 'use strict';
 
+// The Notifications plugin (shared/plugins/notifications) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const NotifsPlugin = () => (window.TdPlugin ? window.TdPlugin('notifications') : null);
+window.addEventListener('DOMContentLoaded', () => { if (NotifsPlugin()) NotifsPlugin().places(['notifications']); });
+
 UI.tab({
   id: 'notifications',
+  hidden: (s) => !!NotifsPlugin() && !NotifsPlugin().state(s), // the Notifications plugin off: no page (shared/plugins/notifications)
   order: 45,
   title: I18n.t('Notifications'),
   icon: 'bell',
@@ -17,13 +23,10 @@ UI.tab({
   badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
-    const batteryLabel = I18n.t('Phone battery alerts');
-    const batterySw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: batteryLabel });
-    batterySw.el.classList.add('local-setting');
-    // Keep the battery switch above the sync introduction, outside the hidden page body.
-    page.insertBefore(UI.card('', [
-      UI.row(batteryLabel, I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batterySw]),
-    ], { cls: 'keep-on' }), page.querySelector('.feature-art') || body);
+    // Phone battery alerts (the Notifications plugin's, shared/plugins/notifications/ui.js): above the sync introduction,
+    // outside the hidden page body.
+    const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard() : null;
+    if (battery) page.insertBefore(battery.el, page.querySelector('.feature-art') || body);
     const hideSw = UI.switch((v) => api.setNotifs({ hideText: v }), { label: I18n.t('Hide message text') });
     const hideRow = UI.row(I18n.t('Hide message text'), I18n.t('Only the app and the title'), [hideSw]);
     const note = UI.note('info', '');
@@ -62,7 +65,7 @@ UI.tab({
     let key = '';
     return (s) => {
       const n = s.notifs;
-      batterySw.set(n.batteryAlerts === true);
+      if (battery) battery.update(s);
       if (showing) showing.update(s);
       hist.update(s);
       feed.render(s);

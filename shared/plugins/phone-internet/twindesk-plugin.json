@@ -1,0 +1,13 @@
+{
+  "id": "phone-internet",
+  "name": "Phone internet",
+  "version": "1.0.0",
+  "description": "The phone on the USB cable uses this computer's internet, and this computer can use the phone's: its mobile data, Wi-Fi or VPN.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "electron"],
+  "ui": ["ui.js"]
+}

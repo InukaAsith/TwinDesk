@@ -1,0 +1,13 @@
+{
+  "id": "phone-apps",
+  "name": "Phone apps",
+  "version": "1.0.0",
+  "description": "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "electron"],
+  "ui": ["ui.js"]
+}

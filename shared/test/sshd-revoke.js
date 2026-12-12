@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Terminal's host side (linux/sshd.js; windows/sshd.js does the same, its admin file through
+// Terminal's host side (shared/plugins/terminal/linux/sshd.js; win/sshd.js does the same, its admin file through
 // scripts/sshd-key.ps1 -All): switching Terminal off, or forgetting the device, leaves no key of
 // ours in authorized_keys, even one added before a restart, and never touches the user's own keys.
 // Run with: node shared/test/sshd-revoke.js
@@ -14,7 +14,7 @@ const { EventEmitter } = require('events');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sshd-revoke-'));
 process.env.HOME = home; // os.homedir(): ~/.ssh/authorized_keys is read at load
 process.env.USERPROFILE = home;
-const Sshd = require('../../linux/sshd.js');
+const Sshd = require('../plugins/terminal/linux/sshd.js');
 Sshd.prototype.refresh = async function () { this.service = 'running'; }; // no sshd here: taken as running
 
 const KEYS = path.join(home, '.ssh', 'authorized_keys');

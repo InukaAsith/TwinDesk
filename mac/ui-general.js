@@ -68,7 +68,7 @@ UI.tab({
     const shareRow = UI.row(t('TwinDesk in the Share menu'), t('Share › TwinDesk sends files to the other computer'),
       [UI.button(t('Extensions…'), () => api.openSettings('extensions'), 'small')]);
 
-    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
+    const media = UI.mediaControlsRow ? UI.mediaControlsRow() : null; // a phone's media controls on the Phone page (the Phone media plugin's)
     // Appearance: the phone's wallpaper (settings.phone.wallpaper, was on the Phone page).
     const wallSw = UI.switch((v) => api.setPhone({ wallpaper: v }), { label: t('Show the phone’s wallpaper') });
     const wallRow = UI.row(t('Show the phone’s wallpaper'), t('On its tile and Overview. TwinDesk on the phone reads it once wireless debugging is set up'), [wallSw]);
@@ -133,7 +133,7 @@ UI.tab({
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         wallRow,
-        media.el,
+        ...(media ? [media.el] : []),
       ]),
       UI.card(t('Language'), [
         UI.row(t('Language'), t('Changing the language restarts TwinDesk.'), [language]),
@@ -155,7 +155,7 @@ UI.tab({
     body.append(sections);
 
     return (s) => {
-      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
+      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug') || (!!window.TdPlugin && !window.TdPlugin('debug').running(s)); // Debug's page: Multi-device, while its plugin runs
       // Someone debugging this computer now, or asking it for something (Debug › Requests).
       const asking = (s.debug && s.debug.requests && s.debug.requests.pending && s.debug.requests.pending.length) || 0;
       debugPill.textContent = asking ? t('{count} asking', { count: asking }) : t('On');
@@ -171,7 +171,7 @@ UI.tab({
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
       sections.spy();
-      media.update(s);
+      if (media) media.update(s);
       engines.update(s);
       modules.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);

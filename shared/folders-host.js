@@ -4,12 +4,11 @@
 // manager's Share folder opens (shared/foldermenu.js). Works with Drive's engine loaded or not:
 //   - a folder shared with a computer needs the sync engine (drive-host.js), loaded for it; TwinDesk
 //     Drive's own folder (a separate feature) stays as it is;
-//   - one shared with phones only is served by the phone share (shared/foldershare.js), told at once.
+//   - one shared with phones only is served by the phone share (shared/plugins/phone-folders/foldershare.js), told at once.
 // The same on Windows, Linux and the Mac, one to one and Multi-device.
 //
-//   const fh = foldersHost({ settings, save, push, getDrive, loadDrive, phoneShare, devices, pick, show })
+//   const fh = foldersHost({ settings, save, push, getDrive, loadDrive, devices, pick, show })
 //     devices() → [{id, name, os}]: the devices a folder can be shared with (paired, connected or not)
-//     phoneShare() → the FolderShare while the phone hub is loaded, else null
 //     pick() → Promise<folder path | ''>: the system's folder picker; show(): bring the window up
 //   fh.view()              state.folders: {list, offers, devices, sheet}
 //   fh.ask(dir)            the sheet for this folder (Share folder in the file manager)
@@ -20,8 +19,9 @@
 const path = require('path');
 const P = require('./protocol.js');
 const DF = require('./drive-folders.js');
+const Hooks = require('./app-hooks.js');
 
-function foldersHost({ settings, save, push, getDrive, loadDrive, phoneShare = () => null, devices = () => [], pick = async () => '', show = () => {}, open = () => {} }) {
+function foldersHost({ settings, save, push, getDrive, loadDrive, devices = () => [], pick = async () => '', show = () => {}, open = () => {} }) {
   let sheet = null; // {path, name}: the sheet waiting for an answer
   const cfg = () => {
     const s = settings();
@@ -31,7 +31,7 @@ function foldersHost({ settings, save, push, getDrive, loadDrive, phoneShare = (
   };
   const isPhone = (id) => { const d = devices().find((x) => x.id === id); return !!d && P.isPhoneOs(d.os); };
   const hasComputer = (list) => !Array.isArray(list) || list.some((id) => !isPhone(id)); // 'all': computers paired later too
-  const tellPhone = () => { const f = phoneShare(); if (f) Promise.resolve(f.host()).catch(() => {}); };
+  const tellPhone = () => Hooks.emit('settings', 'drive'); // the Phone folders plugin offers the phone its folders again
 
   // A computer among a folder's devices: the engine is loaded (it runs for the shared folders by itself).
   async function engine(list) {

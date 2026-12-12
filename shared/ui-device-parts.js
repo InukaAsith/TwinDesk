@@ -159,7 +159,7 @@
       return dd;
     },
 
-    // What plays there (shared/ui-nowplaying.js): { el, update(s, ov) }.
+    // What plays there (the Phone media plugin, shared/plugins/phone-media/ui.js): { el, update(s, ov) }.
     // The tiles' icons (20×20 strokes, white on each tile's colour).
     GLYPH: {
       show: 'M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2',

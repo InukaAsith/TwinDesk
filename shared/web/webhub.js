@@ -193,7 +193,8 @@ class WebHub extends EventEmitter {
       this.camRecv.on('out', (dev, m) => this._sendRtc(dev, m));
       this.camRecv.on('change', () => this.emit('change'));
     }
-    if (this.notifSource) this.notifSource.on('notif', (n) => this._notif(n));
+    this.onNotif = (n) => this._notif(n);
+    if (this.notifSource) this.notifSource.on('notif', this.onNotif);
     if (this.media) this.media.on('change', () => this._all({ t: 'media.state', ...this._media() }));
     try { this.push = new WebPush(this.dir); } catch (e) { console.warn('[web] push:', e.message); this.push = null; }
     this.alertTimers = new Map(); // device id + kind -> a clipboard alert waiting (they come fast)

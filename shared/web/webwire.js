@@ -16,9 +16,8 @@
 //   password, path} | null, o.key(code) (a media key), o.vcam() (the virtual camera loaded: the web
 //   camera's picture shows), o.fileClip {offerLocal(paths, from)} (the file-paste shortcut), o.t (i18n),
 //   o.share → {view() → {on, busy, error, folder, name, user}, set(on), choose(folder)} (AirPlay & SMB's
-//   shared folder; pcShare(smb) makes it, and smbInfo, from windows/smb.js or linux/smb.js),
-//   o.airplay → shared/airplay/viewer.js's host (Receive AirPlay, settings.web.airplay; its switches
-//   airplayMusic, airplaySound, airplayFull, which the host reads with opts()) or null.
+//   shared folder; pcShare(smb) makes it, and smbInfo, from windows/smb.js or linux/smb.js). Receive
+//   AirPlay is the AirPlay receiver plugin's (shared/plugins/airplay), not TwinDesk Web's any more.
 // Returns {hub, view(), actions}: actions are the window's ipc calls (all named web*).
 'use strict';
 
@@ -128,7 +127,6 @@ function startWeb(o) {
 
   const apply = () => (cfg().on ? hub.start() : hub.stop());
   apply();
-  if (o.airplay && cfg().airplay) o.airplay.set(true);
 
   const dev = (id) => hub.devices.find((d) => d.id === id);
   const actions = {
@@ -202,14 +200,6 @@ function startWeb(o) {
       const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], buttonLabel: t('Share This Folder') });
       if (!r.canceled && r.filePaths[0]) await o.share.choose(r.filePaths[0]);
     },
-    webAirplaySet(on) {
-      if (!o.airplay) return;
-      cfg().airplay = on === true;
-      o.save();
-      o.airplay.set(on === true);
-      o.pushState();
-    },
-    webAirplayStop() { if (o.airplay) o.airplay.end(); },
     // Audio › capture engine and mute (o.capture.engines: shared by all of this computer's sound sharing).
     // Remote › Real gamepad for web devices (their own setting, settings.web.pad).
     webRemotePad(on) { if (remote && remote.setPad) { remote.setPad(on === true); o.pushState(); } },
@@ -220,17 +210,6 @@ function startWeb(o) {
       if (typeof a.mute === 'boolean') e.setMute(a.mute);
       o.pushState();
     },
-    // Music from an app: 'toggle' | 'next' | 'prev' (back to the sender) | 'stop'.
-    webAirplayCtl(a) { return o.airplay && o.airplay.ctl ? o.airplay.ctl(String(a)) : false; },
-    // AirPlay & SMB's switches: music from apps, the sound here, the mirror full screen.
-    webAirplayOpt(v) {
-      if (!o.airplay || !v || typeof v !== 'object') return;
-      const c = cfg();
-      for (const [k, key] of [['music', 'airplayMusic'], ['sound', 'airplaySound'], ['full', 'airplayFull']]) if (typeof v[k] === 'boolean') c[key] = v[k];
-      o.save();
-      if (o.airplay.options) o.airplay.options();
-      o.pushState();
-    },
     webCopy(text) { if (typeof text === 'string') require('electron').clipboard.writeText(text.slice(0, 1 << 20)); },
   };
 
@@ -239,11 +218,17 @@ function startWeb(o) {
     view() {
       const v = hub.view();
       const c = cfg();
-      return { ...v, cfg: { on: !!c.on, port: hub.port, screen: c.screen !== false, control: c.control !== false, camera: c.camera !== false, mic: c.mic !== false }, extend: !!(o.extend && o.extend.can()), displays: displaysList(), media: media ? media.state() : null, remote: remote ? remote.view : null, audio: o.capture.engines ? { engines: o.capture.engines.list(), engine: o.capture.engines.get(), mute: !!o.capture.engines.mute(), restart: !!(o.capture.engines.restart && o.capture.engines.restart()) } : null, share: o.share ? o.share.view() : null, airplay: o.airplay ? { ...o.airplay.view(), music: c.airplayMusic !== false, sound: c.airplaySound !== false, full: c.airplayFull === true } : null };
+      return { ...v, cfg: { on: !!c.on, port: hub.port, screen: c.screen !== false, control: c.control !== false, camera: c.camera !== false, mic: c.mic !== false }, extend: !!(o.extend && o.extend.can()), displays: displaysList(), media: media ? media.state() : null, remote: remote ? remote.view : null, audio: o.capture.engines ? { engines: o.capture.engines.list(), engine: o.capture.engines.get(), mute: !!o.capture.engines.mute(), restart: !!(o.capture.engines.restart && o.capture.engines.restart()) } : null, share: o.share ? o.share.view() : null };
     },
+    // Quitting, or TwinDesk Web turned off (the plugin): everything it made let go of, so it can start afresh.
     shutdown() {
       try { hub.stop(); } catch (_) {}
-      if (o.airplay) { try { o.airplay.shutdown(); } catch (_) {} }
+      if (hub.notifSource) hub.notifSource.removeListener('notif', hub.onNotif);
+      for (const t of hub.alertTimers.values()) clearTimeout(t);
+      hub.alertTimers.clear();
+      for (const x of [capture, camRecv]) { try { x.dispose(); } catch (_) {} }
+      if (media) media.active(false);
+      if (remote && remote.release) { try { remote.release(); } catch (_) {} }
     },
   };
 }

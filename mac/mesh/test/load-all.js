@@ -133,7 +133,7 @@ if (hub && server) {
   const displays = build('Displays', () => new loaded['displays.js'].Displays(helper, getSettings));
   const audioHub = build('AudioHub', () => new loaded['audiohub.js'].AudioHub(helper, getSettings));
   const stream = build('Stream', () => new loaded['stream.js'].Stream(peer, displays, getSettings, audioHub));
-  build('Terminal', () => new loaded['terminal.js'].Terminal(peer, getSettings));
+  build('Terminal', () => new (require('../../../shared/plugins/terminal/mac/server.js').Terminal)(peer, getSettings)); // the Terminal plugin's
   build('Apps', () => new loaded['apps.js'].Apps({ server: peer, helper, displays, stream, getSettings }));
   build('Audio', () => new loaded['audio.js'].Audio({ server: peer, hub: audioHub, stream, getSettings }));
   build('PcView', () => new loaded['pcview.js'].PcView({ server: peer, getSettings, saveSettings() {} }));
@@ -142,7 +142,7 @@ if (hub && server) {
   build('Drop', () => new loaded['drop.js'].Drop({ server: peer, helper, displays, getSettings }));
   build('AppSend', () => new loaded['appsend.js'].AppSend({ server: peer, helper, getSettings }));
   build('Smb', () => new loaded['smb.js'].Smb({ server: peer, helper, getSettings, saveSettings() {} }));
-  build('SshClient', () => new loaded['ssh-client.js'].SshClient(peer, getSettings));
+  build('SshClient', () => new (require('../../../shared/plugins/terminal/mac/client.js').SshClient)(peer, getSettings)); // the Terminal plugin's
   const input = build('Input', () => new loaded['input.js'].Input(peer, helper, displays, { enabled: () => true, swapKeys: () => false }));
   build('PairSync', () => new loaded['pairsync.js'].PairSync({ server: peer, getSettings, saveSettings() {}, apply() {} }));
   // The phone's features: they follow the phone's route, not the selected device.

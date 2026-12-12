@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { EventEmitter } = require('events');
 const { PerPhone, phoneMedia } = require('../perphone.js');
-const { NowPlaying } = require('../nowplaying.js');
+const { NowPlaying } = require('../plugins/phone-media/nowplaying.js');
 const P = require('../protocol.js');
 
 // A phone's scoped link (mesh/phone-link.js): its events and what it was sent.

@@ -1,0 +1,13 @@
+{
+  "id": "phone-folders",
+  "name": "Phone folders",
+  "version": "1.0.0",
+  "description": "The folder your phone shares opens here in the file manager, and folders here show in the phone's Files app.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings"],
+  "ui": ["ui.js"]
+}

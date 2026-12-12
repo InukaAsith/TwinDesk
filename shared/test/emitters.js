@@ -28,8 +28,8 @@ for (const f of files) {
 // And the two that did, listened to.
 const { EventEmitter } = require('events');
 const server = Object.assign(new EventEmitter(), { current: null, sendToClient: () => {} });
-const { NowPlaying } = require('../nowplaying.js');
-const { BtAudio } = require('../btaudio.js');
+const { NowPlaying } = require('../plugins/phone-media/nowplaying.js');
+const { BtAudio } = require('../plugins/phone-media/btaudio.js');
 assert.strictEqual(typeof new NowPlaying({ server, cfg: () => ({}) }).on('change', () => {}).emit, 'function');
 assert.strictEqual(typeof new BtAudio({ server, backend: { on: () => {} }, cfg: () => ({}), save: () => {} }).on('change', () => {}).emit, 'function');
 

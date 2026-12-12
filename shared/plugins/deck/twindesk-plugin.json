@@ -1,0 +1,13 @@
+{
+  "id": "deck",
+  "name": "Deck",
+  "version": "1.0.0",
+  "description": "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "electron"],
+  "ui": ["ui.css", "ui.js"]
+}

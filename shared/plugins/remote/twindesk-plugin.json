@@ -1,0 +1,13 @@
+{
+  "id": "remote",
+  "name": "Remote",
+  "version": "1.0.0",
+  "description": "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["remote"]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "phone-media",
+  "name": "Phone media",
+  "version": "1.0.0",
+  "description": "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "hooks"],
+  "ui": ["ui.js"]
+}

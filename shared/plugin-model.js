@@ -39,6 +39,14 @@
     devices: { label: 'See your connected devices, and add buttons to them in Overview', risk: 'low', enforced: true },
     network: { label: 'See this computer’s network addresses', risk: 'low', enforced: true },
     shell: { label: 'Run programs on this computer, and ask for the administrator’s password', risk: 'high', enforced: true, firstParty: true },
+    deck: { label: 'Add actions and widgets to the Deck', risk: 'medium', enforced: true },
+    helper: { label: 'Use TwinDesk’s own helper for this computer’s system', risk: 'high', enforced: true, firstParty: true },
+    electron: { label: 'Open windows of its own', risk: 'high', enforced: true, firstParty: true },
+    hooks: { label: 'Answer TwinDesk’s own features where they ask for it', risk: 'medium', enforced: true, firstParty: true },
+    app: { label: 'Use what TwinDesk itself has (its phones’ connections, Bluetooth, cables)', risk: 'high', enforced: true, firstParty: true },
+    tray: { label: 'Add items to TwinDesk’s menu in the tray', risk: 'low', enforced: true },
+    settings: { label: 'Read and change TwinDesk’s own settings for its feature', risk: 'high', enforced: true, firstParty: true },
+    pairs: { label: 'Read which of your devices allow its feature, each pair’s own switch', risk: 'medium', enforced: true, firstParty: true },
   };
   const DESKTOP = Object.keys(CAPS);
 
@@ -162,11 +170,22 @@
     const messages = [...new Set(Array.isArray(raw.messages) ? raw.messages.slice(0, 20) : [])];
     if (messages.some((x) => typeof x !== 'string' || !PREFIX.test(x) || x === 'plugin')) return bad('messages: prefixes like "lock" (2–20 lowercase letters and digits)');
     if (messages.length && !needs.includes('messages')) needs.push('messages');
+    // helper: the native helper's ops it calls (ctx.helper.request), each named.
+    const helper = [...new Set(Array.isArray(raw.helper) ? raw.helper.slice(0, 40) : [])];
+    if (helper.some((x) => typeof x !== 'string' || !/^[a-zA-Z][\w]{1,40}$/.test(x))) return bad('helper: the helper’s op names');
+    if (helper.length && !needs.includes('helper')) needs.push('helper');
+    // ui: its window scripts and styles (.js, .css in its folder), drawn with the app's own parts; bundled only.
+    const ui = bundled ? [...new Set(Array.isArray(raw.ui) ? raw.ui.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[\w-]+(\/[\w-]+)*\.(js|css)$/.test(x)) : [];
+    // schemes: links of these kinds ctx.open may open too (spotify: …), for a bundled plugin; else web pages only.
+    const schemes = bundled ? [...new Set(Array.isArray(raw.schemes) ? raw.schemes.slice(0, 10) : [])].filter((x) => typeof x === 'string' && /^[a-z][a-z0-9+.-]{1,30}$/.test(x) && !['file', 'javascript', 'data', 'vbscript'].includes(x)) : [];
+    // places: the app's pages it adds to or takes from (their ids: 'deck', 'media' …), which light up in the
+    // sidebar when it's turned on or off (shared/ui-plugin-moves.js); its own page lights up anyway.
+    const places = [...new Set(Array.isArray(raw.places) ? raw.places.slice(0, 12) : [])].filter((x) => typeof x === 'string' && /^[a-z][\w-]{0,40}$/.test(x));
     return {
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui, places,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,

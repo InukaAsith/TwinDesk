@@ -1,0 +1,13 @@
+{
+  "id": "phone-files",
+  "name": "Phone Files",
+  "version": "1.0.0",
+  "description": "Browse your phone's storage on this computer and copy files both ways, without wireless debugging.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "hooks"],
+  "ui": ["ui.js"]
+}

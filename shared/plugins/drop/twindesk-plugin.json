@@ -1,0 +1,14 @@
+{
+  "id": "drop",
+  "name": "Drop",
+  "version": "1.0.0",
+  "description": "One conversation with every TwinDesk device you have: text, links, pictures and files, to everyone or to one device. Moved from General › Modules.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["devices", "electron", "notify"],
+  "messages": ["drop"],
+  "ui": ["ui.js", "ui.css"]
+}

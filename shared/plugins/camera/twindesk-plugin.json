@@ -1,0 +1,12 @@
+{
+  "id": "camera",
+  "name": "Camera",
+  "version": "1.0.0",
+  "description": "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "settings", "electron", "hooks"]
+}

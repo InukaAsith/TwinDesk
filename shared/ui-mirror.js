@@ -1,11 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Mirroring and Apps (Mac, PC and Linux), the phone's two pages that were on the Phone page:
-//   Mirroring: the phone's screen in a window, what's open here, and how phone windows look and
-//   behave (sound, picture, controls, keys).
-//   Apps: the phone's apps, each opened in a window of its own, and Install Apps (.apk files over ADB).
+// Mirroring (Mac, PC and Linux), once on the Phone page: the phone's screen in a window, what's open here,
+// and how phone windows look and behave (sound, picture, controls, keys). Its Apps page is the Phone apps
+// plugin's (shared/plugins/phone-apps/ui.js).
 // Only while an Android phone is connected (an iPhone's or iPad's screen: shared/ui-ios-screen.js).
 // Mirroring goes through ADB (wireless debugging) or Native (the phone shares its screen itself:
-// shared/nativescreen.js); phone apps in windows need ADB.
+// shared/nativescreen.js).
 'use strict';
 
 (function () {
@@ -155,61 +154,6 @@
           winList.replaceChildren(...wins.map((w) => UI.row(w.kind === 'screen' ? tr('Phone screen') : w.title, w.kind === 'screen' ? tr('Mirror') : w.app, [UI.button(tr('Close'), () => api.phoneCloseView(w.id), 'small')], { literal: true })));
         }
       };
-    },
-  });
-
-  UI.tab({
-    id: 'papps',
-    order: 7.5,
-    title: tr('Apps'),
-    heading: tr('Phone apps'),
-    icon: 'apps',
-    color: 'linear-gradient(#5ac8fa, #007aff)',
-    desc: tr('Open any phone app in its own window.'),
-    for: ['android'], // an iPhone's apps can't open here (iOS gives no app them)
-    hidden: (s) => !isPhone(s),
-    build(body) {
-      const { el, api } = UI;
-      const adb = needAdb(tr('Phone apps in windows need it. Set it up once on the Connection page.'));
-      const search = el('input', { type: 'search', placeholder: tr('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Search apps') } });
-      const count = el('span', { class: 'hint' });
-      const grid = el('div', { class: 'app-grid' });
-      const note = UI.note('info', '');
-      search.oninput = () => { key = ''; UI.state && render(UI.state); };
-      const menuWord = mac ? 'add it to the Dock' : linux ? '' : 'pin it to Start';
-      // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
-      const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
-      if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
-      body.append(adb.el, el('div', { class: 'papps-bar' }, installBtn ? [search, count, installBtn] : [search, count]), note, el('div', { class: 'card' }, [grid]));
-
-      let key = '';
-      function render(s) {
-        adb.update(s);
-        const ph = s.phone || {};
-        const ready = (ph.bridge || {}).state === 'ready';
-        const apps = (UI.phoneAssets && UI.phoneAssets.apps) || [];
-        const term = search.value.trim().toLowerCase();
-        const shown = term ? apps.filter((a) => a.name.toLowerCase().includes(term)) : apps;
-        count.textContent = apps.length ? tr(term ? '{shown} of {total}' : '{total} apps', { shown: shown.length, total: apps.length }) : '';
-        const inst = (ph.bridge || {}).appInstall;
-        const busy = !!(inst && inst.state === 'installing');
-        if (installBtn) {
-          installBtn.hidden = !ready;
-          installBtn.disabled = busy;
-          installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
-        }
-        note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');
-        const k = JSON.stringify([shown.length, term, ph.assets, ready]);
-        if (k === key) return;
-        key = k;
-        grid.replaceChildren(...shown.slice(0, 400).map((a) => {
-          const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr(mac ? 'Open {app} · Right-click to add it to the Dock' : menuWord ? 'Open {app} · Right-click to pin it to Start' : 'Open {app}', { app: a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
-          b.onclick = () => api.phoneOpenApp({ id: a.id, name: a.name });
-          if (api.phoneAppMenu && menuWord) b.oncontextmenu = (e) => { e.preventDefault(); api.phoneAppMenu({ id: a.id, name: a.name }); };
-          return b;
-        }));
-      }
-      return render;
     },
   });
 })();

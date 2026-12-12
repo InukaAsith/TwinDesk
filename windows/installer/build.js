@@ -78,8 +78,8 @@ async function main() {
   fs.rmSync(STAGE, { recursive: true, force: true });
   copy(WIN, path.join(STAGE, 'windows'), (name) => !SKIP.has(name));
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
-  // pages' styles and the call window (phonehub.css, callpop.html).
-  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'lang' || name === 'web' || name === 'airplay' || name === 'plugins' || name === 'ocr' || name === 'playfair.wasm' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // airplay: the AirPlay receiver; plugins: the bundled plugins (docs/plugins.md)
+  // pages' styles (phonehub.css; the call window's, shared/plugins/calls/callpop.html, comes with the plugins).
+  copy(path.join(ROOT, 'shared'), path.join(STAGE, 'shared'), (name) => name === 'lang' || name === 'web' || name === 'plugins' || name === 'ocr' || (FULL_KVM && name === 'fullkvm') || /\.(js|css|html)$/.test(name)); // plugins: the bundled plugins (docs/plugins.md), the AirPlay receiver's among them
   if (FULL_KVM) {
     for (const f of [path.join('windows-helper', 'bin', 'macshare-winhelper-agent.exe'), path.join('windows', 'fullkvm', 'bin', 'twindesk-fullkvm.exe')]) {
       if (!fs.existsSync(path.join(ROOT, f))) throw new Error('The Full KVM build needs ' + f + ' (windows-helper\\build.cmd with TWINDESK_EDITION=full-kvm, on Windows)');
