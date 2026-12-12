@@ -31,6 +31,7 @@ UI.tab({
     const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
+    const securityCard = UI.card(t('Security'), [proximityRow]); // the Proximity lock plugin's: there while it runs
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
     const fwFix = UI.button(t('Fix'), () => api.fixFirewall(), 'small primary');
@@ -129,7 +130,7 @@ UI.tab({
         UI.row(t('Open at login'), t('Starts in the tray'), [startup]),
         recvRow,
       ]),
-      UI.card(t('Security'), [proximityRow]),
+      securityCard,
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,
@@ -190,6 +191,7 @@ UI.tab({
       proximitySw.disable(!canLock);
       proximitySw.set(canLock && s.app.proximityLock === true);
       proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
+      securityCard.hidden = !!window.TdPlugin && !window.TdPlugin('proximity-lock').running(s); // the Proximity lock plugin off
       pingSw.set(s.app.keepPinging === true);
       apiRow.hidden = !s.localApi;
       notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';

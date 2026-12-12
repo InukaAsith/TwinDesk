@@ -182,6 +182,11 @@ close (each class keeps a set of its windows). The virtual monitor's driver is n
 each say whose they are (`of`), so one plugin off takes only its own. Served as `shareScreen` / `receiveScreen`
 {running(v)}; their pages, Overview's rows (PLUGIN_OF: pc-mac and mac-pc are theirs) and the TV page's Share screen are
 there while they run.
+Then Proximity lock (the table's "Power & presence"), as a plugin of its own rather than part of Power: Power is
+sandboxed and computer to computer, while the lock watches the phone's session, the pairing and the lock screen the
+mains hold, so it stays the app's and reads `shared/proximity-gate.js` (off: as if its switch in General › Security
+were off; a countdown going on ends). Served as `proximityLock` {running(v)}; General's Security card is there while it
+runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

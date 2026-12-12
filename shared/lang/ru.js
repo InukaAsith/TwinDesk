@@ -2898,4 +2898,5 @@
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Разблокировка этого компьютера и вход с помощью отпечатка пальца или Face ID телефона.",
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "Экран этого компьютера на другом устройстве, зеркально или как дополнительный монитор, с его мышью и клавиатурой.",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Экран другого компьютера здесь в окне, «Монитор 2», с вашей мышью и клавиатурой.",
+  "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Блокировать этот компьютер, когда сопряжённый телефон неожиданно отключается, с 15 секундами на отмену.",
 });

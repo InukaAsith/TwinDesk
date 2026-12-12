@@ -2825,6 +2825,7 @@
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Desbloqueie e inicie a sessão neste computador com a impressão digital ou o Face ID do celular.",
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "A tela deste computador em outro dispositivo, espelhada ou como monitor extra, com seu mouse e teclado.",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "A tela de outro computador aqui em uma janela, o Monitor 2, com seu mouse e teclado.",
+  "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Bloqueie este computador quando o celular pareado se desconectar inesperadamente, com 15 segundos para cancelar.",
   "Signed in": "Com sessão iniciada",
   "Where the mouse and keyboard reach": "Onde usar o mouse e o teclado",
   "Service": "Serviço",

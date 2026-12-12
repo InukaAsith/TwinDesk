@@ -37,6 +37,9 @@ PhoneScreenGate.set(false);
 const ScreenGate = require('../shared/screen-gate.js');
 ScreenGate.set('share', false);
 ScreenGate.set('receive', false);
+// The Proximity lock plugin's switch (shared/plugins/proximity-lock): nothing watched or locked until it runs.
+const ProximityGate = require('../shared/proximity-gate.js');
+ProximityGate.set(false);
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -587,6 +590,16 @@ function start() {
     running: (on) => {
       if (!ScreenGate.set('receive', on)) return;
       if (!on) for (const v of Screen.all) v.close(); // every Monitor 2 window closes (a Mac's apps keep its hidden one)
+      pushState();
+    },
+  });
+  // The Proximity lock plugin (shared/plugins/proximity-lock): the lock watches the phone only while it runs, as its
+  // switch in General › Security says (shared/proximity-gate.js).
+  Hooks.serve('proximityLock', {
+    running: (on) => {
+      if (!ProximityGate.set(on)) return;
+      if (!on && proximityLock) proximityLock.cancel(); // a countdown going on ends
+      if (proximityLock && proximityLock.apply) proximityLock.apply(); // Linux: the session watcher starts or stops
       pushState();
     },
   });

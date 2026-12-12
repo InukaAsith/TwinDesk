@@ -1,0 +1,13 @@
+{
+  "id": "proximity-lock",
+  "name": "Proximity lock",
+  "version": "1.0.0",
+  "description": "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["general"]
+}

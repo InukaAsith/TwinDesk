@@ -2899,4 +2899,5 @@
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "用手机的指纹或面容 ID 解锁并登录这台电脑。",
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "将这台电脑的屏幕显示在另一台设备上，可镜像或作为扩展显示器，并使用它的鼠标和键盘。",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "另一台电脑的屏幕在这里的窗口中显示（第二显示器），可用你的鼠标和键盘操作。",
+  "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "配对的手机意外断开时锁定这台电脑，并留有 15 秒可取消。",
 });

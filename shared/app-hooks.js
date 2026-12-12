@@ -53,6 +53,8 @@
 //   shareScreen / receiveScreen running(v): the Share screen / Receive screen plugin on or off (shared/screen-gate.js:
 //             no share starts / no screen window opens while it's off; Apps' and ReZume's windows still go)
 //             (shared/plugins/share-screen, receive-screen)
+//   proximityLock running(v): the Proximity lock plugin on or off (shared/proximity-gate.js: as if its switch in
+//             General › Security were off while it's off) (shared/plugins/proximity-lock)
 //   files     running(v): the Files plugin on or off (shared/files-gate.js: the file engines read their switches off,
 //             the shared folder is let go and Drive pauses while it's off) (shared/plugins/files)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
