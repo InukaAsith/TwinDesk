@@ -314,7 +314,8 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
         offers: [...offers.values()],
       };
     },
-    stop,
+    stop, // the Files plugin turned off (shared/files-gate.js) pauses it here: nothing's switched off or deleted
+    resume: () => (cfg().on || cfg().folders.length ? start() : undefined), // and on again: what's on runs again
   };
   mesh.on(FOLDERS, (m, from) => heard(m, from)); // offers, with the engine stopped too
   if (cfg().on || cfg().folders.length) start();

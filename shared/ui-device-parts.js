@@ -560,7 +560,7 @@
           // send files: while sending files is on (the Mac has no switch for it: always)
           const fl = s.files || {};
           canSend = fl.dropToMac !== false;
-          dropCard.hidden = !canSend || ov.files === false;
+          dropCard.hidden = !canSend || ov.files === false || (!!window.TdPlugin && !window.TdPlugin('files').running(s)); // the Files plugin off
           dropHint.textContent = t('They go to {name}’s Downloads', { name: devName });
 
           // most used apps: the phone's own order (Usage access), else what was opened from here

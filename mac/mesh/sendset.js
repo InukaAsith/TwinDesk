@@ -18,6 +18,7 @@
 
 const { EventEmitter } = require('events');
 const { MeshOutbox } = require('../../shared/filedrop-mesh.js');
+const FilesGate = require('../../shared/files-gate.js'); // the Files plugin's switch
 const { ScopedPhonePeer: ScopedPeer } = require('./phones.js');
 
 class SendSet extends EventEmitter {
@@ -75,7 +76,7 @@ class SendSet extends EventEmitter {
 
   // ---- the single fileSend API ----
 
-  get dragOn() { return this.getSettings().files.dragEdge !== false; }
+  get dragOn() { return FilesGate.view(this.getSettings().files).dragEdge !== false; }
   get peerDrag() { const f = this.selected; return f ? f.peerDrag : true; }
   peerDragOf(id) { const f = id && this.byId.get(id); return f ? f.peerDrag : true; } // its drag.policy (true until told)
   // Some connected device takes drags: the helper picks up a drag at the edge (each crossing checks its own).

@@ -12,11 +12,15 @@
 // A continued batch (paused or cut off) is sent with cont: the first batch's id, and a receiver
 // that knows it puts the rest into the same folders instead of "Photos 2" (mac/drop.js,
 // windows|linux/filerecv.js). Older receivers ignore it.
+//
+// While the Files plugin is off (shared/files-gate.js) nothing is added and nothing waiting goes; what waits
+// stays, and goes once it's on again and the main calls connected().
 'use strict';
 
 const fs = require('fs');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
+const FilesGate = require('./files-gate.js');
 
 const MAX_ENTRIES = 50;
 const MAX_FILES = 10000;
@@ -87,6 +91,7 @@ class Outbox extends EventEmitter {
   // Off-line (or right now while connected: then it simply goes). paths: what Send files got.
   // Returns 'sent' | 'queued' | null (nothing to keep: off, or no device ever connected).
   add(paths) {
+    if (!FilesGate.on) return null; // the Files plugin off: Send files is too
     const p = this.peer();
     if (p && p.id && this.sendFn({ paths })) return 'sent';
     const to = (p && p.id) ? p : this.last || this._paired();
@@ -140,7 +145,7 @@ class Outbox extends EventEmitter {
   flush() {
     const pruned = this._prune();
     const p = this.peer();
-    if (!p || !p.id) { if (pruned) this._changed(); return; }
+    if (!p || !p.id || !FilesGate.on) { if (pruned) this._changed(); return; } // the Files plugin off: they wait
     let changed = pruned;
     for (const e of [...this.entries]) {
       if (e.state !== 'waiting' || e.peer !== p.id) continue;

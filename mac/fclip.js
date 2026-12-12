@@ -17,6 +17,7 @@ const { execFile } = require('child_process');
 const { globalShortcut } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const pastefiles = require('../shared/pastefiles.js');
 
 const T = P.T;
@@ -89,7 +90,7 @@ class FileClip extends EventEmitter {
   }
 
   get cfg() {
-    return this.getSettings().files;
+    return FilesGate.view(this.getSettings().files); // the shortcuts off while the Files plugin is
   }
 
   get peerName() {

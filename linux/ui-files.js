@@ -5,8 +5,13 @@
 // drops, network folders in one switch each.
 'use strict';
 
+// The Files plugin (shared/plugins/files) switches it: running or not. TdPlugin (shared/plugin-ui.js) loads after the
+// page scripts.
+const FilesPlugin = () => (window.TdPlugin ? window.TdPlugin('files') : null);
+
 UI.tab({
   id: 'files',
+  hidden: (s) => !!FilesPlugin() && !FilesPlugin().running(s), // the Files plugin off: no page
   order: 50,
   title: I18n.t('File Sharing'),
   icon: 'globe',

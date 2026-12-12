@@ -25,7 +25,7 @@ for (const src of ['../shared/cursor-portals.js', 'ui-cursor-portals.js']) {
   assert.ok(!M.scriptOn(['cursor'], src), `${src} follows the cursor module`);
   assert.ok(M.scriptOn([], src), `${src} loads when the cursor module is enabled`);
 }
-assert.ok(!M.scriptOn(['files'], '../shared/ui-drive.js'));
+assert.ok(M.scriptOn(['files'], '../shared/ui-drive.js'), 'Files is a plugin: its page scripts always load');
 assert.ok(M.scriptOn(['debug'], '../shared/ui-debug.js'), 'Debug is a plugin: its page script always loads');
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));

@@ -84,6 +84,9 @@ if (!app.requestSingleInstanceLock()) {
 
 const P = require('../shared/protocol.js');
 const Hooks = require('../shared/app-hooks.js'); // what plugins and this app give each other
+// The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
+const FilesGate = require('../shared/files-gate.js');
+FilesGate.set(false);
 const Pick = require('../shared/screen-pick.js');
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -607,7 +610,7 @@ function showUpdateWindow() {
 // File Shelf (shared/file-shelf.js): the last files received, opened from the menu bar or Files › Recent.
 // view 'recent' (the menu bar, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
-  if (!svc || modulesAtStart.includes('files')) return;
+  if (!svc || !FilesGate.on) return;
   fileShelf ||= new (require('../shared/file-shelf.js').FileShelves)({ drop: svc.drop, t,
     devices: () => (state.client ? [{ id: 'peer', name: state.client.name, os: state.client.os, portal: svc.kvm.canPortalDrag() }] : []),
     send: (paths) => svc.fileSend.send(paths),
@@ -620,7 +623,7 @@ let shelfWatcher = null;
 function applyShelfWatch() {
   if (!svc || (!shelfWatcher && settings.files.shelf !== true)) return;
   shelfWatcher ||= require('../shared/shelf-watch.js').shelfWatch({ helper: () => svc && svc.helper,
-    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+    on: () => settings.files.shelf === true && FilesGate.on, open: (at) => showFileShelf({ view: 'shelf', at }) });
   shelfWatcher.apply();
 }
 
@@ -641,13 +644,13 @@ function updateTray() {
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
   const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
-    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), !!(svc && svc.audio.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
+    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), !!(svc && svc.audio.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, FilesGate.on, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
   tray.setToolTip(c ? `TwinDesk: ${c.name}` : 'TwinDesk');
   const model = {
-    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio' && id !== 'files'), ...(FilesGate.on ? [] : ['files']), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.transport === 'ble' ? ' · ' + t('Bluetooth') : '') : t('Not connected'),
@@ -858,8 +861,8 @@ app.whenReady().then(() => {
     onChange: pushState,
   }));
   svc.getDrive = () => svc.drive || null;
-  if (settings.drive.on || (settings.drive.folders || []).length) svc.loadDrive(); // Drive, or shared folders
-  require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
+  if (FilesGate.on && (settings.drive.on || (settings.drive.folders || []).length)) svc.loadDrive(); // Drive, or shared folders (the Files plugin's)
+  require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, () => (FilesGate.on ? svc.loadDrive() : null)); // a computer's shared folder offered here (while Files runs)
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   // The session, for the plugins (Terminal: a shell there from here, and here from there).
   Hooks.serve('terminal', { server: peer });
@@ -1121,6 +1124,23 @@ app.whenReady().then(() => {
     },
   });
   // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
+  // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
+  // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
+  Hooks.serve('files', {
+    running: (on) => {
+      if (!FilesGate.set(on)) return;
+      svc.fileClip.apply();
+      svc.fileSend.sendPolicy();
+      svc.kvm.config();
+      svc.smb.applyFiles();
+      if (on) svc.fileSend.outbox.connected();
+      if (!on && svc.drive) svc.drive.stop();
+      else if (on && svc.drive) svc.drive.resume();
+      else if (on && (settings.drive.on || (settings.drive.folders || []).length)) svc.loadDrive();
+      applyShelfWatch();
+      pushState();
+    },
+  });
   Hooks.serve('apps', {
     running: (on) => {
       svc.appsRunning(on);

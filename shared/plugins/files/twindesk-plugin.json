@@ -1,0 +1,13 @@
+{
+  "id": "files",
+  "name": "Files",
+  "version": "1.0.0",
+  "description": "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["files"]
+}

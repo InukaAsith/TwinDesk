@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const awake = require('../shared/awake.js');
 const { Outbox } = require('../shared/outbox.js');
 
@@ -64,6 +65,7 @@ class FileDrop {
 
   // Send files to this link's device: its pair's switch (opts.sends, shared/consent.js), else the settings'.
   _sends() {
+    if (!FilesGate.on) return false; // the Files plugin off
     return this.sends ? !!this.sends() : !!this.settings.files.dropToMac;
   }
 

@@ -3480,4 +3480,5 @@
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Use um celular como touchpad, teclado e controle deste computador, pela página Remoto dele.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "A página Diagnóstico: qualquer dispositivo da rede a partir deste, o que outros pedem para este permitir e suas permissões. Se outros podem diagnosticar este dispositivo continua como está.",
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Abra aqui os apps de outro computador em janelas próprias, deixe-o abrir os deste e mova uma janela para ele com uma tecla.",
+  "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Envie arquivos e pastas entre seus dispositivos, arraste-os pela borda da tela, copie e cole com atalhos, a Prateleira de arquivos, uma pasta compartilhada e o TwinDesk Drive.",
 });

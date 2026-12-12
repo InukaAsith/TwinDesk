@@ -46,6 +46,8 @@
 //             Keyboard's voice typing goes on) (shared/plugins/remote)
 //   apps      running(v): the Apps plugin on or off (its engines read their switches off while it's off)
 //             (shared/plugins/apps)
+//   files     running(v): the Files plugin on or off (shared/files-gate.js: the file engines read their switches off,
+//             the shared folder is let go and Drive pauses while it's off) (shared/plugins/files)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
