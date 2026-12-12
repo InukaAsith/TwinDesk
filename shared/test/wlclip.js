@@ -6,7 +6,7 @@
 
 const assert = require('assert');
 const { EventEmitter } = require('events');
-const { wlClipboard, wanted } = require('../../linux/wlclip.js');
+const { wlClipboard, probedClipboard, probeDataControl, wanted } = require('../../linux/wlclip.js');
 const eclip = require('../eclip.js');
 
 // Used on Wayland only, not on GNOME (no data-control), only with wl-clipboard installed.
@@ -71,6 +71,37 @@ const cb = wlClipboard({ run, start, nativeImage });
   const s = await eclip.snapshot(cb);
   assert.strictEqual((await s.raw('x-special/gnome-copied-files')).toString(), 'copy\nfile:///home/a.txt');
   assert.strictEqual((await s.raw('text/uri-list')).length, 0, 'absent: empty');
+
+  // #478: wl-paste --watch exits at once without data-control (each read would pop up a window),
+  // keeps running with it. Fake wl-paste --watch either way.
+  const watcher = (exits) => (cmd, args) => {
+    assert.strictEqual(cmd, 'wl-paste');
+    assert.deepStrictEqual(args, ['--watch', 'true']);
+    const p = new EventEmitter();
+    p.killed = false;
+    p.kill = () => { p.killed = true; setImmediate(() => p.emit('exit', null, 'SIGTERM')); };
+    if (exits) setImmediate(() => p.emit('exit', 1, null));
+    return p;
+  };
+  assert.strictEqual(await probeDataControl(watcher(false), 20), true, 'still watching: data-control');
+  assert.strictEqual(await probeDataControl(watcher(true), 20), false, 'refused: no data-control');
+  assert.strictEqual(await probeDataControl(() => { throw new Error('ENOENT'); }, 20), false);
+  const noSpawn = () => { const p = new EventEmitter(); setImmediate(() => p.emit('error', new Error('ENOENT'))); return p; };
+  assert.strictEqual(await probeDataControl(noSpawn, 20), false);
+
+  // Without data-control, Electron's clipboard is read and written instead of wl-paste/wl-copy.
+  const electron = { readText: () => 'electron text', writeText: (t) => { electron.wrote = t; } };
+  const log = console.log; console.log = () => {};
+  const fallback = probedClipboard({ run: () => assert.fail('wl-paste must not run'), start: watcher(true), wait: 20, electron, nativeImage });
+  assert.strictEqual(await fallback.readText(), 'electron text');
+  await fallback.writeText('x');
+  assert.strictEqual(electron.wrote, 'x');
+  console.log = log;
+  // With it, wl-clipboard as before.
+  board.clear();
+  board.set('text/plain;charset=utf-8', Buffer.from('via wl-paste'));
+  const direct = probedClipboard({ run, start: watcher(false), wait: 20, electron, nativeImage });
+  assert.strictEqual(await direct.readText(), 'via wl-paste');
 
   console.log('wlclip: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
