@@ -157,6 +157,7 @@
   // ---- Login & UAC ----
   UI.tab({
     id: 'fullkvm',
+    hidden: (s) => !!window.TdPlugin && !window.TdPlugin('full-kvm').running(s), // the Login & admin plugin off: no page
     order: 96,
     bottom: true, // with Phone unlock, Multi-device, General and About: not one of the pages Arrange moves (shared/ui-arrange.js)
     for: ['computer'], // this computer's own; not with a phone, a tablet or a TV in session
@@ -299,7 +300,7 @@
   // ---- Phone unlock ----
   UI.tab({
     id: 'biounlock',
-    hidden: (s) => !!window.TdPlugin && !window.TdPlugin('phone-unlock').running(s), // the Phone unlock plugin off: no page
+    hidden: (s) => !!window.TdPlugin && (!window.TdPlugin('phone-unlock').running(s) || !window.TdPlugin('full-kvm').running(s)), // Phone unlock off, or Login & admin (whose service it needs): no page
     order: 97,
     bottom: true,
     for: ['android', 'ios'], // only with a phone or tablet in session (a TV can't)

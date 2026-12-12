@@ -2898,4 +2898,5 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Der Bildschirm eines anderen Computers hier in einem Fenster, Monitor 2, mit deiner Maus und Tastatur.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Diesen Computer sperren, wenn das gekoppelte Telefon unerwartet getrennt wird, mit 15 Sekunden zum Abbrechen.",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "Entsperre deine anderen Computer mit Touch ID oder Windows Hello dieses Computers, wo sie es erlauben.",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk Professional: Maus und Tastatur auf dem Anmelde- und Sperrbildschirm, in Administratorabfragen und der Benutzerkontensteuerung, über den Full-KVM-Dienst.",
 });
