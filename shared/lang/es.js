@@ -2896,4 +2896,5 @@
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Desbloquea este equipo e inicia sesión con la huella o Face ID del teléfono.",
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "La pantalla de este equipo en otro dispositivo, duplicada o como monitor extra, con su mouse y teclado.",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "La pantalla de otro equipo aquí en una ventana, el Monitor 2, con tu mouse y teclado.",
+  "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Bloquea este equipo cuando el teléfono vinculado se desconecta de forma inesperada, con 15 segundos para cancelar.",
 });

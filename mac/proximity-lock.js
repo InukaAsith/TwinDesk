@@ -7,6 +7,7 @@ const { powerMonitor } = require('electron');
 const { countdownPrompt } = require('../shared/proximity-lock-prompt.js');
 const { DevLocal } = require('../shared/devlocal.js');
 const { ProximityLock, isAuthenticatedPhone } = require('../shared/proximity-lock.js');
+const ProximityGate = require('../shared/proximity-gate.js'); // the Proximity lock plugin's switch
 
 function consoleUnlocked() {
   // Electron's lock notifications don't describe a lock that predates app startup.
@@ -31,7 +32,7 @@ function installProximityLock({ server, pairing, settings, i18n, getHelper, occu
     !candidate.authed && candidate.pendingId === ctx.deviceId && !candidate.released && !candidate.expectedClose &&
     candidate.ws.readyState === candidate.ws.OPEN);
   const controller = new ProximityLock({
-    enabled: () => settings.app.proximityLock === true,
+    enabled: () => ProximityGate.on && settings.app.proximityLock === true, // and while its plugin runs
     canLock: (ctx) => {
       if (!awake || screenLocked || !activeSession || !getHelper()?.running || occupied(ctx) || replacing(ctx) || !paired(ctx)) return false;
       try {

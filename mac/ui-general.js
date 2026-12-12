@@ -46,6 +46,7 @@ UI.tab({
     const loginSw = UI.switch((v) => api.setApp({ openAtLogin: v }), { label: t('Open at login') });
     const proximityLockLabel = t('Lock Mac when the phone disconnects');
     const proximityLockSw = UI.switch((v) => api.setProximityLock(v), { label: proximityLockLabel });
+    let securityCard = null;
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // The Share menu entry.
     // Bluetooth when not on the same network: with phones (on unless switched off), with computers (off unless switched on).
@@ -123,7 +124,7 @@ UI.tab({
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), '', [loginSw]),
       ]),
-      UI.card(t('Security'), [
+      securityCard = UI.card(t('Security'), [ // the Proximity lock plugin's: there while it runs
         UI.row(proximityLockLabel, t('If the last connected paired phone drops unexpectedly, you have 15 seconds to cancel before this Mac locks.'), [proximityLockSw]),
       ]),
       UI.card(t('Appearance'), [
@@ -194,6 +195,7 @@ UI.tab({
       if (s.app) {
         loginSw.set(s.app.openAtLogin);
         proximityLockSw.set(s.app.proximityLock === true);
+        if (securityCard) securityCard.hidden = !!window.TdPlugin && !window.TdPlugin('proximity-lock').running(s); // the Proximity lock plugin off
         hudSw.set(s.app.hud !== false);
         pingSw.set(s.app.keepPinging === true);
         apiRow.hidden = !s.localApi;
