@@ -674,8 +674,8 @@ function start() {
   Hooks.serve('remote', {
     running: (on) => {
       remotePlugin = !!on;
-      const r = loadRemote();
-      if (r) r.pluginChanged();
+      if (on) loadRemote();
+      if (phoneRemote) phoneRemote.pluginChanged(); // every phone's made so far: off, what each held is let go
       pushState();
     },
   });
@@ -1914,7 +1914,7 @@ function updateTray(s) {
   };
   const kind = (os) => (os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? t('Phone') : 'PC');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: [...modulesAtStart, ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected,
     status: connected ? t('Connected to {name}', { name }) : t('Not connected'),
@@ -2029,8 +2029,7 @@ Hooks.serve('deck', {
 function loadMic() {
   if (mic || !(settings.audio.micSend || settings.audio.micReceive)) return mic;
   const { Mic } = require('../../shared/mic.js');
-  mic = new Mic({ link: hub.audioLink(), cfg: () => settings.audio, onChange: pushState, meshHub: hub });
-  mic.switchedOff = !!sound.switchedOff; // the Audio plugin's switch
+  mic = new Mic({ switchedOff: !!sound.switchedOff, link: hub.audioLink(), cfg: () => settings.audio, onChange: pushState, meshHub: hub });
   return mic;
 }
 

@@ -100,10 +100,11 @@ const soundEngine = quiet(async () => {
 const microphone = quiet(async () => {
   const l = link();
   const settings = { micSend: false, micReceive: true };
-  const mic = new Mic({ link: l, cfg: () => settings, platform: 'win' });
-  mic.switchedOff = true;
-  await mic.apply();
-  assert.strictEqual(l.policies().filter((m) => m.t === P.T.MIC_POLICY).pop().accept, false, 'off: takes no microphone');
+  const made = windows.length;
+  const mic = new Mic({ link: l, cfg: () => settings, platform: 'win', switchedOff: true }); // as the mains make it: off before its first apply
+  await tick();
+  assert.strictEqual(l.policies().filter((m) => m.t === P.T.MIC_POLICY).pop().accept, false, 'off from the start: takes no microphone');
+  assert.strictEqual(windows.length, made, 'off from the start: no microphone window made');
   await mic.setOff(false);
   await tick();
   assert.strictEqual(l.policies().filter((m) => m.t === P.T.MIC_POLICY).pop().accept, true, 'on: takes it');
@@ -190,7 +191,7 @@ function manifest() {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(/Hooks\.serve\('audio', \{\n    on: \(v\) => \{\n      (svc\.audio|sound)\.setOff\(!v\);\n      (svc\.)?ownSound\.setOff\(!v\);\n      const m = v \? (svc\.)?loadMic\(\) : (svc\.)?mic;/.test(src), `${f} serves the switch`);
       assert.ok(/\['audio'\] : \[\]\)\]/.test(src), `${f}: no Send Sound while it's off`);
-      assert.ok(/mic\.switchedOff = !!(svc\.audio|sound)\.switchedOff;/.test(src), `${f}: a microphone made later follows it`);
+      assert.ok(/new Mic\(\{ switchedOff: !!(svc\.audio|sound)\.switchedOff, /.test(src), `${f}: a microphone made later follows it, before its first apply`);
     }
   }
   for (const f of ['linux/main.js', 'windows/main.js']) assert.ok(/\n  sound\.switchedOff = true;/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} makes it off`);
