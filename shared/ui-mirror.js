@@ -31,7 +31,7 @@
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('The phone’s screen in a window, with touch, mouse and keyboard.'),
     for: ['android'], // an iPhone's or iPad's: shared/ui-ios-screen.js
-    hidden: (s) => !isPhone(s),
+    hidden: (s) => !isPhone(s) || (!!window.TdPlugin && !window.TdPlugin('phone-screen').running(s)), // no phone, or the Phone screen plugin off
     build(body) {
       const { el, api } = UI;
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.

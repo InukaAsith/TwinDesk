@@ -87,6 +87,9 @@ const Hooks = require('../shared/app-hooks.js'); // what plugins and this app gi
 // The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
 const FilesGate = require('../shared/files-gate.js');
 FilesGate.set(false);
+// The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
+const PhoneScreenGate = require('../shared/phone-screen-gate.js');
+PhoneScreenGate.set(false);
 const Pick = require('../shared/screen-pick.js');
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -643,7 +646,7 @@ function updateTray() {
   const OS = { mac: 'Mac', linux: 'Linux', android: t('Phone'), ios: 'iPhone' };
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
-  const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
+  const key = JSON.stringify([c && c.name, c && c.transport, phone, PhoneScreenGate.on, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
     !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), !!(svc && svc.audio.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, FilesGate.on, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
@@ -667,7 +670,7 @@ function updateTray() {
       { label: t('Mirror'), checked: !!settings.sharing.on && displayMode() === 'mirror', set: (on) => shareAs(on ? 'mirror' : null) },
       { sep: true },
       phone
-        ? { label: t('Show Phone Screen'), checked: phoneView, set: (on) => actions.phoneScreen(on) }
+        && PhoneScreenGate.on ? { label: t('Show Phone Screen'), checked: phoneView, set: (on) => actions.phoneScreen(on) }
         : { label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
     ],
     clipboard: { checked: settings.clipboard.enabled, set: (on) => actions.setClipboard({ enabled: on }) },
@@ -1138,6 +1141,15 @@ app.whenReady().then(() => {
       else if (on && svc.drive) svc.drive.resume();
       else if (on && (settings.drive.on || (settings.drive.folders || []).length)) svc.loadDrive();
       applyShelfWatch();
+      pushState();
+    },
+  });
+  // The Phone screen plugin (shared/plugins/phone-screen): screen windows only while it runs (shared/phone-screen-gate.js);
+  // apps, the camera and the phone's sound keep theirs.
+  Hooks.serve('phoneScreen', {
+    running: (on) => {
+      if (!PhoneScreenGate.set(on)) return;
+      if (!on && svc.phoneViews) svc.phoneViews.closeScreens();
       pushState();
     },
   });

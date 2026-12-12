@@ -8,7 +8,7 @@ const runtime = require('../i18n.js');
 const I18n = runtime.create('zh-CN');
 
 // A plugin's page (shared/plugins/<id>/ui*.js) reads its state as TdPlugin(id).state(s): here, s[id].
-const TdPlugin = (id) => ({ places() {}, state: (s) => (s && s[id]) || null, call() {}, on() {} });
+const TdPlugin = (id) => ({ places() {}, state: (s) => (s && s[id]) || null, running: () => true, call() {}, on() {} });
 function load(file, language = I18n) {
   let tab;
   const rows = [];

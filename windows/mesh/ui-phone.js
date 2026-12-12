@@ -150,6 +150,7 @@ UI.tab({
       if (ios) return;
       const ready = br.state === 'ready';
       showBtn.disabled = !ready;
+      showBtn.hidden = !!window.TdPlugin && !window.TdPlugin('phone-screen').running(s); // the Phone screen plugin off
       const n = s.net || {};
       wifiOn = (n.why || []).includes('user') || !!n.linked; // made for the screen or files too
       wifiBtn.textContent = wifiOn ? I18n.t('Back to Bluetooth') : I18n.t('Connect with Wi-Fi Direct');

@@ -17,6 +17,9 @@ const Hooks = require('../../shared/app-hooks.js'); // what plugins and this app
 // The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
 const FilesGate = require('../../shared/files-gate.js');
 FilesGate.set(false);
+// The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
+const PhoneScreenGate = require('../../shared/phone-screen-gate.js');
+PhoneScreenGate.set(false);
 const { receivedDir } = require('../../shared/received.js'); // General › Received files
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
@@ -728,6 +731,17 @@ function start() {
       else if (on && drive) drive.resume();
       else if (on && (settings.drive.on || (settings.drive.folders || []).length)) loadDrive();
       applyShelfWatch();
+      pushState();
+    },
+  });
+  // The Phone screen plugin (shared/plugins/phone-screen): screen windows only while it runs (shared/phone-screen-gate.js);
+  // apps, the camera and the phone's sound keep theirs.
+  Hooks.serve('phoneScreen', {
+    running: (on) => {
+      if (!PhoneScreenGate.set(on)) return;
+      if (!on) for (const u of (phone ? phone.all : [])) u.views.closeScreens(); // every phone's
+      const host = require('../../shared/phone-relay.js').ScreenHost.active;
+      if (!on && host) host.endAll(); // and what this computer showed elsewhere
       pushState();
     },
   });
@@ -1702,7 +1716,7 @@ function buildState() {
     // Every paired device (connected or not), and the mesh's selection and live links.
     peers: hub.peers({ indirect: true }),
     // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
-    iosScreens: [...(ios ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
+    iosScreens: [...(ios && PhoneScreenGate.on ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
     mgr: mgr ? mgr.view() : null, // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js)
