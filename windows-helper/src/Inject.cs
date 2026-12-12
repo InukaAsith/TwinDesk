@@ -389,6 +389,13 @@ namespace MacShare
             i.type = Native.INPUT_KEYBOARD;
             i.u.ki.wScan = (ushort)(scan & 0xFF);
             i.u.ki.dwFlags = Native.KEYEVENTF_SCANCODE | ((scan & 0xE000) != 0 ? Native.KEYEVENTF_EXTENDEDKEY : 0) | (down ? 0 : Native.KEYEVENTF_KEYUP);
+            if (scan == 0xE045)
+            {
+                // Num Lock (#486): the hook sees it as E0 45, but the layouts know only 0x45 (Pause's), so a
+                // scan code alone turns nothing on: its virtual key, as Native.Num does.
+                i.u.ki.wVk = 0x90;
+                i.u.ki.dwFlags = Native.KEYEVENTF_EXTENDEDKEY | (down ? 0 : Native.KEYEVENTF_KEYUP);
+            }
             i.u.ki.dwExtraInfo = Native.MARK;
             Send(i);
         }
