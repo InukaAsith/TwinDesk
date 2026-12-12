@@ -170,6 +170,7 @@ let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js), onl
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let unlocker = null; // Biometric unlock from this PC (shared/unlock-client.js)
+let unlockerPlugin = false; // the Unlock other computers plugin runs (shared/plugins/unlocker): off, as if its switch were off
 let screen = null;
 let clip = null;
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
@@ -402,6 +403,7 @@ function start() {
   if (require('../shared/edition.js').fullKvm()) require('./fullkvm/manager.js').attach({ helper, link, name: () => device.name, settings: () => settings, save: saveSettings }); // the Full KVM build: its tab and service (docs/full-kvm.md)
   // Biometric unlock from this PC (shared/unlock-client.js): Windows Hello unlocks the partner when it allows computers.
   unlocker = require('../shared/unlock-client.js').unlockClient({
+    plugin: () => unlockerPlugin, // while its plugin runs
     link, signer: require('../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, push: pushState,
     name: (pid) => (pid ? peerName() : device.name), // the partner as this PC paired with it
   });
@@ -642,6 +644,15 @@ function start() {
       if (!ProximityGate.set(on)) return;
       if (!on && proximityLock) proximityLock.cancel(); // a countdown going on ends
       if (proximityLock && proximityLock.apply) proximityLock.apply(); // Linux: the session watcher starts or stops
+      pushState();
+    },
+  });
+  // The Unlock other computers plugin (shared/plugins/unlocker): this computer's Touch ID or Windows Hello unlocks
+  // another only while it runs (unlock-client.js plugin()); the computers hear it at once.
+  Hooks.serve('unlocker', {
+    running: (on) => {
+      unlockerPlugin = !!on;
+      if (unlocker) unlocker.changed();
       pushState();
     },
   });
@@ -1517,7 +1528,7 @@ function buildState() {
     drive: drive ? drive.view() : { on: false, folder: settings.drive.folder || path.join(os.homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder },
     folders: folders ? folders.view() : null, // File Sharing › Shared folders, and the Share folder sheet
     plugins: plugins ? plugins.view() : null, // Plugins (shared/plugin-host.js)
-    unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
+    unlocker: unlocker && unlockerPlugin ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },
     net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true },

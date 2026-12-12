@@ -152,6 +152,7 @@ let edges = null; // the whole mesh's (shared/mesh-edges.js): the matrix
 let meshView = null; // the mesh's computers for a phone, read only (shared/mesh-view.js)
 let mgr = null; // mesh managers (shared/mesh-mgr.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
+let unlockerPlugin = false; // the Unlock other computers plugin runs (shared/plugins/unlocker): off, as if its switch were off
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 let devctl = null; // Overview's controls of the selected device (shared/devctl.js)
 let chats = null; // Messages' chat apps from a phone, kept per phone (shared/chats.js)
@@ -300,7 +301,7 @@ function publishState() {
     state.mesh = settings.mesh;
     state.matrix = edges ? edges.view() : null; // the Multi-device tab's matrix (shared/mesh-edges.js)
     state.mgr = mgr ? mgr.view() : null; // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
-    state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js)
+    state.unlocker = unlocker && unlockerPlugin ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js)
     state.debug = dbg ? dbg.view() : null; // Debug tab (shared/debug-start.js)
     state.localApi = localApi ? localApi.view() : null; // General › Local API
     state.app = settings.app;
@@ -1295,6 +1296,15 @@ app.whenReady().then(() => {
       pushState();
     },
   });
+  // The Unlock other computers plugin (shared/plugins/unlocker): this computer's Touch ID or Windows Hello unlocks
+  // another only while it runs (unlock-client.js plugin()); the computers hear it at once.
+  Hooks.serve('unlocker', {
+    running: (on) => {
+      unlockerPlugin = !!on;
+      if (unlocker) unlocker.changed();
+      pushState();
+    },
+  });
   Hooks.serve('apps', {
     running: (on) => {
       svc.appsRunning(on);
@@ -1476,6 +1486,7 @@ app.whenReady().then(() => {
     });
     // Touch ID unlocks the computers that accepted this Mac as their manager for Biometric unlock (shared/unlock-client.js).
     unlocker = require('../../shared/unlock-client.js').unlockClient({
+    plugin: () => unlockerPlugin, // while its plugin runs
       hub, signer: require('../../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), push: pushState,
       name: (pid) => (pid ? ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).name || '') : id.macName),
     });

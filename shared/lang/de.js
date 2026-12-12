@@ -2897,4 +2897,5 @@
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "Der Bildschirm dieses Computers auf einem anderen Gerät, gespiegelt oder als zusätzlicher Monitor, mit seiner Maus und Tastatur.",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Der Bildschirm eines anderen Computers hier in einem Fenster, Monitor 2, mit deiner Maus und Tastatur.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Diesen Computer sperren, wenn das gekoppelte Telefon unerwartet getrennt wird, mit 15 Sekunden zum Abbrechen.",
+  "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "Entsperre deine anderen Computer mit Touch ID oder Windows Hello dieses Computers, wo sie es erlauben.",
 });
