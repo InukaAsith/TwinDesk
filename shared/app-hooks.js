@@ -48,6 +48,8 @@
 //             (shared/plugins/apps)
 //   phoneScreen running(v): the Phone screen plugin on or off (shared/phone-screen-gate.js: no phone screen window,
 //             and none served to the others, while it's off) (shared/plugins/phone-screen)
+//   phoneUnlock running(v): the Phone unlock plugin on or off (mirrored into settings.fullkvm.phonePlugin: no phone
+//             unlocks this computer, here or at the login screen, while it's off) (shared/plugins/phone-unlock)
 //   files     running(v): the Files plugin on or off (shared/files-gate.js: the file engines read their switches off,
 //             the shared folder is let go and Drive pauses while it's off) (shared/plugins/files)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),

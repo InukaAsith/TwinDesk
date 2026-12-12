@@ -2893,4 +2893,5 @@
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Abre aquí las apps de otra computadora en sus propias ventanas, deja que abra las de esta y mueve una ventana a ella con una tecla.",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Envía archivos y carpetas entre tus dispositivos, arrástralos por el borde de la pantalla, cópialos y pégalos con atajos, el Estante de archivos, una carpeta compartida y TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "La pantalla del teléfono en una ventana aquí, con toque, mouse y teclado, y las pantallas de tus teléfonos para las otras computadoras.",
+  "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Desbloquea este equipo e inicia sesión con la huella o Face ID del teléfono.",
 });

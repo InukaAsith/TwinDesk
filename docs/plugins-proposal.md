@@ -167,6 +167,11 @@ while the plugin is off none opens, whatever asks, the open ones close, and this
 the others (`phone-relay.js` ScreenHost refuses and ends them). Served as `phoneScreen` {running(v)}; the Mirroring
 pages, the Show screen buttons and tiles, the Multi-device cable tiles and the Mac's tray item are there while it
 runs.
+Then Phone unlock (Windows and Linux): the unlock host stays the app's, because it serves the computers that unlock
+this one too (Login & admin's Remote unlock). Only its phones read the switch: the mains mirror whether the plugin runs
+into `settings.fullkvm.phonePlugin`, which the host here and the login screen's (headless.js, a copy of the settings)
+both read, so while it's off no phone unlocks this computer and the phones hear so. Served as `phoneUnlock`
+{running(v)}; the Phone unlock page is there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

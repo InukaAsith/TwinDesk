@@ -22,13 +22,12 @@
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
     { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
-    { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
   ];
   // Always there: not modules.
   const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'phone', 'setup'];
   // Page scripts (basenames) that only modules use: loaded when any of the modules is on.
   const SCRIPTS = {
-    'ui-display.js': ['share'], 'ui-share.js': ['share'], 'ui-fullkvm.js': ['fullkvm', 'phoneunlock'],
+    'ui-display.js': ['share'], 'ui-share.js': ['share'], 'ui-fullkvm.js': ['fullkvm'],
     'ui-display-pc.js': ['receive'], 'ui-receive.js': ['receive'],
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
     'ui-keyboard.js': ['keyboard'],
@@ -37,7 +36,7 @@
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps', 'files', 'airplay', 'mirror'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps', 'files', 'airplay', 'mirror', 'phoneunlock'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

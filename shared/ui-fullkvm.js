@@ -299,6 +299,7 @@
   // ---- Phone unlock ----
   UI.tab({
     id: 'biounlock',
+    hidden: (s) => !!window.TdPlugin && !window.TdPlugin('phone-unlock').running(s), // the Phone unlock plugin off: no page
     order: 97,
     bottom: true,
     for: ['android', 'ios'], // only with a phone or tablet in session (a TV can't)

@@ -2895,4 +2895,5 @@
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Başka bir bilgisayarın uygulamalarını burada kendi pencerelerinde açın, onun bu bilgisayarınkileri açmasına izin verin ve bir pencereyi bir tuşla ona taşıyın.",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Cihazların arasında dosya ve klasör gönder, ekran kenarından sürükle, kısayollarla kopyala ve yapıştır; Dosya Rafı, paylaşılan klasör ve TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "Telefonun ekranı burada bir pencerede, dokunma, fare ve klavyeyle; telefonlarının ekranları da diğer bilgisayarlar için.",
+  "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Bu bilgisayarın kilidini telefonun parmak izi veya Face ID’siyle aç ve oturum aç.",
 });

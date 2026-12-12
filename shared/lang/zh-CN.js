@@ -2896,4 +2896,5 @@
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "在这里以独立窗口打开另一台电脑的应用，让它打开这台电脑的应用，并用一个按键把窗口移到它上面。",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "在你的设备之间发送文件和文件夹、跨屏幕边缘拖动、用快捷键复制粘贴，还有文件架、共享文件夹和 TwinDesk Drive。",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "手机屏幕在这里的窗口中显示，可用触控、鼠标和键盘操作，并可将你的手机屏幕提供给其他电脑。",
+  "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "用手机的指纹或面容 ID 解锁并登录这台电脑。",
 });
