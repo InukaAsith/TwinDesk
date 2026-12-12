@@ -117,7 +117,7 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { device: DEVICE }, required: ['device'] },
     run: async ({ device }) => {
       const r = await ask(device, 'plugins');
-      const FIX = { turnOnHere: 'turn it on here', askThere: 'ask {name} to turn it on (device_request what=plugin.on plugin={id})', updateThere: 'update {name} (it doesn\'t have it)', checkThere: 'it failed on {name}: check its log', wake: '{name} is off-line: wake it' };
+      const FIX = { turnOnHere: 'turn it on here', askThere: 'ask {name} to turn it on (device_request what=plugin.on plugin={id})', updateThere: 'update {name} (it doesn\'t have it)', checkThere: 'it failed on {name}: check its log', wake: '{name} is off-line: wake it', connect: '{name} is off-line: open TwinDesk on it' };
       const devs = ((r.data && r.data.devices) || []).map((d) => {
         const rows = Object.entries(d.plugins || {}).map(([id, st]) => {
           if (!st) return `  ${id}: unknown`;
@@ -126,7 +126,7 @@ const TOOLS = [
         });
         return `${d.name || d.id} (${d.os || '?'}, ${d.online ? 'connected' : 'not connected'}, ${d.app === 'plugins' ? 'says its plugins' : d.app === 'phone' ? 'a phone' : d.app === 'older' ? 'an older TwinDesk' : 'not heard from yet'}):\n${rows.join('\n') || '  (no plugin here needs another device)'}`;
       });
-      return text(`${r.device || device} sees:\n${devs.join('\n') || '(no other device)'}`);
+      return text(`${device === 'self' ? 'This computer' : device} sees:\n${devs.join('\n') || '(no other device)'}`);
     },
   },
   {

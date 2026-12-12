@@ -13,9 +13,10 @@
 //              older: a TwinDesk that sends no states (before plugins told them; its features are built in)
 //   there    'on' | 'off' | 'error' | 'unfit' | 'missing' (not installed there) | 'offline' | 'builtin' (a phone's
 //            app) | 'older' | 'n/a' (it needs nothing there)
-//   ok       it works with that device now
+//   ok       it works with that device now (never while it's off-line: nothing works with a device that isn't there)
 //   fix      what would make it work: 'turnOnHere' | 'askThere' (perm.ask plugin.on) | 'updateThere' | 'checkThere'
-//            (it failed there) | 'wake' (the device is off-line) | '' (nothing to do, or nothing TwinDesk can do)
+//            (it failed there) | 'wake' (a computer off-line) | 'connect' (a phone off-line: open its app) | '' (nothing
+//            to do, or nothing TwinDesk can do)
 'use strict';
 
 const HERE = ['on', 'off', 'error', 'unfit'];
@@ -35,11 +36,12 @@ function pairStatus({ id, pair = { mode: 'none' }, here, peer }) {
   const there = mode === 'none' ? 'n/a' : thereOf(id, { ...pair, mode }, peer);
   const needsThere = mode === 'both' || mode === 'with';
   const thereOk = ['on', 'builtin', 'older'].includes(there);
-  const ok = here === 'on' && (!needsThere || thereOk);
+  const ok = here === 'on' && there !== 'offline' && (!needsThere || thereOk);
   let fix = '';
   if (here === 'off') fix = 'turnOnHere';
+  else if (here === 'on' && there === 'offline') fix = peer && peer.phone ? 'connect' : 'wake';
   else if (here === 'on' && needsThere && !thereOk) {
-    fix = there === 'off' ? 'askThere' : there === 'missing' ? 'updateThere' : there === 'error' ? 'checkThere' : there === 'offline' ? 'wake' : '';
+    fix = there === 'off' ? 'askThere' : there === 'missing' ? 'updateThere' : there === 'error' ? 'checkThere' : '';
   }
   return { mode, here, there, ok, fix };
 }

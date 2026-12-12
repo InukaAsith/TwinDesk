@@ -32,6 +32,7 @@ function pure() {
   assert.strictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: true, plugins: {} } }).fix, 'updateThere', 'not there: update it');
   assert.strictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: true, plugins: { x: { state: 'error' } } } }).fix, 'checkThere');
   assert.deepStrictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: false } }), { mode: 'both', here: 'on', there: 'offline', ok: false, fix: 'wake' });
+  assert.deepStrictEqual(pairStatus({ id: 'x', pair: { mode: 'one' }, here: 'on', peer: { online: false, phone: true } }), { mode: 'one', here: 'on', there: 'offline', ok: false, fix: 'connect' }, 'a phone off-line: nothing works with it, open its app');
   assert.strictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: true, phone: true } }).there, 'builtin', 'a phone’s app');
   assert.strictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: true, phone: true } }).ok, true);
   assert.deepStrictEqual(pairStatus({ id: 'x', pair: both, here: 'on', peer: { online: true, older: true } }), { mode: 'both', here: 'on', there: 'older', ok: true, fix: '' });

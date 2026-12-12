@@ -292,14 +292,15 @@ plugin's `pair` (the manifest), the host works out whether the plugin works with
 | `off` | installed there, off | `askThere`: ask that device to turn it on (`perm.ask` `plugin.on`; MCP `device_request what=plugin.on`) |
 | `missing` | not there: an older build without it | `updateThere` |
 | `error` | it failed to start there | `checkThere` |
-| `offline` | the device isn't connected | `wake` |
+| `offline` | the device isn't connected: nothing works with it now | `wake` (a computer), `connect` (a phone: open its app) |
 | `builtin` | a phone: its app has its side built in | |
 | `older` | a TwinDesk that sends no states: its features are built in | |
 | `n/a` | `pair` `none`: no other device needed | |
 
-`ok` is true when it's on here and, for `both` and `with`, the other side is `on`, `builtin` or `older`; off here,
+`ok` is true when it's on here, the device is connected and, for `both` and `with`, the other side is `on`, `builtin`
+or `older`; off here,
 `fix` is `turnOnHere`. A plugin for phones only (`devices: "phones"`) isn't listed against a computer, and the other
-way round.
+way round, and nor is one that doesn't fit this system.
 
 ## On the wire
 

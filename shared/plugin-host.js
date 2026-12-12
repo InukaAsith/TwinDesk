@@ -266,7 +266,7 @@ class PluginHost {
       const kind = d.os === 'android' || d.os === 'ios' ? 'phones' : 'computers';
       for (const p of this.plugins.values()) {
         const pr = p.m.pair;
-        if (pr && pr.mode !== 'none' && (pr.devices === 'all' || pr.devices === kind)) plugins[p.m.id] = this.pair(p.m.id, id); // only the ones for its kind
+        if (p.fit.ok && pr && pr.mode !== 'none' && (pr.devices === 'all' || pr.devices === kind)) plugins[p.m.id] = this.pair(p.m.id, id); // only the ones for its kind, that can run here
       }
       devices.push({ id: d.id, name: d.name, os: d.os, online: d.online, app: d.app, plugins });
     }
