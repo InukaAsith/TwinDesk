@@ -357,6 +357,8 @@ UI.tab({
     pickCard.prepend(el('div', { class: 'card-title' }, [pickTitle]));
     pickCard.hidden = true;
 
+    // Another page opens Debug on a device (shared/ui-pairbar.js: Show its log, Update it from Debug).
+    UI.debugPick = (id) => pick(typeof id === 'string' ? id : null);
     function pick(id) {
       picked = id;
       for (const b of [statusBox, logBox, diagBox, cmdBox]) say(b, '');

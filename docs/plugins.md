@@ -306,7 +306,9 @@ The window shows it (`shared/ui-pairbar.js`, from `state.plugins.pairs`): under 
 plugins work with the device picked in the device bar (`shared/ui-devbar.js`), or, on a page for every device
 (Clipboard, Notifications, a plugin's own page), with which ones; what's wrong with each other one, with its fix as a
 button where the app can do it (Turn on here; Ask {device} to turn it on, through `perm.ask` `plugin.on`, in
-Multi-device); and a mark in the sidebar on the features that don't work with the picked device (not for one that's
+Multi-device; Wake {device}, through the Power plugin's Wake-on-LAN, or saying it never told how; Connect a phone
+that's nearby; Update it from Debug and Show its log, opening Debug on that device: no device can make another
+update itself, and Debug's Update sends it an installer); and a mark in the sidebar on the features that don't work with the picked device (not for one that's
 only off-line). A page belongs to the plugins whose own page it is or whose `places` name it.
 
 ## On the wire
