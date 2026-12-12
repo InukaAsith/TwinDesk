@@ -129,7 +129,7 @@
       const st = h.perm && h.perm[what];
       let msg = '', kind = 'info', canAllow = false, canInstall = false;
       if (!h[what]) msg = tr('Off. When you switch it on, {phone} asks for what it needs.', { phone });
-      else if (!h.connected) msg = tr('Connect {phone} to use {feature}: click it at the top of the sidebar.', { phone, feature: tr(LABEL[what]) });
+      else if (!h.connected) msg = window.PairBar ? '' : tr('Connect {phone} to use {feature}: click it at the top of the sidebar.', { phone, feature: tr(LABEL[what]) }); // the pair header says it, with Connect
       else if (!h.supported) msg = tr('Waiting for {phone}… TwinDesk on it needs to be up to date for {feature}.', { phone, feature: tr(LABEL[what]) });
       else if (st.perm === 'none' && what === 'files') { msg = tr('Files needs Android 11 or later on {phone}. Mount works through ADB instead.', { phone }); kind = 'warn'; }
       else if (st.perm === 'none') {
@@ -190,7 +190,7 @@
   };
 
   UI.avatar = (name, photo) => {
-    const a = UI.el('span', { class: 'hub-avatar', text: photo ? '' : UI.initial(name) });
+    const a = UI.el('span', { class: 'hub-avatar', text: photo ? '' : UI.initial(name), attrs: { 'aria-hidden': 'true' } }); // the name is next to it
     if (photo) a.style.backgroundImage = `url("${photo}")`;
     return a;
   };

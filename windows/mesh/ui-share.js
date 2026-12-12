@@ -36,7 +36,9 @@ UI.tab({
       { value: 'extend', label: t('Extend') },
       { value: 'mirror', label: t('Mirror') },
     ], (v) => api.setPcScreenMode(v));
+    mode.el.setAttribute('aria-label', t('Mode'));
     const monitor = UI.select([], (v) => set({ monitor: v }));
+    monitor.el.setAttribute('aria-label', t('Display'));
     const EXTEND_SIZES = [
       { value: 'mac', label: t('Same as the other screen') },
       { value: '1920x1080', label: '1920 × 1080' },
@@ -44,6 +46,7 @@ UI.tab({
       { value: '3840x2160', label: '3840 × 2160' },
     ];
     const extendSize = UI.select(EXTEND_SIZES, (v) => set({ extendSize: v }));
+    extendSize.el.setAttribute('aria-label', t('Size'));
     const customSize = UI.customSize((v) => set({ extendSize: v }));
     const customRow = UI.row(t('Custom size'), t('Width and height in pixels, from 320 to 7680 each.'), [customSize]);
     const streamSizes = [
@@ -60,6 +63,8 @@ UI.tab({
       { value: 50, label: t('Best, 50 Mbps (wired)') },
       { value: 80, label: t('Max, 80 Mbps (wired)') },
     ], (v) => set({ mbps: Number(v) }));
+    streamSize.el.setAttribute('aria-label', t('Resolution'));
+    quality.el.setAttribute('aria-label', t('Quality'));
     const paceRow = UI.paceRow(); // One Playback setting, synced with the other computer
     // Frame rate: the monitor's refresh rate unless capped (pcscreen.js; a change starts a new session).
     const frameRate = UI.select([
@@ -67,6 +72,7 @@ UI.tab({
       { value: 60, label: t('60 fps') },
       { value: 30, label: t('30 fps, lighter') },
     ], (v) => set({ fps: Number(v) }));
+    frameRate.el.setAttribute('aria-label', t('Frame rate'));
     const captureRow = UI.captureRow((v) => set({ capture: v })); // Capture (native-screen.js)
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
@@ -121,6 +127,8 @@ UI.tab({
         const sel = UI.select(p.monitors.map((m) => ({ value: m.id, label: UI.monitorLabel(m.label) })), (v) => api.setPcScreenTarget(target.id, { mode: 'mirror', displayId: v }));
         sel.set(target.monitor || (p.monitors.find((m) => /\(main\)$/.test(m.label)) || p.monitors[0] || { id: '' }).id);
         sel.el.hidden = target.mode !== 'mirror';
+        seg.el.setAttribute('aria-label', target.name); // which device it is for
+        sel.el.setAttribute('aria-label', t('Display'));
         targetsBox.append(UI.row(target.name, t(target.error || ''), [seg, sel], { literal: true }));
       }
     };
@@ -254,8 +262,10 @@ UI.tab({
       removeBtn.hidden = !v.installed;
       removeBtn.disabled = !!v.busy || p.mode === 'extend';
       driver.setHint(v.busy === 'remove' ? t('Removing…') : v.busy === 'install' ? t('Installing…') : v.installed ? t('Installed. Adds the extra screen for Extend.') : t('Adds an extra screen for Extend. Installs a display driver and asks for administrator rights once.'));
-      inputRow.label.textContent = t('Receive input from {device}', { device: UI.peer(s).them });
-      remoteRow.label.textContent = t('Let {device} start and switch this screen', { device: UI.peer(s).the });
+      // Multi-device: both hold for every device it goes to, not only the one selected.
+      const many = Array.isArray(p.targets) && p.targets.length > 1;
+      inputRow.label.textContent = many ? t('Receive input') : t('Receive input from {device}', { device: UI.peer(s).them });
+      remoteRow.label.textContent = many ? t('Let other devices start and switch this screen') : t('Let {device} start and switch this screen', { device: UI.peer(s).the });
       remoteRow.setHint(p.remote ? t('Opening the screen window there starts sharing; Extend and Mirror can be switched from there.') : '');
       note.set(driverMessage(v.message));
     };

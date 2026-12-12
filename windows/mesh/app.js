@@ -217,8 +217,8 @@
     for (const t of $('phones').children) t.classList.toggle('active', scoped && !UI.webDev && t.dataset.selected === '1');
   }
 
-  // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
-  // open (a computer's Overview; a phone: the open one when it exists for it, else its first); a phone nearby connects.
+  // A tile was clicked: a connected device becomes the selected one (hub.select) and the open page stays, now for it
+  // (shared/sidebar-model.js targetSection), or its first one; clicked again, its Overview; a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
@@ -231,9 +231,11 @@
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
       goAfter = null;
-      show(t.kind === 'computer' && availableFor(t.kind).includes('overview') ? 'overview' : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true); // a computer opens on its Overview
+      show(again ? M.firstSection(t.kind, availableFor(t.kind)) : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true);
+      if (!again && current && current.def.id === 'debug' && UI.debugPick) UI.debugPick(t.id); // Debug follows the device picked
     };
-    if (t.selected) return go();
+    const again = t.selected; // the device already picked: its Overview; another: the same page, for it
+    if (again) return go();
     if (goAfter) clearTimeout(goAfter.timer);
     goAfter = { id: t.id, go, timer: setTimeout(go, 1500) }; // the state push with the new selection runs it (render)
     Promise.resolve(api.setActivePeer(t.id)).catch(() => go());

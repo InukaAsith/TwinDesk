@@ -141,7 +141,17 @@ assert.strictEqual(M.firstSection('none', winIds), 'connection');
 assert.strictEqual(M.targetSection('files', 'phone', winIds), 'files', 'stays when it exists for the new kind');
 assert.strictEqual(M.targetSection('calls', 'computer', winIds), 'overview', 'phone-only section: the computer’s first');
 assert.strictEqual(M.targetSection('terminal', 'phone', winIds), 'overview', 'not available: the phone’s first');
-assert.strictEqual(M.targetSection('connection', 'phone', winIds), 'overview', 'global: the device’s first');
+assert.strictEqual(M.targetSection('connection', 'phone', winIds), 'overview', 'this computer’s page: the device’s first');
+for (const id of M.HOME) assert.strictEqual(M.targetSection(id, 'computer', [...winIds, 'about', 'setup']), 'overview', id + ': about this computer, the device’s first');
+// Plugins are on or off per device: another device picked keeps the page open (its pair header follows the device).
+const more = [...winIds, 'clipboard', 'notifications', 'debug', 'activity', 'plugin-agent', 'plugin-power', 'terminal'];
+for (const id of ['clipboard', 'notifications', 'debug', 'activity', 'plugin-agent', 'plugin-power']) {
+  assert.strictEqual(M.targetSection(id, 'phone', more), id, id + ' stays for a phone');
+  assert.strictEqual(M.targetSection(id, 'computer', more), id, id + ' stays for a computer');
+}
+assert.strictEqual(M.targetSection('terminal', 'computer', more), 'terminal', 'a feature of both computers stays');
+assert.strictEqual(M.targetSection('cursor', 'computer', winIds), 'cursor', 'never Connection: a computer’s page stays one');
+assert.strictEqual(M.targetSection('plugin-gone', 'computer', more), 'overview', 'a page that isn’t there: the device’s first');
 assert.strictEqual(M.targetSection('overview', 'computer', winIds), 'overview', 'a device’s Overview stays one');
 assert.strictEqual(M.targetSection(null, 'computer', ['general']), 'general', 'last resort: whatever exists');
 

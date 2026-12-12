@@ -15,6 +15,8 @@
   const A = (s) => P.state(s);
   P.places(['airplay', 'web', 'receive', 'audio', 'overview']); // its card on AirPlay & SMB and TwinDesk Web, the Mac tip, what plays
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('this computer');
+  // The device being managed: the device bar's pick in Multi-device, else the one-to-one peer.
+  const picked = (s) => (s && ((s.peers || []).find((p) => p && p.selected) || s.peer)) || null;
 
   // ---------------------------------------------------------------- Mac → this computer with AirPlay
   // On Receive screen while the other computer is a Mac (a PC or Linux computer here): the Mac can show
@@ -74,7 +76,7 @@
       el: card,
       update(s) {
         const a = A(s);
-        const peer = s && s.peer;
+        const peer = picked(s);
         card.hidden = gone || !a || !peer || peer.os !== 'mac';
         if (card.hidden) return;
         const name = a.name || me(s);
@@ -102,19 +104,19 @@
   // Mirroring is on the device, who mirrors now with Stop, the receiver's switches, and what plays here.
   // UI.airplayCard() → {els: [elements], update(state)}.
   UI.airplayCard = () => {
-    const airSw = UI.switch((v) => P.call('set', { on: v }));
+    const airSw = UI.switch((v) => P.call('set', { on: v }), { label: tr('Receive AirPlay') });
     const airRow = UI.row(tr('Receive AirPlay'), '', [airSw.el], { literalHint: true });
     const liveRow = UI.row(tr('Mirroring'), '', [UI.button(tr('Stop'), () => P.call('stop'), 'small')], { literalHint: true });
-    const opt = (k) => UI.switch((v) => P.call('opt', { [k]: v }));
-    const musicSw = opt('music');
-    const soundSw = opt('sound');
-    const fullSw = opt('full');
+    const opt = (k, label) => UI.switch((v) => P.call('opt', { [k]: v }), { label });
+    const musicSw = opt('music', tr('Music from apps'));
+    const soundSw = opt('sound', tr('Mirroring sound'));
+    const fullSw = opt('full', tr('Open full screen'));
     const optRows = [
       UI.row(tr('Music from apps'), tr('Spotify, Music, YouTube and other apps can play to this computer as a speaker, from their AirPlay button.'), [musicSw.el]),
       UI.row(tr('Mirroring sound'), tr('A mirrored screen’s sound from this computer’s speakers. Off: the picture only (the window’s Sound button mutes just that session).'), [soundSw.el]),
       UI.row(tr('Open full screen'), tr('The mirrored screen fills the display. Esc leaves full screen, F11 goes back.'), [fullSw.el]),
     ];
-    const airErr = el('div', { class: 'note warn', hidden: true });
+    const airErr = el('div', { class: 'note warn', hidden: true, attrs: { role: 'status' } });
     // Where Screen Mirroring is on the iPhone or iPad, right under the switch.
     const guide = UI.mirrorGuide ? UI.mirrorGuide() : null;
     const airCard = UI.card(tr('AirPlay'), [airRow, ...(guide ? [guide.el] : []), liveRow, ...optRows]);
@@ -169,7 +171,7 @@
       b.onclick = () => call(a);
       return b;
     };
-    const art = el('div', { class: 'np-art' });
+    const art = el('div', { class: 'np-art', attrs: { 'aria-hidden': 'true' } });
     const title = el('div', { class: 'np-title' });
     const sub = el('div', { class: 'np-sub' });
     const from = el('div', { class: 'np-sub' });
@@ -177,7 +179,7 @@
     const play = ctl('toggle', PLAY, t('Play'));
     const next = ctl('next', '<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'));
     const stop = ctl('stop', '<rect x="5" y="5" width="10" height="10" rx="1.5"/>', t('Stop'));
-    const bar = el('div', { class: 'np-bar' }, [el('div', { class: 'np-fill' })]);
+    const bar = el('div', { class: 'np-bar', attrs: { 'aria-hidden': 'true' } }, [el('div', { class: 'np-fill' })]); // the time says it
     const time = el('div', { class: 'np-time' });
     const box = el('div', { class: 'np' }, [
       art,

@@ -135,8 +135,8 @@
 
       // ---- a run's progress (at the top while one runs), and Apple's questions ----
       const steps = el('ol', { class: 'ios-steps' });
-      const bar = el('div', { class: 'ios-bar' }, [el('div')]);
-      const result = el('div', { class: 'ios-result' });
+      const bar = el('div', { class: 'ios-bar', attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': tr('Progress') } }, [el('div')]);
+      const result = el('div', { class: 'ios-result', attrs: { role: 'status' } }); // how it ended, read out
       const stopBtn = UI.button(tr('Stop'), () => act({ a: 'stop' }), 'small');
       const code = el('input', { type: 'text', attrs: { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '8', 'aria-label': tr('Verification code') } });
       const sendCode = () => { if (code.value.trim()) { act({ a: 'answer', code: code.value }); code.value = ''; } };
@@ -150,7 +150,7 @@
       const progCard = UI.card(tr('Progress'), [steps, bar, items, codeRow, certRow, certList, phoneAsks, result], { actions: [stopBtn] });
 
       // ---- the devices ----
-      const devList = el('div');
+      const devList = el('div', { attrs: { 'aria-label': tr('Devices') } });
       const lookBtn = UI.button(tr('Search again'), () => act({ a: 'look' }), 'small');
       const devCard = UI.card(tr('Devices'), [devList], { actions: [lookBtn] });
 
@@ -263,6 +263,9 @@
         if (dk !== devKey) {
           devKey = dk;
           const pick = devs.length > 1;
+          devList.setAttribute('role', pick ? 'radiogroup' : 'list');
+          // Picked with a click, or the keyboard: Tab to a device, Enter or Space picks it.
+          const back = document.activeElement && devList.contains(document.activeElement) ? document.activeElement.dataset.udid : '';
           const rows = devs.map((d) => {
             const via = [d.usb ? tr('Cable') : '', d.wifi ? tr('Wi-Fi') : ''].filter(Boolean).join(', ');
             const mine = d.udid === v.udid;
@@ -273,7 +276,12 @@
             r.classList.toggle('pick', pick);
             r.classList.toggle('on', mine);
             r.setAttribute('role', pick ? 'radio' : 'listitem');
-            if (pick) r.setAttribute('aria-checked', String(mine));
+            if (pick) {
+              r.setAttribute('aria-checked', String(mine));
+              r.tabIndex = 0;
+              r.dataset.udid = d.udid;
+              r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act({ a: 'set', udid: d.udid }); } };
+            }
             return r;
           });
           // TwinDesk on an iPhone this computer can't install to right now.
@@ -283,6 +291,8 @@
           if (!rows.length) rows.push(UI.row(tr('No devices found'), !mac && !linux ? tr('Connect the iPhone or iPad by cable, unlock it and tap Trust. Install Apple Devices or iTunes from the Microsoft Store if it is not detected. Wi-Fi sync then works without the cable.') : tr('Connect the iPhone or iPad by cable, unlock it and tap Trust. It is then also reachable over Wi-Fi if Wi-Fi sync is enabled in Finder, Apple Devices or iTunes.'), [], { literal: true }));
           if (pick && !v.udid) rows.unshift(UI.row(tr('Select a device'), tr('Several devices are available. Select the one to install to.'), [], { literal: true }));
           devList.replaceChildren(...rows);
+          const again = back && rows.find((r) => r.dataset.udid === back);
+          if (again) again.focus({ preventScroll: true });
         }
 
         // ---- TwinDesk there? ----
@@ -325,6 +335,7 @@
           const pctNow = run && (now === 'sign' || now === 'install') ? run.percent || 0 : 0;
           bar.hidden = !run || !(now === 'sign' || now === 'install');
           bar.firstChild.style.width = `${pctNow}%`;
+          bar.setAttribute('aria-valuenow', String(pctNow));
           const its = (run ? run.items : last.items) || [];
           items.hidden = !its.length;
           items.replaceChildren(...its.map((it) => {

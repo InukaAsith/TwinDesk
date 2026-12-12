@@ -3506,4 +3506,11 @@
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Abra aqui os apps de outro computador em janelas próprias, deixe-o abrir os deste e mova uma janela para ele com uma tecla.",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Envie arquivos e pastas entre seus dispositivos, arraste-os pela borda da tela, copie e cole com atalhos, a Prateleira de arquivos, uma pasta compartilhada e o TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "A tela do celular em uma janela aqui, com toque, mouse e teclado, e as telas dos seus celulares para os outros computadores.",
+  "{device} doesn’t allow choosing from here": "{device} não permite escolher daqui",
+  "Let other devices start and switch this screen": "Permitir que outros dispositivos iniciem e alternem esta tela",
+  "{name}: {message}": "{name}: {message}",
+  "Unread": "Não lida",
+  "Update TwinDesk on {device} to choose from here": "Atualize o TwinDesk em {device} para escolher daqui",
+  "Progress": "Progresso",
+  "QR code": "Código QR",
 });

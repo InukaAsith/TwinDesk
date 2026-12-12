@@ -197,3 +197,8 @@
 .deck-w-dot.waiting, .deck-w-dot.ok { background: #30d158; }
 .deck-w-dot.bad { background: #ff453a; }
 .deck-w-runs { display: flex; gap: 4px; margin-top: auto; }
+/* Less motion asked for: the menu and the action sheet just appear, nothing slides or fades. */
+@media (prefers-reduced-motion: reduce) {
+  .deck-menu.open, .deck-sheet-shade, .deck-sheet { animation: none; }
+  [class^="deck-"], [class*=" deck-"] { transition: none !important; }
+}

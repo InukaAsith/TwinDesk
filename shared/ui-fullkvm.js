@@ -45,19 +45,33 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 
   // A centred dialog: title (with an optional pill), a line, a hint, and buttons; focus: which button
-  // (default the last). Escape is the first button.
+  // (default the last). Escape is the first button. Tab stays in it; closed, the focus goes back where it was.
+  let pops = 0;
   function dialog(cls, title, line, hint, buttons, pill, focus) {
     const pop = el('div', 'pair-pop mesh-pop ' + cls);
+    const id = 'fk-pop' + (++pops);
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-modal', 'true');
+    pop.setAttribute('aria-labelledby', id + '-t');
+    pop.setAttribute('aria-describedby', id + '-d');
     const box = el('div', 'pop-body');
     const head = el('strong', '', title);
+    head.id = id + '-t';
     if (pill) head.append(' ', el('span', 'pro-pill', pill));
-    box.append(head, el('p', '', line), el('div', 'hint', hint));
+    const said = el('p', '', line);
+    said.id = id + '-d';
+    box.append(head, said, el('div', 'hint', hint));
     const actions = el('div', 'banner-actions');
-    const close = () => { document.removeEventListener('keydown', onKey, true); pop.remove(); };
+    const back = document.activeElement;
+    const close = () => { document.removeEventListener('keydown', onKey, true); pop.remove(); if (back && back.isConnected && back.focus) back.focus(); };
     const btns = buttons.map(([label, kind, fn]) => { const b = el('button', 'btn ' + kind, label); b.onclick = () => { close(); fn(); }; return b; });
-    function onKey(e) { if (e.key === 'Escape') { close(); buttons[0][2](); } }
+    function onKey(e) {
+      if (e.key === 'Escape') { close(); buttons[0][2](); return; }
+      if (e.key !== 'Tab') return;
+      const i = btns.indexOf(document.activeElement); // from one button to the next, round
+      e.preventDefault();
+      btns[(i + (e.shiftKey ? btns.length - 1 : 1) + btns.length) % btns.length].focus();
+    }
     actions.append(...btns);
     pop.append(box, actions);
     document.addEventListener('keydown', onKey, true);
@@ -121,8 +135,10 @@
     m.addRow = (cls) => {
       const pick = UI.select([], () => {});
       pick.el.setAttribute('aria-label', t('Device'));
+      let listKey = ''; // drawn again only when it changes (asked every 2 s): a Remove with the focus stays
       const pass = UI.el('input', { type: 'password', attrs: { autocomplete: 'off', placeholder: t('Your Windows password'), 'aria-label': t('Your Windows password') } });
       const err = UI.note('warn', '');
+      err.setAttribute('role', 'alert');
       const btn = UI.button(t('Add'), async () => {
         const id = pick.el.value;
         if (!id || m.busy) return;
@@ -137,11 +153,20 @@
         els: [list, row, err],
         paint(u) {
           const keys = (u.keys || []).filter((k) => (cls === 'phone' ? !isComputerKey(k) : isComputerKey(k)));
-          const rows = keys.map((k) => UI.row(k.name || t('Device'), [t(KIND[k.kind] || 'Fingerprint'), k.fp ? t('key {fp}', { fp: k.fp }) : '', k.here ? t('connected') : ''].filter(Boolean).join(', '),
-            [UI.button(t('Remove'), () => m.call(() => api.unlockDrop(k.id)), 'small')], { literal: false }));
-          if (!rows.length) rows.push(UI.row(cls === 'phone' ? t('No phone yet') : t('No computer yet'), cls === 'phone'
-            ? t('Add a connected phone: it asks for its fingerprint or Face ID once') : t('Add a connected computer: it asks for Touch ID or Windows Hello once'), []));
-          list.replaceChildren(...rows);
+          const lk = JSON.stringify(keys.map((k) => [k.id, k.name, k.kind, k.fp, k.here]));
+          if (lk !== listKey) {
+            listKey = lk;
+            const rows = keys.map((k, i) => {
+              const rm = UI.button(t('Remove'), () => m.call(() => api.unlockDrop(k.id)), 'small');
+              const r = UI.row(k.name || t('Device'), [t(KIND[k.kind] || 'Fingerprint'), k.fp ? t('key {fp}', { fp: k.fp }) : '', k.here ? t('connected') : ''].filter(Boolean).join(', '), [rm], { literal: false });
+              r.label.id = `fk-${cls}-${i}`; // Remove, read with the device it removes
+              rm.setAttribute('aria-describedby', r.label.id);
+              return r;
+            });
+            if (!rows.length) rows.push(UI.row(cls === 'phone' ? t('No phone yet') : t('No computer yet'), cls === 'phone'
+              ? t('Add a connected phone: it asks for its fingerprint or Face ID once') : t('Add a connected computer: it asks for Touch ID or Windows Hello once'), []));
+            list.replaceChildren(...rows);
+          }
           const free = (u.phones || []).filter((p) => !p.set && (p.cls || 'phone') === cls);
           pick.options(free.length ? free.map((p) => ({ value: p.id, label: (p.name || t('Device')) + (p.via ? ' ' + t('(through another computer)') : '') })) : [{ value: '', label: cls === 'phone' ? t('No phone connected') : t('No computer connected') }]);
           const busyText = u.busy === 'phone' ? t('Confirm on the device…') : u.busy === 'admin' ? t('Waiting for the administrator’s approval…') : '';
@@ -176,9 +201,12 @@
         { value: 'system', label: t('Always') },
       ], (mode) => choose(mode));
       if (!api) for (const b of seg.el.querySelectorAll('button')) b.disabled = true;
+      seg.el.setAttribute('aria-label', t('Where the mouse and keyboard reach'));
       const modeRow = UI.row(t('Where the mouse and keyboard reach'), '', [seg]);
       const statusRow = UI.row(t('Service'), '', []);
+      statusRow.hint.setAttribute('role', 'status'); // Waiting for the administrator, Running…
       const err = UI.note('warn', '');
+      err.setAttribute('role', 'alert');
       const warn = UI.note('info', '');
 
       // Remote unlock: computers that unlock this one. One-to-one: Allow other devices; Multi-device: the mesh
@@ -323,6 +351,7 @@
         { value: 'menu', label: t('In Sign-in options') },
       ], (v) => m.call(api && api.unlockAsk && (() => api.unlockAsk(v === 'default')))) : null;
       const askSw = win ? null : UI.switch((on) => m.call(api && api.unlockAsk && (() => api.unlockAsk(on))), { label: t('Ask the phone when the lock screen opens') });
+      if (how) how.el.setAttribute('aria-label', t('On the lock screen'));
       const askRow = win
         ? UI.row(t('On the lock screen'), '', [how])
         : UI.row(t('Ask the phone when the lock screen opens'), t('Waking the lock or login screen asks the phone by itself. Off: unlock from the phone'), [askSw]);

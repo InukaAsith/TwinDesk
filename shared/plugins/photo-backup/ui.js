@@ -27,6 +27,7 @@ UI.photoBackup = () => {
   const folderRow = UI.row(tr('Folder'), '', [showBtn, changeBtn, defBtn], { literalHint: true });
   const nowBtn = UI.button(tr('Back up now'), () => act({ a: 'now' }), 'small');
   const stateRow = UI.row(tr('Status'), '', [nowBtn], { literalHint: true });
+  if (stateRow.hint && stateRow.hint.setAttribute) stateRow.hint.setAttribute('role', 'status'); // copying, done, a folder it can't write: read out as it changes
   const settingsCard = UI.card(tr('Photo backup'), [onRow, vidRow, delRow, folderRow, stateRow]);
   const albumBox = el('div');
   const albumsCard = UI.card(tr('Albums'), [albumBox]);
@@ -65,7 +66,7 @@ UI.photoBackup = () => {
     const phone = UI.phoneName(s);
     let why = '';
     if (!h.media) why = tr('Switch on Photos at the top of this page first.');
-    else if (!h.connected) why = tr('Connect {phone} to set up Photo backup.', { phone });
+    else if (!h.connected) why = ''; // the page's pair line says so, with Connect (shared/ui-pairbar.js)
     else if (UI.onBle(s)) why = tr('Photo backup works over USB or Wi-Fi, not Bluetooth.');
     else if (h.perm && h.perm.media && !h.perm.media.backup) why = tr('Update TwinDesk on {phone} to use Photo backup.', { phone });
     note.textContent = why;

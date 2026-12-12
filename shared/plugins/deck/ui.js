@@ -295,7 +295,8 @@
       function tileEl(tl, grid) {
         const n = el('div', {
           class: `deck-tile${tl.id === selId ? ' selected' : ''}${tl.w > 1 || tl.h > 1 ? ' big' : ''}${tl.w >= tl.h * 2 ? ' wide' : ''}`,
-          attrs: { tabindex: '0', role: 'button', 'aria-label': tl.label || t(C.name(tl.action, platform)) },
+          // Selected, and greyed out (it can't run here), said as well as shown.
+          attrs: { tabindex: '0', role: 'button', 'aria-pressed': String(tl.id === selId), 'aria-label': [tl.label || t(C.name(tl.action, platform)), runs(tl.action) ? '' : t('Not on this computer')].filter(Boolean).join(', ') },
         });
         n.style.gridArea = `${tl.y + 1} / ${tl.x + 1} / span ${tl.h} / span ${tl.w}`;
         n.style.setProperty('--tile', tl.color);
@@ -692,8 +693,10 @@
           const up = UI.button('↑', () => set((x) => { if (i > 0) x.action.steps.splice(i - 1, 0, x.action.steps.splice(i, 1)[0]); }), 'small');
           const rm = UI.button('✕', () => set((x) => { x.action.steps.splice(i, 1); }), 'small');
           up.disabled = i === 0;
-          up.setAttribute('aria-label', t('Earlier'));
-          rm.setAttribute('aria-label', t('Remove'));
+          up.title = t('Earlier');
+          up.setAttribute('aria-label', up.title);
+          rm.title = t('Remove');
+          rm.setAttribute('aria-label', rm.title);
           return el('li', {}, [el('span', { class: 'deck-step-name' }, [el('strong', { text: name }), detail ? el('span', { text: detail }) : null]),
             el('label', { class: 'deck-wait-label' }, [t('Wait'), wait, 'ms']), up, rm]);
         }));
@@ -874,7 +877,7 @@
         return m;
       }
       function zoneCanvas(lay) {
-        const c = el('div', { class: 'deck-zones', attrs: { 'aria-label': t('Zones of {name}', { name: lay.name }) } });
+        const c = el('div', { class: 'deck-zones', attrs: { role: 'group', 'aria-label': t('Zones of {name}', { name: lay.name }) } });
         lay.zones.forEach((z, i) => {
           const b = el('button', { class: 'deck-zone', attrs: { 'aria-label': t('Remove zone {n}', { n: i + 1 }) } }, [el('span', { text: String(i + 1) })]);
           place(b, z);

@@ -22,15 +22,18 @@ UI.tab({
 
     const peerRow = UI.row('', '', [], { literal: true });
     const skipNote = UI.note('info', '', { literal: true });
+    skipNote.setAttribute('role', 'status'); // Last item not sent: read out
     const mode = UI.segmented([
       { value: 'instant', label: I18n.t('Instantly') }, // the default
       { value: 'switch', label: I18n.t('When you switch') },
     ], (v) => set({ mode: v }));
+    mode.el.setAttribute('aria-label', I18n.t('Sync'));
     const modeRow = UI.row(I18n.t('Sync'), '', [mode]);
     const concealed = UI.switch((v) => set({ skipConcealed: v }), { label: I18n.t('Skip passwords') });
     const maxKB = UI.select([
       { value: 16, label: '16 KB' }, { value: 64, label: '64 KB' }, { value: 256, label: '256 KB' },
     ], (v) => set({ maxKB: Number(v) }));
+    maxKB.el.setAttribute('aria-label', I18n.t('Largest text'));
     // Pictures (clipimage.js): screenshots put on the clipboard among them. Not in Multi-device yet.
     const pictures = UI.switch((v) => set({ images: v }), { label: I18n.t('Pictures') });
     const picturesRow = UI.row(I18n.t('Pictures'), '', [pictures]);
@@ -40,6 +43,7 @@ UI.tab({
       { value: 0, label: I18n.t('Off') }, { value: 10, label: I18n.t('10 items') }, { value: 20, label: I18n.t('20 items') },
       { value: 50, label: I18n.t('50 items') }, { value: 100, label: I18n.t('100 items') },
     ], (v) => set({ historySize: Number(v) }));
+    historySize.el.setAttribute('aria-label', I18n.t('Recent items'));
     const pair = UI.dirCards(
       { on: { get: (s) => s.clipboard.receive, set: (v) => set({ receive: v }) }, label: I18n.t('Copy on {name}, paste on {me}'), rows: [] },
       { on: { get: (s) => s.clipboard.send, set: (v) => set({ send: v }) }, label: I18n.t('Copy on {me}, paste on {name}'), rows: [] },

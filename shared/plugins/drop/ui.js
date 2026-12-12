@@ -58,7 +58,7 @@
       toSel.el.classList.add('drop-to');
       toSel.el.setAttribute('aria-label', tr('Send to'));
       // The gear: Devices (who's in the room, Block) and Clear All, in place of the conversation.
-      const gear = el('button', { class: 'drop-gear', title: tr('Devices'), attrs: { 'aria-label': tr('Devices') } }, [gearIcon()]);
+      const gear = el('button', { class: 'drop-gear', title: tr('Devices'), attrs: { 'aria-label': tr('Devices'), 'aria-pressed': 'false' } }, [gearIcon()]);
       const head = el('div', { class: 'hub-conv-head web-conv-head' }, [
         el('div', { class: 'drop-to-wrap' }, [el('span', { class: 'hint', text: tr('To') }), toSel.el]),
         gear,
@@ -66,7 +66,9 @@
       const bubbles = el('div', { class: 'hub-bubbles' });
       const empty = el('div', { class: 'hub-conv-empty hint', text: tr('No messages yet. What you send here reaches every device, or the one you pick.') });
       const scroll = el('div', { class: 'hub-conv-scroll' }, [empty, bubbles]);
-      const note = el('div', { class: 'drop-note hint', hidden: true });
+      const note = el('div', { class: 'drop-note hint', hidden: true, attrs: { role: 'status' } });
+      // Messages from the others, read out as they come (the list itself is drawn again each time, so it isn't live).
+      const heard = el('div', { class: 'drop-sr', attrs: { role: 'status', 'aria-live': 'polite' } });
       const box = el('textarea', { class: 'hub-compose', rows: 1, placeholder: tr('Message'), attrs: { 'aria-label': tr('Message') } });
       const say = (text) => { note.textContent = text || ''; note.hidden = !text; };
       const sent = (r) => {
@@ -87,14 +89,22 @@
       box.oninput = () => { box.style.height = ''; box.style.height = `${Math.min(140, box.scrollHeight)}px`; };
       const attach = UI.button('+', async () => sent(await call({ do: 'files', to })), 'hub-attach-btn');
       attach.title = tr('Attach files');
+      attach.setAttribute('aria-label', tr('Attach files'));
       const conv = el('div', { class: 'hub-conv' }, [head, scroll, note, el('div', { class: 'hub-compose-row' }, [attach, el('div', { class: 'hub-compose-col' }, [box]), UI.button(tr('Send'), send, 'primary')])]);
       const devList = el('div', { class: 'drop-dev-list' });
       const setHead = el('div', { class: 'hub-conv-head web-conv-head' }, [el('div', { class: 'hub-conv-name', text: tr('Devices') }), UI.button(tr('Done'), () => showSettings(false), 'small')]);
       const clearRow = UI.row(tr('Clear All'), tr('Removes every message from this computer only. The other devices keep theirs.'), [UI.button(tr('Clear All'), () => { call({ do: 'clear' }); showSettings(false); }, 'small')]);
       const settings = el('div', { class: 'hub-conv drop-settings', hidden: true }, [setHead, el('div', { class: 'hub-conv-scroll' }, [devList, clearRow])]);
-      const showSettings = (on) => { settings.hidden = !on; conv.hidden = on; gear.classList.toggle('on', on); };
+      // In place of the conversation: the focus goes with it (Done there, the gear back here).
+      const showSettings = (on) => {
+        settings.hidden = !on;
+        conv.hidden = on;
+        gear.classList.toggle('on', on);
+        gear.setAttribute('aria-pressed', String(on));
+        (on ? setHead.querySelector('button') : gear).focus({ preventScroll: true });
+      };
       gear.onclick = () => showSettings(true);
-      const card = el('div', { class: 'card web-drop drop-room' }, [conv, settings]);
+      const card = el('div', { class: 'card web-drop drop-room' }, [conv, settings, heard]);
       body.append(card);
       // The card fills the window below the page's title, whatever the title's height.
       const fit = () => {
@@ -154,7 +164,7 @@
         acts.append(small('del', tr('Delete for me'), () => call({ do: 'del', id: x.id })));
         if (x.mine) acts.append(small('delAll', tr('Delete for everyone'), () => call({ do: 'del', id: x.id, all: true })));
         kids.push(acts);
-        const b = el('div', { class: `hub-bubble ${x.mine ? 'out' : 'in'}` }, kids);
+        const b = el('div', { class: `hub-bubble ${x.mine ? 'out' : 'in'}`, attrs: { 'data-id': String(x.id) } }, kids);
         if (x.file) b.ondblclick = () => call({ do: 'open', id: x.id });
         return b;
       }
@@ -175,7 +185,19 @@
           if (d !== day) { day = d; nodes.push(el('div', { class: 'hub-day', text: clock(x.at) })); }
           nodes.push(bubble(x));
         }
+        // A focused action stays focused on its message (a new one in, the times redrawn).
+        const a = document.activeElement;
+        const was = a && bubbles.contains(a) ? a.closest('.hub-bubble') : null;
+        const at = was ? [...was.querySelectorAll('button')].indexOf(a) : -1;
         bubbles.replaceChildren(...nodes);
+        if (was) {
+          const b = [...bubbles.querySelectorAll('.hub-bubble')].find((n) => n.dataset.id === was.dataset.id);
+          const to = b && b.querySelectorAll('button')[at];
+          (to || box).focus({ preventScroll: true });
+        }
+        const fresh = v.items.filter((x) => !x.mine && !seen.has(x.id));
+        for (const x of v.items) seen.add(x.id);
+        if (!paint.first && fresh.length) heard.textContent = fresh.slice(-3).map((x) => tr('{name}: {message}', { name: x.name, message: x.text || (x.file && x.file.name) || '' })).join('\n');
         if (atEnd || paint.first) scroll.scrollTop = scroll.scrollHeight;
         paint.first = false;
         // Devices
@@ -192,6 +214,7 @@
         devList.replaceChildren(...rows);
       }
       paint.first = true;
+      const seen = new Set(); // messages already there (read out only the ones that come after)
 
       let rev = -1;
       let asking = false;

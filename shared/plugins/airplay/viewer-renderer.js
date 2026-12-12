@@ -112,6 +112,7 @@ bar.mute.addEventListener('click', () => {
   snd.muted = !snd.muted;
   bar.mute.classList.toggle('is', snd.muted);
   bar.mute.title = snd.muted ? 'Sound off' : 'Sound';
+  bar.mute.setAttribute('aria-pressed', String(snd.muted)); // a toggle: its name stays, pressed = muted
   applyGain();
 });
 bar.stop.addEventListener('click', () => window.airplay.control('stop'));
@@ -155,6 +156,7 @@ window.airplay.on((m) => {
   } else if (m.t === 'full') {
     bar.full.classList.toggle('is', !!m.on);
     bar.full.title = m.on ? 'Leave full screen (Esc)' : 'Full screen (F11)';
+    bar.full.setAttribute('aria-pressed', String(!!m.on));
   } else if (m.t === 'config') {
     cfg = { codec: m.codec, avcC: new Uint8Array(m.avcC) };
     try { make(); } catch (e) { console.warn('[airplay] configure', e.message); dec = null; }

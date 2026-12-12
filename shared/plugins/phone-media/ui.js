@@ -54,6 +54,7 @@ UI.phoneMediaRows = () => {
   const bt = UI.switch((v) => api.setAudio({ phoneBt: v }), { label: t('Play phone sound here (Bluetooth)') });
   const btRow = UI.row(t('Play phone sound here (Bluetooth)'), '', [bt]);
   const pick = UI.select([], (id) => TD_PHONE_MEDIA && TD_PHONE_MEDIA.call('btPick', { id }));
+  if (pick.el) pick.el.setAttribute('aria-label', t('The phone'));
   const pickRow = UI.row(t('The phone'), t('Paired with this computer over Bluetooth'), [pick]);
   const media = UI.switch((v) => api.setAudio({ phoneMedia: v }), { label: t('Media controls on the Phone page') });
   const mediaRow = UI.row(t('Media controls on the Phone page'), '', [media]);
@@ -124,7 +125,7 @@ UI.nowPlaying = () => {
     now = { ...now, position: p, at: Date.now() };
     tick();
   };
-  const art = el('div', { class: 'np-art' });
+  const art = el('div', { class: 'np-art', attrs: { 'aria-hidden': 'true' } }); // the title says what it is
   const title = el('div', { class: 'np-title' });
   const sub = el('div', { class: 'np-sub' });
   const back = btn(BACK, t('Back 10 seconds'), () => jump(-10000), 'np-skip');
@@ -140,7 +141,7 @@ UI.nowPlaying = () => {
   seek.addEventListener('input', () => {
     dragging = true;
     paint(seek, seek.value / 1000);
-    if (now && now.duration > 0) gone.textContent = clock(now.duration * seek.value / 1000);
+    if (now && now.duration > 0) { gone.textContent = clock(now.duration * seek.value / 1000); seek.setAttribute('aria-valuetext', `${gone.textContent} / ${clock(now.duration)}`); }
   });
   seek.addEventListener('change', () => {
     dragging = false;
@@ -157,6 +158,7 @@ UI.nowPlaying = () => {
   vol.addEventListener('input', () => {
     volAt = Date.now();
     paint(vol, vol.value / 100);
+    vol.setAttribute('aria-valuetext', `${vol.value}%`);
     clearTimeout(vol.timer);
     vol.timer = setTimeout(() => api.deviceDo && api.deviceDo({ do: 'volume', stream: 'media', level: vol.value / 100 }), 80);
   });
@@ -234,6 +236,7 @@ UI.nowPlaying = () => {
     paint(seek, k);
     gone.textContent = clock(p);
     left.textContent = '−' + clock(Math.max(0, d - p));
+    seek.setAttribute('aria-valuetext', d > 0 ? `${gone.textContent} / ${clock(d)}` : gone.textContent); // read as a time, not 0 to 1000
   };
   setInterval(tick, 1000);
 
@@ -263,6 +266,7 @@ UI.nowPlaying = () => {
       volBox.hidden = !qs || qs.volume == null || !api.deviceDo;
       if (!volBox.hidden && Date.now() - volAt > 1500) {
         vol.value = String(Math.round(qs.volume * 100));
+        vol.setAttribute('aria-valuetext', `${vol.value}%`);
         paint(vol, qs.volume);
       }
       out.hidden = !api.setAudio || !s.audio;

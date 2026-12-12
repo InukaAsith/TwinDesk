@@ -25,9 +25,11 @@ UI.tab({
     const { api } = UI;
     const set = (partial) => api.setAudio(partial);
     const volume = UI.slider({ min: 0, max: 1, step: 0.05, format: (v) => Math.round(v * 100) + '%' }, (v) => set({ volume: v }));
+    volume.el.querySelector('input').setAttribute('aria-label', I18n.t('Volume'));
     const mute = UI.switch((v) => set({ muteLocal: v }), { label: I18n.t('Mute {me} while sending') });
     const recvState = UI.row('', '', [], { literal: true });
     const sendState = UI.row('', '', [], { literal: true });
+    for (const r of [recvState, sendState]) r.setAttribute('aria-live', 'polite'); // Playing, Waiting…: read out as it changes
     const pair = UI.dirCards(
       { on: { get: (s) => s.audio.receive, set: (v) => set({ receive: v }) }, label: I18n.t('Play {name}’s sound on {me}'), rows: [
         UI.row(I18n.t('Volume'), '', [volume]),

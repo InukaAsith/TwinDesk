@@ -29,6 +29,7 @@ UI.tab({
     const showBtn = UI.button(I18n.t('Show'), () => P.call('mount'), 'small');
     const unmountBtn = UI.button(I18n.t('Unmount'), () => P.call('unmount'), 'small');
     const driveRow = UI.row(I18n.t('Show the phone in Finder'), '', [mountBtn, showBtn, unmountBtn], { literalHint: true });
+    driveRow.hint.setAttribute('role', 'status'); // mounting, mounted, couldn't: read out as it changes
     // Mount is ADB: with the phone's debugging off it can't, and says so (Phone Files needs none).
     const adbText = UI.el('div', { class: 'hub-top-text' });
     const adbNote = UI.el('div', { class: 'note warn hub-top', hidden: true }, [UI.el('div', { class: 'hub-top-body' }, [adbText]),
@@ -54,7 +55,9 @@ UI.tab({
       unmountBtn.disabled = !!d.busy;
       const message = d.message && d.message.startsWith('Couldn’t mount the phone: ')
         ? I18n.t('Couldn’t mount the phone: {error}', { error: d.message.slice('Couldn’t mount the phone: '.length) }) : I18n.t(d.message || '');
-      driveRow.setHint(message || (d.mounted ? I18n.t(d.via === 'usb' ? 'In Finder under Locations (through the cable).' : 'In Finder under Locations (over wireless debugging).')
+      // Mounted: which phone it is (with several, the selected one may not be it).
+      const whose = (text) => (d.mounted && d.name ? `${d.name}: ${text}` : text);
+      driveRow.setHint(message || (d.mounted ? whose(I18n.t(d.via === 'usb' ? 'In Finder under Locations (through the cable).' : 'In Finder under Locations (over wireless debugging).'))
         : I18n.t('Plug the phone in with USB debugging on, or connect it with wireless debugging, then Mount.')));
     };
   },
