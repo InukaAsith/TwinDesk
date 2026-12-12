@@ -313,6 +313,39 @@ const until = async (what, fn) => {
   assert.strictEqual(reqs5[0].refresh_all.length, 2);
   r.sign.close();
 
+  // Automatic refresh with one app due and others here: still one Refresh all (every app's profile)
+  r = rig({ keep: true, auto: true, days: 3 }, { cacheDir });
+  await until('the apps', () => r.sign.view.apps.length === 1);
+  const reqs6 = [];
+  r.sign._start = (run, req) => reqs6.push(req);
+  r.sign.info.anyIpa = true;
+  r.sign.apps[UDID][0].expires = Math.floor(Date.now() / 1000) + 20 * 86400; // TwinDesk: weeks left
+  r.sign.apps[UDID].push({ bundleId: 'com.example.Due', name: 'Due', expires: Math.floor(Date.now() / 1000) + 86400, twindesk: false });
+  r.sign.kept[UDID] = { email: 'a@b.c', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1);
+  assert.deepStrictEqual(reqs6[0].refresh_all.map((a) => a.bundle).sort(), ['com.example.Due', 'com.twindesk.ios.ABCDEF1234']);
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1, 'not again until the retry time');
+  // TwinDesk only: just the due app, no Refresh all
+  r.sign.tried.clear();
+  r.sign.setCfg({ which: 'twindesk' });
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1, 'the due app isn’t TwinDesk: nothing');
+  r.sign.close();
+
+  // Through the iPhone: the want asks for all
+  r = rig({ auto: true, days: 3 }, { cacheDir });
+  await until('the apps', () => r.sign.view.apps.length === 1);
+  r.sign.info.anyIpa = true;
+  r.link.emit(T.STATE, { signedIn: true, email: 'a@b.c', until: FUTURE, auto: true });
+  r.sign.apps[UDID].push({ bundleId: 'com.example.Due', name: 'Due', expires: Math.floor(Date.now() / 1000) + 86400, twindesk: false });
+  r.sign.tried.clear();
+  r.sign._auto();
+  assert.strictEqual(r.of(T.WANT).pop().all, true);
+  r.sign.close();
+
   // The vault is opened only to use or change the copy: the window reads the facts from the settings
   r = rig({ keep: true });
   await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);
