@@ -187,11 +187,11 @@ function setupIpc(ctx) {
   handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices, the speakers picked (own-sound.js)
   handle('soundVolume', (level) => require('../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
-  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing plugin's.
+  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera plugin's.
   handle('camera', (m) => {
     if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
     if (!m || typeof m !== 'object') return;
-    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera plugin's (shared/plugins/camera).
     if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
     else if (m.do === 'vcamRemove' && ctx.vcam) ctx.vcam.remove();
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();

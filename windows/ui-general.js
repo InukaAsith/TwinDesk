@@ -156,7 +156,7 @@ UI.tab({
     body.append(sections);
 
     return (s) => {
-      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
+      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug') || (!!window.TdPlugin && !window.TdPlugin('debug').running(s)); // Debug's page: Multi-device, while its plugin runs
       // Someone debugging this computer now, or asking it for something (Debug › Requests).
       const asking = (s.debug && s.debug.requests && s.debug.requests.pending && s.debug.requests.pending.length) || 0;
       debugPill.textContent = asking ? t('{count} asking', { count: asking }) : t('On');

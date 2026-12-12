@@ -49,7 +49,7 @@ for (const [file, mods] of Object.entries(LAZY)) {
 
 // Camera sharing (the Camera sharing plugin) loads its CamShare (or CamMulti) only once Camera is on.
 {
-  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'cam-share', 'main.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'shared', 'plugins', 'camera', 'main.js'), 'utf8');
   for (const line of src.split('\n')) if (/^\s{0,2}(const|let|var)\b.*require\(['"]\.\/(camshare|cam-multi)\.js['"]\)/.test(line)) assert.fail(`the Camera sharing plugin loads ${line.trim()} at start`);
   const inLoad = src.slice(src.indexOf('const load = () => {'), src.indexOf('const apply = () => {'));
   assert.ok(/require\('\.\/camshare\.js'\)/.test(inLoad) && /require\('\.\/cam-multi\.js'\)/.test(inLoad), 'the Camera sharing plugin loads them in load');

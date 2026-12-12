@@ -42,6 +42,7 @@ class OwnSound {
 
   // The speakers picked, only while This device is on Choose devices.
   outs() {
+    if (this.switchedOff) return []; // the Audio plugin off (setOff, shared/feature-off.js): nothing plays
     const a = (this.settings() || {}).audio || {};
     return a.ownMode === 'custom' ? clean(a.ownOuts).filter((o) => o.id !== this.defId) : [];
   }
@@ -118,5 +119,7 @@ class OwnSound {
     return { mode: a.ownMode === 'custom' ? 'custom' : 'system', outs: clean(a.ownOuts), playing: this.capturing, unsupported: this.unsupported };
   }
 }
+
+require('./feature-off.js').withOffSwitch(OwnSound, 'apply'); // the Audio plugin's switch
 
 module.exports = { OwnSound, clean };

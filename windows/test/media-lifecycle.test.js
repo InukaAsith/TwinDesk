@@ -69,7 +69,7 @@ test('audio receive negotiation failure closes its peer', async () => {
   assert.equal(f.peers[0].closed, true); assert.match(f.states.at(-1).error, /bad sdp/);
 });
 for (const processor of [false, true]) test(`camera reset stops the ${processor ? 'frame reader' : 'fallback timer'}`, async () => {
-  const f = fixture('../../shared/plugins/cam-share/camera-view.js', processor);
+  const f = fixture('../../shared/plugins/camera/camera-view.js', processor);
   f.message({ t: 'offer', sdp: '' });
   f.peers[0].ontrack({ track: { kind: 'video', readyState: 'live' }, streams: [] });
   f.message({ t: 'reset' }); await tick();
@@ -77,13 +77,13 @@ for (const processor of [false, true]) test(`camera reset stops the ${processor 
   else assert.equal(f.timers.size, 0);
 });
 test('camera reconnect ignores tracks and descriptions from the previous peer', async () => {
-  const f = fixture('../../shared/plugins/cam-share/camera-view.js'); f.message({ t: 'offer', sdp: 'old' }); const old = f.peers[0];
+  const f = fixture('../../shared/plugins/camera/camera-view.js'); f.message({ t: 'offer', sdp: 'old' }); const old = f.peers[0];
   f.message({ t: 'offer', sdp: 'new' }); old.ontrack({ track: { kind: 'video' }, streams: [] }); old.remote.resolve(); await tick();
   assert.equal(f.elements.get('video').srcObject, null); assert.equal(old.answers, undefined); assert.equal(f.sent.filter(m => m.t === 'answer').length, 0);
   f.peers[1].remote.resolve(); await tick(); assert.equal(f.sent.filter(m => m.t === 'answer').length, 1);
 });
 test('camera sender releases capture when the camera track ends', async () => {
-  const f = fixture('../../shared/plugins/cam-share/camera-send.js'); f.message({ t: 'start' }); let stopped = 0;
+  const f = fixture('../../shared/plugins/camera/camera-send.js'); f.message({ t: 'start' }); let stopped = 0;
   const track = { stop: () => stopped++ };
   f.capture.resolve({ getVideoTracks: () => [track], getTracks: () => [track] }); await tick();
   track.onended(); assert.equal(stopped, 1); assert.equal(f.peers[0].closed, true);

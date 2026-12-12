@@ -160,6 +160,12 @@ let fileDrop = null;
 let smb = null;
 let apps = null;
 let sound = null;
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
+let appsPlugin = false; // the Apps plugin runs (shared/plugins/apps): off, its engines read their switches off
+// The settings as the Apps engines read them: while the plugin is off, letting another open this computer's apps,
+// Move windows and Open its apps here read off (shared/feature-off.js gatedSettings; the settings kept).
+const appsSettings = require('../../shared/feature-off.js').gatedSettings(() => settings, () => !appsPlugin, { pcApps: { allow: false, moveWindows: false }, macApps: { on: false } });
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let mic = null; // Audio › Microphone (shared/mic.js), loaded only while one of its switches is on
 let rzSolo = null; // shared/rezume-solo.js: the device ReZume is with (picked on its page; a phone alone without a pick)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, ../vcam.js)
@@ -381,14 +387,15 @@ function start() {
   });
   // On Monitor 2's link (the device it shows), not the facade: its windows are drawn there, so an app list
   // or windows from the selected device while Monitor 2 showed another were the wrong device's.
-  apps = new Apps({ link: screenLink, allowed: () => consent.get(screenLink.id, 'apps', 'in'), getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud && hud.show(kind, text), peerName: () => { const x = screenLink.id && hub.sessions.get(screenLink.id); return x ? x.displayName() : peerName(); }, onChange: pushState, onWatch: () => screen.policy() });
+  apps = new Apps({ link: screenLink, allowed: () => appsPlugin && consent.get(screenLink.id, 'apps', 'in'), getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud && hud.show(kind, text), peerName: () => { const x = screenLink.id && hub.sessions.get(screenLink.id); return x ? x.displayName() : peerName(); }, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
-  sound = new SoundSet({ Sound, hub, settings, save: saveSettings, onChange: pushState }); // a Sound per device, both ways at once (shared/sound-mesh.js)
+  sound = new SoundSet({ Sound, hub, settings, save: saveSettings, onChange: pushState, switchedOff: true }); // off until the Audio plugin turns it on (Hooks 'audio'); a Sound per device, both ways at once (shared/sound-mesh.js)
   loadMic();
   smb = new SmbSet({ Smb, hub, settings, save: saveSettings, onChange: pushState }); // a folder per device, ours to all (shared/smb-mesh.js)
   helper = new Helper();
   require('../syscapture').useHelper(helper); // Send sound: this PC's sound without TwinDesk's own (no loop both ways)
   ownSound = new (require('../../shared/own-sound.js').OwnSound)({ settings: () => settings, save: saveSettings, onChange: pushState, capture: require('../syscapture'), dir: require('path').join(__dirname, '..'), unsupported: 'Needs Windows 10 build 20348 or later: TwinDesk would hear its own copies and echo' }); // This device's extra speakers (the mixer), from the same capture
+  ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   require('../../shared/web/pcmedia.js').PcMedia.useHelper((cmd, args) => helper.request(cmd, args, 8000)); // what plays, without PowerShell
   if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').attach({ helper, hub, name: () => device.name, settings: () => settings, save: saveSettings, may: (id, cls) => (cls === 'phone' ? true : !!mgr && mgr.mayUnlock(id)) }); // phones: only directly connected; computers: mesh managers it accepted for Unlock (shared/mesh-mgr.js) // the Full KVM build: its tab and service (docs/full-kvm.md)
@@ -617,7 +624,7 @@ function start() {
     hub,
     empty: () => ({ allow: false, macAccepts: false, open: 0, streaming: 0, moved: 0, moveWindows: settings.pcApps.moveWindows, moveKey: settings.pcApps.moveKey, message: '' }),
     make: (l, pid) => new PcApps({
-      link: l, allows: () => consent.get(pid, 'apps', 'out'), helper, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState,
+      link: l, allows: () => appsPlugin && consent.get(pid, 'apps', 'out'), helper, settings: appsSettings, inputAllowed: () => kvm.mode === 'home', onChange: pushState,
       sender: new Sender(l, 500000000 + 1000000 * ++appSenders), // its windows' rtc2 sessions, numbered apart from the screens'
     }),
   });
@@ -630,9 +637,9 @@ function start() {
     all: ['apply', 'acceptReZume', 'shutdown'], selected: ['refresh', 'launch'], any: ['returnWindow'],
   });
   require('../../shared/scoped-link.js').eachDevice(hub, (pid, l) => peerApps.ensure(pid, () => new PeerApps({
-    link: l, settings, popup: (kind, text) => hud.show(kind, text), onChange: pushState,
+    link: l, settings: appsSettings, popup: (kind, text) => hud.show(kind, text), onChange: pushState,
     peerName: () => { const x = hub.sessions.get(pid); return x ? x.displayName() : peerName(); },
-    allowed: () => consent.get(pid, 'apps', 'in'), // its own pair's "Open its apps here"
+    allowed: () => appsPlugin && consent.get(pid, 'apps', 'in'), // its own pair's "Open its apps here"
   })));
   // Apps › Move windows: a window grabbed with the move key crossed with the pointer. A
   // copy of the other computer's window goes home there (peerapps.js); one of this PC's goes over (pcapps.js).
@@ -642,7 +649,7 @@ function start() {
   kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || peerApps.returnWindow(wid)) return;
-    if (!settings.pcApps.moveWindows) return;
+    if (!appsSettings.pcApps.moveWindows) return;
     const unit = pcApps.unit(to); // the device the pointer went to: its own PcApps (windows may be on others too)
     if (!unit) return;
     if (!meshMoves.ready(to, (v) => { unit.macAccepts = v; })) return;
@@ -684,7 +691,7 @@ function start() {
   });
   historyKeeper = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   loadCamera(); // only while it's on
-  Hooks.serve('camera', { on: () => !!settings.camera.on, hub }); // for the plugins (Camera sharing)
+  Hooks.serve('camera', { on: () => cameraOn(), running: cameraRunning, hub }); // for the Camera plugin
   // ReZume and other plugins (shared/plugins/rezume): what only this app has, served once (shared/app-hooks.js).
   // ReZume is with one device of the mesh (rzSolo); a document goes through Files, which is the selected
   // device's, so that device is selected for it (as crossing to it with the pointer does).
@@ -693,6 +700,35 @@ function start() {
   Hooks.serve('notifs', { on: (v) => notifs.setOff(!v) });
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => clip.setOff(!v) });
+  // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      if (on) loadRemote();
+      if (phoneRemote) phoneRemote.pluginChanged(); // every phone's made so far: off, what each held is let go
+      pushState();
+    },
+  });
+  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (appsSettings).
+  Hooks.serve('apps', {
+    running: (on) => {
+      appsPlugin = !!on;
+      pcApps.apply();
+      pcApps.input.release();
+      peerApps.apply();
+      pushState();
+    },
+  });
+  Hooks.serve('audio', {
+    on: (v) => {
+      sound.setOff(!v);
+      ownSound.setOff(!v);
+      const m = v ? loadMic() : mic; // on: loaded if one of its switches is
+      if (m) m.setOff(!v);
+    },
+  });
   const rzUnit = () => (phone && rzSolo.id() ? phone.unit(rzSolo.id()) : null);
   const toPartner = () => { const to = rzSolo.id(); return !!to && (hub.selectedId === to || !!hub.select(to)); };
   Hooks.serve('rezume', {
@@ -883,8 +919,8 @@ function startPhone(server, pairing) {
   // Remote or Keyboard's voice typing is on; the Remote page shows the active phone's.
   phoneRemote = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings },
-    wanted: () => !!(settings.remote.allow || settings.kvm.keyboard),
+    opts: { helper, getSettings: () => settings, atHome: () => !kvm || kvm.mode === 'home', onChange: pushState, loadPad: () => require('../gamepad'), save: saveSettings, remoteOff: () => !remotePlugin },
+    wanted: () => !!((remotePlugin && settings.remote.allow) || settings.kvm.keyboard),
     phones: () => phone,
   });
   // TwinDesk iPhone is a plugin (shared/plugins/iossign): what it asks for, served once (shared/app-hooks.js),
@@ -904,7 +940,7 @@ function startPhone(server, pairing) {
       ph.bridge = bridge;
       ph.wired = wired;
       bridge.wired = wired;
-      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend: fileDrop });
+      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: scoped, fileSend: fileDrop });
       // On Wi-Fi after Bluetooth, wireless debugging takes a moment more: the window opens once it's up.
       views.onNoAdb = (v) => {
         const c = scoped.current;
@@ -1692,7 +1728,7 @@ function buildState() {
     history: historyKeeper ? historyKeeper.view() : null,
     modules: require('../../shared/modules.js').view(settings.modules, modulesAtStart), // General › Modules
     remote: (phoneRemote && phoneRemote.view) || REMOTE_OFF, // Remote tab: the active phone's
-    camera: { on: !!settings.camera.on, from: settings.camera.from || '' }, // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
+    camera: { on: !!settings.camera.on, from: settings.camera.from || '' }, // the switch and Receive's pick; sharing's state is the Camera plugin's
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     apps: link.peerOs !== P.OS.MAC ? peerApps.view() : apps.view(), // A PC's (or Linux computer's) apps come through peerapps.js
@@ -1903,7 +1939,7 @@ function updateTray(s = buildState()) {
   const watching = screen.sentAccept === true;
   const host = s.paired && s.paired.macName;
   const again = !connected && host && (s.link.state === 'stopped' || !!s.link.busy);
-  const key = JSON.stringify([name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled, clip.switchedOff,
+  const key = JSON.stringify([name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled, clip.switchedOff, sound.switchedOff,
     settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
   if (key === trayKey) return;
   trayKey = key;
@@ -1916,7 +1952,7 @@ function updateTray(s = buildState()) {
   };
   const kind = (os) => (os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? t('Phone') : 'PC');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: clip.switchedOff ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected,
     status: connected ? t('Connected to {name}', { name }) + rtt : t('Not connected'),
@@ -1957,7 +1993,7 @@ function updateTray(s = buildState()) {
 }
 
 // Audio › Microphone: loaded the first time one of its switches is on (each change applies it).
-// Camera: the selected computer's camera here and this one's there (the Camera sharing plugin, shared/plugins/cam-share, over the
+// Camera: the selected computer's camera here and this one's there (the Camera plugin, shared/plugins/camera, over the
 // hub's facade: the selected device), a phone's through its own stack (phoneview.js openCamera),
 // and the running one's picture to the tab and the virtual camera (shared/vcam.js, ../vcam.js).
 const tellPhones = () => { if (phone) for (const u of phone.all || []) u.bridge._tellPhone(); }; // each phone's Camera page says so
@@ -1971,14 +2007,28 @@ function loadVcam() {
 }
 
 // Camera's virtual camera, while Camera is on; sharing a computer's camera (to every computer picked, and the one
-// picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served below.
+// picked at the top here) is the Camera plugin's (shared/plugins/camera), on the mesh served below.
 function loadCamera() {
-  if (settings.camera.on) loadVcam();
+  if (cameraOn()) loadVcam();
+}
+
+// Camera's switch, while the Camera plugin runs.
+function cameraOn() {
+  return cameraPlugin && !!settings.camera.on;
+}
+
+// The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+function cameraRunning(on) {
+  cameraPlugin = !!on;
+  if (cameraOn()) loadCamera();
+  else if (phone) for (const u of phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+  tellPhones();
+  pushState();
 }
 
 // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
 function setCameraFrom(id) {
-  if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
+  if (Hooks.call('cameraFrom', id)) return undefined; // the Camera plugin's sharing, while it runs
   settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
   saveSettings();
   pushState();
@@ -1988,7 +2038,7 @@ function setCameraFrom(id) {
 function setCamera(on) {
   settings.camera.on = !!on;
   saveSettings();
-  Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+  Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
   if (on) loadCamera();
   else {
     if (phone) for (const u of phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
@@ -2000,7 +2050,7 @@ function setCamera(on) {
 // Remote: made for every phone once it's turned on (or Keyboard's voice typing is).
 const REMOTE_OFF = { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: true, live: false, busy: '', message: '', name: '' } };
 function loadRemote() {
-  if (!phoneRemote || (!settings.remote.allow && !settings.kvm.keyboard)) return null;
+  if (!phoneRemote || (!(remotePlugin && settings.remote.allow) && !settings.kvm.keyboard)) return null;
   phoneRemote.load();
   return phoneRemote;
 }
@@ -2017,7 +2067,7 @@ Hooks.serve('deck', {
 function loadMic() {
   if (mic || !(settings.audio.micSend || settings.audio.micReceive)) return mic;
   const { Mic } = require('../../shared/mic.js');
-  mic = new Mic({ link: hub.audioLink(), cfg: () => settings.audio, onChange: pushState, meshHub: hub });
+  mic = new Mic({ switchedOff: !!sound.switchedOff, link: hub.audioLink(), cfg: () => settings.audio, onChange: pushState, meshHub: hub });
   return mic;
 }
 

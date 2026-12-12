@@ -41,6 +41,8 @@ try {
 } catch {}
 
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let adbQr = null; // wireless debugging's pairing QR code while shown (shared/adbqr.js)
 const qrKnows = (nonce) => !!qrPair && typeof nonce === 'string' && nonce === qrPair.nonce && Date.now() < qrPair.until;
 
@@ -272,7 +274,7 @@ function pushState() {
     state.kvm = settings.kvm;
     state.keys = settings.keys;
     state.clipboard = clip ? { ...settings.clipboard, ...clip.view } : null;
-    state.camera = svc ? { on: settings.camera.on !== false } : null; // the switch; sharing's state is the Camera sharing plugin's
+    state.camera = svc ? { on: settings.camera.on !== false } : null; // the switch; sharing's state is the Camera plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     state.remote = svc && svc.phoneRemote ? svc.phoneRemote.view
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
@@ -639,13 +641,13 @@ function updateTray() {
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
   const key = JSON.stringify([c && c.name, c && c.transport, phone, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
-    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
+    !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), !!(svc && svc.audio.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
   tray.setToolTip(c ? `TwinDesk: ${c.name}` : 'TwinDesk');
   const model = {
-    off: !!(svc && svc.clipboard.switchedOff) ? [...modulesAtStart, 'clipboard'] : modulesAtStart, // General › Modules, and Clipboard while its plugin is off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.transport === 'ble' ? ' · ' + t('Bluetooth') : '') : t('Not connected'),
@@ -885,7 +887,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (settings.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
+    if (svc.appsView.apps.moveWindows) svc.appSend.moveOut(wid, Number(m.movingPid));
   };
   afterLane().then(() => {
     server.listen();
@@ -1000,7 +1002,7 @@ app.whenReady().then(() => {
   svc.wired.on('change', pushState);
   svc.phone.bridge.wired = svc.wired;
   svc.phone.wired = svc.wired;
-  svc.phoneViews = new PhoneViews({ bridge: svc.phone.bridge, phone: svc.phone, getSettings: () => settings, server: peer, fileSend: svc.fileSend });
+  svc.phoneViews = new PhoneViews({ bridge: svc.phone.bridge, phone: svc.phone, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: peer, fileSend: svc.fileSend });
   // The phone, for the plugins (Phone media: what plays there; its sound as this Mac's Bluetooth speaker
   // isn't offered: macOS can't be one).
   Hooks.serve('phones', { link: () => peer });
@@ -1014,11 +1016,11 @@ app.whenReady().then(() => {
     if (svc.mic || !(settings.audio.micSend || settings.audio.micReceive)) return svc.mic || null;
     const { Mic } = require('../shared/mic.js');
     const askMic = () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone'));
-    svc.mic = new Mic({ server: peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic });
+    svc.mic = new Mic({ switchedOff: !!svc.audio.switchedOff, server: peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic });
     return svc.mic;
   };
   svc.loadMic();
-  // Camera tab: the cameras of the two computers (the Camera sharing plugin, shared/plugins/cam-share; a phone’s is phoneViews.openCamera),
+  // Camera tab: the cameras of the two computers (the Camera plugin, shared/plugins/camera; a phone’s is phoneViews.openCamera),
   // loaded only while Camera is on. ipc reaches them through svc.cam() (its ctx is a copy of svc).
   // Camera › Virtual camera (shared/vcam.js, vcam.js): the running camera's picture also goes to a
   // camera apps can pick. Also loaded by itself for a web device's camera (TwinDesk Web).
@@ -1038,10 +1040,19 @@ app.whenReady().then(() => {
     return svc.vcam;
   };
   // Camera's virtual camera, while Camera is on; sharing a computer's camera (or an iPhone's) is the Camera
-  // sharing plugin's (shared/plugins/cam-share), on the session served here. An Android phone's goes through adb.
-  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
+  // sharing plugin's (shared/plugins/camera), on the session served here. An Android phone's goes through adb.
+  const cameraOn = () => cameraPlugin && settings.camera.on !== false; // Camera's switch, while the Camera plugin runs
+  svc.loadCamera = () => { if (cameraOn()) svc.loadVcam(); };
   Hooks.serve('camera', {
-    on: () => settings.camera.on !== false,
+    on: cameraOn,
+    // The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+    running: (on) => {
+      cameraPlugin = !!on;
+      if (cameraOn()) svc.loadCamera();
+      else for (const v of svc.phoneViews.list()) if (v.kind === 'camera') svc.phoneViews.close(v.id);
+      svc.phone.bridge._tellPhone();
+      pushState();
+    },
     peerName: () => (peer.current && peer.current.name) || 'the other computer',
     link: {
       on: (t, fn) => (t === 'welcome' ? peer.on('client', (c) => c.os !== P.OS.ANDROID && fn()) : peer.on(`t:${t}`, (m) => fn(m))),
@@ -1057,7 +1068,7 @@ app.whenReady().then(() => {
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
-    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+    Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
       for (const v of svc.phoneViews.list()) if (v.kind === 'camera') svc.phoneViews.close(v.id);
@@ -1078,9 +1089,9 @@ app.whenReady().then(() => {
   // No Real gamepad: a virtual controller on macOS needs a DriverKit driver, which needs Apple's paid signing.
   // Loaded only while Remote or Keyboard (voice typing) is on (both off, its page hears so); ipc reaches it through svc.remote().
   svc.loadRemote = () => {
-    if (svc.phoneRemote || (settings.remote.allow === false && !settings.kvm.keyboard)) return svc.phoneRemote || null;
+    if (svc.phoneRemote || (!(remotePlugin && settings.remote.allow !== false) && !settings.kvm.keyboard)) return svc.phoneRemote || null;
     const { PhoneRemote } = require('../shared/phone-remote.js');
-    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
+    svc.phoneRemote = new PhoneRemote({ server: peer, helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' });
     svc.phoneRemote.refresh(); // its page may be open already
     return svc.phoneRemote;
@@ -1098,6 +1109,32 @@ app.whenReady().then(() => {
   Hooks.serve('notifs', { on: (v) => svc.notifs.setOff(!v) });
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
+  // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = svc.loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
+  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
+  Hooks.serve('apps', {
+    running: (on) => {
+      svc.appsRunning(on);
+      pushState();
+    },
+  });
+  Hooks.serve('audio', {
+    on: (v) => {
+      svc.audio.setOff(!v);
+      svc.ownSound.setOff(!v);
+      const m = v ? svc.loadMic() : svc.mic; // on: loaded if one of its switches is
+      if (m) m.setOff(!v);
+    },
+  });
   Hooks.serve('rezume', {
     link: {
       on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),

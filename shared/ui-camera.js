@@ -18,9 +18,9 @@
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
   let cur = null; // the last state, for the switch at the top
-  // Camera sharing (a computer's camera, an iPhone's): the plugin's (shared/plugins/cam-share). Its state with
+  // Camera sharing (a computer's camera, an iPhone's): the Camera plugin's (shared/plugins/camera). Its state with
   // the app's switch on top: what state.camera was; without the plugin, the switch only.
-  const camPlugin = () => (window.TdPlugin ? window.TdPlugin('cam-share') : null);
+  const camPlugin = () => (window.TdPlugin ? window.TdPlugin('camera') : null);
   const camOf = (s) => { const p = camPlugin(); return { ...((p && p.state(s)) || {}), ...(s.camera || {}) }; };
   const SHARE_OPS = ['view', 'close', 'share', 'device', 'shareTo', 'stop', 'devices'];
   // The switch, Receive's picker and the virtual camera are the app's; sharing's own actions go to the plugin.
@@ -91,9 +91,10 @@
   }
 
   // Camera sharing turned on or off: this page lights up in the sidebar (shared/ui-plugin-moves.js).
-  window.addEventListener('DOMContentLoaded', () => { if (window.TdPlugin) window.TdPlugin('cam-share').places(['camera']); });
+  window.addEventListener('DOMContentLoaded', () => { if (window.TdPlugin) window.TdPlugin('camera').places(['camera']); });
   UI.tab({
     id: 'camera',
+    hidden: (s) => { const p = camPlugin(); return !!p && !p.running(s); }, // the Camera plugin off: no page
     group: 'More',
     order: 75,
     title: tr('Camera'),

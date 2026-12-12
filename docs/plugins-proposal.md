@@ -128,6 +128,27 @@ Then Clipboard, the same way: the engines stay the app's (each system's `clip.js
 clipboard, pictures, the history, the queue, Multi-device's pool) and the plugin switches them (`clipboard` {on(v)},
 `shared/feature-off.js`, which Notifications uses too: off, `cfg.enabled` reads false, so every path already gated on
 it stops). Off, the Clipboard page, Overview's Clipboard rows and the tray's Share Clipboard item are gone.
+Then Audio: the plugin switches every engine of the Audio page (the sound both ways, Multi-device's sets of them, the
+microphone, this device's extra speakers), each with `shared/feature-off.js`'s switch (the method it applies with
+named), served as `audio` {on(v)}. Off, nothing is sent, played or captured, the other devices hear this one takes no
+sound or microphone, and the page, Overview's Sound rows and the tray's Send Sound are gone.
+Then Camera, with Camera sharing merged in (one feature, one page; `shared/plugins/camera`, was `cam-share`): turned
+on, it tells the app Camera runs (`camera` {running(v)}); while it's off each main treats Camera as if its switch were
+off (`cameraOn()`: no virtual camera loaded for it, the phones' cameras closed and the phones told, the phone views'
+`cameraOff()`), with `settings.camera` kept. The Camera page (`shared/ui-camera.js`) stays the app's; its tab is there
+while the plugin runs.
+Then Remote: the engine (`shared/phone-remote.js`) stays the app's, since Keyboard's voice typing uses it too. Turned
+on, the plugin tells the app Remote runs (`remote` {running(v)}); while it's off Remote and Real gamepad read off
+(the engine's `remoteOff()`), the phone hears so and what it held is let go, the settings kept; voice typing goes on.
+The Remote page (`shared/ui-remote.js`) is there while the plugin runs.
+Then Debug: only its page, as General › Modules' Debug was. `shared/meshdebug.js`, the permission asks and whether
+other devices may debug this one stay the app's; the plugin holds nothing, and the page and General's Debug card are
+there while it runs.
+Then Apps: its engines stay the app's (they share the screen's streams and input, and ReZume sends windows through
+them). They read their switches through a view of the settings (`shared/feature-off.js` gatedSettings): while the
+plugin is off, letting another open this computer's apps, Move windows and Open its apps here read off (each device's
+own pair too), the settings kept; ReZume's windows still go. Served as `apps` {running(v)}; the Apps page and Overview's
+Apps rows are there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

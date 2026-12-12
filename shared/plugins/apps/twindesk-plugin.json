@@ -1,0 +1,13 @@
+{
+  "id": "apps",
+  "name": "Apps",
+  "version": "1.0.0",
+  "description": "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["apps"]
+}

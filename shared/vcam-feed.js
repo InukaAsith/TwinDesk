@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What a camera's window (the other computer’s: shared/plugins/cam-share/camera-view.html; a phone's: phoneview.html) sends
+// What a camera's window (the other computer’s: shared/plugins/camera/camera-view.html; a phone's: phoneview.html) sends
 // on from each picture (a VideoFrame, a video or a canvas), turned as Camera › Rotate says:
 //   - the Camera tab's picture: a small JPEG about 12 times a second ('vcam:preview');
 //   - while Virtual camera is on, the virtual camera's frames (shared/vcam.js): fitted into

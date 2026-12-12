@@ -316,7 +316,7 @@ function setup(ids) {
 }
 
 // Every bundled plugin says where it shows, so turning it on or off lights something up: its own page, its manifest's
-// places, or TdPlugin(id).places in its window script (or the app's page that draws it, as Camera does Camera sharing).
+// places, or TdPlugin(id).places in its window script (or the app's page that draws it, as shared/ui-camera.js does Camera).
 {
   const root = path.join(__dirname, '..', 'plugins');
   const core = fs.readdirSync(path.join(__dirname, '..')).filter((f) => /^ui-.*\.js$/.test(f)).map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n');

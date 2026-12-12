@@ -88,6 +88,7 @@ class Audio extends EventEmitter {
   // Send / Play for the device the sound is with. In the mesh the Audio page's switches are the selected
   // device's pair; sound that stays with another device (the sticky route) goes by that device's own (#245).
   _on(key) {
+    if (this.switchedOff) return false; // the Audio plugin off (setOff, shared/feature-off.js): nothing sent or played
     const cur = !!this.cfg[key];
     if (!this.meshHub) return cur;
     const c = this.server.current;
@@ -229,5 +230,7 @@ class Audio extends EventEmitter {
     return dir === 'in' ? this.routes.setLocal(outs) : this.routes.setRemote(outs);
   }
 }
+
+require('../shared/feature-off.js').withOffSwitch(Audio); // the Audio plugin's switch
 
 module.exports = { Audio };

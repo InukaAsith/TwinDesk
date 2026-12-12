@@ -220,7 +220,7 @@ selection (`_pickAudioRoute`, Windows, Linux and the Mac). So the shadow's `woul
 microphone are the same, and a crossing that only passes through a device doesn't move it (the
 dwell).
 
-**Camera** (the Camera sharing plugin, `shared/plugins/cam-share/cam-multi.js`): one CamShare per connected device, each on the hub's bus for that
+**Camera** (the Camera plugin, `shared/plugins/camera/cam-multi.js`): one CamShare per connected device, each on the hub's bus for that
 device alone, instead of one link that follows the selection:
 
 - this computer's camera goes to every computer picked under Share this camera that opens it, several
