@@ -1,0 +1,13 @@
+{
+  "id": "phone-unlock",
+  "name": "Phone unlock",
+  "version": "1.0.0",
+  "description": "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["biounlock"]
+}

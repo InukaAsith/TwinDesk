@@ -804,6 +804,18 @@ function start() {
   });
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   plugins = require('../../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub, pairs: { get: (id, f, dir) => consent.get(id, f, dir), on: (fn) => { consent.on('change', fn); return () => consent.off('change', fn); } } }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
+  // Phone unlock (shared/plugins/phone-unlock): settings.fullkvm.phonePlugin says whether it runs, for the unlock host
+  // here (fullkvm/manager.js) and the login screen's, which reads a copy of these settings (shared/fullkvm/headless.js):
+  // phones unlock only while it does. Set now from whether it will run, then each time it turns on or off.
+  const phoneUnlockRuns = (on) => {
+    const f = settings.fullkvm || (settings.fullkvm = {});
+    if (f.phonePlugin === !!on) return;
+    f.phonePlugin = !!on;
+    saveSettings();
+    if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').unlockChanged(); // the phones hear it
+  };
+  { const pu = plugins.plugins.get('phone-unlock'); phoneUnlockRuns(!!(pu && pu.fit.ok && plugins.wanted(pu))); }
+  Hooks.serve('phoneUnlock', { running: phoneUnlockRuns });
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.LINUX, devLocal: devctl.local, onChange: pushState });
   // The virtual controller driver and each computer's UDP input lane, for the plugins (Controller sharing).

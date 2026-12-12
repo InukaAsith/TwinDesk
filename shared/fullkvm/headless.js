@@ -109,7 +109,8 @@ async function main() {
   require('./unlock-host.js').unlockHost({ helper: { svc: helper }, hub, name: () => device.name, on: () => !!(settings.fullkvm && settings.fullkvm.unlock), asks: () => !!(settings.fullkvm && settings.fullkvm.unlockAsk === true),
     // Who may unlock (Allow phones on, Allow computers off). The login screen has no mesh manager list to
     // check, so a computer unlocks here only when the person allowed computers.
-    phones: () => !(settings.fullkvm && settings.fullkvm.unlockPhones === false), computers: () => !!(settings.fullkvm && settings.fullkvm.unlockComputers) });
+    // Phones only while the Phone unlock plugin runs in the person's TwinDesk (phonePlugin, mirrored into these settings).
+    phones: () => !(settings.fullkvm && (settings.fullkvm.unlockPhones === false || settings.fullkvm.phonePlugin === false)), computers: () => !!(settings.fullkvm && settings.fullkvm.unlockComputers) });
 
   const layoutSync = new LayoutSync({
     bus: hub.bus,
