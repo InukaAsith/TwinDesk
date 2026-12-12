@@ -42,6 +42,9 @@ for (const mode of ['windows', 'windows/mesh', 'linux', 'linux/mesh']) {
   set('en');
   assert.strictEqual(stored.ui.language, 'en');
   assert.strictEqual(reloads, 2);
+  set('zh-TW');
+  assert.strictEqual(stored.ui.language, 'zh-TW');
+  assert.strictEqual(reloads, 3);
   assert.strictEqual(stored.app.proximityLock, false);
   const setLock = (value) => handlers.get('setProximityLock')({}, value);
   setLock(true);
@@ -72,11 +75,12 @@ try {
   context.FULL_KVM = false; // the normal build (docs/full-kvm.md)
   vm.runInContext(copyShared[0], context);
   assert.ok(!fs.existsSync(path.join(temp, 'shared', 'fullkvm')), 'the normal build has no Full KVM');
-  for (const filename of ['i18n.js', 'lang/en.js', 'lang/zh-CN.js', 'proximity-lock.html', 'preload-proximity-lock.js']) {
+  for (const filename of ['i18n.js', 'lang/en.js', 'lang/zh-CN.js', 'lang/zh-TW.js', 'proximity-lock.html', 'preload-proximity-lock.js']) {
     assert.ok(fs.existsSync(path.join(temp, 'shared', filename)), `${filename} is in the installed app`);
   }
   const installed = require(path.join(temp, 'shared/i18n.js'));
   assert.strictEqual(installed.create('zh-CN').t('General'), require('../i18n.js').create('zh-CN').t('General'));
+  assert.strictEqual(installed.create('zh-TW').t('General'), '一般');
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
 }
