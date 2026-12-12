@@ -1,0 +1,13 @@
+{
+  "id": "audio",
+  "name": "Audio",
+  "version": "1.0.0",
+  "description": "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["audio"]
+}

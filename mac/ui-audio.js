@@ -2,8 +2,13 @@
 // Audio tab: sound on its own, both ways, independent of the screen.
 'use strict';
 
+// The Audio plugin (shared/plugins/audio) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const AudioPlugin = () => (window.TdPlugin ? window.TdPlugin('audio') : null);
+
 UI.tab({
   id: 'audio',
+  hidden: (s) => !!AudioPlugin() && !AudioPlugin().state(s), // the Audio plugin off: no page
   wifiOnly: true, // over Bluetooth it can't work and doesn't move the session onto Wi-Fi: says so, with Connect with Wi-Fi Direct
   group: 'More',
   order: 70,

@@ -668,7 +668,7 @@ function setupIpc(ctx) {
       if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
       const { vcam } = ctx.cam();
       if (!m || typeof m !== 'object') return;
-      // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+      // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera plugin's (shared/plugins/camera).
       if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
       else if (m.do === 'vcamRemove' && vcam) vcam.remove();
       else if (m.do === 'vcamTarget' && vcam) vcam.setTarget(m.target);

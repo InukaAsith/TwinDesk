@@ -100,8 +100,10 @@ class Clipboard extends EventEmitter {
     helper.on('ready', () => setTimeout(() => this.applySettings(), 100));
   }
 
+  // The Clipboard plugin off (setOff, shared/feature-off.js): enabled reads false, so nothing is read, sent or taken.
   get cfg() {
-    return this.getSettings().clipboard;
+    const c = this.getSettings().clipboard;
+    return this.switchedOff ? { ...c, enabled: false } : c;
   }
 
   // Call after settings.clipboard changed (and once at start).
@@ -374,5 +376,7 @@ class Clipboard extends EventEmitter {
     };
   }
 }
+
+require('../shared/feature-off.js').withOffSwitch(Clipboard); // the Clipboard plugin's switch
 
 module.exports = { Clipboard };

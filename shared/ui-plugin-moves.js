@@ -5,7 +5,7 @@
 //        that isn't in the sidebar (Photos while a computer is picked, the Deck without tiles): a copy of it
 //        slides in where it would be, glows, and fades away.
 //   off  its tab turns red with a line through it. A tab that goes, or isn't in the sidebar: a copy where it
-//        is (or would be) folds away. A tab that stays (Camera for Camera sharing): the tab itself, no copy.
+//        is (or would be) folds away. A tab that stays (the Deck for OBS Studio): the tab itself, no copy.
 // A tab another plugin made, while that one is off, isn't there for it (Call sound and Calls' tab). In one go (both
 // changing together), a tab lights up once and one note names them all. A tab has one copy at most: turned on and off
 // quickly, the newer replaces the older. Turned on: shown at the state

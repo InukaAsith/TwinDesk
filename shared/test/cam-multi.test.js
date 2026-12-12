@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/plugins/cam-share/cam-multi.js on a real three-device mesh (Linux hub), with a stand-in CamShare: A's camera goes to B
+// shared/plugins/camera/cam-multi.js on a real three-device mesh (Linux hub), with a stand-in CamShare: A's camera goes to B
 // and C at once, while A shows B's camera (picked at the top, not the sidebar's selection); a computer taken
 // off the picker stops at once and hears it isn't shared; Stop for one leaves the other.
 // Run: node shared/test/cam-multi.test.js
@@ -15,7 +15,7 @@ const { Server } = require('../../linux/mesh/server.js');
 const { Pairing } = require('../../linux/mesh/hostpair.js');
 const { waitFor, pair, memoryStorage, close } = require('../../linux/mesh/test/lib/mesh.js');
 const { loadTestCert } = require('../../linux/mesh/test/lib/testcert.js');
-const { CamMulti } = require('../plugins/cam-share/cam-multi.js');
+const { CamMulti } = require('../plugins/camera/cam-multi.js');
 
 const T = P.T;
 const linked = (a, b) => {

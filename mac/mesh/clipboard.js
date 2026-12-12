@@ -157,8 +157,10 @@ class Clip extends EventEmitter {
     }
   }
 
+  // The Clipboard plugin off (setOff, shared/feature-off.js): enabled reads false, so nothing is read, sent or taken.
   get cfg() {
-    return this.getSettings().clipboard;
+    const c = this.getSettings().clipboard;
+    return this.switchedOff ? { ...c, enabled: false } : c;
   }
 
   // Our pair with that device: our clipboard goes there / theirs is taken here (shared/consent.js).
@@ -445,5 +447,7 @@ class Clip extends EventEmitter {
     };
   }
 }
+
+require('../../shared/feature-off.js').withOffSwitch(Clip); // the Clipboard plugin's switch
 
 module.exports = { Clip, Clipboard: Clip };

@@ -106,6 +106,7 @@ function phoneRemote({ PhoneRemote, opts, wanted, phones }) {
     setPad(on) { const r = active(); if (r) r.setPad(on); },
     setPadKind(kind) { const r = active(); if (r) r.setPadKind(kind); }, // Xbox 360 or DualShock 4 (#266)
     refresh() { set.each((r) => r.refresh()); },
+    pluginChanged() { set.each((r) => r.pluginChanged()); }, // the Remote plugin turned on or off
     get view() { const r = active() || set.made.values().next().value; return r ? r.view : null; },
   };
 }

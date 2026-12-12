@@ -23,7 +23,7 @@ const cases = [
   { file: 'mac/pcview.html', preload: 'mac/preload-pcview.js', status: '#overlay', initial: 'Connecting to the PC…', button: '#b-full', label: 'Full screen', channel: 'pcview', offer: { t: 'offer', session: 7, sdp: 'test', volume: 1 } },
   { file: 'windows/phoneview.html', preload: 'windows/preload-phoneview.js', status: '#status', initial: 'Connecting to the phone…', phone: true },
   { file: 'mac/phoneview.html', preload: 'mac/preload-phoneview.js', status: '#status', initial: 'Connecting to the phone…', phone: true },
-  { file: 'shared/plugins/cam-share/camera-view.html', preload: 'shared/plugins/cam-share/preload-camera.js', status: '#status', initial: 'Asking for the camera…', button: '#again', label: 'Try again', channel: 'cam:in', offer: { t: 'offer', sdp: 'test' } },
+  { file: 'shared/plugins/camera/camera-view.html', preload: 'shared/plugins/camera/preload-camera.js', status: '#status', initial: 'Asking for the camera…', button: '#again', label: 'Try again', channel: 'cam:in', offer: { t: 'offer', sdp: 'test' } },
 ];
 const watchdog = setTimeout(() => { console.error('Player translation test timed out'); app.exit(1); }, 60000);
 
@@ -183,7 +183,7 @@ async function fallbackTitles() {
     { file: 'windows/appview.html', preload: 'windows/preload-appview.js', key: 'App', query: { titleKey: 'App' } },
     { file: 'mac/pcview.html', preload: 'mac/preload-pcview.js', key: 'PC', query: {} },
     { file: 'mac/pcview.html', preload: 'mac/preload-pcview.js', key: 'PC app', query: { titleKey: 'PC app' } },
-    { file: 'shared/plugins/cam-share/camera-view.html', preload: 'shared/plugins/cam-share/preload-camera.js', key: 'Camera', query: {} },
+    { file: 'shared/plugins/camera/camera-view.html', preload: 'shared/plugins/camera/preload-camera.js', key: 'Camera', query: {} },
     { file: 'windows/phoneview.html', preload: 'windows/preload-phoneview.js', key: '{name} Camera', query: { kind: 'camera', titleKey: '{name} Camera', titleName: literal } },
     { file: 'mac/phoneview.html', preload: 'mac/preload-phoneview.js', key: 'Phone sound', query: { kind: 'audio', titleKey: 'Phone sound' } },
   ];
