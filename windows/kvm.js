@@ -622,6 +622,13 @@ class Kvm {
     this.lane.reset(this.route);
     const k = this.cfg;
     this.keyboardOnly = !where.side; // the hotkey in keyboard-only mode (edge crossings carry a side)
+    // Full KVM: the agent starts capturing itself on the edge (Capture.cs Begin(true, EdgeKeyboard)),
+    // so the service's replayed state was still the "capture off" from going home. A desktop switch
+    // (Win+L / UAC) starts a new agent that gets that stale "off" replayed: we stay in driving mode with
+    // nothing captured, and the next edge self-captures then gets refused because we're already driving
+    // — stuck until TwinDesk is restarted. Tell the service the truth so its replay keeps the new agent
+    // capturing. Begin() is idempotent while capturing; keyboard-only mode sent its capture already.
+    if (!this.keyboardOnly) this.helper.send('capture', { on: true, mouse: !!k.mouse, keyboard: !!k.keyboard });
     this._drive({ t: T.KVM_TAKE, route: this.route, ...where, crossingModifierV1: true, crossingFlags: Crossing.bits(where.crossingFlags), mouse: !!k.mouse && !this.keyboardOnly, keyboard: !!k.keyboard });
     if (!(this.local && this.local.drives())) this.caps.handOver((m) => this.link.send(m)); // our Caps Lock, there
     this._setMode('driving', '');
