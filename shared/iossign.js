@@ -795,10 +795,11 @@ class IosSign extends EventEmitter {
     if (this.run) this._end({ kind: 'stopped', message: 'Stopped' });
   }
 
-  // Time for it? An app runs out within cfg.days (TwinDesk, and with cfg.which 'all' every app whose
-  // IPA is kept here): this computer's copy does it, or the iPhone's app is asked (it decides: its
-  // own switch, cfg.how, and only while it's unlocked). Not in a session but near over Bluetooth:
-  // invited, and asked once it's back.
+  // Time for it? An app runs out within cfg.days (TwinDesk, and with cfg.which 'all' every app here):
+  // this computer's copy does it, or the iPhone's app is asked (it decides: its own switch, cfg.how,
+  // and only while it's unlocked). With cfg.which 'all' and other apps installable, one due app
+  // refreshes them all, as AltStore does: one sign-in, every app's new profile. Not in a session but
+  // near over Bluetooth: invited, and asked once it's back.
   _auto() {
     const c = this.cfg();
     if (c.on !== true || c.auto === false || this.run || !this.info) return;
@@ -817,7 +818,8 @@ class IosSign extends EventEmitter {
         return this._want({ update: this.latest });
       }
     }
-    const dues = apps.filter((a) => soon(a.expires) && (a.twindesk || (c.which !== 'twindesk' && this._cached(a.bundleId))) && rested(`${udid} ${a.bundleId}`));
+    const every = c.which !== 'twindesk' && this.info.anyIpa; // every app here, not only TwinDesk
+    const dues = apps.filter((a) => soon(a.expires) && (a.twindesk || every) && rested(`${udid} ${a.bundleId}`));
     const due = dues[0];
     // The system doesn't see the device (no cable, no Wi-Fi sync right now), but the iPhone said
     // when its TwinDesk runs out: asked anyway, as it comes to the front for it and is seen then.
@@ -831,15 +833,15 @@ class IosSign extends EventEmitter {
     const viaPhone = this._ios() && this.phone && this.phone.signedIn && this.phone.auto;
     const viaCopy = !!(this._factsOf(udid) || {}).signedIn;
     if (!viaPhone && !viaCopy) return;
-    // Several due at once: one Refresh all run in place of one run each.
-    if (dues.length > 1 && this.info.anyIpa) {
-      for (const x of dues) this.tried.set(`${udid} ${x.bundleId}`, Date.now());
+    // One due, others here: one Refresh all run, so every app gets its new profile together.
+    if (every && due && apps.length > 1) {
+      for (const x of apps) this.tried.set(`${udid} ${x.bundleId}`, Date.now());
       if (viaCopy) return this.refreshAll();
-      return this._want({ all: true, expires: dues[0].expires });
+      return this._want({ all: true, expires: due.expires });
     }
     if (phoneDue) {
       this.tried.set(`phone ${this.link.current.id}`, Date.now());
-      return this._want({ expires: this.phone.expires });
+      return this._want({ expires: this.phone.expires, all: every }); // the iPhone knows its own apps
     }
     if (!due.twindesk && this.info.anyIpa) {
       this.tried.set(`${udid} ${due.bundleId}`, Date.now());
