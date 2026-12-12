@@ -41,7 +41,7 @@ global.UI = {
   row: (label, hint, controls = [], o = {}) => { const r = el('div', { text: label }, controls); r.hintText = hint; r.setHint = (h) => { r.hintText = h; }; r.label = el('span'); r.click = o.onClick; return r; },
   card: (title, rows, o = {}) => { const span = el('span', { text: title }); const c = el('section', { text: title }, [...(o.actions || []), ...rows]); c.titleSpan = span; return c; },
   switch: (onChange) => { const e = el('input'); return { el: e, on: onChange, set: (v) => { e.checked = !!v; } }; },
-  select: (options, onChange) => { const e = el('select'); return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
+  select: (options, onChange) => { const e = el('select'); e.change = (v) => { e.value = v; onChange(v); }; return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
   segmented: (options, onChange) => { const e = el('div'); return { el: e, on: onChange, set: (v) => { e.value = v; } }; },
 };
 require('../ui-ios-sign.js');
@@ -123,6 +123,29 @@ assert.deepStrictEqual(sent.pop(), { a: 'signin', email: 'a@b.c', password: 'pw'
 assert.strictEqual(inputs[1].value, '');
 button('Install TwinDesk').click();
 assert.strictEqual(sent.length, 0, 'nothing without a password');
+
+// A session saved on this computer: offered first, installed with it (nothing typed); the other choice
+// brings the Apple ID and password back
+const sessSel = () => find(body, (n) => n.tag === 'select' && n.opts && n.opts.some((o) => o.value === 'saved'))[0];
+const credHidden = () => find(body, (n) => n.tag === 'input' && n.type === 'password')[0].parent.hidden;
+update({ iosSign: { ...base, keep: true, saved: { email: 'a@b.c', other: true } } });
+assert.strictEqual(sessSel().value, 'saved');
+assert.match(sessSel().opts[0].label, /a@b\.c/);
+assert.strictEqual(sessSel().parent.hidden, false);
+assert.strictEqual(credHidden(), true, 'saved: no Apple ID or password fields');
+button('Install TwinDesk').click();
+assert.deepStrictEqual(sent.pop(), { a: 'installSaved' });
+sessSel().change('typed');
+assert.strictEqual(credHidden(), false, 'another Apple ID: the fields');
+const pw = find(body, (n) => n.tag === 'input' && n.type === 'password')[0];
+find(body, (n) => n.tag === 'input' && n.type === 'email')[0].value = 'x@y.z';
+pw.value = 'pw2';
+button('Install TwinDesk').click();
+assert.deepStrictEqual(sent.pop(), { a: 'signin', email: 'x@y.z', password: 'pw2' });
+sessSel().change('saved');
+update({ iosSign: { ...base, saved: null } });
+assert.strictEqual(sessSel().parent.hidden, true, 'nothing saved: no choice');
+assert.strictEqual(credHidden(), false, 'nothing saved: the fields');
 
 // Keep a copy: a plain switch; App IDs once the session is stored here
 const keep = card('Apple developer account');

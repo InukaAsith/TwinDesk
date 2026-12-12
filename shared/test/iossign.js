@@ -346,6 +346,37 @@ const until = async (what, fn) => {
   assert.strictEqual(r.of(T.WANT).pop().all, true);
   r.sign.close();
 
+  // Install with the saved session: no Apple ID or password typed
+  r = rig({ keep: true }, { cacheDir });
+  await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);
+  assert.strictEqual(r.sign.view.saved, null, 'nothing saved: typed only');
+  const reqs7 = [];
+  r.sign._start = (run, req) => reqs7.push({ run, req });
+  r.sign.act({ a: 'installSaved' });
+  assert.strictEqual(reqs7.length, 0);
+  assert.match(r.sign.last.error.message, /No saved session/);
+  // another device's copy on this computer: offered, and used for this device
+  const OTHER = '00008110-000000000000AAAA';
+  r.sign.kept[OTHER] = { email: 'x@y.z', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [OTHER]: stateFacts(r.sign.kept[OTHER]) } });
+  assert.deepStrictEqual(r.sign.view.saved, { email: 'x@y.z', other: true });
+  r.sign.act({ a: 'installSaved' });
+  assert.strictEqual(reqs7.length, 1);
+  assert.strictEqual(reqs7[0].req.udid, UDID);
+  assert.strictEqual(reqs7[0].req.state.email, 'x@y.z');
+  assert.strictEqual(reqs7[0].req.password, undefined);
+  assert.strictEqual(reqs7[0].run.from, 'here');
+  // its own copy comes first; an expired one isn't offered
+  r.sign.kept[UDID] = { email: 'a@b.c', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [OTHER]: stateFacts(r.sign.kept[OTHER]), [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  assert.deepStrictEqual(r.sign.view.saved, { email: 'a@b.c', other: false });
+  r.sign.setCfg({ keptFacts: { [OTHER]: { email: 'x@y.z', signedIn: true, until: Date.now() - 1000 } } });
+  assert.strictEqual(r.sign.view.saved, null);
+  // Keep a copy off: never offered
+  r.sign.setCfg({ keep: false, keptFacts: { [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  assert.strictEqual(r.sign.view.saved, null);
+  r.sign.close();
+
   // The vault is opened only to use or change the copy: the window reads the facts from the settings
   r = rig({ keep: true });
   await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);
