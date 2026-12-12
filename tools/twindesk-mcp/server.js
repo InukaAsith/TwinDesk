@@ -77,6 +77,7 @@ function explain(e) {
     'any command is off': 'Allow any command is off on that device for this computer (ask for it: device_request what=commands; or on that device: Debug › This computer)',
     'no such device': 'no device of that name or id (mesh_devices lists them)',
     timeout: 'it didn’t answer in time (it did before: busy, or its link is in trouble)',
+    'unknown op': 'that device’s TwinDesk doesn’t have this yet (an older one), or it’s a phone',
   }[e] || e;
 }
 
@@ -109,6 +110,24 @@ const TOOLS = [
     description: 'A device\'s live status: every session (transport, address, round trip, how long since anything was heard and sent, queued bytes, quiet-link state), input lanes, the KVM mode and partner, the Full KVM service, the last wake, uptime, the routing graph. JSON.',
     inputSchema: { type: 'object', properties: { device: DEVICE }, required: ['device'] },
     run: async ({ device }) => text(JSON.stringify((await ask(device, 'status')).data, null, 1)),
+  },
+  {
+    name: 'device_plugins',
+    description: 'What works between a device and the others, plugin by plugin, as that device sees it: for every device it knows (connected or not) and every plugin there that needs another device, whether it works now, its state there and here, and what would fix it (turn it on here, ask the other device to turn it on: device_request what=plugin.on, update the other device, wake it). An older TwinDesk on the other side has its features built in; a phone\'s app has its side built in.',
+    inputSchema: { type: 'object', properties: { device: DEVICE }, required: ['device'] },
+    run: async ({ device }) => {
+      const r = await ask(device, 'plugins');
+      const FIX = { turnOnHere: 'turn it on here', askThere: 'ask {name} to turn it on (device_request what=plugin.on plugin={id})', updateThere: 'update {name} (it doesn\'t have it)', checkThere: 'it failed on {name}: check its log', wake: '{name} is off-line: wake it' };
+      const devs = ((r.data && r.data.devices) || []).map((d) => {
+        const rows = Object.entries(d.plugins || {}).map(([id, st]) => {
+          if (!st) return `  ${id}: unknown`;
+          const fix = st.fix ? `; fix: ${FIX[st.fix].replace(/\{name\}/g, d.name || d.id).replace(/\{id\}/g, id)}` : '';
+          return `  ${id}: ${st.ok ? 'works' : 'doesn\'t work'} (here ${st.here}, there ${st.there}, needs ${st.mode === 'with' ? 'another plugin there' : st.mode === 'both' ? 'it there too' : 'this side only'})${fix}`;
+        });
+        return `${d.name || d.id} (${d.os || '?'}, ${d.online ? 'connected' : 'not connected'}, ${d.app === 'plugins' ? 'says its plugins' : d.app === 'phone' ? 'a phone' : d.app === 'older' ? 'an older TwinDesk' : 'not heard from yet'}):\n${rows.join('\n') || '  (no plugin here needs another device)'}`;
+      });
+      return text(`${r.device || device} sees:\n${devs.join('\n') || '(no other device)'}`);
+    },
   },
   {
     name: 'device_verbose',

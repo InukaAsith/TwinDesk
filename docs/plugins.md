@@ -57,7 +57,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `screen` | `ctx.screen.displays()`, `.capture({display, rect, maxSide, format})`; `ctx.image.size()`, `.diff()` — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ (Wayland: an installed tool, every display in one picture) | — |
 | `power` | `ctx.power.awake(on)` (the display stays on while any plugin holds it; let go when it stops), `.onLock(fn(how))` (this computer locked: powerMonitor, and logind's LockedHint on Linux), `.lock()` → Promise — **only plugins that come with TwinDesk** (shared/plugin-power.js) | ✓ | ✓ | ✓ | — |
 | `messages` | `ctx.wire`: TwinDesk's own messages of the prefixes in the manifest's `messages`, to and from every connected device, of any version: `on(type, fn(msg, from))`, `send(to \| '*', {t, …})` → count — **only plugins that come with TwinDesk** (features moved out of the app keep their wire format) | ✓ | ✓ | ✓ | — |
-| `devices` | `ctx.devices`: `list()` → `[{id, name, os}]` every connected device, of any TwinDesk (phones too); `known()` → `[{id, name, os, online}]` every device known here (Multi-device: through another one, or not there now); `onChange(fn)` (one came or went), `onUp(fn(id))`, `onDown(fn(id))` (devices already connected when the plugin starts come as `onUp` too); `actions(fn() → {deviceId: [action]})`: buttons on devices' rows in Overview › Paired (below); `retry()`: reach paired devices again now (one just woke up) | ✓ | ✓ | ✓ | — |
+| `devices` | `ctx.devices`: `list()` → `[{id, name, os}]` every connected device, of any TwinDesk (phones too); `known()` → `[{id, name, os, online}]` every device known here (Multi-device: through another one, or not there now); `onChange(fn)` (one came or went), `onUp(fn(id))`, `onDown(fn(id))` (devices already connected when the plugin starts come as `onUp` too); `actions(fn() → {deviceId: [action]})`: buttons on devices' rows in Overview › Paired (below); `retry()`: reach paired devices again now (one just woke up); `peer(id)` → `{id, name, os, online, app, plugins: {id: {v, state}}}` (app: `plugins`, `older`, `phone` or `unknown`: what that device said of its plugins); `pair(id)` → `{mode, here, there, ok, fix}`: whether this plugin works with that device now and what would fix it (below, Devices and pairs) | ✓ | ✓ | ✓ | — |
 | `network` | `ctx.network`: `interfaces()` → `[{name, address, netmask, broadcast, mac}]` (IPv4, not internal), `address()` (the one TwinDesk gives out first), `macs()` (shared/plugin-network.js) | ✓ | ✓ | ✓ | — |
 | `deck` | `ctx.deck`: actions and widgets on the Deck (below): `kind(k, {run, after})`, `state(key, {want, get})`, `widget(what, {run})`, `caps(fn)`, `refresh()` (shared/deck-ext.js) | ✓ | ✓ | ✓ | — |
 | `electron` | `ctx.electron`: Electron itself, for windows of its own (the AirPlay receiver's) — **only plugins that come with TwinDesk** | ✓ | ✓ | ✓ | — |
@@ -121,6 +121,7 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 | `messages` | bundled plugins only: the prefixes of TwinDesk's own messages it owns (`["lock"]`: `lock.*`). Adds `messages` to `needs`; no two plugins may own the same one |
 | `helper` | the native helper's ops it calls (`["deckMediaCtl"]`). Adds `helper` to `needs` (first-party) |
 | `ui` | bundled plugins only: its window scripts and styles (`["ui.js", "ui.css"]`), loaded while it's enabled (below) |
+| `pair` | what it needs on another device to work with it: `"both"` (itself there too: Clipboard), `"one"` (this side is enough), `"none"` (no other device; the default), or `{mode?, with?, devices?}`: `with` another plugin there instead (Share screen needs Receive screen), `devices` `"phones"` or `"computers"` (who it's for; `"all"` by default). The device bar, plugin pages and `device_plugins` read it (below, Devices and pairs) |
 | `places` | the app's pages it adds to or takes from (`["deck"]`): they light up in the sidebar when it's turned on or off (a window script can say so too: `TdPlugin(id).places([...])`). Its own page lights up anyway. A bundled plugin must have one of the three (shared/test/ui-plugin-moves.js) |
 | `schemes` | bundled plugins only: links of these kinds `ctx.open` opens too (`["spotify"]`); otherwise web pages and files only |
 
@@ -279,6 +280,27 @@ apps. `fn` is read again with every state push and returns, per device id:
 A press calls `ctx.handle(op, args)`. The apps' own code reaches them too: `host.deviceRun(id, op)` and
 `host.deviceIds(op)` (Multi-device's manager wakes a computer through the Power plugin's `wake`).
 
+## Devices and pairs
+
+Every device tells the others what plugins it has and their state (`plugin.hi`'s `ps`, below). From that and a
+plugin's `pair` (the manifest), the host works out whether the plugin works with each device and what would fix it
+(`shared/plugin-pairs.js`), for the plugin (`ctx.devices.pair(id)`), the app's pages and Debug (`device_plugins`):
+
+| `there` | | `fix` |
+|---|---|---|
+| `on` | on there (or, with `with`, the plugin it needs) | |
+| `off` | installed there, off | `askThere`: ask that device to turn it on (`perm.ask` `plugin.on`; MCP `device_request what=plugin.on`) |
+| `missing` | not there: an older build without it | `updateThere` |
+| `error` | it failed to start there | `checkThere` |
+| `offline` | the device isn't connected | `wake` |
+| `builtin` | a phone: its app has its side built in | |
+| `older` | a TwinDesk that sends no states: its features are built in | |
+| `n/a` | `pair` `none`: no other device needed | |
+
+`ok` is true when it's on here and, for `both` and `with`, the other side is `on`, `builtin` or `older`; off here,
+`fix` is `turnOnHere`. A plugin for phones only (`devices: "phones"`) isn't listed against a computer, and the other
+way round.
+
 ## On the wire
 
 Two message types, carried on the session or the mesh like any other (an app without plugins ignores
@@ -286,7 +308,7 @@ them):
 
 | Message | | |
 |---|---|---|
-| `plugin.hi` | `{v: 1, pl: {id: version}}` | the plugins on here that use `peer`; sent when a device connects and whenever one is switched on or off |
+| `plugin.hi` | `{v: 1, pl: {id: version}, ps: {id: [version, state]}}` | `pl`: the plugins on here that use `peer` (messages go only to those); `ps`: every plugin here, on or not (state `on`, `off`, `error`, `unfit`), for the pair status. Sent when a device connects and whenever one is switched on or off; an older app sends no `ps` |
 | `plugin` | `{p: id, op, d, q?}` | a message for plugin `p`; with `q`, a question |
 | `plugin` | `{p: id, r: q, d \| e}` | the answer to question `q`, or its error |
 | `plugin` | `{p: id, r: q, x: 1, part, more, d?, m?, b}` | an answer with bytes (`ctx.bin()`): part 0 has `d` and the type `m`; `b` is a base64 piece of 128 KB at most; the next piece goes only while the socket has under 512 KB queued |

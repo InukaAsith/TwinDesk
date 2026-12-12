@@ -46,6 +46,7 @@ const Seal = require('./seal.js');
 const DeckExt = require('./deck-ext.js');
 const Hooks = require('./app-hooks.js');
 const Quiet = require('./quiet.js');
+const { pairStatus } = require('./plugin-pairs.js');
 
 const FILE = 'plugins.json';
 const MANIFEST = 'twindesk-plugin.json';
@@ -155,6 +156,7 @@ class PluginHost {
     this.log = log;
     this.plugins = new Map(); // id -> {m, dir, source, fit, error, live}
     this.peers = new Map(); // device id -> {plugin id: version}, from its plugin.hi
+    this.peerStates = new Map(); // device id -> {plugin id: {v, state}}: every plugin there (plugin.hi ps; none from an older app)
     this.net = null;
     this.mesh = false;
     this.asks = new Map(); // q -> {resolve, reject, timer, to, plugin, and an answer's pieces so far}
@@ -178,6 +180,7 @@ class PluginHost {
     this.net.onUp((id) => { this._sayHi(id); this._devicesChanged(id, true); });
     this.net.onDown((id) => {
       this._devicesChanged(id, false);
+      this.peerStates.delete(id);
       if (!this.peers.delete(id)) return;
       this._peersChanged();
     });
@@ -195,9 +198,21 @@ class PluginHost {
     return out;
   }
 
+  // Every plugin here, on or not, as the other devices are told (plugin.hi ps): {id: [version, state]}, state as
+  // shared/plugin-pairs.js reads it. An older app ignores it (it reads pl only).
+  _states() {
+    const out = {};
+    for (const [id, p] of this.plugins) out[id] = [p.m.version, this._stateOf(p)];
+    return out;
+  }
+
+  _stateOf(p) {
+    return p.live ? 'on' : !p.fit.ok ? 'unfit' : this.wanted(p) ? 'error' : 'off';
+  }
+
   _sayHi(to) {
     if (!this.net) return;
-    const msg = { t: M.T.HI, v: M.API, pl: this._mine() };
+    const msg = { t: M.T.HI, v: M.API, pl: this._mine(), ps: this._states() };
     for (const id of to ? [to] : this.net.ids()) this.net.send(id, msg);
   }
 
@@ -206,7 +221,56 @@ class PluginHost {
     const pl = {};
     for (const [id, v] of Object.entries(m.pl).slice(0, 200)) if (M.ID.test(id) && typeof v === 'string') pl[id] = v.slice(0, 40);
     this.peers.set(from, pl);
+    if (m.ps && typeof m.ps === 'object') {
+      const ps = {};
+      for (const [id, x] of Object.entries(m.ps).slice(0, 200)) {
+        if (M.ID.test(id) && Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string') ps[id] = { v: x[0].slice(0, 40), state: x[1].slice(0, 10) };
+      }
+      this.peerStates.set(from, ps);
+    } else this.peerStates.delete(from); // an older TwinDesk: no states
     this._peersChanged();
+  }
+
+  // ---- devices and plugins: what works with which (shared/plugin-pairs.js) ----
+
+  // A device as the plugins and the pair status see it: {id, name, os, online, app: 'plugins' | 'older' | 'phone' |
+  // 'unknown', plugins: {id: {v, state}}} (app 'unknown': it hasn't said hello yet), or null when it isn't known.
+  peer(id) {
+    if (!this.net || typeof id !== 'string') return null;
+    const online = this.net.ids().includes(id);
+    const known = (this.net.known ? this.net.known() : []).find((d) => d.id === id) || null;
+    const info = online ? this.net.info(id) : known;
+    if (!info) return null;
+    const phone = info.os === 'android' || info.os === 'ios';
+    const app = phone ? 'phone' : this.peerStates.has(id) ? 'plugins' : this.peers.has(id) ? 'older' : 'unknown';
+    return { id, name: info.name || '', os: info.os || '', online, app, plugins: this.peerStates.get(id) || {} };
+  }
+
+  // Plugin `pluginId` here with device `id`: {mode, here, there, ok, fix} (shared/plugin-pairs.js), or null.
+  pair(pluginId, id) {
+    const p = this.plugins.get(pluginId);
+    const d = this.peer(id);
+    if (!p || !d) return null;
+    return pairStatus({ id: p.m.id, pair: p.m.pair, here: this._stateOf(p), peer: { online: d.online, phone: d.app === 'phone', older: d.app === 'older' || d.app === 'unknown', plugins: d.plugins } });
+  }
+
+  // Every known device and every plugin here that needs one (pair not 'none'), for the device bar, plugin pages and
+  // Debug's plugins (device_plugins): {devices: [{id, name, os, online, app, plugins: {id: status}}]}.
+  pairsView() {
+    const ids = new Set([...(this.net ? this.net.ids() : []), ...((this.net && this.net.known ? this.net.known() : []).map((d) => d.id))]);
+    const devices = [];
+    for (const id of ids) {
+      const d = this.peer(id);
+      if (!d) continue;
+      const plugins = {};
+      const kind = d.os === 'android' || d.os === 'ios' ? 'phones' : 'computers';
+      for (const p of this.plugins.values()) {
+        const pr = p.m.pair;
+        if (pr && pr.mode !== 'none' && (pr.devices === 'all' || pr.devices === kind)) plugins[p.m.id] = this.pair(p.m.id, id); // only the ones for its kind
+      }
+      devices.push({ id: d.id, name: d.name, os: d.os, online: d.online, app: d.app, plugins });
+    }
+    return { devices };
   }
 
   // A device connected or went, whatever its TwinDesk (ctx.wire.onChange).
@@ -655,6 +719,10 @@ class PluginHost {
         // Buttons on devices' rows in Overview: fn() → {deviceId: [{op, label, args, when, busy, hint, vars}]}
         // (TdPlugins.actions), read again with every state push; a button calls ctx.handle(op, args).
         actions: (fn) => { if (typeof fn === 'function') live.actions = fn; },
+        // A device as the plugins see it ({id, name, os, online, app, plugins: {id: {v, state}}}), and whether this
+        // plugin works with it ({mode, here, there, ok, fix}: shared/plugin-pairs.js).
+        peer: (dev) => this.peer(dev),
+        pair: (dev) => this.pair(p.m.id, dev),
         // Try reaching paired devices again now, not at the next retry (one just woke up).
         retry: () => { try { if (this.services.retry) this.services.retry(); } catch (_) { /* nothing to retry */ } },
       };

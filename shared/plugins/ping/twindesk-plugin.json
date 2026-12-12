@@ -7,6 +7,7 @@
   "engines": { "api": 1, "twindesk": ">=3.3.0" },
   "platforms": ["mac", "win", "linux"],
   "main": "main.js",
+  "pair": "both",
   "needs": ["peer", "localApi"],
   "wants": ["notify"],
   "page": { "title": "Ping", "icon": "link", "desc": "How long a message takes to reach each of your devices and come back." },
