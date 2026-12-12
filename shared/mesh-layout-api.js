@@ -11,9 +11,9 @@ function createMeshLayoutApi({ layoutSync, consent, hub, syncAction, selfId, kno
         syncAction('cursor', 'out', on);
         syncAction('cursor', 'in', on);
       }
-    } else if (consent) {
-      consent.set(id, 'cursor', 'out', on);
-      consent.set(id, 'cursor', 'in', on);
+    } else if (consent && consent()) { // a getter (main.js): consent.set threw for every other device (#482)
+      consent().set(id, 'cursor', 'out', on);
+      consent().set(id, 'cursor', 'in', on);
     }
   };
   return {
