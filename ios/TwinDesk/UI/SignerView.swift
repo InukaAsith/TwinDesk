@@ -131,7 +131,7 @@ struct SignerView: View {
             }
             if f.signedIn && !s.running {
                 Button { s.refresh() } label: { Label(tr("Refresh now"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.primaryButton()
-                if s.anyIpa && s.apps.count > 1 {
+                if s.anyIpa { // even before the computer has listed the apps here: it looks again when the run starts
                     Button { s.refreshAll() } label: { Label(tr("Refresh all"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity) }.secondaryButton()
                 }
                 Button(tr("Start over…")) { askStartOver = true }.secondaryButton().controlSize(.small)
