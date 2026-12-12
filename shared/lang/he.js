@@ -3713,6 +3713,7 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "המסך של מחשב אחר כאן בחלון, מסך 2, עם העכבר והמקלדת שלך.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "נעילת המחשב הזה כשהטלפון המותאם מתנתק באופן בלתי צפוי, עם 15 שניות לביטול.",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "ביטול הנעילה של המחשבים האחרים שלך עם Touch ID או Windows Hello של המחשב הזה, היכן שהם מאפשרים זאת.",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk Professional: העכבר והמקלדת במסכי הכניסה והנעילה, בבקשות מנהל וב‑UAC, דרך שירות Full KVM.",
   "Use an iPhone, iPad or any device with a web browser with this computer: no app to install. Pair it once with the QR code.": "השתמש ב-iPhone, ב-iPad או בכל מכשיר עם דפדפן אינטרנט יחד עם מחשב זה, ללא צורך בהתקנת אפליקציה. קשר פעם אחת באמצעות קוד ה-QR.",
   "Use the device as a touchpad, keyboard and gamepad for this computer.": "השתמש במכשיר כמשטח מגע, מקלדת ובקר משחק עבור מחשב זה.",
   "Shake strength": "עוצמת ניעור",

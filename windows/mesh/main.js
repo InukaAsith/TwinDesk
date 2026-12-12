@@ -27,6 +27,9 @@ ScreenGate.set('receive', false);
 // The Proximity lock plugin's switch (shared/plugins/proximity-lock): nothing watched or locked until it runs.
 const ProximityGate = require('../../shared/proximity-gate.js');
 ProximityGate.set(false);
+// The Login & admin plugin's switch (shared/plugins/full-kvm): the Full KVM service is used only while it runs.
+const FullKvmGate = require('../../shared/fullkvm-gate.js');
+FullKvmGate.set(false);
 const { receivedDir } = require('../../shared/received.js'); // General › Received files
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
@@ -250,7 +253,6 @@ function start() {
   device = loadDevice();
   settings = loadSettings(store); // settings.json and the mesh's own in multi.json (settings.js)
   modulesAtStart = require('../../shared/modules.js').normalize(settings.modules).off.filter((id) => id !== 'multi'); // the window's scripts are fixed at load
-  require('../../shared/edition.js').moduleOff(modulesAtStart.includes('fullkvm')); // General › Modules › Full KVM, before the helper is made
   require('../../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
@@ -786,6 +788,17 @@ function start() {
     running: (on) => {
       unlockerPlugin = !!on;
       if (unlocker) unlocker.changed();
+      pushState();
+    },
+  });
+  // The Login & admin plugin (shared/plugins/full-kvm; the Full KVM build): the service is used only while it runs
+  // (shared/fullkvm-gate.js). Off, the helper lets it go and ours takes the mouse and keyboard back; the unlock host
+  // answers no one; the service stays installed.
+  Hooks.serve('fullKvm', {
+    running: (on) => {
+      if (!FullKvmGate.set(on)) return;
+      if (helper && helper.useService) helper.useService(on);
+      if (require('../../shared/edition.js').fullKvm()) require('../fullkvm/manager.js').unlockChanged(); // the phones and computers hear it
       pushState();
     },
   });

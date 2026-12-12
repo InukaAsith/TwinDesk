@@ -2900,4 +2900,5 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Başka bir bilgisayarın ekranı burada bir pencerede, Monitör 2, kendi fare ve klavyenle.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Eşlenmiş telefon beklenmedik şekilde bağlantıyı kestiğinde bu bilgisayarı kilitle; iptal için 15 saniye.",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "Diğer bilgisayarlarının kilidini, izin verdikleri yerde, bu bilgisayarın Touch ID’si veya Windows Hello’suyla aç.",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk Professional: oturum açma ve kilit ekranlarında, yönetici istemlerinde ve UAC’de fare ve klavye, Full KVM hizmeti üzerinden.",
 });

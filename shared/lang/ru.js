@@ -2900,4 +2900,5 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Экран другого компьютера здесь в окне, «Монитор 2», с вашей мышью и клавиатурой.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Блокировать этот компьютер, когда сопряжённый телефон неожиданно отключается, с 15 секундами на отмену.",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "Разблокируйте другие компьютеры с помощью Touch ID или Windows Hello этого компьютера, если они это разрешают.",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk Professional: мышь и клавиатура на экранах входа и блокировки, в запросах администратора и UAC — через службу Full KVM.",
 });

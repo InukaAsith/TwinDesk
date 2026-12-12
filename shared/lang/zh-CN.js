@@ -2901,4 +2901,5 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "另一台电脑的屏幕在这里的窗口中显示（第二显示器），可用你的鼠标和键盘操作。",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "配对的手机意外断开时锁定这台电脑，并留有 15 秒可取消。",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "在其他电脑允许的情况下，用这台电脑的触控 ID 或 Windows Hello 解锁它们。",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk 专业版：通过 Full KVM 服务，在登录屏幕、锁定屏幕、管理员提示和 UAC 中使用鼠标和键盘。",
 });

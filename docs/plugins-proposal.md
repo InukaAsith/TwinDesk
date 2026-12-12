@@ -192,6 +192,14 @@ does): the unlocker stays the app's (`shared/unlock-client.js` with the helper's
 its `plugin()` option, as if its switch were off while it's off; the computers hear so at once (`changed()`), and the
 mains report no unlocker to the window, so Overview's card, the mesh manager's Unlock buttons and a computer page's
 Unlock go the way they do on Linux. Served as `unlocker` {running(v)}.
+Then Login & admin (Login & UAC on Windows; TwinDesk Professional), the table's "Optional" Full KVM, switched live where
+the module was fixed at start: `shared/edition.js` now says only whether the build has Full KVM, and whether the app
+uses the service is `shared/fullkvm-gate.js`. The helper (`fullkvm/route.js`) connects to the service only while it's
+on and lets it go when it turns off (`useService`: ours takes the mouse and keyboard back, as when the service goes);
+the unlock host answers no one while it's off. The service stays installed and the login screen's machine node runs as
+before. The manager (the page's bridge, the unlock host) is attached in every Full KVM build, so the page and Phone
+unlock's work as soon as it's on, without reloading the window. Served as `fullKvm` {running(v)}; the Login & admin page
+and Phone unlock's are there while it runs. Only Cursor, Keyboard and Multi-device remain modules.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

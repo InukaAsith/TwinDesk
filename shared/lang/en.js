@@ -2900,4 +2900,5 @@
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.",
   "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.",
+  "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.": "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.",
 });

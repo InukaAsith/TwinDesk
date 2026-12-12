@@ -108,7 +108,7 @@ function attach(ctx) {
   helper = ctx.helper;
   unlock = require('../../shared/fullkvm/unlock-host.js').unlockHost({
     helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => os.hostname()), wrap: true,
-    on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
+    on: () => require('../../shared/fullkvm-gate.js').on && !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock), // while the Login & admin plugin runs
     asks: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === true),
     // Allow phones (off: turned on after a warning), while the Phone unlock plugin runs (settings.fullkvm.phonePlugin, mirrored by main.js)
     phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones && ctx.settings().fullkvm.phonePlugin !== false),

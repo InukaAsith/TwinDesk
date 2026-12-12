@@ -57,6 +57,8 @@
 //             General › Security were off while it's off) (shared/plugins/proximity-lock)
 //   unlocker  running(v): the Unlock other computers plugin on or off (unlock-client.js plugin(): as if its switch
 //             were off while it's off) (shared/plugins/unlocker)
+//   fullKvm   running(v): the Login & admin plugin on or off (shared/fullkvm-gate.js: the Full KVM service used, or let
+//             go while it runs) (shared/plugins/full-kvm)
 //   files     running(v): the Files plugin on or off (shared/files-gate.js: the file engines read their switches off,
 //             the shared folder is let go and Drive pauses while it's off) (shared/plugins/files)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),

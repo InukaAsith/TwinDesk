@@ -1,0 +1,13 @@
+{
+  "id": "full-kvm",
+  "name": "Login & admin",
+  "version": "1.0.0",
+  "description": "TwinDesk Professional: the mouse and keyboard on the login and lock screens, administrator prompts and UAC, through the Full KVM service.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["fullkvm", "biounlock"]
+}

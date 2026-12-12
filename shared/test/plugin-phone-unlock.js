@@ -78,8 +78,8 @@ function manifest() {
   assert.deepStrictEqual(main.migrate({ modules: { off: ['fullkvm'] } }), {});
   const Mods = require('../modules.js');
   assert.ok(!Mods.LIST.some((x) => x.id === 'phoneunlock') && Mods.MOVED.includes('phoneunlock'), 'no longer a module');
-  assert.ok(Mods.scriptOn(['cursor'], 'ui-fullkvm.js') && !Mods.scriptOn(['fullkvm'], 'ui-fullkvm.js'), 'its page script follows Login & admin, whose service it needs');
-  assert.ok(/id: 'biounlock',\n    hidden: \(s\) => !!window\.TdPlugin && !window\.TdPlugin\('phone-unlock'\)\.running\(s\)/.test(read('shared/ui-fullkvm.js')), 'its page goes while it’s off');
+  assert.ok(Mods.scriptOn(['fullkvm'], 'ui-fullkvm.js'), 'its page script always loads (Login & admin is a plugin too)');
+  assert.ok(/id: 'biounlock',\n    hidden: \(s\) => !!window\.TdPlugin && \(!window\.TdPlugin\('phone-unlock'\)\.running\(s\) \|\| !window\.TdPlugin\('full-kvm'\)\.running\(s\)\)/.test(read('shared/ui-fullkvm.js')), 'its page goes while it’s off, or Login & admin is');
   for (const f of ['linux/fullkvm/manager.js', 'windows/fullkvm/manager.js']) {
     assert.ok(/phones: \(\) => !!\(ctx\.settings && ctx\.settings\(\)\.fullkvm && ctx\.settings\(\)\.fullkvm\.unlockPhones && ctx\.settings\(\)\.fullkvm\.phonePlugin !== false\)/.test(read(f)), `${f}: phones only while it runs`);
   }
