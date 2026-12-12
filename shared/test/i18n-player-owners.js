@@ -187,7 +187,7 @@ for (const file of ['windows/phoneview.js', 'mac/phoneview.js']) {
 
 // Both camera windows opt in locally; existing callers (including Linux) default to English.
 for (const language of [undefined, 'en', 'zh-CN']) {
-  const f = fixture('shared/plugins/cam-share/camshare.js', ''), CamShare = f.exported.CamShare;
+  const f = fixture('shared/plugins/camera/camshare.js', ''), CamShare = f.exported.CamShare;
   const owner = new CamShare({
     link: { on() {}, closed() {}, connected: () => true, send() {} },
     cfg: () => ({}), peerName: () => 'Camera {name} $&', onChange() {},

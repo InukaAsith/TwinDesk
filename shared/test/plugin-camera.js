@@ -1,10 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera sharing as a plugin (shared/plugins/cam-share, Wave 4) with a stand-in CamShare and CamMulti:
-// nothing made while Camera is off; made once its switch turns on (the app's 'settings' event), on the
-// main's link (one-to-one) or mesh (Multi-device); off again, what runs stops; the page's actions (and macOS
-// asked for the camera when sharing first turns on); Receive's pick taken while it runs ('cameraFrom');
-// stopped: its last policy says nothing is shared and the link's messages no longer reach it.
-// Its manifest fits every system. Run with: node shared/test/plugin-cam-share.js
+// Camera as a plugin (shared/plugins/camera, Wave 4; Camera sharing merged in), with a stand-in CamShare and CamMulti:
+//   positive  turned on, it tells the app Camera runs (ctx.app 'camera' running); made once Camera's switch turns on
+//             (the app's 'settings' event), on the main's link (one-to-one) or mesh (Multi-device); the page's
+//             actions (and macOS asked for the camera when sharing first turns on); Receive's pick taken while it
+//             runs ('cameraFrom')
+//   negative  nothing made while Camera's switch is off; off again, what runs stops; unknown actions ignored;
+//             stopped: the app told Camera no longer runs, its last policy says nothing is shared and the link's
+//             messages no longer reach it
+//   manifest  it fits every system; General › Modules' Camera off keeps it off; no longer a module; no Camera
+//             sharing plugin left; each main gates Camera on it (cameraOn, running, the phone views' cameraOff);
+//             the page's tab goes while it's off
+// Run with: node shared/test/plugin-camera.js
 'use strict';
 
 const assert = require('assert');
@@ -12,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const Hooks = require('../app-hooks.js');
 const M = require('../plugin-model.js');
-const main = require('../plugins/cam-share/main.js');
+const main = require('../plugins/camera/main.js');
 
 function fakes() {
   const made = [];
@@ -43,7 +49,7 @@ function context(settings, osName = 'linux') {
       save: () => { c.saved += 1; },
       onChange: (fn) => c.stops.push(Hooks.on('settings', (s) => s === 'camera' && fn())),
     }),
-    hooks: { provide: (n, fn) => c.stops.push(Hooks.provide(n, 'Camera sharing', fn)) },
+    hooks: { provide: (n, fn) => c.stops.push(Hooks.provide(n, 'Camera', fn)) },
     electron: { systemPreferences: { getMediaAccessStatus: () => 'not-determined', askForMediaAccess: async () => { c.asked += 1; return true; } } },
     system: { os: osName, language: () => 'en' },
     log: () => {},
@@ -69,9 +75,11 @@ async function oneToOne() {
   };
   const shown = [];
   Hooks.serve('hud', { show: (kind, o) => shown.push([kind, o]) });
-  Hooks.serve('camera', { on: () => !!settings.camera.on, link, peerName: () => 'PC' });
+  const running = [];
+  Hooks.serve('camera', { on: () => !!settings.camera.on, link, peerName: () => 'PC', running: (v) => running.push(v) });
   const c = context(settings, 'mac');
   await main.activate(c.ctx, { CamShare, CamMulti });
+  assert.deepStrictEqual(running, [true], 'the app told Camera runs');
 
   // Off: nothing made; the page has the app's switch only.
   assert.strictEqual(made.length, 0);
@@ -120,6 +128,7 @@ async function oneToOne() {
   for (const fn of c.stops) fn();
   assert.deepStrictEqual(cs.calls.splice(0), [['close'], ['stop', undefined], ['policy', false], ['dispose']], 'its listeners on Electron go too');
   assert.strictEqual(settings.camera.on, true, 'the app’s switch untouched');
+  assert.deepStrictEqual(running, [true, false], 'the app told Camera no longer runs');
   heard['cam.open'][0]({});
   assert.strictEqual(got, 1, 'stopped: not heard');
 }
@@ -160,16 +169,36 @@ async function multiDevice() {
 }
 
 function manifest() {
-  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'cam-share', 'twindesk-plugin.json'), 'utf8'));
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'camera', 'twindesk-plugin.json'), 'utf8'));
   const r = M.manifest(raw, { bundled: true });
   assert.ok(r.ok, r.why);
   for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  for (const f of ['camshare.js', 'cam-multi.js', 'camera-send.html', 'camera-view.html', 'preload-camera.js']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'plugins', 'cam-share', f)), f);
+  for (const f of ['camshare.js', 'cam-multi.js', 'camera-send.html', 'camera-view.html', 'preload-camera.js']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'plugins', 'camera', f)), f);
+  const root = path.join(__dirname, '..', '..');
+  assert.ok(!fs.existsSync(path.join(root, 'shared', 'plugins', 'cam-share')), 'no Camera sharing plugin left');
+  assert.strictEqual(r.m.id, 'camera');
+  assert.deepStrictEqual(main.migrate({ modules: { off: ['camera'] } }), { $enabled: false });
+  assert.deepStrictEqual(main.migrate({ modules: { off: ['audio'] } }), {});
+  const Mods = require('../modules.js');
+  assert.ok(!Mods.LIST.some((x) => x.id === 'camera') && Mods.MOVED.includes('camera'), 'no longer a module');
+  assert.ok(Mods.scriptOn(['audio'], '../shared/ui-camera.js'), 'its page script always loads');
+  const page = fs.readFileSync(path.join(root, 'shared', 'ui-camera.js'), 'utf8');
+  assert.ok(/TdPlugin\('camera'\)\.places\(\['camera'\]\)/.test(page) && /hidden: \(s\) => \{ const p = camPlugin\(\); return !!p && !p\.running\(s\); \}/.test(page), 'its tab goes while it’s off');
+  for (const sys of ['linux', 'windows', 'mac']) {
+    assert.ok(/get cameraOn\(\) \{\n    if \(this\.cameraOff && this\.cameraOff\(\)\) return false;/.test(fs.readFileSync(path.join(root, sys, 'phoneview.js'), 'utf8')), `${sys}: a phone's camera off while it's off`);
+    for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8');
+      assert.ok(/\nlet cameraPlugin = false;/.test(src), `${f}: off until it runs`);
+      assert.ok(/cameraPlugin && (!!settings\.camera\.on|settings\.camera\.on !== false)/.test(src), `${f}: Camera's switch only while it runs`);
+      assert.ok(/running: cameraRunning|running: \(on\) => \{\n      cameraPlugin = !!on;/.test(src), `${f} serves running()`);
+      assert.ok(/new PhoneViews\(\{[^\n]*cameraOff: \(\) => !cameraPlugin/.test(src), `${f}: the phone views follow it`);
+    }
+  }
 }
 
 (async () => {
   await oneToOne();
   await multiDevice();
   manifest();
-  console.log('plugin-cam-share: ok');
+  console.log('plugin-camera: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

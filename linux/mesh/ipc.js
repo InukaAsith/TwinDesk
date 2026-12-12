@@ -349,12 +349,12 @@ function setupIpc(ctx) {
     ctx.save();
     ctx.push();
   });
-  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing plugin's.
+  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera plugin's.
   handle('camera', (m) => {
     if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
     if (m && m.do === 'from') return ctx.setCameraFrom && ctx.setCameraFrom(m.id); // Camera from: whose camera shows here
     if (!m || typeof m !== 'object') return;
-    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera sharing plugin's (shared/plugins/cam-share).
+    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera plugin's (shared/plugins/camera).
     if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
     else if (m.do === 'vcamRemove' && ctx.vcam) ctx.vcam.remove();
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();

@@ -1,12 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Camera sharing (docs/plugins-proposal.md, 2.1, Wave 4): a computer's camera on another, and an iPhone's here
-// (./camshare.js; Multi-device ./cam-multi.js, one per device), with its two hidden windows (camera-send,
-// camera-view), as a bundled plugin (each main made it). Its cam.* messages stay as they are.
-// What stays the app's: Camera's switch (settings.camera.on, which also stops the phone's camera), the
-// virtual camera (shared/vcam.js) and a phone's camera (phoneview.js). Its settings stay the app's too
-// (settings.camera: share, shareTo, device, from), next to the virtual camera's.
+// Camera (docs/plugins-proposal.md, 2.1, Wave 4): Camera turned on and off as a plugin, with Camera sharing merged in
+// (one feature, one page): a computer's camera on another, and an iPhone's here (./camshare.js; Multi-device
+// ./cam-multi.js, one per device), with its two hidden windows (camera-send, camera-view). Its cam.* messages stay
+// as they are.
+// What stays the app's: Camera's switch (settings.camera.on, which also stops the phone's camera), the virtual
+// camera (shared/vcam.js), a phone's camera (phoneview.js) and the Camera page (shared/ui-camera.js), whose tab is
+// there while the plugin runs. While it's off the app treats Camera as if its switch were off (running(false)):
+// no virtual camera loaded for it, no phone's camera, the phones told. Its settings stay the app's too
+// (settings.camera: on, share, shareTo, device, from), next to the virtual camera's.
 // What only the app has, served by each main (ctx.app 'camera'):
-//   on()        Camera's switch (the Camera page; the plugin hears of a change, 'settings' 'camera')
+//   running(v)  the plugin on or off (Camera as if its switch were)
+//   on()        Camera's switch, while the plugin runs (the Camera page; the plugin hears of a change, 'settings' 'camera')
 //   link        one-to-one: {on(type, fn), send, connected(), ble(), closed(fn)} (a computer or an iPhone)
 //   peerName()  one-to-one: the other device's name
 //   hub         Multi-device: the mesh (cam-multi.js reads its bus and sessions)
@@ -16,8 +20,13 @@
 
 const OPS = new Set(['view', 'close', 'share', 'device', 'shareTo', 'stop', 'devices']);
 
+// General › Modules' Camera switched off before it was a plugin: it stays off.
+exports.migrate = (old) => (((old && old.modules && old.modules.off) || []).includes('camera') ? { $enabled: false } : {});
+
 exports.activate = async (ctx, o = {}) => {
   const cam = await ctx.app.ready('camera');
+  // Camera itself: the app's while the plugin runs (and off again if the rest of the start fails).
+  if (cam.running) { cam.running(true); ctx.onStop(() => cam.running(false)); }
   const S = ctx.appSettings('camera');
   const g = require('../../plugin-gate.js').gate(); // stopped: what it listens to on the app's link and mesh is no longer heard, nor holds it
   let leaving = false; // stopping: its last policy says nothing is shared

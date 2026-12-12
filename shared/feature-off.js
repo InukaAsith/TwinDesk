@@ -18,4 +18,21 @@ function withOffSwitch(Cls, apply = 'applySettings') {
   return Cls;
 }
 
-module.exports = { withOffSwitch };
+// For engines that read their switches from the app's settings (Apps): a view of the settings in which, while off(),
+// the sections named in `over` read with those fields replaced. get() → the settings object. Nothing is written by it:
+// writes go to the settings, so turning the plugin on again finds them as they were.
+function gatedSettings(get, off, over) {
+  const read = (k) => {
+    const v = get()[k];
+    return off() && over[k] && v && typeof v === 'object' ? { ...v, ...over[k] } : v;
+  };
+  return new Proxy({}, {
+    get: (_, k) => read(k),
+    set: (_, k, v) => { get()[k] = v; return true; },
+    has: (_, k) => k in get(),
+    ownKeys: () => Reflect.ownKeys(get()),
+    getOwnPropertyDescriptor: (_, k) => (k in get() ? { value: read(k), writable: true, enumerable: true, configurable: true } : undefined),
+  });
+}
+
+module.exports = { withOffSwitch, gatedSettings };

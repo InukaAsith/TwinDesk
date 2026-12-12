@@ -2865,7 +2865,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.",
   "Controller sharing": "Controller sharing",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.",
   "Camera sharing is off: turn it on in Plugins": "Camera sharing is off: turn it on in Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.",
@@ -2890,4 +2890,7 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.",
+  "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.",
 });

@@ -55,6 +55,8 @@ const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
 const Look = require('../../shared/look.js');
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
+let remotePlugin = false; // the Remote plugin runs (shared/plugins/remote): off, Remote is as if its switch were off
+let cameraPlugin = false; // the Camera plugin runs (shared/plugins/camera): off, Camera is as if its switch were off
 let i18n = I18n.create('en');
 const t = (...args) => i18n.t(...args);
 let qrPair = null; // Connection's phone pairing QR code: {nonce, until}
@@ -310,7 +312,7 @@ function publishState() {
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules
     state.remote = svc && svc.remotes && svc.remotes.view ? svc.remotes.view // Remote tab: the active phone's
       : svc ? { allow: false, why: '', opened: false, using: false, pad: { on: false, supported: false, live: false, busy: '', message: '', name: '' } } : null;
-    state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera sharing plugin's
+    state.camera = svc ? { on: settings.camera.on !== false, from: settings.camera.from || '' } : null; // the switch and Receive's pick; sharing's state is the Camera plugin's
     state.vcam = svc && svc.vcam ? svc.vcam.view() : svc ? { checked: true, supported: true, on: false } : null;
     // ReZume tab; mesh: why it isn't here (only with one phone, shared/rezume-solo.js)
     state.chats = chats ? chats.view() : null; // Messages' WhatsApp, Instagram… conversations
@@ -707,7 +709,7 @@ function updateTray() {
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const other = c ? name : t('Other Computer');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: [...modulesAtStart, ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.rttMs != null ? ' · ' + t('{ms} ms', { ms: c.rttMs }) : '') : t('Not connected'),
@@ -988,8 +990,7 @@ app.whenReady().then(() => {
     if (svc.mic || !(settings.audio.micSend || settings.audio.micReceive)) return svc.mic || null;
     const { Mic } = require('../../shared/mic.js');
     const askMic = () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone'));
-    svc.mic = new Mic({ server: svc.audioPeer || peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic, meshHub: hub });
-    svc.mic.switchedOff = !!svc.audio.switchedOff; // the Audio plugin's switch
+    svc.mic = new Mic({ switchedOff: !!svc.audio.switchedOff, server: svc.audioPeer || peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic, meshHub: hub });
     return svc.mic;
   };
   svc.loadMic();
@@ -1026,7 +1027,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (!settings.apps.moveWindows) return;
+    if (!svc.appsView.apps.moveWindows) return;
     const unit = svc.appSend.unit(to); // the device the pointer went to: its own AppSend (windows may be on others too)
     if (!unit) return;
     if (!meshMoves.ready(to, (v) => { unit.accepts = v; })) return;
@@ -1081,9 +1082,9 @@ app.whenReady().then(() => {
   // or Keyboard's voice typing is on; the Remote page shows the active phone's.
   svc.remotes = require('../../shared/perphone.js').phoneRemote({
     PhoneRemote: require('../../shared/phone-remote.js').PhoneRemote,
-    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState,
+    opts: { helper: svc.helper, getSettings: () => settings, atHome: () => svc.kvm.mode === 'home', onChange: pushState, remoteOff: () => !remotePlugin,
       padNote: 'Real gamepad isn’t on the Mac. To use {name} as a gamepad, turn on Remote › As a Bluetooth gamepad on {name}, then pair it with this Mac in System Settings › Bluetooth' },
-    wanted: () => !!(settings.remote.allow !== false || settings.kvm.keyboard),
+    wanted: () => !!((remotePlugin && settings.remote.allow !== false) || settings.kvm.keyboard),
     phones: () => svc.phone,
   });
   svc.loadRemote = () => (svc.remotes.load() ? svc.remotes : null);
@@ -1109,7 +1110,7 @@ app.whenReady().then(() => {
       bridge.wired = svc.wired;
       // A drop on this phone's window goes to this phone, not to the selected device (#313).
       const fileSend = { sendBatch: (...a) => { const f = scoped.id && svc.fileSend.unit(scoped.id); return f ? f.sendBatch(...a) : null; } };
-      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend });
+      const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, cameraOff: () => !cameraPlugin, server: scoped, fileSend });
       return { phone: ph, bridge, views };
     },
     onUnit: (u) => {
@@ -1215,6 +1216,23 @@ app.whenReady().then(() => {
   // The Clipboard plugin (shared/plugins/clipboard) switches clipboard sync on and off (shared/feature-off.js).
   Hooks.serve('clipboard', { on: (v) => svc.clipboard.setOff(!v) });
   // The Audio plugin (shared/plugins/audio) switches sound both ways, the microphone and this device's extra speakers.
+  // The Remote plugin (shared/plugins/remote): Remote as if its switch were off while it's off (its setting kept;
+  // Keyboard's voice typing goes on).
+  Hooks.serve('remote', {
+    running: (on) => {
+      remotePlugin = !!on;
+      const r = svc.loadRemote();
+      if (r) r.pluginChanged();
+      pushState();
+    },
+  });
+  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
+  Hooks.serve('apps', {
+    running: (on) => {
+      svc.appsRunning(on);
+      pushState();
+    },
+  });
   Hooks.serve('audio', {
     on: (v) => {
       svc.audio.setOff(!v);
@@ -1248,7 +1266,7 @@ app.whenReady().then(() => {
     shelf: { dock: dockShelf(), badge: path.join(__dirname, '..', 'assets', 'sidebar-icon@4x.png') },
     solo: { blocked: () => svc.rzSolo.blocked(), view: () => svc.rzSolo.view(), choose: (id) => svc.rzSolo.choose(id) },
   });
-  // Camera tab: the selected computer's camera here and this Mac's there (the Camera sharing plugin, shared/plugins/cam-share, over
+  // Camera tab: the selected computer's camera here and this Mac's there (the Camera plugin, shared/plugins/camera, over
   // peer: the selected device), a phone's through its own stack (phoneview.js openCamera), loaded
   // only while Camera is on. Camera › Virtual camera (shared/vcam.js, ../vcam.js): the running
   // camera's picture also goes to a camera apps can pick.
@@ -1269,14 +1287,26 @@ app.whenReady().then(() => {
     return svc.vcam;
   };
   // Camera's virtual camera, while Camera is on; sharing this Mac's camera (to every computer picked, and the one
-  // picked at the top here) is the Camera sharing plugin's (shared/plugins/cam-share), on the mesh served here.
-  svc.loadCamera = () => { if (settings.camera.on !== false) svc.loadVcam(); };
-  Hooks.serve('camera', { on: () => settings.camera.on !== false, hub });
+  // picked at the top here) is the Camera plugin's (shared/plugins/camera), on the mesh served here.
+  const cameraOn = () => cameraPlugin && settings.camera.on !== false; // Camera's switch, while the Camera plugin runs
+  svc.loadCamera = () => { if (cameraOn()) svc.loadVcam(); };
+  Hooks.serve('camera', {
+    on: cameraOn,
+    hub,
+    // The Camera plugin turned on or off: Camera as if its switch were (its setting kept).
+    running: (on) => {
+      cameraPlugin = !!on;
+      if (cameraOn()) svc.loadCamera();
+      else for (const u of svc.phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);
+      tellPhones();
+      pushState();
+    },
+  });
 
   svc.cam = () => ({ vcam: svc.vcam || null });
   // Receive: whose camera shows here (Camera's picker at the top), whatever the sidebar selects.
   svc.setCameraFrom = (id) => {
-    if (Hooks.call('cameraFrom', id)) return undefined; // Camera sharing's, while it runs
+    if (Hooks.call('cameraFrom', id)) return undefined; // the Camera plugin's sharing, while it runs
     settings.camera.from = typeof id === 'string' ? id.slice(0, 80) : '';
     store.saveSettings(settings);
     pushState();
@@ -1285,7 +1315,7 @@ app.whenReady().then(() => {
   svc.setCamera = (on) => {
     settings.camera.on = !!on;
     store.saveSettings(settings);
-    Hooks.emit('settings', 'camera'); // the Camera sharing plugin loads, or stops what it runs
+    Hooks.emit('settings', 'camera'); // the Camera plugin's sharing loads, or stops what it runs
     if (on) svc.loadCamera();
     else {
       for (const u of svc.phone.all || []) for (const v of u.views.list()) if (v.kind === 'camera') u.views.close(v.id);

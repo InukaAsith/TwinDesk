@@ -210,7 +210,7 @@
       MIC_ANSWER: 'mic.answer', // receiver->sender {session, sdp}
       MIC_ICE: 'mic.ice', // either {session, to: 'recv'|'send', candidate}
       MIC_STOP: 'mic.stop', // sender->receiver {}
-      // Camera sharing between two computers (the Camera sharing plugin, shared/plugins/cam-share; the Camera tab): one's camera in a
+      // Camera sharing between two computers (the Camera plugin, shared/plugins/camera; the Camera tab): one's camera in a
       // window on the other, WebRTC set up through these, the picture straight between them.
       CAM_POLICY: 'cam.policy', // either way, after welcome and on change {share}: this side lets the other see its camera
       CAM_OPEN: 'cam.open', // viewer->sharer: show me your camera (it answers cam.offer, or cam.state {status: 'refused'})

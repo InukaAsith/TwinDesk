@@ -3762,7 +3762,7 @@
   "What plays on the phone, with its controls on the Phone page, and this computer as the phone's Bluetooth speaker.": "מה שמתנגן בטלפון, עם הפקדים שלו בדף הטלפון, והמחשב הזה כרמקול ה-Bluetooth של הטלפון.",
   "Controller sharing": "שיתוף בקר",
   "A game controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר משחק שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
-  "One computer's camera on another, and an iPhone's: in the Camera tab, in a window, and as the virtual camera there.": "המצלמה של מחשב אחד במחשב אחר, וגם של iPhone: בכרטיסיית המצלמה, בחלון וכמצלמה וירטואלית שם.",
+  "One device's camera on another: a computer's or an iPhone's in the Camera tab, in a window and as the virtual camera there, and a phone's camera here.": "המצלמה של מכשיר אחד במכשיר אחר: של מחשב או iPhone בלשונית מצלמה, בחלון וכמצלמה וירטואלית שם, והמצלמה של טלפון כאן.",
   "A controller plugged into one computer plays on another, as an Xbox 360 or DualShock 4 controller there.": "בקר שמחובר למחשב אחד משחק במחשב אחר, כבקר Xbox 360 או DualShock 4 שם.",
   "Camera sharing is off: turn it on in Plugins": "שיתוף המצלמה כבוי: הפעל אותו ב-Plugins",
   "A terminal on another computer from this one, and on this one from another, with no passwords: `ssh twindesk` in any terminal. Moved from General › Modules.": "מסוף במחשב אחר מהמחשב הזה, ובמחשב הזה ממחשב אחר, בלי סיסמאות: `ssh twindesk` בכל מסוף. הועבר מכללי › מודולים.",
@@ -3787,4 +3787,7 @@
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "ראו את ההתראות של מכשיר אחד במכשירים האחרים, עם השבה וסגירה, וקבלו התראה כשהסוללה של טלפון מחובר יורדת ל-15% או מגיעה ל-100% בטעינה.",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "העתיקו במכשיר אחד והדביקו באחר: טקסט ותמונות, עם היסטוריה ותור לזמן שהם מנותקים.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "שמעו את הצליל של מכשיר אחד במכשיר אחר, שתפו מיקרופון, והשמיעו את הצליל של המכשיר הזה ברמקולים נוספים שלו.",
+  "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "השתמשו בטלפון כמשטח מגע, מקלדת ובקר משחק של המחשב הזה, מדף השלט הרחוק שלו.",
+  "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "דף ניפוי שגיאות: כל מכשיר ברשת מהמכשיר הזה, מה שאחרים מבקשים ממנו לאשר, וההרשאות שלו. האם אחרים יכולים לנפות שגיאות במכשיר הזה נשאר כפי שהוגדר.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "פתחו כאן את האפליקציות של מחשב אחר בחלונות משלהן, אפשרו לו לפתוח את אלה של המחשב הזה, והעבירו אליו חלון במקש.",
 });

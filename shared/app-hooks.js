@@ -28,7 +28,8 @@
 //   rezume    what ReZume needs of the app (shared/plugins/rezume/main.js says what)
 //   phones    the phone's session, the PhoneSet, the Bluetooth speaker backend (shared/plugins/phone-media)
 //   gamepad   the virtual controller driver, Multi-device's input lanes (shared/plugins/pad-share)
-//   camera    Camera's switch, the link or the mesh (shared/plugins/cam-share)
+//   camera    running(v): the Camera plugin on or off (Camera as if its switch were off while it's off); on():
+//             Camera's switch while it runs; the link or the mesh (shared/plugins/camera)
 //   phoneLink the phone's session as Calls and Messages have it, USB debugging, the cable (shared/plugins/phone-internet),
 //             the file receiver, what the phone said it can, hub.policy (shared/plugins/photo-backup), the shared
 //             folders' mounter, chooser, default folder, certificate and Wi-Fi Direct (shared/plugins/phone-folders),
@@ -41,6 +42,10 @@
 //             (shared/plugins/clipboard)
 //   audio     on(v): sound both ways, the microphone and this device's extra speakers (each engine's setOff)
 //             switched by the Audio plugin (shared/plugins/audio)
+//   remote    running(v): the Remote plugin on or off (Remote and its gamepad as if switched off while it's off;
+//             Keyboard's voice typing goes on) (shared/plugins/remote)
+//   apps      running(v): the Apps plugin on or off (its engines read their switches off while it's off)
+//             (shared/plugins/apps)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),
 //             Windows' PowerShell runner (shared/plugins/terminal)
 // Events (any number of listeners): emit(name, ...args), on(name, fn) → off.
