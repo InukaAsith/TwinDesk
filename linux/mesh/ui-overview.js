@@ -63,6 +63,8 @@ UI.tab({
     // later: not on Linux yet, always off (nothing uses it now: Linux has every row).
     // phone: false = hidden while a phone is the peer.
     const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps', 'files']; // pages that are a plugin's (by its id): their rows go while it's off
+    const PLUGIN_OF = { 'pc-mac': 'share-screen', 'mac-pc': 'receive-screen' }; // pages whose plugin has another id
+    const plugOff = (tab, s) => (PLUGGED.includes(tab) || !!PLUGIN_OF[tab]) && !!window.TdPlugin && !window.TdPlugin(PLUGIN_OF[tab] || tab).running(s); // its plugin off
     const row = (label, tab, get, set, later, { phone = true } = {}) => {
       const sw = UI.switch(set || (() => {}), { label, disabled: !set });
       const r = UI.row(label, '', [sw, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
@@ -71,7 +73,7 @@ UI.tab({
         sw.set(!limited && get(s));
         sw.disable(!set || !!limited);
         r.setHint(limited);
-        r.hidden = (!phone && UI.isPhone(s)) || (PLUGGED.includes(tab) && !!window.TdPlugin && !window.TdPlugin(tab).running(s)); // its plugin off
+        r.hidden = (!phone && UI.isPhone(s)) || plugOff(tab, s);
       };
       return r;
     };

@@ -172,6 +172,16 @@ this one too (Login & admin's Remote unlock). Only its phones read the switch: t
 into `settings.fullkvm.phonePlugin`, which the host here and the login screen's (headless.js, a copy of the settings)
 both read, so while it's off no phone unlocks this computer and the phones hear so. Served as `phoneUnlock`
 {running(v)}; the Phone unlock page is there while it runs.
+Then Share screen and Receive screen: their engines stay the app's, because Apps' and ReZume's windows go through the
+same sender (and a Mac's apps here through Monitor 2's hidden window), Monitor 2 takes file drops, and TwinDesk Web's
+Extend uses the same virtual monitor. They read `shared/screen-gate.js`: Share screen off, no share starts, whatever
+asks (the page, the tray, the Overview, another device's or a phone's screen.ctl; Windows and Linux: pcscreen.js
+setMode/extend; the Mac: setSharing, except by 'apps') and what was shared stops; Receive screen off, no screen window
+opens (Monitor 2 open and its auto-open, the Mac's PcView show), nothing asks the other to share, and the open ones
+close (each class keeps a set of its windows). The virtual monitor's driver is never removed. The tray's Screen items
+each say whose they are (`of`), so one plugin off takes only its own. Served as `shareScreen` / `receiveScreen`
+{running(v)}; their pages, Overview's rows (PLUGIN_OF: pc-mac and mac-pc are theirs) and the TV page's Share screen are
+there while they run.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

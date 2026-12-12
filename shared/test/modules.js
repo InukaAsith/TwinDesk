@@ -12,8 +12,9 @@ const tray = require('../traymenu.js');
 assert.deepStrictEqual(M.normalize(undefined), { off: [], was: [] });
 assert.deepStrictEqual(M.normalize({ off: ['terminal', 'nope', 'terminal', 'general'], was: 3 }), { off: ['terminal'], was: [] }, 'unknown, fixed and repeated ids dropped');
 for (const id of M.FIXED) assert.strictEqual(M.ofPage(id), null, `${id} is never a module`);
-assert.strictEqual(M.ofPage('pc-mac'), 'share');
-assert.strictEqual(M.ofPage('mac-pc'), 'receive');
+assert.strictEqual(M.ofPage('pc-mac'), null, 'Share screen is a plugin');
+assert.strictEqual(M.ofPage('mac-pc'), null, 'Receive screen is a plugin');
+assert.strictEqual(M.ofPage('cursor'), 'cursor');
 assert.strictEqual(M.ofPage('ios-mirror'), null, 'Phone screen is a plugin: its pages follow it');
 assert.ok(M.pageOff(['cursor'], 'cursor'));
 assert.ok(!M.pageOff(['cursor'], 'general'));
@@ -62,13 +63,17 @@ for (const html of ['mac/control.html', 'windows/app.html', 'linux/app.html', 'm
 
 // The tray: menus of modules that are off aren't there.
 const sw = () => ({ checked: false, set() {} });
-const model = (off) => ({ off, connected: true, status: 'x', shared: sw(), keyboard: sw(), drive: { label: 'd', ...sw() }, popup: sw(), screen: [{ label: 's', ...sw() }],
+const model = (off) => ({ off, connected: true, status: 'x', shared: sw(), keyboard: sw(), drive: { label: 'd', ...sw() }, popup: sw(), screen: [{ of: 'share', label: 's', ...sw() }, { sep: true }, { of: 'receive', label: 'r', ...sw() }],
   clipboard: sw(), sound: sw(), drag: sw(), shortcuts: { label: 'k', ...sw() }, found: [], byAddress() {}, lookAgain() {}, open() {}, quit() {} });
 const labels = (tpl) => tpl.map((i) => i.label).filter(Boolean);
 assert.deepStrictEqual(labels(tray.template(model([]))), ['x', 'Cursor Sharing', 'Mouse and Keyboard', 'Screen', 'Clipboard and Sound', 'Files', 'Connection', 'Open TwinDesk…', 'Quit TwinDesk']);
 assert.deepStrictEqual(labels(tray.template(model(['cursor', 'keyboard', 'share', 'receive', 'files', 'clipboard', 'audio']))), ['x', 'Connection', 'Open TwinDesk…', 'Quit TwinDesk']);
 const mk = tray.template(model(['cursor'])).find((i) => i.label === 'Mouse and Keyboard');
 assert.deepStrictEqual(mk.submenu.map((i) => i.label), ['Share Keyboard']);
+const sc = (off) => (tray.template(model(off)).find((i) => i.label === 'Screen') || { submenu: [] }).submenu.map((i) => i.label || '--');
+assert.deepStrictEqual(sc([]), ['s', '--', 'r'], 'Screen: Share screen’s items and Receive screen’s');
+assert.deepStrictEqual(sc(['share']), ['r'], 'Share screen off: its items go, and the separator');
+assert.deepStrictEqual(sc(['receive']), ['s'], 'Receive screen off: its item goes');
 const cs = tray.template(model(['audio'])).find((i) => i.label === 'Clipboard and Sound');
 assert.deepStrictEqual(cs.submenu.map((i) => i.label), ['Share Clipboard']);
 

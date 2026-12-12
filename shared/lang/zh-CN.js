@@ -2897,4 +2897,6 @@
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "在你的设备之间发送文件和文件夹、跨屏幕边缘拖动、用快捷键复制粘贴，还有文件架、共享文件夹和 TwinDesk Drive。",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "手机屏幕在这里的窗口中显示，可用触控、鼠标和键盘操作，并可将你的手机屏幕提供给其他电脑。",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "用手机的指纹或面容 ID 解锁并登录这台电脑。",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "将这台电脑的屏幕显示在另一台设备上，可镜像或作为扩展显示器，并使用它的鼠标和键盘。",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "另一台电脑的屏幕在这里的窗口中显示（第二显示器），可用你的鼠标和键盘操作。",
 });

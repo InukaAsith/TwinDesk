@@ -2896,4 +2896,6 @@
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Отправляйте файлы и папки между устройствами, перетаскивайте их через край экрана, копируйте и вставляйте сочетаниями клавиш; Полка файлов, общая папка и TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "Экран телефона в окне здесь, с касаниями, мышью и клавиатурой, и экраны ваших телефонов для других компьютеров.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Разблокировка этого компьютера и вход с помощью отпечатка пальца или Face ID телефона.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "Экран этого компьютера на другом устройстве, зеркально или как дополнительный монитор, с его мышью и клавиатурой.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Экран другого компьютера здесь в окне, «Монитор 2», с вашей мышью и клавиатурой.",
 });

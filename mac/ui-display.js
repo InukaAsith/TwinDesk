@@ -5,6 +5,7 @@
 
 UI.tab({
   id: 'share',
+  hidden: (s) => !!window.TdPlugin && !window.TdPlugin('share-screen').running(s), // the Share screen plugin off: no page
   group: 'Display',
   order: 10,
   title: I18n.t('Share screen'),

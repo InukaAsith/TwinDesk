@@ -2896,4 +2896,6 @@
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.",
 });

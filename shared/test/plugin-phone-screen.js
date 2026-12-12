@@ -141,7 +141,7 @@ function manifest() {
     assert.ok(/ScreenHost\.active;\n      if \(!on && host\) host\.endAll\(\);/.test(src), `${f}: what it showed elsewhere ends`);
     assert.ok(/ios && PhoneScreenGate\.on \? (svc\.)?ios\.screens\(\)/.test(src), `${f}: the cable tiles go`);
   }
-  assert.ok(/phone\n\s+&& PhoneScreenGate\.on \? \{ label: t\('Show Phone Screen'\)/.test(read('mac/main.js')), 'the Mac: its tray item goes');
+  assert.ok(/phone \? \(PhoneScreenGate\.on \? \{ label: t\('Show Phone Screen'\)[^\n]*: null\)/.test(read('mac/main.js')), 'the Mac: its tray item goes');
 }
 
 (async () => {

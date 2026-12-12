@@ -101,7 +101,7 @@ try {
       Menu: { buildFromTemplate: (x) => x, setApplicationMenu() {} }, P: require('../protocol'),
       CL: require('../cursorlock'), trayMenu: require('../traymenu'),
       i18n, t: (...args) => i18n.t(...args), plugins: null, displayMode: () => 'mirror', shareAs() {},
-      actions: {}, showWindow() {}, showUpdateWindow() {}, app: {}, modulesAtStart: [], FilesGate: require('../files-gate.js'), PhoneScreenGate: require('../phone-screen-gate.js'),
+      actions: {}, showWindow() {}, showUpdateWindow() {}, app: {}, modulesAtStart: [], FilesGate: require('../files-gate.js'), PhoneScreenGate: require('../phone-screen-gate.js'), ScreenGate: require('../screen-gate.js'),
     };
     vm.runInNewContext(code + '\nupdateTray();', context);
     const labels = (items) => items.flatMap((x) => [x.label, ...(x.submenu ? labels(x.submenu) : [])]).filter(Boolean);

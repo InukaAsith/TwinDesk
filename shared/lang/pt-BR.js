@@ -2823,6 +2823,8 @@
   "Both ways": "Nos dois sentidos",
   "The mouse and keyboard on the lock screen, admin prompts and the login screen.": "Use o mouse e o teclado na tela de bloqueio, nas solicitações de administrador e na tela de entrada.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Desbloqueie e inicie a sessão neste computador com a impressão digital ou o Face ID do celular.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "A tela deste computador em outro dispositivo, espelhada ou como monitor extra, com seu mouse e teclado.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "A tela de outro computador aqui em uma janela, o Monitor 2, com seu mouse e teclado.",
   "Signed in": "Com sessão iniciada",
   "Where the mouse and keyboard reach": "Onde usar o mouse e o teclado",
   "Service": "Serviço",

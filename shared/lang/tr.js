@@ -2896,4 +2896,6 @@
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Cihazların arasında dosya ve klasör gönder, ekran kenarından sürükle, kısayollarla kopyala ve yapıştır; Dosya Rafı, paylaşılan klasör ve TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "Telefonun ekranı burada bir pencerede, dokunma, fare ve klavyeyle; telefonlarının ekranları da diğer bilgisayarlar için.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Bu bilgisayarın kilidini telefonun parmak izi veya Face ID’siyle aç ve oturum aç.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "Bu bilgisayarın ekranı başka bir cihazda, yansıtılmış ya da ek monitör olarak, faresi ve klavyesiyle.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Başka bir bilgisayarın ekranı burada bir pencerede, Monitör 2, kendi fare ve klavyenle.",
 });

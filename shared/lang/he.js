@@ -3709,6 +3709,8 @@
   "This computer’s sound on the device, and the device’s microphone here.": "השמע של מחשב זה במכשיר, והמיקרופון של המכשיר כאן.",
   "Tiles on your phone that run shortcuts, media, sound, windows and more on this computer.": "אריחים בטלפון שמפעילים קיצורי דרך, מדיה, שמע, חלונות ועוד במחשב זה.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "ביטול נעילה והתחברות למחשב זה באמצעות טביעת האצבע או Face ID של הטלפון.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "המסך של המחשב הזה במכשיר אחר, כשיקוף או כמסך נוסף, עם העכבר והמקלדת שלו.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "המסך של מחשב אחר כאן בחלון, מסך 2, עם העכבר והמקלדת שלך.",
   "Use an iPhone, iPad or any device with a web browser with this computer: no app to install. Pair it once with the QR code.": "השתמש ב-iPhone, ב-iPad או בכל מכשיר עם דפדפן אינטרנט יחד עם מחשב זה, ללא צורך בהתקנת אפליקציה. קשר פעם אחת באמצעות קוד ה-QR.",
   "Use the device as a touchpad, keyboard and gamepad for this computer.": "השתמש במכשיר כמשטח מגע, מקלדת ובקר משחק עבור מחשב זה.",
   "Shake strength": "עוצמת ניעור",

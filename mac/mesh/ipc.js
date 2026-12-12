@@ -4,6 +4,7 @@
 
 const { ipcMain, shell, app, screen, dialog, clipboard, Menu } = require('electron');
 const P = require('../../shared/protocol.js');
+const ScreenGate = require('../../shared/screen-gate.js'); // the Share screen plugin's switch
 const CL = require('../../shared/cursorlock.js');
 const Crossing = require('../../shared/crossing.js');
 const { LINKS } = require('../../shared/about.js');
@@ -299,6 +300,7 @@ function setupIpc(ctx) {
     },
     // by: 'apps' when Mac apps on the PC turned it on/off by themselves; a person's switch ends that.
     setSharing(on, by) {
+      if (on && by !== 'apps' && !ScreenGate.share) return; // the Share screen plugin off: only Mac apps on the PC share it (by 'apps')
       if (by !== 'apps' && ctx.apps) ctx.apps.autoShare = false;
       settings.sharing.on = !!on;
       save();
