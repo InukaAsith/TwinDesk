@@ -12,14 +12,18 @@ const vm = require('node:vm');
 const docListeners = {};
 class Element {
   constructor(tag) {
-    this.tag = tag; this.children = []; this.attributes = {}; this.dataset = {}; this.style = {}; this._value = '';
-    this.checked = false; this.disabled = false; this.hidden = false; this.isConnected = true; this.textContent = '';
+    this.tag = tag; this.tagName = String(tag || '').toUpperCase();
+    this.children = []; this.attributes = {}; this.dataset = {}; this.style = {}; this._value = '';
+    this.checked = false; this.disabled = false; this.hidden = false; this.isConnected = true; this._text = '';
     const cls = new Set();
     this.classList = { add: (c) => cls.add(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)), contains: (c) => cls.has(c) };
   }
+  get textContent() { return this._text + this.children.map((c) => (c && c.textContent) || '').join(''); }
+  set textContent(v) { this._text = String(v == null ? '' : v); this.children = []; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null; }
   append(...nodes) { this.children.push(...nodes); if (this.tag === 'select' && !this._value && this.children[0]) this._value = this.children[0].value; }
-  replaceChildren(...nodes) { this.children = []; if (this.tag === 'select') this._value = ''; this.append(...nodes); }
+  replaceChildren(...nodes) { this.children = []; this._text = ''; if (this.tag === 'select') this._value = ''; this.append(...nodes); }
   get options() { return this.children; }
   get value() { return this._value; }
   set value(v) { this._value = String(v); }
@@ -60,7 +64,11 @@ const editorEl = () => all(editor.el).find((n) => n.className === 'cp-editor');
 const status = () => all(editor.el).find((n) => n.className === 'cp-status').textContent;
 const listStatus = () => byClass('cp-list-status');
 const menuEl = () => byClass('cp-menu');
-const menuItem = (text) => all(menuEl()).find((n) => n.attributes && n.attributes.role === 'menuitem' && n.textContent === text);
+const menuItemLabel = (item) => {
+  const lbl = all(item).find((n) => n.className === 'cp-menu-label');
+  return lbl ? lbl.textContent : item.textContent;
+};
+const menuItem = (text) => all(menuEl()).find((n) => n.attributes && n.attributes.role === 'menuitem' && menuItemLabel(n) === text);
 
 // Off: the switch only; it turns them on.
 editor.update(state);
@@ -682,13 +690,406 @@ assert.ok(byClass('cp-rule').attributes['aria-label'].includes('This Mac'), 'ful
     assert.equal(byClass('cp-rule-text').textContent, 'MacBook left ↔ ARZOPA right top half', 'compact row uses MacBook label');
     assert.ok(byClass('cp-rule').attributes['aria-label'].includes('Built-in Retina Display'), 'aria-label preserves full display name');
   }
+
+  // ---- Keyboard shortcuts (1-7) and icons (8-11) ----
+
+  // 16. Delete / Backspace removes the selected (being edited) portal and is undoable; ignored outside card or in select/input.
+  {
+    const k1 = { id: 'k1', source: { display: '1', side: 'left', from: 0, to: 0.5 }, target: { display: '3', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    const k2 = { id: 'k2', source: { display: '1', side: 'right', from: 0, to: 0.5 }, target: { display: '4', side: 'top', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [k1, k2] }] } } });
+    // Not editing: Backspace does nothing.
+    editor.el.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Backspace', preventDefault() {} });
+    assert.equal(saved, null, 'Backspace does nothing when no portal is being edited');
+    // Edit k1, focus outside card -> Backspace does nothing.
+    allByClass('cp-rule')[0].click();
+    const outside = document.createElement('div');
+    outside.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Backspace', target: outside, preventDefault() {} });
+    assert.equal(saved, null, 'Backspace ignored when focus is outside portal card');
+    // Focus inside key <select> and text <input> -> shortcuts do not steal keys.
+    const keySelect = byLabel('Additional shortcut key');
+    keySelect.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Delete', target: keySelect, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'Enter', target: keySelect, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'ArrowDown', altKey: true, target: keySelect, preventDefault() {} });
+    assert.equal(saved, null, 'Delete/Enter/Alt+Arrow ignored while focus is in select');
+    assert.equal(button('Done').hidden, false, 'Enter in select did not exit edit mode');
+    const textInput = document.createElement('input');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Backspace', target: textInput, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, target: textInput, preventDefault() {} });
+    assert.equal(saved, null, 'Backspace and Cmd+Z ignored in text input');
+    // Focus outside card -> Cmd+Z / Enter / Option+Arrow / Tab ignored.
+    outside.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'ArrowDown', altKey: true, target: outside, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'Enter', target: outside, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'Tab', target: outside, preventDefault() {} });
+    assert.equal(saved, null, 'Option+Arrow ignored outside portal card');
+    assert.equal(button('Done').hidden, false, 'Enter outside card did not exit edit mode');
+    assert.equal(document.activeElement, outside, 'Tab outside card did not steal focus');
+    // Focus inside portal card -> Backspace removes edited portal k1.
+    editor.el.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Backspace', preventDefault() {} });
+    assert.equal(saved.rules.length, 1, 'Backspace removes edited portal');
+    assert.equal(saved.rules[0].id, 'k2');
+    // Undo via Cmd+Z restores k1; then Delete removes it again.
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules.length, 2, 'Cmd+Z restores portal removed with Backspace');
+    allByClass('cp-rule')[1].click();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Delete', preventDefault() {} });
+    assert.equal(saved.rules.length, 1, 'Delete key removes edited portal');
+    assert.equal(saved.rules[0].id, 'k1');
+  }
+
+  // 17. Return: "Done" while editing, "Add portal" while drafting when Add is enabled.
+  {
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [] }] } } });
+    // Pick only source edge -> Add disabled -> Enter does nothing.
+    byLabel('This Mac, Laptop, left edge').onclick();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Enter', preventDefault() {} });
+    assert.equal(saved, null, 'Enter does not add when Add portal is disabled');
+    // Pick destination edge -> Add enabled -> Enter adds portal.
+    byLabel('Other computer, ARZOPA, top edge').onclick();
+    assert.equal(button('Add portal').disabled, false);
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'Enter', preventDefault() {} });
+    assert.ok(saved && saved.rules.length === 1, 'Enter adds portal while drafting when Add is enabled');
+    // Click row to edit -> Enter exits edit ("Done").
+    byClass('cp-rule').click();
+    assert.equal(button('Done').hidden, false);
+    document.dispatchEvent('keydown', { key: 'Enter', preventDefault() {} });
+    assert.equal(button('Done').hidden, true, 'Enter acts as Done while editing');
+    assert.equal(byLabel('Source start'), undefined, 'handles clear after Enter Done');
+  }
+
+  // 18. Cmd+Z / Shift+Cmd+Z undo & redo for every change (add, remove, resize, move, keys, make room, whole edge, reverse), per peer, bounded.
+  {
+    const pA = { id: 'peerA', name: 'Alpha', os: 'mac', displays: theirs, rules: [] };
+    const pB = { id: 'peerB', name: 'Beta', os: 'mac', displays: theirs, rules: [] };
+    const localP = { id: 'self', name: 'This Mac', os: 'mac', local: true, displays: mine, rules: [] };
+    const multiState = { kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [pA, pB, localP] } } };
+    editor.update(multiState);
+    // Add on peerA
+    byLabel('This Mac, Laptop, left edge').onclick();
+    byLabel('Other computer, ARZOPA, bottom edge').onclick();
+    saved = null;
+    button('Add portal').click();
+    assert.equal(saved.rules.length, 1);
+    const addedId = saved.rules[0].id;
+    // Undo add -> 0 rules, Redo add -> 1 rule
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules.length, 0, 'Cmd+Z undoes Add');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, preventDefault() {} });
+    assert.equal(saved.rules.length, 1, 'Shift+Cmd+Z redoes Add');
+    // Edit: resize handle + toggle Shift key + select KeyA
+    byClass('cp-rule').click();
+    saved = null;
+    byLabel('Source end').onkeydown({ key: 'ArrowLeft' }); // 1 -> 0.95
+    assert.equal(saved.rules[0].source.to, 0.95);
+    saved = null;
+    byLabel('Shift').click();
+    assert.deepEqual(Array.from(saved.rules[0].modifiers), ['Command', 'Shift']);
+    // Additional key select change is undoable & redoable
+    const extraKeySel = byLabel('Additional shortcut key');
+    saved = null;
+    extraKeySel.value = 'KeyK';
+    extraKeySel.onchange();
+    assert.equal(saved.rules[0].key, 'KeyK');
+    editor.el.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].key, '', 'Cmd+Z undoes key select change');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].key, 'KeyK', 'Shift+Cmd+Z redoes key select change');
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} }); // back to ''
+    // Undo key toggle -> Command only; Redo -> Command+Shift
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.deepEqual(Array.from(saved.rules[0].modifiers), ['Command'], 'Cmd+Z undoes key change');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, preventDefault() {} });
+    assert.deepEqual(Array.from(saved.rules[0].modifiers), ['Command', 'Shift'], 'Shift+Cmd+Z redoes key change');
+    // Undo key + undo resize -> back to source.to === 1
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].source.to, 1, 'Cmd+Z undoes handle resize');
+    assert.equal(byLabel('Source end').attributes['aria-valuenow'], '100', 'active edit handle syncs on undo');
+    // Whole edge from partial range is undoable
+    byLabel('Source end').onkeydown({ key: 'ArrowLeft' }); // 0.95
+    button('Done').click();
+    byLabel('Portal actions').click();
+    saved = null;
+    menuItem('Whole edge').click();
+    assert.equal(saved.rules[0].source.to, 1, 'Whole edge expands to 1');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].source.to, 0.95, 'Cmd+Z undoes Whole edge');
+    // Make room is undoable
+    byLabel('This Mac, Laptop, left edge').onclick();
+    saved = null;
+    button('Make room').click();
+    assert.ok(saved.rules[0].source.to < 0.95, 'Make room shortens conflicting rule');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].source.to, 0.95, 'Cmd+Z undoes Make room');
+    document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+    // Per-peer isolation: switch to peerB, add & undo does not affect peerA, and returning to peerA preserves peerA history
+    button('Beta').click();
+    byLabel('This Mac, Laptop, right edge').onclick();
+    byLabel('Other computer, Mini Display, left edge').onclick();
+    saved = null;
+    button('Add portal').click();
+    assert.equal(saved.peer, 'peerB');
+    assert.equal(saved.rules.length, 1);
+    button('Alpha').click();
+    editor.el.focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, preventDefault() {} });
+    assert.equal(saved.peer, 'peerA', 'peerA keeps its own redo history across peer switches');
+    // Reverse on local peer is undoable and redoable
+    const singleLocal = { id: 'rev-u', source: { display: '1', side: 'left', from: 0, to: 0.5 }, target: { display: '2', side: 'right', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localP, rules: [singleLocal] }] } } });
+    byLabel('Portal actions').click();
+    saved = null;
+    menuItem('Reverse direction').click();
+    assert.equal(saved.rules[0].source.display, '2', 'Reverse swapped source to display 2');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].source.display, '1', 'Cmd+Z undoes Reverse');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, preventDefault() {} });
+    assert.equal(saved.rules[0].source.display, '2', 'Shift+Cmd+Z redoes Reverse');
+    // Bounded history: > 25 edits stay bounded at 25 undo steps
+    const boundRule = { id: 'bnd', source: { display: '1', side: 'left', from: 0, to: 0.5 }, target: { display: '3', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ id: 'boundPeer', name: 'Bound', os: 'mac', displays: theirs, rules: [boundRule] }] } } });
+    byClass('cp-rule').click();
+    for (let i = 0; i < 30; i++) {
+      byLabel('Source end').onkeydown({ key: i % 2 === 0 ? 'ArrowRight' : 'ArrowLeft', shiftKey: true });
+    }
+    let undoCount = 0;
+    for (let i = 0; i < 40; i++) {
+      saved = null;
+      document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+      if (saved) undoCount++;
+    }
+    assert.equal(undoCount, 25, 'history is bounded per peer (25 entries)');
+  }
+
+  // 19. Shift+Arrow moves handle in 1% steps (Arrow stays 5%), focus stays on handle.
+  {
+    const fineRule = { id: 'f1', source: { display: '1', side: 'left', from: 0.2, to: 0.6 }, target: { display: '3', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [fineRule] }] } } });
+    byClass('cp-rule').click();
+    const srcEnd = byLabel('Source end');
+    srcEnd.focus();
+    saved = null;
+    srcEnd.onkeydown({ key: 'ArrowRight', shiftKey: true });
+    assert.equal(saved.rules[0].source.to, 0.61, 'Shift+ArrowRight moves handle by 1%');
+    assert.equal(document.activeElement.attributes['aria-label'], 'Source end', 'focus stays on handle after redraw');
+    saved = null;
+    byLabel('Source end').onkeydown({ key: 'ArrowLeft', shiftKey: true });
+    assert.equal(saved.rules[0].source.to, 0.6, 'Shift+ArrowLeft moves handle back by 1%');
+    saved = null;
+    byLabel('Source end').onkeydown({ key: 'ArrowRight' });
+    assert.equal(saved.rules[0].source.to, 0.65, 'plain ArrowRight still moves handle by 5%');
+  }
+
+  // 20. Option/Alt+Arrow moves the whole selected portal along its edge, keeping length, clamped.
+  {
+    const moveRule = { id: 'm1', source: { display: '1', side: 'left', from: 0.1, to: 0.4 }, target: { display: '3', side: 'bottom', from: 0.6, to: 0.9 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [moveRule] }] } } });
+    byClass('cp-rule').click();
+    // Vertical source edge: Option+ArrowDown shifts from 0.1..0.4 -> 0.15..0.45 (keeps 0.3 length)
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'ArrowDown', altKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0.15, to: 0.45 }, 'Option+ArrowDown slides vertical portal down keeping length');
+    // Option+ArrowUp clamps at 0..0.3
+    for (let i = 0; i < 6; i++) document.dispatchEvent('keydown', { key: 'ArrowUp', altKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0, to: 0.3 }, 'Option+ArrowUp clamps at 0 while keeping length');
+    // Focus destination handle: Option+ArrowRight moves horizontal destination edge and clamps at 0.7..1
+    byLabel('Destination start').focus();
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].target.from, to: saved.rules[0].target.to }, { from: 0.65, to: 0.95 }, 'Option+ArrowRight slides destination horizontal portal right');
+    document.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true, preventDefault() {} });
+    document.dispatchEvent('keydown', { key: 'ArrowRight', altKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].target.from, to: saved.rules[0].target.to }, { from: 0.7, to: 1 }, 'Option+ArrowRight clamps at 1 keeping length');
+    // Option+Arrow move is undoable via Cmd+Z
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].target.from, to: saved.rules[0].target.to }, { from: 0.65, to: 0.95 }, 'Cmd+Z undoes Option+Arrow move');
+  }
+
+  // 21. Tab / Shift+Tab move between portals (focus and highlight), Enter edits.
+  {
+    const t1 = { id: 'tab-1', source: { display: '1', side: 'left', from: 0, to: 0.5 }, target: { display: '3', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    const t2 = { id: 'tab-2', source: { display: '1', side: 'right', from: 0, to: 0.5 }, target: { display: '4', side: 'top', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [t1, t2] }] } } });
+    editor.el.focus();
+    document.dispatchEvent('keydown', { key: 'Tab', preventDefault() {} });
+    const rows = allByClass('cp-rule');
+    assert.equal(document.activeElement, rows[0], 'Tab focuses first portal row');
+    assert.equal(rows[0].classList.contains('cp-hover'), true, 'Tab highlights focused portal');
+    document.dispatchEvent('keydown', { key: 'Tab', preventDefault() {} });
+    assert.equal(document.activeElement, rows[1], 'second Tab moves focus to second portal');
+    assert.equal(rows[1].classList.contains('cp-hover'), true, 'second portal highlighted');
+    assert.equal(rows[0].classList.contains('cp-hover'), false, 'first portal un-highlighted');
+    document.dispatchEvent('keydown', { key: 'Tab', shiftKey: true, preventDefault() {} });
+    assert.equal(document.activeElement, rows[0], 'Shift+Tab moves focus back to first portal');
+    assert.equal(rows[0].classList.contains('cp-hover'), true, 'first portal re-highlighted');
+    document.dispatchEvent('keydown', { key: 'Enter', preventDefault() {} });
+    assert.equal(button('Done').hidden, false, 'Enter starts editing the focused portal');
+    assert.match(byClass('cp-edit-label').textContent, /Laptop left/, 'editing the focused portal');
+    // Pressing Enter again on the currently edited portal row finishes editing ("Done").
+    document.dispatchEvent('keydown', { key: 'Enter', preventDefault() {} });
+    assert.equal(button('Done').hidden, true, 'Enter on already-edited portal row acts as Done');
+  }
+
+  // 22. Double-click on an edge in the drawing selects the whole edge (0-100%).
+  {
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [] }] } } });
+    byLabel('This Mac, Laptop, left edge').onclick();
+    for (let i = 0; i < 6; i++) byLabel('Source end').onkeydown({ key: 'ArrowLeft' }); // 0..0.7
+    assert.equal(byLabel('Source end').attributes['aria-valuenow'], '70');
+    byLabel('This Mac, Laptop, left edge').ondblclick({});
+    assert.equal(byLabel('Source start').attributes['aria-valuenow'], '0', 'double-click edge resets start to 0%');
+    assert.equal(byLabel('Source end').attributes['aria-valuenow'], '100', 'double-click edge expands end to 100%');
+    // Double-click while editing saves 0-100% directly and is undoable
+    const partRule = { id: 'dbl-1', source: { display: '1', side: 'left', from: 0.2, to: 0.7 }, target: { display: '3', side: 'bottom', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [partRule] }] } } });
+    byClass('cp-rule').click();
+    saved = null;
+    byLabel('This Mac, Laptop, left edge').ondblclick({});
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0, to: 1 }, 'double-click edge while editing saves 0-100%');
+    saved = null;
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0.2, to: 0.7 }, 'Cmd+Z undoes double-click whole edge');
+    // Double-click directly on active range bar (cp-range) also expands to 0-100%
+    const activeRangeBar = all(byClass('cp-mine').children[1]).find((n) => n.attributes && n.attributes.class === 'cp-range');
+    saved = null;
+    activeRangeBar.ondblclick({});
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0, to: 1 }, 'double-click on active cp-range bar selects whole edge');
+    // Double-click directly on saved portal hit line (cp-saved-hit) expands to 0-100%
+    document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+    button('Done').click();
+    const savedHit = all(byClass('cp-mine').children[1]).find((n) => n.attributes && n.attributes.class === 'cp-saved-hit' && n.attributes['data-rule-id'] === 'dbl-1');
+    saved = null;
+    savedHit.ondblclick({});
+    assert.deepEqual({ from: saved.rules[0].source.from, to: saved.rules[0].source.to }, { from: 0, to: 1 }, 'double-click on saved portal line selects whole edge');
+    button('Done').click();
+  }
+
+  // 23. Icons: menu items + hints, dimmed no-key dash, display glyphs (laptop/monitor/portrait), warning triangles.
+  {
+    const glyphMine = [
+      { id: 'b', name: 'Built-in Retina Display', x: 0, y: 0, w: 140, h: 90 },
+      { id: 'p', name: 'Vertical Dell', x: 140, y: 0, w: 80, h: 140 },
+    ];
+    const glyphTheirs = [
+      { id: 'm', name: 'Studio', x: 0, y: 0, w: 160, h: 100 },
+    ];
+    const noKeyRule = { id: 'nk', source: { display: 'b', side: 'left', from: 0, to: 1 }, target: { display: 'm', side: 'right', from: 0, to: 1 }, modifiers: [], key: '' };
+    const portRule = { id: 'pt', source: { display: 'p', side: 'right', from: 0, to: 1 }, target: { display: 'm', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: glyphMine, peers: [{ ...pc, displays: glyphTheirs, rules: [noKeyRule, portRule] }] } } });
+
+    // Item 8: Context menu icons & shortcut hints
+    allByClass('cp-actions')[0].click();
+    const expectedIcons = [
+      ['Edit', 'edit', '⏎'],
+      ['Choose new target', 'target', ''],
+      ['Reverse direction', 'reverse', ''],
+      ['Whole edge', 'expand', ''],
+      ['Remove', 'trash', '⌫'],
+    ];
+    for (const [lbl, ico, hint] of expectedIcons) {
+      const item = menuItem(lbl);
+      assert.ok(item, `menu item ${lbl} exists`);
+      const svgIco = all(item).find((n) => n.tag === 'svg' && n.attributes && n.attributes['data-icon'] === ico);
+      assert.ok(svgIco, `menu item ${lbl} has ${ico} icon`);
+      const hintEl = all(item).find((n) => n.className === 'cp-menu-hint');
+      assert.equal(hintEl ? hintEl.textContent : '', hint, `menu item ${lbl} shortcut hint`);
+    }
+    assert.ok(menuItem('Remove').className.split(' ').includes('danger'), 'Remove item marked danger for red trash icon');
+    document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+
+    // Item 9: Dimmed dash for no key, accessible label preserved
+    const keysNodes = allByClass('cp-keys');
+    assert.equal(keysNodes[0].textContent, '—', 'no-key row displays dimmed dash');
+    assert.ok(keysNodes[0].className.split(' ').includes('cp-keys-none'), 'no-key dash has dimmed class');
+    assert.equal(keysNodes[0].attributes['aria-label'], 'No key', 'no-key dash preserves accessible label');
+    assert.equal(keysNodes[1].textContent, '⌘', 'keyed row still displays its key');
+
+    // Item 10: Display glyphs in SVG drawing and list rows (laptop, portrait, monitor)
+    const srcSvg = byClass('cp-mine').children[1];
+    const dstSvg = byClass('cp-theirs').children[1];
+    const srcSvgIcons = all(srcSvg).filter((n) => n.attributes && n.attributes.class === 'cp-disp-glyph').map((n) => n.attributes['data-icon']);
+    const dstSvgIcons = all(dstSvg).filter((n) => n.attributes && n.attributes.class === 'cp-disp-glyph').map((n) => n.attributes['data-icon']);
+    assert.deepEqual(srcSvgIcons, ['laptop', 'portrait'], 'drawing shows laptop for built-in and portrait for height > width');
+    assert.deepEqual(dstSvgIcons, ['monitor'], 'drawing shows monitor for external landscape display');
+    const row0Icons = all(allByClass('cp-rule')[0]).filter((n) => n.tag === 'svg' && n.attributes && n.attributes.class === 'cp-disp-ico').map((n) => n.attributes['data-icon']);
+    const row1Icons = all(allByClass('cp-rule')[1]).filter((n) => n.tag === 'svg' && n.attributes && n.attributes.class === 'cp-disp-ico').map((n) => n.attributes['data-icon']);
+    assert.deepEqual(row0Icons, ['laptop', 'monitor'], 'list row 0 shows laptop + monitor glyphs');
+    assert.deepEqual(row1Icons, ['portrait', 'monitor'], 'list row 1 shows portrait + monitor glyphs');
+
+    // Item 11: Warning triangle on shared-target warning and overlap warning
+    const warnEl = byClass('cp-warn');
+    assert.equal(warnEl.hidden, false, 'shared-target warning visible');
+    assert.ok(all(warnEl).some((n) => n.tag === 'svg' && n.attributes && n.attributes['data-icon'] === 'warn'), 'shared-target warning has warning triangle icon');
+    // Overlap warning on status line
+    const statusEl = byClass('cp-status');
+    const statusWarnIco = all(statusEl).find((n) => n.tag === 'svg' && n.attributes && n.attributes['data-icon'] === 'warn');
+    assert.equal(statusWarnIco.hidden, true, 'no warning triangle before overlap');
+    byLabel('This Mac, Built-in Retina Display, left edge').onclick();
+    assert.equal(statusWarnIco.hidden, false, 'overlap warning shows warning triangle icon');
+    document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+    // Reverse overlap warning in list status bar shows warning triangle; normal remove status hides it
+    const rA = { id: 'la', source: { display: '1', side: 'left', from: 0, to: 0.5 }, target: { display: '2', side: 'right', from: 0.2, to: 0.7 }, modifiers: ['Command'], key: '' };
+    const rB = { id: 'lb', source: { display: '2', side: 'right', from: 0.5, to: 1 }, target: { display: '1', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, rules: [rA, rB] }] } } });
+    allByClass('cp-actions')[0].click();
+    menuItem('Reverse direction').click();
+    const listWarnIco = all(listStatus()).find((n) => n.tag === 'svg' && n.attributes && n.attributes['data-icon'] === 'warn');
+    assert.equal(listWarnIco.hidden, false, 'reverse overlap warning shows warning triangle icon');
+    allByClass('cp-remove')[0].click();
+    assert.equal(listWarnIco.hidden, true, 'Portal removed status hides warning triangle icon');
+  }
 }
 
 console.log('cursor portal editor: switch, visual pick, keys, add, edit in place, drag, hover, make room, split target, undo, Escape, remove, context menu, local/remote reverse passed');
 
-// Windows and Linux: the state comes as s.kvmState (s.input is the mode there), with Windows' key names.
+// Windows and Linux: the state comes as s.kvmState (s.input is the mode there), with Windows' key names and Ctrl+Z/Ctrl+Shift+Z.
 {
-  const wctx = { ...ctx, navigator: { platform: 'Win32' } };
+  const wListeners = {};
+  const wDoc = {
+    activeElement: null,
+    head: null,
+    createElement: (tag) => new Element(tag),
+    createElementNS: (_ns, tag) => new Element(tag),
+    createTextNode: (text) => ({ textContent: text }),
+    addEventListener: (type, fn) => { (wListeners[type] = wListeners[type] || []).push(fn); },
+    dispatchEvent: (type, ev) => { for (const fn of wListeners[type] || []) fn(ev); },
+  };
+  let wSaved = null;
+  const wctx = {
+    ...ctx,
+    document: wDoc,
+    navigator: { platform: 'Win32' },
+    macshare: { setPortals(arg) { wSaved = arg; }, setKvm(v) { kvm = v; } },
+  };
   wctx.window = wctx; wctx.self = wctx;
   vm.createContext(wctx);
   for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
@@ -696,8 +1097,9 @@ console.log('cursor portal editor: switch, visual pick, keys, add, edit in place
   }
   const w = vm.runInContext('CursorPortalsUI.create()', wctx);
   const winMine = [{ id: '1', name: 'Built-in screen', x: 0, y: 0, w: 100, h: 100 }];
+  const winRule = { id: 'w1', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 1 }, modifiers: ['Control'], key: '' };
   w.update({ client: { id: 'peer', os: 'mac' }, kvm: { portalsOn: true }, input: 'home',
-    kvmState: { mode: 'home', portals: { supported: true, on: true, mine: winMine, peers: [{ ...pc, os: 'mac' }] } } });
+    kvmState: { mode: 'home', portals: { supported: true, on: true, mine: winMine, peers: [{ ...pc, os: 'mac', rules: [winRule] }] } } });
   const nodes = all(w.el);
   assert.equal(w.el.hidden, false, 'the card shows on Windows');
   assert.ok(nodes.some((n) => n.textContent === 'This PC'), 'this computer is called This PC');
@@ -705,9 +1107,28 @@ console.log('cursor portal editor: switch, visual pick, keys, add, edit in place
   const winSvg = nodes.find((n) => n.className && n.className.split(' ').includes('cp-mine')).children[1];
   assert.ok(all(winSvg).some((n) => n.tag === 'text' && n.textContent === 'Built-in'), 'non-Mac built-in display uses Built-in short label');
   assert.ok(all(winSvg).some((n) => n.tag === 'title' && n.textContent === 'Built-in screen'), 'non-Mac built-in display keeps full name tooltip');
+  // Windows context menu uses Enter / Del shortcut hints
+  nodes.find((n) => n.className === 'cp-actions').click();
+  const wMenu = all(w.el).find((n) => n.className === 'cp-menu');
+  const wHints = all(wMenu).filter((n) => n.className === 'cp-menu-hint').map((n) => n.textContent);
+  assert.deepEqual(wHints, ['Enter', 'Del'], 'Windows menu hints use Enter and Del');
+  wDoc.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+  // Windows uses Ctrl+Z / Ctrl+Shift+Z (not Meta+Z)
+  wSaved = null;
+  all(w.el).find((n) => n.className === 'cp-remove').click();
+  assert.equal(wSaved.rules.length, 0);
+  wDoc.activeElement = w.el;
+  wSaved = null;
+  wDoc.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+  assert.equal(wSaved, null, 'Meta+Z does not undo on Windows');
+  wDoc.dispatchEvent('keydown', { key: 'z', ctrlKey: true, preventDefault() {} });
+  assert.equal(wSaved.rules.length, 1, 'Ctrl+Z undoes on Windows');
+  wSaved = null;
+  wDoc.dispatchEvent('keydown', { key: 'z', ctrlKey: true, shiftKey: true, preventDefault() {} });
+  assert.equal(wSaved.rules.length, 0, 'Ctrl+Shift+Z redoes on Windows');
 }
 
-// German localization sanity check: compact halves, Bearbeitet banner, Entfernen in both list button and menu.
+// German localization sanity check: compact halves, Bearbeitet banner, Entfernen in both list button and menu, Keine Taste aria-label on dimmed dash.
 {
   const I18n = require('../i18n.js');
   const deCtx = { ...ctx, I18n: I18n.create('de') };
@@ -722,17 +1143,20 @@ console.log('cursor portal editor: switch, visual pick, keys, add, edit in place
     { id: '2', name: 'Built-in Retina Display', x: 0, y: 100, w: 120, h: 80 },
   ];
   const deTheirs = [{ id: '3', name: 'ARZOPA', x: 0, y: 0, w: 100, h: 100 }];
-  const deRule = { id: 'de1', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+  const deRule = { id: 'de1', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: [], key: '' };
   de.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: deMine, peers: [{ id: 'mini', name: 'Mac mini', os: 'mac', displays: deTheirs, rules: [deRule] }] } } });
   const deNodes = all(de.el);
   const deRowText = deNodes.find((n) => n.className === 'cp-rule-text').textContent;
   assert.equal(deRowText, 'MSI MD342CQP rechts ↔ ARZOPA links obere Hälfte', 'German compact row uses obere Hälfte and omits 0–100%');
+  const deKeys = deNodes.find((n) => n.className && n.className.split(' ').includes('cp-keys'));
+  assert.equal(deKeys.textContent, '—', 'German no-key row uses dimmed dash');
+  assert.equal(deKeys.attributes['aria-label'], 'Keine Taste', 'German no-key dash preserves localized aria-label');
   const deRemoveBtn = deNodes.find((n) => n.className === 'cp-remove');
   assert.equal(deRemoveBtn.attributes['aria-label'], 'Entfernen', 'German list remove button says Entfernen');
   const deActionsBtn = deNodes.find((n) => n.className === 'cp-actions');
   deActionsBtn.click();
   const deMenu = all(de.el).find((n) => n.className === 'cp-menu');
-  assert.ok(all(deMenu).some((n) => n.attributes && n.attributes.role === 'menuitem' && n.textContent === 'Entfernen'), 'German context menu says Entfernen');
+  assert.ok(all(deMenu).some((n) => n.attributes && n.attributes.role === 'menuitem' && menuItemLabel(n) === 'Entfernen'), 'German context menu says Entfernen');
   const deRow = deNodes.find((n) => n.className === 'cp-rule');
   deRow.click();
   const deEditLabel = all(de.el).find((n) => n.className === 'cp-edit-label').textContent;
