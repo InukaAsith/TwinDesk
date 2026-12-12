@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Traditional Chinese for Taiwan, Hong Kong and Macao. App pages use assets/i18n/zh-TW.json. -->
+<resources>
+    <string name="sc_adb_short">無線偵錯</string>
+    <string name="sc_adb_long">開啟無線偵錯</string>
+    <string name="sc_screen_short">Mac 螢幕</string>
+    <string name="sc_screen_long">顯示 Mac 的螢幕</string>
+    <string name="input_service">TwinDesk：電腦的滑鼠與鍵盤</string>
+    <string name="input_service_desc">無法使用無線偵錯時（例如透過藍牙連線），允許已在 TwinDesk 配對的電腦使用滑鼠與鍵盤，在這支手機上點按、捲動及輸入。TwinDesk 只會在共用游標期間執行該電腦傳來的操作，不會讀取你的螢幕內容。</string>
+    <string name="label_screen">Mac 螢幕</string>
+    <string name="label_remote">遙控器</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">傳送到電腦</string>
+    <string name="label_copy">複製到電腦</string>
+    <string name="label_open">在電腦上開啟</string>
+    <string name="label_clip_tile">傳送剪貼簿</string>
+</resources>

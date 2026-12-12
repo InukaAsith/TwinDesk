@@ -9,6 +9,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const WEB = path.join(__dirname, '../../web');
 const TD = path.join(__dirname, '../../android/app/src/main/assets/web');
@@ -50,7 +51,7 @@ const wanted = keys();
 assert.ok(wanted.length > 500, 'the page wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 const tags = (s) => (s.match(/<\/?\w+>/g) || []).sort();
-const LANGS = ['zh-CN', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he'];
+const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he'];
 for (const lang of LANGS) {
   const m = catalog(lang);
   assert.deepStrictEqual(wanted.filter((k) => !(k in m)), [], `every text has ${lang}`);
@@ -65,11 +66,31 @@ for (const lang of LANGS) {
 
 // The picker (with flags), pick.js before the page, and the same languages in both.
 const app = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱']]) {
   assert.ok(app.includes(`['${code}', '${name}', '${flag}']`), `General offers ${name} with its flag`);
 }
 const pick = fs.readFileSync(path.join(WEB, 'lang/pick.js'), 'utf8');
 assert.ok(pick.includes(JSON.stringify(LANGS).replace(/"/g, "'").replace(/,/g, ', ')), 'pick.js knows every language');
+function picked(preference, language, blocked = false) {
+  const written = [];
+  vm.runInNewContext(pick, {
+    localStorage: { getItem() { if (blocked) throw new Error('Storage blocked'); return preference; } },
+    navigator: { languages: [language], language: 'en-US' },
+    document: { write: (html) => written.push(html) },
+  });
+  return written;
+}
+for (const language of ['zh-TW', 'zh_HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh-Hant-HK', 'zh-Hant-MO', 'zh-Hant-CN']) {
+  assert.deepStrictEqual(picked('', language), ['<script src="/lang/zh-TW.js"></script>'], language);
+}
+for (const language of ['zh', 'zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-TW', 'zh-Hans-HK']) {
+  assert.deepStrictEqual(picked('', language), ['<script src="/lang/zh-CN.js"></script>'], language);
+}
+assert.deepStrictEqual(picked('en', 'zh-TW'), [], 'an explicit English preference wins');
+assert.deepStrictEqual(picked('zh-TW', 'zh-CN'), ['<script src="/lang/zh-TW.js"></script>']);
+assert.deepStrictEqual(picked('zh-CN', 'zh-Hant-HK'), ['<script src="/lang/zh-CN.js"></script>']);
+assert.deepStrictEqual(picked('../evil', 'zh-TW'), ['<script src="/lang/zh-TW.js"></script>']);
+assert.deepStrictEqual(picked('', 'zh-TW', true), ['<script src="/lang/zh-TW.js"></script>'], 'system matching works without storage');
 const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 assert.ok(html.indexOf('/lang/pick.js') > 0 && html.indexOf('/lang/pick.js') < html.indexOf('/app.js'), 'the language comes before the page');
 assert.ok(fs.existsSync(path.join(WEB, 'lang/flags.woff2')), 'flags for Windows and Linux');
