@@ -1076,7 +1076,7 @@ class PluginHost {
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
         source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
-        needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, settings: p.m.settings, values, cards,
+        needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, pair: p.m.pair, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
         ...(p.m.tools.some((t) => t.remote) ? this._remoteView(p) : {}),
@@ -1088,7 +1088,8 @@ class PluginHost {
       if (!p.live || !p.live.state) continue;
       try { state[p.m.id] = p.live.state(); } catch (e) { this.log(`[plugins] ${p.m.id} state: ${errText(e)}`); }
     }
-    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state };
+    // pairs: whether each plugin works with each device (pairsView), for the device bar's pages (shared/ui-pairbar.js).
+    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] } };
   }
 
   // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
