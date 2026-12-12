@@ -193,8 +193,13 @@
   });
 
   // ---------------------------------------------------------------- AirPlay & SMB
+  // Not a module of its own: there while what it shows runs. Its folder card is TwinDesk Web's actions on Files' shared
+  // folder (both plugins on); its AirPlay card the AirPlay receiver plugin's (a PC or Linux computer).
+  const running = (id, s) => !!window.TdPlugin && TdPlugin(id).running(s);
+  const folderOn = (s) => running('web', s) && running('files', s);
   UI.tab({
     id: 'airplay',
+    hidden: (s) => !folderOn(s) && !running('airplay', s), // none of them runs: no page
     group: 7,
     order: 91,
     icon: 'folder',
@@ -238,7 +243,7 @@
         const host = (w.links && w.links.host) || (w.links && w.links.ip) || '';
         addr = host ? `smb://${host}/${m.name || 'MacShare'}` : '';
         addrRow.hidden = userRow.hidden = pwRow.hidden = howCard.hidden = !on;
-        smbCard.hidden = !Web() || !Web().state(s); // the folder is TwinDesk Web's (its actions): off, none
+        smbCard.hidden = !Web() || !Web().state(s) || !folderOn(s); // TwinDesk Web's actions on Files' shared folder: either off, none
         if (smbCard.hidden) howCard.hidden = true;
         addrRow.setHint(addr || tr('Turn on TwinDesk Web to get this computer’s network name'));
         userRow.setHint(m.user || 'macshare');

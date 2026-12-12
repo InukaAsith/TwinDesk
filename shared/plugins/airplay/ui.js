@@ -13,7 +13,7 @@
   const tr = (text, vars) => (window.I18n ? window.I18n.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
   const P = TdPlugin('airplay');
   const A = (s) => P.state(s);
-  P.places(['web', 'receive', 'audio', 'overview']); // its card on TwinDesk Web, the Mac tip, what plays
+  P.places(['airplay', 'web', 'receive', 'audio', 'overview']); // its card on AirPlay & SMB and TwinDesk Web, the Mac tip, what plays
   const me = (s) => (s && (s.macName || s.pcName || s.name)) || tr('this computer');
 
   // ---------------------------------------------------------------- Mac → this computer with AirPlay

@@ -157,6 +157,9 @@ come), the copy/paste-files shortcuts and the File Shelf are off, the shared fol
 other device is told to let go; the share and its account stay, since removing them needs an administrator to redo)
 and TwinDesk Drive with its shared folders pauses. Served as `files` {running(v)}; the File Sharing page, Overview's
 Shared folder rows, the device pages' Send files and the tray's Files items are there while it runs.
+Then AirPlay & SMB stopped being a module: the page shows TwinDesk Web's actions on Files' shared folder and the AirPlay
+receiver plugin's card, so it's there while TwinDesk Web (with Files) or the AirPlay receiver runs, and each card while
+its own does. Both plugins name it in their places (`airplay`); its old module switch no longer exists.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether
