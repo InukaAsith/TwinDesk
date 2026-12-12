@@ -1449,6 +1449,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "TwinDesk'in bu derlemesi Android uygulamasını içermiyor.",
   "This build of TwinDesk doesn’t include the Android app.": "TwinDesk'in bu derlemesi Android uygulamasını içermiyor.",
   "This computer": "Bu bilgisayar",
+  "Scroll left": "Sola kaydır",
+  "Scroll right": "Sağa kaydır",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "Bu bilgisayarı {name} için Bluetooth hoparlör olarak kullanın. Önce Bluetooth ayarlarında eşleyin.",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "Bu bilgisayar telefonun sesini Bluetooth üzerinden alamaz (macOS'ta Bluetooth hoparlör modu yok)",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "Bu bilgisayarın faresi şu an başka bir cihazda (İmleç): önce geri getirin",
