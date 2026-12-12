@@ -21,7 +21,6 @@
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
     { id: 'mirror', label: 'Phone screen', pages: ['mirror', 'ios-mirror'] },
-    { id: 'airplay', label: 'AirPlay', pages: ['airplay'] },
     { id: 'multi', label: 'Multi-device', pages: ['multi'] },
     { id: 'fullkvm', label: WIN ? 'Login & UAC' : 'Login & admin', pages: ['fullkvm'] }, // TwinDesk Professional, Windows and Linux (shared/ui-fullkvm.js: Login & UAC and Biometric unlock); off: the app doesn't use the service either (shared/edition.js)
     { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
@@ -39,7 +38,7 @@
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps', 'files'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps', 'files', 'airplay'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

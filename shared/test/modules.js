@@ -15,8 +15,9 @@ for (const id of M.FIXED) assert.strictEqual(M.ofPage(id), null, `${id} is never
 assert.strictEqual(M.ofPage('pc-mac'), 'share');
 assert.strictEqual(M.ofPage('mac-pc'), 'receive');
 assert.strictEqual(M.ofPage('ios-mirror'), 'mirror');
-assert.ok(M.pageOff(['airplay'], 'airplay'));
-assert.ok(!M.pageOff(['airplay'], 'general'));
+assert.ok(M.pageOff(['cursor'], 'cursor'));
+assert.ok(!M.pageOff(['cursor'], 'general'));
+assert.ok(!M.pageOff(['airplay'], 'airplay'), 'AirPlay & SMB follows its plugins (TwinDesk Web with Files, the AirPlay receiver), not a module');
 assert.ok(!M.pageOff(['web'], 'wd-overview'), 'TwinDesk Web is a plugin: its pages follow it, not a module');
 
 // Scripts: a module's own is skipped, a shared one stays while any of its modules is on.
@@ -31,7 +32,7 @@ assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
 assert.ok(!M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Mirroring’s own: Apps is the Phone apps plugin’s');
 assert.ok(M.MOVED.includes('papps') && !M.IDS.includes('papps'), 'Phone apps is a plugin');
-assert.ok(M.scriptOn(['airplay'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
+assert.ok(M.scriptOn(['cursor'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
 
 // Off remembers whether its page was on; on again restores it after the restart.
 let c = M.set({}, 'mirror', false, true);

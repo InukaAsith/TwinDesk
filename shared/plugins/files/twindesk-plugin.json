@@ -9,5 +9,5 @@
   "main": "main.js",
   "default": true,
   "needs": ["app"],
-  "places": ["files"]
+  "places": ["files", "airplay"]
 }

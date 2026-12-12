@@ -213,7 +213,7 @@ function manifest() {
   const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dirOf, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
   assert.ok(r.ok, r.why);
   for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.deepStrictEqual(r.m.places, ['files']);
+  assert.deepStrictEqual(r.m.places, ['files', 'airplay'], 'its page and AirPlay & SMB’s folder card');
   assert.deepStrictEqual(main.migrate({ modules: { off: ['files'] } }), { $enabled: false });
   assert.deepStrictEqual(main.migrate({ modules: { off: ['mirror'] } }), {});
   const Mods = require('../modules.js');
