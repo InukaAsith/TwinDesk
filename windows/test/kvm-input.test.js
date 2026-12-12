@@ -86,3 +86,17 @@ test('driven: keepalive {driven} for the helper (it lets go of a held button if 
   f.kvm.link.lastRx = Date.now(); f.kvm._setMode('driving', ''); t.mock.timers.tick(P.HELPER_KEEPALIVE_MS);
   assert.equal(alive().length, 1); assert.equal(alive()[0].driven, undefined); // driving: the capture's dead-man, as before
 });
+test('mouse takeover tells Full KVM capture is on, so a desktop switch replays it to the new agent', t => {
+  const f = fixture(t);
+  f.settings.kvm.mouse = true; f.settings.kvm.keyboard = true;
+  f.kvm._take({ side: 'left', offset: 0.5 });
+  const cap = f.injected.filter(m => m.cmd === 'capture');
+  assert.equal(cap.length, 1);
+  assert.deepEqual({ on: cap[0].on, mouse: cap[0].mouse, keyboard: cap[0].keyboard }, { on: true, mouse: true, keyboard: true });
+});
+test('keyboard-only takeover leaves capture to its caller (no second capture sent)', t => {
+  const f = fixture(t);
+  f.settings.kvm.mouse = false; f.settings.kvm.keyboard = true;
+  f.kvm._take({});
+  assert.equal(f.injected.some(m => m.cmd === 'capture'), false);
+});
