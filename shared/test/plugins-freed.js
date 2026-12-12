@@ -58,7 +58,7 @@ function stub(name) {
   });
 }
 
-const SERVICES = ['phoneLink', 'phones', 'iphones', 'camera', 'gamepad', 'terminal', 'rezume', 'hud', 'deck', 'sound', 'notifs', 'clipboard', 'audio', 'remote', 'apps', 'files', 'phoneScreen', 'phoneUnlock', 'shareScreen', 'receiveScreen', 'proximityLock'];
+const SERVICES = ['phoneLink', 'phones', 'iphones', 'camera', 'gamepad', 'terminal', 'rezume', 'hud', 'deck', 'sound', 'notifs', 'clipboard', 'audio', 'remote', 'apps', 'files', 'phoneScreen', 'phoneUnlock', 'shareScreen', 'receiveScreen', 'proximityLock', 'unlocker'];
 
 async function everyPlugin() {
   Hooks._reset();

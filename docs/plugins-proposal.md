@@ -187,6 +187,11 @@ sandboxed and computer to computer, while the lock watches the phone's session, 
 mains hold, so it stays the app's and reads `shared/proximity-gate.js` (off: as if its switch in General › Security
 were off; a countdown going on ends). Served as `proximityLock` {running(v)}; General's Security card is there while it
 runs.
+Then Unlock other computers (the Mac and Windows: Touch ID or Windows Hello unlocking another computer, as a phone
+does): the unlocker stays the app's (`shared/unlock-client.js` with the helper's signer) and reads the plugin through
+its `plugin()` option, as if its switch were off while it's off; the computers hear so at once (`changed()`), and the
+mains report no unlocker to the window, so Overview's card, the mesh manager's Unlock buttons and a computer page's
+Unlock go the way they do on Linux. Served as `unlocker` {running(v)}.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

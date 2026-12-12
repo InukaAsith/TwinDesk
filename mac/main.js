@@ -139,6 +139,7 @@ let web = null; // TwinDesk Web: this Mac as a page for iPhones and browsers (se
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let plugins = null; // Plugins (shared/plugin-host.js, docs/plugins.md)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
+let unlockerPlugin = false; // the Unlock other computers plugin runs (shared/plugins/unlocker): off, as if its switch were off
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 
@@ -310,7 +311,7 @@ function pushState() {
     if (svc) state.drive = svc.drive ? svc.drive.view() : { on: false, folder: settings.drive.folder || path.join(require('os').homedir(), 'TwinDesk Drive'), custom: !!settings.drive.folder };
     state.folders = folders ? folders.view() : null; // File Sharing › Shared folders, and the Share folder sheet
     state.plugins = plugins ? plugins.view() : null; // Plugins (shared/plugin-host.js)
-    state.unlocker = unlocker ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
+    state.unlocker = unlocker && unlockerPlugin ? unlocker.state() : null; // Unlock other computers (shared/unlock-client.js), on Overview
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     state.chats = svc && svc.chats ? svc.chats.view() : null; // Messages' WhatsApp, Instagram… conversations
@@ -880,6 +881,7 @@ app.whenReady().then(() => {
   Hooks.serve('gamepad', {});
   // Biometric unlock from this Mac (shared/unlock-client.js): Touch ID unlocks the partner when it allows computers.
   unlocker = require('../shared/unlock-client.js').unlockClient({
+    plugin: () => unlockerPlugin, // while its plugin runs
     link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } },
     signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), push: pushState,
     name: (pid) => (pid ? ((peer.current && (peer.current.name || peer.current.deviceName)) || '') : id.macName),
@@ -1183,6 +1185,15 @@ app.whenReady().then(() => {
       if (!ProximityGate.set(on)) return;
       if (!on && proximityLock) proximityLock.cancel(); // a countdown going on ends
       if (proximityLock && proximityLock.apply) proximityLock.apply(); // Linux: the session watcher starts or stops
+      pushState();
+    },
+  });
+  // The Unlock other computers plugin (shared/plugins/unlocker): this computer's Touch ID or Windows Hello unlocks
+  // another only while it runs (unlock-client.js plugin()); the computers hear it at once.
+  Hooks.serve('unlocker', {
+    running: (on) => {
+      unlockerPlugin = !!on;
+      if (unlocker) unlocker.changed();
       pushState();
     },
   });

@@ -197,6 +197,7 @@ let meshView = null; // the mesh's computers for a phone, read only (shared/mesh
 let mgrGrants = '';
 let mgr = null; // mesh managers (shared/mesh-mgr.js): a manager in TwinDesk Professional, managed in any edition
 let unlocker = null; // Biometric unlock from this computer (shared/unlock-client.js)
+let unlockerPlugin = false; // the Unlock other computers plugin runs (shared/plugins/unlocker): off, as if its switch were off
 let fileRecv = null;
 let notifs = null;
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
@@ -779,6 +780,15 @@ function start() {
       pushState();
     },
   });
+  // The Unlock other computers plugin (shared/plugins/unlocker): this computer's Touch ID or Windows Hello unlocks
+  // another only while it runs (unlock-client.js plugin()); the computers hear it at once.
+  Hooks.serve('unlocker', {
+    running: (on) => {
+      unlockerPlugin = !!on;
+      if (unlocker) unlocker.changed();
+      pushState();
+    },
+  });
   Hooks.serve('apps', {
     running: (on) => {
       appsPlugin = !!on;
@@ -900,6 +910,7 @@ function start() {
   // computers that accepted it), so only in the Full KVM build. Windows Hello, one computer at a time.
   if (mgr && mgr.canManage) { // TwinDesk Professional
     unlocker = require('../../shared/unlock-client.js').unlockClient({
+    plugin: () => unlockerPlugin, // while its plugin runs
       hub, signer: require('../../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, push: pushState,
       name: (pid) => (pid ? ((hub.peers({ indirect: true }).find((x) => x.id === pid) || {}).name || '') : device.name),
     });
@@ -1765,7 +1776,7 @@ function buildState() {
     iosScreens: [...(ios && PhoneScreenGate.on ? ios.screens().map((pid) => ({ id: pid, name: (hub.mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(android ? android.screens() : [])],
     matrix: edges ? edges.view() : null, // the Multi-device tab's matrix (shared/mesh-edges.js)
     mgr: mgr ? mgr.view() : null, // Multi-device › Mesh managers and the Mesh manager page (shared/mesh-mgr.js)
-    unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js)
+    unlocker: unlocker && unlockerPlugin ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js)
     mesh: { selectedId: hub.selectedId, connectedIds: hub.bus.connectedIds(), autoJoin: settings.mesh.autoJoin !== false, shareLogs: settings.mesh.shareLogs !== false, collectLogs: settings.mesh.collectLogs !== false },
     debug: dbg ? dbg.view() : null, // Debug tab (shared/debug-start.js)
     localApi: localApi ? localApi.view() : null, // General › Local API

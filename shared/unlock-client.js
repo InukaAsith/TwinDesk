@@ -13,6 +13,8 @@
 //   signer: { kind: 'mac' | 'hello', can() → Promise<bool>, create(key) → Promise<pub>,
 //             wrap(key, k) → Promise<wrapped>, sign(key, data: Buffer, reason, wrapped?) → Promise<{sig, k?}>, remove(key) }
 //   c.state() ; c.setOn(on) ; c.want(id) ; c.wantAll(ids)   (a mesh manager's Unlock all: one after another)
+//   o.plugin() (optional): the Unlock other computers plugin runs (shared/plugins/unlocker); off, it's as if the
+//   switch were off (the switch kept), and c.changed() tells every computer.
 'use strict';
 
 const crypto = require('crypto');
@@ -34,6 +36,7 @@ function unlockClient(o) {
     if (!u.keys || typeof u.keys !== 'object') u.keys = {};
     return u;
   };
+  const isOn = () => (o.plugin ? !!o.plugin() : true) && cfg().on; // the switch, while its plugin runs
   const targets = new Map(); // computer id → {on, set, locked, name, off, key}
   const refusals = new Map(); // computer id → [times]
   const quiet = new Map(); // computer id → until
@@ -67,7 +70,7 @@ function unlockClient(o) {
   const keyFor = (id) => (KEY_ID.test(cfg().keys[id] || '') ? cfg().keys[id] : '');
 
   function hi(id) {
-    send(id, { t: 'unlock.hi', key: cfg().on ? keyFor(id) : '' });
+    send(id, { t: 'unlock.hi', key: isOn() ? keyFor(id) : '' });
   }
 
   function refused(id) {
@@ -90,7 +93,7 @@ function unlockClient(o) {
       case 'unlock.ask': {
         const nonce = str(m.nonce, 80);
         const key = keyFor(from);
-        if (!cfg().on || !key) return send(from, { t: 'unlock.no', nonce, why: 'off' });
+        if (!isOn() || !key) return send(from, { t: 'unlock.no', nonce, why: 'off' });
         if ((quiet.get(from) || 0) > Date.now() || busy) return send(from, { t: 'unlock.no', nonce, why: 'busy' });
         busy = from;
         push();
@@ -117,7 +120,7 @@ function unlockClient(o) {
         return;
       case 'unlock.enroll': {
         const rid = str(m.rid, 40);
-        if (!cfg().on) return send(from, { t: 'unlock.no', rid, why: 'Turn on Unlock other computers on ' + str(o.name(null), 64) });
+        if (!isOn()) return send(from, { t: 'unlock.no', rid, why: 'Turn on Unlock other computers on ' + str(o.name(null), 64) });
         if (busy) return send(from, { t: 'unlock.no', rid, why: 'Busy' });
         busy = from;
         push();
@@ -178,6 +181,12 @@ function unlockClient(o) {
     };
   }
 
+  // The plugin turned on or off: every computer hears whether this one may unlock it now.
+  function changed() {
+    for (const id of computers()) hi(id);
+    push();
+  }
+
   function setOn(on) {
     cfg().on = !!on;
     o.save();
@@ -188,7 +197,7 @@ function unlockClient(o) {
 
   function want(id) {
     const key = keyFor(id);
-    if (!cfg().on || !key || !computers().includes(id)) return state();
+    if (!isOn() || !key || !computers().includes(id)) return state();
     send(id, { t: 'unlock.want', key });
     return state();
   }
@@ -210,13 +219,13 @@ function unlockClient(o) {
     }
   }
   function wantAll(ids) {
-    if (!cfg().on) return state();
+    if (!isOn()) return state();
     queue.ids = [...new Set(ids)].filter((id) => typeof id === 'string').slice(0, 10);
     if (!queue.current) next();
     return state();
   }
 
-  return { state, setOn, want, wantAll, refreshCan, _heard: heard };
+  return { state, setOn, want, wantAll, refreshCan, changed, _heard: heard };
 }
 
 // The platform's signer from its helper: the Mac's Touch ID (Unlock.swift) or Windows Hello (Hello.cs).

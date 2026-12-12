@@ -2900,4 +2900,5 @@
   "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "将这台电脑的屏幕显示在另一台设备上，可镜像或作为扩展显示器，并使用它的鼠标和键盘。",
   "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "另一台电脑的屏幕在这里的窗口中显示（第二显示器），可用你的鼠标和键盘操作。",
   "Lock this computer when the paired phone disconnects unexpectedly, with 15 seconds to cancel.": "配对的手机意外断开时锁定这台电脑，并留有 15 秒可取消。",
+  "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.": "在其他电脑允许的情况下，用这台电脑的触控 ID 或 Windows Hello 解锁它们。",
 });
