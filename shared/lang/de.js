@@ -2890,4 +2890,5 @@
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Den Ton eines Geräts auf einem anderen hören, ein Mikrofon teilen und den Ton dieses Geräts auf weiteren seiner Lautsprecher abspielen.",
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Ein Smartphone über seine Fernbedienungsseite als Touchpad, Tastatur und Gamepad dieses Computers verwenden.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "Die Seite Debug: jedes Gerät des Netzes von diesem aus, worum andere dieses Gerät bitten, und seine Berechtigungen. Ob andere dieses Gerät debuggen dürfen, bleibt wie eingestellt.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Die Apps eines anderen Computers hier in eigenen Fenstern öffnen, ihn die Apps dieses Computers öffnen lassen und ein Fenster mit einer Taste dorthin verschieben.",
 });

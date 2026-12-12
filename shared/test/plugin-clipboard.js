@@ -156,7 +156,7 @@ function manifest() {
     for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(/Hooks\.serve\('clipboard', \{ on: \(v\) => (svc\.clipboard|clip)\.setOff\(!v\) \}\)/.test(src), `${f} serves the switch`);
-      assert.ok(/off: \[\.\.\.modulesAtStart, \.\.\.\((svc && svc\.clipboard|clip)\.switchedOff \? \['clipboard'\] : \[\]\)/.test(src), `${f}: no tray item while it's off`);
+      assert.ok(/off: \[\.\.\.modulesAtStart\.filter\(\(id\) => id !== 'clipboard' && id !== 'audio'\), \.\.\.\((svc && svc\.clipboard|clip)\.switchedOff \? \['clipboard'\] : \[\]\)/.test(src), `${f}: no tray item while it's off, and back once on (the old module's off no longer hides it)`);
     }
   }
   for (const f of ['linux/main.js', 'linux/mesh/main.js', 'windows/main.js', 'windows/mesh/main.js']) assert.ok(/\n  clip\.switchedOff = true;/.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} makes it off`);

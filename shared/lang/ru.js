@@ -2892,4 +2892,5 @@
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Слушайте звук одного устройства на другом, делитесь микрофоном и выводите звук этого устройства на несколько его динамиков.",
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Используйте телефон как тачпад, клавиатуру и геймпад этого компьютера со страницы «Пульт» на телефоне.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "Страница Debug: любое устройство сети с этого, о чём другие просят это устройство и его разрешения. Могут ли другие отлаживать это устройство, остаётся как настроено.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Открывайте приложения другого компьютера здесь в отдельных окнах, разрешите ему открывать приложения этого и переносите окно на него клавишей.",
 });

@@ -144,6 +144,11 @@ The Remote page (`shared/ui-remote.js`) is there while the plugin runs.
 Then Debug: only its page, as General › Modules' Debug was. `shared/meshdebug.js`, the permission asks and whether
 other devices may debug this one stay the app's; the plugin holds nothing, and the page and General's Debug card are
 there while it runs.
+Then Apps: its engines stay the app's (they share the screen's streams and input, and ReZume sends windows through
+them). They read their switches through a view of the settings (`shared/feature-off.js` gatedSettings): while the
+plugin is off, letting another open this computer's apps, Move windows and Open its apps here read off (each device's
+own pair too), the settings kept; ReZume's windows still go. Served as `apps` {running(v)}; the Apps page and Overview's
+Apps rows are there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

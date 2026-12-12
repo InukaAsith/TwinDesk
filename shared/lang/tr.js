@@ -2892,4 +2892,5 @@
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Bir cihazın sesini diğerinde duyun, bir mikrofonu paylaşın ve bu cihazın sesini daha fazla hoparlöründe çalın.",
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Bir telefonu, Uzaktan sayfasından bu bilgisayarın dokunmatik yüzeyi, klavyesi ve oyun kumandası olarak kullanın.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "Debug sayfası: bu cihazdan ağdaki herhangi bir cihaz, diğerlerinin bu cihazdan izin istedikleri ve izinleri. Diğerlerinin bu cihazda hata ayıklayıp ayıklayamayacağı ayarlandığı gibi kalır.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Başka bir bilgisayarın uygulamalarını burada kendi pencerelerinde açın, onun bu bilgisayarınkileri açmasına izin verin ve bir pencereyi bir tuşla ona taşıyın.",
 });

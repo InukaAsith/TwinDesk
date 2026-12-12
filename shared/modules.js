@@ -18,7 +18,6 @@
   const LIST = [
     { id: 'share', label: 'Share screen', pages: ['share', 'pc-mac'] },
     { id: 'receive', label: 'Receive screen', pages: ['receive', 'mac-pc'] },
-    { id: 'apps', label: 'Apps', pages: ['apps'] },
     { id: 'cursor', label: 'Cursor', pages: ['cursor'] },
     { id: 'keyboard', label: 'Keyboard', pages: ['keyboard'] },
     { id: 'files', label: 'Files', pages: ['files'] },
@@ -36,13 +35,13 @@
     'ui-display-pc.js': ['receive'], 'ui-receive.js': ['receive'],
     'kvm-geom.js': ['cursor'], 'kvm-map-ui.js': ['cursor'], 'cursor-portals.js': ['cursor'], 'ui-cursor-portals.js': ['cursor'], 'ui-cursor.js': ['cursor'], 'mesh-intro.js': ['cursor', 'multi'],
     'ui-keyboard.js': ['keyboard'],
-    'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-apps.js': ['apps'],
+    'ui-files.js': ['files'], 'ui-drive.js': ['files'],
     'ui-mirror.js': ['mirror'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
   };
   const IDS = LIST.map((m) => m.id);
   // Modules that became plugins (Plugins): kept in settings.modules as they were, so each plugin's migrate sees
   // it was off and stays off (shared/plugin-host.js); never listed here again.
-  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug'];
+  const MOVED = ['drop', 'rezume', 'iossign', 'terminal', 'messages', 'calls', 'media', 'pfiles', 'mount', 'activity', 'deck', 'papps', 'web', 'notifications', 'clipboard', 'audio', 'camera', 'remote', 'debug', 'apps'];
   const byPage = {};
   for (const m of LIST) for (const p of m.pages) byPage[p] = m.id;
 

@@ -2892,4 +2892,5 @@
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.",
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.",
 });

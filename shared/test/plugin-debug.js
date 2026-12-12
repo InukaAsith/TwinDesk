@@ -3,7 +3,7 @@
 //   positive  it runs with nothing to hold; its page and General's Debug card are there while it runs
 //   negative  turned off, the page and the card go; whether other devices may debug this one is not the plugin's
 //             (nothing of meshdebug.js or the permission asks moves); the module's off keeps it off
-//   manifest  it fits each system and lights up Debug; no longer a module
+//   manifest  it fits each system and lights up Debug and General (its card); no longer a module
 // Run with: node shared/test/plugin-debug.js
 'use strict';
 
@@ -22,7 +22,7 @@ assert.deepStrictEqual(main.migrate({}), {});
 const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
 assert.ok(r.ok, r.why);
 for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-assert.deepStrictEqual(r.m.places, ['debug']);
+assert.deepStrictEqual(r.m.places, ['debug', 'general'], 'its page (opened from General, never in the sidebar) and General, where its card is');
 assert.deepStrictEqual(r.m.needs, [], 'it asks for nothing of the app');
 const Mods = require('../modules.js');
 assert.ok(!Mods.LIST.some((x) => x.id === 'debug') && Mods.MOVED.includes('debug'), 'no longer a module');

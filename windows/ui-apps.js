@@ -5,8 +5,13 @@
 // Between two PCs the same both ways (peerapps.js here, pcapps.js there); no Pin to Start.
 'use strict';
 
+// The Apps plugin (shared/plugins/apps) switches it: running or not. TdPlugin (shared/plugin-ui.js) loads after the
+// page scripts.
+const AppsPlugin = () => (window.TdPlugin ? window.TdPlugin('apps') : null);
+
 UI.tab({
   id: 'apps',
+  hidden: (s) => !!AppsPlugin() && !AppsPlugin().running(s), // the Apps plugin off: no page
   for: ['computer'], // another computer's (shared/ui-kinds.js)
   order: 80,
   title: 'Apps',

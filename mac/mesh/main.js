@@ -709,7 +709,7 @@ function updateTray() {
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const other = c ? name : t('Other Computer');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: [...modulesAtStart, ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.rttMs != null ? ' · ' + t('{ms} ms', { ms: c.rttMs }) : '') : t('Not connected'),
@@ -990,8 +990,7 @@ app.whenReady().then(() => {
     if (svc.mic || !(settings.audio.micSend || settings.audio.micReceive)) return svc.mic || null;
     const { Mic } = require('../../shared/mic.js');
     const askMic = () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone'));
-    svc.mic = new Mic({ server: svc.audioPeer || peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic, meshHub: hub });
-    svc.mic.switchedOff = !!svc.audio.switchedOff; // the Audio plugin's switch
+    svc.mic = new Mic({ switchedOff: !!svc.audio.switchedOff, server: svc.audioPeer || peer, cfg: () => settings.audio, onChange: pushState, platform: 'mac', askMic, meshHub: hub });
     return svc.mic;
   };
   svc.loadMic();
@@ -1028,7 +1027,7 @@ app.whenReady().then(() => {
   svc.kvm.onMoveWindow = (m, to) => {
     const wid = Number(m.moving);
     if (!wid || svc.pcApps.returnWindow(wid)) return;
-    if (!settings.apps.moveWindows) return;
+    if (!svc.appsView.apps.moveWindows) return;
     const unit = svc.appSend.unit(to); // the device the pointer went to: its own AppSend (windows may be on others too)
     if (!unit) return;
     if (!meshMoves.ready(to, (v) => { unit.accepts = v; })) return;
@@ -1224,6 +1223,13 @@ app.whenReady().then(() => {
       remotePlugin = !!on;
       const r = svc.loadRemote();
       if (r) r.pluginChanged();
+      pushState();
+    },
+  });
+  // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (services.js appsView).
+  Hooks.serve('apps', {
+    running: (on) => {
+      svc.appsRunning(on);
       pushState();
     },
   });
