@@ -98,7 +98,9 @@ function manifest() {
       assert.ok(/\nlet remotePlugin = false;/.test(src), `${f}: off until it runs`);
       assert.ok(/remoteOff: \(\) => !remotePlugin/.test(src), `${f}: the engine follows it`);
       assert.ok(/remotePlugin && settings\.remote\.allow/.test(src), `${f}: loaded for Remote only while it runs`);
-      assert.ok(/Hooks\.serve\('remote', \{\n    running: \(on\) => \{\n      remotePlugin = !!on;\n      const r = (svc\.)?loadRemote\(\);\n      if \(r\) r\.pluginChanged\(\);/.test(src), `${f} serves running()`);
+      assert.ok(/Hooks\.serve\('remote', \{\n    running: \(on\) => \{\n      remotePlugin = !!on;\n      (const r = (svc\.)?loadRemote\(\);\n      if \(r\) r\.pluginChanged\(\);|if \(on\) loadRemote\(\);\n      if \(phoneRemote\) phoneRemote\.pluginChanged\(\);)/.test(src), `${f} serves running()`);
+      // Multi-device (Linux, Windows): turned off, the phones' Remotes made so far let go even though none is wanted now.
+      if (/mesh/.test(f) && sys !== 'mac') assert.ok(/if \(phoneRemote\) phoneRemote\.pluginChanged\(\);/.test(src), `${f}: off reaches the Remotes made`);
     }
   }
 }

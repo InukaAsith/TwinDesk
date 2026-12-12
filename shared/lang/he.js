@@ -3788,4 +3788,6 @@
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "העתיקו במכשיר אחד והדביקו באחר: טקסט ותמונות, עם היסטוריה ותור לזמן שהם מנותקים.",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "שמעו את הצליל של מכשיר אחד במכשיר אחר, שתפו מיקרופון, והשמיעו את הצליל של המכשיר הזה ברמקולים נוספים שלו.",
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "השתמשו בטלפון כמשטח מגע, מקלדת ובקר משחק של המחשב הזה, מדף השלט הרחוק שלו.",
+  "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "דף ניפוי שגיאות: כל מכשיר ברשת מהמכשיר הזה, מה שאחרים מבקשים ממנו לאשר, וההרשאות שלו. האם אחרים יכולים לנפות שגיאות במכשיר הזה נשאר כפי שהוגדר.",
+  "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "פתחו כאן את האפליקציות של מחשב אחר בחלונות משלהן, אפשרו לו לפתוח את אלה של המחשב הזה, והעבירו אליו חלון במקש.",
 });

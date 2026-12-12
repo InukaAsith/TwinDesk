@@ -58,7 +58,7 @@ function stub(name) {
   });
 }
 
-const SERVICES = ['phoneLink', 'phones', 'iphones', 'camera', 'gamepad', 'terminal', 'rezume', 'hud', 'deck', 'sound', 'notifs', 'clipboard', 'audio', 'remote'];
+const SERVICES = ['phoneLink', 'phones', 'iphones', 'camera', 'gamepad', 'terminal', 'rezume', 'hud', 'deck', 'sound', 'notifs', 'clipboard', 'audio', 'remote', 'apps'];
 
 async function everyPlugin() {
   Hooks._reset();

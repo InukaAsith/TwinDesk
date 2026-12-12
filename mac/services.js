@@ -68,7 +68,12 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   require('../shared/applog.js').linkStats(() => kvm.linkSample()); // the link's line in the log every 30 s
   const smb = new Smb({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
 
-  const apps = new Apps({ server, helper, displays, stream, getSettings: s });
+  // The settings as the Apps engines read them: while the Apps plugin is off (appsOff, set through appsRunning),
+  // offering this Mac's apps, Move windows and the PC's apps here read off (shared/feature-off.js; the settings kept).
+  let appsOff = true;
+  const appsView = require('../shared/feature-off.js').gatedSettings(s, () => appsOff, { apps: { offer: false, moveWindows: false }, papps: { on: false } });
+  const sApps = () => appsView;
+  const apps = new Apps({ server, helper, displays, stream, getSettings: sApps });
   const audio = new Audio({ server, hub, stream, getSettings: s, saveSettings: () => store.saveSettings(s()) }); // save: the mixer's routes
   audio.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   // This Mac's sound on more of its own speakers (Audio › This device › Choose devices), from the helper's capture,
@@ -77,7 +82,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   ownSound.switchedOff = true; // until the Audio plugin turns it on (Hooks 'audio')
   ownSound.apply();
   const pcView = new PcView({ server, getSettings: s, saveSettings: () => store.saveSettings(s()) });
-  const pcApps = new PcApps({ server, getSettings: s });
+  const pcApps = new PcApps({ server, getSettings: sApps });
   const notifs = new Notifs({ server, helper, getSettings: s, saveSettings: () => store.saveSettings(s()) });
   notifs.switchedOff = true; // until the Notifications plugin turns it on (Hooks 'notifs')
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
@@ -85,7 +90,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
   const fileClip = new FileClip({ server, helper, fileSend, drop, getSettings: s });
   kvm.fileClip = fileClip;
   fileClip.kvm = kvm; // the shortcut while the pointer is over there (keyboard not shared)
-  const appSend = new AppSend({ server, helper, displays, getSettings: s }); // This Mac's apps on another computer
+  const appSend = new AppSend({ server, helper, displays, getSettings: sApps }); // This Mac's apps on another computer
   kvm.blockEdge = () => pcView.focused || pcApps.focused; // moving inside the PC window never crosses to the PC
 
   for (const x of [stream, clipboard, kvm, drop, fileSend, smb, apps, audio, pcView, pcApps, notifs, fileClip, appSend]) x.on('change', pushState);
@@ -116,6 +121,14 @@ function startServices({ server, getSettings, pushState, onHelperReady, clipboar
 
   return {
     ownSound,
+    appsView, // what the Apps engines read (Move windows: main.js)
+    // The Apps plugin (shared/plugins/apps) on or off: its engines' switches read off while it's off.
+    appsRunning(on) {
+      appsOff = !on;
+      apps.applySettings();
+      appSend.applySettings();
+      pcApps.applySettings();
+    },
     helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, smb, apps, audio, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
       pcView.shutdown();

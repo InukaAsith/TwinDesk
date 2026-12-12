@@ -52,7 +52,8 @@ const pactl = (args) => new Promise((resolve) => execFile('pactl', args, { timeo
 class Mic {
   constructor(opts) {
     Object.assign(this, { onChange: () => {}, platform: process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : 'linux', askMic: null, meshHub: null }, opts);
-    // The Audio plugin off (setOff, shared/feature-off.js): both switches read off, so nothing goes either way.
+    // The Audio plugin off (setOff, shared/feature-off.js; opts.switchedOff: made off, before its first apply): both
+    // switches read off, so nothing goes either way.
     const cfg = this.cfg;
     this.cfg = () => (this.switchedOff ? { ...cfg(), micSend: false, micReceive: false } : cfg());
     this.tx = transportOf(opts);

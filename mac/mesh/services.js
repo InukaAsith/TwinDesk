@@ -142,8 +142,13 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
     appsAt = Date.now();
     appsServeRoute.refresh();
   });
-  const apps = new Apps({ server: new Peer(appsServeRoute, meshHub.server), helper, displays, stream, getSettings: s,
-    allows: consent ? () => consent.get(appsServeRoute.targetId, 'apps', 'out') : null }); // the pair of the computer it serves
+  // The settings as the Apps engines read them: while the Apps plugin is off (appsOff, set through appsRunning),
+  // offering this Mac's apps, Move windows and the PC's apps here read off (shared/feature-off.js; the settings kept).
+  let appsOff = true;
+  const appsView = require('../../shared/feature-off.js').gatedSettings(s, () => appsOff, { apps: { offer: false, moveWindows: false }, papps: { on: false } });
+  const sApps = () => appsView;
+  const apps = new Apps({ server: new Peer(appsServeRoute, meshHub.server), helper, displays, stream, getSettings: sApps,
+    allows: consent ? () => !appsOff && consent.get(appsServeRoute.targetId, 'apps', 'out') : null }); // the pair of the computer it serves
   appsRef = apps;
   apps.on('change', () => setImmediate(() => { if (!appsBusy()) appsServeRoute.refresh(); })); // free again: the selection (never inside a move)
 ;
@@ -211,7 +216,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   });
   const appsUnit = (pid) => pcApps.ensure(pid, () => {
     const p = new ScopedPhonePeer(meshHub, meshHub.server, null);
-    const u = new PcApps({ server: p, getSettings: s, allowed: consent ? () => consent.get(pid, 'apps', 'in') : null }); // its own pair's switch
+    const u = new PcApps({ server: p, getSettings: sApps, allowed: consent ? () => !appsOff && consent.get(pid, 'apps', 'in') : null }); // its own pair's switch
     p.bind(pid); // after it listens: its 'client' now
     return u;
   });
@@ -241,7 +246,7 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   appSend.unit = (pid) => (pid && appSend.byId.get(pid)) || null;
   const sendUnit = (pid) => appSend.ensure(pid, () => {
     const p = new ScopedPhonePeer(meshHub, meshHub.server, null);
-    const u = new AppSend({ server: p, helper, getSettings: s, allows: consent ? () => consent.get(pid, 'apps', 'out') : null }); // its pair's switch
+    const u = new AppSend({ server: p, helper, getSettings: sApps, allows: consent ? () => !appsOff && consent.get(pid, 'apps', 'out') : null }); // its pair's switch
     p.bind(pid); // after it listens: its 'client' now
     return u;
   });
@@ -276,6 +281,14 @@ function startServices({ server, getSettings, pushState, onHelperReady, hub: mes
   helper.start();
 
   return {
+    appsView, // what the Apps engines read (Move windows: main.js)
+    // The Apps plugin (shared/plugins/apps) on or off: its engines' switches read off while it's off.
+    appsRunning(on) {
+      appsOff = !on;
+      apps.applySettings();
+      appSend.applySettings();
+      pcApps.applySettings();
+    },
     ownSound,
     helper, displays, stream, input, spaces, spaceLook, desktopRefresh, clipboard, kvm, drop, filesRelay, smb, apps, audio, audioPeer, pcView, pcApps, hub, fileSend, notifs, history, fileClip, appSend,
     shutdown() {
