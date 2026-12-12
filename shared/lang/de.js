@@ -1443,6 +1443,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "Dieser TwinDesk-Build enthält die Android-App nicht.",
   "This build of TwinDesk doesn’t include the Android app.": "Dieser TwinDesk-Build enthält die Android-App nicht.",
   "This computer": "Dieser Computer",
+  "Scroll left": "Nach links scrollen",
+  "Scroll right": "Nach rechts scrollen",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "Nutze diesen Computer als Bluetooth-Lautsprecher für {name}. Kopple sie zuerst in den Bluetooth-Einstellungen.",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "Dieser Computer kann den Ton eines Smartphones nicht über Bluetooth übernehmen (macOS hat keinen Bluetooth-Lautsprechermodus)",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "Die Maus dieses Computers ist jetzt auf einem anderen Gerät (Zeiger): Hol sie zuerst zurück",

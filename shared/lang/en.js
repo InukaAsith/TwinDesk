@@ -1449,6 +1449,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "This build of TwinDesk doesn’t carry the Android app.",
   "This build of TwinDesk doesn’t include the Android app.": "This build of TwinDesk doesn’t include the Android app.",
   "This computer": "This computer",
+  "Scroll left": "Scroll left",
+  "Scroll right": "Scroll right",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "Use this computer as a Bluetooth speaker for {name}. Pair them in Bluetooth settings first.",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "This computer’s mouse is on another device now (Cursor): bring it back first",

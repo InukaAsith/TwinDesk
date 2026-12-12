@@ -1449,6 +1449,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "Эта сборка TwinDesk не содержит приложение для Android.",
   "This build of TwinDesk doesn’t include the Android app.": "Эта сборка TwinDesk не включает приложение для Android.",
   "This computer": "Этот компьютер",
+  "Scroll left": "Прокрутить влево",
+  "Scroll right": "Прокрутить вправо",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "Используйте этот компьютер как Bluetooth-колонку для {name}. Сначала выполните сопряжение в настройках Bluetooth.",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "Этот компьютер не может принимать звук телефона по Bluetooth (в macOS нет режима Bluetooth-колонки)",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "Мышь этого компьютера сейчас на другом устройстве (Курсор): сначала верните её",

@@ -1449,6 +1449,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "מהדורה זו של TwinDesk אינה כוללת את אפליקציית Android.",
   "This build of TwinDesk doesn’t include the Android app.": "מהדורה זו של TwinDesk אינה כוללת את אפליקציית Android.",
   "This computer": "מחשב זה",
+  "Scroll left": "גלילה שמאלה",
+  "Scroll right": "גלילה ימינה",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "השתמש במחשב זה כרמקול Bluetooth עבור {name}. קשר ביניהם תחילה בהגדרות ה-Bluetooth.",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "מחשב זה אינו יכול לקבל שמע מהטלפון דרך Bluetooth (ל-macOS אין מצב רמקול Bluetooth)",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "העכבר של מחשב זה נמצא כעת במכשיר אחר (סמן): החזר אותו תחילה",

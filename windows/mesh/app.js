@@ -249,7 +249,7 @@
   // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
   let foldOpen = false;
   let lastPhones = null;
-  try { foldOpen = localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { /* no storage */ }
+  foldOpen = (typeof document !== 'undefined' && !!document.getElementById('devbar')) || (() => { try { return localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { return false; } })(); // the device bar (shared/ui-devbar.js) scrolls: every device shows
   // When each device was last connected (this window's memory): with nothing connected, the three most recent show.
   let seen = {};
   try { seen = JSON.parse(localStorage.getItem('td.sidebar.seen') || '{}') || {}; } catch (_) { seen = {}; }

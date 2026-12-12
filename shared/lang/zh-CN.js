@@ -1449,6 +1449,8 @@
   "This build of TwinDesk doesn’t carry the Android app.": "此版本的 TwinDesk 未附带 Android 应用。",
   "This build of TwinDesk doesn’t include the Android app.": "此 TwinDesk 版本未包含 Android 应用。",
   "This computer": "本机",
+  "Scroll left": "向左滚动",
+  "Scroll right": "向右滚动",
   "This computer as {name}’s Bluetooth speaker: its music, videos and every other sound play here. Pair them in Bluetooth settings first": "将本机用作 {name} 的蓝牙扬声器：音乐、视频及其他声音都在此播放。请先在蓝牙设置中将两台设备配对",
   "This computer can’t take a phone’s sound over Bluetooth (macOS has no Bluetooth speaker mode)": "本机无法通过蓝牙接收手机声音（macOS 不支持蓝牙扬声器模式）",
   "This computer’s mouse is on another device now (Cursor): bring it back first": "本机鼠标当前位于另一台设备上（跨屏鼠标），请先将指针移回本机",
