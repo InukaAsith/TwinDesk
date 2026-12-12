@@ -345,6 +345,7 @@
 
   let wasLinked = null;
   function render(s) {
+    if (window.PairBar) queueMicrotask(() => PairBar.render(s)); // whether the open page works with the selected device (shared/ui-pairbar.js), once the sidebar is drawn
     UI.state = s;
     UI.look(s.look); // the accent colour (shared/ui-look.js)
     // Something just connected while Connection is open: its Overview.

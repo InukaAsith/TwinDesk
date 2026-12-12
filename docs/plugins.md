@@ -302,6 +302,13 @@ or `older`; off here,
 `fix` is `turnOnHere`. A plugin for phones only (`devices: "phones"`) isn't listed against a computer, and the other
 way round, and nor is one that doesn't fit this system.
 
+The window shows it (`shared/ui-pairbar.js`, from `state.plugins.pairs`): under each page's title, whether that page's
+plugins work with the device picked in the device bar (`shared/ui-devbar.js`), or, on a page for every device
+(Clipboard, Notifications, a plugin's own page), with which ones; what's wrong with each other one, with its fix as a
+button where the app can do it (Turn on here; Ask {device} to turn it on, through `perm.ask` `plugin.on`, in
+Multi-device); and a mark in the sidebar on the features that don't work with the picked device (not for one that's
+only off-line). A page belongs to the plugins whose own page it is or whose `places` name it.
+
 ## On the wire
 
 Two message types, carried on the session or the mesh like any other (an app without plugins ignores
