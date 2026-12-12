@@ -11,6 +11,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const Place = require('../shared/screen-place.js');
 const P = require('../shared/protocol.js');
+const ScreenGate = require('../shared/screen-gate.js'); // the Share and Receive screen plugins' switches
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
@@ -23,6 +24,7 @@ class Screen {
   // isQuitting(), inputAllowed() (false while KVM drives or is driven)
   constructor(opts) {
     Object.assign(this, opts);
+    Screen.all.add(this); // every Monitor 2 window (Multi-device: one per device and stream), for the Receive screen plugin's off
     this.state = { state: 'off', name: '', width: 0, height: 0 };
     this.win = null;
     this.ready = false; // renderer loaded and listening
@@ -120,6 +122,7 @@ class Screen {
   }
 
   open(test) {
+    if (!test && !ScreenGate.receive) return; // the Receive screen plugin off: no Monitor 2 (a Mac's apps use its hidden window)
     this.test = !!test;
     this.startHidden = false;
     if (!this.win || this.win.isDestroyed()) this._create();
@@ -142,6 +145,7 @@ class Screen {
 
   // screen.ctl: start/stop the peer's sharing or switch its mode (it obeys when it lets us).
   control({ share, mode }) {
+    if (share === true && !ScreenGate.receive) return; // the Receive screen plugin off: nothing asked to start
     if (this.link.status.state !== 'connected') return;
     const m = { t: T.SCREEN_CTL };
     if (typeof share === 'boolean') m.share = share;
@@ -425,5 +429,7 @@ class Screen {
     this.saveSettings();
   }
 }
+
+Screen.all = new Set();
 
 module.exports = Screen;

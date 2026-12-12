@@ -50,6 +50,9 @@
 //             and none served to the others, while it's off) (shared/plugins/phone-screen)
 //   phoneUnlock running(v): the Phone unlock plugin on or off (mirrored into settings.fullkvm.phonePlugin: no phone
 //             unlocks this computer, here or at the login screen, while it's off) (shared/plugins/phone-unlock)
+//   shareScreen / receiveScreen running(v): the Share screen / Receive screen plugin on or off (shared/screen-gate.js:
+//             no share starts / no screen window opens while it's off; Apps' and ReZume's windows still go)
+//             (shared/plugins/share-screen, receive-screen)
 //   files     running(v): the Files plugin on or off (shared/files-gate.js: the file engines read their switches off,
 //             the shared folder is let go and Drive pauses while it's off) (shared/plugins/files)
 //   terminal  the link (the Mac: its peer server), Multi-device's mesh and nicknames (the Mac: a peer per device),

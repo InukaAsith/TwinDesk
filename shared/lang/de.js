@@ -2894,4 +2894,6 @@
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Dateien und Ordner zwischen deinen Geräten senden, über den Bildschirmrand ziehen, mit Kurzbefehlen kopieren und einfügen, die Dateiablage, ein freigegebener Ordner und TwinDesk Drive.",
   "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "Der Bildschirm des Telefons in einem Fenster hier, mit Touch, Maus und Tastatur, und die Bildschirme deiner Telefone für die anderen Computer.",
   "Unlock and sign in to this computer with the phone’s fingerprint or Face ID.": "Diesen Computer mit dem Fingerabdruck oder Face ID des Telefons entsperren und anmelden.",
+  "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.": "Der Bildschirm dieses Computers auf einem anderen Gerät, gespiegelt oder als zusätzlicher Monitor, mit seiner Maus und Tastatur.",
+  "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.": "Der Bildschirm eines anderen Computers hier in einem Fenster, Monitor 2, mit deiner Maus und Tastatur.",
 });

@@ -56,6 +56,10 @@ FilesGate.set(false);
 // The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
 const PhoneScreenGate = require('../../shared/phone-screen-gate.js');
 PhoneScreenGate.set(false);
+// The Share screen and Receive screen plugins' switches (shared/plugins/share-screen, receive-screen): off until they run.
+const ScreenGate = require('../../shared/screen-gate.js');
+ScreenGate.set('share', false);
+ScreenGate.set('receive', false);
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
@@ -715,7 +719,7 @@ function updateTray() {
   const found = (state.found || []).filter((d) => !c || d.id !== c.id);
   const other = c ? name : t('Other Computer');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio' && id !== 'files'), ...(FilesGate.on ? [] : ['files']), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => !['clipboard', 'audio', 'files', 'share', 'receive'].includes(id)), ...(FilesGate.on ? [] : ['files']), ...(ScreenGate.share ? [] : ['share']), ...(ScreenGate.receive ? [] : ['receive']), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.rttMs != null ? ' · ' + t('{ms} ms', { ms: c.rttMs }) : '') : t('Not connected'),
@@ -727,11 +731,11 @@ function updateTray() {
     driven: { label: t('Let {name} Control {me}', { name: other, me: id.macName }), checked: k.beDriven, set: (on) => actions.setKvm({ beDriven: on }) },
     popup: { checked: settings.app.hud !== false, set: (on) => actions.setApp({ hud: on }) },
     screen: [
-      { label: t('Share Screen'), checked: settings.sharing.on, set: (on) => actions.setSharing(on) }, // in the mode picked here
-      { label: t('Extend'), checked: !!settings.sharing.on && displayMode() === 'extend', set: (on) => shareAs(on ? 'extend' : null) },
-      { label: t('Mirror'), checked: !!settings.sharing.on && displayMode() === 'mirror', set: (on) => shareAs(on ? 'mirror' : null) },
+      { of: 'share', label: t('Share Screen'), checked: settings.sharing.on, set: (on) => actions.setSharing(on) }, // in the mode picked here
+      { of: 'share', label: t('Extend'), checked: !!settings.sharing.on && displayMode() === 'extend', set: (on) => shareAs(on ? 'extend' : null) },
+      { of: 'share', label: t('Mirror'), checked: !!settings.sharing.on && displayMode() === 'mirror', set: (on) => shareAs(on ? 'mirror' : null) },
       { sep: true },
-      { label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
+      { of: 'receive', label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
     ],
     clipboard: { checked: settings.clipboard.enabled, set: (on) => actions.setClipboard({ enabled: on }) },
     sound: { checked: settings.audio.send, set: (on) => actions.setAudio({ send: on }) },
@@ -1258,6 +1262,23 @@ app.whenReady().then(() => {
       if (!on) for (const u of ((svc.phone && svc.phone.all) || [])) u.views.closeScreens(); // every phone's
       const host = require('../../shared/phone-relay.js').ScreenHost.active;
       if (!on && host) host.endAll(); // and what this computer showed elsewhere
+      pushState();
+    },
+  });
+  // The Share screen plugin (shared/plugins/share-screen): this computer's screen goes to another device only while it
+  // runs (shared/screen-gate.js); Apps' and ReZume's windows aren't its.
+  Hooks.serve('shareScreen', {
+    running: (on) => {
+      if (!ScreenGate.set('share', on)) return;
+      if (!on && settings.sharing.on && !(svc.apps && svc.apps.autoShare)) actions.setSharing(false, 'plugin'); // what's shared stops; Mac apps on the PC keep theirs
+      pushState();
+    },
+  });
+  // The Receive screen plugin (shared/plugins/receive-screen): another device's screen shows here only while it runs.
+  Hooks.serve('receiveScreen', {
+    running: (on) => {
+      if (!ScreenGate.set('receive', on)) return;
+      if (!on) for (const v of require('../pcview.js').PcView.all) v.close(); // every PC screen window closes
       pushState();
     },
   });

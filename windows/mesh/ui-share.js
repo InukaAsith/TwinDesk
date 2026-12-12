@@ -11,6 +11,7 @@ function sharingAny(s) {
 
 UI.tab({
   id: 'pc-mac',
+  hidden: (s) => !!window.TdPlugin && !window.TdPlugin('share-screen').running(s), // the Share screen plugin off: no page
   group: 'Display',
   order: 11,
   title: 'Share screen',

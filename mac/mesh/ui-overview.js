@@ -74,6 +74,8 @@ UI.tab({
 
     // ---- feature switches ----
     const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps', 'files']; // pages that are a plugin's (by its id): their rows go while it's off
+    const PLUGIN_OF = { 'share': 'share-screen', 'receive': 'receive-screen' }; // pages whose plugin has another id
+    const plugOff = (tab, s) => (PLUGGED.includes(tab) || !!PLUGIN_OF[tab]) && !!window.TdPlugin && !window.TdPlugin(PLUGIN_OF[tab] || tab).running(s); // its plugin off
     const sw = (label, tab, get, set, { phone = true } = {}) => {
       const c = UI.switch(set, { label });
       const row = UI.row(label, '', [c, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
@@ -262,7 +264,7 @@ UI.tab({
 
       for (const x of quick) {
         x.c.set(x.get(s));
-        x.row.hidden = !!(x.phone === false && p.phone) || (PLUGGED.includes(x.tab) && !!window.TdPlugin && !window.TdPlugin(x.tab).running(s)); // its plugin off
+        x.row.hidden = !!(x.phone === false && p.phone) || plugOff(x.tab, s);
       }
 
       // paired: guests (they connect to us) and hosts (we connect to them)

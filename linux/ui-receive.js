@@ -7,6 +7,7 @@
 
 UI.tab({
   id: 'mac-pc',
+  hidden: (s) => !!window.TdPlugin && !window.TdPlugin('receive-screen').running(s), // the Receive screen plugin off: no page
   for: ['computer'], // another computer's (shared/ui-kinds.js)
   group: 'Display',
   order: 10,

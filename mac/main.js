@@ -90,6 +90,10 @@ FilesGate.set(false);
 // The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
 const PhoneScreenGate = require('../shared/phone-screen-gate.js');
 PhoneScreenGate.set(false);
+// The Share screen and Receive screen plugins' switches (shared/plugins/share-screen, receive-screen): off until they run.
+const ScreenGate = require('../shared/screen-gate.js');
+ScreenGate.set('share', false);
+ScreenGate.set('receive', false);
 const Pick = require('../shared/screen-pick.js');
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -646,14 +650,14 @@ function updateTray() {
   const OS = { mac: 'Mac', linux: 'Linux', android: t('Phone'), ios: 'iPhone' };
   const g = (svc && link && link.view()) || { status: {}, hosts: [] };
   const again = !c && g.hosts.length && (g.status.state === 'stopped' || !!g.status.busy);
-  const key = JSON.stringify([c && c.name, c && c.transport, phone, PhoneScreenGate.on, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
+  const key = JSON.stringify([c && c.name, c && c.transport, phone, PhoneScreenGate.on, ScreenGate.share, ScreenGate.receive, again, where, k.linked, k.ble, svc && svc.kvm.locked, settings.keys.lockKeys, k.driveOther, k.beDriven, settings.sharing.on, displayMode(),
     !!(svc && svc.pcView.isOpen), phoneView, settings.clipboard.enabled, !!(svc && svc.clipboard.switchedOff), !!(svc && svc.audio.switchedOff), settings.audio.send, settings.app.hud, k.keyboard, FilesGate.on, settings.files.dragEdge, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label),
     found.map((d) => [d.id, d.name, d.os]), updates && updates.status.available && updates.status.latest]);
   if (key === trayKey) return;
   trayKey = key;
   tray.setToolTip(c ? `TwinDesk: ${c.name}` : 'TwinDesk');
   const model = {
-    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio' && id !== 'files'), ...(FilesGate.on ? [] : ['files']), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => !['clipboard', 'audio', 'files', 'share', 'receive'].includes(id)), ...(FilesGate.on ? [] : ['files']), ...(ScreenGate.share ? [] : ['share']), ...(ScreenGate.receive ? [] : ['receive']), ...(svc && svc.clipboard.switchedOff ? ['clipboard'] : []), ...(svc && svc.audio.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected: !!c,
     status: c ? t('Connected to {name}', { name: c.name }) + (c.transport === 'ble' ? ' · ' + t('Bluetooth') : '') : t('Not connected'),
@@ -665,13 +669,12 @@ function updateTray() {
     driven: phone ? null : { label: t('Let {name} Control {me}', { name, me: id.macName }), checked: k.beDriven, set: (on) => actions.setKvm({ beDriven: on }) },
     popup: { checked: settings.app.hud !== false, set: (on) => actions.setApp({ hud: on }) },
     screen: [
-      { label: t('Share Screen'), checked: settings.sharing.on, set: (on) => actions.setSharing(on) }, // in the mode picked here
-      { label: t('Extend'), checked: !!settings.sharing.on && displayMode() === 'extend', set: (on) => shareAs(on ? 'extend' : null) },
-      { label: t('Mirror'), checked: !!settings.sharing.on && displayMode() === 'mirror', set: (on) => shareAs(on ? 'mirror' : null) },
+      { of: 'share', label: t('Share Screen'), checked: settings.sharing.on, set: (on) => actions.setSharing(on) }, // in the mode picked here
+      { of: 'share', label: t('Extend'), checked: !!settings.sharing.on && displayMode() === 'extend', set: (on) => shareAs(on ? 'extend' : null) },
+      { of: 'share', label: t('Mirror'), checked: !!settings.sharing.on && displayMode() === 'mirror', set: (on) => shareAs(on ? 'mirror' : null) },
       { sep: true },
-      phone
-        && PhoneScreenGate.on ? { label: t('Show Phone Screen'), checked: phoneView, set: (on) => actions.phoneScreen(on) }
-        : { label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
+      phone ? (PhoneScreenGate.on ? { label: t('Show Phone Screen'), checked: phoneView, set: (on) => actions.phoneScreen(on) } : null) // the phone's: Phone screen's
+        : { of: 'receive', label: t('Receive Screen'), checked: svc && svc.pcView.isOpen, set: (on) => (on ? actions.showPcView() : actions.closePcView()) },
     ],
     clipboard: { checked: settings.clipboard.enabled, set: (on) => actions.setClipboard({ enabled: on }) },
     sound: { checked: settings.audio.send, set: (on) => actions.setAudio({ send: on }) },
@@ -1150,6 +1153,23 @@ app.whenReady().then(() => {
     running: (on) => {
       if (!PhoneScreenGate.set(on)) return;
       if (!on && svc.phoneViews) svc.phoneViews.closeScreens();
+      pushState();
+    },
+  });
+  // The Share screen plugin (shared/plugins/share-screen): this computer's screen goes to another device only while it
+  // runs (shared/screen-gate.js); Apps' and ReZume's windows aren't its.
+  Hooks.serve('shareScreen', {
+    running: (on) => {
+      if (!ScreenGate.set('share', on)) return;
+      if (!on && settings.sharing.on && !(svc.apps && svc.apps.autoShare)) actions.setSharing(false, 'plugin'); // what's shared stops; Mac apps on the PC keep theirs
+      pushState();
+    },
+  });
+  // The Receive screen plugin (shared/plugins/receive-screen): another device's screen shows here only while it runs.
+  Hooks.serve('receiveScreen', {
+    running: (on) => {
+      if (!ScreenGate.set('receive', on)) return;
+      if (!on) for (const v of require('./pcview.js').PcView.all) v.close(); // every PC screen window closes
       pushState();
     },
   });

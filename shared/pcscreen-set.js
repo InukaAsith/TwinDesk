@@ -156,6 +156,7 @@ class PcScreenSet extends EventEmitter {
   sizeExtend() { return Promise.all(this.all.map((u) => u.sizeExtend())); }
   sendState() { for (const u of this.all) u.sendState(); }
   shutdown() { for (const u of this.all) u.shutdown(); }
+  stopAll() { return Promise.all(this.all.map((u) => u.setMode('off'))); } // the Share screen plugin off: every device's
 
   view() {
     const a = this.active;
