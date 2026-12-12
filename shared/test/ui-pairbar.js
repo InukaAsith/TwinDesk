@@ -77,16 +77,20 @@ const lines = (sec) => {
 };
 const st = (o) => ({ mode: 'both', here: 'on', there: 'on', ok: true, fix: '', ...o });
 
-function run({ permAct = true } = {}) {
+function run({ permAct = true, extra = [] } = {}) {
   const w = windowOf();
-  const calls = { perm: [], plugin: [] };
+  const calls = { perm: [], plugin: [], go: [], pick: [], wake: [], connect: [] };
   const UI = {
-    api: { plugin: (a) => { calls.plugin.push(a); return Promise.resolve(); }, ...(permAct ? { permAct: (a) => { calls.perm.push(a); return Promise.resolve(); } } : {}) },
+    api: { plugin: (a) => { calls.plugin.push(a); return Promise.resolve(); }, connectPhone: (id) => { calls.connect.push(id); }, ...(permAct ? { permAct: (a) => { calls.perm.push(a); return Promise.resolve(); } } : {}) },
     isPhone: () => false,
+    go: (id) => calls.go.push(id),
+    debugPick: (id) => calls.pick.push(id),
   };
-  const ctx = { window: {}, document: w.document, MutationObserver: class { observe() {} }, queueMicrotask, Promise, console };
+  const ctx = { window: {}, document: w.document, MutationObserver: class { observe() {} }, queueMicrotask, setTimeout, Promise, console };
   ctx.window = ctx;
   ctx.UI = UI;
+  // The Power plugin's Wake: it never heard how to wake one (false), as its handler answers.
+  ctx.TdPlugin = Object.assign((id) => ({ call: (op, args) => { calls.wake.push([id, op, args.id]); return Promise.resolve({ ok: true, value: false }); } }), { places: {} });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'ui-pairbar.js'), 'utf8'), ctx);
   const state = {
     name: 'nitro',
@@ -98,6 +102,7 @@ function run({ permAct = true } = {}) {
         { id: 'share-screen', name: 'Share screen', places: ['pc-mac'], pair: { mode: 'with', with: 'receive-screen' } },
         { id: 'receive-screen', name: 'Receive screen', places: ['mac-pc'], pair: { mode: 'with', with: 'share-screen' } },
         { id: 'ping', name: 'Ping', page: {}, places: [], pair: { mode: 'both' } },
+        ...extra,
       ],
       pairs: { devices: [
         { id: 'mac', name: 'Mac', os: 'mac', online: true, plugins: { clipboard: st(), apps: st(), 'share-screen': st({ mode: 'with' }), ping: st({ there: 'off', ok: false, fix: 'askThere' }) } },
@@ -169,6 +174,40 @@ async function main() {
   b.render(phoneSel);
   assert.deepStrictEqual(lines(b.w.pages.apps), [], 'a phone selected: Apps isn’t for phones (no status)');
   assert.ok(!b.w.navItems.clipboard.classList.contains('pair-warn'), 'off-line only: not marked');
+  // The fixes that need another plugin: Update and Show its log (Debug on that device), Wake (Power), Connect.
+  const c = run({ extra: [{ id: 'debug', name: 'Debug', running: true }, { id: 'power', name: 'Power', running: true }] });
+  c.w.open('apps');
+  const pcSel2 = { ...c.state, peers: [{ id: 'mac', name: 'Mac' }, { id: 'pc', name: 'PC', selected: true }] };
+  c.render(pcSel2);
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC doesn’t have Apps: update TwinDesk there [Update it from Debug]']);
+  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepStrictEqual([c.calls.go, c.calls.pick], [['debug'], ['pc']], 'Debug, on that device');
+  c.state.plugins.pairs.devices[1].plugins.apps = st({ there: 'error', ok: false, fix: 'checkThere' });
+  c.render(pcSel2);
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Apps failed to start on PC [Show its log]']);
+  // A computer off-line, selected: Wake; it never said how: the line says so, no button.
+  c.state.plugins.pairs.devices[1] = { ...c.state.plugins.pairs.devices[1], online: false, plugins: { ...c.state.plugins.pairs.devices[1].plugins, apps: st({ there: 'offline', ok: false, fix: 'wake' }) } };
+  c.render(pcSel2);
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC isn’t connected [Wake PC]']);
+  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepStrictEqual(c.calls.wake, [['power', 'wake', 'pc']], 'the Power plugin’s Wake, for that device');
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! PC isn’t connected, and never said how to wake it']);
+  // A phone off-line but nearby: Connect; not nearby: only its app can.
+  c.w.open('clipboard');
+  c.state.plugins.pairs.devices[2].plugins.clipboard = st({ there: 'offline', ok: false, fix: 'connect' });
+  const phone = { ...c.state, phone: { nearby: [{ id: 'ph', name: 'Pixel' }] }, peers: [{ id: 'ph', name: 'Pixel', selected: true }] };
+  c.w.open('apps');
+  c.state.plugins.list.find((p) => p.id === 'apps').places.push('apps');
+  c.state.plugins.pairs.devices[2].plugins.apps = st({ there: 'offline', ok: false, fix: 'connect' });
+  c.render(phone);
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Pixel isn’t connected: open TwinDesk on it [Connect]']);
+  c.w.pages.apps.querySelector(':scope > .pair-head').children[0].children[1].click();
+  assert.deepStrictEqual(c.calls.connect, ['ph'], 'connected here');
+  c.render({ ...phone, phone: { nearby: [] } });
+  assert.deepStrictEqual(lines(c.w.pages.apps), ['! Pixel isn’t connected: open TwinDesk on it'], 'not nearby: only its app can');
+
   // Every window loads it and calls it with every state, once its sidebar is drawn.
   const root = path.join(__dirname, '..', '..');
   for (const [html, js] of [['linux/app.html', 'linux/app.js'], ['linux/mesh/app.html', 'linux/mesh/app.js'], ['windows/app.html', 'windows/app.js'], ['windows/mesh/app.html', 'windows/mesh/app.js'], ['mac/control.html', 'mac/ui-start.js'], ['mac/mesh/control.html', 'mac/mesh/ui-start.js']]) {

@@ -18,6 +18,10 @@
   const isPhone = (os) => os === 'android' || os === 'ios';
   let last = null;
   const asked = new Set(); // "device plugin": asked already (this window), the button says so
+  const noWake = new Set(); // devices Wake couldn't wake (they never said how): the line says so
+  const running = (s, id) => ((s.plugins && s.plugins.list) || []).some((p) => p.id === id && p.running);
+  // Debug on that device (Multi-device: Debug's page, while its plugin runs).
+  const debugOn = (s, id) => (running(s, 'debug') && window.UI && UI.go ? () => { UI.go('debug'); setTimeout(() => { if (UI.debugPick) UI.debugPick(id); }, 0); } : null);
 
   function openPage() {
     const a = document.querySelector('#nav .nav-item.active, #nav [aria-selected="true"]');
@@ -58,9 +62,26 @@
           : null;
         return { text: t('{plugin} is off on {device}', { plugin: what, device: name }), act: ask };
       }
-      case 'missing': return { text: t('{device} doesn’t have {plugin}: update TwinDesk there', { device: name, plugin: what }) };
-      case 'error': return { text: t('{plugin} failed to start on {device}', { plugin: what, device: name }) };
-      case 'offline': return { text: isPhone(d.os) ? t('{device} isn’t connected: open TwinDesk on it', { device: name }) : t('{device} isn’t connected', { device: name }) };
+      case 'missing': {
+        const go = debugOn(s, d.id);
+        return { text: t('{device} doesn’t have {plugin}: update TwinDesk there', { device: name, plugin: what }), act: go ? { label: t('Update it from Debug'), run: go } : null };
+      }
+      case 'error': {
+        const go = debugOn(s, d.id);
+        return { text: t('{plugin} failed to start on {device}', { plugin: what, device: name }), act: go ? { label: t('Show its log'), run: go } : null };
+      }
+      case 'offline': {
+        if (isPhone(d.os)) {
+          // Nearby (its Bluetooth beacon is heard) but not connected: connect it here; else only its app can.
+          const near = ((s.phone && s.phone.nearby) || []).some((x) => x.id === d.id);
+          const act = near && UI.api && UI.api.connectPhone ? { label: t('Connect'), run: () => UI.api.connectPhone(d.id) } : null;
+          return { text: t('{device} isn’t connected: open TwinDesk on it', { device: name }), act };
+        }
+        // A computer: Wake (the Power plugin's Wake-on-LAN), unless it never said how.
+        if (noWake.has(d.id)) return { text: t('{device} isn’t connected, and never said how to wake it', { device: name }) };
+        const act = running(s, 'power') && window.TdPlugin ? { label: t('Wake {device}', { device: name }), run: () => window.TdPlugin('power').call('wake', { id: d.id }).then((r) => { if (r && r.value === false) { noWake.add(d.id); render(last); } }) } : null; // its handler's {ok, value}
+        return { text: t('{device} isn’t connected', { device: name }), act };
+      }
       default: return null;
     }
   }
