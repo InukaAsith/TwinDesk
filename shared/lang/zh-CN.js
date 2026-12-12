@@ -2828,5 +2828,20 @@
   "Reverse direction": "反转方向",
   "Swap source and destination": "交换源和目标",
   "Delete portal": "删除传送门",
-  "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。"
+  "Reverse is only available for local portals on this computer.": "反转仅适用于此电脑上的本地传送门。",
+  "Edit portal": "编辑传送门",
+  "Choose new target": "选择新目标",
+  "Make room": "腾出空间",
+  "Split edge": "拆分边缘",
+  "Undo": "撤销",
+  "Portal removed.": "已移除传送门。",
+  "Return path is ambiguous: two portals share this destination edge.": "返回路径不明确：两个传送门共用此目标边缘。",
+  "top half": "上半部分",
+  "bottom half": "下半部分",
+  "left half": "左半部分",
+  "right half": "右半部分",
+  "Editing: {portal}": "正在编辑：{portal}",
+  "Keys for this portal": "此传送门的按键",
+  "Changes apply immediately to this portal.": "更改会立即应用到此传送门。",
+  "Built-in": "内置"
 });

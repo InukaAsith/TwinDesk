@@ -81,9 +81,9 @@ assert.ok(all(minePanel).some((n) => n.className === 'cp-panel-title' && n.textC
 assert.ok(all(theirsPanel).some((n) => n.className === 'cp-panel-role' && n.textContent === 'Destination'), 'right panel labeled Destination');
 assert.ok(all(theirsPanel).some((n) => n.className === 'cp-panel-title' && n.textContent === 'Office PC'), 'right panel shows peer name');
 
-// Pick: display 1's right edge here (it touches nothing there), display 3's bottom edge there.
-byLabel('This Mac, display 1, right edge').onclick();
-byLabel('Other computer, display 1, bottom edge').onclick();
+// Pick: Laptop's right edge here (it touches nothing there), ARZOPA's bottom edge there.
+byLabel('This Mac, Laptop, right edge').onclick();
+byLabel('Other computer, ARZOPA, bottom edge').onclick();
 // the far end handle down to 60% with the keys
 const end = byLabel('Destination end');
 for (let i = 0; i < 8; i++) end.onkeydown({ key: 'ArrowLeft' });
@@ -97,14 +97,18 @@ assert.equal(r.source.display, '1'); assert.equal(r.source.side, 'right');
 assert.equal(r.target.display, '3'); assert.equal(r.target.side, 'bottom');
 assert.equal(r.target.from, 0); assert.equal(r.target.to, 0.6);
 assert.deepEqual(Array.from(r.modifiers), ['Command'], 'Command is the default key');
+// List immediately reflects the newly added portal without waiting for the next update() push.
+assert.equal(allByClass('cp-rule').length, 1, 'list updates immediately after Add');
 
-// Saved: listed with Source -> Destination, removable via direct button and via context menu.
+// Saved: listed with compact monitor names (↔ for remote), full wording in aria-label, removable via direct button and via context menu.
 pc.rules = saved.rules;
 editor.update(state);
+const remoteRuleRow = byClass('cp-rule');
 const remoteRuleText = byClass('cp-rule-text').textContent;
-assert.match(remoteRuleText, /^Source: This Mac display 1 right 0–100% → Destination: Office PC display 1 bottom 0–60%$/);
+assert.equal(remoteRuleText, 'Laptop right ↔ ARZOPA bottom 0–60%', 'compact remote list row omits 0–100% and uses ↔');
+assert.match(remoteRuleRow.attributes['aria-label'], /^Source: This Mac Laptop right 0–100% → Destination: Office PC ARZOPA bottom 0–60%$/, 'full wording preserved in aria-label');
 
-// Remote portal context menu: right-click opens menu, communicates remote Reverse unavailability, Delete works.
+// Remote portal context menu: right-click opens menu with 5 items, communicates remote Reverse unavailability, Remove works.
 {
   const row = byClass('cp-rule');
   const actionsBtn = byLabel('Portal actions');
@@ -117,42 +121,56 @@ assert.match(remoteRuleText, /^Source: This Mac display 1 right 0–100% → Des
   assert.equal(menuEl().style.left, '140px');
   assert.equal(menuEl().style.top, '180px');
   assert.equal(actionsBtn.attributes['aria-expanded'], 'true');
+  const editItem = menuItem('Edit');
+  const retargetItem = menuItem('Choose new target');
   const revItem = menuItem('Reverse direction');
-  const delItem = menuItem('Delete portal');
+  const wholeItem = menuItem('Whole edge');
+  const delItem = menuItem('Remove');
+  assert.ok(editItem && retargetItem && revItem && wholeItem && delItem, 'menu has all 5 portal actions with Remove wording');
   assert.equal(revItem.disabled, true, 'remote reverse is disabled');
   assert.equal(revItem.attributes['aria-disabled'], 'true');
   assert.ok(all(menuEl()).some((n) => n.className === 'cp-menu-note' && /local portals/.test(n.textContent)), 'remote reverse unavailability is explained');
   saved = null;
   revItem.click();
   assert.equal(saved, null, 'clicking disabled remote reverse does not mutate');
-  assert.equal(delItem.disabled, false, 'delete is available on remote portal');
-  assert.equal(document.activeElement, delItem, 'initial focus lands on first enabled item');
+  assert.equal(delItem.disabled, false, 'remove is available on remote portal');
+  assert.equal(document.activeElement, editItem, 'initial focus lands on first enabled item');
   // Escape closes and restores focus to actions button.
-  delItem.onkeydown({ key: 'Escape' });
+  editItem.onkeydown({ key: 'Escape' });
   assert.equal(menuEl().hidden, true, 'Escape closes menu');
   assert.equal(actionsBtn.attributes['aria-expanded'], 'false');
   assert.equal(document.activeElement, actionsBtn, 'Escape restores focus to trigger');
-  // Re-open via visible actions button and delete via menu.
+  // Re-open via visible actions button and remove via menu.
   actionsBtn.click();
   assert.equal(menuEl().hidden, false, 'actions button opens menu');
   saved = null;
-  menuItem('Delete portal').click();
-  assert.equal(saved.rules.length, 0, 'menu Delete removes the remote portal');
-  assert.equal(menuEl().hidden, true, 'menu closes after delete');
+  menuItem('Remove').click();
+  assert.equal(saved.rules.length, 0, 'menu Remove removes the remote portal');
+  assert.equal(menuEl().hidden, true, 'menu closes after remove');
+  assert.equal(allByClass('cp-rule').length, 0, 'list updates immediately after Remove');
+  // Undo button and Cmd+Z restore the removed portal.
+  assert.equal(listStatus().hidden, false, 'undo hint shown after remove');
+  assert.equal(button('Undo').hidden, false, 'Undo button is visible');
+  saved = null;
+  button('Undo').click();
+  assert.equal(saved.rules.length, 1, 'Undo restores removed portal');
 }
 
-// Existing direct Remove button still works.
+// Existing direct Remove button still works, and Cmd+Z restores it.
 pc.rules = [r];
 editor.update(state);
 saved = null;
 byLabel('Remove').onclick();
 assert.equal(saved.rules.length, 0);
+saved = null;
+document.dispatchEvent('keydown', { key: 'z', metaKey: true, preventDefault() {} });
+assert.equal(saved.rules.length, 1, 'Cmd+Z restores removed portal');
 pc.rules = [];
 editor.update(state);
 
-// Display 2's bottom edge touches display 1 here: it needs a key to hold.
-byLabel('This Mac, display 2, bottom edge').onclick();
-byLabel('Other computer, display 1, top edge').onclick();
+// MSI's bottom edge touches Laptop here: it needs a key to hold.
+byLabel('This Mac, MSI, bottom edge').onclick();
+byLabel('Other computer, ARZOPA, top edge').onclick();
 byLabel('Command').onclick(); // off
 assert.equal(button('Add portal').disabled, true, 'a shared edge with no key');
 assert.match(status(), /key to hold/);
@@ -176,15 +194,15 @@ assert.equal(editorEl().hidden, true, 'no editor without a computer');
 assert.ok(all(editor.el).some((n) => n.textContent === 'Connect a computer to set up a portal.'), 'it says to connect a computer');
 const phonePeer = { ...phone, client: null, input: { ...phone.input, portals: { ...phone.input.portals, peers: [{ id: 'ph', name: 'Pixel', os: 'android', displays: theirs, rules: [] }] } } };
 editor.update(phonePeer);
-assert.ok(!byLabel('Other computer, display 1, top edge') || !all(editor.el).some((n) => n.textContent === 'Pixel'), 'a phone is never a portal peer');
+assert.ok(!byLabel('Other computer, ARZOPA, top edge') || !all(editor.el).some((n) => n.textContent === 'Pixel'), 'a phone is never a portal peer');
 
 // Multi-device: a picker for each computer; the second one gets its own list.
 const mesh = { kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [pc, { id: 'mac2', name: 'Studio', os: 'mac', displays: theirs, rules: [] }] } } };
 editor.update(mesh);
 assert.equal(editor.el.hidden, false);
 button('Studio').click();
-byLabel('This Mac, display 1, left edge').onclick();
-byLabel('Other computer, display 2, right edge').onclick();
+byLabel('This Mac, Laptop, left edge').onclick();
+byLabel('Other computer, Mini Display, right edge').onclick();
 saved = null;
 button('Add portal').click();
 assert.equal(saved.peer, 'mac2');
@@ -198,24 +216,31 @@ button('This Mac').click();
 const wayRow = all(editor.el).find((n) => n.className === 'row' && all(n).some((c) => c.textContent === 'When to hold the keys'));
 assert.equal(wayRow.hidden, true, 'coming-back key timing is hidden for local portals');
 // Picking the same display on both sides is refused.
-byLabel('This Mac, display 1, left edge').onclick();
-byLabel('Destination, display 1, right edge').onclick();
+byLabel('This Mac, Laptop, left edge').onclick();
+byLabel('Destination, Laptop, right edge').onclick();
 assert.equal(button('Add portal').disabled, true, 'same display refused for local portal');
 assert.equal(status(), 'Choose a different display for the destination.');
-// Picking display 2 as destination works and saves under 'self'.
-byLabel('Destination, display 2, right edge').onclick();
+// Picking MSI as destination works and saves a two-way pair under 'self' by default.
+byLabel('Destination, MSI, right edge').onclick();
 assert.equal(button('Add portal').disabled, false, status());
 saved = null;
 button('Add portal').click();
 assert.equal(saved.peer, 'self');
+assert.equal(saved.rules.length, 2, 'new local portal saves forward and reverse rules by default');
 assert.equal(saved.rules[0].source.display, '1');
 assert.equal(saved.rules[0].target.display, '2');
+assert.equal(saved.rules[1].source.display, '2');
+assert.equal(saved.rules[1].target.display, '1');
+assert.deepEqual(Array.from(saved.rules[1].modifiers), Array.from(saved.rules[0].modifiers), 'reverse rule keeps same modifiers');
+assert.equal(saved.rules[1].key, saved.rules[0].key, 'reverse rule keeps same key');
 
-// Standalone local portals (no remote computer connected): editor stays open with "This Mac".
+// Standalone local portals (no remote computer connected): editor stays open with "This Mac", pair renders as one ↔ row.
 const localOnly = { kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, rules: saved.rules }] } } };
 editor.update(localOnly);
 assert.equal(editorEl().hidden, false, 'local portals work without another computer connected');
-assert.ok(all(editor.el).some((n) => n.className === 'cp-rule-text' && n.textContent.includes('This Mac')));
+assert.equal(allByClass('cp-rule').length, 1, 'paired local portal renders as one compact row');
+assert.equal(byClass('cp-rule-text').textContent, 'Laptop left ↔ MSI right', 'paired local portal uses ↔');
+assert.ok(byClass('cp-rule').attributes['aria-label'].includes('This Mac'), 'full local aria-label names This Mac');
 
 // Local portal context menu: keyboard open/navigation/close and valid reversal keeping id & shortcut and swapping full endpoints.
 {
@@ -234,32 +259,37 @@ assert.ok(all(editor.el).some((n) => n.className === 'cp-rule-text' && n.textCon
 
   const row = byClass('cp-rule');
   const actionsBtn = byLabel('Portal actions');
-  // Keyboard open from actions button with ArrowUp focuses last item (Delete portal).
+  assert.equal(byClass('cp-rule-text').textContent, 'Laptop left 10–60% → MSI right 20–80%', 'existing single local rule keeps →');
+  // Keyboard open from actions button with ArrowUp focuses last item (Remove).
   actionsBtn.onkeydown({ key: 'ArrowUp' });
   assert.equal(menuEl().hidden, false);
+  const editItem = menuItem('Edit');
   const revItem = menuItem('Reverse direction');
-  const delItem = menuItem('Delete portal');
+  const delItem = menuItem('Remove');
   assert.equal(revItem.disabled, false, 'local reverse is enabled');
   assert.equal(document.activeElement, delItem, 'ArrowUp on trigger focuses last item');
-  // Keyboard navigation inside menu: ArrowDown wraps to Reverse, End -> Delete, Home -> Reverse, ArrowUp wraps to Delete.
+  // Keyboard navigation inside menu: ArrowDown wraps to Edit, End -> Delete, Home -> Edit, ArrowUp wraps to Delete.
   delItem.onkeydown({ key: 'ArrowDown' });
-  assert.equal(document.activeElement, revItem);
-  assert.equal(revItem.attributes.tabindex, '0');
+  assert.equal(document.activeElement, editItem);
+  assert.equal(editItem.attributes.tabindex, '0');
   assert.equal(delItem.attributes.tabindex, '-1');
-  revItem.onkeydown({ key: 'End' });
+  editItem.onkeydown({ key: 'End' });
   assert.equal(document.activeElement, delItem);
   delItem.onkeydown({ key: 'Home' });
-  assert.equal(document.activeElement, revItem);
-  revItem.onkeydown({ key: 'ArrowUp' });
+  assert.equal(document.activeElement, editItem);
+  editItem.onkeydown({ key: 'ArrowUp' });
   assert.equal(document.activeElement, delItem);
   // Outside pointerdown closes menu.
   document.dispatchEvent('pointerdown', { target: editorEl() });
   assert.equal(menuEl().hidden, true, 'outside click closes menu');
 
-  // Keyboard open from row with ContextMenu / Shift+F10, then activate Reverse with Enter.
+  // Keyboard open from row with ContextMenu / Shift+F10, navigate to Reverse, then activate Reverse with Enter.
   row.onkeydown({ key: 'F10', shiftKey: true });
   assert.equal(menuEl().hidden, false, 'Shift+F10 opens menu from row');
   const revItem2 = menuItem('Reverse direction');
+  assert.equal(document.activeElement, menuItem('Edit'));
+  menuItem('Edit').onkeydown({ key: 'ArrowDown' }); // Choose new target
+  menuItem('Choose new target').onkeydown({ key: 'ArrowDown' }); // Reverse direction
   assert.equal(document.activeElement, revItem2);
   saved = null;
   revItem2.onkeydown({ key: 'Enter' });
@@ -332,20 +362,329 @@ assert.ok(all(editor.el).some((n) => n.className === 'cp-rule-text' && n.textCon
   assert.match(listStatus().textContent, /key to hold/);
 }
 
-// Away from home: menu actions are disabled and do not mutate.
+// Away from home: Reverse/Whole edge/Retarget disabled; Remove stays enabled and explains why without mutating.
 {
   const r1 = { id: 'loc-away', source: { display: '1', side: 'left', from: 0, to: 1 }, target: { display: '2', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
   editor.update({ kvm: { portalsOn: true }, input: { where: 'driving', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, rules: [r1] }] } } });
+  assert.equal(byLabel('Remove').disabled, false, 'Remove button stays enabled');
   byLabel('Portal actions').click();
   assert.equal(menuItem('Reverse direction').disabled, true, 'reverse disabled while driving');
-  assert.equal(menuItem('Delete portal').disabled, true, 'delete disabled while driving');
+  assert.equal(menuItem('Whole edge').disabled, true, 'whole edge disabled while driving');
+  assert.equal(menuItem('Remove').disabled, false, 'remove menu item stays enabled');
   saved = null;
   menuItem('Reverse direction').click();
-  menuItem('Delete portal').click();
-  assert.equal(saved, null);
+  menuItem('Remove').click();
+  assert.equal(saved, null, 'away-from-home remove does not mutate');
+  assert.match(listStatus().textContent, /Bring the pointer back/, 'explains why portal cannot be removed while away');
 }
 
-console.log('cursor portal editor: switch, visual pick, keys, add, remove, shared edge, old peer, phone, Multi-device, Source->Destination, context menu, local/remote reverse passed');
+// ---- New UX tests: in-place editing, right-click on graphic, drag-to-move, hover sync, Escape, Make room, Shared target warning, Unnamed fallback ----
+{
+  const p1 = { id: 'p-edit', source: { display: '1', side: 'left', from: 0.1, to: 0.5 }, target: { display: '3', side: 'bottom', from: 0.2, to: 0.6 }, modifiers: ['Command'], key: '' };
+  const p2 = { id: 'p-other', source: { display: '1', side: 'right', from: 0, to: 0.5 }, target: { display: '4', side: 'top', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  const editState = {
+    kvm: { portalsOn: true },
+    input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [p1, p2] }] } },
+  };
+  editor.update(editState);
+
+  // 1. Hovering a portal line or row highlights source line, target line, and list row together.
+  const hitLinesP1 = all(editor.el).filter((n) => n.attributes && n.attributes.class === 'cp-saved-hit' && n.attributes['data-rule-id'] === 'p-edit');
+  const visLinesP1 = all(editor.el).filter((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'p-edit');
+  const rowP1 = allByClass('cp-rule')[0];
+  assert.equal(hitLinesP1.length, 2, 'saved portal renders interactive source and target lines');
+  hitLinesP1[0].onpointerenter();
+  assert.equal(visLinesP1[0].classList.contains('cp-hover'), true, 'source line highlighted on hover');
+  assert.equal(visLinesP1[1].classList.contains('cp-hover'), true, 'target line highlighted on hover');
+  assert.equal(rowP1.classList.contains('cp-hover'), true, 'list row highlighted on hover');
+  hitLinesP1[0].onpointerleave();
+  assert.equal(rowP1.classList.contains('cp-hover'), false, 'hover clears on pointerleave');
+
+  // 2. Right-clicking an SVG portal line opens the actions menu.
+  let ctxPrevented = false;
+  hitLinesP1[0].oncontextmenu({ preventDefault() { ctxPrevented = true; }, clientX: 80, clientY: 90 });
+  assert.equal(ctxPrevented, true, 'right-click on portal line prevents default');
+  assert.equal(menuEl().hidden, false, 'right-click on portal line opens actions menu');
+  assert.equal(menuEl().dataset.ruleId, 'p-edit');
+
+  // 3. "Whole edge" from context menu expands both source and target to 0..1 directly.
+  saved = null;
+  menuItem('Whole edge').click();
+  assert.ok(saved, 'Whole edge saves directly');
+  const expanded = saved.rules.find((x) => x.id === 'p-edit');
+  assert.deepEqual({ from: expanded.source.from, to: expanded.source.to }, { from: 0, to: 1 });
+  assert.deepEqual({ from: expanded.target.from, to: expanded.target.to }, { from: 0, to: 1 });
+
+  // 4. Clicking a list row edits in place: both edges selected with handles, changes apply directly.
+  editor.update(editState);
+  allByClass('cp-rule')[0].click();
+  assert.ok(byLabel('Source start') && byLabel('Source end') && byLabel('Destination start') && byLabel('Destination end'),
+    'clicking row selects both source and destination handles');
+  assert.equal(button('Add portal').hidden, true, 'Add portal hides while editing in place');
+  assert.equal(button('Done').hidden, false, 'Done button shows while editing in place');
+  assert.equal(allByClass('cp-remove')[0].disabled, false, 'Remove stays enabled while editing in place');
+  saved = null;
+  byLabel('Source end').onkeydown({ key: 'ArrowRight' }); // 0.5 -> 0.55
+  assert.ok(saved, 'handle adjustment in edit mode saves directly');
+  assert.equal(saved.rules.find((x) => x.id === 'p-edit').source.to, 0.55);
+
+  // 5. Dragging the selected portal line slides it along its edge preserving length and saves directly.
+  const srcSvg = byClass('cp-mine').children[1];
+  srcSvg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 180 });
+  const srcBar = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-range');
+  const startY = Number(srcBar.attributes.y1);
+  saved = null;
+  srcBar.onpointerdown({ button: 0, clientX: Number(srcBar.attributes.x1), clientY: startY, currentTarget: srcBar, preventDefault() {} });
+  srcBar.onpointermove({ clientX: Number(srcBar.attributes.x1), clientY: startY + 25 });
+  srcBar.onpointerup({});
+  assert.ok(saved, 'dragging portal line saves directly');
+  const moved = saved.rules.find((x) => x.id === 'p-edit');
+  assert.ok(moved.source.from > 0.1, 'dragging moved source.from down the edge');
+  assert.ok(Math.abs((moved.source.to - moved.source.from) - 0.45) < 0.001, 'dragging preserves portal span');
+
+  // 5b. Dragging a portal line onto another display/edge re-attaches it and saves directly.
+  {
+    const srcSvg2 = byClass('cp-mine').children[1];
+    srcSvg2.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 180 });
+    const srcBar2 = all(srcSvg2).find((n) => n.attributes && n.attributes.class === 'cp-range');
+    // Move pointer to top edge of MSI (display '2': x 80..230, y 0..100 -> near top right of SVG).
+    const msiTopEdge = byLabel('This Mac, MSI, top edge');
+    const targetX = (Number(msiTopEdge.attributes.x1) + Number(msiTopEdge.attributes.x2)) / 2;
+    const targetY = Number(msiTopEdge.attributes.y1);
+    saved = null;
+    srcBar2.onpointerdown({ button: 0, clientX: Number(srcBar2.attributes.x1), clientY: Number(srcBar2.attributes.y1), currentTarget: srcBar2, preventDefault() {} });
+    srcBar2.onpointermove({ clientX: targetX, clientY: targetY });
+    srcBar2.onpointerup({});
+    assert.ok(saved, 'dragging portal line onto another display/edge saves directly');
+    const reattached = saved.rules.find((x) => x.id === 'p-edit');
+    assert.equal(reattached.source.display, '2', 're-attached to MSI display');
+    assert.equal(reattached.source.side, 'top', 're-attached to MSI top edge');
+  }
+
+  // 5c. Clicking an SVG saved portal line enters in-place editing directly.
+  editor.update(editState);
+  const svgHit = all(editor.el).find((n) => n.attributes && n.attributes.class === 'cp-saved-hit' && n.attributes['data-rule-id'] === 'p-other');
+  svgHit.onclick();
+  assert.ok(byLabel('Source start') && byLabel('Destination start'), 'clicking SVG portal line selects both edges with handles');
+  assert.equal(button('Done').hidden, false, 'clicking SVG portal line enters edit mode');
+  document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+
+  // 6. "Choose new target" from menu lets clicking a destination edge update target directly.
+  allByClass('cp-actions')[0].click();
+  menuItem('Choose new target').click();
+  assert.equal(byLabel('Destination start'), undefined, 'Choose new target clears target handles until a new edge is clicked');
+  saved = null;
+  byLabel('Other computer, Mini Display, right edge').onclick();
+  assert.ok(saved, 'clicking a new destination edge saves directly');
+  assert.equal(saved.rules.find((x) => x.id === 'p-edit').target.display, '4');
+  assert.equal(saved.rules.find((x) => x.id === 'p-edit').target.side, 'right');
+
+  // 7. Escape cancels active editing / draft.
+  document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+  assert.equal(byLabel('Source start'), undefined, 'Escape cancels editing handles');
+  assert.equal(button('Add portal').hidden, false, 'Add portal returns after Escape');
+
+  // 8. Overlap highlights the conflicting portal red and "Make room" shortens it automatically (full & partial).
+  editor.update(editState);
+  byLabel('This Mac, Laptop, right edge').onclick(); // overlaps p2 (right 0..0.5) with 0..1
+  const conflictRow = allByClass('cp-rule')[1];
+  assert.equal(conflictRow.classList.contains('cp-conflict'), true, 'conflicting portal row marked red');
+  const conflictSvgLines = all(editor.el).filter((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'p-other');
+  assert.equal(conflictSvgLines[0].classList.contains('cp-conflict'), true, 'conflicting portal line marked red');
+  const makeRoom = button('Make room');
+  assert.equal(makeRoom.hidden, false, 'Make room button offered on overlap');
+  saved = null;
+  makeRoom.click();
+  assert.ok(saved, 'Make room saves shortened conflicting portal');
+  const shortened = saved.rules.find((x) => x.id === 'p-other');
+  assert.equal(shortened.source.from, 0);
+  assert.equal(shortened.source.to, 0.25, 'full-overlap Make room splits conflicting portal cleanly');
+  assert.equal(button('Make room').hidden, true, 'Make room hides once conflict is resolved');
+  // Partial overlap: existing 0..1, draft 0.6..1 -> Make room shortens existing to 0..0.6 without shrinking draft.
+  document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+  const fullRule = { id: 'p-full', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '4', side: 'top', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [fullRule] }] } } });
+  byLabel('This Mac, Laptop, right edge').onclick();
+  for (let i = 0; i < 12; i++) byLabel('Source start').onkeydown({ key: 'ArrowRight' }); // 0 -> 0.6
+  assert.equal(byLabel('Source start').attributes['aria-valuenow'], '60');
+  assert.equal(button('Make room').hidden, false, 'Make room offered on partial overlap');
+  saved = null;
+  button('Make room').click();
+  assert.equal(saved.rules[0].source.from, 0);
+  assert.equal(saved.rules[0].source.to, 0.6, 'partial overlap Make room shortens conflicting portal to 0..0.6');
+  assert.equal(byLabel('Source start').attributes['aria-valuenow'], '60', 'draft keeps its 0.6..1 range');
+
+  // 9. Shared target edge shows warning and "Split edge" divides the target cleanly.
+  const sharedA = { id: 'sa', source: { display: '1', side: 'left', from: 0, to: 1 }, target: { display: '3', side: 'bottom', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  const sharedB = { id: 'sb', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'bottom', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [sharedA, sharedB] }] } } });
+  const warn = byClass('cp-warn');
+  assert.equal(warn.hidden, false, 'shared target edge warning shown');
+  assert.match(byClass('cp-warn-text').textContent, /Return path is ambiguous/);
+  saved = null;
+  button('Split edge').click();
+  assert.ok(saved, 'Split edge saves updated targets');
+  assert.deepEqual({ from: saved.rules[0].target.from, to: saved.rules[0].target.to }, { from: 0, to: 0.5 });
+  assert.deepEqual({ from: saved.rules[1].target.from, to: saved.rules[1].target.to }, { from: 0.5, to: 1 });
+  assert.equal(byClass('cp-warn').hidden, true, 'warning disappears once target edge is split');
+
+  // 10. Unnamed displays fall back gracefully to "display N".
+  const unnamedMine = [{ id: '10', name: '10', x: 0, y: 0, w: 100, h: 100 }];
+  const unnamedTheirs = [{ id: '20', name: '', x: 0, y: 0, w: 100, h: 100 }];
+  editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: unnamedMine, peers: [{ ...pc, displays: unnamedTheirs, rules: [] }] } } });
+  assert.ok(byLabel('This Mac, display 1, right edge'), 'unnamed display falls back to display N');
+  assert.ok(byLabel('Other computer, display 1, left edge'), 'empty-named peer display falls back to display N');
+
+  // ---- Review fixes: coincident edge offsets, two-way local pair sync, compact halves, editing indicator, built-in short labels ----
+
+  // 11. Coincident edges (horizontal & vertical): portal lines offset inward into each display so both stay visible and clickable.
+  {
+    const stacked = [
+      { id: 'top', name: 'MSI MD342CQP', x: 0, y: 0, w: 200, h: 100 },
+      { id: 'bot', name: 'Built-in Retina Display', x: 0, y: 100, w: 200, h: 100 },
+    ];
+    const rTop = { id: 'c-top', source: { display: 'top', side: 'bottom', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    const rBot = { id: 'c-bot', source: { display: 'bot', side: 'top', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0.5, to: 1 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: stacked, peers: [{ ...pc, rules: [rTop, rBot] }] } } });
+    const srcSvg = byClass('cp-mine').children[1];
+    const edgeTopBottom = all(srcSvg).find((n) => n.attributes && n.attributes['aria-label'] === 'This Mac, MSI MD342CQP, bottom edge');
+    const seamY = Number(edgeTopBottom.attributes.y1);
+    const visTop = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'c-top');
+    const visBot = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'c-bot');
+    const hitTop = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-saved-hit' && n.attributes['data-rule-id'] === 'c-top');
+    const hitBot = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-saved-hit' && n.attributes['data-rule-id'] === 'c-bot');
+    assert.ok(Number(visTop.attributes.y1) < seamY - 1, 'top display bottom-edge portal shifts upward inside top display');
+    assert.ok(Number(visBot.attributes.y1) > seamY + 1, 'bottom display top-edge portal shifts downward inside bottom display');
+    assert.equal(hitTop.attributes['data-coincident'], 'true', 'coincident hit line marked for split hit width');
+    assert.equal(hitBot.attributes['data-coincident'], 'true', 'second coincident hit line marked for split hit width');
+    assert.equal(hitTop.attributes.y1, visTop.attributes.y1, 'hit line aligns with offset visual line');
+    // Clicking the earlier portal enters edit mode while keeping both lines separated on opposite sides of the seam.
+    hitTop.onclick();
+    const activeBar = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-range');
+    const otherVisBot = all(srcSvg).find((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'c-bot');
+    assert.ok(Number(activeBar.attributes.y1) < seamY - 1, 'active editing bar stays offset inside top display');
+    assert.ok(Number(otherVisBot.attributes.y1) > seamY + 1, 'coincident saved portal stays offset inside bottom display during edit');
+    document.dispatchEvent('keydown', { key: 'Escape', preventDefault() {} });
+
+    // Vertical coincident edges (side-by-side displays).
+    const sideBySide = [
+      { id: 'L', name: 'LeftMon', x: 0, y: 0, w: 100, h: 100 },
+      { id: 'R', name: 'RightMon', x: 100, y: 0, w: 100, h: 100 },
+    ];
+    const rL = { id: 'c-l', source: { display: 'L', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'top', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    const rR = { id: 'c-r', source: { display: 'R', side: 'left', from: 0, to: 1 }, target: { display: '3', side: 'top', from: 0.5, to: 1 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: sideBySide, peers: [{ ...pc, rules: [rL, rR] }] } } });
+    const srcSvgV = byClass('cp-mine').children[1];
+    const edgeLR = all(srcSvgV).find((n) => n.attributes && n.attributes['aria-label'] === 'This Mac, LeftMon, right edge');
+    const seamX = Number(edgeLR.attributes.x1);
+    const visL = all(srcSvgV).find((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'c-l');
+    const visR = all(srcSvgV).find((n) => n.attributes && n.attributes.class === 'cp-saved' && n.attributes['data-rule-id'] === 'c-r');
+    assert.ok(Number(visL.attributes.x1) < seamX - 1, 'left display right-edge portal shifts left inside left display');
+    assert.ok(Number(visR.attributes.x1) > seamX + 1, 'right display left-edge portal shifts right inside right display');
+  }
+
+  // 12. Compact list rows: halves (top/bottom/left/right half), omitted 0–100%, ↔ vs →, and full aria-label.
+  {
+    const halfRules = [
+      { id: 'h1', source: { display: '2', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' },
+      { id: 'h2', source: { display: '2', side: 'left', from: 0.5, to: 1 }, target: { display: '3', side: 'bottom', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' },
+      { id: 'h3', source: { display: '2', side: 'top', from: 0.5, to: 1 }, target: { display: '4', side: 'right', from: 0.2, to: 0.8 }, modifiers: ['Command'], key: '' },
+    ];
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: halfRules }] } } });
+    const texts = allByClass('cp-rule-text').map((n) => n.textContent);
+    assert.equal(texts[0], 'MSI right ↔ ARZOPA left top half');
+    assert.equal(texts[1], 'MSI left bottom half ↔ ARZOPA bottom left half');
+    assert.equal(texts[2], 'MSI top right half ↔ Mini Display right 20–80%');
+    const aria0 = allByClass('cp-rule')[0].attributes['aria-label'];
+    assert.equal(aria0, 'Source: This Mac MSI right 0–100% → Destination: Office PC ARZOPA left 0–50%');
+  }
+
+  // 13. Editing indicator banner and keys-row scoping while editing an existing portal.
+  {
+    const editRule = { id: 'ed-1', source: { display: '2', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, rules: [editRule] }] } } });
+    const banner = byClass('cp-edit-banner');
+    const keysGroup = byClass('cp-keys-group');
+    const keysLabel = all(keysGroup).find((n) => n.className === 'label');
+    assert.equal(banner.hidden, true, 'edit banner hidden when not editing');
+    assert.equal(keysGroup.classList.contains('cp-editing'), false, 'keys group not highlighted when not editing');
+    assert.equal(keysLabel.textContent, 'Hold to go through', 'default keys label when not editing');
+
+    byClass('cp-rule').click();
+    assert.equal(banner.hidden, false, 'edit banner shown while editing');
+    assert.equal(byClass('cp-edit-label').textContent, 'Editing: MSI right ↔ ARZOPA left top half', 'edit banner names the compact portal');
+    assert.equal(keysGroup.classList.contains('cp-editing'), true, 'keys group visually scoped while editing');
+    assert.equal(keysLabel.textContent, 'Keys for this portal', 'keys label explicitly applies to the edited portal');
+    saved = null;
+    byLabel('Shift').click();
+    assert.deepEqual(Array.from(saved.rules[0].modifiers), ['Command', 'Shift'], 'keys row updates the edited portal directly');
+
+    button('Done').click();
+    assert.equal(banner.hidden, true, 'edit banner hides after Done');
+    assert.equal(keysGroup.classList.contains('cp-editing'), false, 'keys group un-highlights after Done');
+    assert.equal(keysLabel.textContent, 'Hold to go through', 'keys label restores after Done');
+  }
+
+  // 14. Local two-way portal lifecycle: edit updates pair, remove deletes pair, undo restores pair, conflict falls back to single rule.
+  {
+    const fwd = { id: 'lp1', source: { display: '1', side: 'left', from: 0, to: 1 }, target: { display: '2', side: 'right', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    const rev = { id: 'lp1_r', source: { display: '2', side: 'right', from: 0, to: 1 }, target: { display: '1', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, rules: [fwd, rev] }] } } });
+    assert.equal(allByClass('cp-rule').length, 1, 'local pair shows as 1 row');
+    assert.equal(byClass('cp-rule-text').textContent, 'Laptop left ↔ MSI right');
+
+    // Editing updates both forward and reverse rules (range + keys).
+    byClass('cp-rule').click();
+    saved = null;
+    byLabel('Source end').onkeydown({ key: 'ArrowLeft' }); // 1 -> 0.95
+    assert.equal(saved.rules.length, 2, 'pair preserved on range edit');
+    assert.equal(saved.rules.find((x) => x.id === 'lp1').source.to, 0.95);
+    assert.equal(saved.rules.find((x) => x.id === 'lp1_r').target.to, 0.95, 'reverse target follows forward source');
+    saved = null;
+    byLabel('Shift').click();
+    assert.deepEqual(Array.from(saved.rules.find((x) => x.id === 'lp1').modifiers), ['Command', 'Shift']);
+    assert.deepEqual(Array.from(saved.rules.find((x) => x.id === 'lp1_r').modifiers), ['Command', 'Shift'], 'reverse rule mirrors updated modifiers');
+    button('Done').click();
+
+    // Removing removes both rules; Undo restores both.
+    saved = null;
+    byLabel('Remove').click();
+    assert.equal(saved.rules.length, 0, 'removing a paired local portal removes both rules');
+    assert.equal(allByClass('cp-rule').length, 0);
+    saved = null;
+    button('Undo').click();
+    assert.equal(saved.rules.length, 2, 'Undo restores both rules of the local pair');
+
+    // Adding a local portal when the reverse edge conflicts (reservedSources) saves only the single forward rule.
+    const reservedTarget = [{ display: '2', side: 'right', from: 0, to: 1 }];
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine, peers: [{ ...localPeer, reservedSources: reservedTarget, rules: [] }] } } });
+    byLabel('This Mac, Laptop, left edge').onclick();
+    byLabel('Destination, MSI, right edge').onclick();
+    saved = null;
+    button('Add portal').click();
+    assert.equal(saved.rules.length, 1, 'falls back to single forward rule when reverse edge conflicts');
+    assert.equal(byClass('cp-rule-text').textContent, 'Laptop left → MSI right', 'single fallback local portal shows →');
+  }
+
+  // 15. Built-in display gets shorter label ("MacBook" on Mac) and full name tooltip.
+  {
+    const realMac = [
+      { id: '1', name: 'Built-in Retina Display', x: 0, y: 100, w: 120, h: 80 },
+      { id: '2', name: 'MSI MD342CQP', x: 0, y: 0, w: 300, h: 100 },
+    ];
+    const bRule = { id: 'b1', source: { display: '1', side: 'left', from: 0, to: 1 }, target: { display: '3', side: 'right', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+    editor.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: realMac, peers: [{ ...pc, rules: [bRule] }] } } });
+    const srcSvg = byClass('cp-mine').children[1];
+    const dispLabels = all(srcSvg).filter((n) => n.tag === 'text').map((n) => n.textContent);
+    const dispTitles = all(srcSvg).filter((n) => n.tag === 'rect').map((r) => (r.children.find((c) => c.tag === 'title') || {}).textContent);
+    assert.ok(dispLabels.includes('MacBook'), 'Mac built-in display uses short MacBook label in SVG');
+    assert.ok(dispTitles.includes('Built-in Retina Display'), 'full built-in display name preserved in SVG tooltip');
+    assert.equal(byClass('cp-rule-text').textContent, 'MacBook left ↔ ARZOPA right top half', 'compact row uses MacBook label');
+    assert.ok(byClass('cp-rule').attributes['aria-label'].includes('Built-in Retina Display'), 'aria-label preserves full display name');
+  }
+}
+
+console.log('cursor portal editor: switch, visual pick, keys, add, edit in place, drag, hover, make room, split target, undo, Escape, remove, context menu, local/remote reverse passed');
 
 // Windows and Linux: the state comes as s.kvmState (s.input is the mode there), with Windows' key names.
 {
@@ -356,10 +695,46 @@ console.log('cursor portal editor: switch, visual pick, keys, add, remove, share
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), wctx, { filename: file });
   }
   const w = vm.runInContext('CursorPortalsUI.create()', wctx);
+  const winMine = [{ id: '1', name: 'Built-in screen', x: 0, y: 0, w: 100, h: 100 }];
   w.update({ client: { id: 'peer', os: 'mac' }, kvm: { portalsOn: true }, input: 'home',
-    kvmState: { mode: 'home', portals: { supported: true, on: true, mine, peers: [{ ...pc, os: 'mac' }] } } });
+    kvmState: { mode: 'home', portals: { supported: true, on: true, mine: winMine, peers: [{ ...pc, os: 'mac' }] } } });
   const nodes = all(w.el);
   assert.equal(w.el.hidden, false, 'the card shows on Windows');
   assert.ok(nodes.some((n) => n.textContent === 'This PC'), 'this computer is called This PC');
   assert.ok(nodes.some((n) => n.tag === 'button' && n.textContent === 'Win'), 'Command is the Windows key');
+  const winSvg = nodes.find((n) => n.className && n.className.split(' ').includes('cp-mine')).children[1];
+  assert.ok(all(winSvg).some((n) => n.tag === 'text' && n.textContent === 'Built-in'), 'non-Mac built-in display uses Built-in short label');
+  assert.ok(all(winSvg).some((n) => n.tag === 'title' && n.textContent === 'Built-in screen'), 'non-Mac built-in display keeps full name tooltip');
+}
+
+// German localization sanity check: compact halves, Bearbeitet banner, Entfernen in both list button and menu.
+{
+  const I18n = require('../i18n.js');
+  const deCtx = { ...ctx, I18n: I18n.create('de') };
+  deCtx.window = deCtx; deCtx.self = deCtx;
+  vm.createContext(deCtx);
+  for (const file of ['mac/control.js', 'shared/cursor-portals.js', 'shared/ui-cursor-portals.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../..', file), 'utf8'), deCtx, { filename: file });
+  }
+  const de = vm.runInContext('CursorPortalsUI.create()', deCtx);
+  const deMine = [
+    { id: '1', name: 'MSI MD342CQP', x: 0, y: 0, w: 200, h: 100 },
+    { id: '2', name: 'Built-in Retina Display', x: 0, y: 100, w: 120, h: 80 },
+  ];
+  const deTheirs = [{ id: '3', name: 'ARZOPA', x: 0, y: 0, w: 100, h: 100 }];
+  const deRule = { id: 'de1', source: { display: '1', side: 'right', from: 0, to: 1 }, target: { display: '3', side: 'left', from: 0, to: 0.5 }, modifiers: ['Command'], key: '' };
+  de.update({ kvm: { portalsOn: true }, input: { where: 'home', portals: { supported: true, on: true, mine: deMine, peers: [{ id: 'mini', name: 'Mac mini', os: 'mac', displays: deTheirs, rules: [deRule] }] } } });
+  const deNodes = all(de.el);
+  const deRowText = deNodes.find((n) => n.className === 'cp-rule-text').textContent;
+  assert.equal(deRowText, 'MSI MD342CQP rechts ↔ ARZOPA links obere Hälfte', 'German compact row uses obere Hälfte and omits 0–100%');
+  const deRemoveBtn = deNodes.find((n) => n.className === 'cp-remove');
+  assert.equal(deRemoveBtn.attributes['aria-label'], 'Entfernen', 'German list remove button says Entfernen');
+  const deActionsBtn = deNodes.find((n) => n.className === 'cp-actions');
+  deActionsBtn.click();
+  const deMenu = all(de.el).find((n) => n.className === 'cp-menu');
+  assert.ok(all(deMenu).some((n) => n.attributes && n.attributes.role === 'menuitem' && n.textContent === 'Entfernen'), 'German context menu says Entfernen');
+  const deRow = deNodes.find((n) => n.className === 'cp-rule');
+  deRow.click();
+  const deEditLabel = all(de.el).find((n) => n.className === 'cp-edit-label').textContent;
+  assert.equal(deEditLabel, 'Bearbeitet: MSI MD342CQP rechts ↔ ARZOPA links obere Hälfte', 'German editing banner says Bearbeitet');
 }
