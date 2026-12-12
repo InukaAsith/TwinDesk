@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 
 const ROOT = path.join(os.tmpdir(), 'macshare-incoming', 'drag');
 const MAX_FILES = 10000;
@@ -69,7 +70,7 @@ class DragIn {
     if (typeof m.drag !== 'string' || !m.drag || m.drag.length > 64) return;
     if (this.cur) this.cancel();
     console.log(`[dragin] drag.start ${m.drag} (driven: ${this.isDriven()})`);
-    if (this.getSettings().files.dragEdge === false) return this.server.sendToClient({ t: P.T.DRAG_END, drag: m.drag, result: 'cancelled' });
+    if (FilesGate.view(this.getSettings().files).dragEdge === false) return this.server.sendToClient({ t: P.T.DRAG_END, drag: m.drag, result: 'cancelled' });
     const home = Date.now() < this.homeUntil; // the PC's drag came over with the pointer, back home
     this.homeUntil = 0;
     if (!this.isDriven() && !home) {
@@ -84,7 +85,7 @@ class DragIn {
       this.early = early;
       return;
     }
-    if (!this.getSettings().files.acceptDrops) return fail();
+    if (!FilesGate.view(this.getSettings().files).acceptDrops) return fail();
     const items = Array.isArray(m.items) ? m.items : [];
     const list = Array.isArray(m.list) ? m.list : [];
     const dirs = Array.isArray(m.dirs) ? m.dirs : [];

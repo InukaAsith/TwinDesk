@@ -14,6 +14,7 @@
 'use strict';
 
 const P = require('../../shared/protocol.js');
+const FilesGate = require('../../shared/files-gate.js'); // the Files plugin's switch
 // Hold a key to cross (#230; in Multi-device, only this computer's own mouse or touchpad at its
 // edges) and the emergency return (#178).
 const Crossing = require('../../shared/crossing.js');
@@ -371,7 +372,7 @@ class Kvm {
 
   // Why a drag that crossed isn't sent (the log).
   _dragWhyNot(id, paths) {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     if (!f.edgeDrag) return 'Drag across the edge is off here';
     if (!f.dropToMac) return 'Send files is off here';
     if (this.dragPolicyBy.get(id) === false) return this._dragName(id) + ' doesn’t take drags: its Drag across the edge or Receive files is off';
@@ -379,7 +380,7 @@ class Kvm {
   }
 
   _dragsOut(id) {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     return !!(f.edgeDrag && f.dropToMac) && this.dragPolicyBy.get(id) !== false;
   }
 
@@ -402,7 +403,7 @@ class Kvm {
       this.home();
       this._note('Cursor sharing is off over Bluetooth');
     }
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     const dragSides = sides.filter((s) => this._dragsOut(this.edges[s]));
     const dragKey = dragSides.join() + '|' + sides.join();
     if (dragKey !== this.dragKey) {

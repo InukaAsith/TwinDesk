@@ -4,6 +4,7 @@
 // own shortcuts. File drags across the edge: in, a drop into a folder (dragrecv.js); out, on X11,
 // the helper's edge strip (drop.c) hands us the dragged paths with its `edge` event.
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { CapsSync } = require('../shared/capsync.js');
 const blepipe = require('../shared/blepipe.js');
 const { KvmMoves } = require('../shared/kvm-moves.js');
@@ -277,14 +278,14 @@ class Kvm {
 
   // Drags across the edge go out when our switch and our "send" are on and the other side takes them.
   _dragsOut() {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     return !!(f.edgeDrag && f.dropToMac && this.peerDrags);
   }
 
   // Tell the helper where the edge is and whether to watch it.
   applyConfig() {
     const k = this.cfg;
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     // Which condition keeps the edge from crossing, in the log when it changes (#237).
     const off = [!this.linked && 'not linked', !k.driveOther && 'Mouse and keyboard to the other device is off', !k.mouse && 'Mouse is off',
       !this.connected && 'not connected', !this.crossingSide && 'no side set in the layout', this.blockEdge() && 'a phone window has focus',

@@ -2,6 +2,7 @@
 // Shared cursor and keyboard: state machine, Windows side, both roles
 // (this PC drives the Mac, or the Mac drives this PC).
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { CapsSync } = require('../shared/capsync.js');
 const CL = require('../shared/cursorlock.js');
 const blepipe = require('../shared/blepipe.js');
@@ -267,7 +268,7 @@ class Kvm {
   // Tell the helper where the edge is and whether to watch it.
   // Drags across the edge go out when our switch and our "send" are on and the Mac takes them.
   _dragsOut() {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     return !!(f.edgeDrag && f.dropToMac && this.peerDrags);
   }
 
@@ -294,7 +295,7 @@ class Kvm {
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
     // Our switch, for the Mac (it doesn't pick up drags towards us while it's off).
-    const accept = !!(this.settings.files.edgeDrag && this.settings.files.acceptFromMac); // dragrecv.js takes a drag only with both
+    const accept = !!(FilesGate.view(this.settings.files).edgeDrag && FilesGate.view(this.settings.files).acceptFromMac); // dragrecv.js takes a drag only with both
     if (this.connected && accept !== this.sentDragPolicy) {
       this.sentDragPolicy = accept;
       this.link.send({ t: T.DRAG_POLICY, accept });

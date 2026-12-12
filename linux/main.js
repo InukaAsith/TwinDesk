@@ -27,6 +27,9 @@ const os = require('os');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const Hooks = require('../shared/app-hooks.js'); // what plugins and this app give each other
+// The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
+const FilesGate = require('../shared/files-gate.js');
+FilesGate.set(false);
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -251,8 +254,8 @@ function start() {
   });
   link = new Peer(guest);
   link.setPlain(settings.files.plain === true); // Files › Encrypt file transfers
-  if (settings.drive.on || (settings.drive.folders || []).length) loadDrive(); // Drive, or shared folders
-  require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, loadDrive); // a computer's shared folder offered here
+  if (FilesGate.on && (settings.drive.on || (settings.drive.folders || []).length)) loadDrive(); // Drive, or shared folders (the Files plugin's)
+  require('../shared/drive-wake.js').driveWake((t, fn) => link.on(t, fn), () => drive, () => (FilesGate.on ? loadDrive() : null)); // a computer's shared folder offered here (while Files runs)
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for.
   plugins = require('../shared/plugin-host.js').start({ system: 'linux', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], link }, () => mainWin); // Keep the display awake, Lock together and Wake-on-LAN: the Power plugin (shared/plugins/power)
   // The virtual controller driver, for the plugins (Controller sharing: a controller shared to this computer plays here).
@@ -526,6 +529,22 @@ function start() {
     },
   });
   // The Apps plugin (shared/plugins/apps): its engines' switches read off while it's off (appsSettings).
+  // The Files plugin (shared/plugins/files): its engines read their switches off while it's off (shared/files-gate.js).
+  // Their policies go again (drags, the shared folder); what waited to be sent goes once it's on; Drive pauses.
+  Hooks.serve('files', {
+    running: (on) => {
+      if (!FilesGate.set(on)) return;
+      kvm.applyConfig();
+      fileClip.apply();
+      smb.applyFiles();
+      if (on) fileDrop.outbox.connected();
+      if (!on && drive) drive.stop();
+      else if (on && drive) drive.resume();
+      else if (on && (settings.drive.on || (settings.drive.folders || []).length)) loadDrive();
+      applyShelfWatch();
+      pushState();
+    },
+  });
   Hooks.serve('apps', {
     running: (on) => {
       appsPlugin = !!on;
@@ -1250,7 +1269,7 @@ let pushQueued = false;
 // File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
 // view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
-  if (!fileRecv || modulesAtStart.includes('files')) return;
+  if (!fileRecv || !FilesGate.on) return;
   fileShelf ||= new (require('../shared/file-shelf.js').FileShelves)({ recent: () => (fileRecv && fileRecv.recent) || [], t,
     devices: () => { const v = link.snapshot().session; return v ? [{ id: 'peer', name: v.name || '', os: v.os || '' }] : []; },
     send: (paths) => fileDrop.send(paths), });
@@ -1261,7 +1280,7 @@ let shelfWatcher = null;
 function applyShelfWatch() {
   if (!helper || (!shelfWatcher && settings.files.shelf !== true)) return;
   shelfWatcher ||= require('../shared/shelf-watch.js').shelfWatch({ helper: () => helper,
-    on: () => settings.files.shelf === true && !modulesAtStart.includes('files'), open: (at) => showFileShelf({ view: 'shelf', at }) });
+    on: () => settings.files.shelf === true && FilesGate.on, open: (at) => showFileShelf({ view: 'shelf', at }) });
   shelfWatcher.apply();
 }
 
@@ -1670,7 +1689,7 @@ function updateTray(s) {
   const host = s.paired && s.paired.macName;
   const again = !connected && host && (s.link.state === 'stopped' || !!s.link.busy);
   const key = JSON.stringify([name, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled, clip.switchedOff, sound.switchedOff,
-    settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
+    settings.audio.send, settings.app.hud, k.keyboard, FilesGate.on, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, (plugins ? plugins.trayItems('rezume') : []).map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
   if (key === trayKey) return;
   trayKey = key;
   const other = name || t('Other Computer');
@@ -1682,7 +1701,7 @@ function updateTray(s) {
   };
   const kind = (os) => (os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? t('Phone') : 'PC');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
-    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio'), ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
+    off: [...modulesAtStart.filter((id) => id !== 'clipboard' && id !== 'audio' && id !== 'files'), ...(FilesGate.on ? [] : ['files']), ...(clip.switchedOff ? ['clipboard'] : []), ...(sound.switchedOff ? ['audio'] : [])], // General › Modules, and Clipboard and Audio while their plugins are off: their items aren't there
     t,
     connected,
     status: connected ? t('Connected to {name}', { name }) : t('Not connected'),

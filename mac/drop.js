@@ -21,6 +21,7 @@ const { execFile } = require('child_process');
 const { shell, screen } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { receiverHook } = require('../shared/fastfile.js');
 const { AskedSends } = require('../shared/asked-send.js');
 const { DragIn } = require('./dragin');
@@ -137,10 +138,11 @@ class Drop extends EventEmitter {
   }
 
   get cfg() {
-    return this.getSettings().files;
+    return FilesGate.view(this.getSettings().files); // its switches off while the Files plugin is
   }
 
   _accepts() {
+    if (!FilesGate.on) return false; // the Files plugin off: only what was asked for comes
     return this.accepts ? !!this.accepts() : !!this.cfg.acceptDrops;
   }
 

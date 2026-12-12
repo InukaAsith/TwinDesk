@@ -149,6 +149,14 @@ them). They read their switches through a view of the settings (`shared/feature-
 plugin is off, letting another open this computer's apps, Move windows and Open its apps here read off (each device's
 own pair too), the settings kept; ReZume's windows still go. Served as `apps` {running(v)}; the Apps page and Overview's
 Apps rows are there while it runs.
+Then Files (the File Sharing page): its engines stay the app's, because ReZume, Phone Files, Photos, Photo backup and
+Camera's phone photos send and take files through them too. They read one switch, `shared/files-gate.js`: while the
+plugin is off, Send files (the outbox) keeps and sends nothing, Monitor 2 drops and drags across the edge are refused,
+a device's unasked Send is refused (a Save the phone was asked for, ReZume's, a paste asked for and Photo backup's still
+come), the copy/paste-files shortcuts and the File Shelf are off, the shared folder isn't offered or connected (the
+other device is told to let go; the share and its account stay, since removing them needs an administrator to redo)
+and TwinDesk Drive with its shared folders pauses. Served as `files` {running(v)}; the File Sharing page, Overview's
+Shared folder rows, the device pages' Send files and the tray's Files items are there while it runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const fm = require('./fm');
 const pastefiles = require('../shared/pastefiles.js');
 const eclip = require('../shared/eclip.js');
@@ -79,7 +80,7 @@ class FileClip {
   }
 
   get cfg() {
-    return this.settings.files;
+    return FilesGate.view(this.settings.files); // the shortcuts off while the Files plugin is
   }
 
   get connected() {

@@ -13,6 +13,7 @@
 'use strict';
 
 const P = require('../../shared/protocol.js');
+const FilesGate = require('../../shared/files-gate.js'); // the Files plugin's switch
 // Hold a key to cross (#230; in Multi-device, only this computer's own mouse or touchpad at its
 // edges) and the emergency return (#178).
 const Crossing = require('../../shared/crossing.js');
@@ -371,7 +372,7 @@ class Kvm {
 
   // Why a drag that crossed isn't sent (the log).
   _dragWhyNot(id, paths) {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     if (!f.edgeDrag) return 'Drag across the edge is off here';
     if (!f.dropToMac) return 'Send files is off here';
     if (this.dragPolicyBy.get(id) === false) return this._dragName(id) + ' doesn’t take drags: its Drag across the edge or Receive files is off';
@@ -379,7 +380,7 @@ class Kvm {
   }
 
   _dragsOut(id) {
-    const f = this.settings.files;
+    const f = FilesGate.view(this.settings.files);
     return !!(f.edgeDrag && f.dropToMac) && this.dragPolicyBy.get(id) !== false;
   }
 
@@ -406,7 +407,7 @@ class Kvm {
     const dragKey = dragSides.join() + '|' + sides.join();
     if (dragKey !== this.dragKey) {
       this.dragKey = dragKey;
-      const f = this.settings.files;
+      const f = FilesGate.view(this.settings.files);
       console.log('[drag] the edge strip: ' + (dragSides.length ? dragSides.map((s) => s + ' (' + this._dragName(this.edges[s]) + ')').join(', ')
         : 'none (' + (!sides.length ? 'no side leads to a device' : !f.edgeDrag ? 'Drag across the edge is off here' : !f.dropToMac ? 'Send files is off here' : 'no device there takes drags') + ')'));
     }
@@ -430,7 +431,7 @@ class Kvm {
       // The edge strip that picks up file drags (DropEdge.cs): our own switches; at home on the sides whose
       // device takes them (one flag for the first side alone turned it off everywhere), and on the way back
       // when driven (a PC that drives nobody has no side, yet a drag goes back to its driver).
-      dragFiles: !!(this.settings.files.edgeDrag && this.settings.files.dropToMac),
+      dragFiles: !!(FilesGate.view(this.settings.files).edgeDrag && FilesGate.view(this.settings.files).dropToMac),
       dragSides,
       gestures: k.gestures !== false, // Touchpad gestures go over as k.ge while capturing
       shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
@@ -438,7 +439,7 @@ class Kvm {
     });
     // Our switches, for every connected device (it doesn't pick up drags towards us while they're off):
     // dragrecv.js takes a drag only with both, so a device told yes for edgeDrag alone had every drag cancelled.
-    const accept = !!(this.settings.files.edgeDrag && this.settings.files.acceptFromMac);
+    const accept = !!(FilesGate.view(this.settings.files).edgeDrag && FilesGate.view(this.settings.files).acceptFromMac);
     if (accept !== this.sentDragPolicy) {
       this.sentDragPolicy = accept;
       for (const id of this.hub.bus.connectedIds()) this._send(id, { t: T.DRAG_POLICY, accept });

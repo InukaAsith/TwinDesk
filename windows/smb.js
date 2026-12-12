@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { script, scriptElevated } = require('./ps');
 
 const T = P.T;
@@ -50,7 +51,7 @@ class Smb {
 
   _offer() {
     const c = this._creds();
-    if (this.cfg.shareOn && c) this.link.send({ t: T.SMB_OFFER, share: SHARE, user: c.user, password: c.password, port: 445 });
+    if (FilesGate.on && this.cfg.shareOn && c) this.link.send({ t: T.SMB_OFFER, share: SHARE, user: c.user, password: c.password, port: 445 });
   }
 
   // One switch: on → share the folder (default %USERPROFILE%\TwinDesk); the admin
@@ -152,14 +153,14 @@ class Smb {
   async _onMacOffer(m) {
     if (typeof m.share !== 'string' || typeof m.user !== 'string' || typeof m.password !== 'string') return;
     this.mac = { share: m.share, user: m.user, password: m.password };
-    if (!this.cfg.mountMac) return this._state(m.share, false, 'Turned off on the other computer');
+    if (!FilesGate.view(this.cfg).mountMac) return this._state(m.share, false, 'Turned off on the other computer');
     await this.mount();
   }
 
   async mount() {
     const m = this.mac;
     const addr = this.link.snapshot().link.address;
-    if (!m || !addr || this.busy) return;
+    if (!m || !addr || this.busy || !FilesGate.on) return; // the Files plugin off: not connected
     if (!/^[\w.$ -]+$/.test(m.share)) return this._state(m.share, false, 'Bad share name');
     const unc = '\\\\' + addr + '\\' + m.share;
     this._busy('mount');
@@ -202,8 +203,19 @@ class Smb {
 
   // Switch "Connect the Mac's shared folder" changed.
   applyMount() {
-    if (this.cfg.mountMac && this.mac) this.mount();
-    else if (!this.cfg.mountMac && this.drive) this._unmount(null).then(() => this.mac && this._state(this.mac.share, false, 'Turned off on the other computer'));
+    const on = FilesGate.view(this.cfg).mountMac; // off while the Files plugin is
+    if (on && this.mac) this.mount();
+    else if (!on && this.drive) this._unmount(null).then(() => this.mac && this._state(this.mac.share, false, 'Turned off on the other computer'));
+  }
+
+  // The Files plugin turned on or off (shared/files-gate.js): our folder offered again, or the other computer told
+  // to let it go. The share itself stays: switching that off removes it and its account (an administrator again).
+  // The other computer's folder here connects or goes (applyMount).
+  applyFiles() {
+    if (FilesGate.on) this._offer();
+    else if (this.cfg.shareOn) { this.link.send({ t: T.SMB_REVOKE, share: SHARE }); this.peerState = null; }
+    this.applyMount();
+    this.onChange();
   }
 
   _state(share, mounted, error) {

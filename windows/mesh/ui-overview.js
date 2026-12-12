@@ -65,7 +65,7 @@ UI.tab({
     // One switch per feature and direction, labels only; the row opens the tab.
     // macOnly: 'linux' = off only with a Linux peer (nothing uses it now: Linux has every row).
     // phone: false = hidden while a phone is the peer.
-    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps']; // pages that are a plugin's (by its id): their rows go while it's off
+    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps', 'files']; // pages that are a plugin's (by its id): their rows go while it's off
     const row = (label, tab, get, set, macOnly, { phone = true } = {}) => {
       const sw = UI.switch(set || (() => {}), { label, disabled: !set });
       const r = UI.row(label, '', [sw, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });

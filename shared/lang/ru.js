@@ -2893,4 +2893,5 @@
   "Use a phone as this computer's touchpad, keyboard and gamepad, from its Remote page.": "Используйте телефон как тачпад, клавиатуру и геймпад этого компьютера со страницы «Пульт» на телефоне.",
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "Страница Debug: любое устройство сети с этого, о чём другие просят это устройство и его разрешения. Могут ли другие отлаживать это устройство, остаётся как настроено.",
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Открывайте приложения другого компьютера здесь в отдельных окнах, разрешите ему открывать приложения этого и переносите окно на него клавишей.",
+  "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Отправляйте файлы и папки между устройствами, перетаскивайте их через край экрана, копируйте и вставляйте сочетаниями клавиш; Полка файлов, общая папка и TwinDesk Drive.",
 });

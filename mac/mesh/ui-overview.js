@@ -73,7 +73,7 @@ UI.tab({
     ]);
 
     // ---- feature switches ----
-    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps']; // pages that are a plugin's (by its id): their rows go while it's off
+    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps', 'files']; // pages that are a plugin's (by its id): their rows go while it's off
     const sw = (label, tab, get, set, { phone = true } = {}) => {
       const c = UI.switch(set, { label });
       const row = UI.row(label, '', [c, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
