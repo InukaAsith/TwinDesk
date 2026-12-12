@@ -2825,5 +2825,20 @@
   "Reverse direction": "Richtung umkehren",
   "Swap source and destination": "Quelle und Ziel tauschen",
   "Delete portal": "Portal löschen",
-  "Reverse is only available for local portals on this computer.": "Umkehren ist nur für lokale Portale auf diesem Computer verfügbar."
+  "Reverse is only available for local portals on this computer.": "Umkehren ist nur für lokale Portale auf diesem Computer verfügbar.",
+  "Edit portal": "Portal bearbeiten",
+  "Choose new target": "Ziel neu wählen",
+  "Make room": "Platz machen",
+  "Split edge": "Kante aufteilen",
+  "Undo": "Rückgängig",
+  "Portal removed.": "Portal entfernt.",
+  "Return path is ambiguous: two portals share this destination edge.": "Rückweg unklar: Zwei Portale teilen sich diese Zielkante.",
+  "top half": "obere Hälfte",
+  "bottom half": "untere Hälfte",
+  "left half": "linke Hälfte",
+  "right half": "rechte Hälfte",
+  "Editing: {portal}": "Bearbeitet: {portal}",
+  "Keys for this portal": "Tasten für dieses Portal",
+  "Changes apply immediately to this portal.": "Änderungen gelten sofort für dieses Portal.",
+  "Built-in": "Intern"
 });

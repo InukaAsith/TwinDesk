@@ -3415,5 +3415,20 @@
   "Reverse direction": "Inverter direção",
   "Swap source and destination": "Trocar origem e destino",
   "Delete portal": "Excluir portal",
-  "Reverse is only available for local portals on this computer.": "A inversão está disponível apenas para portais locais neste computador."
+  "Reverse is only available for local portals on this computer.": "A inversão está disponível apenas para portais locais neste computador.",
+  "Edit portal": "Editar portal",
+  "Choose new target": "Escolher novo destino",
+  "Make room": "Abrir espaço",
+  "Split edge": "Dividir borda",
+  "Undo": "Desfazer",
+  "Portal removed.": "Portal removido.",
+  "Return path is ambiguous: two portals share this destination edge.": "O caminho de volta é ambíguo: dois portais compartilham esta borda de destino.",
+  "top half": "metade superior",
+  "bottom half": "metade inferior",
+  "left half": "metade esquerda",
+  "right half": "metade direita",
+  "Editing: {portal}": "Editando: {portal}",
+  "Keys for this portal": "Teclas para este portal",
+  "Changes apply immediately to this portal.": "As alterações se aplicam imediatamente a este portal.",
+  "Built-in": "Integrada"
 });
