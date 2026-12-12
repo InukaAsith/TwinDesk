@@ -57,14 +57,10 @@ class ShellMenu {
       if (classic) { // the old full menu: the classic entry (explorer.js) is enough
         if (mark.classic) return; // taken away already
         console.log('[shellmenu] Windows’ old full menu is on: only the classic TwinDesk entry');
-        return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Remove: true }, 90000)
-          .then((out) => {
-            let r = {};
-            try { r = JSON.parse(String(out).trim().split('\n').pop()) || {}; } catch {}
-            if (r.ok) { try { fs.writeFileSync(this.markFile, JSON.stringify({ classic: true })); } catch {} } // back (registered again) when it goes
-            else console.log(`[shellmenu] package: ${r.error || 'not removed'}`); // no mark: the next start tries again
-          })
-          .catch((e) => console.log(`[shellmenu] package: ${e.message}`));
+        return this._package({ Remove: true }).then((r) => { // marked only when it's gone: else the next start tries again (#457)
+          if (r.ok) this._mark({ classic: true }); // back (registered again) when the old menu goes
+          else console.log(`[shellmenu] package: ${r.error || 'not removed'}`);
+        });
       }
       return this._register(mark);
     });
@@ -72,15 +68,20 @@ class ShellMenu {
 
   _register(mark) {
     const force = mark.root !== ROOT || mark.arch !== ARCH; // moved, or another architecture's: registered again
-    return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, Force: force }, 90000)
-      .then((out) => {
-        let r = {};
-        try { r = JSON.parse(String(out).trim().split('\n').pop()) || {}; } catch {}
-        if (r.ok) { try { fs.writeFileSync(this.markFile, JSON.stringify({ version: PKG_VERSION, root: ROOT, arch: ARCH })); } catch {} }
-        else console.log(`[shellmenu] package: ${r.error || 'not added'}`);
-      })
-      .catch((e) => console.log(`[shellmenu] package: ${e.message}`));
+    return this._package({ Force: force }).then((r) => {
+      if (r.ok) this._mark({ version: PKG_VERSION, root: ROOT, arch: ARCH });
+      else console.log(`[shellmenu] package: ${r.error || 'not added'}`);
+    });
   }
+
+  // calls-register.ps1 for the package (added, or taken away with Remove): its last line, {ok} or {error}.
+  _package(args) {
+    return require('./ps').script('calls-register', { Name: PKG, Version: PKG_VERSION, Msix: this.msix, Root: ROOT, ...args }, 90000)
+      .then((out) => { try { return JSON.parse(String(out).trim().split('\n').pop()) || {}; } catch { return {}; } })
+      .catch((e) => ({ error: e.message }));
+  }
+
+  _mark(m) { try { fs.writeFileSync(this.markFile, JSON.stringify(m)); } catch {} }
 
   // The labels in the app's language (again when it changes).
   labels() {
