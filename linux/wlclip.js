@@ -73,11 +73,43 @@ function missing(env = process.env, has = onPath) {
   return !!env.WAYLAND_DISPLAY && !/gnome/i.test(String(env.XDG_CURRENT_DESKTOP || '')) && !(has('wl-paste') && has('wl-copy'));
 }
 
+// Does wl-paste reach the clipboard through data-control here? Without it (a compositor that offers
+// neither ext- nor wlr-data-control to wl-clipboard), every wl-paste pops up a surface to get focus:
+// on KDE each poll is a taskbar entry and closes the launcher, menus and Alt+Tab (#478). wl-paste
+// --watch refuses to start in exactly that case ("Watch mode requires … data-control"), and with
+// data-control it keeps running, so: still running after `wait` ms → yes; exited → no.
+function probeDataControl(start = spawn, wait = 1500) {
+  return new Promise((resolve) => {
+    let p;
+    try { p = start('wl-paste', ['--watch', 'true'], { stdio: 'ignore' }); } catch (_) { return resolve(false); }
+    const timer = setTimeout(() => { resolve(true); try { p.kill(); } catch (_) { /* gone */ } }, wait);
+    const no = () => { clearTimeout(timer); resolve(false); };
+    p.on('error', no);
+    p.on('exit', no); // after resolve(true) a later exit (our kill) changes nothing
+  });
+}
+
+// wl-clipboard's calls, each waiting for the probe first; without data-control, Electron's clipboard
+// (it doesn't see other apps' copies there (#97), but it never steals focus).
+function probedClipboard(opts = {}) {
+  const wl = wlClipboard(opts);
+  const ready = probeDataControl(opts.start, opts.wait).then((ok) => {
+    if (ok) return wl;
+    console.log('[clip] wl-paste has no data-control here (it would pop up a window for every read): Electron’s clipboard is used, so copies made in other apps may not be seen (#478)');
+    return opts.electron || require('electron').clipboard;
+  });
+  const out = { wayland: true, ready };
+  for (const k of ['readText', 'writeText', 'availableFormats', 'readBuffer', 'readImage', 'writeImage']) {
+    out[k] = async (...args) => (await ready)[k](...args);
+  }
+  return out;
+}
+
 let chosen = null;
 // The clipboard to use here (decided once).
 function clipboard() {
-  if (!chosen) chosen = wanted() ? wlClipboard() : require('electron').clipboard;
+  if (!chosen) chosen = wanted() ? probedClipboard() : require('electron').clipboard;
   return chosen;
 }
 
-module.exports = { clipboard, wlClipboard, wanted, missing };
+module.exports = { clipboard, wlClipboard, probedClipboard, probeDataControl, wanted, missing };
