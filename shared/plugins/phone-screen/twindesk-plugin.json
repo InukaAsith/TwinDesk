@@ -1,0 +1,13 @@
+{
+  "id": "phone-screen",
+  "name": "Phone screen",
+  "version": "1.0.0",
+  "description": "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["mirror", "ios-mirror"]
+}

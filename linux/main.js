@@ -30,6 +30,9 @@ const Hooks = require('../shared/app-hooks.js'); // what plugins and this app gi
 // The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
 const FilesGate = require('../shared/files-gate.js');
 FilesGate.set(false);
+// The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
+const PhoneScreenGate = require('../shared/phone-screen-gate.js');
+PhoneScreenGate.set(false);
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -542,6 +545,15 @@ function start() {
       else if (on && drive) drive.resume();
       else if (on && (settings.drive.on || (settings.drive.folders || []).length)) loadDrive();
       applyShelfWatch();
+      pushState();
+    },
+  });
+  // The Phone screen plugin (shared/plugins/phone-screen): screen windows only while it runs (shared/phone-screen-gate.js);
+  // apps, the camera and the phone's sound keep theirs.
+  Hooks.serve('phoneScreen', {
+    running: (on) => {
+      if (!PhoneScreenGate.set(on)) return;
+      if (!on && phoneViews) phoneViews.closeScreens();
       pushState();
     },
   });

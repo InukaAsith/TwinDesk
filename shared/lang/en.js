@@ -2894,4 +2894,5 @@
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.",
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.",
+  "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.",
 });

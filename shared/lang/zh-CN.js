@@ -2895,4 +2895,5 @@
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "Debug 页面：从这台设备查看网络中的任何设备、其他设备请求本设备允许的内容及其权限。其他设备能否调试本设备保持原有设置。",
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "在这里以独立窗口打开另一台电脑的应用，让它打开这台电脑的应用，并用一个按键把窗口移到它上面。",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "在你的设备之间发送文件和文件夹、跨屏幕边缘拖动、用快捷键复制粘贴，还有文件架、共享文件夹和 TwinDesk Drive。",
+  "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "手机屏幕在这里的窗口中显示，可用触控、鼠标和键盘操作，并可将你的手机屏幕提供给其他电脑。",
 });

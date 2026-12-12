@@ -3791,4 +3791,5 @@
   "The Debug page: any device of the mesh from this one, what others ask this one to allow, and its permissions. Whether others may debug this device stays as set.": "דף ניפוי שגיאות: כל מכשיר ברשת מהמכשיר הזה, מה שאחרים מבקשים ממנו לאשר, וההרשאות שלו. האם אחרים יכולים לנפות שגיאות במכשיר הזה נשאר כפי שהוגדר.",
   "Open another computer's apps here in their own windows, let it open this one's, and move a window to it with a key.": "פתחו כאן את האפליקציות של מחשב אחר בחלונות משלהן, אפשרו לו לפתוח את אלה של המחשב הזה, והעבירו אליו חלון במקש.",
   "Send files and folders between your devices, drag them across the screen edge, copy and paste them with shortcuts, the File Shelf, a shared folder and TwinDesk Drive.": "שליחת קבצים ותיקיות בין המכשירים שלך, גרירה דרך קצה המסך, העתקה והדבקה בקיצורי מקשים, מדף הקבצים, תיקייה משותפת ו‑TwinDesk Drive.",
+  "The phone's screen in a window here, with touch, mouse and keyboard, and your phones' screens for the other computers.": "מסך הטלפון בחלון כאן, עם מגע, עכבר ומקלדת, ומסכי הטלפונים שלך עבור המחשבים האחרים.",
 });

@@ -160,6 +160,13 @@ Shared folder rows, the device pages' Send files and the tray's Files items are 
 Then AirPlay & SMB stopped being a module: the page shows TwinDesk Web's actions on Files' shared folder and the AirPlay
 receiver plugin's card, so it's there while TwinDesk Web (with Files) or the AirPlay receiver runs, and each card while
 its own does. Both plugins name it in their places (`airplay`); its old module switch no longer exists.
+Then Phone screen: the engine (each system's PhoneViews, scrcpy, NativeScreen, the iPhone's cable, the mesh relays)
+stays the app's, because Phone apps, ReZume, notification clicks, Camera's phone camera and the phone's sound and
+microphone open their windows through it. Only its screen windows read the switch (`shared/phone-screen-gate.js`):
+while the plugin is off none opens, whatever asks, the open ones close, and this computer serves no phone's screen to
+the others (`phone-relay.js` ScreenHost refuses and ends them). Served as `phoneScreen` {running(v)}; the Mirroring
+pages, the Show screen buttons and tiles, the Multi-device cable tiles and the Mac's tray item are there while it
+runs.
 
 TwinDesk does a lot: mouse and keyboard, clipboard, files, screens, sound, cameras, the phone's calls
 and texts, AirPlay, a Deck, a terminal, an iPhone signer, Full KVM. Everyone gets all of it, whether

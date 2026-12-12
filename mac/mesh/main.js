@@ -53,6 +53,9 @@ const Hooks = require('../../shared/app-hooks.js'); // what plugins and this app
 // The Files plugin's switch (shared/plugins/files): the file engines read their switches off until it runs.
 const FilesGate = require('../../shared/files-gate.js');
 FilesGate.set(false);
+// The Phone screen plugin's switch (shared/plugins/phone-screen): no phone's screen window until it runs.
+const PhoneScreenGate = require('../../shared/phone-screen-gate.js');
+PhoneScreenGate.set(false);
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
 const I18n = require('../../shared/i18n.js');
@@ -253,7 +256,7 @@ function publishState() {
     state.peers = hub ? hub.peers() : [];
     // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
     if (svc && svc.android) svc.android.refresh(); // the Android phones we serve to the mesh, when that changed
-    state.iosScreens = [...(svc && svc.ios ? svc.ios.screens().map((pid) => ({ id: pid, name: (mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(svc && svc.android ? svc.android.screens() : [])];
+    state.iosScreens = [...(svc && svc.ios && PhoneScreenGate.on ? svc.ios.screens().map((pid) => ({ id: pid, name: (mesh.known().find((x) => x.id === pid) || {}).name || 'iPhone', os: 'ios' })) : []), ...(svc && svc.android ? svc.android.screens() : [])];
     state.layout = layoutSync ? layoutSync.state() : null; // the shared layout: { rev, by, cells (this Mac's view), grid, targets }
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs } : null;
@@ -1244,6 +1247,17 @@ app.whenReady().then(() => {
       else if (on && svc.drive) svc.drive.resume();
       else if (on && (settings.drive.on || (settings.drive.folders || []).length)) svc.loadDrive();
       applyShelfWatch();
+      pushState();
+    },
+  });
+  // The Phone screen plugin (shared/plugins/phone-screen): screen windows only while it runs (shared/phone-screen-gate.js);
+  // apps, the camera and the phone's sound keep theirs.
+  Hooks.serve('phoneScreen', {
+    running: (on) => {
+      if (!PhoneScreenGate.set(on)) return;
+      if (!on) for (const u of ((svc.phone && svc.phone.all) || [])) u.views.closeScreens(); // every phone's
+      const host = require('../../shared/phone-relay.js').ScreenHost.active;
+      if (!on && host) host.endAll(); // and what this computer showed elsewhere
       pushState();
     },
   });

@@ -14,7 +14,7 @@ assert.deepStrictEqual(M.normalize({ off: ['terminal', 'nope', 'terminal', 'gene
 for (const id of M.FIXED) assert.strictEqual(M.ofPage(id), null, `${id} is never a module`);
 assert.strictEqual(M.ofPage('pc-mac'), 'share');
 assert.strictEqual(M.ofPage('mac-pc'), 'receive');
-assert.strictEqual(M.ofPage('ios-mirror'), 'mirror');
+assert.strictEqual(M.ofPage('ios-mirror'), null, 'Phone screen is a plugin: its pages follow it');
 assert.ok(M.pageOff(['cursor'], 'cursor'));
 assert.ok(!M.pageOff(['cursor'], 'general'));
 assert.ok(!M.pageOff(['airplay'], 'airplay'), 'AirPlay & SMB follows its plugins (TwinDesk Web with Files, the AirPlay receiver), not a module');
@@ -30,19 +30,19 @@ assert.ok(M.scriptOn(['files'], '../shared/ui-drive.js'), 'Files is a plugin: it
 assert.ok(M.scriptOn(['debug'], '../shared/ui-debug.js'), 'Debug is a plugin: its page script always loads');
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
-assert.ok(!M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Mirroring’s own: Apps is the Phone apps plugin’s');
+assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone screen is a plugin: its page scripts always load');
 assert.ok(M.MOVED.includes('papps') && !M.IDS.includes('papps'), 'Phone apps is a plugin');
 assert.ok(M.scriptOn(['cursor'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
 
 // Off remembers whether its page was on; on again restores it after the restart.
-let c = M.set({}, 'mirror', false, true);
-assert.deepStrictEqual(c, { off: ['mirror'], was: ['mirror'] });
-assert.deepStrictEqual(M.view(c, []), { off: ['mirror'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
-assert.strictEqual(M.view(c, ['mirror']).restart, false, 'restarted');
-c = M.set(c, 'mirror', true);
-assert.deepStrictEqual(M.view(c, ['mirror']).restore, [], 'switched back on, not yet restarted');
-assert.deepStrictEqual(M.view(c, []).restore, ['mirror'], 'after the restart: its page goes back on');
-c = M.restored(c, 'mirror');
+let c = M.set({}, 'keyboard', false, true);
+assert.deepStrictEqual(c, { off: ['keyboard'], was: ['keyboard'] });
+assert.deepStrictEqual(M.view(c, []), { off: ['keyboard'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
+assert.strictEqual(M.view(c, ['keyboard']).restart, false, 'restarted');
+c = M.set(c, 'keyboard', true);
+assert.deepStrictEqual(M.view(c, ['keyboard']).restore, [], 'switched back on, not yet restarted');
+assert.deepStrictEqual(M.view(c, []).restore, ['keyboard'], 'after the restart: its page goes back on');
+c = M.restored(c, 'keyboard');
 assert.deepStrictEqual(c, { off: [], was: [] });
 assert.deepStrictEqual(M.set({}, 'files', false, false).was, [], 'it was off: stays off');
 assert.strictEqual(M.offQuery({ off: ['a', 'terminal', 'deck'] }), 'terminal,deck');

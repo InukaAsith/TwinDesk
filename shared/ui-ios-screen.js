@@ -23,7 +23,7 @@
     icon: 'phone',
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('Its screen in a window here, shared from the iPhone or iPad itself.'),
-    hidden: (s) => !(s && s.phone && s.phone.connected),
+    hidden: (s) => !(s && s.phone && s.phone.connected) || (!!window.TdPlugin && !window.TdPlugin('phone-screen').running(s)), // the Phone screen plugin off: no page
     build(body) {
       const { el, api } = UI;
       const showBtn = UI.button(tr('Show screen'), () => api.phoneScreen(true), 'primary');
