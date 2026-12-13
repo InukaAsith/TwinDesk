@@ -134,6 +134,10 @@ final class Signer: Feature {
     }
 
     var running: Bool { step != nil }
+    // What the run is for: nil none, "#all" Refresh all, "" TwinDesk, else an app's bundle id.
+    var runningFor: String? { !running ? nil : all ? "#all" : app ?? "" }
+    // A refresh can start from the page now (each app's button and Refresh all).
+    var canStart: Bool { on && !running && core.connected && available }
     var facts: (email: String, until: Double, signedIn: Bool) { SignerVault.facts }
 
     override func onWelcome(_ host: Computer, _ m: JSON) {

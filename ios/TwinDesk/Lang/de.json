@@ -1084,5 +1084,7 @@
   "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad",
   "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "Konnte {names} nicht lesen. Wenn es in iCloud liegt, öffne es zuerst in Fotos.",
   "Not found on Wi-Fi yet": "Noch nicht im WLAN gefunden",
-  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Um auch ohne Kabel zu verbinden, tritt demselben WLAN wie {name} bei und erlaube „Lokales Netzwerk“ unter Einstellungen › TwinDesk."
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Um auch ohne Kabel zu verbinden, tritt demselben WLAN wie {name} bei und erlaube „Lokales Netzwerk“ unter Einstellungen › TwinDesk.",
+  "As {name} last saw them.": "Wie {name} sie zuletzt gesehen hat.",
+  "Refresh {name}": "{name} auffrischen"
 }
