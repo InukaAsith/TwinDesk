@@ -1084,5 +1084,7 @@
   "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向捲動：手指向下即向下捲動，與滑鼠滾輪相同",
   "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "無法讀取 {names}。如果它在 iCloud 中，請先在「照片」中開啟。",
   "Not found on Wi-Fi yet": "尚未在 Wi-Fi 上找到",
-  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "要在不用資料線時也能連線，請加入與 {name} 相同的 Wi-Fi，並在「設定 › TwinDesk」中允許「區域網路」。"
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "要在不用資料線時也能連線，請加入與 {name} 相同的 Wi-Fi，並在「設定 › TwinDesk」中允許「區域網路」。",
+  "As {name} last saw them.": "{name} 上次看到時的情況。",
+  "Refresh {name}": "重新整理 {name}"
 }
