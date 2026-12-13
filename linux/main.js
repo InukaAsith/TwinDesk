@@ -117,6 +117,7 @@ if (!app.requestSingleInstanceLock()) {
   // Starting TwinDesk again shows the window (no tray on some desktops); a Mac app's launcher starts
   // "twindesk --mac-app=<id>": open that app instead; the file managers' Send to, --send-files.
   app.on('second-instance', (_e, argv) => {
+    if (openPhoneLink(argv)) return;
     if (sendTo && sendTo.handle(argv)) return;
     if (shareFolderArg(argv)) return; // the file manager's Share this folder
     if (!openMacAppArg(argv)) showMain();
@@ -537,7 +538,7 @@ function start() {
 
   createTray();
   if (!startHidden) createMainWindow(); // in the tray: made when it's first opened
-  if (!sendTo.handle(process.argv) && !shareFolderArg(process.argv)) openMacAppArg(process.argv);
+  if (!openPhoneLink(process.argv) && !sendTo.handle(process.argv) && !shareFolderArg(process.argv)) openMacAppArg(process.argv);
   checkFirewall();
   if (process.argv.includes('--test-monitor')) screen.open(true); // dev: ?test=1 pattern
 }
@@ -1703,6 +1704,20 @@ function saveBounds() {
   if (!mainWin || mainWin.isDestroyed() || mainWin.isMinimized()) return;
   settings.windows.main = mainWin.getNormalBounds();
   saveSettings();
+}
+
+// sms: and tel: links (shared/phonelinks.js; the desktop entry offers TwinDesk for them): Messages
+// with a new message to the number, or Calls with it ready. Nothing goes until the person sends.
+function openPhoneLink(argv) {
+  const l = require('../shared/phonelinks.js').fromArgv(argv);
+  if (!l) return false;
+  goTab(l.kind === 'tel' ? 'calls' : 'messages');
+  const wc = mainWin && !mainWin.isDestroyed() ? mainWin.webContents : null;
+  if (!wc) return true;
+  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', l); };
+  if (wc.isLoading()) wc.once('did-finish-load', () => setTimeout(send, 500)); // the page sets itself up first
+  else send();
+  return true;
 }
 
 function goTab(tab) {

@@ -553,6 +553,16 @@ UI.tab({
       if (!page.hidden && UI.hubReady(UI.state, 'messages')) load();
     });
 
+    // An sms: link opened with TwinDesk (shared/phonelinks.js): a new message to it, ready to send.
+    if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
+      if (!l || l.kind !== 'sms') return;
+      openNew();
+      to.value = String(l.number || '');
+      box.value = String(l.body || '');
+      autosize();
+      (to.value ? box : to).focus();
+    });
+
     return (s) => {
       top.render(s);
       paintChats(s);
