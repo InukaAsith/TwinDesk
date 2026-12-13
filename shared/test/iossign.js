@@ -17,6 +17,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'iossign-test-'));
 const fake = path.join(dir, 'helper');
 const UDID = '00008110-0002285C02BA801E';
 const FUTURE = Date.now() + 300 * 86400000;
+const UDID2 = '00008110-0002285C02BA802F';
+const TWO_EXP = Math.floor(Date.now() / 1000) + 4 * 86400;
 fs.writeFileSync(fake, `#!/usr/bin/env node
 const rl = require('readline').createInterface({ input: process.stdin });
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
@@ -26,6 +28,10 @@ const next = () => new Promise((r) => (lines.length ? r(lines.shift()) : (wait =
 (async () => {
   const req = await next();
   if (req.op === 'info') out({ ev: 'info', anyIpa: false, anisette: 'https://a.example', version: '1' });
+  else if (req.op === 'devices' && process.env.IOSSIGN_TWO) out({ ev: 'devices', devices: process.env.IOSSIGN_TWO === 'gone' ? [] : [{ udid: '${UDID}', name: 'An iPad', usb: false, ip: '1' }, { udid: '${UDID2}', name: 'An iPhone', usb: false, ip: '2' }] });
+  else if (req.op === 'apps' && process.env.IOSSIGN_TWO) out({ ev: 'apps', apps: req.udid === '${UDID2}'
+    ? [{ bundleId: 'com.twindesk.ios.ABCDEF1234', name: 'TwinDesk', version: '3.0.0', expires: ${TWO_EXP} }, { bundleId: 'com.example.other', name: 'Other', version: '1.0', expires: ${TWO_EXP + 3600} }]
+    : [{ bundleId: 'com.twindesk.ios.ABCDEF1234', name: 'TwinDesk', version: '3.0.0', expires: ${TWO_EXP + 86400} }] });
   else if (req.op === 'devices') out({ ev: 'devices', devices: [{ udid: '${UDID}', name: 'An iPhone', usb: false, ip: '' }] });
   else if (req.op === 'apps') out({ ev: 'apps', apps: [{ bundleId: 'com.twindesk.ios.ABCDEF1234', name: 'TwinDesk', version: '3.0.0', team: 'ABCDEF1234', teamName: 'T', expires: ${Math.floor(Date.now() / 1000) + 5 * 86400} }] });
   else if (req.sealed) {
@@ -408,6 +414,24 @@ const until = async (what, fn) => {
   r.link.emit(T.SET, { on: 'yes' });
   assert.strictEqual(r.cfg().on, false, 'only a real on/off');
   r.sign.close();
+
+  // Two devices seen (an iPad and the iPhone): the iPhone's own TwinDesk date says which is it, its
+  // apps are sent to it, and kept there while this computer no longer sees it.
+  process.env.IOSSIGN_TWO = '1';
+  r = rig();
+  r.link.emit('welcome');
+  r.link.emit(T.STATE, { signedIn: true, email: 'a@b.c', until: 1, expires: TWO_EXP });
+  await until('the iPhone found', () => r.sign.view.udid === UDID2);
+  assert.strictEqual(r.cfg().device['phone-1'], UDID2, 'kept as this iPhone');
+  r.link.emit(T.STATE, { signedIn: true, email: 'a@b.c', until: 1, expires: TWO_EXP });
+  assert.deepStrictEqual(r.of(T.INFO).pop().apps.map((a) => a.name), ['TwinDesk', 'Other']);
+  process.env.IOSSIGN_TWO = 'gone';
+  await r.sign._look();
+  assert.strictEqual(r.sign.view.udid, '', 'not seen now');
+  info = r.of(T.INFO).pop();
+  assert.ok(info.seen === false && info.apps.length === 2, 'its apps as last looked at');
+  r.sign.close();
+  delete process.env.IOSSIGN_TWO;
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('iossign: ok');
