@@ -640,7 +640,10 @@ namespace TwinDesk.FullKvm
 
     static class Machine
     {
-        static readonly string[] Files = { "paired.json", "paired-mesh.json", "pairing.json", "pairings.json", "multi.json", "settings.json" };
+        // The monitors the login screen announces (the app keeps them current, windows/fullkvm/manager.js):
+        // copied when there, kept when not (an older TwinDesk doesn't write it).
+        static readonly string[] Kept = { "fullkvm-displays.json" };
+        static readonly string[] Files = { "paired.json", "paired-mesh.json", "pairing.json", "pairings.json", "multi.json", "settings.json", "fullkvm-displays.json" };
         const long MaxBytes = 1 << 20;
 
         public static void Refresh(string sid)
@@ -659,7 +662,7 @@ namespace TwinDesk.FullKvm
                 foreach (string f in Files)
                 {
                     string src = Path.Combine(from, f), dst = Path.Combine(Paths.Machine, f);
-                    if (!File.Exists(src)) { if (File.Exists(dst)) { File.Delete(dst); n++; } continue; } // forgotten there: here too
+                    if (!File.Exists(src)) { if (File.Exists(dst) && Array.IndexOf(Kept, f) < 0) { File.Delete(dst); n++; } continue; } // forgotten there: here too
                     if (!Trusted(src, sid)) continue;
                     byte[] b = File.ReadAllBytes(src);
                     if (File.Exists(dst) && Same(b, File.ReadAllBytes(dst))) continue;
