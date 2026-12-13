@@ -1,0 +1,14 @@
+{
+  "id": "receive-screen",
+  "name": "Receive screen",
+  "version": "1.0.0",
+  "description": "Another computer's screen here in a window, Monitor 2, with your mouse and keyboard.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": { "with": "share-screen", "devices": "computers" },
+  "default": true,
+  "needs": ["app"],
+  "places": ["mac-pc", "receive"]
+}

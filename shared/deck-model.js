@@ -52,7 +52,7 @@
 //            cpu, ram and temp are this computer's use and heat (deck.state perf), live while the
 //            Deck shows; mixer each app's volume (deck.state mix, a level per app to drag);
 //            agents and quota the coding agents' sessions and their usage limits on this computer
-//            (deck.state agents, shared/deck-agents.js), {tool: ''|'claude'|'codex'}; build a GitHub
+//            (deck.state agents, shared/plugins/dev-widgets/agents.js), {tool: ''|'claude'|'codex'}; build a GitHub
 //            repository's latest workflow runs {repo: 'owner/name', branch} (deck.state builds)
 //     none   {}: a label only
 // Paths (files, folders, scripts) stay on this computer: forDevice() leaves them out of what a device gets, and
@@ -77,7 +77,7 @@
     sys: ['lock', 'sleep', 'screenoff', 'desktop', 'switcher', 'overview', 'screenshot', 'shotarea', 'darkmode', 'dnd'],
     win: ['left', 'right', 'top', 'bottom', 'max', 'center', 'min', 'full', 'tl', 'tr', 'bl', 'br', 'third1', 'third2', 'third3', 'nextdisplay', 'close'],
     clip: ['copy', 'cut', 'paste', 'send'],
-    obs: ['record', 'pause', 'stream', 'replay', 'vcam', 'scene', 'mute'], // OBS Studio (shared/obs.js)
+    obs: ['record', 'pause', 'stream', 'replay', 'vcam', 'scene', 'mute'], // OBS Studio (shared/plugins/obs)
     nav: ['page', 'space', 'next', 'prev', 'nextspace', 'prevspace'],
     widget: ['clock', 'media', 'cpu', 'ram', 'temp', 'mixer', 'agents', 'quota', 'build'],
   };

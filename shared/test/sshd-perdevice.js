@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Terminal's host side in Multi-device (linux/sshd.js; windows/sshd.js the same): each device's key line is
+// Terminal's host side in Multi-device (shared/plugins/terminal/linux/sshd.js; win/sshd.js the same): each device's key line is
 // remembered by its id, so switching between two devices that both have keys installs each once, instead
 // of rewriting authorized_keys at every switch (behind an administrator prompt on Windows).
 // Run with: node shared/test/sshd-perdevice.js
@@ -16,7 +16,7 @@ process.on('exit', () => fs.rmSync(home, { recursive: true, force: true }));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
 const P = require('../protocol.js');
-const Sshd = require('../../linux/sshd.js');
+const Sshd = require('../plugins/terminal/linux/sshd.js');
 Sshd.prototype.refresh = async function () { this.service = 'running'; };
 
 const KEYS = path.join(home, '.ssh', 'authorized_keys');

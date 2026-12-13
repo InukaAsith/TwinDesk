@@ -4,8 +4,14 @@
 // database by the helper). Two direction cards, then the apps seen sending.
 'use strict';
 
+// The Notifications plugin (shared/plugins/notifications) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const NotifsPlugin = () => (window.TdPlugin ? window.TdPlugin('notifications') : null);
+window.addEventListener('DOMContentLoaded', () => { if (NotifsPlugin()) NotifsPlugin().places(['notifications']); });
+
 UI.tab({
   id: 'notifications',
+  hidden: (s) => !!NotifsPlugin() && !NotifsPlugin().state(s), // the Notifications plugin off: no page (shared/plugins/notifications)
   order: 45,
   title: I18n.t('Notifications'),
   icon: 'bell',
@@ -17,17 +23,10 @@ UI.tab({
   badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
-    const batteryLabel = I18n.t('Phone battery alerts');
-    const batterySw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: batteryLabel });
-    batterySw.el.classList.add('local-setting');
-    const disconnectSw = UI.switch((v) => api.setNotifs({ disconnectAlerts: v }), { label: I18n.t('Disconnect alerts') });
-    disconnectSw.el.classList.add('local-setting');
-    // The phone's own battery and link, not the other devices' notifications: in the settings (the gear),
-    // kept at full strength while notification sync is off.
-    const batCard = UI.card(batteryLabel, [
-      UI.row(batteryLabel, I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batterySw]),
-      UI.row(I18n.t('Disconnect alerts'), I18n.t('When a connected phone drops and stays away for 5 seconds'), [disconnectSw]),
-    ], { cls: 'keep-on' });
+    // Phone battery and disconnect alerts (the Notifications plugin's, shared/plugins/notifications/ui.js): the phone's
+    // own battery and link, not the other devices' notifications: in the settings (the gear), kept at full strength
+    // while notification sync is off.
+    const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard(I18n.t('Phone battery alerts')) : null;
     const hideSw = UI.switch((v) => api.setNotifs({ hideText: v }), { label: I18n.t('Hide message text') });
     const hideRow = UI.row(I18n.t('Hide message text'), I18n.t('Only the app and the title'), [hideSw]);
     const note = UI.note('info', '');
@@ -58,14 +57,13 @@ UI.tab({
       shareLabel: I18n.t('Share this device’s notifications'), receiveLabel: I18n.t('Show the other devices’ notifications'),
       shareWith: I18n.t('Share notifications with'), receiveFrom: I18n.t('Show notifications from'),
       grid: across ? { el: across.el, render: (s) => across.render(s.matrix, s.notifs) } : null,
-      settings: [batCard, note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
+      settings: [...(battery ? [battery.el] : []), note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
     });
 
     let key = '';
     return (s) => {
       const n = s.notifs;
-      batterySw.set(n.batteryAlerts === true);
-      disconnectSw.set(n.disconnectAlerts === true);
+      if (battery) battery.update(s);
       if (showing) showing.update(s);
       hist.update(s);
       feed.render(s);

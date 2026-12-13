@@ -1,31 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What the Calls, Messages, Photos and Files pages share, on the Mac, PC and Linux alike (they use only
 // the UI kit's common API): the line at the top of each saying what's missing — the phone, its
-// permission (Allow asks on the phone, only now), the right TwinDesk on it — and the phone's
-// answers (phonehub.js passes them on as 'hub' messages) by type.
+// permission (Allow asks on the phone, only now), the right TwinDesk on it. Each page's plugin asks the phone
+// and passes its answers on (TdPlugin(id).call('ask'), .on: Calls, Messages, Photos, Phone Files).
 'use strict';
 
 (() => {
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
-  const handlers = new Map(); // type -> [fn]
-  let listening = false;
-
-  // fn(msg) for each answer of this type from the phone.
-  UI.hubOn = (t, fn) => {
-    if (!handlers.has(t)) handlers.set(t, []);
-    handlers.get(t).push(fn);
-    if (listening || !UI.api.onHub) return;
-    listening = true;
-    UI.api.onHub((m) => {
-      for (const f of handlers.get(m && m.t) || []) {
-        try { f(m); } catch (e) { console.error(`hub ${m.t}:`, e); }
-      }
-    });
-  };
-
-  // Ask the phone (only while that page's switch is on: phonehub.js checks).
-  UI.hubAsk = (msg) => UI.api.hub({ do: 'send', msg });
-
   // The folder saved files go to here, by its name: General › Received files on Windows and Linux
   // (files.received, the one in use), Files › Save to on the Mac (files.folder, '' = Downloads).
   UI.receivedName = (s) => {
@@ -148,7 +129,7 @@
       const st = h.perm && h.perm[what];
       let msg = '', kind = 'info', canAllow = false, canInstall = false;
       if (!h[what]) msg = tr('Off. When you switch it on, {phone} asks for what it needs.', { phone });
-      else if (!h.connected) msg = tr('Connect {phone} to use {feature}: click it at the top of the sidebar.', { phone, feature: tr(LABEL[what]) });
+      else if (!h.connected) msg = window.PairBar ? '' : tr('Connect {phone} to use {feature}: click it at the top of the sidebar.', { phone, feature: tr(LABEL[what]) }); // the pair header says it, with Connect
       else if (!h.supported) msg = tr('Waiting for {phone}… TwinDesk on it needs to be up to date for {feature}.', { phone, feature: tr(LABEL[what]) });
       else if (st.perm === 'none' && what === 'files') { msg = tr('Files needs Android 11 or later on {phone}. Mount works through ADB instead.', { phone }); kind = 'warn'; }
       else if (st.perm === 'none') {
@@ -209,7 +190,7 @@
   };
 
   UI.avatar = (name, photo) => {
-    const a = UI.el('span', { class: 'hub-avatar', text: photo ? '' : UI.initial(name) });
+    const a = UI.el('span', { class: 'hub-avatar', text: photo ? '' : UI.initial(name), attrs: { 'aria-hidden': 'true' } }); // the name is next to it
     if (photo) a.style.backgroundImage = `url("${photo}")`;
     return a;
   };

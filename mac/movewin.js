@@ -11,17 +11,22 @@
 const { screen } = require('electron');
 
 const MAX_POPUPS = 6;
+// The log: which window went where and came back (the receiving side logs its copy).
+const say = (wid, title, what) => console.log(`[apps] window ${wid} “${String(title || '').slice(0, 80)}” ${what}`);
 
 // False: it stays (off, the other side doesn't take windows, Bluetooth, already there, gone).
-async function moveOut(as, wid, pid) {
+// show: Send window's Show on (shared/sendwin.js): a live copy there and the window left where it is.
+async function moveOut(as, wid, pid, { show = false } = {}) {
   if (!wid || !pid || !as.getSettings().apps.moveWindows || !as.accepts || !as.server.current) return false;
   if (as.moved.has(wid) || as._mine(wid) || as.server.current.transport === 'ble') return false;
   const r = await as.helper.request('appWindows', { pids: [pid] }).catch(() => null);
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
-  as.moved.set(wid, { pid, x: w.x, y: w.y, w: w.w, h: w.h });
+  as.moved.set(wid, { pid, x: w.x, y: w.y, w: w.w, h: w.h, show, title: w.title });
+  say(wid, w.title, show ? 'shown there' : 'moved there');
   as._poll();
   as.emit('change');
+  if (show) return true;
   // Out of the way once the grab let go: on the virtual display (clicks from there reach it; it is
   // made now if it wasn't there, so wait for it a moment), else past the right edge, where the
   // pointer can't reach it.
@@ -41,6 +46,8 @@ function bringBack(as, wid, home = false) {
     if (wid !== undefined && id !== wid) continue;
     as.moved.delete(id);
     any = true;
+    say(id, m.title, m.show ? 'no longer shown there' : home ? 'back here, dragged home' : 'back here');
+    if (m.show) continue; // only shown there: it never left
     let at = { x: m.x, y: m.y };
     if (home) {
       const p = screen.getCursorScreenPoint();
@@ -59,7 +66,7 @@ function list(as, all, out, pops) {
     const w = all.find((x) => x.wid === wid && !x.popup);
     if (!w) { as.moved.delete(wid); continue; } // closed here
     const e = as._entry(w, 'moved');
-    out.push({ ...e, moved: true });
+    out.push({ ...e, moved: true, shown: !!m.show });
     const popups = all.filter((p) => p.popup && p.pid === m.pid && p.x >= w.x && p.y >= w.y && p.x < w.x + w.w && p.y < w.y + w.h)
       .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, MAX_POPUPS);
     for (const p of popups) {

@@ -110,10 +110,12 @@ class Notifs extends EventEmitter {
 
   // Our pair with that device: our notifications go there / theirs show here (shared/consent.js).
   _sendsTo(id) {
+    if (this.switchedOff) return false; // the plugin off (setOff)
     return this.consent ? this.consent.get(id, 'notifs', 'out') : !!this.cfg.send;
   }
 
   _takes(id) {
+    if (this.switchedOff) return false;
     if (this.consent && this.cfg.takeAll) return true; // Receive all notifications (Multi-device)
     return this.consent ? this.consent.get(id, 'notifs', 'in') : !!this.cfg.receive;
   }
@@ -163,7 +165,7 @@ class Notifs extends EventEmitter {
   // can read it at all (Notifications tab).
   _watch() {
     if (!this.helper.running) return;
-    const on = this._anyAccepts() || !!this.webWant;
+    const on = !this.switchedOff && (this._anyAccepts() || !!this.webWant);
     this.helper.request('notifWatch', { on, self: this.selfIds }).then((r) => {
       if (this.readable === !!r.readable) return;
       this.readable = !!r.readable;
@@ -179,6 +181,7 @@ class Notifs extends EventEmitter {
   }
 
   _local(ev) {
+    if (this.switchedOff) return; // the plugin off (setOff)
     const app = str(ev.app, 300);
     if (!app) return;
     // One we showed from another device, read back from this computer's notifications: sending it

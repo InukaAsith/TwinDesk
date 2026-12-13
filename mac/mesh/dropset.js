@@ -38,7 +38,7 @@ class DropSet extends EventEmitter {
     d.dragIn.isDriven = () => this.isDriven();
     d.on('change', () => this.emit('change'));
     d.on('batch', (b) => this.emit('batch', { ...b, from: id }));
-    d.on('backup', (b) => this.emit('backup', b)); // Photo backup's file (shared/photo-backup.js)
+    d.on('backup', (b) => this.emit('backup', b)); // Photo backup's file (shared/plugins/photo-backup/photo-backup.js)
     this.byId.set(id, d);
     peer.bind(id);
   }

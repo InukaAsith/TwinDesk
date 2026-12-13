@@ -1,0 +1,16 @@
+{
+  "id": "dev-widgets",
+  "name": "Coding agents and builds",
+  "version": "1.0.0",
+  "description": "The Deck's Coding agents, Agent usage and Build status widgets: Claude Code and Codex sessions from their own files on this computer, and a repository's latest GitHub Actions runs. Moved from the Deck.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "places": ["deck"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["deck", "open", "net"],
+  "settings": [
+    { "key": "githubToken", "type": "text", "label": "GitHub token", "hint": "A fine-grained token with read access to Actions. Stays on this computer.", "secret": true, "max": 300 }
+  ]
+}

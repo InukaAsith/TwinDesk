@@ -45,6 +45,7 @@
       body.append(hero.el, shortcuts.el, dropCard);
 
       return (s) => {
+        shareBtn.hidden = !!window.TdPlugin && !window.TdPlugin('share-screen').running(s); // the Share screen plugin off
         const ph = s.phone || {};
         const c = ph.connected;
         const info = ph.info || {};

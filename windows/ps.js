@@ -47,7 +47,12 @@ function exec(args, timeoutMs) {
 
 // scripts/<name>.ps1 with args; resolves with what it printed.
 function script(name, args = {}, timeoutMs = 60000) {
-  return exec([...BASE, file(name), ...argv(args)], timeoutMs);
+  return scriptAt(file(name), args, timeoutMs);
+}
+
+// A .ps1 file by its path (a bundled plugin's own, shared/plugin-shell.js), the same way.
+function scriptAt(ps1, args = {}, timeoutMs = 60000) {
+  return exec([...BASE, ps1, ...argv(args)], timeoutMs);
 }
 
 // One argument on a Windows command line (the C runtime's rules: Start-Process hands the elevated
@@ -68,10 +73,14 @@ function quote(a) {
 // Elevated through scripts/elevate.ps1: throws if the UAC prompt is declined. The script's errors
 // can't be read back directly, so callers re-check the state afterwards (or read its -Log file).
 function scriptElevated(name, args = {}, timeoutMs = 120000) {
-  const no = require('./portable').refuse(name); // TwinDesk Portable: as administrator only, and never an install
+  return scriptAtElevated(file(name), args, timeoutMs);
+}
+
+function scriptAtElevated(ps1, args = {}, timeoutMs = 120000) {
+  const no = require('./portable').refuse(path.basename(ps1, '.ps1')); // TwinDesk Portable: as administrator only, and never an install
   if (no) return Promise.reject(new Error(no));
-  const line = [...BASE, file(name), ...argv(args)].map(quote).join(' ');
+  const line = [...BASE, ps1, ...argv(args)].map(quote).join(' ');
   return exec([...BASE, ELEVATE, '-ArgLine', line], timeoutMs);
 }
 
-module.exports = { script, scriptElevated, PS, DIR, quote };
+module.exports = { script, scriptElevated, scriptAt, scriptAtElevated, PS, DIR, quote };

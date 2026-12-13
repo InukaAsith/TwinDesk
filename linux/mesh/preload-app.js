@@ -11,9 +11,8 @@ contextBridge.exposeInMainWorld('macshare', {
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
   onShowUpdate: (fn) => ipcRenderer.on('show-update', () => fn()),
   onGo: (fn) => ipcRenderer.on('go', (_e, tab) => fn(tab)),
-  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // shared/phonelinks.js
-  hub: call('hub'), // Calls, Messages and Photos (shared/phonehub.js)
-  onHub: (fn) => ipcRenderer.on('hub', (_e, m) => fn(m)), // the phone's answers for them
+  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // sms: and tel: links (shared/phonelinks.js)
+  hub: call('hub'), // the Phone hub's switches and Allow (shared/phonehub.js)
   pair: call('pair'),
   connectAddress: call('connectAddress'),
   refreshFound: call('refreshFound'),
@@ -38,9 +37,6 @@ contextBridge.exposeInMainWorld('macshare', {
   setActivePeer: call('setActivePeer'), // the device the one-to-one features talk to (hub.select)
   iosScreen: call('iosScreen'), // an iPhone's screen through a USB cable of the mesh (shared/ios-mesh.js)
   forgetPeer: call('forgetPeer'), // a device by id: its link and its pairing (hub.forgetPeer)
-  wakePeer: call('wakePeer'),
-  setWake: call('setWake'),
-  checkWake: call('checkWake'),
   openMonitor: call('openMonitor'),
   remoteScreen: call('remoteScreen'),
   setKvm: call('setKvm'),
@@ -74,16 +70,11 @@ contextBridge.exposeInMainWorld('macshare', {
   relaunch: call('relaunch'),
   setAudio: call('setAudio'),
   camera: call('camera'),
-  drop: call('drop'), // Drop (shared/drop-host.js)
+  plugin: call('plugin'), // Plugins (shared/plugin-host.js)
+  onPlugin: (fn) => ipcRenderer.on('plugin-event', (_e, x) => fn(x)), // a bundled plugin's messages to its window scripts (ctx.toWindow)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
-  deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
-  iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js)
   setRemote: call('setRemote'), // Remote tab (shared/phone-remote.js)
-  setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
-  rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   onCamPreview: (fn) => ipcRenderer.on('vcam:preview', (_e, buf) => fn(buf)), // Camera › the picture (a JPEG)
-  phoneMedia: call('phoneMedia'),
-  phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
   openTerminal: call('openTerminal'),
   setupSshd: call('setupSshd'),
@@ -118,9 +109,6 @@ contextBridge.exposeInMainWorld('macshare', {
   connectPhone: call('connectPhone'),
   disconnectPhone: call('disconnectPhone'),
   setPhone: call('setPhone'),
-  setMount: call('setMount'),
-  phoneMount: call('phoneMount'),
-  phoneUnmount: call('phoneUnmount'),
   phonePair: call('phonePair'),
   phoneScreen: call('phoneScreen'),
   phoneCamera: call('phoneCamera'),
@@ -133,7 +121,6 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneRetry: call('phoneRetry'),
   phoneAssets: call('phoneAssets'),
   sysApps: call('sysApps'), // shared/sysapps.js
-  textBackup: call('textBackup'), // shared/textbackup.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
@@ -146,7 +133,6 @@ contextBridge.exposeInMainWorld('macshare', {
   setStartup: call('setStartup'),
   quit: call('quit'),
   phoneInstallFull: call('phoneInstallFull'),
-  phoneInstallApps: call('phoneInstallApps'),
   setNet: call('setNet'),
   wifiSetup: call('wifiSetup'),
   setMesh: call('setMesh'),
@@ -155,9 +141,9 @@ contextBridge.exposeInMainWorld('macshare', {
   setConsent: call('setConsent'), // the matrix: one of this computer's own cells
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   setMgr: call('setMgr'), // Mesh managers (shared/mesh-mgr.js)
-  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controllers (shared/pad-share.js)
   debugAsk: call('debugAsk'), // Debug: ask a device of the mesh (or 'self') — shared/debug-start.js
   setDebug: call('setDebug'), // Debug › This computer: who may debug it, Allow any command
+  permAct: call('permAct'), // Debug › Requests and Permissions (shared/perm-asks.js)
   debugShow: call('debugShow'), // Debug: show a kept log or screenshot in its folder
   netCancel: call('netCancel'),
   netWifi: call('netWifi'),
@@ -168,28 +154,4 @@ contextBridge.exposeInMainWorld('macshare', {
   pathsOf: (files) => [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), // dropped files → paths
   setNotifs: call('setNotifs'),
   muteNotifApp: call('muteNotifApp'),
-  // TwinDesk Web (shared/web/webwire.js)
-  webSet: call('webSet'),
-  webNewCode: call('webNewCode'),
-  webAllow: call('webAllow'),
-  webChooseFolder: call('webChooseFolder'),
-  webForget: call('webForget'),
-  webDisconnect: call('webDisconnect'),
-  webRename: call('webRename'),
-  webSendText: call('webSendText'),
-  webSendFiles: call('webSendFiles'),
-  webChooseFiles: call('webChooseFiles'),
-  webDeleteItem: call('webDeleteItem'),
-  webClearChat: call('webClearChat'),
-  webStopScreen: call('webStopScreen'),
-  webStopCam: call('webStopCam'),
-  webOpenItem: call('webOpenItem'),
-  webSaveItem: call('webSaveItem'),
-  webCopy: call('webCopy'),
-  webShareSet: call('webShareSet'),
-  webShareFolder: call('webShareFolder'),
-  webAirplaySet: call('webAirplaySet'),
-  webAirplayStop: call('webAirplayStop'),
-  webAirplayOpt: call('webAirplayOpt'),
-  webAirplayCtl: call('webAirplayCtl'),
 });

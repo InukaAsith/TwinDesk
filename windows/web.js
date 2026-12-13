@@ -5,17 +5,17 @@
 // the file-paste shortcut.
 // setupWeb(c): c.settings(), c.save(), c.pushState(), c.t, c.device() → {id, name}, c.helper, c.smb,
 //   c.notifs, c.fileClip, c.vdd? and c.pcScreen? (Extend), c.kvm() (home or not), c.devctl(),
-//   c.loadVcam?(). Returns webwire's {hub, view(), actions, shutdown()}; the actions are ipc handlers.
+//   c.loadVcam?(). Returns webwire's {hub, view(), actions, shutdown()}: made by the TwinDesk Web plugin
+//   (shared/plugins/web) through the main's 'web' service, which serves the actions to the window.
 'use strict';
 
 const os = require('os');
 const path = require('path');
-const { app, ipcMain, shell, Notification, screen: displays } = require('electron');
+const { app, shell, Notification, screen: displays } = require('electron');
 const P = require('../shared/protocol.js');
 const { receivedDir } = require('../shared/received.js');
 const { DevLocal } = require('../shared/devlocal.js');
 const { startWeb, pcShare } = require('../shared/web/webwire.js');
-const { airplayHost } = require('../shared/airplay/viewer.js');
 const RemoteInput = require('./remote-input');
 
 const apple = (c) => !!c && ['ios', 'ipados', 'mac'].includes(c.os);
@@ -108,16 +108,8 @@ function setupWeb(c) {
       helper.send('inject', { ev: { t: P.T.K_KEY_UP, code } });
     },
     vcam: c.loadVcam || null,
-    airplay: airplayHost({ dir: app.getPath('userData'), name: () => c.device().name, t: c.t, pushState: c.pushState,
-      opts: () => { const w = settings().web; return { music: w.airplayMusic !== false, sound: w.airplaySound !== false, full: w.airplayFull === true }; } }),
     fileClip: c.fileClip && c.fileClip.offerLocal ? c.fileClip : null,
   });
-  // An iPhone's or iPad's Show screen: its Screen Mirroring can come here instead (shared/nativescreen.js).
-  require('../shared/nativescreen.js').NativeScreen.airplay = () => {
-    if (!settings().web.airplay) web.actions.webAirplaySet(true);
-    return c.device().name;
-  };
-  for (const [name, fn] of Object.entries(web.actions)) ipcMain.handle(name, (_e, arg) => fn(arg));
   return web;
 }
 

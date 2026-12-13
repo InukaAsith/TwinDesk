@@ -15,8 +15,9 @@ const { viewOf } = require('./hub-route.js');
 
 class SoundSet {
   // Sound: the platform's class; hub: the mesh hub; settings (shared), onChange().
-  constructor({ Sound, hub, settings, onChange, save = () => {} }) {
-    Object.assign(this, { Sound, hub, settings, onChange, save });
+  // switchedOff: the Audio plugin off (setOff): every device's Sound off too.
+  constructor({ Sound, hub, settings, onChange, save = () => {}, switchedOff = false }) {
+    Object.assign(this, { Sound, hub, settings, onChange, save, switchedOff });
     this.byId = new Map(); // device id -> Sound
     // What each edge's Sound reads of the hub: the selection and each device's own pair (hub.consent,
     // shared/consent.js). Nothing holds sound to a device any more (no sticky route).
@@ -40,9 +41,10 @@ class SoundSet {
     if (!snd) {
       const link = this._link(id);
       snd = new this.Sound({ link, settings: this.settings, save: this.save, onChange: this.onChange, meshHub: this.meshHub });
+      snd.switchedOff = this.switchedOff;
       // Send: the graph's edge, not only the switch (its limit; the same switch inside).
       const on = snd._on.bind(snd);
-      snd._on = (key) => (key === 'send' ? this._sends(id) : on(key));
+      snd._on = (key) => (snd.switchedOff ? false : key === 'send' ? this._sends(id) : on(key));
       this.byId.set(id, snd);
       if (this.speakers && snd.setSpeakers) snd.setSpeakers(this.speakers);
       link.welcome(); // its 'welcome' went out before this Sound listened
@@ -67,6 +69,16 @@ class SoundSet {
 
   _sends(id) {
     return sendsTo(this.hub, this.settings, id);
+  }
+
+  // The Audio plugin's switch (shared/feature-off.js): every device's Sound, and the ones made later.
+  setOff(off) {
+    off = !!off;
+    if (off === !!this.switchedOff) return false;
+    this.switchedOff = off;
+    for (const snd of this.byId.values()) snd.switchedOff = off;
+    this.apply();
+    return true;
   }
 
   // A settings change, a selection change (whose switches settings.audio holds), a device gone.

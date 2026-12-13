@@ -58,7 +58,7 @@ class Notifs extends EventEmitter {
   }
 
   sendPolicy() {
-    this.server.sendToClient({ t: T.NOTIF_POLICY, accept: !!this.cfg.receive, rich: popupOn(this.cfg) }); // rich: pictures and live progress, only for TwinDesk's pop-ups (notifpop.js)
+    this.server.sendToClient({ t: T.NOTIF_POLICY, accept: !this.switchedOff && !!this.cfg.receive, rich: popupOn(this.cfg) }); // rich: pictures and live progress, only for TwinDesk's pop-ups (notifpop.js)
   }
 
   applySettings() {
@@ -79,7 +79,7 @@ class Notifs extends EventEmitter {
   // Read the database only while something would be sent; else just check access for the tab.
   _watch() {
     if (!this.helper.running) return;
-    const on = !!(this.cfg.send && this.peerAccepts && this.server.current) || !!this.webWant;
+    const on = !this.switchedOff && (!!(this.cfg.send && this.peerAccepts && this.server.current) || !!this.webWant);
     this.helper.request('notifWatch', { on }).then((r) => this._setAccess(r.readable ? 'ok' : 'noAccess'), () => {});
   }
 
@@ -97,6 +97,7 @@ class Notifs extends EventEmitter {
   }
 
   _local(ev) {
+    if (this.switchedOff) return; // the plugin off (setOff)
     const app = str(ev.app, 200);
     this.apps.set(app, { app, appName: str(ev.appName, 100) || app, at: Date.now() });
     if (this.webWant && !(this.cfg.muted || []).includes(app)) {
@@ -113,7 +114,7 @@ class Notifs extends EventEmitter {
   }
 
   _show(m) {
-    if (!this.cfg.receive || hidden(this, m)) return; // an app set to Hide: not kept either
+    if (this.switchedOff || !this.cfg.receive || hidden(this, m)) return; // an app set to Hide: not kept either
     const peer = this.server.current ? this.server.current.name : '';
     const appName = str(m.appName, 100);
     // The recent ones, for Overview and Messages' chat apps (as the PC keeps them).

@@ -62,7 +62,7 @@ async function start(m) {
     if (!alive(me)) return stream.getTracks().forEach((t) => t.stop());
     me.stream = stream;
     const track = stream.getVideoTracks()[0];
-    track.contentHint = 'motion';
+    track.contentHint = 'detail'; // an app's window is mostly text: sharp first, its frame rate gives way under load
     track.onended = () => alive(me) && report(me, 'ended', 'The captured ' + (m.offer.kind === 'window' ? 'window' : 'monitor') + ' went away');
     const pc = (me.pc = new RTCPeerConnection({ iceServers: [] }));
     const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
@@ -82,7 +82,7 @@ async function start(m) {
       maxBitrate: m.mbps * 1e6, maxFramerate: fps, scaleResolutionDownBy: 1,
       priority: 'high', networkPriority: 'high', // DSCP: Wi-Fi puts it in the video queue
     });
-    p.degradationPreference = 'maintain-framerate';
+    p.degradationPreference = 'maintain-resolution';
     await tr.sender.setParameters(p);
     if (!alive(me)) return;
     const kind = m.offer.kind === 'screen' && audio ? 'screen+audio' : m.offer.kind;

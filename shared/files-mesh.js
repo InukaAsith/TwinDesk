@@ -38,7 +38,7 @@ class FilesSet {
     u.fileRecv.onBatch = tag('onBatch');
     u.fileRecv.onBatchProgress = tag('onBatchProgress');
     u.dragRecv.onPasted = tag('onPasted');
-    u.fileRecv.onBackup = (b) => this.cb.onBackup && this.cb.onBackup(b); // Photo backup's file (shared/photo-backup.js)
+    u.fileRecv.onBackup = (b) => this.cb.onBackup && this.cb.onBackup(b); // Photo backup's file (shared/plugins/photo-backup/photo-backup.js)
     this.byId.set(id, u);
   }
 

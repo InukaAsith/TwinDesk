@@ -1,12 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/foldershare.js: the automatic mount of a phone's shared folder (shareMount, at every connect)
+// shared/plugins/phone-folders/foldershare.js: the automatic mount of a phone's shared folder (shareMount, at every connect)
 // maps it without opening the file manager; Open does open it (#415: Explorer on Z:\ at each connect,
 // "Location is not available" when the phone's server wasn't answering yet).
 // Run: node shared/test/foldershare-quiet.js
 'use strict';
 
 const assert = require('assert');
-const { FolderShare } = require('../foldershare.js');
+const { FolderShare } = require('../plugins/phone-folders/foldershare.js');
 
 (async () => {
   const revealed = [];

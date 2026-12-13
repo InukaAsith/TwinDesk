@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/disconnect-alerts.js: one notification when a phone drops and stays away; nothing for a blip,
+// Notifications' disconnect alerts (shared/plugins/notifications/disconnect.js): one notification when a phone drops and stays away; nothing for a blip,
 // for a session ended on purpose, or with the setting off; the phone coming back takes it away.
 // Run: node shared/test/disconnect-alerts.js
 'use strict';
 
 const assert = require('assert');
-const { createDisconnectWatch, showDisconnectNotification } = require('../disconnect-alerts.js');
+const { createDisconnectWatch, showDisconnectNotification } = require('../plugins/notifications/disconnect.js');
 
 const timers = [];
 const setTimer = (fn) => { const t = { fn, on: true }; timers.push(t); return t; };

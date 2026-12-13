@@ -74,7 +74,7 @@ namespace MacShare
         const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
         const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, WM_CLOSE = 0x10, TH32CS_SNAPPROCESS = 2;
         const uint SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10;
-        const int SW_RESTORE = 9;
+        const int SW_RESTORE = 9, SW_MAXIMIZE = 3;
         const byte VK_MENU = 0x12;
         static readonly HashSet<string> SkipClass = new HashSet<string> { "tooltips_class32", "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
         static readonly HashSet<string> MenuClass = new HashSet<string> { "#32768", "ComboLBox" }; // menus, combo-box drop-downs
@@ -228,6 +228,7 @@ namespace MacShare
                 d["aumid"] = wa.Length > 0 ? wa : pi[1];
                 d["title"] = Text(h, false);
                 d["popup"] = popup;
+                d["max"] = !iconic && IsZoomed(h);
                 d["owner"] = owner.ToInt64();
                 d["x"] = r.left;
                 d["y"] = r.top;
@@ -389,6 +390,14 @@ namespace MacShare
         }
 
         // Out of sight past every screen, still shown: a minimized window has no picture to send.
+        // At x, y instead (Move windows' parking screen, windows/vpark.js): where clicks still reach it.
+        public static void ParkAt(double wid, int x, int y)
+        {
+            IntPtr h = Handle(wid);
+            if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+            SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+
         public static void Park(double wid)
         {
             IntPtr h = Handle(wid);
@@ -415,14 +424,27 @@ namespace MacShare
         }
 
         // w × h = the visible frame (as in List); the invisible resize borders are added back.
+        // A maximized one is restored first (a maximized window keeps its size), where it is now: a moved window stays
+        // parked while its copy over there asks for the size that fits there (peerapps.js _fit).
         public static void Resize(double wid, int w, int h)
         {
             IntPtr hw = Handle(wid);
             RECT outer, vis;
             GetWindowRect(hw, out outer);
+            bool zoomed = IsZoomed(hw);
+            if (zoomed) ShowWindow(hw, SW_RESTORE);
+            RECT o2;
+            GetWindowRect(hw, out o2);
             Frame(hw, out vis);
-            int dw = (outer.right - outer.left) - (vis.right - vis.left), dh = (outer.bottom - outer.top) - (vis.bottom - vis.top);
-            SetWindowPos(hw, IntPtr.Zero, 0, 0, Math.Max(100, w) + dw, Math.Max(60, h) + dh, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            int dw = (o2.right - o2.left) - (vis.right - vis.left), dh = (o2.bottom - o2.top) - (vis.bottom - vis.top);
+            SetWindowPos(hw, IntPtr.Zero, outer.left, outer.top, Math.Max(100, w) + dw, Math.Max(60, h) + dh, (zoomed ? 0 : SWP_NOMOVE) | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+
+        // Maximized again (a moved window back home that was maximized when it left: shared/movewin.js).
+        public static void Maximize(double wid)
+        {
+            IntPtr h = Handle(wid);
+            if (!IsZoomed(h)) ShowWindow(h, SW_MAXIMIZE);
         }
 
         // Physical screen point for x,y normalized over the window's picture (its visible frame).

@@ -39,7 +39,7 @@ function exeOf(appId) {
 }
 
 class PcApps {
-  // opts: link, helper, sender, settings (shared), inputAllowed(), onChange()
+  // opts: link, helper, sender, settings (shared), inputAllowed(), onChange(), park? (vpark.js: the parking screen)
   constructor(opts) {
     Object.assign(this, opts);
     this.generation = 0;
@@ -174,9 +174,9 @@ class PcApps {
 
   // Move windows (shared/movewin.js, loaded only when used): a grabbed window crossed with the
   // pointer goes over there; bringBack returns one or all of them.
-  moveOut(wid, from) {
+  moveOut(wid, from, opts) {
     if (!this.settings.pcApps.moveWindows) return Promise.resolve(false);
-    return require('../shared/movewin.js').moveOut(this, wid, from);
+    return require('../shared/movewin.js').moveOut(this, wid, from, opts);
   }
 
   bringBack(wid, home = false) {
@@ -416,7 +416,7 @@ class PcApps {
   }
 
   view() {
-    return { allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, message: this.message };
+    return { allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, parkVirtual: !!this.settings.pcApps.parkVirtual, parking: !!(this.park && this.park.count), message: this.message };
   }
 }
 

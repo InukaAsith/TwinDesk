@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/airplay/alac.js: AirPlay's music stream (ALAC, 16-bit stereo, 352 samples a packet).
+// shared/plugins/airplay/alac.js: AirPlay's music stream (ALAC, 16-bit stereo, 352 samples a packet).
 //   - an uncompressed ("escape") frame built here comes back sample for sample
 //   - packets an iPad sent (the quiet start of a song: compressed frames, with a run of zeros and
 //     then small samples) decode in step to their END tag, to the values they decoded to when the
@@ -8,7 +8,7 @@
 'use strict';
 
 const assert = require('assert');
-const { AlacDecoder } = require('../airplay/alac.js');
+const { AlacDecoder } = require('../plugins/airplay/alac.js');
 
 // Bits, most significant first.
 function writer() {

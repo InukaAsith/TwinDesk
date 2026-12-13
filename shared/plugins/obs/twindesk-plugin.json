@@ -1,0 +1,18 @@
+{
+  "id": "obs",
+  "name": "OBS Studio",
+  "version": "1.0.0",
+  "description": "The Deck's OBS Studio tiles: record, stream, scenes, sources, replay and the virtual camera, through OBS's own WebSocket on this computer. Moved from the Deck.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "places": ["deck"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["deck", "net"],
+  "page": { "title": "OBS Studio", "icon": "deck", "desc": "Record, stream and switch scenes from the Deck." },
+  "settings": [
+    { "key": "port", "type": "number", "label": "Port", "default": 4455, "min": 1, "max": 65535 },
+    { "key": "pass", "type": "text", "label": "Password", "hint": "In OBS: Tools › WebSocket Server Settings › Enable WebSocket server. Show Connect Info has the port and password.", "secret": true, "max": 200 }
+  ]
+}

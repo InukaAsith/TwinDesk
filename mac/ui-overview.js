@@ -282,19 +282,19 @@ UI.tab({
       if (qrPair) qrPair.update(s);
 
       // paired: guests (they connect to us) and hosts (we connect to them)
-      const wk = (s.wake && s.wake.peers) || {};
+      const acts = window.TdPluginActions || Object.assign(() => ({ buttons: [], hint: '' }), { key: () => '' }); // plugins' buttons (shared/ui-plugins.js): the Power plugin's Wake
       const near = new Set(s.found.map((dev) => dev.id));
-      const pk = JSON.stringify([s.paired, g.hosts, c && c.id, Object.keys(wk), s.wake && s.wake.last, [...near]]);
+      const pk = JSON.stringify([s.paired, g.hosts, c && c.id, acts.key(s), [...near]]);
       if (pk === pairedKey) return;
       pairedKey = pk;
       const all = [...s.paired, ...g.hosts.map((h) => ({ ...h, host: true }))];
       pairedList.replaceChildren(...(all.length
         ? all.map((x) => {
           const online = c && c.id === x.id;
-          const r = UI.row(x.name, online ? tr('Connected') : tr('Last seen {time}', { time: UI.ago(x.lastSeen) }),
+          const pa = acts(s, x.id, !!online); // the plugins' buttons for it (Wake, when it told us how)
+          const r = UI.row(x.name, online ? tr('Connected') : pa.hint || tr('Last seen {time}', { time: UI.ago(x.lastSeen) }),
             [online ? el('span', { class: 'pill good', text: tr('Online') }) : null,
-              // Wake it over the network (it told us how while connected).
-              !online && wk[x.id] ? UI.button(s.wake.last && s.wake.last.id === x.id && Date.now() - s.wake.last.at < 20000 ? tr('Waking…') : tr('Wake'), () => api.wakePeer(x.id), 'small') : null,
+              ...pa.buttons,
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
               UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });

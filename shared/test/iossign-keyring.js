@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 
 Object.defineProperty(process, 'platform', { value: 'linux' });
-const host = require('../iossign-host.js');
+const host = require('../plugins/iossign/host.js');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-iossign-'));
 let asked = 0;

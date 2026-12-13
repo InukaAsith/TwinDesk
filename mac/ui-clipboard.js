@@ -2,8 +2,13 @@
 // Clipboard tab: directions, when to sync, privacy and limits, Recent list.
 'use strict';
 
+// The Clipboard plugin (shared/plugins/clipboard) switches it: its state, null while it's off. TdPlugin
+// (shared/plugin-ui.js) loads after the page scripts.
+const ClipPlugin = () => (window.TdPlugin ? window.TdPlugin('clipboard') : null);
+
 UI.tab({
   id: 'clipboard',
+  hidden: (s) => !!ClipPlugin() && !ClipPlugin().state(s), // the Clipboard plugin off: no page
   group: 'Share',
   order: 40,
   title: I18n.t('Clipboard'),

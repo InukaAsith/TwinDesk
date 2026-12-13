@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The phone's internet on this computer (shared/phonenet.js, #361): a stand-in for the phone's relay
+// The phone's internet on this computer (shared/plugins/phone-internet/phonenet.js, #361): a stand-in for the phone's relay
 // (PhoneNet.kt's TDN1 handshake), and this computer's proxy in front of it: HTTP CONNECT, a plain
 // HTTP request and SOCKS5 reach a server through the "phone"; a wrong secret or a replayed hello
 // is refused; the system proxy is set while on and put back when it stops, and after a crash.
@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { test } = require('node:test');
 
-const { PhoneNet, mac } = require('../phonenet.js');
+const { PhoneNet, mac } = require('../plugins/phone-internet/phonenet.js');
 
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 

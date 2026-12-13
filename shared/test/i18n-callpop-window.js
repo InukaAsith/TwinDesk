@@ -22,7 +22,7 @@ const watchdog = setTimeout(() => { console.error('Call popup translation test t
 
 async function run(language) {
   state = { call: { name, number, state: 'ringing' }, phone, audio: { state: 'ready', here: true }, muted: false };
-  const win = new BrowserWindow({ show: false, frame: false, width: 360, height: 124, webPreferences: { preload: path.join(ROOT, 'shared/preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, offscreen: true, backgroundThrottling: false } });
+  const win = new BrowserWindow({ show: false, frame: false, width: 360, height: 124, webPreferences: { preload: path.join(ROOT, 'shared/plugins/calls/preload-callpop.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, offscreen: true, backgroundThrottling: false } });
   const actions = [], errors = [], extras = [];
   const capture = (event, value) => { if (event.sender === win.webContents) actions.push(value); };
   const close = (event) => { if (event.sender === win.webContents) extras.push('close'); };
@@ -34,7 +34,7 @@ async function run(language) {
   const update = async (value) => { state = value; win.webContents.send('callpop:state', state); await delay(25); };
   const click = async (id) => { await read(`document.getElementById(${JSON.stringify(id)}).click()`); await delay(25); };
   try {
-    await win.loadFile(path.join(ROOT, 'shared/callpop.html'), language ? { query: { language } } : {});
+    await win.loadFile(path.join(ROOT, 'shared/plugins/calls/callpop.html'), language ? { query: { language } } : {});
     await delay(60);
     assert.equal(await read('document.documentElement.lang'), language || 'en', 'popup initial locale');
     assert.equal(await text('who'), name, 'initial state is loaded through the sandbox bridge');

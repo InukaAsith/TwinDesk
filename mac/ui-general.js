@@ -44,17 +44,11 @@ UI.tab({
     const deviceName = el('span', { class: 'value', attrs: { 'data-literal': '' } });
     const deviceRow = UI.row(t('Computer name'), t('How other computers see this one'), [deviceName]);
     const loginSw = UI.switch((v) => api.setApp({ openAtLogin: v }), { label: t('Open at login') });
-    // Off, While connected, or Always: connected or not, for a computer on its own (settings.app.keepAwake, keepAwakeAlways)
-    const awakeSeg = UI.segmented([
-      { value: 'off', label: t('Off') }, { value: 'connected', label: t('While connected') }, { value: 'always', label: t('Always') },
-    ], (v) => api.setApp({ keepAwake: v !== 'off', keepAwakeAlways: v === 'always' })); // #240, shared/keepawake.js
     const proximityLockLabel = t('Lock Mac when the phone disconnects');
     const proximityLockSw = UI.switch((v) => api.setProximityLock(v), { label: proximityLockLabel });
-    const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
+    let securityCard = null;
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
-    // Wake this Mac from the other computer; the Share menu entry.
-    const wakeSw = UI.switch((v) => api.setWakeOnLan(v), { label: t('Wake from the network') });
-    const wakeRow = UI.row(t('Let {name} wake {me}'), '', [wakeSw]);
+    // The Share menu entry.
     // Bluetooth when not on the same network: with phones (on unless switched off), with computers (off unless switched on).
     const bleSw = UI.switch((v) => api.setNet({ ble: v }), { label: t('Bluetooth with phones') });
     const bleRow = UI.row(t('Bluetooth with phones'), '', [bleSw]);
@@ -75,7 +69,7 @@ UI.tab({
     const shareRow = UI.row(t('TwinDesk in the Share menu'), t('Share › TwinDesk sends files to the other computer'),
       [UI.button(t('Extensions…'), () => api.openSettings('extensions'), 'small')]);
 
-    const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
+    const media = UI.mediaControlsRow ? UI.mediaControlsRow() : null; // a phone's media controls on the Phone page (the Phone media plugin's)
     // Appearance: the phone's wallpaper (settings.phone.wallpaper, was on the Phone page).
     const wallSw = UI.switch((v) => api.setPhone({ wallpaper: v }), { label: t('Show the phone’s wallpaper') });
     const wallRow = UI.row(t('Show the phone’s wallpaper'), t('On its tile and Overview. TwinDesk on the phone reads it once wireless debugging is set up'), [wallSw]);
@@ -129,10 +123,8 @@ UI.tab({
       ]),
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), '', [loginSw]),
-        UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
-        UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
-      UI.card(t('Security'), [
+      securityCard = UI.card(t('Security'), [ // the Proximity lock plugin's: there while it runs
         UI.row(proximityLockLabel, t('If the last connected paired phone drops unexpectedly, you have 15 seconds to cancel before this Mac locks.'), [proximityLockSw]),
       ]),
       UI.card(t('Appearance'), [
@@ -142,7 +134,7 @@ UI.tab({
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         wallRow,
-        media.el,
+        ...(media ? [media.el] : []),
       ]),
       UI.card(t('Language'), [
         UI.row(t('Language'), t('Changing the language restarts TwinDesk.'), [language]),
@@ -152,7 +144,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, shareRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, shareRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       ...(relayCard ? [relayCard.el] : []), // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow]),
@@ -164,8 +156,12 @@ UI.tab({
     body.append(sections);
 
     return (s) => {
-      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug'); // the Debug module, in Multi-device
-      debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
+      debugCard.hidden = !(UI.tabs || []).some((d) => d.id === 'debug') || (!!window.TdPlugin && !window.TdPlugin('debug').running(s)); // Debug's page: Multi-device, while its plugin runs
+      // Someone debugging this computer now, or asking it for something (Debug › Requests).
+      const asking = (s.debug && s.debug.requests && s.debug.requests.pending && s.debug.requests.pending.length) || 0;
+      debugPill.textContent = asking ? t('{count} asking', { count: asking }) : t('On');
+      debugPill.className = `pill ${asking ? 'warn' : 'good'}`;
+      debugPill.hidden = !asking && !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length);
       if (s.app) {
         const proto = s.app.inputProtocol === 'tcp' ? 'tcp' : 'udp';
         if (protoStart === null) protoStart = proto;
@@ -176,7 +172,7 @@ UI.tab({
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
       sections.spy();
-      media.update(s);
+      if (media) media.update(s);
       engines.update(s);
       modules.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
@@ -198,9 +194,8 @@ UI.tab({
       }
       if (s.app) {
         loginSw.set(s.app.openAtLogin);
-        awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
         proximityLockSw.set(s.app.proximityLock === true);
-        lockSw.set(s.app.lockTogether === true);
+        if (securityCard) securityCard.hidden = !!window.TdPlugin && !window.TdPlugin('proximity-lock').running(s); // the Proximity lock plugin off
         hudSw.set(s.app.hud !== false);
         pingSw.set(s.app.keepPinging === true);
         apiRow.hidden = !s.localApi;
@@ -212,10 +207,6 @@ UI.tab({
           apiRow.setHint(s.localApi.on ? t('For your own scripts here: its address and key are in {file}, and the key changes each time it starts', { file: s.localApi.file }) : t('Lets your own scripts on this computer send files and set the clipboard. Nothing from a browser'));
         }
       }
-      const w = s.wake || {};
-      wakeSw.set(w.womp === true);
-      wakeSw.disable(w.womp == null);
-      wakeRow.setHint(w.womp == null ? t('Checking…') : t('Wake for network access. Asks for your password to change it'));
       if (s.net) {
         bleSw.set(s.net.ble);
         blePcSw.set(s.net.blePc === true);

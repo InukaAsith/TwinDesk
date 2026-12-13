@@ -109,7 +109,7 @@ function normalize(s) {
     // hotkey: double-tap = mouse and keyboard home. lockKeys: cursor lock on/off (shared/cursorlock.js)
     keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.win), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap) }, // emergencyKeys: everything home, sharing off (#178)
     // hud: popup when switching computers. inputProtocol: udp = tdv2 input lane (default), tcp = tdv1
-    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true }, // keepAwakeAlways: General › Keep the display awake › Always, connected or not (shared/keepawake.js) // lockTogether: General › Lock together (shared/locksync.js) // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
+    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true }, // keepAwake, keepAwakeAlways, lockTogether: before the Power plugin (shared/plugins/power), which takes them once // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
     // New releases on GitHub (shared/updates.js); notified = the last version announced, skipped = version ignored
     updates: { auto: bool(up.auto, true), notified: typeof up.notified === 'string' ? up.notified.slice(0, 40) : '', skipped: typeof up.skipped === 'string' ? up.skipped.slice(0, 40) : '', install: up.install === true }, // install: install new versions by themselves (shared/selfupdate.js)
     clipboard: {
@@ -148,16 +148,16 @@ function normalize(s) {
       const port = Number(w.port);
       return { on: bool(w.on, false), port: Number.isInteger(port) && port >= 1024 && port < 65000 ? port : 47870,
         screen: bool(w.screen, true), control: bool(w.control, true), camera: bool(w.camera, true), mic: bool(w.mic, true), pad: bool(w.pad, false),
-        airplay: bool(w.airplay, false), // Receive AirPlay (shared/airplay), off until turned on
+        airplay: bool(w.airplay, false), // Receive AirPlay, before the AirPlay receiver plugin (shared/plugins/airplay), which takes it and its switches once
         airplayMusic: bool(w.airplayMusic, true), airplaySound: bool(w.airplaySound, true), airplayFull: bool(w.airplayFull, false) }; // its switches
     })(),
-    // ReZume tab (shared/rezume.js): off until turned on; what goes, which ways, where it shows
-    rezume: require('../shared/rezume.js').normalize(s.rezume),
-    // Camera tab (shared/camshare.js): this computer's camera to the other one, off until turned
+    // ReZume tab (shared/rezume-settings.js; the ReZume plugin): off until turned on; what goes, which ways, where it shows
+    rezume: require('../shared/rezume-settings.js').normalize(s.rezume),
+    // Camera tab (the Camera plugin, shared/plugins/camera): this computer's camera to the other one, off until turned
     // on; device: which camera (a deviceId), '' = the default one; virtual: the running camera's
     // picture also goes to the virtual camera (shared/vcam.js), off until turned on; rotate: its
     // picture turned clockwise (0, 90, 180, 270)
-    // on: the Camera tab's switch (camshare.js and vcam.js loaded only while it's on)
+    // on: the Camera tab's switch (Camera sharing and vcam.js run only while it’s on)
     camera: {
       // Off until turned on, even for settings from before it had a switch; rev 9: off once unless shared
       on: (s.rev || 0) < 9 && !bool((s.camera || {}).share, false) ? false : bool((s.camera || {}).on, false),
@@ -178,10 +178,10 @@ function normalize(s) {
       ownMode: audio.ownMode === 'custom' ? 'custom' : 'system',
       ownOuts: (Array.isArray(audio.ownOuts) ? audio.ownOuts : []).filter((o) => o && typeof o.id === 'string' && o.id && o.id !== 'default').slice(0, 8)
         .map((o) => ({ id: o.id.slice(0, 200), vol: Math.round(num(o.vol, 1, 0, 1) * 100) / 100, delay: Math.round(num(o.delay, 0, 0, 1000)) })),
-      // A phone: its media controls on Overview (shared/nowplaying.js), and its sound here over
-      // Bluetooth, this computer as its speaker (shared/btaudio.js), off until turned on
+      // A phone: its media controls on Overview (shared/plugins/phone-media/nowplaying.js), and its sound here over
+      // Bluetooth, this computer as its speaker (shared/plugins/phone-media/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),
-      mediaTray: bool(audio.mediaTray, false), // a tray icon for what plays on the phone (shared/mediatray.js)
+      mediaTray: bool(audio.mediaTray, false), // a tray icon for what plays on the phone (the Phone media plugin's, shared/plugins/phone-media/mediatray.js)
       phoneBt: bool(audio.phoneBt, false),
       // Microphone (shared/mic.js): this computer's to the other (micSend), the other's here (micReceive),
       // off until turned on; micDevice: the microphone sent, micOut: where the other's plays ('' = found)
@@ -223,7 +223,7 @@ function normalize(s) {
       receive: bool(nf.receive, false),
       hideText: bool(nf.hideText, false),
       batteryAlerts: bool(nf.batteryAlerts, false),
-      disconnectAlerts: bool(nf.disconnectAlerts, false), // shared/disconnect-alerts.js
+      disconnectAlerts: bool(nf.disconnectAlerts, false), // the Notifications plugin's (shared/plugins/notifications/disconnect.js)
       muted: Array.isArray(nf.muted) ? nf.muted.filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 500) : [],
       ...require('../shared/notifrules.js').saved(nf), // style, otpCopy, quiet, phoneApps: how a phone's show here
     },
@@ -247,13 +247,14 @@ function normalize(s) {
         .slice(0, 10).map((v) => ({ slot: v.slot, width: v.width, height: v.height })),
     },
     pairSync: pairSync(s.pairSync), // {deviceId: {feature: {out, in}}} (pairsync.js)
-    drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
-    fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: (s.rev || 0) >= 12 ? bool((s.fullkvm || {}).unlockAsk, false) : false /* rev 12: the phone is asked only when Unlock is pressed, once off for everyone */, unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
+    drop: s.drop && typeof s.drop === 'object' ? s.drop : undefined, // Drop's switch and blocked devices, before the Drop plugin (shared/plugins/drop), which takes them once
+    fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: (s.rev || 0) >= 12 ? bool((s.fullkvm || {}).unlockAsk, false) : false /* rev 12: the phone is asked only when Unlock is pressed, once off for everyone */, unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false), phonePlugin: bool((s.fullkvm || {}).phonePlugin, true) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
     unlocker: unlocker(s.unlocker), // Unlock other computers with Windows Hello (shared/unlock-client.js), off until switched on; keys: computer id → key id
-    wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
+    wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info, before the Power plugin
     // moveWindows: a window dragged past the shared edge with moveKey held goes to the other
     // computer (pcapps.js moveOut), off until switched on; moveKey: which modifier.
-    pcApps: { allow: bool(pca.allow, false), moveWindows: bool(pca.moveWindows, false), moveKey: MOVE_KEYS.includes(pca.moveKey) ? pca.moveKey : 'ControlRight' },
+    // parkVirtual: moved windows wait on a hidden virtual monitor (windows/vpark.js), off until switched on.
+    pcApps: { allow: bool(pca.allow, false), moveWindows: bool(pca.moveWindows, false), moveKey: MOVE_KEYS.includes(pca.moveKey) ? pca.moveKey : 'ControlRight', parkVirtual: bool(pca.parkVirtual, false) },
     // A phone as the peer: its screen window, apps and setup
     phone: {
       sound: bool(ph.sound, false),
@@ -292,11 +293,11 @@ function normalize(s) {
     hub: {
       calls: bool(hub.calls, false), messages: bool(hub.messages, false), media: bool(hub.media, false), files: bool(hub.files, false),
       callAudio: bool(hub.callAudio, true), btDevices: btDevices(hub.btDevices),
-      callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
-      // Shared folders (shared/foldershare.js), both ways, off until switched on.
+      callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/plugins/calls/callpause.js)
+      // Shared folders (shared/plugins/phone-folders/foldershare.js), both ways, off until switched on.
       shareMount: bool(hub.shareMount, false), shareServe: bool(hub.shareServe, false), shareFolder: typeof hub.shareFolder === 'string' ? hub.shareFolder.slice(0, 1000) : '',
-      tether: bool(hub.tether, false), // Internet over USB (shared/tether.js)
-      phoneNet: bool(hub.phoneNet, false), // the phone's internet here (shared/phonenet.js, #361)
+      tether: bool(hub.tether, false), // Internet over USB (the Phone internet plugin)
+      phoneNet: bool(hub.phoneNet, false), // the phone’s internet here (the Phone internet plugin, #361)
     },
     macApps: { on: bool(mca.on, false) }, // The other computer's apps open here (pair.sync 'apps' in) // The Mac may open this PC's apps (it shows them only if it accepts)
     // Setup screen: shown once. done: everything was ready, or 'Skip for now' was pressed; after that
@@ -309,7 +310,7 @@ function normalize(s) {
     windows: s.windows && typeof s.windows === 'object' ? s.windows : {},
     modules: require('../shared/modules.js').normalize(s.modules), // General › Modules
     deck: s.deck && typeof s.deck === 'object' && JSON.stringify(s.deck).length < 400000 ? s.deck : null, // the Deck's layout (shared/deck-model.js normalizes it when read)
-    // OBS Studio for the Deck's OBS tiles (shared/obs.js): its port and the password, sealed.
+    // OBS Studio for the Deck's OBS tiles, before the OBS Studio plugin (shared/plugins/obs), which takes them once: its port and the password, sealed.
     deckObs: s.deckObs && typeof s.deckObs === 'object' ? { port: Number.isInteger(s.deckObs.port) && s.deckObs.port > 0 && s.deckObs.port < 65536 ? s.deckObs.port : 4455, pass: typeof s.deckObs.pass === 'string' && s.deckObs.pass.length < 2000 ? s.deckObs.pass : '' } : null,
   };
 }
@@ -341,7 +342,8 @@ function pairSync(v) {
   return out;
 }
 
-// wol.info per paired device, as wake.js stored it (at most 20, MAC addresses checked).
+// wol.info per paired device, as wake.js stored it before the Power plugin (shared/plugins/power), which
+// takes them once (at most 20, MAC addresses checked).
 function wakePeers(v) {
   const out = {};
   if (!v || typeof v !== 'object') return out;

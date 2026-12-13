@@ -1,0 +1,21 @@
+{
+  "id": "power",
+  "name": "Power",
+  "version": "1.1.0",
+  "description": "Keep the display awake while another computer is connected, lock your computers together, and wake them from the network. Moved from General.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": { "mode": "one", "devices": "computers" },
+  "default": true,
+  "needs": ["power", "devices", "network", "shell", "net"],
+  "messages": ["lock", "wol"],
+  "page": { "title": "Power", "icon": "display", "desc": "Keep the display awake, lock your computers together, and wake them from the network." },
+  "settings": [
+    { "key": "awake", "type": "choice", "label": "Keep the display awake", "default": "connected", "options": [
+      { "value": "off", "label": "Off" }, { "value": "connected", "label": "While connected" }, { "value": "always", "label": "Always" }
+    ] },
+    { "key": "lockTogether", "type": "bool", "label": "Lock together", "hint": "This computer locks when another connected computer locks, and the other way round. On each computer", "default": false }
+  ]
+}

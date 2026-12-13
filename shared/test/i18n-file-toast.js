@@ -7,10 +7,13 @@ const vm = require('vm');
 const { EventEmitter } = require('events');
 const I18n = require('../i18n');
 const literal = 'Work {name} $& <raw>';
-for (const file of ['windows/main.js', 'windows/mesh/main.js']) {
+// The transfer callbacks, up to the line after them in each main (Wake was there before the Power plugin).
+for (const [file, end] of [['windows/main.js', '  const sender = new Sender(link);'], ['windows/mesh/main.js', '  let senders = 0;']]) {
   for (const locale of ['en', 'zh-CN']) {
     const source = fs.readFileSync(path.join(__dirname, '../..', file), 'utf8');
-    const block = source.slice(source.indexOf('  const pct = '), source.indexOf('  wake = new Wake('));
+    const from = source.indexOf('  const pct = ');
+    assert.ok(from > 0 && source.indexOf(end) > from, `${file}: the transfer callbacks`);
+    const block = source.slice(from, source.indexOf(end));
     const messages = [], hud = [], link = new EventEmitter(), t = I18n.create(locale).t;
     // Multi-device: a device that really left (hub.bus.onPeer 'closed'), not the facade's selection moving on.
     const left = [];

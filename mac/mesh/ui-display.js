@@ -5,6 +5,7 @@
 
 UI.tab({
   id: 'share',
+  hidden: (s) => !!window.TdPlugin && !window.TdPlugin('share-screen').running(s), // the Share screen plugin off: no page
   group: 'Display',
   order: 10,
   title: I18n.t('Share screen'),
@@ -156,7 +157,6 @@ UI.tab({
     const sizeIndex = (v) => { const i = PRESETS.findIndex((p) => p.width === v.width && p.height === v.height && p.hiDPI === !!v.hiDPI); return i < 0 ? 1 : i; };
     const shareMap = window.ShareMap ? ShareMap.create({
       assign: (id, c) => api.setStreamTarget(id, { ...(c.mode === 'off' ? { mode: 'none' } : { ...(c.mode === 'extend' ? { mode: 'virtual' } : { mode: 'mirror', displayId: c.displayId }), place: c.place || '' }), ...(c.add ? { add: true } : {}), ...(c.ch ? { ch: c.ch } : {}) }),
-      wake: (id) => api.wakePeer(id),
       add: (size) => api.addVirtual(size),
       remove: (slot) => api.removeVirtual(slot),
       // The main card: Mirror or Extend for a device that opens this screen itself, Mirror's screen, Extend's size.

@@ -1,4 +1,4 @@
-// Internet over USB (#277): shared/tether.js with a fake hub, adb and phone. An older phone gets
+// Internet over USB (#277): shared/plugins/phone-internet/tether.js with a fake hub, adb and phone. An older phone gets
 // nothing; a phone that can gets the offer once it's on the cable; the handshake (a wrong proof is
 // refused); a UDP packet through; unplugged, then plugged in again; switched off on the phone.
 'use strict';
@@ -8,8 +8,8 @@ const net = require('net');
 const dgram = require('dgram');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
-const { Tether, mac } = require('../tether.js');
-const R = require('../tetherrelay.js');
+const { Tether, mac } = require('../plugins/phone-internet/tether.js');
+const R = require('../plugins/phone-internet/tetherrelay.js');
 
 const wait = (cond, ms = 5000) => new Promise((res, rej) => {
   const t0 = Date.now();

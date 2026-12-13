@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { IosSign, T, cleanState, stateFacts } = require('../iossign.js');
+const { IosSign, T, cleanState, stateFacts } = require('../plugins/iossign/sign.js');
 
 if (process.platform === 'win32') { console.log('iossign: skipped (needs a script as the helper)'); process.exit(0); }
 

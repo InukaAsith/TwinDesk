@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// linux/sshd.js in Multi-device (the hub's bus, shared/consent.js): every device's ssh.key is heard and
+// shared/plugins/terminal/linux/sshd.js in Multi-device (the hub's bus, shared/consent.js): every device's ssh.key is heard and
 // installed under its own marker, by its own pair's "Let {name} open a terminal". On the facade a key from
 // a device that wasn't selected was dropped, and a crossing to a pair with it off removed every key (#313).
 // Run: node linux/mesh/test/sshd-mesh.test.js
@@ -13,7 +13,7 @@ const path = require('path');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'sshd-mesh-'));
 process.env.HOME = home; // KEYS is ~/.ssh/authorized_keys, read when the module loads
 const P = require('../../../shared/protocol.js');
-const Sshd = require('../../sshd.js');
+const Sshd = require('../../../shared/plugins/terminal/linux/sshd.js');
 
 const T = P.T;
 const KEYS = path.join(home, '.ssh', 'authorized_keys');

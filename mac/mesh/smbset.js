@@ -34,6 +34,13 @@ class SmbSet extends EventEmitter {
     return !Array.isArray(f) || f.includes(id);
   }
 
+  // The Files plugin turned on or off (shared/files-gate.js): ours offered to every device again or let go there (the
+  // share kept), and every device's folder here connects or goes.
+  applyFiles() {
+    this.lead.applyFiles();
+    for (const e of this.byId.values()) e.smb.applyFiles();
+  }
+
   applyFrom() {
     for (const [id, e] of this.byId) if (!this._allowed(id)) e.smb.unmountPc();
   }

@@ -311,9 +311,9 @@ UI.tab({
       }
 
       // paired
-      const wk = s.wake || { peers: {} };
+      const acts = window.TdPluginActions || Object.assign(() => ({ buttons: [], hint: '' }), { key: () => '' }); // plugins' buttons (shared/ui-plugins.js): the Power plugin's Wake
       const near = new Set(s.found.map((dev) => dev.id));
-      const pk = JSON.stringify([s.paired, s.guests, live, [...near], l.state, Object.keys(wk.peers), wk.waking]);
+      const pk = JSON.stringify([s.paired, s.guests, live, [...near], l.state, acts.key(s)]);
       if (pk === pairedKey) return;
       pairedKey = pk;
       const all = [
@@ -323,13 +323,11 @@ UI.tab({
       ];
       pairedList.replaceChildren(...(all.length ? all.map((x) => {
         const online = x.id === live;
-        const waking = !online && wk.waking === x.id;
-        // An offline computer that told us how to wake it gets Wake.
-        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small') : null;
-        if (wakeBtn) wakeBtn.disabled = waking;
-        const r = UI.row(x.name, online ? t('Connected') : waking ? t('Waking {name}…', { name: x.name }) : x.hint, [
+        // A computer that isn't connected: the plugins' buttons for it (Wake, when it told us how).
+        const pa = acts(s, x.id, online);
+        const r = UI.row(x.name, online ? t('Connected') : pa.hint || x.hint, [
           online ? el('span', { class: 'pill good', text: t('Online') }) : null,
-          wakeBtn,
+          ...pa.buttons,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
           !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
           UI.button(t('Forget'), x.forget, 'small'),

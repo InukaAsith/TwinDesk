@@ -1,10 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/pad-share.js: states go only to the chosen device; the receiver plugs in its driver on the first one,
+// shared/plugins/pad-share/pad-share.js: states go only to the chosen device; the receiver plugs in its driver on the first one,
 // writes 12-byte states, and unplugs on pad.off; nothing is plugged in while Receive is off.
 // Run: node shared/test/pad-share.test.js
 'use strict';
 const assert = require('assert');
-const { PadShare } = require('../pad-share.js');
+const { PadShare } = require('../plugins/pad-share/pad-share.js');
 
 (async () => {
   const handlers = {};
@@ -91,7 +91,7 @@ const { PadShare } = require('../pad-share.js');
     S.stop();
   }
   // Settings from before: to as one id, no on → on, the same device.
-  const { clean } = require('../pad-share.js');
+  const { clean } = require('../plugins/pad-share/pad-share.js');
   assert.deepStrictEqual(clean({ to: 'B', receive: true }), { on: true, share: true, pad: '', to: ['B'], receive: true, from: '', kind: 'xbox' });
   // A one-to-one link.
   {

@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/foldershare.js: Delete and Rename from the phone act on a link in the shared folder, never on
+// Phone folders' shared folder (shared/plugins/phone-folders/foldershare.js): Delete and Rename from the phone act on a link in the shared folder, never on
 // what it points to; a file streaming to the phone stops when the phone may no longer reach its folder.
 // Run: node shared/test/foldershare-links.js
 'use strict';
@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
-const { FolderShare } = require('../foldershare.js');
+const { FolderShare } = require('../plugins/phone-folders/foldershare.js');
 
 (async () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'td-fslinks-')));

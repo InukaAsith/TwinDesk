@@ -1,0 +1,21 @@
+{
+  "id": "hello-devices",
+  "name": "Hello devices",
+  "version": "1.0.0",
+  "description": "Says hello to the same plugin on your other devices and shows who answered.",
+  "author": "You",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": "both",
+  "needs": ["peer"],
+  "wants": ["notify", "localApi"],
+  "page": { "title": "Hello devices", "icon": "link", "desc": "Says hello to your other devices." },
+  "settings": [
+    { "key": "greeting", "type": "text", "label": "Greeting", "hint": "What the other devices see", "default": "Hello", "max": 60 },
+    { "key": "notify", "type": "bool", "label": "Tell me when a device says hello", "default": false }
+  ],
+  "tools": [
+    { "op": "hello", "description": "Say hello to every connected device that has Hello devices on, and return who answered.", "input": { "type": "object", "properties": {} } }
+  ]
+}

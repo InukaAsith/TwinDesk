@@ -59,8 +59,8 @@ assert.ok(M.template('media').tiles.some((x) => x.action.what === 'mixer'));
 assert.ok(!M.template('media', 'landscape', { mixer: false }).tiles.some((x) => x.action.what === 'mixer'));
 assert.deepStrictEqual(M.widgets(M.normalize({ spaces: [{ kind: 'tiles', pages: [M.template('dev')] }] })).map((w) => w.what).sort(), ['agents', 'build', 'cpu', 'quota']);
 
-// The agents' logs (shared/deck-agents.js).
-const A = require('../deck-agents.js');
+// The agents' logs (shared/plugins/dev-widgets/agents.js).
+const A = require('../plugins/dev-widgets/agents.js');
 const j = (o) => JSON.stringify(o);
 const now = Date.now();
 const working = A.claudeSession([

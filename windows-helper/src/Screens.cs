@@ -9,12 +9,23 @@ namespace MacShare
 {
     static class Screens
     {
+        // Move windows' parking screen (windows/vpark.js: a virtual monitor the moved windows wait on): left out of
+        // everything here, so the edges, their offsets and where the pointer may go stay those of the real screens.
+        public static Rectangle Hidden = Rectangle.Empty;
+
         public static Rectangle[] All()
         {
             Screen[] s = Screen.AllScreens;
-            Rectangle[] r = new Rectangle[s.Length];
-            for (int i = 0; i < s.Length; i++) r[i] = s[i].Bounds;
-            return r;
+            System.Collections.Generic.List<Rectangle> r = new System.Collections.Generic.List<Rectangle>(s.Length);
+            foreach (Screen m in s) if (Hidden.IsEmpty || !m.Bounds.IntersectsWith(Hidden) || s.Length == 1) r.Add(m.Bounds);
+            return r.ToArray();
+        }
+
+        // {x, y, w, h} in physical px, or nothing (no parking screen).
+        public static void SetHidden(System.Collections.Generic.Dictionary<string, object> h)
+        {
+            int w = h == null ? 0 : (int)Json.Num(h, "w", 0), ht = h == null ? 0 : (int)Json.Num(h, "h", 0);
+            Hidden = w > 0 && ht > 0 ? new Rectangle((int)Json.Num(h, "x", 0), (int)Json.Num(h, "y", 0), w, ht) : Rectangle.Empty;
         }
 
         public static Rectangle Box()

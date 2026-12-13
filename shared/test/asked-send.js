@@ -59,7 +59,15 @@ function setup() {
   hub.on('asked', () => windowsAsked.push(true)); // Windows/Linux ignore the session and open their own window
   wireAsked(hub, drop);
   const offer = (m, ctx, ws) => server.emit(`t:${P.T.FILE_OFFER}`, m, ctx, ws);
-  return { dir, sent, server, settings, drop, hub, offer, windowsAsked };
+  // A Save, as the Photos and Phone Files plugins ask for it: the main's phoneLink.asked(phone) emits 'asked' on the
+  // hub with the phone's session, then the phone is asked.
+  const save = (paths) => {
+    const c = server.current;
+    if (!c || !P.isPhoneOs(c.os)) return;
+    hub.emit('asked', c);
+    server.sendToClient({ t: P.T.FS_SAVE, paths });
+  };
+  return { dir, sent, server, settings, drop, hub, offer, save, windowsAsked };
 }
 
 function hostSession(ctx) {
@@ -158,8 +166,8 @@ function refused(sent, id) {
     a.server.current = mesh(conn);
     a.server.emit('client', a.server.current);
     const before = a.sent.length;
-    a.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['42'] } });
-    assert.ok(a.sent.slice(before).some((m) => m.t === P.T.MEDIA_SAVE && m.ids[0] === '42'), 'the phone was asked');
+    a.save(['DCIM/42.jpg']);
+    assert.ok(a.sent.slice(before).some((m) => m.t === P.T.FS_SAVE && m.paths[0] === 'DCIM/42.jpg'), 'the phone was asked');
     assert.strictEqual(a.windowsAsked.length, 1, 'a listener that ignores the session still hears asked');
 
     // The offer is not the media id. The first Send on this session consumes the allowance.
@@ -189,7 +197,7 @@ function refused(sent, id) {
   try {
     direct.server.current = raw;
     direct.server.emit('client', raw);
-    direct.hub.act({ do: 'send', msg: { t: P.T.FS_SAVE, paths: ['DCIM/Camera/PXL_1.jpg'] } });
+    direct.save(['DCIM/Camera/PXL_1.jpg']);
     const body = Buffer.from('direct');
     const first = { t: P.T.FILE_OFFER, id: 'd1', name: 'PXL_1.jpg', size: body.length, drop: 'send', batch: 'direct-1', count: 2 };
     raw.alt = sock('fallback');
@@ -215,7 +223,7 @@ function refused(sent, id) {
     const first = guestView('pixel-1', dial);
     guest.server.current = first;
     guest.server.emit('client', first);
-    guest.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['9'] } });
+    guest.save(['DCIM/9.jpg']);
     guest.offer({ t: P.T.FILE_OFFER, id: 'g1', name: 'a.jpg', size: 1, drop: 'send', batch: 'guest-1', count: 1 }, guestView('pixel-1', dial));
     assert.ok(guest.sent.some((m) => m.t === P.T.FILE_ACCEPT && m.id === 'g1'));
     guest.offer({ t: P.T.FILE_OFFER, id: 'g2', name: 'b.jpg', size: 1, drop: 'send', batch: 'guest-2', count: 1 }, guestView('pixel-1', { readyState: 1 }));
@@ -237,7 +245,7 @@ function refused(sent, id) {
     b.offer({ t: P.T.FILE_OFFER, id: 'no', name: 'x.jpg', size: 1, drop: 'send', batch: 'u', count: 1 }, mesh(phone));
     assert.ok(refused(b.sent, 'no'), 'a Send nobody asked for is refused');
 
-    b.hub.act({ do: 'send', msg: { t: P.T.FS_SAVE, paths: ['DCIM/Camera/PXL_1.jpg'] } });
+    b.save(['DCIM/Camera/PXL_1.jpg']);
     // A continuation of some older batch is not the Save. The allowance stays for a new batch.
     b.offer({ t: P.T.FILE_OFFER, id: 'old-cont', name: 'x.jpg', size: 1, drop: 'send', batch: 'rest', count: 1, cont: 'older' }, mesh(phone));
     assert.ok(refused(b.sent, 'old-cont'), 'the first offer must be a new batch; a continuation does not consume the allowance');
@@ -245,7 +253,7 @@ function refused(sent, id) {
     assert.ok(b.sent.some((m) => m.t === P.T.FILE_ACCEPT && m.id === 'took'), 'the first new Send on this session is allowed, whatever it contains');
 
     const other = { authed: true, deviceId: 'other', name: 'Other', os: P.OS.ANDROID, ws: sock('other') };
-    b.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['7'] } });
+    b.save(['DCIM/7.jpg']);
     b.offer({ t: P.T.FILE_OFFER, id: 'cross', name: 'x.jpg', size: 1, drop: 'send', batch: 'c', count: 1 }, mesh(other));
     const replaced = { authed: true, deviceId: phone.deviceId, name: 'Pixel', os: P.OS.ANDROID, ws: sock('next') };
     b.offer({ t: P.T.FILE_OFFER, id: 'replay', name: 'x.jpg', size: 1, drop: 'send', batch: 'r', count: 1 }, mesh(replaced));
@@ -253,8 +261,8 @@ function refused(sent, id) {
     b.server.emit('closed', mesh(phone));
     b.offer({ t: P.T.FILE_OFFER, id: 'stopped', name: 'x.jpg', size: 1, drop: 'send', batch: 's', count: 1 }, mesh(phone));
     b.server.current = mesh(phone);
-    b.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['7'] } });
-    b.hub.forget(false);
+    b.save(['DCIM/7.jpg']);
+    b.hub.emit('unasked'); // Forget (Call sound's, through phoneLink.unasked)
     b.offer({ t: P.T.FILE_OFFER, id: 'forgot', name: 'x.jpg', size: 1, drop: 'send', batch: 'f', count: 1 }, mesh(phone));
     const lone = { authed: true, deviceId: 'pixel-1', os: P.OS.ANDROID, ws: sock('single') };
     b.drop.allowAsked(lone);
@@ -300,7 +308,7 @@ function refused(sent, id) {
 
     b.drop.allowAsked(mesh(phone));
     b.offer({ ...part, id: 'swap-1', batch: 'swap' }, mesh(phone));
-    b.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['8'] } });
+    b.save(['DCIM/8.jpg']);
     b.offer({ ...part, id: 'swap-2', batch: 'swap' }, mesh(phone));
     assert.ok(refused(b.sent, 'swap-2'), 'a later Save replaces the open batch\'s allowance');
     b.offer({ t: P.T.FILE_OFFER, id: 'swap-new', name: 'new.jpg', size: 1, drop: 'send', batch: 'swap-new', count: 1 }, mesh(phone));
@@ -338,18 +346,18 @@ function refused(sent, id) {
   try {
     stop.server.current = live;
     stop.server.emit('client', live);
-    stop.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['1'] } });
+    stop.save(['DCIM/1.jpg']);
     live.released = true; // Stop. The socket is still OPEN. 'closed' has not fired.
     stop.offer({ t: P.T.FILE_OFFER, id: 'stop-released', name: 'x.jpg', size: 1, drop: 'send', batch: 'sr', count: 1 }, live);
     assert.ok(refused(stop.sent, 'stop-released'), 'a released ctx is refused while its socket is still open');
     assert.ok(!stop.sent.some((m) => m.t === P.T.FILE_ACCEPT && m.id === 'stop-released'));
     live.released = false;
-    stop.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['2'] } });
+    stop.save(['DCIM/2.jpg']);
     held.readyState = 2; // CLOSING, before the closed event
     stop.offer({ t: P.T.FILE_OFFER, id: 'stop-closing', name: 'x.jpg', size: 1, drop: 'send', batch: 'sc', count: 1 }, live);
     assert.ok(refused(stop.sent, 'stop-closing'), 'a socket that has begun to close is refused before closed');
     held.readyState = 1;
-    stop.hub.act({ do: 'send', msg: { t: P.T.MEDIA_SAVE, ids: ['3'] } });
+    stop.save(['DCIM/3.jpg']);
     const swapped = sock('swapped');
     live.ws = swapped; // the ctx stayed; its socket was replaced. closed has not fired.
     stop.offer({ t: P.T.FILE_OFFER, id: 'stop-replaced', name: 'x.jpg', size: 1, drop: 'send', batch: 'sp', count: 1 }, live);

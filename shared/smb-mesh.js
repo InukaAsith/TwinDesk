@@ -13,6 +13,7 @@
 'use strict';
 
 const P = require('./protocol.js');
+const FilesGate = require('./files-gate.js'); // the Files plugin's switch
 
 const T = P.T;
 
@@ -135,6 +136,14 @@ class SmbSet {
       if (this.allowed(id)) e.smb.applyMount();
       else if (e.smb.drive && e.smb._unmount) e.smb._unmount(null); // left out now: its folder goes
     }
+  }
+
+  // The Files plugin turned on or off (shared/files-gate.js): ours offered to every device again or let go there
+  // (the share kept), and every device's folder here connects or goes.
+  applyFiles() {
+    this.lead.applyFiles();
+    if (!FilesGate.on) this._forgetPeerStates();
+    this.applyMount();
   }
 
   // ---- our share ----

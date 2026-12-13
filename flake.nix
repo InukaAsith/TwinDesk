@@ -130,7 +130,7 @@
               mkdir -p "$out/bin" "$out/libexec" "$out/share/applications" "$out/share/icons/hicolor/512x512/apps" "$out/share/polkit-1/actions"
 
               # Copy Linux app sources
-              cp -r linux/*.js linux/*.css linux/*.html linux/assets linux/mesh "$share/linux/"
+              cp -r linux/*.js linux/*.py linux/*.css linux/*.html linux/assets linux/mesh "$share/linux/"
               cp linux/package.json "$share/linux/"
 
               # Copy shared files: all of it but the tests. The app requires its folders too

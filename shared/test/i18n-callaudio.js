@@ -16,9 +16,10 @@ vm.runInNewContext(fs.readFileSync(backendPath, 'utf8'), {
   setTimeout: noNative, clearTimeout: noNative,
 });
 const audio = mod.exports.create({ device: () => '', save: noNative });
-const rendererSource = fs.readFileSync(path.resolve(__dirname, '../ui-calls.js'), 'utf8');
+const rendererSource = fs.readFileSync(path.resolve(__dirname, '../plugins/calls/ui.js'), 'utf8');
 function renderer(language) {
-  const window = language ? { I18n: I18n.create(language) } : {};
+  const TdPlugin = () => ({ places() {}, state() {}, call() {}, on() {} }); // the Calls plugin's page: TdPlugin('calls')
+  const window = language ? { I18n: I18n.create(language), TdPlugin } : { TdPlugin };
   const prefix = rendererSource.slice(0, rendererSource.indexOf('UI.tab({'));
   vm.runInNewContext(prefix + '\nwindow.test = { audioStatus, audioPairHow };\n})();', { window });
   return window.test;

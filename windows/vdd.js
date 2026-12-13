@@ -159,6 +159,10 @@ class Vdd {
   async setOn(on, { force = false } = {}) {
     this.wanted = on;
     if (!this.state.installed) return false;
+    // Move windows' parking screen (hold): Extend takes the monitor (what waits there goes past the edge), and
+    // Extend ending leaves it on while windows still wait there.
+    if (on && this.parking && this.onEvict) this.onEvict();
+    if (!on && this.parking && !this.extras.length) return true;
     if (!this.extras.length && !force) return this._switch(on); // as it always was: one monitor
     const count = this._count();
     const restart = (this._writeCount(Math.max(1, count)) || force) && this.state.on && count > 0;
@@ -174,6 +178,25 @@ class Vdd {
     this._set({ on: true, ...(ok ? {} : { message: 'The virtual monitor didn’t appear' }) });
     await this._sizeExtras();
     return this.mon || ok;
+  }
+
+  // Move windows' parking screen (vpark.js): the driver's monitor kept on, nobody's, while Extend doesn't use it and
+  // no monitors are added. On: resolves with it ({name, x, y, width, height}) or null. Off: switched off unless
+  // Extend wants it now.
+  async hold(on) {
+    this.parking = !!on;
+    if (!this.state.installed || this.extras.length) return on ? null : true;
+    if (this.wanted) return on ? null : true; // Extend's now: it stays on for Extend
+    const done = await this._switch(on);
+    return on ? (done ? this.parkMon() : null) : done;
+  }
+
+  // The driver's first monitor on the desktop, whoever it's for, or null.
+  async parkMon() {
+    const r = await this.helper.request('displays').catch(() => null);
+    const mons = ((r && r.displays) || []).filter((d) => ADAPTER.test(d.adapter || ''))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name), 'en', { numeric: true }));
+    return mons[0] || null;
   }
 
   // A size added to the driver's settings is read when it starts: start it again.

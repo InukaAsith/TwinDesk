@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
 const { receivedDir, uniquePath, placeFile, batchPath, sweepLater } = require('../shared/received.js');
 
@@ -75,6 +76,7 @@ class FileRecv {
 
   // Receive files from this link's device: its pair's switch (opts.accepts, shared/consent.js), else the settings'.
   _accepts() {
+    if (!FilesGate.on) return false; // the Files plugin off: only what was asked for comes
     return this.accepts ? !!this.accepts() : !!this.settings.files.acceptFromMac;
   }
 
@@ -88,7 +90,7 @@ class FileRecv {
     if (typeof m.id !== 'string' || this.files.has(m.id) || this.bfiles.has(m.id) || m.drop === 'drag') return; // drags: dragrecv.js
     if (this.claims && this.claims(m)) return; // a paste Windows copies itself (dragrecv.js)
     const refuse = (why) => this.link.send({ t: T.FILE_REFUSE, id: m.id, why });
-    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/photo-backup.js)
+    if (m.drop === 'send' || m.drop === 'paste' || m.drop === 'rezume' || m.drop === 'backup') return this._offerBatch(m, refuse); // rezume: a document taken here (shared/rezume.js); backup: Photo backup's (shared/plugins/photo-backup/photo-backup.js)
     if (!this._accepts()) return refuse('not_allowed');
     if (!(m.size >= 0) || m.size > P.FILE_MAX_BYTES) return refuse('too_big');
     const name = safeName(m.name);
@@ -186,7 +188,7 @@ class FileRecv {
   // This computer pressed paste: the files of that batch go to `dir`. bytes: the batch's size from
   // fclip.offer, for the progress popup. reveal: show them afterwards (not when `dir` is the file
   // manager window in front, where they appear anyway).
-  // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
+  // Photo backup asked the phone for one file (shared/plugins/photo-backup/photo-backup.js): it goes straight into `dir`,
   // without a window, Recent or a notification, and onBackup({batch, ok, placed}) tells it.
   expectBackup(batch, dir) {
     const e = { dir, bytes: 0, backup: true };

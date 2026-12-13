@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/airplay: a sender's side against the receiver on loopback — /info, pair-setup and
+// shared/plugins/airplay: a sender's side against the receiver on loopback — /info, pair-setup and
 // pair-verify (both signatures checked), fp-setup, both SETUPs, then an encrypted mirror stream
 // whose codec record and frames come out decrypted. And the mDNS answers for _airplay._tcp.
 'use strict';
@@ -10,8 +10,8 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const bplist = require('../airplay/bplist.js');
-const { AirPlayReceiver } = require('../airplay/receiver.js');
+const bplist = require('../plugins/airplay/bplist.js');
+const { AirPlayReceiver } = require('../plugins/airplay/receiver.js');
 
 const b64u = (b) => Buffer.from(b).toString('base64url');
 const rawPub = (k) => Buffer.from(crypto.createPublicKey(k).export({ format: 'jwk' }).x, 'base64url');
@@ -90,7 +90,7 @@ function client(port) {
   const m2 = Buffer.concat([Buffer.from([0x46, 0x50, 0x4c, 0x59, 0x03, 0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x98, 0x02]), crypto.randomBytes(151)]);
   const bad = Buffer.from(m2);
   bad[12] = 7;
-  assert.strictEqual(new (require('../airplay/fairplay.js').FairPlay)().setup(bad), null); // a mode playfair has no tables for
+  assert.strictEqual(new (require('../plugins/airplay/fairplay.js').FairPlay)().setup(bad), null); // a mode playfair has no tables for
   const f2 = await c.req('POST', '/fp-setup', m2);
   assert.strictEqual(f2.body.length, 32);
   assert.deepStrictEqual(f2.body.subarray(12), m2.subarray(144));
@@ -106,7 +106,7 @@ function client(port) {
   assert.strictEqual(rx.view().session.name, 'Test iPhone');
 
   // The key the receiver derived: FairPlay's (whatever playfair makes of this ekey), hashed with the secret
-  const { FairPlay } = require('../airplay/fairplay.js');
+  const { FairPlay } = require('../plugins/airplay/fairplay.js');
   const fp = new FairPlay();
   fp.setup(m1);
   fp.setup(m2);
@@ -187,7 +187,7 @@ function client(port) {
   rx.stop();
 
   // mDNS: a PTR question for _airplay._tcp gets PTR + SRV + TXT + A
-  const { Advertiser } = require('../airplay/advertise.js');
+  const { Advertiser } = require('../plugins/airplay/advertise.js');
   const adv = new Advertiser({ name: 'Test PC', host: 'twindesk-ap-test', port: 7000, airplayTxt: { model: 'AppleTV3,2' }, raopTxt: { am: 'AppleTV3,2' }, raopName: 'AABBCCDDEEFF@Test PC' });
   const sent = [];
   adv.sock = { send: (b) => sent.push(b), setMulticastInterface() {} };

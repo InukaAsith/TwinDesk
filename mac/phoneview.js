@@ -16,6 +16,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const PhoneScreenGate = require('../shared/phone-screen-gate.js'); // the Phone screen plugin's switch: screen windows only
 const I18n = require('../shared/i18n.js');
 const { Session, ACTION, TYPE } = require('./scrcpy');
 const { NativeScreen } = require('../shared/nativescreen.js');
@@ -36,9 +37,10 @@ let quitting = false; // a camera's window hides on close, but not on quit
 app.on('before-quit', () => { quitting = true; });
 
 class PhoneViews extends EventEmitter {
-  constructor({ bridge, phone, getSettings, server, fileSend }) {
+  // cameraOff(): true while the Camera plugin is off (Camera as if its switch were off, its setting kept).
+  constructor({ bridge, phone, getSettings, server, fileSend, cameraOff = () => false }) {
     super();
-    Object.assign(this, { bridge, phone, getSettings, server, fileSend });
+    Object.assign(this, { bridge, phone, getSettings, server, fileSend, cameraOff });
     this.appPanel = new AppPanel(bridge, server);
     this.views = new Map(); // id -> {id, kind, app, title, win, session, keys, size}
     this.stubs = new Map(); // package -> DockStub, while that app has a window here
@@ -190,6 +192,7 @@ class PhoneViews extends EventEmitter {
   }
 
   openScreen() {
+    if (!PhoneScreenGate.on) return false; // the Phone screen plugin off
     const open = [...this.views.values()].find((v) => v.kind === 'screen');
     if (open) return open.win.show(), open.win.focus();
     const info = this.phone.info || {};
@@ -209,6 +212,7 @@ class PhoneViews extends EventEmitter {
   // An iPhone whose USB cable is on a computer of the mesh (shared/ios-mesh.js cableFor), whichever
   // computer its app is connected to: its screen through that cable. False: none.
   openCable(phone, name) {
+    if (!PhoneScreenGate.on) return false; // the Phone screen plugin off: before the cable's own session gives way
     const c = this.cableFor ? this.cableFor(phone) : null;
     if (!c) return false;
     const open = [...this.views.values()].find((v) => (c.relay ? v.relay && v.relay.id === phone : v.usb === c.udid));
@@ -234,6 +238,7 @@ class PhoneViews extends EventEmitter {
   // (shared/ios-links.js), this Mac's ({udid, control}) or another Mac's ({relay: {host, id}}), else
   // its Share Screen; any other iPhone on our cable isn't shown.
   async openIosScreen(o = {}) {
+    if (!PhoneScreenGate.on) return false; // the Phone screen plugin off
     const cur = this.server.current;
     const ios = cur && cur.os === 'ios';
     const open = [...this.views.values()].find((v) => v.kind === 'screen' && (v.usb || v.relay || ios)); // not an Android phone's
@@ -341,6 +346,7 @@ class PhoneViews extends EventEmitter {
   // For the phone's Camera page (phone-bridge.js): its camera here, which one, and the virtual camera.
   // The Camera tab's switch (settings.camera.on): off, no camera runs here.
   get cameraOn() {
+    if (this.cameraOff && this.cameraOff()) return false;
     const c = this.getSettings().camera;
     return !c || c.on !== false;
   }
@@ -432,6 +438,11 @@ class PhoneViews extends EventEmitter {
     v.win.close();
   }
 
+  // The Phone screen plugin turned off: its screen windows close; apps, the camera and the sound stay.
+  closeScreens() {
+    for (const v of [...this.views.values()]) if (v.kind === 'screen') this.close(v.id);
+  }
+
   closeAll() {
     this.releaseAppPanel();
     for (const v of [...this.views.values()]) this.close(v.id);
@@ -447,6 +458,7 @@ class PhoneViews extends EventEmitter {
   }
 
   _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, usb = '', relay = null }) {
+    if (kind === 'screen' && !PhoneScreenGate.on) return null; // the Phone screen plugin off (whatever asked)
     if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !usb && !relay) {
       // Through Bluetooth: the phone's hotspot first (main.js), then this window.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;

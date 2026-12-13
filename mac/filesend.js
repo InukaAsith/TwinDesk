@@ -19,6 +19,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const awake = require('../shared/awake.js');
 const { Outbox } = require('../shared/outbox.js');
 
@@ -130,7 +131,7 @@ class FileSend extends EventEmitter {
 
   // Our "Drag files across the screen edge" switch (both directions).
   get dragOn() {
-    return this.getSettings().files.dragEdge !== false;
+    return FilesGate.view(this.getSettings().files).dragEdge !== false;
   }
 
   sendPolicy() {

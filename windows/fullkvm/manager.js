@@ -53,9 +53,31 @@ function stage() {
     const pass = require('../identity.js').readPass(path.join(id, 'identity.pass'));
     fs.writeFileSync(path.join(dir, 'identity', 'identity.pass'), pass);
   }
-  const displays = screen.getAllDisplays().map((d, i) => ({ id: i + 1, label: d.label || 'screen', bounds: d.bounds, scaleFactor: d.scaleFactor }));
-  fs.writeFileSync(path.join(dir, 'fullkvm-displays.json'), JSON.stringify(displays));
+  fs.writeFileSync(path.join(dir, 'fullkvm-displays.json'), JSON.stringify(displaysNow()));
   return dir;
+}
+
+// This computer's monitors as the machine node announces them at the login screen (shared/fullkvm/
+// electron-stub.js). Written only when System-wide was turned on, it went stale: a computer set up at 150%
+// and now at 100% showed up as 1280 × 720 on the others' map, too small to touch its neighbour, and the
+// pointer couldn't cross to its login screen. So it's kept current here, in the settings folder, and the
+// service copies it with the pairings at each sign-out (Service.cs, Machine.Refresh).
+function displaysNow() {
+  return screen.getAllDisplays().map((d, i) => ({ id: i + 1, label: d.label || 'screen', bounds: d.bounds, scaleFactor: d.scaleFactor }));
+}
+
+function keepDisplays(dir = app.getPath('userData')) {
+  const text = JSON.stringify(displaysNow());
+  const file = path.join(dir, 'fullkvm-displays.json');
+  try {
+    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return false;
+    fs.writeFileSync(file + '.tmp', text);
+    fs.renameSync(file + '.tmp', file);
+    return true;
+  } catch (e) {
+    console.warn('[fullkvm] the monitors for the login screen:', e.message);
+    return false;
+  }
 }
 
 async function set(mode) {
@@ -106,11 +128,14 @@ async function unlockRemove(key) {
 
 function attach(ctx) {
   helper = ctx.helper;
+  keepDisplays();
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => keepDisplays());
   unlock = require('../../shared/fullkvm/unlock-host.js').unlockHost({
     helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => os.hostname()), wrap: true,
-    on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
+    on: () => require('../../shared/fullkvm-gate.js').on && !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock), // while the Login & admin plugin runs
     asks: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === true),
-    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones), // Allow phones (off: turned on after a warning)
+    // Allow phones (off: turned on after a warning), while the Phone unlock plugin runs (settings.fullkvm.phonePlugin, mirrored by main.js)
+    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones && ctx.settings().fullkvm.phonePlugin !== false),
     computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
     may: ctx.may, // Multi-device: a computer only as a mesh manager this one accepted for Unlock (shared/mesh-mgr.js)
     enroll: unlockAdd,
@@ -142,4 +167,4 @@ function unlockChanged() {
   if (unlock) unlock.changed().catch(() => {});
 }
 
-module.exports = { attach, state, set, unlockChanged };
+module.exports = { attach, state, set, unlockChanged, keepDisplays };

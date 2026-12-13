@@ -14,8 +14,8 @@
 
   // The sidebar's order and groups (as ../ui-start.js): the device and Connection, the phone's own
   // things, screens, input, sharing, media; General below a line.
-  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, rezume: 5, terminal: 5 };
-  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
+  const GROUP = { overview: 0, connection: 0, messages: 1, calls: 1, media: 1, papps: 1, mirror: 2, receive: 2, share: 2, apps: 2, cursor: 3, keyboard: 3, remote: 3, activity: 4, clipboard: 4, notifications: 4, files: 4, pfiles: 4, mount: 4, audio: 5, camera: 5, controller: 5, rezume: 5, terminal: 5 };
+  const ORDER = { overview: 0, connection: 1, messages: 5, calls: 6, media: 7, papps: 8, mirror: 10, receive: 11, share: 12, apps: 13, cursor: 20, keyboard: 21, remote: 22, activity: 39, clipboard: 40, notifications: 41, files: 42, pfiles: 43, mount: 44, audio: 60, camera: 61, controller: 61.5, rezume: 62, terminal: 63, multi: 95, debug: 96, general: 100, about: 110 };
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup = null;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
@@ -213,8 +213,8 @@
     for (const t of $('phones').children) t.classList.toggle('active', scoped && !UI.webDev && t.dataset.selected === '1');
   }
 
-  // A tile was clicked: a connected device becomes the selected one (hub.select) and its sections
-  // open (a computer's Overview; a phone: the open one when it exists for it, else its first); a phone nearby connects.
+  // A tile was clicked: a connected device becomes the selected one (hub.select) and the open page stays, now for it
+  // (shared/sidebar-model.js targetSection), or its first one; clicked again, its Overview; a phone nearby connects.
   let goAfter = null; // { id, kind, timer }: open the sections once the new selection reached this window
 
   function pick(t) {
@@ -227,9 +227,11 @@
     const go = () => {
       if (goAfter) clearTimeout(goAfter.timer);
       goAfter = null;
-      show(t.kind === 'computer' && availableFor(t.kind).includes('overview') ? 'overview' : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true); // a computer opens on its Overview
+      show(again ? M.firstSection(t.kind, availableFor(t.kind)) : M.targetSection(current && current.def.id, t.kind, availableFor(t.kind)), true);
+      if (!again && current && current.def.id === 'debug' && UI.debugPick) UI.debugPick(t.id); // Debug follows the device picked
     };
-    if (t.selected) return go();
+    const again = t.selected; // the device already picked: its Overview; another: the same page, for it
+    if (again) return go();
     if (goAfter) clearTimeout(goAfter.timer);
     goAfter = { id: t.id, go, timer: setTimeout(go, 1500) }; // the state push with the new selection runs it (render)
     Promise.resolve(api.selectPeer(t.id)).catch(() => go());
@@ -245,7 +247,7 @@
   // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
   let foldOpen = false;
   let lastPhones = null;
-  try { foldOpen = localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { /* no storage */ }
+  foldOpen = (typeof document !== 'undefined' && !!document.getElementById('devbar')) || (() => { try { return localStorage.getItem('td.sidebar.more') === '1'; } catch (_) { return false; } })(); // the device bar (shared/ui-devbar.js) scrolls: every device shows
   // When each device was last connected (this window's memory): with nothing connected, the three most recent show.
   let seen = {};
   try { seen = JSON.parse(localStorage.getItem('td.sidebar.seen') || '{}') || {}; } catch (_) { seen = {}; }
@@ -458,6 +460,7 @@
   }
 
   function render(s) {
+    if (window.PairBar) queueMicrotask(() => PairBar.render(s)); // whether the open page works with the selected device (shared/ui-pairbar.js), once the sidebar is drawn
     UI.state = s;
     UI.look(s.look); // the accent colour (shared/ui-look.js)
     document.body.classList.toggle('no-peer', !linked(s)); // switches of what needs a device can't be changed (shared/feature-art.js)

@@ -1,0 +1,14 @@
+{
+  "id": "unlocker",
+  "name": "Unlock other computers",
+  "version": "1.0.0",
+  "description": "Unlock your other computers with this one's Touch ID or Windows Hello, where they allow it.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win"],
+  "main": "main.js",
+  "pair": { "with": "full-kvm", "devices": "computers" },
+  "default": true,
+  "needs": ["app"],
+  "places": ["overview", "meshmgr"]
+}

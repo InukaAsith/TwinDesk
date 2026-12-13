@@ -5,8 +5,13 @@
 // Monitor 2 drops, network drives in one switch each.
 'use strict';
 
+// The Files plugin (shared/plugins/files) switches it: running or not. TdPlugin (shared/plugin-ui.js) loads after the
+// page scripts.
+const FilesPlugin = () => (window.TdPlugin ? window.TdPlugin('files') : null);
+
 UI.tab({
   id: 'files',
+  hidden: (s) => !!FilesPlugin() && !FilesPlugin().running(s), // the Files plugin off: no page
   order: 50,
   title: I18n.t('File Sharing'),
   icon: 'globe',
@@ -56,7 +61,7 @@ UI.tab({
     const sendRow = UI.row(I18n.t('Send files'), '', [pauseSendBtn, cancelSendBtn, sendBtn], { literal: true });
     // Waiting to send (shared/ui-outbox.js): sent while away, paused, cut off.
     const outbox = UI.outboxCard ? UI.outboxCard(api) : null;
-    const sendBar = el('div', { class: 'bar' }, [el('span')]);
+    const sendBar = el('div', { class: 'bar', attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': I18n.t('Send files') } }, [el('span')]);
     sendBar.hidden = true;
     sendRow.querySelector('.text').append(sendBar);
     let canSend = false;
@@ -172,16 +177,24 @@ UI.tab({
       zone.classList.toggle('off', !canSend && !later);
       zoneText.textContent = canSend ? I18n.t('Drop files or folders here') : later ? I18n.t('Drop files here: they go when {device} connects', { device: f.outboxPeer }) : I18n.t('Connect to send files');
       canSend = canSend || later;
-      zoneHint.textContent = !canSend ? '' : p.phone ? I18n.t('They go to {device}’s Downloads', { device: p.the })
-        : I18n.t('They go to {device}’s Downloads, or the folder chosen there for received files', { device: p.the });
+      // Multi-device: where Send files goes, the devices picked under Send to (else the selected one).
+      const ids = sendIds();
+      const names = ids ? meshDevs(s).filter((d) => ids.includes(d.id)).map((d) => d.name) : [];
+      const to = names.length ? names.join(', ') : p.the;
+      zoneHint.textContent = !canSend ? '' : names.length > 1 ? I18n.t('To {device}', { device: to }) : p.phone ? I18n.t('They go to {device}’s Downloads', { device: to })
+        : I18n.t('They go to {device}’s Downloads, or the folder chosen there for received files', { device: to });
       sendBtn.disabled = !canSend;
       const b = f.batch;
       sendBar.hidden = !b;
       cancelSendBtn.hidden = !b && !f.current;
       pausing = b && b.kind === 'send' && b.id ? b.id : '';
       pauseSendBtn.hidden = !pausing;
-      if (b) sendBar.firstChild.style.width = Math.floor((100 * b.sent) / Math.max(1, b.bytes)) + '%';
-      sendRow.setHint(b ? I18n.t(b.kind === 'paste' ? 'Pasting {file} to {device}{progress}' : 'Sending {file} to {device}{progress}', { file: b.name, device: p.the, progress: b.files > 1 ? I18n.t(' · {index} of {count}', { index: b.index + 1, count: b.files }) : '' }) : canSend ? I18n.t('To {device}', { device: p.the }) : '');
+      if (b) {
+        const pc = Math.floor((100 * b.sent) / Math.max(1, b.bytes));
+        sendBar.firstChild.style.width = pc + '%';
+        sendBar.setAttribute('aria-valuenow', String(pc));
+      }
+      sendRow.setHint(b ? I18n.t(b.kind === 'paste' ? 'Pasting {file} to {device}{progress}' : 'Sending {file} to {device}{progress}', { file: b.name, device: p.the, progress: b.files > 1 ? I18n.t(' · {index} of {count}', { index: b.index + 1, count: b.files }) : '' }) : canSend ? I18n.t('To {device}', { device: to }) : '');
       // Shortcuts
       const ck = f.clip;
       keysSw.set(f.shortcuts);

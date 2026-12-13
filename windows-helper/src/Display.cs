@@ -43,6 +43,8 @@ namespace MacShare
         static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE dm);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         static extern int ChangeDisplaySettingsEx(string device, ref DEVMODE dm, IntPtr hwnd, int flags, IntPtr param);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "ChangeDisplaySettingsExW")]
+        static extern int ApplyDisplaySettings(string device, IntPtr dm, IntPtr hwnd, int flags, IntPtr param);
         [DllImport("user32.dll")]
         static extern int SetDisplayConfig(uint numPaths, IntPtr paths, uint numModes, IntPtr modes, uint flags);
 
@@ -84,6 +86,24 @@ namespace MacShare
                 dd.cb = Marshal.SizeOf(typeof(DISPLAY_DEVICE));
             }
             return list;
+        }
+
+        // A monitor (GDI name) with its top left at x, y on the desktop (physical px): Move windows' parking screen,
+        // put where it only touches the real screens at a corner. False if Windows kept it where it was.
+        const int DM_POSITION = 0x20, CDS_NORESET = 0x10000000;
+        public static bool SetPosition(string name, int x, int y)
+        {
+            DEVMODE cur = NewMode();
+            if (!EnumDisplaySettings(name, ENUM_CURRENT_SETTINGS, ref cur)) throw new Exception("no such monitor");
+            if (cur.dmPositionX == x && cur.dmPositionY == y) return true;
+            cur.dmPositionX = x;
+            cur.dmPositionY = y;
+            cur.dmFields = DM_POSITION;
+            int r = ChangeDisplaySettingsEx(name, ref cur, IntPtr.Zero, CDS_UPDATEREGISTRY | CDS_NORESET, IntPtr.Zero);
+            if (r != 0) throw new Exception("ChangeDisplaySettingsEx " + r);
+            ApplyDisplaySettings(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+            DEVMODE now = NewMode();
+            return EnumDisplaySettings(name, ENUM_CURRENT_SETTINGS, ref now) && now.dmPositionX == x && now.dmPositionY == y;
         }
 
         // Set a monitor (GDI name) to width × height at its highest refresh rate. False if it has no such mode.

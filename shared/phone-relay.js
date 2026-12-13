@@ -26,6 +26,7 @@
 const https = require('https');
 const crypto = require('crypto');
 const P = require('./protocol.js');
+const PhoneScreenGate = require('./phone-screen-gate.js'); // the Phone screen plugin's switch
 const { NativeScreen, HEADER, live } = require('./nativescreen.js');
 
 const T = P.T;
@@ -227,6 +228,7 @@ class ScreenHost {
     if (m.on === false) return void (v0 && v0.from === from && this._end(v0));
     if (m.sync) return void (v0 && v0.from === from && v0.s && v0.s.simple(RESET_VIDEO));
     if (v0) return;
+    if (!PhoneScreenGate.on) return this.hub.bus.send(from, { t: T.IOS_SCREEN_STATE, key, on: false, error: 'Phone screen is off on that computer' });
     const f = this._find(String(m.id || ''));
     if (!f) return this.hub.bus.send(from, { t: T.IOS_SCREEN_STATE, key, on: false, error: 'The phone isn’t on this computer any more' });
     const v = { from, key, id: m.id, src: f.src, dev: f.dev, sink: null, s: null, off: [], behind: false, lost: 0 };
@@ -344,6 +346,11 @@ class ScreenHost {
   }
 
   // The session with a viewer ended: its windows with it.
+  // The Phone screen plugin turned off: every phone's screen this computer shows elsewhere ends.
+  endAll() {
+    for (const v of [...this.viewers.values()]) this._end(v, 'Phone screen is off on that computer');
+  }
+
   dropFrom(from) {
     for (const v of [...this.viewers.values()]) if (v.from === from) this._end(v);
   }

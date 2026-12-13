@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/mediatray.js: the tray icon for what plays on the phone comes and goes with it and the
+// The Phone media plugin's tray icon (shared/plugins/phone-media/mediatray.js): the tray icon for what plays on the phone comes and goes with it and the
 // setting, says Play or Pause, and its click and menu reach the phone.
 // Run: node shared/test/mediatray.js
 'use strict';
 
 const assert = require('assert');
-const { createMediaTray, glyph, stateOf } = require('../mediatray.js');
+const { createMediaTray, glyph, stateOf } = require('../plugins/phone-media/mediatray.js');
 
 // Glyphs: a pause has two bars with a gap; a play a triangle wider at the left.
 const at = (b, n, x, y) => b[(y * n + x) * 4 + 3];

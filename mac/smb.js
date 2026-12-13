@@ -15,6 +15,7 @@ const { execFile } = require('child_process');
 const { safeStorage, shell } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 
 const SCRIPTS = path.join(__dirname, 'scripts');
 const DEFAULT_FOLDER = path.join(os.homedir(), 'MacShare'); // shared with the PC unless another is chosen
@@ -112,7 +113,7 @@ class Smb extends EventEmitter {
 
   async mountPc() {
     const o = this.offer;
-    if (!o || !this.cfg.connectPc || this.mount.busy) return this.emit('change');
+    if (!o || !this.cfg.connectPc || this.mount.busy || !FilesGate.on) return this.emit('change'); // the Files plugin off: not connected
     if (this.mount.path && fs.existsSync(this.mount.path)) return this._state({ mounted: true });
     if (this.onBle) return this.emit('change');
     const c = this.server.server.current;
@@ -137,6 +138,21 @@ class Smb extends EventEmitter {
     if (!err && !this.shownOnce) {
       this.shownOnce = true;
       shell.openPath(this.mount.path); // so it's visible right away (it's also in Finder's sidebar)
+    }
+    this.emit('change');
+  }
+
+  // The Files plugin turned on or off (shared/files-gate.js): our folder offered again, or the PC told to let it go.
+  // The share itself stays: Stop sharing removes it and its account (an administrator again). The PC's folder here
+  // connects again (it's offered again once the PC's own Files is on) or goes.
+  applyFiles() {
+    if (FilesGate.on) {
+      this._offerOurs();
+      this.mountPc();
+    } else {
+      if (this.cfg.sharing && this.server.current) this.server.sendToClient({ t: P.T.SMB_REVOKE, share: 'MacShare' });
+      this.share.peer = null;
+      this.unmountPc();
     }
     this.emit('change');
   }
@@ -195,7 +211,7 @@ class Smb extends EventEmitter {
 
   async _offerOurs() {
     const pw = await this._secret();
-    if (this.cfg.sharing && pw && this.server.current) this.server.sendToClient({ t: P.T.SMB_OFFER, share: 'MacShare', user: 'macshare', password: pw, port: 445 });
+    if (FilesGate.on && this.cfg.sharing && pw && this.server.current) this.server.sendToClient({ t: P.T.SMB_OFFER, share: 'MacShare', user: 'macshare', password: pw, port: 445 });
   }
 
   // One switch: share the chosen folder, or ~/TwinDesk (created if missing).
