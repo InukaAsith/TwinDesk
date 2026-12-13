@@ -16,6 +16,12 @@ const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 
 let can = null;
+// Each notification's notify-send waits for its click until the desktop closes it. Desktops that
+// keep one with buttons in a list (GNOME) can keep it for days: at most MAX wait at once (the oldest
+// stops waiting, its notification stays), none longer than KEEP_MS. Neither shortens what is shown.
+const MAX = 20;
+const KEEP_MS = 60 * 60 * 1000;
+const waiting = new Set();
 
 function supported() {
   if (can !== null) return can;
@@ -68,11 +74,18 @@ function show({ title, body, icon, actions, onAction, onClick, onClose }) {
   }
   let out = '';
   let done = false;
+  const stop = () => { try { p.kill(); } catch (_) { /* gone */ } };
+  waiting.add(stop);
+  if (waiting.size > MAX) { const first = waiting.values().next().value; waiting.delete(first); first(); }
+  const timer = setTimeout(stop, KEEP_MS);
+  if (timer.unref) timer.unref();
   p.stdout.on('data', (d) => { out += d; });
   p.on('error', () => { can = false; });
   p.on('close', () => {
     if (done) return;
     done = true;
+    clearTimeout(timer);
+    waiting.delete(stop);
     const key = out.trim().split('\n').pop();
     const m = /^a(\d)$/.exec(key);
     try {
@@ -81,9 +94,7 @@ function show({ title, body, icon, actions, onAction, onClick, onClose }) {
     } catch (_) { /* its handler's */ }
     if (onClose) onClose();
   });
-  // No watchdog kill: the waiter lives until the desktop closes the
-  // notification, however long its timeout is (#494).
-  return { close() { try { p.kill(); } catch (_) { /* gone */ } } };
+  return { close: stop };
 }
 
 module.exports = { show, supported };
