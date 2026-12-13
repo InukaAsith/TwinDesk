@@ -11,27 +11,36 @@ const { sendWin, items, KEY } = require('../sendwin.js');
 
 // Electron's parts, as far as the module uses them.
 function fakeElectron() {
-  const e = { held: new Map(), menus: [], hosts: [], taken: new Set() };
+  const e = { held: new Map(), wins: [], taken: new Set() };
   e.globalShortcut = {
     register: (k, fn) => { if (e.taken.has(k)) return false; e.held.set(k, fn); return true; },
     unregister: (k) => e.held.delete(k),
   };
-  e.screen = { getCursorScreenPoint: () => ({ x: 400, y: 300 }) };
-  e.Menu = { buildFromTemplate: (tpl) => { const m = { tpl, popup: (o) => { m.opened = o; } }; e.menus.push(m); return m; } };
+  e.screen = {
+    getCursorScreenPoint: () => ({ x: 1800, y: 300 }),
+    getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),
+  };
   e.BrowserWindow = class {
-    constructor(o) { this.o = o; this.ev = {}; this.gone = false; e.hosts.push(this); }
-    loadURL() {}
-    once(n, fn) { this.ev[n] = fn; }
-    on(n, fn) { this.ev['on:' + n] = fn; }
+    constructor(o) {
+      this.o = o; this.ev = {}; this.wc = {}; this.gone = false; this.shown = false; e.wins.push(this);
+      this.webContents = { on: (n, fn) => { this.wc[n] = fn; }, setWindowOpenHandler: (fn) => { this.openHandler = fn; } };
+    }
+    loadFile(file, o) { this.file = file; this.query = o.query; }
+    once(n, fn) { this.ev['once:' + n] = fn; }
+    on(n, fn) { this.ev[n] = fn; }
     show() { this.shown = true; }
     focus() {}
+    isVisible() { return this.shown && !this.gone; }
     isDestroyed() { return this.gone; }
-    destroy() { this.gone = true; }
-    static getAllWindows() { return []; }
+    destroy() { this.gone = true; if (this.ev.closed) this.ev.closed(); }
+    static getAllWindows() { return e.wins.filter((w) => !w.gone); }
   };
   e.app = { hide() {} };
   return e;
 }
+// The menu window answering through its address, as shared/sendwin-page.js does.
+const answer = (w, hash) => w.wc['did-navigate-in-page']({}, 'file:///x/sendwin.html?items=#' + hash);
+const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === label).pick;
 
 (async () => {
   // The menu's items.
@@ -65,37 +74,59 @@ function fakeElectron() {
   sw.sync(true);
   assert.strictEqual(e.held.size, 1);
 
-  // Pressed: the window in front is told first, then the menu opens on a 1-pixel window at the pointer.
+  // Pressed: the window in front is told first, then the menu opens at the pointer, kept on the display.
   e.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
-  assert.strictEqual(e.menus.length, 1);
-  const host = e.hosts[0];
-  assert.deepStrictEqual([host.o.x, host.o.y, host.o.width, host.o.height], [400, 300, 1, 1]);
-  host.ev['ready-to-show']();
-  const m = e.menus[0];
-  assert.strictEqual(m.opened.window, host);
+  assert.strictEqual(e.wins.length, 1);
+  const w = e.wins[0];
+  assert.ok(/sendwin\.html$/.test(w.file), 'our own small window, not the system menu (that holds Windows’ main process up)');
+  assert.strictEqual(w.o.x + w.o.width <= 1920, true, 'kept on the display');
+  assert.strictEqual(w.o.y, 300);
+  assert.deepStrictEqual(JSON.parse(w.query.items).filter((x) => x.pick !== undefined).map((x) => [x.label, x.pick]), [['Move to Ryzen9', 0], ['Show on Ryzen9', 1]]);
+  assert.strictEqual(w.query.dir, 'ltr');
+  w.ev['once:ready-to-show']();
+  assert.strictEqual(w.shown, true);
   e.held.get(KEY)(); // pressed again while it's open: one menu
   await new Promise((r) => setTimeout(r, 0));
-  assert.strictEqual(e.menus.length, 1, 'one menu at a time');
+  assert.strictEqual(e.wins.length, 1, 'one menu at a time');
+  // It may go nowhere else.
+  let stopped = false;
+  w.wc['will-navigate']({ preventDefault: () => { stopped = true; } }, 'https://example.com');
+  assert.ok(stopped, 'no navigation away');
+  assert.deepStrictEqual(w.openHandler(), { action: 'deny' });
+  answer(w, 'nothing'); // an address it doesn't use: nothing
+  assert.strictEqual(w.gone, false);
 
-  // Show on Ryzen9 clicked: that window, shown.
-  m.tpl.find((x) => x.label === 'Show on Ryzen9').click();
+  // Show on Ryzen9 picked: that window, shown; the menu gone.
+  answer(w, 'pick-' + pickOf(w, 'Show on Ryzen9'));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepStrictEqual(sent, [['a', 7, true]]);
-  assert.strictEqual(m.tpl.find((x) => x.label === 'Mac: turn on Move windows there').enabled, false);
-  m.opened.callback();
-  assert.strictEqual(host.gone, true, 'its window goes with the menu');
+  assert.strictEqual(w.gone, true, 'gone once picked');
+  w.ev.blur(); // blurred as it went: nothing more
+  assert.strictEqual(sent.length, 1);
 
   // It didn't go: said.
   ok = false;
   e.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
-  e.hosts[1].ev['ready-to-show']();
-  e.menus[1].tpl.find((x) => x.label === 'Move to Ryzen9').click();
+  const w2 = e.wins[1];
+  answer(w2, 'pick-' + pickOf(w2, 'Move to Ryzen9'));
   await new Promise((r) => setTimeout(r, 0));
   assert.deepStrictEqual(sent.at(-1), ['a', 7, false]);
   assert.strictEqual(said.length, 1, 'a notification when it didn’t go');
-  e.menus[1].opened.callback();
+
+  // Esc, or another window clicked: closed, nothing sent.
+  e.held.get(KEY)();
+  await new Promise((r) => setTimeout(r, 0));
+  answer(e.wins[2], 'close');
+  assert.strictEqual(e.wins[2].gone, true);
+  e.held.get(KEY)();
+  await new Promise((r) => setTimeout(r, 0));
+  e.wins[3].ev.blur();
+  assert.strictEqual(e.wins[3].gone, true);
+  answer(e.wins[3], 'pick-0'); // a late answer from a closed menu: nothing
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(sent.length, 2, 'nothing sent by a closed menu');
 
   // A window that can't be told: the menu says why, nothing to send.
   const e2 = fakeElectron();
@@ -103,7 +134,23 @@ function fakeElectron() {
   sw2.sync(true);
   e2.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
-  assert.deepStrictEqual(e2.menus[0].tpl.map((x) => [x.label, x.enabled]), [['No window in front to send', false]]);
+  assert.deepStrictEqual(JSON.parse(e2.wins[0].query.items).map((x) => [x.label, x.head, x.pick]), [['No window in front to send', true, undefined]]);
+
+  // Right to left: the menu too.
+  const e4 = fakeElectron();
+  const sw4 = sendWin({ electron: e4, rtl: () => true, front: async () => win, devices: () => devs, accepts: () => true, send: async () => true, say: () => {} });
+  sw4.sync(true);
+  e4.held.get(KEY)();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(e4.wins[0].query.dir, 'rtl');
+
+  // The page: answers only through its address, needs nothing of the app, and works from the keyboard.
+  const page = fs.readFileSync(path.join(__dirname, '../sendwin-page.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../sendwin.html'), 'utf8');
+  assert.ok(/default-src 'none'; script-src 'self'/.test(html), 'a tight CSP');
+  assert.ok(/role="menu"/.test(html) && /'menuitem'/.test(page), 'a menu to a screen reader');
+  for (const k of ['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End']) assert.ok(page.includes(`'${k}'`), k);
+  assert.ok(!/require\(|ipcRenderer/.test(page), 'nothing of the app');
 
   // Let go: off, or no computer connected.
   sw.sync(false);

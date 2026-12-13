@@ -1052,7 +1052,7 @@ app.whenReady().then(() => {
   // Send window (shared/sendwin.js): Control+Option+M sends the window in front to the computer picked in a menu at
   // the pointer, moved or shown there, without dragging it past an edge.
   sendWin = require('../../shared/sendwin.js').sendWin({
-    t,
+    t, rtl: () => require('../../shared/i18n.js').isRtl(i18n.locale),
     front: async () => {
       const r = await svc.helper.request('deckWins').catch(() => null); // the focused window of the app in front
       const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === r.front);
