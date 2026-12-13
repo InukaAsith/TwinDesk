@@ -46,6 +46,7 @@
     if (st.avatar) av.style.backgroundImage = `url("${st.avatar}")`;
     $('title').textContent = st.title;
     $('body').textContent = [st.subtitle, st.body].filter(Boolean).join('\n');
+    $('card').classList.toggle('whole', !!st.sticky); // an ask (shared/perm-pop.js): all of its text
     $('body').hidden = !$('body').textContent;
     const pic = $('pic');
     pic.hidden = !st.pic;

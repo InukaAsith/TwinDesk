@@ -1,0 +1,245 @@
+<!doctype html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. -->
+<!-- The plugin guide for people (docs/plugin-guide.pdf, made by tools/plugin-guide-pdf.js; also in the
+     Plugins page's skills download, shared/plugin-skills). The reference for developers is docs/plugins.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Creating a TwinDesk plugin</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  :root { --ink: #1d1d1f; --muted: #5f6368; --accent: #6d28d9; --line: #e3e3e8; --soft: #f5f3ff; --code: #f6f6f8; }
+  body { font: 10.5pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 26pt; line-height: 1.15; margin: 0 0 6pt; color: var(--accent); }
+  h2 { font-size: 15pt; margin: 22pt 0 6pt; padding-top: 4pt; border-top: 1.5pt solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 4pt; break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  ul, ol { padding-left: 18pt; margin: 4pt 0 8pt; }
+  li { margin: 2pt 0; }
+  code { font: 9pt/1.4 "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; background: var(--code); padding: 0 2pt; border-radius: 3pt; }
+  pre { font: 8.6pt/1.45 "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; background: var(--code); border: 1pt solid var(--line); border-radius: 5pt; padding: 7pt 9pt; white-space: pre-wrap; break-inside: avoid; margin: 6pt 0 10pt; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1pt solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .cover { height: 230mm; display: flex; flex-direction: column; justify-content: center; break-after: page; }
+  .cover .sub { font-size: 13pt; color: var(--muted); margin: 0 0 22pt; }
+  .cover .box { border: 1pt solid var(--line); border-radius: 8pt; padding: 12pt 14pt; background: var(--soft); }
+  .note { border-left: 3pt solid var(--accent); background: var(--soft); padding: 6pt 10pt; margin: 8pt 0; break-inside: avoid; }
+  .warn { border-left-color: #b45309; background: #fff7ed; }
+  .toc li { margin: 1pt 0; }
+  .small { font-size: 9pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>Creating a TwinDesk plugin</h1>
+  <p class="sub">How plugins work, how to make one step by step, and how to have Claude make one for you that follows TwinDesk's standards.</p>
+  <div class="box">
+    <ol class="toc">
+      <li>What a plugin is</li>
+      <li>Installing and switching plugins on</li>
+      <li>Making a plugin, step by step</li>
+      <li>The manifest</li>
+      <li>The code: <code>activate(ctx)</code></li>
+      <li>The page, settings and buttons</li>
+      <li>Your other devices</li>
+      <li>Tools for AI agents and the Local API</li>
+      <li>Testing and trying it</li>
+      <li>Having Claude make it: the plugin skills</li>
+      <li>The rules, in one page</li>
+      <li>When something doesn't work</li>
+    </ol>
+  </div>
+  <p class="small" style="margin-top:18pt">TwinDesk 3.3 · plugin API 1. The full reference for developers is <code>docs/plugins.md</code> in TwinDesk's source.</p>
+</section>
+
+<h2>1. What a plugin is</h2>
+<p>A plugin is a feature in a folder. The folder holds a <code>twindesk-plugin.json</code> file, which says what the plugin is and what it may use, and a <code>main.js</code> file that TwinDesk runs on your computer. The same plugin runs on the Mac, Windows and Linux, with one other computer or in Multi-device, and it can talk to the same plugin on your other devices.</p>
+<ul>
+  <li><b>Plugins that come with TwinDesk</b> (Ping, Power, Computer use, Clipboard, Calls…) live inside the app.</li>
+  <li><b>Plugins you add</b> live in TwinDesk's own folder, under <code>plugins/</code>. They're always off until you switch them on.</li>
+  <li>Phones, TVs and TwinDesk Web don't run plugins. A plugin on your computers still sees them in its device list.</li>
+</ul>
+<div class="note warn">A plugin you add runs inside TwinDesk, with TwinDesk's access to your computer. Install only plugins you trust, and read what they ask for on the Plugins page.</div>
+
+<h2>2. Installing and switching plugins on</h2>
+<ol>
+  <li>Open TwinDesk › <b>Plugins</b> (at the bottom of the sidebar).</li>
+  <li>Under <b>Add plugins</b>, press <b>Choose folder…</b> next to <i>Install a plugin</i>, and pick the plugin's folder (the one with <code>twindesk-plugin.json</code>). TwinDesk copies it in; it stays off.</li>
+  <li>Turn on the switch next to the plugin in the list. That <b>enables</b> it: its page appears in the sidebar. If it was installed while the window was open, the page shows after TwinDesk restarts.</li>
+  <li>On its own page, turn on its switch. That <b>runs</b> it. A plugin without a page has only the first switch.</li>
+</ol>
+<p>Switching a plugin off stops it at once and undoes what it was doing. <b>Plugins folder › Open</b> shows where added plugins live; <b>Look again</b> picks up a folder you copied there by hand.</p>
+
+<h2>3. Making a plugin, step by step</h2>
+<ol>
+  <li><b>Make a folder</b> named after your plugin, for example <code>hello-devices</code>.</li>
+  <li><b>Write <code>twindesk-plugin.json</code></b> (section 4). Ask only for what the plugin needs.</li>
+  <li><b>Write <code>main.js</code></b> with <code>exports.activate = (ctx) =&gt; { … }</code> (section 5).</li>
+  <li><b>Describe its page</b> as cards: values, buttons, switches and settings (section 6).</li>
+  <li><b>Talk to your other devices</b> if it needs to (section 7).</li>
+  <li><b>Test it</b>, then install it, switch it on, use it, switch it off and on again (section 9).</li>
+</ol>
+<p>The quickest start: press <b>Download skills for plugins</b> on the Plugins page. The zip has a working starter plugin in <code>twindesk-plugin/templates/</code> (a manifest, <code>main.js</code> and a test) to copy and rename, and the skills that let Claude write the rest with you (section 10).</p>
+
+<h2>4. The manifest</h2>
+<pre><code>{
+  "id": "hello-devices",
+  "name": "Hello devices",
+  "version": "1.0.0",
+  "description": "Says hello to the same plugin on your other devices.",
+  "author": "You",
+  "engines": { "api": 1, "twindesk": "&gt;=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": "both",
+  "needs": ["peer"],
+  "wants": ["notify"],
+  "page": { "title": "Hello devices", "icon": "link", "desc": "One line under the title." },
+  "settings": [
+    { "key": "greeting", "type": "text", "label": "Greeting", "default": "Hello", "max": 60 }
+  ]
+}</code></pre>
+<table>
+  <tr><th>Field</th><th>What it means</th></tr>
+  <tr><td><code>id</code></td><td>2–40 lowercase letters, digits and dashes, starting with a letter. Everything of the plugin is keyed by it.</td></tr>
+  <tr><td><code>version</code></td><td><code>1.2.3</code>.</td></tr>
+  <tr><td><code>engines</code></td><td><code>api: 1</code> (the plugin API) and <code>twindesk: "&gt;=3.3.0"</code> (or <code>"&gt;=3.3.0 &lt;4"</code>). Other forms are refused.</td></tr>
+  <tr><td><code>platforms</code></td><td><code>mac</code>, <code>win</code>, <code>linux</code>: only the ones it really works on.</td></tr>
+  <tr><td><code>needs</code> / <code>wants</code></td><td>What it can't work without, and what it uses when it's there. Anything not asked for isn't given.</td></tr>
+  <tr><td><code>page</code></td><td>Its sidebar page: <code>title</code>, <code>desc</code>, <code>icon</code>.</td></tr>
+  <tr><td><code>settings</code></td><td><code>bool</code>, <code>text</code> (<code>max</code>, <code>secret</code> for tokens), <code>number</code> (<code>min</code>, <code>max</code>), <code>choice</code> (<code>options</code>). TwinDesk draws them.</td></tr>
+  <tr><td><code>pair</code></td><td>What it needs on the other device: <code>"none"</code>, <code>"one"</code> (this side is enough), <code>"both"</code> (itself there too), or <code>{"with": "other-plugin"}</code>.</td></tr>
+  <tr><td><code>tools</code></td><td>Actions AI agents may call (section 8).</td></tr>
+</table>
+<h3>What a plugin may ask for</h3>
+<table>
+  <tr><th>Capability</th><th>Gives</th></tr>
+  <tr><td><code>peer</code></td><td>Messages to the same plugin on your other devices</td></tr>
+  <tr><td><code>page</code></td><td>A sidebar page (from <code>page</code>)</td></tr>
+  <tr><td><code>notify</code></td><td>System notifications</td></tr>
+  <tr><td><code>open</code></td><td>Open a web page or a file</td></tr>
+  <tr><td><code>files</code></td><td>Let you pick files</td></tr>
+  <tr><td><code>clipboard</code></td><td>Read and write the clipboard's text</td></tr>
+  <tr><td><code>localApi</code></td><td>Its actions over TwinDesk's Local API (and for tools)</td></tr>
+  <tr><td><code>devices</code></td><td>Your devices, whether the plugin works with each, buttons on their rows in Overview</td></tr>
+  <tr><td><code>network</code>, <code>deck</code>, <code>tray</code></td><td>Network addresses, Deck tiles and widgets, items in TwinDesk's tray menu</td></tr>
+  <tr><td><code>net</code>, <code>exec</code></td><td>Say it uses the network or runs programs (declared, so you can see it)</td></tr>
+</table>
+<p class="small">Screen capture, mouse and keyboard control, windows, accessibility, power, TwinDesk's own settings and messages are only for plugins that come with TwinDesk. A plugin you add never gets them, whatever it asks.</p>
+
+<h2>5. The code: <code>activate(ctx)</code></h2>
+<p>TwinDesk calls <code>activate</code> when the plugin is switched on, with <code>ctx</code>: everything the plugin may use. Register everything through it, and switching the plugin off undoes it all.</p>
+<pre><code>exports.activate = (ctx) =&gt; {
+  // Another device asks: answer.
+  ctx.peer.on('hello', (data, from) =&gt; ({ text: ctx.settings().greeting + ' from ' + ctx.system.name() }));
+
+  // A button on the page (and the Local API, and agents' tools).
+  ctx.handle('hello', async () =&gt; {
+    const devices = ctx.peer.devices().filter((d) =&gt; d.has);
+    if (!devices.length) throw new Error('No connected device has Hello devices on');
+    return Promise.all(devices.map((d) =&gt; ctx.peer.ask(d.id, 'hello', {}, 5000)));
+  });
+
+  ctx.peer.onChange(() =&gt; ctx.refresh());          // devices came or went
+  ctx.page(() =&gt; [ /* cards: section 6 */ ]);
+
+  const server = startSomething();                    // not part of ctx?
+  ctx.onStop(() =&gt; server.close());                   // undo it when switched off
+};</code></pre>
+<table>
+  <tr><th>In ctx</th><th>For</th></tr>
+  <tr><td><code>ctx.handle(op, fn)</code></td><td>An action: a page button or switch, the Local API, a tool</td></tr>
+  <tr><td><code>ctx.page(fn)</code>, <code>ctx.refresh()</code></td><td>Its page; refresh after something changed</td></tr>
+  <tr><td><code>ctx.settings()</code>, <code>ctx.save()</code>, <code>ctx.onSettings(fn)</code></td><td>Its settings</td></tr>
+  <tr><td><code>ctx.every(ms, fn)</code>, <code>ctx.after(ms, fn)</code></td><td>Timers that stop with it</td></tr>
+  <tr><td><code>ctx.onStop(fn)</code></td><td>Undo what isn't a ctx timer or handler</td></tr>
+  <tr><td><code>ctx.dataDir()</code></td><td>Its own folder for files</td></tr>
+  <tr><td><code>ctx.log(…)</code></td><td>Lines in TwinDesk's log, as <code>[plugin id]</code></td></tr>
+  <tr><td><code>ctx.peer</code></td><td><code>devices()</code>, <code>send()</code>, <code>ask()</code>, <code>on()</code>, <code>onChange()</code></td></tr>
+  <tr><td><code>ctx.notify</code>, <code>ctx.open</code>, <code>ctx.pickFiles</code>, <code>ctx.clipboard</code></td><td>With their capabilities</td></tr>
+</table>
+
+<h2>6. The page, settings and buttons</h2>
+<p>A plugin's page is a list of cards. TwinDesk draws them in its own style, in light and dark, readable with a screen reader and the keyboard. A plugin can't put its own HTML in the window.</p>
+<pre><code>ctx.page(() =&gt; [
+  { title: 'Devices',
+    note: { kind: 'info', text: 'Nothing connected.' },                       // info | good | warn | bad
+    rows: [
+      { label: 'Ryzen9', hint: 'win', value: 'Hello from Ryzen9', kind: 'good' },
+      { label: 'Say hello', button: { label: 'Say hello', op: 'hello', primary: true } },
+      { label: 'Let {name} reply', vars: { name: 'Ryzen9' }, toggle: { on: true, op: 'allow' } },
+      { setting: 'greeting' },
+    ] },
+]);</code></pre>
+<ul>
+  <li>A button's <code>op</code> calls <code>ctx.handle(op)</code>; a switch's handler gets <code>{on}</code>.</li>
+  <li><code>{setting: 'key'}</code> puts one of its settings there; the rest go under Settings.</li>
+  <li>Words: short and plain; buttons are verbs; a colour (<code>kind</code>) never says something the words don't.</li>
+  <li>TwinDesk already shows, under the title, whether the plugin works with the device picked at the top and how to fix it. Don't repeat it.</li>
+</ul>
+
+<h2>7. Your other devices</h2>
+<ul>
+  <li><code>ctx.peer.devices()</code> lists every connected device, with <code>has</code>: whether this plugin is on there. Send or ask only those.</li>
+  <li><code>pair</code> in the manifest tells TwinDesk what the plugin needs on the other side. TwinDesk then shows, for each device, whether it works and the fix: turn it on here, ask that device to turn it on, update it, wake it or connect the phone.</li>
+  <li>Never assume one other computer. Name the device each value is about.</li>
+</ul>
+
+<h2>8. Tools for AI agents and the Local API</h2>
+<pre><code>"tools": [{ "op": "hello", "description": "Say hello to every device that has Hello devices on, and return who answered.",
+            "input": { "type": "object", "properties": {} }, "remote": false }]</code></pre>
+<p>Each tool is one of its <code>ctx.handle</code> actions. TwinDesk's MCP server lists them for Claude Code and other agents as <code>hello-devices_hello</code>. With <code>"remote": true</code>, other devices may call it on this computer, but only those you allow on the plugin's page under <b>Other devices</b> (for an hour or until you switch it off; <b>Stop</b> takes it all back).</p>
+<p>With General › Local API on, scripts can call the same actions: <code>POST /v1/plugins/hello-devices/hello</code>.</p>
+
+<h2>9. Testing and trying it</h2>
+<ol>
+  <li><b>Test without TwinDesk</b>: the starter's <code>test.js</code> runs <code>activate</code> with a pretend <code>ctx</code>. Run <code>node test.js</code>. Check that it does its job, refuses bad input with a clear sentence, does nothing toward devices that don't have it, and leaves nothing behind when stopped.</li>
+  <li><b>Install it</b> (section 2), enable it and switch it on.</li>
+  <li><b>Use everything once</b>: every button, setting and tool, on two devices if it talks to them.</li>
+  <li><b>Switch it off and on again</b>, twice: the page and what it does go away and come back.</li>
+  <li><b>Read TwinDesk's log</b> for <code>[plugin hello-devices]</code> lines and errors.</li>
+</ol>
+
+<h2>10. Having Claude make it: the plugin skills</h2>
+<p>TwinDesk can give Claude the same rules its own plugins follow, as two <b>skills</b>:</p>
+<ul>
+  <li><b>twindesk-plugin</b>: make or change a plugin (manifest, code, page, devices, tools, tests), with the starter.</li>
+  <li><b>twindesk-plugin-review</b>: check a plugin against the standards before you install or share it.</li>
+</ul>
+<ol>
+  <li>In TwinDesk › <b>Plugins</b> › <i>Add plugins</i>, press <b>Download skills for plugins</b> and save the zip.</li>
+  <li>In Claude Code, say: <i>"Install the TwinDesk plugin skills from ~/Downloads/twindesk-plugin-skills.zip."</i> Claude puts them in <code>~/.claude/skills/</code>.</li>
+  <li>Start a new session and ask: <i>"Make a TwinDesk plugin that shows each device's battery and warns below 20%."</i></li>
+  <li>When it's done: <i>"Review the plugin with the TwinDesk review skill."</i> Then install it in TwinDesk (section 2).</li>
+</ol>
+
+<h2>11. The rules, in one page</h2>
+<ul>
+  <li><b>Ask for little.</b> Only the capabilities it uses; say <code>net</code> / <code>exec</code> if it uses the network or runs programs.</li>
+  <li><b>Everything through ctx.</b> Timers, handlers and messages through <code>ctx</code>; anything else undone in <code>ctx.onStop</code>. Off means nothing left running.</li>
+  <li><b>Its files</b> only in <code>ctx.dataDir()</code>.</li>
+  <li><b>Small JSON messages</b> (up to 256 KB); pictures with <code>ctx.bin</code>; questions with a timeout.</li>
+  <li><b>Several devices.</b> Never assume one other computer; name devices; react when they come and go.</li>
+  <li><b>Clear words.</b> Plain sentences; errors say what to do.</li>
+  <li><b>Tested.</b> It does its job, refuses bad input, and leaves nothing behind when switched off.</li>
+  <li><b>Honest manifest.</b> The right <code>platforms</code>, <code>pair</code> and <code>engines</code>.</li>
+</ul>
+<p class="small">For plugins shipped inside TwinDesk (contributors), there are more rules: no app file may load a plugin's files; listeners on the app's objects go through <code>plugin-gate.js</code>; every plugin says where it lights up in the sidebar; every word is translated into all eight languages; and each plugin has its own test in <code>shared/test/</code>. The skill's <code>reference/bundled.md</code> has them all.</p>
+
+<h2>12. When something doesn't work</h2>
+<table>
+  <tr><th>What you see</th><th>Why, and what to do</th></tr>
+  <tr><td>"No twindesk-plugin.json in that folder"</td><td>Pick the folder that holds the file, not its parent.</td></tr>
+  <tr><td>The plugin can't be switched on</td><td>The Plugins page says why: a capability this system doesn't give, a newer API, or <code>platforms</code> doesn't include this system.</td></tr>
+  <tr><td>"Only plugins that come with TwinDesk can use: …"</td><td>It asks for a first-party capability. Remove it; build the feature with the common ones.</td></tr>
+  <tr><td>Its page doesn't appear</td><td>Enable it on the Plugins page, and restart TwinDesk if you installed it while the window was open.</td></tr>
+  <tr><td>An error on its page</td><td><code>activate</code> threw. The message is shown there and in TwinDesk's log.</td></tr>
+  <tr><td>The other device doesn't answer</td><td>It needs the plugin there too (<code>pair: "both"</code>), switched on. The line under the page's title says so, with the fix.</td></tr>
+  <tr><td>Something keeps running after it's off</td><td>Something wasn't registered through <code>ctx</code>: undo it in <code>ctx.onStop</code>.</td></tr>
+</table>
+
+</body>
+</html>
