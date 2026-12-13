@@ -14,6 +14,7 @@ const os = require('os');
 const path = require('path');
 const P = require('../../shared/protocol.js');
 const { createPhoneBatteryWatch, showDesktopNotification } = require('../../shared/battery-alerts.js');
+const { createDisconnectWatch, showDisconnectNotification } = require('../../shared/disconnect-alerts.js');
 const { receivedDir } = require('../../shared/received.js'); // General › Received files
 const CL = require('../../shared/cursorlock.js');
 const trayMenu = require('../../shared/traymenu.js');
@@ -154,6 +155,11 @@ let settings = null;
 const batteryAlerts = createPhoneBatteryWatch({
   getEnabled: () => settings?.notifs?.batteryAlerts === true,
   notify: (alert) => showDesktopNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
+});
+// Notifications › Disconnect alerts (shared/disconnect-alerts.js): a phone that drops and stays away.
+const disconnectAlerts = createDisconnectWatch({
+  getEnabled: () => settings?.notifs?.disconnectAlerts === true,
+  notify: (alert) => showDisconnectNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
 });
 let awake = null; // shared/keepawake.js
 let device = null;
@@ -732,7 +738,7 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
-  const ipc = setupIpc({ showFileShelf, batteryAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
+  const ipc = setupIpc({ showFileShelf, batteryAlerts, disconnectAlerts, virtualDisplayId, iosScreen: (pid) => { const k = hub.mesh.known().find((x) => x.id === pid); return !!(phone && phone.first.views.openCable(pid, (k && k.name) || (k && k.os === P.OS.ANDROID ? 'Phone' : 'iPhone'))); }, dbg: () => dbg, loadDrive,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(), getDrive: () => drive, folders: () => folders, history: (r) => historyKeeper && historyKeeper.act(r), get fileRecv() { return fileRecv; }, clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
@@ -848,8 +854,8 @@ async function startHost() {
     hostServer = server;
     const livePhone = (ctx) => !quitting && ctx && ctx.authed !== false && ctx.released !== true
       && P.isPhoneOs(ctx.os) && server.clients.get(ctx.deviceId) === ctx && hub.sessions.get(ctx.deviceId)?.ctx === ctx;
-    server.on('client', (ctx) => { if (livePhone(ctx)) batteryAlerts.begin(ctx); });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on('client', (ctx) => { if (livePhone(ctx)) { batteryAlerts.begin(ctx); disconnectAlerts.begin(ctx); } });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) { batteryAlerts.end(ctx); if (!quitting) disconnectAlerts.end(ctx); } });
     server.on('client', (ctx) => { if (ctx && ctx.os === P.OS.IOS) { iosCtxs.add(ctx); tellBleHost(ctx); } });
     server.on('closed', (ctx) => iosCtxs.delete(ctx));
     pairedIds = () => pairing.list().map((p) => p.id);
@@ -2127,6 +2133,7 @@ app.on('before-quit', () => {
   require('../syscapture').shutdown(); // a speaker mute it made, given back
   if (web) web.shutdown();
   batteryAlerts.reset();
+  disconnectAlerts.reset();
   if (mic) mic.shutdown();
   quitting = true;
   saveBounds();

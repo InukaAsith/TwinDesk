@@ -2842,5 +2842,8 @@
   "Editing: {portal}": "Изменение: {portal}",
   "Keys for this portal": "Клавиши для этого портала",
   "Changes apply immediately to this portal.": "Изменения сразу применяются к этому порталу.",
-  "Built-in": "Встроенный"
+  "Built-in": "Встроенный",
+  "Disconnect alerts": "Уведомления об отключении",
+  "When a connected phone drops and stays away for 5 seconds": "Когда подключённый телефон отключается и не возвращается 5 секунд",
+  "TwinDesk connects again when it’s back.": "TwinDesk подключится снова, когда он вернётся."
 });

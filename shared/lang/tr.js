@@ -2842,5 +2842,8 @@
   "Editing: {portal}": "Düzenleniyor: {portal}",
   "Keys for this portal": "Bu portal için tuşlar",
   "Changes apply immediately to this portal.": "Değişiklikler bu portala hemen uygulanır.",
-  "Built-in": "Yerleşik"
+  "Built-in": "Yerleşik",
+  "Disconnect alerts": "Bağlantı kesilme uyarıları",
+  "When a connected phone drops and stays away for 5 seconds": "Bağlı bir telefonun bağlantısı kesilip 5 saniye geri gelmediğinde",
+  "TwinDesk connects again when it’s back.": "Geri geldiğinde TwinDesk yeniden bağlanır."
 });

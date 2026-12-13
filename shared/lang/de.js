@@ -2840,5 +2840,8 @@
   "Editing: {portal}": "Bearbeitet: {portal}",
   "Keys for this portal": "Tasten für dieses Portal",
   "Changes apply immediately to this portal.": "Änderungen gelten sofort für dieses Portal.",
-  "Built-in": "Intern"
+  "Built-in": "Intern",
+  "Disconnect alerts": "Hinweise bei Verbindungsabbruch",
+  "When a connected phone drops and stays away for 5 seconds": "Wenn ein verbundenes Smartphone die Verbindung verliert und 5 Sekunden lang weg bleibt",
+  "TwinDesk connects again when it’s back.": "TwinDesk verbindet sich wieder, sobald es zurück ist."
 });

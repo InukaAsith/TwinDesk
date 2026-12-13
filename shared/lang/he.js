@@ -3741,4 +3741,7 @@
   "Keys for this portal": "מקשים לשער זה",
   "Changes apply immediately to this portal.": "השינויים חלים מיד על שער זה.",
   "Built-in": "מובנית",
+  "Disconnect alerts": "התראות ניתוק",
+  "When a connected phone drops and stays away for 5 seconds": "כשטלפון מחובר מתנתק ולא חוזר תוך 5 שניות",
+  "TwinDesk connects again when it’s back.": "TwinDesk יתחבר שוב כשהוא יחזור."
 });

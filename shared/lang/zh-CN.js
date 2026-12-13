@@ -2843,5 +2843,8 @@
   "Editing: {portal}": "正在编辑：{portal}",
   "Keys for this portal": "此传送门的按键",
   "Changes apply immediately to this portal.": "更改会立即应用到此传送门。",
-  "Built-in": "内置"
+  "Built-in": "内置",
+  "Disconnect alerts": "断开连接提醒",
+  "When a connected phone drops and stays away for 5 seconds": "已连接的手机断开且 5 秒内未恢复时",
+  "TwinDesk connects again when it’s back.": "它回来后 TwinDesk 会重新连接。"
 });
