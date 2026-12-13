@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir, uniquePath, placeFile, batchPath } = require('../shared/received.js');
+const { receivedDir, uniquePath, placeFile, batchPath, sweepLater } = require('../shared/received.js');
 
 const T = P.T;
 
@@ -21,6 +21,7 @@ class FileRecv {
     Object.assign(this, opts);
     this.recent = [];       // newest first; Activity indexes this. Not saved, never a renderer path.
     this.dir = path.join(app.getPath('userData'), 'incoming');
+    sweepLater(this.dir, receivedDir(this.settings, app.getPath('downloads')));
     // Fast files (shared/fastfile.js) wait while a file's bytes wait for the disk.
     if (this.link && this.link.fx) this.link.fx.pressure((id) => { const f = this.files.get(id) || (this.bfiles && this.bfiles.get(id)); return streamPressure(f && f.out); });
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
