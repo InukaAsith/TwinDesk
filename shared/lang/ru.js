@@ -2946,4 +2946,5 @@
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "Нажмите {key} и выберите компьютер: Перенести отправит окно туда, Показать покажет там живую копию, оставив окно здесь",
   "Keep moved windows on a hidden screen": "Держать перенесённые окна на скрытом экране",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "Перенесённое окно ждёт на виртуальном экране, которого никто не видит, поэтому оно не выходит здесь на передний план, пока им пользуются с другого устройства. Не пока Расширение использует виртуальный экран",
+  "Needs the virtual display driver: Install sets it up (administrator rights, once)": "Нужен драйвер виртуального дисплея: «Установить» настроит его (права администратора, один раз)",
 });
