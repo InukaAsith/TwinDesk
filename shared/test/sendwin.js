@@ -64,8 +64,10 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   const sent = [];
   const said = [];
   let ok = true;
+  const raised = [];
+  const logs = [];
   const sw = sendWin({
-    electron: e, front: async () => win, devices: () => devs, accepts: (id) => id === 'a',
+    electron: e, front: async () => win, devices: () => devs, accepts: (id) => id === 'a', raise: (x) => raised.push(x), log: (m) => logs.push(m),
     send: async (id, w, o) => { sent.push([id, w.wid, o.show]); return ok; }, say: (x) => said.push(x),
   });
   assert.strictEqual(e.held.size, 0, 'nothing held until asked');
@@ -86,9 +88,11 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   assert.strictEqual(w.query.dir, 'ltr');
   w.ev['once:ready-to-show']();
   assert.strictEqual(w.shown, true);
-  e.held.get(KEY)(); // pressed again while it's open: one menu
-  await new Promise((r) => setTimeout(r, 0));
-  assert.strictEqual(e.wins.length, 1, 'one menu at a time');
+  assert.deepStrictEqual(raised, [w], 'brought in front past the system’s focus rule');
+  assert.ok(/menu open: 1 computer/.test(logs.at(-1)), 'said in the log');
+  w.ev.blur(); // Windows kept it in the back: it never had the focus, so this isn't a click elsewhere
+  assert.strictEqual(w.gone, false, 'not closed by a blur before it had the focus');
+  w.ev.focus();
   // It may go nowhere else.
   let stopped = false;
   w.wc['will-navigate']({ preventDefault: () => { stopped = true; } }, 'https://example.com');
@@ -104,6 +108,8 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   assert.strictEqual(w.gone, true, 'gone once picked');
   w.ev.blur(); // blurred as it went: nothing more
   assert.strictEqual(sent.length, 1);
+  assert.strictEqual(logs.filter((m) => /closed/.test(m)).length, 1, 'closed once');
+  assert.ok(/closed: show/.test(logs.at(-1)));
 
   // It didn't go: said.
   ok = false;
@@ -122,15 +128,29 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   assert.strictEqual(e.wins[2].gone, true);
   e.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
+  e.wins[3].ev['once:ready-to-show']();
+  e.wins[3].ev.focus();
   e.wins[3].ev.blur();
   assert.strictEqual(e.wins[3].gone, true);
+  assert.ok(/closed: another window/.test(logs.at(-1)));
   answer(e.wins[3], 'pick-0'); // a late answer from a closed menu: nothing
   await new Promise((r) => setTimeout(r, 0));
   assert.strictEqual(sent.length, 2, 'nothing sent by a closed menu');
 
+  // The shortcut again while it's open closes it; one never used goes by itself.
+  e.held.get(KEY)();
+  await new Promise((r) => setTimeout(r, 0));
+  const w5 = e.wins.at(-1);
+  e.held.get(KEY)();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(w5.gone, true, 'the shortcut again closes it');
+  assert.strictEqual(e.wins.at(-1), w5, 'and opens no other');
+  const src = fs.readFileSync(path.join(__dirname, '../sendwin.js'), 'utf8');
+  assert.ok(/OPEN_MS = 20000/.test(src) && /setTimeout\(\(\) => close\(w, 'not used'\), OPEN_MS\)/.test(src), 'one never used goes after 20 s');
+
   // A window that can't be told: the menu says why, nothing to send.
   const e2 = fakeElectron();
-  const sw2 = sendWin({ electron: e2, front: async () => { throw new Error('helper gone'); }, devices: () => devs, accepts: () => true, send: async () => assert.fail('nothing sent'), say: () => {} });
+  const sw2 = sendWin({ log: () => {}, electron: e2, front: async () => { throw new Error('helper gone'); }, devices: () => devs, accepts: () => true, send: async () => assert.fail('nothing sent'), say: () => {} });
   sw2.sync(true);
   e2.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
@@ -138,7 +158,7 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
 
   // Right to left: the menu too.
   const e4 = fakeElectron();
-  const sw4 = sendWin({ electron: e4, rtl: () => true, front: async () => win, devices: () => devs, accepts: () => true, send: async () => true, say: () => {} });
+  const sw4 = sendWin({ log: () => {}, electron: e4, rtl: () => true, front: async () => win, devices: () => devs, accepts: () => true, send: async () => true, say: () => {} });
   sw4.sync(true);
   e4.held.get(KEY)();
   await new Promise((r) => setTimeout(r, 0));
@@ -157,7 +177,7 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   assert.strictEqual(e.held.size, 0, 'let go');
   const e3 = fakeElectron();
   e3.taken.add(KEY);
-  const sw3 = sendWin({ electron: e3, front: async () => win, devices: () => devs, accepts: () => true, send: async () => true, say: () => {} });
+  const sw3 = sendWin({ log: () => {}, electron: e3, front: async () => win, devices: () => devs, accepts: () => true, send: async () => true, say: () => {} });
   sw3.sync(true);
   assert.ok(/taken by another app/.test(sw3.error), 'a shortcut another app holds: said');
 
@@ -166,6 +186,7 @@ const pickOf = (w, label) => JSON.parse(w.query.items).find((x) => x.label === l
   for (const f of ['windows/mesh/main.js', 'linux/mesh/main.js', 'mac/mesh/main.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(/require\('\.\.\/\.\.\/shared\/sendwin\.js'\)\.sendWin\(/.test(src), f + ' makes it');
+    if (f.startsWith('windows')) assert.ok(/raise: \(w\) => \{[^\n]*winRaise/.test(src), 'Windows: the helper raises the menu');
     assert.ok(/sendWin\.sync\([^\n]*moveWindows[^\n]*connectedIds\(\)\.length > 0\)/.test(src), f + ' holds it while Move windows is on and a computer is connected');
   }
   assert.ok(/sendWin\.sync\(process\.env\.XDG_SESSION_TYPE !== 'wayland'/.test(fs.readFileSync(path.join(root, 'linux/mesh/main.js'), 'utf8')), 'Linux: not on Wayland');

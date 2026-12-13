@@ -10,6 +10,8 @@
 //   front(): Promise<{wid, pid?, x?, y?, title}> | null, or {error} when it can't be told (Wayland)
 //   devices(): [{id, name}], the connected computers; accepts(id): that one takes windows
 //   send(id, win, {show}): Promise<boolean>; say(text): a notification when it didn't go
+//   raise(w)?: the menu brought in front past the system's focus rule (Windows: the helper's winRaise; by the time
+//     the window in front is known, Windows no longer lets the shortcut's app take the focus)
 //   sw.sync(on): the shortcut held (Move windows on and a computer connected) or let go; sw.error: why it isn't
 'use strict';
 
@@ -31,21 +33,26 @@ function items(win, devices, accepts, t = fill) {
   return out;
 }
 
-function sendWin({ front, devices, accepts, send, say, t = fill, rtl = () => false, electron = require('electron') }) {
+const OPEN_MS = 20000; // a menu that never got the focus (so no click elsewhere closes it) goes by itself
+
+function sendWin({ front, devices, accepts, send, say, raise, t = fill, rtl = () => false, log = (m) => console.log('[sendwin] ' + m), electron = require('electron') }) {
   const { globalShortcut, BrowserWindow, screen, app } = electron;
   let held = false;
   let menu = null; // the menu's window while it's open
   const api = { error: '', key: KEY };
 
-  function close(w) {
+  function close(w, why) {
     if (menu !== w) return; // gone already (picked, then blurred as it went)
     menu = null;
+    clearTimeout(w.sendTimer);
+    log('menu closed: ' + why);
     if (!w.isDestroyed()) w.destroy();
     // The Mac: the app the window belongs to in front again (TwinDesk came forward for the menu).
     if (process.platform === 'darwin' && app && !BrowserWindow.getAllWindows().some((x) => x !== w && x.isVisible())) app.hide();
   }
 
   async function pop() {
+    if (menu && menu !== true) return close(menu, 'the shortcut again');
     if (menu) return;
     menu = true; // asked: one at a time
     let win = null;
@@ -71,15 +78,25 @@ function sendWin({ front, devices, accepts, send, say, t = fill, rtl = () => fal
       const m = /#pick-(\d+)$/.exec(url);
       const it = m && picks[Number(m[1])];
       if (menu !== w || (!m && !/#close$/.test(url))) return; // closed already, or an address it doesn't use
-      close(w);
+      close(w, it ? (it.show ? 'show' : 'move') : 'Esc');
       if (!it) return;
       Promise.resolve(send(it.id, win, { show: it.show })).then((ok) => {
         if (!ok) say(t('“{window}” didn’t go: it may be closed, or the link is over Bluetooth', { window: short(win.title || t('this window')) }));
       }, () => {});
     });
-    w.on('blur', () => close(w)); // another window clicked
-    w.on('closed', () => { if (menu === w) menu = null; });
-    w.once('ready-to-show', () => { if (menu !== w) return; w.show(); w.focus(); });
+    // Another window clicked: closed, once it had the focus (a menu Windows kept in the back loses it at once).
+    let had = false;
+    w.on('focus', () => { had = true; });
+    w.on('blur', () => { if (had) close(w, 'another window'); });
+    w.on('closed', () => { if (menu === w) { menu = null; clearTimeout(w.sendTimer); } });
+    w.once('ready-to-show', () => {
+      if (menu !== w) return;
+      w.show();
+      w.focus();
+      if (raise) { try { raise(w); } catch (_) { /* it stays where it is */ } }
+      w.sendTimer = setTimeout(() => close(w, 'not used'), OPEN_MS);
+      log('menu open: ' + picks.length / 2 + ' computer(s) take windows, ' + (win && !win.error ? 'a window in front' : 'no window to send'));
+    });
     w.loadFile(require('path').join(__dirname, 'sendwin.html'), { query: { items: JSON.stringify(shown), dir: rtl() ? 'rtl' : 'ltr' } });
   }
 
