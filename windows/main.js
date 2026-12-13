@@ -366,6 +366,13 @@ function start() {
       send: (paths) => fileDrop.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
       taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
+      // The pair's switches, sound and microphone, where the keyboard and mouse are: through the
+      // settings as the window changes them (pair sync then tells the other computer).
+      control: require('../shared/mesh-control-api.js').createPairControlApi({
+        features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => kvm,
+        setSwitch: (f, dir, on) => { const p = require('./pairsync').FEATURES[f][dir]; ipc.set(p[0], { [p[1]]: on }); },
+        setAudio: (partial) => ipc.set('audio', partial),
+      }),
     } });
     if (settings.app.localApi) applyLocalApi();
   }

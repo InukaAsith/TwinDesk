@@ -6,14 +6,15 @@
 //   POST /v1/clipboard  {"text": "…"}    → on this computer's clipboard, shared by Clipboard's rules
 //   POST /v1/task-alert/start|finish|cancel → terminal task alerts to the phones (shared/task-alerts.js);
 //        bin/twindesk-notify in TwinDesk's folder wraps a command with them (shared/twindesk-notify.js)
-// Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
-//   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
-//   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
+// One-to-one (the other device's id is "peer") and Multi-device (shared/mesh-control-api.js):
 //   GET  /v1/pair                        → {deviceId: {feature: {out, in}}} every pair's switches
 //   POST /v1/pair    {id, feature, dir, on} → that device's switches after the change
 //   GET  /v1/audio                       → {send, receive, muteLocal, micSend, micReceive, volume, peers}
 //   POST /v1/audio   {micSend?, …, peers?} → the same after the change (shared/mesh-control-api.js)
 //   GET  /v1/kvm                         → {mode, partner, selected} where the keyboard and mouse are
+// Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
+//   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
+//   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
@@ -127,7 +128,7 @@ class LocalApi {
       const v = this.actions.layout.get();
       return v && v.error ? send(404, { error: v.error }) : answer(v);
     }
-    const control = this.actions.control; // Multi-device: pairs, sound, keyboard and mouse (shared/mesh-control-api.js)
+    const control = this.actions.control; // pairs, sound, keyboard and mouse (shared/mesh-control-api.js)
     if (route === 'GET /v1/pair' || route === 'GET /v1/audio' || route === 'GET /v1/kvm') {
       if (!control) return send(404, { error: 'not in Multi-device' });
       return answer(control[route.slice(8)].get());
