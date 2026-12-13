@@ -212,7 +212,7 @@ function setupIpc(ctx) {
     if (partial && 'phoneMedia' in partial && ctx.nowPlaying) ctx.nowPlaying.apply();
     if (partial && 'phoneBt' in partial && ctx.btAudio) ctx.btAudio.apply(); else if (partial && 'phoneBt' in partial) ctx.loadBtAudio();
   };
-  handle('setAudio', (partial) => change('audio', partial, () => applyAudio(partial)));
+  handle('setAudio', (partial) => change('audio', partial, () => { applyAudio(partial); if (ctx.mediaTray) ctx.mediaTray.update(); })); // and the Media icon in the tray
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
   handle('soundRoute', (o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) sound.setRoute(o.id, o.dir === 'in' ? 'in' : 'out', o.outs); ctx.push(); });
@@ -447,6 +447,22 @@ function setupIpc(ctx) {
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneInstallApps', () => require('../../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
+  // Connection › the phone's preinstalled apps (shared/sysapps.js), the active phone's.
+  let sysApps = null;
+  handle('sysApps', async (o) => {
+    if (!sysApps) {
+      const { SysApps } = require('../../shared/sysapps.js');
+      sysApps = new SysApps({
+        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
+        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
+      });
+    }
+    const a = o && o.a;
+    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
+    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
+    return sysApps.list();
+  });
+  handle('textBackup', () => ctx.phoneHub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('installVdd', () => vdd.install());
   // Share screen › Add virtual display ({width, height}): one more monitor of the display driver (vdd.js),
