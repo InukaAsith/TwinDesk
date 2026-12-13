@@ -15,7 +15,6 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, execFileSync } = require('child_process');
 
-const WAIT_MS = 60000; // as long as a notification is kept here
 let can = null;
 
 function supported() {
@@ -74,7 +73,6 @@ function show({ title, body, icon, actions, onAction, onClick, onClose }) {
   p.on('close', () => {
     if (done) return;
     done = true;
-    clearTimeout(timer);
     const key = out.trim().split('\n').pop();
     const m = /^a(\d)$/.exec(key);
     try {
@@ -83,8 +81,8 @@ function show({ title, body, icon, actions, onAction, onClick, onClose }) {
     } catch (_) { /* its handler's */ }
     if (onClose) onClose();
   });
-  const timer = setTimeout(() => { try { p.kill(); } catch (_) { /* gone */ } }, WAIT_MS + 5000);
-  if (timer.unref) timer.unref();
+  // No watchdog kill: the waiter lives until the desktop closes the
+  // notification, however long its timeout is (#494).
   return { close() { try { p.kill(); } catch (_) { /* gone */ } } };
 }
 
