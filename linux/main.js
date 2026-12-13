@@ -157,6 +157,11 @@ let camShare = null; // Camera tab: the cameras of the two computers (shared/cam
 let phoneRemote = null; // the phone's Remote page: touchpad, keyboard and gamepad here (shared/phone-remote.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, vcam.js)
 let nowPlaying = null; // what plays on the phone, for the Overview's media controls (shared/nowplaying.js)
+// Audio › Media icon in the tray (shared/mediatray.js): Play/Pause for what plays on the phone, beside our own icon.
+const mediaTray = require('../shared/mediatray.js').createMediaTray({
+  electron: { Tray, Menu, nativeImage, nativeTheme }, nowPlaying: () => nowPlaying, t,
+  getEnabled: () => !!(settings && settings.audio && settings.audio.mediaTray && settings.audio.phoneMedia !== false),
+});
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js)
 let rezume = null; // ReZume (shared/rezume.js), only once it's turned on
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
@@ -523,7 +528,7 @@ function start() {
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     iosSign: () => iosSign, devctl: () => devctl, chats: () => chats, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, wake, sshd, apps, pcApps, peerApps, updates, settings, save: saveSettings, push: pushState, buildState,
     get rezume() { return rezume; }, loadReZume,
-    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
+    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
@@ -737,6 +742,7 @@ function loadNowPlaying() {
   const { NowPlaying } = require('../shared/nowplaying.js');
   nowPlaying = new NowPlaying({ server: phoneServer, cfg: () => settings.audio });
   nowPlaying.on('change', pushState);
+  nowPlaying.on('change', () => mediaTray.update()); // Audio › Media icon in the tray
   nowPlaying.apply();
   return nowPlaying;
 }
@@ -1842,6 +1848,7 @@ app.on('before-quit', () => {
   if (localApi) localApi.stop();
   batteryAlerts.reset();
   disconnectAlerts.reset();
+  mediaTray.destroy();
   if (web) web.shutdown();
   if (mic) mic.shutdown();
   quitting = true;

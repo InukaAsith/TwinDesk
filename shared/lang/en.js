@@ -2853,5 +2853,8 @@
   "Move a copied item to the top": "Move a copied item to the top",
   "Off: the same copy again stays where it was. Pinned items always stay": "Off: the same copy again stays where it was. Pinned items always stay",
   "Leave out these apps": "Leave out these apps",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "What you copy in them isn’t sent or listed. Program names, separated by commas"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "What you copy in them isn’t sent or listed. Program names, separated by commas",
+  "Phone media": "Phone media",
+  "Media icon in the tray": "Media icon in the tray",
+  "Play or pause what plays on the phone from the tray while it plays": "Play or pause what plays on the phone from the tray while it plays"
 });

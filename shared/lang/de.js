@@ -2851,5 +2851,8 @@
   "Move a copied item to the top": "Erneut Kopiertes nach oben verschieben",
   "Off: the same copy again stays where it was. Pinned items always stay": "Aus: Dasselbe erneut Kopierte bleibt, wo es war. Angeheftetes bleibt immer",
   "Leave out these apps": "Diese Apps auslassen",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Was du dort kopierst, wird weder gesendet noch aufgelistet. Programmnamen, durch Kommas getrennt"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Was du dort kopierst, wird weder gesendet noch aufgelistet. Programmnamen, durch Kommas getrennt",
+  "Phone media": "Medien des Smartphones",
+  "Media icon in the tray": "Mediensymbol im Infobereich",
+  "Play or pause what plays on the phone from the tray while it plays": "Was auf dem Smartphone läuft, im Infobereich abspielen oder pausieren"
 });

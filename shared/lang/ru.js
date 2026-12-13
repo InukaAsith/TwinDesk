@@ -2853,5 +2853,8 @@
   "Move a copied item to the top": "Перемещать повторно скопированное наверх",
   "Off: the same copy again stays where it was. Pinned items always stay": "Выкл.: то же самое, скопированное снова, остаётся на месте. Закреплённое остаётся всегда",
   "Leave out these apps": "Не учитывать эти приложения",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Скопированное в них не отправляется и не попадает в список. Имена программ через запятую"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Скопированное в них не отправляется и не попадает в список. Имена программ через запятую",
+  "Phone media": "Медиа на телефоне",
+  "Media icon in the tray": "Значок медиа в трее",
+  "Play or pause what plays on the phone from the tray while it plays": "Воспроизводить или ставить на паузу то, что играет на телефоне, прямо из трея"
 });
