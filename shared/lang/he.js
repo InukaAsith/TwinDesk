@@ -3762,5 +3762,13 @@
   "Removed": "הוסרה",
   "Restore": "שחזר",
   "Remove {app} from the phone? Restore brings it back.": "להסיר את {app} מהטלפון? 'שחזר' מחזיר אותה.",
-  "{app}: {error}": "{app}: {error}"
+  "{app}: {error}": "{app}: {error}",
+  "Back up texts and calls…": "גבה הודעות ושיחות…",
+  "Backing up…": "מגבה…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "נשמרו {messages} הודעות מ-{threads} שיחות ו-{calls} שיחות טלפון",
+  "Connect the phone first": "חבר קודם את הטלפון",
+  "Turn on Messages or Calls first": "הפעל קודם הודעות או שיחות",
+  "A backup is already under way": "גיבוי כבר מתבצע",
+  "The phone went away": "הטלפון התנתק",
+  "The backup didn’t finish": "הגיבוי לא הסתיים"
 });

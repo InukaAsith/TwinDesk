@@ -2864,5 +2864,13 @@
   "Removed": "Kaldırıldı",
   "Restore": "Geri yükle",
   "Remove {app} from the phone? Restore brings it back.": "{app} telefondan kaldırılsın mı? Geri yükle ile geri gelir.",
-  "{app}: {error}": "{app}: {error}"
+  "{app}: {error}": "{app}: {error}",
+  "Back up texts and calls…": "Mesajları ve aramaları yedekle…",
+  "Backing up…": "Yedekleniyor…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "{threads} konuşmadan {messages} mesaj ve {calls} arama kaydedildi",
+  "Connect the phone first": "Önce telefonu bağlayın",
+  "Turn on Messages or Calls first": "Önce Mesajlar veya Aramalar'ı açın",
+  "A backup is already under way": "Zaten bir yedekleme sürüyor",
+  "The phone went away": "Telefonun bağlantısı kesildi",
+  "The backup didn’t finish": "Yedekleme bitmedi"
 });

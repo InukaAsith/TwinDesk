@@ -40,6 +40,7 @@ function setupIpc(ctx) {
   }, () => ctx.onLook && ctx.onLook()));
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
   handle('hub', (r) => ctx.hub().act(r));
+  handle('textBackup', () => ctx.hub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
 
   // via: one of its routes (Found nearby lists each network it is on), else the best one.
   const pairWith = (d, via) => {
