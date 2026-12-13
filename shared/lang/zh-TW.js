@@ -2890,5 +2890,13 @@
   "Built-in": "內建",
   "Disconnect alerts": "中斷連線提醒",
   "When a connected phone drops and stays away for 5 seconds": "已連線的手機中斷且 5 秒內未恢復時",
-  "TwinDesk connects again when it’s back.": "它回來後 TwinDesk 會重新連線。"
+  "TwinDesk connects again when it’s back.": "它回來後 TwinDesk 會重新連線。",
+  "Pin": "釘選",
+  "Unpin": "取消釘選",
+  "Pause Recent": "暫停「最近」",
+  "Copies still go across, they aren’t listed meanwhile": "複製的內容照常同步，只是暫不列出",
+  "Move a copied item to the top": "再次複製的內容移到頂端",
+  "Off: the same copy again stays where it was. Pinned items always stay": "關閉時：再次複製相同內容會留在原位。釘選的項目一律保留",
+  "Leave out these apps": "排除這些應用程式",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在這些應用程式中複製的內容不會傳送或列出。填寫程式名稱，以逗號分隔"
 });

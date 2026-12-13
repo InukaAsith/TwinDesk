@@ -3743,5 +3743,13 @@
   "Built-in": "מובנית",
   "Disconnect alerts": "התראות ניתוק",
   "When a connected phone drops and stays away for 5 seconds": "כשטלפון מחובר מתנתק ולא חוזר תוך 5 שניות",
-  "TwinDesk connects again when it’s back.": "TwinDesk יתחבר שוב כשהוא יחזור."
+  "TwinDesk connects again when it’s back.": "TwinDesk יתחבר שוב כשהוא יחזור.",
+  "Pin": "הצמד",
+  "Unpin": "בטל הצמדה",
+  "Pause Recent": "השהה את 'אחרונים'",
+  "Copies still go across, they aren’t listed meanwhile": "העתקות עדיין עוברות, אבל לא נרשמות בינתיים",
+  "Move a copied item to the top": "העבר פריט שהועתק שוב לראש הרשימה",
+  "Off: the same copy again stays where it was. Pinned items always stay": "כבוי: אותה העתקה נשארת במקומה. פריטים מוצמדים תמיד נשארים",
+  "Leave out these apps": "השמט את האפליקציות האלה",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "מה שמועתק בהן לא נשלח ולא נרשם. שמות תוכניות, מופרדים בפסיקים"
 });

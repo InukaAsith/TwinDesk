@@ -88,6 +88,8 @@ const DEFAULT_SETTINGS = {
     skipConcealed: true, // passwords from password managers
     maxKB: 256,
     historySize: 20, // memory only
+    historyPaused: false, // Pause Recent (shared/cliprecent.js)
+    historyToTop: true, // Move a copied item to the top
     images: false, // pictures too, up to 10 MB (shared/clipimage.js); screenshots put on the clipboard among them
     queue: true, // copies made while the other device is away go to its Recent when it's back (shared/clipqueue.js)
     queueLatest: false, // … and the latest of those it sends lands on this clipboard

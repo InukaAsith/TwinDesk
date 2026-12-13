@@ -2845,5 +2845,13 @@
   "Built-in": "Встроенный",
   "Disconnect alerts": "Уведомления об отключении",
   "When a connected phone drops and stays away for 5 seconds": "Когда подключённый телефон отключается и не возвращается 5 секунд",
-  "TwinDesk connects again when it’s back.": "TwinDesk подключится снова, когда он вернётся."
+  "TwinDesk connects again when it’s back.": "TwinDesk подключится снова, когда он вернётся.",
+  "Pin": "Закрепить",
+  "Unpin": "Открепить",
+  "Pause Recent": "Приостановить «Недавние»",
+  "Copies still go across, they aren’t listed meanwhile": "Скопированное по-прежнему передаётся, но пока не попадает в список",
+  "Move a copied item to the top": "Перемещать повторно скопированное наверх",
+  "Off: the same copy again stays where it was. Pinned items always stay": "Выкл.: то же самое, скопированное снова, остаётся на месте. Закреплённое остаётся всегда",
+  "Leave out these apps": "Не учитывать эти приложения",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Скопированное в них не отправляется и не попадает в список. Имена программ через запятую"
 });

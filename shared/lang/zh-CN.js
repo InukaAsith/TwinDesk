@@ -2846,5 +2846,13 @@
   "Built-in": "内置",
   "Disconnect alerts": "断开连接提醒",
   "When a connected phone drops and stays away for 5 seconds": "已连接的手机断开且 5 秒内未恢复时",
-  "TwinDesk connects again when it’s back.": "它回来后 TwinDesk 会重新连接。"
+  "TwinDesk connects again when it’s back.": "它回来后 TwinDesk 会重新连接。",
+  "Pin": "置顶",
+  "Unpin": "取消置顶",
+  "Pause Recent": "暂停“最近”",
+  "Copies still go across, they aren’t listed meanwhile": "复制的内容照常同步，只是暂不列出",
+  "Move a copied item to the top": "再次复制的内容移到顶部",
+  "Off: the same copy again stays where it was. Pinned items always stay": "关闭时：再次复制相同内容会留在原位。置顶的项目始终保留",
+  "Leave out these apps": "排除这些应用",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在这些应用中复制的内容不会发送或列出。填写程序名，用逗号分隔"
 });

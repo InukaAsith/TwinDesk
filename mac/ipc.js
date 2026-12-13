@@ -57,7 +57,7 @@ const SCHEMA = {
   mount: { on: bool },
   clipboard: {
     enabled: bool, send: bool, receive: bool, mode: oneOf(['switch', 'instant'], 'instant'),
-    skipConcealed: bool, maxKB: oneOf([16, 64, 256], 256), historySize: (v) => Math.round(clamp(0, 100, 20)(v)), images: bool, queue: bool, queueLatest: bool,
+    skipConcealed: bool, maxKB: oneOf([16, 64, 256], 256), historySize: (v) => Math.round(clamp(0, 100, 20)(v)), historyPaused: bool, historyToTop: bool, images: bool, queue: bool, queueLatest: bool,
   },
 };
 
@@ -694,6 +694,9 @@ function setupIpc(ctx) {
       const h = (ctx.clipboard.history || [])[Number(index)];
       const a = h && !h.image && require('../shared/clipact.js').of(h.text);
       if (a) shell.openExternal(a.url);
+    },
+    pinHistory(arg) {
+      if (arg) ctx.clipboard.pinHistory(Number(arg.index), arg.on === true); // shared/cliprecent.js
     },
     clearHistory() {
       ctx.clipboard.clearHistory();

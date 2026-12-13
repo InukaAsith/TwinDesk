@@ -48,6 +48,15 @@ UI.tab({
     const latestRow = UI.row(I18n.t('Put the latest on the clipboard'), I18n.t('When queued copies arrive here, the newest one is pasted next'), [latest]);
     const awayCard = UI.card(I18n.t('While away'), [queueRow, latestRow]);
 
+    // Recent's rules (shared/cliprecent.js): paused, nothing listed; the same copy again moves up or stays.
+    const paused = UI.switch((v) => set({ historyPaused: v }), { label: I18n.t('Pause Recent') });
+    const pausedRow = UI.row(I18n.t('Pause Recent'), I18n.t('Copies still go across, they aren’t listed meanwhile'), [paused]);
+    const toTop = UI.switch((v) => set({ historyToTop: v }), { label: I18n.t('Move a copied item to the top') });
+    const toTopRow = UI.row(I18n.t('Move a copied item to the top'), I18n.t('Off: the same copy again stays where it was. Pinned items always stay'), [toTop]);
+    // Copies made in these programs aren't sent or listed (windows/clip.js skipApps).
+    const skipApps = UI.el('input', { type: 'text', placeholder: 'keepass.exe, bitwarden.exe', autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': I18n.t('Leave out these apps') } });
+    skipApps.onchange = () => set({ skipApps: skipApps.value.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).map((x) => (/\.exe$/i.test(x) ? x : x + '.exe')) });
+    const skipAppsRow = UI.row(I18n.t('Leave out these apps'), I18n.t('What you copy in them isn’t sent or listed. Program names, separated by commas'), [skipApps]);
     const recentRow = UI.row(I18n.t('Recent items'), I18n.t('Never saved to disk'), [historySize]);
     const hist = UI.historyCard('clip');
 
@@ -67,6 +76,9 @@ UI.tab({
           UI.row(I18n.t('Skip passwords'), I18n.t('From password managers'), [concealed]),
           maxKBRow,
           recentRow,
+          pausedRow,
+          toTopRow,
+          skipAppsRow,
         ]),
         awayCard,
         skipNote, hist.el],
@@ -92,6 +104,9 @@ UI.tab({
       maxKB.set(c.maxKB);
       maxKBRow.setHint(c.imageSupport ? I18n.t('Longer text isn’t sent. Pictures: up to 10 MB') : I18n.t('Longer text isn’t sent'));
       historySize.set(c.historySize);
+      paused.set(!!c.historyPaused);
+      toTop.set(c.historyToTop !== false);
+      if (document.activeElement !== skipApps) skipApps.value = (c.skipApps || []).join(', ');
       awayCard.hidden = c.queued === undefined; // Multi-device: not yet
       queue.set(c.queue !== false);
       latest.set(!!c.queueLatest);

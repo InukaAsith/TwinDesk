@@ -3433,5 +3433,13 @@
   "Built-in": "Integrada",
   "Disconnect alerts": "Alertas de desconexão",
   "When a connected phone drops and stays away for 5 seconds": "Quando um celular conectado cai e fica fora por 5 segundos",
-  "TwinDesk connects again when it’s back.": "O TwinDesk se conecta de novo quando ele voltar."
+  "TwinDesk connects again when it’s back.": "O TwinDesk se conecta de novo quando ele voltar.",
+  "Pin": "Fixar",
+  "Unpin": "Desafixar",
+  "Pause Recent": "Pausar Recentes",
+  "Copies still go across, they aren’t listed meanwhile": "As cópias continuam indo, mas não são listadas enquanto isso",
+  "Move a copied item to the top": "Mover para o topo o que for copiado de novo",
+  "Off: the same copy again stays where it was. Pinned items always stay": "Desligado: a mesma cópia fica onde estava. Itens fixados sempre ficam",
+  "Leave out these apps": "Deixar de fora estes apps",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "O que você copia neles não é enviado nem listado. Nomes de programas, separados por vírgulas"
 });

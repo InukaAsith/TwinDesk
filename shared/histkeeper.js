@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { HistKeep, merge, safeWrap, DAYS } = require('./histkeep.js');
 
-const pickClip = (h) => (h && !h.image && typeof h.text === 'string' ? { dir: h.dir, at: h.at, text: h.text.slice(0, 20000), size: h.size } : null);
+const pickClip = (h) => (h && !h.image && typeof h.text === 'string' ? { dir: h.dir, at: h.at, text: h.text.slice(0, 20000), size: h.size, ...(h.pinned ? { pinned: true } : {}) } : null);
 const pickNotif = (n) => (n && n.at ? { id: n.id, app: n.app, appName: n.appName, title: n.title, subtitle: n.subtitle, body: n.body, at: n.at } : null);
 
 class HistoryKeeper {

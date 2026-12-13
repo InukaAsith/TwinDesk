@@ -2845,5 +2845,13 @@
   "Built-in": "Yerleşik",
   "Disconnect alerts": "Bağlantı kesilme uyarıları",
   "When a connected phone drops and stays away for 5 seconds": "Bağlı bir telefonun bağlantısı kesilip 5 saniye geri gelmediğinde",
-  "TwinDesk connects again when it’s back.": "Geri geldiğinde TwinDesk yeniden bağlanır."
+  "TwinDesk connects again when it’s back.": "Geri geldiğinde TwinDesk yeniden bağlanır.",
+  "Pin": "Sabitle",
+  "Unpin": "Sabitlemeyi kaldır",
+  "Pause Recent": "Son kullanılanları duraklat",
+  "Copies still go across, they aren’t listed meanwhile": "Kopyalananlar yine aktarılır ama bu sırada listelenmez",
+  "Move a copied item to the top": "Yeniden kopyalananı en üste taşı",
+  "Off: the same copy again stays where it was. Pinned items always stay": "Kapalı: aynı kopya olduğu yerde kalır. Sabitlenenler hep kalır",
+  "Leave out these apps": "Bu uygulamaları dışarıda bırak",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Bunlarda kopyalananlar gönderilmez ve listelenmez. Virgülle ayrılmış program adları"
 });

@@ -5,6 +5,7 @@
 const clipboard = require('./wlclip').clipboard(); // wl-clipboard on Wayland desktops that need it (#97)
 const P = require('../shared/protocol.js');
 const { ClipImages, trimPictures, itemView } = require('../shared/clipimage.js');
+const Recent = require('../shared/cliprecent.js');
 const { ClipQueue } = require('../shared/clipqueue.js');
 const eclip = require('../shared/eclip.js');
 
@@ -95,7 +96,7 @@ class Clip {
   // Call after settings.clipboard changed.
   applySettings() {
     const c = this.cfg;
-    if (c.historySize < this.history.length) this.history.length = c.historySize;
+    this.history = Recent.trim(this.history, c.historySize); // pinned ones stay
     if (c.enabled && c.send && c.mode === 'instant' && this.link.status.state === 'connected') this._startPoll();
     else this._stopPoll();
     this.sendPolicy();
@@ -137,14 +138,8 @@ class Clip {
     // What went out last is no longer on the other side once something came in, and the other way
     // round: copying it again must send it again (#223).
     if (dir === 'in') this.lastSync.sent = null; else this.lastSync.received = null;
-    const n = this.cfg.historySize;
-    if (!n) return;
-    if (typeof item === 'string') {
-      this.history = this.history.filter((h) => h.text !== item || h.dir !== dir);
-      item = { text: item, size: Buffer.byteLength(item, 'utf8') };
-    }
-    this.history.unshift({ dir, at, ...item });
-    if (this.history.length > n) this.history.length = n;
+    // Pause, Move to the top, pinned items: shared/cliprecent.js
+    this.history = Recent.add(this.history, dir, item, { cfg: this.cfg, at, extra: {} });
     trimPictures(this.history);
   }
 
@@ -222,8 +217,12 @@ class Clip {
   }
 
   clearHistory() {
-    this.history = [];
+    this.history = Recent.clear(this.history); // pinned ones stay
     this.onChange();
+  }
+
+  pinHistory(index, on) {
+    if (Recent.pin(this.history, index, on)) this.onChange();
   }
 
   // ---- Clipboard › Queue copies while away (shared/clipqueue.js) ----
