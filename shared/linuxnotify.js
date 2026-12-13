@@ -54,7 +54,8 @@ const clean = (s, n) => String(s || '').replace(/[\r\n]+/g, ' ').slice(0, n);
 function show({ title, body, icon, actions, onAction, onClick, onClose }) {
   const btns = (actions || []).filter(Boolean).slice(0, 4);
   if (!btns.length || !supported()) return null;
-  const args = ['--app-name=TwinDesk', '--wait', `--expire-time=${WAIT_MS}`];
+  // No --expire-time: the desktop's own notification timeout decides (#494).
+  const args = ['--app-name=TwinDesk', '--wait'];
   const ico = iconPath(icon);
   if (ico) args.push(`--icon=${ico}`);
   btns.forEach((a, i) => args.push(`--action=a${i}=${clean(a, 40)}`));
