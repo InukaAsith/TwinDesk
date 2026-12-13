@@ -259,6 +259,7 @@ class PcApps extends EventEmitter {
       win.setTitle(this._title(w.info));
     });
     this._limit(w);
+    this._fit(w);
     w.keys = attachKeys(win, {
       send: (m) => this.server.current && this.server.sendToClient({ ...m, wid: w.info.wid }),
       enabled: () => !!(w.session !== null && this.server.current),
@@ -295,6 +296,20 @@ class PcApps extends EventEmitter {
   }
 
   // Never bigger than the PC's screen (1:1 pixels, nothing upscaled) nor this Mac's work area.
+  // A moved window bigger than the room here (maximized over there): its copy was made smaller, and a picture
+  // squeezed into it is resampled, every line of text soft. So the window over there is asked for the size of
+  // this copy (it comes out of maximized, and goes back to it when it comes home: shared/movewin.js), and the
+  // picture is drawn pixel for pixel. A window only shown here (Show on) keeps its size there.
+  _fit(w) {
+    if (!w.info.moved || w.info.shown || w.info.popup || w.win.isDestroyed()) return;
+    const [cw, ch] = w.win.getContentSize();
+    const pw = Math.min(w.info.w, Math.round(cw * w.info.scale)), ph = Math.min(w.info.h, Math.round(ch * w.info.scale));
+    if (pw >= w.info.w - 2 && ph >= w.info.h - 2) return;
+    w.sizedAt = Date.now();
+    console.log(`[apps] window ${w.info.wid} is ${w.info.w}x${w.info.h}, ${pw}x${ph} fits here: asked for that size`);
+    if (this.server.current) this.server.sendToClient({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
+  }
+
   _limit(w) {
     const wa = screen.getDisplayMatching(w.win.getBounds()).workArea;
     const s = w.info.scale;
