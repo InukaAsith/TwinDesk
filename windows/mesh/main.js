@@ -689,6 +689,7 @@ function start() {
       return unit.moveOut(w.wid, { x: w.x, y: w.y }, opts);
     },
     say: (body) => { if (Notification.isSupported()) new Notification({ title: 'TwinDesk', body }).show(); },
+    raise: (w) => { const h = w.getNativeWindowHandle(); helper.send('winRaise', { wid: Number(h.length >= 8 ? h.readBigUInt64LE(0) : h.readUInt32LE(0)) }); }, // past Windows' focus rule
   });
   helper.on('exit', pushState);
   setupNet();
