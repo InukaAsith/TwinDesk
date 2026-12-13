@@ -289,7 +289,9 @@ namespace MacShare
         // side == null: put the pointer back where capture began.
         public void Stop(string side, double offset)
         {
-            if (!capturing) return;
+            // Not capturing here can still mean a blank cursor: the agent that hid it may
+            // have exited on a desktop change (#473). Show() recovers a blank arrow.
+            if (!capturing) { HideCursor.Show(); return; }
             // The guard first: a move the hook sees once capturing is off must already meet it.
             Point p = side != null ? Screens.EdgePoint(side, offset) : saved;
             if (capMouse)
