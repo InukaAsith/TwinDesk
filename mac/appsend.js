@@ -132,9 +132,9 @@ class AppSend extends EventEmitter {
 
   // Move windows (movewin.js, loaded only when used): a grabbed window crossed with the pointer
   // goes over there; bringBack returns one or all of them.
-  moveOut(wid, pid) {
+  moveOut(wid, pid, opts) {
     if (!this.getSettings().apps.moveWindows) return Promise.resolve(false);
-    return require('./movewin.js').moveOut(this, Number(wid), Number(pid));
+    return require('./movewin.js').moveOut(this, Number(wid), Number(pid), opts);
   }
 
   bringBack(wid, home = false) {

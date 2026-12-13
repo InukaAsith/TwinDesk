@@ -13,15 +13,17 @@ const { screen } = require('electron');
 const MAX_POPUPS = 6;
 
 // False: it stays (off, the other side doesn't take windows, Bluetooth, already there, gone).
-async function moveOut(as, wid, pid) {
+// show: Send window's Show on (shared/sendwin.js): a live copy there and the window left where it is.
+async function moveOut(as, wid, pid, { show = false } = {}) {
   if (!wid || !pid || !as.getSettings().apps.moveWindows || !as.accepts || !as.server.current) return false;
   if (as.moved.has(wid) || as._mine(wid) || as.server.current.transport === 'ble') return false;
   const r = await as.helper.request('appWindows', { pids: [pid] }).catch(() => null);
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
-  as.moved.set(wid, { pid, x: w.x, y: w.y, w: w.w, h: w.h });
+  as.moved.set(wid, { pid, x: w.x, y: w.y, w: w.w, h: w.h, show });
   as._poll();
   as.emit('change');
+  if (show) return true;
   // Out of the way once the grab let go: on the virtual display (clicks from there reach it; it is
   // made now if it wasn't there, so wait for it a moment), else past the right edge, where the
   // pointer can't reach it.
@@ -41,6 +43,7 @@ function bringBack(as, wid, home = false) {
     if (wid !== undefined && id !== wid) continue;
     as.moved.delete(id);
     any = true;
+    if (m.show) continue; // only shown there: it never left
     let at = { x: m.x, y: m.y };
     if (home) {
       const p = screen.getCursorScreenPoint();
