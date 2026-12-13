@@ -53,11 +53,15 @@ UI.tab({
     const moveKey = UI.select(MOVE_KEYS.map(([value, label]) => ({ value, label })), (v) => api.setPcApps({ moveKey: v }));
     moveKey.el.setAttribute('aria-label', t('Key to hold'));
     const moveKeyRow = UI.row(t('Key to hold'), t('Hold it, then click anywhere in a window and drag'), [moveKey]);
+    // Multi-device: the window in front sent without a drag (shared/sendwin.js).
+    const sendRow = UI.row(t('Send the window in front'), t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: 'Ctrl+Alt+M' }), [], { literal: true });
+    const sendKey = /\/mesh\//.test(location.pathname);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
     const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
     const moveCard = UI.card(t('Move windows'), [
       moveRow,
       moveKeyRow,
+      sendRow,
     ]);
     const listCard = UI.card(t('Mac apps'), [UI.row(t('Search'), '', [filter]), grid, status], { actions: [refresh] });
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
@@ -80,6 +84,7 @@ UI.tab({
       const noMove = !!s.pcApps.wayland;
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove;
+      sendRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove;
       moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
           : t(MOVE_HINT));
@@ -118,12 +123,11 @@ UI.tab({
         b.onclick = () => api.launchApp(x.id);
         if (a.peerPc) return b; // apps of another PC: no Start shortcut yet
         // Pin to Start (a shortcut in Start › TwinDesk Apps), on hover or right-click.
-        const pin = el('span', { class: 'app-pin', title: t('Pin to Start'), attrs: { role: 'button', tabindex: '0', 'aria-label': t('Pin {app} to Start', { app: x.name }) } }, [UI.icon('pin')]);
-        pin.onclick = (e) => { e.stopPropagation(); api.pinApp(x.id); };
-        pin.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); api.pinApp(x.id); } };
+        // Its own button next to the tile's (a button can't hold another one: a screen reader wouldn't find it).
+        const pin = el('button', { type: 'button', class: 'app-pin', title: t('Pin to Start'), attrs: { 'aria-label': t('Pin {app} to Start', { app: x.name }) } }, [UI.icon('pin')]);
+        pin.onclick = () => api.pinApp(x.id);
         b.oncontextmenu = (e) => { e.preventDefault(); api.pinApp(x.id); };
-        b.append(pin);
-        return b;
+        return el('div', { class: 'app-cell' }, [b, pin]);
       }));
       status.hidden = items.length > 0;
       status.label.textContent = !connected ? t('Waiting for {name}') : a.loading ? t('Loading…') : q ? t('No app matches') : t('No apps yet');

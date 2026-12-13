@@ -35,7 +35,7 @@ function fakePc(over = {}) {
 (async () => {
   const pc = fakePc();
   assert.strictEqual(await MW.moveOut(pc, 7), true, 'moved');
-  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70 }, 'where it was is kept');
+  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70, show: false }, 'where it was is kept');
   await new Promise((r) => setTimeout(r, 80));
   assert.deepStrictEqual(pc.sent.find(([c]) => c === 'winPark'), ['winPark', { wid: 7 }], 'parked once the grab let go');
   assert.strictEqual(await MW.moveOut(pc, 7), false, 'already there');
@@ -86,6 +86,27 @@ function fakePc(over = {}) {
   await MW.moveOut(pc, 7);
   MW.list(pc, [], new Set(), [], []);
   assert.strictEqual(pc.moved.size, 0);
+
+  // Shown there (Send window's Show on, shared/sendwin.js): listed there, never parked, raised (not placed) while used
+  // from its copy, and nothing to place when it's done.
+  {
+    const sp = fakePc();
+    assert.strictEqual(await MW.moveOut(sp, 7, undefined, { show: true }), true);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.ok(!sp.sent.some(([c]) => c === 'winPark'), 'a shown window stays here');
+    const out2 = [];
+    MW.list(sp, [{ wid: 7, pid: 70, x: 100, y: 50, w: 800, h: 600, title: 'Notes', scale: 1 }], new Set(), out2, []);
+    assert.strictEqual(out2[0].moved, true, 'its copy there, as a moved one');
+    MW.touch(sp, 7);
+    assert.deepStrictEqual(sp.sent.at(-1)[0], 'winRaise', 'in front for the input, not placed');
+    await new Promise((r) => setTimeout(r, 2700));
+    assert.ok(!sp.sent.some(([c]) => c === 'winPark'), 'not parked after the input either');
+    const n = sp.sent.length;
+    MW.bringBack(sp);
+    assert.strictEqual(sp.sent.length, n, 'its copy closed: nothing to put back');
+    assert.strictEqual(sp.moved.size, 0);
+    assert.strictEqual(await MW.moveOut(fakePc({ macAccepts: false }), 7, undefined, { show: true }), false, 'shown only where windows are taken');
+  }
 
   // Nothing moves: switch off, the other side doesn't take windows, Bluetooth, a window that isn't there.
   assert.strictEqual(await MW.moveOut(fakePc({ settings: { pcApps: { moveWindows: false } } }), 7), false);

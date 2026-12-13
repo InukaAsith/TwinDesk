@@ -638,6 +638,23 @@ function start() {
     if (!meshMoves.ready(to, (v) => { unit.macAccepts = v; })) return;
     unit.moveOut(wid, m.fromX !== undefined ? { x: Number(m.fromX), y: Number(m.fromY) } : undefined).then((ok) => ok || console.log(`[apps] window not moved: ${unit.macAccepts ? 'it can’t go (Bluetooth, gone, already there)' : 'Move windows is off on the other computer'}`));
   };
+  // Send window (shared/sendwin.js): Control+Alt+M sends the window in front to the computer picked in a menu at the
+  // pointer, moved or shown there, without dragging it past an edge.
+  sendWin = require('../../shared/sendwin.js').sendWin({
+    t,
+    front: async () => { // X11: the window manager's active window (Wayland: no shortcut at all)
+      const w = await helper.request('activeWindow').catch(() => null);
+      return w && w.wid ? { wid: Number(w.wid), title: w.title || w.app || '' } : null;
+    },
+    devices: () => hub.peers().filter((p) => p.connected && !P.isPhoneOs(p.os)).map((p) => ({ id: p.id, name: p.name })),
+    accepts: (id) => meshMoves.accepts(id),
+    send: (id, w, opts) => {
+      const unit = pcApps.unit(id);
+      if (!unit || !meshMoves.ready(id, (v) => { unit.macAccepts = v; })) return false;
+      return unit.moveOut(w.wid, undefined, opts);
+    },
+    say: (body) => { if (Notification.isSupported()) new Notification({ title: 'TwinDesk', body }).show(); },
+  });
   helper.on('exit', pushState);
   helper.on('ready', () => { sendScreens(); pushState(); });
   const { screen: displays } = require('electron');
@@ -1558,6 +1575,7 @@ function applyLocalApi() {
 }
 
 let jumpKeys = null; // jump shortcuts at home
+let sendWin = null; // Send window's shortcut (shared/sendwin.js)
 // File Shelf (shared/file-shelf.js): the last files received, opened from the tray or Files › Recent.
 // view 'recent' (the tray, Files › Recent) or 'shelf'; at: under the pointer (a shaken file drag).
 function showFileShelf(o = {}) {
@@ -1591,6 +1609,7 @@ function pushState() {
       if (kvm && app.isReady()) {
         if (!jumpKeys) jumpKeys = new (require('../../shared/jumpkeys.js').GlobalJumps)(require('electron').globalShortcut, (id) => kvm.jumpTo(id));
         jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null);
+        if (sendWin) sendWin.sync(process.env.XDG_SESSION_TYPE !== 'wayland' && !!appsSettings.pcApps.moveWindows && kvm.hub.bus.connectedIds().length > 0); // Wayland: no window to tell
         if (s.kvmState) s.kvmState.jumpErrors = jumpKeys.errors;
       }
       if (pcScreen) pcScreen.sendState(); // the viewer learns what we share

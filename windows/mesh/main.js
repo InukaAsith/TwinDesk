@@ -214,6 +214,7 @@ let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelv
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let jumpKeys = null; // jump shortcuts at home (shared/jumpkeys.js)
+let sendWin = null; // Send window's shortcut (shared/sendwin.js)
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let wired = null; // wired.js, with the phone
 let phoneRemote = null; // each phone's Remote page: touchpad, keyboard and gamepad here (shared/perphone.js phoneRemote)
@@ -671,6 +672,24 @@ function start() {
     if (!meshMoves.ready(to, (v) => { unit.macAccepts = v; })) return;
     unit.moveOut(wid, { x: Number(m.fromX), y: Number(m.fromY) }).then((ok) => ok || console.log(`[apps] window not moved: ${unit.macAccepts ? 'it can’t go (Bluetooth, gone, already there)' : 'Move windows is off on the other computer'}`));
   };
+  // Send window (shared/sendwin.js): Control+Alt+M sends the window in front to the computer picked in a menu at the
+  // pointer, moved or shown there, without dragging it past an edge.
+  sendWin = require('../../shared/sendwin.js').sendWin({
+    t,
+    front: async () => {
+      const r = await helper.request('windows').catch(() => null); // front to back
+      const w = r && Array.isArray(r.windows) && r.windows.find((x) => !x.popup && x.pid !== process.pid);
+      return w ? { wid: w.wid, x: w.x, y: w.y, title: w.title } : null;
+    },
+    devices: () => hub.peers().filter((p) => p.connected && !P.isPhoneOs(p.os)).map((p) => ({ id: p.id, name: p.name })),
+    accepts: (id) => meshMoves.accepts(id),
+    send: (id, w, opts) => {
+      const unit = pcApps.unit(id);
+      if (!unit || !meshMoves.ready(id, (v) => { unit.macAccepts = v; })) return false;
+      return unit.moveOut(w.wid, { x: w.x, y: w.y }, opts);
+    },
+    say: (body) => { if (Notification.isSupported()) new Notification({ title: 'TwinDesk', body }).show(); },
+  });
   helper.on('exit', pushState);
   setupNet();
   helper.start();
@@ -1625,6 +1644,7 @@ function pushState() {
       const s = buildState();
       s.inviting = phoneInviteView(s);
       if (jumpKeys) { jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null); s.kvmState.jumpErrors = jumpKeys.errors; }
+      if (sendWin) sendWin.sync(!!appsSettings.pcApps.moveWindows && kvm.hub.bus.connectedIds().length > 0);
       if (lockKey) {
         lockKey.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.keys.lockKeys : '');
         s.kvmState.lockError = lockKey.error;

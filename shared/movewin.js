@@ -14,15 +14,16 @@ const IDLE_MS = 2500; // a moved window used from its copy is parked again this 
 // False: it stays (off, the other side doesn't take windows, Bluetooth, already there, gone).
 // from: {x, y}, its visible frame's top left when it was grabbed (the helper's fromX/fromY): it comes
 // back there, not to the edge it was dragged to (where it would sit half on the screen).
-async function moveOut(pc, wid, from) {
+// show: Send window's Show on (shared/sendwin.js): a live copy there and the window left where it is.
+async function moveOut(pc, wid, from, { show = false } = {}) {
   if (typeof wid !== 'number' || !wid || !pc.settings.pcApps.moveWindows || !pc.macAccepts) return false;
   if (pc.moved.has(wid) || pc._mine(wid) || (pc.link.current && pc.link.current.transport === 'ble')) return false;
   const r = await pc.helper.request('windows').catch(() => null);
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
   const at = from && Number.isFinite(from.x) && Number.isFinite(from.y) ? from : w;
-  pc.moved.set(wid, { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid });
-  setTimeout(() => pc.moved.has(wid) && pc.helper.send('winPark', { wid }), 60); // once the grab let go
+  pc.moved.set(wid, { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show });
+  if (!show) setTimeout(() => pc.moved.has(wid) && pc.helper.send('winPark', { wid }), 60); // once the grab let go
   pc._poll(true);
   pc.onChange();
   return true;
@@ -37,6 +38,7 @@ function bringBack(pc, wid, home = false) {
     pc.moved.delete(id);
     clearTimeout(m.timer);
     any = true;
+    if (m.show) continue; // only shown there: it never left
     let at = m;
     if (home) {
       const p = pc._cursorPx();
@@ -57,13 +59,13 @@ function touch(pc, wid) {
   if (!m) return;
   if (!m.out) {
     m.out = true;
-    pc.helper.send('winPlace', { wid, x: m.x, y: m.y });
+    pc.helper.send(m.show ? 'winRaise' : 'winPlace', { wid, x: m.x, y: m.y }); // shown: it's here, in front for the input
   }
   clearTimeout(m.timer);
   m.timer = setTimeout(() => {
     if (pc.moved.get(wid) !== m || !m.out) return;
     m.out = false;
-    pc.helper.send('winPark', { wid });
+    if (!m.show) pc.helper.send('winPark', { wid });
   }, IDLE_MS);
 }
 

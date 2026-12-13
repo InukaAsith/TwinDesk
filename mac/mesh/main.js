@@ -112,6 +112,7 @@ let win = null;
 let tray = null;
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let jumpKeys = null; // jump shortcuts at home (shared/jumpkeys.js)
+let sendWin = null; // Send window's shortcut (shared/sendwin.js)
 let hud = null;
 let modulesAtStart = []; // General › Modules: the ones off at start aren't loaded
 let quitting = false;
@@ -309,6 +310,7 @@ function publishState() {
     // The device the pointer is with, for the Overview's sentence (not the selected one; docs/mesh-graph.md).
     if (kvm && state.input) { const ps = kvm.partner ? hub.sessions.get(kvm.partner) : null; state.input = { ...state.input, partnerName: ps ? ps.displayName() : '' }; }
     if (kvm && jumpKeys) jumpKeys.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.kvm.jumps : null); // jump shortcuts at home
+    if (kvm && sendWin) sendWin.sync(!!(svc.appsView && svc.appsView.apps.moveWindows) && kvm.hub.bus.connectedIds().length > 0);
     if (kvm && lockKey) {
       lockKey.sync(kvm.hub.bus.connectedIds().length > 0 ? settings.keys.lockKeys : '');
       state.input.lockError = lockKey.error;
@@ -1047,6 +1049,24 @@ app.whenReady().then(() => {
     if (!meshMoves.ready(to, (v) => { unit.accepts = v; })) return;
     unit.moveOut(wid, Number(m.movingPid));
   };
+  // Send window (shared/sendwin.js): Control+Option+M sends the window in front to the computer picked in a menu at
+  // the pointer, moved or shown there, without dragging it past an edge.
+  sendWin = require('../../shared/sendwin.js').sendWin({
+    t,
+    front: async () => {
+      const r = await svc.helper.request('deckWins').catch(() => null); // the focused window of the app in front
+      const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === r.front);
+      return w && w.pid !== process.pid ? { wid: w.wid, pid: w.pid, title: w.title || w.app || '' } : null;
+    },
+    devices: () => hub.peers().filter((p) => p.connected && !P.isPhoneOs(p.os)).map((p) => ({ id: p.id, name: p.name })),
+    accepts: (id) => meshMoves.accepts(id),
+    send: (id, w, opts) => {
+      const unit = svc.appSend.unit(id);
+      if (!unit || !meshMoves.ready(id, (v) => { unit.accepts = v; })) return false;
+      return unit.moveOut(w.wid, w.pid, opts);
+    },
+    say: (body) => { if (Notification.isSupported()) new Notification({ title: 'TwinDesk', body }).show(); },
+  });
   if (settings.app.openAtLogin !== login.isOn()) login.apply(settings.app.openAtLogin);
 
   // Every phone gets its own stack (phone.js, phone-bridge.js, phoneview.js) on a link bound to it (phones.js);
