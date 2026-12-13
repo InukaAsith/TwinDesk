@@ -11,6 +11,7 @@
 // new HistoryKeeper({dir, clip, notifs, changed}) · view() · act({do: 'set', save, days} |
 // {do: 'unlock', what: 'clip'|'notifs'} | {do: 'clear'})
 'use strict';
+const AtomicFile = require('./atomicfile.js');
 
 const fs = require('fs');
 const path = require('path');
@@ -81,7 +82,7 @@ class HistoryKeeper {
   }
 
   _save() {
-    try { fs.writeFileSync(this.cfgFile, JSON.stringify(this.cfg)); } catch (_) { /* this session */ }
+    try { AtomicFile.write(this.cfgFile, JSON.stringify(this.cfg)); } catch (_) { /* this session */ }
   }
 
   // The kept items back into the page's list (once a session for each), newest first.

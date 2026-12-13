@@ -24,6 +24,7 @@
 // is refused, and requests must be JSON.
 // Off: no socket, no file.
 'use strict';
+const AtomicFile = require('./atomicfile.js');
 
 const fs = require('fs');
 const path = require('path');
@@ -64,7 +65,8 @@ class LocalApi {
       server.listen(0, '127.0.0.1', () => {
         this.port = server.address().port;
         try {
-          fs.writeFileSync(this.file, JSON.stringify({ url: `http://127.0.0.1:${this.port}/v1/`, port: this.port, key: this.token }, null, 2) + '\n', { mode: 0o600 });
+          // Whole or not at all: a script reading it as it's written never gets half a key.
+          AtomicFile.write(this.file, JSON.stringify({ url: `http://127.0.0.1:${this.port}/v1/`, port: this.port, key: this.token }, null, 2) + '\n', { mode: 0o600 });
           try { fs.chmodSync(this.file, 0o600); } catch (_) { /* Windows: the user's own folder */ }
         } catch (e) { console.error('[api] ' + e.message); }
         this._launcher();
