@@ -78,7 +78,9 @@ namespace MacShare
         // side == null: put the pointer back where capture began.
         public void Stop(string side, double offset)
         {
-            if (!capturing) return;
+            // Not capturing here can still mean a blank cursor: the agent that hid it may
+            // have exited on a desktop change (#473). Show() recovers a blank arrow.
+            if (!capturing) { HideCursor.Show(); return; }
             // Moves the hook already worked out from the parked spot (the middle) are dropped once the
             // pointer is home (MouseArrivalGuard): let through, a fast move threw it back to the middle.
             // Armed before capturing goes off, so the hook never sees one without the other.
