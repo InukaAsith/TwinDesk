@@ -43,8 +43,10 @@ UI.tab({
     // The phone's own battery, not the other device's notifications. Stays on the page when
     // notification sync is off (that hides the body below).
     const batSw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: I18n.t('Phone battery alerts') });
+    const discSw = UI.switch((v) => api.setNotifs({ disconnectAlerts: v }), { label: I18n.t('Disconnect alerts') });
     const batCard = UI.card(I18n.t('Phone battery alerts'), [
       UI.row(I18n.t('Phone battery alerts'), I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batSw]),
+      UI.row(I18n.t('Disconnect alerts'), I18n.t('When a connected phone drops and stays away for 5 seconds'), [discSw]),
     ], { cls: 'keep-on' });
     if (page && body.parentNode && typeof body.parentNode.insertBefore === 'function') page.insertBefore(batCard, body);
     else body.append(batCard);
@@ -66,6 +68,7 @@ UI.tab({
     return (s) => {
       const n = s.notifs;
       batSw.set(!!(n && n.batteryAlerts));
+      discSw.set(!!(n && n.disconnectAlerts));
       if (showing && n) showing.update(s);
       hist.update(s);
       feed.render(s);

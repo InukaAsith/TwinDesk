@@ -944,11 +944,17 @@ app.whenReady().then(() => {
       getEnabled: () => !!(settings.notifs && settings.notifs.batteryAlerts),
       notify: (alert) => showMacNotification(alert, { Notification, t, onClick: () => showWindow() }),
     });
+    // Notifications › Disconnect alerts (shared/disconnect-alerts.js): a phone that drops and stays away.
+    const { createDisconnectWatch, showDisconnectNotification } = require('../shared/disconnect-alerts.js');
+    svc.disconnectAlerts = createDisconnectWatch({
+      getEnabled: () => !!(settings.notifs && settings.notifs.disconnectAlerts),
+      notify: (alert) => showDisconnectNotification(alert, { Notification, t, onClick: () => showWindow() }),
+    });
     peer.on('client', (ctx) => {
-      if (ctx && P.isPhoneOs(ctx.os)) svc.batteryAlerts.begin(ctx);
+      if (ctx && P.isPhoneOs(ctx.os)) { svc.batteryAlerts.begin(ctx); svc.disconnectAlerts.begin(ctx); }
       else svc.batteryAlerts.reset();
     });
-    peer.on('closed', (ctx) => ctx && P.isPhoneOs(ctx.os) && svc.batteryAlerts.end(ctx));
+    peer.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) { svc.batteryAlerts.end(ctx); if (!quitting) svc.disconnectAlerts.end(ctx); } });
     peer.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
       if (ctx && ctx === peer.current && ctx.authed !== false && ctx.released !== true && P.isPhoneOs(ctx.os)) {
         svc.batteryAlerts.info(msg, ctx);
@@ -1808,6 +1814,7 @@ app.on('before-quit', () => {
   }
   if (svc && svc.mic) svc.mic.shutdown();
   if (svc && svc.batteryAlerts) svc.batteryAlerts.reset();
+  if (svc && svc.disconnectAlerts) svc.disconnectAlerts.reset();
   if (svc && svc.rzShelf) svc.rzShelf.shutdown();
   fileShelf?.shutdown();
   if (svc && svc.rz) svc.rz.shutdown();

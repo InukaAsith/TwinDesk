@@ -319,9 +319,11 @@ function setupIpc(ctx) {
     const p = partial && typeof partial === 'object' ? { send: partial.send, receive: partial.receive, hideText: partial.hideText } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
+    if (partial && typeof partial.disconnectAlerts === 'boolean') p.disconnectAlerts = partial.disconnectAlerts;
     Object.assign(p, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
       ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
+      if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
       notifs.applySettings();
     });
   });

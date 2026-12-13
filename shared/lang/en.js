@@ -2842,5 +2842,8 @@
   "Editing: {portal}": "Editing: {portal}",
   "Keys for this portal": "Keys for this portal",
   "Changes apply immediately to this portal.": "Changes apply immediately to this portal.",
-  "Built-in": "Built-in"
+  "Built-in": "Built-in",
+  "Disconnect alerts": "Disconnect alerts",
+  "When a connected phone drops and stays away for 5 seconds": "When a connected phone drops and stays away for 5 seconds",
+  "TwinDesk connects again when it’s back.": "TwinDesk connects again when it’s back."
 });

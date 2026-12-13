@@ -2840,5 +2840,8 @@
   "Editing: {portal}": "Editando: {portal}",
   "Keys for this portal": "Teclas para este portal",
   "Changes apply immediately to this portal.": "Los cambios se aplican de inmediato a este portal.",
-  "Built-in": "Integrada"
+  "Built-in": "Integrada",
+  "Disconnect alerts": "Avisos de desconexión",
+  "When a connected phone drops and stays away for 5 seconds": "Cuando un teléfono conectado se desconecta y no vuelve en 5 segundos",
+  "TwinDesk connects again when it’s back.": "TwinDesk se volverá a conectar cuando vuelva."
 });

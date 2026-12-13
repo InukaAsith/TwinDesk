@@ -27,6 +27,7 @@ const os = require('os');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { createPhoneBatteryWatch, showDesktopNotification } = require('../shared/battery-alerts.js');
+const { createDisconnectWatch, showDisconnectNotification } = require('../shared/disconnect-alerts.js');
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -136,6 +137,11 @@ let settings = null;
 const batteryAlerts = createPhoneBatteryWatch({
   getEnabled: () => settings?.notifs?.batteryAlerts === true,
   notify: (alert) => showDesktopNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
+});
+// Notifications › Disconnect alerts (shared/disconnect-alerts.js): a phone that drops and stays away.
+const disconnectAlerts = createDisconnectWatch({
+  getEnabled: () => settings?.notifs?.disconnectAlerts === true,
+  notify: (alert) => showDisconnectNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
 });
 let awake = null; // shared/keepawake.js
 let device = null;
@@ -505,6 +511,7 @@ function start() {
     ownSound: () => ownSound, // This device's extra speakers
     showFileShelf, // File Shelf (shared/file-shelf.js)
     batteryAlerts,
+    disconnectAlerts,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(),
     loadDrive,
@@ -579,10 +586,10 @@ async function startHost(guest, tries = 0) {
       && ctx.authed !== false && ctx.released !== true;
     server.on('client', (ctx) => {
       if (!liveClient(ctx)) return;
-      if (P.isPhoneOs(ctx.os)) batteryAlerts.begin(ctx);
+      if (P.isPhoneOs(ctx.os)) { batteryAlerts.begin(ctx); disconnectAlerts.begin(ctx); }
       else batteryAlerts.reset();
     });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) { batteryAlerts.end(ctx); if (!quitting) disconnectAlerts.end(ctx); } });
     server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
       if (liveClient(ctx) && P.isPhoneOs(ctx.os)) batteryAlerts.info(msg, ctx);
     });
@@ -1819,6 +1826,7 @@ app.on('before-quit', () => {
   proximityLock?.shutdown();
   if (localApi) localApi.stop();
   batteryAlerts.reset();
+  disconnectAlerts.reset();
   if (web) web.shutdown();
   if (mic) mic.shutdown();
   quitting = true;
