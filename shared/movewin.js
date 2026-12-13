@@ -25,7 +25,7 @@ async function moveOut(pc, wid, from, { show = false } = {}) {
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
   const at = from && Number.isFinite(from.x) && Number.isFinite(from.y) ? from : w;
-  const m = { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show, title: w.title };
+  const m = { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show, title: w.title, max: !!w.max }; // max: maximized when it left (its copy may ask for a size that fits there)
   pc.moved.set(wid, m);
   say(pc, wid, w.title, show ? 'shown there' : 'moved there');
   if (!show) {
@@ -64,6 +64,7 @@ function bringBack(pc, wid, home = false) {
       at = { x: Math.round(p.x - m.w / 2), y: Math.max(0, Math.round(p.y - 12)) };
     }
     pc.helper.send('winPlace', { wid: id, x: at.x, y: at.y });
+    if (m.max) pc.helper.send('winMax', { wid: id }); // maximized again, as it was
   }
   if (!any) return;
   if (!pc.stopped) pc._poll(true);

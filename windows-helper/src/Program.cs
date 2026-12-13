@@ -539,6 +539,7 @@ namespace MacShare
                     case "displayPlace": c["placed"] = Display.SetPosition(Json.Str(c, "name", ""), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)); break;
                     case "winPlace": AppWindows.Place(Json.Num(c, "wid", 0), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)); break;
                     case "winSize": AppWindows.Resize(Json.Num(c, "wid", 0), (int)Json.Num(c, "w", 0), (int)Json.Num(c, "h", 0)); break;
+                    case "winMax": AppWindows.Maximize(Json.Num(c, "wid", 0)); break;
                     case "winMove":
                         Point wp = AppWindows.PointIn(Json.Num(c, "wid", 0), Json.Num(c, "x", 0), Json.Num(c, "y", 0));
                         Injector.MoveTo(wp.X, wp.Y);

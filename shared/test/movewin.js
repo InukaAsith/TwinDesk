@@ -39,7 +39,7 @@ function fakePc(over = {}) {
 (async () => {
   const pc = fakePc();
   assert.strictEqual(await MW.moveOut(pc, 7), true, 'moved');
-  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70, show: false, title: 'Notes' }, 'where it was is kept');
+  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70, show: false, title: 'Notes', max: false }, 'where it was is kept');
   assert.strictEqual(logged.at(-1), '[apps] window 7 “Notes” moved there', 'said in the log');
   await new Promise((r) => setTimeout(r, 80));
   assert.deepStrictEqual(pc.sent.find(([c]) => c === 'winPark'), ['winPark', { wid: 7 }], 'parked once the grab let go');
@@ -89,6 +89,14 @@ function fakePc(over = {}) {
   assert.deepStrictEqual([pc.moved.get(7).x, pc.moved.get(7).y], [100, 50]);
   MW.bringBack(pc);
 
+  // Maximized when it left: maximized again when it comes back (its copy may have asked for a smaller size).
+  {
+    const mp = fakePc({ helper: { send: (c, a) => mp.sent.push([c, a]), request: async () => ({ windows: [{ wid: 7, pid: 70, x: 0, y: 0, w: 1920, h: 1032, title: 'Teams', scale: 1, max: true }] }) } });
+    await MW.moveOut(mp, 7);
+    MW.bringBack(mp, 7);
+    assert.deepStrictEqual(mp.sent.slice(-2), [['winPlace', { wid: 7, x: 0, y: 0 }], ['winMax', { wid: 7 }]], 'back, then maximized');
+  }
+
   // A moved window that closed here is forgotten.
   await MW.moveOut(pc, 7);
   MW.list(pc, [], new Set(), [], []);
@@ -133,6 +141,21 @@ function fakePc(over = {}) {
     assert.ok(/shown: raw\.shown === true/.test(src), f + ' reads shown');
     assert.ok(/arrived: \$\{info\.shown \? 'shown' : 'moved'\} here/.test(src) && /gone from here/.test(src), f + ' logs its copy');
   }
+  // A moved copy too big for the room there asks for the size that fits (drawn pixel for pixel, not squeezed);
+  // a window only shown there keeps its size. The helper restores a maximized one first, keeping its place.
+  for (const f of ['windows/peerapps.js', 'linux/peerapps.js', 'mac/pcapps.js']) {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../..', f), 'utf8');
+    assert.ok(/this\._limit\(w\);\n    this\._fit\(w\);/.test(src), f + ' fits a new copy');
+    assert.ok(/_fit\(w\) \{\n    if \(!w\.info\.moved \|\| w\.info\.shown/.test(src), f + ': moved ones only, not shown ones');
+  }
+  const cs = require('fs').readFileSync(require('path').join(__dirname, '../../windows-helper/src/AppWindows.cs'), 'utf8');
+  assert.ok(/bool zoomed = IsZoomed\(hw\);\n            if \(zoomed\) ShowWindow\(hw, SW_RESTORE\);/.test(cs) && /d\["max"\] = /.test(cs), 'restored before resizing; the list says maximized');
+  // App windows are sent sharp first: detail, keeping their resolution (screens keep motion).
+  for (const f of ['windows/sender-renderer.js', 'linux/sender-renderer.js']) {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../..', f), 'utf8');
+    assert.ok(/track\.contentHint = appWindow \? 'detail' : 'motion'/.test(src) && /appWindow \? 'maintain-resolution' : 'maintain-framerate'/.test(src), f);
+  }
+  assert.ok(/track\.contentHint = 'detail'/.test(require('fs').readFileSync(require('path').join(__dirname, '../../mac/appsend-renderer.js'), 'utf8')), 'the Mac’s app windows too');
   console.log = log0;
   console.log('movewin: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
