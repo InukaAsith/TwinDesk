@@ -94,6 +94,7 @@ class Drop extends EventEmitter {
     // Send files batches that didn't finish (paused, cut off): their folders, so the rest (file.offer
     // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2".
     this.kept = new Map(); // first batch id -> {dir, tops, placed, at}
+    try { Received.sweepLater('', require('electron').app.getPath('downloads')); } catch (_) { /* tests: no app */ }
     if (server.fx) server.fx.pressure((id) => this.pressure(id)); // fast files wait for our disk
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
     if (server.fx && server.fx.receiver) {

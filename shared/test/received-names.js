@@ -41,5 +41,18 @@ const folded = new Set();
 assert.strictEqual(R.batchPath(sub, ['b.txt'], folded, true), path.join(sub, 'b.txt'));
 assert.strictEqual(R.batchPath(sub, ['B.txt'], folded, true), path.join(sub, 'B 2.txt'));
 
+// Half-received files left from before: by when last written; TwinDesk's own suffixes only.
+const sw = path.join(dir, 'sweep');
+fs.mkdirSync(sw);
+const old = Date.now() / 1000 - 2 * 86400;
+for (const n of ['a.jpg.macshare-part', 'b.part', 'firefox.part', 'fresh.macshare-part', 'keep.txt']) fs.writeFileSync(path.join(sw, n), 'x');
+for (const n of ['a.jpg.macshare-part', 'b.part', 'firefox.part', 'keep.txt']) fs.utimesSync(path.join(sw, n), old, old);
+fs.mkdirSync(path.join(sw, 'dir.macshare-part'));
+assert.strictEqual(R.sweepParts(sw), 1, 'in a folder of the person: only *.macshare-part');
+assert.deepStrictEqual(fs.readdirSync(sw).sort(), ['b.part', 'dir.macshare-part', 'firefox.part', 'fresh.macshare-part', 'keep.txt']);
+assert.strictEqual(R.sweepParts(sw, { plainPart: true }), 2, 'TwinDesk’s own incoming folder: *.part too');
+assert.ok(fs.existsSync(path.join(sw, 'fresh.macshare-part')), 'written lately: being resumed');
+assert.strictEqual(R.sweepParts(path.join(dir, 'nope')), 0);
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('received-names: ok');
