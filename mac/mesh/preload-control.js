@@ -25,6 +25,8 @@ const ACTIONS = [
 const api = {
   getState: () => ipcRenderer.invoke('getState'),
   phoneAssets: () => ipcRenderer.invoke('phoneAssets'),
+  sysApps: (o) => ipcRenderer.invoke('sysApps', o), // shared/sysapps.js
+  textBackup: () => ipcRenderer.invoke('textBackup'), // shared/textbackup.js
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
   onShowUpdate: (fn) => ipcRenderer.on('show-update', () => fn()),
   onHub: (fn) => ipcRenderer.on('hub', (_e, m) => fn(m)), // the phone's answers for Calls, Messages and Photos

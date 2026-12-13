@@ -54,9 +54,18 @@ UI.phoneAudioCard = () => {
   return {
     el: card,
     update(s) {
-      card.hidden = !UI.isPhone(s) || s.btAudio === undefined; // Multi-device has neither yet
-      if (card.hidden) return;
       const a = s.audio || {};
+      // Multi-device: no Bluetooth speaker or sound route here yet; only the Media icon in the tray.
+      const mesh = s.btAudio === undefined;
+      card.hidden = !UI.isPhone(s) || (mesh && (a.mediaTray === undefined || a.phoneMedia === false));
+      if (card.hidden) return;
+      for (const r of [btRow, mediaRow]) r.hidden = mesh;
+      if (mesh) {
+        viaRow.hidden = pickRow.hidden = true;
+        trayRow.hidden = false;
+        trayIcon.set(!!a.mediaTray);
+        return;
+      }
       const b = s.btAudio;
       const br = (s.phone && s.phone.bridge) || {};
       const phone = (s.phone && s.phone.connected && s.phone.connected.name) || t('the phone');
