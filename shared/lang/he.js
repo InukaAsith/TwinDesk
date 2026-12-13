@@ -3835,4 +3835,5 @@
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "יש ללחוץ על {key} ולבחור מחשב: העברה שולחת את החלון לשם, הצגה מציגה שם עותק חי ומשאירה אותו כאן",
   "Keep moved windows on a hidden screen": "להשאיר חלונות שהועברו במסך מוסתר",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "חלון שהועבר ממתין במסך וירטואלי שאף אחד לא רואה, כך שהוא לא קופץ לחזית כאן בזמן שמשתמשים בו מהמכשיר השני. לא בזמן שהרחבה משתמשת במסך הווירטואלי",
+  "Needs the virtual display driver: Install sets it up (administrator rights, once)": "נדרש מנהל ההתקן של המסך הווירטואלי: התקנה מגדירה אותו (הרשאות מנהל, פעם אחת)",
 });
