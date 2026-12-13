@@ -36,6 +36,7 @@ UI.tab({
     const filter = el('input', { type: 'text', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
     const grid = el('div', { class: 'app-grid', attrs: { 'data-literal': '' } });
     const status = UI.row('', '');
+    status.setAttribute('aria-live', 'polite'); // Loading…, No app matches
     const openCount = UI.row('', '', [], { literal: true });
     const pcState = UI.row('', '', [], { literal: true });
     // The two switches at the top; what's open shows in Settings.
@@ -50,6 +51,7 @@ UI.tab({
       ['ShiftRight', t('Right Shift')], ['ShiftLeft', t('Left Shift')], ['MetaRight', t('Right Super')], ['MetaLeft', t('Left Super')]];
     const moveSw = UI.switch((v) => api.setPcApps({ moveWindows: v }), { label: t('Move windows') });
     const moveKey = UI.select(MOVE_KEYS.map(([value, label]) => ({ value, label })), (v) => api.setPcApps({ moveKey: v }));
+    moveKey.el.setAttribute('aria-label', t('Key to hold'));
     const moveKeyRow = UI.row(t('Key to hold'), t('Hold it, then click anywhere in a window and drag'), [moveKey]);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
     const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
@@ -68,6 +70,7 @@ UI.tab({
 
     let key = '';
     let asked = false;
+    let askedOf = ''; // the device asked (Multi-device: another one picked at the top is asked too)
     function render(s) {
       rezume.update(s);
       moveSw.set(!!s.pcApps.moveWindows);
@@ -85,6 +88,8 @@ UI.tab({
       pair.update(s); // the two direction switches follow the settings
       listCard.hidden = !s.macApps.on;
       const device = UI.peer(s).name;
+      const peerId = (s.peer && s.peer.id) || '';
+      if (peerId !== askedOf) { askedOf = peerId; asked = false; }
       const listTitle = listCard.querySelector('.card-title > span');
       listTitle.dataset.literal = '';
       listTitle.textContent = t('{device}’s apps', { device });

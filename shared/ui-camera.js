@@ -108,13 +108,15 @@
       const cam = camDo;
 
       // The picture: what the camera's window sends (a JPEG, about 12 a second). A click opens the window.
-      const img = el('img', { alt: '' });
+      const img = el('img', { alt: tr('Camera') });
       Object.assign(img.style, { width: '100%', height: '100%', objectFit: 'contain', display: 'block' });
-      const said = el('div', { attrs: { 'data-literal': '' } });
+      const said = el('div', { attrs: { 'data-literal': '', role: 'status' } }); // what it's waiting for, read out as it changes
       Object.assign(said.style, { position: 'absolute', inset: '0', display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px', color: '#a1a1a6' });
       const box = el('div', { title: tr('Open it in a window') }, [img, said]);
       Object.assign(box.style, { position: 'relative', aspectRatio: '16 / 9', background: '#000', borderRadius: '8px', overflow: 'hidden', cursor: 'pointer', margin: '12px' });
       box.onclick = () => cur && running(cur) && start(true, true);
+      // From the keyboard too, while there's a picture to open (render sets its role and tabindex).
+      box.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && box.tabIndex === 0) { e.preventDefault(); box.onclick(); } };
       let url = '';
       if (api.onCamPreview) {
         api.onCamPreview((buf) => {
@@ -142,13 +144,16 @@
       const mirror = UI.switch((v) => cam({ do: 'mirror', on: v }), { label: tr('Mirror') });
       const mirrorRow = UI.row(tr('Mirror'), tr('Flipped left to right, as in a mirror: here, in its window and in the virtual camera'), [mirror]);
       const quality = UI.segmented([{ value: '1280', label: '720p' }, { value: '1920', label: '1080p' }, { value: '3840', label: '4K' }], (v) => { qual = Number(v); api.phoneCamera(true, { quality: qual }); });
+      quality.el.setAttribute('aria-label', tr('Quality'));
       let qual = 1920;
       const qualityRow = UI.row(tr('Quality'), tr('The phone picks its nearest size. Higher needs a good connection'), [quality.el]);
       const light = UI.button(tr('Light'), () => api.phoneCamera(true, { do: 'torch' }));
       const zoomOut = UI.button('−', () => api.phoneCamera(true, { do: 'zoomOut' }));
       zoomOut.title = tr('Zoom out');
+      zoomOut.setAttribute('aria-label', tr('Zoom out'));
       const zoomIn = UI.button('+', () => api.phoneCamera(true, { do: 'zoomIn' }));
       zoomIn.title = tr('Zoom in');
+      zoomIn.setAttribute('aria-label', tr('Zoom in'));
       const snap = UI.button(tr('Snapshot'), () => {
         if (!img.src || img.hidden) return;
         const a = el('a', { attrs: { href: img.src, download: `Camera ${new Date().toISOString().slice(0, 19).replace(/:/g, '.')}.jpg` } });
@@ -173,6 +178,7 @@
       const vRow = UI.row(tr('Virtual camera'), '', [vRemove, virtual], { literal: true });
       // Which camera it feeds, where there's a choice (the Mac: TwinDesk Camera or OBS Virtual Camera).
       const vTarget = UI.select([], (t) => cam({ do: 'vcamTarget', target: t }));
+      vTarget.el.setAttribute('aria-label', tr('Send to'));
       const vTargetRow = UI.row(tr('Send to'), tr('The camera other apps pick'), [vTarget]);
       const vCard = UI.card(tr('Virtual camera'), [vTargetRow, vRow]);
 
@@ -193,6 +199,7 @@
       const whoBtn = UI.button(tr('Change'), () => cur && askWho(cur));
       const shareRow = UI.row(tr('Let {name} see this camera'), '', [whoBtn, share]);
       const device = UI.select([{ value: '', label: tr('The default camera') }], (v) => cam({ do: 'device', id: v }));
+      device.el.setAttribute('aria-label', tr('Camera'));
       const deviceRow = UI.row(tr('Camera'), tr('Which camera on {me} it shows'), [device]);
       const stop = UI.button(tr('Stop'), () => cam({ do: 'stop' }), 'danger');
       const liveRow = UI.row(tr('{name} is viewing it now'), tr('The camera is on while it’s running there'), [stop]);
@@ -239,6 +246,9 @@
         said.textContent = text;
         said.hidden = !text;
         img.hidden = !on || !!text;
+        // A button (it opens the window) only while the picture runs.
+        if (on) { box.setAttribute('role', 'button'); box.tabIndex = 0; box.setAttribute('aria-label', tr('Open it in a window')); }
+        else { box.removeAttribute('role'); box.removeAttribute('tabindex'); box.removeAttribute('aria-label'); }
         if (!on && url) {
           URL.revokeObjectURL(url);
           url = '';
@@ -261,6 +271,7 @@
         light.hidden = zoomOut.hidden = zoomIn.hidden = !phone;
         light.disabled = zoomOut.disabled = zoomIn.disabled = snap.disabled = !on || !!text;
         light.textContent = w && w.torch ? tr('Light ✓') : tr('Light');
+        light.setAttribute('aria-pressed', String(!!(w && w.torch)));
         phoneRow.hidden = !on;
         phoneRow.label.textContent = phone ? tr('Light and zoom') : tr('Snapshot');
         windowBtn.disabled = !on;

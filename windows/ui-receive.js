@@ -36,6 +36,7 @@ UI.tab({
     ], (v) => api.remoteScreen(v === 'off' ? { share: false } : { share: true, mode: v }));
     const modeRow = UI.row(t('{Name} shares'), '', [mode]);
     const volume = UI.slider({ min: 0, max: 1, step: 0.05, format: (v) => Math.round(v * 100) + '%' }, (v) => api.setMonitor({ volume: v }));
+    volume.el.querySelector('input').setAttribute('aria-label', t('Volume'));
     const mute = UI.switch((v) => api.setMonitor({ mute: !v }), { label: t('Play sound') });
     const paceRow = UI.paceRow(); // One Playback setting, synced with the other computer
     const framegen = UI.switch((v) => api.setMonitor({ framegen: v }), { label: t('Frame generation') });
@@ -70,11 +71,12 @@ UI.tab({
       winRow.setHint(!connected ? t('Waiting for {device}', { device: who }) : on ? t('Showing {screen}', { screen: st.name }) : sharing ? t('Sharing on {device}. Open to watch.', { device: who })
         : r && r.remote ? t('Open starts sharing on {device}', { device: who }) : t('Turn on sharing on {device}', { device: who }));
       mode.set(r ? (r.on ? r.mode : 'off') : '');
+      mode.el.setAttribute('aria-label', modeRow.label.textContent); // "Ryzen9 shares", the device's name as the row has it
       const MODES = ['off', 'mirror', 'extend'];
       mode.el.querySelectorAll('button').forEach((b, i) => { b.disabled = !connected || !r || !r.remote || (i > 0 && !(r.modes || []).includes(MODES[i])); });
       modeRow.setHint(!connected ? t('Connect to choose from here')
-        : !r ? t('Update TwinDesk on the other computer to choose from here')
-          : !r.remote ? t('The other computer doesn’t allow choosing from here')
+        : !r ? t('Update TwinDesk on {device} to choose from here', { device: who })
+          : !r.remote ? t('{device} doesn’t allow choosing from here', { device: who })
             : r.on ? (r.mode === 'extend' ? t('An extra screen for it, shown here') : t('Its main screen, shown here')) : t('Pick Mirror or Extend, or just press Open'));
       mute.set(!s.monitor.mute);
       volume.set(s.monitor.volume);

@@ -123,10 +123,12 @@
       const note = UI.note('warn', '');
       const info = UI.note('info', '');
       info.setAttribute('data-literal', '');
+      info.setAttribute('role', 'status'); // Getting …, and what came of it
       const offer = UI.rezumeCard();
 
       // Multi-device: which device ReZume is with (the same on both: picking here picks this one there).
       const withPick = UI.select([], (id) => api.rezumeDo({ a: 'with', id }));
+      withPick.el.setAttribute('aria-label', tr('ReZume with'));
       const withRow = UI.row(tr('ReZume with'), tr('A computer you select also selects this one.'), [withPick.el], { literal: true });
       const withCard = UI.card(tr('Multi-device'), [withRow]);
       withCard.hidden = true;

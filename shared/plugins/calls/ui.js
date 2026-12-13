@@ -77,7 +77,8 @@ UI.tab({
     // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
     const silence = UI.button(tr('Silence'), () => act('silence'));
     const hold = UI.button(tr('Hold'), () => act('hold', { on: !(C(UI.state) && C(UI.state).call && C(UI.state).call.held) }));
-    const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
+    const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); tonesBtn.setAttribute('aria-expanded', String(!tones.hidden)); });
+    tonesBtn.setAttribute('aria-expanded', 'false');
     const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
     const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
     const tones = el('div', { hidden: true }, [sent, el('div', { class: 'hub-keypad' }, KEYS.map(([k, s]) => {
@@ -87,11 +88,16 @@ UI.tab({
     }))]);
     const nowRow = el('div', { class: 'row hub-call' }, [avatarSlot, el('div', { class: 'text' }, [who, sub]), el('div', { class: 'controls' }, [silence, mute, hold, tonesBtn, where, decline, end, answer])]);
     const nowCard = UI.card(tr('Now'), [nowRow, tones]);
+    // What a screen reader says when the call changes (rings, is answered, ends): not the ticking time under the name.
+    const said = el('div', { attrs: { role: 'status', 'aria-live': 'polite' } });
+    Object.assign(said.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }); // read, not seen
+    let saidKey = '';
 
     // Call a number: typed, or on the keypad; the contacts it matches show under it.
     const number = el('input', { type: 'tel', class: 'hub-input hub-number', placeholder: tr('Enter a number'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tr('Number') } });
     const callBtn = UI.button(tr('Call'), () => dial(number.value), 'primary');
-    const padBtn = UI.button(tr('Keypad'), () => { pad.hidden = !pad.hidden; padBtn.classList.toggle('on', !pad.hidden); number.focus(); });
+    const padBtn = UI.button(tr('Keypad'), () => { pad.hidden = !pad.hidden; padBtn.classList.toggle('on', !pad.hidden); padBtn.setAttribute('aria-expanded', String(!pad.hidden)); number.focus(); });
+    padBtn.setAttribute('aria-expanded', 'false');
     // Two SIMs or more: which one the call goes out on ('' is the phone's default).
     const simPick = UI.select([{ value: '', label: tr('Default SIM') }], () => {});
     simPick.el.setAttribute('aria-label', tr('SIM'));
@@ -107,7 +113,7 @@ UI.tab({
         onclick: () => { number.value = number.value.slice(0, -1); typed(); number.focus(); },
       }),
     ]);
-    const matches = el('div', { class: 'hub-list' });
+    const matches = el('div', { class: 'hub-list', attrs: { role: 'list', 'aria-label': tr('Contacts') } });
     // A code (*#06#, call forwarding…) isn't dialed from here: the phone's dialer opens with it.
     const onPhone = el('div', { class: 'hint', hidden: true, text: tr('The code is in the phone’s dialer: tap Call there to run it.') });
     const dialCard = UI.card(tr('Call'), [el('div', { class: 'row hub-dial' }, [number, simPick.el, padBtn, callBtn]), onPhone, pad, matches]);
@@ -148,7 +154,7 @@ UI.tab({
     let contactsLoaded = false;
     let shownContacts = 60;
     const search = el('input', { type: 'search', class: 'hub-input hub-grow', placeholder: tr('Search contacts'), spellcheck: false, attrs: { 'aria-label': tr('Search contacts') } });
-    const contactList = el('div', { class: 'hub-list hub-scroll' });
+    const contactList = el('div', { class: 'hub-list hub-scroll', attrs: { role: 'list', 'aria-label': tr('Contacts') } });
     const moreContacts = UI.button(tr('Show more'), () => { shownContacts += 100; showContacts(); }, 'small');
     const loadContacts = () => { contactsLoaded = true; hubAsk({ t: 'contacts', q: '' }); };
     const contactsCard = UI.card(tr('Contacts'), [el('div', { class: 'row hub-dial' }, [search]), contactList, el('div', { class: 'hub-more' }, [moreContacts])],
@@ -162,11 +168,13 @@ UI.tab({
       if (nums.length > 1) {
         pick = UI.select(nums.map((x) => ({ value: x.n, label: line(x) })), () => {});
         pick.set(first.n);
+        pick.el.setAttribute('aria-label', tr('Number'));
       }
       const r = UI.row(p.name, nums.length > 1 ? tr('{count} numbers', { count: nums.length }) : line(first),
         [pick && pick.el, UI.button(tr('Call'), () => dial(pick ? pick.el.value : first.n), 'small')].filter(Boolean), { literal: true });
       if (p.starred) r.label.classList.add('hub-starred');
       r.prepend(UI.avatar(p.name));
+      r.setAttribute('role', 'listitem');
       return r;
     };
     const showContacts = () => {
@@ -231,7 +239,7 @@ UI.tab({
     });
 
     // The call history.
-    const recent = el('div', { class: 'hub-list hub-scroll' });
+    const recent = el('div', { class: 'hub-list hub-scroll', attrs: { role: 'list', 'aria-label': tr('Recent') } });
     const reload = UI.button(tr('Refresh'), () => hubAsk({ t: 'call.log', n: 100 }), 'small');
     const recentCard = UI.card(tr('Recent'), [recent], { actions: [reload] });
     const TYPE = { in: tr('Incoming'), out: tr('Outgoing'), missed: tr('Missed'), rejected: tr('Declined'), blocked: tr('Blocked'), voicemail: tr('Voicemail') };
@@ -241,6 +249,7 @@ UI.tab({
           c.number ? [UI.button(tr('Call'), () => dial(c.number), 'small')] : [], { literal: true });
         if (c.type === 'missed' || c.type === 'rejected') r.label.classList.add('hub-missed');
         r.prepend(UI.avatar(c.name || c.number));
+        r.setAttribute('role', 'listitem');
         return r;
       }));
       if (!recent.children.length) recent.append(el('div', { class: 'hub-empty', text: m.items ? tr('No calls yet') : '' }));
@@ -252,9 +261,9 @@ UI.tab({
     const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard]);
     const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; };
     if (UI.gearButton) {
-      body.append(top.el, el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]), callsMain, callsSettings);
+      body.append(top.el, el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]), callsMain, callsSettings, said);
       callsSettings.prepend(el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]));
-    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard);
+    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard, said);
 
     let loaded = false;
     let hadCall = false;
@@ -294,6 +303,13 @@ UI.tab({
       hadCall = !!c;
 
       nowCard.hidden = !c;
+      // Said once per change: who, and ringing, calling, on a call or ended.
+      const k = c ? `${c.name || c.number || ''}|${c.state === 'ringing' ? 'Incoming call' : c.dir === 'out' ? 'Calling' : 'On a call'}` : saidKey && !saidKey.endsWith('|Call ended') ? `${saidKey.split('|')[0]}|Call ended` : saidKey;
+      if (k !== saidKey) {
+        saidKey = k;
+        const [name, what] = k.split('|');
+        said.textContent = [name || (c ? tr('Unknown number') : ''), tr(what)].filter(Boolean).join(', ');
+      }
       if (c) {
         avatarSlot.replaceChildren(UI.avatar(c.name || c.number, c.photo));
         who.textContent = c.name || c.number || tr('Unknown number');

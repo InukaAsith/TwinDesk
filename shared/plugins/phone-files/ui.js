@@ -47,11 +47,13 @@ UI.tab({
     let renaming = ''; // the name being renamed
     let refs = 0;
 
-    const crumbs = el('div', { class: 'hub-crumbs', attrs: { 'data-literal': '' } });
+    const crumbs = el('nav', { class: 'hub-crumbs', attrs: { 'data-literal': '', 'aria-label': tr('Location') } });
     const upBtn = UI.button('‹', () => cwd && open(cwd.split('/').slice(0, -1).join('/')), 'small');
     upBtn.title = tr('Up');
+    upBtn.setAttribute('aria-label', tr('Up'));
     const refreshBtn = UI.button(tr('Refresh'), () => open(cwd), 'small');
-    const hiddenBtn = UI.button(tr('Hidden'), () => { hidden = !hidden; hiddenBtn.classList.toggle('on', hidden); open(cwd); }, 'small');
+    const hiddenBtn = UI.button(tr('Hidden'), () => { hidden = !hidden; hiddenBtn.classList.toggle('on', hidden); hiddenBtn.setAttribute('aria-pressed', String(hidden)); open(cwd); }, 'small');
+    hiddenBtn.setAttribute('aria-pressed', 'false');
     hiddenBtn.title = tr('Show files whose names start with a dot');
     const mkdirBtn = UI.button(tr('New Folder'), () => { newRow.hidden = false; newName.value = tr('New Folder'); newName.select(); newName.focus(); }, 'small');
     const uploadBtn = UI.button(tr('Upload…'), () => Files.call('upload', { path: cwd }), 'small primary');
@@ -80,7 +82,7 @@ UI.tab({
     newName.addEventListener('keydown', (e) => { if (e.key === 'Enter') mkdir(); else if (e.key === 'Escape') newRow.hidden = true; });
 
     const list = el('div', { class: 'hub-list hub-fs-list' });
-    const status = el('div', { class: 'hint hub-fs-status', attrs: { 'data-literal': '' } });
+    const status = el('div', { class: 'hint hub-fs-status', attrs: { 'data-literal': '', role: 'status', 'aria-live': 'polite' } });
     const listCard = UI.card('', [list]);
     const wrap = el('div', { class: 'hub-fs' }, [bar, selBar, newRow, listCard, status]);
     // Shared folders, both ways: the Phone folders plugin's card (shared/plugins/phone-folders), there while it runs.
@@ -185,21 +187,41 @@ UI.tab({
       if (renaming !== it.name) { r.label.textContent = it.name; delete r.label.dataset.peer; } // a name as it is, braces too
       r.classList.add('hub-fs-row');
       r.classList.toggle('chosen', chosen.has(it.name));
+      r.dataset.name = it.name;
+      if (it.dir && renaming !== it.name) {
+        // A folder opens from the keyboard too (a file: its box and its Save).
+        r.tabIndex = 0;
+        r.setAttribute('role', 'button');
+        r.setAttribute('aria-label', [it.name, ...hint].filter(Boolean).join(', '));
+        r.addEventListener('keydown', (e) => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(join(it.name)); } });
+      }
       r.prepend(check, UI.icon(it.dir ? 'folder' : 'doc', `hub-fs-ico${it.dir ? ' dir' : ''}`));
       return r;
     }
 
     function paint() {
       const parts = cwd ? cwd.split('/') : [];
-      crumbs.replaceChildren(...[{ label: tr('Storage'), path: '' }].concat(parts.map((p, i) => ({ label: p, path: parts.slice(0, i + 1).join('/') })))
+      // The top is the phone, by its name: the one being managed.
+      const phone = (UI.state && UI.state.hub && UI.state.hub.name) || tr('Storage');
+      crumbs.replaceChildren(...[{ label: phone, path: '' }].concat(parts.map((p, i) => ({ label: p, path: parts.slice(0, i + 1).join('/') })))
         .flatMap((c, i, all) => {
           const b = el('button', { class: 'hub-crumb', text: c.label });
           b.disabled = i === all.length - 1;
+          if (b.disabled) b.setAttribute('aria-current', 'location');
           b.onclick = () => open(c.path);
           return i ? [el('span', { class: 'hub-crumb-sep', text: '›' }), b] : [b];
         }));
       upBtn.disabled = !cwd;
+      // Focus stays on the row (or its box) it was on: a keyboard isn't thrown back to the top each time.
+      const f = list.contains(document.activeElement) ? document.activeElement : null;
+      const fr = f && f.closest('.hub-fs-row');
+      const was = fr ? { name: fr.dataset.name, check: f.classList.contains('hub-fs-check') } : null;
       list.replaceChildren(...items.map(row));
+      if (was) {
+        const nr = [...list.querySelectorAll('.hub-fs-row')].find((x) => x.dataset.name === was.name);
+        const to = nr && (was.check ? nr.querySelector('.hub-fs-check') : nr.tabIndex >= 0 ? nr : nr.querySelector('.hub-fs-check'));
+        if (to) to.focus();
+      }
       if (!items.length) list.append(el('div', { class: 'hub-empty', text: asking === cwd ? tr('Loading…') : tr('This folder is empty') }));
       selBar.hidden = !chosen.size;
       selText.textContent = tr('{count} chosen', { count: chosen.size });

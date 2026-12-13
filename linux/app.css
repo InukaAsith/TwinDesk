@@ -119,6 +119,8 @@ button, input, select { font: inherit; color: inherit; }
 .row .value { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .row .controls { display: flex; align-items: center; gap: 8px; flex: none; }
 .row.clickable { cursor: default; } .row.clickable:hover { background: var(--nav-hover); }
+.row.clickable:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .chev { color: var(--faint); font-size: 16px; }
 .note { padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; display: flex; gap: 10px; align-items: flex-start; }
 .note.info { background: var(--accent-soft); }
@@ -338,6 +340,7 @@ select option, select optgroup { background-color: #ffffff; color: #1d1d1f; }
 .ios-warn .alt span { color: var(--text); }
 .ios-dev { cursor: default; }
 .ios-dev.pick { cursor: pointer; }
+.ios-dev.pick:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .ios-dev .tick { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--control-line); display: inline-grid; place-items: center; }
 .ios-dev.on .tick { background: var(--accent); border-color: var(--accent); }
 .ios-dev.on .tick::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }

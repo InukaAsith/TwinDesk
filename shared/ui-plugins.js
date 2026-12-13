@@ -35,14 +35,31 @@
   };
   window.TdPluginActions.key = (s) => JSON.stringify((s && s.plugins && s.plugins.devices) || {});
 
+  // A list drawn again under the focus: the control in the same place gets it back, so a keyboard user isn't
+  // sent to the top of the window. Held back only while something is being written in it (editing).
+  const editing = (root) => { const a = document.activeElement; return !!(a && root.contains(a) && a.matches('textarea, select, input:not([type="checkbox"])')); };
+  const CONTROLS = 'button, input, select, textarea, summary, a[href]';
+  function keepFocus(root, draw) {
+    const a = document.activeElement;
+    const at = a && root.contains(a) ? [...root.querySelectorAll(CONTROLS)].indexOf(a) : -1;
+    draw();
+    if (at < 0 || root.contains(a)) return;
+    const b = root.querySelectorAll(CONTROLS)[at];
+    if (b) b.focus({ preventScroll: true });
+  }
+  // Read out by screen readers, not shown.
+  const spoken = () => UI.el('div', { attrs: { role: 'status', 'aria-live': 'polite', style: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap' } });
+
   // One control per setting, from its definition; set() follows the state unless the person is in it.
   function settingRow(p, d) {
     const save = (value) => call({ do: 'setting', id: p.id, key: d.key, value });
     let ctl;
     if (d.type === 'bool') ctl = UI.switch((v) => save(v), { label: tx(p, d.label) });
-    else if (d.type === 'choice') ctl = UI.select(d.options.map((o) => ({ ...o, label: tx(p, o.label) })), (v) => save(v));
-    else {
-      const input = UI.el('input', { type: d.type === 'number' ? 'number' : d.secret ? 'password' : 'text', spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': d.label } });
+    else if (d.type === 'choice') {
+      ctl = UI.select(d.options.map((o) => ({ ...o, label: tx(p, o.label) })), (v) => save(v));
+      ctl.el.setAttribute('aria-label', tx(p, d.label)); // the row's label isn't tied to it
+    } else {
+      const input = UI.el('input', { type: d.type === 'number' ? 'number' : d.secret ? 'password' : 'text', spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tx(p, d.label) } });
       if (d.type === 'number') { input.min = d.min; input.max = d.max; }
       input.onchange = () => save(d.type === 'number' ? Number(input.value) : input.value);
       ctl = { el: input, set: (v) => { if (document.activeElement !== input) input.value = d.secret ? '' : v; } };
@@ -231,17 +248,19 @@
     const status = UI.el('span', { class: 'pchat-status' });
     const actions = UI.el('span', { class: 'pchat-actions' });
     const head = UI.el('div', { class: 'pchat-head' }, [status, actions]);
-    const list = UI.el('div', { class: 'pchat-list', attrs: { 'data-literal': '', role: 'log', 'aria-live': 'polite' } });
+    // Not live itself: a reply is redrawn as it's written, so it's read out once done (sayDone).
+    const list = UI.el('div', { class: 'pchat-list', attrs: { 'data-literal': '', role: 'log', 'aria-live': 'off' } });
+    const said = spoken();
     const busy = UI.el('div', { class: 'pchat-busy' }, [UI.el('span', { class: 'pchat-dots' }, [UI.el('i'), UI.el('i'), UI.el('i')]), UI.el('span')]);
     busy.hidden = true;
     const scroll = UI.el('div', { class: 'pchat-scroll' }, [list, busy]);
     const box = UI.el('textarea', { class: 'pchat-input', rows: 1, spellcheck: true, attrs: { 'aria-label': t('Message') } });
     const send = UI.button(t('Send'), () => submit(), 'primary');
-    const why = UI.el('div', { class: 'pchat-why' });
+    const why = UI.el('div', { class: 'pchat-why', attrs: { 'aria-live': 'polite' } });
     why.hidden = true;
     const compose = UI.el('div', { class: 'pchat-compose' }, [box, send]);
     const foot = UI.el('div', { class: 'pchat-foot' }, [why, compose, UI.el('div', { class: 'pchat-tip', text: t('Enter to send · Shift+Enter for a new line') })]);
-    const card = UI.el('div', { class: 'card pchat' }, [head, scroll, foot]);
+    const card = UI.el('div', { class: 'card pchat' }, [head, scroll, foot, said]);
     const wrap = UI.el('div', { class: 'card-wrap' }, [card]);
 
     const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 200) + 'px'; };
@@ -310,6 +329,17 @@
     }
     let listKey = '';
     let actionsKey = '';
+    // The agent's replies and the errors, read out once each, when done (not while written): a reply is done once
+    // something follows it or the agent isn't busy. The ones there at the first draw aren't.
+    let shownMsgs = [];
+    let heard = null;
+    function sayDone(c) {
+      const done = shownMsgs.filter((x, i) => x.m.from === 'error' || (x.m.from === 'agent' && (i < shownMsgs.length - 1 || !c.busy)));
+      if (!heard) { heard = new Set(done.map((x) => x.key)); return; }
+      const fresh = done.filter((x) => !heard.has(x.key));
+      heard = new Set(done.map((x) => x.key));
+      if (fresh.length) said.textContent = fresh.map((x) => x.m.text).join('\n').slice(0, 4000);
+    }
     wrap.update = (c) => {
       model = c;
       status.textContent = c.status ? c.status.text : '';
@@ -328,6 +358,7 @@
         listKey = lk;
         const keep = new Set();
         const nodes = [];
+        shownMsgs = [];
         let steps = null;
         const seen = new Map();
         c.messages.forEach((m) => {
@@ -336,6 +367,7 @@
           seen.set(base, n);
           const key = `${base}:${n}`;
           keep.add(key);
+          shownMsgs.push({ m, key });
           const el = message(m, key);
           if (m.from === 'step') {
             if (!steps) { steps = UI.el('div', { class: 'pchat-steps' }); nodes.push(steps); }
@@ -345,6 +377,7 @@
         for (const k of made.keys()) if (!keep.has(k)) made.delete(k);
         list.replaceChildren(...(nodes.length ? nodes : [empty(c)]));
       }
+      sayDone(c);
       busy.hidden = !c.busy;
       if (c.busy) busy.lastChild.textContent = c.busy.text;
       const off = !!c.disabled || !c.send;
@@ -410,6 +443,7 @@
       rows.push(UI.note('warn', t('{name} asked to use it here and wasn’t allowed.', { name: p.refused.name }), lit));
     }
     const forSel = UI.select([{ value: 'hour', label: t('For an hour') }, { value: 'always', label: t('Until I switch it off') }], (v) => call({ do: 'grantFor', id: p.id, value: v }));
+    forSel.el.setAttribute('aria-label', t('Allow'));
     forSel.set(p.grantFor);
     rows.push(UI.row(t('Allow'), t('How long a device you switch on below may use it'), [forSel]));
     for (const g of p.grants) {
@@ -455,6 +489,7 @@
         body.setAttribute('data-literal', '');
         const note = UI.note('info', '', lit);
         note.hidden = true;
+        note.setAttribute('role', 'status');
         const box = UI.el('div');
         body.append(note, box);
         let key = '';
@@ -466,8 +501,8 @@
           // A chat changes in place (below), so only the other cards count here, and writing in a chat
           // doesn't hold them back.
           const k = JSON.stringify([p.running, p.cards.map((c) => (c.chat ? 'chat' : c)), p.settings, remoteKey(p)]);
-          const typing = box.contains(document.activeElement) && !document.activeElement.closest('.pchat');
-          if (k !== key && !typing) {
+          const typing = editing(box) && !document.activeElement.closest('.pchat');
+          if (k !== key && !typing) keepFocus(box, () => {
             key = k;
             const shown = new Set(p.cards.flatMap((c) => [...c.rows.map((r) => r.setting).filter(Boolean), ...(c.hide || [])]));
             const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
@@ -477,7 +512,7 @@
             // In place: a chat that stays isn't moved, so its box keeps the focus.
             for (const n of [...box.children]) if (!nodes.includes(n)) n.remove();
             nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
-          }
+          });
           p.cards.forEach((c, i) => { if (c.chat && chats.has(i)) chats.get(i).update(c.chat); });
           for (const row of box.querySelectorAll('.row')) if (row.update) row.update(p);
         };
@@ -502,6 +537,7 @@
       ]);
       const installNote = UI.note('bad', '', lit);
       installNote.hidden = true;
+      installNote.setAttribute('role', 'status');
       const add = UI.card(t('Add plugins'), [
         folderRow,
         installNote,
@@ -517,14 +553,16 @@
         const v = s && s.plugins;
         if (!v) return;
         const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
-        if (k !== key && !list.contains(document.activeElement)) {
+        if (k !== key && !editing(list)) keepFocus(list, () => {
           key = k;
           const rows = v.list.map((p) => {
             const sw = UI.switch((on) => call({ do: 'enable', id: p.id, on }), { label: tx(p, p.name), disabled: !p.ok });
             sw.set(p.enabled);
             const controls = [sw];
-            if (p.page && p.enabled) controls.unshift(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'));
-            if (p.source === 'user') controls.unshift(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'));
+            // A row each: the buttons say whose they are.
+            const named = (b, label) => { b.setAttribute('aria-label', label); return b; };
+            if (p.page && p.enabled) controls.unshift(named(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'), t('Open {app}', { app: tx(p, p.name) })));
+            if (p.source === 'user') controls.unshift(named(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'), t('Remove {name}', { name: tx(p, p.name) })));
             const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
             return UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);
@@ -540,7 +578,7 @@
             ...(p.grants ? [remoteCard(p)] : []),
           ]);
           list.replaceChildren(UI.card(t('Installed'), rows.length ? rows : [UI.row(t('No plugins yet'), t('Plugins that come with TwinDesk and the ones you add are listed here.'))]), ...own);
-        }
+        });
         for (const row of list.querySelectorAll('.row')) { const p = row.update && v.list.find((x) => x.id === row.plugin); if (p) row.update(p); }
       };
     },

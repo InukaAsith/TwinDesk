@@ -479,7 +479,7 @@ function harness(api, src = 'shared/plugins/activity/ui.js', platform = 'MacInte
   const filesChip = h.chips[3];
   filesChip.onclick();
   assert.ok(h.list.children.every((r) => buttons(r).includes('Show in Finder') || titleOf(r) === 'c.txt' || titleOf(r) === '3 files'));
-  assert.strictEqual(filesChip.attrs['aria-checked'], 'true');
+  assert.strictEqual(filesChip.attrs['aria-pressed'], 'true');
 }
 
 {

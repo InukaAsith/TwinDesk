@@ -39,7 +39,7 @@
       const { el, api } = UI;
       const adb = needAdb(tr('Phone apps in windows need it. Set it up once on the Connection page.'));
       const search = el('input', { type: 'search', placeholder: tr('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Search apps') } });
-      const count = el('span', { class: 'hint' });
+      const count = el('span', { class: 'hint', attrs: { 'aria-live': 'polite' } }); // how many the search found
       const grid = el('div', { class: 'app-grid' });
       const note = UI.note('info', '');
       search.oninput = () => { key = ''; UI.state && render(UI.state); };
@@ -67,12 +67,15 @@
         const k = JSON.stringify([shown.length, term, ph.assets, ready]);
         if (k === key) return;
         key = k;
+        const had = grid.contains(document.activeElement) ? document.activeElement.dataset.app : ''; // focus stays on its app
         grid.replaceChildren(...shown.slice(0, 400).map((a) => {
           const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr(mac ? 'Open {app} · Right-click to add it to the Dock' : menuWord ? 'Open {app} · Right-click to pin it to Start' : 'Open {app}', { app: a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
+          b.dataset.app = a.id;
           b.onclick = () => api.phoneOpenApp({ id: a.id, name: a.name });
           if (api.phoneAppMenu && menuWord) b.oncontextmenu = (e) => { e.preventDefault(); api.phoneAppMenu({ id: a.id, name: a.name }); };
           return b;
         }));
+        if (had) { const b = [...grid.children].find((x) => x.dataset.app === had); if (b) b.focus(); }
       }
       return render;
     },

@@ -36,6 +36,10 @@
   set($('end'), 'end', 'End');
 
   let st = null;
+  // What a screen reader says when the call changes (rings, is answered, ends), not each second of it.
+  const said = $('said');
+  Object.assign(said.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' });
+  let saidKey = '';
   const time = (ms) => {
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -58,6 +62,9 @@
       else i18n.text($('sub'), st.phone ? 'Incoming call on {phone}' : 'Incoming call', { phone: st.phone });
     } else if (c.app) i18n.text($('sub'), '{app} call · {time}', { app: c.app, time: time(Date.now() - c.since) });
     else i18n.text($('sub'), c.dir === 'out' ? 'Calling · {time}' : 'On a call · {time}', { time: time(Date.now() - c.since) }); // where the sound is: the button says
+    const what = !c ? (e.missed ? 'Missed call' : 'Call ended') : c.state === 'ringing' ? (st.phone ? 'Incoming call on {phone}' : 'Incoming call') : c.dir === 'out' ? 'Calling' : 'On a call';
+    const k = `${show.name || show.number || ''}|${what}|${i18n.locale}`;
+    if (k !== saidKey) { saidKey = k; said.textContent = `${show.name || show.number || i18n.t('Unknown number')}, ${i18n.t(what, { phone: st.phone })}`; }
     document.body.classList.toggle('missed', !c && !!e.missed);
     $('answer').hidden = !c || c.state !== 'ringing';
     $('decline').hidden = !c || c.state !== 'ringing';
@@ -83,7 +90,9 @@
   $('mute').onclick = () => window.callpop.act({ do: 'call', a: 'mute', on: !(st && st.muted) });
   $('where').onclick = () => window.callpop.act({ do: 'audio', a: st && st.audio && st.audio.here ? 'phone' : 'here' });
   $('close').onclick = () => window.callpop.close();
-  document.querySelector('.cp-text').onclick = () => window.callpop.open();
+  const open = document.querySelector('.cp-text'); // a button: the call in the app's Calls page
+  open.onclick = () => window.callpop.open();
+  open.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); window.callpop.open(); } };
 
   window.callpop.onState((s) => { st = s; render(); });
   window.callpop.state().then((s) => { st = s; render(); });

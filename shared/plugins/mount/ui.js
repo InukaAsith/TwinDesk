@@ -30,6 +30,7 @@ UI.tab({
     const showBtn = UI.button(I18n.t('Show'), () => P.call('mount'), 'small');
     const unmountBtn = UI.button(I18n.t('Unmount'), () => P.call('unmount'), 'small');
     const driveRow = UI.row(WIN ? I18n.t('Show the phone in Explorer') : I18n.t('Show the phone in the file manager'), '', [mountBtn, showBtn, unmountBtn]);
+    driveRow.hint.setAttribute('role', 'status'); // mounting, mounted, couldn't: read out as it changes
     const offRow = UI.row(I18n.t('Off'), I18n.t('Switch it on to mount the phone'));
     // Mount is ADB: with the phone's debugging off it can't, and says so (Phone Files needs none).
     const adbText = UI.el('div', { class: 'hub-top-text' });
@@ -55,7 +56,9 @@ UI.tab({
       showBtn.hidden = unmountBtn.hidden = !d.mounted;
       unmountBtn.disabled = !!d.busy;
       const connection = d.via === 'usb' ? I18n.t('through the cable') : I18n.t('over wireless debugging');
-      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? (WIN ? I18n.t('As a drive in This PC{drive}, {connection}.', { drive: /^[A-Z]:$/.test(d.mounted) ? ' (' + d.mounted + ')' : '', connection })
+      // Mounted: which phone it is (with several, the selected one may not be it).
+      const whose = (text) => (d.mounted && d.name ? `${d.name}: ${text}` : text);
+      driveRow.setHint(d.message ? I18n.t(d.message) : (d.mounted ? whose(WIN ? I18n.t('As a drive in This PC{drive}, {connection}.', { drive: /^[A-Z]:$/.test(d.mounted) ? ' (' + d.mounted + ')' : '', connection })
         : I18n.t('In the file manager’s sidebar, {connection}.', { connection }))
         : I18n.t('Plug the phone in with USB debugging on, or connect it with wireless debugging, then Mount.')));
     };

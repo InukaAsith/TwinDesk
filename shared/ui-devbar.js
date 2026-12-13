@@ -70,6 +70,10 @@
     self.setAttribute('aria-pressed', mine ? 'true' : 'false');
     // The selected device in sight when it changes (Multi-device: data-selected; one-to-one: the connected one).
     const sel = chips().find((c) => c.dataset.selected === '1') || chips().find((c) => c.classList.contains('active'));
+    for (const c of chips()) { // the device being managed, said to a screen reader as it's ringed on screen
+      const cur = c === sel ? 'true' : null;
+      if (c.getAttribute('aria-current') !== cur) { if (cur) c.setAttribute('aria-current', cur); else c.removeAttribute('aria-current'); }
+    }
     if (sel && sel !== lastSel) { // only the strip scrolls, never the page under it
       const r = strip.getBoundingClientRect();
       const b = sel.getBoundingClientRect();

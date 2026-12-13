@@ -51,7 +51,7 @@ UI.tab({
       remove([...chosen]);
     }, 'small');
     const canRemove = () => !!(UI.state && UI.state.hub && UI.state.hub.perm && UI.state.hub.perm.media && UI.state.hub.perm.media.remove);
-    const status = el('span', { class: 'hint hub-media-status', attrs: { 'data-literal': '' } });
+    const status = el('span', { class: 'hint hub-media-status', attrs: { 'data-literal': '', role: 'status' } }); // saving, removing: read out
     const folderRow0 = UI.saveFolderRow(); // Download location, in the settings (the gear)
     // Photo backup's settings (this computer's side; phones that can say hub.state media.backup).
     const backup = backupView();
@@ -93,6 +93,7 @@ UI.tab({
     const bigSub = el('div', { class: 'hint', attrs: { 'data-literal': '' } });
     const prev = UI.button('‹', () => step(-1));
     const next = UI.button('›', () => step(1));
+    for (const [b, name] of [[prev, tr('Previous')], [next, tr('Next')]]) { b.title = name; b.setAttribute('aria-label', name); }
     const bigSave = UI.button(tr('Save'), () => viewing && save([viewing.id]), 'primary');
     let confirmBig = false;
     const bigRemove = UI.button(tr('Remove'), () => {
@@ -150,7 +151,8 @@ UI.tab({
     };
     iconize(bigRemove, 'remove'); iconize(bigCopy, 'copy'); iconize(bigOpen, 'open'); iconize(bigOpenWith, 'openWith');
     iconize(bigShare, 'share'); iconize(bigSave, 'save', true); iconize(closeBtn, 'close');
-    const viewer = el('div', { class: 'hub-viewer', hidden: true }, [
+    // Over the page, as a dialog: focus goes into it, and back to the tile it was opened from.
+    const viewer = el('div', { class: 'hub-viewer', hidden: true, tabIndex: -1, attrs: { role: 'dialog', 'aria-modal': 'true' } }, [
       el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
@@ -198,7 +200,7 @@ UI.tab({
     function tile(it) {
       const img = el('img', { alt: '', draggable: false });
       if (thumbs.get(it.id)) img.src = thumbs.get(it.id);
-      const t = el('button', { class: 'hub-tile', attrs: { 'data-literal': '' }, title: `${it.name}\n${new Date(it.at).toLocaleString()}` }, [img,
+      const t = el('button', { class: 'hub-tile', attrs: { 'data-literal': '', 'aria-label': [it.name, it.video ? tr('Video') : '', new Date(it.at).toLocaleString()].filter(Boolean).join(', ') }, title: `${it.name}\n${new Date(it.at).toLocaleString()}` }, [img,
         it.video ? el('span', { class: 'hub-dur', text: it.dur ? UI.duration(it.dur / 1000) : tr('Video') }) : null,
         el('span', { class: 'hub-check' })]);
       t.dataset.id = it.id;
@@ -228,7 +230,10 @@ UI.tab({
       saveBtn.hidden = !selecting;
       saveBtn.disabled = !chosen.size;
       saveBtn.textContent = chosen.size ? tr('Save {count} to {me}', { count: chosen.size, me: UI.fill('{me}') }) : tr('Save');
-      for (const [id, t] of tiles) t.classList.toggle('chosen', chosen.has(id));
+      for (const [id, t] of tiles) {
+        t.classList.toggle('chosen', chosen.has(id));
+        if (selecting) t.setAttribute('aria-pressed', String(chosen.has(id))); else t.removeAttribute('aria-pressed'); // chosen: said, not only ticked
+      }
       status.textContent = items.length ? tr(kind === 'videos' ? '{count} videos' : kind === 'photos' ? '{count} photos' : kind === 'screenshots' ? '{count} screenshots' : '{count} items', { count: `${items.length}${more ? '+' : ''}` }) : '';
     }
 
@@ -321,8 +326,12 @@ UI.tab({
     }
 
     function view(it) {
+      const was = viewing;
+      const inside = viewer.contains(document.activeElement);
       viewing = it;
       viewer.hidden = !it;
+      if (it && !was) viewer.focus();
+      else if (!it && was && inside && tiles.get(was.id)) tiles.get(was.id).focus();
       confirmBig = false;
       bigRemove.say(tr('Remove'), false);
       bigRemove.classList.remove('danger');
@@ -333,6 +342,8 @@ UI.tab({
       if (!it) return;
       if (thumbs.get(it.id)) bigImg.src = thumbs.get(it.id); else bigImg.removeAttribute('src');
       bigName.textContent = it.name;
+      bigImg.alt = it.name;
+      viewer.setAttribute('aria-label', it.name);
       bigSub.textContent = [new Date(it.at).toLocaleString(), it.w && it.h ? `${it.w} × ${it.h}` : '', UI.bytes(it.size || 0), it.album].filter(Boolean).join(', ');
       if (!UI.onBle(UI.state)) hubAsk({ t: 'media.view', id: it.id });
       const i = items.indexOf(it);

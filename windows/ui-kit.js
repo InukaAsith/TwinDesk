@@ -87,13 +87,27 @@ const UI = {
       el.append(b);
       return [o.value, b];
     });
+    // One stop for Tab (the chosen one); the arrow keys choose the next or the one before, as radio buttons do.
+    el.onkeydown = (e) => {
+      const rtl = getComputedStyle(el).direction === 'rtl';
+      const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key];
+      const live = btns.map((x) => x[1]).filter((b) => !b.disabled);
+      const at = live.indexOf(document.activeElement);
+      if (!step || at < 0 || live.length < 2) return;
+      e.preventDefault();
+      const b = live[(at + step + live.length) % live.length];
+      b.focus();
+      b.click();
+    };
     return {
       el,
       set(v) {
-        for (const [val, b] of btns) {
+        const any = btns.some(([val]) => val === v);
+        btns.forEach(([val, b], i) => {
           b.classList.toggle('on', val === v);
           b.setAttribute('aria-checked', String(val === v));
-        }
+          b.tabIndex = val === v || (!any && i === 0) ? 0 : -1;
+        });
       },
     };
   },
@@ -191,9 +205,23 @@ const UI = {
       if (hintEl.textContent !== text) hintEl.textContent = text; // the same text: left alone (no repaint)
       hintEl.hidden = !t;
     };
+    // A switch, list or field with no name of its own is named by its row's label (a screen reader reads it with it).
+    const id = 'row-' + (UI.rowIds = (UI.rowIds || 0) + 1);
+    lab.id = id;
+    for (const c of [].concat(controls)) {
+      const e = (c && c.el) || c;
+      if (!e || !e.querySelectorAll) continue;
+      const fields = e.matches('input,select,textarea,[role=radiogroup]') ? [e] : [...e.querySelectorAll('input,select,textarea')];
+      if (fields.length === 1 && !fields[0].getAttribute('aria-label') && !fields[0].hasAttribute('aria-labelledby')) fields[0].setAttribute('aria-labelledby', id);
+    }
     if (onClick) {
       row.classList.add('clickable');
       row.onclick = (e) => { if (!e.target.closest('input,button,select')) onClick(e); };
+      if (!row.querySelector('.controls :is(input,button,select,textarea,a,[tabindex])')) { // nothing in it to tab to: the row is the button
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.onkeydown = (e) => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } };
+      }
     }
     return row;
   },

@@ -47,14 +47,16 @@ const shrink = (file) => new Promise((resolve, reject) => {
   r.readAsDataURL(file);
 });
 const imageOf = (list) => [...(list || [])].find((f) => f && /^image\//.test(f.type || ''));
+// Read by a screen reader, not seen.
+const unseen = (e) => { Object.assign(e.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' }); return e; };
 
 // A compose row's picture: the Attach button, the picture waiting to go (with ×), and drops and
 // pastes onto `zone`. enabled(): whether a picture can go to this conversation now.
 function attacher({ el, button }, zone, box, enabled) {
   let data = '';
   const input = el('input', { type: 'file', attrs: { accept: 'image/*', hidden: '' } });
-  const thumb = el('img', { class: 'hub-attach-img', alt: '' });
-  const remove = el('button', { class: 'hub-attach-x', text: '×', attrs: { 'aria-label': tr('Remove picture') } });
+  const thumb = el('img', { class: 'hub-attach-img', alt: tr('Picture') });
+  const remove = el('button', { class: 'hub-attach-x', text: '×', title: tr('Remove picture'), attrs: { 'aria-label': tr('Remove picture') } });
   const chip = el('div', { class: 'hub-attach' }, [thumb, remove]);
   chip.hidden = true;
   const btn = button('', () => input.click(), 'small');
@@ -262,7 +264,7 @@ UI.tab({
       chatBox.value = '';
     }
     const threadRow = (name, at, snippet, active, onClick, photo, pkg) => {
-      const b = el('button', { class: `hub-thread${active ? ' active' : ''}`, attrs: { 'data-literal': '' } }, [avatar(name, photo, pkg), el('span', { class: 'hub-thread-text' }, [
+      const b = el('button', { class: `hub-thread${active ? ' active' : ''}`, attrs: { 'data-literal': '', ...(active ? { 'aria-current': 'true' } : {}) } }, [avatar(name, photo, pkg), el('span', { class: 'hub-thread-text' }, [
         el('span', { class: 'hub-thread-top' }, [el('span', { class: 'hub-thread-name', text: name }), el('span', { class: 'hub-thread-time', text: UI.clock(at) })]),
         el('span', { class: 'hub-thread-snippet', text: snippet }),
       ])]);
@@ -346,7 +348,9 @@ UI.tab({
     const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
     const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
     const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
-    body.append(top.el, main, settingsView);
+    // What a screen reader says as it happens: a text in the open conversation, one that couldn't go.
+    const said = unseen(el('div', { attrs: { role: 'status', 'aria-live': 'polite' } }));
+    body.append(top.el, main, settingsView, said);
     if (gear) settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
     else main.append(chatsCard, shownCard);
     chatLayout.hidden = true;
@@ -366,10 +370,10 @@ UI.tab({
 
     function renderList() {
       list.replaceChildren(...visibleThreads().map((t) => {
-        const b = el('button', { class: `hub-thread${t.id === openId ? ' active' : ''}${t.unread ? ' unread' : ''}`, attrs: { 'data-literal': '' } }, [
+        const b = el('button', { class: `hub-thread${t.id === openId ? ' active' : ''}${t.unread ? ' unread' : ''}`, attrs: { 'data-literal': '', ...(t.id === openId ? { 'aria-current': 'true' } : {}) } }, [
           avatar(t.name, t.photo),
           el('span', { class: 'hub-thread-text' }, [
-            el('span', { class: 'hub-thread-top' }, [el('span', { class: 'hub-thread-name', text: t.name || (t.addrs || []).join(', ') }), el('span', { class: 'hub-thread-time', text: UI.clock(t.at) })]),
+            el('span', { class: 'hub-thread-top' }, [el('span', { class: 'hub-thread-name', text: t.name || (t.addrs || []).join(', ') }), t.unread ? unseen(el('span', { text: tr('Unread') })) : null, el('span', { class: 'hub-thread-time', text: UI.clock(t.at) })]),
             el('span', { class: 'hub-thread-snippet', text: t.snippet || '' }),
           ]),
         ]);
@@ -401,8 +405,8 @@ UI.tab({
       for (const m of shown) {
         const day = new Date(m.at).toDateString();
         if (day !== lastDay) { lastDay = day; nodes.push(el('div', { class: 'hub-day', text: UI.clock(m.at) })); }
-        const pics = m.image ? [el('img', { class: 'hub-pic', alt: '', src: m.image })] : (m.parts || []).map((p) => {
-          const img = el('img', { class: 'hub-pic', alt: '' });
+        const pics = m.image ? [el('img', { class: 'hub-pic', alt: tr('Picture'), src: m.image })] : (m.parts || []).map((p) => {
+          const img = el('img', { class: 'hub-pic', alt: tr('Picture') });
           if (parts.has(p.id)) img.src = parts.get(p.id);
           else { parts.set(p.id, ''); hubAsk({ t: 'sms.part', id: p.id }); }
           img.dataset.part = p.id;
@@ -505,7 +509,7 @@ UI.tab({
       const p = pending.find((x) => x.ref === m.ref);
       if (!p) return;
       if (m.ok) p.status = 'sent';
-      else { p.status = 'failed'; p.error = m.error || ''; }
+      else { p.status = 'failed'; p.error = m.error || ''; said.textContent = p.error ? tr('Not sent: {error}', { error: tr(p.error) }) : tr('Not sent'); }
       // A new conversation: the phone's store has it now.
       if (p.thread === '' && m.ok) setTimeout(() => hubAsk({ t: 'sms.threads', n: 80 }), 800);
       if (openId === p.thread) renderConv();
@@ -522,6 +526,7 @@ UI.tab({
         }
         items.push(msg);
         renderConv();
+        if (!msg.out && !page.hidden) said.textContent = tr('{sender}: {message}', { sender: msg.fromName || msg.from || (thread() || {}).name || '', message: msg.body || tr('Picture') });
       }
       if (openId === '' && msg.out) { // the new conversation we just started
         const p = pending.find((x) => x.thread === '' && sameAs(x, msg));

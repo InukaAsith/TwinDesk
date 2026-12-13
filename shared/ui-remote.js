@@ -34,6 +34,7 @@ UI.tab({
   },
   build(body) {
     const status = UI.row(tr('Now'), '');
+    status.hint.setAttribute('role', 'status'); // In use, Ready…: read out as it changes
     const how = UI.row(tr('On {name}'), tr('Open TwinDesk › Remote there, then Touchpad and keyboard or Gamepad. Its speed, tap to click and the gamepad’s keys are set there'));
     const card = UI.card(tr('{name} as a remote'), [status, how]);
     const note = UI.note('warn', '');
@@ -42,6 +43,7 @@ UI.tab({
     const padNote = UI.note('info', '');
     // Which controller games see (#266): some take only a PlayStation one.
     const kindSel = UI.select([{ value: 'xbox', label: tr('Xbox 360 controller') }, { value: 'ds4', label: tr('PlayStation (DualShock 4)') }], (v) => UI.api.setRemote({ padKind: v }));
+    kindSel.el.setAttribute('aria-label', tr('Controller'));
     const kindRow = UI.row(tr('Controller'), tr('For games that take only a PlayStation controller. Nintendo controllers can’t be made here'), [kindSel]);
     const padCard = UI.card(tr('Gamepad'), [padRow, kindRow, padNote]);
     body.append(note, card, padCard);

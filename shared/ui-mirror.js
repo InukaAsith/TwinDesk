@@ -37,11 +37,13 @@
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.
       const adb = needAdb(tr('Mirroring in Full (ADB) needs it. Set it up once on the Connection page, or choose Limited.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
       const mode = UI.segmented([{ value: 'auto', label: tr('Auto') }, { value: 'adb', label: tr('Full (ADB)') }, { value: 'native', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
+      mode.el.setAttribute('aria-label', tr('Show the screen through'));
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');
       const showRow = UI.row(tr('Phone screen'), tr('Opens in its own window. Close it any time; the phone keeps running.'), [showBtn]);
       // Two phones or more (Multi-device on the Mac): which one this page is for (#263).
       const pick = api.phonePick ? UI.select([], (v) => api.phonePick(v)) : null;
+      if (pick) pick.el.setAttribute('aria-label', tr('Phone'));
       const pickRow = pick && typeof pick.options === 'function' ? UI.row(tr('Phone'), tr('Which phone Show Phone Screen opens, and this page shows'), [pick.el]) : null;
       if (pickRow) pickRow.hidden = true;
       const winList = el('div');
@@ -52,6 +54,7 @@
         { value: '4', label: tr('Data saver · 4 Mb/s') }, { value: '8', label: tr('Balanced · 8 Mb/s') },
         { value: '16', label: tr('Sharp · 16 Mb/s') }, { value: '24', label: tr('Sharpest · 24 Mb/s') },
       ], (v) => api.setPhone({ bitrateMbps: Number(v) }));
+      quality.el.setAttribute('aria-label', tr('Picture quality'));
       // Full (ADB) over Wi-Fi: past adbd straight to this computer (scrcpy.js; settings.phone.direct, off
       // by default: adb's forward as before), and the encoder's low-latency profile (settings.phone.lowLatency).
       const direct = UI.switch((v) => api.setPhone({ direct: v }), { label: tr('Skip adbd') });
@@ -118,6 +121,9 @@
         mode.set(br.mirrorMode || (native ? 'native' : 'adb'));
         const ready = br.state === 'ready';
         const name = (ph.connected && ph.connected.name) || tr('the phone');
+        // The phone it opens, by name (Multi-device: the one picked at the top, or above).
+        const scrLabel = ph.connected && ph.connected.name ? tr('{name}’s screen', { name: ph.connected.name }) : tr('Phone screen');
+        if (showRow.label.textContent !== scrLabel) showRow.label.textContent = scrLabel;
         modeRow.setHint(br.mirrorMode === 'native' && !br.nativeMirror ? tr('Update TwinDesk on {phone} to share its screen without wireless debugging', { phone: name })
           : br.mirrorMode === 'auto' ? (native ? tr('Auto: Limited until wireless debugging is set up') : tr('Auto: Full (ADB), wireless debugging is ready'))
             : native ? tr('Limited: {phone} shares its screen itself. Tap Start there each time. Touch and typing need the full app’s Accessibility; no dragging in steps, hover or pinch', { phone: name })
@@ -151,7 +157,13 @@
         const wk = JSON.stringify(wins);
         if (wk !== winKey) {
           winKey = wk;
-          winList.replaceChildren(...wins.map((w) => UI.row(w.kind === 'screen' ? tr('Phone screen') : w.title, w.kind === 'screen' ? tr('Mirror') : w.app, [UI.button(tr('Close'), () => api.phoneCloseView(w.id), 'small')], { literal: true })));
+          winList.replaceChildren(...wins.map((w, i) => {
+            const close = UI.button(tr('Close'), () => api.phoneCloseView(w.id), 'small');
+            const r = UI.row(w.kind === 'screen' ? tr('Phone screen') : w.title, w.kind === 'screen' ? tr('Mirror') : w.app, [close], { literal: true });
+            r.label.id = 'mirror-win-' + i; // Close, read with the window it closes
+            close.setAttribute('aria-describedby', r.label.id);
+            return r;
+          }));
         }
       };
     },

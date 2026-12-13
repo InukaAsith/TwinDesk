@@ -10,7 +10,7 @@
 <body class="callpop">
   <div class="cp">
     <div id="avatar" class="cp-avatar" aria-hidden="true"></div>
-    <div class="cp-text">
+    <div class="cp-text" role="button" tabindex="0">
       <div id="who" class="cp-who"></div>
       <div id="sub" class="cp-sub"></div>
     </div>
@@ -23,6 +23,7 @@
       <button id="answer" class="cp-btn good" title="Answer" data-i18n-title="Answer" data-i18n-label="Answer" hidden></button>
       <button id="end" class="cp-btn bad" title="End" data-i18n-title="End" data-i18n-label="End" hidden></button>
     </div>
+    <div id="said" role="status" aria-live="polite"></div>
     <button id="close" class="cp-x" title="Hide" aria-label="Hide" data-i18n-title="Hide" data-i18n-label="Hide">×</button>
   </div>
   <script src="../../lang/en.js"></script>

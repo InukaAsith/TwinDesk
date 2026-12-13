@@ -45,6 +45,22 @@ UI.tab({
       return p ? p.name || id.slice(0, 8) : id.slice(0, 8);
     };
     const pre = (cls = '') => el('pre', { class: `debug-out ${cls}`.trim() });
+    // A row's buttons read with its name ("Debug", "Revoke" … of which device), and the control that had the
+    // focus found again after a list is drawn anew (data-focus: what it is, for which device).
+    let uid = 0;
+    const about = (row, ...ctls) => {
+      if (!row.label.id) row.label.id = 'debug-l' + (++uid);
+      for (const c of ctls) (c.el || c).setAttribute('aria-describedby', row.label.id);
+      return row;
+    };
+    const tag = (c, key) => { (c.el || c).dataset.focus = key; return c; };
+    const keepFocus = (box, draw) => {
+      const a = document.activeElement;
+      const key = a && box.contains(a) ? a.dataset.focus : '';
+      draw();
+      const back = key && box.querySelector(`[data-focus="${CSS.escape(key)}"]`);
+      if (back) back.focus();
+    };
     const say = (box, text) => { box.textContent = text || ''; box.hidden = !text; };
     const errText = (e) => ({
       'not allowed': I18n.t('That device doesn’t let this computer debug it (its Debug tab)'),
@@ -70,13 +86,14 @@ UI.tab({
       reqBox.dataset.key = key;
       reqBox.replaceChildren(...list.map((a) => {
         const answer = (choice) => () => api.permAct({ answer: { id: a.id, choice } });
+        const btns = [
+          UI.button(I18n.t('For an hour'), answer('hour'), 'small'),
+          UI.button(I18n.t('Always'), answer('always'), 'small primary'),
+          UI.button(I18n.t('Don’t allow'), answer('no'), 'small'),
+        ];
         const row = UI.row(I18n.t('{name} asks to {what}', { name: a.name, what: a.label }),
-          [a.why ? `“${a.why}”` : '', I18n.t('You can turn it off at any time in {where}.', { where: a.where })].filter(Boolean).join(' '), [
-            UI.button(I18n.t('For an hour'), answer('hour'), 'small'),
-            UI.button(I18n.t('Always'), answer('always'), 'small primary'),
-            UI.button(I18n.t('Don’t allow'), answer('no'), 'small'),
-          ], { literal: true });
-        return row;
+          [a.why ? `“${a.why}”` : '', I18n.t('You can turn it off at any time in {where}.', { where: a.where })].filter(Boolean).join(' '), btns, { literal: true });
+        return about(row, ...btns);
       }));
     }
 
@@ -104,7 +121,7 @@ UI.tab({
           revoke.disabled = true;
           await api.permAct({ revoke: { what: x.what, id: x.id, plugin: x.plugin } });
         }, 'small');
-        return UI.row(`${(WHAT[x.what] || (() => x.what))(x)}${who ? ' · ' + who : ''}`, untilText(x.until), [revoke], { literal: true });
+        return about(UI.row(`${(WHAT[x.what] || (() => x.what))(x)}${who ? ' · ' + who : ''}`, untilText(x.until), [revoke], { literal: true }), revoke);
       }) : [UI.note('info', I18n.t('No other device may do anything here'))]));
     }
 
@@ -112,9 +129,11 @@ UI.tab({
     const beingNote = UI.note('warn', '', { literal: true });
     const allowBox = el('div', { class: 'debug-allow' });
     const vTag = UI.select([], () => {});
+    vTag.el.setAttribute('aria-label', I18n.t('Verbose log here'));
     const vTime = UI.segmented([
       { value: 0, label: I18n.t('Off') }, { value: 15, label: I18n.t('15 min') }, { value: 60, label: I18n.t('1 h') }, { value: 120, label: I18n.t('2 h') },
     ], (m) => api.debugAsk('self', 'verbose', { tags: [vTag.el.value || 'all'], minutes: m })); // main pushes the state
+    vTime.el.setAttribute('aria-label', I18n.t('Verbose log here'));
     const vRow = UI.row(I18n.t('Verbose log here'), '', [vTag, vTime]);
     const logsBtn = UI.button(I18n.t('Open log folder'), () => api.openLink('logs'), 'small');
     const thisCard = UI.card(I18n.t('This computer'), [
@@ -135,7 +154,7 @@ UI.tab({
       const key = JSON.stringify(devs.map((p) => [p.id, p.name, allow.has(p.id), p.id in cmds ? cmds[p.id] : null]));
       if (allowBox.dataset.key !== key) {
         allowBox.dataset.key = key;
-        allowBox.replaceChildren(...(devs.length ? devs.map((p) => {
+        keepFocus(allowBox, () => allowBox.replaceChildren(...(devs.length ? devs.map((p) => {
           const sw = UI.switch((v) => {
             const next = new Set((last.debug && last.debug.allow) || []);
             if (v) next.add(p.id); else next.delete(p.id);
@@ -152,11 +171,13 @@ UI.tab({
           cmd.set(!has ? 'off' : cmds[p.id] ? 'hour' : 'always');
           cmd.el.hidden = !allow.has(p.id);
           const hint = [p.state === 'via' ? I18n.t('Through {names}', { names: (p.via || []).join(', ') }) : ''].filter(Boolean).join(' · ');
-          const row = UI.row(p.name || p.id.slice(0, 8), hint, [cmd, sw], { literal: true });
+          tag(sw, 'allow ' + p.id);
+          tag(cmd, 'cmd ' + p.id);
+          const row = about(UI.row(p.name || p.id.slice(0, 8), hint, [cmd, sw], { literal: true }), cmd);
           row.prepend(UI.osIcon(p.os));
           row.classList.add('with-ico');
           return row;
-        }) : [UI.note('info', I18n.t('No other computer is paired yet'))]));
+        }) : [UI.note('info', I18n.t('No other computer is paired yet'))])));
       }
       const tags = ['all', ...(d.tags || [])];
       vTag.options(tags.map((t) => ({ value: t, label: t === 'all' ? I18n.t('Everything') : t })));
@@ -199,18 +220,20 @@ UI.tab({
         else if (p.connected) bits.push(h && h.ok && h.data.transport === 'ble' ? 'Bluetooth' : p.rtt != null ? `${p.rtt} ms` : I18n.t('connected'));
         else bits.push(I18n.t('not connected'));
         if (h && h.ok && h.data.version) bits.push(`TwinDesk ${h.data.version}`);
-        const open = UI.button(picked === p.id ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === p.id ? null : p.id), 'small');
+        const open = tag(UI.button(picked === p.id ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === p.id ? null : p.id), 'small'), 'open ' + p.id);
+        open.setAttribute('aria-expanded', String(picked === p.id));
         open.disabled = !(h && h.ok && h.data.allowed) && picked !== p.id;
         const controls = [el('span', { class: `pill ${st.pill}`, text: st.text }), open];
-        if (h && h.ok && !h.data.allowed && !isPhone(p.os)) controls.splice(1, 0, askButton(p.id, 'debug'));
-        const row = UI.row(p.name || p.id.slice(0, 8), bits.join(', '), controls, { literal: true });
+        if (h && h.ok && !h.data.allowed && !isPhone(p.os)) controls.splice(1, 0, tag(askButton(p.id, 'debug'), 'ask ' + p.id));
+        const row = about(UI.row(p.name || p.id.slice(0, 8), bits.join(', '), controls, { literal: true }), ...controls.slice(1));
         row.prepend(UI.osIcon(p.os));
         row.classList.add('with-ico');
         return row;
       });
-      const selfBtn = UI.button(picked === me ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === me ? null : me), 'small');
-      const selfRow = UI.row(nameOf(me), I18n.t('This computer'), [selfBtn], { literal: true });
-      devList.replaceChildren(selfRow, ...rows);
+      const selfBtn = tag(UI.button(picked === me ? I18n.t('Close') : I18n.t('Debug'), () => pick(picked === me ? null : me), 'small'), 'open self');
+      selfBtn.setAttribute('aria-expanded', String(picked === me));
+      const selfRow = about(UI.row(nameOf(me), I18n.t('This computer'), [selfBtn], { literal: true }), selfBtn);
+      keepFocus(devList, () => devList.replaceChildren(selfRow, ...rows));
     }
 
     // Asking that device to allow it here (shared/perm-asks.js): the person there answers; the button says how
@@ -243,18 +266,24 @@ UI.tab({
     const statusSw = UI.switch(() => schedule(), { label: I18n.t('Keep it up to date') });
     statusSw.set(true);
     const statusRow = UI.row(I18n.t('Status'), '', [statusSw, UI.button(I18n.t('Now'), () => refreshStatus(), 'small')]);
+    const pickHead = el('div', { class: 'card-title' }, [pickTitle]);
+    pickHead.setAttribute('role', 'heading');
+    pickHead.setAttribute('aria-level', '2');
 
     const pvTag = UI.select([], () => {});
+    pvTag.el.setAttribute('aria-label', I18n.t('Verbose log'));
     const pvTime = UI.segmented([
       { value: 0, label: I18n.t('Off') }, { value: 15, label: I18n.t('15 min') }, { value: 60, label: I18n.t('1 h') }, { value: 120, label: I18n.t('2 h') },
     ], async (m) => {
       const r = await api.debugAsk(picked, 'verbose', { tags: [pvTag.el.value || 'all'], minutes: m });
       pvRow.setHint(r.ok ? (r.data.tags && r.data.tags.length ? I18n.t('On: {tags}', { tags: r.data.tags.join(', ') }) : I18n.t('Off')) : errText(r.error));
     });
+    pvTime.el.setAttribute('aria-label', I18n.t('Verbose log'));
     const pvRow = UI.row(I18n.t('Verbose log'), '', [pvTag, pvTime]);
 
     const logFile = UI.select([], () => {});
-    const findIn = el('input', { type: 'search', placeholder: I18n.t('Find'), class: 'debug-find' });
+    logFile.el.setAttribute('aria-label', I18n.t('Logs'));
+    const findIn = el('input', { type: 'search', placeholder: I18n.t('Find'), class: 'debug-find', attrs: { 'aria-label': I18n.t('Find') } });
     const logBox = pre();
     const logShow = UI.button(I18n.t('Show file'), () => logShow.path && api.debugShow(logShow.path), 'small');
     logShow.hidden = true;
@@ -279,7 +308,7 @@ UI.tab({
     const logRow = UI.row(I18n.t('Logs'), '', [logFile, wholeBtn, tailBtn]);
     const findRow = UI.row('', '', [findIn, findBtn, logShow]);
 
-    const shotImg = el('img', { class: 'debug-shot', alt: '' });
+    const shotImg = el('img', { class: 'debug-shot', alt: I18n.t('Screenshot') });
     shotImg.hidden = true;
     const shotShow = UI.button(I18n.t('Show file'), () => shotShow.path && api.debugShow(shotShow.path), 'small');
     shotShow.hidden = true;
@@ -296,9 +325,12 @@ UI.tab({
       shotRow.setHint(r.data && r.data.width ? `${r.data.width} × ${r.data.height}${r.data.displays > 1 ? ', ' + I18n.t('display {n} of {count}', { n: r.data.display + 1, count: r.data.displays }) : ''}` : '');
     }, 'small');
     const shotRow = UI.row(I18n.t('Screenshot'), '', [shotBtn, shotShow]);
+    shotRow.hint.setAttribute('role', 'status'); // Taking…, its size, or why it didn't
 
     const diagSel = UI.select([], () => drawDiagPeer());
+    diagSel.el.setAttribute('aria-label', I18n.t('Diagnostics'));
     const diagPeer = UI.select([], () => {});
+    diagPeer.el.setAttribute('aria-label', I18n.t('Devices'));
     const diagHours = UI.select([1, 3, 12, 24, 48].map((h) => ({ value: h, label: I18n.t('{count} h', { count: h }) })), () => {});
     diagHours.set(3);
     const diagBox = pre();
@@ -318,7 +350,7 @@ UI.tab({
       diagHours.el.hidden = diagSel.el.value !== 'events';
     }
 
-    const cmdIn = el('input', { type: 'text', placeholder: I18n.t('A command, run there as that person'), class: 'debug-cmd', spellcheck: false });
+    const cmdIn = el('input', { type: 'text', placeholder: I18n.t('A command, run there as that person'), class: 'debug-cmd', spellcheck: false, attrs: { 'aria-label': I18n.t('Command') } });
     const cmdBox = pre();
     const cmdBtn = UI.button(I18n.t('Run'), async () => {
       const cmd = cmdIn.value.trim();
@@ -352,9 +384,10 @@ UI.tab({
     };
     const restartApp = restartBtn('app', I18n.t('Restart TwinDesk'));
     const restartRow = UI.row(I18n.t('Restart'), '', [restartApp]);
+    restartRow.hint.setAttribute('role', 'status');
 
     const pickCard = UI.card('', [statusRow, statusBox, pvRow, logRow, findRow, logBox, shotRow, shotImg, diagRow, diagBox, cmdRow, cmdBox, restartRow]);
-    pickCard.prepend(el('div', { class: 'card-title' }, [pickTitle]));
+    pickCard.prepend(pickHead);
     pickCard.hidden = true;
 
     // Another page opens Debug on a device (shared/ui-pairbar.js: Show its log, Update it from Debug).

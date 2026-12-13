@@ -40,10 +40,11 @@ UI.tab({
     });
     const chips = {};
     const CATS = [['all', 'All'], ['clip', 'Clipboard'], ['notif', 'Notifications'], ['file', 'Files'], ['call', 'Calls']];
-    const chipRow = el('div', { class: 'tl-chips', attrs: { role: 'radiogroup', 'aria-label': t('Activity') } });
+    // Toggle buttons, one pressed (radios would need the arrow keys between them).
+    const chipRow = el('div', { class: 'tl-chips', attrs: { role: 'group', 'aria-label': t('Activity') } });
     for (const [id, label] of CATS) {
       const count = el('span', { class: 'tl-count', attrs: { 'data-literal': '' }, text: '0' });
-      const b = el('button', { type: 'button', attrs: { role: 'radio', 'aria-checked': id === 'all' ? 'true' : 'false' } }, [
+      const b = el('button', { type: 'button', attrs: { 'aria-pressed': id === 'all' ? 'true' : 'false' } }, [
         el('span', { text: t(label) }), ' ', count,
       ]);
       b.onclick = () => { category = id; paint(); };
@@ -52,7 +53,7 @@ UI.tab({
     }
     const bar = el('div', { class: 'tl-bar' }, [search, chipRow]);
     const list = el('div', { class: 'history tl-list' });
-    const empty = el('div', { class: 'tl-empty', text: t('No activity yet') });
+    const empty = el('div', { class: 'tl-empty', text: t('No activity yet'), attrs: { role: 'status' } }); // said when a search finds nothing
     const box = UI.card('', [bar, list, empty]);
     body.append(box);
 
@@ -164,7 +165,7 @@ UI.tab({
       if (when) bits.push(el('span', { text: ' · ' + when }));
       const canCopy = it.kind !== 'file' && ((it.kind === 'clip' && m.image && m.copy !== false) || (typeof it.copyText === 'string' && it.copyText.length > 0));
       const canReveal = it.kind === 'file' && !!it.path && m.dir === 'in' && m.ok !== false;
-      return el('div', { class: 'hist-item' }, [
+      return el('div', { class: 'hist-item', attrs: { 'data-id': it.id } }, [
         el('span', { class: `tl-kind ${it.kind}`, attrs: { 'aria-hidden': 'true' } }, [UI.icon(it.kind === 'notif' ? 'bell' : it.kind === 'call' ? 'call' : it.kind === 'file' ? 'files' : 'clipboard')]),
         el('div', { class: 'hist-text' }, [titleEl, el('div', { class: 'hint' }, bits)]),
         canCopy ? UI.button(t('Copy'), () => copyItem(it), 'small') : null,
@@ -186,7 +187,7 @@ UI.tab({
       for (const [id] of CATS) {
         chips[id].count.textContent = String(c[id] || 0);
         chips[id].b.classList.toggle('on', id === category);
-        chips[id].b.setAttribute('aria-checked', id === category ? 'true' : 'false');
+        chips[id].b.setAttribute('aria-pressed', id === category ? 'true' : 'false');
       }
       const q = query.trim();
       const shownItems = TL.filter(items, { category, query: q }).slice(0, 400);
@@ -197,7 +198,16 @@ UI.tab({
       if (none) empty.textContent = !q && category === 'all' && !items.length ? t('No activity yet') : t('No matching items');
       if (key === lastKey) return;
       lastKey = key;
+      // Drawn again every 15 s (the times): a focused Copy or Show stays focused, on its item if it's still there.
+      const a = typeof document !== 'undefined' ? document.activeElement : null;
+      const was = a && list.contains(a) ? a.closest('.hist-item') : null;
+      const at = was ? [...was.querySelectorAll('button')].indexOf(a) : -1;
       list.replaceChildren(...shownItems.map(row));
+      if (was) {
+        const now = [...list.children].find((r) => r.dataset.id === was.dataset.id);
+        const b = now && now.querySelectorAll('button')[at];
+        (b || search).focus({ preventScroll: true });
+      }
     }
 
     tdActivity.repaint = () => { if (tdActivity.on) maybeUnlock(UI.state); paint(); };
