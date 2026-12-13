@@ -200,7 +200,9 @@ function setupIpc(ctx) {
   handle('setMulti', (on) => require('../multi').set(on === true)); // Multi-device off: TwinDesk restarts one to one
   handle('setEncoder', (hw) => { require('../encoder').write(hw !== false); ctx.push(); }); // General › Advanced › Hardware encoder (#133): applies after a restart
   handle('relaunch', () => { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); app.quit(); }); // General › Advanced: a setting read at startup
-  handle('setAudio', (partial) => change('audio', partial, () => {
+  // Audio's settings changed (this window, a script through the Local API, or the other computer):
+  // the sound, the microphone and the phone's parts that follow them.
+  const applyAudio = (partial) => {
     sound.apply();
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
     if (mic) mic.apply();
@@ -208,7 +210,8 @@ function setupIpc(ctx) {
     // Media controls: made for every phone when turned on; off, each one stops. The Bluetooth speaker: loaded when first on.
     if (partial && 'phoneMedia' in partial && ctx.nowPlaying) ctx.nowPlaying.apply();
     if (partial && 'phoneBt' in partial && ctx.btAudio) ctx.btAudio.apply(); else if (partial && 'phoneBt' in partial) ctx.loadBtAudio();
-  }));
+  };
+  handle('setAudio', (partial) => change('audio', partial, () => applyAudio(partial)));
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
   handle('soundRoute', (o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) sound.setRoute(o.id, o.dir === 'in' ? 'in' : 'out', o.outs); ctx.push(); });
@@ -578,7 +581,7 @@ function setupIpc(ctx) {
     if (!c || typeof id !== 'string' || !F[feature] || !F[feature][dir] || typeof on !== 'boolean') return;
     if (id === hub.selectedId) {
       const [sec, key] = F[feature][dir];
-      return change(sec, { [key]: on }, AFTER[sec]);
+      return change(sec, { [key]: on }, AFTER[sec] && (() => AFTER[sec]({ [key]: on })));
     }
     c.set(id, feature, dir, on);
     ctx.push();
@@ -589,13 +592,13 @@ function setupIpc(ctx) {
     clipboard: () => clip.applySettings(),
     monitor: () => { if (ctx.viewers && ctx.viewers()) ctx.viewers().each((v) => v.applyAudio()); else screen.applyAudio(); pcScreen.apply(); }, // pacing (pair.sync 'pace'); Steady: a new session
     notifs: () => notifs.applySettings(),
-    audio: () => sound.apply(),
+    audio: (partial) => applyAudio(partial), // the microphone too: a script's micSend turns it on (#482)
     kvm: () => kvm.applyConfig(),
     pcApps: () => { pcApps.apply(); pcApps.input.release(); },
     terminal: () => { terminal.apply(); sshd.apply(); },
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section]) };
+  return { set: (section, partial) => change(section, partial, AFTER[section] && (() => AFTER[section](partial))) };
 }
 
 module.exports = setupIpc;
