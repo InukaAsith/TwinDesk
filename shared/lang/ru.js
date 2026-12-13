@@ -2864,5 +2864,13 @@
   "Removed": "Удалено",
   "Restore": "Вернуть",
   "Remove {app} from the phone? Restore brings it back.": "Удалить {app} с телефона? Кнопка «Вернуть» восстановит его.",
-  "{app}: {error}": "{app}: {error}"
+  "{app}: {error}": "{app}: {error}",
+  "Back up texts and calls…": "Резервная копия SMS и вызовов…",
+  "Backing up…": "Создание копии…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "Сохранено сообщений: {messages} из бесед: {threads}, вызовов: {calls}",
+  "Connect the phone first": "Сначала подключите телефон",
+  "Turn on Messages or Calls first": "Сначала включите «Сообщения» или «Вызовы»",
+  "A backup is already under way": "Резервное копирование уже идёт",
+  "The phone went away": "Телефон отключился",
+  "The backup didn’t finish": "Резервное копирование не завершилось"
 });

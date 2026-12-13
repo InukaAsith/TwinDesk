@@ -2862,5 +2862,13 @@
   "Removed": "Quitada",
   "Restore": "Restaurar",
   "Remove {app} from the phone? Restore brings it back.": "¿Quitar {app} del teléfono? Restaurar la recupera.",
-  "{app}: {error}": "{app}: {error}"
+  "{app}: {error}": "{app}: {error}",
+  "Back up texts and calls…": "Hacer copia de mensajes y llamadas…",
+  "Backing up…": "Haciendo copia…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "Se guardaron {messages} mensajes de {threads} conversaciones y {calls} llamadas",
+  "Connect the phone first": "Conecta primero el teléfono",
+  "Turn on Messages or Calls first": "Activa primero Mensajes o Llamadas",
+  "A backup is already under way": "Ya hay una copia en curso",
+  "The phone went away": "El teléfono se desconectó",
+  "The backup didn’t finish": "La copia no terminó"
 });

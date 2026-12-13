@@ -3452,5 +3452,13 @@
   "Removed": "Removido",
   "Restore": "Restaurar",
   "Remove {app} from the phone? Restore brings it back.": "Remover {app} do celular? Restaurar traz de volta.",
-  "{app}: {error}": "{app}: {error}"
+  "{app}: {error}": "{app}: {error}",
+  "Back up texts and calls…": "Fazer backup de mensagens e chamadas…",
+  "Backing up…": "Fazendo backup…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "Salvas {messages} mensagens de {threads} conversas e {calls} chamadas",
+  "Connect the phone first": "Conecte o celular primeiro",
+  "Turn on Messages or Calls first": "Ative Mensagens ou Chamadas primeiro",
+  "A backup is already under way": "Um backup já está em andamento",
+  "The phone went away": "O celular se desconectou",
+  "The backup didn’t finish": "O backup não terminou"
 });

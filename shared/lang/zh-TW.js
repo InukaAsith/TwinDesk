@@ -2909,5 +2909,13 @@
   "Removed": "已移除",
   "Restore": "復原",
   "Remove {app} from the phone? Restore brings it back.": "要從手機移除 {app} 嗎？可用「復原」找回。",
-  "{app}: {error}": "{app}：{error}"
+  "{app}: {error}": "{app}：{error}",
+  "Back up texts and calls…": "備份簡訊和通話…",
+  "Backing up…": "正在備份…",
+  "Saved {messages} messages from {threads} conversations and {calls} calls": "已儲存 {threads} 個對話中的 {messages} 則訊息和 {calls} 筆通話紀錄",
+  "Connect the phone first": "請先連線手機",
+  "Turn on Messages or Calls first": "請先開啟「訊息」或「通話」",
+  "A backup is already under way": "已有備份正在進行",
+  "The phone went away": "手機已中斷連線",
+  "The backup didn’t finish": "備份未完成"
 });
