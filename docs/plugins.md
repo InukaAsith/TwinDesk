@@ -364,6 +364,13 @@ by a device (and again after 5 minutes without one) shows a notification on that
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
 5. Enable it in Plugins (its page appears in the sidebar; after a restart if it was installed while the window was open), then switch it on there.
 
+**With Claude:** Plugins › Add plugins › **Download skills for plugins** saves `twindesk-plugin-skills.zip`
+(`shared/plugin-skills`, made by `shared/zipstore.js`): two Claude Code skills, `twindesk-plugin` (make or change a
+plugin, with a working starter and its test in `templates/`) and `twindesk-plugin-review` (check one against these
+rules), and the guide for people, `docs/plugin-guide.pdf` (from `docs/plugin-guide.html`:
+`electron tools/plugin-guide-pdf.js`). Change them with the plugin system: `shared/test/plugin-skills.js` runs the
+starter in a real host.
+
 What a plugin can't do yet: run code on phones, or add actions the phones' own Deck catalogs don't have
 (a new kind shows in this computer's Deck editor only). The proposal's 2.1 lists what each of today's features is waiting for. Those are the next extension points (proposal, 4.5 and 4.6); until then, a
 feature that needs them is built in the usual way. [computer-use-plugin.md](computer-use-plugin.md)

@@ -538,9 +538,21 @@
       const installNote = UI.note('bad', '', lit);
       installNote.hidden = true;
       installNote.setAttribute('role', 'status');
+      // Skills for Claude Code: how plugins are made and checked here, and the guide (shared/plugin-skills).
+      const skillsNote = UI.note('good', '', lit);
+      skillsNote.hidden = true;
+      skillsNote.setAttribute('role', 'status');
+      const skillsRow = UI.row(t('Make a plugin with Claude'), t('Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.'), [
+        UI.button(t('Download skills for plugins'), () => call({ do: 'skills' }).then((r) => {
+          skillsNote.set(r && r.ok ? t('Saved: {path}', { path: r.path }) : r && r.error ? r.error : '');
+          skillsNote.className = 'note ' + (r && r.ok ? 'good' : 'bad');
+        }), 'small'),
+      ]);
       const add = UI.card(t('Add plugins'), [
         folderRow,
         installNote,
+        skillsRow,
+        skillsNote,
         UI.row(t('Plugins folder'), '', [UI.button(t('Open'), () => call({ do: 'folder' }), 'small'), UI.button(t('Look again'), () => call({ do: 'reload' }), 'small')]),
         UI.note('warn', t('A plugin you add runs with TwinDesk’s own access to this computer. Install only plugins you trust.')),
       ]);

@@ -2947,4 +2947,8 @@
   "Keep moved windows on a hidden screen": "Keep moved windows on a hidden screen",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen",
   "Needs the virtual display driver: Install sets it up (administrator rights, once)": "Needs the virtual display driver: Install sets it up (administrator rights, once)",
+  "Make a plugin with Claude": "Make a plugin with Claude",
+  "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.",
+  "Download skills for plugins": "Download skills for plugins",
+  "Saved: {path}": "Saved: {path}",
 });
