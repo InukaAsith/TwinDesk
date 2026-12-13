@@ -2901,5 +2901,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "在這些應用程式中複製的內容不會傳送或列出。填寫程式名稱，以逗號分隔",
   "Phone media": "手機媒體",
   "Media icon in the tray": "系統匣中的媒體圖示",
-  "Play or pause what plays on the phone from the tray while it plays": "在系統匣中播放或暫停手機上正在播放的內容"
+  "Play or pause what plays on the phone from the tray while it plays": "在系統匣中播放或暫停手機上正在播放的內容",
+  "Preinstalled apps": "預裝應用程式",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "移除手機內建的應用程式，或將其復原。應用程式資料會保留",
+  "Asking the phone…": "正在詢問手機…",
+  "The phone didn’t answer": "手機沒有回應",
+  "Removed": "已移除",
+  "Restore": "復原",
+  "Remove {app} from the phone? Restore brings it back.": "要從手機移除 {app} 嗎？可用「復原」找回。",
+  "{app}: {error}": "{app}：{error}"
 });

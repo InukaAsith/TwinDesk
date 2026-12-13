@@ -129,6 +129,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneInstallFull: call('phoneInstallFull'),
   phoneInstallApps: call('phoneInstallApps'),
   phoneAssets: call('phoneAssets'),
+  sysApps: call('sysApps'), // shared/sysapps.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),

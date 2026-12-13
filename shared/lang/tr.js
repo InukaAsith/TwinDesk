@@ -2856,5 +2856,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "Bunlarda kopyalananlar gönderilmez ve listelenmez. Virgülle ayrılmış program adları",
   "Phone media": "Telefon medyası",
   "Media icon in the tray": "Tepside medya simgesi",
-  "Play or pause what plays on the phone from the tray while it plays": "Telefonda çalanı tepsiden oynat veya duraklat"
+  "Play or pause what plays on the phone from the tray while it plays": "Telefonda çalanı tepsiden oynat veya duraklat",
+  "Preinstalled apps": "Önceden yüklü uygulamalar",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "Telefonla gelen uygulamaları kaldırın veya geri getirin. Verileri kalır",
+  "Asking the phone…": "Telefona soruluyor…",
+  "The phone didn’t answer": "Telefon yanıt vermedi",
+  "Removed": "Kaldırıldı",
+  "Restore": "Geri yükle",
+  "Remove {app} from the phone? Restore brings it back.": "{app} telefondan kaldırılsın mı? Geri yükle ile geri gelir.",
+  "{app}: {error}": "{app}: {error}"
 });

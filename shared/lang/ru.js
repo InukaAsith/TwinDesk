@@ -2856,5 +2856,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "Скопированное в них не отправляется и не попадает в список. Имена программ через запятую",
   "Phone media": "Медиа на телефоне",
   "Media icon in the tray": "Значок медиа в трее",
-  "Play or pause what plays on the phone from the tray while it plays": "Воспроизводить или ставить на паузу то, что играет на телефоне, прямо из трея"
+  "Play or pause what plays on the phone from the tray while it plays": "Воспроизводить или ставить на паузу то, что играет на телефоне, прямо из трея",
+  "Preinstalled apps": "Предустановленные приложения",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "Удаляйте приложения, которые были на телефоне с завода, или возвращайте их. Их данные сохраняются",
+  "Asking the phone…": "Запрос к телефону…",
+  "The phone didn’t answer": "Телефон не ответил",
+  "Removed": "Удалено",
+  "Restore": "Вернуть",
+  "Remove {app} from the phone? Restore brings it back.": "Удалить {app} с телефона? Кнопка «Вернуть» восстановит его.",
+  "{app}: {error}": "{app}: {error}"
 });

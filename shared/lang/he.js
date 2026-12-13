@@ -3754,5 +3754,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "מה שמועתק בהן לא נשלח ולא נרשם. שמות תוכניות, מופרדים בפסיקים",
   "Phone media": "מדיה בטלפון",
   "Media icon in the tray": "סמל מדיה במגש",
-  "Play or pause what plays on the phone from the tray while it plays": "נגן או השהה מהמגש את מה שמתנגן בטלפון"
+  "Play or pause what plays on the phone from the tray while it plays": "נגן או השהה מהמגש את מה שמתנגן בטלפון",
+  "Preinstalled apps": "אפליקציות מותקנות מראש",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "הסר את האפליקציות שהגיעו עם הטלפון, או החזר אותן. הנתונים שלהן נשמרים",
+  "Asking the phone…": "שואל את הטלפון…",
+  "The phone didn’t answer": "הטלפון לא ענה",
+  "Removed": "הוסרה",
+  "Restore": "שחזר",
+  "Remove {app} from the phone? Restore brings it back.": "להסיר את {app} מהטלפון? 'שחזר' מחזיר אותה.",
+  "{app}: {error}": "{app}: {error}"
 });
