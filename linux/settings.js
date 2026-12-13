@@ -163,6 +163,7 @@ function normalize(s) {
       // A phone: its media controls on Overview (shared/nowplaying.js), and its sound here over
       // Bluetooth, this computer as its speaker (shared/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),
+      mediaTray: bool(audio.mediaTray, false), // a tray icon for what plays on the phone (shared/mediatray.js)
       phoneBt: bool(audio.phoneBt, false),
       // Microphone (shared/mic.js): this computer's to the other (micSend), the other's here (micReceive),
       // off until turned on; micDevice: the microphone sent, micOut: where the other's plays ('' = found)

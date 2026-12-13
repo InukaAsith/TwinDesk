@@ -2898,5 +2898,8 @@
   "Move a copied item to the top": "再次複製的內容移到頂端",
   "Off: the same copy again stays where it was. Pinned items always stay": "關閉時：再次複製相同內容會留在原位。釘選的項目一律保留",
   "Leave out these apps": "排除這些應用程式",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在這些應用程式中複製的內容不會傳送或列出。填寫程式名稱，以逗號分隔"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在這些應用程式中複製的內容不會傳送或列出。填寫程式名稱，以逗號分隔",
+  "Phone media": "手機媒體",
+  "Media icon in the tray": "系統匣中的媒體圖示",
+  "Play or pause what plays on the phone from the tray while it plays": "在系統匣中播放或暫停手機上正在播放的內容"
 });

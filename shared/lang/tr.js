@@ -2853,5 +2853,8 @@
   "Move a copied item to the top": "Yeniden kopyalananı en üste taşı",
   "Off: the same copy again stays where it was. Pinned items always stay": "Kapalı: aynı kopya olduğu yerde kalır. Sabitlenenler hep kalır",
   "Leave out these apps": "Bu uygulamaları dışarıda bırak",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Bunlarda kopyalananlar gönderilmez ve listelenmez. Virgülle ayrılmış program adları"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Bunlarda kopyalananlar gönderilmez ve listelenmez. Virgülle ayrılmış program adları",
+  "Phone media": "Telefon medyası",
+  "Media icon in the tray": "Tepside medya simgesi",
+  "Play or pause what plays on the phone from the tray while it plays": "Telefonda çalanı tepsiden oynat veya duraklat"
 });

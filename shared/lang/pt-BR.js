@@ -3441,5 +3441,8 @@
   "Move a copied item to the top": "Mover para o topo o que for copiado de novo",
   "Off: the same copy again stays where it was. Pinned items always stay": "Desligado: a mesma cópia fica onde estava. Itens fixados sempre ficam",
   "Leave out these apps": "Deixar de fora estes apps",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "O que você copia neles não é enviado nem listado. Nomes de programas, separados por vírgulas"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "O que você copia neles não é enviado nem listado. Nomes de programas, separados por vírgulas",
+  "Phone media": "Mídia do celular",
+  "Media icon in the tray": "Ícone de mídia na bandeja",
+  "Play or pause what plays on the phone from the tray while it plays": "Tocar ou pausar pela bandeja o que toca no celular"
 });

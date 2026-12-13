@@ -2854,5 +2854,8 @@
   "Move a copied item to the top": "再次复制的内容移到顶部",
   "Off: the same copy again stays where it was. Pinned items always stay": "关闭时：再次复制相同内容会留在原位。置顶的项目始终保留",
   "Leave out these apps": "排除这些应用",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在这些应用中复制的内容不会发送或列出。填写程序名，用逗号分隔"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "在这些应用中复制的内容不会发送或列出。填写程序名，用逗号分隔",
+  "Phone media": "手机媒体",
+  "Media icon in the tray": "托盘中的媒体图标",
+  "Play or pause what plays on the phone from the tray while it plays": "在托盘中播放或暂停手机上正在播放的内容"
 });

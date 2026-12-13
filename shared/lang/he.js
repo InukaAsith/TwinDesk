@@ -3751,5 +3751,8 @@
   "Move a copied item to the top": "העבר פריט שהועתק שוב לראש הרשימה",
   "Off: the same copy again stays where it was. Pinned items always stay": "כבוי: אותה העתקה נשארת במקומה. פריטים מוצמדים תמיד נשארים",
   "Leave out these apps": "השמט את האפליקציות האלה",
-  "What you copy in them isn’t sent or listed. Program names, separated by commas": "מה שמועתק בהן לא נשלח ולא נרשם. שמות תוכניות, מופרדים בפסיקים"
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "מה שמועתק בהן לא נשלח ולא נרשם. שמות תוכניות, מופרדים בפסיקים",
+  "Phone media": "מדיה בטלפון",
+  "Media icon in the tray": "סמל מדיה במגש",
+  "Play or pause what plays on the phone from the tray while it plays": "נגן או השהה מהמגש את מה שמתנגן בטלפון"
 });
