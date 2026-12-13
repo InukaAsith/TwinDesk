@@ -46,7 +46,7 @@ async function node(name) {
   const self = { quitMs: 300, check: async () => 'win', fits: (d) => /\.exe$/i.test(d.name),
     install: async (file) => { n.installed.push(fs.readFileSync(file)); setTimeout(() => { n.version = '9.9.10'; n.dbg.local.startedAt = Date.now(); }, 500); } };
   const app = { getVersion: () => n.version, getPath: () => path.join(tmp, name) };
-  n.dbg = startDebug({ app, hub, device: { id, name }, settings: n.settings, save: () => {}, kvm: () => null, updates: () => ({ self }) });
+  n.dbg = startDebug({ app, hub, device: { id, name }, settings: n.settings, save: () => {}, kvm: () => null, updates: () => ({ self }), plugins: () => n.plugins || null });
   n.log = path.join(tmp, `${name}.log`);
   fs.writeFileSync(n.log, `${name} started\n[lane] down\n[server] nitro silent for 8000 ms, closing\n`);
   n.dbg.local.files = async () => [{ name: 'TwinDesk.log', path: n.log, size: fs.statSync(n.log).size }];
@@ -93,7 +93,7 @@ function mcp(apiFile) {
     const init = await m.req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     assert.strictEqual(init.result.serverInfo.name, 'twindesk');
     const tools = (await m.req('tools/list', {})).result.tools.map((t) => t.name);
-    assert.deepStrictEqual(tools, ['mesh_devices', 'device_status', 'device_verbose', 'device_files', 'device_log', 'device_screenshot', 'device_diag', 'device_run', 'device_update', 'device_update_status', 'device_restart']);
+    assert.deepStrictEqual(tools, ['mesh_devices', 'device_status', 'device_plugins', 'device_verbose', 'device_files', 'device_log', 'device_screenshot', 'device_diag', 'device_run', 'device_update', 'device_update_status', 'device_request', 'device_restart']);
 
     // Not let in yet: the list says so, and a status says what to do.
     let r = await m.tool('mesh_devices', {});
@@ -114,6 +114,20 @@ function mcp(apiFile) {
     assert.match(r.content[0].text, /Allow any command is off/);
     r = await m.tool('device_diag', { device: 'self', name: 'nope' });
     assert.strictEqual(r.isError, true);
+    // What works with which device, as Ryzen9 sees it (its plugin host's pairsView, shared/plugin-pairs.js).
+    r = await m.tool('device_plugins', { device: 'Ryzen9' });
+    assert.strictEqual(r.isError, true, 'no plugins running there yet');
+    B.plugins = { view: () => ({ list: [] }), pairsView: () => ({ devices: [
+      { id: A.id, name: 'nitro', os: 'linux', online: true, app: 'plugins', plugins: {
+        clipboard: { mode: 'both', here: 'on', there: 'on', ok: true, fix: '' },
+        audio: { mode: 'both', here: 'on', there: 'off', ok: false, fix: 'askThere' },
+      } },
+      { id: 'p1', name: 'Pixel', os: 'android', online: false, app: 'phone', plugins: {} },
+    ] }) };
+    r = await m.tool('device_plugins', { device: 'Ryzen9' });
+    assert.match(r.content[0].text, /nitro \(linux, connected, says its plugins\):\n  clipboard: works \(here on, there on, needs it there too\)/);
+    assert.match(r.content[0].text, /audio: doesn't work \(here on, there off, needs it there too\); fix: ask nitro to turn it on \(device_request what=plugin\.on plugin=audio\)/);
+    assert.match(r.content[0].text, /Pixel \(android, not connected, a phone\):\n  \(no plugin here needs another device\)/);
     r = await m.tool('device_status', { device: 'Nobody' });
     assert.match(r.content[0].text, /no device of that name/);
 
