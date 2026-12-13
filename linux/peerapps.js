@@ -160,6 +160,7 @@ class PeerApps {
         popup: raw.popup === true, owner: Number(raw.owner), x: Number(raw.x) || 0, y: Number(raw.y) || 0,
         maxW: Number(raw.maxW) > 0 ? Number(raw.maxW) : 0, maxH: Number(raw.maxH) > 0 ? Number(raw.maxH) : 0,
         moved: raw.moved === true, // dragged over from there (shared/movewin.js): it opens where the pointer came in
+        shown: raw.shown === true, // Send window's Show on (shared/sendwin.js): the window stays there too
       };
       if (info.popup) {
         // A menu / drop-down: needs its owner's window here (listed before it).
@@ -169,10 +170,15 @@ class PeerApps {
       }
       seen.add(info.wid);
       const w = this.wins.get(info.wid);
+      if (!w && info.moved && !info.popup) console.log(`[apps] ${this.peerName()}’s window ${info.wid} “${info.title.slice(0, 80)}” arrived: ${info.shown ? 'shown' : 'moved'} here`); // the sender logs its side (shared/movewin.js)
       if (!w) this._create(info);
       else this._update(w, info);
     }
-    for (const [wid, w] of this.wins) if (!seen.has(wid)) this._close(w);
+    for (const [wid, w] of this.wins) {
+      if (seen.has(wid)) continue;
+      if (w.info.moved && !w.info.popup) console.log(`[apps] ${this.peerName()}’s window ${wid} “${w.info.title.slice(0, 80)}” gone from here`);
+      this._close(w);
+    }
     this.onChange();
   }
 

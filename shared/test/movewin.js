@@ -6,6 +6,10 @@
 
 const assert = require('assert');
 const MW = require('../movewin.js');
+// The log lines (which window went where and came back), kept for the checks and out of the output.
+const logged = [];
+const log0 = console.log;
+console.log = (...a) => { if (/^\[apps\]/.test(String(a[0]))) logged.push(String(a[0])); else log0(...a); };
 
 function fakePc(over = {}) {
   const sent = [];
@@ -35,7 +39,8 @@ function fakePc(over = {}) {
 (async () => {
   const pc = fakePc();
   assert.strictEqual(await MW.moveOut(pc, 7), true, 'moved');
-  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70, show: false }, 'where it was is kept');
+  assert.deepStrictEqual(pc.moved.get(7), { x: 100, y: 50, w: 800, h: 600, pid: 70, show: false, title: 'Notes' }, 'where it was is kept');
+  assert.strictEqual(logged.at(-1), '[apps] window 7 “Notes” moved there', 'said in the log');
   await new Promise((r) => setTimeout(r, 80));
   assert.deepStrictEqual(pc.sent.find(([c]) => c === 'winPark'), ['winPark', { wid: 7 }], 'parked once the grab let go');
   assert.strictEqual(await MW.moveOut(pc, 7), false, 'already there');
@@ -46,6 +51,7 @@ function fakePc(over = {}) {
   MW.list(pc, all, taken, out, pops);
   assert.strictEqual(out.length, 1);
   assert.strictEqual(out[0].moved, true);
+  assert.strictEqual(out[0].shown, false, 'moved, not only shown');
   assert.strictEqual(out[0].maxW, 1920);
   assert.strictEqual(pops.length, 1);
   assert.deepStrictEqual([pops[0].owner, pops[0].x, pops[0].y], [7, 50, 40], 'the pop-up over its owner');
@@ -64,6 +70,7 @@ function fakePc(over = {}) {
   // Dragged back: under the pointer, title bar under it.
   MW.bringBack(pc, 7, true);
   assert.deepStrictEqual(pc.sent.at(-1), ['winPlace', { wid: 7, x: 600, y: 288 }]);
+  assert.strictEqual(logged.at(-1), '[apps] window 7 “Notes” back here, dragged home');
   assert.strictEqual(pc.moved.size, 0);
 
   // Closed or tray: back where it was.
@@ -97,6 +104,8 @@ function fakePc(over = {}) {
     const out2 = [];
     MW.list(sp, [{ wid: 7, pid: 70, x: 100, y: 50, w: 800, h: 600, title: 'Notes', scale: 1 }], new Set(), out2, []);
     assert.strictEqual(out2[0].moved, true, 'its copy there, as a moved one');
+    assert.strictEqual(out2[0].shown, true, 'that says it’s only shown, so the other side logs it so');
+    assert.strictEqual(logged.at(-1), '[apps] window 7 “Notes” shown there');
     MW.touch(sp, 7);
     assert.deepStrictEqual(sp.sent.at(-1)[0], 'winRaise', 'in front for the input, not placed');
     await new Promise((r) => setTimeout(r, 2700));
@@ -104,6 +113,7 @@ function fakePc(over = {}) {
     const n = sp.sent.length;
     MW.bringBack(sp);
     assert.strictEqual(sp.sent.length, n, 'its copy closed: nothing to put back');
+    assert.strictEqual(logged.at(-1), '[apps] window 7 “Notes” no longer shown there');
     assert.strictEqual(sp.moved.size, 0);
     assert.strictEqual(await MW.moveOut(fakePc({ macAccepts: false }), 7, undefined, { show: true }), false, 'shown only where windows are taken');
   }
@@ -117,5 +127,12 @@ function fakePc(over = {}) {
   // pcapps.js loads it only when used: off, no require.
   const pcSrc = require('fs').readFileSync(require('path').join(__dirname, '../../windows/pcapps.js'), 'utf8');
   assert.ok(!/^const .*movewin/m.test(pcSrc), 'not required at the top of pcapps.js');
+  // The receiving sides log the copy arriving (moved or shown) and going.
+  for (const f of ['windows/peerapps.js', 'linux/peerapps.js', 'mac/pcapps.js']) {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../..', f), 'utf8');
+    assert.ok(/shown: raw\.shown === true/.test(src), f + ' reads shown');
+    assert.ok(/arrived: \$\{info\.shown \? 'shown' : 'moved'\} here/.test(src) && /gone from here/.test(src), f + ' logs its copy');
+  }
+  console.log = log0;
   console.log('movewin: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

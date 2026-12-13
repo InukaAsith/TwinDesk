@@ -9,6 +9,9 @@
 'use strict';
 
 const MAX_POPUPS = 6;
+// The log: which window went where and came back (the receiving side logs its copy: peerapps.js, mac/pcapps.js).
+const to = (pc) => (pc.link && pc.link.id ? ' (' + String(pc.link.id).slice(0, 8) + ')' : '');
+const say = (pc, wid, title, what) => console.log(`[apps] window ${wid} “${String(title || '').slice(0, 80)}” ${what}${to(pc)}`);
 const IDLE_MS = 2500; // a moved window used from its copy is parked again this long after the last input
 
 // False: it stays (off, the other side doesn't take windows, Bluetooth, already there, gone).
@@ -22,7 +25,8 @@ async function moveOut(pc, wid, from, { show = false } = {}) {
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
   const at = from && Number.isFinite(from.x) && Number.isFinite(from.y) ? from : w;
-  pc.moved.set(wid, { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show });
+  pc.moved.set(wid, { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show, title: w.title });
+  say(pc, wid, w.title, show ? 'shown there' : 'moved there');
   if (!show) setTimeout(() => pc.moved.has(wid) && pc.helper.send('winPark', { wid }), 60); // once the grab let go
   pc._poll(true);
   pc.onChange();
@@ -38,6 +42,7 @@ function bringBack(pc, wid, home = false) {
     pc.moved.delete(id);
     clearTimeout(m.timer);
     any = true;
+    say(pc, id, m.title, m.show ? 'no longer shown there' : home ? 'back here, dragged home' : 'back here');
     if (m.show) continue; // only shown there: it never left
     let at = m;
     if (home) {
@@ -76,7 +81,7 @@ function list(pc, all, taken, out, pops) {
     const w = all.find((x) => x.wid === wid);
     if (!w) { pc.moved.delete(wid); continue; }
     taken.add(wid);
-    out.push({ wid, id: 'moved', moved: true, title: w.title, w: w.w, h: w.h, scale: w.scale, ...pc._movedExtra({ ...w, x: m.x, y: m.y }) });
+    out.push({ wid, id: 'moved', moved: true, shown: !!m.show, title: w.title, w: w.w, h: w.h, scale: w.scale, ...pc._movedExtra({ ...w, x: m.x, y: m.y }) });
     for (const p of all.filter((x) => x.popup && x.pid === m.pid && !taken.has(x.wid) && (x.w >= 64 || x.h >= 64)).slice(0, MAX_POPUPS)) {
       taken.add(p.wid);
       pops.push({ wid: p.wid, id: 'moved', title: p.title, w: p.w, h: p.h, scale: p.scale, popup: true, owner: wid, x: p.x - w.x, y: p.y - w.y });
