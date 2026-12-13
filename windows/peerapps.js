@@ -9,6 +9,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, nativeImage, screen: displays } = require('electron');
+const Img = require('../shared/imgsize.js');
 const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
@@ -311,7 +312,7 @@ class PeerApps {
   // Its own taskbar button per app (AppUserModelID per app id) with the app's icon.
   _dress(w) {
     const a = this._app(w.info.id);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) w.win.setIcon(img);
     if (w.win.setAppDetails) w.win.setAppDetails({ appId: 'org.macshare.pcapp.' + crypto.createHash('sha1').update(w.info.id).digest('hex').slice(0, 10) });
   }

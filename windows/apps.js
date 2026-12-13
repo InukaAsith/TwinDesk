@@ -7,6 +7,7 @@
 // `TwinDesk.exe --mac-app=<id>`, and its windows carry the same AppUserModelID and relaunch
 // command, so Pin to Start / Pin to taskbar work. Its windows never go full screen or past 1:1.
 const { app, BrowserWindow, nativeImage, shell, screen: displays } = require('electron');
+const Img = require('../shared/imgsize.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -137,7 +138,7 @@ class Apps {
   pin(id, tell) {
     const a = this.list.find((x) => x.id === id);
     if (!a) return false;
-    const img = a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     const ico = img && !img.isEmpty() ? this._ico(a.id, img) : '';
     const r = Apps.relaunch(id);
     const file = this._lnk(a.name);
@@ -163,7 +164,7 @@ class Apps {
   // Taskbar identity of every window of one Mac app: grouped as that app with its icon, and Pin to
   // taskbar relaunches it.
   _details(win, id, a) {
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) win.setIcon(img);
     if (!win.setAppDetails) return;
     const ico = img && !img.isEmpty() ? this._ico(id, img) : '';

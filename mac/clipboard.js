@@ -10,6 +10,7 @@ const { clipboard } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const { ClipImages, trimPictures, itemView } = require('../shared/clipimage.js');
+const Recent = require('../shared/cliprecent.js');
 const { ClipQueue } = require('../shared/clipqueue.js');
 const { keysLabel } = require('../shared/cursorlock.js');
 
@@ -112,7 +113,7 @@ class Clipboard extends EventEmitter {
     ++this.queueEpoch;
     if (!this._queueEnabled()) this.queue.clear();
     this._watch(true);
-    if (c.historySize < this.history.length) this.history.length = c.historySize;
+    this.history = Recent.trim(this.history, c.historySize); // pinned ones stay
     this.sendPolicy();
     this.emit('change');
   }
@@ -136,14 +137,8 @@ class Clipboard extends EventEmitter {
     // What went out last is no longer on the other side once something came in, and the other way
     // round: copying it again must send it again (#223).
     if (dir === 'in') this.lastSent = null; else this.lastReceived = null;
-    const n = this.cfg.historySize;
-    if (!n) return;
-    if (typeof item === 'string') {
-      this.history = this.history.filter((h) => h.text !== item || h.dir !== dir);
-      item = { text: item, size: Buffer.byteLength(item, 'utf8') };
-    }
-    this.history.unshift({ dir, at, ...item });
-    if (this.history.length > n) this.history.length = n;
+    // Pause, Move to the top, pinned items: shared/cliprecent.js
+    this.history = Recent.add(this.history, dir, item, { cfg: this.cfg, at, extra: {} });
     trimPictures(this.history);
   }
 
@@ -291,8 +286,12 @@ class Clipboard extends EventEmitter {
   }
 
   clearHistory() {
-    this.history = [];
+    this.history = Recent.clear(this.history); // pinned ones stay
     this.emit('change');
+  }
+
+  pinHistory(index, on) {
+    if (Recent.pin(this.history, index, on)) this.emit('change');
   }
 
   // ---- Clipboard › Queue copies while away (shared/clipqueue.js) ----

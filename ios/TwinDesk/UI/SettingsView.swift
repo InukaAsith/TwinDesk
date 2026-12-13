@@ -292,7 +292,7 @@ private struct LanguagePicker: View {
             ForEach(I18n.languages, id: \.code) { l in
                 Button { i18n.choose(l.code) } label: {
                     HStack(spacing: 12) {
-                        Text(l.flag).font(.title3)
+                        if !l.flag.isEmpty { Text(l.flag).font(.title3) }
                         Text(l.name).foregroundStyle(.primary)
                         Spacer()
                         if i18n.lang == l.code { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).font(.body.weight(.semibold)) }

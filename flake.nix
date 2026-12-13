@@ -215,6 +215,7 @@ Type=Application
 StartupWMClass=twindesk
 Categories=Utility;
 Keywords=KVM;mouse;keyboard;clipboard;screen;share;
+MimeType=x-scheme-handler/sms;x-scheme-handler/tel;
 EOF
 
               # Electron wrapper

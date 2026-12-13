@@ -13,7 +13,7 @@ const path = require('path');
 const P = require('../shared/protocol.js');
 const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir } = require('../shared/received.js');
+const { receivedDir, taken, sweepLater } = require('../shared/received.js');
 
 const T = P.T;
 
@@ -23,6 +23,7 @@ class FileRecv {
     Object.assign(this, opts);
     this.recent = [];       // newest first; Activity indexes this. Not saved, never a renderer path.
     this.dir = path.join(app.getPath('userData'), 'incoming');
+    sweepLater(this.dir, receivedDir(this.settings, app.getPath('downloads')));
     // Fast files (shared/fastfile.js) wait while a file's bytes wait for the disk.
     if (this.link && this.link.fx) this.link.fx.pressure((id) => { const f = this.files.get(id) || (this.bfiles && this.bfiles.get(id)); return streamPressure(f && f.out); });
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
@@ -281,8 +282,9 @@ class FileRecv {
       b.tops.set(segs[0], path.basename(top));
       b.placed.push(top);
     }
-    const final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
-    if (b.paths.has(final.toLowerCase())) { this._batchStep(m.batch, false); return refuse('bad_message'); }
+    let final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
+    // Two names that clean up the same ("a?.txt", "a*.txt"): the later one is numbered, not refused.
+    if (b.paths.has(final.toLowerCase()) || (segs.length > 1 && taken(final))) final = uniquePath(path.dirname(final), path.basename(final), b.paths);
     b.paths.add(final.toLowerCase());
     const tmp = final + '.' + crypto.randomBytes(16).toString('hex') + '.macshare-part';
     try {
@@ -455,7 +457,7 @@ function uniquePath(dir, name, reserved = new Set()) {
   const ext = path.extname(name);
   const base = name.slice(0, name.length - ext.length);
   let p = path.join(dir, name);
-  for (let i = 2; fs.existsSync(p) || reserved.has(p.toLowerCase()); i++) p = path.join(dir, base + ' ' + i + ext);
+  for (let i = 2; taken(p) || reserved.has(p.toLowerCase()); i++) p = path.join(dir, base + ' ' + i + ext);
   return p;
 }
 

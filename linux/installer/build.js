@@ -149,6 +149,7 @@ async function main() {
         synopsis: 'Share mouse, keyboard, clipboard, files and screens with your other computer',
         maintainer: 'inukaasith',
         desktop: { entry: { Name: 'TwinDesk', StartupWMClass: 'TwinDesk', Keywords: 'KVM;mouse;keyboard;clipboard;screen;share;' } },
+        mimeTypes: ['x-scheme-handler/sms', 'x-scheme-handler/tel'], // offered for sms: and tel: links (shared/phonelinks.js)
         artifactName: (FULL_KVM ? 'TwinDesk-FullKVM-' : 'TwinDesk-') + '${version}-${arch}.${ext}',
       },
       deb: {

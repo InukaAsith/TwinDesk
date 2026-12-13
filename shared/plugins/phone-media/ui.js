@@ -58,12 +58,15 @@ UI.phoneMediaRows = () => {
   const pickRow = UI.row(t('The phone'), t('Paired with this computer over Bluetooth'), [pick]);
   const media = UI.switch((v) => api.setAudio({ phoneMedia: v }), { label: t('Media controls on the Phone page') });
   const mediaRow = UI.row(t('Media controls on the Phone page'), '', [media]);
+  // Windows and Linux (./mediatray.js): Play/Pause for it in the tray, beside TwinDesk's icon.
+  const trayIcon = UI.switch((v) => api.setAudio({ mediaTray: v }), { label: t('Media icon in the tray') });
+  const trayRow = UI.row(t('Media icon in the tray'), t('Play or pause what plays on the phone from the tray while it plays'), [trayIcon]);
   return {
-    rows: [btRow, pickRow, mediaRow],
+    rows: [btRow, pickRow, mediaRow, trayRow],
     shown: (s) => tdPhoneMediaOn(s),
     update(s) {
       btRow.hidden = mediaRow.hidden = !tdPhoneMediaOn(s);
-      if (btRow.hidden) { pickRow.hidden = true; return; }
+      if (btRow.hidden) { pickRow.hidden = trayRow.hidden = true; return; }
       const a = s.audio || {};
       const b = tdPhoneMediaOf(s).btAudio;
       bt.set(!!(b ? b.on : false));
@@ -78,6 +81,8 @@ UI.phoneMediaRows = () => {
         pick.set(b.state === 'choose' ? '' : b.device);
       }
       media.set(a.phoneMedia !== false);
+      trayRow.hidden = a.mediaTray === undefined || a.phoneMedia === false; // the Mac: its menu bar; needs Media controls
+      trayIcon.set(!!a.mediaTray);
       const m = tdPhoneMediaOf(s).phoneMedia;
       mediaRow.setHint(m && m.why === 'listener' && a.phoneMedia !== false
         ? t('Needs the full TwinDesk app on {name}, with its notification access on')

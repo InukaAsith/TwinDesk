@@ -107,6 +107,8 @@ function normalize(s) {
       skipConcealed: bool(c.skipConcealed, true),
       maxKB: Math.round(num(c.maxKB, 256, 1, P.CLIP_MAX_BYTES / 1024)),
       historySize: Math.round(num(c.historySize, 20, 0, 100)),
+      historyPaused: bool(c.historyPaused, false), // Pause Recent (shared/cliprecent.js)
+      historyToTop: bool(c.historyToTop, true), // Move a copied item to the top
       queue: bool(c.queue, true), // copies made while the other device is away go to its Recent when it's back (shared/clipqueue.js)
       queueLatest: bool(c.queueLatest, false), // … and the latest of those it sends lands on this clipboard
     },
@@ -161,6 +163,7 @@ function normalize(s) {
       // A phone: its media controls on Overview (shared/plugins/phone-media/nowplaying.js), and its sound here over
       // Bluetooth, this computer as its speaker (shared/plugins/phone-media/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),
+      mediaTray: bool(audio.mediaTray, false), // a tray icon for what plays on the phone (the Phone media plugin's, shared/plugins/phone-media/mediatray.js)
       phoneBt: bool(audio.phoneBt, false),
       // Microphone (shared/mic.js): this computer's to the other (micSend), the other's here (micReceive),
       // off until turned on; micDevice: the microphone sent, micOut: where the other's plays ('' = found)
@@ -202,6 +205,7 @@ function normalize(s) {
       receive: bool(nf.receive, false),
       hideText: bool(nf.hideText, false),
       batteryAlerts: bool(nf.batteryAlerts, false),
+      disconnectAlerts: bool(nf.disconnectAlerts, false), // the Notifications plugin's (shared/plugins/notifications/disconnect.js)
       muted: Array.isArray(nf.muted) ? nf.muted.filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 500) : [],
       ...require('../shared/notifrules.js').saved(nf), // style, otpCopy, quiet, phoneApps: how a phone's show here
     },

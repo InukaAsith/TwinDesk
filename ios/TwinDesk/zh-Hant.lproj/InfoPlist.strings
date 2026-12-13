@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk 會在此區域網路上尋找你的電腦並與其連線。";
+NSLocationWhenInUseUsageDescription = "TwinDesk 只會在背景執行時，使用你的概略位置（不使用 GPS）來維持與電腦的連線，絕不會儲存或傳送你的位置。";
+NSPhotoLibraryUsageDescription = "將照片和影片傳送到你的電腦，並在你開啟電腦上的「照片」功能時，允許電腦顯示和儲存這些內容。";
+NSCameraUsageDescription = "經你允許後，在電腦上使用這部裝置的相機（透過「相機」分頁和虛擬相機）。";
+NSMicrophoneUsageDescription = "經你允許後，將這部裝置的麥克風聲音傳送到你的電腦。";
+NSBluetoothAlwaysUsageDescription = "TwinDesk 會維持與電腦的藍牙連線，讓你在背景也能收到通知，離開 Wi-Fi 後也能繼續連線。";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk 只會在背景執行時，使用你的概略位置（不使用 GPS）來維持與電腦的連線，絕不會儲存或傳送你的位置。";
+"NSPhotoLibraryAddUsageDescription" = "用於儲存電腦螢幕的截圖。";
+"NSFaceIDUsageDescription" = "在重新啟動、關閉或解鎖 Mesh 中的電腦，或回應配對要求之前，確認你的身分。";

@@ -313,6 +313,70 @@ const until = async (what, fn) => {
   assert.strictEqual(reqs5[0].refresh_all.length, 2);
   r.sign.close();
 
+  // Automatic refresh with one app due and others here: still one Refresh all (every app's profile)
+  r = rig({ keep: true, auto: true, days: 3 }, { cacheDir });
+  await until('the apps', () => r.sign.view.apps.length === 1);
+  const reqs6 = [];
+  r.sign._start = (run, req) => reqs6.push(req);
+  r.sign.info.anyIpa = true;
+  r.sign.apps[UDID][0].expires = Math.floor(Date.now() / 1000) + 20 * 86400; // TwinDesk: weeks left
+  r.sign.apps[UDID].push({ bundleId: 'com.example.Due', name: 'Due', expires: Math.floor(Date.now() / 1000) + 86400, twindesk: false });
+  r.sign.kept[UDID] = { email: 'a@b.c', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1);
+  assert.deepStrictEqual(reqs6[0].refresh_all.map((a) => a.bundle).sort(), ['com.example.Due', 'com.twindesk.ios.ABCDEF1234']);
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1, 'not again until the retry time');
+  // TwinDesk only: just the due app, no Refresh all
+  r.sign.tried.clear();
+  r.sign.setCfg({ which: 'twindesk' });
+  r.sign._auto();
+  assert.strictEqual(reqs6.length, 1, 'the due app isn’t TwinDesk: nothing');
+  r.sign.close();
+
+  // Through the iPhone: the want asks for all
+  r = rig({ auto: true, days: 3 }, { cacheDir });
+  await until('the apps', () => r.sign.view.apps.length === 1);
+  r.sign.info.anyIpa = true;
+  r.link.emit(T.STATE, { signedIn: true, email: 'a@b.c', until: FUTURE, auto: true });
+  r.sign.apps[UDID].push({ bundleId: 'com.example.Due', name: 'Due', expires: Math.floor(Date.now() / 1000) + 86400, twindesk: false });
+  r.sign.tried.clear();
+  r.sign._auto();
+  assert.strictEqual(r.of(T.WANT).pop().all, true);
+  r.sign.close();
+
+  // Install with the saved session: no Apple ID or password typed
+  r = rig({ keep: true }, { cacheDir });
+  await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);
+  assert.strictEqual(r.sign.view.saved, null, 'nothing saved: typed only');
+  const reqs7 = [];
+  r.sign._start = (run, req) => reqs7.push({ run, req });
+  r.sign.act({ a: 'installSaved' });
+  assert.strictEqual(reqs7.length, 0);
+  assert.match(r.sign.last.error.message, /No saved session/);
+  // another device's copy on this computer: offered, and used for this device
+  const OTHER = '00008110-000000000000AAAA';
+  r.sign.kept[OTHER] = { email: 'x@y.z', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [OTHER]: stateFacts(r.sign.kept[OTHER]) } });
+  assert.deepStrictEqual(r.sign.view.saved, { email: 'x@y.z', other: true });
+  r.sign.act({ a: 'installSaved' });
+  assert.strictEqual(reqs7.length, 1);
+  assert.strictEqual(reqs7[0].req.udid, UDID);
+  assert.strictEqual(reqs7[0].req.state.email, 'x@y.z');
+  assert.strictEqual(reqs7[0].req.password, undefined);
+  assert.strictEqual(reqs7[0].run.from, 'here');
+  // its own copy comes first; an expired one isn't offered
+  r.sign.kept[UDID] = { email: 'a@b.c', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [OTHER]: stateFacts(r.sign.kept[OTHER]), [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  assert.deepStrictEqual(r.sign.view.saved, { email: 'a@b.c', other: false });
+  r.sign.setCfg({ keptFacts: { [OTHER]: { email: 'x@y.z', signedIn: true, until: Date.now() - 1000 } } });
+  assert.strictEqual(r.sign.view.saved, null);
+  // Keep a copy off: never offered
+  r.sign.setCfg({ keep: false, keptFacts: { [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  assert.strictEqual(r.sign.view.saved, null);
+  r.sign.close();
+
   // The vault is opened only to use or change the copy: the window reads the facts from the settings
   r = rig({ keep: true });
   await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);

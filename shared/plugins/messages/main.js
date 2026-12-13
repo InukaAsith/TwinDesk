@@ -9,6 +9,8 @@
 // The Phone hub asks it: phoneMessages() (hub.policy's messages: the phone sends texts only while this runs).
 // The page (./ui.js, the app's Messages page as it was) asks through 'ask' and hears the phone's answers through
 // ctx.toWindow; 'seen' when it's looked at. Turned off: the page goes and the phone stops sending texts.
+// Back up texts and calls (./textbackup.js, 'backup'): where to save is asked (Electron's dialog), then the phone's
+// conversations, and its call history while Calls runs too, are asked for and written there as one JSON file.
 'use strict';
 
 const P = require('../../protocol.js');
@@ -48,7 +50,7 @@ function ask(m) {
 // A module switched off in General › Modules: the plugin stays off. Its settings stay the app's.
 exports.migrate = (old) => (((old && old.modules && old.modules.off) || []).includes('messages') ? { $enabled: false } : {});
 
-exports.activate = async (ctx) => {
+exports.activate = async (ctx, o = {}) => {
   const app = await ctx.app.ready('phoneLink');
   const S = ctx.appSettings('hub');
   const g = gate();
@@ -89,6 +91,50 @@ exports.activate = async (ctx) => {
     if (!out || !on() || !phone()) return false;
     link.sendToClient(out);
     return true;
+  });
+  // Back up texts and calls: → {ok, path, threads, messages, calls} | {ok: false, error | canceled}. One at a time.
+  const electron = o.electron || ctx.electron || null;
+  const waits = new Set(); // the backup's questions to the phone, ended when the plugin is turned off
+  const raw = app.link(); // its own listeners, each taken off again (removeListener)
+  const request = (m, type, match = () => true) => new Promise((resolve, reject) => {
+    const ev = `t:${type}`;
+    const fn = (a, c) => { if (isPhone(c) && a && match(a)) { done(); resolve(a); } };
+    const timer = setTimeout(() => { done(); reject(new Error('The phone didn’t answer')); }, 30000);
+    const done = () => { clearTimeout(timer); raw.removeListener(ev, fn); waits.delete(w); };
+    const w = () => { done(); reject(new Error('The backup didn’t finish')); };
+    waits.add(w);
+    raw.on(ev, fn);
+    if (stopped || !phone()) { done(); return reject(new Error('The phone went away')); }
+    link.sendToClient(m);
+  });
+  ctx.onStop(() => { for (const w of [...waits]) w(); });
+  let backingUp = false;
+  ctx.handle('backup', async () => {
+    if (backingUp) return { ok: false, error: 'A backup is already under way' };
+    const c = phone();
+    // Calls' history only while the Calls plugin runs (the phone sends its calls only then).
+    const texts = on(), calls = !!S.get().calls && require('../../app-hooks.js').call('phoneCalls') === true;
+    if (!c) return { ok: false, error: 'Connect the phone first' };
+    if (!texts && !calls) return { ok: false, error: 'Turn on Messages or Calls first' };
+    if (!electron || !electron.dialog) return { ok: false, error: 'The backup didn’t finish' };
+    backingUp = true;
+    try {
+      const { dialog, BrowserWindow, app: eApp } = electron;
+      const day = new Date().toISOString().slice(0, 10);
+      const pick = await dialog.showSaveDialog((BrowserWindow && BrowserWindow.getFocusedWindow()) || undefined, {
+        defaultPath: require('path').join(eApp.getPath('documents'), `TwinDesk texts and calls ${day}.json`),
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      });
+      if (pick.canceled || !pick.filePath) return { ok: false, canceled: true };
+      const TB = require('./textbackup.js');
+      const data = await TB.collect({ texts, calls, request });
+      require('../../atomicfile.js').write(pick.filePath, TB.fileOf(data, { phone: c.name || '' }), { mode: 0o600 });
+      return { ok: true, path: pick.filePath, threads: data.threads.length, messages: data.messages, calls: data.calls.length };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'The backup didn’t finish' };
+    } finally {
+      backingUp = false;
+    }
   });
   // The page was looked at: none unread.
   ctx.handle('seen', () => {

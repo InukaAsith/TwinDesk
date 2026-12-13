@@ -4,7 +4,9 @@
 // heard as the 'settings' event), the page's controls and the phone to take the sound from, the speaker's
 // switch usable before it's made, the Mac without one, stopped on stop; Multi-device, one per phone (the
 // ones there and each new one, 'phoneUnit'), the active one's shown, and the speaker for the first phone
-// once one is there. Its manifest fits every system. The Audio tab's phone card (shared/ui-phone-audio.js)
+// once one is there. Audio › Media icon in the tray (./mediatray.js): Windows and Linux only, there while something
+// plays and its switch and Media controls are on, gone when either is off, and gone with nativeTheme let go when the
+// plugin stops. Its manifest fits every system. The Audio tab's phone card (shared/ui-phone-audio.js)
 // keeps Phone sound goes through without the plugin and takes its rows with it.
 // Run with: node shared/test/plugin-phone-media.js
 'use strict';
@@ -129,6 +131,58 @@ async function mac() {
   assert.strictEqual(c.page().btAudio, null, 'the page says so');
 }
 
+// The tray icon: Windows and Linux, while something plays and both switches are on; never on the Mac.
+async function trayIcon() {
+  const electron = () => {
+    const e = { trays: [], themed: [] };
+    e.Tray = class { constructor() { this.dead = false; e.trays.push(this); } on() {} setImage() {} setToolTip(t) { this.tip = t; } setContextMenu() {} destroy() { this.dead = true; } };
+    e.Menu = { buildFromTemplate: (t) => t };
+    e.nativeImage = { createFromBitmap: () => ({ addRepresentation() {} }) };
+    e.nativeTheme = { shouldUseDarkColors: true, on: (ev, fn) => e.themed.push(fn), removeListener: (ev, fn) => { e.themed = e.themed.filter((f) => f !== fn); } };
+    return e;
+  };
+  Hooks._reset();
+  const audio = { phoneMedia: true, phoneBt: false, mediaTray: true };
+  const { made, NowPlaying, BtAudio } = fakes();
+  const c = context(audio);
+  const e = electron();
+  Hooks.serve('phones', { link: () => 'LINK' });
+  await main.activate(c.ctx, { NowPlaying, BtAudio, electron: e, platform: 'linux' });
+  const np = made.np[0];
+  assert.strictEqual(e.trays.length, 0, 'nothing plays: no icon');
+  np.view = { now: { title: 'Song', artist: 'Band', playing: true } };
+  np.change();
+  assert.strictEqual(e.trays.length, 1, 'it plays: the icon');
+  assert.strictEqual(e.trays[0].tip, 'Song — Band');
+  audio.mediaTray = false;
+  Hooks.emit('settings', 'audio');
+  assert.ok(e.trays[0].dead, 'its switch off: gone');
+  audio.mediaTray = true;
+  Hooks.emit('settings', 'audio');
+  assert.strictEqual(e.trays.length, 2, 'on again');
+  audio.phoneMedia = false;
+  Hooks.emit('settings', 'audio');
+  assert.ok(e.trays[1].dead, 'Media controls off: gone');
+  audio.phoneMedia = true;
+  Hooks.emit('settings', 'audio');
+  assert.strictEqual(e.themed.length, 1);
+  for (const fn of c.stops.splice(0)) fn();
+  assert.ok(e.trays.every((t) => t.dead), 'stopped: gone');
+  assert.strictEqual(e.themed.length, 0, 'stopped: nativeTheme let go');
+
+  // The Mac: no icon, nothing on nativeTheme.
+  Hooks._reset();
+  const m = fakes();
+  const mc = context({ phoneMedia: true, mediaTray: true });
+  const me = electron();
+  Hooks.serve('phones', { link: () => 'PEER' });
+  await main.activate(mc.ctx, { NowPlaying: m.NowPlaying, BtAudio: m.BtAudio, electron: me, platform: 'darwin' });
+  m.made.np[0].view = { now: { title: 'Song', playing: true } };
+  m.made.np[0].change();
+  assert.deepStrictEqual([me.trays.length, me.themed.length], [0, 0]);
+  for (const fn of mc.stops.splice(0)) fn();
+}
+
 async function multiDevice() {
   Hooks._reset();
   const audio = { phoneMedia: true, phoneBt: true };
@@ -236,8 +290,8 @@ function windowTest() {
   const on = load(true);
   assert.ok(on.UI.nowPlaying && on.UI.mediaControlsRow && on.UI.phoneMediaRows, 'the app’s three slots are filled');
   const card = on.UI.phoneAudioCard();
-  const [, btRow, pickRow, mediaRow] = card.el.rows;
-  assert.strictEqual(card.el.rows.length, 4);
+  const [, btRow, pickRow, mediaRow, trayRow] = card.el.rows;
+  assert.strictEqual(card.el.rows.length, 5);
   const st = (pm) => ({ phone, audio: { phoneMedia: true }, plugins: { state: { 'phone-media': pm } } });
   card.update(st({ phoneMedia: null, btAudio: { on: false } }));
   assert.strictEqual(btRow.label, 'Play phone sound here (Bluetooth)');
@@ -245,6 +299,12 @@ function windowTest() {
   assert.match(btRow.hint, /Bluetooth speaker/, 'not made yet: it can be turned on');
   card.update(st({ phoneMedia: null, btAudio: null }));
   assert.match(btRow.hint, /macOS has no Bluetooth speaker mode/);
+  assert.strictEqual(trayRow.hidden, true, 'the Mac has no tray icon setting: no row');
+  card.update({ ...st({ phoneMedia: null, btAudio: null }), audio: { phoneMedia: true, mediaTray: false } });
+  assert.strictEqual(trayRow.hidden, false, 'Windows and Linux: the tray icon’s row');
+  trayRow.hidden = false;
+  card.update({ ...st({ phoneMedia: null, btAudio: null }), audio: { phoneMedia: false, mediaTray: true } });
+  assert.strictEqual(trayRow.hidden, true, 'it needs Media controls');
   card.update(st({ phoneMedia: { why: 'listener' }, btAudio: { on: true, state: 'choose', devices: [{ id: 'AA', name: 'Pixel' }] } }));
   assert.strictEqual(pickRow.hidden, false);
   assert.match(mediaRow.hint, /full TwinDesk app/);
@@ -255,7 +315,7 @@ function windowTest() {
   const offState = { phone, audio: { phoneMedia: true }, plugins: { state: {} } };
   card.update(offState);
   assert.strictEqual(card.el.hidden, false, 'the phone’s sound route is still there');
-  assert.ok(btRow.hidden && pickRow.hidden && mediaRow.hidden, 'its rows gone');
+  assert.ok(btRow.hidden && pickRow.hidden && mediaRow.hidden && trayRow.hidden, 'its rows gone');
   card.update({ phone: { connected: {}, bridge: {} }, audio: {}, plugins: { state: {} } });
   assert.strictEqual(card.el.hidden, true, 'nothing left to show');
   const general = on.UI.mediaControlsRow();
@@ -269,6 +329,7 @@ function windowTest() {
   windowTest();
   await oneToOne();
   await mac();
+  await trayIcon();
   await multiDevice();
   await speakerWaitsForAPhone();
   manifest();

@@ -53,7 +53,7 @@ function ask(m, { remove = false } = {}) {
 function photoImage(electron, data) {
   if (!electron || !picture(data, 40e6)) return null;
   try {
-    const img = electron.nativeImage.createFromDataURL(data);
+    const img = require('../../imgsize.js').fromDataURL(electron.nativeImage, data, require('../../imgsize.js').PIXELS.PHOTO); // its size read first
     return img.isEmpty() ? null : img;
   } catch (_) { return null; }
 }

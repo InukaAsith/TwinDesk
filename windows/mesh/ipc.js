@@ -191,21 +191,24 @@ function setupIpc(ctx) {
     if (a) shell.openExternal(a.url);
   });
   handle('clearHistory', () => clip.clearHistory());
+  handle('pinHistory', (arg) => arg && clip.pinHistory(Number(arg.index), arg.on === true)); // shared/cliprecent.js
   handle('setTab', (tab) => change('ui', { tab }));
   handle('setChats', (on) => { change('ui', { chats: on === true }); if (ctx.chats && ctx.chats()) ctx.chats().sync(); }); // Messages: WhatsApp, Telegram and Instagram there too
   handle('setOverview', (o) => o && typeof o === 'object' && change('ui', { overview: { ...settings.ui.overview, ...o } })); // General › Overview // invalid names fall back in normalize()
   handle('setMulti', (on) => require('../multi').set(on === true)); // Multi-device off: TwinDesk restarts one to one
   handle('setEncoder', (hw) => { require('../encoder').write(hw !== false); ctx.push(); }); // General › Advanced › Hardware encoder (#133): applies after a restart
   handle('relaunch', () => { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); app.quit(); }); // General › Advanced: a setting read at startup
-  handle('setAudio', (partial) => change('audio', partial, () => {
+  // Audio's settings changed (this window, a script through the Local API, or the other computer):
+  // the sound, the microphone and the phone's parts that follow them.
+  const applyAudio = (partial) => {
     sound.apply();
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
     if (mic) mic.apply();
     if (partial && ('micReceive' in partial || 'micOut' in partial) && ctx.phone && ctx.phone.bridge && ctx.phone.bridge._sound) ctx.phone.bridge._sound(); // a phone's microphone, now
-    // Media controls: made for every phone when turned on; off, each one stops. The Bluetooth speaker: loaded when first on.
     // The Phone media plugin's switches: it loads or stops what they turn on or off.
-    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial)) require('../../shared/app-hooks.js').emit('settings', 'audio');
-  }));
+    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial || 'mediaTray' in partial)) require('../../shared/app-hooks.js').emit('settings', 'audio');
+  };
+  handle('setAudio', (partial) => change('audio', partial, () => applyAudio(partial)));
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
   handle('soundRoute', (o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) sound.setRoute(o.id, o.dir === 'in' ? 'in' : 'out', o.outs); ctx.push(); });
@@ -267,9 +270,10 @@ function setupIpc(ctx) {
     const p = partial && typeof partial === 'object' ? { send: partial.send, receive: partial.receive, hideText: partial.hideText } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
+    if (partial && typeof partial.disconnectAlerts === 'boolean') p.disconnectAlerts = partial.disconnectAlerts;
     Object.assign(p, require('../../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery alerts follow its switch
+      require('../../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery and disconnect alerts follow their switches
       notifs.applySettings();
     });
   });
@@ -526,7 +530,7 @@ function setupIpc(ctx) {
     if (!c || typeof id !== 'string' || !F[feature] || !F[feature][dir] || typeof on !== 'boolean') return;
     if (id === hub.selectedId) {
       const [sec, key] = F[feature][dir];
-      return change(sec, { [key]: on }, AFTER[sec]);
+      return change(sec, { [key]: on }, AFTER[sec] && (() => AFTER[sec]({ [key]: on })));
     }
     c.set(id, feature, dir, on);
     ctx.push();
@@ -537,13 +541,13 @@ function setupIpc(ctx) {
     clipboard: () => clip.applySettings(),
     monitor: () => { if (ctx.viewers && ctx.viewers()) ctx.viewers().each((v) => v.applyAudio()); else screen.applyAudio(); pcScreen.apply(); }, // pacing (pair.sync 'pace'); Steady: a new session
     notifs: () => notifs.applySettings(),
-    audio: () => sound.apply(),
+    audio: (partial) => applyAudio(partial), // the microphone too: a script's micSend turns it on (#482)
     kvm: () => kvm.applyConfig(),
     pcApps: () => { pcApps.apply(); pcApps.input.release(); },
     terminal: () => require('../../shared/app-hooks.js').emit('settings', 'terminal'), // the Terminal plugin applies them
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section]) };
+  return { set: (section, partial) => change(section, partial, AFTER[section] && (() => AFTER[section](partial))) };
 }
 
 module.exports = setupIpc;

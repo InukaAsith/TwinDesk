@@ -6,7 +6,8 @@
 //             hub.policy's media asks the hook; turned on with a phone there, the phone is told
 //   negative  an ask that isn't Photos', or with Photos switched off, or without a phone, never reaches it; Delete
 //             with a phone that can't, or with no ids, and Save with no ids, go nowhere; bad ids are dropped; answers
-//             from a computer or while switched off aren't passed on; a thumbnail that isn't a picture is dropped;
+//             from a computer or while switched off aren't passed on; a thumbnail that isn't a picture is dropped; a
+//             picture too big to decode (its size read first) isn't copied, shared or opened;
 //             Copy, Share and Open refuse what isn't a picture, Share without a Share sheet (Linux); turned off: its
 //             hook gone, the phone told; no plugin: the hub tells the phone no photos and asks for none itself
 //   manifest  it fits each system; the module switched off in General › Modules keeps it off; no longer a module
@@ -24,7 +25,8 @@ const P = require('../protocol.js');
 const main = require('../plugins/photos/main.js');
 
 const T = P.T;
-const PIC = 'data:image/jpeg;base64,/9j/AAAA';
+const PIC = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAABAAEDASIAAhEBAxEB/9k='; // a 1 × 1 JPEG's headers: its size is read first (shared/imgsize.js)
+const HUGE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCP////8DASIAAhEBAxEB/9k='; // 65535 × 65535: never decoded
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-photos-'));
 
 function context(settings) {
@@ -112,6 +114,7 @@ async function plugin() {
   // Copy, Share, Open: the picture; negative: what isn't one.
   assert.strictEqual(c.handlers.copyImage({ data: PIC }), true);
   assert.strictEqual(c.handlers.copyImage({ data: 'data:image/png;base64,AAAA' }), false, 'an empty image');
+  assert.strictEqual(c.handlers.copyImage({ data: HUGE }), false, 'too big to decode');
   assert.strictEqual(c.handlers.copyImage({ data: 'nope' }), false);
   assert.strictEqual(c.handlers.shareImage({ data: PIC, name: 'IMG_1.heic' }), true);
   assert.strictEqual(shared.length, 1);

@@ -7,6 +7,10 @@
 //             without a phone, never reaches it; answers while switched off, or from a computer, aren't passed on;
 //             a picture that isn't one is dropped; its own sent text isn't unread; turned off: its hook gone, the
 //             phone told, nothing passed on any more; with no plugin the hub tells the phone no texts
+//   backup    Back up texts and calls: where to save is asked, then every conversation (page by page) and, while
+//             Calls runs, the call history go into one file; without Calls only the texts. Refused: no phone, both
+//             off, a second one meanwhile; cancelled: nothing written; turned off while it waits: it ends, nothing
+//             left listening
 //   manifest  it fits each system; the module switched off in General › Modules keeps it off
 // Run with: node shared/test/plugin-messages.js
 'use strict';
@@ -142,6 +146,73 @@ function hub() {
   assert.strictEqual(h.view.messages, true, 'the view shows the switch, plugin or not');
 }
 
+// Back up texts and calls, with a phone that answers and Electron's save dialog stand-ins.
+async function backup() {
+  Hooks._reset();
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-backup-'));
+  const settings = { hub: { messages: true, calls: true } };
+  const link = phoneLink();
+  const phone = { os: 'android', deviceId: 'p1', name: 'Pixel' };
+  link.current = phone;
+  let answer = true;
+  link.sendToClient = (m) => {
+    link.sent.push(m);
+    if (!answer) return;
+    const reply = m.t === T.SMS_THREADS ? { t: m.t, items: [{ id: '7', name: 'Ann', addrs: ['555'] }] }
+      : m.t === T.SMS_THREAD ? { t: m.t, id: m.id, before: m.before, items: [{ id: 'a', at: 2, body: 'hi' }, { id: 'b', at: 1, body: 'yo', out: true }], more: false }
+        : m.t === T.CALL_LOG ? { t: m.t, items: [{ number: '555', name: 'Ann', type: 'in', at: 3, dur: 60 }] } : null;
+    if (reply) setImmediate(() => link.emit(`t:${m.t}`, reply, phone));
+  };
+  Hooks.serve('phoneLink', { link: () => link, policy() {} });
+  let pick = path.join(dir, 'b.json');
+  const electron = {
+    dialog: { showSaveDialog: async () => (pick ? { canceled: false, filePath: pick } : { canceled: true }) },
+    BrowserWindow: { getFocusedWindow: () => null },
+    app: { getPath: () => dir },
+  };
+  const c = context(settings);
+  await main.activate(c.ctx, { electron });
+
+  // Positive: Calls running too, the texts and the calls in one file.
+  let calls = Hooks.provide('phoneCalls', 'Calls', () => true);
+  const r = await c.handlers.backup();
+  assert.deepStrictEqual({ ...r, path: undefined }, { ok: true, path: undefined, threads: 1, messages: 2, calls: 1 });
+  const file = JSON.parse(fs.readFileSync(pick, 'utf8'));
+  assert.strictEqual(file.phone, 'Pixel');
+  assert.deepStrictEqual(file.conversations[0].messages.map((m) => m.id), ['b', 'a'], 'oldest first');
+  assert.strictEqual(file.calls[0].duration, 60);
+  // Without Calls: only the texts, and the phone isn't asked for calls.
+  calls();
+  link.sent.length = 0;
+  const r2 = await c.handlers.backup();
+  assert.strictEqual(r2.calls, 0);
+  assert.ok(!link.sent.some((m) => m.t === T.CALL_LOG));
+  // Negative: cancelled (nothing asked), no phone, both off.
+  pick = '';
+  link.sent.length = 0;
+  assert.deepStrictEqual(await c.handlers.backup(), { ok: false, canceled: true });
+  assert.strictEqual(link.sent.length, 0);
+  pick = path.join(dir, 'c.json');
+  link.current = null;
+  assert.deepStrictEqual(await c.handlers.backup(), { ok: false, error: 'Connect the phone first' });
+  link.current = phone;
+  settings.hub.messages = false;
+  assert.deepStrictEqual(await c.handlers.backup(), { ok: false, error: 'Turn on Messages or Calls first' });
+  settings.hub.messages = true;
+  // A phone that doesn't answer: a second one meanwhile is refused; turned off, it ends and nothing listens.
+  answer = false;
+  const waiting = c.handlers.backup();
+  await new Promise((res) => setImmediate(res));
+  assert.deepStrictEqual(await c.handlers.backup(), { ok: false, error: 'A backup is already under way' });
+  const listening = link.listenerCount(`t:${T.SMS_THREADS}`);
+  c.stop();
+  assert.deepStrictEqual(await waiting, { ok: false, error: 'The backup didn’t finish' });
+  assert.ok(link.listenerCount(`t:${T.SMS_THREADS}`) < listening, 'its question let go');
+  assert.strictEqual(fs.existsSync(path.join(dir, 'c.json')), false);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 function manifest() {
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'messages', 'twindesk-plugin.json'), 'utf8'));
   const r = M.manifest(raw, { bundled: true });
@@ -161,6 +232,7 @@ function manifest() {
 
 (async () => {
   await plugin();
+  await backup();
   hub();
   manifest();
   console.log('plugin-messages: ok');

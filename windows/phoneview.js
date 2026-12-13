@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, screen, shell, nativeImage, clipboard } = require('electron');
+const Img = require('../shared/imgsize.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const PhoneScreenGate = require('../shared/phone-screen-gate.js'); // the Phone screen plugin's switch: screen windows only
@@ -426,7 +427,7 @@ class PhoneViews extends EventEmitter {
     if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !relay && !usb) {
       // Wireless debugging not up yet (just on Wi-Fi after Bluetooth): main.js opens it once it is.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
-      return this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first');
+      return void this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first'); // nothing opened: callers take a view or nothing (#469)
     }
     const id = nextId++;
     const win = new BrowserWindow({
@@ -875,7 +876,7 @@ class PhoneViews extends EventEmitter {
   // The app's icon as an .ico (Start shortcuts and taskbar buttons take only files).
   _ico(pkg) {
     const a = this._app(pkg);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (!img || img.isEmpty()) return '';
     try {
       const dir = path.join(app.getPath('userData'), 'app-icons');
@@ -893,7 +894,7 @@ class PhoneViews extends EventEmitter {
 
   _details(win, pkg, name) {
     const a = this._app(pkg);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) win.setIcon(img);
     const ico = this._ico(pkg);
     const r = PhoneViews.relaunch(pkg);

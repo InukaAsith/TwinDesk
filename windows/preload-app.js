@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  pinHistory: call('pinHistory'),
   history: call('history'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
@@ -114,6 +115,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneAppMenu: call('phoneAppMenu'),
   phoneInstallFull: call('phoneInstallFull'),
   phoneAssets: call('phoneAssets'),
+  sysApps: call('sysApps'), // shared/sysapps.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),

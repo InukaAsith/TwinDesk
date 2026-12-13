@@ -223,7 +223,7 @@ async function plugin() {
     onStop: (fn) => c.stops.unshift(fn),
   };
   // Negative: until the main serves the sync's switch, nothing.
-  const started = main.activate(ctx, { electron: { Notification: Note } });
+  const started = main.activate(ctx, { electron: { Notification: Note }, disconnectMs: 10 });
   await tick();
   assert.strictEqual(c.page, null, 'waits for the app');
   assert.strictEqual(Hooks.call('phoneBattery', 'begin', {}), undefined, 'no hook yet');
@@ -236,14 +236,14 @@ async function plugin() {
   const low = { battery: 10, charging: false };
 
   // Negative: battery alerts off until asked.
-  assert.deepStrictEqual(c.page(), { battery: false });
+  assert.deepStrictEqual(c.page(), { battery: false, disconnect: false });
   assert.strictEqual(Hooks.call('phoneBattery', 'begin', pixel), true);
   assert.strictEqual(Hooks.call('phoneBattery', 'info', low, pixel), false, 'off: no alert');
   assert.strictEqual(shown.length, 0);
   // Positive: switched on (through the app's settings), a low phone alerts; its click shows the window.
   assert.strictEqual(c.handlers.battery({ on: true }), true);
   assert.strictEqual(settings.notifs.batteryAlerts, true);
-  assert.deepStrictEqual(c.page(), { battery: true });
+  assert.deepStrictEqual(c.page(), { battery: true, disconnect: false });
   Hooks.call('phoneBattery', 'begin', pixel);
   assert.strictEqual(Hooks.call('phoneBattery', 'info', low, pixel), true);
   assert.strictEqual(shown[0].title, 'Pixel battery is low');
@@ -272,6 +272,44 @@ async function plugin() {
   assert.strictEqual(Hooks.call('phoneBattery', 'info', { battery: 4, charging: false }, pixel), false);
   settings.notifs.batteryAlerts = true;
   Hooks.emit('settings', 'notifs');
+  // Disconnect alerts: off until asked, then a phone that drops and stays away alerts (its click shows the window);
+  // one back in time, or one closed while TwinDesk quits, says nothing; switched off while one waits: nothing.
+  const dropped = { ...pixel, authed: true };
+  const drops = () => shown.filter((n) => / disconnected$/.test(n.title));
+  Hooks.call('phoneBattery', 'begin', dropped);
+  Hooks.call('phoneBattery', 'end', dropped);
+  await tick(40);
+  assert.strictEqual(drops().length, 0, 'off: no disconnect alert');
+  assert.strictEqual(c.handlers.disconnect({ on: true }), true);
+  assert.strictEqual(settings.notifs.disconnectAlerts, true);
+  assert.deepStrictEqual(c.page(), { battery: true, disconnect: true });
+  Hooks.call('phoneBattery', 'begin', dropped);
+  Hooks.call('phoneBattery', 'end', dropped);
+  await tick(40);
+  assert.deepStrictEqual(drops().map((n) => n.title), ['Pixel disconnected']);
+  const windows = shownWindow;
+  clicks[clicks.length - 1]();
+  assert.strictEqual(shownWindow, windows + 1, 'its click shows the window');
+  Hooks.call('phoneBattery', 'begin', dropped);
+  Hooks.call('phoneBattery', 'end', dropped);
+  Hooks.call('phoneBattery', 'begin', dropped);
+  await tick(40);
+  assert.strictEqual(drops().length, 1, 'a blip says nothing');
+  Hooks.call('phoneBattery', 'end', dropped, true);
+  await tick(40);
+  assert.strictEqual(drops().length, 1, 'quitting says nothing');
+  for (const r of [{ on: 'yes' }, {}, null]) assert.strictEqual(c.handlers.disconnect(r), false);
+  Hooks.call('phoneBattery', 'begin', dropped);
+  Hooks.call('phoneBattery', 'end', dropped);
+  settings.notifs.disconnectAlerts = false;
+  Hooks.emit('settings', 'notifs');
+  await tick(40);
+  assert.strictEqual(drops().length, 1, 'switched off elsewhere while it waited');
+  settings.notifs.disconnectAlerts = true;
+  Hooks.emit('settings', 'notifs');
+  Hooks.call('phoneBattery', 'begin', dropped);
+  Hooks.call('phoneBattery', 'end', dropped); // turned off below while it waits: nothing either
+
   // Turned off: sync off, no hook, no alert, no switch.
   const before = shown.length;
   for (const fn of c.stops.splice(0)) fn();
@@ -279,6 +317,9 @@ async function plugin() {
   assert.strictEqual(Hooks.call('phoneBattery', 'begin', pixel), undefined, 'no hook');
   assert.strictEqual(shown.length, before);
   assert.strictEqual(c.handlers.battery({ on: false }), false, 'off');
+  assert.strictEqual(c.handlers.disconnect({ on: false }), false, 'off');
+  await tick(40);
+  assert.strictEqual(shown.length, before, 'what waited was dropped');
   assert.strictEqual(settings.notifs.send && settings.notifs.receive, true, 'the sync’s own switches stay as they were');
 }
 

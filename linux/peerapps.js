@@ -7,6 +7,7 @@
 // Not with a Mac: it sends its own apps (apps.js).
 const path = require('path');
 const { app, BrowserWindow, ipcMain, nativeImage, screen: displays } = require('electron');
+const Img = require('../shared/imgsize.js');
 const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
@@ -319,7 +320,7 @@ class PeerApps {
   // The app's icon on its window (the window list / dock shows it).
   _dress(w) {
     const a = this._app(w.info.id);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) w.win.setIcon(img);
   }
 

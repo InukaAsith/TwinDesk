@@ -15,7 +15,7 @@ const P = require('../shared/protocol.js');
 const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
 const fm = require('./fm');
-const { receivedDir } = require('../shared/received.js');
+const { receivedDir, uniquePath, placeFile, batchPath } = require('../shared/received.js');
 
 const T = P.T;
 const MAX_FILES = 10000, MAX_DEPTH = 32;
@@ -32,15 +32,6 @@ function safeRel(rel) {
     out.push(s.slice(0, 200));
   }
   return out.join('/');
-}
-
-// "name.txt" → "name 2.txt", "name 3.txt"… if taken.
-function uniquePath(dir, name) {
-  const ext = path.extname(name);
-  const base = name.slice(0, name.length - ext.length);
-  let p = path.join(dir, name);
-  for (let i = 2; fs.existsSync(p); i++) p = path.join(dir, base + ' ' + i + ext);
-  return p;
 }
 
 class DragRecv {
@@ -179,14 +170,16 @@ class DragRecv {
       c.tops.set(segs[0], path.basename(top));
       c.placed.push(top);
     }
-    return path.join(c.dest, c.tops.get(segs[0]), ...segs.slice(1));
+    if (segs.length === 1) return path.join(c.dest, c.tops.get(segs[0]));
+    c.seen = c.seen || new Set();
+    return batchPath(path.join(c.dest, c.tops.get(segs[0])), segs.slice(1), c.seen);
   }
 
   _place(f) {
     try {
       const final = this._final(f.rel);
       fs.mkdirSync(path.dirname(final), { recursive: true });
-      try { fs.renameSync(f.tmp, final); } catch (_) { fs.copyFileSync(f.tmp, final); fs.unlinkSync(f.tmp); } // another file system
+      placeFile(f.tmp, final);
       f.state = 'placed';
       this.link.send({ t: T.FILE_DONE, id: f.id, ok: true, path: final });
     } catch (e) {

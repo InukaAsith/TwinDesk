@@ -50,7 +50,8 @@ class TwinService : Service() {
     }
 
     companion object {
-        @Volatile private var running = false
+        @Volatile var running = false
+            private set
 
         fun start(ctx: Context) {
             Core.wake(ctx)
@@ -206,6 +207,40 @@ class ClipTile : TileService() {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(i)
         }
+    }
+}
+
+// Quick Settings: TwinDesk on or off in one tap. Off is Exit (below); on starts it again as opening the
+// app does (Core.wake), without opening it. Where Android won't let a tile start the service, the app opens.
+class PowerTile : TileService() {
+    private fun on(core: Core) = TwinService.running && !core.store.flag("exited", false)
+
+    override fun onStartListening() {
+        val core = Core.get(this)
+        val active = on(core)
+        qsTile?.apply {
+            state = if (active) android.service.quicksettings.Tile.STATE_ACTIVE else android.service.quicksettings.Tile.STATE_INACTIVE
+            subtitle = if (active) tr("On") else tr("Off")
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        val core = Core.get(this)
+        if (on(core)) {
+            qsTile?.apply { state = android.service.quicksettings.Tile.STATE_INACTIVE; subtitle = tr("Off"); updateTile() }
+            exitTwinDesk(this, core)
+            return
+        }
+        Core.wake(this)
+        val started = runCatching { startForegroundService(Intent(this, TwinService::class.java)) }.isSuccess
+        if (started) {
+            qsTile?.apply { state = android.service.quicksettings.Tile.STATE_ACTIVE; subtitle = tr("On"); updateTile() }
+            return
+        }
+        val i = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 2, i, android.app.PendingIntent.FLAG_IMMUTABLE))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(i)
     }
 }
 

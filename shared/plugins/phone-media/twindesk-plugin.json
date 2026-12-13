@@ -9,6 +9,6 @@
   "main": "main.js",
   "pair": { "mode": "one", "devices": "phones" },
   "default": true,
-  "needs": ["app", "settings", "hooks"],
+  "needs": ["app", "settings", "hooks", "electron"],
   "ui": ["ui.js"]
 }
