@@ -21,6 +21,14 @@ const fs = require('fs');
 const path = require('path');
 const { mock } = require('node:test');
 const { BatteryAlerts, createPhoneBatteryWatch, showDesktopNotification, showMacNotification } = require('../plugins/notifications/battery.js');
+// Electron isn't installed where the shared tests run (CI): a plain stand-in while an app file loads, as Node gives
+// the npm package's path string here, which has none of Electron's parts either.
+const withoutElectron = (fn) => {
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = function (id, ...a) { return id === 'electron' ? {} : load.call(this, id, ...a); };
+  try { return fn(); } finally { Module._load = load; }
+};
 
 function sample(over) {
   return { deviceId: 'phone-a', sessionId: 'sess-1', name: 'Pixel', battery: 50, charging: false, ...over };
@@ -333,7 +341,7 @@ function engines() {
 
   // Windows, one-to-one: the helper reads the database only while asked to.
   {
-    const Notifs = require('../../windows/notifs.js');
+    const Notifs = withoutElectron(() => require('../../windows/notifs.js'));
     const link = new EventEmitter();
     link.status = { state: 'connected' };
     link.sent = [];
@@ -375,7 +383,7 @@ function engines() {
 
   // Linux, Multi-device: dbus-monitor runs only while on, and every device hears we take none while off.
   {
-    const Notifs = require('../../linux/mesh/notifs.js');
+    const Notifs = withoutElectron(() => require('../../linux/mesh/notifs.js'));
     const handlers = new Map(), peerHandlers = new Map();
     const sent = [];
     const bus = {

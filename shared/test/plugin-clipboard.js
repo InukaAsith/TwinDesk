@@ -20,6 +20,14 @@ const Hooks = require('../app-hooks.js');
 const M = require('../plugin-model.js');
 const P = require('../protocol.js');
 const main = require('../plugins/clipboard/main.js');
+// Electron isn't installed where the shared tests run (CI): a plain stand-in while an app file loads, as Node gives
+// the npm package's path string here, which has none of Electron's parts either.
+const withoutElectron = (fn) => {
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = function (id, ...a) { return id === 'electron' ? {} : load.call(this, id, ...a); };
+  try { return fn(); } finally { Module._load = load; }
+};
 
 const tick = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 const quiet = (fn) => async (...a) => { const log = console.log; console.log = () => {}; try { return await fn(...a); } finally { console.log = log; } };
@@ -50,7 +58,7 @@ function fakeClipboard() {
 }
 
 const meshEngines = quiet(async () => {
-  const Clip = require('../../linux/mesh/clip.js');
+  const Clip = withoutElectron(() => require('../../linux/mesh/clip.js'));
   const nodes = {};
   const sent = [];
   const deliver = (to, m, from) => { sent.push([from, to, m.t, m.accept]); const h = nodes[to].handlers.get(m.t); if (h) h(JSON.parse(JSON.stringify(m)), from); return true; };
