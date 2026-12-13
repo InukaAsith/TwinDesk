@@ -1,9 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Local API › Multi-device: the per-pair switches (GET/POST /v1/pair), this computer's sound and
-// microphone (GET/POST /v1/audio) and where the keyboard and mouse are (GET /v1/kvm), for the
-// person's own scripts (docs/local-api.md). Pure validation and shaping; */mesh/main.js wires it.
-// A switch changes the same way as the Multi-device tab's: the selected device's through its
-// settings (syncAction), any other device's pair through consent.
+// Local API: the per-pair switches (GET/POST /v1/pair), this computer's sound and microphone
+// (GET/POST /v1/audio) and where the keyboard and mouse are (GET /v1/kvm), for the person's own
+// scripts (docs/local-api.md). Pure validation and shaping.
+// Multi-device (createMeshControlApi, wired by */mesh/main.js): a switch changes the same way as the
+// Multi-device tab's, the selected device's through its settings (syncAction), any other device's
+// pair through consent. One-to-one (createPairControlApi, wired by */main.js): the one other device
+// is "peer", and its switches are this computer's own settings (pairsync.js FEATURES).
 'use strict';
 
 // Audio › the switches a script may set: booleans, and the volume (0–1).
@@ -24,14 +26,19 @@ function setPair({ hub, consent, syncAction }, id, feature, dir, on) {
 
 function createMeshControlApi(o) {
   const { hub, consent, settings, setAudio, reapplyAudio, kvm, knownIds, selfId } = o;
+  // A pair's switch as it is now: o.getSwitch (one-to-one: the settings), else consent.
+  const on = (id, f, dir) => {
+    if (o.getSwitch) return !!o.getSwitch(id, f, dir);
+    const c = consent && consent();
+    return !!(c && c.get(id, f, dir));
+  };
   const features = Object.fromEntries(MATRIX.filter((f) => o.features && o.features[f]).map((f) => [f, o.features[f]]));
   const peers = () => (knownIds() || []).filter((id) => id !== selfId);
   const pairOf = (id) => {
-    const c = consent && consent();
     const out = {};
     for (const f of Object.keys(features)) {
       out[f] = {};
-      for (const dir of ['out', 'in']) if (features[f][dir]) out[f][dir] = !!(c && c.get(id, f, dir));
+      for (const dir of ['out', 'in']) if (features[f][dir]) out[f][dir] = on(id, f, dir);
     }
     return out;
   };
@@ -40,8 +47,7 @@ function createMeshControlApi(o) {
     const a = settings().audio || {};
     const out = { volume: typeof a.volume === 'number' ? a.volume : 1, peers: {} };
     for (const k of AUDIO_BOOL) out[k] = !!a[k];
-    const c = consent && consent();
-    for (const id of peers()) out.peers[id] = { out: !!(c && c.get(id, 'audio', 'out')), in: !!(c && c.get(id, 'audio', 'in')) };
+    for (const id of peers()) out.peers[id] = { out: on(id, 'audio', 'out'), in: on(id, 'audio', 'in') };
     return out;
   };
   // { id, feature, dir, on } or { id, feature, out?, in? }
@@ -98,4 +104,24 @@ function createMeshControlApi(o) {
   return { pair: { get: getPairs, post: postPair }, audio: { get: getAudio, post: postAudio }, kvm: { get: getKvm } };
 }
 
-module.exports = { createMeshControlApi, setPair, AUDIO_BOOL };
+// One-to-one: the same calls, for the one other device ("peer"). features: pairsync.js FEATURES
+// (feature → dir → [section, key] of this computer's settings); setSwitch(feature, dir, on) changes
+// one as the window does (and pair sync tells the other computer); kvm() → the Kvm (its mode).
+const PEER = 'peer';
+function createPairControlApi({ features, settings, setSwitch, setAudio, kvm }) {
+  return createMeshControlApi({
+    hub: { selectedId: PEER }, consent: null, features, settings, setAudio,
+    getSwitch: (id, f, dir) => {
+      const p = features[f] && features[f][dir];
+      return !!(p && (settings()[p[0]] || {})[p[1]]);
+    },
+    syncAction: setSwitch,
+    kvm: () => {
+      const mode = (kvm() && kvm().mode) || 'home';
+      return { mode, partner: mode === 'home' ? null : PEER };
+    },
+    selfId: 'self', knownIds: () => ['self', PEER],
+  });
+}
+
+module.exports = { createMeshControlApi, createPairControlApi, setPair, AUDIO_BOOL, PEER };

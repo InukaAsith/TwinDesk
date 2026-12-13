@@ -853,6 +853,13 @@ app.whenReady().then(() => {
       send: (paths) => svc.fileSend.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
       taskAlerts,
+      // The pair's switches, sound and microphone, where the keyboard and mouse are: through the
+      // window's own actions (SYNC_ACTIONS; pair sync then tells the other computer).
+      control: require('../shared/mesh-control-api.js').createPairControlApi({
+        features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => svc.kvm,
+        setSwitch: (f, dir, on) => SYNC_ACTIONS[f](dir, on),
+        setAudio: (partial) => actions.setAudio(partial),
+      }),
     } });
     svc.localApi = api;
     svc.applyLocalApi = () => {
