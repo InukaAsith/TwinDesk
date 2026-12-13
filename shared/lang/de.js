@@ -2843,5 +2843,13 @@
   "Built-in": "Intern",
   "Disconnect alerts": "Hinweise bei Verbindungsabbruch",
   "When a connected phone drops and stays away for 5 seconds": "Wenn ein verbundenes Smartphone die Verbindung verliert und 5 Sekunden lang weg bleibt",
-  "TwinDesk connects again when it’s back.": "TwinDesk verbindet sich wieder, sobald es zurück ist."
+  "TwinDesk connects again when it’s back.": "TwinDesk verbindet sich wieder, sobald es zurück ist.",
+  "Pin": "Anheften",
+  "Unpin": "Lösen",
+  "Pause Recent": "Zuletzt pausieren",
+  "Copies still go across, they aren’t listed meanwhile": "Kopiertes wird weiter übertragen, aber in der Zeit nicht aufgelistet",
+  "Move a copied item to the top": "Erneut Kopiertes nach oben verschieben",
+  "Off: the same copy again stays where it was. Pinned items always stay": "Aus: Dasselbe erneut Kopierte bleibt, wo es war. Angeheftetes bleibt immer",
+  "Leave out these apps": "Diese Apps auslassen",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "Was du dort kopierst, wird weder gesendet noch aufgelistet. Programmnamen, durch Kommas getrennt"
 });

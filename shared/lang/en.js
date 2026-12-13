@@ -2845,5 +2845,13 @@
   "Built-in": "Built-in",
   "Disconnect alerts": "Disconnect alerts",
   "When a connected phone drops and stays away for 5 seconds": "When a connected phone drops and stays away for 5 seconds",
-  "TwinDesk connects again when it’s back.": "TwinDesk connects again when it’s back."
+  "TwinDesk connects again when it’s back.": "TwinDesk connects again when it’s back.",
+  "Pin": "Pin",
+  "Unpin": "Unpin",
+  "Pause Recent": "Pause Recent",
+  "Copies still go across, they aren’t listed meanwhile": "Copies still go across, they aren’t listed meanwhile",
+  "Move a copied item to the top": "Move a copied item to the top",
+  "Off: the same copy again stays where it was. Pinned items always stay": "Off: the same copy again stays where it was. Pinned items always stay",
+  "Leave out these apps": "Leave out these apps",
+  "What you copy in them isn’t sent or listed. Program names, separated by commas": "What you copy in them isn’t sent or listed. Program names, separated by commas"
 });
