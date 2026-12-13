@@ -78,7 +78,7 @@ class ReZumeShelf {
   _icon(o) {
     try {
       if (o.icon) {
-        const img = nativeImage.createFromDataURL(o.icon);
+        const img = require('./imgsize.js').fromDataURL(nativeImage, o.icon, require('./imgsize.js').PIXELS.ICON);
         if (!img.isEmpty()) return img;
       }
     } catch (_) { /* not an image */ }

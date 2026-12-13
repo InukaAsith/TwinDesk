@@ -14,6 +14,7 @@ const P = require('./protocol.js');
 
 const T = P.T;
 const MAX = P.CLIP_IMAGE_MAX_BYTES;
+const Img = require('./imgsize.js');
 const PART = P.CLIP_IMAGE_PART_BYTES;
 const HIGH_WATER = 512 * 1024; // bytes waiting on the socket before the next piece
 const STALE_MS = 60000; // a picture still missing pieces after this long is dropped
@@ -264,7 +265,7 @@ class ClipImages {
 
   async _got(pic) {
     if (!pic || !this.accept) return;
-    const img = this.nativeImage.createFromBuffer(pic.png);
+    const img = Img.fromBuffer(this.nativeImage, pic.png, Img.PIXELS.CLIP);
     if (img.isEmpty()) return;
     this.out.cancel(); // theirs is newer than a picture of ours still going
     // Before the clipboard changes: the watcher's read of it must already know it came in.
@@ -435,8 +436,8 @@ class MeshClipImages extends ClipImages {
     if (!pic) return;
     const what = `[clip] ${pic.shot ? 'screenshot' : 'picture'} ${pic.w}x${pic.h}, ${Math.round(pic.png.length / 1024)} KB from ${this._name(from)}`;
     if (!this.on || !this._takesFrom(from)) return void this.log(`${what}: not taken, ${this.on ? 'receiving the clipboard is off here' : 'Pictures is off here'}`);
-    const img = this.nativeImage.createFromBuffer(pic.png);
-    if (img.isEmpty()) return void this.log(`${what}: not a picture this computer can read`);
+    const img = Img.fromBuffer(this.nativeImage, pic.png, Img.PIXELS.CLIP);
+    if (img.isEmpty()) return void this.log(`${what}: not a picture this computer can read, or too many pixels`);
     if (this.o.newest && !this.o.newest(pic)) return void this.log(`${what}: older than the newest copy here, not applied`);
     for (const p of this.peers.values()) p.out.cancel(); // theirs is newer than a picture of ours still going
     this.kept = '';

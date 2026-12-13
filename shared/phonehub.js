@@ -57,7 +57,7 @@ const fileName = (v) => (typeof v === 'string' && v.trim() && v.length <= 255 &&
 function photoImage(data) {
   if (!picture(data, 40e6)) return null;
   try {
-    const img = require('electron').nativeImage.createFromDataURL(data);
+    const img = require('./imgsize.js').fromDataURL(require('electron').nativeImage, data, require('./imgsize.js').PIXELS.PHOTO);
     return img.isEmpty() ? null : img;
   } catch (_) { return null; }
 }

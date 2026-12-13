@@ -68,7 +68,7 @@ class PcMedia(core: Core) : Feature(core) {
             n == null -> null
             !m.has("art") -> art // unchanged
             else -> m.optString("art").substringAfter("base64,", "").takeIf { it.isNotEmpty() && it.length < 3_000_000 }?.let {
-                runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT).let { b -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) } }.getOrNull()
+                Bitmaps.dataUrl(it, Bitmaps.ART)
             }
         }
         main.post { now = n; art = a; show(); core.changed() }

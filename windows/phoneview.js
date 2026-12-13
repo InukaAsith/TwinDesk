@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { app, BrowserWindow, ipcMain, screen, shell, nativeImage, clipboard } = require('electron');
+const Img = require('../shared/imgsize.js');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
@@ -863,7 +864,7 @@ class PhoneViews extends EventEmitter {
   // The app's icon as an .ico (Start shortcuts and taskbar buttons take only files).
   _ico(pkg) {
     const a = this._app(pkg);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (!img || img.isEmpty()) return '';
     try {
       const dir = path.join(app.getPath('userData'), 'app-icons');
@@ -881,7 +882,7 @@ class PhoneViews extends EventEmitter {
 
   _details(win, pkg, name) {
     const a = this._app(pkg);
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) win.setIcon(img);
     const ico = this._ico(pkg);
     const r = PhoneViews.relaunch(pkg);
