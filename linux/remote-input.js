@@ -11,6 +11,7 @@ class RemoteInput {
   // opts: link (peer.js), helper, settings (shared), inputAllowed() (KVM at home)
   constructor(opts) {
     Object.assign(this, opts);
+    this.keyCodes = new Map(); // keys down from the viewer: its code → the code pressed here
     this.held = false; // keys/buttons may be held down by the Mac
   }
 
@@ -62,14 +63,30 @@ class RemoteInput {
       ev({ t: T.K_WHEEL, dx: Number(m.dx) || 0, dy: Number(m.dy) || 0, mode: 'pixel' });
     } else if (typeof m.code === 'string') {
       if (m.t === T.IN_KEY_DOWN && before) before();
-      const code = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs) ? P.mapKeyFromOtherPlatform(m.code) : m.code;
+      if (m.t === T.IN_KEY_DOWN && Number.isInteger(m.mods)) this._settleMods(m.mods, m.code, ev);
+      const code = this.keyCodes.get(m.code) || (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this.link.peerOs) ? P.mapKeyFromOtherPlatform(m.code) : m.code);
+      if (m.t === T.IN_KEY_DOWN) this.keyCodes.set(m.code, code);
+      else this.keyCodes.delete(m.code);
       ev({ t: m.t === T.IN_KEY_DOWN ? T.K_KEY_DOWN : T.K_KEY_UP, code });
       this.held = true;
     }
   }
 
+  // in.kd's mods (1 Shift, 2 Control, 4 Option/Alt, 8 Command/Meta): the modifiers down on the viewer. One
+  // held here that isn't down there lost its key-up on the way: let go (windows/remote-input.js). A stuck
+  // Shift made digits symbols and Enter Shift+Enter.
+  _settleMods(mods, pressing, ev) {
+    for (const [there, code] of [...this.keyCodes]) {
+      const bit = RemoteInput.MOD_BIT[there.replace(/(Left|Right)$/, '')];
+      if (!bit || there === pressing || (mods & bit)) continue;
+      this.keyCodes.delete(there);
+      ev({ t: T.K_KEY_UP, code });
+    }
+  }
+
   // Let go of anything the Mac still holds (a session ended, input switched off).
   release() {
+    this.keyCodes.clear();
     if (!this.held) return;
     this.held = false;
     if (this.inputAllowed() || this.forced) this.helper.send('releaseAll');
@@ -80,6 +97,8 @@ class RemoteInput {
 // The helper's `touch` command: in.tc's fingers at the helper's pixels (at(x, y) → {x, y}), as
 // "id,x,y;id,x,y" (the helpers' JSON readers take no arrays).
 RemoteInput.touchCmd = (list, at) => ({ p: list.map(([i, x, y]) => { const a = at(x, y); return `${i},${a.x},${a.y}`; }).join(';') });
+
+RemoteInput.MOD_BIT = { Shift: 1, Control: 2, Alt: 4, Meta: 8 };
 
 RemoteInput.TYPES = [T.IN_TOUCH, T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP];
 module.exports = RemoteInput;

@@ -140,14 +140,20 @@ final class Screen: Feature {
     func typeText(_ text: String) {
         for ch in text {
             if let (code, shift) = Keys.forChar(ch) {
-                if shift { key("ShiftLeft", true) }
-                key(code, true); key(code, false)
+                if shift { key("ShiftLeft", true, mods: 1) }
+                key(code, true, mods: shift ? 1 : 0); key(code, false)
                 if shift { key("ShiftLeft", false) }
             }
         }
     }
 
-    func key(_ code: String, _ down: Bool) { core.send(msg(down ? "in.kd" : "in.ku", ["code": code])) }
+    // mods (key-downs): 1 Shift, 2 Control, 4 Option, 8 Command down here, so the computer lets go of one
+    // whose key-up never came (a stuck Shift typed symbols for digits and made Enter Shift+Enter); nil = not known.
+    func key(_ code: String, _ down: Bool, mods: Int? = nil) {
+        var m: JSON = ["code": code]
+        if down, let mods { m["mods"] = mods }
+        core.send(msg(down ? "in.kd" : "in.ku", m))
+    }
 }
 
 // The computer's sound here (mac/audio.js m2w): accepted while the switch is on, played by
@@ -208,6 +214,11 @@ enum Keys {
         return nil
     }
 
+    // A hardware key's modifiers as in.kd's mods.
+    static func mods(_ f: UIKeyModifierFlags) -> Int {
+        (f.contains(.shift) ? 1 : 0) | (f.contains(.control) ? 2 : 0) | (f.contains(.alternate) ? 4 : 0) | (f.contains(.command) ? 8 : 0)
+    }
+
     // A hardware key (UIKeyboardHIDUsage) as its code.
     static func forHID(_ u: Int) -> String? {
         switch u {
@@ -259,7 +270,7 @@ enum Keys {
 // a tap in the page) and hardware keys while it has them.
 final class KeyProxy: UIView, UIKeyInput {
     var onText: (String) -> Void = { _ in }
-    var onKey: (String, Bool) -> Void = { _, _ in }
+    var onKey: (String, Bool, Int?) -> Void = { _, _, _ in }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var autocorrectionType: UITextAutocorrectionType = .no
@@ -270,17 +281,17 @@ final class KeyProxy: UIView, UIKeyInput {
     var keyboardType: UIKeyboardType = .asciiCapable
 
     func insertText(_ text: String) { onText(text) }
-    func deleteBackward() { onKey("Backspace", true); onKey("Backspace", false) }
+    func deleteBackward() { onKey("Backspace", true, 0); onKey("Backspace", false, nil) }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var handled = false
-        for p in presses { if let k = p.key, let c = Keys.forHID(k.keyCode.rawValue) { onKey(c, true); handled = true } }
+        for p in presses { if let k = p.key, let c = Keys.forHID(k.keyCode.rawValue) { onKey(c, true, Keys.mods(k.modifierFlags)); handled = true } }
         if !handled { super.pressesBegan(presses, with: event) }
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         var handled = false
-        for p in presses { if let k = p.key, let c = Keys.forHID(k.keyCode.rawValue) { onKey(c, false); handled = true } }
+        for p in presses { if let k = p.key, let c = Keys.forHID(k.keyCode.rawValue) { onKey(c, false, nil); handled = true } }
         if !handled { super.pressesEnded(presses, with: event) }
     }
 
