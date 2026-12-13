@@ -66,10 +66,15 @@ class RemoteInput {
     } else if ((m.t === T.IN_KEY_DOWN || m.t === T.IN_KEY_UP) && typeof m.code === 'string') {
       if (m.t === T.IN_KEY_DOWN && before) before();
       if (m.t === T.IN_KEY_DOWN && Number.isInteger(m.mods)) this._settleMods(m.mods, m.code, ev);
-      const code = this.keyCodes.get(m.code) || (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.WIN, this.link.peerOs) ? P.mapKeyFromOtherPlatform(m.code) : m.code);
+      const swap = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.WIN, this.link.peerOs);
+      const code = this.keyCodes.get(m.code) || (swap ? P.mapKeyFromOtherPlatform(m.code) : m.code);
       if (m.t === T.IN_KEY_DOWN) this.keyCodes.set(m.code, code);
       else this.keyCodes.delete(m.code);
-      ev({ t: m.t === T.IN_KEY_DOWN ? T.K_KEY_DOWN : T.K_KEY_UP, code });
+      const e = { t: m.t === T.IN_KEY_DOWN ? T.K_KEY_DOWN : T.K_KEY_UP, code };
+      // The helper lets go of a modifier Windows still holds that isn't down there (Inject.SettleMods):
+      // one this never pressed (a crossing, an earlier session) as well.
+      if (m.t === T.IN_KEY_DOWN && Number.isInteger(m.mods) && m.mods >= 0) e.mods = RemoteInput.modsHere(m.mods & 15, swap);
+      ev(e);
       this.held = true;
     }
   }
@@ -101,6 +106,9 @@ class RemoteInput {
 RemoteInput.touchCmd = (list, at) => ({ p: list.map(([i, x, y]) => { const a = at(x, y); return `${i},${a.x},${a.y}`; }).join(';') });
 
 RemoteInput.MOD_BIT = { Shift: 1, Control: 2, Alt: 4, Meta: 8 };
+
+// in.kd's mods as this PC's keys: with the Ctrl/Cmd swap the Mac's Command (8) is Control here (2).
+RemoteInput.modsHere = (mods, swap) => (swap ? (mods & 5) | ((mods & 2) << 2) | ((mods & 8) >> 2) : mods);
 
 RemoteInput.TYPES = [T.IN_TOUCH, T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP];
 module.exports = RemoteInput;

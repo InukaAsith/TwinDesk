@@ -1038,7 +1038,9 @@
     if (!keyCode(e) || e.keyCode === 229 || e.isComposing) return; // composing on the soft keyboard: see 'input'
     e.preventDefault();
     keyHeld.add(keyCode(e));
-    send({ t: 'in.kd', code: keyCode(e) });
+    // mods: the modifiers down here, so the computer lets go of one whose key-up never came (a stuck
+    // Shift typed symbols for digits and made Enter Shift+Enter).
+    send({ t: 'in.kd', code: keyCode(e), mods: (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0) });
   });
   window.addEventListener('keyup', (e) => {
     if (!keyCode(e) || e.keyCode === 229 || e.isComposing) return;
@@ -1062,8 +1064,8 @@
     return null;
   }
   function tap(code, shift) {
-    if (shift) send({ t: 'in.kd', code: 'ShiftLeft' });
-    send({ t: 'in.kd', code });
+    if (shift) send({ t: 'in.kd', code: 'ShiftLeft', mods: 1 });
+    send({ t: 'in.kd', code, mods: shift ? 1 : 0 });
     send({ t: 'in.ku', code });
     if (shift) send({ t: 'in.ku', code: 'ShiftLeft' });
   }

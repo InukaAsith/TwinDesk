@@ -347,8 +347,11 @@ namespace MacShare
             if (h != 0) Send(Mouse(0, 0, unchecked((uint)h), Native.MOUSEEVENTF_HWHEEL));
         }
 
-        public void Key(string code, bool down)
+        // mods (k.kd from a viewer, windows/remote-input.js): 1 Shift, 2 Control, 4 Alt, 8 Windows key, the
+        // modifiers down where the keys are typed, as this PC's keys (after the Ctrl/Cmd swap); -1 = not said.
+        public void Key(string code, bool down, int mods = -1)
         {
+            if (down && mods >= 0 && code != null && Kind(code) == code && code != "CapsLock" && code != "Fn") SettleMods(mods);
             if (code == "Space")
             {
                 if (down && tapDown.Count > 0 && Kinds(tapDown).SetEquals(new[] { "Meta" }))
@@ -381,6 +384,36 @@ namespace MacShare
             if (scan < 0) return;
             if (down) heldScans.Add(scan); else heldScans.Remove(scan);
             SendScan(scan, down);
+        }
+
+        // A modifier down here that isn't down where the keys are typed lost its key-up on the way: let go,
+        // before the key it would change. A Shift that stuck made the digits symbols and Enter Shift+Enter
+        // (typing on a shared screen from a Mac or a phone). Ours (heldScans) for any modifier; Shift
+        // and Ctrl also when Windows holds them from elsewhere (a crossing, an earlier session, another
+        // instance of this helper), but not the Windows key or Alt, whose lone key-up opens Start or the
+        // menu bar, nor Ctrl under AltGr (Windows' own fake left Ctrl).
+        static readonly string[][] ModCodes = {
+            new[] { "ShiftLeft", "ShiftRight" }, new[] { "ControlLeft", "ControlRight" },
+            new[] { "AltLeft", "AltRight" }, new[] { "MetaLeft", "MetaRight" } };
+        static readonly int[][] ModVks = { new[] { 0xA0, 0xA1 }, new[] { 0xA2, 0xA3 } }; // VK_LSHIFT…VK_RCONTROL
+
+        void SettleMods(int mods)
+        {
+            bool altGr = heldScans.Contains(0xE038);
+            for (int k = 0; k < ModCodes.Length; k++)
+            {
+                if ((mods & (1 << k)) != 0) continue;
+                for (int j = 0; j < 2; j++)
+                {
+                    int scan = Keys.Scan(ModCodes[k][j]);
+                    bool ours = heldScans.Remove(scan);
+                    bool stuck = k < ModVks.Length && !(k == 1 && altGr) && (Native.GetAsyncKeyState(ModVks[k][j]) & 0x8000) != 0;
+                    if (!ours && !stuck) continue;
+                    tapDown.Remove(ModCodes[k][j]);
+                    Console.Error.WriteLine("[inject] " + ModCodes[k][j] + " was still down here, not where the keys are typed: let go");
+                    SendScan(scan, false);
+                }
+            }
         }
 
         static void SendScan(int scan, bool down)
@@ -478,7 +511,7 @@ namespace MacShare
                 case "k.md": Button((int)Json.Num(ev, "b", -1), true); break;
                 case "k.mu": Button((int)Json.Num(ev, "b", -1), false); break;
                 case "k.wh": Wheel(Json.Num(ev, "dx", 0), Json.Num(ev, "dy", 0), Json.Str(ev, "mode", "line") == "pixel"); break;
-                case "k.kd": Key(Json.Str(ev, "code", null), true); break;
+                case "k.kd": Key(Json.Str(ev, "code", null), true, (int)Json.Num(ev, "mods", -1)); break;
                 case "k.ku": Key(Json.Str(ev, "code", null), false); break;
             }
         }
