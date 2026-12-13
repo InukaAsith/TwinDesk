@@ -72,8 +72,8 @@ const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 for (const locale of I18n.LANGUAGES.filter((l) => l !== 'en')) {
   const catalog = require(`../lang/${locale}.js`);
   const extraKeys = Object.keys(catalog).filter((key) => !Object.hasOwn(en, key));
-  // These catalogs also translate existing UI strings not yet listed in en.js.
-  if (!['zh-TW', 'pt-BR', 'he'].includes(locale)) assert.deepStrictEqual(extraKeys, [], `${locale} has no extra keys`);
+  // en.js lists every text: one another language translates but en.js lacks is English in all the others.
+  assert.deepStrictEqual(extraKeys, [], `${locale} has no keys missing from en.js`);
   for (const [key, text] of Object.entries(en)) {
     assert.ok(typeof catalog[key] === 'string' && catalog[key].trim(), `${locale} translation for ${key}`);
     assert.deepStrictEqual(placeholders(catalog[key]), placeholders(text), `${locale} placeholders for ${key}`);
@@ -82,6 +82,43 @@ for (const locale of I18n.LANGUAGES.filter((l) => l !== 'en')) {
     assert.ok(typeof catalog[key] === 'string' && catalog[key].trim(), `${locale} translation for ${key}`);
     assert.deepStrictEqual(placeholders(catalog[key]), placeholders(key), `${locale} placeholders for ${key}`);
   }
+}
+
+// Every text the desktop apps pass to t('…'), and every bundled plugin's name, description and capability, is in
+// en.js (and so, by the loop above, in every language): a text in no catalog shows in English everywhere.
+{
+  const ROOT = path.join(__dirname, '../..');
+  const skip = /(^|[\\/])(lang|test|node_modules|plugin-skills|vendor|dist|docker|installer)([\\/]|$)/;
+  const files = [];
+  const walk = (dir) => {
+    for (const name of fs.readdirSync(dir)) {
+      const p = path.join(dir, name);
+      if (skip.test(path.relative(ROOT, p))) continue;
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else if (/\.(js|html)$/.test(name)) files.push(p);
+    }
+  };
+  for (const dir of ['shared', 'windows', 'linux', 'mac']) walk(path.join(ROOT, dir));
+  const missing = [];
+  for (const file of files) {
+    for (const m of fs.readFileSync(file, 'utf8').matchAll(/\bt\(\s*'((?:[^'\\\n]|\\.)*)'/g)) {
+      const key = m[1].replace(/\\(.)/g, '$1');
+      if (!Object.hasOwn(en, key)) missing.push(`${path.relative(ROOT, file)}: ${key}`);
+    }
+  }
+  const plugins = path.join(ROOT, 'shared/plugins');
+  for (const id of fs.readdirSync(plugins)) {
+    const file = path.join(plugins, id, 'twindesk-plugin.json');
+    if (!fs.existsSync(file)) continue;
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const field of ['name', 'description']) {
+      if (manifest[field] && !Object.hasOwn(en, manifest[field])) missing.push(`${id}'s ${field}: ${manifest[field]}`);
+    }
+  }
+  for (const [cap, info] of Object.entries(require('../plugin-model.js').CAPS)) {
+    if (info.label && !Object.hasOwn(en, info.label)) missing.push(`capability ${cap}: ${info.label}`);
+  }
+  assert.deepStrictEqual(missing, [], 'every text the apps show is in en.js');
 }
 
 const browser = vm.createContext({});
