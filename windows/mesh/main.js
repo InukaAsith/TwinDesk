@@ -215,6 +215,7 @@ let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its
 let lockKey = null; // the cursor lock key at home (shared/cursorlock.js)
 let jumpKeys = null; // jump shortcuts at home (shared/jumpkeys.js)
 let sendWin = null; // Send window's shortcut (shared/sendwin.js)
+let vparkU = null; // Move windows' parking screen (windows/vpark.js)
 let layoutSync = null; // layout-sync.js: where every paired device sits; the kvm's edges come from it
 let wired = null; // wired.js, with the phone
 let phoneRemote = null; // each phone's Remote page: touchpad, keyboard and gamepad here (shared/perphone.js phoneRemote)
@@ -537,6 +538,10 @@ function start() {
   jumpKeys = new (require('../../shared/jumpkeys.js').GlobalJumps)(globalShortcut, (id) => kvm.jumpTo(id)); // at home (shared/jumpkeys.js)
 
   vdd = new Vdd({ helper, onChange: pushState });
+  // Move windows' parking screen (windows/vpark.js): moved windows wait on a hidden virtual monitor, where their
+  // clicks reach them, instead of coming forward here while used from their copy. Off unless switched on.
+  vparkU = require('../vpark.js').vpark({ vdd, helper, screen: require('electron').screen, on: () => !!appsSettings.pcApps.parkVirtual, kvm: () => kvm });
+  kvm.parkScreen = () => vparkU.hidden();
   // Notifications both ways, Send files, copy/paste files with shortcuts
   notifs = new Notifs({
     consent,
@@ -639,9 +644,9 @@ function start() {
   let appSenders = 0;
   pcApps = require('../../shared/papps-mesh.js').pcAppsSet({
     hub,
-    empty: () => ({ allow: false, macAccepts: false, open: 0, streaming: 0, moved: 0, moveWindows: settings.pcApps.moveWindows, moveKey: settings.pcApps.moveKey, message: '' }),
+    empty: () => ({ allow: false, macAccepts: false, open: 0, streaming: 0, moved: 0, moveWindows: settings.pcApps.moveWindows, moveKey: settings.pcApps.moveKey, parkVirtual: !!settings.pcApps.parkVirtual, parking: false, message: '' }),
     make: (l, pid) => new PcApps({
-      link: l, allows: () => appsPlugin && consent.get(pid, 'apps', 'out'), helper, settings: appsSettings, inputAllowed: () => kvm.mode === 'home', onChange: pushState,
+      link: l, allows: () => appsPlugin && consent.get(pid, 'apps', 'out'), helper, settings: appsSettings, inputAllowed: () => kvm.mode === 'home', onChange: pushState, park: vparkU,
       sender: new Sender(l, 500000000 + 1000000 * ++appSenders), // its windows' rtc2 sessions, numbered apart from the screens'
     }),
   });

@@ -421,6 +421,7 @@ class Kvm {
       stayFullscreen: !!k.stayFullscreen, // #373
       emergencyKeys: Crossing.emergency(this.settings.keys.emergencyKeys),
       driveOther: sides.length > 0 || portals.length > 0,
+      ...(this.parkScreen ? { hidden: this.parkScreen() } : {}), // Move windows' parking screen, out of the edges (windows/vpark.js)
       portals, // cursor portals (Portals.cs / portals.c)
       portalList: Portals.helperList(portals),
       keyboard: !!k.keyboard,
