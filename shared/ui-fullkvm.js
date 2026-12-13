@@ -159,7 +159,8 @@
     id: 'fullkvm',
     order: 96,
     bottom: true, // with Phone unlock, Multi-device, General and About: not one of the pages Arrange moves (shared/ui-arrange.js)
-    for: ['computer'], // this computer's own; not with a phone, a tablet or a TV in session
+    // This computer's own, whatever device is in session (#466): with `for: ['computer']` it went away while a
+    // phone was connected, and Phone unlock's "Open Login & UAC" landed on the phone's Overview.
     icon: 'fullkvm', // the icon sets (windows/ and linux/ui-kit.js, mac/control.js)
     title: TITLE,
     color: COLOR,
