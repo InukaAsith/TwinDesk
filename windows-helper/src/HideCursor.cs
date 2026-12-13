@@ -123,6 +123,18 @@ namespace MacShare
         }
         static int again, againAt;
 
+        // Capture stopped where nothing was captured (#473): a blank arrow left by an agent that has gone
+        // since (a desktop change) is shown again, as Show does, with its retries; else nothing at all.
+        public static void ShowIfBlank()
+        {
+            foreach (uint id in Ids)
+            {
+                IntPtr cursor = LoadCursor(IntPtr.Zero, new IntPtr(id));
+                CursorImages.Shape shape;
+                if (cursor != IntPtr.Zero && CursorImages.Read(cursor, out shape) && shape.Blank) { Show(); return; }
+            }
+        }
+
         // Keep the originals across a failed restore (secure desktop/UAC); Retry tries them again.
         static bool restorePending;
         public static bool Pending { get { return restorePending; } }
