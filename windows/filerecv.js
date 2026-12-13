@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir } = require('../shared/received.js');
+const { receivedDir, taken } = require('../shared/received.js');
 
 const T = P.T;
 
@@ -279,8 +279,9 @@ class FileRecv {
       b.tops.set(segs[0], path.basename(top));
       b.placed.push(top);
     }
-    const final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
-    if (b.paths.has(final.toLowerCase())) { this._batchStep(m.batch, false); return refuse('bad_message'); }
+    let final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
+    // Two names that clean up the same ("a?.txt", "a*.txt"): the later one is numbered, not refused.
+    if (b.paths.has(final.toLowerCase()) || (segs.length > 1 && taken(final))) final = uniquePath(path.dirname(final), path.basename(final), b.paths);
     b.paths.add(final.toLowerCase());
     const tmp = final + '.' + crypto.randomBytes(16).toString('hex') + '.macshare-part';
     try {
@@ -453,7 +454,7 @@ function uniquePath(dir, name, reserved = new Set()) {
   const ext = path.extname(name);
   const base = name.slice(0, name.length - ext.length);
   let p = path.join(dir, name);
-  for (let i = 2; fs.existsSync(p) || reserved.has(p.toLowerCase()); i++) p = path.join(dir, base + ' ' + i + ext);
+  for (let i = 2; taken(p) || reserved.has(p.toLowerCase()); i++) p = path.join(dir, base + ' ' + i + ext);
   return p;
 }
 

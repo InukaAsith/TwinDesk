@@ -38,4 +38,45 @@ function normalizeFolder(v) {
   return typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v) ? v : '';
 }
 
-module.exports = { receivedDir, normalizeFolder, redirectTo, redirected };
+// A name is taken when anything is there, a link included: existsSync follows links, so a link
+// whose target is gone looked free, and a file could replace the link or be written where it pointed.
+function taken(p) {
+  try { fs.lstatSync(p); return true; } catch (e) { return e.code !== 'ENOENT'; }
+}
+
+// "name.txt" → "name 2.txt", "name 3.txt"… while taken. reserved: paths other transfers have claimed
+// but not written yet; fold: compare them in lower case (the disks of Windows and the Mac ignore case).
+function uniquePath(dir, name, reserved = new Set(), fold = process.platform !== 'linux') {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  const key = (p) => (fold ? p.toLowerCase() : p);
+  let p = path.join(dir, name);
+  for (let i = 2; taken(p) || reserved.has(key(p)); i++) p = path.join(dir, base + ' ' + i + ext);
+  return p;
+}
+
+// A finished temp file to its place: moved, or copied when it's on another drive. Never over
+// something already there (a copy follows a link, so it's refused rather than written through it).
+function placeFile(tmp, dest) {
+  if (taken(dest)) throw Object.assign(new Error('already there: ' + path.basename(dest)), { code: 'EEXIST' });
+  try {
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    if (e.code !== 'EXDEV' && e.code !== 'EPERM') throw e;
+    fs.copyFileSync(tmp, dest, fs.constants.COPYFILE_EXCL);
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+// A file inside a received folder: dir/…segs, or a numbered name beside it when that path is taken
+// or another file of the same batch already has it ("a?.txt" and "a*.txt" both clean up to "a_.txt").
+// seen: the batch's own paths (kept in it, as compared: lower case when fold).
+function batchPath(dir, segs, seen, fold = process.platform !== 'linux') {
+  const want = path.join(dir, ...segs);
+  const key = (p) => (fold ? p.toLowerCase() : p);
+  const p = seen.has(key(want)) || taken(want) ? uniquePath(path.dirname(want), path.basename(want), seen, fold) : want;
+  seen.add(key(p));
+  return p;
+}
+
+module.exports = { receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath };
