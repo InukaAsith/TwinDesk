@@ -82,7 +82,7 @@ function copyPicture(electron, file) {
   const fs = require('fs');
   const { writeClipImage } = require('./clipimage.js');
   const buf = fs.readFileSync(file);
-  const img = electron.nativeImage.createFromBuffer(buf);
+  const img = require('./imgsize.js').fromBuffer(electron.nativeImage, buf, require('./imgsize.js').PIXELS.PHOTO);
   if (img.isEmpty()) return Promise.reject(new Error('not a picture this computer reads'));
   return writeClipImage(electron.clipboard, img, /\.png$/i.test(file) ? buf : img.toPNG());
 }

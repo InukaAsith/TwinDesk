@@ -362,7 +362,7 @@ class Clip(core: Core) : Feature(core) {
                     return Png(b, o.outWidth.coerceAtLeast(0), o.outHeight.coerceAtLeast(0))
                 }
             }
-            var bmp = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
+            var bmp = Bitmaps.decode(cr, uri, Bitmaps.CLIP) ?: return null
             try {
                 for (i in 0 until 5) {
                     val out = ByteArrayOutputStream()

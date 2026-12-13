@@ -1186,7 +1186,7 @@ internal fun DeckGlyph(icon: String, tint: Color, size: Dp) {
 
 private val iconCache = HashMap<String, ImageBitmap?>()
 private fun appIcon(data: String): ImageBitmap? = if (data.isEmpty()) null else iconCache.getOrPut(data) {
-    runCatching { val b = Base64.decode(data.substringAfter(","), Base64.DEFAULT); BitmapFactory.decodeByteArray(b, 0, b.size)?.asImageBitmap() }.getOrNull()
+    Bitmaps.dataUrl(data.substringAfter(","), Bitmaps.ICON)?.asImageBitmap()
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
