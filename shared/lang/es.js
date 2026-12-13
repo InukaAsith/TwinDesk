@@ -2854,5 +2854,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "Lo que copies en ellas no se envía ni se lista. Nombres de programa separados por comas",
   "Phone media": "Multimedia del teléfono",
   "Media icon in the tray": "Icono multimedia en la bandeja",
-  "Play or pause what plays on the phone from the tray while it plays": "Reproduce o pausa desde la bandeja lo que suena en el teléfono"
+  "Play or pause what plays on the phone from the tray while it plays": "Reproduce o pausa desde la bandeja lo que suena en el teléfono",
+  "Preinstalled apps": "Apps preinstaladas",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "Quita las apps que traía el teléfono o recupéralas. Sus datos se conservan",
+  "Asking the phone…": "Consultando al teléfono…",
+  "The phone didn’t answer": "El teléfono no respondió",
+  "Removed": "Quitada",
+  "Restore": "Restaurar",
+  "Remove {app} from the phone? Restore brings it back.": "¿Quitar {app} del teléfono? Restaurar la recupera.",
+  "{app}: {error}": "{app}: {error}"
 });

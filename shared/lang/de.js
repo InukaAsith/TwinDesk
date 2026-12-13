@@ -2854,5 +2854,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "Was du dort kopierst, wird weder gesendet noch aufgelistet. Programmnamen, durch Kommas getrennt",
   "Phone media": "Medien des Smartphones",
   "Media icon in the tray": "Mediensymbol im Infobereich",
-  "Play or pause what plays on the phone from the tray while it plays": "Was auf dem Smartphone läuft, im Infobereich abspielen oder pausieren"
+  "Play or pause what plays on the phone from the tray while it plays": "Was auf dem Smartphone läuft, im Infobereich abspielen oder pausieren",
+  "Preinstalled apps": "Vorinstallierte Apps",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "Apps entfernen, die auf dem Smartphone vorinstalliert waren, oder zurückholen. Ihre Daten bleiben",
+  "Asking the phone…": "Smartphone wird gefragt …",
+  "The phone didn’t answer": "Das Smartphone hat nicht geantwortet",
+  "Removed": "Entfernt",
+  "Restore": "Wiederherstellen",
+  "Remove {app} from the phone? Restore brings it back.": "{app} vom Smartphone entfernen? Mit „Wiederherstellen“ kommt es zurück.",
+  "{app}: {error}": "{app}: {error}"
 });

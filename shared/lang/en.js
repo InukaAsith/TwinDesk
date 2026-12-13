@@ -2856,5 +2856,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "What you copy in them isn’t sent or listed. Program names, separated by commas",
   "Phone media": "Phone media",
   "Media icon in the tray": "Media icon in the tray",
-  "Play or pause what plays on the phone from the tray while it plays": "Play or pause what plays on the phone from the tray while it plays"
+  "Play or pause what plays on the phone from the tray while it plays": "Play or pause what plays on the phone from the tray while it plays",
+  "Preinstalled apps": "Preinstalled apps",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "Remove the apps the phone came with, or bring them back. Their data stays",
+  "Asking the phone…": "Asking the phone…",
+  "The phone didn’t answer": "The phone didn’t answer",
+  "Removed": "Removed",
+  "Restore": "Restore",
+  "Remove {app} from the phone? Restore brings it back.": "Remove {app} from the phone? Restore brings it back.",
+  "{app}: {error}": "{app}: {error}"
 });

@@ -2857,5 +2857,13 @@
   "What you copy in them isn’t sent or listed. Program names, separated by commas": "在这些应用中复制的内容不会发送或列出。填写程序名，用逗号分隔",
   "Phone media": "手机媒体",
   "Media icon in the tray": "托盘中的媒体图标",
-  "Play or pause what plays on the phone from the tray while it plays": "在托盘中播放或暂停手机上正在播放的内容"
+  "Play or pause what plays on the phone from the tray while it plays": "在托盘中播放或暂停手机上正在播放的内容",
+  "Preinstalled apps": "预装应用",
+  "Remove the apps the phone came with, or bring them back. Their data stays": "移除手机自带的应用，或将其恢复。应用数据会保留",
+  "Asking the phone…": "正在询问手机…",
+  "The phone didn’t answer": "手机没有响应",
+  "Removed": "已移除",
+  "Restore": "恢复",
+  "Remove {app} from the phone? Restore brings it back.": "要从手机移除 {app} 吗？可用“恢复”找回。",
+  "{app}: {error}": "{app}：{error}"
 });
