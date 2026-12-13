@@ -21,7 +21,7 @@ function picture() {
 
 const load = Module._load;
 Module._load = function (id, ...args) {
-  if (id === 'electron') return { clipboard: {}, nativeImage: { createFromBuffer: () => picture() } };
+  if (id === 'electron') return { clipboard: {}, nativeImage: { createFromBuffer: () => picture(), createEmpty: () => ({ isEmpty: () => true }) } };
   return load.call(this, id, ...args);
 };
 const { Clip } = require('../../mac/mesh/clipboard.js');
@@ -162,6 +162,7 @@ test('stale read after incoming picture', async () => {
   clipboard.writeImage = () => new Promise((resolve) => { releaseWrite = resolve; });
   const png = Buffer.alloc(32, 7);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+  png.writeUInt32BE(13, 8); png.write('IHDR', 12, 'latin1'); png.writeUInt32BE(2, 16); png.writeUInt32BE(2, 20); // a size to read (shared/imgsize.js)
   clip.images.header({ t: P.T.CLIP_IMAGE, id: 'pic', w: 2, h: 2, png: png.toString('base64') }, 'peer');
   assert.equal(typeof releaseWrite, 'function', 'the incoming picture reached the clipboard write');
   releaseWrite();
@@ -173,7 +174,7 @@ test('stale read after incoming picture', async () => {
 });
 
 function incomingPicture(clip) {
-  const png = Buffer.from('89504e470d0a1a0a' + '00'.repeat(24), 'hex');
+  const png = Buffer.from('89504e470d0a1a0a' + '0000000d49484452' + '0000000400000004' + '00'.repeat(8), 'hex'); // with IHDR (4 × 4): shared/imgsize.js reads it
   clip.images.header({ t: P.T.CLIP_IMAGE, id: 'pic', w: 4, h: 4, png: png.toString('base64') }, 'peer');
 }
 
