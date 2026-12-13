@@ -265,6 +265,14 @@ UI.tab({
       if (!page.hidden && UI.hubReady(UI.state, 'calls')) load();
     });
 
+    // A tel: link opened with TwinDesk (shared/phonelinks.js): the number, ready to call.
+    if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
+      if (!l || l.kind !== 'tel') return;
+      number.value = String(l.number || '');
+      typed();
+      number.focus();
+    });
+
     return (s) => {
       const h = s.hub || {};
       top.render(s);
