@@ -2948,4 +2948,8 @@
   "Keep moved windows on a hidden screen": "将移走的窗口留在隐藏屏幕上",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "移走的窗口在一个谁也看不到的虚拟屏幕上等待，这样从另一台设备使用它时，它不会在这里跳到前面。“扩展”占用虚拟屏幕时不可用",
   "Needs the virtual display driver: Install sets it up (administrator rights, once)": "需要虚拟显示器驱动：点“安装”即可设置（需一次管理员权限）",
+  "Make a plugin with Claude": "用 Claude 制作插件",
+  "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "教 Claude 如何制作和检查 TwinDesk 插件的技能，以及指南（PDF），打包成一个 zip。把它交给 Claude Code 并让它安装。",
+  "Download skills for plugins": "下载插件技能",
+  "Saved: {path}": "已保存：{path}",
 });

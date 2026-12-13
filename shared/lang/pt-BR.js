@@ -3527,4 +3527,8 @@
   "Keep moved windows on a hidden screen": "Manter as janelas movidas em uma tela oculta",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "Uma janela movida espera em uma tela virtual que ninguém vê, para não vir para a frente aqui enquanto é usada no outro dispositivo. Não enquanto Estender usa a tela virtual",
   "Needs the virtual display driver: Install sets it up (administrator rights, once)": "Precisa do driver de tela virtual: Instalar o configura (permissão de administrador, uma vez)",
+  "Make a plugin with Claude": "Criar um plugin com o Claude",
+  "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Skills que ensinam ao Claude como os plugins do TwinDesk são feitos e verificados, e o guia (PDF), em um zip. Entregue ao Claude Code e peça para instalá-las.",
+  "Download skills for plugins": "Baixar skills para plugins",
+  "Saved: {path}": "Salvo: {path}",
 });

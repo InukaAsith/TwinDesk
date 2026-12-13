@@ -49,6 +49,7 @@ const Quiet = require('./quiet.js');
 const { pairStatus } = require('./plugin-pairs.js');
 
 const FILE = 'plugins.json';
+const SKILLS_ZIP = 'twindesk-plugin-skills.zip'; // Plugins › Download skills for plugins
 const MANIFEST = 'twindesk-plugin.json';
 const ASK_MS = 10000; // peer.ask(): no answer by then = refused
 const ASK_MAX_MS = 130000; // a question (a tool) may wait this long at most
@@ -1021,9 +1022,24 @@ class PluginHost {
         this.stopUse(p);
         return { ok: true };
       case 'install': return this.install(typeof a.path === 'string' ? a.path : this.services.pickFolder ? await this.services.pickFolder() : '');
+      case 'skills': return this.saveSkills(typeof a.path === 'string' ? a.path : this.services.saveFile ? await this.services.saveFile(SKILLS_ZIP, [{ name: 'Zip', extensions: ['zip'] }]) : '');
       case 'remove': return this.remove(p);
       default: return null;
     }
+  }
+
+  // Plugins › Download skills for plugins: Claude Code skills that teach how TwinDesk plugins are made and checked
+  // (shared/plugin-skills: twindesk-plugin, twindesk-plugin-review) and the guide (PDF), as one zip at `to`.
+  saveSkills(to) {
+    const dir = path.join(__dirname, 'plugin-skills');
+    if (!to || !fs.existsSync(dir)) return { ok: false, error: '' };
+    try {
+      const Z = require('./zipstore.js');
+      fs.writeFileSync(to, Z.zip(Z.folder(dir, 'twindesk-plugin-skills')));
+    } catch (e) { return { ok: false, error: errText(e) }; }
+    this.log('[plugins] skills for plugins saved: ' + to);
+    if (this.services.showFile) this.services.showFile(to);
+    return { ok: true, path: to };
   }
 
   // A plugin's folder (one with twindesk-plugin.json) copied into the person's plugins, off.
@@ -1211,6 +1227,13 @@ function electronServices(getWin, o = {}) {
     openLink: (target) => shell.openExternal(target), // a scheme the plugin's manifest names (ctx.open checks it)
     pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
     pickFolder: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
+    saveFile: async (name, filters) => { // a place to save a file (Downloads by default)
+      let dir = '';
+      try { dir = require('electron').app.getPath('downloads'); } catch (_) { /* none */ }
+      const r = await dialog.showSaveDialog(parent(), { defaultPath: dir ? path.join(dir, name) : name, filters });
+      return r.canceled ? '' : r.filePath || '';
+    },
+    showFile: (f) => shell.showItemInFolder(f),
     clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
     screen: Object.assign(require('./plugin-screen.js').electronScreen(), {
       ocr: require('./plugin-ocr.js').ocrService({ helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),

@@ -2947,4 +2947,8 @@
   "Keep moved windows on a hidden screen": "Taşınan pencereleri gizli bir ekranda tut",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "Taşınan pencere kimsenin görmediği sanal bir ekranda bekler; böylece diğer cihazdan kullanılırken burada öne gelmez. Genişlet sanal ekranı kullanırken olmaz",
   "Needs the virtual display driver: Install sets it up (administrator rights, once)": "Sanal ekran sürücüsü gerekir: Yükle onu kurar (bir kez yönetici izni)",
+  "Make a plugin with Claude": "Claude ile eklenti yap",
+  "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Claude'a TwinDesk eklentilerinin nasıl yapılıp denetlendiğini öğreten beceriler ve kılavuz (PDF), tek bir zip içinde. Claude Code'a verip kurmasını isteyin.",
+  "Download skills for plugins": "Eklenti becerilerini indir",
+  "Saved: {path}": "Kaydedildi: {path}",
 });

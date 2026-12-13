@@ -3836,4 +3836,8 @@
   "Keep moved windows on a hidden screen": "להשאיר חלונות שהועברו במסך מוסתר",
   "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "חלון שהועבר ממתין במסך וירטואלי שאף אחד לא רואה, כך שהוא לא קופץ לחזית כאן בזמן שמשתמשים בו מהמכשיר השני. לא בזמן שהרחבה משתמשת במסך הווירטואלי",
   "Needs the virtual display driver: Install sets it up (administrator rights, once)": "נדרש מנהל ההתקן של המסך הווירטואלי: התקנה מגדירה אותו (הרשאות מנהל, פעם אחת)",
+  "Make a plugin with Claude": "יצירת תוסף עם Claude",
+  "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "כישורים שמלמדים את Claude איך תוספים של TwinDesk נבנים ונבדקים, והמדריך (PDF), בקובץ zip אחד. יש לתת אותו ל-Claude Code ולבקש ממנו להתקין אותם.",
+  "Download skills for plugins": "הורדת כישורים לתוספים",
+  "Saved: {path}": "נשמר: {path}",
 });
