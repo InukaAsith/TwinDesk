@@ -35,7 +35,7 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 | `notify` | `ctx.notify(title, body)` | ✓ | ✓ | ✓ |
 | `open` | `ctx.open(url or absolute path)` (web pages and files) | ✓ | ✓ | ✓ |
 | `files` | `ctx.pickFiles()` → paths | ✓ | ✓ | ✓ |
-| `clipboard` | `ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ |
+| `clipboard` | `await ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ |
 | `localApi` | its `ctx.handle` ops answer `POST /v1/plugins/<id>/<op>` | ✓ | ✓ | ✓ |
 | `net` | declared only: the network through Node | ✓ | ✓ | ✓ |
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ |

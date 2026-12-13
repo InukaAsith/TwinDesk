@@ -10,6 +10,7 @@
   "pair": "both",
   "needs": ["peer", "localApi"],
   "wants": ["notify"],
+  "shortcuts": [{ "op": "now", "label": "Ping every device" }],
   "page": { "title": "Ping", "icon": "link", "desc": "How long a message takes to reach each of your devices and come back." },
   "settings": [
     { "key": "every", "type": "number", "label": "Ping every (seconds)", "hint": "0: only when you press Ping now", "default": 0, "min": 0, "max": 3600 },

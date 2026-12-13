@@ -4039,5 +4039,18 @@
   "Chromium": "Chromium",
   "Node.js": "Node.js",
   "Super (either side)": "Super（任一側）",
-  "Saved: type to change": "已儲存：輸入以變更"
+  "Saved: type to change": "已儲存：輸入以變更",
+  "Keyboard shortcuts": "鍵盤快速鍵",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "在這台電腦上任何地方都能用的按鍵，用於 TwinDesk 及其外掛程式的動作。需要裝置的動作，請選擇它要送往的裝置。",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "「{action}」的按鍵：{keys}。按 Enter，再按新的按鍵",
+  "Every device": "所有裝置",
+  "Where {action} goes": "「{action}」送往何處",
+  "Not now: it works while its feature is on": "現在無法使用：功能開啟時才有效",
+  "{keys} is already {action}’s": "{keys} 已被「{action}」使用",
+  "{keys} is taken by another app": "{keys} 已被其他 App 佔用",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "請使用搭配 Ctrl、Alt 或 ⌘ 的按鍵（或 F1–F24）",
+  "No device to ping": "沒有可 Ping 的裝置",
+  "Ping every device": "Ping 所有裝置",
+  "Send what’s open here (ReZume)": "傳送這裡開啟的內容（ReZume）",
+  "Nothing open here to send": "這裡沒有開啟可傳送的內容"
 });

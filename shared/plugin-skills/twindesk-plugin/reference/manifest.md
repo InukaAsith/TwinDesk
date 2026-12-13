@@ -36,6 +36,7 @@
 | `page` | `title`, `desc`, `icon` (one of the window's icons, else `apps`). Adds `page` to `needs` |
 | `settings` | `bool`, `text` (`max`, `secret`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`); each with `key`, `label`, `hint`, `default`. Unknown types dropped; two settings with one key refused. Values are clamped to the definition every time they're read or saved |
 | `tools` | `[{op, description, input, remote}]`: tools for AI agents (MCP). `op` is one of its `ctx.handle` ops; `input` a JSON Schema object; `remote: true` lets other devices call it here (only those the person allowed). Adds `localApi` to `needs` |
+| `shortcuts` | `[{op, label, keys?, device?}]`: keys that run a `ctx.handle` op from anywhere (Plugins › Keyboard shortcuts). `keys`: a default accelerator (`Control+Alt+D`), held only for bundled plugins; one added by hand gets a key when the person sets it. `device: true`: the person picks the device; the op gets `{device, by: 'shortcut'}` (`device` is `''` when none is picked). Answer `{ok: false, why}` to say why it didn't run |
 | `pair` | `"both"` (itself needed on the other device: Clipboard), `"one"` (this side is enough), `"none"` (no other device; default), or `{ "mode"?, "with"?, "devices"? }`: `with` another plugin needed there instead (Share screen needs Receive screen), `devices` `"phones"`, `"computers"` or `"all"` |
 | `places` | page ids it adds to or takes from (`["deck"]`): they light up in the sidebar when it's turned on or off |
 | `default` | bundled only: on until switched off |

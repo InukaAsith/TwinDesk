@@ -36,7 +36,15 @@ exports.activate = (ctx) => {
   ctx.onSettings(schedule);
   ctx.peer.onChange(() => ctx.refresh());
 
-  ctx.handle('now', pingAll); // the page's button, and POST /v1/plugins/ping/now
+  ctx.handle('now', async (a) => {
+    const list = await pingAll();
+    // From its shortcut (Plugins › Keyboard shortcuts): the answers in a notification, as no page is in front to show them.
+    if (a && a.by === 'shortcut' && ctx.notify) {
+      const asked = list.filter((d) => d.has);
+      ctx.notify('Ping', asked.length ? asked.map((d) => `${d.name || d.id}: ${d.error ? ctx.t('no answer') : `${d.ms} ms`}`).join('\n') : ctx.t('No device to ping'));
+    }
+    return list;
+  }); // the page's button, its shortcut, and POST /v1/plugins/ping/now
 
   ctx.page(() => {
     const devices = ctx.peer.devices();

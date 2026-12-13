@@ -47,7 +47,7 @@ unless it asked for `notify`). The Plugins page shows the list in plain words.
 | `notify` | `ctx.notify(title, body)` | ✓ | ✓ | ✓ | — |
 | `open` | `ctx.open(url or absolute path)` | ✓ | ✓ | ✓ | — |
 | `files` | `ctx.pickFiles()` → paths | ✓ | ✓ | ✓ | — |
-| `clipboard` | `ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ | — |
+| `clipboard` | `await ctx.clipboard.read()`, `.write(text)` | ✓ | ✓ | ✓ | — |
 | `localApi` | its `ctx.handle()` ops answer `POST /v1/plugins/<id>/<op>` | ✓ | ✓ | ✓ | — |
 | `net` | declared only: the network through Node | ✓ | ✓ | ✓ | — |
 | `exec` | declared only: running programs through Node | ✓ | ✓ | ✓ | — |
@@ -116,6 +116,7 @@ on, and why the Plugins page warns. Running each added plugin in its own process
 | `needs`, `wants` | capabilities, above. A `page` adds `page` to `needs` |
 | `page` | `title`, `desc`, `icon` (one of `ICONS` in `plugin-model.js`; else `apps`) |
 | `tools` | tools for AI agents (MCP): `[{op, description, input, remote}]`. `op` is one of its `ctx.handle()` ops, `input` a JSON Schema object of its arguments, `remote: true` lets other devices of the mesh call it here (only those the person allowed, below). Adds `localApi` to `needs` |
+| `shortcuts` | keys that run its ops from anywhere on the computer: `[{op, label, keys?, device?}]`. `op` is one of its `ctx.handle()` ops, `label` its name in Plugins › Keyboard shortcuts, `keys` a default (an Electron accelerator such as `Control+Alt+D`; held only for a bundled plugin, one added by hand gets a key when the person gives it one), `device: true` when the person picks the device it goes to. The op gets `{device: id or '' (none picked), by: 'shortcut'}`; an answer `{ok: false, why}` is shown in a notification |
 | `settings` | `bool`, `text` (`max`, `secret`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`); each with `key`, `label`, `hint`, `default` |
 | `default` | bundled plugins only: on until the person switches it off |
 | `messages` | bundled plugins only: the prefixes of TwinDesk's own messages it owns (`["lock"]`: `lock.*`). Adds `messages` to `needs`; no two plugins may own the same one |

@@ -4040,5 +4040,18 @@
   "Chromium": "Chromium",
   "Node.js": "Node.js",
   "Super (either side)": "Super (любой)",
-  "Saved: type to change": "Сохранено: введите, чтобы изменить"
+  "Saved: type to change": "Сохранено: введите, чтобы изменить",
+  "Keyboard shortcuts": "Сочетания клавиш",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "Клавиши, которые работают везде на этом компьютере, для действий TwinDesk и его плагинов. Где действию нужно устройство, выберите его.",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "Клавиши для «{action}»: {keys}. Нажмите Enter, затем новые клавиши",
+  "Every device": "Все устройства",
+  "Where {action} goes": "Куда отправляется «{action}»",
+  "Not now: it works while its feature is on": "Сейчас нет: работает, пока включена его функция",
+  "{keys} is already {action}’s": "{keys} уже занято действием «{action}»",
+  "{keys} is taken by another app": "{keys} занято другим приложением",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "Используйте клавишу с Ctrl, Alt или ⌘ (или F1–F24)",
+  "No device to ping": "Нет устройств для пинга",
+  "Ping every device": "Пинг всех устройств",
+  "Send what’s open here (ReZume)": "Отправить открытое здесь (ReZume)",
+  "Nothing open here to send": "Здесь не открыто ничего для отправки"
 });

@@ -9,6 +9,7 @@
 //   settings(m, saved) → values                     the plugin's settings, defaults filled, out of range dropped
 //   page(model) → cards                             a page as a plugin describes it, kept to known shapes
 //   tool(raw) → {op, description, input, remote} | null   one of the manifest's tools (MCP, docs/plugins.md)
+//   shortcut(raw) → {op, label, keys, device} | null   one of the manifest's shortcuts (shared/plugin-shortcuts.js)
 // CommonJS in main and tests, a plain <script> in renderers (window.TdPlugins).
 'use strict';
 
@@ -140,6 +141,18 @@
     return { op: t.op, description, input: JSON.parse(json), remote: t.remote === true };
   }
 
+  // A shortcut (shared/plugin-shortcuts.js): an op of the plugin's ctx.handle() a key runs from anywhere, its
+  // name in the Shortcuts list, its default keys (an Electron accelerator; held only for a bundled plugin, a
+  // plugin added by hand gets a key when the person gives it one) and device: true when the person picks the
+  // device it goes to (the handler gets {device: id, or '' for none picked}).
+  function shortcut(x) {
+    if (!x || typeof x !== 'object' || !OP.test(x.op || '')) return null;
+    const label = str(x.label, 60);
+    if (!label) return null;
+    const keys = typeof x.keys === 'string' && x.keys.length <= 60 && /^[\w`\-=[\]\\;',./+ ]+$/.test(x.keys) ? x.keys : '';
+    return { op: x.op, label, keys, device: x.device === true };
+  }
+
   // A twindesk-plugin.json. bundled: one that came with the app (may be on by default).
   function manifest(raw, { bundled = false } = {}) {
     const bad = (why) => ({ ok: false, m: null, why });
@@ -167,6 +180,9 @@
     if (tools.some((x) => !x)) return bad('tools: each one an op, a description and input as a JSON Schema object');
     if (new Set(tools.map((x) => x.op)).size !== tools.length) return bad('tools: two with the same op');
     if (tools.length && !needs.includes('localApi')) needs.push('localApi'); // agents reach them through the Local API
+    const shortcuts = (Array.isArray(raw.shortcuts) ? raw.shortcuts : []).slice(0, 20).map(shortcut);
+    if (shortcuts.some((x) => !x)) return bad('shortcuts: each one an op and a label (keys and device optional)');
+    if (new Set(shortcuts.map((x) => x.op)).size !== shortcuts.length) return bad('shortcuts: two with the same op');
     const messages = [...new Set(Array.isArray(raw.messages) ? raw.messages.slice(0, 20) : [])];
     if (messages.some((x) => typeof x !== 'string' || !PREFIX.test(x) || x === 'plugin')) return bad('messages: prefixes like "lock" (2–20 lowercase letters and digits)');
     if (messages.length && !needs.includes('messages')) needs.push('messages');
@@ -195,7 +211,7 @@
       ok: true,
       why: '',
       m: {
-        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, messages, helper, schemes, ui, places, pair,
+        id: raw.id, name, version: raw.version, main, platforms, needs, wants, page, settings, tools, shortcuts, messages, helper, schemes, ui, places, pair,
         description: str(raw.description, 300), author: str(raw.author, 100), homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '',
         twindesk: str(eng.twindesk, 40), api: API,
         default: bundled && raw.default === true,
@@ -311,7 +327,7 @@
     return out;
   }
 
-  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, fit, settings, value, page, actions };
+  const api = { API, CAPS, SYSTEMS, PLATFORMS, ICONS, T, MAX_MSG, MAX_BIN, ID, OP, compare, satisfies, manifest, tool, shortcut, fit, settings, value, page, actions };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TdPlugins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

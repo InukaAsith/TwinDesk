@@ -4040,5 +4040,18 @@
   "Ask you to pick files": "Ask you to pick files",
   "Read and change what you copy": "Read and change what you copy",
   "Super (either side)": "Super (either side)",
-  "Saved: type to change": "Saved: type to change"
+  "Saved: type to change": "Saved: type to change",
+  "Keyboard shortcuts": "Keyboard shortcuts",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "Keys for {action}: {keys}. Press Enter, then the new keys",
+  "Every device": "Every device",
+  "Where {action} goes": "Where {action} goes",
+  "Not now: it works while its feature is on": "Not now: it works while its feature is on",
+  "{keys} is already {action}’s": "{keys} is already {action}’s",
+  "{keys} is taken by another app": "{keys} is taken by another app",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "Use a key with Ctrl, Alt or ⌘ (or F1–F24)",
+  "No device to ping": "No device to ping",
+  "Ping every device": "Ping every device",
+  "Send what’s open here (ReZume)": "Send what’s open here (ReZume)",
+  "Nothing open here to send": "Nothing open here to send"
 });

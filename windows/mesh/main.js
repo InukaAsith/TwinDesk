@@ -802,6 +802,8 @@ function start() {
   if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.WIN, settings: () => settings, save: saveSettings, push: pushState, hub }, () => mainWin);
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
   plugins = require('../../shared/plugin-host.js').start({ system: 'win', push: pushState, helper: () => helper, busy: () => (kvm && kvm.mode && kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), legacy: () => settings, settingsChange: (section, partial) => { if (partial && !applySettings(settings, section, partial)) return false; saveSettings(); pushState(); return true; }, language: () => i18n.locale, t, id: () => device.id, name: () => device.name, address: () => ownAddresses()[0], hub, pairs: { get: (id, f, dir) => consent.get(id, f, dir), on: (fn) => { consent.on('change', fn); return () => consent.off('change', fn); } } }, () => mainWin);
+  // ReZume's Send (the tray's "Send {title} to {name}"), with keys of its own in Plugins › Keyboard shortcuts (upstream #430).
+  plugins.shortcuts.app({ key: 'app/rezume-send', label: 'Send what’s open here (ReZume)', keys: '', run: async () => ((rezume) && await rezume.push() ? { ok: true } : { ok: false, why: 'Nothing open here to send' }) });
   // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
   meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: device.id, name: () => device.name, os: P.OS.WIN, devLocal: devctl.local, onChange: pushState });
   // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.
@@ -1504,6 +1506,7 @@ function applyShelfWatch() {
 }
 
 function pushState() {
+  if (plugins) plugins.shortcuts.setActive('app/rezume-send', !!(rezume && rezume.enabled)); // ReZume on: its Send's keys held
   mediaTray.update(); // the active phone may have changed (cheap when nothing did)
   if (pushQueued) return;
   pushQueued = true;

@@ -208,6 +208,7 @@ function readDefaultIf() {
 
 let pushQueued = false;
 function pushState() {
+  if (plugins) plugins.shortcuts.setActive('app/rezume-send', !!(svc && svc.rz && svc.rz.enabled)); // ReZume on: its Send's keys held
   if (pushQueued) return;
   pushQueued = true;
   setImmediate(() => {
@@ -895,6 +896,8 @@ app.whenReady().then(() => {
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
   // Plugins (docs/plugins.md): the features people add, each one with only what it asked for; through the same links as Drop.
   plugins = require('../shared/plugin-host.js').start({ system: 'mac', push: pushState, helper: () => svc && svc.helper, busy: () => (svc && svc.kvm && svc.kvm.mode && svc.kvm.mode !== 'home' ? 'Mouse and keyboard sharing is in use on this computer: not now' : ''), link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, legacy: () => settings, settingsChange: (section, partial) => { if (partial) settings[section] = { ...settings[section], ...partial }; store.saveSettings(settings); pushState(); return true; }, language: () => i18n.locale, t, id: () => id.macId, name: () => id.macName, retry: () => link.poke() }, () => win);
+  // ReZume's Send (the tray's "Send {title} to {name}"), with keys of its own in Plugins › Keyboard shortcuts (upstream #430).
+  plugins.shortcuts.app({ key: 'app/rezume-send', label: 'Send what’s open here (ReZume)', keys: '', run: async () => ((svc && svc.rz) && await svc.rz.push() ? { ok: true } : { ok: false, why: 'Nothing open here to send' }) });
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {

@@ -4041,5 +4041,18 @@
   "Chromium": "Chromium",
   "Node.js": "Node.js",
   "Super (either side)": "Super（任一侧）",
-  "Saved: type to change": "已保存：输入以更改"
+  "Saved: type to change": "已保存：输入以更改",
+  "Keyboard shortcuts": "键盘快捷键",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "在这台电脑上任何地方都能用的按键，用于 TwinDesk 及其插件的操作。需要设备的操作，请选择它要发往的设备。",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "“{action}”的按键：{keys}。按 Enter，然后按新的按键",
+  "Every device": "所有设备",
+  "Where {action} goes": "“{action}”发往何处",
+  "Not now: it works while its feature is on": "现在不可用：功能开启时才有效",
+  "{keys} is already {action}’s": "{keys} 已被“{action}”使用",
+  "{keys} is taken by another app": "{keys} 已被其他应用占用",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "请使用带 Ctrl、Alt 或 ⌘ 的组合键（或 F1–F24）",
+  "No device to ping": "没有可 Ping 的设备",
+  "Ping every device": "Ping 所有设备",
+  "Send what’s open here (ReZume)": "发送这里打开的内容（ReZume）",
+  "Nothing open here to send": "这里没有打开可发送的内容"
 });

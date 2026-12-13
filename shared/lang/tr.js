@@ -4040,5 +4040,18 @@
   "Chromium": "Chromium",
   "Node.js": "Node.js",
   "Super (either side)": "Super (herhangi biri)",
-  "Saved: type to change": "Kaydedildi: değiştirmek için yazın"
+  "Saved: type to change": "Kaydedildi: değiştirmek için yazın",
+  "Keyboard shortcuts": "Klavye kısayolları",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "Bu bilgisayarın her yerinde çalışan tuşlar, TwinDesk'in ve eklentilerinin eylemleri için. Bir cihaz isteyen eylemlerde gideceği cihazı seçin.",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "“{action}” tuşları: {keys}. Enter'a, ardından yeni tuşlara basın",
+  "Every device": "Tüm cihazlar",
+  "Where {action} goes": "“{action}” nereye gider",
+  "Not now: it works while its feature is on": "Şimdi değil: özelliği açıkken çalışır",
+  "{keys} is already {action}’s": "{keys} zaten “{action}” için kullanılıyor",
+  "{keys} is taken by another app": "{keys} başka bir uygulama tarafından kullanılıyor",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "Ctrl, Alt veya ⌘ ile bir tuş kullanın (ya da F1–F24)",
+  "No device to ping": "Ping atılacak cihaz yok",
+  "Ping every device": "Tüm cihazlara ping at",
+  "Send what’s open here (ReZume)": "Burada açık olanı gönder (ReZume)",
+  "Nothing open here to send": "Burada gönderilecek açık bir şey yok"
 });

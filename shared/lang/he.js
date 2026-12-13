@@ -4038,5 +4038,18 @@
   "Chromium": "Chromium",
   "Node.js": "Node.js",
   "Super (either side)": "Super (כל צד)",
-  "Saved: type to change": "נשמר: הקלד כדי לשנות"
+  "Saved: type to change": "נשמר: הקלד כדי לשנות",
+  "Keyboard shortcuts": "קיצורי מקלדת",
+  "Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.": "מקשים שעובדים בכל מקום במחשב הזה, לפעולות של TwinDesk ושל התוספים שלו. בחר את המכשיר שאליו פעולה הולכת, כשהיא מבקשת אחד.",
+  "Keys for {action}: {keys}. Press Enter, then the new keys": "מקשים עבור „{action}”: {keys}. הקש Enter ואז את המקשים החדשים",
+  "Every device": "כל המכשירים",
+  "Where {action} goes": "לאן „{action}” הולך",
+  "Not now: it works while its feature is on": "לא עכשיו: זה עובד כשהתכונה שלו פועלת",
+  "{keys} is already {action}’s": "{keys} כבר משמש את „{action}”",
+  "{keys} is taken by another app": "{keys} תפוס על ידי אפליקציה אחרת",
+  "Use a key with Ctrl, Alt or ⌘ (or F1–F24)": "השתמש במקש עם Ctrl,‏ Alt או ⌘ (או F1–F24)",
+  "No device to ping": "אין מכשיר לשלוח אליו פינג",
+  "Ping every device": "פינג לכל המכשירים",
+  "Send what’s open here (ReZume)": "שליחת מה שפתוח כאן (ReZume)",
+  "Nothing open here to send": "אין כאן דבר פתוח לשליחה"
 });

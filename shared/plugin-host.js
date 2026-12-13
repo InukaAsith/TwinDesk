@@ -47,6 +47,7 @@ const DeckExt = require('./deck-ext.js');
 const Hooks = require('./app-hooks.js');
 const Quiet = require('./quiet.js');
 const { pairStatus } = require('./plugin-pairs.js');
+const { Shortcuts } = require('./plugin-shortcuts.js');
 
 const FILE = 'plugins.json';
 const SKILLS_ZIP = 'twindesk-plugin-skills.zip'; // Plugins › Download skills for plugins
@@ -168,6 +169,16 @@ class PluginHost {
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
     this.cfg = this._load();
+    // Shortcuts (shared/plugin-shortcuts.js): the running plugins' manifest shortcuts and the app's own, one list.
+    this.shortcuts = new Shortcuts({
+      gs: services.globalShortcut || null,
+      chosen: () => this.cfg.shortcuts,
+      save: (map) => { this.cfg.shortcuts = map; this._save(); },
+      push: () => this.push(),
+      log: this.log,
+      ...(services.t ? { t: services.t } : {}),
+      say: (title, text) => { if (this.services.notify) this.services.notify(title, text); },
+    });
   }
 
   // ---- the devices ----
@@ -484,6 +495,30 @@ class PluginHost {
     this.scan();
     for (const p of this.plugins.values()) if (!p.live && p.fit.ok && this.wanted(p)) this._run(p);
     this._sayHi();
+    this._syncShortcuts();
+  }
+
+  // The running plugins' shortcuts, for the list (a key runs its op with {device, by: 'shortcut'}; what goes
+  // wrong is said in a notification, as nothing else is in front to say it).
+  _syncShortcuts() {
+    const list = [];
+    for (const p of this.plugins.values()) {
+      if (!p.live) continue;
+      for (const sc of p.m.shortcuts) {
+        list.push({
+          key: `${p.m.id}/${sc.op}`, label: sc.label, source: p.m.id, sourceName: p.m.name, keys: sc.keys, device: sc.device, trusted: !!p.m.bundled,
+          run: (device) => this._call(p, sc.op, { device, by: 'shortcut' }).then((r) => {
+            const why = !r.ok ? r.error : r.value && r.value.ok === false ? r.value.why || r.value.error : '';
+            if (why && this.services.notify) this.services.notify(p.m.name, this._tr(p, String(why)));
+          }),
+        });
+      }
+    }
+    this.shortcuts.plugins(list);
+  }
+
+  _tr(p, text) {
+    return p.m.bundled && this.services.t ? this.services.t(text) : text;
   }
 
   stopAll() {
@@ -514,6 +549,7 @@ class PluginHost {
         if (p.live === live) this.push();
       }, (e) => this._fail(p, e));
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
+      if (p.m.shortcuts.length) this._syncShortcuts();
       return true;
     } catch (e) {
       this._fail(p, e);
@@ -552,6 +588,7 @@ class PluginHost {
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     for (const fn of live.stops.reverse()) { try { fn(); } catch (e) { this.log(`[plugins] ${p.m.id} stop: ${errText(e)}`); } }
     for (const [q, a] of this.asks) if (a.plugin === p.m.id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
+    if (p.m.shortcuts.length) this._syncShortcuts(); // its keys let go (the actions hold the plugin's functions)
     unload(p.dir);
   }
 
@@ -1011,6 +1048,8 @@ class PluginHost {
         this.push();
         return { ok: true };
       }
+      case 'shortcut': // the Shortcuts list: {key, keys?: accelerator | '' (none) | null (the default), device?: id | ''}
+        return this.shortcuts.set(a.key, { ...(a.keys !== undefined ? { keys: a.keys } : {}), ...(a.device !== undefined ? { device: a.device } : {}) });
       case 'grantFor':
         if (!p || !['hour', 'always'].includes(a.value)) return { ok: false };
         this.cfg.grantFor[p.m.id] = a.value;
@@ -1105,7 +1144,8 @@ class PluginHost {
       try { state[p.m.id] = p.live.state(); } catch (e) { this.log(`[plugins] ${p.m.id} state: ${errText(e)}`); }
     }
     // pairs: whether each plugin works with each device (pairsView), for the device bar's pages (shared/ui-pairbar.js).
-    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] } };
+    const known = this.net ? this.net.ids().map((id) => ({ id, name: this._nameOf(id), os: this.net.info(id).os || '' })) : [];
+    return { system: this.system, mesh: this.mesh, api: M.API, folder: this.userDir, list, devices: this._actions(), state, pairs: this.net ? this.pairsView() : { devices: [] }, shortcuts: { list: this.shortcuts.view(known), devices: known } };
   }
 
   // Other devices and this plugin's remote tools: who may, who uses them now, who was refused.
@@ -1204,9 +1244,17 @@ class PluginHost {
       }
       const grantFor = {};
       for (const [k, f] of Object.entries((v && v.grantFor) || {})) if (M.ID.test(k) && (f === 'hour' || f === 'always')) grantFor[k] = f;
-      return { on, enabled, settings, grants, grantFor };
+      const shortcuts = {};
+      for (const [k, c] of Object.entries((v && v.shortcuts) || {}).slice(0, 200)) {
+        if (k.length > 110 || !c || typeof c !== 'object') continue;
+        const o = {};
+        if (typeof c.keys === 'string' && c.keys.length <= 60) o.keys = c.keys;
+        if (typeof c.device === 'string' && c.device.length <= 100) o.device = c.device;
+        if (Object.keys(o).length) shortcuts[k] = o;
+      }
+      return { on, enabled, settings, grants, grantFor, shortcuts };
     } catch (_) {
-      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {} };
+      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, shortcuts: {} };
     }
   }
 
@@ -1234,7 +1282,13 @@ function electronServices(getWin, o = {}) {
       return r.canceled ? '' : r.filePath || '';
     },
     showFile: (f) => shell.showItemInFolder(f),
-    clipboard: { read: () => clipboard.readText(), write: (text) => clipboard.writeText(text) },
+    // Linux: the clipboard TwinDesk's own sharing uses (wl-clipboard, or Klipper on KDE: linux/wlclip.js), as
+    // Electron's from the background doesn't see other apps' copies on Wayland.
+    clipboard: (() => {
+      const c = process.platform === 'linux' ? require('../linux/wlclip.js').clipboard() : clipboard;
+      return { read: async () => String((await c.readText()) || ''), write: (text) => c.writeText(text) };
+    })(),
+    globalShortcut: require('electron').globalShortcut, // Shortcuts (shared/plugin-shortcuts.js)
     screen: Object.assign(require('./plugin-screen.js').electronScreen(), {
       ocr: require('./plugin-ocr.js').ocrService({ helper: () => { try { return (o.helper && o.helper()) || null; } catch (_) { return null; } } }),
       idle: () => { try { return require('electron').powerMonitor.getSystemIdleTime(); } catch (_) { return 0; } },
@@ -1336,6 +1390,7 @@ function start(o, getWin) {
   ipcMain.handle('plugin', (_e, a) => host.act(a));
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
   app.on('before-quit', () => { host.stopAll(); host.services.power.stop(); });
+  app.on('will-quit', () => host.shortcuts.stop());
   host.start();
   if (o.hub || o.link) host.attach(o);
   return host;

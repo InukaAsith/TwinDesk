@@ -20,6 +20,35 @@
   const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m));
   const tx = (p, text, vars) => (!text ? text : p.bundled ? t(text, vars || {}) : fill(text, vars));
 
+  // Shortcuts (shared/plugin-shortcuts.js): an accelerator as people read it here ("Ctrl+Alt+M", "⌃⌥M" on the
+  // Mac), '' for none. TdShortcutText(state, key) gives an action's keys as they are now (the Apps page's hint).
+  const MAC = /Mac/i.test(navigator.platform || '');
+  const keysText = (acc) => {
+    if (!acc) return '';
+    const parts = acc.split('+');
+    const k = parts.pop();
+    const name = { Control: MAC ? '⌃' : 'Ctrl', CommandOrControl: MAC ? '⌘' : 'Ctrl', Command: '⌘', Alt: MAC ? '⌥' : 'Alt', AltGr: 'AltGr', Shift: MAC ? '⇧' : 'Shift', Super: MAC ? '⌘' : 'Win' };
+    const mods = parts.map((m) => name[m] || m);
+    return MAC ? mods.join('') + k : [...mods, k].join('+');
+  };
+  window.TdShortcutText = (s, key) => {
+    const a = (((s && s.plugins && s.plugins.shortcuts) || {}).list || []).find((x) => x.key === key);
+    return a ? keysText(a.keys) : null;
+  };
+  // A key pressed while a shortcut is being set, as an accelerator: null while only modifiers are down.
+  const CODES = { Space: 'Space', Tab: 'Tab', Enter: 'Enter', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', Insert: 'Insert', Delete: 'Delete', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backquote: '`' };
+  const pressed = (e) => {
+    const c = e.code || '';
+    const k = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^F\d{1,2}$/.test(c) ? c : CODES[c];
+    if (!k) return null;
+    const mods = [];
+    if (e.ctrlKey) mods.push('Control');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (e.metaKey) mods.push(MAC ? 'Command' : 'Super');
+    return [...mods, k].join('+');
+  };
+
   // Plugins' buttons on a device's row in Overview (ctx.devices.actions): the apps' Overview pages call
   // TdPluginActions(state, deviceId, online) → {buttons: [elements], hint: '' (replaces the row's line)}.
   window.TdPluginActions = (s, id, online) => {
@@ -559,11 +588,82 @@
       const systems = UI.card(t('Where plugins run'), Object.values(TP.SYSTEMS).map((sys) => UI.row(t(sys.label), sys.runs ? '' : t(sys.why), [
         UI.el('span', { class: `value${sys.runs ? ' good' : ''}`, text: sys.runs ? t('Runs plugins') : t('Built-in features only') }),
       ])));
-      body.append(list, add, systems);
+      // Keyboard shortcuts: a key anywhere on this computer for the app's and the plugins' actions, with the device each
+      // one goes to where it takes one. A row's key button listens for the next keys pressed (Esc: as it was,
+      // Backspace: none); Default puts back the one it came with.
+      const scBox = UI.el('div');
+      const scNote = UI.note('bad', '', lit);
+      scNote.hidden = true;
+      scNote.setAttribute('role', 'status');
+      const shortcutsCard = UI.card(t('Keyboard shortcuts'), [
+        UI.el('p', { class: 'hint', text: t('Keys that work anywhere on this computer, for TwinDesk’s actions and its plugins’. Pick the device an action goes to where it asks for one.') }),
+        scBox,
+        scNote,
+      ]);
+      let recording = null; // the button listening for keys
+      const setKeys = (key, keys) => call({ do: 'shortcut', key, keys }).then((r) => {
+        scNote.set(r && r.error ? r.error : '');
+      });
+      const drawShortcuts = (v) => {
+        const sc = v.shortcuts || { list: [], devices: [] };
+        shortcutsCard.hidden = !sc.list.length;
+        scBox.replaceChildren(...sc.list.map((a) => {
+          const owner = v.list.find((p) => p.id === a.source);
+          const mine = a.source === 'app' || (owner && owner.bundled);
+          const label = mine ? t(a.label) : a.label;
+          const name = a.source === 'app' ? '' : owner ? tx(owner, owner.name) : a.sourceName;
+          const btn = UI.button(keysText(a.keys) || t('None'), () => {
+            if (recording) return;
+            recording = btn;
+            btn.textContent = t('Press keys…');
+            btn.classList.add('primary');
+            const done = (keys) => {
+              btn.removeEventListener('keydown', onKey, true);
+              btn.removeEventListener('blur', onBlur);
+              recording = null;
+              btn.classList.remove('primary');
+              btn.textContent = keysText(a.keys) || t('None');
+              if (keys !== undefined) setKeys(a.key, keys);
+            };
+            const onKey = (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.key === 'Escape') return done(undefined);
+              if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey && !e.metaKey) return done('');
+              const acc = pressed(e);
+              if (acc) done(acc);
+            };
+            const onBlur = () => done(undefined);
+            btn.addEventListener('keydown', onKey, true);
+            btn.addEventListener('blur', onBlur);
+          }, 'small');
+          btn.setAttribute('aria-label', t('Keys for {action}: {keys}. Press Enter, then the new keys', { action: label, keys: keysText(a.keys) || t('None') }));
+          const controls = [btn];
+          if (a.custom) {
+            controls.push(UI.button(a.default ? t('Default') : t('Clear'), () => setKeys(a.key, null), 'small'));
+          }
+          if (a.device) {
+            const sel = UI.select([{ value: '', label: t('Every device') }, ...sc.devices.map((d) => ({ value: d.id, label: d.name })),
+              ...(a.deviceId && !sc.devices.some((d) => d.id === a.deviceId) ? [{ value: a.deviceId, label: t('{name} (not connected)', { name: a.deviceName }) }] : [])],
+            (dev) => call({ do: 'shortcut', key: a.key, device: dev }));
+            sel.set(a.deviceId);
+            if (sel.el) sel.el.setAttribute('aria-label', t('Where {action} goes', { action: label }));
+            controls.unshift(sel.el || sel);
+          }
+          const hint = a.error || (!a.active ? t('Not now: it works while its feature is on') : name);
+          const row = UI.row(label, hint, controls, lit);
+          if (a.error) row.classList.add('bad');
+          return row;
+        }));
+      };
+      body.append(list, shortcutsCard, add, systems);
       let key = '';
+      let scKey = '';
       return (s) => {
         const v = s && s.plugins;
         if (!v) return;
+        const sk = JSON.stringify(v.shortcuts || null) + JSON.stringify(v.list.map((p) => [p.id, p.bundled, p.name]));
+        if (sk !== scKey && !recording && !editing(scBox)) keepFocus(scBox, () => { scKey = sk; drawShortcuts(v); });
         const k = JSON.stringify(v.list.map((p) => [p.id, p.version, p.enabled, p.on, p.running, p.ok, p.why, p.error, p.devices, p.page ? 1 : [p.settings, remoteKey(p)]]));
         if (k !== key && !editing(list)) keepFocus(list, () => {
           key = k;
