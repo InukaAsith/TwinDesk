@@ -641,7 +641,7 @@ function start() {
   // Send window (shared/sendwin.js): Control+Alt+M sends the window in front to the computer picked in a menu at the
   // pointer, moved or shown there, without dragging it past an edge.
   sendWin = require('../../shared/sendwin.js').sendWin({
-    t,
+    t, rtl: () => require('../../shared/i18n.js').isRtl(i18n.locale),
     front: async () => { // X11: the window manager's active window (Wayland: no shortcut at all)
       const w = await helper.request('activeWindow').catch(() => null);
       return w && w.wid ? { wid: Number(w.wid), title: w.title || w.app || '' } : null;

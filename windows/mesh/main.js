@@ -675,7 +675,7 @@ function start() {
   // Send window (shared/sendwin.js): Control+Alt+M sends the window in front to the computer picked in a menu at the
   // pointer, moved or shown there, without dragging it past an edge.
   sendWin = require('../../shared/sendwin.js').sendWin({
-    t,
+    t, rtl: () => require('../../shared/i18n.js').isRtl(i18n.locale),
     front: async () => {
       const r = await helper.request('windows').catch(() => null); // front to back
       const w = r && Array.isArray(r.windows) && r.windows.find((x) => !x.popup && x.pid !== process.pid);
