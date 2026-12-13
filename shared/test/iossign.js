@@ -431,6 +431,21 @@ const until = async (what, fn) => {
   info = r.of(T.INFO).pop();
   assert.ok(info.seen === false && info.apps.length === 2, 'its apps as last looked at');
   r.sign.close();
+
+  // After a restart the apps last looked at are still sent, before this computer sees the device again.
+  const before = r.cfg();
+  assert.strictEqual(before.apps[UDID2].length, 2, 'kept in the settings');
+  r = rig({ ...before });
+  r.link.emit(T.STATE, { signedIn: true, email: 'a@b.c', until: 1, expires: TWO_EXP });
+  info = r.of(T.INFO).pop();
+  assert.deepStrictEqual(info.apps.map((a) => a.name), ['TwinDesk', 'Other']);
+  r.sign.set({ on: false });
+  await until('forgotten', () => r.cfg().apps === undefined);
+  r.sign.close();
+  r = rig({ ...before, apps: { 'not-a-udid': [{ bundleId: 'x' }], [UDID2]: [{ bundleId: 1 }, null, { bundleId: 'com.example.other', name: 'Other' }] } });
+  assert.deepStrictEqual(Object.keys(r.sign.apps), [UDID2]);
+  assert.deepStrictEqual(r.sign.apps[UDID2].map((a) => a.name), ['Other']);
+  r.sign.close();
   delete process.env.IOSSIGN_TWO;
 
   fs.rmSync(dir, { recursive: true, force: true });
