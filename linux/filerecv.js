@@ -12,7 +12,7 @@ const path = require('path');
 const P = require('../shared/protocol.js');
 const FilesGate = require('../shared/files-gate.js'); // the Files plugin's switch
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir } = require('../shared/received.js');
+const { receivedDir, uniquePath, placeFile, batchPath, sweepLater } = require('../shared/received.js');
 
 const T = P.T;
 
@@ -22,6 +22,7 @@ class FileRecv {
     Object.assign(this, opts);
     this.recent = [];       // newest first; Activity indexes this. Not saved, never a renderer path.
     this.dir = path.join(app.getPath('userData'), 'incoming');
+    sweepLater(this.dir, receivedDir(this.settings, app.getPath('downloads')));
     // Fast files (shared/fastfile.js) wait while a file's bytes wait for the disk.
     if (this.link && this.link.fx) this.link.fx.pressure((id) => { const f = this.files.get(id) || (this.bfiles && this.bfiles.get(id)); return streamPressure(f && f.out); });
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
@@ -154,7 +155,7 @@ class FileRecv {
   _place(f) {
     try {
       const dest = uniquePath(this.target, f.name);
-      try { fs.renameSync(f.tmp, dest); } catch (_) { fs.copyFileSync(f.tmp, dest); fs.unlinkSync(f.tmp); } // other drive
+      placeFile(f.tmp, dest);
       this._finish(f, true, dest);
       if (!this.revealed) { this.revealed = true; shell.showItemInFolder(dest); }
     } catch (e) {
@@ -242,7 +243,8 @@ class FileRecv {
       b.tops.set(segs[0], path.basename(top));
       b.placed.push(top);
     }
-    const final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
+    b.seen = b.seen || new Set();
+    const final = segs.length > 1 ? batchPath(path.join(b.dir, b.tops.get(segs[0])), segs.slice(1), b.seen) : path.join(b.dir, b.tops.get(segs[0]));
     const tmp = final + '.macshare-part';
     try {
       fs.mkdirSync(path.dirname(tmp), { recursive: true });
@@ -383,16 +385,6 @@ function safeRel(rel) {
     out.push(safeName(s));
   }
   return out.join('/');
-}
-
-// "name.txt" → "name 2.txt", "name 3.txt"… if taken.
-// reserved: paths other batches have taken but not finished yet.
-function uniquePath(dir, name, reserved = new Set()) {
-  const ext = path.extname(name);
-  const base = name.slice(0, name.length - ext.length);
-  let p = path.join(dir, name);
-  for (let i = 2; fs.existsSync(p) || reserved.has(p); i++) p = path.join(dir, base + ' ' + i + ext);
-  return p;
 }
 
 module.exports = FileRecv;

@@ -173,7 +173,7 @@ class Messages(private val hub: Hub, private val core: Core) {
         val p = runCatching {
             val uri = cr.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(addr)), arrayOf(ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return@runCatching ""
-            val b = cr.openInputStream(Uri.parse(uri))?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return@runCatching ""
+            val b = Bitmaps.decode(cr, Uri.parse(uri), Bitmaps.ICON) ?: return@runCatching ""
             val small = android.graphics.Bitmap.createScaledBitmap(b, 64, 64, true)
             val out = java.io.ByteArrayOutputStream()
             small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)

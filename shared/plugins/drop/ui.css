@@ -20,3 +20,6 @@
 .drop-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .drop-act:focus-visible, .drop-gear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .drop-acts { transition: none; } }
+/* Clipboard › Recent: a pinned item (shared/cliprecent.js) shows its pin, filled */
+.drop-act.on svg path { fill: currentColor; }
+.hub-bubble.pinned .drop-acts { max-height: 40px; opacity: 1; }

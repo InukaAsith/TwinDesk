@@ -88,6 +88,8 @@ const DEFAULT_SETTINGS = {
     skipConcealed: true, // passwords from password managers
     maxKB: 256,
     historySize: 20, // memory only
+    historyPaused: false, // Pause Recent (shared/cliprecent.js)
+    historyToTop: true, // Move a copied item to the top
     images: false, // pictures too, up to 10 MB (shared/clipimage.js); screenshots put on the clipboard among them
     queue: true, // copies made while the other device is away go to its Recent when it's back (shared/clipqueue.js)
     queueLatest: false, // … and the latest of those it sends lands on this clipboard
@@ -107,7 +109,7 @@ const DEFAULT_SETTINGS = {
     outboxHours: 24, // Keep files to send: hours they wait for the other device (shared/outbox.js), 0 = off
     plain: false, // Encrypt file transfers off: plain HTTP for file bytes where both allow it (shared/fastfile.js fxPlain)
     shortcuts: false, copyKeys: 'Control+Alt+C', pasteKeys: 'Control+Alt+V' }, // Copy/paste files
-  notifs: { send: false, receive: false, hideText: false, muted: [], style: '', look: 'card', otpCopy: false, takeAll: false, quiet: { on: false, from: '22:00', to: '07:00' }, phoneApps: {}, fromApps: {}, batteryAlerts: false }, // style…phoneApps: how a phone's show here (shared/notifrules.js); batteryAlerts: phone battery on this Mac (shared/battery-alerts.js)
+  notifs: { send: false, receive: false, hideText: false, muted: [], style: '', look: 'card', otpCopy: false, takeAll: false, quiet: { on: false, from: '22:00', to: '07:00' }, phoneApps: {}, fromApps: {}, batteryAlerts: false, disconnectAlerts: false }, // style…phoneApps: how a phone's show here (shared/notifrules.js); batteryAlerts: phone battery on this Mac (shared/battery-alerts.js)
   apps: { offer: false, onVirtual: false, moveWindows: false, moveKey: 'MetaRight' }, // The PC can list and open this Mac's apps; onVirtual: they open on the virtual display, in Mirror mode too (off: on the shared display, as always); moveWindows: a window dragged past the edge with moveKey held moves there (movewin.js)
   papps: { on: false }, // PC apps on this Mac, each window here with its own Dock icon
   // A phone as the peer: its screen window, apps and setup.

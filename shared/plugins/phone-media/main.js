@@ -2,7 +2,8 @@
 // Phone media (docs/plugins-proposal.md, 2.1, Wave 4): what plays on the phone, with its controls on the
 // Phone page (./nowplaying.js), and this computer as the phone's Bluetooth speaker (./btaudio.js: Windows
 // and Linux), as a bundled plugin (both were made by each main). Each only while its switch is on, as before.
-// Their switches stay the app's (settings.audio: phoneMedia, phoneBt; ctx.appSettings), set on the Audio
+// Audio › Media icon in the tray (./mediatray.js: Windows and Linux): Play/Pause for what plays, beside TwinDesk's icon.
+// Their switches stay the app's (settings.audio: phoneMedia, phoneBt, mediaTray; ctx.appSettings), set on the Audio
 // and General pages; the plugin hears of a change (shared/app-hooks.js 'settings').
 // What only the app has, served by each main (ctx.app):
 //   phones  {link() → the phone's session (one-to-one; Multi-device: its first phone, for the speaker),
@@ -17,6 +18,16 @@ exports.activate = async (ctx, o = {}) => {
   const audio = ctx.appSettings('audio');
   let np = null;
   let bt = null;
+  // The tray icon (not on the Mac: its menu bar). Off with the plugin: gone, and nativeTheme let go.
+  const electron = o.electron || ctx.electron || null;
+  const tray = electron && electron.Tray && (o.platform || process.platform) !== 'darwin'
+    ? require('./mediatray.js').createMediaTray({
+      electron, nowPlaying: () => np, t: ctx.t || ((s) => s),
+      getEnabled: () => !!(audio.get().mediaTray && audio.get().phoneMedia !== false),
+    })
+    : null;
+  if (tray) ctx.onStop(() => tray.close());
+  const changed = () => { ctx.refresh(); if (tray) tray.update(); };
 
   // Now playing: one per phone (Multi-device: shared/perphone.js), the active one's on the pages.
   const loadNp = () => {
@@ -24,12 +35,12 @@ exports.activate = async (ctx, o = {}) => {
     if (audio.get().phoneMedia === false) return undefined;
     const { NowPlaying } = o.NowPlaying ? o : require('./nowplaying.js');
     if (phones.set) { // Multi-device: the phones there now are asked by apply, a new one by unit ('phoneUnit')
-      np = require('../../perphone.js').phoneMedia({ NowPlaying, cfg: () => audio.get(), onChange: () => ctx.refresh(), phones: () => phones.set() });
+      np = require('../../perphone.js').phoneMedia({ NowPlaying, cfg: () => audio.get(), onChange: changed, phones: () => phones.set() });
     } else {
       const link = phones.link();
       if (!link) return undefined;
       np = new NowPlaying({ server: link, cfg: () => audio.get() });
-      np.on('change', () => ctx.refresh());
+      np.on('change', changed);
     }
     return np.apply();
   };
@@ -44,7 +55,7 @@ exports.activate = async (ctx, o = {}) => {
     bt.on('change', () => ctx.refresh());
     return bt.apply();
   };
-  const apply = () => { loadNp(); loadBt(); ctx.refresh(); };
+  const apply = () => { loadNp(); loadBt(); changed(); };
   apply();
   audio.onChange(apply); // its switches changed (the Audio or General page)
   ctx.onStop(Hooks.on('phoneUnit', (u) => { if (np && np.unit) np.unit(u); if (!bt) loadBt(); })); // Multi-device: a new phone

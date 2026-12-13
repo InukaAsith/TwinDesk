@@ -38,4 +38,76 @@ function normalizeFolder(v) {
   return typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v) ? v : '';
 }
 
-module.exports = { receivedDir, normalizeFolder, redirectTo, redirected };
+// A name is taken when anything is there, a link included: existsSync follows links, so a link
+// whose target is gone looked free, and a file could replace the link or be written where it pointed.
+function taken(p) {
+  try { fs.lstatSync(p); return true; } catch (e) { return e.code !== 'ENOENT'; }
+}
+
+// "name.txt" → "name 2.txt", "name 3.txt"… while taken. reserved: paths other transfers have claimed
+// but not written yet; fold: compare them in lower case (the disks of Windows and the Mac ignore case).
+function uniquePath(dir, name, reserved = new Set(), fold = process.platform !== 'linux') {
+  const ext = path.extname(name);
+  const base = name.slice(0, name.length - ext.length);
+  const key = (p) => (fold ? p.toLowerCase() : p);
+  let p = path.join(dir, name);
+  for (let i = 2; taken(p) || reserved.has(key(p)); i++) p = path.join(dir, base + ' ' + i + ext);
+  return p;
+}
+
+// A finished temp file to its place: moved, or copied when it's on another drive. Never over
+// something already there (a copy follows a link, so it's refused rather than written through it).
+function placeFile(tmp, dest) {
+  if (taken(dest)) throw Object.assign(new Error('already there: ' + path.basename(dest)), { code: 'EEXIST' });
+  try {
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    if (e.code !== 'EXDEV' && e.code !== 'EPERM') throw e;
+    fs.copyFileSync(tmp, dest, fs.constants.COPYFILE_EXCL);
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+// A file inside a received folder: dir/…segs, or a numbered name beside it when that path is taken
+// or another file of the same batch already has it ("a?.txt" and "a*.txt" both clean up to "a_.txt").
+// seen: the batch's own paths (kept in it, as compared: lower case when fold).
+function batchPath(dir, segs, seen, fold = process.platform !== 'linux') {
+  const want = path.join(dir, ...segs);
+  const key = (p) => (fold ? p.toLowerCase() : p);
+  const p = seen.has(key(want)) || taken(want) ? uniquePath(path.dirname(want), path.basename(want), seen, fold) : want;
+  seen.add(key(p));
+  return p;
+}
+
+// What a crash or a kill left half written: TwinDesk's own temp files ("*.macshare-part", and with
+// plainPart, in TwinDesk's own incoming folder, "*.part") in dir itself, not below it, that nothing has
+// written to for a day. By when each was last written, not made: a long transfer cut off a minute ago
+// is still being resumed. Plain files only, never what a link points to. → how many went.
+const DAY = 24 * 3600 * 1000;
+function sweepParts(dir, { plainPart = false, olderMs = DAY, now = Date.now() } = {}) {
+  let n = 0;
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) { return 0; }
+  for (const name of names) {
+    if (!/\.macshare-part$/.test(name) && !(plainPart && /\.part$/.test(name))) continue;
+    const p = path.join(dir, name);
+    try {
+      const st = fs.lstatSync(p);
+      if (!st.isFile() || now - st.mtimeMs < olderMs) continue;
+      fs.rmSync(p, { force: true });
+      n++;
+    } catch (_) { /* gone, or not ours to remove */ }
+  }
+  return n;
+}
+
+// At start, a little later (nothing waits on it): the app's incoming folder and the received folder.
+function sweepLater(incoming, received) {
+  const t = setTimeout(() => {
+    const n = (incoming ? sweepParts(incoming, { plainPart: true }) : 0) + (received ? sweepParts(received) : 0);
+    if (n) console.log(`[files] removed ${n} half-received file${n === 1 ? '' : 's'} left from before`);
+  }, 30000);
+  if (t.unref) t.unref();
+}
+
+module.exports = { receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater };

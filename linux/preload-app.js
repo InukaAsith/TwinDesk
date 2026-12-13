@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('macshare', {
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
   onShowUpdate: (fn) => ipcRenderer.on('show-update', () => fn()),
   onGo: (fn) => ipcRenderer.on('go', (_e, tab) => fn(tab)),
+  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // sms: and tel: links (shared/phonelinks.js)
   hub: call('hub'), // the Phone hub's switches and Allow (shared/phonehub.js)
   onCamPreview: (fn) => ipcRenderer.on('vcam:preview', (_e, buf) => fn(buf)), // Camera › the picture (a JPEG)
   pair: call('pair'),
@@ -55,6 +56,7 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  pinHistory: call('pinHistory'),
   history: call('history'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
@@ -109,6 +111,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneScreenAct: call('phoneScreenAct'),
   phoneRetry: call('phoneRetry'),
   phoneAssets: call('phoneAssets'),
+  sysApps: call('sysApps'), // shared/sysapps.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),

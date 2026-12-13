@@ -3,6 +3,7 @@
 // to its first notification in a session only (Bluetooth stays light); the receiver keeps it by app
 // for the ones after, and shows TwinDesk's own icon for an app it has none for.
 'use strict';
+const Img = require('./imgsize.js');
 
 const MAX = 48000; // characters of the data: URL (a 64 px PNG is far less)
 
@@ -38,7 +39,7 @@ class IconsIn {
   for(m) {
     const app = typeof m.app === 'string' ? m.app.slice(0, 300) : '';
     if (valid(m.icon) && app) {
-      const img = this.nativeImage.createFromDataURL(m.icon);
+      const img = Img.fromDataURL(this.nativeImage, m.icon, Img.PIXELS.ICON);
       if (!img.isEmpty()) {
         this.byApp.delete(app);
         this.byApp.set(app, img);

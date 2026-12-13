@@ -71,6 +71,26 @@ struct PortalEdgeTest {
                  "allowed on arrival side once pointer moved at least 8 pt inward")
     precondition(!portalShouldSuppress(now: 10.60, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "right", guardWindow: 0.5),
                  "allowed once guard window expires")
+
+    // Hold-key / local portal fluidity: inward movement during cooldown lets the user return
+    // straight back without waiting 250–500 ms, while residual outward flicks still cannot ping-pong.
+    var localArr: PortalArrivalGuard? = PortalArrivalGuard(side: "left", at: 20.0, inward: 0.0)
+    // Outward residual motion toward the arrival edge ("left": dx < 0) does not advance inward distance.
+    localArr = portalAdvanceArrival(localArr, now: 20.02, dx: -15, dy: 0, guardWindow: 0.5)
+    precondition(localArr?.inward == 0.0, "outward motion must not unlock arrival guard")
+    precondition(portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "left", guardWindow: 0.5),
+                 "no ping-pong without inward motion")
+    // Inward motion during the first 50 ms (still inside the 250 ms cooldown) IS recorded.
+    localArr = portalAdvanceArrival(localArr, now: 20.03, dx: 10, dy: 0, guardWindow: 0.5)
+    precondition(localArr?.inward == 10.0, "inward motion is tracked during cooldown")
+    precondition(portalShouldSuppress(now: 20.02, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "left", guardWindow: 0.5),
+                 "brief settle floor still suppresses same-frame events")
+    precondition(!portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "left", guardWindow: 0.5),
+                 "immediate reversal back through arrival edge succeeds without felt cooldown")
+    precondition(portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "right", guardWindow: 0.5),
+                 "other edges still respect cooldown")
+    precondition(portalAdvanceArrival(localArr, now: 20.6, dx: 0, dy: 0, guardWindow: 0.5) == nil,
+                 "arrival guard clears after guardWindow")
     print("shared-edge portal geometry: ok")
   }
 }

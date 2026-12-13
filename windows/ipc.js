@@ -158,6 +158,7 @@ function setupIpc(ctx) {
     if (a) shell.openExternal(a.url);
   });
   handle('clearHistory', () => clip.clearHistory());
+  handle('pinHistory', (arg) => arg && clip.pinHistory(Number(arg.index), arg.on === true)); // shared/cliprecent.js
   handle('history', (r) => { if (r && typeof r === 'object' && ctx.history) ctx.history(r); });
   handle('setTab', (tab) => change('ui', { tab }));
   handle('setChats', (on) => { change('ui', { chats: on === true }); if (ctx.chats && ctx.chats()) ctx.chats().sync(); }); // Messages: WhatsApp, Telegram and Instagram there too
@@ -178,8 +179,8 @@ function setupIpc(ctx) {
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
     if (mic) mic.apply();
     if (partial && ('micReceive' in partial || 'micOut' in partial) && ctx.phone && ctx.phone.bridge && ctx.phone.bridge._sound) ctx.phone.bridge._sound(); // a phone's microphone, now
-    // The Phone media plugin's switches: it loads or stops what they turn on or off.
-    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial)) require('../shared/app-hooks.js').emit('settings', 'audio');
+    // The Phone media plugin's switches (the tray icon's too): it loads or stops what they turn on or off.
+    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial || 'mediaTray' in partial)) require('../shared/app-hooks.js').emit('settings', 'audio');
   }));
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
@@ -256,9 +257,10 @@ function setupIpc(ctx) {
     const p = partial && typeof partial === 'object' ? { send: partial.send, receive: partial.receive, hideText: partial.hideText } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
+    if (partial && typeof partial.disconnectAlerts === 'boolean') p.disconnectAlerts = partial.disconnectAlerts;
     Object.assign(p, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery alerts follow its switch
+      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery and disconnect alerts follow their switches
       notifs.applySettings();
     });
   });
@@ -343,6 +345,21 @@ function setupIpc(ctx) {
   phone('phoneRetry', () => ctx.phone.bridge.retry()); // also Set Up, when nothing used wireless debugging
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
+  // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
+  let sysApps = null;
+  handle('sysApps', async (o) => {
+    if (!sysApps) {
+      const { SysApps } = require('../shared/sysapps.js');
+      sysApps = new SysApps({
+        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
+        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
+      });
+    }
+    const a = o && o.a;
+    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
+    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
+    return sysApps.list();
+  });
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('installVdd', () => vdd.install());
   handle('removeVdd', () => vdd.remove());

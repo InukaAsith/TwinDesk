@@ -16,6 +16,7 @@
 // While the Files plugin is off (shared/files-gate.js) nothing is added and nothing waiting goes; what waits
 // stays, and goes once it's on again and the main calls connected().
 'use strict';
+const AtomicFile = require('./atomicfile.js');
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -60,7 +61,7 @@ class Outbox extends EventEmitter {
     if (!this.file) return;
     try {
       if (!this.entries.length && !this.last) return fs.rmSync(this.file, { force: true });
-      fs.writeFileSync(this.file, JSON.stringify({ entries: this.entries, last: this.last }));
+      AtomicFile.write(this.file, JSON.stringify({ entries: this.entries, last: this.last }));
     } catch (e) { console.error('[outbox] ' + e.message); }
   }
 

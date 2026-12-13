@@ -328,7 +328,7 @@ function start() {
     send: (to, m) => hub.bus.send(to, m), save: saveSettings,
   });
   hub.consent = consent; // sound and the pointer read each device's own pair from the hub (shared/sound-mesh.js, kvm.js)
-  clip = new Clip({ bus: hub.bus, mesh, consent, getSettings: () => settings.clipboard, onChange: pushState, session: (id) => hub.sessions.get(id), popup: (kind, text) => hud && hud.show(kind, text) });
+  clip = new Clip({ bus: hub.bus, mesh, consent, getSettings: () => settings.clipboard, onChange: pushState, session: (id) => hub.sessions.get(id), popup: (kind, text) => hud && hud.show(kind, text), frontExe: async () => { const r = helper && helper.running !== false ? await helper.request('frontActivity', {}, 1500).catch(() => null) : null; return r && typeof r.exe === 'string' ? path.basename(r.exe) : ''; } });
   clip.switchedOff = true; // until the Clipboard plugin turns it on (Hooks 'clipboard')
   // Monitor 2: the selected device's screen, but while its window is open it stays with the device it shows
   // (#256: the pointer's next crossing moved the selection, and the picture with it). hub.sticky.
@@ -905,6 +905,12 @@ function start() {
     knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
   });
   if (localApi) localApi.actions.layout = meshLayoutApi;
+  if (localApi) localApi.actions.control = require('../../shared/mesh-control-api.js').createMeshControlApi({
+    hub, consent: () => consent, features: PAIR_FEATURES, settings: () => settings,
+    syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
+    setAudio: (partial) => ipc.set('audio', partial), reapplyAudio: () => sound && sound.apply(),
+    kvm: () => kvm, selfId: device.id, knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+  });
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,
     features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),
@@ -990,7 +996,7 @@ async function startHost() {
     const livePhone = (ctx) => !quitting && ctx && ctx.authed !== false && ctx.released !== true
       && P.isPhoneOs(ctx.os) && server.clients.get(ctx.deviceId) === ctx && hub.sessions.get(ctx.deviceId)?.ctx === ctx;
     server.on('client', (ctx) => { if (livePhone(ctx)) Hooks.call('phoneBattery', 'begin', ctx); });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'end', ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'end', ctx, quitting); }); // quitting: no disconnect alert
     server.on('client', (ctx) => { if (ctx && ctx.os === P.OS.IOS) { iosCtxs.add(ctx); tellBleHost(ctx); } });
     server.on('closed', (ctx) => iosCtxs.delete(ctx));
     pairedIds = () => pairing.list().map((p) => p.id);

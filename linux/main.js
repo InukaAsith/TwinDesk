@@ -129,6 +129,7 @@ if (!app.requestSingleInstanceLock()) {
   // Starting TwinDesk again shows the window (no tray on some desktops); a Mac app's launcher starts
   // "twindesk --mac-app=<id>": open that app instead; the file managers' Send to, --send-files.
   app.on('second-instance', (_e, argv) => {
+    if (openPhoneLink(argv)) return;
     if (sendTo && sendTo.handle(argv)) return;
     if (shareFolderArg(argv)) return; // the file manager's Share this folder
     if (!openMacAppArg(argv)) showMain();
@@ -362,6 +363,13 @@ function start() {
       send: (paths) => fileDrop.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
       taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
+      // The pair's switches, sound and microphone, where the keyboard and mouse are: through the
+      // settings as the window changes them (pair sync then tells the other computer).
+      control: require('../shared/mesh-control-api.js').createPairControlApi({
+        features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => kvm,
+        setSwitch: (f, dir, on) => { const p = require('./pairsync').FEATURES[f][dir]; ipc.set(p[0], { [p[1]]: on }); },
+        setAudio: (partial) => ipc.set('audio', partial),
+      }),
     } });
     if (settings.app.localApi) applyLocalApi();
   }
@@ -668,7 +676,7 @@ function start() {
 
   createTray();
   if (!startHidden) createMainWindow(); // in the tray: made when it's first opened
-  if (!sendTo.handle(process.argv) && !shareFolderArg(process.argv)) openMacAppArg(process.argv);
+  if (!openPhoneLink(process.argv) && !sendTo.handle(process.argv) && !shareFolderArg(process.argv)) openMacAppArg(process.argv);
   checkFirewall();
   if (process.argv.includes('--test-monitor')) screen.open(true); // dev: ?test=1 pattern
 }
@@ -720,7 +728,7 @@ async function startHost(guest, tries = 0) {
       if (P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'begin', ctx);
       else Hooks.call('phoneBattery', 'reset');
     });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'end', ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'end', ctx, quitting); }); // quitting: no disconnect alert
     server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
       if (liveClient(ctx) && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'info', msg, ctx);
     });
@@ -1704,6 +1712,20 @@ function saveBounds() {
   if (!mainWin || mainWin.isDestroyed() || mainWin.isMinimized()) return;
   settings.windows.main = mainWin.getNormalBounds();
   saveSettings();
+}
+
+// sms: and tel: links (shared/phonelinks.js; the desktop entry offers TwinDesk for them): Messages
+// with a new message to the number, or Calls with it ready. Nothing goes until the person sends.
+function openPhoneLink(argv) {
+  const l = require('../shared/phonelinks.js').fromArgv(argv);
+  if (!l) return false;
+  goTab(l.kind === 'tel' ? 'calls' : 'messages');
+  const wc = mainWin && !mainWin.isDestroyed() ? mainWin.webContents : null;
+  if (!wc) return true;
+  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', l); };
+  if (wc.isLoading()) wc.once('did-finish-load', () => setTimeout(send, 500)); // the page sets itself up first
+  else send();
+  return true;
 }
 
 function goTab(tab) {

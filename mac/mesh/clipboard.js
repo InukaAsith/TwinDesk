@@ -14,6 +14,7 @@ const P = require('../../shared/protocol.js');
 const { Pool } = require('../../shared/mesh.js');
 const { Latest } = require('../../shared/clipsync.js');
 const { MeshClipImages, trimPictures, itemView } = require('../../shared/clipimage.js');
+const Recent = require('../../shared/cliprecent.js');
 
 const PREVIEW = 300; // characters kept per history item for the UI
 // A Universal Clipboard item read through the helper (#364): how long a read waits for it.
@@ -194,7 +195,7 @@ class Clip extends EventEmitter {
   applySettings() {
     this.away.configure();
     const c = this.cfg;
-    if (c.historySize < this.history.length) this.history.length = c.historySize;
+    this.history = Recent.trim(this.history, c.historySize); // pinned ones stay
     this._applyWatch();
     this.sendPolicy();
     this._changed();
@@ -247,14 +248,8 @@ class Clip extends EventEmitter {
     // What went out last is no longer on the other side once something came in, and the other way
     // round: copying it again must send it again (#223).
     if (dir === 'in') this.lastSync.sent = null; else this.lastSync.received = null;
-    const n = this.cfg.historySize;
-    if (!n) return;
-    if (typeof item === 'string') {
-      this.history = this.history.filter((h) => h.text !== item || h.dir !== dir);
-      item = { text: item, size: Buffer.byteLength(item, 'utf8') };
-    }
-    this.history.unshift({ dir, at, ...item, from: from || '' });
-    if (this.history.length > n) this.history.length = n;
+    // Pause, Move to the top, pinned items: shared/cliprecent.js
+    this.history = Recent.add(this.history, dir, item, { cfg: this.cfg, at, extra: { from: from || '' } });
     trimPictures(this.history);
   }
 
@@ -426,8 +421,12 @@ class Clip extends EventEmitter {
   }
 
   clearHistory() {
-    this.history = [];
+    this.history = Recent.clear(this.history); // pinned ones stay
     this._changed();
+  }
+
+  pinHistory(index, on) {
+    if (Recent.pin(this.history, index, on)) this._changed();
   }
 
   _changed() {

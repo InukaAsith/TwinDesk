@@ -17,8 +17,9 @@
 //   phonePhotos() → true while the Photos plugin runs (hub.policy media: the phone offers its photos)
 //   phoneFiles() → true while the Phone Files plugin runs (hub.policy files: the phone offers its files)
 //   phoneCallNow() → the call going on (the Calls plugin's), or null: Multi-device keeps that phone while it lasts
-//   phoneBattery(what, …) → Notifications' battery alerts hear the phones through the mains: ('begin', ctx), ('end', ctx),
-//                     ('info', phone.info, ctx), ('reset'): a computer instead, ('forget', deviceId)
+//   phoneBattery(what, …) → Notifications' battery and disconnect alerts hear the phones through the mains: ('begin', ctx),
+//                     ('end', ctx, quiet) (quiet: TwinDesk quitting, no disconnect alert), ('info', phone.info, ctx),
+//                     ('reset'): a computer instead, ('forget', deviceId)
 // Services (ctx.app): what only an app's main has, which a plugin asks for by name; the main serves it
 // once, as it would have handed it to the feature.
 //   iphones   {link (the iPhone's session: on, send, current), near {list(), invite(id)} (Bluetooth),

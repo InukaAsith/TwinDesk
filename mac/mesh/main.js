@@ -1161,13 +1161,13 @@ app.whenReady().then(() => {
       };
       let activeBatteryCtx = null;
       u.link.on('client', (view) => {
-        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx); activeBatteryCtx = null; }
+        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx, true); activeBatteryCtx = null; } // a new session: no disconnect alert
         const ctx = batteryCtx(view);
         if (ctx) { activeBatteryCtx = ctx; Hooks.call('phoneBattery', 'begin', ctx); }
       });
       u.link.on('closed', (view) => {
-        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx); activeBatteryCtx = null; }
-        else if (view && view.deviceId) Hooks.call('phoneBattery', 'end', view);
+        if (activeBatteryCtx) { Hooks.call('phoneBattery', 'end', activeBatteryCtx, quitting); activeBatteryCtx = null; } // quitting: no disconnect alert
+        else if (view && view.deviceId) Hooks.call('phoneBattery', 'end', view, quitting);
       });
       u.link.on(`t:${P.T.PHONE_INFO}`, (msg, view) => {
         if (!view || view.authed === false) return;
@@ -1485,6 +1485,12 @@ app.whenReady().then(() => {
       knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
     });
     if (localApi) localApi.actions.layout = meshLayoutApi;
+    if (localApi) localApi.actions.control = require('../../shared/mesh-control-api.js').createMeshControlApi({
+      hub, consent: () => consent, features: PAIR_FEATURES, settings: () => settings,
+      syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on),
+      setAudio: (partial) => actions.setAudio(partial), reapplyAudio: () => svc.audio && svc.audio.applySettings(),
+      kvm: () => svc.kvm, selfId: id.macId, knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
+    });
     edges = require('../../shared/mesh-edges.js').meshEdges({
       bus: hub.bus, mesh, selfId: id.macId, consent,
       features: ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'].map((key) => ({ key, dirs: { out: !!PAIR_FEATURES[key].out, in: !!PAIR_FEATURES[key].in } })),

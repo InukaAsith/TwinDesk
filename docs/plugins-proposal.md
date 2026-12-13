@@ -37,7 +37,8 @@ setting), the `fileReceived` hook and `system.language()`. Then Phone media: wha
 `appSettings` (Audio's switches) and the `phones` service (the phone's session, Multi-device's phone set,
 the platform's speaker backend), with a `phoneUnit` event for each new phone of the set. The Audio tab's
 phone card stays the app's (`shared/ui-phone-audio.js`): the plugin fills its rows, so the phone's own
-sound route is there with the plugin off. Then Controller sharing (Camera & Controller › Controller): its
+sound route is there with the plugin off. Audio › Media icon in the tray (Windows and Linux) is the plugin's too
+(`shared/plugins/phone-media/mediatray.js`, on `electron`): gone, with Electron's `nativeTheme` let go, when it stops. Then Controller sharing (Camera & Controller › Controller): its
 pad.* messages stay as they are (`messages`, on `devices`), its settings went into its own file, and the
 main serves only `gamepad` (the platform's virtual controller driver; Multi-device, the UDP input lane).
 Then Camera sharing (a computer's camera on another, and an iPhone's: CamShare, CamMulti and their two
@@ -72,7 +73,9 @@ helper is found from where the app is installed); the main serves only its maker
 Then Messages (the phone's texts, and its page with them): the plugin asks the phone for its conversations and
 passes its answers to the page through a new `ctx.toWindow` (a bundled plugin's messages to its window scripts,
 `TdPlugin(id).on`); the hub asks it (`phoneMessages`) whether the phone sends texts. Messages' switch and the phone's
-permissions stay the hub's; General › Modules' Messages became the plugin's on and off. Every plugin is now out of
+permissions stay the hub's; General › Modules' Messages became the plugin's on and off. Back up texts and calls is
+the plugin's (`shared/plugins/messages/textbackup.js`, on `electron` for the save dialog): the calls go in only
+while Calls runs. Every plugin is now out of
 memory while it's off (`shared/test/plugins-off.js`).
 Then Calls: the call going on, its actions, the history and contacts, the small call window and Pause what plays
 here, out of the hub and the six mains. Each main serves only `calls()` (open a tab, the call window's corner, the
@@ -120,7 +123,8 @@ so it can start afresh. AirPlay & SMB's shared folder is TwinDesk Web's (its act
 Then Notifications (Wave 4's first), with Phone battery alerts merged in, as both live on the one page: the plugin
 switches notification sync on and off (each main makes its `notifs.js` off and serves `notifs` {on(v)}; off, the engine
 reads, sends and shows nothing and tells every device it takes none, while `settings.notifs` stays as it was) and holds
-the battery alerts (`shared/plugins/notifications/battery.js`, was the Phone battery alerts plugin's `watch.js`). The
+the battery alerts (`shared/plugins/notifications/battery.js`, was the Phone battery alerts plugin's `watch.js`) and the
+disconnect alerts (`disconnect.js`, the same `phoneBattery` hook; both switches in the page's settings, the gear). The
 engine, its history, Reply and Multi-device's pool stay the app's, as do the Notifications page (`ui-notifs.js`), whose
 tab is there only while the plugin runs, and Overview's Notifications rows. General › Modules' Notifications became the
 plugin's on and off.

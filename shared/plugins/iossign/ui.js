@@ -157,7 +157,12 @@
       // ---- install (under the devices; before the options while TwinDesk isn't on the device) ----
       const email = el('input', { type: 'email', attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Apple ID', placeholder: 'name@example.com' } });
       const pass = el('input', { type: 'password', attrs: { autocomplete: 'off', 'aria-label': tr('Password') } });
+      // A session saved on this computer (Keep a copy): installed with it, or with an Apple ID typed here.
+      let useSaved = true;
+      const sessSel = UI.select([], (val) => { useSaved = val === 'saved'; credRows(); });
+      const sessRow = UI.row(tr('Sign in with'), '', [sessSel.el]);
       const go = () => {
+        if (useSaved && !sessRow.hidden) return act({ a: 'installSaved' });
         if (!email.value.trim() || !pass.value) return;
         act({ a: 'signin', email: email.value.trim(), password: pass.value });
         pass.value = ''; // used once
@@ -168,10 +173,14 @@
       const ipaClear = UI.button(tr('Use TwinDesk'), () => act({ a: 'ipa' }), 'small');
       const ipaRow = UI.row(tr('App to install'), '', [ipaBtn, ipaClear], { literalHint: true });
       const installHead = UI.row('', '', [], { literal: true });
+      const emailRow = UI.row('Apple ID', tr('Sent only to Apple. Not stored on {computer}.', { computer: here }), [email], { literal: true });
+      const passRow = UI.row(tr('Password'), tr('Used once to sign in and never stored.'), [pass], { literal: true });
+      const credRows = () => { emailRow.hidden = passRow.hidden = useSaved && !sessRow.hidden; };
       const installCard = UI.card(tr('Install TwinDesk'), [
         installHead,
-        UI.row('Apple ID', tr('Sent only to Apple. Not stored on {computer}.', { computer: here }), [email], { literal: true }),
-        UI.row(tr('Password'), tr('Used once to sign in and never stored.'), [pass], { literal: true }),
+        sessRow,
+        emailRow,
+        passRow,
         ipaRow,
         UI.row('', '', [installBtn]),
       ]);
@@ -312,6 +321,17 @@
         installBtn.disabled = !!run || !v.udid;
         installBtn.textContent = v.ipa ? tr('Install {name}', { name: v.ipa }) : missingTd ? tr('Install TwinDesk') : tr('Install');
         ipaRow.hidden = !v.anyIpa;
+        sessRow.hidden = !v.saved;
+        if (v.saved) {
+          sessSel.options([
+            { value: 'saved', label: v.saved.email ? tr('The saved session ({account})', { account: v.saved.email }) : tr('The saved session') },
+            { value: 'typed', label: tr('Another Apple ID and password') },
+          ]);
+          sessSel.set(useSaved ? 'saved' : 'typed');
+          sessRow.setHint(v.saved.other ? tr('Saved on {computer} for another device. This device is registered with the same Apple ID.', { computer: here })
+            : tr('Saved on {computer}. No password is needed.', { computer: here }));
+        }
+        credRows();
         ipaRow.setHint(v.ipa || 'TwinDesk');
         ipaClear.hidden = !v.ipa;
 

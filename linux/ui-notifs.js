@@ -23,10 +23,10 @@ UI.tab({
   badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
-    // Phone battery alerts (the Notifications plugin's, shared/plugins/notifications/ui.js): above the sync introduction,
-    // outside the hidden page body.
-    const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard() : null;
-    if (battery) page.insertBefore(battery.el, page.querySelector('.feature-art') || body);
+    // Phone battery and disconnect alerts (the Notifications plugin's, shared/plugins/notifications/ui.js): the phone's
+    // own battery and link, not the other devices' notifications: in the settings (the gear), kept at full strength
+    // while notification sync is off.
+    const battery = UI.batteryAlertsCard ? UI.batteryAlertsCard(I18n.t('Phone battery alerts')) : null;
     const hideSw = UI.switch((v) => api.setNotifs({ hideText: v }), { label: I18n.t('Hide message text') });
     const hideRow = UI.row(I18n.t('Hide message text'), I18n.t('Only the app and the title'), [hideSw]);
     const note = UI.note('info', '');
@@ -57,7 +57,7 @@ UI.tab({
       shareLabel: I18n.t('Share this device’s notifications'), receiveLabel: I18n.t('Show the other devices’ notifications'),
       shareWith: I18n.t('Share notifications with'), receiveFrom: I18n.t('Show notifications from'),
       grid: across ? { el: across.el, render: (s) => across.render(s.matrix, s.notifs) } : null,
-      settings: [note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
+      settings: [...(battery ? [battery.el] : []), note, UI.card(I18n.t('Options'), [hideRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
     });
 
     let key = '';

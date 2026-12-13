@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('macshare', {
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
   onShowUpdate: (fn) => ipcRenderer.on('show-update', () => fn()),
   onGo: (fn) => ipcRenderer.on('go', (_e, tab) => fn(tab)),
+  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // sms: and tel: links (shared/phonelinks.js)
   hub: call('hub'), // the Phone hub's switches and Allow (shared/phonehub.js)
   pair: call('pair'),
   connectAddress: call('connectAddress'),
@@ -62,6 +63,7 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  pinHistory: call('pinHistory'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules

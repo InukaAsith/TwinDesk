@@ -289,6 +289,7 @@ class IosSign extends EventEmitter {
       apps: ((udid && this.apps[udid]) || []).map((a) => ({ ...a, cached: !!this._cached(a.bundleId) })),
       phone: this.phone,
       kept: this._factsOf(udid),
+      saved: this._saved(udid) ? { email: this._saved(udid).email, other: this._saved(udid).udid !== udid } : null,
       pending: !!(this.pending && this.pending.udid === udid),
       ids: this.ids || null, twindeskIpa: !!this._twindeskIpa(udid),
       update: this._update(udid), latest: this.latest, autoUpdate: c.update === true,
@@ -671,6 +672,37 @@ class IosSign extends EventEmitter {
     this._start({ from: 'here', udid }, req);
   }
 
+  // A saved session to install with instead of the password: this device's kept copy, else one this
+  // computer keeps for another device (the same Apple ID registers this one too). {udid, email} or null.
+  _saved(udid) {
+    if (!udid || !this._keep()) return null;
+    const ok = (f) => !!(f && f.signedIn && (!f.until || f.until > Date.now()));
+    const own = this._factsOf(udid);
+    if (ok(own)) return { udid, email: own.email || '' };
+    const all = this.cfg().keptFacts;
+    if (!all || typeof all !== 'object') return null;
+    const other = Object.keys(all).find((u) => u !== udid && ok(all[u]));
+    return other ? { udid: other, email: str(all[other].email, 200) } : null;
+  }
+
+  // Install (Install, Reinstall, an IPA chosen here) with the saved session: no Apple ID or password
+  // typed. The state it makes is this device's, kept and handed to its app as a sign-in's is.
+  installSaved() {
+    const udid = this._ready((e) => { this.last = { error: e, from: 'here' }; this.emit('change'); });
+    if (!udid) return;
+    const s = this._saved(udid);
+    const state = s && this.kept[s.udid];
+    if (!state) {
+      this.last = { error: { kind: 'auth', message: 'No saved session: sign in with your Apple ID and password' }, from: 'here' };
+      return this.emit('change');
+    }
+    const req = { op: 'install', udid, state };
+    if (this.ipa) req.ipa = this.ipa;
+    else this._twinDesk(req, udid);
+    this.ipa = '';
+    this._start({ from: 'here', udid }, req);
+  }
+
   // With this computer's kept copy, no iPhone app needed.
   refreshKept({ update = false } = {}) {
     const udid = this._ready((e) => { this.last = { error: e, from: 'kept' }; this.emit('change'); });
@@ -758,12 +790,13 @@ class IosSign extends EventEmitter {
     this.emit('change');
   }
 
-  // One action from the window: {a: 'look' | 'set' | 'signin' | 'refresh' | 'answer' | 'stop' | 'ipa', …}.
+  // One action from the window: {a: 'look' | 'set' | 'signin' | 'installSaved' | 'refresh' | 'answer' | 'stop' | 'ipa', …}.
   act(o) {
     if (!o || typeof o !== 'object') return;
     if (o.a === 'look') this.look();
     else if (o.a === 'set') this.set(o);
     else if (o.a === 'signin') this.signIn(o);
+    else if (o.a === 'installSaved') this.installSaved();
     else if (o.a === 'refresh') this.refresh();
     else if (o.a === 'all') this.refreshAll();
     else if (o.a === 'update') this.updateTwinDesk();
@@ -795,10 +828,11 @@ class IosSign extends EventEmitter {
     if (this.run) this._end({ kind: 'stopped', message: 'Stopped' });
   }
 
-  // Time for it? An app runs out within cfg.days (TwinDesk, and with cfg.which 'all' every app whose
-  // IPA is kept here): this computer's copy does it, or the iPhone's app is asked (it decides: its
-  // own switch, cfg.how, and only while it's unlocked). Not in a session but near over Bluetooth:
-  // invited, and asked once it's back.
+  // Time for it? An app runs out within cfg.days (TwinDesk, and with cfg.which 'all' every app here):
+  // this computer's copy does it, or the iPhone's app is asked (it decides: its own switch, cfg.how,
+  // and only while it's unlocked). With cfg.which 'all' and other apps installable, one due app
+  // refreshes them all, as AltStore does: one sign-in, every app's new profile. Not in a session but
+  // near over Bluetooth: invited, and asked once it's back.
   _auto() {
     const c = this.cfg();
     if (c.on !== true || c.auto === false || this.run || !this.info) return;
@@ -817,7 +851,8 @@ class IosSign extends EventEmitter {
         return this._want({ update: this.latest });
       }
     }
-    const dues = apps.filter((a) => soon(a.expires) && (a.twindesk || (c.which !== 'twindesk' && this._cached(a.bundleId))) && rested(`${udid} ${a.bundleId}`));
+    const every = c.which !== 'twindesk' && this.info.anyIpa; // every app here, not only TwinDesk
+    const dues = apps.filter((a) => soon(a.expires) && (a.twindesk || every) && rested(`${udid} ${a.bundleId}`));
     const due = dues[0];
     // The system doesn't see the device (no cable, no Wi-Fi sync right now), but the iPhone said
     // when its TwinDesk runs out: asked anyway, as it comes to the front for it and is seen then.
@@ -831,15 +866,15 @@ class IosSign extends EventEmitter {
     const viaPhone = this._ios() && this.phone && this.phone.signedIn && this.phone.auto;
     const viaCopy = !!(this._factsOf(udid) || {}).signedIn;
     if (!viaPhone && !viaCopy) return;
-    // Several due at once: one Refresh all run in place of one run each.
-    if (dues.length > 1 && this.info.anyIpa) {
-      for (const x of dues) this.tried.set(`${udid} ${x.bundleId}`, Date.now());
+    // One due, others here: one Refresh all run, so every app gets its new profile together.
+    if (every && due && apps.length > 1) {
+      for (const x of apps) this.tried.set(`${udid} ${x.bundleId}`, Date.now());
       if (viaCopy) return this.refreshAll();
-      return this._want({ all: true, expires: dues[0].expires });
+      return this._want({ all: true, expires: due.expires });
     }
     if (phoneDue) {
       this.tried.set(`phone ${this.link.current.id}`, Date.now());
-      return this._want({ expires: this.phone.expires });
+      return this._want({ expires: this.phone.expires, all: every }); // the iPhone knows its own apps
     }
     if (!due.twindesk && this.info.anyIpa) {
       this.tried.set(`${udid} ${due.bundleId}`, Date.now());

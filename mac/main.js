@@ -845,6 +845,13 @@ app.whenReady().then(() => {
       send: (paths) => svc.fileSend.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
       taskAlerts,
+      // The pair's switches, sound and microphone, where the keyboard and mouse are: through the
+      // window's own actions (SYNC_ACTIONS; pair sync then tells the other computer).
+      control: require('../shared/mesh-control-api.js').createPairControlApi({
+        features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => svc.kvm,
+        setSwitch: (f, dir, on) => SYNC_ACTIONS[f](dir, on),
+        setAudio: (partial) => actions.setAudio(partial),
+      }),
     } });
     svc.localApi = api;
     svc.applyLocalApi = () => {
@@ -911,13 +918,13 @@ app.whenReady().then(() => {
 
   svc.phone = new Phone({ server: peer, raw: server, discovery, pairing });
   svc.phone.on('change', pushState);
-  // Phone battery on this Mac (the Notifications plugin's battery alerts, shared/plugins/notifications): phone.info
+  // Phone battery and disconnect alerts on this Mac (the Notifications plugin's, shared/plugins/notifications): phone.info
   // already carries the level.
   peer.on('client', (ctx) => {
     if (ctx && P.isPhoneOs(ctx.os)) Hooks.call('phoneBattery', 'begin', ctx);
     else Hooks.call('phoneBattery', 'reset');
   });
-  peer.on('closed', (ctx) => ctx && P.isPhoneOs(ctx.os) && Hooks.call('phoneBattery', 'end', ctx));
+  peer.on('closed', (ctx) => ctx && P.isPhoneOs(ctx.os) && Hooks.call('phoneBattery', 'end', ctx, quitting)); // quitting: no disconnect alert
   peer.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
     if (ctx && ctx === peer.current && ctx.authed !== false && ctx.released !== true && P.isPhoneOs(ctx.os)) {
       Hooks.call('phoneBattery', 'info', msg, ctx);

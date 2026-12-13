@@ -14,4 +14,5 @@
     <string name="label_copy">Copiar al equipo</string>
     <string name="label_open">Abrir en el equipo</string>
     <string name="label_clip_tile">Enviar portapapeles</string>
+    <string name="label_power_tile">TwinDesk</string>
 </resources>
