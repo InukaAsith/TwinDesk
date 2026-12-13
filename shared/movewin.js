@@ -25,9 +25,22 @@ async function moveOut(pc, wid, from, { show = false } = {}) {
   const w = r && Array.isArray(r.windows) && r.windows.find((x) => x.wid === wid && !x.popup);
   if (!w) return false;
   const at = from && Number.isFinite(from.x) && Number.isFinite(from.y) ? from : w;
-  pc.moved.set(wid, { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show, title: w.title });
+  const m = { x: Math.round(at.x), y: Math.round(at.y), w: w.w, h: w.h, pid: w.pid, show, title: w.title };
+  pc.moved.set(wid, m);
   say(pc, wid, w.title, show ? 'shown there' : 'moved there');
-  if (!show) setTimeout(() => pc.moved.has(wid) && pc.helper.send('winPark', { wid }), 60); // once the grab let go
+  if (!show) {
+    // Past the screens' edge once the grab let go; on the parking screen once it's there (Windows' vpark.js: its
+    // clicks reach it there, so it never comes forward here while used from its copy).
+    const park = () => pc.moved.get(wid) === m && pc.helper.send('winPark', m.vd ? { wid, x: m.vd.x, y: m.vd.y } : { wid });
+    setTimeout(park, 60);
+    if (pc.park) {
+      pc.park.spot(wid, () => { m.vd = null; park(); }).then((sp) => {
+        if (!sp || pc.moved.get(wid) !== m) return;
+        m.vd = sp;
+        park();
+      }, () => {});
+    }
+  }
   pc._poll(true);
   pc.onChange();
   return true;
@@ -44,6 +57,7 @@ function bringBack(pc, wid, home = false) {
     any = true;
     say(pc, id, m.title, m.show ? 'no longer shown there' : home ? 'back here, dragged home' : 'back here');
     if (m.show) continue; // only shown there: it never left
+    if (pc.park) pc.park.free(id);
     let at = m;
     if (home) {
       const p = pc._cursorPx();
@@ -62,6 +76,7 @@ function bringBack(pc, wid, home = false) {
 function touch(pc, wid) {
   const m = pc.moved.get(wid);
   if (!m) return;
+  if (m.vd) { pc.park.used(); return; } // on the parking screen: its clicks reach it where it is
   if (!m.out) {
     m.out = true;
     pc.helper.send(m.show ? 'winRaise' : 'winPlace', { wid, x: m.x, y: m.y }); // shown: it's here, in front for the input
@@ -79,7 +94,7 @@ function touch(pc, wid) {
 function list(pc, all, taken, out, pops) {
   for (const [wid, m] of pc.moved) {
     const w = all.find((x) => x.wid === wid);
-    if (!w) { pc.moved.delete(wid); continue; }
+    if (!w) { pc.moved.delete(wid); if (pc.park) pc.park.free(wid); continue; }
     taken.add(wid);
     out.push({ wid, id: 'moved', moved: true, shown: !!m.show, title: w.title, w: w.w, h: w.h, scale: w.scale, ...pc._movedExtra({ ...w, x: m.x, y: m.y }) });
     for (const p of all.filter((x) => x.popup && x.pid === m.pid && !taken.has(x.wid) && (x.w >= 64 || x.h >= 64)).slice(0, MAX_POPUPS)) {

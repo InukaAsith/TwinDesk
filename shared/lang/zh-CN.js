@@ -2945,4 +2945,6 @@
   "{key} is taken by another app": "{key} 已被其他应用占用",
   "Send the window in front": "发送前台窗口",
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "按 {key} 并选择一台电脑：“移到”把窗口发送过去，“显示”在那里放一个实时副本并保留本机窗口",
+  "Keep moved windows on a hidden screen": "将移走的窗口留在隐藏屏幕上",
+  "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "移走的窗口在一个谁也看不到的虚拟屏幕上等待，这样从另一台设备使用它时，它不会在这里跳到前面。“扩展”占用虚拟屏幕时不可用",
 });

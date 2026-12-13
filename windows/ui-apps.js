@@ -56,12 +56,16 @@ UI.tab({
     // Multi-device: the window in front sent without a drag (shared/sendwin.js).
     const sendRow = UI.row(t('Send the window in front'), t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: 'Ctrl+Alt+M' }), [], { literal: true });
     const sendKey = /\/mesh\//.test(location.pathname);
+    // Multi-device with the Virtual Display Driver: moved windows wait on a hidden screen (windows/vpark.js).
+    const parkSw = UI.switch((v) => api.setPcApps({ parkVirtual: v }), { label: t('Keep moved windows on a hidden screen') });
+    const parkRow = UI.row(t('Keep moved windows on a hidden screen'), t('A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen'), [parkSw]);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
     const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
     const moveCard = UI.card(t('Move windows'), [
       moveRow,
       moveKeyRow,
       sendRow,
+      parkRow,
     ]);
     const listCard = UI.card(t('Mac apps'), [UI.row(t('Search'), '', [filter]), grid, status], { actions: [refresh] });
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
@@ -85,6 +89,8 @@ UI.tab({
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove;
       sendRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove;
+      parkSw.set(!!s.pcApps.parkVirtual);
+      parkRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove || !(s.pcScreen && (s.pcScreen.vddInstalled || (s.pcScreen.vdd && s.pcScreen.vdd.installed)));
       moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
           : t(MOVE_HINT));

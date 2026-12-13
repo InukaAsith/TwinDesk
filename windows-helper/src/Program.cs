@@ -342,6 +342,7 @@ namespace MacShare
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
                         capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));
+                        if (Json.Has(c, "hidden")) Screens.SetHidden(Json.Obj(c, "hidden")); // the Full KVM service's helper hears it here
                         break;
                     case "crossingWatch": capture.WatchCrossingFlags(); break; // hold-to-cross (Crossing.cs)
                     case "dragStrip": if (dragRelay != null) dragRelay.Update(c); break; // Full KVM: the service's capture (DragRelay.cs)
@@ -530,7 +531,12 @@ namespace MacShare
                         }
                         break;
                     case "winEndMove": AppWindows.EndMove(Json.Num(c, "wid", 0)); break;
-                    case "winPark": AppWindows.Park(Json.Num(c, "wid", 0)); break;
+                    case "winPark": // x, y: on Move windows' parking screen (windows/vpark.js); without them, past the screens
+                        if (Json.Has(c, "x")) AppWindows.ParkAt(Json.Num(c, "wid", 0), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0));
+                        else AppWindows.Park(Json.Num(c, "wid", 0));
+                        break;
+                    case "parkScreen": Screens.SetHidden(Json.Obj(c, "hidden")); break; // that screen left out of the edges (Screens.Hidden)
+                    case "displayPlace": c["placed"] = Display.SetPosition(Json.Str(c, "name", ""), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)); break;
                     case "winPlace": AppWindows.Place(Json.Num(c, "wid", 0), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)); break;
                     case "winSize": AppWindows.Resize(Json.Num(c, "wid", 0), (int)Json.Num(c, "w", 0), (int)Json.Num(c, "h", 0)); break;
                     case "winMove":

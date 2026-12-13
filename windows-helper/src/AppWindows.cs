@@ -389,6 +389,14 @@ namespace MacShare
         }
 
         // Out of sight past every screen, still shown: a minimized window has no picture to send.
+        // At x, y instead (Move windows' parking screen, windows/vpark.js): where clicks still reach it.
+        public static void ParkAt(double wid, int x, int y)
+        {
+            IntPtr h = Handle(wid);
+            if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+            SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+
         public static void Park(double wid)
         {
             IntPtr h = Handle(wid);

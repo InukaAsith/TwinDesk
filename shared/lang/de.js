@@ -2942,4 +2942,6 @@
   "{key} is taken by another app": "{key} wird von einer anderen App verwendet",
   "Send the window in front": "Das Fenster im Vordergrund senden",
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "Drücke {key} und wähle einen Computer: Verschieben schickt das Fenster dorthin, Zeigen legt dort eine Live-Kopie an und lässt es hier",
+  "Keep moved windows on a hidden screen": "Verschobene Fenster auf einem verborgenen Bildschirm halten",
+  "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "Ein verschobenes Fenster wartet auf einem virtuellen Bildschirm, den niemand sieht, damit es hier nicht nach vorne kommt, während es vom anderen Gerät aus benutzt wird. Nicht, solange Erweitern den virtuellen Bildschirm nutzt",
 });

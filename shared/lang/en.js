@@ -2944,4 +2944,6 @@
   "{key} is taken by another app": "{key} is taken by another app",
   "Send the window in front": "Send the window in front",
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here",
+  "Keep moved windows on a hidden screen": "Keep moved windows on a hidden screen",
+  "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen",
 });

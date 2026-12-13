@@ -2944,4 +2944,6 @@
   "{key} is taken by another app": "{key} başka bir uygulama tarafından kullanılıyor",
   "Send the window in front": "Öndeki pencereyi gönder",
   "Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here": "{key} tuşlarına basıp bir bilgisayar seçin: Taşı pencereyi oraya gönderir, Göster orada canlı bir kopya açar ve pencereyi burada bırakır",
+  "Keep moved windows on a hidden screen": "Taşınan pencereleri gizli bir ekranda tut",
+  "A moved window waits on a virtual screen nobody sees, so it doesn’t come forward here while it’s used from the other device. Not while Extend uses the virtual screen": "Taşınan pencere kimsenin görmediği sanal bir ekranda bekler; böylece diğer cihazdan kullanılırken burada öne gelmez. Genişlet sanal ekranı kullanırken olmaz",
 });
