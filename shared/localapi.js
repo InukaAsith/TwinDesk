@@ -9,6 +9,11 @@
 // Multi-device, with Debug (docs/debug.md; the code agent's MCP server, tools/twindesk-mcp):
 //   GET  /v1/layout                      → {rev, by, cells, grid, cursor} the shared screen grid (docs/local-api.md)
 //   POST /v1/layout  {cells, cursor?}    → the new layout after the change (Multi-device only)
+//   GET  /v1/pair                        → {deviceId: {feature: {out, in}}} every pair's switches
+//   POST /v1/pair    {id, feature, dir, on} → that device's switches after the change
+//   GET  /v1/audio                       → {send, receive, muteLocal, micSend, micReceive, volume, peers}
+//   POST /v1/audio   {micSend?, …, peers?} → the same after the change (shared/mesh-control-api.js)
+//   GET  /v1/kvm                         → {mode, partner, selected} where the keyboard and mouse are
 //   GET  /v1/debug/devices               → [{id, name, os, state, via, hello}] every device of the mesh
 //   POST /v1/debug/ask  {to, op, args}   → {ok, data, bin?: base64} (to: a device's id or name, or 'self')
 // Only this computer: it listens on 127.0.0.1, on a port of its own, and wants the key with every
@@ -122,6 +127,11 @@ class LocalApi {
       const v = this.actions.layout.get();
       return v && v.error ? send(404, { error: v.error }) : answer(v);
     }
+    const control = this.actions.control; // Multi-device: pairs, sound, keyboard and mouse (shared/mesh-control-api.js)
+    if (route === 'GET /v1/pair' || route === 'GET /v1/audio' || route === 'GET /v1/kvm') {
+      if (!control) return send(404, { error: 'not in Multi-device' });
+      return answer(control[route.slice(8)].get());
+    }
     if (route === 'GET /v1/debug/devices') return this.actions.debug ? answer(this.actions.debug.devices()) : send(404, { error: 'not in Multi-device' });
     if (req.method !== 'POST') return send(404, { error: 'not found' });
     if (!/^application\/json\b/i.test(String(h['content-type'] || ''))) return send(415, { error: 'JSON only' });
@@ -169,6 +179,12 @@ class LocalApi {
           if (typeof body.text !== 'string' || body.text.length > 200000) return send(400, { error: 'text' });
           this.actions.clipboard(body.text);
           return send(200, { ok: true });
+        }
+        if (route === 'POST /v1/pair' || route === 'POST /v1/audio') {
+          if (!control) return send(404, { error: 'not in Multi-device' });
+          const r = control[route.slice(9)].post(body);
+          if (!r.ok) return send(r.status || 400, { error: r.error || 'bad request' });
+          return answer(r.body);
         }
         if (route === 'POST /v1/layout') {
           if (!this.actions.layout || !this.actions.layout.post) return send(404, { error: 'not in Multi-device' });
