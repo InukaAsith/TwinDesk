@@ -13,6 +13,7 @@
 // that knows it puts the rest into the same folders instead of "Photos 2" (mac/drop.js,
 // windows|linux/filerecv.js). Older receivers ignore it.
 'use strict';
+const AtomicFile = require('./atomicfile.js');
 
 const fs = require('fs');
 const crypto = require('crypto');
@@ -56,7 +57,7 @@ class Outbox extends EventEmitter {
     if (!this.file) return;
     try {
       if (!this.entries.length && !this.last) return fs.rmSync(this.file, { force: true });
-      fs.writeFileSync(this.file, JSON.stringify({ entries: this.entries, last: this.last }));
+      AtomicFile.write(this.file, JSON.stringify({ entries: this.entries, last: this.last }));
     } catch (e) { console.error('[outbox] ' + e.message); }
   }
 
