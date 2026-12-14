@@ -39,7 +39,10 @@ switched on, the Local API.
   - the MCP server's `device_request`;
   - `POST /v1/debug/request {to, what, args, why, wait}`.
 - **What can be asked for** is a closed list: `debug`, `commands`, `plugin.grant {plugin}`,
-  `plugin.on {plugin}`, `localApi`. Nothing installs anything.
+  `plugin.on {plugin}`, `plugin.install {plugin}`, `localApi`.
+  - `plugin.install` is the only one that installs anything: one of the asking computer's own plugins (its
+    Agent's `agent_plugin_share`, docs/agent-plugin.md), into the person's plugins here, switched on, and
+    its later versions from that computer while it holds. Never a plugin that comes with TwinDesk.
 - **The person there answers** in TwinDesk's own notification window (`shared/perm-pop.js` over
   `shared/notifpop.js`, the same on every system), or in Debug › Requests if it was put away.
   - It says who asks, for what, their reason in quotes, and *you can turn it off at any time in

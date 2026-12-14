@@ -3953,6 +3953,7 @@
   "Run any command and update TwinDesk": "运行任意命令并更新 TwinDesk",
   "Use {plugin}": "使用 {plugin}",
   "{plugin} switched on": "已开启 {plugin}",
+  "Install {plugin} through the mesh": "通过设备网络安装 {plugin}",
   "Local API on": "本地 API 已开启",
   "asked by {name}": "由 {name} 请求",
   "No other device may do anything here": "其他设备在这里都无权执行任何操作",

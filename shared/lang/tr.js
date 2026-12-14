@@ -3952,6 +3952,7 @@
   "Run any command and update TwinDesk": "Her komutu çalıştır ve TwinDesk’i güncelle",
   "Use {plugin}": "{plugin} kullan",
   "{plugin} switched on": "{plugin} açıldı",
+  "Install {plugin} through the mesh": "{plugin} eklentisini ağ üzerinden yükle",
   "Local API on": "Yerel API açık",
   "asked by {name}": "{name} istedi",
   "No other device may do anything here": "Başka hiçbir cihaz burada bir şey yapamaz",

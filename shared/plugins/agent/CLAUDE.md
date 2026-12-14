@@ -104,6 +104,11 @@ its own process). Never the ones that come with TwinDesk.
    once (`on: false`, then on) to see nothing is left behind.
 6. **Review** with `twindesk-plugin-review/SKILL.md` before saying it's done, then tell the person where
    it is, what it asked for, and how to find its page.
+7. **On the other computers**, when the person wants it there too: `agent_plugin_devices` says which have
+   it, `agent_plugin_share` sends it and switches it on. A computer answering "not allowed" needs its
+   person's yes: `device_request` (what `plugin.install`, the plugin's id, a one-line why), once per
+   computer; tell the person to answer there, then share again. After a change here, share again so every
+   computer runs the same version.
 
 A plugin asks only for what it needs; one that runs programs or uses the network says so in its
 manifest. Don't make a plugin that gets around something the person or another computer refused.

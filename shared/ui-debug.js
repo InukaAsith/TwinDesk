@@ -105,6 +105,7 @@ UI.tab({
       commands: () => I18n.t('Run any command and update TwinDesk'),
       'plugin.grant': (x) => I18n.t('Use {plugin}', { plugin: x.pluginName || x.plugin }),
       'plugin.on': (x) => I18n.t('{plugin} switched on', { plugin: x.pluginName || x.plugin }),
+      'plugin.install': (x) => I18n.t('Install {plugin} through the mesh', { plugin: x.pluginName || x.plugin }),
       localApi: () => I18n.t('Local API on'),
     };
     function drawPermissions(s) {

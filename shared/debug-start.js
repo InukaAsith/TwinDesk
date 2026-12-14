@@ -276,6 +276,16 @@ function startDebug(opts) {
       if (g && g.allowed) return { already: g.until || 0 };
       return { label: `use ${p.name} on this computer (${p.tools.filter((x) => x.remote).map((x) => x.op).slice(0, 6).join(', ')}…)`, where: `${p.name} › Other devices, or ${WHERE}` };
     }
+    if (what === 'plugin.install') {
+      // Another computer's plugin (its agent shares it, ctx.plugins.share): installed into the person's plugins here.
+      const h = opts.plugins && opts.plugins();
+      if (!h) return { error: 'plugins aren’t running here' };
+      const p = plugin(args.plugin);
+      if (p && p.source === 'bundled') return { error: `${args.plugin} comes with TwinDesk here` };
+      const g = h.installsView().find((x) => x.plugin === args.plugin && x.id === from);
+      if (g) return { already: g.until };
+      return { label: `install the plugin ${args.plugin}${p ? ` (${p.name} ${p.version} is here now)` : ''} from ${nameOf(from)}, and its later versions, and switch it on: it runs inside TwinDesk here`, where: WHERE };
+    }
     if (what === 'localApi') {
       if (!opts.localApi) return { error: 'no Local API here' };
       if (opts.localApi.on()) return { already: 0 };
@@ -296,6 +306,11 @@ function startDebug(opts) {
     if (what === 'plugin.grant') {
       const r = await act({ do: 'grant', id: args.plugin, device: from, on: true, until });
       if (!r || !r.ok) throw new Error('the plugin didn’t take it');
+      return changed();
+    }
+    if (what === 'plugin.install') {
+      const r = await act({ do: 'allowInstall', id: args.plugin, device: from, on: true, until });
+      if (!r || !r.ok) throw new Error((r && r.error) || 'it wasn’t allowed');
       return changed();
     }
     const timer = (x) => { d.timers = d.timers.filter((t) => !(t.what === x.what && t.plugin === x.plugin)); d.timers.push({ ...x, until, by: from }); };
@@ -327,6 +342,10 @@ function startDebug(opts) {
       for (const p of h.view().list) {
         for (const g of p.grants || []) if (g.allowed) out.push({ what: 'plugin.grant', plugin: p.id, pluginName: p.name, id: g.id, name: g.name, until: g.until || 0 });
       }
+      for (const g of h.installsView ? h.installsView() : []) {
+        const p = plugin(g.plugin);
+        out.push({ what: 'plugin.install', plugin: g.plugin, pluginName: p ? p.name : g.plugin, id: g.id, name: nameOf(g.id), until: g.until });
+      }
     }
     for (const t of d.timers) {
       const p = t.what === 'plugin.on' ? plugin(t.plugin) : null;
@@ -346,6 +365,7 @@ function startDebug(opts) {
       delete d.anyCommand[o.id];
     } else if (o.what === 'commands' && typeof o.id === 'string') delete d.anyCommand[o.id];
     else if (o.what === 'plugin.grant' && typeof o.plugin === 'string' && typeof o.id === 'string') await act({ do: 'grant', id: o.plugin, device: o.id, on: false });
+    else if (o.what === 'plugin.install' && typeof o.plugin === 'string' && typeof o.id === 'string') await act({ do: 'allowInstall', id: o.plugin, device: o.id, on: false });
     else if (o.what === 'plugin.on' && typeof o.plugin === 'string') {
       d.timers = d.timers.filter((t) => !(t.what === 'plugin.on' && t.plugin === o.plugin));
       await act({ do: 'set', id: o.plugin, on: false });

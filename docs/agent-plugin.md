@@ -91,7 +91,26 @@ do it, through `ctx.plugins` (the first-party `plugins` capability, `shared/plug
 - The page gets **Your plugins** while it's on: each of the person's plugins with its state and **Load** /
   **Load again** (the same `plugin_load`), and the folder (**Open**).
 - `CLAUDE.md` tells the agent how: read the skills, agree on what it does, write, check, test, load, turn
-  it off and on once, review with `twindesk-plugin-review`.
+  it off and on once, review with `twindesk-plugin-review`, and share it when the person wants it everywhere.
+
+### On every computer of the mesh
+
+| Tool | What it does |
+|---|---|
+| `agent_plugin_devices {id}` | the other computers that run plugins, the version of it each has (`''`: none) and whether it's on there |
+| `agent_plugin_share {id, devices?, on?}` | sends the plugin and installs it on each computer (every one by default), switched on unless `on: false`; a newer version replaces the one there |
+
+- The host sends it (`ctx.plugins.share`): every file of its folder but `.git` and `.test-data`, in one
+  question with bytes (at most 300 files and 16 MB), to the host's own `$plugins` messages there. The Agent
+  needn't be on there.
+- The host there installs it only if its person allowed this computer to install that plugin: an ask,
+  `plugin.install` (`device_request`; For an hour, Always, Don't allow), kept in `plugins.json` `installs`
+  and listed in Debug › Permissions, where Revoke takes it back. Without it the answer is *not allowed* with
+  the `device_request` to make. A plugin that comes with TwinDesk is never installed or asked for this way.
+- There it's checked as Install checks a folder (manifest, id, no first-party capability), every path kept
+  inside the plugin's folder and the sizes matched to the bytes; then it's enabled, switched on and loaded
+  afresh, and the answer says whether it runs (or why it can't there).
+- An older TwinDesk answers that it has no such thing: the tool says to update it.
 
 ## Running it
 

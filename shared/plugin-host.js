@@ -61,6 +61,8 @@ const HOUR_MS = 3600e3;
 const USE_MS = 30000; // a device that used a remote tool this recently is using the plugin here now
 const NOTE_MS = 5 * 60e3; // a device that starts using a plugin after this long: a notification here
 const BIN = Symbol('bin'); // ctx.bin()'s answers
+const HOST = '$plugins'; // the host's own messages (no plugin's id starts with $): a plugin sent through the mesh
+const SHARE_FILES = 300; // files of a plugin sent through the mesh, at most (and M.MAX_BIN bytes)
 
 // The session or the mesh, the way Drop sees them: who's connected, send to one, hear a type, and
 // devices coming and going.
@@ -330,6 +332,10 @@ class PluginHost {
   }
 
   _dispatch(m, from, bin) {
+    if (m.p === HOST && m.op === 'install' && m.q !== undefined) { // a plugin sent by another device (ctx.plugins.share)
+      this._received(m.d, from, bin).then((d) => this._answer(from, HOST, m.q, d), (e) => this._send(from, { t: M.T.MSG, p: HOST, r: m.q, e: errText(e) }));
+      return;
+    }
     const p = this.plugins.get(m.p);
     const ask = m.q !== undefined;
     const fail = (e) => (ask ? this._send(from, { t: M.T.MSG, p: m.p, r: m.q, e }) : null);
@@ -1022,6 +1028,17 @@ class PluginHost {
         this.push();
         return { ok: true };
       }
+      case 'allowInstall': { // a.device may (a.on) install and update plugin a.id here through the mesh until a.until (0: always)
+        if (!M.ID.test(a.id || '') || typeof a.device !== 'string' || !a.device || a.device.length > 100) return { ok: false };
+        const had = this.plugins.get(a.id);
+        if (had && had.source === 'bundled') return { ok: false, error: `${a.id} comes with TwinDesk` };
+        const g = this.cfg.installs[a.id] || (this.cfg.installs[a.id] = {});
+        if (a.on === false) { delete g[a.device]; if (!Object.keys(g).length) delete this.cfg.installs[a.id]; }
+        else g[a.device] = Number.isFinite(a.until) && a.until > 0 ? a.until : 0;
+        this._save();
+        this.push();
+        return { ok: true };
+      }
       case 'grantFor':
         if (!p || !['hour', 'always'].includes(a.value)) return { ok: false };
         this.cfg.grantFor[p.m.id] = a.value;
@@ -1126,6 +1143,13 @@ class PluginHost {
     };
     return {
       dir: () => this.userDir,
+      // The other computers whose TwinDesk runs plugins (they said so with plugin.hi), and what each has of id.
+      devices: (id) => [...this.peers.entries()].map(([dev, pl]) => {
+        const st = id ? (this.peerStates.get(dev) || {})[id] : null;
+        return { id: dev, name: this._nameOf(dev), has: st ? st.v : id && pl[id] ? pl[id] : '', on: st ? st.state === 'on' : !!(id && pl[id]) };
+      }),
+      // One of the person's plugins to device (an id or name), installed there and switched on (on: false: off).
+      share: (id, device, o) => this.share(id, device, o),
       list: () => [...this.plugins.values()].map((p) => ({ id: p.m.id, name: p.m.name, version: p.m.version, source: p.source, running: !!p.live })),
       get: (id) => { const p = this.plugins.get(id); return p ? info(p) : null; },
       check,
@@ -1153,6 +1177,99 @@ class PluginHost {
         return { ok: on ? !!(now && now.live) : true, plugin: now ? info(now) : null };
       },
     };
+  }
+
+  // Who may install which plugin here through the mesh (Debug › Permissions): [{plugin, id, until}], the ones still on.
+  installsView() {
+    const now = Date.now();
+    const out = [];
+    for (const [plugin, g] of Object.entries(this.cfg.installs)) for (const [id, until] of Object.entries(g)) if (!until || until > now) out.push({ plugin, id, until });
+    return out;
+  }
+
+  // A plugin another device sent (its agent, ctx.plugins.share): installed here into the person's plugins, and
+  // switched on if asked, only if the person here allowed that device to install it (an ask, plugin.install).
+  // d: {id, files: [{file, size}], on}; bin: the files' bytes one after another.
+  async _received(d, from, bin) {
+    const id = d && typeof d.id === 'string' ? d.id : '';
+    if (!M.ID.test(id)) throw new Error('not a plugin’s id');
+    const until = (this.cfg.installs[id] || {})[from];
+    if (until === undefined || (until && until <= Date.now())) {
+      this._trail(id, `${this._nameOf(from)} sent it: not allowed to install it here`);
+      throw new Error(`not allowed: the person on ${this.services.name ? this.services.name() || 'that computer' : 'that computer'} hasn’t let this computer install ${id} there (device_request what=plugin.install plugin=${id})`);
+    }
+    const had = this.plugins.get(id);
+    if (had && had.source === 'bundled') throw new Error(`${id} comes with TwinDesk there`);
+    const files = Array.isArray(d.files) ? d.files : [];
+    if (!files.length || files.length > SHARE_FILES || !Buffer.isBuffer(bin)) throw new Error('no files');
+    if (files.reduce((n, f) => n + (Number(f && f.size) || 0), 0) !== bin.length) throw new Error('the files don’t add up');
+    const tmp = path.join(this.userDir, `.incoming-${id}-${process.pid}-${Date.now()}`);
+    try {
+      let at = 0;
+      for (const f of files) {
+        const rel = String((f && f.file) || '');
+        const to = path.join(tmp, ...rel.split('/'));
+        if (!rel || rel.split('/').some((x) => !x || x === '.' || x === '..') || path.isAbsolute(rel) || !inside(tmp, to) || !Number.isInteger(f.size) || f.size < 0) throw new Error(`a file’s path: ${rel}`);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.writeFileSync(to, bin.subarray(at, at + f.size));
+        at += f.size;
+      }
+      const wasOn = !!(had && had.live);
+      const r = this.install(tmp);
+      if (!r.ok) throw new Error(r.error || 'it didn’t install');
+      if (r.id !== id) throw new Error(`its manifest says ${r.id}`);
+      let p = this.plugins.get(id);
+      if (d.on && p) {
+        this.cfg.enabled[id] = true;
+        this.cfg.on[id] = true;
+        this._save();
+        this._stop(p);
+        unload(p.dir);
+        p.error = '';
+        if (p.fit.ok && this._run(p) && p.live && p.live.started) await Promise.race([p.live.started.catch(() => {}), new Promise((res) => setTimeout(res, 5000))]);
+        this._sayHi();
+        this.push();
+      }
+      p = this.plugins.get(id);
+      this._trail(id, `${r.version} from ${this._nameOf(from)}${p && p.live ? ', on' : ''}`);
+      this.log(`[plugins] ${id} ${r.version}: installed from ${this._nameOf(from)}${wasOn ? ' (was on)' : ''}${p && p.live ? ', running' : ''}`);
+      return { id, version: r.version, installed: true, running: !!(p && p.live), ok: !!(p && p.fit.ok), why: p ? p.fit.why : '', error: p ? p.error : '' };
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  // One of the person's plugins to another device of the mesh (_received there).
+  async share(id, device, { on = true } = {}) {
+    const p = this.plugins.get(id);
+    if (!p || p.source !== 'user') throw new Error(p ? `${p.m.name} comes with TwinDesk: every computer has it already` : `no plugin ${id} here`);
+    const to = this._resolve(device);
+    if (!to) throw new Error(to === '' ? 'that’s this computer' : `no connected device ${device}`);
+    const files = [];
+    const bufs = [];
+    const walk = (dir, pre, depth) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (['.git', '.test-data'].includes(e.name) || e.name.startsWith('.incoming-')) continue;
+        const f = path.join(dir, e.name);
+        if (e.isDirectory()) { if (depth < 8) walk(f, `${pre}${e.name}/`, depth + 1); continue; }
+        if (!e.isFile()) continue;
+        if (files.length >= SHARE_FILES) throw new Error(`more than ${SHARE_FILES} files`);
+        const b = fs.readFileSync(f);
+        files.push({ file: pre + e.name, size: b.length });
+        bufs.push(b);
+      }
+    };
+    walk(p.dir, '', 0);
+    const bin = Buffer.concat(bufs);
+    if (bin.length > M.MAX_BIN) throw new Error(`${Math.round(bin.length / 1048576)} MB: at most ${M.MAX_BIN / 1048576} MB go through the mesh`);
+    try {
+      const r = await this._ask(to, HOST, { op: 'install', d: { id, files, on: !!on } }, ASK_MAX_MS, bin);
+      return { device: this._nameOf(to), files: files.length, bytes: bin.length, ...(r && typeof r === 'object' ? r : {}) };
+    } catch (e) {
+      const why = errText(e);
+      if (why === 'not on there') throw new Error(`${this._nameOf(to)} runs an older TwinDesk, without plugins sent through the mesh: update it first`);
+      throw e;
+    }
   }
 
   remove(p) {
@@ -1295,9 +1412,16 @@ class PluginHost {
       }
       const grantFor = {};
       for (const [k, f] of Object.entries((v && v.grantFor) || {})) if (M.ID.test(k) && (f === 'hour' || f === 'always')) grantFor[k] = f;
-      return { on, enabled, settings, grants, grantFor };
+      // A device that may install (and update) a plugin here through the mesh: {plugin id: {device: until}}.
+      const installs = {};
+      for (const [k, g] of Object.entries((v && v.installs) || {})) {
+        if (!M.ID.test(k) || !g || typeof g !== 'object') continue;
+        installs[k] = {};
+        for (const [d, until] of Object.entries(g).slice(0, 50)) if (d.length <= 100 && Number.isFinite(until)) installs[k][d] = until;
+      }
+      return { on, enabled, settings, grants, grantFor, installs };
     } catch (_) {
-      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {} };
+      return { on: {}, enabled: {}, settings: {}, grants: {}, grantFor: {}, installs: {} };
     }
   }
 

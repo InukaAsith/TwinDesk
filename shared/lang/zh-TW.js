@@ -3951,6 +3951,7 @@
   "Run any command and update TwinDesk": "執行任何指令並更新 TwinDesk",
   "Use {plugin}": "使用 {plugin}",
   "{plugin} switched on": "{plugin} 已開啟",
+  "Install {plugin} through the mesh": "透過裝置網路安裝 {plugin}",
   "Local API on": "本機 API 已開啟",
   "asked by {name}": "由 {name} 要求",
   "No other device may do anything here": "沒有其他裝置可在這裡執行任何操作",

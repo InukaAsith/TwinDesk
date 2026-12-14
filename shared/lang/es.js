@@ -3950,6 +3950,7 @@
   "Run any command and update TwinDesk": "Ejecutar cualquier comando y actualizar TwinDesk",
   "Use {plugin}": "Usar {plugin}",
   "{plugin} switched on": "{plugin} activado",
+  "Install {plugin} through the mesh": "Instalar {plugin} a través de la malla",
   "Local API on": "API local activada",
   "asked by {name}": "solicitado por {name}",
   "No other device may do anything here": "Ningún otro dispositivo puede hacer nada aquí",

@@ -23,7 +23,7 @@
 //   .view() -> {pending: [...], asked: [...]}                                   for the window
 'use strict';
 
-const WHAT = ['debug', 'commands', 'plugin.grant', 'plugin.on', 'localApi'];
+const WHAT = ['debug', 'commands', 'plugin.grant', 'plugin.on', 'plugin.install', 'localApi'];
 const HOUR_MS = 60 * 60 * 1000;
 const PENDING_MS = 10 * 60 * 1000;
 const DECLINED_MS = 10 * 60 * 1000;
@@ -36,7 +36,7 @@ const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+
 
 // args, checked against what's asked for: only a plugin's id, for the plugin asks.
 function argsOf(what, a) {
-  if (what === 'plugin.grant' || what === 'plugin.on') {
+  if (what === 'plugin.grant' || what === 'plugin.on' || what === 'plugin.install') {
     const plugin = a && typeof a.plugin === 'string' && PLUGIN.test(a.plugin) ? a.plugin : '';
     return plugin ? { plugin } : null;
   }

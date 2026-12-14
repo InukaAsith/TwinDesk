@@ -354,6 +354,31 @@ exports.activate = (ctx) => {
     add(r.ok ? 'done' : 'error', `${a.id}: ${r.ok ? (a && a.on === false ? 'switched off' : 'loaded afresh, running') : (r.problems || [r.plugin && (r.plugin.error || r.plugin.why)]).filter(Boolean).join(' · ') || 'didn’t start'}`);
     return r;
   });
+  // Through the mesh: which computers have it, and sending it to them (ctx.plugins.share; each one's person allows it).
+  ctx.handle('plugin_devices', async (a) => {
+    folder(a.id);
+    const list = ctx.plugins.devices(a.id);
+    return { id: a.id, here: (ctx.plugins.get(a.id) || {}).version || '', devices: list.map(({ name, has, on }) => ({ name, has, on })), ...(list.length ? {} : { note: 'no other computer that runs plugins is connected' }) };
+  });
+  ctx.handle('plugin_share', async (a) => {
+    folder(a.id);
+    const all = ctx.plugins.devices(a.id);
+    const want = Array.isArray(a.devices) && a.devices.length ? a.devices.map(String) : all.map((d) => d.id);
+    if (!want.length) throw new Error('no other computer that runs plugins is connected');
+    const results = await Promise.all(want.slice(0, 20).map(async (dev) => {
+      try {
+        const r = await ctx.plugins.share(a.id, dev, { on: a.on !== false });
+        return { device: r.device, ok: true, version: r.version, running: r.running, ...(r.error ? { error: r.error } : {}), ...(r.ok === false ? { why: r.why } : {}) };
+      } catch (e) {
+        const d = all.find((x) => x.id === dev || x.name.toLowerCase() === dev.toLowerCase());
+        return { device: d ? d.name : dev, ok: false, error: e.message };
+      }
+    }));
+    const ok = results.filter((r) => r.ok).map((r) => r.device);
+    const no = results.filter((r) => !r.ok).map((r) => r.device);
+    add(no.length ? 'error' : 'done', `${a.id}: ${ok.length ? `installed on ${ok.join(', ')}` : ''}${ok.length && no.length ? '; ' : ''}${no.length ? `not on ${no.join(', ')}` : ''}`);
+    return { id: a.id, results };
+  });
   ctx.handle('plugin_state', async (a) => {
     folder(a.id);
     return ctx.plugins.get(a.id) || { id: a.id, found: false, note: 'not found yet: plugin_check says why, plugin_load finds it' };

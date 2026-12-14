@@ -232,13 +232,13 @@ const TOOLS = [
   },
   {
     name: 'device_request',
-    description: 'Ask a device of the mesh to allow something this computer needs there, when a tool said it\'s off or not allowed. The person on that device sees who asks, for what and your `why`, and answers For an hour, Always, or Don\'t allow; nothing is allowed without them. what: debug (status, logs, screenshots, diagnostics), commands (device_run, device_update), plugin.grant (a plugin\'s tools there, e.g. plugin=computer-use), plugin.on (switch on a plugin installed there), localApi (TwinDesk\'s Local API there). Ask once, say exactly why, and tell the person to answer on that device; after Don\'t allow, don\'t ask again. Waits up to `wait` seconds (default 120) for the answer.',
+    description: 'Ask a device of the mesh to allow something this computer needs there, when a tool said it\'s off or not allowed. The person on that device sees who asks, for what and your `why`, and answers For an hour, Always, or Don\'t allow; nothing is allowed without them. what: debug (status, logs, screenshots, diagnostics), commands (device_run, device_update), plugin.grant (a plugin\'s tools there, e.g. plugin=computer-use), plugin.on (switch on a plugin installed there), plugin.install (install one of this computer\'s own plugins there and switch it on, through agent_plugin_share; it covers its later versions too), localApi (TwinDesk\'s Local API there). Ask once, say exactly why, and tell the person to answer on that device; after Don\'t allow, don\'t ask again. Waits up to `wait` seconds (default 120) for the answer.',
     inputSchema: {
       type: 'object',
       properties: {
         device: DEVICE,
-        what: { type: 'string', enum: ['debug', 'commands', 'plugin.grant', 'plugin.on', 'localApi'] },
-        plugin: { type: 'string', description: 'for plugin.grant and plugin.on: the plugin\'s id, e.g. computer-use' },
+        what: { type: 'string', enum: ['debug', 'commands', 'plugin.grant', 'plugin.on', 'plugin.install', 'localApi'] },
+        plugin: { type: 'string', description: 'for plugin.grant, plugin.on and plugin.install: the plugin\'s id, e.g. computer-use' },
         why: { type: 'string', description: 'what you need it for, in one sentence: the person reads it before answering' },
         wait: { type: 'number', minimum: 1, maximum: 140, description: 'seconds (default 120); the ask still waits there for 10 minutes' },
       },
