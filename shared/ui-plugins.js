@@ -470,6 +470,52 @@
   };
   const statusOf = (p) => (!p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : p.running ? (p.devices ? t('On, and on {n} of your devices', { n: p.devices }) : t('On')) : p.enabled && p.page ? t('In the sidebar, off') : t('Off'));
 
+  // ---- a plugin's own HTML (manifest page.html), in a sandboxed frame (shared/plugin-frame.js) ----
+  // No same-origin: an opaque origin with no way into this window, its storage or Node; no popups, no
+  // navigating the window. It talks to its plugin only through postMessage: call (its own ops, as its buttons
+  // run them), and gets its state, the app's colours and sends its height. Loaded again when the plugin is.
+  const THEME = ['accent', 'accent-soft', 'content', 'card', 'line', 'row-line', 'text', 'muted', 'faint', 'good', 'warn', 'bad', 'control', 'control-line'];
+  const MAX_ARGS = 256 * 1024;
+  function pluginFrame(pg) {
+    const frame = UI.el('iframe', { class: 'pframe', attrs: { sandbox: 'allow-scripts allow-forms', title: String(pg.title || pg.id), referrerpolicy: 'no-referrer' } });
+    let src = '';
+    let state = null;
+    const to = (m) => { if (frame.contentWindow) frame.contentWindow.postMessage({ tdp: 1, ...m }, '*'); };
+    const theme = () => {
+      const cs = getComputedStyle(document.documentElement);
+      const vars = {};
+      for (const k of THEME) { const v = cs.getPropertyValue(`--${k}`).trim(); if (v) vars[`--td-${k}`] = v; }
+      return { vars, dark: !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) };
+    };
+    window.addEventListener('message', (e) => {
+      if (!frame.contentWindow || e.source !== frame.contentWindow) return; // its own frame only
+      const m = e.data;
+      if (!m || m.tdp !== 1 || typeof m.t !== 'string') return;
+      if (m.t === 'ready') { to({ t: 'theme', ...theme() }); to({ t: 'state', state }); }
+      else if (m.t === 'height' && Number.isFinite(m.h)) frame.style.height = `${Math.max(120, Math.min(5000, Math.ceil(m.h)))}px`;
+      else if (m.t === 'call') {
+        const q = m.q;
+        const op = typeof m.op === 'string' ? m.op : '';
+        let size = 0;
+        try { size = JSON.stringify(m.args === undefined ? {} : m.args).length; } catch (_) { size = Infinity; }
+        if (!TP.OP.test(op) || size > MAX_ARGS || (m.args && typeof m.args !== 'object')) { to({ t: 'res', q, ok: false, error: 'bad call' }); return; }
+        call({ do: 'call', id: pg.id, op, args: m.args || {} }).then(
+          (r) => to({ t: 'res', q, ok: !!(r && r.ok), value: r && r.ok ? r.value : undefined, error: r && !r.ok ? r.error || 'failed' : undefined }),
+          (err) => to({ t: 'res', q, ok: false, error: String((err && err.message) || err) }),
+        );
+      }
+    });
+    if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => to({ t: 'theme', ...theme() }));
+    // p: the plugin in the state; st: its ctx.state(). The page while it runs (again when it's loaded again).
+    frame.update = (p, st) => {
+      const want = p && p.running && p.page && p.page.html ? `tdplugin://${pg.id}/${p.page.html}?v=${encodeURIComponent(`${p.version}-${p.since || 0}`)}` : '';
+      if (want !== src) { src = want; frame.hidden = !want; if (want) frame.src = want; else frame.removeAttribute('src'); }
+      if (JSON.stringify(st === undefined ? null : st) !== JSON.stringify(state)) { state = st === undefined ? null : st; to({ t: 'state', state }); }
+    };
+    frame.hidden = true;
+    return frame;
+  }
+
   // ---- one page per plugin that has one ----
 
   let pages = [];
@@ -492,12 +538,14 @@
         note.hidden = true;
         note.setAttribute('role', 'status');
         const box = UI.el('div');
-        body.append(note, box);
+        const frame = pg.html ? pluginFrame(pg) : null; // its own HTML above its cards
+        body.append(note, ...(frame ? [frame] : []), box);
         let key = '';
         const chats = new Map(); // card index -> its chat, kept while the page is open
         return (s) => {
           const p = of(s, pg.id);
           note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
+          if (frame) frame.update(p, s && s.plugins && s.plugins.state ? s.plugins.state[pg.id] : null);
           if (!p) { box.replaceChildren(); chats.clear(); key = ''; return; }
           // A chat changes in place (below), so only the other cards count here, and writing in a chat
           // doesn't hold them back.

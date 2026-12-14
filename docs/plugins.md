@@ -234,6 +234,28 @@ changes it in place, so what's being written, the scroll and the opened steps st
 
 So a plugin can't put HTML or script in the window, and the same page could later be drawn by a phone.
 
+### Its own HTML page (`page.html`)
+
+`"page": { "title": …, "html": "ui/index.html" }` draws that file of the plugin's folder on its page, above its
+cards and settings, for what cards can't do (an editor, a board). Any plugin may have one, added by hand too:
+
+- **Served** from `tdplugin://<id>/…` (`shared/plugin-frame.js`, registered in each `main.js` before ready,
+  handled by the host's `start()`): files of its folder only, never through a link out of it, only file types
+  a page uses, only while it runs. The windows' own policy allows frames from `tdplugin:` and nothing else.
+- **Its policy is TwinDesk's**, on every file: `default-src 'none'`; scripts, styles, pictures, fonts and media
+  from `tdplugin://<id>` (inline too); `connect-src 'none'` (no `fetch`, XHR or WebSockets), no frames,
+  workers, objects, forms sent anywhere or `<base>`.
+- **The frame**: `sandbox="allow-scripts allow-forms"`, no same-origin (an opaque origin: no storage, no access
+  to the window or Node), no popups, no navigating the window.
+- **The bridge** (`shared/ui-plugins.js` `pluginFrame`, and the helper `tdplugin://<id>/_td/page.js`):
+  `TwinDesk.call(op, args)` runs one of its own plugin's ops as its buttons do (an op name, at most 256 KB
+  of arguments), `TwinDesk.onState(fn)` gets its `ctx.state()`, `TwinDesk.theme` the app's colours as
+  `--td-*` variables; the frame's height follows its content. Messages are taken from its own frame only.
+- It's loaded again when the plugin is (`since`, the time it started, in its URL), and gone while it's off.
+
+Tests: `shared/test/plugin-frame.js` (the manifest, what's served and refused, the window's policy) and
+`shared/test/plugin-frame-window.js` (a real sandboxed window: the bridge, and what the page can't reach).
+
 ### Window scripts (bundled plugins)
 
 A plugin that comes with TwinDesk may bring window code of its own, when a page made of cards isn't

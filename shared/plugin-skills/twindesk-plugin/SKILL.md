@@ -22,7 +22,7 @@ Ask (or work out from the request) which one it is. It changes what's allowed:
 | Where | any folder, installed with Plugins › Add plugins › Install a plugin | `shared/plugins/<id>/` in the TwinDesk repo |
 | Starts | off, always, until switched on | off unless the manifest says `"default": true` |
 | Capabilities | the common ones only (table in reference/ctx.md) | also the first-party ones (`messages`, `app`, `hooks`, `settings`, `electron`, `helper`, `shell`, `screen`, `input`, `windows`, `accessibility`, `power`, `pairs`, `plugins`) |
-| Its page | data only (cards): no HTML, no window code | data, or window scripts (`ui`) using the window's own parts |
+| Its page | cards (data), and optionally its own HTML in a sandboxed frame (`page.html`) | the same, or window scripts (`ui`) using the window's own parts |
 | Text | shown as written | translated: every string in all of `shared/lang/*.js` |
 | Tests | a smoke test of `activate` with a fake ctx (templates/test.js) | `shared/test/plugin-<id>.js` plus the shared checks (reference/bundled.md) |
 
@@ -43,6 +43,9 @@ repo's tests enforce (off means out of memory, the sidebar animation, window scr
 4. **Its page** is cards (reference/page.md): rows with values, buttons (`op` → `ctx.handle`), switches,
    its settings, notes; or a chat. The app draws it, translates it (bundled) and adds the device line on
    top (whether it works with the device picked in the device bar). Don't draw that again yourself.
+   When cards can't do it (an editor, a board, a canvas), give it its own HTML: `page.html` (reference/page.md,
+   Its own HTML), drawn inside TwinDesk in a sandboxed frame that talks to the plugin through `TwinDesk.call`
+   and `TwinDesk.onState`. Never a local web server or a browser tab for its page.
 5. **Other devices**: `ctx.peer` for its own messages to the same plugin elsewhere, `ctx.devices` for who
    is there and whether the plugin works with each (reference/devices.md). Name the device you act on.
 6. **Tools for agents** (optional): `tools` in the manifest, each one an `op` of `ctx.handle`, with a JSON

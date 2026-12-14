@@ -111,5 +111,9 @@ its own process). Never the ones that come with TwinDesk.
    still installs it: TwinDesk sends the plugin by itself when the yes arrives, so say so. After a change here, share again so every
    computer runs the same version.
 
+For a page that cards can't do (an editor, a board, a canvas), give the plugin its own HTML
+(`page.html`, reference/page.md › Its own HTML): it's drawn inside TwinDesk. Don't serve a page from a
+local web server or open it in the browser.
+
 A plugin asks only for what it needs; one that runs programs or uses the network says so in its
 manifest. Don't make a plugin that gets around something the person or another computer refused.

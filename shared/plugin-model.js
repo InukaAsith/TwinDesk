@@ -160,6 +160,12 @@
     let page = null;
     if (raw.page && typeof raw.page === 'object') {
       page = { title: str(raw.page.title, 40) || name, desc: str(raw.page.desc, 300), icon: ICONS.includes(raw.page.icon) ? raw.page.icon : 'apps' };
+      // Its own HTML, drawn in a sandboxed frame on its page (shared/plugin-frame.js): a file of its folder.
+      if (raw.page.html !== undefined) {
+        const h = typeof raw.page.html === 'string' ? raw.page.html.replace(/\\/g, '/') : '';
+        if (!/^[A-Za-z0-9_][A-Za-z0-9_.\/-]{0,199}\.html?$/.test(h) || h.split('/').some((x) => !x || x === '.' || x === '..') || /^_td\//.test(h)) return bad('page.html: an .html file inside the plugin’s folder, like ui/index.html');
+        page.html = h;
+      }
       if (!needs.includes('page')) needs.push('page');
     }
     const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 40).map(setting).filter(Boolean);

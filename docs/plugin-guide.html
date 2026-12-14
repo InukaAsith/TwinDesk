@@ -163,7 +163,7 @@
 </table>
 
 <h2>6. The page, settings and buttons</h2>
-<p>A plugin's page is a list of cards. TwinDesk draws them in its own style, in light and dark, readable with a screen reader and the keyboard. A plugin can't put its own HTML in the window.</p>
+<p>A plugin's page is a list of cards. TwinDesk draws them in its own style, in light and dark, readable with a screen reader and the keyboard. When cards aren't enough, it can also have its own HTML page (below).</p>
 <pre><code>ctx.page(() =&gt; [
   { title: 'Devices',
     note: { kind: 'info', text: 'Nothing connected.' },                       // info | good | warn | bad
@@ -179,6 +179,19 @@
   <li><code>{setting: 'key'}</code> puts one of its settings there; the rest go under Settings.</li>
   <li>Words: short and plain; buttons are verbs; a colour (<code>kind</code>) never says something the words don't.</li>
   <li>TwinDesk already shows, under the title, whether the plugin works with the device picked at the top and how to fix it. Don't repeat it.</li>
+</ul>
+<h3>Its own HTML page</h3>
+<p>For an editor, a board or a canvas, the manifest's <code>"page": { "title": "Notes", "html": "ui/index.html" }</code> draws that file of the plugin's folder on its page, above its cards, inside TwinDesk.</p>
+<pre><code>&lt;script src="/_td/page.js"&gt;&lt;/script&gt;   &lt;!-- TwinDesk's helper, first --&gt;
+&lt;textarea id="t"&gt;&lt;/textarea&gt;
+&lt;script&gt;
+  TwinDesk.onState((s) =&gt; { t.value = s.text; });            // its ctx.state()
+  t.oninput = () =&gt; TwinDesk.call('save', { text: t.value }); // its ctx.handle('save')
+&lt;/script&gt;</code></pre>
+<ul>
+  <li>It runs in a sandboxed frame: no network, no storage, no access to TwinDesk's window. What it needs goes through its plugin with <code>TwinDesk.call</code>.</li>
+  <li>It gets TwinDesk's colours as <code>--td-accent</code>, <code>--td-card</code>, <code>--td-text</code> and the rest; its height follows its content.</li>
+  <li>Use it instead of a local web server or a browser tab.</li>
 </ul>
 
 <h2>7. Your other devices</h2>
@@ -226,6 +239,7 @@
   <li><b>Clear words.</b> Plain sentences; errors say what to do.</li>
   <li><b>Tested.</b> It does its job, refuses bad input, and leaves nothing behind when switched off.</li>
   <li><b>Honest manifest.</b> The right <code>platforms</code>, <code>pair</code> and <code>engines</code>.</li>
+  <li><b>Its page inside TwinDesk.</b> Cards, or its own HTML (<code>page.html</code>); never a server or a browser tab.</li>
 </ul>
 <p class="small">For plugins shipped inside TwinDesk (contributors), there are more rules: no app file may load a plugin's files; listeners on the app's objects go through <code>plugin-gate.js</code>; every plugin says where it lights up in the sidebar; every word is translated into all eight languages; and each plugin has its own test in <code>shared/test/</code>. The skill's <code>reference/bundled.md</code> has them all.</p>
 

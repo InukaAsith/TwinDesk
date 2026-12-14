@@ -31,6 +31,39 @@ ctx.page(() => [
 - Don't add an "is off / not connected" note for the device picked at the top: the app's device line says it
   already, with the fix.
 
+## Its own HTML (`page.html`)
+
+When cards aren't enough (an editor, a canvas, a board), the manifest's `"page": { "title": "Notes", "html":
+"ui/index.html" }` draws that file of its folder on its page, above its cards and settings, in a sandboxed frame
+inside TwinDesk. Use it instead of a local web server or a browser tab.
+
+```html
+<!doctype html>
+<script src="/_td/page.js"></script>          <!-- TwinDesk's helper: always first -->
+<link rel="stylesheet" href="style.css">     <!-- its own files, by relative path -->
+<textarea id="t"></textarea>
+<script src="app.js"></script>
+```
+
+```js
+// app.js
+TwinDesk.onState((s) => { t.value = s.text; });              // its ctx.state(fn), now and on each change
+t.oninput = () => TwinDesk.call('save', { text: t.value });   // → ctx.handle('save'); resolves with what it returns
+TwinDesk.theme.dark;                                          // and CSS variables --td-accent, --td-card, --td-text,
+                                                              // --td-muted, --td-line, --td-good, --td-warn, --td-bad…
+```
+
+- Its files come from `tdplugin://<id>/…`, only while it runs, only from its folder.
+- TwinDesk sets its Content-Security-Policy: scripts, styles, pictures, fonts and media from its own files
+  (inline too), and nothing else. **No network**: `fetch`, `XMLHttpRequest` and WebSockets are refused. What it
+  needs from outside goes through its plugin: `TwinDesk.call(op)` to a `ctx.handle` that does it in `main.js`.
+- The frame has no same-origin: no `localStorage`, cookies or IndexedDB (keep data in the plugin,
+  `ctx.dataDir()`), no access to TwinDesk's window, no popups, no navigating the window. Links: an op that
+  calls `ctx.open`.
+- Its height follows its content. It's loaded again when the plugin is (a new version, `plugin_load`).
+- `TwinDesk.call` reaches only its own plugin's ops, as its buttons do; an op it hasn't fails with `no <op>`.
+- Words and accessibility as everywhere: labels on controls, keyboard reachable, the app's colours.
+
 ## A chat card
 
 ```js

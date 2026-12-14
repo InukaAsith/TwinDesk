@@ -44,21 +44,24 @@ repo): the bundled-only items apply only to the second.
 16. Words are plain, sentence case, verbs on buttons, `{vars}` for names; no "the other computer" where there may
     be several; no note repeating that the picked device is off or not connected (the app shows it).
 17. A colour (`kind`) is never the only way a state is shown.
+18. Its own HTML (`page.html`), if it has one: loads `/_td/page.js` first; reaches its plugin only through
+    `TwinDesk.call` and `TwinDesk.onState` (no `fetch`, no storage: data lives in the plugin); uses the `--td-*`
+    colours; labelled, keyboard-reachable controls. No local web server or browser tab for its page.
 
 ## Bundled only
 
-18. Nothing of the app requires a file under `shared/plugins/`; what the main gives is served through
+19. Nothing of the app requires a file under `shared/plugins/`; what the main gives is served through
     `Hooks.serve` and reached with `ctx.app.ready`.
-19. Listeners on the app's long-lived objects go through `plugin-gate.js` (`gate()`, `g.stop()` first in onStop).
-20. It says where it shows in the sidebar (own page, `places`, or `TdPlugin(id).places`); no animation of its own.
-21. Window scripts draw nothing while it's off (`TdPlugin(id).state(s)` null), use `UI` parts, and pass
+20. Listeners on the app's long-lived objects go through `plugin-gate.js` (`gate()`, `g.stop()` first in onStop).
+21. It says where it shows in the sidebar (own page, `places`, or `TdPlugin(id).places`); no animation of its own.
+22. Window scripts draw nothing while it's off (`TdPlugin(id).state(s)` null), use `UI` parts, and pass
     reference/ui.md (names, keyboard, status read out, focus kept, colour plus words, reduced motion).
-22. Every shown string is in all eight `shared/lang/*.js` files.
-23. `shared/test/plugin-<id>.js` exists with positive, negative and manifest checks; `plugins-off.js`,
+23. Every shown string is in all eight `shared/lang/*.js` files.
+24. `shared/test/plugin-<id>.js` exists with positive, negative and manifest checks; `plugins-off.js`,
     `plugins-freed.js`, `ui-plugin-moves.js` and the i18n tests pass.
 
 ## Tests and trial
 
-24. Tests exist and pass (templates/test.js pattern for hand-added plugins).
-25. It was installed, enabled, switched on, used, switched off and on again in TwinDesk, on each platform it claims,
+25. Tests exist and pass (templates/test.js pattern for hand-added plugins).
+26. It was installed, enabled, switched on, used, switched off and on again in TwinDesk, on each platform it claims,
     and TwinDesk's log has no errors from `[plugin <id>]`.

@@ -102,6 +102,7 @@ require('./encoder').start(app); // General › Advanced › Hardware encoder (#
   const on = codec.features([]);
   if (on) app.commandLine.appendSwitch('enable-features', on);
 }
+require('../shared/plugin-frame.js').register(); // plugins' own pages (tdplugin://), before ready, both modes
 // Multi-device switched on (multi.js, docs/multi-device.md): mesh/main.js runs instead of everything below.
 if (require('./multi').on()) return void require('./mesh/main.js');
 if (!app.requestSingleInstanceLock()) {

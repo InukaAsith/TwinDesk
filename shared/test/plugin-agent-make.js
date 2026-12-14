@@ -116,6 +116,13 @@ const MAIN = (word) => `exports.activate = (ctx) => {
     assert.ok(r.plugin.log.some((l) => /failed: Error: no wifi here/.test(l)));
     assert.strictEqual((await ok('plugin_state', { id: 'hello' })).error, 'no wifi here');
 
+    // Its own page (page.html): the file must be there.
+    await ok('plugin_write', { id: 'framed', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'framed', name: 'Framed', page: { title: 'Framed', html: 'ui/index.html' } }) });
+    await ok('plugin_write', { id: 'framed', file: 'main.js', text: MAIN('x') });
+    assert.ok((await ok('plugin_check', { id: 'framed' })).problems.includes('no ui/index.html (its page.html) in the folder'));
+    await ok('plugin_write', { id: 'framed', file: 'ui/index.html', text: '<!doctype html><script src="/_td/page.js"></script>' });
+    assert.strictEqual((await ok('plugin_check', { id: 'framed' })).ok, true);
+
     // A plugin added by hand can't have first-party capabilities.
     await ok('plugin_write', { id: 'peek', file: 'twindesk-plugin.json', text: JSON.stringify({ ...MANIFEST, id: 'peek', name: 'Peek', needs: ['screen'] }) });
     await ok('plugin_write', { id: 'peek', file: 'main.js', text: MAIN('x') });

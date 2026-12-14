@@ -514,7 +514,7 @@ class PluginHost {
     const file = path.resolve(p.dir, p.m.main);
     if (!inside(p.dir, file)) { p.error = 'main is outside the plugin'; return false; }
     p.error = '';
-    p.live = { stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
+    p.live = { since: Date.now(), stops: [], timers: new Set(), handlers: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onRevoke: [], onDevices: [], onUp: [], onDown: [], wire: new Map(), page: null, actions: null, state: null, tray: null };
     try {
       homeAppFiles(p.dir);
       const mod = require(file);
@@ -1135,6 +1135,7 @@ class PluginHost {
       const main = path.resolve(dir, r.m.main);
       if (!inside(dir, main)) problems.push('main is outside the plugin');
       else if (!fs.existsSync(main)) problems.push(`no ${r.m.main} (its main) in the folder`);
+      if (r.m.page && r.m.page.html && !fs.existsSync(path.join(dir, ...r.m.page.html.split('/')))) problems.push(`no ${r.m.page.html} (its page.html) in the folder`);
       const vm = require('vm');
       const walk = (d, depth) => {
         let ents = [];
@@ -1313,7 +1314,7 @@ class PluginHost {
       }
       list.push({
         id: p.m.id, name: p.m.name, version: p.m.version, description: p.m.description, author: p.m.author, homepage: p.m.homepage,
-        source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, ok: p.fit.ok, why: p.fit.why, error: p.error,
+        source: p.source, bundled: p.m.bundled, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live, since: p.live ? p.live.since : 0, ok: p.fit.ok, why: p.fit.why, error: p.error,
         needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted, page: p.m.page, places: p.m.places, pair: p.m.pair, settings: p.m.settings, values, cards,
         devices: [...this.peers.values()].filter((pl) => pl[p.m.id]).length,
         tools: p.m.tools.map((t) => ({ op: t.op, description: t.description, remote: t.remote })),
@@ -1351,7 +1352,7 @@ class PluginHost {
   // window is open: they're there after a restart).
   pageQuery() {
     const pages = [...this.plugins.values()].filter((p) => p.m.page && p.fit.ok)
-      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.ui.length ? { ui: p.m.ui } : {}) }));
+      .map((p) => ({ id: p.m.id, title: p.m.page.title, icon: p.m.page.icon, desc: p.m.page.desc, bundled: p.m.bundled, ...(p.m.page.html ? { html: true } : {}), ...(p.m.ui.length ? { ui: p.m.ui } : {}) }));
     // A bundled plugin's window scripts and styles (manifest ui), loaded by shared/plugin-ui.js on or off: what
     // they add shows only while the plugin runs (TdPlugin(id).running), so turning it on or off shows at once.
     for (const p of this.plugins.values()) if (!p.m.page && p.m.ui.length && p.fit.ok) pages.push({ id: p.m.id, page: false, ui: p.m.ui });
@@ -1563,6 +1564,7 @@ function start(o, getWin) {
     push: o.push,
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));
+  require('./plugin-frame.js').handle(host); // plugins' own pages (manifest page.html): tdplugin://<id>/…
   // A plugin page added or gone (installed, sent through the mesh, removed): the window loaded again with the
   // new list, the rest of its URL (language, look, modules) kept. Switching plugins on and off needs none.
   host.onPages = (pages) => {

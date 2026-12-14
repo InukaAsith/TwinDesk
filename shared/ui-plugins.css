@@ -139,3 +139,7 @@
 #page-plugins input:is([type="password"], [type="number"]):focus, [id^="page-plugin-"] input:is([type="password"], [type="number"]):focus {
   outline: none; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent);
 }
+
+/* A plugin's own HTML (manifest page.html), in its sandboxed frame (shared/plugin-frame.js); its height follows its content. */
+.pframe { display: block; width: 100%; height: 480px; border: 0; border-radius: 12px; background: var(--card); margin: 0 0 14px; }
+.pframe[hidden] { display: none; }

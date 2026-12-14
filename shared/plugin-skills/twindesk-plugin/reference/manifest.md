@@ -33,7 +33,7 @@
 | `main` | a `.js` inside the folder (default `main.js`); `../` or absolute paths are refused |
 | `needs` | capabilities it can't work without. A system that lacks one can't switch it on |
 | `wants` | capabilities it uses when there (`ctx.can(cap)` tells). Unknown names are dropped; a need is not also a want |
-| `page` | `title`, `desc`, `icon` (one of the window's icons, else `apps`). Adds `page` to `needs` |
+| `page` | `title`, `desc`, `icon` (one of the window's icons, else `apps`), and `html` (optional): its own page, an `.html` file of its folder like `ui/index.html` (reference/page.md, Its own HTML). Adds `page` to `needs` |
 | `settings` | `bool`, `text` (`max`, `secret`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`); each with `key`, `label`, `hint`, `default`. Unknown types dropped; two settings with one key refused. Values are clamped to the definition every time they're read or saved |
 | `tools` | `[{op, description, input, remote}]`: tools for AI agents (MCP). `op` is one of its `ctx.handle` ops; `input` a JSON Schema object; `remote: true` lets other devices call it here (only those the person allowed). Adds `localApi` to `needs` |
 | `pair` | `"both"` (itself needed on the other device: Clipboard), `"one"` (this side is enough), `"none"` (no other device; default), or `{ "mode"?, "with"?, "devices"? }`: `with` another plugin needed there instead (Share screen needs Receive screen), `devices` `"phones"`, `"computers"` or `"all"` |
