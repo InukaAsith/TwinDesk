@@ -111,6 +111,9 @@ do it, through `ctx.plugins` (the first-party `plugins` capability, `shared/plug
   inside the plugin's folder and the sizes matched to the bytes; then it's enabled, switched on and loaded
   afresh, and the answer says whether it runs (or why it can't there).
 - An older TwinDesk answers that it has no such thing: the tool says to update it.
+- A yes that comes late, after the agent's run ended, still ends with the plugin there: the asking computer's
+  Debug (`onAllowed` in `shared/perm-asks.js`, `shared/debug-start.js`) sends it, switched on, as soon as the
+  yes arrives, unless that computer already runs that version of it.
 
 ## Running it
 

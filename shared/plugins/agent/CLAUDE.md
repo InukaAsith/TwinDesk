@@ -107,7 +107,8 @@ its own process). Never the ones that come with TwinDesk.
 7. **On the other computers**, when the person wants it there too: `agent_plugin_devices` says which have
    it, `agent_plugin_share` sends it and switches it on. A computer answering "not allowed" needs its
    person's yes: `device_request` (what `plugin.install`, the plugin's id, a one-line why), once per
-   computer; tell the person to answer there, then share again. After a change here, share again so every
+   computer; tell the person to answer there, then share again. A yes that comes after you've finished
+   still installs it: TwinDesk sends the plugin by itself when the yes arrives, so say so. After a change here, share again so every
    computer runs the same version.
 
 A plugin asks only for what it needs; one that runs programs or uses the network says so in its

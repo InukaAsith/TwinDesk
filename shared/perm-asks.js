@@ -14,10 +14,11 @@
 // for PENDING_MS is dropped (the asker hears "no answer"); after Don't allow, the same ask from that
 // device is refused for DECLINED_MS without asking again.
 //
-//   new PermAsks({bus, self, nameOf, describe, apply, prompt, onChange, log})
+//   new PermAsks({bus, self, nameOf, describe, apply, prompt, onChange, onAllowed, log})
 //     describe(what, args, from) -> {label, where} | {already: until} | {error}   what allowing it means here
 //     apply(what, args, from, until)                                            does it (until: ms or 0)
 //     prompt: {show(ask), gone(id)}                                             the notification
+//     onAllowed({to, name, what, args, until})   a yes to an ask of ours, also one that comes after ask() stopped waiting
 //   .ask(to, what, args, why, waitMs) -> Promise<{ok, until?, error?}>          asking another device
 //   .answer(id, 'hour' | 'always' | 'no')                                       the person's answer here
 //   .view() -> {pending: [...], asked: [...]}                                   for the window
@@ -52,6 +53,7 @@ class PermAsks {
     this.apply = o.apply;
     this.prompt = o.prompt || { show() {}, gone() {} };
     this.onChange = o.onChange || (() => {});
+    this.onAllowed = o.onAllowed || (() => {});
     this.log = o.log || ((l) => console.log(l));
     this.now = o.now || (() => Date.now());
     this.pending = new Map(); // id -> ask here, waiting for the person
@@ -108,6 +110,9 @@ class PermAsks {
       clearTimeout(w.timer);
       this.waiting.delete(m.req);
       w.resolve(m.ok ? { ok: true, until: entry.until } : { ok: false, error: entry.error });
+    }
+    if (m.ok) {
+      try { this.onAllowed({ to: entry.to, name: entry.name, what: entry.what, args: entry.args, until: entry.until }); } catch (e) { this.log(`[perm] after the yes: ${e.message}`); }
     }
     this.onChange();
   }

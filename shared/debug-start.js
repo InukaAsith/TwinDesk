@@ -401,7 +401,21 @@ function startDebug(opts) {
     open: () => { if (opts.open) opts.open(); },
     getLanguage: () => (opts.language ? opts.language() : 'en'),
   });
-  asks = new PermAsks({ bus: hub.bus, self: device.id, nameOf, describe, apply, prompt: pop, onChange: () => { if (opts.onChange) opts.onChange(); } }).start();
+  // A yes to plugin.install, however late (the agent that asked may have finished): the plugin goes there now,
+  // switched on, unless that computer already runs this version of it (the agent shares it right after a yes).
+  const onAllowed = (a) => {
+    if (a.what !== 'plugin.install') return;
+    const h = opts.plugins && opts.plugins();
+    const p = h && h.plugins.get(a.args.plugin);
+    if (!p || p.source !== 'user') return;
+    const there = ((h.peerStates.get(a.to) || {})[p.m.id]) || null;
+    if (there && there.v === p.m.version && there.state === 'on') return;
+    h.share(p.m.id, a.to, { on: true }).then(
+      (r) => console.log(`[perm] ${a.name} allowed it: ${p.m.id} ${r.version} sent there${r.running ? ', running' : ''}`),
+      (e) => console.log(`[perm] ${a.name} allowed it, but sending ${p.m.id} there failed: ${e.message}`),
+    );
+  };
+  asks = new PermAsks({ bus: hub.bus, self: device.id, nameOf, describe, apply, prompt: pop, onAllowed, onChange: () => { if (opts.onChange) opts.onChange(); } }).start();
 
   // The Local API's (shared/localapi.js; the code agent's MCP server): a device by id, by name (any case),
   // or 'self'; answers whole, with bin as base64.

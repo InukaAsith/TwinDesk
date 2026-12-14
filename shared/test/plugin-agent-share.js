@@ -201,6 +201,43 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.strictEqual(reloads.length, before + 1, 'Remove: the window loads again');
     assert.ok(!reloads[reloads.length - 1].includes('hello'), 'its page gone from the list');
 
+    // A yes that comes after the asker stopped waiting (the agent had finished): the asker's TwinDesk sends the
+    // plugin then, switched on. Both computers run Debug's real asks over the mesh.
+    nA.hub.sessions = new Map();
+    nB.hub.sessions = new Map();
+    const quiet2 = console.log;
+    const logged = [];
+    console.log = (l) => logged.push(String(l));
+    const dA = startDebug({ app: { getPath: () => tmp, getVersion: () => '3.3.4' }, hub: nA.hub, device: { id: 'nitro-id', name: 'nitro' }, settings: {}, save() {}, plugins: () => A });
+    const dB = startDebug({ app: { getPath: () => tmp, getVersion: () => '3.3.4' }, hub: nB.hub, device: { id: 'amx-id', name: 'AMX' }, settings: {}, save() {}, plugins: () => B });
+    try {
+      await A.act({ do: 'setting', id: 'agent', key: 'makePlugins', value: true });
+      await ok('plugin_write', { id: 'notes', file: 'twindesk-plugin.json', text: MANIFEST('2.0.0').replace(/"hello"/, '"notes"').replace(/"Hello"/g, '"Notes"') });
+      await ok('plugin_write', { id: 'notes', file: 'main.js', text: MAIN('note') });
+      assert.ok((await ok('plugin_load', { id: 'notes' })).ok);
+      const waited = await dA.asks.ask('amx-id', 'plugin.install', { plugin: 'notes' }, 'notes everywhere', 1000);
+      assert.strictEqual(waited.error, 'waiting', 'the asker stopped waiting: no answer yet');
+      assert.ok(!B.plugins.get('notes'), 'nothing there before the yes');
+      await until(() => dB.view().requests.pending.length === 1);
+      const late = dB.view().requests.pending[0];
+      assert.ok((await dB.perm({ answer: { id: late.id, choice: 'always' } })).ok);
+      await until(() => B.plugins.get('notes') && B.plugins.get('notes').live, 8000);
+      assert.deepStrictEqual((await B.act({ do: 'call', id: 'notes', op: 'note' })).value, { said: 'note' }, 'sent and running after the late yes');
+      await until(() => logged.some((l) => /AMX allowed it: notes 2\.0\.0 sent there, running/.test(l)));
+      await until(() => ((A.peerStates.get('amx-id') || {}).notes || {}).state === 'on');
+      // Asked again while that version runs there: the yes comes at once, nothing is sent twice.
+      const sends = logged.filter((l) => /sent there/.test(l)).length;
+      const trail = (B.trails.get('notes') || []).length;
+      assert.strictEqual((await dA.asks.ask('amx-id', 'plugin.install', { plugin: 'notes' }, '', 3000)).ok, true);
+      await new Promise((r) => setTimeout(r, 300));
+      assert.strictEqual(logged.filter((l) => /sent there/.test(l)).length, sends, 'not sent again');
+      assert.strictEqual((B.trails.get('notes') || []).length, trail, 'not installed again');
+      // A yes to something else sends nothing.
+      dA.asks.onAllowed({ to: 'amx-id', name: 'AMX', what: 'plugin.on', args: { plugin: 'notes' }, until: 0 });
+      await new Promise((r) => setTimeout(r, 100));
+      assert.strictEqual(logged.filter((l) => /sent there/.test(l)).length, sends);
+    } finally { console.log = quiet2; dA.asks.stop(); dB.asks.stop(); }
+
     // Make plugins off: no sharing either.
     await A.act({ do: 'setting', id: 'agent', key: 'makePlugins', value: false });
     assert.match((await call('plugin_share', { id: 'hello' })).error, /making plugins is off/);
