@@ -2714,6 +2714,7 @@
   "This screen as it is": "מסך זה כפי שהוא",
   "Appears while this Mac’s screen is shared": "מופיע בזמן שהמסך של Mac זה משותף",
   "Remove {name}": "הסר את {name}",
+  "Sections of {name}": "מקטעים של {name}",
   "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "להסיר את {name} מהמחשב הזה? הקבצים וההגדרות שלו כאן יימחקו. המחשבים האחרים שלך שומרים את שלהם.",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "ללא חשבון וללא תשלום. התקן על גבי גרסת TwinDesk זו: הקישורים וההגדרות שלך יישמרו.",
   "Not now": "לא עכשיו",

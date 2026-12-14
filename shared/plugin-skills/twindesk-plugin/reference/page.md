@@ -28,6 +28,12 @@ ctx.page(() => [
 - A row's `button.op` and `toggle.op` call `ctx.handle(op, args)`; a toggle's handler gets `{on}`. While the
   handler runs, the button is busy; an error comes back as its message.
 - `{ setting: key }` places a setting there; settings not placed are drawn under Settings.
+- **Tabs**: give cards a `tab: 'Chat'` (a short name); cards with tabs show one tab at a time under a tab bar,
+  in the order they come. Keep the main thing in the first tab and setup in the last (the window's own
+  Settings card goes there).
+- **Several buttons**: `buttons: [{ label, op, args, primary }, …]` (up to three) instead of `button`.
+- A button may ask first, `confirm: 'Delete “Notes”? It’s gone for good.'` (Cancel runs nothing), and switch to
+  a tab once it ran, `tab: 'Chat'`.
 - Don't add an "is off / not connected" note for the device picked at the top: the app's device line says it
   already, with the fix.
 

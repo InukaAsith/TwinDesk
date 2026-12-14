@@ -115,6 +115,20 @@ do it, through `ctx.plugins` (the first-party `plugins` capability, `shared/plug
   Debug (`onAllowed` in `shared/perm-asks.js`, `shared/debug-start.js`) sends it, switched on, as soon as the
   yes arrives, unless that computer already runs that version of it.
 
+## Conversations
+
+Every conversation is kept in `plugin-data/agent/conversations/<id>.json`: its title (its first message), its
+provider, the session to go on from (Claude's `resume`, Codex's thread), when it started and was last used,
+and its entries (the last 300). The page has three tabs: **Chat**, **Conversations** and **Settings**.
+
+- **Chat** shows the open one. **New conversation** closes it; the next message starts another.
+- **Conversations** lists them, newest first (40 shown, all kept), with **Continue** (opens it in Chat, its
+  provider chosen again, and the next message goes on from where the agent left off) and **Delete** (asks
+  first; deleting the open one empties the chat). Messaging with another provider than the open
+  conversation's starts a new one.
+- After a restart the newest conversation of the chosen provider is open again, to go on from.
+- Ops: `conversations` → `{open, list}`, `convo_open {id}`, `convo_delete {id}` (refused while it works).
+
 ## Running it
 
 - One run at a time. **Stop** aborts it (the SDK's `AbortController`, or the `AbortSignal` of a Codex turn).

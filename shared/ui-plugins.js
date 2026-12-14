@@ -395,8 +395,31 @@
   }
 
   // A plugin's own cards (TdPlugins.page): rows with a value, a button or one of its settings.
-  function cardsOf(p, defs, chats) {
+  // A button of a plugin's page: its op, after its question if it has one (confirm); once it ran, its tab
+  // (go: the page's tab switcher).
+  function opButton(p, b, go) {
+    const el = UI.button(tx(p, b.label), () => {
+      if (b.confirm && !window.confirm(tx(p, b.confirm))) return;
+      el.disabled = true;
+      call({ do: 'call', id: p.id, op: b.op, args: b.args }).then((res) => {
+        el.disabled = false;
+        if (res && !res.ok && res.error) el.title = res.error;
+        else if (b.tab && go) go(b.tab);
+      });
+    }, b.primary ? 'small primary' : 'small');
+    return el;
+  }
+
+  function cardsOf(p, defs, chats, go) {
     return p.cards.map((c, i) => {
+      const node = cardOf(p, c, i, defs, chats, go);
+      node.dataset.ptab = c.tab || '';
+      return node;
+    });
+  }
+
+  function cardOf(p, c, i, defs, chats, go) {
+    {
       if (c.chat) {
         if (!chats.has(i)) chats.set(i, chatView(p));
         return chats.get(i);
@@ -411,23 +434,16 @@
           sw.set(r.toggle.on);
           controls = [sw];
         }
-        else if (r.button) {
-          const b = UI.button(tx(p, r.button.label), () => {
-            b.disabled = true;
-            call({ do: 'call', id: p.id, op: r.button.op, args: r.button.args }).then((res) => {
-              b.disabled = false;
-              if (res && !res.ok && res.error) b.title = res.error;
-            });
-          }, r.button.primary ? 'small primary' : 'small');
-          controls = [b];
-        } else if (r.setting) {
+        else if (r.button) controls = [opButton(p, r.button, go)];
+        else if (r.buttons) controls = r.buttons.map((b) => opButton(p, b, go));
+        else if (r.setting) {
           const d = defs.find((x) => x.key === r.setting);
           if (d) { const row = settingRow(p, d); row.update(p); rows.push(row); continue; }
         }
         rows.push(UI.row(tx(p, r.label, r.vars), tx(p, r.hint, r.vars), controls, lit));
       }
       return UI.card(tx(p, c.title), rows, { cls: 'keep-on' });
-    });
+    }
   }
 
   // Other devices (a plugin with tools other devices may use here): who may, for how long, who's using
@@ -548,6 +564,24 @@
         body.append(note, ...(frame ? [frame] : []), box);
         let key = '';
         const chats = new Map(); // card index -> its chat, kept while the page is open
+        // Tabs (cards that name one): a bar above them, one tab shown at a time; cards without one go in the
+        // first, the window's own (Other devices, Settings) in the last. The tab shown is kept while the page is.
+        let tabs = [];
+        let cur = '';
+        const bar = UI.el('div', { class: 'ptabs' });
+        bar.hidden = true;
+        body.insertBefore(bar, box);
+        let seg = null;
+        const showTab = () => {
+          bar.hidden = tabs.length < 2;
+          if (seg) seg.set(cur);
+          for (const n of box.children) {
+            const own = n.dataset.ptab || '';
+            const tab = tabs.length < 2 ? '' : tabs.includes(own) ? own : n.dataset.pwin ? tabs[tabs.length - 1] : tabs[0];
+            n.hidden = !!tab && tab !== cur;
+          }
+        };
+        const go = (tab) => { if (tabs.includes(tab)) { cur = tab; showTab(); } };
         return (s) => {
           const p = of(s, pg.id);
           note.set(!p ? t('This plugin isn’t installed any more.') : !p.ok ? p.why : p.error ? t('Stopped: {why}', { why: p.error }) : '');
@@ -563,11 +597,22 @@
             const rest = p.settings.filter((d) => !shown.has(d.key)).map((d) => settingRow(p, d));
             const remote = remoteCard(p);
             for (const i of [...chats.keys()]) if (!(p.cards[i] && p.cards[i].chat)) chats.delete(i);
-            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
+            const own = [...(remote ? [remote] : []), ...(rest.length ? [UI.card(t('Settings'), rest)] : [])];
+            for (const n of own) n.dataset.pwin = '1';
+            const nodes = [...(remote ? [remote] : []), ...cardsOf(p, p.settings, chats, go), ...(rest.length ? [own[own.length - 1]] : [])];
+            const names = [...new Set(p.cards.map((c) => c.tab).filter(Boolean))];
+            if (JSON.stringify(names) !== JSON.stringify(tabs)) {
+              tabs = names;
+              seg = tabs.length > 1 ? UI.segmented(tabs.map((x) => ({ value: x, label: tx(p, x) })), go) : null;
+              if (seg) seg.el.setAttribute('aria-label', t('Sections of {name}', { name: tx(p, p.name) }));
+              bar.replaceChildren(...(seg ? [seg.el] : []));
+            }
+            if (!tabs.includes(cur)) cur = tabs[0] || '';
             // In place: a chat that stays isn't moved, so its box keeps the focus.
             for (const n of [...box.children]) if (!nodes.includes(n)) n.remove();
             nodes.forEach((n, i) => { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
           });
+          showTab();
           p.cards.forEach((c, i) => { if (c.chat && chats.has(i)) chats.get(i).update(c.chat); });
           for (const row of box.querySelectorAll('.row')) if (row.update) row.update(p);
         };

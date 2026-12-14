@@ -196,7 +196,10 @@ functions, clears its timers and forgets its handlers.
 ### The page
 
 A plugin's page is data, not code: the window draws it with its own parts (`TdPlugins.page()` keeps it
-to these shapes, text only):
+to these shapes, text only). Tabs: a card may name its `tab`; cards with tabs are shown one tab at a time
+under a tab bar (the window's own Other devices and Settings cards in the last). A row may have up to three
+`buttons` instead of one; a button may ask first (`confirm: 'Delete it?'`, Cancel runs nothing) and switch to
+a tab once it ran (`tab: 'Chat'`). Tested in `shared/test/plugin-page-tabs-window.js`.
 
 ```js
 [

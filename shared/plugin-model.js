@@ -249,10 +249,16 @@
   // A card may instead be a chat (an agent, a bot): its messages, a box whose text goes to an op, and
   // while busy a line saying so and Stop. Agent text is drawn with a little Markdown (paragraphs,
   // lists, **bold**, `code`, code blocks), still as text.
+  // A card may name its tab: cards with tabs are shown one tab at a time, under a tab bar (in their order). A
+  // row may have up to three buttons instead of one; a button may ask first (confirm: the question) and switch
+  // to a tab once it ran (tab).
   const KINDS = ['', 'good', 'warn', 'bad'];
   const FROM = ['you', 'agent', 'step', 'error', 'note'];
   const STEP = ['running', 'ok', 'failed', 'stopped'];
-  const button = (b) => (b && OP.test(b.op || '') ? { label: str(b.label, 40) || b.op, op: b.op, args: b.args && typeof b.args === 'object' ? b.args : {}, primary: b.primary === true } : null);
+  const button = (b) => (b && OP.test(b.op || '') ? {
+    label: str(b.label, 40) || b.op, op: b.op, args: b.args && typeof b.args === 'object' ? b.args : {}, primary: b.primary === true,
+    ...(str(b.confirm, 200) ? { confirm: str(b.confirm, 200) } : {}), ...(str(b.tab, 30) ? { tab: str(b.tab, 30) } : {}),
+  } : null);
   function chat(c) {
     const msgs = (Array.isArray(c.messages) ? c.messages : []).slice(-150).filter((m) => m && FROM.includes(m.from)).map((m) => {
       const out = { from: m.from, text: str(m.text, 6000), at: Number.isFinite(m.at) ? m.at : 0 };
@@ -283,6 +289,7 @@
     const cards = Array.isArray(model) ? model : model && Array.isArray(model.cards) ? model.cards : [];
     return cards.slice(0, 20).map((c) => ({
       title: str(c && c.title, 80),
+      ...(c && str(c.tab, 30) ? { tab: str(c.tab, 30) } : {}),
       note: c && c.note ? { kind: KINDS.includes(c.note.kind) ? c.note.kind || 'info' : 'info', text: str(c.note.text, 500) } : null,
       ...(c && c.chat && typeof c.chat === 'object' ? { chat: chat(c.chat) } : {}),
       // Settings that don't apply now (another provider's key): not drawn under Settings either.
@@ -293,6 +300,7 @@
         if (vars(r.vars)) row.vars = vars(r.vars);
         if (r.value !== undefined) row.value = { text: str(String(r.value), 200), kind: KINDS.includes(r.kind) ? r.kind : '' };
         else if (button(r.button)) row.button = button(r.button);
+        else if (Array.isArray(r.buttons) && r.buttons.some(button)) row.buttons = r.buttons.slice(0, 3).map(button).filter(Boolean);
         else if (toggle(r.toggle)) row.toggle = toggle(r.toggle);
         else if (typeof r.setting === 'string') row.setting = r.setting.slice(0, 40);
         return row;

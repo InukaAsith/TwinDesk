@@ -10,7 +10,12 @@
 // (The agent may). One run at a time; Stop ends it; each run goes on from the last until New conversation.
 //
 // Ops (the page's chat and buttons; POST /v1/plugins/agent/<op> with localApi): run {prompt, wait?}, stop, reset,
-// install {provider?}, transcript.
+// install {provider?}, transcript, conversations, convo_open {id}, convo_delete {id}.
+//
+// Conversations (the page's Conversations tab): each one a file, <data>/conversations/<id>.json {id, title (its
+// first message), provider, session (to go on from), created, updated, entries}. The chat shows the one open;
+// Continue opens another (and its provider) and the next message goes on from where it was left; Delete removes
+// it; New conversation starts one with the next message. After a restart the newest of this provider's is open.
 //
 // Making plugins (Make plugins, off by default): its tools (manifest `tools`, agent_<op> in the MCP server) give
 // the agent the skills for making plugins (shared/plugin-skills) and the person's plugins folder, through
@@ -91,15 +96,69 @@ function apiFile() {
 }
 
 exports.activate = (ctx) => {
-  const log = [];
+  let log = []; // the open conversation's entries
   const state = { running: null, session: '', sessionOf: '', installing: '', installLine: '', last: null };
   const tools = new Map(); // tool call id -> its entry, to mark it done
+
+  // ---- conversations ----
+  const CONV = /^c-[a-z0-9]{6,40}$/;
+  const convDir = () => { const d = path.join(ctx.dataDir(), 'conversations'); fs.mkdirSync(d, { recursive: true }); return d; };
+  const convFile = (id) => path.join(convDir(), `${id}.json`);
+  const index = new Map(); // id -> {id, title, provider, created, updated, count}: the list, without the entries
+  let conv = null; // the open one's {id, title, provider, created, updated}; null: a new one starts with the next message
+  const readConv = (id) => {
+    try {
+      const c = JSON.parse(fs.readFileSync(convFile(id), 'utf8'));
+      return c && c.id === id && Array.isArray(c.entries) ? c : null;
+    } catch (_) { return null; }
+  };
+  const meta = (c, count) => ({ id: c.id, title: String(c.title || '').slice(0, 80), provider: c.provider, created: c.created, updated: c.updated, count });
+  for (const f of (() => { try { return fs.readdirSync(convDir()); } catch (_) { return []; } })()) {
+    const id = f.replace(/\.json$/, '');
+    if (!CONV.test(id)) continue;
+    const c = readConv(id);
+    if (c) index.set(id, meta(c, c.entries.length));
+  }
+  let saveCancel = null;
+  const saveNow = () => {
+    if (saveCancel) { saveCancel(); saveCancel = null; }
+    if (!conv) return;
+    const file = convFile(conv.id);
+    try {
+      fs.writeFileSync(`${file}.tmp`, JSON.stringify({ ...conv, session: state.session, entries: log }));
+      fs.renameSync(`${file}.tmp`, file);
+    } catch (e) { ctx.log(`saving the conversation: ${e.message}`); }
+  };
+  const save = () => {
+    if (!conv) return;
+    conv.updated = Date.now();
+    index.set(conv.id, meta(conv, log.length));
+    if (!saveCancel) saveCancel = ctx.after(400, () => { saveCancel = null; saveNow(); });
+  };
+  const close = () => { saveNow(); conv = null; log = []; state.session = ''; };
+  const open = (id) => {
+    const c = readConv(id);
+    if (!c) throw new Error('that conversation isn’t here any more');
+    saveNow();
+    conv = { id: c.id, title: c.title, provider: c.provider, created: c.created, updated: c.updated };
+    log = c.entries.slice(-KEEP);
+    state.session = typeof c.session === 'string' ? c.session : '';
+    state.sessionOf = c.provider;
+    return c;
+  };
+  // After a restart: the newest conversation of the provider chosen now, to go on from.
+  {
+    const p = ctx.settings().provider;
+    const newest = [...index.values()].filter((c) => c.provider === p).sort((a, b) => b.updated - a.updated)[0];
+    if (newest) try { open(newest.id); } catch (_) { /* gone */ }
+  }
 
   const add = (kind, text, extra) => {
     const e = { at: Date.now(), kind, text: String(text || ''), ...(extra || {}) };
     log.push(e);
     if (log.length > KEEP) log.shift();
     try { fs.appendFileSync(path.join(ctx.dataDir(), 'transcript.jsonl'), JSON.stringify(e) + '\n'); } catch (_) {}
+    save();
     ctx.refresh();
     return e;
   };
@@ -142,7 +201,14 @@ exports.activate = (ctx) => {
     if (!P.installed(ctx.dataDir(), id)) throw new Error(`${P.PROVIDERS[id].name} isn’t installed here: press Install`);
     if (!fs.existsSync(apiFile())) throw new Error('TwinDesk’s Local API is off: turn on General › Local API (in Multi-device), then Run again');
     const server = mcp();
-    if (state.sessionOf !== id) { state.session = ''; state.sessionOf = id; } // a conversation is one provider's
+    if (conv && conv.provider !== id) close(); // a conversation is one provider's: another provider starts a new one
+    if (!conv) {
+      const t = Date.now();
+      conv = { id: `c-${t.toString(36)}${Math.random().toString(36).slice(2, 8)}`, title: prompt.replace(/\s+/g, ' ').slice(0, 80), provider: id, created: t, updated: t };
+      log = [];
+      state.session = '';
+    }
+    state.sessionOf = id;
     const workDir = path.join(ctx.dataDir(), 'work');
     fs.mkdirSync(workDir, { recursive: true });
     const abort = new AbortController();
@@ -151,7 +217,7 @@ exports.activate = (ctx) => {
     add('you', prompt, { provider: id });
     ctx.refresh();
     const emit = (ev) => {
-      if (ev.kind === 'session') { state.session = ev.id; return; }
+      if (ev.kind === 'session') { state.session = ev.id; save(); return; }
       if (ev.kind === 'text') add('agent', ev.text);
       else if (ev.kind === 'tool') {
         state.running.tools++;
@@ -189,6 +255,7 @@ exports.activate = (ctx) => {
         for (const e of tools.values()) e.state = 'stopped';
         tools.clear();
         state.running = null;
+        saveNow();
         ctx.refresh();
       }
     })();
@@ -208,8 +275,34 @@ exports.activate = (ctx) => {
   });
   ctx.handle('reset', async () => {
     if (state.running) throw new Error('Stop the agent first');
-    state.session = '';
-    add('done', 'new conversation');
+    close();
+    ctx.refresh();
+    return { ok: true };
+  });
+  ctx.handle('conversations', async () => ({
+    open: conv ? conv.id : '',
+    list: [...index.values()].sort((a, b) => b.updated - a.updated),
+  }));
+  ctx.handle('convo_open', async (a) => {
+    const id = String((a && a.id) || '');
+    if (!CONV.test(id)) throw new Error('no such conversation');
+    if (state.running) throw new Error('Stop the agent first');
+    const c = open(id);
+    if (P.PROVIDERS[c.provider] && ctx.settings().provider !== c.provider) ctx.save({ provider: c.provider }); // its agent
+    ctx.refresh();
+    return { id, title: c.title, provider: c.provider, messages: log.length, session: state.session || 'new' };
+  });
+  ctx.handle('convo_delete', async (a) => {
+    const id = String((a && a.id) || '');
+    if (!CONV.test(id) || !index.has(id)) throw new Error('no such conversation');
+    if (conv && conv.id === id) {
+      if (state.running) throw new Error('Stop the agent first');
+      if (saveCancel) { saveCancel(); saveCancel = null; }
+      conv = null; log = []; state.session = '';
+    }
+    fs.rmSync(convFile(id), { force: true });
+    index.delete(id);
+    ctx.refresh();
     return { ok: true };
   });
   ctx.handle('install', async (a) => {
@@ -384,7 +477,7 @@ exports.activate = (ctx) => {
     return ctx.plugins.get(a.id) || { id: a.id, found: false, note: 'not found yet: plugin_check says why, plugin_load finds it' };
   });
 
-  ctx.onStop(() => { if (state.running) state.running.abort.abort(); for (const c of tests) c.kill(); });
+  ctx.onStop(() => { if (state.running) state.running.abort.abort(); for (const c of tests) c.kill(); saveNow(); });
 
   // A tool's name as people read it: computer-use_launch_app -> Launch app (Computer use).
   const words = (x) => { const w = String(x || '').replace(/[_-]+/g, ' ').trim(); return w.charAt(0).toUpperCase() + w.slice(1); };
@@ -403,7 +496,7 @@ exports.activate = (ctx) => {
     const pl = ctx.plugins;
     const mine = pl.list().filter((x) => x.source === 'user').map((x) => pl.get(x.id)).filter(Boolean);
     return {
-      title: 'Your plugins',
+      title: 'Your plugins', tab: 'Settings',
       note: mine.length ? null : { kind: 'info', text: 'None yet. Ask the agent to make one: “Make a plugin that…”.' },
       rows: [
         ...mine.map((p) => ({
@@ -421,6 +514,31 @@ exports.activate = (ctx) => {
     if (ctx.open) await ctx.open(dir);
     return { folder: dir };
   });
+
+  // The Conversations tab: the newest first, the open one marked; Continue opens it in Chat, Delete asks first.
+  const LIST = 40;
+  const when = (t) => { try { return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return new Date(t).toISOString(); } };
+  const conversations = () => {
+    const all = [...index.values()].sort((a, b) => b.updated - a.updated);
+    const busy = !!state.running;
+    return {
+      title: 'Conversations', tab: 'Conversations',
+      note: !all.length ? { kind: 'info', text: 'None yet: each one starts with your first message in Chat, and is kept here.' }
+        : all.length > LIST ? { kind: 'info', text: `The newest ${LIST} of ${all.length}. The older ones are kept too.` } : null,
+      rows: all.slice(0, LIST).map((c) => {
+        const here = conv && conv.id === c.id;
+        const name = (P.PROVIDERS[c.provider] || {}).name || c.provider;
+        return {
+          label: c.title || 'Untitled',
+          hint: `${name} · ${when(c.updated)} · ${c.count} ${c.count === 1 ? 'entry' : 'entries'}${here ? ' · open in Chat' : ''}`,
+          buttons: [
+            { label: here ? 'Show' : 'Continue', op: 'convo_open', args: { id: c.id }, tab: 'Chat', primary: !here && !busy },
+            { label: 'Delete', op: 'convo_delete', args: { id: c.id }, confirm: `Delete “${(c.title || 'Untitled').slice(0, 60)}”? Its messages are gone for good.` },
+          ],
+        };
+      }),
+    };
+  };
 
   ctx.page(() => {
     const s = ctx.settings();
@@ -443,6 +561,7 @@ exports.activate = (ctx) => {
     const secs = r ? Math.round((Date.now() - r.t0) / 1000) : 0;
     return [
       {
+        tab: 'Chat',
         chat: {
           status: r ? { text: `${pv.name} · ${model} · working` }
             : blocked ? { text: `${pv.name} · not ready`, kind: 'warn' }
@@ -458,8 +577,9 @@ exports.activate = (ctx) => {
           empty: { title: `What should ${pv.name} do?`, text: 'It works on the computers that allow this one (their Computer use page, Other devices), and reads your devices’ status and logs.' },
         },
       },
+      conversations(),
       {
-        title: 'Setup', note: blocked && !state.installing ? { kind: 'warn', text: blocked } : null,
+        title: 'Setup', tab: 'Settings', note: blocked && !state.installing ? { kind: 'warn', text: blocked } : null,
         hide: id === 'claude' ? ['openaiKey', 'codexModel'] : ['claudeAuth', 'claudeModel'], rows: [
           { setting: 'provider' },
           ...(id === 'claude' ? [{ setting: 'claudeAuth' }, { setting: 'claudeModel' }] : [{ setting: 'openaiKey' }, { setting: 'codexModel' }]),
@@ -468,7 +588,7 @@ exports.activate = (ctx) => {
         ],
       },
       {
-        title: 'What it may use', rows: [
+        title: 'What it may use', tab: 'Settings', rows: [
           { setting: 'reach' },
           { setting: 'maxTurns' },
           { label: 'Instructions', hint: fs.existsSync(ownFile()) && fs.readFileSync(ownFile(), 'utf8').replace(/<!--[\s\S]*?-->/g, '').trim()

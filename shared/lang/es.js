@@ -2722,6 +2722,7 @@
   "This screen as it is": "Esta pantalla tal cual",
   "Appears while this Mac’s screen is shared": "Aparece mientras se comparte la pantalla de este Mac",
   "Remove {name}": "Quitar {name}",
+  "Sections of {name}": "Secciones de {name}",
   "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "¿Quitar {name} de este equipo? Se borran sus archivos y ajustes aquí. Tus otros equipos conservan los suyos.",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "Sin cuenta y sin pagar nada. Instálala sobre este TwinDesk: tus emparejamientos y ajustes se conservan.",
   "Not now": "Ahora no",

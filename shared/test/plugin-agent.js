@@ -190,6 +190,50 @@ const until = async (fn, ms = 10000) => {
     await call('run', { prompt: 'fresh', wait: true });
     assert.strictEqual(global.__codex[2].resume, null, 'New conversation');
 
+    // Conversations: Claude's first one, then Codex's two (another provider starts one; New conversation too).
+    let list = (await call('conversations', {})).value;
+    assert.strictEqual(list.list.length, 3);
+    assert.deepStrictEqual(list.list.map((c) => [c.title, c.provider]), [['fresh', 'codex'], ['look at the AMX', 'codex'], ['what computers are there?', 'claude']], 'newest first, titled by their first message');
+    assert.strictEqual(list.open, list.list[0].id, 'the open one');
+    const [fresh, amx, first] = list.list;
+    // The page: three tabs; the list with Continue (to Chat) and Delete (asks first).
+    assert.deepStrictEqual(page().map((c) => c.tab), ['Chat', 'Conversations', 'Settings', 'Settings']);
+    const rows = page().find((c) => c.title === 'Conversations').rows;
+    assert.deepStrictEqual(rows.map((r) => r.label), ['fresh', 'look at the AMX', 'what computers are there?']);
+    assert.match(rows[0].hint, /^Codex · .+ · \d+ entr(y|ies) · open in Chat$/);
+    assert.deepStrictEqual(rows[2].buttons.map((b) => [b.label, b.op, b.args.id, b.tab || '', !!b.confirm]), [['Continue', 'convo_open', first.id, 'Chat', false], ['Delete', 'convo_delete', first.id, '', true]]);
+    assert.match(rows[2].buttons[1].confirm, /^Delete “what computers are there\?”\? Its messages are gone for good\.$/);
+    assert.strictEqual(rows[0].buttons[0].label, 'Show', 'the open one: Show');
+    // Continue Claude's: its messages back in the chat, its agent chosen again, the next message goes on from it.
+    const o = (await call('convo_open', { id: first.id })).value;
+    assert.deepStrictEqual([o.provider, o.session], ['claude', 'sess-1']);
+    assert.strictEqual((await host.act({ do: 'call', id: 'agent', op: 'transcript', args: {} })).value.entries[0].text, 'what computers are there?');
+    assert.strictEqual(host.view().list.find((p) => p.id === 'agent').values.provider, 'claude', 'its provider chosen again');
+    assert.strictEqual(page()[0].chat.messages[0].text, 'what computers are there?');
+    const nClaude = global.__claude.length;
+    await call('run', { prompt: 'and now?', wait: true });
+    assert.strictEqual(global.__claude[nClaude].options.resume, 'sess-1', 'goes on where it was left');
+    assert.strictEqual((await call('conversations', {})).value.list[0].id, first.id, 'it\'s the newest now');
+    // Refused: a bad id, one that isn't there, opening while it works.
+    assert.match((await call('convo_open', { id: '../x' })).error, /no such conversation/);
+    assert.match((await call('convo_delete', { id: 'c-nothere1' })).error, /no such conversation/);
+    // Delete: another one, then the open one (the chat empties; the next message starts a new one).
+    assert.ok((await call('convo_delete', { id: amx.id })).ok);
+    assert.ok(!fs.existsSync(path.join(tmp, 'plugin-data', 'agent', 'conversations', `${amx.id}.json`)), 'its file gone');
+    assert.ok((await call('convo_delete', { id: first.id })).ok);
+    assert.deepStrictEqual(page()[0].chat.messages, [], 'the open one deleted: the chat is empty');
+    assert.deepStrictEqual((await call('conversations', {})).value.list.map((c) => c.id), [fresh.id]);
+    // After a restart: the newest of the provider chosen now, to go on from.
+    await host.act({ do: 'setting', id: 'agent', key: 'provider', value: 'codex' });
+    await host.act({ do: 'set', id: 'agent', on: false });
+    assert.ok((await host.act({ do: 'set', id: 'agent', on: true })).ok);
+    list = (await call('conversations', {})).value;
+    assert.strictEqual(list.open, fresh.id, 'the newest Codex one is open again');
+    assert.strictEqual(page()[0].chat.messages[0].text, 'fresh');
+    const nCodex = global.__codex.length;
+    await call('run', { prompt: 'after the restart', wait: true });
+    assert.strictEqual(global.__codex[nCodex].resume, 'th-7', 'and the next message goes on from it');
+
     // Not installed: says so.
     fs.rmSync(path.join(SDK, 'node_modules', '@openai'), { recursive: true });
     assert.match((await call('run', { prompt: 'x' })).error, /Codex isn’t installed here: press Install/);

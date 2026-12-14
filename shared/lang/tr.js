@@ -2724,6 +2724,7 @@
   "This screen as it is": "Bu ekran olduğu gibi",
   "Appears while this Mac’s screen is shared": "Bu Mac'in ekranı paylaşılırken görünür",
   "Remove {name}": "{name} kaldır",
+  "Sections of {name}": "{name} bölümleri",
   "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "{name} bu bilgisayardan kaldırılsın mı? Buradaki dosyaları ve ayarları silinir. Diğer bilgisayarlarınız kendilerininkini korur.",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "Hesap yok, ödeme yok. Bu TwinDesk’in üzerine kurun: eşleştirmeleriniz ve ayarlarınız korunur.",
   "Not now": "Şimdi değil",
