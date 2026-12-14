@@ -93,4 +93,9 @@ for (const html of ['windows/app.html', 'windows/mesh/app.html', 'linux/app.html
   assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', html), 'utf8').includes('ui-plugins.css'), `${html} links ui-plugins.css`);
 }
 
+// Plugins › Remove deletes a plugin's folder and its settings: it asks first, and does nothing on Cancel.
+const rm = /UI\.button\(t\('Remove'\), \(\) => \{\s*if \(!window\.confirm\(t\('Remove \{name\} from this computer\?[^;]*\) return;\s*call\(\{ do: 'remove', id: p\.id \}\);/;
+assert.match(src, rm, 'Remove asks before it deletes');
+assert.strictEqual((src.match(/do: 'remove'/g) || []).length, 1, 'no other way to remove from the window');
+
 console.log('plugin-chat-markdown: ok');

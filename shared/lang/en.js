@@ -2724,6 +2724,7 @@
   "This screen as it is": "This screen as it is",
   "Appears while this Mac’s screen is shared": "Appears while this Mac’s screen is shared",
   "Remove {name}": "Remove {name}",
+  "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.",
   "Not now": "Not now",
   "TwinDesk Professional (free): Login & UAC, Biometric unlock and mesh managers": "TwinDesk Professional (free): Login & UAC, Biometric unlock and mesh managers",

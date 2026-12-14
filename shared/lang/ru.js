@@ -2724,6 +2724,7 @@
   "This screen as it is": "Этот экран как есть",
   "Appears while this Mac’s screen is shared": "Появляется, пока экран этого Mac передаётся",
   "Remove {name}": "Удалить {name}",
+  "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "Удалить {name} с этого компьютера? Его файлы и настройки здесь будут удалены. На других ваших компьютерах они останутся.",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "Без учётной записи и без оплаты. Установите её поверх этого TwinDesk: сопряжения и настройки сохранятся.",
   "Not now": "Не сейчас",
   "TwinDesk Professional (free): Login & UAC, Biometric unlock and mesh managers": "TwinDesk Professional (бесплатно): Вход и UAC, Биометрическая разблокировка и менеджеры сети",

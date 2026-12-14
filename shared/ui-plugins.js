@@ -5,7 +5,7 @@
 // page()) drawn with the window's own parts, its buttons call its handlers in the main process, and
 // its settings are drawn from its manifest.
 // The plugin pages come in the window's query (?plugins=[{id, title, icon, desc}]): pages are
-// registered at load, so one installed while the window is open is there after a restart.
+// registered at load; when the set of pages changes the main loads the window again (host.onPages).
 'use strict';
 
 (function () {
@@ -575,7 +575,11 @@
             // A row each: the buttons say whose they are.
             const named = (b, label) => { b.setAttribute('aria-label', label); return b; };
             if (p.page && p.enabled) controls.unshift(named(UI.button(t('Open'), () => UI.go('plugin-' + p.id), 'small'), t('Open {app}', { app: tx(p, p.name) })));
-            if (p.source === 'user') controls.unshift(named(UI.button(t('Remove'), () => call({ do: 'remove', id: p.id }), 'small'), t('Remove {name}', { name: tx(p, p.name) })));
+            // Remove deletes its folder and its settings here: asked first.
+            if (p.source === 'user') controls.unshift(named(UI.button(t('Remove'), () => {
+              if (!window.confirm(t('Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.', { name: tx(p, p.name) }))) return;
+              call({ do: 'remove', id: p.id });
+            }, 'small'), t('Remove {name}', { name: tx(p, p.name) })));
             const meta = `${p.version}${p.author ? ' · ' + p.author : ''}${p.source === 'user' ? ' · ' + t('added by you') : ''}`;
             controls.unshift(UI.el('span', { class: `value${!p.ok || p.error ? ' bad' : p.running ? ' good' : ''}`, text: statusOf(p) }));
             return UI.row(tx(p, p.name), [tx(p, p.description), meta, capsText(p)].filter(Boolean).join(' — '), controls, lit);

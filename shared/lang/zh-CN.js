@@ -2725,6 +2725,7 @@
   "This screen as it is": "此屏幕原样显示",
   "Appears while this Mac’s screen is shared": "在共享此 Mac 的屏幕时出现",
   "Remove {name}": "移除 {name}",
+  "Remove {name} from this computer? Its files and settings here are deleted. Your other computers keep theirs.": "要从这台电脑移除 {name} 吗？它在这里的文件和设置会被删除。你的其他电脑保留各自的。",
   "No account and nothing to pay. Install it over this TwinDesk: your pairings and settings stay.": "无需账户，无需付费。直接覆盖安装到这个 TwinDesk 上：你的配对和设置都会保留。",
   "Not now": "以后再说",
   "TwinDesk Professional (free): Login & UAC, Biometric unlock and mesh managers": "TwinDesk Professional（免费）：登录与 UAC、生物识别解锁和网格管理器",
