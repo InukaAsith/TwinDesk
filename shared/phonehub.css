@@ -310,6 +310,7 @@ body.notifpop {
 .npop-text { flex: 1; min-width: 0; }
 .npop-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .npop-body { margin-top: 2px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; word-break: break-word; }
+.whole .npop-body { -webkit-line-clamp: unset; display: block; } /* an ask for a permission: all of it */
 .npop-pic { display: block; width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; background: var(--track-off); }
 .npop-live { display: flex; align-items: center; gap: 8px; }
 .npop-track { flex: 1; height: 4px; border-radius: 2px; background: var(--track-off); overflow: hidden; position: relative; }

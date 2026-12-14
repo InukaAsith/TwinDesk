@@ -3,11 +3,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src tdplugin:">
   <title>TwinDesk</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="app-pages.css">
   <link rel="stylesheet" href="../shared/phonehub.css">
+  <link rel="stylesheet" href="../shared/ui-plugins.css">
+  <link rel="stylesheet" href="../shared/ui-plugin-moves.css">
+  <link rel="stylesheet" href="../shared/ui-pairbar.css">
   <link rel="stylesheet" href="../shared/kvm-map-ui.css">
   <link rel="stylesheet" href="../shared/updater.css">
   <link rel="stylesheet" href="../shared/ui-device.css">
@@ -138,6 +141,11 @@
   <script src="../shared/ui-updater-modal.js"></script>
   <script src="../shared/ui-web.js"></script>
   <script src="../shared/modload.js" data-src="../shared/ui-drop.js"></script>
+  <script src="../shared/plugin-model.js"></script>
+  <script src="../shared/ui-plugins.js"></script>
+  <script src="../shared/plugin-ui.js"></script>
+  <script src="../shared/ui-plugin-moves.js"></script>
+  <script src="../shared/ui-pairbar.js"></script>
   <script src="../shared/ui-tour.js"></script>
   <script src="app.js"></script>
 </body>

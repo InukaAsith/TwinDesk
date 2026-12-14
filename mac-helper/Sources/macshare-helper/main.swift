@@ -237,6 +237,11 @@ func handle(_ line: String) {
   case "selectInput": // an input method of the other computer's language ({lang}), or back to ours ({restore})
     if (msg["restore"] as? Bool) == true { InputSources.restore(); reply(id) }
     else { reply(id, ["found": InputSources.select(language: (msg["lang"] as? String) ?? "")]) }
+  // The Mac's accessibility API for the plugins (Ax.swift): an app's controls, the one at a point, an action on one
+  case "uiaTree": Ax.tree(msg, id: id)
+  case "uiaAt": Ax.at(msg, id: id)
+  case "uiaAct": Ax.act(msg, id: id)
+  case "ocr": Ocr.read(msg, id: id) // text on a picture (Ocr.swift)
   case "type": // text as it is, whatever the layout
     if let text = msg["text"] as? String { injector.type(text) }
   case "permissions":

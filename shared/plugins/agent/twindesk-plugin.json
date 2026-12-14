@@ -1,0 +1,43 @@
+{
+  "id": "agent",
+  "name": "Agent",
+  "version": "0.5.0",
+  "description": "An AI agent inside TwinDesk: tell it what to do and it uses your mesh through TwinDesk's own tools (Computer use, the devices' status and logs). Claude (Claude Code's Agent SDK) or Codex, signed in with your own account.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.4" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "needs": ["exec", "net"],
+  "wants": ["localApi", "notify", "open", "plugins"],
+  "page": { "title": "Agent", "icon": "message", "desc": "Tell an AI agent what to do on your computers." },
+  "settings": [
+    { "key": "provider", "type": "choice", "label": "Agent", "default": "claude", "options": [
+      { "value": "claude", "label": "Claude (Claude Agent SDK)" },
+      { "value": "codex", "label": "Codex (OpenAI Codex SDK)" }
+    ] },
+    { "key": "claudeAuth", "type": "text", "secret": true, "label": "Claude sign-in", "hint": "A token from `claude setup-token` (sk-ant-oat…, your Claude subscription) or an API key (sk-ant-api…). Empty: Claude Code's own sign-in on this computer.", "default": "", "max": 400 },
+    { "key": "claudeModel", "type": "text", "label": "Claude model", "hint": "Empty: Claude Code's default. E.g. claude-opus-5-5, claude-sonnet-5-5.", "default": "", "max": 80 },
+    { "key": "openaiKey", "type": "text", "secret": true, "label": "OpenAI API key", "hint": "Empty: Codex's own sign-in on this computer (`codex login`).", "default": "", "max": 400 },
+    { "key": "codexModel", "type": "text", "label": "Codex model", "hint": "Empty: Codex's default.", "default": "", "max": 80 },
+    { "key": "reach", "type": "choice", "label": "The agent may", "default": "use", "options": [
+      { "value": "use", "label": "Use computers and read their status and logs" },
+      { "value": "all", "label": "Also run commands, update and restart TwinDesk on devices" }
+    ] },
+    { "key": "maxTurns", "type": "number", "label": "Steps at most, each run", "default": 60, "min": 1, "max": 500 },
+    { "key": "makePlugins", "type": "bool", "label": "Make plugins", "hint": "The agent reads the skills for making plugins, writes plugins into your plugins folder, tests them and switches them on. They run inside TwinDesk.", "default": false }
+  ],
+  "tools": [
+    { "op": "skills", "description": "The skills for making TwinDesk plugins (twindesk-plugin, twindesk-plugin-review): without file, the list of their files and twindesk-plugin/SKILL.md; with file (a path from that list), that file. Read SKILL.md and the references it names before writing a plugin.", "input": { "type": "object", "properties": { "file": { "type": "string", "description": "A path from the list, e.g. twindesk-plugin/reference/manifest.md" } } } },
+    { "op": "plugins", "description": "The person's plugins (their plugins folder) with each one's state, and the ids taken by plugins that come with TwinDesk.", "input": { "type": "object", "properties": {} } },
+    { "op": "plugin_files", "description": "The files of one of the person's plugins, with their sizes.", "input": { "type": "object", "properties": { "id": { "type": "string", "description": "The plugin's id (its folder's name)" } }, "required": ["id"] } },
+    { "op": "plugin_read", "description": "One file of one of the person's plugins, as text.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "file": { "type": "string", "description": "Its path inside the plugin's folder, e.g. main.js" } }, "required": ["id", "file"] } },
+    { "op": "plugin_write", "description": "Writes a text file into one of the person's plugins (a new id makes its folder). The whole file each time. A running plugin keeps its old code until plugin_load.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "file": { "type": "string", "description": "Its path inside the plugin's folder, e.g. twindesk-plugin.json, main.js, test.js" }, "text": { "type": "string", "description": "The file's whole content" } }, "required": ["id", "file", "text"] } },
+    { "op": "plugin_delete", "description": "Deletes one file of one of the person's plugins.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "file": { "type": "string" } }, "required": ["id", "file"] } },
+    { "op": "plugin_check", "description": "Checks a plugin's folder as TwinDesk will load it: the manifest, its id, whether it can run here, and every .js file parsed. Says what's wrong.", "input": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } },
+    { "op": "plugin_test", "description": "Runs a plugin's own test (node <file> in its folder, with TwinDesk's Node; 60 s at most) and gives its exit code and output.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "file": { "type": "string", "description": "The test's path in the folder; test.js if left out" } }, "required": ["id"] } },
+    { "op": "plugin_load", "description": "Loads a plugin afresh in TwinDesk: found again, stopped, its files read again, then switched on (on: false leaves it off). Gives its state: running, its error, its handlers, its last log lines.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "on": { "type": "boolean", "description": "Switch it on (default) or off" } }, "required": ["id"] } },
+    { "op": "plugin_devices", "description": "The other computers of the mesh that run plugins, and which version of a plugin each has (has: '' when it hasn't got it) and whether it's on there.", "input": { "type": "object", "properties": { "id": { "type": "string", "description": "The plugin's id" } }, "required": ["id"] } },
+    { "op": "plugin_share", "description": "Sends one of the person's plugins through the mesh and installs it on other computers (all of them that run plugins, or `devices`), switched on unless on is false; a newer version replaces the one there. Each computer installs it only if its person allowed this one: one answering 'not allowed' needs device_request what=plugin.install plugin=<id> first, then plugin_share again. Gives each computer's result.", "input": { "type": "object", "properties": { "id": { "type": "string" }, "devices": { "type": "array", "items": { "type": "string" }, "description": "Computers' names or ids; every computer that runs plugins if left out" }, "on": { "type": "boolean", "description": "Switch it on there (default true)" } }, "required": ["id"] } },
+    { "op": "plugin_state", "description": "One plugin's state in TwinDesk: on, running, why it can't run, its error, its handlers and tools, its last log lines (ctx.log and errors).", "input": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } }
+  ]
+}

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="/_td/page.js"></script>
+<link rel="stylesheet" href="style.css">
+<title>Shared notepad</title>
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Notes">
+    <div class="side-head">
+      <div class="search">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Search notes" aria-label="Search notes" title="Search notes (Ctrl+K)" autocomplete="off" spellcheck="false">
+      </div>
+      <button id="add" class="icon-btn accent" type="button" aria-label="New note" title="New note (Ctrl+Shift+N)">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </div>
+    <div class="side-sub">
+      <span id="count"></span>
+      <select id="sort" aria-label="Sort notes">
+        <option value="edited">Recently edited</option>
+        <option value="created">Oldest first</option>
+        <option value="title">By title</option>
+      </select>
+    </div>
+    <nav id="list" aria-label="Notes list"></nav>
+    <p id="noMatch" class="muted" hidden></p>
+    <details id="keys">
+      <summary>Keyboard shortcuts</summary>
+      <dl>
+        <dt>Ctrl+Shift+N</dt><dd>New note</dd>
+        <dt>Ctrl+K</dt><dd>Search notes</dd>
+        <dt>Ctrl+F</dt><dd>Find in note</dd>
+        <dt>Enter / Shift+Enter</dt><dd>Next / previous match</dd>
+        <dt>Ctrl+S</dt><dd>Save now</dd>
+        <dt>↑ ↓</dt><dd>Move through the list</dd>
+      </dl>
+    </details>
+  </aside>
+
+  <section id="main">
+    <div id="bar" hidden>
+      <div class="title-wrap">
+        <input id="title" aria-label="Note title" placeholder="Untitled" maxlength="80" autocomplete="off" spellcheck="false">
+        <div id="meta" class="muted small"></div>
+      </div>
+      <div class="tools" role="toolbar" aria-label="Note actions">
+        <button class="icon-btn" id="copy" type="button" aria-label="Copy text" title="Copy text">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        </button>
+        <button class="icon-btn" id="dup" type="button" aria-label="Duplicate note" title="Duplicate note">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9M14.5 12v5M12 14.5h5"/></svg>
+        </button>
+        <button class="icon-btn" id="export" type="button" aria-label="Export as .txt" title="Export as .txt">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        </button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="icon-btn" id="findBtn" type="button" aria-label="Find in note" title="Find in note (Ctrl+F)">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
+        <button class="icon-btn" id="wrap" type="button" aria-pressed="true" aria-label="Wrap long lines" title="Wrap long lines">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5"/></svg>
+        </button>
+        <button class="icon-btn" id="font" type="button" aria-pressed="true" aria-label="Monospace font" title="Monospace font">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg>
+        </button>
+        <button class="icon-btn txt" id="smaller" type="button" aria-label="Smaller text" title="Smaller text">A<small>−</small></button>
+        <button class="icon-btn txt" id="bigger" type="button" aria-label="Bigger text" title="Bigger text">A<small>+</small></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="icon-btn" id="clear" type="button" aria-label="Clear text" title="Clear text">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H9l-5-5a1.5 1.5 0 0 1 0-2l8.5-8.5a1.5 1.5 0 0 1 2 0l5.5 5.5a1.5 1.5 0 0 1 0 2L12 20M8 9l7 7"/></svg>
+        </button>
+        <button class="icon-btn danger" id="del" type="button" aria-label="Delete note" title="Delete note">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="ask" role="alertdialog" aria-labelledby="askText" hidden>
+      <span id="askText"></span>
+      <button class="btn danger-fill" id="askYes" type="button">Yes</button>
+      <button class="btn" id="askNo" type="button">Cancel</button>
+    </div>
+
+    <div id="toast" hidden>
+      <span id="toastText"></span>
+      <button class="btn small" id="toastUndo" type="button">Undo</button>
+      <button class="icon-btn small" id="toastClose" type="button" aria-label="Dismiss" title="Dismiss">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div id="find" role="search" aria-label="Find in note" hidden>
+      <svg class="ico muted" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="findIn" type="search" placeholder="Find in note" aria-label="Find in note" autocomplete="off" spellcheck="false">
+      <span id="findCount" class="muted small" aria-live="polite"></span>
+      <button class="icon-btn small" id="findPrev" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+      </button>
+      <button class="icon-btn small" id="findNext" type="button" aria-label="Next match" title="Next match (Enter)">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="icon-btn small" id="findClose" type="button" aria-label="Close find" title="Close (Esc)">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div id="edwrap" hidden>
+      <div id="hl" aria-hidden="true"></div>
+      <textarea id="text" aria-label="Note text" spellcheck="false" placeholder="Start writing… it saves as you type and shows on your other computers."></textarea>
+    </div>
+
+    <div id="empty" hidden>
+      <svg class="big" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+      <h2>No notes yet</h2>
+      <p class="muted">Notes you write here show on every computer that has Shared notepad on.</p>
+      <button class="btn primary" id="add2" type="button">New note</button>
+    </div>
+
+    <footer id="foot">
+      <span id="sync" class="pill"><span class="dot" aria-hidden="true"></span><span id="syncText"></span></span>
+      <span id="off" class="muted small" hidden></span>
+      <span id="stats" class="muted small"></span>
+      <span id="status" class="small" role="status" aria-live="polite"></span>
+    </footer>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
