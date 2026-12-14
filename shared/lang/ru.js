@@ -2950,6 +2950,7 @@
   "Make a plugin with Claude": "Создать плагин с Claude",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Навыки, которые учат Claude создавать и проверять плагины TwinDesk, и руководство (PDF) в одном zip. Передайте его Claude Code и попросите установить.",
   "Download skills for plugins": "Скачать навыки для плагинов",
+  "{name} is off. Switch it on here, then open the link again.": "{name} выключен. Включите его здесь и снова откройте ссылку.",
   "Saved: {path}": "Сохранено: {path}",
   "Edit portal": "Изменить портал",
   "Choose new target": "Выбрать новую цель",

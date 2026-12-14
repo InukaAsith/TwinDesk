@@ -580,7 +580,7 @@ UI.tab({
 
     // An sms: link opened with TwinDesk (shared/phonelinks.js): a new message to it, ready to send.
     if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
-      if (!l || l.kind !== 'sms') return;
+      if (!l || l.kind !== 'sms' || l.off) return; // off: the Plugins page says so (shared/ui-plugins.js)
       openNew();
       to.value = String(l.number || '');
       box.value = String(l.body || '');

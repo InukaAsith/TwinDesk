@@ -3835,6 +3835,7 @@
   "Make a plugin with Claude": "יצירת תוסף עם Claude",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "כישורים שמלמדים את Claude איך תוספים של TwinDesk נבנים ונבדקים, והמדריך (PDF), בקובץ zip אחד. יש לתת אותו ל-Claude Code ולבקש ממנו להתקין אותם.",
   "Download skills for plugins": "הורדת כישורים לתוספים",
+  "{name} is off. Switch it on here, then open the link again.": "{name} כבוי. הפעילו אותו כאן ואז פתחו שוב את הקישור.",
   "Saved: {path}": "נשמר: {path}",
   "Edit portal": "ערוך שער",
   "Choose new target": "בחר יעד חדש",

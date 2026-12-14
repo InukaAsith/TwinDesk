@@ -392,6 +392,7 @@ function start() {
         features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => kvm,
         setSwitch: (f, dir, on) => { const p = require('./pairsync').FEATURES[f][dir]; ipc.set(p[0], { [p[1]]: on }); },
         setAudio: (partial) => ipc.set('audio', partial),
+        running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
       }),
     } });
     if (settings.app.localApi) applyLocalApi();

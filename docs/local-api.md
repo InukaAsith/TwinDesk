@@ -67,6 +67,12 @@ through the settings (pair sync tells the other computer), another Multi-device 
 its own consent, told to that device. A sound switch takes effect at
 once. What this computer plays its sound or a received microphone on stays Audio's own choice.
 
+Most switches belong to a plugin (clipboard → Clipboard, notifs → Notifications, audio → Audio,
+files → Files, terminal → Terminal, apps → Apps; cursor is the app's own). While that plugin is off,
+`GET /v1/pair` shows the feature's switches as they are kept with `"plugin": false` beside them
+(`GET /v1/audio` too, at its top), and `POST /v1/pair`, `POST /v1/audio` and `POST /v1/send` answer
+`409 {"error":"plugin off: <id>"}` without changing anything. `GET /v1/plugins` lists which run.
+
 TwinDesk also watches `multi.json` (debounced): if another program writes a **newer** `layout` there,
 this app adopts it and publishes to the mesh, ignoring its own writes.
 

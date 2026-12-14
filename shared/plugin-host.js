@@ -207,6 +207,12 @@ class PluginHost {
     return out;
   }
 
+  // Whether the plugin runs now (the app's own features that belong to one ask: the Local API, links).
+  running(id) {
+    const p = this.plugins.get(id);
+    return !!(p && p.live);
+  }
+
   _stateOf(p) {
     return p.live ? 'on' : !p.fit.ok ? 'unfit' : this.wanted(p) ? 'error' : 'off';
   }

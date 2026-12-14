@@ -2950,6 +2950,7 @@
   "Make a plugin with Claude": "Make a plugin with Claude",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.",
   "Download skills for plugins": "Download skills for plugins",
+  "{name} is off. Switch it on here, then open the link again.": "{name} is off. Switch it on here, then open the link again.",
   "Saved: {path}": "Saved: {path}",
   "Edit portal": "Edit portal",
   "Choose new target": "Choose new target",

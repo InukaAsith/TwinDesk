@@ -169,6 +169,8 @@ class LocalApi {
         if (route === 'POST /v1/send') {
           const paths = (Array.isArray(body.paths) ? body.paths : []).filter((p) => typeof p === 'string' && path.isAbsolute(p) && fs.existsSync(p)).slice(0, 1000);
           if (!paths.length) return send(400, { error: 'no files' });
+          const host = this.actions.plugins; // the Files plugin sends them: off, nothing is kept to send later
+          if (host && host.running && !host.running('files')) return send(409, { error: 'plugin off: files' });
           return answer(Promise.resolve(this.actions.send(paths)).then((r) => ({ ok: r !== null && r !== false, status: r || 'not sent' })));
         }
         if (route === 'POST /v1/debug/ask') {

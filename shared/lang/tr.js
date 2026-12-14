@@ -2950,6 +2950,7 @@
   "Make a plugin with Claude": "Claude ile eklenti yap",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Claude'a TwinDesk eklentilerinin nasıl yapılıp denetlendiğini öğreten beceriler ve kılavuz (PDF), tek bir zip içinde. Claude Code'a verip kurmasını isteyin.",
   "Download skills for plugins": "Eklenti becerilerini indir",
+  "{name} is off. Switch it on here, then open the link again.": "{name} kapalı. Burada açın, sonra bağlantıyı yeniden açın.",
   "Saved: {path}": "Kaydedildi: {path}",
   "Edit portal": "Portalı düzenle",
   "Choose new target": "Yeni hedef seç",

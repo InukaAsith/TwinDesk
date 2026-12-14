@@ -369,6 +369,7 @@ function start() {
         features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => kvm,
         setSwitch: (f, dir, on) => { const p = require('./pairsync').FEATURES[f][dir]; ipc.set(p[0], { [p[1]]: on }); },
         setAudio: (partial) => ipc.set('audio', partial),
+        running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
       }),
     } });
     if (settings.app.localApi) applyLocalApi();
@@ -1719,10 +1720,14 @@ function saveBounds() {
 function openPhoneLink(argv) {
   const l = require('../shared/phonelinks.js').fromArgv(argv);
   if (!l) return false;
-  goTab(l.kind === 'tel' ? 'calls' : 'messages');
+  // Messages or Calls switched off: Plugins, at its switch, says so (shared/ui-plugins.js).
+  const id = l.kind === 'tel' ? 'calls' : 'messages';
+  const p = plugins && plugins.plugins.get(id);
+  const off = !!plugins && !(p && p.fit.ok && plugins.wanted(p));
+  goTab(off ? 'plugins' : id);
   const wc = mainWin && !mainWin.isDestroyed() ? mainWin.webContents : null;
   if (!wc) return true;
-  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', l); };
+  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', off ? { ...l, off: id } : l); };
   if (wc.isLoading()) wc.once('did-finish-load', () => setTimeout(send, 500)); // the page sets itself up first
   else send();
   return true;

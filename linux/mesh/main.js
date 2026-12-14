@@ -865,6 +865,7 @@ function start() {
     syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
     setAudio: (partial) => ipc.set('audio', partial), reapplyAudio: () => sound && sound.apply(),
     kvm: () => kvm, selfId: device.id, knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+    running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
   });
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,
@@ -1972,10 +1973,14 @@ function saveBounds() {
 function openPhoneLink(argv) {
   const l = require('../../shared/phonelinks.js').fromArgv(argv);
   if (!l) return false;
-  goTab(l.kind === 'tel' ? 'calls' : 'messages');
+  // Messages or Calls switched off: Plugins, at its switch, says so (shared/ui-plugins.js).
+  const id = l.kind === 'tel' ? 'calls' : 'messages';
+  const p = plugins && plugins.plugins.get(id);
+  const off = !!plugins && !(p && p.fit.ok && plugins.wanted(p));
+  goTab(off ? 'plugins' : id);
   const wc = mainWin && !mainWin.isDestroyed() ? mainWin.webContents : null;
   if (!wc) return true;
-  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', l); };
+  const send = () => { if (!wc.isDestroyed()) wc.send('phone-link', off ? { ...l, off: id } : l); };
   if (wc.isLoading()) wc.once('did-finish-load', () => setTimeout(send, 500)); // the page sets itself up first
   else send();
   return true;

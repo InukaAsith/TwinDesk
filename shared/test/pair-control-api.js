@@ -14,7 +14,9 @@ for (const os of ['mac', 'windows', 'linux']) {
   const settings = { clipboard: { send: true, receive: false }, notifs: {}, audio: { send: false, receive: true, micSend: false, volume: 0.5 }, kvm: { driveOther: true, beDriven: false }, terminal: {}, files: {}, apps: {}, papps: {}, pcApps: {}, macApps: {} };
   const switches = [], audio = [];
   const kvm = { mode: 'home' };
+  const off = new Set(); // the plugins switched off (shared/plugin-host.js running)
   const api = createPairControlApi({
+    running: (id) => !off.has(id),
     features: FEATURES, settings: () => settings, kvm: () => kvm,
     setSwitch: (f, dir, on) => { switches.push([f, dir, on]); const p = FEATURES[f][dir]; settings[p[0]][p[1]] = on; },
     setAudio: (partial) => { audio.push(partial); Object.assign(settings.audio, partial); },
@@ -44,6 +46,21 @@ for (const os of ['mac', 'windows', 'linux']) {
   assert.deepStrictEqual(switches.pop(), ['audio', 'out', true], os);
   assert.strictEqual(a.body.micSend, true, os);
   assert.strictEqual(api.audio.post({ volume: 2 }).ok, false, os);
+
+  // A switch's plugin off: shown with plugin: false, not changed; cursor (the app's own) still is
+  off.add('clipboard'); off.add('audio');
+  assert.deepStrictEqual(api.pair.get().peer.clipboard, { out: true, in: true, plugin: false }, os);
+  assert.ok(!('plugin' in api.pair.get().peer.cursor), os);
+  const before = switches.length;
+  assert.deepStrictEqual(api.pair.post({ id: 'peer', feature: 'clipboard', in: false }), { ok: false, status: 409, error: 'plugin off: clipboard' }, os);
+  assert.strictEqual(api.audio.get().plugin, false, os);
+  assert.strictEqual(api.audio.post({ micSend: false }).status, 409, os);
+  assert.strictEqual(api.audio.post({ peers: { peer: { in: false } } }).error, 'plugin off: audio', os);
+  assert.strictEqual(switches.length, before, `${os}: nothing changed while off`);
+  assert.strictEqual(settings.clipboard.receive, true, os);
+  assert.strictEqual(api.pair.post({ id: 'peer', feature: 'cursor', in: true }).ok, true, os);
+  off.clear();
+  assert.ok(!('plugin' in api.audio.get()), os);
 
   // GET /v1/kvm: home, then driving the other device
   assert.deepStrictEqual(api.kvm.get(), { mode: 'home', partner: null, selected: 'peer' }, os);

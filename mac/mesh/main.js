@@ -1490,6 +1490,7 @@ app.whenReady().then(() => {
       syncAction: (f, dir, on) => SYNC_ACTIONS[f] && SYNC_ACTIONS[f](dir, on),
       setAudio: (partial) => actions.setAudio(partial), reapplyAudio: () => svc.audio && svc.audio.applySettings(),
       kvm: () => svc.kvm, selfId: id.macId, knownIds: () => [id.macId, ...hub.peers().map((p) => p.id)],
+      running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
     });
     edges = require('../../shared/mesh-edges.js').meshEdges({
       bus: hub.bus, mesh, selfId: id.macId, consent,

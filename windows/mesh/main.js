@@ -910,6 +910,7 @@ function start() {
     syncAction: (f, dir, on) => { const p = PAIR_FEATURES[f] && PAIR_FEATURES[f][dir]; if (p) ipc.set(p[0], { [p[1]]: on }); },
     setAudio: (partial) => ipc.set('audio', partial), reapplyAudio: () => sound && sound.apply(),
     kvm: () => kvm, selfId: device.id, knownIds: () => [device.id, ...hub.peers({ indirect: true }).map((p) => p.id)],
+    running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
   });
   edges = require('../../shared/mesh-edges.js').meshEdges({
     bus: hub.bus, mesh, selfId: device.id, consent,

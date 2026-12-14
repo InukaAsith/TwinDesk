@@ -289,7 +289,7 @@ UI.tab({
 
     // A tel: link opened with TwinDesk (shared/phonelinks.js): the number, ready to call.
     if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
-      if (!l || l.kind !== 'tel') return;
+      if (!l || l.kind !== 'tel' || l.off) return; // off: the Plugins page says so (shared/ui-plugins.js)
       number.value = String(l.number || '');
       typed();
       number.focus();

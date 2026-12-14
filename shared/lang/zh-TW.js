@@ -3038,6 +3038,7 @@
   "Make a plugin with Claude": "用 Claude 製作外掛程式",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "教 Claude 如何製作和檢查 TwinDesk 外掛程式的技能，以及指南（PDF），打包成一個 zip。把它交給 Claude Code 並請它安裝。",
   "Download skills for plugins": "下載外掛程式技能",
+  "{name} is off. Switch it on here, then open the link again.": "{name} 已關閉。請在這裡開啟它，然後再次開啟連結。",
   "Saved: {path}": "已儲存：{path}",
   "AirPlay": "AirPlay",
   "AirPlay · {name}": "AirPlay · {name}",

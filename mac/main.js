@@ -851,6 +851,7 @@ app.whenReady().then(() => {
         features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => svc.kvm,
         setSwitch: (f, dir, on) => SYNC_ACTIONS[f](dir, on),
         setAudio: (partial) => actions.setAudio(partial),
+        running: (pid) => !plugins || plugins.running(pid), // a switch whose plugin is off: shown so, not changed
       }),
     } });
     svc.localApi = api;

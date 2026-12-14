@@ -2948,6 +2948,7 @@
   "Make a plugin with Claude": "Ein Plugin mit Claude erstellen",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "Skills, die Claude beibringen, wie TwinDesk-Plugins gebaut und geprüft werden, und die Anleitung (PDF) in einer ZIP-Datei. Gib sie Claude Code und bitte es, sie zu installieren.",
   "Download skills for plugins": "Skills für Plugins herunterladen",
+  "{name} is off. Switch it on here, then open the link again.": "{name} ist aus. Schalte es hier ein und öffne den Link dann erneut.",
   "Saved: {path}": "Gespeichert: {path}",
   "Edit portal": "Portal bearbeiten",
   "Choose new target": "Ziel neu wählen",

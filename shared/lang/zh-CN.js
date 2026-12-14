@@ -2951,6 +2951,7 @@
   "Make a plugin with Claude": "用 Claude 制作插件",
   "Skills that teach Claude how TwinDesk plugins are made and checked, and the guide (PDF), in one zip. Give it to Claude Code and ask it to install them.": "教 Claude 如何制作和检查 TwinDesk 插件的技能，以及指南（PDF），打包成一个 zip。把它交给 Claude Code 并让它安装。",
   "Download skills for plugins": "下载插件技能",
+  "{name} is off. Switch it on here, then open the link again.": "{name} 已关闭。请在这里打开它，然后再次打开链接。",
   "Saved: {path}": "已保存：{path}",
   "Edit portal": "编辑传送门",
   "Choose new target": "选择新目标",
