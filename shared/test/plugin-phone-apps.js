@@ -7,8 +7,12 @@
 //   negative  without wireless debugging nothing runs; only .apk files that are there go; a second Install Apps while
 //             one is going does nothing; no phone, no Electron, or a bridge that throws: refused; picking nothing
 //             installs nothing; turned off: Install Apps refused and the page no longer drawn
+//   sysApps   Preinstalled apps: listed, removed and restored on the phone picked now; a bad package name, one the
+//             phone needs, an unknown request, no phone or wireless debugging not ready: refused and nothing run;
+//             turned off: refused
 //   manifest  it fits each system; its page lights up the Apps tab; the module switched off in General › Modules
-//             keeps it off; no longer a module; nothing of the app's installs apps itself
+//             keeps it off; no longer a module; nothing of the app's installs apps itself or lists the phone's
+//             preinstalled apps (Connection no longer has them)
 // Run with: node shared/test/plugin-phone-apps.js
 'use strict';
 
@@ -169,12 +173,51 @@ async function refusals(dir) {
   c.stop();
 }
 
+async function sysApps() {
+  Hooks._reset();
+  let br = fakeBridge([
+    { code: 0, out: 'package:com.a.gone\npackage:com.b.on\npackage:android\n' },
+    { code: 0, out: 'package:com.b.on\npackage:android\n' },
+    { code: 0, out: '' },
+    { code: 0, out: 'Success' },
+    { code: 0, out: 'Package com.a.gone installed for user: 0' },
+  ]);
+  Hooks.serve('phoneLink', { apps: () => ({ bridge: () => br }) });
+  const c = context();
+  await main.activate(c.ctx, {});
+  // Positive: listed with their state, removed and restored on the phone picked now.
+  const l = await c.handlers.sysApps({ a: 'list' });
+  assert.strictEqual(l.ok, true);
+  assert.deepStrictEqual(l.apps.map((x) => [x.pkg, x.state, x.keep]), [['android', 'on', true], ['com.a.gone', 'removed', false], ['com.b.on', 'on', false]]);
+  assert.deepStrictEqual(await c.handlers.sysApps({ a: 'remove', pkg: 'com.b.on' }), { ok: true });
+  assert.deepStrictEqual(await c.handlers.sysApps({ a: 'restore', pkg: 'com.a.gone' }), { ok: true });
+  assert.deepStrictEqual(br.ran.slice(3), [['-s', 'phone:5555', 'shell', 'pm uninstall -k --user 0 com.b.on'], ['-s', 'phone:5555', 'shell', 'cmd package install-existing --user 0 com.a.gone']]);
+  // Negative: nothing run for a bad name, one the phone needs or an unknown request.
+  const ran = br.ran.length;
+  assert.strictEqual((await c.handlers.sysApps({ a: 'remove', pkg: 'x; reboot' })).ok, false);
+  assert.strictEqual((await c.handlers.sysApps({ a: 'remove', pkg: 'com.android.systemui' })).ok, false);
+  assert.strictEqual((await c.handlers.sysApps({ a: 'wipe' })).ok, false);
+  assert.strictEqual((await c.handlers.sysApps(null)).ok, false);
+  assert.strictEqual(br.ran.length, ran, 'nothing run');
+  // Wireless debugging not ready, then no phone: refused.
+  br = fakeBridge([], { state: 'connecting' });
+  assert.strictEqual((await c.handlers.sysApps({ a: 'list' })).ok, false);
+  assert.strictEqual(br.ran.length, 0);
+  br = null;
+  assert.strictEqual((await c.handlers.sysApps({ a: 'remove', pkg: 'com.b.on' })).ok, false);
+  // Turned off: refused.
+  br = fakeBridge([]);
+  c.stop();
+  assert.strictEqual((await c.handlers.sysApps({ a: 'list' })).ok, false);
+  assert.strictEqual(br.ran.length, 0);
+}
+
 function manifest() {
   const dir = path.join(__dirname, '..', 'plugins', 'phone-apps');
   const r = M.manifest(JSON.parse(fs.readFileSync(path.join(dir, 'twindesk-plugin.json'), 'utf8')), { bundled: true });
   assert.ok(r.ok, r.why);
   for (const sys of ['mac', 'win', 'linux']) assert.ok(M.fit(r.m, sys, '3.3.4').ok, sys);
-  assert.deepStrictEqual(r.m.ui, ['ui.js']);
+  assert.deepStrictEqual(r.m.ui, ['ui.js', 'ui.css']);
   const ui = fs.readFileSync(path.join(dir, 'ui.js'), 'utf8');
   assert.ok(/places\(\['papps'\]\)/.test(ui), 'Apps lights up when it’s turned on or off');
   assert.ok(/id: 'papps'/.test(ui) && /hidden: \(s\) => !A\(s\)/.test(ui), 'its page, gone while it’s off');
@@ -186,12 +229,16 @@ function manifest() {
   // Only the plugin installs apps: the mains serve the bridge, nothing else of the app's installs.
   const root = path.join(__dirname, '..', '..');
   assert.ok(!fs.existsSync(path.join(root, 'shared', 'apkinstall.js')));
+  assert.ok(!fs.existsSync(path.join(root, 'shared', 'sysapps.js')));
+  assert.ok(!/sysApps|Preinstalled apps/.test(fs.readFileSync(path.join(root, 'shared', 'ui-adb.js'), 'utf8')), 'Connection no longer draws Preinstalled apps');
+  assert.ok(/'sysApps'/.test(ui) && /sysCard\.hidden = !ready/.test(ui), 'the Apps page draws them, only with ADB ready');
   assert.ok(!/id: 'papps'/.test(fs.readFileSync(path.join(root, 'shared', 'ui-mirror.js'), 'utf8')), 'Mirroring no longer draws Apps');
   for (const sys of ['linux', 'windows', 'mac']) {
     for (const f of [`${sys}/main.js`, `${sys}/mesh/main.js`]) assert.ok(/apps: \(\) => \(\{ bridge: /.test(fs.readFileSync(path.join(root, f), 'utf8')), `${f} serves Phone apps’ bridge`);
     for (const f of [`${sys}/ipc.js`, `${sys}/mesh/ipc.js`, `${sys}/phone-bridge.js`, `${sys}/mesh/phone-bridge.js`]) {
       const src = fs.readFileSync(path.join(root, f), 'utf8');
       assert.ok(!/apkinstall|phoneInstallApps|appInstall/.test(src), `${f} installs no apps itself`);
+      assert.ok(!/sysapps|sysApps/.test(src), `${f} lists no preinstalled apps itself`);
     }
   }
 }
@@ -202,6 +249,7 @@ function manifest() {
   await installs(dir);
   await plugin(dir);
   await refusals(dir);
+  await sysApps();
   manifest();
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('plugin-phone-apps: ok');

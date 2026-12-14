@@ -2993,7 +2993,7 @@
   "An Android phone's storage as a drive on this computer, through the cable (USB debugging) or wireless debugging.": "把 Android 手機的儲存空間作為這台電腦上的磁碟機，透過傳輸線（USB 偵錯）或無線偵錯。",
   "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.": "剪貼簿、通知、檔案和通話集中在一頁，最新的在前，來自這個視窗已有的內容。",
   "Tiles on your phone or a TwinDesk Web device that run shortcuts, media, sound, windows and more on this computer.": "手機或 TwinDesk Web 裝置上的功能方塊，可在這台電腦上執行捷徑、媒體、聲音、視窗等。",
-  "An Android phone's apps on this computer, each opened in a window of its own, and Android apps (.apk) installed on the phone from here.": "Android 手機的應用程式在這台電腦上，每個都在自己的視窗中開啟；還可從這裡把 Android 應用程式（.apk）安裝到手機上。",
+  "An Android phone's apps on this computer, each opened in a window of its own, Android apps (.apk) installed on the phone from here, and the apps it came with removed or brought back.": "Android 手機的應用程式在這台電腦上，每個都在自己的視窗中開啟；可從這裡把 Android 應用程式（.apk）安裝到手機上，也可移除或還原手機內建的應用程式。",
   "See one device's notifications on the others, with Reply and dismiss, and get an alert when a connected phone's battery falls to 15% or reaches 100% while charging.": "在其他裝置上查看一台裝置的通知，可回覆和關閉；已連線手機的電量降到 15% 或充電到 100% 時提醒你。",
   "Copy on one device and paste on another: text and pictures, with a history and a queue for when they're apart.": "在一台裝置上複製，在另一台上貼上：文字和圖片，附帶歷史記錄，以及它們分開時的佇列。",
   "Hear one device's sound on another, share a microphone, and play this device's sound on more of its speakers.": "在另一台裝置上聽到這台裝置的聲音、共用麥克風，並在本裝置的更多喇叭上播放聲音。",

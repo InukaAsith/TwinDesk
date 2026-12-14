@@ -345,21 +345,6 @@ function setupIpc(ctx) {
   phone('phoneRetry', () => ctx.phone.bridge.retry()); // also Set Up, when nothing used wireless debugging
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
-  // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
-  let sysApps = null;
-  handle('sysApps', async (o) => {
-    if (!sysApps) {
-      const { SysApps } = require('../shared/sysapps.js');
-      sysApps = new SysApps({
-        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
-        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
-      });
-    }
-    const a = o && o.a;
-    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
-    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
-    return sysApps.list();
-  });
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('installVdd', () => vdd.install());
   handle('removeVdd', () => vdd.remove());

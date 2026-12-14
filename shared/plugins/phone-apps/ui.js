@@ -1,8 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Apps page (Mac, PC and Linux): the Phone apps plugin's (manifest ui, ./main.js), the app's page as it was (it was
 // in shared/ui-mirror.js). An Android phone's apps, each opened in a window of its own (the app's phoneOpenApp and
-// phoneAppMenu, which the Phone page uses too), and Install Apps (.apk files over ADB), the plugin's
-// (TdPlugin('phone-apps'): its state {install}, its 'install'). Phone apps in windows need ADB.
+// phoneAppMenu, which the Phone page uses too), Install Apps (.apk files over ADB) and Preinstalled apps (the ones the
+// phone came with, by package name: Remove and Restore), the plugin's (TdPlugin('phone-apps'): its state {install},
+// its 'install' and 'sysApps'). Phone apps in windows need ADB.
 'use strict';
 
 (function () {
@@ -47,7 +48,47 @@
       // Install Apps (./install.js): .apk files from here, over ADB; only while it's ready.
       const installBtn = UI.button(tr('+ Install Apps'), () => Apps.call('install'), 'small');
       installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
-      body.append(adb.el, el('div', { class: 'papps-bar' }, [search, count, installBtn]), note, el('div', { class: 'card' }, [grid]));
+      // Preinstalled apps (./sysapps.js): listed by package name, Remove and Restore; only while ADB is ready.
+      const sysCall = (o) => Promise.resolve(Apps.call('sysApps', o)).then((r) => (r && r.ok ? r.value : r), (e) => ({ ok: false, error: String(e && e.message) }));
+      let sysOpen = false;
+      let sysApps = [];
+      const sysBtn = UI.button(tr('Show'), () => { sysOpen = !sysOpen; paintSys(); if (sysOpen) loadSys(); }, 'small');
+      const sysRow = UI.row(tr('Preinstalled apps'), tr('Remove the apps the phone came with, or bring them back. Their data stays'), [sysBtn]);
+      const sysFind = el('input', { type: 'search', class: 'hub-input', placeholder: tr('Search apps'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tr('Search apps') } });
+      const sysNote = el('div', { class: 'hint', attrs: { 'data-literal': '' } });
+      const sysList = el('div', { class: 'sysapps-list' });
+      const sysBox = el('div', { class: 'sysapps', hidden: true }, [sysFind, sysNote, sysList]);
+      const sysCard = UI.card('', [sysRow, sysBox]);
+      sysFind.oninput = () => paintSys();
+      async function loadSys() {
+        sysNote.textContent = tr('Asking the phone…');
+        const r = await sysCall({ a: 'list' });
+        sysApps = r && r.ok ? r.apps : [];
+        sysNote.textContent = r && r.ok ? '' : String((r && r.error) || tr('The phone didn’t answer'));
+        paintSys();
+      }
+      async function actSys(app, a) {
+        if (a === 'remove' && !window.confirm(tr('Remove {app} from the phone? Restore brings it back.', { app: app.pkg }))) return;
+        sysNote.textContent = '';
+        const r = await sysCall({ a, pkg: app.pkg });
+        if (!r || !r.ok) sysNote.textContent = tr('{app}: {error}', { app: app.pkg, error: String((r && r.error) || '') });
+        await loadSys();
+      }
+      function paintSys() {
+        sysBtn.textContent = sysOpen ? tr('Hide') : tr('Show');
+        sysBox.hidden = !sysOpen;
+        if (!sysOpen) return;
+        const q = sysFind.value.trim().toLowerCase();
+        const STATE = { on: tr('On'), off: tr('Off'), removed: tr('Removed') };
+        const rows = sysApps.filter((a) => !q || a.pkg.toLowerCase().includes(q)).slice(0, 300).map((a) => {
+          const b = a.state === 'removed' ? UI.button(tr('Restore'), () => actSys(a, 'restore'), 'small')
+            : UI.button(tr('Remove'), () => actSys(a, 'remove'), 'small danger');
+          if (a.keep && a.state !== 'removed') b.disabled = true;
+          return UI.row(a.pkg, STATE[a.state] || '', [b], { literal: true });
+        });
+        sysList.replaceChildren(...rows);
+      }
+      body.append(adb.el, el('div', { class: 'papps-bar' }, [search, count, installBtn]), note, el('div', { class: 'card' }, [grid]), sysCard);
 
       let key = '';
       function render(s) {
@@ -61,6 +102,8 @@
         const inst = (A(s) || {}).install;
         const busy = !!(inst && inst.state === 'installing');
         installBtn.hidden = !ready;
+        sysCard.hidden = !ready;
+        if (!ready && sysOpen) { sysOpen = false; paintSys(); }
         installBtn.disabled = busy;
         installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
         note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');

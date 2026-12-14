@@ -742,21 +742,6 @@ function setupIpc(ctx) {
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
-  // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
-  let sysApps = null;
-  ipcMain.handle('sysApps', async (_e, o) => {
-    if (!sysApps) {
-      const { SysApps } = require('../shared/sysapps.js');
-      sysApps = new SysApps({
-        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
-        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
-      });
-    }
-    const a = o && o.a;
-    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
-    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
-    return sysApps.list();
-  });
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link
   for (const [name, fn] of Object.entries(actions)) ipcMain.on(name, (_e, arg) => fn(arg));
   return actions;

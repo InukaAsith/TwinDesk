@@ -391,8 +391,5 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 /* Attach: a paperclip */
 .hub-attach-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; align-self: flex-end; }
 .hub-attach-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-/* Connection › the phone's preinstalled apps (shared/ui-adb.js, shared/sysapps.js) */
-.sysapps { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
-.sysapps-list { max-height: 320px; overflow-y: auto; }
 /* Messages › Back up texts and calls (the Messages plugin's textbackup.js) */
 .hub-side-foot { display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 2px; }

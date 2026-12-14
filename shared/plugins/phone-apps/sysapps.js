@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The phone's preinstalled apps, through wireless debugging (Connection › the phone's wireless debugging
-// card, shared/ui-adb.js): every one that came with the phone, by package name, whether it's on, off or
+// Phone apps › Preinstalled apps (./main.js 'sysApps', the Apps page's card in ./ui.js), through wireless
+// debugging: every one that came with the phone, by package name, whether it's on, off or
 // removed; Remove takes one away for this phone's user (pm uninstall -k --user 0: its data stays, the
 // phone's own copy stays, a factory reset brings it back) and Restore brings it back (cmd package
 // install-existing). Android itself, its settings, phone and system UI and TwinDesk can't be removed here.
