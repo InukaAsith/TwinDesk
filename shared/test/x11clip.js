@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // linux/x11clip.js (pictures onto KDE's clipboard through Xwayland) against a fake X server on a Unix socket:
 // the setup with the session's cookie, its window and atoms, taking CLIPBOARD, answering TARGETS, TIMESTAMP and
-// image/png (whole, and in INCR pieces), refusing anything else, letting go on SelectionClear; and the
-// Xauthority lookup. Run with: node shared/test/x11clip.js
+// image/png (whole in one big request with BIG-REQUESTS, in INCR pieces without), refusing anything else,
+// letting go on SelectionClear; and the Xauthority lookup. Run with: node shared/test/x11clip.js
 'use strict';
 
 const assert = require('assert');
@@ -35,7 +35,7 @@ assert.strictEqual(cookieFor(path.join(tmp, 'none'), 7), null);
 assert.deepStrictEqual([':0', ':1.0', 'unix:7', 'host:0', '', undefined].map(displayNumber), [0, 1, 7, null, null, null]);
 
 // The fake X server: what the client sent, by request; events sent to it on demand.
-function fakeX(file) {
+function fakeX(file, { big = false } = {}) {
   const got = { setup: null, requests: [], atoms: new Map(), owner: 0, client: null };
   let next = 100;
   let seq = 0;
@@ -70,10 +70,14 @@ function fakeX(file) {
         c.write(r);
       }
       while (buf.length >= 4) {
-        const len = buf.readUInt16LE(2) * 4;
+        // A big request (BIG-REQUESTS): length 0, then the length in words, and its fields 4 bytes later.
+        const isBig = buf.readUInt16LE(2) === 0;
+        if (isBig && buf.length < 8) return;
+        const len = (isBig ? buf.readUInt32LE(4) : buf.readUInt16LE(2)) * 4;
         if (buf.length < len) return;
-        const q = buf.subarray(0, len);
+        const q = isBig ? Buffer.concat([buf.subarray(0, 4), buf.subarray(8, len)]) : buf.subarray(0, len);
         buf = buf.subarray(len);
+        if (isBig) got.bigs = (got.bigs || 0) + 1;
         seq = (seq + 1) & 0xffff;
         const op = q[0];
         const reply = (fill) => { const r = Buffer.alloc(32); r[0] = 1; r.writeUInt16LE(seq, 2); fill(r); c.write(r); };
@@ -81,7 +85,11 @@ function fakeX(file) {
           const name = q.subarray(8, 8 + q.readUInt16LE(4)).toString('latin1');
           if (!got.atoms.has(name)) got.atoms.set(name, next++);
           reply((r) => r.writeUInt32LE(got.atoms.get(name), 8));
-        } else if (op === 22) got.owner = q.readUInt32LE(4);
+        } else if (op === 98) {
+          const name = q.subarray(8, 8 + q.readUInt16LE(4)).toString('latin1');
+          reply((r) => { r[8] = big && name === 'BIG-REQUESTS' ? 1 : 0; r[9] = 133; });
+        } else if (op === 133) reply((r) => r.writeUInt32LE(4194303, 8)); // BigReqEnable: 16 MB
+        else if (op === 22) got.owner = q.readUInt32LE(4);
         else if (op === 23) reply((r) => r.writeUInt32LE(got.owner, 8));
         got.requests.push({ op, q: Buffer.from(q) });
       }
@@ -141,8 +149,8 @@ const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { 
     await until(() => notes(got).length === 4);
     assert.deepStrictEqual(notes(got).slice(2).map((n) => n.property), [0, 0], 'refused: property None');
 
-    // A big picture: INCR with its size, PropertyChange asked on the requestor's window, then a piece per delete.
-    const big = Buffer.alloc(150 * 1024);
+    // Without BIG-REQUESTS, a picture over one request: INCR with its size, PropertyChange asked on the requestor's window, then a piece per delete.
+    const big = Buffer.alloc(400 * 1024); // over one plain request (256 KB): INCR
     for (let i = 0; i < big.length; i++) big[i] = i % 251;
     assert.strictEqual(await x.writePng(big), true);
     ask(0x901, A.CLIPBOARD, A['image/png'], 81);
@@ -163,7 +171,7 @@ const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { 
       if (!piece.data.length) break;
       pieces.push(piece.data);
     }
-    assert.deepStrictEqual(pieces.map((b) => b.length), [65536, 65536, big.length - 131072], 'in 64 KB pieces, then an empty one');
+    assert.deepStrictEqual(pieces.map((b) => b.length), [65536, 65536, 65536, 65536, 65536, 65536, big.length - 6 * 65536], 'in 64 KB pieces, then an empty one');
     assert.ok(Buffer.concat(pieces).equals(big));
 
     // Something else copied: SelectionClear. It lets go of the picture and the connection.
@@ -183,6 +191,27 @@ const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { 
     assert.strictEqual(await x11Clipboard(env, tmp).writePng(Buffer.alloc(0)), false, 'nothing to put');
 
     server.close();
+
+    // With BIG-REQUESTS (Xwayland): a big picture whole, in one big request, never INCR (KWin's bridge drops
+    // INCR pieces while a Wayland app reads).
+    fs.rmSync(path.join(tmp, 'X7'), { force: true });
+    const b = await fakeX(path.join(tmp, 'X7'), { big: true });
+    const xb = x11Clipboard(env, tmp);
+    const huge = Buffer.alloc(1600 * 1024, 7);
+    assert.strictEqual(await xb.writePng(huge), true);
+    assert.strictEqual(xb.big, true);
+    assert.strictEqual(xb.maxBytes, 4194303 * 4);
+    const Ab = Object.fromEntries(b.got.atoms);
+    const e = Buffer.alloc(32);
+    e[0] = 30; e.writeUInt32LE(0x400001, 8); e.writeUInt32LE(0x902, 12); e.writeUInt32LE(Ab.CLIPBOARD, 16); e.writeUInt32LE(Ab['image/png'], 20); e.writeUInt32LE(82, 24);
+    b.got.client.write(e);
+    await until(() => notes(b.got).length === 1);
+    const whole = props(b.got).pop();
+    assert.deepStrictEqual([whole.win, whole.prop, whole.type, whole.data.length, b.got.bigs], [0x902, 82, Ab['image/png'], huge.length, 1], 'whole, in one big request');
+    assert.ok(whole.data.equals(huge));
+    assert.ok(!b.got.requests.some((r) => r.op === 2), 'no INCR: no PropertyChange asked for');
+    xb.close();
+    b.server.close();
     console.log('x11clip: ok');
     process.exit(0);
   } catch (e) {
