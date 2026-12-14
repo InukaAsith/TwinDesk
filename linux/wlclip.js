@@ -71,7 +71,8 @@ function wlClipboard(opts = {}) {
 // Electron's clipboard, from an app in the background, neither reaches the desktop's clipboard nor sees
 // other apps' copies: a text from another computer was "on the clipboard" in the log, yet pasting gave
 // the old one. Klipper (KDE's clipboard manager) reads and sets it over D-Bus for any app: the text goes
-// through it; pictures stay Electron's. opts.run: execFile (tests); opts.qdbus: the qdbus to use.
+// through it. Pictures (Klipper takes text only) go through X11, whose clipboard KWin hands to Wayland's
+// apps (linux/x11clip.js); without Xwayland, Electron's. opts.run: execFile (tests); opts.qdbus: the qdbus to use.
 const ARG_MAX = 120 * 1024; // one command-line argument at most (Linux: 128 KiB); longer: Electron's
 function klipperClipboard(opts = {}) {
   const run = opts.run || execFile;
@@ -114,16 +115,26 @@ function probeDataControl(start = spawn, wait = 1500) {
 // (it doesn't see other apps' copies there (#97), but it never steals focus).
 function probedClipboard(opts = {}) {
   const wl = wlClipboard(opts);
+  const { readClipImage, writeClipImage } = require('../shared/clipimage.js');
   const ready = probeDataControl(opts.start, opts.wait).then(async (ok) => {
     if (ok) return wl;
     const electron = opts.electron || require('electron').clipboard;
     const kde = klipperClipboard({ run: opts.run, qdbus: opts.qdbus });
     if (/kde/i.test(String((opts.env || process.env).XDG_CURRENT_DESKTOP || '')) && await kde.available()) {
-      console.log('[clip] wl-paste has no data-control here (KDE keeps it for its own apps): texts go through Klipper, pictures through Electron’s clipboard');
+      const x11 = opts.x11 || require('./x11clip.js').x11Clipboard(opts.env || process.env);
+      const viaX = x11.available();
+      console.log(`[clip] wl-paste has no data-control here (KDE keeps it for its own apps): texts go through Klipper, pictures through ${viaX ? 'X11 (Xwayland)' : 'Electron’s clipboard'}`);
       const both = {};
       for (const k of ['availableFormats', 'readBuffer', 'readImage', 'writeImage', 'read', 'write']) if (typeof electron[k] === 'function') both[k] = (...a) => electron[k](...a);
       both.readText = kde.readText;
       both.writeText = (text) => (String(text).length > ARG_MAX ? electron.writeText(text) : kde.writeText(text));
+      if (viaX) {
+        both.writeImage = async (img) => {
+          const png = img.toPNG();
+          try { if (await x11.writePng(png)) return true; } catch (e) { console.error('[clip] X11:', e.message); }
+          return typeof electron.writeImage === 'function' ? electron.writeImage(img) : writeClipImage(electron, img, png);
+        };
+      }
       return both;
     }
     console.log('[clip] wl-paste has no data-control here (it would pop up a window for every read): Electron’s clipboard is used, so copies made in other apps may not be seen (#478)');
@@ -136,7 +147,6 @@ function probedClipboard(opts = {}) {
   // Pictures: Electron 44's clipboard has no readImage/writeImage (read() and write() with a ClipboardItem
   // instead, shared/clipimage.js), and asking it for them threw on every return to this computer.
   const nativeImage = () => opts.nativeImage || require('electron').nativeImage;
-  const { readClipImage, writeClipImage } = require('../shared/clipimage.js');
   out.readImage = async () => { const c = await ready; return c.readImage ? c.readImage() : readClipImage(c, nativeImage()); };
   out.writeImage = async (img) => { const c = await ready; return c.writeImage ? c.writeImage(img) : writeClipImage(c, img, img.toPNG()); };
   return out;
