@@ -21,7 +21,7 @@ repo): the bundled-only items apply only to the second.
 4. `needs` has only what it can't work without; `wants` what it uses when there, each guarded in code
    (`if (ctx.notify)`). Nothing unused. `net` / `exec` declared if it uses the network or runs programs.
 5. Added by hand: no first-party capability (`messages`, `app`, `hooks`, `settings`, `electron`, `helper`, `shell`,
-   `screen`, `input`, `windows`, `accessibility`, `power`, `pairs`), no `ui`, `default`, `schemes`, `messages`.
+   `screen`, `input`, `windows`, `accessibility`, `power`, `pairs`, `plugins`), no `ui`, `default`, `schemes`, `messages`.
 6. `pair` matches what it needs on the other device (`none`, `one`, `both`, `{with}`, `{devices}`).
 7. Settings have a `label`, a useful `hint` where needed, sane `default`, ranges; tokens are `secret`.
 8. `tools`: each `op` exists as a `ctx.handle`; one-sentence description of what it does and returns; JSON Schema

@@ -3753,6 +3753,7 @@
   "See your connected devices, and add buttons to them in Overview": "לראות את המכשירים המחוברים שלך ולהוסיף להם כפתורים בסקירה",
   "See this computer’s network addresses": "לראות את כתובות הרשת של המחשב הזה",
   "Run programs on this computer, and ask for the administrator’s password": "להריץ תוכניות במחשב הזה ולבקש את סיסמת המנהל",
+  "Make, change and switch on your own plugins": "ליצור, לשנות ולהפעיל תוספים משלך",
   "Windows didn’t allow it": "Windows לא איפשר זאת",
   "No wired network adapter is connected": "אין מתאם רשת קווי מחובר",
   "Coding agents and builds": "סוכני קוד ובניות",

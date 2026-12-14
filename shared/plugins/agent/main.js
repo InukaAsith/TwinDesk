@@ -11,12 +11,19 @@
 //
 // Ops (the page's chat and buttons; POST /v1/plugins/agent/<op> with localApi): run {prompt, wait?}, stop, reset,
 // install {provider?}, transcript.
+//
+// Making plugins (Make plugins, off by default): its tools (manifest `tools`, agent_<op> in the MCP server) give
+// the agent the skills for making plugins (shared/plugin-skills) and the person's plugins folder, through
+// ctx.plugins: write and read files there, check a folder as TwinDesk loads it, run its test, load it afresh
+// (plugin_load) and read its state and log. Only the person's plugins, never those that come with TwinDesk.
 'use strict';
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const P = require('./providers.js');
+
+const { spawn } = require('child_process');
 
 const KEEP = 300; // transcript entries remembered
 const DENY_USE = ['device_run', 'device_update', 'device_restart', 'device_verbose']; // reach: use
@@ -41,6 +48,38 @@ function instructions(dir, dataDir) {
 
 // The MCP server: next to the app's folders as in the repository (the builds copy tools/twindesk-mcp).
 const serverPath = (dir) => path.join(dir, '..', '..', '..', 'tools', 'twindesk-mcp', 'server.js');
+
+// The skills for making plugins (Plugins › Download skills for plugins), next to the plugins as in the repository.
+const skillsDir = (dir) => path.join(dir, '..', '..', 'plugin-skills');
+const TEXT = /\.(md|js|cjs|mjs|json|txt|css|html|svg)$/i; // what plugin_read, plugin_write and skills handle
+const MAX_FILE = 512 * 1024;
+const MAX_FILES = 200;
+
+// A file's path inside a folder: relative, no .., not hidden git or node_modules.
+function within(dir, file) {
+  const rel = String(file || '').replace(/\\/g, '/').replace(/^\.\/+/, '');
+  if (!rel || path.isAbsolute(rel) || /^[a-z]:/i.test(rel) || rel.split('/').some((x) => !x || x === '..' || x === '.' || x === '.git' || x === 'node_modules')) {
+    throw new Error(`a file's path inside the folder, like main.js or lib/x.js: ${file}`);
+  }
+  return path.join(dir, ...rel.split('/'));
+}
+
+function listFiles(dir) {
+  const out = [];
+  const walk = (d, pre, depth) => {
+    let ents = [];
+    try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+    for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (out.length >= MAX_FILES) return;
+      if (e.isDirectory()) { if (depth < 5 && !['node_modules', '.git'].includes(e.name)) walk(path.join(d, e.name), `${pre}${e.name}/`, depth + 1); continue; }
+      let size = 0;
+      try { size = fs.statSync(path.join(d, e.name)).size; } catch (_) {}
+      out.push({ file: pre + e.name, size });
+    }
+  };
+  walk(dir, '', 0);
+  return out;
+}
 
 // TwinDesk's Local API file, as the MCP server finds it (tools/twindesk-mcp/server.js apiFile).
 function apiFile() {
@@ -89,7 +128,7 @@ exports.activate = (ctx) => {
     return {
       command: process.execPath, // TwinDesk's own Node: Electron, run as Node
       args: [file],
-      env: { ELECTRON_RUN_AS_NODE: '1', TWINDESK_MCP_DENY: s.reach === 'all' ? '' : DENY_USE.join(','), ...(process.env.TWINDESK_API_FILE ? { TWINDESK_API_FILE: process.env.TWINDESK_API_FILE } : {}) },
+      env: { ELECTRON_RUN_AS_NODE: '1', TWINDESK_MCP_DENY: [...(s.reach === 'all' ? [] : DENY_USE), ...(s.makePlugins && ctx.plugins ? [] : ['agent_*'])].join(','), ...(process.env.TWINDESK_API_FILE ? { TWINDESK_API_FILE: process.env.TWINDESK_API_FILE } : {}) },
     };
   }
 
@@ -211,7 +250,116 @@ exports.activate = (ctx) => {
   });
   ctx.handle('transcript', async (a) => ({ entries: log.slice(-Math.min(KEEP, Math.max(1, Number(a && a.limit) || 100))), running: !!state.running, session: state.session }));
 
-  ctx.onStop(() => { if (state.running) state.running.abort.abort(); });
+  // ---- making plugins (Make plugins) ----
+  const tests = new Set(); // plugin tests running: stopped with the plugin
+  const making = () => {
+    if (!ctx.plugins) throw new Error('making plugins isn’t there in this TwinDesk');
+    if (!ctx.settings().makePlugins) throw new Error('making plugins is off: turn on Agent › What it may use › Make plugins');
+    return ctx.plugins;
+  };
+  // One of the person's plugins: its folder (made when `make`), never one that comes with TwinDesk.
+  const folder = (id, make) => {
+    const pl = making();
+    id = String(id || '');
+    const taken = pl.list().find((x) => x.id === id && x.source === 'bundled');
+    if (taken) throw new Error(`${id} is ${taken.name}, which comes with TwinDesk: only your own plugins can be changed here`);
+    const top = pl.dir();
+    if (!top) throw new Error('this TwinDesk has no plugins folder');
+    const dir = path.join(top, id);
+    if (!/^[a-z][a-z0-9-]{1,39}$/.test(id)) throw new Error(`a plugin id is 2–40 lowercase letters, digits and dashes, starting with a letter: ${id}`);
+    if (make) fs.mkdirSync(dir, { recursive: true });
+    else if (!fs.existsSync(dir)) throw new Error(`there’s no plugin ${id} in ${top}`);
+    return dir;
+  };
+  const textFile = (f) => { if (!TEXT.test(f)) throw new Error(`only text files (.js, .json, .md, .txt, .css, .html, .svg): ${path.basename(f)}`); return f; };
+
+  ctx.handle('skills', async (a) => {
+    making();
+    const dir = skillsDir(ctx.dir);
+    if (!fs.existsSync(dir)) throw new Error('the skills for making plugins aren’t in this build');
+    if (!a || !a.file) {
+      const files = listFiles(dir).filter((x) => TEXT.test(x.file));
+      return { files, skill: fs.readFileSync(path.join(dir, 'twindesk-plugin', 'SKILL.md'), 'utf8'), folder: ctx.plugins.dir(),
+        note: 'Your plugins go in that folder, one per id, through plugin_write. Templates: twindesk-plugin/templates/. Before saying a plugin is done, go through twindesk-plugin-review/SKILL.md.' };
+    }
+    const f = textFile(within(dir, a.file));
+    if (!fs.existsSync(f)) throw new Error(`no ${a.file} in the skills: call skills without file for the list`);
+    return { file: a.file, text: fs.readFileSync(f, 'utf8') };
+  });
+  ctx.handle('plugins', async () => {
+    const pl = making();
+    const all = pl.list();
+    return {
+      folder: pl.dir(),
+      yours: all.filter((x) => x.source === 'user').map((x) => pl.get(x.id)).map(({ log, ...x }) => x),
+      taken: all.filter((x) => x.source === 'bundled').map((x) => x.id),
+    };
+  });
+  ctx.handle('plugin_files', async (a) => ({ id: a.id, dir: folder(a.id), files: listFiles(folder(a.id)) }));
+  ctx.handle('plugin_read', async (a) => {
+    const f = textFile(within(folder(a.id), a.file));
+    if (!fs.existsSync(f)) throw new Error(`no ${a.file} in ${a.id}`);
+    if (fs.statSync(f).size > MAX_FILE) throw new Error(`${a.file} is over ${MAX_FILE / 1024} KB`);
+    return { file: a.file, text: fs.readFileSync(f, 'utf8') };
+  });
+  ctx.handle('plugin_write', async (a) => {
+    const text = typeof (a && a.text) === 'string' ? a.text : null;
+    if (text === null) throw new Error('text: the whole file, as a string');
+    if (Buffer.byteLength(text) > MAX_FILE) throw new Error(`a file is at most ${MAX_FILE / 1024} KB`);
+    const dir = folder(a.id, true);
+    const f = textFile(within(dir, a.file));
+    if (!fs.existsSync(f) && listFiles(dir).length >= MAX_FILES) throw new Error(`a plugin has at most ${MAX_FILES} files`);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+    add('done', `wrote ${a.id}/${String(a.file).replace(/\\/g, '/')}`);
+    const p = ctx.plugins.get(a.id);
+    return { ok: true, file: path.relative(dir, f).split(path.sep).join('/'), bytes: Buffer.byteLength(text), ...(p && p.running ? { note: 'it’s running with its old code: plugin_load to load this' } : {}) };
+  });
+  ctx.handle('plugin_delete', async (a) => {
+    const f = within(folder(a.id), a.file);
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) throw new Error(`no file ${a.file} in ${a.id}`);
+    fs.rmSync(f);
+    add('done', `deleted ${a.id}/${a.file}`);
+    return { ok: true };
+  });
+  ctx.handle('plugin_check', async (a) => { folder(a.id); return ctx.plugins.check(a.id); });
+  ctx.handle('plugin_test', async (a) => {
+    const dir = folder(a.id);
+    const file = within(dir, (a && a.file) || 'test.js');
+    if (!fs.existsSync(file)) throw new Error(`no ${(a && a.file) || 'test.js'} in ${a.id}: write one from twindesk-plugin/templates/test.js`);
+    return new Promise((resolve) => {
+      const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+      const c = spawn(process.execPath, [file], { cwd: dir, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      tests.add(c);
+      let out = '';
+      const take = (d) => { out = (out + d).slice(-20000); };
+      c.stdout.on('data', take);
+      c.stderr.on('data', take);
+      const t0 = Date.now();
+      const timer = setTimeout(() => c.kill(), 60000);
+      const end = (code, why) => {
+        clearTimeout(timer);
+        tests.delete(c);
+        const ok = code === 0;
+        add(ok ? 'done' : 'error', `${a.id}: ${path.basename(file)} ${ok ? 'passed' : why || `failed (${code})`}`);
+        resolve({ ok, code, took_s: Math.round((Date.now() - t0) / 100) / 10, output: out.trim() || '(nothing)', ...(why ? { why } : {}) });
+      };
+      c.on('error', (e) => end(-1, e.message));
+      c.on('close', (code, sig) => end(code, sig ? (Date.now() - t0 >= 60000 ? 'ran over 60 s and was stopped' : `stopped (${sig})`) : ''));
+    });
+  });
+  ctx.handle('plugin_load', async (a) => {
+    folder(a.id);
+    const r = await ctx.plugins.reload(a.id, !(a && a.on === false));
+    add(r.ok ? 'done' : 'error', `${a.id}: ${r.ok ? (a && a.on === false ? 'switched off' : 'loaded afresh, running') : (r.problems || [r.plugin && (r.plugin.error || r.plugin.why)]).filter(Boolean).join(' · ') || 'didn’t start'}`);
+    return r;
+  });
+  ctx.handle('plugin_state', async (a) => {
+    folder(a.id);
+    return ctx.plugins.get(a.id) || { id: a.id, found: false, note: 'not found yet: plugin_check says why, plugin_load finds it' };
+  });
+
+  ctx.onStop(() => { if (state.running) state.running.abort.abort(); for (const c of tests) c.kill(); });
 
   // A tool's name as people read it: computer-use_launch_app -> Launch app (Computer use).
   const words = (x) => { const w = String(x || '').replace(/[_-]+/g, ' ').trim(); return w.charAt(0).toUpperCase() + w.slice(1); };
@@ -224,6 +372,30 @@ exports.activate = (ctx) => {
     'Look at the last hour of each device’s log and tell me about any errors.',
     'What’s on the screen of my other computer?',
   ];
+
+  // Your plugins (Make plugins on): each one the agent can work on, its state, and Load again (its files read afresh).
+  const yours = () => {
+    const pl = ctx.plugins;
+    const mine = pl.list().filter((x) => x.source === 'user').map((x) => pl.get(x.id)).filter(Boolean);
+    return {
+      title: 'Your plugins',
+      note: mine.length ? null : { kind: 'info', text: 'None yet. Ask the agent to make one: “Make a plugin that…”.' },
+      rows: [
+        ...mine.map((p) => ({
+          label: `${p.name} ${p.version}`,
+          hint: `${p.id} · ${p.error ? `error: ${p.error}` : !p.ok ? p.why : p.running ? 'on' : 'off'}`, // a row has a value or a button
+          button: { label: p.running ? 'Load again' : 'Load', op: 'plugin_load', args: { id: p.id } },
+        })),
+        { label: 'Folder', hint: pl.dir(), button: { label: 'Open', op: 'pluginFolder' } },
+      ],
+    };
+  };
+  ctx.handle('pluginFolder', async () => {
+    const dir = making().dir();
+    fs.mkdirSync(dir, { recursive: true });
+    if (ctx.open) await ctx.open(dir);
+    return { folder: dir };
+  });
 
   ctx.page(() => {
     const s = ctx.settings();
@@ -278,8 +450,10 @@ exports.activate = (ctx) => {
             ? `TwinDesk’s own (CLAUDE.md), then yours: ${ownFile()}` : 'TwinDesk’s own (CLAUDE.md). Add yours: what your computers are for, what it must never do.',
           button: { label: 'Edit', op: 'instructions' } },
           { label: 'TwinDesk’s tools', value: server ? (api ? 'ready' : 'Local API off') : 'missing', kind: server && api ? 'good' : 'warn' },
+          ...(ctx.plugins ? [{ setting: 'makePlugins' }] : []),
         ],
       },
+      ...(ctx.plugins && s.makePlugins ? [yours()] : []),
     ];
   });
   ctx.every(1000, () => { if (state.running) ctx.refresh(); }); // the seconds while it works

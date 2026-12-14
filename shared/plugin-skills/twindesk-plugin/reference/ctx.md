@@ -50,7 +50,8 @@ and every `ctx.onStop` function, clears its timers and forgets its handlers.
 `ready(name)`: what only the app's main has), `hooks` (`ctx.hooks.provide(name, fn)`), `settings`
 (`ctx.appSettings(section)`: a section of the app's own settings), `pairs` (Multi-device's per-pair
 switches), `electron`, `helper` (`ctx.helper.request(op, args, ms)`), `shell` (`run`, `admin`, `ps`),
-`screen`, `input`, `windows`, `accessibility`, `power`. Never given to a plugin added by hand.
+`screen`, `input`, `windows`, `accessibility`, `power`, `plugins` (`ctx.plugins`: the person's own plugins
+checked, loaded afresh and switched, for the Agent making them). Never given to a plugin added by hand.
 See reference/bundled.md.
 
 ## Patterns

@@ -21,7 +21,7 @@ Ask (or work out from the request) which one it is. It changes what's allowed:
 |---|---|---|
 | Where | any folder, installed with Plugins › Add plugins › Install a plugin | `shared/plugins/<id>/` in the TwinDesk repo |
 | Starts | off, always, until switched on | off unless the manifest says `"default": true` |
-| Capabilities | the common ones only (table in reference/ctx.md) | also the first-party ones (`messages`, `app`, `hooks`, `settings`, `electron`, `helper`, `shell`, `screen`, `input`, `windows`, `accessibility`, `power`, `pairs`) |
+| Capabilities | the common ones only (table in reference/ctx.md) | also the first-party ones (`messages`, `app`, `hooks`, `settings`, `electron`, `helper`, `shell`, `screen`, `input`, `windows`, `accessibility`, `power`, `pairs`, `plugins`) |
 | Its page | data only (cards): no HTML, no window code | data, or window scripts (`ui`) using the window's own parts |
 | Text | shown as written | translated: every string in all of `shared/lang/*.js` |
 | Tests | a smoke test of `activate` with a fake ctx (templates/test.js) | `shared/test/plugin-<id>.js` plus the shared checks (reference/bundled.md) |

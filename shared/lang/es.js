@@ -2853,6 +2853,7 @@
   "See your connected devices, and add buttons to them in Overview": "Ver tus dispositivos conectados y añadirles botones en Resumen",
   "See this computer’s network addresses": "Ver las direcciones de red de este equipo",
   "Run programs on this computer, and ask for the administrator’s password": "Ejecutar programas en este equipo y pedir la contraseña de administrador",
+  "Make, change and switch on your own plugins": "Crear, cambiar y activar tus propios plugins",
   "Windows didn’t allow it": "Windows no lo permitió",
   "No wired network adapter is connected": "No hay ningún adaptador de red por cable conectado",
   "Coding agents and builds": "Agentes de código y compilaciones",

@@ -156,6 +156,7 @@ const until = async (fn, ms = 10000) => {
     assert.strictEqual(c2.options.env.ANTHROPIC_API_KEY, 'sk-ant-api03-xyz');
     assert.strictEqual(c2.options.env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
     assert.ok(c2.tools.includes('device_run'), 'reach all: commands too');
+    assert.strictEqual(c.options.mcpServers.twindesk.env.TWINDESK_MCP_DENY, 'device_run,device_update,device_restart,device_verbose,agent_*');
 
     // Stop: the run ends, one at a time meanwhile.
     const started = await call('run', { prompt: 'wait' });
@@ -177,7 +178,7 @@ const until = async (fn, ms = 10000) => {
     assert.strictEqual(x.options.apiKey, 'sk-proj-1');
     assert.strictEqual(x.resume, null, 'not Claude’s conversation');
     assert.deepStrictEqual(Object.keys(x.options.config.mcp_servers), ['twindesk']);
-    assert.strictEqual(x.options.config.mcp_servers.twindesk.env.TWINDESK_MCP_DENY, '', 'reach all');
+    assert.strictEqual(x.options.config.mcp_servers.twindesk.env.TWINDESK_MCP_DENY, 'agent_*', 'reach all; Make plugins off: its tools left out');
     assert.deepStrictEqual([x.thread.sandboxMode, x.thread.approvalPolicy, x.thread.networkAccessEnabled, x.thread.skipGitRepoCheck], ['read-only', 'never', false, true]);
     assert.match(x.input, /You work inside TwinDesk[\s\S]*---\n\nlook at the AMX$/);
     tr = await transcript();

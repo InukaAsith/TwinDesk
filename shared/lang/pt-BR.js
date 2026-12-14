@@ -3444,6 +3444,7 @@
   "See your connected devices, and add buttons to them in Overview": "Ver seus dispositivos conectados e adicionar botões a eles na Visão geral",
   "See this computer’s network addresses": "Ver os endereços de rede deste computador",
   "Run programs on this computer, and ask for the administrator’s password": "Executar programas neste computador e pedir a senha de administrador",
+  "Make, change and switch on your own plugins": "Criar, alterar e ativar seus próprios plugins",
   "Windows didn’t allow it": "O Windows não permitiu",
   "No wired network adapter is connected": "Nenhum adaptador de rede com fio está conectado",
   "Coding agents and builds": "Agentes de código e builds",

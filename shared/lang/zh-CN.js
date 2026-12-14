@@ -2856,6 +2856,7 @@
   "See your connected devices, and add buttons to them in Overview": "查看你已连接的设备，并在“概览”中为它们添加按钮",
   "See this computer’s network addresses": "查看这台电脑的网络地址",
   "Run programs on this computer, and ask for the administrator’s password": "在这台电脑上运行程序，并请求管理员密码",
+  "Make, change and switch on your own plugins": "创建、修改并开启你自己的插件",
   "Windows didn’t allow it": "Windows 不允许",
   "No wired network adapter is connected": "没有连接有线网络适配器",
   "Coding agents and builds": "编程代理和构建",

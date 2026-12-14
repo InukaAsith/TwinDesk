@@ -2855,6 +2855,7 @@
   "See your connected devices, and add buttons to them in Overview": "Видеть подключённые устройства и добавлять к ним кнопки в «Обзоре»",
   "See this computer’s network addresses": "Видеть сетевые адреса этого компьютера",
   "Run programs on this computer, and ask for the administrator’s password": "Запускать программы на этом компьютере и запрашивать пароль администратора",
+  "Make, change and switch on your own plugins": "Создавать, изменять и включать ваши собственные плагины",
   "Windows didn’t allow it": "Windows не разрешила это",
   "No wired network adapter is connected": "Проводной сетевой адаптер не подключён",
   "Coding agents and builds": "Агенты кода и сборки",

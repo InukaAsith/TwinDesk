@@ -2855,6 +2855,7 @@
   "See your connected devices, and add buttons to them in Overview": "Bağlı cihazlarını gör ve Genel Bakış'ta onlara düğmeler ekle",
   "See this computer’s network addresses": "Bu bilgisayarın ağ adreslerini gör",
   "Run programs on this computer, and ask for the administrator’s password": "Bu bilgisayarda program çalıştır ve yönetici parolasını iste",
+  "Make, change and switch on your own plugins": "Kendi eklentilerinizi oluşturun, değiştirin ve açın",
   "Windows didn’t allow it": "Windows buna izin vermedi",
   "No wired network adapter is connected": "Bağlı kablolu ağ bağdaştırıcısı yok",
   "Coding agents and builds": "Kodlama ajanları ve derlemeler",

@@ -2944,6 +2944,7 @@
   "See your connected devices, and add buttons to them in Overview": "查看你已連線的裝置，並在「總覽」中為它們新增按鈕",
   "See this computer’s network addresses": "查看這台電腦的網路位址",
   "Run programs on this computer, and ask for the administrator’s password": "在這台電腦上執行程式，並要求管理員密碼",
+  "Make, change and switch on your own plugins": "建立、修改並開啟你自己的外掛程式",
   "Windows didn’t allow it": "Windows 不允許",
   "No wired network adapter is connected": "沒有連接有線網路卡",
   "Coding agents and builds": "程式設計代理程式與建置",

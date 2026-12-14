@@ -2855,6 +2855,7 @@
   "See your connected devices, and add buttons to them in Overview": "See your connected devices, and add buttons to them in Overview",
   "See this computer’s network addresses": "See this computer’s network addresses",
   "Run programs on this computer, and ask for the administrator’s password": "Run programs on this computer, and ask for the administrator’s password",
+  "Make, change and switch on your own plugins": "Make, change and switch on your own plugins",
   "Windows didn’t allow it": "Windows didn’t allow it",
   "No wired network adapter is connected": "No wired network adapter is connected",
   "Coding agents and builds": "Coding agents and builds",

@@ -67,6 +67,32 @@ add an adapter there (and its settings to the manifest). For example, the Vercel
   Both are read again for every run. For Claude this is the system prompt; for Codex, which takes none,
   it leads the conversation's first prompt.
 
+## Making plugins
+
+**Make plugins** (What it may use; off by default) lets the agent make and change the person's own plugins,
+with the same skills Plugins › Download skills for plugins gives Claude Code (`shared/plugin-skills`). It has no
+files of its own, so the Agent plugin's own tools (manifest `tools`, listed by the MCP server as `agent_<op>`)
+do it, through `ctx.plugins` (the first-party `plugins` capability, `shared/plugin-host.js`):
+
+| Tool | What it does |
+|---|---|
+| `agent_skills {file?}` | the skills' text files and `twindesk-plugin/SKILL.md`; with `file`, that file |
+| `agent_plugins` | the person's plugins with their state, the plugins folder, the ids taken by bundled ones |
+| `agent_plugin_files`, `agent_plugin_read`, `agent_plugin_write`, `agent_plugin_delete` | text files of one plugin, only inside `<userData>/plugins/<id>/` (no `..`, no absolute paths, no `node_modules`; 512 KB a file, 200 files) |
+| `agent_plugin_check {id}` | the folder as TwinDesk loads it: manifest, id = folder, not a bundled id, fits this system (no first-party capability), main there, every `.js` parsed |
+| `agent_plugin_test {id, file?}` | `test.js` (or `file`) run with TwinDesk's Node in the plugin's folder, 60 s at most: exit code and output |
+| `agent_plugin_load {id, on?}` | loaded afresh: found again, stopped, out of require's cache, enabled and switched on (or off); waits up to 5 s for `activate`; its state, error, ops and last log lines |
+| `agent_plugin_state {id}` | the same state without loading |
+
+- Off, every one of them says so, and the MCP server leaves `agent_*` out of the agent's tools
+  (`TWINDESK_MCP_DENY`). Bundled plugins are never written, checked or loaded this way.
+- `ctx.plugins` keeps each plugin's last 40 log lines (its `ctx.log`, and errors from `activate` and its
+  handlers), so the agent sees why one failed.
+- The page gets **Your plugins** while it's on: each of the person's plugins with its state and **Load** /
+  **Load again** (the same `plugin_load`), and the folder (**Open**).
+- `CLAUDE.md` tells the agent how: read the skills, agree on what it does, write, check, test, load, turn
+  it off and on once, review with `twindesk-plugin-review`.
+
 ## Running it
 
 - One run at a time. **Stop** aborts it (the SDK's `AbortController`, or the `AbortSignal` of a Codex turn).
@@ -90,6 +116,9 @@ plugin switched on (Plugins).
 is given and what the transcript and the page show, as well as Stop, resuming, and New conversation. The
 fake Claude starts the real MCP server from the options it gets and lists its tools, so the server's
 path, the Node it runs with, and the deny list are checked end to end.
+`shared/test/plugin-agent-make.js` checks Make plugins: refused while off, the skills, writes kept inside
+the person's folder, check, test, load, load again with new code, off, an error in `activate`, a
+first-party capability refused, and Your plugins on the page.
 
 Checked live on nitro (2026-12-08) with the real SDKs, installed by the plugin's own `install()`:
 - Claude, with Claude Code's own sign-in: it called `mesh_devices` through the server and listed the six

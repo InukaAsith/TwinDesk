@@ -167,6 +167,7 @@ class PluginHost {
     this.denied = new Map(); // plugin id -> {from, op, at}: the last one refused (not allowed)
     this.incoming = new Map(); // "from|plugin|q" -> a question with bytes, its pieces so far
     this.wired = new Set(); // message types ctx.wire listens to on the devices' connection
+    this.trails = new Map(); // plugin id -> its last log lines (ctx.plugins: why one being made failed)
     this.cfg = this._load();
   }
 
@@ -504,7 +505,7 @@ class PluginHost {
       if (this._migrate(p, mod) === false) { p.live = null; this.push(); return false; } // it was off as a module: stays off
       if (typeof mod.deactivate === 'function') p.live.stops.push(() => mod.deactivate());
       const live = p.live;
-      Promise.resolve(mod.activate(this._ctx(p))).then((ret) => {
+      live.started = Promise.resolve(mod.activate(this._ctx(p))).then((ret) => {
         if (ret && typeof ret.dispose === 'function') {
           if (p.live === live) live.stops.push(() => ret.dispose());
           else this._safe(p, () => ret.dispose()); // stopped before it finished starting
@@ -514,6 +515,7 @@ class PluginHost {
         if (p.live === live) this.push();
       }, (e) => this._fail(p, e));
       this.log(`[plugins] ${p.m.id} ${p.m.version} on (${p.fit.granted.join(', ') || 'no capabilities'})`);
+      this._trail(p.m.id, `on, ${p.m.version}`);
       return true;
     } catch (e) {
       this._fail(p, e);
@@ -540,6 +542,7 @@ class PluginHost {
 
   _fail(p, e) {
     this.log(`[plugins] ${p.m.id}: ${(e && e.stack) || e}`);
+    this._trail(p.m.id, `failed: ${(e && e.stack) || e}`);
     this._stop(p);
     p.error = errText(e);
     this.push();
@@ -556,7 +559,14 @@ class PluginHost {
   }
 
   _safe(p, fn, ...args) {
-    try { return fn(...args); } catch (e) { this.log(`[plugins] ${p.m.id}: ${(e && e.stack) || e}`); return undefined; }
+    try { return fn(...args); } catch (e) { this.log(`[plugins] ${p.m.id}: ${(e && e.stack) || e}`); this._trail(p.m.id, `threw: ${(e && e.stack) || e}`); return undefined; }
+  }
+
+  _trail(id, line) {
+    const t = this.trails.get(id) || [];
+    t.push(`${new Date().toISOString().slice(11, 19)} ${String(line).slice(0, 2000)}`);
+    if (t.length > 40) t.shift();
+    this.trails.set(id, t);
   }
 
   // What a plugin gets: always its id, settings, page and timers; the rest only for what it asked for.
@@ -581,7 +591,7 @@ class PluginHost {
       dir: p.dir,
       can,
       deviceName: (dev) => (dev ? this._nameOf(dev) : ''), // a device's name, for a handler's `from`
-      log: (...a) => this.log(`[plugin ${id}]`, ...a),
+      log: (...a) => { this.log(`[plugin ${id}]`, ...a); this._trail(id, a.map((x) => (typeof x === 'string' ? x : (x && x.stack) || JSON.stringify(x))).join(' ')); },
       // In the app's language: a bundled plugin's words are in shared/lang; another's are filled as written.
       t: (text, vars) => (p.m.bundled && this.services.t ? this.services.t(text, vars) : String(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m))),
       dataDir: () => {
@@ -673,6 +683,7 @@ class PluginHost {
     }
     // Items of TwinDesk's own tray (the menu bar's on the Mac): fn() → [{label, click}], read again each time
     // the menu is made.
+    if (can('plugins')) ctx.plugins = this._pluginsApi();
     if (can('tray')) ctx.tray = { items: (fn) => { if (typeof fn === 'function') live.tray = fn; } };
     // A section of the app's own settings (settings.json), kept where it is (pairs sync it): get() the live
     // section; set(partial) through the app's own checks, saved and pushed (→ whether it changed);
@@ -1062,6 +1073,86 @@ class PluginHost {
     this.start(); // what's on stays on: an update of a plugin that was on runs its new version
     this.push();
     return { ok: true, id: r.m.id, version: r.m.version };
+  }
+
+  // ctx.plugins ('plugins', first-party: the Agent making the person's own plugins with them). Only the
+  // person's plugins (<userData>/plugins/<id>) are checked, loaded and switched; the bundled ones are listed
+  // so their ids aren't taken.
+  _pluginsApi() {
+    const userDirOf = (id) => {
+      if (!this.userDir || !M.ID.test(String(id || ''))) throw new Error(`a plugin id is 2–40 lowercase letters, digits and dashes, starting with a letter: ${id}`);
+      return path.join(this.userDir, id);
+    };
+    const info = (p) => ({
+      id: p.m.id, name: p.m.name, version: p.m.version, source: p.source, dir: p.dir, enabled: this.enabled(p), on: this.wanted(p), running: !!p.live,
+      ok: p.fit.ok, why: p.fit.why, error: p.error, needs: p.m.needs, wants: p.m.wants, granted: p.fit.granted,
+      page: p.m.page ? p.m.page.title : '', ops: p.live ? [...p.live.handlers.keys()] : [], tools: p.m.tools.map((t) => t.op),
+      log: (this.trails.get(p.m.id) || []).slice(),
+    });
+    // A plugin's folder as Install and the scan read it: the manifest, its id free, the system, every .js parsed.
+    const check = (id) => {
+      const dir = userDirOf(id);
+      const problems = [];
+      let raw;
+      try { raw = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST), 'utf8')); } catch (e) {
+        return { ok: false, dir, problems: [fs.existsSync(path.join(dir, MANIFEST)) ? `${MANIFEST}: ${errText(e)}` : `no ${MANIFEST} in ${dir}`] };
+      }
+      const r = M.manifest(raw);
+      if (!r.ok) return { ok: false, dir, problems: [`${MANIFEST}: ${r.why}`] };
+      if (r.m.id !== id) problems.push(`${MANIFEST} says id ${r.m.id}, but its folder is ${id}: they must be the same`);
+      const had = this.plugins.get(r.m.id);
+      if (had && had.source === 'bundled') problems.push(`${r.m.id} is the id of a plugin that comes with TwinDesk: pick another`);
+      const fit = M.fit(r.m, this.system, this.version);
+      if (!fit.ok) problems.push(`it can’t run here: ${fit.why}`);
+      const main = path.resolve(dir, r.m.main);
+      if (!inside(dir, main)) problems.push('main is outside the plugin');
+      else if (!fs.existsSync(main)) problems.push(`no ${r.m.main} (its main) in the folder`);
+      const vm = require('vm');
+      const walk = (d, depth) => {
+        let ents = [];
+        try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+        for (const e of ents) {
+          const f = path.join(d, e.name);
+          if (e.isDirectory()) { if (depth < 4 && !['node_modules', '.git', '.test-data'].includes(e.name)) walk(f, depth + 1); continue; }
+          if (!/\.c?js$/.test(e.name)) continue;
+          try { new vm.Script(`(function (exports, require, module, __filename, __dirname) {${fs.readFileSync(f, 'utf8')}\n})`, { filename: f }); } catch (err) {
+            const at = String(err.stack || '').split('\n')[0];
+            problems.push(`${path.relative(dir, f)}: ${err.message}${at && at !== err.message ? ` (${at})` : ''}`);
+          }
+        }
+      };
+      walk(dir, 0);
+      return { ok: !problems.length, dir, problems, id: r.m.id, name: r.m.name, version: r.m.version, granted: fit.granted, missing: fit.missing || [] };
+    };
+    return {
+      dir: () => this.userDir,
+      list: () => [...this.plugins.values()].map((p) => ({ id: p.m.id, name: p.m.name, version: p.m.version, source: p.source, running: !!p.live })),
+      get: (id) => { const p = this.plugins.get(id); return p ? info(p) : null; },
+      check,
+      // Loaded afresh: found again, stopped (its files out of require's cache), then on (enabled and switched
+      // on) or left off. It waits for activate() a while, so an error there is in the answer.
+      reload: async (id, on = true) => {
+        const c = check(id);
+        if (!c.ok) return { ok: false, problems: c.problems };
+        this.scan();
+        const p = this.plugins.get(id);
+        if (!p || p.source !== 'user') return { ok: false, problems: [`${id} wasn’t found in ${this.userDir}`] };
+        this._stop(p);
+        unload(p.dir);
+        p.error = '';
+        this._trail(id, on ? 'loading afresh' : 'switched off');
+        this.cfg.on[id] = !!on;
+        if (on) this.cfg.enabled[id] = true;
+        this._save();
+        if (on && p.fit.ok && this._run(p) && p.live && p.live.started) {
+          await Promise.race([p.live.started.catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
+        }
+        this._sayHi();
+        this.push();
+        const now = this.plugins.get(id);
+        return { ok: on ? !!(now && now.live) : true, plugin: now ? info(now) : null };
+      },
+    };
   }
 
   remove(p) {

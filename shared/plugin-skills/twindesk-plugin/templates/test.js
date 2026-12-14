@@ -95,7 +95,7 @@ function fakeCtx({ devices = [], settings = {}, caps = manifest.needs.concat(man
   assert.strictEqual(manifest.engines && manifest.engines.api, 1, 'engines.api');
   assert.match((manifest.engines && manifest.engines.twindesk) || '', /^>=\d+\.\d+(\.\d+)?( <\d+(\.\d+)*)?$/, 'engines.twindesk');
   for (const p of manifest.platforms || []) assert.ok(['mac', 'win', 'linux'].includes(p), 'platform ' + p);
-  const firstParty = ['messages', 'app', 'hooks', 'settings', 'electron', 'helper', 'shell', 'screen', 'input', 'windows', 'accessibility', 'power', 'pairs'];
+  const firstParty = ['messages', 'app', 'hooks', 'settings', 'electron', 'helper', 'shell', 'screen', 'input', 'windows', 'accessibility', 'power', 'pairs', 'plugins'];
   for (const c of [...(manifest.needs || []), ...(manifest.wants || [])]) assert.ok(!firstParty.includes(c), c + ' is only for plugins that come with TwinDesk');
   const { ctx, r } = fakeCtx({ devices: [] });
   await plugin.activate(ctx);
