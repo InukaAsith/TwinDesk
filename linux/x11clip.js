@@ -5,8 +5,10 @@
 // not, so TwinDesk owns X11's CLIPBOARD itself while it holds a picture from another computer: a small X11
 // client in plain Node (no library), on Xwayland's local socket, with the session's MIT-MAGIC-COOKIE.
 //
-// It answers TARGETS, TIMESTAMP and image/png; a picture bigger than one request goes in pieces (ICCCM's
-// INCR). When something else is copied (SelectionClear) it lets go of the picture and the connection.
+// It answers TARGETS, TIMESTAMP and image/png, the picture whole in one property: with BIG-REQUESTS (Xwayland
+// has it) up to 16 MB in one request. KWin's bridge drops pieces of an INCR transfer while the Wayland app
+// reads (a second paste got 64 or 128 KB of a 1.6 MB picture), so INCR is only for a server without it.
+// When something else is copied (SelectionClear) it lets go of the picture and the connection.
 //
 //   const x = x11Clipboard();  x.available() → bool;  await x.writePng(buffer) → bool;  x.close()
 'use strict';
@@ -15,7 +17,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 
-const CHUNK = 64 * 1024; // bytes of a picture in one ChangeProperty (INCR pieces too)
+const CHUNK = 64 * 1024; // bytes of a picture in one INCR piece (no BIG-REQUESTS)
 const XA_ATOM = 4;
 const XA_INTEGER = 19;
 const PROPERTY_CHANGE_MASK = 0x400000;
@@ -63,6 +65,7 @@ class X11Clip {
     this.replies = []; // [{seq, resolve, reject}] in the order the requests went
     this.buf = Buffer.alloc(0);
     this.incr = new Map(); // "requestor:property" -> {data, at}: a picture going in pieces
+    this.maxBytes = 65535 * 4; // one request at most (BIG-REQUESTS raises it)
   }
 
   available() {
@@ -126,6 +129,22 @@ class X11Clip {
     w.writeUInt16LE(1, 16); w.writeUInt16LE(1, 18); w.writeUInt16LE(2, 22); // width, height, class InputOnly
     this._send(w);
     for (const a of ['CLIPBOARD', 'TARGETS', 'TIMESTAMP', 'INCR', 'image/png']) this.atoms[a] = await this._atom(a);
+    // BIG-REQUESTS: QueryExtension, then its Enable (minor 0), whose reply is the longest request in words.
+    const name = Buffer.from('BIG-REQUESTS', 'latin1');
+    const q = Buffer.alloc(8 + name.length + pad4(name.length));
+    q[0] = 98; q.writeUInt16LE(q.length / 4, 2); q.writeUInt16LE(name.length, 4); name.copy(q, 8);
+    const ext = await this._reply(q);
+    if (ext[8]) {
+      const e = Buffer.alloc(4);
+      e[0] = ext[9]; e[1] = 0; e.writeUInt16LE(1, 2);
+      this.big = true;
+      this.maxBytes = (await this._reply(e)).readUInt32LE(8) * 4;
+    }
+  }
+
+  _reply(b) {
+    const seq = this._send(b);
+    return new Promise((resolve, reject) => this.replies.push({ seq, resolve, reject }));
   }
 
   _send(b) { this.seq = (this.seq + 1) & 0xffff; this.sock.write(b); return this.seq; }
@@ -162,12 +181,15 @@ class X11Clip {
   }
 
   _prop(win, prop, type, format, data) {
-    const b = Buffer.alloc(24 + data.length + pad4(data.length));
+    const size = 24 + data.length + pad4(data.length);
+    const big = size / 4 > 65535; // BIG-REQUESTS: length 0, then the length in a word of its own
+    const b = Buffer.alloc(size + (big ? 4 : 0));
+    const o = big ? 4 : 0;
     b[0] = 18; b[1] = 0; // ChangeProperty, Replace
-    b.writeUInt16LE(b.length / 4, 2);
-    b.writeUInt32LE(win, 4); b.writeUInt32LE(prop, 8); b.writeUInt32LE(type, 12);
-    b[16] = format; b.writeUInt32LE(data.length / (format / 8), 20);
-    data.copy(b, 24);
+    if (big) b.writeUInt32LE(b.length / 4, 4); else b.writeUInt16LE(b.length / 4, 2);
+    b.writeUInt32LE(win, 4 + o); b.writeUInt32LE(prop, 8 + o); b.writeUInt32LE(type, 12 + o);
+    b[16 + o] = format; b.writeUInt32LE(data.length / (format / 8), 20 + o);
+    data.copy(b, 24 + o);
     this._send(b);
   }
 
@@ -199,7 +221,7 @@ class X11Clip {
       const t = Buffer.alloc(4); t.writeUInt32LE(this.time || 0, 0);
       this._prop(requestor, property, XA_INTEGER, 32, t);
     } else if (target === A['image/png']) {
-      if (this.png.length <= CHUNK) this._prop(requestor, property, A['image/png'], 8, this.png);
+      if (this.png.length + 32 <= this.maxBytes) this._prop(requestor, property, A['image/png'], 8, this.png);
       else {
         // INCR: say how big, then a piece each time the requestor deletes the property.
         const c = Buffer.alloc(4); c.writeUInt32LE(this.png.length, 0);
@@ -248,9 +270,7 @@ class X11Clip {
     this._send(b);
     const g = Buffer.alloc(8);
     g[0] = 23; g.writeUInt16LE(2, 2); g.writeUInt32LE(this.atoms.CLIPBOARD, 4);
-    const seq = this._send(g);
-    const r = await new Promise((resolve, reject) => this.replies.push({ seq, resolve, reject }));
-    return r.readUInt32LE(8) === this.win;
+    return (await this._reply(g)).readUInt32LE(8) === this.win;
   }
 
   close() {
