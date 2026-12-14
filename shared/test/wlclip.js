@@ -132,6 +132,25 @@ const cb = wlClipboard({ run, start, nativeImage });
   const long = 'x'.repeat(200 * 1024);
   await kde.writeText(long);
   assert.strictEqual(e2.wrote, long, 'longer than a command line takes: Electron\'s');
+  // Pictures on KDE: through X11 (Xwayland), whose clipboard KWin hands to Wayland's apps (linux/x11clip.js);
+  // Electron's when X11 fails, or there's no Xwayland.
+  const pic = { toPNG: () => Buffer.from('png!') };
+  const x11 = { available: () => true, writePng: async (b) => { x11.got = b; return !x11.fail; } };
+  const e3 = { ...e2, writeImage: (i) => { e3.img = i; } };
+  const kdeX = probedClipboard({ run: qrun, qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e3, nativeImage, env: kdeEnv, x11 });
+  await kdeX.writeImage(pic);
+  assert.deepStrictEqual([String(x11.got), e3.img], ['png!', undefined], 'a picture from another device: through X11');
+  x11.fail = true;
+  await kdeX.writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'X11 didn\'t take it: Electron\'s');
+  x11.writePng = async () => { throw new Error('X refused'); };
+  e3.img = null;
+  await kdeX.writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'X11 failed: Electron\'s');
+  const noX = { available: () => false, writePng: () => assert.fail('no Xwayland: X11 not tried') };
+  e3.img = null;
+  await probedClipboard({ run: qrun, qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e3, nativeImage, env: kdeEnv, x11: noX }).writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'no Xwayland: Electron\'s');
   // Not KDE, or Klipper not running: Electron's, as before.
   const notKde = probedClipboard({ run: () => assert.fail('no qdbus off KDE'), qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e2, nativeImage, env: { XDG_CURRENT_DESKTOP: 'Hyprland' } });
   assert.strictEqual(await notKde.readText(), 'stale');
