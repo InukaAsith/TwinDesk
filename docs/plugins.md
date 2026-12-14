@@ -31,8 +31,10 @@ enabled. A plugin without a page has only the first, which then switches it on a
 was on before there were two counts as enabled.) `act({do: 'enable'})` is the Plugins page's switch;
 `act({do: 'set'})` is the page's, and on enables it too.
 
-Switching a plugin on or off takes effect at once. A plugin installed while the window is open gets
-its sidebar page after a restart: pages are registered when the window loads, like every page.
+Switching a plugin on or off takes effect at once. Pages are registered when the window loads, like every
+page, so when the set of plugin pages changes (a plugin with a page installed, received through the mesh,
+loaded by the Agent, or removed) the window loads again with the new list (`onPages` in
+`shared/plugin-host.js`). A folder copied in by hand shows after a restart.
 
 ## Capabilities, and which systems give them
 
@@ -363,7 +365,7 @@ by a device (and again after 5 minutes without one) shows a notification on that
 2. Write the manifest: ask only for what it needs.
 3. `exports.activate = (ctx) => { … }`: handlers, page, peer messages.
 4. Test it like `shared/test/plugins.js` does: a `PluginHost` with a fake mesh or session, no Electron.
-5. Enable it in Plugins (its page appears in the sidebar; after a restart if it was installed while the window was open), then switch it on there.
+5. Enable it in Plugins (its page appears in the sidebar), then switch it on there.
 
 **With Claude:** Plugins › Add plugins › **Download skills for plugins** saves `twindesk-plugin-skills.zip`
 (`shared/plugin-skills`, made by `shared/zipstore.js`): two Claude Code skills, `twindesk-plugin` (make or change a

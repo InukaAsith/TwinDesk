@@ -55,7 +55,7 @@ const host = (name, system) => {
 };
 const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); } };
 
-const MANIFEST = (version) => JSON.stringify({ id: 'hello', name: 'Hello', version, description: 'Says hello.', engines: { api: 1 }, platforms: ['mac', 'win', 'linux'], main: 'main.js', needs: [] });
+const MANIFEST = (version) => JSON.stringify({ id: 'hello', name: 'Hello', version, description: 'Says hello.', engines: { api: 1 }, platforms: ['mac', 'win', 'linux'], main: 'main.js', needs: [], page: { title: 'Hello', icon: 'apps' } });
 const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', async () => ({ said: '${word}' })); };\n`;
 
 (async () => {
@@ -98,6 +98,10 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.ok((await B.act({ do: 'allowInstall', id: 'other', device: 'nitro-id', until: 0 })).ok);
     assert.strictEqual((await ok('plugin_share', { id: 'hello' })).results[0].ok, false);
 
+    // The window there gets the new page (its sidebar's tabs are made at load): once, with hello in the list.
+    const reloads = [];
+    B.onPages = (q) => reloads.push(JSON.parse(q || '[]').map((p) => p.id));
+
     // The person there allowed it (the ask's apply): installed there, every file, switched on.
     assert.ok((await B.act({ do: 'allowInstall', id: 'hello', device: 'nitro-id', until: 0 })).ok);
     r = await ok('plugin_share', { id: 'hello' });
@@ -106,7 +110,14 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.deepStrictEqual((await B.act({ do: 'call', id: 'hello', op: 'hi' })).value, { said: 'hi' });
     const bv = B.view().list.find((p) => p.id === 'hello');
     assert.deepStrictEqual([bv.source, bv.enabled, bv.on, bv.running], ['user', true, true, true]);
-    assert.ok(!fs.readdirSync(path.join(tmp, 'AMX', 'plugins')).some((x) => x.startsWith('.incoming-')), 'no folder left behind');
+    assert.strictEqual(B.plugins.get('hello').dir, path.join(tmp, 'AMX', 'plugins', 'hello'), 'found in its own folder, not the one it came in');
+    assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'AMX', 'plugins')), ['hello'], 'nothing else in the plugins folder');
+    assert.deepStrictEqual(fs.readdirSync(path.join(tmp, 'AMX', 'plugin-incoming')), [], 'the unpacked copy gone');
+    assert.strictEqual(reloads.length, 1, 'the window loaded again, once');
+    assert.ok(reloads[0].includes('hello') && reloads[0].includes('agent'), 'with the new page among the others');
+    // Loaded again there (its files read afresh): still runs, from its own folder.
+    B._stop(B.plugins.get('hello'));
+    assert.ok(B._run(B.plugins.get('hello')) && B.plugins.get('hello').live, 'loads again after the copy it came in is gone');
     await until(() => ((A.peerStates.get('amx-id') || {}).hello || {}).state === 'on');
     dv = await ok('plugin_devices', { id: 'hello' });
     assert.deepStrictEqual(dv.devices, [{ name: 'AMX', has: '1.0.0', on: true }]);
@@ -120,6 +131,11 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
     assert.deepStrictEqual([r.results[0].ok, r.results[0].version, r.results[0].running], [true, '1.1.0', true]);
     assert.deepStrictEqual((await B.act({ do: 'call', id: 'hello', op: 'hey' })).value, { said: 'hey' });
     assert.strictEqual((await B.act({ do: 'call', id: 'hello', op: 'hi' })).ok, false, 'the old code is gone');
+
+    assert.strictEqual(reloads.length, 1, 'a newer version: the same pages, no reload');
+    await B.act({ do: 'set', id: 'hello', on: false });
+    await B.act({ do: 'set', id: 'hello', on: true });
+    assert.strictEqual(reloads.length, 1, 'switching it off and on: none');
 
     // on: false: installed there, left off.
     await B.act({ do: 'set', id: 'hello', on: false });
@@ -178,6 +194,12 @@ const MAIN = (word) => `exports.activate = (ctx) => { ctx.handle('${word}', asyn
       assert.ok(!dbg.view().permissions.some((x) => x.what === 'plugin.install' && x.plugin === 'hello'));
       assert.match((await ok('plugin_share', { id: 'hello' })).results[0].error, /not allowed/);
     } finally { console.log = quiet; dbg.asks.stop(); }
+
+    // Removed there (Plugins › Remove): the window loads again without its page.
+    const before = reloads.length;
+    assert.ok((await B.act({ do: 'remove', id: 'hello' })).ok);
+    assert.strictEqual(reloads.length, before + 1, 'Remove: the window loads again');
+    assert.ok(!reloads[reloads.length - 1].includes('hello'), 'its page gone from the list');
 
     // Make plugins off: no sharing either.
     await A.act({ do: 'setting', id: 'agent', key: 'makePlugins', value: false });

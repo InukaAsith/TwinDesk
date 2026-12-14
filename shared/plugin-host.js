@@ -448,7 +448,7 @@ class PluginHost {
     for (const [dir, source] of [[this.bundledDir, 'bundled'], [this.userDir, 'user']]) {
       if (!dir) continue;
       let names = [];
-      try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort(); } catch (_) { continue; }
+      try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort(); } catch (_) { continue; }
       for (const name of names) {
         const pdir = path.join(dir, name);
         let raw;
@@ -469,6 +469,17 @@ class PluginHost {
       }
     }
     for (const [id, p] of this.plugins) if (!seen.has(id)) { this._stop(p); this.plugins.delete(id); }
+    this._pagesChanged();
+  }
+
+  // The window's sidebar has a tab per plugin page, made when it loads (pageQuery): a plugin with a page
+  // installed, received through the mesh or removed since needs the window loaded again (onPages).
+  _pagesChanged() {
+    const pages = this.pageQuery();
+    if (this.pagesWere !== undefined && pages !== this.pagesWere && this.onPages) {
+      try { this.onPages(pages); } catch (e) { this.log(`[plugins] the window’s pages: ${errText(e)}`); }
+    }
+    this.pagesWere = pages;
   }
 
   // Two switches: enabled (the Plugins page: its page in the sidebar) and on (its page's switch: it runs).
@@ -1203,7 +1214,9 @@ class PluginHost {
     const files = Array.isArray(d.files) ? d.files : [];
     if (!files.length || files.length > SHARE_FILES || !Buffer.isBuffer(bin)) throw new Error('no files');
     if (files.reduce((n, f) => n + (Number(f && f.size) || 0), 0) !== bin.length) throw new Error('the files don’t add up');
-    const tmp = path.join(this.userDir, `.incoming-${id}-${process.pid}-${Date.now()}`);
+    // Unpacked outside the person's plugins: a folder there would be found by the scan Install runs (and taken
+    // for the plugin, deleted right after).
+    const tmp = path.join(this.dataDir, 'plugin-incoming', `${id}-${process.pid}-${Date.now()}`);
     try {
       let at = 0;
       for (const f of files) {
@@ -1249,7 +1262,7 @@ class PluginHost {
     const bufs = [];
     const walk = (dir, pre, depth) => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-        if (['.git', '.test-data'].includes(e.name) || e.name.startsWith('.incoming-')) continue;
+        if (['.git', '.test-data'].includes(e.name)) continue;
         const f = path.join(dir, e.name);
         if (e.isDirectory()) { if (depth < 8) walk(f, `${pre}${e.name}/`, depth + 1); continue; }
         if (!e.isFile()) continue;
@@ -1283,6 +1296,7 @@ class PluginHost {
     delete this.cfg.grants[p.m.id];
     delete this.cfg.grantFor[p.m.id];
     this._save();
+    this._pagesChanged();
     this._sayHi();
     this.push();
     return { ok: true };
@@ -1549,6 +1563,17 @@ function start(o, getWin) {
     push: o.push,
   });
   ipcMain.handle('plugin', (_e, a) => host.act(a));
+  // A plugin page added or gone (installed, sent through the mesh, removed): the window loaded again with the
+  // new list, the rest of its URL (language, look, modules) kept. Switching plugins on and off needs none.
+  host.onPages = (pages) => {
+    const w = getWin();
+    if (!w || w.isDestroyed()) return; // the next window is made with them
+    const url = new URL(w.webContents.getURL());
+    if ((url.searchParams.get('plugins') || '') === pages) return;
+    url.searchParams.set('plugins', pages);
+    host.log(`[plugins] the sidebar’s plugin pages changed: the window loads again`);
+    w.loadURL(url.toString());
+  };
   host.indicator = electronIndicator(host, { open: () => { const w = getWin(); if (w && !w.isDestroyed()) { w.show(); w.focus(); } } });
   app.on('before-quit', () => { host.stopAll(); host.services.power.stop(); });
   host.start();

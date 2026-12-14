@@ -50,8 +50,8 @@ repo's tests enforce (off means out of memory, the sidebar animation, window scr
 7. **Test it** (reference/testing.md): positive cases (it does its job), negative ones (bad input refused,
    nothing done while what it needs is off or missing, everything gone once it's off), and its manifest.
 8. **Try it in TwinDesk**: install the folder (Plugins › Add plugins › Install a plugin, or copy it into
-   `<TwinDesk's folder>/plugins/<id>/`), enable it on the Plugins page (its page shows after a restart if
-   it was installed while the window was open), switch it on, and check TwinDesk's log for
+   `<TwinDesk's folder>/plugins/<id>/`), enable it on the Plugins page (installed through TwinDesk, its page
+   shows at once: the window loads again; copied in by hand, after a restart), switch it on, and check TwinDesk's log for
    `[plugin <id>]` lines. Turn it off and on again: nothing may be left behind.
 
 ## 3. Rules that always apply
