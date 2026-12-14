@@ -96,6 +96,19 @@ const cb = wlClipboard({ run, start, nativeImage });
   assert.strictEqual(await fallback.readText(), 'electron text');
   await fallback.writeText('x');
   assert.strictEqual(electron.wrote, 'x');
+  // Electron 44's clipboard (no readImage/writeImage): pictures through read() and write() (#478 follow-up:
+  // every return to the computer threw "readImage is not a function").
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const e44 = {
+    readText: () => '', writeText() {},
+    read: async () => [{ types: ['image/png'], getType: async () => ({ arrayBuffer: async () => png }) }],
+    write: async (items) => { e44.items = items; },
+  };
+  const fb44 = probedClipboard({ run: () => assert.fail('wl-paste must not run'), start: watcher(true), wait: 20, electron: e44, nativeImage });
+  const img = await fb44.readImage();
+  assert.ok(!img.isEmpty(), 'the picture is read through read()');
+  e44.read = async () => [];
+  assert.ok((await fb44.readImage()).isEmpty(), 'no picture: empty, not an error');
   console.log = log;
   // With it, wl-clipboard as before.
   board.clear();

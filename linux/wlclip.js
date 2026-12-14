@@ -99,9 +99,15 @@ function probedClipboard(opts = {}) {
     return opts.electron || require('electron').clipboard;
   });
   const out = { wayland: true, ready };
-  for (const k of ['readText', 'writeText', 'availableFormats', 'readBuffer', 'readImage', 'writeImage']) {
+  for (const k of ['readText', 'writeText', 'availableFormats', 'readBuffer']) {
     out[k] = async (...args) => (await ready)[k](...args);
   }
+  // Pictures: Electron 44's clipboard has no readImage/writeImage (read() and write() with a ClipboardItem
+  // instead, shared/clipimage.js), and asking it for them threw on every return to this computer.
+  const nativeImage = () => opts.nativeImage || require('electron').nativeImage;
+  const { readClipImage, writeClipImage } = require('../shared/clipimage.js');
+  out.readImage = async () => { const c = await ready; return c.readImage ? c.readImage() : readClipImage(c, nativeImage()); };
+  out.writeImage = async (img) => { const c = await ready; return c.writeImage ? c.writeImage(img) : writeClipImage(c, img, img.toPNG()); };
   return out;
 }
 
