@@ -252,6 +252,9 @@ cards and settings, for what cards can't do (an editor, a board). Any plugin may
   of arguments), `TwinDesk.onState(fn)` gets its `ctx.state()`, `TwinDesk.theme` the app's colours as
   `--td-*` variables; the frame's height follows its content. Messages are taken from its own frame only.
 - It's loaded again when the plugin is (`since`, the time it started, in its URL), and gone while it's off.
+- Its colour scheme is the window's, on the frame and on the page (`scheme=` in its URL, set by the helper
+  before it draws, then with each theme): when they differ, Chromium paints the page's canvas opaque, white
+  under a dark window's light text (seen on Ryzen9's Shared notepad 2.0.0).
 
 Tests: `shared/test/plugin-frame.js` (the manifest, what's served and refused, the window's policy) and
 `shared/test/plugin-frame-window.js` (a real sandboxed window: the bridge, and what the page can't reach).

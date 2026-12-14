@@ -61,6 +61,10 @@ TwinDesk.theme.dark;                                          // and CSS variabl
   `ctx.dataDir()`), no access to TwinDesk's window, no popups, no navigating the window. Links: an op that
   calls `ctx.open`.
 - Its height follows its content. It's loaded again when the plugin is (a new version, `plugin_load`).
+- Colours: its colour scheme is the window's (light or dark, set by TwinDesk before it draws). Leave the page's
+  own background transparent: the card behind it shows through. `--td-card` and `--td-content` can be
+  see-through (the Glass look); for a field that needs a solid surface, use `--td-control`, and always pair
+  `--td-text` with one of these, never with a colour of its own like `#fff`.
 - `TwinDesk.call` reaches only its own plugin's ops, as its buttons do; an op it hasn't fails with `no <op>`.
 - Words and accessibility as everywhere: labels on controls, keyboard reachable, the app's colours.
 

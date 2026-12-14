@@ -485,7 +485,7 @@
       const cs = getComputedStyle(document.documentElement);
       const vars = {};
       for (const k of THEME) { const v = cs.getPropertyValue(`--${k}`).trim(); if (v) vars[`--td-${k}`] = v; }
-      return { vars, dark: !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) };
+      return { vars, dark: dark() };
     };
     window.addEventListener('message', (e) => {
       if (!frame.contentWindow || e.source !== frame.contentWindow) return; // its own frame only
@@ -505,11 +505,17 @@
         );
       }
     });
-    if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => to({ t: 'theme', ...theme() }));
+    // The frame and its page in the same colour scheme (the window's): when they differ, Chromium paints the
+    // page's canvas opaque, white under a dark window's light text. Set on the frame, in its address (read by
+    // the helper before the page draws) and with every theme.
+    const dark = () => !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const scheme = () => { frame.style.colorScheme = dark() ? 'dark' : 'light'; };
+    scheme();
+    if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { scheme(); to({ t: 'theme', ...theme() }); });
     // p: the plugin in the state; st: its ctx.state(). The page while it runs (again when it's loaded again).
     frame.update = (p, st) => {
       const want = p && p.running && p.page && p.page.html ? `tdplugin://${pg.id}/${p.page.html}?v=${encodeURIComponent(`${p.version}-${p.since || 0}`)}` : '';
-      if (want !== src) { src = want; frame.hidden = !want; if (want) frame.src = want; else frame.removeAttribute('src'); }
+      if (want !== src) { src = want; frame.hidden = !want; if (want) { scheme(); frame.src = `${want}&scheme=${dark() ? 'dark' : 'light'}`; } else frame.removeAttribute('src'); }
       if (JSON.stringify(st === undefined ? null : st) !== JSON.stringify(state)) { state = st === undefined ? null : st; to({ t: 'state', state }); }
     };
     frame.hidden = true;

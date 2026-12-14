@@ -51,6 +51,10 @@ const HELPER = `// TwinDesk's page helper (shared/plugin-frame.js): this page ta
 (function () {
   'use strict';
   var seq = 0, waiting = {}, stateFns = [], themeFns = [], state = null;
+  // Its colour scheme, the window's, before it draws: a frame whose scheme differs from its element's gets an
+  // opaque canvas (white under a dark window's light text). The window sets the frame's to the same.
+  var scheme = function (dark) { document.documentElement.style.colorScheme = dark ? 'dark' : 'light'; };
+  scheme(/[?&]scheme=dark(&|$)/.test(location.search));
   var post = function (m) { m.tdp = 1; parent.postMessage(m, '*'); };
   window.addEventListener('message', function (e) {
     if (e.source !== parent || !e.data || e.data.tdp !== 1) return;
@@ -61,6 +65,7 @@ const HELPER = `// TwinDesk's page helper (shared/plugin-frame.js): this page ta
       var r = document.documentElement.style;
       Object.keys(m.vars || {}).forEach(function (k) { if (/^--td-[a-z0-9-]+$/.test(k)) r.setProperty(k, m.vars[k]); });
       document.documentElement.dataset.tdTheme = m.dark ? 'dark' : 'light';
+      scheme(m.dark);
       TD.theme = { dark: !!m.dark, vars: m.vars || {} };
       themeFns.forEach(function (f) { try { f(TD.theme); } catch (err) { console.error(err); } });
     }

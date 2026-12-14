@@ -9,7 +9,7 @@ if (!process.versions.electron) {
   console.log('plugin-frame-window: run with Electron to check the real window');
   return;
 }
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -38,7 +38,7 @@ fs.writeFileSync(path.join(P, 'main.js'), `exports.activate = (ctx) => {
   ctx.state(() => ({ n }));
 };`);
 fs.writeFileSync(path.join(P, 'ui', 'index.html'), `<!doctype html><html><head><meta charset="utf-8"><script src="/_td/page.js"></script>
-<style>body { background: var(--td-card); color: var(--td-text); } #tall { height: 700px; }</style></head>
+<style>html, body { margin: 0; background: transparent; color: var(--td-text); } #tall { height: 700px; background: var(--td-card); }</style></head>
 <body><h1 id="h">Notes</h1><div id="out"></div><div id="st"></div><div id="tall"></div><script src="app.js"></script></body></html>`);
 fs.writeFileSync(path.join(P, 'ui', 'app.js'), `TwinDesk.onState(function (s) { document.getElementById('st').textContent = 'n=' + (s && s.n); });
 TwinDesk.call('hi', { name: 'frame' }).then(function (r) { document.getElementById('out').textContent = r.said; });`);
@@ -52,6 +52,7 @@ fs.writeFileSync(path.join(O, 'steal.js'), 'window.stolen = true;');
 
 app.whenReady().then(async () => {
   try {
+    nativeTheme.themeSource = 'dark'; // a dark window, as on Ryzen9 (Glass: its cards are see-through)
     let win = null;
     const push = () => { if (win && !win.isDestroyed()) win.webContents.send('state', buildState()); };
     const host = new PluginHost({ system: 'linux', version: '3.3.4', bundledDir: path.join(ROOT, 'shared', 'plugins'), userDir: path.join(temp, 'plugins'), dataDir: temp, services: {}, push: () => push(), log: () => {} });
@@ -87,19 +88,33 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 100 && !frameOf(); i++) await delay(50);
     let f = frameOf();
     assert.ok(f, 'the page is loaded in its frame');
-    assert.match(f.url, /^tdplugin:\/\/notes\/ui\/index\.html\?v=1\.0\.0-\d+$/);
+    assert.match(f.url, /^tdplugin:\/\/notes\/ui\/index\.html\?v=1\.0\.0-\d+&scheme=dark$/, 'its address: the version it started as, and the window\'s scheme');
     const inFrame = (code) => frameOf().executeJavaScript(code);
-    for (let i = 0; i < 100 && (await inFrame('document.getElementById("out").textContent')) !== 'hi frame'; i++) await delay(50);
+    // Polled while the page may still be loading (or loading again): an element not there yet is '', not an error.
+    const textOf = (id) => inFrame(`(document.getElementById(${JSON.stringify(id)}) || {}).textContent || ''`).catch(() => '');
+    for (let i = 0; i < 100 && (await textOf('out')) !== 'hi frame'; i++) await delay(50);
 
     // Its plugin's op, its state, the app's colours, its height.
     assert.strictEqual(await inFrame('document.getElementById("out").textContent'), 'hi frame', 'TwinDesk.call ran its op');
     assert.strictEqual(await inFrame('document.getElementById("st").textContent'), 'n=1', 'its state');
     await inFrame("TwinDesk.call('bump')");
-    for (let i = 0; i < 60 && (await inFrame('document.getElementById("st").textContent')) !== 'n=2'; i++) await delay(50);
+    for (let i = 0; i < 60 && (await textOf('st')) !== 'n=2'; i++) await delay(50);
     assert.strictEqual(await inFrame('document.getElementById("st").textContent'), 'n=2', 'its state again when it changed');
     assert.ok((await inFrame("getComputedStyle(document.documentElement).getPropertyValue('--td-accent')")).trim(), 'the app\'s colours');
     const h = await win.webContents.executeJavaScript("document.querySelector('iframe.pframe').getBoundingClientRect().height");
     assert.ok(h > 700, `its height follows its content (${h})`);
+    // Dark window, see-through page (body transparent, --td-card nearly so): drawn dark, not on a white
+    // canvas (Ryzen9's Shared notepad: light text on white when the frame's colour scheme differed).
+    const r = await win.webContents.executeJavaScript("(() => { const b = document.querySelector('iframe.pframe').getBoundingClientRect(); return { x: Math.round(b.x + 40), y: Math.round(b.y + 300), width: 200, height: 100 }; })()");
+    await delay(300);
+    const img = await win.webContents.capturePage(r);
+    const px = img.toBitmap();
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+    const mean = sum / (px.length / 4);
+    assert.ok(mean < 110, `the page's see-through area is dark (mean ${Math.round(mean)} of 255)`);
+    assert.strictEqual(await inFrame('getComputedStyle(document.documentElement).colorScheme'), 'dark', 'the page in the window\'s scheme');
+    assert.strictEqual(await win.webContents.executeJavaScript("getComputedStyle(document.querySelector('iframe.pframe')).colorScheme"), 'dark', 'and its frame');
     assert.match(await inFrame("TwinDesk.call('nope').then(() => 'ran', (e) => e.message)"), /no nope/, 'an op it hasn\'t: refused');
     assert.strictEqual(await inFrame("TwinDesk.call('bad op!').then(() => 'ran', (e) => e.message)"), 'bad call');
 
@@ -129,7 +144,7 @@ app.whenReady().then(async () => {
     push();
     for (let i = 0; i < 100 && !(frameOf() && frameOf().url !== firstUrl); i++) await delay(50);
     assert.notStrictEqual(frameOf().url, firstUrl, 'on again: loaded afresh');
-    for (let i = 0; i < 100 && (await inFrame('document.getElementById("out").textContent')) !== 'hi frame'; i++) await delay(50);
+    for (let i = 0; i < 100 && (await textOf('out')) !== 'hi frame'; i++) await delay(50);
     assert.strictEqual(await inFrame('document.getElementById("out").textContent'), 'hi frame');
 
     // Left out: what the page tried and was refused above, and the window's other pages asking this harness for
