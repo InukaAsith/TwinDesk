@@ -8,7 +8,7 @@ const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const path = require('path');
-const { helperBin } = require('./system.js'); // its setgid input copy on Wayland (#144)
+const { helperBin, staleNote } = require('./system.js'); // its setgid input copy on Wayland (#144)
 
 const BIN = path.join(__dirname, '..', 'linux-helper', 'bin', 'macshare-linuxhelper');
 const RESTART_MS = 1000;
@@ -43,6 +43,8 @@ class Helper extends EventEmitter {
       return;
     }
     const proc = spawn(helperBin(BIN), [], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const note = staleNote();
+    if (note) console.warn('[helper] ' + note);
     this.proc = proc;
     this.buf = '';
     let stderr = '';
