@@ -67,6 +67,27 @@ function wlClipboard(opts = {}) {
   };
 }
 
+// KDE Plasma keeps data-control for its own privileged apps, so wl-clipboard can't use it there, and
+// Electron's clipboard, from an app in the background, neither reaches the desktop's clipboard nor sees
+// other apps' copies: a text from another computer was "on the clipboard" in the log, yet pasting gave
+// the old one. Klipper (KDE's clipboard manager) reads and sets it over D-Bus for any app: the text goes
+// through it; pictures stay Electron's. opts.run: execFile (tests); opts.qdbus: the qdbus to use.
+const ARG_MAX = 120 * 1024; // one command-line argument at most (Linux: 128 KiB); longer: Electron's
+function klipperClipboard(opts = {}) {
+  const run = opts.run || execFile;
+  const bin = opts.qdbus || (onPath('qdbus6') ? 'qdbus6' : onPath('qdbus') ? 'qdbus' : null);
+  const call = (method, ...args) => new Promise((resolve, reject) => {
+    if (!bin) return reject(new Error('no qdbus'));
+    return run(bin, ['org.kde.klipper', '/klipper', method, ...args], { encoding: 'utf8', maxBuffer: MAX, timeout: 2000 }, (err, out) => (err ? reject(err) : resolve(String(out))));
+  });
+  return {
+    available: () => call('getClipboardContents').then(() => true, () => false),
+    // qdbus ends what it prints with a newline of its own
+    readText: () => call('getClipboardContents').then((t) => t.replace(/\n$/, ''), () => ''),
+    writeText: (text) => call('setClipboardContents', String(text)).then(() => true, (e) => { console.error('[clip] Klipper:', e.message); return false; }),
+  };
+}
+
 // Wayland where wl-clipboard is needed (not GNOME) but isn't installed: Electron's clipboard is used,
 // which doesn't see other apps' copies (#97). The Clipboard tab says so, and the log.
 function missing(env = process.env, has = onPath) {
@@ -93,10 +114,20 @@ function probeDataControl(start = spawn, wait = 1500) {
 // (it doesn't see other apps' copies there (#97), but it never steals focus).
 function probedClipboard(opts = {}) {
   const wl = wlClipboard(opts);
-  const ready = probeDataControl(opts.start, opts.wait).then((ok) => {
+  const ready = probeDataControl(opts.start, opts.wait).then(async (ok) => {
     if (ok) return wl;
+    const electron = opts.electron || require('electron').clipboard;
+    const kde = klipperClipboard({ run: opts.run, qdbus: opts.qdbus });
+    if (/kde/i.test(String((opts.env || process.env).XDG_CURRENT_DESKTOP || '')) && await kde.available()) {
+      console.log('[clip] wl-paste has no data-control here (KDE keeps it for its own apps): texts go through Klipper, pictures through Electron’s clipboard');
+      const both = {};
+      for (const k of ['availableFormats', 'readBuffer', 'readImage', 'writeImage', 'read', 'write']) if (typeof electron[k] === 'function') both[k] = (...a) => electron[k](...a);
+      both.readText = kde.readText;
+      both.writeText = (text) => (String(text).length > ARG_MAX ? electron.writeText(text) : kde.writeText(text));
+      return both;
+    }
     console.log('[clip] wl-paste has no data-control here (it would pop up a window for every read): Electron’s clipboard is used, so copies made in other apps may not be seen (#478)');
-    return opts.electron || require('electron').clipboard;
+    return electron;
   });
   const out = { wayland: true, ready };
   for (const k of ['readText', 'writeText', 'availableFormats', 'readBuffer']) {
@@ -118,4 +149,4 @@ function clipboard() {
   return chosen;
 }
 
-module.exports = { clipboard, wlClipboard, probedClipboard, probeDataControl, wanted, missing };
+module.exports = { clipboard, wlClipboard, probedClipboard, probeDataControl, klipperClipboard, wanted, missing };
