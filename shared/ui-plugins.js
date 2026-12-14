@@ -48,7 +48,8 @@
     if (b) b.focus({ preventScroll: true });
   }
   // Read out by screen readers, not shown.
-  const spoken = () => UI.el('div', { attrs: { role: 'status', 'aria-live': 'polite', style: 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap' } });
+  // Hidden by a class: the windows' CSP (style-src 'self') drops inline styles, and the copy then showed as raw text.
+  const spoken = () => UI.el('div', { class: 'pchat-said', attrs: { role: 'status', 'aria-live': 'polite' } });
 
   // One control per setting, from its definition; set() follows the state unless the person is in it.
   function settingRow(p, d) {

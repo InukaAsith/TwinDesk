@@ -80,4 +80,17 @@ md(`${'> '.repeat(200)}x\n${'- '.repeat(200)}y\n${'**'.repeat(2000)}\n${'['.repe
 md('*a '.repeat(3000) + '_b '.repeat(3000));
 assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
 
+// The windows' CSP (style-src 'self') drops inline style attributes: the chat's copy for screen readers was
+// hidden by one and showed as raw text under the chat. Hidden by a class of ui-plugins.css (linked in every window).
+for (const f of fs.readdirSync(path.join(__dirname, '..')).filter((x) => /^ui-.*\.js$/.test(x))) {
+  const code = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.ok(!/attrs:\s*\{[^}]*\bstyle:/.test(code), `${f}: no inline style attribute (the CSP drops it)`);
+}
+assert.match(src, /const spoken = \(\) => UI\.el\('div', \{ class: 'pchat-said'/);
+const css = fs.readFileSync(path.join(__dirname, '..', 'ui-plugins.css'), 'utf8');
+assert.match(css, /\.pchat-said \{[^}]*position: absolute;[^}]*clip: rect\(0 0 0 0\)/, 'pchat-said hides it');
+for (const html of ['windows/app.html', 'windows/mesh/app.html', 'linux/app.html', 'linux/mesh/app.html', 'mac/control.html', 'mac/mesh/control.html']) {
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', html), 'utf8').includes('ui-plugins.css'), `${html} links ui-plugins.css`);
+}
+
 console.log('plugin-chat-markdown: ok');
