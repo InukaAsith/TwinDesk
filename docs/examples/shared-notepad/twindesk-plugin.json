@@ -1,0 +1,14 @@
+{
+  "id": "shared-notepad",
+  "name": "Shared notepad",
+  "version": "2.1.0",
+  "description": "A notepad shared by every computer that has it on. Saves as you type; search every note, find in a note, duplicate, copy, export as .txt, clear or delete with undo.",
+  "author": "You",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": "both",
+  "needs": ["peer", "open"],
+  "wants": ["clipboard"],
+  "page": { "title": "Shared notepad", "icon": "apps", "desc": "Notes shared by your computers. Saves as you type.", "html": "page.html" }
+}

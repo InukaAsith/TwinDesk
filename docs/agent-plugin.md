@@ -69,6 +69,9 @@ add an adapter there (and its settings to the manifest). For example, the Vercel
 
 ## Making plugins
 
+A real run, with screenshots and the plugin it made: docs/agent-plugin-example.md (Shared notepad,
+`docs/examples/shared-notepad/`).
+
 **Make plugins** (What it may use; off by default) lets the agent make and change the person's own plugins,
 with the same skills Plugins › Download skills for plugins gives Claude Code (`shared/plugin-skills`). It has no
 files of its own, so the Agent plugin's own tools (manifest `tools`, listed by the MCP server as `agent_<op>`)
