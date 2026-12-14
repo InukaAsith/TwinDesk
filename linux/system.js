@@ -194,6 +194,20 @@ function inputAccess() {
   return { uinput, read, scoped, stale, group };
 }
 
+// 'input' is missing when the helper can't inject (/dev/uinput) or its copy is stale: a copy
+// from another version or an older Fix's means the helper can't read the devices until Fix
+// runs again (#499).
+function inputMissing(access) {
+  return !access.uinput || !!access.stale;
+}
+
+// '' or the log note for a stale Fix copy. inputAccess is a Wayland check (and stale is never
+// set on NixOS), so only a Wayland session with a stale copy gets the note.
+function staleNote() {
+  if (session().type !== 'wayland' || !inputAccess().stale) return '';
+  return 'input access: Fix is from another TwinDesk version, so the helper can’t read the mouse and keyboard. Setup › Input access › Fix once more';
+}
+
 function user() {
   const u = require('os').userInfo().username;
   if (!/^[a-z_][a-z0-9_.-]*\$?$/i.test(u)) throw new Error('unexpected user name');
@@ -272,4 +286,4 @@ async function removeInput() {
 }
 
 module.exports = {
-  portsCover, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, fixInput, leaveInputGroup, removeInput, helperBin };
+  portsCover, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, inputMissing, staleNote, fixInput, leaveInputGroup, removeInput, helperBin };
