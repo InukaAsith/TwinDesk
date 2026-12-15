@@ -73,6 +73,7 @@ function wlClipboard(opts = {}) {
 // the old one. Klipper (KDE's clipboard manager) reads and sets it over D-Bus for any app: the text goes
 // through it. Pictures (Klipper takes text only) go through X11, whose clipboard KWin hands to Wayland's
 // apps (linux/x11clip.js); without Xwayland, Electron's. opts.run: execFile (tests); opts.qdbus: the qdbus to use.
+const X11_WAIT_MS = 3000; // a picture onto X11's clipboard, at most; then Electron's
 const ARG_MAX = 120 * 1024; // one command-line argument at most (Linux: 128 KiB); longer: Electron's
 function klipperClipboard(opts = {}) {
   const run = opts.run || execFile;
@@ -131,7 +132,9 @@ function probedClipboard(opts = {}) {
       if (viaX) {
         both.writeImage = async (img) => {
           const png = img.toPNG();
-          try { if (await x11.writePng(png)) return true; } catch (e) { console.error('[clip] X11:', e.message); }
+          // An X server that takes the connection but never answers mustn't hold the clipboard queue up.
+          const late = new Promise((_, no) => { const t = setTimeout(() => no(new Error('X didn’t answer')), X11_WAIT_MS); if (t.unref) t.unref(); });
+          try { if (await Promise.race([x11.writePng(png), late])) return true; } catch (e) { console.error('[clip] X11:', e.message); }
           return typeof electron.writeImage === 'function' ? electron.writeImage(img) : writeClipImage(electron, img, png);
         };
       }
