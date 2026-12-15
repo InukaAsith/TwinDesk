@@ -448,6 +448,50 @@ const until = async (what, fn) => {
   r.sign.close();
   delete process.env.IOSSIGN_TWO;
 
+  // Expired: TwinDesk's date has passed on the device. The page is told, the notification comes
+  // once, and revive refreshes every app in one run: the saved session, or an Apple ID typed here.
+  r = rig({ keep: true, auto: false }, { cacheDir });
+  await until('the device', () => r.sign.view.udid === UDID && r.sign.view.available);
+  assert.strictEqual(r.sign.view.expired, null, 'nothing expired yet');
+  const told = [];
+  r.sign.on('expired', (x) => told.push(x));
+  r.sign.apps[UDID] = [
+    { bundleId: 'com.twindesk.ios.ABCDEF1234', name: 'TwinDesk', expires: Math.floor(Date.now() / 1000) - 60, twindesk: true },
+    { bundleId: 'com.example.Fine', name: 'Fine', expires: Math.floor(Date.now() / 1000) + 86400, twindesk: false },
+  ];
+  r.sign._look = async () => {}; // the stand-in's apps would replace these
+  const x = r.sign.view.expired;
+  assert.deepStrictEqual([x.udid, x.seen, x.name, x.apps.map((a) => a.name)], [UDID, true, 'An iPhone', ['TwinDesk']]);
+  r.sign._sayExpired();
+  r.sign._sayExpired();
+  assert.strictEqual(told.length, 1, 'said once for this expiry');
+  assert.strictEqual(told[0].seen, true);
+  r.sign.info.anyIpa = true;
+  const reqs8 = [];
+  r.sign._start = (run, req) => reqs8.push({ run, req });
+  r.sign.act({ a: 'revive', udid: UDID });
+  assert.strictEqual(reqs8.length, 0, 'no session saved: nothing starts');
+  assert.match(r.sign.last.error.message, /No saved session/);
+  r.sign.act({ a: 'revive', udid: UDID, email: ' me@x.y ', password: 'pw' });
+  assert.strictEqual(reqs8.length, 1);
+  assert.deepStrictEqual([reqs8[0].req.email, reqs8[0].req.password, reqs8[0].run.from, reqs8[0].run.all], ['me@x.y', 'pw', 'here', true]);
+  assert.deepStrictEqual(reqs8[0].req.refresh_all.map((a) => a.bundle), ['com.twindesk.ios.ABCDEF1234', 'com.example.Fine'], 'every app, not only the expired');
+  r.sign.kept[UDID] = { email: 'a@b.c', xcode_token: 't', xcode_token_expiry: String(FUTURE) };
+  r.sign.setCfg({ keptFacts: { [UDID]: stateFacts(r.sign.kept[UDID]) } });
+  r.sign.act({ a: 'revive', udid: UDID });
+  assert.strictEqual(reqs8.length, 2);
+  assert.deepStrictEqual([reqs8[1].req.state.email, reqs8[1].req.password, reqs8[1].run.from], ['a@b.c', undefined, 'kept']);
+  // A run already going: the notification waits
+  r.sign.setCfg({ told: '' });
+  r.sign.run = { from: 'kept' };
+  r.sign._sayExpired();
+  assert.strictEqual(told.length, 1);
+  r.sign.run = null;
+  // Not seen now: the device whose TwinDesk expired, as last looked at
+  r.sign.devices = [];
+  assert.deepStrictEqual([r.sign.view.expired.udid, r.sign.view.expired.seen], [UDID, false]);
+  r.sign.close();
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log('iossign: ok');
   process.exit(0);
