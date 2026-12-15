@@ -120,6 +120,7 @@
   // ⌘K / Ctrl+K anywhere in the window.
   window.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+      if (e.target.closest?.('[data-recording]')) return;
       e.preventDefault();
       if (open) close(); else show();
     }
