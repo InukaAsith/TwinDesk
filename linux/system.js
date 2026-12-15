@@ -57,11 +57,16 @@ async function checkFirewall(fixed) {
   return { ok: true, tool: '', message: 'No firewall is on' };
 }
 
+// firewall-cmd --get-active-zones: "FedoraWorkstation (default)\n  interfaces: wlp2s0\n". Zone names
+// are the lines that don't start with a space, without what newer firewalld adds after them (#509).
+function activeZones(out) {
+  return String(out || '').split('\n').filter((l) => l && !/^\s/.test(l)).map((l) => l.trim().split(/\s+/)[0]).filter(Boolean);
+}
+
 // The zones firewalld uses now (each network interface's, else the default one).
 async function firewalldZones() {
   const act = await run('firewall-cmd', ['--get-active-zones']);
-  // "FedoraWorkstation\n  interfaces: wlp2s0\n": zone names are the lines that don't start with a space
-  const zones = act.ok ? act.out.split('\n').filter((l) => l && !/^\s/.test(l)).map((l) => l.trim()) : [];
+  const zones = act.ok ? activeZones(act.out) : [];
   if (zones.length) return zones;
   const def = await run('firewall-cmd', ['--get-default-zone']);
   return def.ok && def.out ? [def.out] : [];
@@ -286,4 +291,4 @@ async function removeInput() {
 }
 
 module.exports = {
-  portsCover, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, inputMissing, staleNote, fixInput, leaveInputGroup, removeInput, helperBin };
+  portsCover, activeZones, session, checkFirewall, fixFirewall, inputBlocker, inputAccess, inputMissing, staleNote, fixInput, leaveInputGroup, removeInput, helperBin };
