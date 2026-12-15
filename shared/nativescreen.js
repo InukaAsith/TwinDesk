@@ -36,7 +36,7 @@ const HEADER = 'x-twindesk-mirror';
 const START_MS = 120000; // how long Start on the phone may take
 const MAX_FRAME = 8 * 1024 * 1024;
 const ACTION = { DOWN: 0, UP: 1, MOVE: 2, HOVER_MOVE: 7, HOVER_EXIT: 10 };
-const TYPE = { EXPAND_NOTIFICATIONS: 5, RESET_VIDEO: 17 }; // scrcpy's, as phoneview.js sends them
+const TYPE = { EXPAND_NOTIFICATIONS: 5, EXPAND_SETTINGS: 6, RESET_VIDEO: 17 }; // scrcpy's, as phoneview.js sends them
 const KEYCODE_NOTIFICATION = 83;
 
 const live = new Map(); // key -> NativeScreen, while it waits for or takes its stream
@@ -178,6 +178,7 @@ class NativeScreen extends EventEmitter {
     this.closed = true;
     live.delete(this.secret);
     clearTimeout(this._timer);
+    if (this.input) this.input.stop();
     if (this.req) this.req.destroy();
     this.req = null;
     this.emit('closed', why, metadata);
@@ -221,6 +222,7 @@ class NativeScreen extends EventEmitter {
   simple(type) {
     if (type === TYPE.RESET_VIDEO) this.server.sendToClient({ t: T.PHONE_MIRROR_WANT, on: true, key: this.secret, sync: true });
     else if (type === TYPE.EXPAND_NOTIFICATIONS) this.tap(KEYCODE_NOTIFICATION);
+    else if (type === TYPE.EXPAND_SETTINGS) this.input.send({ t: T.PHONE_IN, a: 'qs' });
   }
 
   // What only scrcpy does: nothing here.

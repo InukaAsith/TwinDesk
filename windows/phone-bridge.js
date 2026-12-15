@@ -27,7 +27,7 @@ const { Session, ACTION } = require('./scrcpy');
 const { KeyState, ANDROID } = require('./android-keys');
 const chat = require('../shared/phonechat.js');
 const { uhidKey } = require('../shared/uhidkbd.js');
-const { PhoneInput } = require('../shared/phoneinput.js');
+const { PhoneInput, bridgeHover, bridgeMouseEnd, bridgeButton, launcherState, openLauncher } = require('../shared/phoneinput.js');
 const Modes = require('../shared/phonemodes.js');
 const { NativeScreen } = require('../shared/nativescreen.js');
 
@@ -176,6 +176,7 @@ class PhoneBridge extends EventEmitter {
       mirror: this.mirrorVia, mirrorMode: this.mirrorMode, nativeMirror: this.nativeMirrorOk,
       soundVia: this.soundVia, soundMode: this.soundMode, need: this.need,
       control: !!(this.control && !this.control.closed), driving: !!this.kvm,
+      launcherAction: launcherState(this),
       install: this.install, fullApk: true, appInstall: this.appInstall || null, // appInstall: Phone › Apps › Install Apps (shared/apkinstall.js)
       windows: this.views ? this.views.list() : [],
       // the phone's sound without adb: asked for, playing, waiting for Start on the phone, or why not
@@ -236,10 +237,13 @@ class PhoneBridge extends EventEmitter {
 
   _stopAll(message) {
     if (this.kvm) this._kvmEnd(false); // before the control session goes: its button up and hover exit
+    if (this.input) this.input.stop();
     if (this.control) this.control.stop();
     this.control = null;
     if (this.views) this.views.closeAll();
     this.serial = null;
+    this._launcherCaps = null;
+    this._launcherAction = null;
     this._set('off', message);
   }
 
@@ -767,8 +771,7 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     const d = this._display();
     if (!k || !d || !this.ctl) return;
-    if (k.buttons) this.ctl.mouse(ACTION.MOVE, k.x, k.y, d.w, d.h, 0, k.buttons);
-    else if ((this.getSettings().phone || {}).hover !== false) this.ctl.mouse(ACTION.HOVER_MOVE, k.x, k.y, d.w, d.h, 0, 0); // Phone › Hover (#330)
+    bridgeHover(this.ctl, k, d, (this.getSettings().phone || {}).hover !== false);
     this._pointer(true);
   }
 
@@ -808,9 +811,7 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     if (!k) return;
     const d = this._display();
-    if (k.buttons && d && this.ctl) this.ctl.mouse(ACTION.UP, k.x, k.y, d.w, d.h, k.buttons, 0);
-    // The pointer leaves: without a hover exit Android keeps a mouse hovering where it was.
-    if (d && this.ctl) this.ctl.mouse(ACTION.HOVER_EXIT, k.x, k.y, d.w, d.h, 0, 0);
+    if (d && this.ctl) bridgeMouseEnd(this.ctl, k, d);
     for (const code of [...this.keys.held]) this._key({ t: T.K_KEY_UP, code });
     this.kvm = null;
     clearTimeout(this.pointerTimer);
@@ -832,7 +833,7 @@ class PhoneBridge extends EventEmitter {
     const bit = BUTTON[b] || 1;
     if (down) k.buttons |= bit;
     else k.buttons &= ~bit;
-    this.ctl.mouse(down ? ACTION.DOWN : ACTION.UP, k.x, k.y, d.w, d.h, bit, k.buttons);
+    bridgeButton(this.ctl, k, d, bit, down);
   }
 
   _wheel(m) {
@@ -890,7 +891,8 @@ class PhoneBridge extends EventEmitter {
     // A pinch: two fingers on the phone (shared/pinch.js, #222).
     if (m.g === 'zoom') return void (this.pinch || (this.pinch = new (require('../shared/pinch.js').Pinch)())).feed(this.ctl, m, this.kvm, this._display());
     if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
-    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[m.g];
+    if (m.g === 'launcher') return void openLauncher(this, ANDROID.ALL_APPS, ANDROID.HOME);
+    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME }[m.g];
     if (key) this.ctl.tap(key);
   }
 
