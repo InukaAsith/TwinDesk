@@ -56,8 +56,8 @@ object I18n {
         system.language == "de" -> "de"
         system.language == "es" -> "es"
         system.language == "he" || system.language == "iw" -> "he"
-        // The Punjabi catalog is Gurmukhi; Pakistani Punjabi (pa-PK, pa-Arab…) reads Shahmukhi, so it stays English unless picked.
-        system.language == "pa" && system.script != "Arab" && (system.script == "Guru" || system.country != "PK") -> "pa"
+        // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
+        system.language == "pa" && (system.script == "Guru" || system.script.isEmpty() && system.country != "PK") -> "pa"
         else -> "en"
     }
 
