@@ -3770,5 +3770,21 @@
   "Turn on Messages or Calls first": "הפעל קודם הודעות או שיחות",
   "A backup is already under way": "גיבוי כבר מתבצע",
   "The phone went away": "הטלפון התנתק",
-  "The backup didn’t finish": "הגיבוי לא הסתיים"
+  "The backup didn’t finish": "הגיבוי לא הסתיים",
+  "your iPhone or iPad": "ה-iPhone או ה-iPad שלך",
+  "TwinDesk has expired on {device}": "פג התוקף של TwinDesk ב-{device}",
+  "{name} has expired on {device}": "פג התוקף של {name} ב-{device}",
+  "{count} apps have expired on {device}": "פג התוקף של {count} אפליקציות ב-{device}",
+  "It won’t open until it’s signed again, so it can’t refresh itself.": "היא לא תיפתח עד שתיחתם מחדש, ולכן אינה יכולה לרענן את עצמה.",
+  "They won’t open until they’re signed again.": "הן לא ייפתחו עד שייחתמו מחדש.",
+  "Expired: {apps}.": "פג תוקף: {apps}.",
+  "Refresh all signs every app on the device again from {computer}. The apps and their data stay.": "רענון הכול חותם מחדש כל אפליקציה במכשיר מ{computer}. האפליקציות והנתונים שלהן נשארים.",
+  "Sign in and refresh all": "התחברות ורענון הכול",
+  "{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.": "{computer} לא רואה את {device} כרגע. חבר/י אותו בכבל, בטל/י את הנעילה והקש/י על ״סמוך״; כשסנכרון Wi-Fi פעיל זה עובד גם בלי כבל.",
+  "No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.": "לא שמור סשן של Apple ב{computer}. יש להתחבר פעם אחת; כששמירת עותק פעילה, רענונים בהמשך לא ידרשו סיסמה.",
+  "With the saved session ({account}). No password is needed.": "עם הסשן השמור ({account}). אין צורך בסיסמה.",
+  "Through TwinDesk on the iPhone.": "דרך TwinDesk ב-iPhone.",
+  "There’s nothing to refresh on the device": "אין מה לרענן במכשיר",
+  "Click to refresh it and your other apps from this computer. Their data stays.": "יש ללחוץ כדי לרענן אותה ואת שאר האפליקציות שלך מהמחשב הזה. הנתונים שלהן נשארים.",
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "יש לחבר אותו בכבל או בסנכרון Wi-Fi, ואז לרענן אותה מ-TwinDesk ל-iPhone במחשב הזה."
 });

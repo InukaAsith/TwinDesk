@@ -1102,6 +1102,7 @@ app.whenReady().then(() => {
     near: { list: () => (svc.ble ? svc.ble.list() : []), invite: (devId) => svc.ble && svc.ble.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (svc.iosNet ? svc.iosNet.view.devices.filter((d) => d.app).map((d) => d.serial) : []),
     onChange: pushState,
+    t, open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // The Deck (shared/deck.js): each phone's buttons run here, one Deck per phone (deck.add), and a web
   // device's (deck.web). Not loaded at all while its module is off (General › Modules).
