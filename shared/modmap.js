@@ -11,14 +11,14 @@
 const MODS = ['ControlLeft', 'ControlRight', 'MetaLeft', 'MetaRight', 'AltLeft', 'AltRight', 'ShiftLeft', 'ShiftRight'];
 const isMod = (c) => MODS.includes(c);
 
-// A modMap from the page or a settings file, checked. Keys mapped to themselves are left out.
-function clean(v) {
+// A modMap from the page or a settings file, checked. An explicit identity can override the Ctrl/Command swap.
+function clean(v, keepIdentity = false) {
   const o = v && typeof v === 'object' ? v : {};
   const keys = {};
   const src = o.keys && typeof o.keys === 'object' ? o.keys : {};
   for (const from of MODS) {
     const to = src[from];
-    if (isMod(to) && to !== from) keys[from] = to;
+    if (isMod(to) && (keepIdentity || to !== from)) keys[from] = to;
   }
   return { on: o.on === true, keys };
 }
