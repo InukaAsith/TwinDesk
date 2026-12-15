@@ -9,6 +9,78 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.3.5
+
+### New
+- **iPhone signing: an expired TwinDesk is easy to bring back.** When TwinDesk or another app has
+  expired on the iPhone or iPad, TwinDesk iPhone on the computer says so at its top, with one
+  button that signs every app on the device again: with the session saved on the computer, or an
+  Apple ID typed there once. A desktop notification says it when TwinDesk itself has expired.
+  The apps and their data stay.
+- **iPhone: App refresh lists every app the computer installed**, with its date, a Refresh on each
+  and Refresh all under them, also while the computer doesn't see the device and after a restart.
+  Install and Reinstall can use the session saved on the computer, and automatic refresh renews
+  every app on the device together.
+- **Traditional Chinese on every app** (#471 by [@poychang](https://github.com/poychang), #335): the computers, Android, iPhone
+  and iPad, and TwinDesk Web.
+- **Notifications › Disconnect alerts**: a notification when a connected phone drops and stays
+  away for 5 seconds. Off at first, in the page's settings (the gear) with Phone battery alerts.
+- **Messages › Back up texts and calls**: the phone's conversations and call history in one file
+  on the computer.
+- **Connection › Wireless debugging › Preinstalled apps**: remove the apps the phone came with, or
+  bring them back.
+- **Clipboard › Recent**: pin items, pause it, choose whether a copy made again moves to the top,
+  double-click to copy; Windows leaves out programs you choose.
+- **Windows, Linux: Audio › Media icon in the tray**, Play/Pause for what plays on the phone.
+- **Android: a TwinDesk tile in Quick Settings** turns TwinDesk on and off.
+- **Linux: TwinDesk opens sms: and tel: links**, with Messages or Calls ready for that number.
+- **Mac: Open at login starts TwinDesk in the menu bar**, without its window.
+- **Cursor portals: an in-place editor** with clearer drawing, familiar shortcuts and icons, and
+  the pointer comes straight back through a portal while its key is still held (#474, #475, #480
+  by [@pengusto](https://github.com/pengusto), #479).
+- **Local API: the pair's switches, sound and microphone, and where the keyboard and mouse are**,
+  in Multi-device and one-to-one (#482 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+
+### Fixed
+- **Linux, KDE Wayland: texts and pictures from other computers reach the clipboard** (#505 by
+  [@icariantk](https://github.com/icariantk)), through Klipper and X11; and wl-paste no longer pops up windows that fill the
+  taskbar and close menus (#478). Thanks to [@girikgarg132](https://github.com/girikgarg132).
+- **Linux: Input access said OK while only the mouse could be read** (#508): the keyboard's typing
+  stayed on this computer and Fix was hidden. Every keyboard and pointer now has to be readable.
+  Thanks to [@jrseliga](https://github.com/jrseliga).
+- **Linux, Fedora: a false firewall warning that Fix didn't clear** (#509): firewalld's zone marked
+  “(default)” is read as its name. Thanks to [@jrseliga](https://github.com/jrseliga).
+- **Linux: Full KVM from an AppImage that an AppImage manager renamed** (#510) installed a service
+  that failed for good. It is copied out as an AppImage, and a service that can't start stops
+  after 10 tries a minute. Thanks to [@jrseliga](https://github.com/jrseliga).
+- **Linux: after updating, the mouse no longer crossed the edge** (#499, #503 by [@tlq5l](https://github.com/tlq5l)): Setup
+  and the log say to Fix once more when an older Fix's helper is left. Thanks to
+  [@hdescroizette](https://github.com/hdescroizette).
+- **Linux: notifications with buttons** let the desktop decide how long they stay (#495 by
+  [@kaileyventures](https://github.com/kaileyventures), #494).
+- **Monitor 2: the drop line stuck at 100%** (#507) after a dropped file; it now says where it was
+  saved and goes away. Thanks to [@qgbdm](https://github.com/qgbdm).
+- **Phone unlock's Open Login & UAC landed on the phone's Overview** (#500 by [@icariantk](https://github.com/icariantk), #466):
+  Login & UAC is there whatever device is in session. Thanks to [@StayALIV3](https://github.com/StayALIV3).
+- **Windows: Num Lock from the other computer** turns Num Lock on and off (#486). Thanks to
+  [@jpstarvin](https://github.com/jpstarvin).
+- **Windows: cursor portals asked to update TwinDesk on both computers** (#461). Thanks to
+  [@purnyee](https://github.com/purnyee).
+- **Windows: Full KVM lost its capture state after Win+L** (#487 by [@sagasm](https://github.com/sagasm)), and the pointer
+  comes back when a capture stops (#489 by [@kaileyventures](https://github.com/kaileyventures)).
+- **Windows: a duplicate TwinDesk in the desktop's right-click menu** (#483 by
+  [@kaileyventures](https://github.com/kaileyventures), #457). Thanks to [@AizentodX](https://github.com/AizentodX).
+- **Multi-device map: devices moved when one reported no displays** (#490 by [@kaileyventures](https://github.com/kaileyventures)).
+- **Share screen: typing on a PC's screen from a Mac or a phone**: digits type digits and Enter
+  enters.
+- **Phone camera without wireless debugging** no longer throws (#469). Thanks to
+  [@girikgarg132](https://github.com/girikgarg132).
+- **Glass: the update banner** blurs what scrolls under it (#470 by [@pengusto](https://github.com/pengusto)).
+- **Hardening**: pictures from another device can't run TwinDesk out of memory; received files never
+  replace or write through a link in Downloads, and half-received files are cleared; shared
+  folders' Delete and Rename act on a link, not what it points to; settings, chats, the outbox and
+  history are written whole or not at all.
+
 ## 3.3.4
 
 ### New
