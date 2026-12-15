@@ -21,6 +21,7 @@ const os = require('os');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { createPhoneBatteryWatch, showDesktopNotification } = require('../shared/battery-alerts.js');
+const { createDisconnectWatch, showDisconnectNotification } = require('../shared/disconnect-alerts.js');
 const { receivedDir } = require('../shared/received.js'); // General › Received files
 const CL = require('../shared/cursorlock.js');
 const trayMenu = require('../shared/traymenu.js');
@@ -160,6 +161,11 @@ const batteryAlerts = createPhoneBatteryWatch({
   getEnabled: () => settings?.notifs?.batteryAlerts === true,
   notify: (alert) => showDesktopNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
 });
+// Notifications › Disconnect alerts (shared/disconnect-alerts.js): a phone that drops and stays away.
+const disconnectAlerts = createDisconnectWatch({
+  getEnabled: () => settings?.notifs?.disconnectAlerts === true,
+  notify: (alert) => showDisconnectNotification(alert, { Notification, t, onClick: () => { if (!quitting) showMain(); } }),
+});
 let awake = null; // shared/keepawake.js
 let device = null;
 let drive = null; // File Sharing › TwinDesk Drive (shared/drive-host.js), only once it's on
@@ -172,6 +178,11 @@ let historyKeeper = null; // Clipboard and Notifications › History: kept encry
 let camShare = null; // Camera tab: the cameras of the two computers (shared/camshare.js)
 let vcam = null; // Camera: the running camera's picture, to the tab and the virtual camera (shared/vcam.js, vcam.js)
 let nowPlaying = null; // what plays on the phone, for the Overview's media controls (shared/nowplaying.js)
+// Audio › Media icon in the tray (shared/mediatray.js): Play/Pause for what plays on the phone, beside our own icon.
+const mediaTray = require('../shared/mediatray.js').createMediaTray({
+  electron: { Tray, Menu, nativeImage, nativeTheme }, nowPlaying: () => nowPlaying, t,
+  getEnabled: () => !!(settings && settings.audio && settings.audio.mediaTray && settings.audio.phoneMedia !== false),
+});
 let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js)
 let rezume = null; // ReZume (shared/rezume.js), only once it's turned on
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
@@ -315,7 +326,7 @@ function start() {
     discovery.wantProbes = link.snapshot().link.state !== 'connected'; // probe every 10 s only while not connected
     pushState();
   });
-  clip = new Clip(link, () => settings.clipboard, pushState, { popup: (kind, text) => hud && hud.show(kind, text), peerName });
+  clip = new Clip(link, () => settings.clipboard, pushState, { popup: (kind, text) => hud && hud.show(kind, text), peerName, frontExe: async () => { const r = helper && helper.running !== false ? await helper.request('frontActivity', {}, 1500).catch(() => null) : null; return r && typeof r.exe === 'string' ? path.basename(r.exe) : ''; } });
   devctl = new DevCtl({
     watching: () => !!(mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized()), // Overview may show the other side's controls (shared/devctl.js Looking)
     link, local: new DevLocal(), version: app.getVersion(), peerName, adb: () => {
@@ -330,6 +341,7 @@ function start() {
     near: { list: () => (bleHost ? bleHost.list() : []), invite: (devId) => bleHost && bleHost.invite(devId) }, // iPhones linked over Bluetooth
     usbSerials: () => (iosNet ? iosNet.view.devices.filter((x) => x.app).map((x) => x.serial) : []),
     onChange: pushState,
+    t, open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   // ReZume off here (not loaded): still answer the other side's policy, so it shows ReZume as off
   // here, not missing, and offers nothing.
@@ -366,6 +378,13 @@ function start() {
       send: (paths) => fileDrop.send(paths),
       clipboard: (text) => require('electron').clipboard.writeText(text),
       taskAlerts, // terminal task alerts to the phones (shared/task-alerts.js, bin/twindesk-notify)
+      // The pair's switches, sound and microphone, where the keyboard and mouse are: through the
+      // settings as the window changes them (pair sync then tells the other computer).
+      control: require('../shared/mesh-control-api.js').createPairControlApi({
+        features: require('./pairsync').FEATURES, settings: () => settings, kvm: () => kvm,
+        setSwitch: (f, dir, on) => { const p = require('./pairsync').FEATURES[f][dir]; ipc.set(p[0], { [p[1]]: on }); },
+        setAudio: (partial) => ipc.set('audio', partial),
+      }),
     } });
     if (settings.app.localApi) applyLocalApi();
   }
@@ -536,6 +555,7 @@ function start() {
     showFileShelf, // File Shelf (shared/file-shelf.js)
     unlocker: () => unlocker,
     batteryAlerts,
+    disconnectAlerts,
     takePhoto: () => !!phonePhoto && phonePhoto.take(),
     scanDocument: () => !!phonePhoto && phonePhoto.scan(),
     loadDrive,
@@ -546,7 +566,7 @@ function start() {
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
     iosSign: () => iosSign, devctl: () => devctl, chats: () => chats, explorer: () => explorer, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
     get rezume() { return rezume; }, loadReZume,
-    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
+    get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot,
     checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
@@ -599,10 +619,10 @@ async function startHost(guest) {
       && ctx.authed !== false && ctx.released !== true;
     server.on('client', (ctx) => {
       if (!liveClient(ctx)) return;
-      if (P.isPhoneOs(ctx.os)) batteryAlerts.begin(ctx);
+      if (P.isPhoneOs(ctx.os)) { batteryAlerts.begin(ctx); disconnectAlerts.begin(ctx); }
       else batteryAlerts.reset();
     });
-    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) batteryAlerts.end(ctx); });
+    server.on('closed', (ctx) => { if (ctx && P.isPhoneOs(ctx.os)) { batteryAlerts.end(ctx); if (!quitting) disconnectAlerts.end(ctx); } });
     server.on('client', (ctx) => { if (ctx && ctx.os === P.OS.IOS) { iosCtxs.add(ctx); tellBleHost(ctx); } });
     server.on('closed', (ctx) => iosCtxs.delete(ctx));
     pairedIds = () => pairing.list().map((p) => p.id);
@@ -745,6 +765,7 @@ function loadNowPlaying() {
   const { NowPlaying } = require('../shared/nowplaying.js');
   nowPlaying = new NowPlaying({ server: phoneServer, cfg: () => settings.audio });
   nowPlaying.on('change', pushState);
+  nowPlaying.on('change', () => mediaTray.update()); // Audio › Media icon in the tray
   nowPlaying.apply();
   return nowPlaying;
 }
@@ -1821,6 +1842,8 @@ app.on('before-quit', () => {
   require('./syscapture').shutdown(); // a speaker mute it made, given back
   if (localApi) localApi.stop();
   batteryAlerts.reset();
+  disconnectAlerts.reset();
+  mediaTray.destroy();
   if (web) web.shutdown();
   if (mic) mic.shutdown();
   quitting = true;

@@ -192,12 +192,15 @@ function setupIpc(ctx) {
     if (a) shell.openExternal(a.url);
   });
   handle('clearHistory', () => clip.clearHistory());
+  handle('pinHistory', (arg) => arg && clip.pinHistory(Number(arg.index), arg.on === true)); // shared/cliprecent.js
   handle('setTab', (tab) => change('ui', { tab }));
   handle('setChats', (on) => { change('ui', { chats: on === true }); if (ctx.chats && ctx.chats()) ctx.chats().sync(); }); // Messages: WhatsApp, Telegram and Instagram there too
   handle('setOverview', (o) => o && typeof o === 'object' && change('ui', { overview: { ...settings.ui.overview, ...o } })); // General › Overview // invalid names fall back in normalize()
   handle('setMulti', (on) => require('../multi').set(on === true)); // Multi-device off: TwinDesk restarts one to one
   handle('relaunch', () => { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== '--hidden') }); app.quit(); }); // General › Advanced: a setting read at startup
-  handle('setAudio', (partial) => change('audio', partial, () => {
+  // Audio's settings changed (this window, a script through the Local API, or the other computer):
+  // the sound, the microphone and the phone's parts that follow them.
+  const applyAudio = (partial) => {
     sound.apply();
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
     if (mic) mic.apply();
@@ -205,7 +208,8 @@ function setupIpc(ctx) {
     // Media controls: made for every phone when turned on; off, each one stops. The Bluetooth speaker: loaded when first on.
     if (partial && 'phoneMedia' in partial && ctx.nowPlaying) ctx.nowPlaying.apply();
     if (partial && 'phoneBt' in partial && ctx.btAudio) ctx.btAudio.apply(); else if (partial && 'phoneBt' in partial) ctx.loadBtAudio();
-  }));
+  };
+  handle('setAudio', (partial) => change('audio', partial, () => { applyAudio(partial); if (ctx.mediaTray) ctx.mediaTray.update(); })); // and the Media icon in the tray
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
   handle('soundRoute', (o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) sound.setRoute(o.id, o.dir === 'in' ? 'in' : 'out', o.outs); ctx.push(); });
@@ -296,9 +300,11 @@ function setupIpc(ctx) {
     const p = partial && typeof partial === 'object' ? { send: partial.send, receive: partial.receive, hideText: partial.hideText } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
     if (partial && typeof partial.batteryAlerts === 'boolean') p.batteryAlerts = partial.batteryAlerts;
+    if (partial && typeof partial.disconnectAlerts === 'boolean') p.disconnectAlerts = partial.disconnectAlerts;
     Object.assign(p, require('../../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
       ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
+      if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
       notifs.applySettings();
     });
   });
@@ -427,6 +433,22 @@ function setupIpc(ctx) {
   phone('phoneRetry', (id) => { const u = typeof id === 'string' && id ? ctx.phone.unit(id.slice(0, 64)) : null; (u || ctx.phone).bridge.retry(); }); // also Set Up, when nothing used wireless debugging
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneInstallApps', () => require('../../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
+  // Connection › the phone's preinstalled apps (shared/sysapps.js), the active phone's.
+  let sysApps = null;
+  handle('sysApps', async (o) => {
+    if (!sysApps) {
+      const { SysApps } = require('../../shared/sysapps.js');
+      sysApps = new SysApps({
+        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
+        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
+      });
+    }
+    const a = o && o.a;
+    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
+    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
+    return sysApps.list();
+  });
+  handle('textBackup', () => ctx.phoneHub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('skipSetup', () => change('setup', { skipped: ctx.buildState().setup.missing, done: true }));
   handle('checkFirewall', () => ctx.checkFirewall());
@@ -536,7 +558,7 @@ function setupIpc(ctx) {
     if (!c || typeof id !== 'string' || !F[feature] || !F[feature][dir] || typeof on !== 'boolean') return;
     if (id === hub.selectedId) {
       const [sec, key] = F[feature][dir];
-      return change(sec, { [key]: on }, AFTER[sec]);
+      return change(sec, { [key]: on }, AFTER[sec] && (() => AFTER[sec]({ [key]: on })));
     }
     c.set(id, feature, dir, on);
     ctx.push();
@@ -547,14 +569,14 @@ function setupIpc(ctx) {
     clipboard: () => clip.applySettings(),
     monitor: () => { if (ctx.viewers && ctx.viewers()) ctx.viewers().each((v) => v.applyAudio()); else screen.applyAudio(); pcScreen.apply(); }, // pacing (pair.sync 'pace'); Steady: a new session
     notifs: () => notifs.applySettings(),
-    audio: () => sound.apply(),
+    audio: (partial) => applyAudio(partial), // the microphone too: a script's micSend turns it on (#482)
     kvm: () => kvm.applyConfig(),
     pcApps: () => { pcApps.apply(); pcApps.input.release(); },
     macApps: () => peerApps.apply(),
     terminal: () => { terminal.apply(); sshd.apply(); },
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section]) };
+  return { set: (section, partial) => change(section, partial, AFTER[section] && (() => AFTER[section](partial))) };
 }
 
 module.exports = setupIpc;

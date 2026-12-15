@@ -40,14 +40,14 @@ UI.tab({
       takeAll: (on) => api.setNotifs({ takeAll: on }),
     }) : null;
     if (across) across.el.hidden = true;
-    // The phone's own battery, not the other device's notifications. Stays on the page when
-    // notification sync is off (that hides the body below).
+    // The phone's own battery and link, not the other devices' notifications: in the settings (the gear),
+    // kept at full strength while notification sync is off.
     const batSw = UI.switch((v) => api.setNotifs({ batteryAlerts: v }), { label: I18n.t('Phone battery alerts') });
+    const discSw = UI.switch((v) => api.setNotifs({ disconnectAlerts: v }), { label: I18n.t('Disconnect alerts') });
     const batCard = UI.card(I18n.t('Phone battery alerts'), [
       UI.row(I18n.t('Phone battery alerts'), I18n.t('When the phone’s battery falls to 15% or reaches 100% while charging'), [batSw]),
+      UI.row(I18n.t('Disconnect alerts'), I18n.t('When a connected phone drops and stays away for 5 seconds'), [discSw]),
     ], { cls: 'keep-on' });
-    if (page && body.parentNode && typeof body.parentNode.insertBefore === 'function') page.insertBefore(batCard, body);
-    else body.append(batCard);
 
     // Laid out as Drop (shared/ui-feed.js): Share and Receive at the top (Edit: which devices, Multi-device),
     // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
@@ -58,7 +58,7 @@ UI.tab({
       shareLabel: I18n.t('Share this device’s notifications'), receiveLabel: I18n.t('Show the other devices’ notifications'),
       shareWith: I18n.t('Share notifications with'), receiveFrom: I18n.t('Show notifications from'),
       grid: across ? { el: across.el, render: (s) => across.render(s.matrix, s.notifs) } : null,
-      settings: [UI.card(I18n.t('Options'), [hideRow, fdaRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
+      settings: [batCard, UI.card(I18n.t('Options'), [hideRow, fdaRow]), ...(showing ? [showing.el] : []), UI.card(I18n.t('Apps this device sends'), [UI.row(I18n.t('Which apps’ notifications go to other devices'), I18n.t('Only apps on this device. What other devices send is set on them'), []), apps]), hist.el],
     });
 
 
@@ -66,6 +66,7 @@ UI.tab({
     return (s) => {
       const n = s.notifs;
       batSw.set(!!(n && n.batteryAlerts));
+      discSw.set(!!(n && n.disconnectAlerts));
       if (showing && n) showing.update(s);
       hist.update(s);
       feed.render(s);

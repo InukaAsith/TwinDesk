@@ -21,6 +21,7 @@
     gear: 'M16.02 8.14 L18.04 8.37 L18.04 11.63 L16.02 11.86 L15.57 12.94 L16.83 14.53 L14.53 16.83 L12.94 15.57 L11.86 16.02 L11.63 18.04 L8.37 18.04 L8.14 16.02 L7.06 15.57 L5.47 16.83 L3.17 14.53 L4.43 12.94 L3.98 11.86 L1.96 11.63 L1.96 8.37 L3.98 8.14 L4.43 7.06 L3.17 5.47 L5.47 3.17 L7.06 4.43 L8.14 3.98 L8.37 1.96 L11.63 1.96 L11.86 3.98 L12.94 4.43 L14.53 3.17 L16.83 5.47 L15.57 7.06Z M12.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z',
     copy: 'M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7',
     open: 'M11 3.5h5.5V9 M16.5 3.5 9 11 M14 12v4.5H3.5V6H8',
+    pin: 'M7.5 3h5 M8.5 3v5L5.5 11h9l-3-3V3 M10 11v6',
   };
   const svg = (name) => {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -227,6 +228,7 @@
       settingsView.hidden = !on;
       mainView.hidden = on;
     }
+    settingsView.open = () => show(true); // search: a setting found in here (shared/ui-search.js)
 
     // The feed fills the window below the top, as Drop's does.
     const fit = () => {
@@ -248,8 +250,17 @@
       const a = !h.image && api.openClip && window.ClipAct && ClipAct.of(h.text);
       if (a) acts.append(act('open', t({ link: 'Open', mail: 'Email', call: 'Call' }[a.kind]), () => api.openClip(i)));
       if (!h.image || h.image.copy) acts.append(act('copy', t('Copy'), () => api.copyHistory(i)));
+      // Pinned: stays in Recent, through Clear and past Recent items' number (shared/cliprecent.js).
+      if (api.pinHistory) {
+        const p = act('pin', h.pinned ? t('Unpin') : t('Pin'), () => api.pinHistory({ index: i, on: !h.pinned }));
+        if (h.pinned) p.classList.add('on');
+        acts.append(p);
+      }
       kids.push(acts);
-      return el('div', { class: `hub-bubble ${out ? 'out' : 'in'}` }, kids);
+      const b = el('div', { class: `hub-bubble ${out ? 'out' : 'in'}${h.pinned ? ' pinned' : ''}` }, kids);
+      // Double-click: copied again at once, as its Copy button does.
+      if (!h.image || h.image.copy) b.ondblclick = (e) => { if (!e.target.closest('button')) { window.getSelection()?.removeAllRanges(); api.copyHistory(i); } };
+      return b;
     }
 
     // A notification as Windows' and macOS' own lists show one, not a chat bubble: the app's icon, the
@@ -295,7 +306,7 @@
     let feedKey = '';
     function paint(s) {
       const items = o.kind === 'clip' ? ((s.clipboard && s.clipboard.history) || []) : ((s.notifs && s.notifs.history) || []);
-      const key = JSON.stringify([items.map((x) => [x.at, x.id, x.dir, x.from, x.on]), mesh(s)]);
+      const key = JSON.stringify([items.map((x) => [x.at, x.id, x.dir, x.from, x.on, !!x.pinned]), mesh(s)]);
       if (key === feedKey) return;
       feedKey = key;
       const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;

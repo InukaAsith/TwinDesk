@@ -41,7 +41,7 @@ global.UI = {
   row: (label, hint, controls = [], o = {}) => { const r = el('div', { text: label }, controls); r.hintText = hint; r.setHint = (h) => { r.hintText = h; }; r.label = el('span'); r.click = o.onClick; return r; },
   card: (title, rows, o = {}) => { const span = el('span', { text: title }); const c = el('section', { text: title }, [...(o.actions || []), ...rows]); c.titleSpan = span; return c; },
   switch: (onChange) => { const e = el('input'); return { el: e, on: onChange, set: (v) => { e.checked = !!v; } }; },
-  select: (options, onChange) => { const e = el('select'); return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
+  select: (options, onChange) => { const e = el('select'); e.change = (v) => { e.value = v; onChange(v); }; return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
   segmented: (options, onChange) => { const e = el('div'); return { el: e, on: onChange, set: (v) => { e.value = v; } }; },
 };
 require('../ui-ios-sign.js');
@@ -115,7 +115,8 @@ assert.deepStrictEqual(sent.pop(), { a: 'set', udid: 'U2' });
 
 // The password: sent once, then gone from the field
 update({ iosSign: base });
-const inputs = find(body, (n) => n.tag === 'input' && (n.type === 'email' || n.type === 'password'));
+const inst = () => card('Install TwinDesk') || card('Reinstall');
+const inputs = find(inst(), (n) => n.tag === 'input' && (n.type === 'email' || n.type === 'password'));
 inputs[0].value = ' a@b.c ';
 inputs[1].value = 'pw';
 button('Install TwinDesk').click();
@@ -123,6 +124,29 @@ assert.deepStrictEqual(sent.pop(), { a: 'signin', email: 'a@b.c', password: 'pw'
 assert.strictEqual(inputs[1].value, '');
 button('Install TwinDesk').click();
 assert.strictEqual(sent.length, 0, 'nothing without a password');
+
+// A session saved on this computer: offered first, installed with it (nothing typed); the other choice
+// brings the Apple ID and password back
+const sessSel = () => find(body, (n) => n.tag === 'select' && n.opts && n.opts.some((o) => o.value === 'saved'))[0];
+const credHidden = () => find(inst(), (n) => n.tag === 'input' && n.type === 'password')[0].parent.hidden;
+update({ iosSign: { ...base, keep: true, saved: { email: 'a@b.c', other: true } } });
+assert.strictEqual(sessSel().value, 'saved');
+assert.match(sessSel().opts[0].label, /a@b\.c/);
+assert.strictEqual(sessSel().parent.hidden, false);
+assert.strictEqual(credHidden(), true, 'saved: no Apple ID or password fields');
+button('Install TwinDesk').click();
+assert.deepStrictEqual(sent.pop(), { a: 'installSaved' });
+sessSel().change('typed');
+assert.strictEqual(credHidden(), false, 'another Apple ID: the fields');
+const pw = find(inst(), (n) => n.tag === 'input' && n.type === 'password')[0];
+find(inst(), (n) => n.tag === 'input' && n.type === 'email')[0].value = 'x@y.z';
+pw.value = 'pw2';
+button('Install TwinDesk').click();
+assert.deepStrictEqual(sent.pop(), { a: 'signin', email: 'x@y.z', password: 'pw2' });
+sessSel().change('saved');
+update({ iosSign: { ...base, saved: null } });
+assert.strictEqual(sessSel().parent.hidden, true, 'nothing saved: no choice');
+assert.strictEqual(credHidden(), false, 'nothing saved: the fields');
 
 // Keep a copy: a plain switch; App IDs once the session is stored here
 const keep = card('Apple developer account');
@@ -132,4 +156,34 @@ button('View app IDs').click();
 assert.deepStrictEqual(sent.pop(), { a: 'appids' });
 update({ iosSign: { ...base, keep: true, kept: { email: 'a@b.c', until: 1, signedIn: true }, ids: { list: [{ id: 'com.twindesk.ios.T', name: 'TwinDesk', expires: soon }], available: 9, teamName: 'Me' } } });
 assert.ok(/Reload/.test(keep.text) && /TwinDesk/.test(keep.text), keep.text);
+// Expired: a card at the top; a saved session refreshes with one click, without one the Apple ID is
+// typed there (the password once); not seen now: how to connect it, no button to press
+const gone = Math.floor(Date.now() / 1000) - 60;
+const tdGone = { ...td, expires: gone };
+const exp = (o) => ({ iosSign: { ...base, ready: true, apps: [tdGone], expired: { udid: 'U1', name: 'An iPhone', seen: true, apps: [{ ...tdGone }] }, ...o } });
+update({ iosSign: base });
+assert.strictEqual(card('Expired').hidden, true);
+update(exp({ saved: { email: 'a@b.c', other: false } }));
+assert.strictEqual(card('Expired').hidden, false);
+assert.ok(order().indexOf('Expired') < order().indexOf('Devices'), order().join());
+assert.match(card('Expired').children.find((c) => c.label).label.textContent, /TwinDesk has expired on An iPhone/);
+const expInputs = () => find(card('Expired'), (n) => n.tag === 'input');
+assert.ok(expInputs().every((i) => i.parent.hidden), 'saved: no fields');
+find(card('Expired'), (n) => n.tag === 'button' && n.textContent === 'Refresh all')[0].click();
+assert.deepStrictEqual(sent.pop(), { a: 'revive', udid: 'U1' });
+update(exp({ saved: null }));
+const signBtn = find(card('Expired'), (n) => n.tag === 'button' && n.textContent === 'Sign in and refresh all')[0];
+assert.ok(signBtn && !signBtn.disabled);
+signBtn.click();
+assert.strictEqual(sent.length, 0, 'nothing typed: nothing sent');
+expInputs()[0].value = ' a@b.c ';
+expInputs()[1].value = 'pw';
+signBtn.click();
+assert.deepStrictEqual(sent.pop(), { a: 'revive', udid: 'U1', email: 'a@b.c', password: 'pw' });
+assert.strictEqual(expInputs()[1].value, '');
+update(exp({ run: { from: 'here', step: 'signin', percent: 0, seen: [], need: null } }));
+assert.strictEqual(signBtn.disabled, true, 'not while a run goes');
+update(exp({ devices: [], udid: '', apps: [], expired: { udid: 'U1', name: '', seen: false, apps: [{ ...tdGone }, { bundleId: 'x', name: 'Other', expires: gone }] } }));
+assert.strictEqual(signBtn.hidden, true);
+assert.match(card('Expired').children.find((c) => c.label).label.textContent, /your iPhone or iPad/);
 console.log('ui-ios-sign: ok');

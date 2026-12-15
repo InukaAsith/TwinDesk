@@ -119,6 +119,18 @@ UI.tab({
     };
     const list = el('div', { class: 'hub-threads' });
     const newBtn = UI.button(tr('New message'), () => openNew(), 'small');
+    // Back up texts and calls (shared/textbackup.js): where to save is asked, then it all goes there.
+    const backupNote = el('div', { class: 'hint hub-backup-note', attrs: { 'data-literal': '' } });
+    const backupBtn = UI.button(tr('Back up texts and calls…'), async () => {
+      if (!UI.api.textBackup) return;
+      backupBtn.disabled = true;
+      backupNote.textContent = tr('Backing up…');
+      const r = await UI.api.textBackup().catch((e) => ({ ok: false, error: String(e && e.message) }));
+      backupBtn.disabled = false;
+      backupNote.textContent = r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
+        : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish'));
+    }, 'small');
+    backupBtn.hidden = !UI.api.textBackup;
     const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const scroll = el('div', { class: 'hub-conv-scroll' });
     const more = UI.button(tr('Earlier messages'), () => loadThread(openId, true), 'small');
@@ -148,7 +160,7 @@ UI.tab({
       renderConv();
     }, 'small');
     delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
-    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list]), conv, empty]);
+    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list, el('div', { class: 'hub-side-foot' }, [backupBtn, backupNote])]), conv, empty]);
     // ---- chat apps in one inbox (the switch here, settings.ui.chats): pills on top ----
     // Texts are the phone's SMS and MMS (above); the chat apps are their conversations as the phone
     // sends them (s.chats: shared/chats.js), kept here, or with an older phone their notifications
@@ -551,6 +563,16 @@ UI.tab({
       renderList();
       renderConv();
       if (!page.hidden && UI.hubReady(UI.state, 'messages')) load();
+    });
+
+    // An sms: link opened with TwinDesk (shared/phonelinks.js): a new message to it, ready to send.
+    if (UI.api.onPhoneLink) UI.api.onPhoneLink((l) => {
+      if (!l || l.kind !== 'sms') return;
+      openNew();
+      to.value = String(l.number || '');
+      box.value = String(l.body || '');
+      autosize();
+      (to.value ? box : to).focus();
     });
 
     return (s) => {

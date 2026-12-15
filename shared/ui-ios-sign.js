@@ -3,7 +3,8 @@
 // Apple ID and installed from this computer, in place of AltStore or Sideloadly (shared/iossign.js,
 // ios-signer/). Opt in, and said plainly. Top to bottom:
 //   the switch, and under it (only while off) the warning, with AltStore recommended;
-//   on: a run's progress, step by step, with Apple's questions in it (at the top); the iPhones and
+//   on: apps that have expired on the device (TwinDesk among them), with one button that signs them
+//   all again; a run's progress, step by step, with Apple's questions in it (at the top); the iPhones and
 //   iPads this computer can reach (cable, Wi-Fi sync, Bluetooth), one picked when there are several;
 //   Install TwinDesk when it isn't on the device; TwinDesk on the device and Refresh now; automatic
 //   refresh and its options; the encrypted copy of Apple's session (on by default); Reinstall;
@@ -145,6 +146,25 @@
       const items = el('ul', { class: 'ios-items' });
       const progCard = UI.card(tr('Progress'), [steps, bar, items, codeRow, certRow, certList, phoneAsks, result], { actions: [stopBtn] });
 
+      // ---- expired: TwinDesk (or another app) won't open until it's signed again ----
+      const expHead = UI.row('', '', [], { literal: true });
+      const expEmail = el('input', { type: 'email', attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Apple ID', placeholder: 'name@example.com' } });
+      const expPass = el('input', { type: 'password', attrs: { autocomplete: 'off', 'aria-label': tr('Password') } });
+      const expEmailRow = UI.row('Apple ID', tr('Sent only to Apple. Not stored on {computer}.', { computer: here }), [expEmail], { literal: true });
+      const expPassRow = UI.row(tr('Password'), tr('Used once to sign in and never stored.'), [expPass], { literal: true });
+      let expUdid = '';
+      const revive = () => {
+        if (expEmailRow.hidden) return act({ a: 'revive', udid: expUdid });
+        if (!expEmail.value.trim() || !expPass.value) return;
+        act({ a: 'revive', udid: expUdid, email: expEmail.value.trim(), password: expPass.value });
+        expPass.value = ''; // used once
+      };
+      expPass.onkeydown = (e) => { if (e.key === 'Enter') revive(); };
+      const expBtn = UI.button(tr('Refresh all'), revive, 'primary');
+      const expLook = UI.button(tr('Search again'), () => act({ a: 'look' }), 'small');
+      const expRow = UI.row('', '', [expLook, expBtn], { literalHint: true });
+      const expCard = UI.card(tr('Expired'), [expHead, expEmailRow, expPassRow, expRow]);
+
       // ---- the devices ----
       const devList = el('div');
       const lookBtn = UI.button(tr('Search again'), () => act({ a: 'look' }), 'small');
@@ -153,7 +173,12 @@
       // ---- install (under the devices; before the options while TwinDesk isn't on the device) ----
       const email = el('input', { type: 'email', attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Apple ID', placeholder: 'name@example.com' } });
       const pass = el('input', { type: 'password', attrs: { autocomplete: 'off', 'aria-label': tr('Password') } });
+      // A session saved on this computer (Keep a copy): installed with it, or with an Apple ID typed here.
+      let useSaved = true;
+      const sessSel = UI.select([], (val) => { useSaved = val === 'saved'; credRows(); });
+      const sessRow = UI.row(tr('Sign in with'), '', [sessSel.el]);
       const go = () => {
+        if (useSaved && !sessRow.hidden) return act({ a: 'installSaved' });
         if (!email.value.trim() || !pass.value) return;
         act({ a: 'signin', email: email.value.trim(), password: pass.value });
         pass.value = ''; // used once
@@ -164,10 +189,14 @@
       const ipaClear = UI.button(tr('Use TwinDesk'), () => act({ a: 'ipa' }), 'small');
       const ipaRow = UI.row(tr('App to install'), '', [ipaBtn, ipaClear], { literalHint: true });
       const installHead = UI.row('', '', [], { literal: true });
+      const emailRow = UI.row('Apple ID', tr('Sent only to Apple. Not stored on {computer}.', { computer: here }), [email], { literal: true });
+      const passRow = UI.row(tr('Password'), tr('Used once to sign in and never stored.'), [pass], { literal: true });
+      const credRows = () => { emailRow.hidden = passRow.hidden = useSaved && !sessRow.hidden; };
       const installCard = UI.card(tr('Install TwinDesk'), [
         installHead,
-        UI.row('Apple ID', tr('Sent only to Apple. Not stored on {computer}.', { computer: here }), [email], { literal: true }),
-        UI.row(tr('Password'), tr('Used once to sign in and never stored.'), [pass], { literal: true }),
+        sessRow,
+        emailRow,
+        passRow,
         ipaRow,
         UI.row('', '', [installBtn]),
       ]);
@@ -231,7 +260,7 @@
         anisette,
       ]);
 
-      body.append(missing, onCard, hero, warn, webNote, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how);
+      body.append(missing, onCard, hero, warn, webNote, expCard, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how);
 
       let devKey = '';
       let appKey = '';
@@ -247,7 +276,7 @@
         onSw.set(v.on);
         const on = !!(v.available && v.on);
         warn.hidden = hero.hidden = webNote.hidden = on;
-        for (const c of [installCard, devCard, progCard, refreshCard, autoCard, keepCard]) c.hidden = !on;
+        for (const c of [expCard, installCard, devCard, progCard, refreshCard, autoCard, keepCard]) c.hidden = !on;
         anisette.textContent = tr('Your Apple ID and password are sent only to Apple. Apple’s sign-in also requires an anisette server ({server}). It never receives your credentials, but it does hold the device identity Apple trusts after two-factor verification.', { server: v.anisette || 'ani.iloader.app' });
         if (!on) return;
 
@@ -298,8 +327,49 @@
         installBtn.disabled = !!run || !v.udid;
         installBtn.textContent = v.ipa ? tr('Install {name}', { name: v.ipa }) : missingTd ? tr('Install TwinDesk') : tr('Install');
         ipaRow.hidden = !v.anyIpa;
+        sessRow.hidden = !v.saved;
+        if (v.saved) {
+          sessSel.options([
+            { value: 'saved', label: v.saved.email ? tr('The saved session ({account})', { account: v.saved.email }) : tr('The saved session') },
+            { value: 'typed', label: tr('Another Apple ID and password') },
+          ]);
+          sessSel.set(useSaved ? 'saved' : 'typed');
+          sessRow.setHint(v.saved.other ? tr('Saved on {computer} for another device. This device is registered with the same Apple ID.', { computer: here })
+            : tr('Saved on {computer}. No password is needed.', { computer: here }));
+        }
+        credRows();
         ipaRow.setHint(v.ipa || 'TwinDesk');
         ipaClear.hidden = !v.ipa;
+
+        // ---- expired ----
+        const x = v.expired;
+        expCard.hidden = !x;
+        if (x) {
+          expUdid = x.udid;
+          const dev = x.name || tr('your iPhone or iPad');
+          const tdX = x.apps.find((a) => a.twindesk);
+          const others = x.apps.filter((a) => !a.twindesk);
+          expHead.label.textContent = tdX ? tr('TwinDesk has expired on {device}', { device: dev })
+            : others.length === 1 ? tr('{name} has expired on {device}', { name: others[0].name || others[0].bundleId, device: dev })
+              : tr('{count} apps have expired on {device}', { count: others.length, device: dev });
+          const names = x.apps.map((a) => a.name || a.bundleId).join(', ');
+          expHead.setHint([tdX ? tr('It won’t open until it’s signed again, so it can’t refresh itself.') : tr('They won’t open until they’re signed again.'),
+            x.apps.length > 1 ? tr('Expired: {apps}.', { apps: names }) : '',
+            tr('Refresh all signs every app on the device again from {computer}. The apps and their data stay.', { computer: here })].filter(Boolean).join(' '));
+          const viaPhone = !tdX && v.phone && v.phone.signedIn;
+          // No saved session (or Keep a copy off): an Apple ID typed here, used for this run only.
+          const typed = !v.saved && !viaPhone;
+          const canGo = x.seen && !run && v.ready;
+          expEmailRow.hidden = expPassRow.hidden = !typed || !x.seen;
+          expBtn.hidden = !x.seen;
+          expBtn.disabled = !canGo;
+          expBtn.textContent = typed ? tr('Sign in and refresh all') : tr('Refresh all');
+          expLook.hidden = x.seen;
+          expRow.setHint(!x.seen ? tr('{computer} doesn’t see {device} right now. Connect it by cable, unlock it and tap Trust; with Wi-Fi sync on it also works without the cable.', { computer: Here, device: dev })
+            : typed ? tr('No Apple session is saved on {computer}. Sign in once; with Keep a copy on, later refreshes need no password.', { computer: here })
+              : v.saved && v.saved.email ? tr('With the saved session ({account}). No password is needed.', { account: v.saved.email })
+                : viaPhone ? tr('Through TwinDesk on the iPhone.') : '');
+        }
 
         // ---- progress ----
         const shown = run || last.done || last.error || last.info;

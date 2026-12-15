@@ -1084,5 +1084,7 @@
   "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר",
   "Couldn’t read {names}. If it’s in iCloud, open it in Photos first.": "לא ניתן לקרוא את {names}. אם זה ב-iCloud, פתח את זה קודם באפליקציית תמונות.",
   "Not found on Wi-Fi yet": "עדיין לא נמצא ב-Wi-Fi",
-  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "כדי להתחבר גם בלי כבל, הצטרף לאותה רשת Wi-Fi כמו {name} ואשר גישה לרשת המקומית בהגדרות › TwinDesk."
+  "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "כדי להתחבר גם בלי כבל, הצטרף לאותה רשת Wi-Fi כמו {name} ואשר גישה לרשת המקומית בהגדרות › TwinDesk.",
+  "As {name} last saw them.": "כפי ש-{name} ראה אותן לאחרונה.",
+  "Refresh {name}": "רענון {name}"
 }

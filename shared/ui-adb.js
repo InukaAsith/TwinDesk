@@ -53,7 +53,45 @@ UI.adbCard = () => {
   const fullBtn = UI.button(t('Install'), () => api.phoneInstallFull(), 'small primary');
   const fullRow = UI.row(t('Notifications from the phone'), '', [fullBtn], { literal: true });
   const steps = UI.note('info', '');
-  const card = UI.card(t('Wireless debugging'), [row, how, pairRow].concat(qr ? [qr.el] : [], [steps, fullRow]));
+  // The phone's preinstalled apps (shared/sysapps.js): listed by package name, Remove and Restore.
+  let sysOpen = false;
+  let sysApps = [];
+  const sysBtn = UI.button(t('Show'), () => { sysOpen = !sysOpen; paintSys(); if (sysOpen) loadSys(); }, 'small');
+  const sysRow = UI.row(t('Preinstalled apps'), t('Remove the apps the phone came with, or bring them back. Their data stays'), [sysBtn]);
+  const sysFind = el('input', { type: 'search', class: 'hub-input', placeholder: t('Search apps'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': t('Search apps') } });
+  const sysNote = el('div', { class: 'hint', attrs: { 'data-literal': '' } });
+  const sysList = el('div', { class: 'sysapps-list' });
+  const sysBox = el('div', { class: 'sysapps', hidden: true }, [sysFind, sysNote, sysList]);
+  sysFind.oninput = () => paintSys();
+  async function loadSys() {
+    sysNote.textContent = t('Asking the phone…');
+    const r = api.sysApps ? await api.sysApps({ a: 'list' }).catch((e) => ({ ok: false, error: String(e && e.message) })) : { ok: false };
+    sysApps = r && r.ok ? r.apps : [];
+    sysNote.textContent = r && r.ok ? '' : String((r && r.error) || t('The phone didn’t answer'));
+    paintSys();
+  }
+  async function actSys(app, a) {
+    if (a === 'remove' && !window.confirm(t('Remove {app} from the phone? Restore brings it back.', { app: app.pkg }))) return;
+    sysNote.textContent = '';
+    const r = await api.sysApps({ a, pkg: app.pkg }).catch((e) => ({ ok: false, error: String(e && e.message) }));
+    if (!r || !r.ok) sysNote.textContent = t('{app}: {error}', { app: app.pkg, error: String((r && r.error) || '') });
+    await loadSys();
+  }
+  function paintSys() {
+    sysBtn.textContent = sysOpen ? t('Hide') : t('Show');
+    sysBox.hidden = !sysOpen;
+    if (!sysOpen) return;
+    const q = sysFind.value.trim().toLowerCase();
+    const STATE = { on: t('On'), off: t('Off'), removed: t('Removed') };
+    const rows = sysApps.filter((a) => !q || a.pkg.toLowerCase().includes(q)).slice(0, 300).map((a) => {
+      const b = a.state === 'removed' ? UI.button(t('Restore'), () => actSys(a, 'restore'), 'small')
+        : UI.button(t('Remove'), () => actSys(a, 'remove'), 'small danger');
+      if (a.keep && a.state !== 'removed') b.disabled = true;
+      return UI.row(a.pkg, STATE[a.state] || '', [b], { literal: true });
+    });
+    sysList.replaceChildren(...rows);
+  }
+  const card = UI.card(t('Wireless debugging'), [row, how, pairRow].concat(qr ? [qr.el] : [], [steps, fullRow, sysRow, sysBox]));
 
   function update(s) {
     const ph = s.phone || {};
@@ -94,6 +132,8 @@ UI.adbCard = () => {
     fullRow.hidden = full && !(inst && inst.state === 'done');
     fullBtn.hidden = full;
     fullBtn.disabled = !ready || !br.fullApk || (inst && inst.state === 'installing');
+    sysRow.hidden = !ready || !api.sysApps;
+    if (sysRow.hidden && sysOpen) { sysOpen = false; paintSys(); }
     fullRow.setHint(inst && inst.state !== 'failed' && inst.message ? UI.adbMessage(inst.message, c.name)
       : !br.fullApk ? t('This build of TwinDesk doesn’t include the Android app.')
         : (() => {

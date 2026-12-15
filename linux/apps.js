@@ -7,6 +7,7 @@
 // `twindesk --mac-app=<id>`, so it can be pinned to the dock / favourites like any app. Its windows
 // never go full screen or past 1:1.
 const { app, BrowserWindow, nativeImage, screen: displays } = require('electron');
+const Img = require('../shared/imgsize.js');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -132,7 +133,7 @@ class Apps {
   pin(id, tell) {
     const a = this.list.find((x) => x.id === id);
     if (!a) return false;
-    const img = a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     const icon = img && !img.isEmpty() ? this._png(id, img) : '';
     // Exec quoting per the Desktop Entry spec: "…" with \" \` \$ \\ escaped (and \\ doubled again by the file format).
     const q = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : '"' + String(s).replace(/(["`$\\])/g, '\\\\$1') + '"');
@@ -161,7 +162,7 @@ class Apps {
 
   // The Mac app's icon on each of its windows.
   _details(win, id, a) {
-    const img = a && a.icon ? nativeImage.createFromDataURL(a.icon) : null;
+    const img = a && a.icon ? Img.fromDataURL(nativeImage, a.icon, Img.PIXELS.ICON) : null;
     if (img && !img.isEmpty()) win.setIcon(img);
   }
 

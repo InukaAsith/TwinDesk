@@ -11,12 +11,13 @@
 // new HistoryKeeper({dir, clip, notifs, changed}) · view() · act({do: 'set', save, days} |
 // {do: 'unlock', what: 'clip'|'notifs'} | {do: 'clear'})
 'use strict';
+const AtomicFile = require('./atomicfile.js');
 
 const fs = require('fs');
 const path = require('path');
 const { HistKeep, merge, safeWrap, DAYS } = require('./histkeep.js');
 
-const pickClip = (h) => (h && !h.image && typeof h.text === 'string' ? { dir: h.dir, at: h.at, text: h.text.slice(0, 20000), size: h.size } : null);
+const pickClip = (h) => (h && !h.image && typeof h.text === 'string' ? { dir: h.dir, at: h.at, text: h.text.slice(0, 20000), size: h.size, ...(h.pinned ? { pinned: true } : {}) } : null);
 const pickNotif = (n) => (n && n.at ? { id: n.id, app: n.app, appName: n.appName, title: n.title, subtitle: n.subtitle, body: n.body, at: n.at } : null);
 
 class HistoryKeeper {
@@ -81,7 +82,7 @@ class HistoryKeeper {
   }
 
   _save() {
-    try { fs.writeFileSync(this.cfgFile, JSON.stringify(this.cfg)); } catch (_) { /* this session */ }
+    try { AtomicFile.write(this.cfgFile, JSON.stringify(this.cfg)); } catch (_) { /* this session */ }
   }
 
   // The kept items back into the page's list (once a session for each), newest first.

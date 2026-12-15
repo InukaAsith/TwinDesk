@@ -138,9 +138,11 @@ class LayoutSync {
         phonesChanged = true;
       }
     }
+    // An empty list (screen off, displays not arrived yet) keeps the last known displays: falling back
+    // to a default size moved the device on the map (#472). Nothing changed then, nothing to save or tell.
+    if (!list.length && !phonesChanged) return;
     if (!phonesChanged && JSON.stringify(this.displays[id] || []) === JSON.stringify(list)) return;
     if (list.length) this.displays[id] = list;
-    else delete this.displays[id];
     if (this.displaysStorage) this.displaysStorage.set({ ...this.displays });
     this.onChange();
   }

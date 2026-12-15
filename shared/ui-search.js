@@ -65,6 +65,9 @@
       UI.go(e.id);
       // A setting: scrolled to and lit up for a moment.
       if (e.row) setTimeout(() => {
+        // In a page's settings (the gear, shared/ui-feed.js): opened first, else there's nothing to see.
+        const settings = e.row.closest && e.row.closest('.feed-settings');
+        if (settings && settings.hidden && settings.open) settings.open();
         e.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
         e.row.classList.add('search-hit');
         setTimeout(() => e.row.classList.remove('search-hit'), 1600);

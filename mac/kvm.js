@@ -614,7 +614,7 @@ class Kvm extends EventEmitter {
           return;
         }
         const offset = Portals.mapOffset(rule, ev.offset);
-        this._take({ mouse: true, where: { portal: { target: rule.target, offset } } });
+        this._take({ mouse: true, where: { portal: { target: rule.target, offset } }, crossingFlags: ev.crossingFlags });
         break;
       }
       case 'edge':

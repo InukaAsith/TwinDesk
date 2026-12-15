@@ -14,4 +14,5 @@
     <string name="label_copy">Bilgisayara kopyala</string>
     <string name="label_open">Bilgisayarda aç</string>
     <string name="label_clip_tile">Panoyu gönder</string>
+    <string name="label_power_tile">TwinDesk</string>
 </resources>
