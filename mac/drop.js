@@ -23,6 +23,7 @@ const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const { receiverHook } = require('../shared/fastfile.js');
 const { AskedSends } = require('../shared/asked-send.js');
+const Received = require('../shared/received.js');
 const { DragIn } = require('./dragin');
 
 const DESKTOP = path.join(os.homedir(), 'Desktop');
@@ -59,12 +60,7 @@ function cleanName(name) {
 // "name.ext", "name 2.ext", "name 3.ext"…
 // reserved (lower case: the Mac's disk ignores case): paths other batches haven't finished.
 function uniquePath(dir, name, reserved = new Set()) {
-  const ext = path.extname(name);
-  const base = name.slice(0, name.length - ext.length);
-  for (let i = 1; ; i++) {
-    const p = path.join(dir, i === 1 ? name : `${base} ${i}${ext}`);
-    if (!fs.existsSync(p) && !reserved.has(p.toLowerCase())) return p;
-  }
+  return Received.uniquePath(dir, name, reserved, true);
 }
 
 // Finder windows with their bounds {left, top, right, bottom} and folder.
@@ -98,6 +94,7 @@ class Drop extends EventEmitter {
     // Send files batches that didn't finish (paused, cut off): their folders, so the rest (file.offer
     // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2".
     this.kept = new Map(); // first batch id -> {dir, tops, placed, at}
+    try { Received.sweepLater('', require('electron').app.getPath('downloads')); } catch (_) { /* tests: no app */ }
     if (server.fx) server.fx.pressure((id) => this.pressure(id)); // fast files wait for our disk
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
     if (server.fx && server.fx.receiver) {
@@ -260,7 +257,8 @@ class Drop extends EventEmitter {
       b.tops.set(segs[0], path.basename(top));
       b.placed.push(top);
     }
-    const final = path.join(b.dir, b.tops.get(segs[0]), ...segs.slice(1));
+    b.seen = b.seen || new Set();
+    const final = segs.length > 1 ? Received.batchPath(path.join(b.dir, b.tops.get(segs[0])), segs.slice(1), b.seen, true) : path.join(b.dir, b.tops.get(segs[0]));
     const tmp = `${final}.macshare-part`;
     let fd;
     try {
@@ -414,13 +412,7 @@ class Drop extends EventEmitter {
     try {
       fs.mkdirSync(dir, { recursive: true });
       final = uniquePath(dir, t.name);
-      try {
-        fs.renameSync(t.tmp, final);
-      } catch (e) {
-        if (e.code !== 'EXDEV') throw e;
-        fs.copyFileSync(t.tmp, final); // temp folder on another volume
-        fs.rmSync(t.tmp, { force: true });
-      }
+      Received.placeFile(t.tmp, final); // a copy when the temp folder is on another volume
     } catch (e) {
       fs.rmSync(t.tmp, { force: true });
       this.server.sendToClient({ t: P.T.FILE_DONE, id: t.id, ok: false, error: e.message });

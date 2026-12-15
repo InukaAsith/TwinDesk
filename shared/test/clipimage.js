@@ -12,6 +12,7 @@ const PART = P.CLIP_IMAGE_PART_BYTES;
 function png(size) {
   const b = Buffer.alloc(size, 7);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b);
+  if (size >= 24) { b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(2, 16); b.writeUInt32BE(2, 20); } // 2 × 2
   return b;
 }
 
@@ -141,7 +142,7 @@ function png(size) {
       copied: () => latest.copied('image'), newest: (pic) => latest.accept(pic, 'image'),
     });
     Object.defineProperty(imgs, 'nativeImage', { value: { createFromBuffer: (b) => fakeImg(b), createEmpty: () => fakeImg(null) } });
-    const inline = (ts, fill) => ({ t: T.CLIP_IMAGE, id: 'p' + ts, w: 2, h: 2, png: Buffer.concat([png(9), Buffer.alloc(40, fill)]).toString('base64'), ts, o: 'A' });
+    const inline = (ts, fill) => ({ t: T.CLIP_IMAGE, id: 'p' + ts, w: 2, h: 2, png: Buffer.concat([png(24), Buffer.alloc(40, fill)]).toString('base64'), ts, o: 'A' });
     const textStamp = latest.copied('text');
     imgs.header(inline(textStamp.ts - 1000, 0x10), 'A');
     await new Promise((r) => setImmediate(r));

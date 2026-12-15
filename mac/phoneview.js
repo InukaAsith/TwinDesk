@@ -450,7 +450,7 @@ class PhoneViews extends EventEmitter {
     if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !usb && !relay) {
       // Through Bluetooth: the phone's hotspot first (main.js), then this window.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
-      return this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first');
+      return void this.bridge.emit('popup', 'home', 'Set up wireless debugging on the Phone page first'); // nothing opened: callers take a view or nothing (#469)
     }
     const id = nextId++;
     const win = new BrowserWindow({

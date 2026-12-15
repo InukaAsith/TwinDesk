@@ -115,7 +115,7 @@ struct SignerView: View {
 
     private var status: some View {
         let f = s.facts
-        let mine = s.apps.first { $0.twindesk }
+        let mine = shown.first { $0.twindesk }
         return VStack(alignment: .leading, spacing: 12) {
             CardHeader(symbol: "signature", color: Page.signing.color, title: tr("TwinDesk on this device"),
                        detail: mine.map { left($0.expires) } ?? "")
@@ -131,9 +131,6 @@ struct SignerView: View {
             }
             if f.signedIn && !s.running {
                 Button { s.refresh() } label: { Label(tr("Refresh now"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.primaryButton()
-                if s.anyIpa && s.apps.count > 1 {
-                    Button { s.refreshAll() } label: { Label(tr("Refresh all"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity) }.secondaryButton()
-                }
                 Button(tr("Start over…")) { askStartOver = true }.secondaryButton().controlSize(.small)
             }
         }
@@ -270,28 +267,69 @@ struct SignerView: View {
         .glassCard()
     }
 
+    // Every app the computer installed here, each with its last day and its own Refresh; Refresh all
+    // under them. TwinDesk is always there (its date from its own profile when the computer hasn't
+    // listed the apps yet); the others only once the computer has.
+    private var shown: [Signer.App] {
+        var list = s.apps
+        if !list.contains(where: { $0.twindesk }) && Signer.expires > 0 {
+            list.insert(Signer.App(id: "", name: "TwinDesk", version: core.updates.current, teamName: "", expires: Signer.expires, twindesk: true, cached: false), at: 0)
+        }
+        return list.filter { $0.twindesk } + list.filter { !$0.twindesk }
+    }
+
     private var appsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CardHeader(symbol: "square.grid.2x2.fill", color: TDColor.accent, title: tr("Sideloaded apps"), detail: tr("Each runs until its date, then has to be signed again."))
-            if s.apps.isEmpty { Text(tr("None found")).font(.caption).foregroundStyle(.secondary) }
-            ForEach(s.apps) { a in
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(a.name)
-                        Text([a.version, a.teamName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if s.anyIpa && s.facts.signedIn && !s.running {
-                        Button { s.refresh(app: a.id) } label: { Image(systemName: "arrow.clockwise") }.secondaryButton().controlSize(.small).accessibilityLabel(tr("Refresh now"))
-                    }
-                    Text(left(a.expires)).font(.caption.monospacedDigit()).foregroundStyle(a.expires - Date().timeIntervalSince1970 < 2 * 86400 ? TDColor.bad : .secondary)
-                }
+        let list = shown
+        let others = list.contains { !$0.twindesk }
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                CardHeader(symbol: "square.grid.2x2.fill", color: TDColor.accent, title: tr("Sideloaded apps"), detail: tr("Each runs until its date, then has to be signed again."))
+                Spacer()
+                if s.runningFor == "#all" { ProgressView().controlSize(.small) }
+            }
+            if list.isEmpty { Text(tr("None found")).font(.caption).foregroundStyle(.secondary) }
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, a in
+                if i > 0 { Divider() }
+                appRow(a)
+            }
+            if !s.seen && !s.apps.isEmpty {
+                Text(tr("As {name} last saw them.", ["name": pc])).font(.caption).foregroundStyle(.secondary)
+            }
+            // Even before the computer has listed the other apps: it looks again when the run starts.
+            if s.anyIpa && s.facts.signedIn && (others || s.apps.isEmpty) {
+                Button { s.refreshAll() } label: { Label(tr("Refresh all"), systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity) }
+                    .primaryButton().disabled(!s.canStart)
             }
             if s.anyIpa && s.facts.signedIn && !s.running {
                 Button { picking = true } label: { Label(tr("Install an IPA…"), systemImage: "plus").frame(maxWidth: .infinity) }.secondaryButton()
             }
         }
         .glassCard()
+    }
+
+    private func appRow(_ a: Signer.App) -> some View {
+        let soon = a.expires > 0 && a.expires - Date().timeIntervalSince1970 < 2 * 86400
+        // TwinDesk: always (it asks for the sign-in if there's none); another app: when the computer can sign others.
+        let can = s.canStart && (a.twindesk || (s.anyIpa && s.facts.signedIn))
+        let busy = s.runningFor == (a.twindesk ? "" : a.id)
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(a.name).font(.body)
+                let about = [a.version, a.teamName].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !about.isEmpty { Text(about).font(.caption).foregroundStyle(.secondary) }
+                if a.expires > 0 {
+                    Text(tr("Until {date}", ["date": day(a.expires)])).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Text(left(a.expires)).font(.caption.monospacedDigit()).foregroundStyle(soon ? TDColor.bad : .secondary)
+            if busy { ProgressView().controlSize(.small).frame(width: 32) }
+            else {
+                Button { if a.twindesk { s.refresh() } else { s.refresh(app: a.id) } } label: { Image(systemName: "arrow.clockwise") }
+                    .secondaryButton().controlSize(.small).disabled(!can)
+                    .accessibilityLabel(tr("Refresh {name}", ["name": a.name]))
+            }
+        }
     }
 
     private var options: some View {

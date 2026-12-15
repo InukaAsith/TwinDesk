@@ -1,0 +1,7 @@
+/* Siri and Spotlight phrases. */
+"Send clipboard with ${applicationName}" = "用 ${applicationName} 傳送剪貼簿";
+"Save copied files with ${applicationName}" = "用 ${applicationName} 儲存複製的檔案";
+"Connect with ${applicationName}" = "用 ${applicationName} 連線";
+"Show computer screen with ${applicationName}" = "用 ${applicationName} 顯示電腦螢幕";
+"Play or pause with ${applicationName}" = "用 ${applicationName} 播放或暫停";
+"Lock computer with ${applicationName}" = "用 ${applicationName} 鎖定電腦";

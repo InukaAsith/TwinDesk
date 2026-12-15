@@ -17,3 +17,11 @@
 .drop-act svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .hub-bubble.out .drop-acts { justify-content: flex-end; }
 .hub-conv.hub-drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
+/* Clipboard › Recent: a pinned item (shared/cliprecent.js) shows its pin, filled */
+.drop-act.on svg path { fill: currentColor; }
+.hub-bubble.pinned .drop-acts { max-height: 40px; opacity: 1; }
+/* Connection › the phone's preinstalled apps (shared/ui-adb.js, shared/sysapps.js) */
+.sysapps { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+.sysapps-list { max-height: 320px; overflow-y: auto; }
+/* Messages › Back up texts and calls (shared/textbackup.js) */
+.hub-side-foot { display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 2px; }

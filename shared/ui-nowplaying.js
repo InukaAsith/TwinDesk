@@ -44,16 +44,28 @@ UI.phoneAudioCard = () => {
   const pickRow = UI.row(t('The phone'), t('Paired with this computer over Bluetooth'), [pick]);
   const media = UI.switch((v) => api.setAudio({ phoneMedia: v }), { label: t('Media controls on the Phone page') });
   const mediaRow = UI.row(t('Media controls on the Phone page'), '', [media]);
+  // Windows and Linux (shared/mediatray.js): Play/Pause for it in the tray, beside TwinDesk's icon.
+  const trayIcon = UI.switch((v) => api.setAudio({ mediaTray: v }), { label: t('Media icon in the tray') });
+  const trayRow = UI.row(t('Media icon in the tray'), t('Play or pause what plays on the phone from the tray while it plays'), [trayIcon]);
   // Play phone sound here (Audio's switch): Auto, Full (ADB) or Limited (Native, shared/phonemodes.js).
   const soundVia = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'native', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
   const viaRow = UI.row(t('Phone sound goes through'), '', [soundVia.el]);
-  const card = UI.card('{name}', [viaRow, btRow, pickRow, mediaRow]);
+  const card = UI.card('{name}', [viaRow, btRow, pickRow, mediaRow, trayRow]);
   return {
     el: card,
     update(s) {
-      card.hidden = !UI.isPhone(s) || s.btAudio === undefined; // Multi-device has neither yet
-      if (card.hidden) return;
       const a = s.audio || {};
+      // Multi-device: no Bluetooth speaker or sound route here yet; only the Media icon in the tray.
+      const mesh = s.btAudio === undefined;
+      card.hidden = !UI.isPhone(s) || (mesh && (a.mediaTray === undefined || a.phoneMedia === false));
+      if (card.hidden) return;
+      for (const r of [btRow, mediaRow]) r.hidden = mesh;
+      if (mesh) {
+        viaRow.hidden = pickRow.hidden = true;
+        trayRow.hidden = false;
+        trayIcon.set(!!a.mediaTray);
+        return;
+      }
       const b = s.btAudio;
       const br = (s.phone && s.phone.bridge) || {};
       const phone = (s.phone && s.phone.connected && s.phone.connected.name) || t('the phone');
@@ -77,6 +89,8 @@ UI.phoneAudioCard = () => {
         pick.set(b.state === 'choose' ? '' : b.device);
       }
       media.set(a.phoneMedia !== false);
+      trayRow.hidden = a.mediaTray === undefined || a.phoneMedia === false; // the Mac: its menu bar; needs Media controls
+      trayIcon.set(!!a.mediaTray);
       const m = s.phoneMedia;
       mediaRow.setHint(m && m.why === 'listener' && a.phoneMedia !== false
         ? t('Needs the full TwinDesk app on {name}, with its notification access on')

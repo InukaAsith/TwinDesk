@@ -155,16 +155,18 @@ test('a delayed folder lookup cannot set the next session destination', async (t
   assert.equal(f.recv.target, null);
 });
 
-test('case-insensitive duplicate paths fail without corrupting the first file', async (t) => {
+test('names that clash in one folder (case, cleaned characters) are numbered, never written over', async (t) => {
   const f = fixture(t);
   f.offer('first', 'file.txt', 1, { drop: 'send', batch: 'alias', count: 2, rel: 'folder/file.txt' });
   f.offer('alias', 'FILE.txt', 1, { drop: 'send', batch: 'alias', count: 2, rel: 'folder/FILE.txt' });
   f.chunk('first', Buffer.from('a'));
   f.end('first', Buffer.from('a'));
-  await tick();
+  f.chunk('alias', Buffer.from('b'));
+  f.end('alias', Buffer.from('b'));
+  await until(() => f.sent.some((m) => m.t === P.T.FILES_DONE && m.batch === 'alias'));
   assert.equal(fs.readFileSync(path.join(f.dir, 'folder', 'file.txt'), 'utf8'), 'a');
-  assert.ok(f.sent.some((m) => m.t === P.T.FILE_REFUSE && m.id === 'alias'));
-  assert.ok(f.sent.some((m) => m.t === P.T.FILES_DONE && m.ok === false && m.files === 1));
+  assert.equal(fs.readFileSync(path.join(f.dir, 'folder', 'FILE 2.txt'), 'utf8'), 'b');
+  assert.ok(!f.sent.some((m) => m.t === P.T.FILE_REFUSE));
 });
 
 test('a paused Send files batch ends quietly and its rest (cont) goes into the same folder', async (t) => {

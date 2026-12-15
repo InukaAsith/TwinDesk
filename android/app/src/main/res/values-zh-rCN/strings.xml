@@ -14,4 +14,5 @@
     <string name="label_copy">复制到电脑</string>
     <string name="label_open">在电脑上打开</string>
     <string name="label_clip_tile">发送剪贴板</string>
+    <string name="label_power_tile">TwinDesk</string>
 </resources>

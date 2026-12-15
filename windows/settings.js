@@ -123,6 +123,10 @@ function normalize(s) {
       skipConcealed: bool(c.skipConcealed, true),
       maxKB: Math.round(num(c.maxKB, 256, 1, P.CLIP_MAX_BYTES / 1024)),
       historySize: Math.round(num(c.historySize, 20, 0, 100)),
+      historyPaused: bool(c.historyPaused, false), // Pause Recent (shared/cliprecent.js)
+      historyToTop: bool(c.historyToTop, true), // Move a copied item to the top
+      // Windows: copies made in these programs (their .exe, lower case) aren't sent or listed
+      skipApps: Array.isArray(c.skipApps) ? [...new Set(c.skipApps.filter((x) => typeof x === 'string' && /^[\w .()+-]{1,64}\.exe$/i.test(x.trim())).map((x) => x.trim().toLowerCase()))].slice(0, 30) : [],
       queue: bool(c.queue, true), // copies made while the other device is away go to its Recent when it's back (shared/clipqueue.js)
       queueLatest: bool(c.queueLatest, false), // … and the latest of those it sends lands on this clipboard
     },
@@ -177,6 +181,7 @@ function normalize(s) {
       // A phone: its media controls on Overview (shared/nowplaying.js), and its sound here over
       // Bluetooth, this computer as its speaker (shared/btaudio.js), off until turned on
       phoneMedia: bool(audio.phoneMedia, false),
+      mediaTray: bool(audio.mediaTray, false), // a tray icon for what plays on the phone (shared/mediatray.js)
       phoneBt: bool(audio.phoneBt, false),
       // Microphone (shared/mic.js): this computer's to the other (micSend), the other's here (micReceive),
       // off until turned on; micDevice: the microphone sent, micOut: where the other's plays ('' = found)
@@ -218,6 +223,7 @@ function normalize(s) {
       receive: bool(nf.receive, false),
       hideText: bool(nf.hideText, false),
       batteryAlerts: bool(nf.batteryAlerts, false),
+      disconnectAlerts: bool(nf.disconnectAlerts, false), // shared/disconnect-alerts.js
       muted: Array.isArray(nf.muted) ? nf.muted.filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 500) : [],
       ...require('../shared/notifrules.js').saved(nf), // style, otpCopy, quiet, phoneApps: how a phone's show here
     },

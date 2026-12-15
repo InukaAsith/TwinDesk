@@ -519,10 +519,7 @@ class Notifs(core: Core) : Feature(core) {
         val head = "data:image/png;base64,"
         synchronized(iconsIn) {
             if (url.startsWith(head) && url.length <= 48000 && app.isNotEmpty()) {
-                runCatching {
-                    val b = Base64.decode(url.substring(head.length), Base64.DEFAULT)
-                    BitmapFactory.decodeByteArray(b, 0, b.size)
-                }.getOrNull()?.let { iconsIn[app] = it }
+                Bitmaps.dataUrl(url, Bitmaps.ICON)?.let { iconsIn[app] = it }
             }
             return iconsIn[app]
         }

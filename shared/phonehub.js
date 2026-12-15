@@ -57,7 +57,7 @@ const fileName = (v) => (typeof v === 'string' && v.trim() && v.length <= 255 &&
 function photoImage(data) {
   if (!picture(data, 40e6)) return null;
   try {
-    const img = require('electron').nativeImage.createFromDataURL(data);
+    const img = require('./imgsize.js').fromDataURL(require('electron').nativeImage, data, require('./imgsize.js').PIXELS.PHOTO);
     return img.isEmpty() ? null : img;
   } catch (_) { return null; }
 }
@@ -268,6 +268,54 @@ class PhoneHub extends EventEmitter {
       }
       default:
     }
+  }
+
+  // Messages › Back up texts and calls (shared/textbackup.js): where to save it is asked first, then the
+  // phone's conversations and call history are asked for and written there. → {ok, path, threads,
+  // messages, calls} | {ok: false, error | canceled}. Progress: this.textBackupState (the hub's view).
+  async textBackup() {
+    if (this.textBackupState) return { ok: false, error: 'A backup is already under way' };
+    const texts = !!this.settings.messages, calls = !!this.settings.calls;
+    const c = this.phone;
+    if (!c) return { ok: false, error: 'Connect the phone first' };
+    if (!texts && !calls) return { ok: false, error: 'Turn on Messages or Calls first' };
+    const { dialog, BrowserWindow, app } = require('electron');
+    const day = new Date().toISOString().slice(0, 10);
+    const pick = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, {
+      defaultPath: require('path').join(app.getPath('documents'), `TwinDesk texts and calls ${day}.json`),
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (pick.canceled || !pick.filePath) return { ok: false, canceled: true };
+    const TB = require('./textbackup.js');
+    this.textBackupState = { threads: 0, of: 0, messages: 0 };
+    this.emit('change');
+    try {
+      const data = await TB.collect({
+        texts, calls,
+        request: (m, type, match) => this._request(m, type, match),
+        onProgress: (p) => { this.textBackupState = p; this.emit('change'); },
+      });
+      require('./atomicfile.js').write(pick.filePath, TB.fileOf(data, { phone: c.name || '' }), { mode: 0o600 });
+      return { ok: true, path: pick.filePath, threads: data.threads.length, messages: data.messages, calls: data.calls.length };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || 'The backup didn’t finish' };
+    } finally {
+      this.textBackupState = null;
+      this.emit('change');
+    }
+  }
+
+  // Ask the phone (as a page would, ask()) and wait for its answer of that type.
+  _request(m, type, match = () => true) {
+    return new Promise((resolve, reject) => {
+      const ev = `t:${type}`;
+      const fn = (a, ctx) => { if (isPhone(ctx) && a && match(a)) { done(); resolve(a); } };
+      const timer = setTimeout(() => { done(); reject(new Error('The phone didn’t answer')); }, 30000);
+      const done = () => { clearTimeout(timer); this.server.removeListener(ev, fn); };
+      this.server.on(ev, fn);
+      if (!this.phone) { done(); return reject(new Error('The phone went away')); }
+      this.ask(m);
+    });
   }
 
   // Photos: the picture on this computer's clipboard.

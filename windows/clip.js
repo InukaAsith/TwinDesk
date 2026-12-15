@@ -5,6 +5,7 @@
 const { clipboard } = require('electron');
 const P = require('../shared/protocol.js');
 const { ClipImages, trimPictures, itemView } = require('../shared/clipimage.js');
+const Recent = require('../shared/cliprecent.js');
 const { ClipQueue } = require('../shared/clipqueue.js');
 const eclip = require('../shared/eclip.js');
 
@@ -25,6 +26,7 @@ class Clip {
     this.link = link;
     this.getSettings = getSettings;
     this.onChange = onChange;
+    this.frontExe = opts.frontExe || null; // → the program in front's .exe name (Leave out these apps)
     this.lastSync = { sent: null, received: null };
     this.peerAccepts = true; // the Mac's last clip.policy
     this.history = []; // newest first: {dir: 'out'|'in', at, text, size} or a picture (clipimage.js)
@@ -100,7 +102,7 @@ class Clip {
   applySettings() {
     ++this.readSequence;
     const c = this.cfg;
-    if (c.historySize < this.history.length) this.history.length = c.historySize;
+    this.history = Recent.trim(this.history, c.historySize); // pinned ones stay
     if (c.enabled && c.send && c.mode === 'instant' && this.link.status.state === 'connected') this._startPoll();
     else this._stopPoll();
     this.sendPolicy();
@@ -154,14 +156,8 @@ class Clip {
     // What went out last is no longer on the other side once something came in, and the other way
     // round: copying it again must send it again (#223).
     if (dir === 'in') this.lastSync.sent = null; else this.lastSync.received = null;
-    const n = this.cfg.historySize;
-    if (!n) return;
-    if (typeof item === 'string') {
-      this.history = this.history.filter((h) => h.text !== item || h.dir !== dir);
-      item = { text: item, size: Buffer.byteLength(item, 'utf8') };
-    }
-    this.history.unshift({ dir, at, ...item });
-    if (this.history.length > n) this.history.length = n;
+    // Pause, Move to the top, pinned items: shared/cliprecent.js
+    this.history = Recent.add(this.history, dir, item, { cfg: this.cfg, at, extra: {} });
     trimPictures(this.history);
   }
 
@@ -197,6 +193,11 @@ class Clip {
     if (require('../shared/otp.js').isQuiet(text)) { this.lastSync.sent = text; return true; } // a code copied by itself (Notifications): kept here only
     c = this.cfg;
     if (generation !== this.generation || sequence !== this.readSequence || !c.enabled || !c.send || !this.peerAccepts || this.link.status.state !== 'connected') return;
+    if (text !== this.lastSync.sent && text !== this.lastSync.received && (await this._fromSkippedApp(c))) {
+      this.lastSync.sent = text; // don't retry this item
+      this._skip('skipped a copy from a program left out');
+      return true;
+    }
     if (!text) return this._result(await this.images.offerClipboard(c.skipConcealed && concealed));
     if (text === this.lastSync.sent || text === this.lastSync.received) return true;
     if (c.skipConcealed && concealed) {
@@ -218,6 +219,15 @@ class Clip {
     this.lastSkip = '';
     this.onChange();
     return true;
+  }
+
+  // Clipboard › Leave out these apps: the program in front made this copy (the helper's frontActivity).
+  async _fromSkippedApp(c) {
+    const list = (c && c.skipApps) || [];
+    if (!list.length || !this.frontExe) return false;
+    let exe = '';
+    try { exe = String((await this.frontExe()) || '').toLowerCase(); } catch (_) { return false; }
+    return !!exe && list.includes(exe);
   }
 
   // What the picture side did: sent (the note goes), or why not.
@@ -258,8 +268,12 @@ class Clip {
   }
 
   clearHistory() {
-    this.history = [];
+    this.history = Recent.clear(this.history); // pinned ones stay
     this.onChange();
+  }
+
+  pinHistory(index, on) {
+    if (Recent.pin(this.history, index, on)) this.onChange();
   }
 
   // ---- Clipboard › Queue copies while away (shared/clipqueue.js) ----
