@@ -28,7 +28,8 @@
     if (/^de(-|$)/.test(system)) return 'de';
     if (/^es(-|$)/.test(system)) return 'es';
     if (/^(?:he|iw)(-|$)/.test(system)) return 'he';
-    if (/^pa(-|$)/.test(system)) return 'pa';
+    // The Punjabi catalog is Gurmukhi; Pakistani Punjabi (pa-PK, pa-Arab…) reads Shahmukhi, so it stays English unless picked.
+    if (/^pa(?:-(?:guru|in)(?:-|$)|$)/.test(system)) return 'pa';
     // Every Portuguese locale (pt-BR, pt-PT, pt-AO…) reads Brazilian Portuguese better than English.
     if (/^pt(-|$)/.test(system)) return 'pt-BR';
     return 'en';
