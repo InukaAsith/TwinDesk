@@ -54,10 +54,11 @@ final class I18n: ObservableObject {
         if first.hasPrefix("de") { return "de" }
         if first.hasPrefix("es") { return "es" }
         if first.hasPrefix("he") || first.hasPrefix("iw") { return "he" }
-        // The Punjabi catalog is Gurmukhi; Pakistani Punjabi (pa-PK, pa-Arab…) reads Shahmukhi, so it stays English unless picked.
-        if first.hasPrefix("pa") {
-            let parts = first.split(separator: "-")
-            if !parts.contains("arab") && (parts.contains("guru") || !parts.contains("pk")) { return "pa" }
+        // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
+        let parts = first.split(separator: "-")
+        if parts.first == "pa" {
+            let script = parts.count > 1 && parts[1].count == 4 ? parts[1] : nil
+            if script == "guru" || (script == nil && !parts.contains("pk")) { return "pa" }
         }
         return "en"
     }
