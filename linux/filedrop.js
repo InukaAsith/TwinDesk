@@ -169,6 +169,8 @@ class FileDrop {
     this.batches.delete(m.batch);
     this.queue = this.queue.filter((j) => j.batch !== m.batch);
     if (this.onBatchProgress) this.onBatchProgress({ ...b, done: true, ok: !!m.ok });
+    // Its last file may not have left this.current yet (files.done can come first): not shown going any more (#507)
+    if (this.current && this.current.batch === m.batch) this.current = [...this.active.values()].filter((c) => c.batch !== m.batch).pop() || null;
     const folder = typeof m.where === 'string' ? m.where.slice(0, 300) : '';
     this._report(b.name, !!m.ok, m.ok ? 'Sent' + (folder ? ' to ' + folder : '') : 'Not everything arrived',
       m.ok ? (folder ? 'Sent to {folder}' : 'Sent') : 'Not everything arrived', folder ? { folder } : {}, b.itemCount);
@@ -280,6 +282,9 @@ class FileDrop {
       if (b && b.arrived) b.arrived.add(job.rel);
       return;
     }
+    // Done before it's said: the view sent with "Saved" must not still show it going at 100% (#507).
+    this.active.delete(id);
+    if (this.current === cur) this.current = [...this.active.values()].pop() || null;
     this._report(name, true, d.path ? 'Saved on {name}: ' + d.path : 'Saved on {name}',
       d.path ? 'Saved on {name}: {path}' : 'Saved on {name}', d.path ? { path: d.path } : {});
   }
