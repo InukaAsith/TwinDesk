@@ -96,6 +96,66 @@ const cb = wlClipboard({ run, start, nativeImage });
   assert.strictEqual(await fallback.readText(), 'electron text');
   await fallback.writeText('x');
   assert.strictEqual(electron.wrote, 'x');
+  // Electron 44's clipboard (no readImage/writeImage): pictures through read() and write() (#478 follow-up:
+  // every return to the computer threw "readImage is not a function").
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const e44 = {
+    readText: () => '', writeText() {},
+    read: async () => [{ types: ['image/png'], getType: async () => ({ arrayBuffer: async () => png }) }],
+    write: async (items) => { e44.items = items; },
+  };
+  const fb44 = probedClipboard({ run: () => assert.fail('wl-paste must not run'), start: watcher(true), wait: 20, electron: e44, nativeImage });
+  const img = await fb44.readImage();
+  assert.ok(!img.isEmpty(), 'the picture is read through read()');
+  e44.read = async () => [];
+  assert.ok((await fb44.readImage()).isEmpty(), 'no picture: empty, not an error');
+  // KDE without data-control (#478 follow-up): texts through Klipper over D-Bus, which a background app can
+  // set and read (Electron's clipboard from the background reached nothing: "on the clipboard", pasted the old).
+  let klip = 'copied on this computer';
+  const qrun = (cmd, args, opts, cb) => {
+    assert.strictEqual(cmd, 'qdbus6');
+    assert.deepStrictEqual(args.slice(0, 2), ['org.kde.klipper', '/klipper']);
+    if (args[2] === 'getClipboardContents') return cb(null, klip + '\n');
+    if (args[2] === 'setClipboardContents') { klip = args[3]; return cb(null, ''); }
+    return cb(new Error('no such method'));
+  };
+  const e2 = { readText: () => 'stale', writeText: (t) => { e2.wrote = t; }, readImage: () => ({ isEmpty: () => false, kind: 'electron' }), availableFormats: () => ['image/png'] };
+  const kdeEnv = { XDG_CURRENT_DESKTOP: 'KDE' };
+  const kde = probedClipboard({ run: qrun, qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e2, nativeImage, env: kdeEnv });
+  assert.strictEqual(await kde.readText(), 'copied on this computer', 'another app\'s copy is seen');
+  await kde.writeText('TD clip test from AMX\nsecond line');
+  assert.strictEqual(klip, 'TD clip test from AMX\nsecond line', 'a text from another device reaches the desktop clipboard');
+  assert.strictEqual(e2.wrote, undefined, 'not through Electron');
+  assert.strictEqual(await kde.readText(), 'TD clip test from AMX\nsecond line', 'read back whole, newline kept, qdbus\'s own dropped');
+  assert.strictEqual((await kde.readImage()).kind, 'electron', 'pictures: Electron\'s');
+  assert.deepStrictEqual(await kde.availableFormats(), ['image/png']);
+  const long = 'x'.repeat(200 * 1024);
+  await kde.writeText(long);
+  assert.strictEqual(e2.wrote, long, 'longer than a command line takes: Electron\'s');
+  // Pictures on KDE: through X11 (Xwayland), whose clipboard KWin hands to Wayland's apps (linux/x11clip.js);
+  // Electron's when X11 fails, or there's no Xwayland.
+  const pic = { toPNG: () => Buffer.from('png!') };
+  const x11 = { available: () => true, writePng: async (b) => { x11.got = b; return !x11.fail; } };
+  const e3 = { ...e2, writeImage: (i) => { e3.img = i; } };
+  const kdeX = probedClipboard({ run: qrun, qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e3, nativeImage, env: kdeEnv, x11 });
+  await kdeX.writeImage(pic);
+  assert.deepStrictEqual([String(x11.got), e3.img], ['png!', undefined], 'a picture from another device: through X11');
+  x11.fail = true;
+  await kdeX.writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'X11 didn\'t take it: Electron\'s');
+  x11.writePng = async () => { throw new Error('X refused'); };
+  e3.img = null;
+  await kdeX.writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'X11 failed: Electron\'s');
+  const noX = { available: () => false, writePng: () => assert.fail('no Xwayland: X11 not tried') };
+  e3.img = null;
+  await probedClipboard({ run: qrun, qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e3, nativeImage, env: kdeEnv, x11: noX }).writeImage(pic);
+  assert.strictEqual(e3.img, pic, 'no Xwayland: Electron\'s');
+  // Not KDE, or Klipper not running: Electron's, as before.
+  const notKde = probedClipboard({ run: () => assert.fail('no qdbus off KDE'), qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e2, nativeImage, env: { XDG_CURRENT_DESKTOP: 'Hyprland' } });
+  assert.strictEqual(await notKde.readText(), 'stale');
+  const noKlipper = probedClipboard({ run: (c, a, o, cb) => cb(new Error('The name org.kde.klipper was not provided')), qdbus: 'qdbus6', start: watcher(true), wait: 20, electron: e2, nativeImage, env: kdeEnv });
+  assert.strictEqual(await noKlipper.readText(), 'stale', 'Klipper off: Electron\'s');
   console.log = log;
   // With it, wl-clipboard as before.
   board.clear();
