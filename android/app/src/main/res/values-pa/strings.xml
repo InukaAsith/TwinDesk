@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Punjabi for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">ਵਾਇਰਲੈੱਸ ਡੀਬੱਗਿੰਗ</string>
+    <string name="sc_adb_long">ਵਾਇਰਲੈੱਸ ਡੀਬੱਗਿੰਗ ਚਾਲੂ ਕਰੋ</string>
+    <string name="sc_screen_short">Mac ਸਕ੍ਰੀਨ</string>
+    <string name="sc_screen_long">Mac ਦੀ ਸਕ੍ਰੀਨ ਦਿਖਾਓ</string>
+    <string name="input_service">TwinDesk: ਤੁਹਾਡੇ ਕੰਪਿਊਟਰ ਦਾ ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ</string>
+    <string name="input_service_desc">ਜਿਸ ਕੰਪਿਊਟਰ ਨੂੰ ਤੁਸੀਂ TwinDesk ਵਿੱਚ ਪੇਅਰ ਕੀਤਾ ਹੈ, ਉਸਨੂੰ ਆਪਣੇ ਮਾਊਸ ਅਤੇ ਕੀਬੋਰਡ ਨਾਲ ਇਸ ਫ਼ੋਨ ’ਤੇ ਟੈਪ, ਸਕ੍ਰੌਲ ਅਤੇ ਟਾਈਪ ਕਰਨ ਦਿੰਦਾ ਹੈ ਜਦੋਂ ਵਾਇਰਲੈੱਸ ਡੀਬੱਗਿੰਗ ਉਪਲਬਧ ਨਾ ਹੋਵੇ (ਉਦਾਹਰਨ ਲਈ Bluetooth ’ਤੇ)। TwinDesk ਸਿਰਫ਼ ਉਹੀ ਕਰਦਾ ਹੈ ਜੋ ਉਹ ਕੰਪਿਊਟਰ ਭੇਜਦਾ ਹੈ ਜਦੋਂ ਤੁਸੀਂ ਉਸਦਾ ਪੁਆਇੰਟਰ ਸਾਂਝਾ ਕਰਦੇ ਹੋ; ਇਹ ਤੁਹਾਡੀ ਸਕ੍ਰੀਨ ਨਹੀਂ ਪੜ੍ਹਦਾ।</string>
+    <string name="label_screen">Mac ਸਕ੍ਰੀਨ</string>
+    <string name="label_remote">ਰਿਮੋਟ</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜੋ</string>
+    <string name="label_copy">ਕੰਪਿਊਟਰ ’ਤੇ ਕਾਪੀ ਕਰੋ</string>
+    <string name="label_open">ਕੰਪਿਊਟਰ ’ਤੇ ਖੋਲ੍ਹੋ</string>
+    <string name="label_clip_tile">ਕਲਿੱਪਬੋਰਡ ਭੇਜੋ</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>

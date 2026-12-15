@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. macOS owns the surrounding permission dialog. */
+"NSLocalNetworkUsageDescription" = "TwinDesk ਤੁਹਾਡੇ ਲੋਕਲ ਨੈੱਟਵਰਕ ਤੇ ਤੁਹਾਡਾ PC ਲੱਭਦਾ ਹੈ ਅਤੇ ਉਸ ਨਾਲ ਜੁੜਦਾ ਹੈ।";
+"NSMicrophoneUsageDescription" = "TwinDesk ਤੁਹਾਡੇ Mac ਅਤੇ PC ਵਿਚਕਾਰ ਆਵਾਜ਼ ਭੇਜਦਾ ਹੈ।";
+"NSAudioCaptureUsageDescription" = "TwinDesk ਤੁਹਾਡੇ Mac ਦੀ ਆਵਾਜ਼ ਤੁਹਾਡੇ PC ਤੇ ਭੇਜਦਾ ਹੈ।";
+"NSCameraUsageDescription" = "ਜਦੋਂ ਤੁਸੀਂ ਉੱਥੇ ਸਾਂਝਾ ਕਰਦੇ ਹੋ, TwinDesk ਇਸ Mac ਦਾ ਕੈਮਰਾ ਤੁਹਾਡੇ ਦੂਜੇ ਕੰਪਿਊਟਰ ਤੇ ਦਿਖਾਉਂਦਾ ਹੈ।";
+"NSAppleEventsUsageDescription" = "TwinDesk Finder ਨੂੰ ਪੁੱਛਦਾ ਹੈ ਕਿ ਕਿਹੜਾ ਫ਼ੋਲਡਰ ਸਾਹਮਣੇ ਹੈ, ਤਾਂ ਜੋ ਫ਼ਾਈਲਾਂ ਉੱਥੇ ਕਾਪੀ ਅਤੇ ਪੇਸਟ ਕੀਤੀਆਂ ਜਾ ਸਕਣ।";
+"NSBluetoothAlwaysUsageDescription" = "ਜਦੋਂ ਤੁਹਾਡਾ ਫ਼ੋਨ ਅਤੇ ਕੰਪਿਊਟਰ ਤੁਹਾਡੇ ਨੈੱਟਵਰਕ ਤੇ ਨਾ ਹੋਣ, TwinDesk Bluetooth ਰਾਹੀਂ ਉਨ੍ਹਾਂ ਨਾਲ ਜੁੜਦਾ ਹੈ।";
+"NSLocationUsageDescription" = "macOS Wi-Fi ਨੈੱਟਵਰਕ ਸਿਰਫ਼ ਉਨ੍ਹਾਂ ਐਪਾਂ ਨੂੰ ਦਿਖਾਉਂਦਾ ਹੈ ਜਿਨ੍ਹਾਂ ਕੋਲ ਲੋਕੇਸ਼ਨ ਦੀ ਇਜਾਜ਼ਤ ਹੋਵੇ। ਜਦੋਂ ਤੁਹਾਡਾ ਫ਼ੋਨ ਜਾਂ PC ਤੁਹਾਡੇ ਨੈੱਟਵਰਕ ਤੇ ਨਾ ਹੋਵੇ, ਫ਼ਾਈਲਾਂ ਭੇਜਣ ਲਈ TwinDesk ਉਸਦੇ Wi-Fi ਨਾਲ ਜੁੜਦਾ ਹੈ।";
+"NSLocationWhenInUseUsageDescription" = "macOS Wi-Fi ਨੈੱਟਵਰਕ ਸਿਰਫ਼ ਉਨ੍ਹਾਂ ਐਪਾਂ ਨੂੰ ਦਿਖਾਉਂਦਾ ਹੈ ਜਿਨ੍ਹਾਂ ਕੋਲ ਲੋਕੇਸ਼ਨ ਦੀ ਇਜਾਜ਼ਤ ਹੋਵੇ। ਜਦੋਂ ਤੁਹਾਡਾ ਫ਼ੋਨ ਜਾਂ PC ਤੁਹਾਡੇ ਨੈੱਟਵਰਕ ਤੇ ਨਾ ਹੋਵੇ, ਫ਼ਾਈਲਾਂ ਭੇਜਣ ਲਈ TwinDesk ਉਸਦੇ Wi-Fi ਨਾਲ ਜੁੜਦਾ ਹੈ।";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS Wi-Fi ਨੈੱਟਵਰਕ ਸਿਰਫ਼ ਉਨ੍ਹਾਂ ਐਪਾਂ ਨੂੰ ਦਿਖਾਉਂਦਾ ਹੈ ਜਿਨ੍ਹਾਂ ਕੋਲ ਲੋਕੇਸ਼ਨ ਦੀ ਇਜਾਜ਼ਤ ਹੋਵੇ। ਜਦੋਂ ਤੁਹਾਡਾ ਫ਼ੋਨ ਜਾਂ PC ਤੁਹਾਡੇ ਨੈੱਟਵਰਕ ਤੇ ਨਾ ਹੋਵੇ, ਫ਼ਾਈਲਾਂ ਭੇਜਣ ਲਈ TwinDesk ਉਸਦੇ Wi-Fi ਨਾਲ ਜੁੜਦਾ ਹੈ।";

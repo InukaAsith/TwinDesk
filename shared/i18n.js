@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) {
     // Only the language in use is read (each catalog is about 200 KB); English is the fallback.
     const cache = {};
-    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', 'zh-TW': './lang/zh-TW.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js', de: './lang/de.js', es: './lang/es.js', he: './lang/he.js' };
+    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', 'zh-TW': './lang/zh-TW.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js', de: './lang/de.js', es: './lang/es.js', he: './lang/he.js', pa: './lang/pa.js' };
     module.exports = factory((locale) => cache[locale] || (FILES[locale] ? (cache[locale] = require(FILES[locale])) : null));
   } else {
     // A window loads English and the chosen language only (shared/lang/pick.js).
@@ -12,7 +12,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (load) {
   'use strict';
-  const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he'];
+  const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pa'];
   const RTL = new Set(['he']);
   const isRtl = (value) => RTL.has(value);
   const own = (obj, key) => obj && Object.prototype.hasOwnProperty.call(obj, key);
@@ -28,6 +28,8 @@
     if (/^de(-|$)/.test(system)) return 'de';
     if (/^es(-|$)/.test(system)) return 'es';
     if (/^(?:he|iw)(-|$)/.test(system)) return 'he';
+    // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own; pa-Arab/pa-Deva/pa-PK stay English unless picked.
+    if (/^pa(?:-guru(?:-|$)|-(?![a-z]{4}(?:-|$))(?!pk(?:-|$))[a-z0-9]+(?:-|$)|$)/.test(system)) return 'pa';
     // Every Portuguese locale (pt-BR, pt-PT, pt-AO…) reads Brazilian Portuguese better than English.
     if (/^pt(-|$)/.test(system)) return 'pt-BR';
     return 'en';
