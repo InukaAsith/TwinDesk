@@ -96,5 +96,5 @@ assert.ok(/system\.language == "pt" -> "pt-BR"/.test(i18n), 'a Portuguese phone 
 assert.ok(/system\.language == "ru" -> "ru"/.test(i18n) && /system\.language == "tr" -> "tr"/.test(i18n), 'Russian and Turkish phones start in their language');
 assert.ok(/system\.language == "he" \|\| system\.language == "iw" -> "he"/.test(i18n), 'a Hebrew phone starts in Hebrew');
 // Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: only Gurmukhi locales start in Punjabi.
-assert.ok(/system\.language == "pa" && system\.script != "Arab" && \(system\.script == "Guru" \|\| system\.country != "PK"\) -> "pa"/.test(i18n), 'a Pakistani Punjabi phone does not start in Gurmukhi');
+assert.ok(/system\.language == "pa" && \(system\.script == "Guru" \|\| system\.script\.isEmpty\(\) && system\.country != "PK"\) -> "pa"/.test(i18n), 'only Gurmukhi or scriptless non-Pakistani Punjabi starts in Punjabi');
 console.log(`android-i18n: ${wanted.length} texts in ${Object.keys(LANGS).length} languages, placeholders and Android's labels checked`);

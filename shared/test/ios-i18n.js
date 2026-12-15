@@ -91,8 +91,9 @@ for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简�
   assert.ok(i18n.includes(`("${code}", "${name}", "${flag}")`), `General offers ${name} with its flag`);
 }
 const project = fs.readFileSync(path.join(IOS, 'project.yml'), 'utf8');
-// Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: only Gurmukhi locales start in Punjabi.
-assert.ok(i18n.includes('!parts.contains("arab") && (parts.contains("guru") || !parts.contains("pk"))'), 'a Pakistani Punjabi iPhone does not start in Gurmukhi');
+// The catalog is Gurmukhi: exact pa with a Gurmukhi script, or no script outside Pakistan, only.
+assert.ok(i18n.includes('parts.first == "pa"'), 'pap is not Punjabi');
+assert.ok(i18n.includes('script == "guru" || (script == nil && !parts.contains("pk"))'), 'pa-Deva and pa-PK do not start in Gurmukhi');
 assert.strictEqual((project.match(/path: TwinDesk\/Core\/I18n\.swift/g) || []).length, 2, 'Share and Broadcast build I18n.swift');
 assert.strictEqual((project.match(/path: TwinDesk\/Lang\b/g) || []).length, 2, 'Share and Broadcast carry the catalogs');
 // Shortcuts, Siri and iOS's own prompts follow the iPhone's language: <lang>.lproj has every title,

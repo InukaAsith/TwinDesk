@@ -95,7 +95,7 @@ for (const language of ['pa', 'pa-IN', 'pa_Guru_IN', 'pa-Guru-PK']) {
   assert.deepStrictEqual(picked('', language), ['<script src="/lang/pa.js"></script>'], language);
 }
 // Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: English unless Punjabi is picked.
-for (const language of ['pa-PK', 'pa-Arab', 'pa-Arab-PK']) {
+for (const language of ['pa-PK', 'pa-Arab', 'pa-Arab-PK', 'pa-Deva', 'pa-Deva-IN', 'pa-Latn', 'pap']) {
   assert.deepStrictEqual(picked('', language), [], `${language} stays English`);
 }
 assert.deepStrictEqual(picked('pa', 'pa-PK'), ['<script src="/lang/pa.js"></script>'], 'picked Punjabi still applies');
