@@ -9,7 +9,7 @@
   try { lang = localStorage.getItem('twindesk.web.lang') || ''; } catch (_) {}
   if (lang !== 'en' && KNOWN.indexOf(lang) < 0) {
     var b = String((navigator.languages && navigator.languages[0]) || navigator.language || '').replace(/_/g, '-').toLowerCase();
-    lang = /^zh/.test(b) ? (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(b) ? 'zh-TW' : 'zh-CN') : /^ru/.test(b) ? 'ru' : /^tr/.test(b) ? 'tr' : /^pt/.test(b) ? 'pt-BR' : /^de/.test(b) ? 'de' : /^es/.test(b) ? 'es' : /^(?:he|iw)/.test(b) ? 'he' : /^pa(?:-(?:guru|in)(?:-|$)|$)/.test(b) ? 'pa' : 'en';
+    lang = /^zh/.test(b) ? (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(b) ? 'zh-TW' : 'zh-CN') : /^ru/.test(b) ? 'ru' : /^tr/.test(b) ? 'tr' : /^pt/.test(b) ? 'pt-BR' : /^de/.test(b) ? 'de' : /^es/.test(b) ? 'es' : /^(?:he|iw)/.test(b) ? 'he' : /^pa(?:-guru(?:-|$)|-(?![a-z]{4}(?:-|$))(?!pk(?:-|$))[a-z0-9]+(?:-|$)|$)/.test(b) ? 'pa' : 'en';
   }
   if (KNOWN.indexOf(lang) < 0) return;
   document.write('<script src="/lang/' + lang + '.js"></' + 'script>');
