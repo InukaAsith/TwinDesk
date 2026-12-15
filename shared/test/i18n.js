@@ -36,6 +36,12 @@ assert.strictEqual(I18n.resolveLanguage('he', 'en-US'), 'he');
 assert.strictEqual(I18n.isRtl('he'), true);
 assert.strictEqual(I18n.isRtl('en'), false);
 assert.strictEqual(I18n.create('he').dir, 'rtl');
+for (const system of ['pa', 'pa-IN', 'pa-CA', 'pa_Guru_IN', 'pa-Guru', 'pa-Guru-PK']) assert.strictEqual(I18n.resolveLanguage('', system), 'pa', `${system} selects Punjabi`);
+// Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: English unless Punjabi is picked.
+for (const system of ['pa-PK', 'pa-Arab', 'pa-Arab-PK', 'pa_Arab_PK', 'pa-Deva', 'pa-Deva-IN', 'pa-Latn', 'pap', 'pap-PK']) assert.strictEqual(I18n.resolveLanguage('', system), 'en', `${system} stays English`);
+assert.strictEqual(I18n.resolveLanguage('pa', 'pa-PK'), 'pa', 'picked Punjabi still applies');
+assert.strictEqual(I18n.resolveLanguage('pa', 'en-US'), 'pa');
+assert.strictEqual(I18n.create('pa').dir, 'ltr');
 assert.strictEqual(I18n.create('en').dir, 'ltr');
 
 const catalogs = { en: { hello: 'Hello {name}', missing: 'English fallback', empty: 'English empty' }, 'zh-CN': { hello: '你好，{name}', empty: '' } };
