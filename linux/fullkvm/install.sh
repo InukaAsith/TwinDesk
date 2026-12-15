@@ -129,14 +129,18 @@ case "${1:-}" in
     [ -x "$runtime" ] || die "no runtime $runtime"
     mkdir -p "$LIB"
     extra=""
-    case "$runtime" in
-      *.AppImage|*.appimage)
-        cp -f "$runtime" "$LIB/TwinDesk-FullKVM.AppImage"
-        chmod 755 "$LIB/TwinDesk-FullKVM.AppImage"
-        runtime="$LIB/TwinDesk-FullKVM.AppImage"
-        extra="Environment=APPIMAGE_EXTRACT_AND_RUN=1"
-        app=@APPDIR ;;
-    esac
+    # An AppImage: the app says so with @APPDIR (its APPIMAGE), as AppImage managers may drop the
+    # file's .AppImage (#510); the name alone for an older app.
+    appimage=""
+    case "$runtime" in *.AppImage|*.appimage) appimage=1 ;; esac
+    if [ "$app" = @APPDIR ]; then appimage=1; fi
+    if [ -n "$appimage" ]; then
+      cp -f "$runtime" "$LIB/TwinDesk-FullKVM.AppImage"
+      chmod 755 "$LIB/TwinDesk-FullKVM.AppImage"
+      runtime="$LIB/TwinDesk-FullKVM.AppImage"
+      extra="Environment=APPIMAGE_EXTRACT_AND_RUN=1"
+      app=@APPDIR
+    fi
     if [ "$app" = @APPDIR ]; then
       root='process.env.APPDIR + "/resources/app"'
     else
@@ -154,6 +158,9 @@ EOF
 [Unit]
 Description=TwinDesk Full KVM: the mesh's mouse and keyboard on the lock and login screens
 After=systemd-logind.service
+# A runtime that can't start (203/EXEC) isn't tried forever: 10 tries a minute, then it stays failed.
+StartLimitIntervalSec=60
+StartLimitBurst=10
 
 [Service]
 Type=simple
