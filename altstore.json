@@ -30,6 +30,15 @@
       ],
       "versions": [
         {
+          "version": "3.3.5",
+          "buildVersion": "132",
+          "date": "2026-12-15",
+          "localizedDescription": "An expired TwinDesk comes back from the computer in one click, with every app it installed; Traditional Chinese; disconnect alerts; KDE clipboard and Linux fixes.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.3.5/TwinDesk.ipa",
+          "size": 4517062,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.3.4",
           "buildVersion": "126",
           "date": "2026-12-08",
