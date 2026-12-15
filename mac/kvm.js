@@ -31,7 +31,7 @@ class Kvm extends EventEmitter {
   constructor({ server, helper, getSettings, clipboard, input, drop, fileSend }) {
     super();
     Object.assign(this, { server, helper, getSettings, clipboard, input, drop, fileSend });
-    this.modMap = new (require('../shared/modmap.js').Mapper)(() => getSettings().keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
+    this.presetInput = new (require('../shared/preset-input').PresetInput)('mac', ev => this._injectEv(ev), () => this.keys.refresh());
     this.dragOut = null; // id of our file drag while it is on the PC and not yet dropped
     this.dragOutPaths = null; // …and its files, for when it comes back home still held (kvm.home drag.back)
     this.heldMove = null; // moves while a drag from the PC is starting here (dragin.js arming)
@@ -454,7 +454,7 @@ class Kvm extends EventEmitter {
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' });
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)
-      this.modMap.reset();
+      this.presetInput.reset(mode === 'driven');
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
@@ -722,6 +722,12 @@ class Kvm extends EventEmitter {
     if (this.mode === 'driven' && !(m.route > this.peerRoute)) return;
     if (m.portal && !portalAccepted) return this._onPortalTake(m, refuse);
     const first = this.mode !== 'driven';
+    if (!first) {
+      this.helper.send('releaseAll');
+      this.presetInput.reset();
+      this.lockKey.reset();
+      this.keys.reset();
+    }
     this.peerRoute = m.route;
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
@@ -788,6 +794,7 @@ class Kvm extends EventEmitter {
         break;
       case P.T.K_DOWN:
       case P.T.K_UP:
+        if (m.t === P.T.K_DOWN) this.presetInput.interrupt();
         ev = { t: m.t, b: Math.max(0, Math.min(4, num(m.b) | 0)) };
         if (m.t === P.T.K_UP && ev.b === 0) this.drop.release(); // a drag from the PC ends here
         break;
@@ -807,9 +814,16 @@ class Kvm extends EventEmitter {
           if (m.t === P.T.K_KEY_DOWN) this.drop.dragIn.cancel();
           return;
         }
-        { const swap = this.server.keySwap(this.getSettings()); ev = { t: m.t, code: this.modMap.map(m.t === P.T.K_KEY_DOWN, m.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c)) }; }
-        if (this._lockKeyHere(ev)) return;
-        ev.code = this.keys.code(m.t === P.T.K_KEY_DOWN, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
+        {
+          const settings = this.getSettings();
+          const down = m.t === P.T.K_KEY_DOWN;
+          const key = this.presetInput.key(down, m.code, settings.keys, this.server.keySwap(settings), P.isPhoneOs(this.server.current?.os));
+          if (!key) return;
+          ev = { t: m.t, code: key.output };
+          if (key.managed) ev.preset = true;
+          if (this._lockKeyHere(ev)) return;
+          ev.code = key.mapped ? this.keys.code(down, ev.code) : this.keys.code(down, ev.code, m.ch, m.tx, m.im);
+        }
         if (!ev.code) return; // another alphabet's letter: typed as it is
     }
     this._injectEv(ev);
