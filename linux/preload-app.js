@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('macshare', {
   moveKvm: call('moveKvm'),
   identifyDisplays: call('identifyDisplays'),
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),

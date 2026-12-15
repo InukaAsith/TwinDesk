@@ -182,7 +182,12 @@ final class Injector {
     post(e)
   }
 
-  func key(_ code: String, down: Bool) {
+  func nextInputSource() {
+    modsOnly = false
+    InputSources.next()
+  }
+
+  func key(_ code: String, down: Bool, preset: Bool = false) {
     if let kt = KeyCodes.system[code] { return systemKey(kt, down: down) }
     if code == "Space" {
       let held = Set(heldMods.map(Injector.kind))
@@ -201,7 +206,7 @@ final class Injector {
         tapMods.insert(code)
       } else if tapDown.remove(code) != nil && tapDown.isEmpty {
         let kinds = Set(tapMods.map(Injector.kind))
-        if modsOnly && (kinds == ["Fn"] || kinds == ["Alt", "Shift"] || kinds == ["Meta", "Shift"]) { InputSources.next() }
+        if !preset && modsOnly && (kinds == ["Fn"] || kinds == ["Alt", "Shift"] || kinds == ["Meta", "Shift"]) { InputSources.next() }
         modsOnly = false
       }
       if code == "Fn" { return } // only its tap means something (above)
