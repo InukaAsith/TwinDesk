@@ -1,0 +1,13 @@
+{
+  "id": "iossign",
+  "name": "TwinDesk iPhone",
+  "version": "1.0.0",
+  "description": "Install TwinDesk on an iPhone or iPad from this computer and keep it from expiring, signed with your own Apple ID. Moved from General › Modules.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app", "electron", "net", "exec"],
+  "ui": ["ui.js"]
+}

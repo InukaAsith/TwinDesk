@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/ui-ios-sign.js builds and updates through every state without throwing (a stand-in DOM and
+// shared/plugins/iossign/ui.js builds and updates through every state without throwing (a stand-in DOM and
 // UI kit), sends the password once and clears the field, and asks before Keep a copy.
 'use strict';
 
@@ -29,13 +29,15 @@ const el = (tag, props = {}, children = []) => {
 };
 const sent = [];
 const tabs = [];
-global.window = {};
+// The TwinDesk iPhone plugin's page (shared/plugins/iossign/ui.js): its state and actions through TdPlugin
+// (shared/plugin-ui.js); the states below are given as they were, under iosSign.
+global.window = { TdPlugin: (id) => ({ state: (s) => (id === 'iossign' && s && s.iosSign) || null, running: (s) => !!(id === 'iossign' && s && s.iosSign), places() {}, call: (op, o) => sent.push(op === 'pickIpa' ? { a: 'pick' } : o) }) };
 global.document = { createElementNS: (ns, tag) => new El(tag) };
 Object.defineProperty(global, 'navigator', { value: { platform: 'MacIntel' }, configurable: true });
 const went = [];
 global.UI = {
   el, tab: (d) => tabs.push(d), go: (id) => went.push(id),
-  api: { iosSign: (o) => sent.push(o), iosSignIpa: () => sent.push({ a: 'pick' }) },
+  api: {},
   note: (kind, text) => { const n = el('div', { class: `note ${kind}`, text }); n.set = (t) => { n.textContent = t || ''; n.hidden = !t; }; return n; },
   button: (label, onClick) => { const b = el('button', { text: label }); b.click = onClick; return b; },
   row: (label, hint, controls = [], o = {}) => { const r = el('div', { text: label }, controls); r.hintText = hint; r.setHint = (h) => { r.hintText = h; }; r.label = el('span'); r.click = o.onClick; return r; },
@@ -44,7 +46,7 @@ global.UI = {
   select: (options, onChange) => { const e = el('select'); e.change = (v) => { e.value = v; onChange(v); }; return { el: e, on: onChange, options: (o) => { e.opts = o; }, set: (v) => { e.value = v; } }; },
   segmented: (options, onChange) => { const e = el('div'); return { el: e, on: onChange, set: (v) => { e.value = v; } }; },
 };
-require('../ui-ios-sign.js');
+require('../plugins/iossign/ui.js');
 
 const tab = tabs[0];
 assert.strictEqual(tab.id, 'iossign');

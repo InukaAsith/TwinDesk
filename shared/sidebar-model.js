@@ -32,10 +32,14 @@
     return list.find((id) => available.includes(id)) || (available.includes('connection') ? 'connection' : available.includes('overview') ? 'overview' : available[0] || 'overview');
   }
 
-  // Section to show after a device was clicked: the open one when it is device-specific and exists for
-  // the kind, else the device's first section.
+  // Pages about this computer, not about any device: a device picked from one of them opens its own first page.
+  const HOME = ['connection', 'general', 'about', 'setup'];
+
+  // Section to show after another device was picked: the open one (a feature, a plugin's page, Clipboard, Debug…)
+  // when it exists for the kind, since plugins are on or off per device and its pair header follows the device;
+  // else the device's first section.
   function targetSection(current, kind, available) {
-    if (current && isScoped(current) && available.includes(current) && sectionVisible(current, kind)) return current;
+    if (current && !HOME.includes(current) && available.includes(current) && sectionVisible(current, kind)) return current;
     return firstSection(kind, available);
   }
 
@@ -159,7 +163,7 @@
     return { shown, hidden: tiles.length - shown.length };
   }
 
-  const api = { fold, PHONE_ONLY, COMPUTER_ONLY, GLOBAL, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
+  const api = { fold, PHONE_ONLY, COMPUTER_ONLY, GLOBAL, HOME, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SidebarModel = api;
 })(typeof self !== 'undefined' ? self : this);

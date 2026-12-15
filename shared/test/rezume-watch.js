@@ -6,7 +6,7 @@
 
 const assert = require('assert');
 const { EventEmitter } = require('events');
-const { ReZume, normalize } = require('../rezume.js');
+const { ReZume, normalize } = require('../plugins/rezume/engine.js');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

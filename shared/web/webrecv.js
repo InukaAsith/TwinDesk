@@ -20,7 +20,7 @@ class WebRecv extends EventEmitter {
     this.state = { cam: { status: 'off', dev: null }, mic: { status: 'off', dev: null, out: '' }, scr: { status: 'off', dev: null } };
     this.scrWin = null;
     const live = (w) => w && !w.isDestroyed();
-    ipcMain.on('webrecv:out', (e, m) => {
+    this.onOut = (e, m) => {
       if (!(live(this.win) && e.sender === this.win.webContents) && !(live(this.scrWin) && e.sender === this.scrWin.webContents)) return;
       if (m.t === 'state') {
         const s = this.state[m.kind];
@@ -35,7 +35,17 @@ class WebRecv extends EventEmitter {
         return this.emit('change');
       }
       if (m.dev) this.emit('out', m.dev, { ...m, dev: undefined });
-    });
+    };
+    ipcMain.on('webrecv:out', this.onOut);
+  }
+
+  // Gone for good (TwinDesk Web turned off): everything stopped, its windows closed, its listener off.
+  dispose() {
+    this.stopAll();
+    clearTimeout(this.idleTimer);
+    ipcMain.removeListener('webrecv:out', this.onOut);
+    for (const w of [this.win, this.scrWin]) if (w && !w.isDestroyed()) w.destroy();
+    this.win = this.scrWin = null;
   }
 
   async _window() {

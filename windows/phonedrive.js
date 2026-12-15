@@ -22,7 +22,7 @@ const run = (file, args, timeout = 30000) => new Promise((resolve) => {
 
 // The drive the volume on this port is mapped to ('Z:'), from `net use` (its words are in the
 // system's language; the drive and the \\127.0.0.1@port\ path aren't).
-// (host: the phone's address, for its shared folder: shared/foldershare.js)
+// (host: the phone's address, for its shared folder: shared/plugins/phone-folders/foldershare.js)
 async function mountedAt(port, host = '127.0.0.1') {
   if (!port) return '';
   const { out } = await run(NET, ['use'], 10000);

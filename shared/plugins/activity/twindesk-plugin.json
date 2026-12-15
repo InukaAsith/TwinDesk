@@ -1,0 +1,13 @@
+{
+  "id": "activity",
+  "name": "Activity",
+  "version": "1.0.0",
+  "description": "Clipboard, notifications, files and calls on one page, newest first, from what this window already has.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": [],
+  "ui": ["timeline.js", "ui.js"]
+}

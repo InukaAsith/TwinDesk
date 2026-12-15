@@ -12,33 +12,38 @@ const tray = require('../traymenu.js');
 assert.deepStrictEqual(M.normalize(undefined), { off: [], was: [] });
 assert.deepStrictEqual(M.normalize({ off: ['terminal', 'nope', 'terminal', 'general'], was: 3 }), { off: ['terminal'], was: [] }, 'unknown, fixed and repeated ids dropped');
 for (const id of M.FIXED) assert.strictEqual(M.ofPage(id), null, `${id} is never a module`);
-assert.strictEqual(M.ofPage('pc-mac'), 'share');
-assert.strictEqual(M.ofPage('mac-pc'), 'receive');
-assert.strictEqual(M.ofPage('ios-mirror'), 'mirror');
-assert.ok(M.pageOff(['web'], 'wd-overview'));
-assert.ok(!M.pageOff(['web'], 'general'));
+assert.strictEqual(M.ofPage('pc-mac'), null, 'Share screen is a plugin');
+assert.strictEqual(M.ofPage('mac-pc'), null, 'Receive screen is a plugin');
+assert.strictEqual(M.ofPage('cursor'), 'cursor');
+assert.strictEqual(M.ofPage('ios-mirror'), null, 'Phone screen is a plugin: its pages follow it');
+assert.ok(M.pageOff(['cursor'], 'cursor'));
+assert.ok(!M.pageOff(['cursor'], 'general'));
+assert.ok(!M.pageOff(['airplay'], 'airplay'), 'AirPlay & SMB follows its plugins (TwinDesk Web with Files, the AirPlay receiver), not a module');
+assert.ok(!M.pageOff(['web'], 'wd-overview'), 'TwinDesk Web is a plugin: its pages follow it, not a module');
 
 // Scripts: a module's own is skipped, a shared one stays while any of its modules is on.
-assert.ok(!M.scriptOn(['terminal'], 'ui-terminal.js'));
+assert.ok(M.MOVED.includes('terminal') && !M.IDS.includes('terminal'), 'Terminal is a plugin everywhere');
 for (const src of ['../shared/cursor-portals.js', 'ui-cursor-portals.js']) {
   assert.ok(!M.scriptOn(['cursor'], src), `${src} follows the cursor module`);
   assert.ok(M.scriptOn([], src), `${src} loads when the cursor module is enabled`);
 }
-assert.ok(!M.scriptOn(['calls'], '../shared/ui-calls.js'));
+assert.ok(M.scriptOn(['files'], '../shared/ui-drive.js'), 'Files is a plugin: its page scripts always load');
+assert.ok(M.scriptOn(['debug'], '../shared/ui-debug.js'), 'Debug is a plugin: its page script always loads');
 assert.ok(M.scriptOn(['cursor'], '../shared/mesh-intro.js'), 'Multi-device still needs it');
 assert.ok(!M.scriptOn(['cursor', 'multi'], '../shared/mesh-intro.js'));
-assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone apps still needs it');
-assert.ok(M.scriptOn(['web', 'airplay'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
+assert.ok(M.scriptOn(['mirror'], '../shared/ui-mirror.js'), 'Phone screen is a plugin: its page scripts always load');
+assert.ok(M.MOVED.includes('papps') && !M.IDS.includes('papps'), 'Phone apps is a plugin');
+assert.ok(M.scriptOn(['cursor'], '../shared/ui-web.js'), 'shared by core pages: always loaded');
 
 // Off remembers whether its page was on; on again restores it after the restart.
-let c = M.set({}, 'camera', false, true);
-assert.deepStrictEqual(c, { off: ['camera'], was: ['camera'] });
-assert.deepStrictEqual(M.view(c, []), { off: ['camera'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
-assert.strictEqual(M.view(c, ['camera']).restart, false, 'restarted');
-c = M.set(c, 'camera', true);
-assert.deepStrictEqual(M.view(c, ['camera']).restore, [], 'switched back on, not yet restarted');
-assert.deepStrictEqual(M.view(c, []).restore, ['camera'], 'after the restart: its page goes back on');
-c = M.restored(c, 'camera');
+let c = M.set({}, 'keyboard', false, true);
+assert.deepStrictEqual(c, { off: ['keyboard'], was: ['keyboard'] });
+assert.deepStrictEqual(M.view(c, []), { off: ['keyboard'], atStart: [], restart: true, restore: [] }, 'off: restart, nothing to restore yet');
+assert.strictEqual(M.view(c, ['keyboard']).restart, false, 'restarted');
+c = M.set(c, 'keyboard', true);
+assert.deepStrictEqual(M.view(c, ['keyboard']).restore, [], 'switched back on, not yet restarted');
+assert.deepStrictEqual(M.view(c, []).restore, ['keyboard'], 'after the restart: its page goes back on');
+c = M.restored(c, 'keyboard');
 assert.deepStrictEqual(c, { off: [], was: [] });
 assert.deepStrictEqual(M.set({}, 'files', false, false).was, [], 'it was off: stays off');
 assert.strictEqual(M.offQuery({ off: ['a', 'terminal', 'deck'] }), 'terminal,deck');
@@ -58,14 +63,23 @@ for (const html of ['mac/control.html', 'windows/app.html', 'linux/app.html', 'm
 
 // The tray: menus of modules that are off aren't there.
 const sw = () => ({ checked: false, set() {} });
-const model = (off) => ({ off, connected: true, status: 'x', shared: sw(), keyboard: sw(), drive: { label: 'd', ...sw() }, popup: sw(), screen: [{ label: 's', ...sw() }],
+const model = (off) => ({ off, connected: true, status: 'x', shared: sw(), keyboard: sw(), drive: { label: 'd', ...sw() }, popup: sw(), screen: [{ of: 'share', label: 's', ...sw() }, { sep: true }, { of: 'receive', label: 'r', ...sw() }],
   clipboard: sw(), sound: sw(), drag: sw(), shortcuts: { label: 'k', ...sw() }, found: [], byAddress() {}, lookAgain() {}, open() {}, quit() {} });
 const labels = (tpl) => tpl.map((i) => i.label).filter(Boolean);
 assert.deepStrictEqual(labels(tray.template(model([]))), ['x', 'Cursor Sharing', 'Mouse and Keyboard', 'Screen', 'Clipboard and Sound', 'Files', 'Connection', 'Open TwinDesk…', 'Quit TwinDesk']);
 assert.deepStrictEqual(labels(tray.template(model(['cursor', 'keyboard', 'share', 'receive', 'files', 'clipboard', 'audio']))), ['x', 'Connection', 'Open TwinDesk…', 'Quit TwinDesk']);
 const mk = tray.template(model(['cursor'])).find((i) => i.label === 'Mouse and Keyboard');
 assert.deepStrictEqual(mk.submenu.map((i) => i.label), ['Share Keyboard']);
+const sc = (off) => (tray.template(model(off)).find((i) => i.label === 'Screen') || { submenu: [] }).submenu.map((i) => i.label || '--');
+assert.deepStrictEqual(sc([]), ['s', '--', 'r'], 'Screen: Share screen’s items and Receive screen’s');
+assert.deepStrictEqual(sc(['share']), ['r'], 'Share screen off: its items go, and the separator');
+assert.deepStrictEqual(sc(['receive']), ['s'], 'Receive screen off: its item goes');
 const cs = tray.template(model(['audio'])).find((i) => i.label === 'Clipboard and Sound');
 assert.deepStrictEqual(cs.submenu.map((i) => i.label), ['Share Clipboard']);
 
 console.log('modules: ok');
+
+// Modules that became plugins: kept as they were, so the plugin's migrate sees one that was off (and they're not listed).
+assert.deepStrictEqual(M.normalize({ off: ['drop', 'rezume', 'iossign', 'gone'] }).off, ['drop', 'rezume', 'iossign']);
+assert.ok(!M.LIST.some((m) => ['drop', 'rezume', 'iossign'].includes(m.id)));
+console.log('modules: moved ones kept');

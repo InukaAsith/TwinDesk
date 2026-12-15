@@ -25,6 +25,9 @@ Every call needs `Authorization: Bearer <key>`. Bodies are JSON (`Content-Type: 
 | `GET /v1/status` | | `{"connected": true, "device": "Pixel"}` |
 | `POST /v1/send` | `{"paths": ["/full/path/a.pdf", …]}` | `{"ok": true, "status": "sent"}`, or `"queued"` when the device isn't connected and Keep files to send is on |
 | `POST /v1/clipboard` | `{"text": "…"}` | `{"ok": true}`; it then goes to the other device by Clipboard's own rules |
+| `GET /v1/plugins` | | `[{"id", "version", "on", "ops"}]`: the plugins ([plugins.md](plugins.md)) and the actions each answers here |
+| `POST /v1/plugins/<id>/<op>` | the plugin's own | what the plugin's action returns; 404 when it's off or has no such action, 403 when it didn't ask for `localApi` |
+| `POST /v1/plugins/<id>/tools/<op>` | `{"device": "Ryzen9", "args": {…}}` | a plugin's tool for agents, here (`self`) or on that device if it allowed this computer: `{"data"}`, or `{"data", "bin" (base64), "mime"}` |
 | `POST /v1/task-alert/start` | `{"title": "Build"}` | `{"ok": true, "id": "…32 hex characters…"}` when a connected phone has Task alerts on |
 | `POST /v1/task-alert/finish` | `{"id": "…", "ok": true}` | `{"ok": true}` when the completion was submitted to that same connection |
 | `POST /v1/task-alert/cancel` | `{"id": "…"}` | `{"ok": true}`; drops a pending watch without alerting the phone |
@@ -63,6 +66,12 @@ A switch changes as it does in the app's own tabs: one-to-one and Multi-device's
 through the settings (pair sync tells the other computer), another Multi-device device's pair through
 its own consent, told to that device. A sound switch takes effect at
 once. What this computer plays its sound or a received microphone on stays Audio's own choice.
+
+Most switches belong to a plugin (clipboard → Clipboard, notifs → Notifications, audio → Audio,
+files → Files, terminal → Terminal, apps → Apps; cursor is the app's own). While that plugin is off,
+`GET /v1/pair` shows the feature's switches as they are kept with `"plugin": false` beside them
+(`GET /v1/audio` too, at its top), and `POST /v1/pair`, `POST /v1/audio` and `POST /v1/send` answer
+`409 {"error":"plugin off: <id>"}` without changing anything. `GET /v1/plugins` lists which run.
 
 TwinDesk also watches `multi.json` (debounced): if another program writes a **newer** `layout` there,
 this app adopts it and publishes to the mesh, ignoring its own writes.

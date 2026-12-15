@@ -28,6 +28,7 @@
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const P = require('./protocol.js');
+const Hooks = require('./app-hooks.js');
 const { PhoneInput } = require('./phoneinput.js');
 
 const T = P.T;
@@ -87,7 +88,8 @@ class NativeScreen extends EventEmitter {
     let airplay = '';
     macAirOff = false;
     if (c.os === 'ios') {
-      try { airplay = NativeScreen.airplay ? NativeScreen.airplay() : process.platform === 'darwin' ? macAirplay() : ''; } catch (_) { airplay = ''; }
+      // A PC or Linux computer: the AirPlay receiver plugin's (shared/app-hooks.js airplayTarget); the Mac's own.
+      try { airplay = Hooks.has('airplayTarget') ? Hooks.call('airplayTarget') : process.platform === 'darwin' ? macAirplay() : ''; } catch (_) { airplay = ''; }
     }
     this.server.sendToClient({
       t: T.PHONE_MIRROR_WANT, on: true, key: this.secret,

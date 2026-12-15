@@ -33,6 +33,7 @@ const ICONS = {
   doc: 'M5 2.5h6.5L15 6v11.5H5z M11.5 2.5V6H15',
   folder: 'M2.5 5h5.5l1.5 2h8v9.5h-15z',
   camera: 'M2.5 6h10v8h-10z M12.5 8.5l5-2.5v8l-5-2.5', // a video camera: Camera
+  gamepad: 'M6 6.5h8a3.5 3.5 0 0 1 3.4 4.3l-.9 3.6a1.8 1.8 0 0 1-3 .8L11.6 13H8.4l-1.9 2.2a1.8 1.8 0 0 1-3-.8l-.9-3.6A3.5 3.5 0 0 1 6 6.5z M6.5 9v2.6 M5.2 10.3h2.6 M13 9.4h.1 M14.6 11h.1', // a game controller: Controller
   rezume: 'M2 4.5h8v6H2z M1 12.5h10 M13.5 6.5h4.5v10h-4.5z M15.2 14.5h1.1 M3.5 16h6 M8 14.4l1.6 1.6L8 17.6', // a computer and a phone, something going across: ReZume
   remote: 'M7 2.5h6v15H7z M10 5.2v.1 M8.6 8.5h2.8 M8.6 11h2.8 M8.6 13.5h2.8', // a remote control: Remote
   globe: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M2.5 10h15 M10 2.5c-2.2 2.3-2.2 12.7 0 15 M10 2.5c2.2 2.3 2.2 12.7 0 15', // Sharing
@@ -86,13 +87,27 @@ const UI = {
       el.append(b);
       return [o.value, b];
     });
+    // One stop for Tab (the chosen one); the arrow keys choose the next or the one before, as radio buttons do.
+    el.onkeydown = (e) => {
+      const rtl = getComputedStyle(el).direction === 'rtl';
+      const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key];
+      const live = btns.map((x) => x[1]).filter((b) => !b.disabled);
+      const at = live.indexOf(document.activeElement);
+      if (!step || at < 0 || live.length < 2) return;
+      e.preventDefault();
+      const b = live[(at + step + live.length) % live.length];
+      b.focus();
+      b.click();
+    };
     return {
       el,
       set(v) {
-        for (const [val, b] of btns) {
+        const any = btns.some(([val]) => val === v);
+        btns.forEach(([val, b], i) => {
           b.classList.toggle('on', val === v);
           b.setAttribute('aria-checked', String(val === v));
-        }
+          b.tabIndex = val === v || (!any && i === 0) ? 0 : -1;
+        });
       },
     };
   },
@@ -190,9 +205,23 @@ const UI = {
       if (hintEl.textContent !== text) hintEl.textContent = text; // the same text: left alone (no repaint)
       hintEl.hidden = !t;
     };
+    // A switch, list or field with no name of its own is named by its row's label (a screen reader reads it with it).
+    const id = 'row-' + (UI.rowIds = (UI.rowIds || 0) + 1);
+    lab.id = id;
+    for (const c of [].concat(controls)) {
+      const e = (c && c.el) || c;
+      if (!e || !e.querySelectorAll) continue;
+      const fields = e.matches('input,select,textarea,[role=radiogroup]') ? [e] : [...e.querySelectorAll('input,select,textarea')];
+      if (fields.length === 1 && !fields[0].getAttribute('aria-label') && !fields[0].hasAttribute('aria-labelledby')) fields[0].setAttribute('aria-labelledby', id);
+    }
     if (onClick) {
       row.classList.add('clickable');
       row.onclick = (e) => { if (!e.target.closest('input,button,select')) onClick(e); };
+      if (!row.querySelector('.controls :is(input,button,select,textarea,a,[tabindex])')) { // nothing in it to tab to: the row is the button
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        row.onkeydown = (e) => { if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(e); } };
+      }
     }
     return row;
   },

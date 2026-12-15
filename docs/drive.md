@@ -18,7 +18,7 @@ A separate feature (File Sharing › Shared folders) on the same engine. Up to 1
   same through `soloMesh`). A computer only links a folder the other side listed for it in
   `drive.folders`; one it doesn't have yet shows as an offer with Add. Messages carry `f` (the
   folder's id) and the HTTPS requests `&f=`; an older app never gets either.
-- Phones: `shared/foldershare.js` serves the folders shared with the phone (`forDevice`) as a top
+- Phones: `shared/plugins/phone-folders/foldershare.js` serves the folders shared with the phone (`forDevice`) as a top
   level of folders by name, beside this computer's own folder while Phone Files shares it. The top
   level can be listed only, nothing made, renamed or removed there. No phone change.
 - The engine runs while Drive is on or any shared folder exists; Drive's own folder only while Drive

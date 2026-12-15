@@ -123,7 +123,10 @@ async function start(m) {
     if (!alive(me)) return stream.getTracks().forEach((t) => t.stop());
     me.stream = stream;
     const track = stream.getVideoTracks()[0];
-    track.contentHint = 'motion';
+    // An app's window is mostly text (a chat, a document): sharp first, its frame rate gives way under load. A
+    // screen stays 'motion' (its own detail mode sharpens it when it's still: detailSession below).
+    const appWindow = m.offer && m.offer.kind === 'window';
+    track.contentHint = appWindow ? 'detail' : 'motion';
     track.onended = () => alive(me) && report(me, 'ended', 'The captured ' + (m.offer.kind === 'window' ? 'window' : 'monitor') + ' went away');
     const pc = (me.pc = new RTCPeerConnection(m.ice || { iceServers: [] }));
     const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
@@ -152,7 +155,7 @@ async function start(m) {
       maxBitrate: m.mbps * 1e6, maxFramerate: fps, scaleResolutionDownBy: scale,
       priority: 'high', networkPriority: 'high', // DSCP: Wi-Fi puts it in the video queue
     });
-    p.degradationPreference = 'maintain-framerate';
+    p.degradationPreference = appWindow ? 'maintain-resolution' : 'maintain-framerate';
     await tr.sender.setParameters(p);
     if (!alive(me)) return;
     if (m.detailSource && m.offer.kind === 'screen') {

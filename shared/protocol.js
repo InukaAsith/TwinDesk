@@ -210,7 +210,7 @@
       MIC_ANSWER: 'mic.answer', // receiver->sender {session, sdp}
       MIC_ICE: 'mic.ice', // either {session, to: 'recv'|'send', candidate}
       MIC_STOP: 'mic.stop', // sender->receiver {}
-      // Camera sharing between two computers (shared/camshare.js, the Camera tab): one's camera in a
+      // Camera sharing between two computers (the Camera plugin, shared/plugins/camera; the Camera tab): one's camera in a
       // window on the other, WebRTC set up through these, the picture straight between them.
       CAM_POLICY: 'cam.policy', // either way, after welcome and on change {share}: this side lets the other see its camera
       CAM_OPEN: 'cam.open', // viewer->sharer: show me your camera (it answers cam.offer, or cam.state {status: 'refused'})
@@ -292,7 +292,7 @@
       IOS_DDI_NONE: 'ios.ddi.none', // {id}: no Xcode there, or it failed
       // The Android phones connected to the sender whose screen it serves to the mesh (shared/android-relay.js):
       PHONE_SCREENS: 'phone.screens', // {phones: [{id, name}]}
-      // What plays on the phone, for the Overview's media controls (shared/nowplaying.js, NowPlaying.kt):
+      // What plays on the phone, for the Overview's media controls (shared/plugins/phone-media/nowplaying.js, NowPlaying.kt):
       PHONE_MEDIA_WANT: 'phone.media.want', // computer->phone {on}: send phone.media (Audio › Media controls on Overview)
       PHONE_MEDIA: 'phone.media', // phone->computer {app, appName, title, artist, album, playing, duration, position, at, speed, next, prev, seek, art?} or {none, why?}; art (a data: URL) only when it changed
       PHONE_MEDIA_CTL: 'phone.media.ctl', // computer->phone {a: 'play'|'pause'|'toggle'|'next'|'prev'|'seek', pos?}
@@ -391,7 +391,7 @@
       MEDIA_VIEW: 'media.view', // computer->phone {id} | phone->computer {id, data}: a big preview
       MEDIA_SAVE: 'media.save', // computer->phone {ids}: send these files here (they come as file.offer, drop 'send')
       MEDIA_DELETE: 'media.delete', // computer->phone {ids}: remove them (phones that say media.remove) | phone->computer {ids: gone, failed, confirm: waiting for Delete tapped on the phone}
-      // Photo backup (shared/photo-backup.js; phones that say hub.state media.backup). `key` is the item's
+      // Photo backup (shared/plugins/photo-backup/photo-backup.js; phones that say hub.state media.backup). `key` is the item's
       // own id that stays the same across sessions (Android: as id; iPhone: its library's identifier).
       MEDIA_INDEX: 'media.index', // computer->phone {album, before?, n, videos} | phone->computer {album, before, items: [{key, id, name, at, size, video}], more, next}
       MEDIA_HAS: 'media.has', // computer->phone {keys} | phone->computer {keys: the ones still in the library}
@@ -404,15 +404,15 @@
       FS_DONE: 'fs.done', // phone->computer {ref, ok, error?, path (the folder that changed)}
       FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send')
       FS_EXPECT: 'fs.expect', // computer->phone {batch, path}: the files of this batch (file.offer, drop 'send') go into that folder
-      // Shared folders (shared/foldershare.js, FolderShare.kt), on USB, Wi-Fi or Wi-Fi Direct only.
+      // Shared folders (shared/plugins/phone-folders/foldershare.js, FolderShare.kt), on USB, Wi-Fi or Wi-Fi Direct only.
       SHARE_OFFER: 'share.offer', // phone->computer {on, port, secret, name}: its folder over WebDAV at its address, http://<it>:<port>/<secret>/<name>/; sent again when the session moves
       SHARE_HOST: 'share.host', // computer->phone {on, port, token, name}: this computer's folder, http://<computer>:<port>/<token>/<op>?p= (list, stat, file, mkdir, delete, rename)
       SHARE_SET: 'share.set', // phone->computer {serve}: switch the computer's folder for the phone on or off (its setting; share.host says how it is)
-      // Internet over USB (#277, shared/tether.js, Tether.kt): the phone's VPN through adb reverse to a
+      // Internet over USB (#277, shared/plugins/phone-internet/tether.js, Tether.kt): the phone's VPN through adb reverse to a
       // relay on the computer. An older phone never sends tether.state, so the computer offers nothing.
       TETHER: 'tether', // computer->phone {on: true, port, token} (its 127.0.0.1:<port> is the computer's relay) | {on: false}
       TETHER_STATE: 'tether.state', // phone->computer {can, state: 'off'|'ask'|'starting'|'on'|'error', why?}: as its session starts and on each change
-      // The phone's internet on this computer (#361, shared/phonenet.js, PhoneNet.kt):
+      // The phone's internet on this computer (#361, shared/plugins/phone-internet/phonenet.js, PhoneNet.kt):
       PHONENET: 'phonenet', // computer->phone {on: true, token} | {on: false}
       PHONENET_STATE: 'phonenet.state', // phone->computer {can, state: 'off'|'on'|'error', why, port, addrs: [IPv4], vpn}
       TETHER_SET: 'tether.set', // phone->computer {on}: switched off on the phone (its notification's Stop, or the VPN permission refused)

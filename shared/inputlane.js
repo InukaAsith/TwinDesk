@@ -18,7 +18,7 @@
 //   2 PONG   u64 t_us (echoed)
 //   3 MOVE   u32 route, u32 mn, u32 es, f64 cx, f64 cy      (56 bytes on the wire)
 //   4 EVENTS u8 n, then n × {u32 es, u16 len, JSON}          (the last ≤4 events: redundancy)
-//   5 PAD    u32 n, then a controller state's 12 bytes (shared/pad-share.js; the newest n wins)
+//   5 PAD    u32 n, then a controller state's 12 bytes (shared/plugins/pad-share/pad-share.js; the newest n wins)
 //
 // Exports: InputLane (an EventEmitter: 'up', 'down', 'start', 'move' {route, mn, es, cx, cy},
 // 'event' msg), MoveTotals, MoveApply, EventOrder, LaneDrive, LaneDriven, seal, open, deriveKeys,
@@ -525,7 +525,7 @@ class InputLane extends EventEmitter {
     this._tail('move', this._resendMove);
   }
 
-  // A shared controller's state (shared/pad-share.js): n numbers it, bytes are its 12 (phone-remote.js padBytes).
+  // A shared controller’s state (shared/plugins/pad-share/pad-share.js): n numbers it, bytes are its 12 (phone-remote.js padBytes).
   // Complete in itself, so nothing is sent again. False when the lane can't take it (not up, or native).
   sendPad(n, bytes) {
     if (!this.keys || this.native || !this.up || !Buffer.isBuffer(bytes) || bytes.length !== 12) return false;

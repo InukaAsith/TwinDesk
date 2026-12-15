@@ -7,7 +7,7 @@ const { execFile, execFileSync } = require('child_process');
 const shared = require('../shared/phonedrive.js');
 
 // Where the volume served on this port is mounted ('' if it isn't).
-// (host: the phone's address, for its shared folder: shared/foldershare.js)
+// (host: the phone's address, for its shared folder: shared/plugins/phone-folders/foldershare.js)
 function mountedAt(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     if (!port) return resolve('');

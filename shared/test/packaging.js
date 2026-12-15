@@ -31,10 +31,10 @@ for (const f of ['windows/installer/build.js', 'linux/installer/build.js']) {
   assert.ok(perFile || wholeDir, `${f} copies every shared/*.js`);
   assert.ok(!/copy\(path\.join\(ROOT, 'shared', '(?!protocol)[a-z-]+\.js'\)/.test(s), `${f} has no hand-kept list of shared files`);
   assert.ok(/name === 'lang'/.test(s), `${f} stages shared/lang for shared player imports`);
-  assert.ok(/name === 'airplay'/.test(s), `${f} stages shared/airplay (the AirPlay receiver)`);
+  assert.ok(/name === 'plugins'/.test(s), `${f} stages shared/plugins (the bundled plugins, the AirPlay receiver's among them)`);
 }
-// The Windows filter applies at every depth: the receiver's wasm has to pass it too.
-assert.ok(/name === 'playfair\.wasm'/.test(read('windows/installer/build.js')), 'windows/installer/build.js stages shared/airplay/playfair.wasm');
+// The filter is for shared/'s own entries: a plugin's folder goes whole, the receiver's wasm with it.
+assert.ok(fs.existsSync(path.join(ROOT, 'shared', 'plugins', 'airplay', 'playfair.wasm')), 'the AirPlay plugin carries playfair.wasm');
 const macBuild = read('mac/build-app.sh');
 const stageShared = macBuild.split('\n').find((line) => line.startsWith('cp "$ROOT"/shared/*.js') && line.endsWith('"$STAGE/shared/"'));
 assert.ok(stageShared, 'mac/build-app.sh copies every shared/*.js');

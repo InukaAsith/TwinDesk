@@ -11,9 +11,8 @@ contextBridge.exposeInMainWorld('macshare', {
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
   onShowUpdate: (fn) => ipcRenderer.on('show-update', () => fn()),
   onGo: (fn) => ipcRenderer.on('go', (_e, tab) => fn(tab)),
-  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // shared/phonelinks.js
-  hub: call('hub'), // Calls, Messages and Photos (shared/phonehub.js)
-  onHub: (fn) => ipcRenderer.on('hub', (_e, m) => fn(m)), // the phone's answers for them
+  onPhoneLink: (fn) => ipcRenderer.on('phone-link', (_e, link) => fn(link)), // sms: and tel: links (shared/phonelinks.js)
+  hub: call('hub'), // the Phone hub's switches and Allow (shared/phonehub.js)
   onCamPreview: (fn) => ipcRenderer.on('vcam:preview', (_e, buf) => fn(buf)), // Camera › the picture (a JPEG)
   pair: call('pair'),
   connectAddress: call('connectAddress'),
@@ -21,7 +20,7 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
-  iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js) // Overview: the other device's controls
+  // Overview: the other device's controls
   setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
@@ -36,9 +35,6 @@ contextBridge.exposeInMainWorld('macshare', {
   connectGuest: call('connectGuest'),
   respondPair: call('respondPair'),
   forgetGuest: call('forgetGuest'),
-  wakePeer: call('wakePeer'),
-  setWake: call('setWake'),
-  checkWake: call('checkWake'),
   openMonitor: call('openMonitor'),
   remoteScreen: call('remoteScreen'),
   setKvm: call('setKvm'),
@@ -65,19 +61,14 @@ contextBridge.exposeInMainWorld('macshare', {
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
-  drop: call('drop'), // Drop (shared/drop-host.js)
+  plugin: call('plugin'), // Plugins (shared/plugin-host.js)
+  onPlugin: (fn) => ipcRenderer.on('plugin-event', (_e, x) => fn(x)), // a bundled plugin's messages to its window scripts (ctx.toWindow)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
-  deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
   relaunch: call('relaunch'),
   setAudio: call('setAudio'),
   camera: call('camera'),
-  setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controller sharing (shared/pad-share.js)
-  phoneMedia: call('phoneMedia'),
-  phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
   setRemote: call('setRemote'), // Remote tab (shared/phone-remote.js)
-  setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
-  rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   openTerminal: call('openTerminal'),
   setupSshd: call('setupSshd'),
   setFiles: call('setFiles'),
@@ -109,9 +100,6 @@ contextBridge.exposeInMainWorld('macshare', {
   connectPhone: call('connectPhone'),
   disconnectPhone: call('disconnectPhone'),
   setPhone: call('setPhone'),
-  setMount: call('setMount'),
-  phoneMount: call('phoneMount'),
-  phoneUnmount: call('phoneUnmount'),
   phonePair: call('phonePair'),
   phoneScreen: call('phoneScreen'),
   phoneCamera: call('phoneCamera'),
@@ -123,8 +111,6 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneScreenAct: call('phoneScreenAct'),
   phoneRetry: call('phoneRetry'),
   phoneAssets: call('phoneAssets'),
-  sysApps: call('sysApps'), // shared/sysapps.js
-  textBackup: call('textBackup'), // shared/textbackup.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
@@ -137,7 +123,6 @@ contextBridge.exposeInMainWorld('macshare', {
   setStartup: call('setStartup'),
   quit: call('quit'),
   phoneInstallFull: call('phoneInstallFull'),
-  phoneInstallApps: call('phoneInstallApps'),
   setNet: call('setNet'),
   wifiSetup: call('wifiSetup'),
   netCancel: call('netCancel'),
@@ -149,31 +134,4 @@ contextBridge.exposeInMainWorld('macshare', {
   pathsOf: (files) => [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), // dropped files → paths
   setNotifs: call('setNotifs'),
   muteNotifApp: call('muteNotifApp'),
-  // TwinDesk Web (shared/web/webwire.js)
-  webSet: call('webSet'),
-  webNewCode: call('webNewCode'),
-  webAllow: call('webAllow'),
-  webChooseFolder: call('webChooseFolder'),
-  webForget: call('webForget'),
-  webDisconnect: call('webDisconnect'),
-  webRename: call('webRename'),
-  webSendText: call('webSendText'),
-  webSendFiles: call('webSendFiles'),
-  webChooseFiles: call('webChooseFiles'),
-  webDeleteItem: call('webDeleteItem'),
-  webClearChat: call('webClearChat'),
-  webStopScreen: call('webStopScreen'),
-  webStopCam: call('webStopCam'),
-  webShowScr: call('webShowScr'),
-  webAudio: call('webAudio'),
-  webRemotePad: call('webRemotePad'),
-  webOpenItem: call('webOpenItem'),
-  webSaveItem: call('webSaveItem'),
-  webCopy: call('webCopy'),
-  webShareSet: call('webShareSet'),
-  webShareFolder: call('webShareFolder'),
-  webAirplaySet: call('webAirplaySet'),
-  webAirplayStop: call('webAirplayStop'),
-  webAirplayOpt: call('webAirplayOpt'),
-  webAirplayCtl: call('webAirplayCtl'),
 });

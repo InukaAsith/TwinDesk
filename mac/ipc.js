@@ -2,8 +2,9 @@
 // Actions from the control window (and the menu bar): validate, save settings, apply.
 'use strict';
 
-const { ipcMain, shell, app, screen, dialog, clipboard, Menu, systemPreferences } = require('electron');
+const { ipcMain, shell, app, screen, dialog, clipboard, Menu } = require('electron');
 const P = require('../shared/protocol.js');
+const ScreenGate = require('../shared/screen-gate.js'); // the Share screen plugin's switch
 const CL = require('../shared/cursorlock.js');
 const emergencyShortcut = require('./emergency-shortcut');
 const Portals = require('../shared/cursor-portals.js');
@@ -217,24 +218,8 @@ function setupIpc(ctx) {
     phoneInstallFull() {
       ctx.phone.bridge.installFull();
     },
-    // Phone › Apps › Install Apps: .apk files picked here, installed over ADB (shared/apkinstall.js).
-    phoneInstallApps() {
-      if (ctx.phone) return require('../shared/apkinstall.js').choose(ctx.phone.bridge, t);
-    },
     phoneRetry() {
       ctx.phone.bridge.retry(); // also Set Up, when nothing used wireless debugging
-    },
-    // The phone in Finder (phonedrive.js).
-    phoneMount() {
-      if (settings.mount.on) ctx.phoneDrive.mount();
-    },
-    // The Mount page's switch: off unmounts and stops everything (nothing runs until Mount anyway).
-    setMount(partial) {
-      setGroup('mount', partial);
-      if (!settings.mount.on) ctx.phoneDrive.stop();
-    },
-    phoneUnmount() {
-      ctx.phoneDrive.unmount();
     },
     pairWith(deviceId) {
       const dev = ctx.discovery.get(String(deviceId));
@@ -281,6 +266,7 @@ function setupIpc(ctx) {
     },
     // by: 'apps' when Mac apps on the PC turned it on/off by themselves; a person's switch ends that.
     setSharing(on, by) {
+      if (on && by !== 'apps' && !ScreenGate.share) return; // the Share screen plugin off: only Mac apps on the PC share it (by 'apps')
       if (by !== 'apps' && ctx.apps) ctx.apps.autoShare = false;
       settings.sharing.on = !!on;
       save();
@@ -304,13 +290,6 @@ function setupIpc(ctx) {
     // Start/stop the other computer's sharing or switch its Extend/Mirror from here.
     remoteScreen(arg) {
       ctx.pcView.control(arg || {});
-    },
-    wakePeer(id) {
-      ctx.wake.wake(String(id));
-      setTimeout(() => ctx.link.poke(), 8000); // a Mac host: try again once it had time to wake
-    },
-    setWakeOnLan(on) {
-      ctx.wake.setWomp(!!on);
     },
     setStreamInput(on) {
       settings.streamInput = !!on;
@@ -382,13 +361,8 @@ function setupIpc(ctx) {
       if (partial && 'keyboard' in partial) (ctx.remote() ? ctx.remote().refresh() : ctx.loadRemote()); // voice typing follows Keyboard
     },
     setTerminal(partial) {
-      const prev = settings.terminal.connectPc;
       setGroup('terminal', partial);
-      ctx.terminal.applySettings();
-      if (settings.terminal.connectPc !== prev) ctx.sshClient.applySettings();
-    },
-    openPcShell() {
-      ctx.sshClient.openShell();
+      require('../shared/app-hooks.js').emit('settings', 'terminal'); // the Terminal plugin applies them
     },
     openSharingSettings() {
       shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension');
@@ -440,8 +414,7 @@ function setupIpc(ctx) {
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
       save();
       ctx.notifs.applySettings();
-      if (ctx.batteryAlerts) ctx.batteryAlerts.setting(!!settings.notifs.batteryAlerts);
-      if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
+      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery and disconnect alerts follow their switches
     },
     muteNotifApp(arg) {
       if (arg && typeof arg.app === 'string') ctx.notifs.setMuted(arg.app.slice(0, 200), !!arg.muted);
@@ -574,60 +547,29 @@ function setupIpc(ctx) {
       const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
       if (mic) mic.apply();
       if (partial && ('micReceive' in partial || 'micOut' in partial) && ctx.phone && ctx.phone.bridge && ctx.phone.bridge._sound) ctx.phone.bridge._sound(); // a phone's microphone, now
-      // Loaded when first turned on; off, the loaded one stops.
-      const np = partial && 'phoneMedia' in partial && ctx.loadNowPlaying ? ctx.loadNowPlaying() : null;
-      if (np) np.apply();
+      // The Phone media plugin's switch: it loads or stops what it turns on or off.
+      if (partial && 'phoneMedia' in partial) require('../shared/app-hooks.js').emit('settings', 'audio');
     },
-    // The phone's media controls on the Overview (shared/nowplaying.js).
-    phoneMedia(m) {
-      const np = ctx.loadNowPlaying ? ctx.loadNowPlaying() : null;
-      if (m && np) np.control(String(m.a || ''), m.pos);
-    },
-    phoneBtPick() {}, // no Bluetooth speaker mode on macOS
-    // Camera tab: the other computer's camera here, this Mac's there (shared/camshare.js). macOS
-    // asks for the camera when sharing is first turned on.
-    // Camera & Controller › Controller (shared/pad-share.js): the states read in the window, and its settings.
-    padState(st) { const p = ctx.padShare && ctx.padShare(); if (p) p.fromWindow(st); },
-    setPads(o) { const p = ctx.padShare && ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); },
+    // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera sharing
+    // plugin's (which asks macOS for the camera when sharing is first turned on).
     camera(m) {
       if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
-      const { camShare: c, vcam } = ctx.cam();
-      if (!c || !m || typeof m !== 'object') return;
-      const allowed = async () => {
-        const st = systemPreferences.getMediaAccessStatus('camera');
-        return st === 'granted' || (st === 'not-determined' && systemPreferences.askForMediaAccess('camera'));
-      };
-      if (m.do === 'view') c.view(m.show === true); // show: its window too
-      else if (m.do === 'close') c.closeView();
-      else if (m.do === 'share') c.setShare(m.on === true, allowed);
-      else if (m.do === 'device') c.setDevice(m.id);
-      else if (m.do === 'stop') c.stopSending();
-      else if (m.do === 'devices') c.listDevices();
-      // Camera › Virtual camera (shared/vcam.js).
-      else if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
+      const { vcam } = ctx.cam();
+      if (!m || typeof m !== 'object') return;
+      // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera plugin's (shared/plugins/camera).
+      if (m.do === 'virtual' && vcam) vcam.setOn(m.on === true);
       else if (m.do === 'vcamRemove' && vcam) vcam.remove();
       else if (m.do === 'vcamTarget' && vcam) vcam.setTarget(m.target);
       else if (m.do === 'rotate' && vcam) vcam.turn();
       else if (m.do === 'mirror' && vcam) vcam.setMirror(m.on === true);
     },
-    // ReZume tab (shared/rezume.js): loaded when it's first turned on.
+    // ReZume's switches from a pair (Multi-device's pair switches, a pair's sync): the app's settings
+    // (shared/rezume-settings.js); the ReZume plugin hears of it (shared/app-hooks.js 'settings').
     setRezume(m) {
       if (!m || typeof m !== 'object') return;
-      settings.rezume = require('../shared/rezume.js').normalize({ ...settings.rezume, ...m });
+      settings.rezume = require('../shared/rezume-settings.js').normalize({ ...settings.rezume, ...m });
       save();
-      const r = ctx.rezume();
-      if (r) r.apply();
-      else ctx.loadRezume();
-    },
-    rezumeDo(m) {
-      const r = ctx.rezume();
-      if (!r || !m) return;
-      if (m.a === 'take') r.take();
-      else if (m.a === 'dismiss') r.dismiss();
-      else if (m.a === 'push') r.push();
-      // ReZume › Allowed apps: one app let through or not, or forgotten (no app: the whole list).
-      else if (m.a === 'allow' && typeof m.app === 'string') r.allow(m.list, m.app, m.on === true);
-      else if (m.a === 'forget') r.forget(m.list, typeof m.app === 'string' ? m.app : '');
+      require('../shared/app-hooks.js').emit('settings', 'rezume');
     },
     // Remote tab: the phone's Remote page here (shared/phone-remote.js).
     setRemote(m) {
@@ -648,7 +590,6 @@ function setupIpc(ctx) {
     setApp(partial) {
       setGroup('app', partial);
       ctx.login.apply(settings.app.openAtLogin);
-      ctx.updateAwake();
       if (ctx.applyLocalApi) ctx.applyLocalApi();
     },
     setProximityLock(on) {
@@ -709,13 +650,6 @@ function setupIpc(ctx) {
     hub(r) {
       ctx.hub().act(r);
     },
-    // TwinDesk iPhone (shared/iossign.js): one action, and Choose an IPA….
-    iosSign(o) {
-      require('../shared/iossign-host.js').act(ctx.iosSign, dialog, o);
-    },
-    iosSignIpa() {
-      require('../shared/iossign-host.js').pickIpa(ctx.iosSign, dialog);
-    },
     // Overview: the other device's controls (shared/devctl.js): ring, lock, quick settings…
     deviceDo(c) {
       if (c && typeof c === 'object' && ctx.devctl) ctx.devctl.do(c);
@@ -774,12 +708,12 @@ function setupIpc(ctx) {
       ctx.pairing.respond(!!allow);
     },
     forget(deviceId) {
-      if (ctx.batteryAlerts && deviceId != null && deviceId !== '') ctx.batteryAlerts.forget(String(deviceId));
+      if (deviceId != null && deviceId !== '') require('../shared/app-hooks.js').call('phoneBattery', 'forget', String(deviceId)); // Notifications' battery alerts forget it
       // The device can be a saved host or a paired client.
       ctx.proximityLock?.forget(String(deviceId));
       if (ctx.link.hosts.some((h) => h.id === String(deviceId))) return ctx.link.forget(String(deviceId));
       ctx.pairing.forget(String(deviceId));
-      ctx.terminal.forget(String(deviceId));
+      require('../shared/app-hooks.js').emit('forgotten', String(deviceId)); // the Terminal plugin: it may not log in any more
     },
     openSettings(kind) {
       if (SETTINGS_URLS[kind]) shell.openExternal(SETTINGS_URLS[kind]);
@@ -791,13 +725,6 @@ function setupIpc(ctx) {
     setMulti(on) {
       require('./multi').set(on === true); // Multi-device: TwinDesk restarts
     },
-    // The Deck page (shared/ui-deck.js): the layout, and Try (runs a button here).
-    deckSave(layout) {
-      if (ctx.deck && layout && typeof layout === 'object') ctx.deck.save(layout);
-    },
-    deckTry(action) {
-      if (ctx.deck && action && typeof action === 'object') ctx.deck.exec(action).catch(() => {});
-    },
     // General › Modules (shared/modules.js): {id, on, wasOn} a switch, {restored: id} its page is back on.
     setModules(m) {
       if (!m || typeof m !== 'object') return;
@@ -808,44 +735,13 @@ function setupIpc(ctx) {
   };
 
   ipcMain.handle('getState', () => ctx.state);
-  ipcMain.handle('deckApps', () => (ctx.deck ? ctx.deck.apps().catch(() => []) : [])); // the Deck page's app picker
-  ipcMain.handle('deckPick', (_e, o) => (async () => { // the Deck page: a file, folder or script for a tile (its path stays here)
-    const { dialog, BrowserWindow } = require('electron');
-    const kind = o && o.kind;
-    const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
-      properties: kind === 'folder' ? ['openDirectory'] : kind === 'any' ? ['openFile', 'openDirectory'] : ['openFile'],
-      ...(kind === 'script' ? { title: 'Choose a script', buttonLabel: 'Choose' } : {}),
-    });
-    return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
-  })(o));
-  ipcMain.handle('deckRun', (_e, a) => (ctx.deck && a && typeof a === 'object' ? ctx.deck.exec(a).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false })); // Try
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this Mac's own speakers' volume (read with no level).
   ipcMain.handle('soundRoute', (_e, o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) ctx.audio.setRoute(o.dir === 'in' ? 'in' : 'out', o.outs); pushState(); });
   ipcMain.handle('soundSpeakers', (_e, list) => { if (Array.isArray(list) && list.length <= 32 && ctx.audio && ctx.audio.setSpeakers) ctx.audio.setSpeakers(list); }); // this Mac's speakers, from the settings window
   ipcMain.handle('soundOwn', (_e, v) => { const o = ctx.ownSound; if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); }); // This Mac: System default or Choose devices (shared/own-sound.js)
   ipcMain.handle('soundVolume', (_e, level) => require('../shared/sound-local.js').volume('darwin', ctx.helper, level).catch(() => ({ volume: null })));
-  ipcMain.handle('deckState', (_e, obs) => (ctx.deck ? ctx.deck.state(obs === true, obs === 'mix').catch(() => ({})) : {})); // its sound, Bluetooth and display pickers (OBS's: obs)
-  ipcMain.handle('deckGitHub', (_e, v) => (ctx.deck && ctx.deck.gitHub && (v === undefined || v === null || typeof v === 'string') ? ctx.deck.gitHub(v) : { hasToken: false })); // the Build widget's GitHub token: kept sealed, never sent back
-  ipcMain.handle('deckObs', () => (ctx.deck ? ctx.deck.obsConfig() : null)); // OBS Studio's port, and whether a password is kept
-  ipcMain.handle('deckSetObs', (_e, v) => (ctx.deck && v && typeof v === 'object' ? ctx.deck.setObs(v) : { on: false })); // → OBS's state with them
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
-  ipcMain.handle('textBackup', () => ctx.hub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
-  // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
-  let sysApps = null;
-  ipcMain.handle('sysApps', async (_e, o) => {
-    if (!sysApps) {
-      const { SysApps } = require('../shared/sysapps.js');
-      sysApps = new SysApps({
-        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
-        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
-      });
-    }
-    const a = o && o.a;
-    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
-    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
-    return sysApps.list();
-  });
   ipcMain.handle('qrPair', () => (ctx.qrPair ? ctx.qrPair() : { url: '' })); // Connection: the phone pairing QR code's link
   for (const [name, fn] of Object.entries(actions)) ipcMain.on(name, (_e, arg) => fn(arg));
   return actions;

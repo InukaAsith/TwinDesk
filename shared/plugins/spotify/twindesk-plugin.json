@@ -1,0 +1,16 @@
+{
+  "id": "spotify",
+  "name": "Spotify",
+  "version": "1.0.0",
+  "description": "The Deck's Spotify tiles: a playlist, album or song opened in the Spotify app, and its shuffle and repeat. Spotify's own links: nothing goes over the internet from TwinDesk. Moved from the Deck.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "places": ["deck"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["deck", "open"],
+  "wants": ["shell"],
+  "helper": ["deckMediaCtl"],
+  "schemes": ["spotify"]
+}

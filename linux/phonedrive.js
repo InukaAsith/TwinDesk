@@ -20,7 +20,7 @@ const run = (args, timeout = 30000) => new Promise((resolve) => {
 
 // GVFS's folder for the volume on this port ('' if it isn't mounted):
 // dav:host=127.0.0.1,port=<port>,ssl=false,prefix=…
-// (host: the phone's address, for its shared folder: shared/foldershare.js)
+// (host: the phone's address, for its shared folder: shared/plugins/phone-folders/foldershare.js)
 function mountedAt(port, host = '127.0.0.1') {
   if (!port) return Promise.resolve('');
   let names = [];

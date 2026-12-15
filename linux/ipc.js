@@ -8,10 +8,10 @@ const { receivedDir } = require('../shared/received.js');
 const { LINKS } = require('../shared/about.js');
 const { apply } = require('./settings');
 
-// ctx: link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, wake, terminal,
-//      sshd, apps, pcApps, peerApps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(), checkFirewall(), fixFirewall(), setStartup(on)
+// ctx: link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs,
+//      apps, pcApps, peerApps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(), checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
-  const { link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, sound, pcScreen, notifs, wake, sshd, apps, pcApps, peerApps, settings } = ctx;
+  const { link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, sound, pcScreen, notifs, apps, pcApps, peerApps, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
   const change = (section, partial, after) => {
@@ -33,7 +33,6 @@ function setupIpc(ctx) {
   }, () => ctx.onLook && ctx.onLook()));
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
   handle('hub', (r) => ctx.hub().act(r));
-  handle('textBackup', () => ctx.hub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
 
   const pairWith = (d) => {
     discovery.clearInvite(d.id);
@@ -61,9 +60,6 @@ function setupIpc(ctx) {
     if (port >= 1 && port <= 65535) link.startPairing({ address: m[1], port, macName: m[1] });
   });
   handle('refreshFound', () => discovery.refresh());
-  // TwinDesk iPhone (shared/iossign.js): one action, and Choose an IPA….
-  handle('iosSign', (o) => require('../shared/iossign-host.js').act(ctx.iosSign && ctx.iosSign(), dialog, o));
-  handle('iosSignIpa', () => require('../shared/iossign-host.js').pickIpa(ctx.iosSign && ctx.iosSign(), dialog));
   handle('deviceDo', (c) => c && typeof c === 'object' && ctx.devctl() && ctx.devctl().do(c)); // Overview: ring, lock, quick settings… (shared/devctl.js)
   // A chat's answer (Messages' chat apps: shared/chats.js) or a notification's.
   handle('notifReply', (r) => r && typeof r === 'object' && (r.chat ? !!(ctx.chats && ctx.chats() && ctx.chats().reply(String(r.chat), r.text, r.image, r.remove === true))
@@ -82,7 +78,7 @@ function setupIpc(ctx) {
   handle('forget', () => {
     ctx.proximityLock?.cancel();
     link.forget();
-    sshd.revokeAll(); // forgotten: it may not log in any more
+    require('../shared/app-hooks.js').emit('forgotten'); // the Terminal plugin: it may not log in any more
   });
   // Disconnect (either side of the session); Connect again / Take over the computer we're a guest of.
   handle('disconnect', () => { ctx.proximityLock?.cancel(); return link.disconnect(); });
@@ -100,12 +96,9 @@ function setupIpc(ctx) {
   handle('respondPair', (allow) => link.respondPair(allow === true)); // host: Allow / Deny
   handle('forgetGuest', (id) => {
     if (typeof id !== 'string') return false;
-    ctx.batteryAlerts.forget(id);
+    require('../shared/app-hooks.js').call('phoneBattery', 'forget', id); // Notifications' battery alerts forget it
     return link.forgetGuest(id);
   });
-  handle('wakePeer', (id) => typeof id === 'string' && wake.wake(id));
-  handle('setWake', (on) => wake.set(on === true)); // A switch
-  handle('checkWake', () => wake.check());
   handle('openMonitor', () => screen.open(false));
   handle('remoteScreen', (arg) => arg && typeof arg === 'object' && screen.control({ share: arg.share, mode: arg.mode })); // screen.ctl
 
@@ -160,24 +153,6 @@ function setupIpc(ctx) {
   handle('setChats', (on) => { change('ui', { chats: on === true }); if (ctx.chats && ctx.chats()) ctx.chats().sync(); }); // Messages: WhatsApp, Telegram and Instagram there too
   handle('setOverview', (o) => o && typeof o === 'object' && change('ui', { overview: { ...settings.ui.overview, ...o } })); // General › Overview // invalid names fall back in normalize()
   handle('setMulti', (on) => require('./multi').set(on === true)); // Multi-device: TwinDesk restarts
-  // The Deck page (shared/ui-deck.js): the layout, Try (runs a button here), the app picker.
-  handle('deckSave', (layout) => { const d = ctx.deck && ctx.deck(); if (d && layout && typeof layout === 'object') d.save(layout); });
-  handle('deckTry', (action) => { const d = ctx.deck && ctx.deck(); if (d && action && typeof action === 'object') d.exec(action).catch(() => {}); });
-  handle('deckApps', () => { const d = ctx.deck && ctx.deck(); return d ? d.apps().catch(() => []) : []; });
-  handle('deckPick', async (o) => { // the Deck page: a file, folder or script for a tile (its path stays here)
-    const { dialog, BrowserWindow } = require('electron');
-    const kind = o && o.kind;
-    const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
-      properties: kind === 'folder' ? ['openDirectory'] : kind === 'any' ? ['openFile', 'openDirectory'] : ['openFile'],
-      ...(kind === 'script' ? { title: 'Choose a script', buttonLabel: 'Choose' } : {}),
-    });
-    return r.canceled || !r.filePaths.length ? '' : r.filePaths[0];
-  });
-  handle('deckRun', (a) => { const d = ctx.deck && ctx.deck(); return d && a && typeof a === 'object' ? d.exec(a).then(() => ({ ok: true }), (e) => ({ ok: false, why: e.message })) : { ok: false }; }); // Try
-  handle('deckState', (obs) => { const d = ctx.deck && ctx.deck(); return d ? d.state(obs === true, obs === 'mix').catch(() => ({})) : {}; }); // sound devices, Bluetooth devices, displays (OBS's: obs; each app's volume: 'mix')
-  handle('deckGitHub', (v) => { const d = ctx.deck && ctx.deck(); return d && d.gitHub && (v === undefined || v === null || typeof v === 'string') ? d.gitHub(v) : { hasToken: false }; }); // the Build widget's GitHub token: kept sealed, never sent back
-  handle('deckObs', () => { const d = ctx.deck && ctx.deck(); return d ? d.obsConfig() : null; }); // OBS Studio's port, and whether a password is kept
-  handle('deckSetObs', (v) => { const d = ctx.deck && ctx.deck(); return d && v && typeof v === 'object' ? d.setObs(v) : { on: false }; }); // → OBS's state with them
   // General › Modules (shared/modules.js): {id, on, wasOn} a switch, {restored: id} its page is back on.
   handle('setModules', (m) => {
     if (!m || typeof m !== 'object') return;
@@ -192,10 +167,8 @@ function setupIpc(ctx) {
     const mic = ctx.loadMic && ctx.loadMic(); // Microphone: loaded when first on
     if (mic) mic.apply();
     if (partial && ('micReceive' in partial || 'micOut' in partial) && ctx.phone && ctx.phone.bridge && ctx.phone.bridge._sound) ctx.phone.bridge._sound(); // a phone's microphone, now
-    // Loaded when first turned on (applied then); off, the loaded one stops.
-    if (partial && 'phoneMedia' in partial && ctx.nowPlaying) ctx.nowPlaying.apply(); else if (partial && 'phoneMedia' in partial) ctx.loadNowPlaying();
-    if (partial && 'phoneBt' in partial && ctx.btAudio) ctx.btAudio.apply(); else if (partial && 'phoneBt' in partial) ctx.loadBtAudio();
-    if (ctx.mediaTray) ctx.mediaTray.update(); // Media icon in the tray, on or off
+    // The Phone media plugin's switches (the tray icon's too): it loads or stops what they turn on or off.
+    if (partial && ('phoneMedia' in partial || 'phoneBt' in partial || 'mediaTray' in partial)) require('../shared/app-hooks.js').emit('settings', 'audio');
   }));
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
@@ -203,39 +176,15 @@ function setupIpc(ctx) {
   handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices (shared/own-sound.js)
   handle('soundVolume', (level) => require('../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
-  handle('phoneMedia', (m) => m && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
-  handle('phoneBtPick', (id) => typeof id === 'string' && id && ctx.btAudio && ctx.btAudio.pick(id));
-  // Camera tab: the other computer's camera here, this one's there (shared/camshare.js).
-  // Camera & Controller › Controller (shared/pad-share.js): the states read in the window, and its settings.
-  ipcMain.on('padState', (_e, st) => { const p = ctx.padShare && ctx.padShare(); if (p) p.fromWindow(st); });
-  handle('setPads', (o) => { const p = ctx.padShare && ctx.padShare(); if (p && o && typeof o === 'object') p.set(o); });
+  // Camera tab: its switch, Receive's pick (Multi-device) and the virtual camera; sharing is the Camera plugin's.
   handle('camera', (m) => {
     if (m && m.do === 'on') return ctx.setCamera(m.on === true); // Camera's switch: loads it, or stops it
-    const c = ctx.camShare;
-    if (!c || !m || typeof m !== 'object') return;
-    if (m.do === 'view') c.view(m.show === true); // show: its window too
-    else if (m.do === 'close') c.closeView();
-    else if (m.do === 'share') c.setShare(m.on === true);
-    else if (m.do === 'device') c.setDevice(m.id);
-    else if (m.do === 'stop') c.stopSending();
-    else if (m.do === 'devices') c.listDevices();
-    // Camera › Virtual camera (shared/vcam.js).
-    else if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
+    if (!m || typeof m !== 'object') return;
+    // Camera › Virtual camera (shared/vcam.js). Sharing's own actions are the Camera plugin's (shared/plugins/camera).
+    if (m.do === 'virtual' && ctx.vcam) ctx.vcam.setOn(m.on === true);
     else if (m.do === 'vcamRemove' && ctx.vcam) ctx.vcam.remove();
     else if (m.do === 'rotate' && ctx.vcam) ctx.vcam.turn();
     else if (m.do === 'mirror' && ctx.vcam) ctx.vcam.setMirror(m.on === true);
-  });
-  // ReZume tab (shared/rezume.js): loaded when it's first turned on.
-  handle('setReZume', (m) => change('rezume', m && typeof m === 'object' ? m : {}, () => (ctx.rezume ? ctx.rezume.apply() : ctx.loadReZume())));
-  handle('rezumeDo', (m) => {
-    const h = ctx.rezume;
-    if (!h || !m) return;
-    if (m.a === 'take') h.take();
-    else if (m.a === 'dismiss') h.dismiss();
-    else if (m.a === 'push') h.push();
-    // ReZume › Allowed apps: one app let through or not, or forgotten (no app: the whole list).
-    else if (m.a === 'allow' && typeof m.app === 'string') h.allow(m.list, m.app, m.on === true);
-    else if (m.a === 'forget') h.forget(m.list, typeof m.app === 'string' ? m.app : '');
   });
   // Remote tab: the phone's Remote page here (shared/phone-remote.js).
   handle('setRemote', (m) => {
@@ -251,10 +200,8 @@ function setupIpc(ctx) {
   handle('setTerminal', (partial) => {
     const p = partial && typeof partial === 'object' ? { enabled: partial.enabled, allowMac: partial.allowMac } : {};
     Object.keys(p).forEach((k) => p[k] === undefined && delete p[k]);
-    change('terminal', p, () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); });
+    change('terminal', p, () => require('../shared/app-hooks.js').emit('settings', 'terminal')); // the Terminal plugin applies them
   });
-  handle('setupSshd', () => sshd.setup());
-  handle('openTerminal', () => ctx.terminal && ctx.terminal.open());
   // Apps: a Mac sends its own (apps.js, through its screen stream); a PC or Linux computer through peerapps.js.
   const macPeer = () => link.peerOs === P.OS.MAC;
   handle('listApps', () => (macPeer() ? apps.refresh() : peerApps.refresh()));
@@ -325,8 +272,7 @@ function setupIpc(ctx) {
     if (partial && typeof partial.disconnectAlerts === 'boolean') p.disconnectAlerts = partial.disconnectAlerts;
     Object.assign(p, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
     change('notifs', p, () => {
-      ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
-      if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
+      require('../shared/app-hooks.js').emit('settings', 'notifs'); // Notifications' battery and disconnect alerts follow their switches
       notifs.applySettings();
     });
   });
@@ -356,11 +302,6 @@ function setupIpc(ctx) {
     if (partial && ('input' in partial || 'mirror' in partial || 'soundVia' in partial) && ctx.phone) ctx.phone.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js)
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phoneViews) ctx.phoneViews.applyOpts();
   }));
-  // The phone as a drive (phonedrive.js). The Mount page's switch: off unmounts and stops
-  // everything (nothing runs until Mount anyway).
-  phone('phoneMount', () => settings.mount.on && ctx.phoneDrive.mount());
-  phone('phoneUnmount', () => ctx.phoneDrive.unmount());
-  handle('setMount', (partial) => change('mount', partial, () => !settings.mount.on && ctx.phoneDrive && ctx.phoneDrive.stop()));
   phone('phonePair', (arg) => arg && typeof arg === 'object' && ctx.phone.bridge.pair(arg.code, arg.where));
   phone('phoneScreen', (open) => {
     if (open === false) {
@@ -380,22 +321,6 @@ function setupIpc(ctx) {
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key));
   phone('phoneRetry', () => ctx.phone.bridge.retry()); // also Set Up, when nothing used wireless debugging
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
-  phone('phoneInstallApps', () => require('../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
-  // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
-  let sysApps = null;
-  handle('sysApps', async (o) => {
-    if (!sysApps) {
-      const { SysApps } = require('../shared/sysapps.js');
-      sysApps = new SysApps({
-        adb: () => ctx.phone && ctx.phone.bridge && ctx.phone.bridge.adb,
-        serial: () => { const b = ctx.phone && ctx.phone.bridge; return b && b.state === 'ready' && b.serial ? b.serial : null; },
-      });
-    }
-    const a = o && o.a;
-    if (a === 'remove') return sysApps.remove(String(o.pkg || ''));
-    if (a === 'restore') return sysApps.restore(String(o.pkg || ''));
-    return sysApps.list();
-  });
   handle('phoneAssets', () => (ctx.phone ? ctx.phone.assetsView() : { wallpaper: '', apps: [] }));
   handle('skipSetup', () => change('setup', { skipped: ctx.buildState().setup.missing, done: true }));
   handle('checkFirewall', () => ctx.checkFirewall());
@@ -441,9 +366,9 @@ function setupIpc(ctx) {
     pcApps: () => { pcApps.apply(); pcApps.input.release(); },
     pcScreen: () => pcScreen.apply(), // Resolution (pair.sync 'res', with a phone): a new session at that size
     macApps: () => peerApps.apply(),
-    rezume: () => (ctx.rezume ? ctx.rezume.apply() : ctx.loadReZume()),
+    rezume: () => require('../shared/app-hooks.js').emit('settings', 'rezume'), // the ReZume plugin applies it
     remote: () => (ctx.phoneRemote ? ctx.phoneRemote.setAllow(settings.remote.allow) : ctx.loadRemote()),
-    terminal: () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); },
+    terminal: () => require('../shared/app-hooks.js').emit('settings', 'terminal'), // the Terminal plugin applies them
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
   return { set: (section, partial) => change(section, partial, AFTER[section]) };

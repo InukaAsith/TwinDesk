@@ -66,6 +66,12 @@ function call(method, p, { headers = {}, body } = {}) {
   assert.deepStrictEqual(r.body, { ok: true, status: 'sent' });
   assert.deepStrictEqual(got.sent, [[file]]);
   assert.strictEqual((await call('POST', '/v1/send', { headers: json, body: '{"paths":[]}' })).code, 400);
+  // The Files plugin off: nothing sent or kept for later
+  api.actions.plugins = { running: (id) => id !== 'files' };
+  const off = await call('POST', '/v1/send', { headers: json, body: JSON.stringify({ paths: [file] }) });
+  assert.deepStrictEqual([off.code, off.body], [409, { error: 'plugin off: files' }]);
+  assert.strictEqual(got.sent.length, 1);
+  delete api.actions.plugins;
   assert.deepStrictEqual((await call('POST', '/v1/task-alert/start', { headers: json, body: JSON.stringify({ title: 'Build' }) })).body, { ok: true, id: 'a'.repeat(32) });
   assert.deepStrictEqual((await call('POST', '/v1/task-alert/cancel', { headers: json, body: JSON.stringify({ id: 'a'.repeat(32) }) })).body, { ok: true });
   assert.deepStrictEqual((await call('POST', '/v1/task-alert/finish', { headers: json, body: JSON.stringify({ id: 'a'.repeat(32), ok: true }) })).body, { ok: true });

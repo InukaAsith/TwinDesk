@@ -116,7 +116,7 @@
           { id: 'ring', label: ringing ? t('Stop ringing') : t('Ring'), icon: G.ring, color: 'linear-gradient(#ff6961, #ff3b30)', has: can('ring'), on: ringing, state: t('Find {phone}', { phone: devName }), run: () => doIt({ do: ringing ? 'ringStop' : 'ring' }) },
           { id: 'dnd', label: t('Do not disturb'), icon: G.dnd, color: 'linear-gradient(#7d7aff, #5856d6)', has: can('dnd'), on: dnd, state: dnd ? t('On') : t('Off'), run: () => doIt({ do: 'dnd', on: !dnd }) },
           { id: 'bluetooth', label: t('Bluetooth'), icon: G.bluetooth, color: 'linear-gradient(#5ac8fa, #007aff)', has: can('bluetooth'), on: bt, state: bt ? t('On') : t('Off'), run: () => doIt({ do: 'bluetooth', on: !bt }) },
-          { id: 'files', label: t('Send files'), icon: G.send, color: 'linear-gradient(#64d2ff, #0a84ff)', has: !!api.chooseSendFiles, state: t('To {phone}', { phone: devName }), run: () => api.chooseSendFiles() },
+          { id: 'files', label: t('Send files'), icon: G.send, color: 'linear-gradient(#64d2ff, #0a84ff)', has: !!api.chooseSendFiles && (!window.TdPlugin || window.TdPlugin('files').running(s)), state: t('To {phone}', { phone: devName }), run: () => api.chooseSendFiles() },
           ...D.pageTiles(s),
         ]);
 

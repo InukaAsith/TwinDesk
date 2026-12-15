@@ -1,0 +1,21 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* Whether a page works with the device being managed (shared/ui-pairbar.js): a line under the page's title, and a mark
+   on the sidebar's features that don't work with it. */
+.pair-head { display: flex; flex-direction: column; gap: 6px; margin: -4px 0 14px; }
+.pair-head[hidden] { display: none; }
+.pair-line {
+  display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 5px 10px 5px 30px; border-radius: 9px;
+  font-size: 12.5px; position: relative;
+}
+.pair-line::before { position: absolute; left: 10px; font-size: 13px; line-height: 1; }
+.pair-line span { flex: 1; min-width: 0; }
+.pair-line.ok { color: var(--muted); }
+.pair-line.ok::before { content: '✓'; color: var(--good); }
+.pair-line.warn { background: color-mix(in srgb, var(--warn, #ff9f0a) 14%, transparent); }
+.pair-line.warn::before { content: '!'; font-weight: 700; color: var(--warn, #ff9f0a); }
+.pair-line button { flex: none; }
+/* The sidebar: a small mark, its reason in the tooltip. */
+.nav-item.pair-warn { position: relative; }
+.nav-item.pair-warn::after {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn, #ff9f0a); flex: none; margin-left: 4px;
+}

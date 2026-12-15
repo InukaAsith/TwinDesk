@@ -3,7 +3,7 @@
 // its first-level menu, windows-helper/shellmenu), Finder's Quick Actions (mac/finder.js), and Nautilus,
 // Caja, Nemo, Dolphin and Thunar (linux/sendto.js). TwinDesk comes up on "Share <folder> with…"
 // (shared/folders-host.js): which devices get it, computers through TwinDesk Shared folders, phones
-// through their Files app (shared/foldershare.js).
+// through their Files app (shared/plugins/phone-folders/foldershare.js).
 //   Windows, Linux: TwinDesk is started with `--td share <folder>` (a running one gets it as
 //                   second-instance argv).
 //   Mac:            macshare://share-folder?h=<the path's UTF-8 bytes in hex> (open-url), hex so a

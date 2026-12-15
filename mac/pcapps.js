@@ -149,6 +149,7 @@ class PcApps extends EventEmitter {
         // The PC screen's work area (physical px) — windows here never grow past it.
         maxW: Number(raw.maxW) > 0 ? Number(raw.maxW) : 0, maxH: Number(raw.maxH) > 0 ? Number(raw.maxH) : 0,
         moved: raw.moved === true, // dragged over from there (shared/movewin.js): it opens where the pointer came in
+        shown: raw.shown === true, // Send window's Show on (shared/sendwin.js): the window stays there too
       };
       if (info.popup) {
         // A menu / drop-down: needs its owner's window here (listed before it).
@@ -158,10 +159,15 @@ class PcApps extends EventEmitter {
       }
       seen.add(info.wid);
       const w = this.wins.get(info.wid);
+      if (!w && info.moved && !info.popup) console.log(`[apps] ${((this.server.current && this.server.current.name) || 'the PC')}’s window ${info.wid} “${info.title.slice(0, 80)}” arrived: ${info.shown ? 'shown' : 'moved'} here`); // the sender logs its side (shared/movewin.js)
       if (!w) this._create(info);
       else this._update(w, info);
     }
-    for (const [wid, w] of this.wins) if (!seen.has(wid)) this._close(w);
+    for (const [wid, w] of this.wins) {
+      if (seen.has(wid)) continue;
+      if (w.info.moved && !w.info.popup) console.log(`[apps] ${((this.server.current && this.server.current.name) || 'the PC')}’s window ${wid} “${w.info.title.slice(0, 80)}” gone from here`);
+      this._close(w);
+    }
     this._stubs();
     this.emit('change');
   }
@@ -253,6 +259,7 @@ class PcApps extends EventEmitter {
       win.setTitle(this._title(w.info));
     });
     this._limit(w);
+    this._fit(w);
     w.keys = attachKeys(win, {
       send: (m) => this.server.current && this.server.sendToClient({ ...m, wid: w.info.wid }),
       enabled: () => !!(w.session !== null && this.server.current),
@@ -289,6 +296,20 @@ class PcApps extends EventEmitter {
   }
 
   // Never bigger than the PC's screen (1:1 pixels, nothing upscaled) nor this Mac's work area.
+  // A moved window bigger than the room here (maximized over there): its copy was made smaller, and a picture
+  // squeezed into it is resampled, every line of text soft. So the window over there is asked for the size of
+  // this copy (it comes out of maximized, and goes back to it when it comes home: shared/movewin.js), and the
+  // picture is drawn pixel for pixel. A window only shown here (Show on) keeps its size there.
+  _fit(w) {
+    if (!w.info.moved || w.info.shown || w.info.popup || w.win.isDestroyed()) return;
+    const [cw, ch] = w.win.getContentSize();
+    const pw = Math.min(w.info.w, Math.round(cw * w.info.scale)), ph = Math.min(w.info.h, Math.round(ch * w.info.scale));
+    if (pw >= w.info.w - 2 && ph >= w.info.h - 2) return;
+    w.sizedAt = Date.now();
+    console.log(`[apps] window ${w.info.wid} is ${w.info.w}x${w.info.h}, ${pw}x${ph} fits here: asked for that size`);
+    if (this.server.current) this.server.sendToClient({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
+  }
+
   _limit(w) {
     const wa = screen.getDisplayMatching(w.win.getBounds()).workArea;
     const s = w.info.scale;

@@ -5,8 +5,13 @@
 // it opens this computer's apps (pcapps.js, Xorg only); each window is streamed on its own.
 'use strict';
 
+// The Apps plugin (shared/plugins/apps) switches it: running or not. TdPlugin (shared/plugin-ui.js) loads after the
+// page scripts.
+const AppsPlugin = () => (window.TdPlugin ? window.TdPlugin('apps') : null);
+
 UI.tab({
   id: 'apps',
+  hidden: (s) => !!AppsPlugin() && !AppsPlugin().running(s), // the Apps plugin off: no page
   for: ['computer'], // another computer's (shared/ui-kinds.js)
   order: 80,
   title: 'Apps',
@@ -31,6 +36,7 @@ UI.tab({
     const filter = el('input', { type: 'text', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
     const grid = el('div', { class: 'app-grid', attrs: { 'data-literal': '' } });
     const status = UI.row('', '');
+    status.setAttribute('aria-live', 'polite'); // Loading…, No app matches
     const openCount = UI.row('', '', [], { literal: true });
     const pcState = UI.row('', '', [], { literal: true });
     // The two switches at the top; what's open shows in Settings.
@@ -45,12 +51,17 @@ UI.tab({
       ['ShiftRight', t('Right Shift')], ['ShiftLeft', t('Left Shift')], ['MetaRight', t('Right Super')], ['MetaLeft', t('Left Super')]];
     const moveSw = UI.switch((v) => api.setPcApps({ moveWindows: v }), { label: t('Move windows') });
     const moveKey = UI.select(MOVE_KEYS.map(([value, label]) => ({ value, label })), (v) => api.setPcApps({ moveKey: v }));
+    moveKey.el.setAttribute('aria-label', t('Key to hold'));
     const moveKeyRow = UI.row(t('Key to hold'), t('Hold it, then click anywhere in a window and drag'), [moveKey]);
+    // Multi-device: the window in front sent without a drag (shared/sendwin.js).
+    const sendRow = UI.row(t('Send the window in front'), t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: 'Ctrl+Alt+M' }), [], { literal: true });
+    const sendKey = /\/mesh\//.test(location.pathname);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
     const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
     const moveCard = UI.card(t('Move windows'), [
       moveRow,
       moveKeyRow,
+      sendRow,
     ]);
     const listCard = UI.card(t('Mac apps'), [UI.row(t('Search'), '', [filter]), grid, status], { actions: [refresh] });
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
@@ -63,6 +74,7 @@ UI.tab({
 
     let key = '';
     let asked = false;
+    let askedOf = ''; // the device asked (Multi-device: another one picked at the top is asked too)
     function render(s) {
       rezume.update(s);
       moveSw.set(!!s.pcApps.moveWindows);
@@ -72,6 +84,7 @@ UI.tab({
       const noMove = !!s.pcApps.wayland;
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove;
+      sendRow.hidden = !sendKey || !s.pcApps.moveWindows || noMove;
       moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
           : t(MOVE_HINT));
@@ -80,6 +93,8 @@ UI.tab({
       pair.update(s); // the two direction switches follow the settings
       listCard.hidden = !s.macApps.on;
       const device = UI.peer(s).name;
+      const peerId = (s.peer && s.peer.id) || '';
+      if (peerId !== askedOf) { askedOf = peerId; asked = false; }
       const listTitle = listCard.querySelector('.card-title > span');
       listTitle.dataset.literal = '';
       listTitle.textContent = t('{device}’s apps', { device });
@@ -108,12 +123,11 @@ UI.tab({
         b.onclick = () => api.launchApp(x.id);
         if (a.peerPc) return b; // apps of a PC or Linux computer: no launcher yet
         // Add to the app menu (a launcher you can pin to the dock), on hover or right-click.
-        const pin = el('span', { class: 'app-pin', title: t('Add to the app menu'), attrs: { role: 'button', tabindex: '0', 'aria-label': t('Add {app} to the app menu', { app: x.name }) } }, [UI.icon('pin')]);
-        pin.onclick = (e) => { e.stopPropagation(); api.pinApp(x.id); };
-        pin.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); api.pinApp(x.id); } };
+        // Its own button next to the tile's (a button can't hold another one: a screen reader wouldn't find it).
+        const pin = el('button', { type: 'button', class: 'app-pin', title: t('Add to the app menu'), attrs: { 'aria-label': t('Add {app} to the app menu', { app: x.name }) } }, [UI.icon('pin')]);
+        pin.onclick = () => api.pinApp(x.id);
         b.oncontextmenu = (e) => { e.preventDefault(); api.pinApp(x.id); };
-        b.append(pin);
-        return b;
+        return el('div', { class: 'app-cell' }, [b, pin]);
       }));
       status.hidden = items.length > 0;
       status.label.textContent = !connected ? t('Waiting for {name}') : a.loading ? t('Loading…') : q ? t('No app matches') : t('No apps yet');

@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/textbackup.js: every conversation, every page of it oldest first, and the call history, from the
+// Messages' backup (shared/plugins/messages/textbackup.js): every conversation, every page of it oldest first, and the call history, from the
 // phone's answers to the questions the Messages and Calls pages ask; then the file.
 // Run: node shared/test/textbackup.js
 'use strict';
 
 const assert = require('assert');
-const { collect, fileOf, PAGE } = require('../textbackup.js');
+const { collect, fileOf, PAGE } = require('../plugins/messages/textbackup.js');
 
 // A phone with two conversations: one of 450 messages (three pages), one of 2.
 const msgs = { 7: Array.from({ length: 450 }, (_, i) => ({ id: 'm' + i, body: 'hi ' + i, at: 1000 + i, out: i % 2 === 0 })), 9: [{ id: 'x', body: 'yo', at: 50 }, { id: 'y', body: 'ok', at: 60, out: true }] };

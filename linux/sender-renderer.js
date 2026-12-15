@@ -86,7 +86,9 @@ async function start(m) {
         failed: (e) => console.warn('Screen detail size unavailable:', e.message),
       });
     }
-    track.contentHint = 'motion';
+    // An app's window is mostly text: sharp first, its frame rate gives way under load (a screen stays 'motion').
+    const appWindow = m.offer && m.offer.kind === 'window';
+    track.contentHint = appWindow ? 'detail' : 'motion';
     const pc = (me.pc = new RTCPeerConnection(m.ice || { iceServers: [] }));
     const tr = pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] });
     const audio = stream.getAudioTracks()[0];
@@ -105,7 +107,7 @@ async function start(m) {
       maxBitrate: m.mbps * 1e6, maxFramerate: fps, scaleResolutionDownBy: 1,
       priority: 'high', networkPriority: 'high', // DSCP: Wi-Fi puts it in the video queue
     });
-    p.degradationPreference = 'maintain-framerate';
+    p.degradationPreference = appWindow ? 'maintain-resolution' : 'maintain-framerate';
     await tr.sender.setParameters(p);
     if (!alive(me)) return;
     const kind = m.offer.kind === 'screen' && audio ? 'screen+audio' : m.offer.kind;

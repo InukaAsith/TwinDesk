@@ -18,6 +18,15 @@
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
   let cur = null; // the last state, for the switch at the top
+  // Camera sharing (a computer's camera, an iPhone's): the Camera plugin's (shared/plugins/camera). Its state with
+  // the app's switch on top: what state.camera was; without the plugin, the switch only.
+  const camPlugin = () => (window.TdPlugin ? window.TdPlugin('camera') : null);
+  const camOf = (s) => { const p = camPlugin(); return { ...((p && p.state(s)) || {}), ...(s.camera || {}) }; };
+  const SHARE_OPS = ['view', 'close', 'share', 'device', 'shareTo', 'stop', 'devices'];
+  // The switch, Receive's picker and the virtual camera are the app's; sharing's own actions go to the plugin.
+  const camDo = (m) => { const p = camPlugin(); return SHARE_OPS.includes(m.do) ? (p ? p.call('do', m) : null) : UI.api.camera(m); };
+  // Off (Plugins), a computer's camera can't come here or go there: this page keeps a phone's and the virtual camera.
+  const sharing = (s) => { const p = camPlugin(); return !!(p && p.running(s)); };
   let facing = 'back'; // a phone's camera to start with
 
   // An Android phone's camera comes through wireless debugging; an iPhone shares its own as a
@@ -26,7 +35,7 @@
   // Multi-device: the cameras that can show here, the sidebar's device first: computers and iPhones sharing
   // theirs (camshare.js), and Android phones (through wireless debugging).
   function sources(s) {
-    const c = s.camera || {};
+    const c = camOf(s);
     const peers = s.peers || [];
     const list = [
       ...(c.sources || []).map((d) => ({ id: d.id, name: d.name, kind: d.os === 'ios' ? 'ios' : 'computer' })),
@@ -36,10 +45,10 @@
     return sel ? [...list.filter((d) => d.id === sel.id), ...list.filter((d) => d.id !== sel.id)] : list;
   }
   // The camera picked at the top (Multi-device), else the first one there.
-  const picked = (s) => { const list = sources(s); const from = (s.camera || {}).from; return list.find((d) => d.id === from) || list[0] || null; };
+  const picked = (s) => { const list = sources(s); const from = camOf(s).from; return list.find((d) => d.id === from) || list[0] || null; };
   const adbPhone = (s) => (isMesh() ? !!(picked(s) && picked(s).kind === 'android') : UI.deviceKind(s) === 'android'); // shared/ui-kinds.js (s.client is the Mac's alone: the PC and Linux sent an iPhone's through ADB)
   const phoneCam = (s) => ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).find((w) => w.kind === 'camera') || null;
-  const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!(s.camera && s.camera.viewing));
+  const running = (s) => (adbPhone(s) ? !!phoneCam(s) : !!camOf(s).viewing);
   const sourceName = (s) => (isMesh() ? (picked(s) || {}).name || '' : '');
   // {name}: the camera picked at the top in Multi-device, else the device in session.
   const fillSrc = (text) => UI.fill(isMesh() ? String(text).replace(/\{name\}/g, sourceName(cur || {})) : text);
@@ -52,13 +61,14 @@
 
   // Why it can't start now ('' when it can).
   function blocked(s) {
-    const c = s.camera || {};
+    const c = camOf(s);
     if (adbPhone(s)) {
       const ph = s.phone || {};
       if (!ph.connected) return tr('Not connected');
       if (!ph.bridge || ph.bridge.state !== 'ready') return tr('Needs wireless debugging: set it up on the Phone page');
       return '';
     }
+    if (!sharing(s)) return tr('Camera sharing is off: turn it on in Plugins');
     if (isMesh()) {
       if (!picked(s)) return tr('No device shares its camera with this one yet');
       if (c.ble && c.from === picked(s).id) return tr('Through Bluetooth a camera can’t go across: connect over Wi-Fi or a cable');
@@ -77,35 +87,36 @@
     if (adbPhone(s)) {
       if (on && p && UI.api.phonePick) UI.api.phonePick(p.id); // the Mac: that phone's camera
       UI.api.phoneCamera(on, on ? { facing, show } : undefined);
-    } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
+    } else camDo({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
+  // Camera sharing turned on or off: this page lights up in the sidebar (shared/ui-plugin-moves.js).
+  window.addEventListener('DOMContentLoaded', () => { if (window.TdPlugin) window.TdPlugin('camera').places(['camera']); });
   UI.tab({
     id: 'camera',
+    hidden: (s) => { const p = camPlugin(); return !!p && !p.running(s); }, // the Camera plugin off: no page
     group: 'More',
     order: 75,
-    title: tr('Camera & Controller'),
+    title: tr('Camera'),
     icon: 'camera',
     color: 'linear-gradient(#bf5af2, #8944ab)',
-    desc: tr('The other device’s camera here, and as a camera other apps can pick. A controller shared between computers.'),
-    badge: (s) => (s.camera && s.camera.sending ? 'warn' : running(s) ? 'on' : ''),
-    // The whole page: Camera and Controller both. Each has its own switch in its tab too.
-    master: {
-      get: (s) => !!((s.camera && s.camera.on) || (s.pads && s.pads.on)),
-      set: (v) => { UI.api.camera({ do: 'on', on: v }); if (UI.api.setPads) UI.api.setPads({ on: v }); },
-    },
+    desc: tr('The other device’s camera here, and as a camera other apps can pick.'),
+    badge: (s) => (camOf(s).sending ? 'warn' : running(s) ? 'on' : ''),
+    master: { get: (s) => !!camOf(s).on, set: (v) => UI.api.camera({ do: 'on', on: v }) },
     build(body) {
       const { api, el } = UI;
-      const cam = (m) => api.camera(m);
+      const cam = camDo;
 
       // The picture: what the camera's window sends (a JPEG, about 12 a second). A click opens the window.
-      const img = el('img', { alt: '' });
+      const img = el('img', { alt: tr('Camera') });
       Object.assign(img.style, { width: '100%', height: '100%', objectFit: 'contain', display: 'block' });
-      const said = el('div', { attrs: { 'data-literal': '' } });
+      const said = el('div', { attrs: { 'data-literal': '', role: 'status' } }); // what it's waiting for, read out as it changes
       Object.assign(said.style, { position: 'absolute', inset: '0', display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0 24px', color: '#a1a1a6' });
       const box = el('div', { title: tr('Open it in a window') }, [img, said]);
       Object.assign(box.style, { position: 'relative', aspectRatio: '16 / 9', background: '#000', borderRadius: '8px', overflow: 'hidden', cursor: 'pointer', margin: '12px' });
       box.onclick = () => cur && running(cur) && start(true, true);
+      // From the keyboard too, while there's a picture to open (render sets its role and tabindex).
+      box.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && box.tabIndex === 0) { e.preventDefault(); box.onclick(); } };
       let url = '';
       if (api.onCamPreview) {
         api.onCamPreview((buf) => {
@@ -133,13 +144,16 @@
       const mirror = UI.switch((v) => cam({ do: 'mirror', on: v }), { label: tr('Mirror') });
       const mirrorRow = UI.row(tr('Mirror'), tr('Flipped left to right, as in a mirror: here, in its window and in the virtual camera'), [mirror]);
       const quality = UI.segmented([{ value: '1280', label: '720p' }, { value: '1920', label: '1080p' }, { value: '3840', label: '4K' }], (v) => { qual = Number(v); api.phoneCamera(true, { quality: qual }); });
+      quality.el.setAttribute('aria-label', tr('Quality'));
       let qual = 1920;
       const qualityRow = UI.row(tr('Quality'), tr('The phone picks its nearest size. Higher needs a good connection'), [quality.el]);
       const light = UI.button(tr('Light'), () => api.phoneCamera(true, { do: 'torch' }));
       const zoomOut = UI.button('−', () => api.phoneCamera(true, { do: 'zoomOut' }));
       zoomOut.title = tr('Zoom out');
+      zoomOut.setAttribute('aria-label', tr('Zoom out'));
       const zoomIn = UI.button('+', () => api.phoneCamera(true, { do: 'zoomIn' }));
       zoomIn.title = tr('Zoom in');
+      zoomIn.setAttribute('aria-label', tr('Zoom in'));
       const snap = UI.button(tr('Snapshot'), () => {
         if (!img.src || img.hidden) return;
         const a = el('a', { attrs: { href: img.src, download: `Camera ${new Date().toISOString().slice(0, 19).replace(/:/g, '.')}.jpg` } });
@@ -164,6 +178,7 @@
       const vRow = UI.row(tr('Virtual camera'), '', [vRemove, virtual], { literal: true });
       // Which camera it feeds, where there's a choice (the Mac: TwinDesk Camera or OBS Virtual Camera).
       const vTarget = UI.select([], (t) => cam({ do: 'vcamTarget', target: t }));
+      vTarget.el.setAttribute('aria-label', tr('Send to'));
       const vTargetRow = UI.row(tr('Send to'), tr('The camera other apps pick'), [vTarget]);
       const vCard = UI.card(tr('Virtual camera'), [vTargetRow, vRow]);
 
@@ -172,7 +187,7 @@
       const computers = (s) => (s.peers || []).filter((d) => d && d.id && !/^(android|ios)$/.test(d.os || ''));
       // Multi-device: turning it on asks who may see it, the device picked in the sidebar ticked.
       const askWho = (s) => {
-        const c = s.camera || {};
+        const c = camOf(s);
         const devs = computers(s).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected }));
         const sel = Array.isArray(c.shareTo) ? c.shareTo : c.share ? 'all' : (computers(s).filter((d) => d.selected).map((d) => d.id));
         UI.pickDevices({ title: tr('Share this camera with'), devs, sel, onSave: (to) => { cam({ do: 'shareTo', to }); if (!c.share) cam({ do: 'share', on: true }); } });
@@ -184,6 +199,7 @@
       const whoBtn = UI.button(tr('Change'), () => cur && askWho(cur));
       const shareRow = UI.row(tr('Let {name} see this camera'), '', [whoBtn, share]);
       const device = UI.select([{ value: '', label: tr('The default camera') }], (v) => cam({ do: 'device', id: v }));
+      device.el.setAttribute('aria-label', tr('Camera'));
       const deviceRow = UI.row(tr('Camera'), tr('Which camera on {me} it shows'), [device]);
       const stop = UI.button(tr('Stop'), () => cam({ do: 'stop' }), 'danger');
       const liveRow = UI.row(tr('{name} is viewing it now'), tr('The camera is on while it’s running there'), [stop]);
@@ -201,21 +217,12 @@
       const scanBtn = UI.button(tr('Scan document'), () => api.scanDocument && api.scanDocument());
       const scanRow = UI.row(tr('Scan a document with the phone'), tr('The phone’s camera scans pages into a PDF. It arrives with received files'), [scanBtn]);
       const photoCard = UI.card('', [photoRow, scanRow]);
-      const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (shared/ui-pads.js)
-      // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
-      const tabs = pads ? UI.tabbed('camera', [
-        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
-        { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
-      ]) : null;
-      if (tabs) body.append(tabs);
-      else body.append(photoCard, picCard, vCard, ourCard, note);
+      body.append(photoCard, picCard, vCard, ourCard, note); // Controller is its own page (the Controller sharing plugin's)
 
       let listed = false;
       return (s) => {
         cur = s;
-        if (pads) pads.update(s);
-        if (tabs) tabs.update(s);
-        const c = s.camera || {};
+        const c = camOf(s);
         const v = s.vcam || {};
         const phone = adbPhone(s);
         const on = running(s);
@@ -239,6 +246,9 @@
         said.textContent = text;
         said.hidden = !text;
         img.hidden = !on || !!text;
+        // A button (it opens the window) only while the picture runs.
+        if (on) { box.setAttribute('role', 'button'); box.tabIndex = 0; box.setAttribute('aria-label', tr('Open it in a window')); }
+        else { box.removeAttribute('role'); box.removeAttribute('tabindex'); box.removeAttribute('aria-label'); }
         if (!on && url) {
           URL.revokeObjectURL(url);
           url = '';
@@ -261,6 +271,7 @@
         light.hidden = zoomOut.hidden = zoomIn.hidden = !phone;
         light.disabled = zoomOut.disabled = zoomIn.disabled = snap.disabled = !on || !!text;
         light.textContent = w && w.torch ? tr('Light ✓') : tr('Light');
+        light.setAttribute('aria-pressed', String(!!(w && w.torch)));
         phoneRow.hidden = !on;
         phoneRow.label.textContent = phone ? tr('Light and zoom') : tr('Snapshot');
         windowBtn.disabled = !on;
@@ -286,8 +297,8 @@
                     : v.on ? tr(v.message || 'Not installed')
                       : tr(v.message || '') || tr('Off: the picture stays in TwinDesk. On: it’s also {camera}, a camera other apps can pick', { camera: vName }));
 
-        // This computer's own camera (not with a phone).
-        ourCard.hidden = phone && !isMesh();
+        // This computer's own camera (not with a phone), while Camera sharing runs.
+        ourCard.hidden = !sharing(s) || (phone && !isMesh());
         // Receive: the picker at the top (Multi-device), whatever the sidebar selects.
         const meshOn = isMesh();
         fromRow.hidden = !meshOn;
@@ -300,7 +311,7 @@
           relabel(controls, p ? tr('Camera on {device}', { device: sourceName(s) }) : tr('Camera'));
         } else relabel(controls, UI.fill(tr('Camera on {name}')), tr('Camera on {name}'));
         // A phone shows only what it sends: this computer's camera never goes to a phone.
-        if (meshOn || !phone) {
+        if (!ourCard.hidden) {
           share.set(!!c.share);
           whoBtn.hidden = !(mesh() && c.share);
           if (mesh()) relabel(shareRow, tr('Share this camera with other computers'));

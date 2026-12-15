@@ -42,14 +42,26 @@ class WebCap extends EventEmitter {
       }
     });
     const mine = (e) => this.win && !this.win.isDestroyed() && e.sender === this.win.webContents;
-    ipcMain.on('webcap:out', (e, m) => {
-      if (!mine(e) || !this.active || m.session !== this.active.session) return;
-      this.emit('out', m); // with its session: the viewer (the phone app's viewer.js) matches it
-    });
-    ipcMain.on('webcap:state', (e, s) => {
-      if (!mine(e) || !this.active || s.session !== this.active.session) return;
-      this.emit('status', s.status);
-    });
+    this.ipc = {
+      'webcap:out': (e, m) => {
+        if (!mine(e) || !this.active || m.session !== this.active.session) return;
+        this.emit('out', m); // with its session: the viewer (the phone app's viewer.js) matches it
+      },
+      'webcap:state': (e, s) => {
+        if (!mine(e) || !this.active || s.session !== this.active.session) return;
+        this.emit('status', s.status);
+      },
+    };
+    for (const [ch, fn] of Object.entries(this.ipc)) ipcMain.on(ch, fn);
+  }
+
+  // Gone for good (TwinDesk Web turned off): stopped, its window closed, its listeners off.
+  dispose() {
+    this.stop();
+    clearTimeout(this.idle);
+    for (const [ch, fn] of Object.entries(this.ipc)) ipcMain.removeListener(ch, fn);
+    if (this.win && !this.win.isDestroyed()) this.win.destroy();
+    this.win = null;
   }
 
   get audioMode() {

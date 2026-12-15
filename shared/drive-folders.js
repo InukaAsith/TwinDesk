@@ -4,7 +4,7 @@
 // engine, shared/drive-host.js, loads only while Drive is on):
 //   settings.drive.folders = [{id, name, path, devices}]   devices: 'all' or [device ids]
 // Computers keep them the same with Drive (each folder its own engine); phones are served the ones
-// shared with them by shared/foldershare.js, as top-level folders of what the phone sees.
+// shared with them by shared/plugins/phone-folders/foldershare.js, as top-level folders of what the phone sees.
 'use strict';
 
 const os = require('os');
@@ -36,7 +36,7 @@ function clean(dr) {
 const pathOf = (f) => (f.path || defaultPath(f.name));
 const sharedWith = (f, id) => !Array.isArray(f.devices) || f.devices.includes(id);
 
-// The folders a phone is served (foldershare.js): [{name, path}], each name once.
+// The folders a phone is served (shared/plugins/phone-folders/foldershare.js): [{name, path}], each name once.
 function forDevice(settings, id) {
   const list = cleanFolders(settings && settings.drive && settings.drive.folders).filter((f) => sharedWith(f, id));
   const seen = new Set();

@@ -1,11 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/sysapps.js: the phone's preinstalled apps through adb: listed with their state; Remove and
+// Phone apps › Preinstalled apps (shared/plugins/phone-apps/sysapps.js): the phone's preinstalled apps through adb: listed with their state; Remove and
 // Restore run the right command for a package name only; what the phone needs can't be removed.
 // Run: node shared/test/sysapps.js
 'use strict';
 
 const assert = require('assert');
-const { SysApps, parseLists } = require('../sysapps.js');
+const { SysApps, parseLists } = require('../plugins/phone-apps/sysapps.js');
 
 assert.deepStrictEqual(parseLists(
   'package:com.a.gone\npackage:com.b.off\npackage:com.c.on\npackage:android\nnot a line\n',

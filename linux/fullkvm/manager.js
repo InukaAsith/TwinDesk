@@ -150,9 +150,10 @@ function attach(ctx) {
   guard();
   unlock = require('../../shared/fullkvm/unlock-host.js').unlockHost({
     helper, hub: ctx.hub, link: ctx.link, name: ctx.name || (() => require('os').hostname()),
-    on: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock),
+    on: () => require('../../shared/fullkvm-gate.js').on && !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlock), // while the Login & admin plugin runs
     asks: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockAsk === true),
-    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones), // Allow phones (off: turned on after a warning)
+    // Allow phones (off: turned on after a warning), while the Phone unlock plugin runs (settings.fullkvm.phonePlugin, mirrored by main.js)
+    phones: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockPhones && ctx.settings().fullkvm.phonePlugin !== false),
     computers: () => !!(ctx.settings && ctx.settings().fullkvm && ctx.settings().fullkvm.unlockComputers), // Allow computers (off)
     may: ctx.may, // Multi-device: a computer only as a mesh manager this one accepted for Unlock (shared/mesh-mgr.js)
     enroll: unlockAdd,

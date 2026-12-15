@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const https = require('https');
 const { execFileSync } = require('child_process');
-const { LiveShare, volumeOf } = require('../rzlive.js');
+const { LiveShare, volumeOf } = require('../plugins/rezume/rzlive.js');
 
 const SP = fs.mkdtempSync(path.join(os.tmpdir(), 'rzlive-'));
 try {

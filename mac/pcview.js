@@ -21,6 +21,7 @@ const path = require('path');
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const ScreenGate = require('../shared/screen-gate.js'); // the Share and Receive screen plugins' switches
 const I18n = require('../shared/i18n.js');
 const { attachKeys } = require('./viewer-keys');
 
@@ -32,6 +33,7 @@ class PcView extends EventEmitter {
   constructor({ server, getSettings, saveSettings, multi = false }) {
     super();
     Object.assign(this, { server, getSettings, saveSettings, multi });
+    PcView.all.add(this); // every PC screen window (Multi-device: one per device and stream), for the Receive screen plugin's off
     this.win = null;
     this.ready = false;
     this.queue = [];
@@ -123,6 +125,7 @@ class PcView extends EventEmitter {
 
   // Start/stop the PC's sharing or switch its mode (it obeys when its "remote" setting allows).
   control({ share, mode }) {
+    if (share === true && !ScreenGate.receive) return; // the Receive screen plugin off: nothing asked to start
     if (!this.server.current) return;
     const m = { t: T.SCREEN_CTL };
     if (typeof share === 'boolean') m.share = share;
@@ -295,6 +298,7 @@ class PcView extends EventEmitter {
   // "Open the PC's screen" (PC → Mac tab): turn receiving on and open the window, also before the
   // PC shares — it then shows what to do on the PC and fills in when the offer comes.
   show() {
+    if (!ScreenGate.receive) return; // the Receive screen plugin off: no window for the PC's screen
     const fresh = !this.isOpen;
     this._open();
     this._policy(); // watching: the other side may send now
@@ -323,5 +327,7 @@ class PcView extends EventEmitter {
     return { session: this.session, kind: this.kind, status: this.status, stats: this.stats, open: !!(this.win && !this.win.isDestroyed()), remote: this.remote };
   }
 }
+
+PcView.all = new Set();
 
 module.exports = { PcView };

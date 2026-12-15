@@ -62,6 +62,9 @@ UI.tab({
     // One switch per feature and direction, labels only; the row opens the tab.
     // later: not on Linux yet, always off (nothing uses it now: Linux has every row).
     // phone: false = hidden while a phone is the peer.
+    const PLUGGED = ['notifications', 'clipboard', 'audio', 'apps', 'files']; // pages that are a plugin's (by its id): their rows go while it's off
+    const PLUGIN_OF = { 'pc-mac': 'share-screen', 'mac-pc': 'receive-screen' }; // pages whose plugin has another id
+    const plugOff = (tab, s) => (PLUGGED.includes(tab) || !!PLUGIN_OF[tab]) && !!window.TdPlugin && !window.TdPlugin(PLUGIN_OF[tab] || tab).running(s); // its plugin off
     const row = (label, tab, get, set, later, { phone = true } = {}) => {
       const sw = UI.switch(set || (() => {}), { label, disabled: !set });
       const r = UI.row(label, '', [sw, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
@@ -70,7 +73,7 @@ UI.tab({
         sw.set(!limited && get(s));
         sw.disable(!set || !!limited);
         r.setHint(limited);
-        r.hidden = !phone && UI.isPhone(s);
+        r.hidden = (!phone && UI.isPhone(s)) || plugOff(tab, s);
       };
       return r;
     };
@@ -349,9 +352,9 @@ UI.tab({
       }
 
       // paired
-      const wk = s.wake || { peers: {} };
+      const acts = window.TdPluginActions || Object.assign(() => ({ buttons: [], hint: '' }), { key: () => '' }); // plugins' buttons (shared/ui-plugins.js): the Power plugin's Wake
       const near = new Set(s.found.map((dev) => dev.id));
-      const pk = JSON.stringify([s.paired, s.guests, [...up], [...near], Object.keys(wk.peers), wk.waking]);
+      const pk = JSON.stringify([s.paired, s.guests, [...up], [...near], acts.key(s)]);
       if (pk === pairedKey) return;
       pairedKey = pk;
       const all = [
@@ -361,13 +364,11 @@ UI.tab({
       ];
       pairedList.replaceChildren(...(all.length ? all.map((x) => {
         const online = up.has(x.id);
-        const waking = !online && wk.waking === x.id;
-        // An offline computer that told us how to wake it gets Wake.
-        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small') : null;
-        if (wakeBtn) wakeBtn.disabled = waking;
-        const r = UI.row(x.name, online ? t('Connected') : waking ? t('Waking {name}…', { name: x.name }) : x.hint, [
+        // A computer that isn't connected: the plugins' buttons for it (Wake, when it told us how).
+        const pa = acts(s, x.id, online);
+        const r = UI.row(x.name, online ? t('Connected') : pa.hint || x.hint, [
           online ? el('span', { class: 'pill good', text: t('Online') }) : null,
-          wakeBtn,
+          ...pa.buttons,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
           !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
           UI.button(t('Forget'), x.forget, 'small'),

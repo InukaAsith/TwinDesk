@@ -75,7 +75,7 @@ const until = async (cond, what, ms = 5000) => {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(/this\.https = https\.createServer\(this\.tls\);\n\s*this\.https\.requestTimeout = 0;/.test(src), `${f}: no whole-request cap`);
   }
-  for (const f of ['shared/foldershare.js', 'shared/rzlive.js', 'shared/phonedrive.js', 'shared/fastfile.js', 'shared/fx2-engine.js']) {
+  for (const f of ['shared/plugins/phone-folders/foldershare.js', 'shared/plugins/rezume/rzlive.js', 'shared/phonedrive.js', 'shared/fastfile.js', 'shared/fx2-engine.js']) {
     const src = fs.readFileSync(path.join(root, f), 'utf8');
     const made = (src.match(/\b(?:https?)\.createServer\(/g) || []).length;
     const off = (src.match(/\.requestTimeout = 0;/g) || []).length;

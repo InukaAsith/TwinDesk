@@ -1,0 +1,20 @@
+{
+  "id": "airplay",
+  "name": "AirPlay receiver",
+  "version": "1.0.0",
+  "description": "Receive AirPlay on this computer: an iPhone's, iPad's or Mac's screen with its sound in a window, and music from apps as a speaker. Moved from TwinDesk Web.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["electron", "hooks", "net"],
+  "wants": ["notify"],
+  "ui": ["ui.js", "ui.css"],
+  "settings": [
+    { "key": "on", "type": "bool", "label": "Receive AirPlay", "default": false },
+    { "key": "music", "type": "bool", "label": "Music from apps", "default": true },
+    { "key": "sound", "type": "bool", "label": "Mirroring sound", "default": true },
+    { "key": "full", "type": "bool", "label": "Open full screen", "default": false }
+  ]
+}

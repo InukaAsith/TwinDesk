@@ -25,7 +25,21 @@ module.exports = (Helper) => class FullKvmHelper extends Helper {
   constructor(...args) {
     super(...args);
     this.svc = null;
-    if (!require('../edition.js').fullKvm()) return; // General › Modules › Full KVM is off: our own helper only
+    if (require('../fullkvm-gate.js').on) this._useSvc(); // the Login & admin plugin off: our own helper only, until it runs
+  }
+
+  // The Login & admin plugin turned on or off (shared/fullkvm-gate.js): the service is used, or let go. Off, ours takes
+  // the mouse and keyboard back as when the service goes ('exit' below); the service stays installed.
+  useService(on) {
+    if (on) return void (this.svc ? this.svc.start() : this._useSvc());
+    const s = this.svc;
+    if (!s) return;
+    if (!s.connected) { s.stop(); this.svc = null; return; }
+    s.once('exit', () => { if (this.svc === s) this.svc = null; }); // after the exit handler below: ours again first
+    s.stop();
+  }
+
+  _useSvc() {
     this.svc = new SvcLink(SVC_SOCK);
     this.strip = { on: false, sides: [], driveOther: false, dragFiles: true, back: [], capturing: false, cross: 0 };
     this.svc.on('ready', () => {

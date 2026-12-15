@@ -1,0 +1,14 @@
+{
+  "id": "share-screen",
+  "name": "Share screen",
+  "version": "1.0.0",
+  "description": "This computer's screen on another device, mirrored or as an extra monitor, with its mouse and keyboard.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": { "with": "receive-screen" },
+  "default": true,
+  "needs": ["app"],
+  "places": ["pc-mac", "share"]
+}

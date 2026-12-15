@@ -159,7 +159,7 @@
       return dd;
     },
 
-    // What plays there (shared/ui-nowplaying.js): { el, update(s, ov) }.
+    // What plays there (the Phone media plugin, shared/plugins/phone-media/ui.js): { el, update(s, ov) }.
     // The tiles' icons (20×20 strokes, white on each tile's colour).
     GLYPH: {
       show: 'M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2',
@@ -560,7 +560,7 @@
           // send files: while sending files is on (the Mac has no switch for it: always)
           const fl = s.files || {};
           canSend = fl.dropToMac !== false;
-          dropCard.hidden = !canSend || ov.files === false;
+          dropCard.hidden = !canSend || ov.files === false || (!!window.TdPlugin && !window.TdPlugin('files').running(s)); // the Files plugin off
           dropHint.textContent = t('They go to {name}’s Downloads', { name: devName });
 
           // most used apps: the phone's own order (Usage access), else what was opened from here

@@ -103,6 +103,7 @@ class Sound {
   // Send / Play for the device the sound is with. In the mesh the Audio page's switches are the selected
   // device's pair; sound that stays with another device (the sticky route) goes by that device's own (#245).
   _on(key) {
+    if (this.switchedOff) return false; // the Audio plugin off (setOff, shared/feature-off.js): nothing sent or played
     const c = this.link.current;
     const consent = this.meshHub && this.meshHub.consent; // Multi-device: this device's own pair (shared/consent.js)
     return consent && c ? !!consent.get(c.deviceId, 'audio', key === 'send' ? 'out' : 'in') : !!this.cfg[key];
@@ -216,5 +217,7 @@ class Sound {
     return dir === 'in' ? this.routes.setLocal(outs) : this.routes.setRemote(outs);
   }
 }
+
+require('../shared/feature-off.js').withOffSwitch(Sound, 'apply'); // the Audio plugin's switch
 
 module.exports = Sound;

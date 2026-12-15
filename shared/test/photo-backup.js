@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Photo backup (shared/photo-backup.js): off loads and runs nothing; on, the picked albums' new items
+// Photo backup (shared/plugins/photo-backup/photo-backup.js): off loads and runs nothing; on, the picked albums' new items
 // come one at a time into a folder per album; an item already there (same name and size) isn't asked
 // for; never over Bluetooth; Remove here what's removed on the phone moves only this backup's
 // unchanged copies to the Trash, and only when the phone says they're gone. node shared/test/photo-backup.js
@@ -11,7 +11,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const P = require('../protocol.js');
-const { PhotoBackup, folderName } = require('../photo-backup.js');
+const { PhotoBackup, folderName } = require('../plugins/photo-backup/photo-backup.js');
 
 const T = P.T;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-backup-'));

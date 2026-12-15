@@ -13,10 +13,10 @@ function fixture() {
   const settings = { terminal: { enabled: true } };
   const link = Object.assign(new EventEmitter(), { status: { state: 'connected' }, send: m => sent.push(m) });
   const mod = { exports: {} };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../terminal.js'), 'utf8'), {
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../shared/plugins/terminal/win/terminal.js'), 'utf8'), {
     require: name => ({ electron: { app: { getPath: () => 'data' } }, child_process: { execFile: (_f, _a, _o, cb) => { calls++; generated.promise.then(() => cb(null, '', ''), e => cb(e, '', '')); } },
       fs: { existsSync: f => !f.endsWith('.pub'), mkdirSync() {}, rmSync() {}, readFileSync: () => 'ssh-ed25519 test' },
-      os: { hostname: () => 'PC' }, path, '../shared/protocol.js': P, '../shared/sshconfig.js': { setHost() {} } })[name],
+      os: { hostname: () => 'PC' }, path, '../../../protocol.js': P, '../../../sshconfig.js': { setHost() {} } })[name],
     module: mod, process: { env: {} },
   });
   const terminal = new mod.exports({ settings, link, onChange() {} });

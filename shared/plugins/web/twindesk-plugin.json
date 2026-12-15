@@ -1,0 +1,13 @@
+{
+  "id": "web",
+  "name": "TwinDesk Web",
+  "version": "1.0.0",
+  "description": "Use an iPhone, iPad or any device with a web browser with this computer: no app to install. Pair it once with the QR code.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "default": true,
+  "needs": ["app"],
+  "places": ["web", "airplay", "connection"]
+}

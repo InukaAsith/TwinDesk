@@ -10,6 +10,7 @@
 // "Let <peer> start and switch this screen" is on (pcScreen.remote), obey its `screen.ctl`.
 const { desktopCapturer, screen: displays } = require('electron');
 const P = require('../../shared/protocol.js');
+const ScreenGate = require('../../shared/screen-gate.js'); // the Share and Receive screen plugins' switches
 const RemoteInput = require('../remote-input');
 const encoder = require('../encoder');
 const NativeScreen = require('../native-screen');
@@ -87,6 +88,7 @@ class PcScreen {
   }
 
   async setMode(mode) {
+    if (mode !== 'off' && !ScreenGate.share) return this.onChange(); // the Share screen plugin off: nothing starts (Apps' windows are Apps')
     // 'last': this side's own Share switch, in the mode last picked here (the viewer's start is Mirror: _onCtl).
     if (mode === 'last') return this.lastMode === 'extend' ? this.extend() : this.setMode('mirror');
     if (!['off', 'mirror', 'extend'].includes(mode) || this.busy) return;
@@ -249,6 +251,7 @@ class PcScreen {
   // Extend from a menu or the viewer. Without the display driver: Mirror for now, and the Share
   // screen tab here, where Install is (needDriver; never an administrator prompt from afar).
   extend() {
+    if (!ScreenGate.share) return this.onChange(); // the Share screen plugin off
     if (this.vdd.state.checked && !this.vdd.state.installed) {
       if (this.needDriver) this.needDriver();
       return this.setMode('mirror');

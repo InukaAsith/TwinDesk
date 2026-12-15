@@ -1,0 +1,14 @@
+{
+  "id": "phone-apps",
+  "name": "Phone apps",
+  "version": "1.0.0",
+  "description": "An Android phone's apps on this computer, each opened in a window of its own, Android apps (.apk) installed on the phone from here, and the apps it came with removed or brought back.",
+  "author": "TwinDesk",
+  "engines": { "api": 1, "twindesk": ">=3.3.0" },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "pair": { "mode": "one", "devices": "phones" },
+  "default": true,
+  "needs": ["app", "electron"],
+  "ui": ["ui.js", "ui.css"]
+}

@@ -1,11 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Mirroring and Apps (Mac, PC and Linux), the phone's two pages that were on the Phone page:
-//   Mirroring: the phone's screen in a window, what's open here, and how phone windows look and
-//   behave (sound, picture, controls, keys).
-//   Apps: the phone's apps, each opened in a window of its own, and Install Apps (.apk files over ADB).
+// Mirroring (Mac, PC and Linux), once on the Phone page: the phone's screen in a window, what's open here,
+// and how phone windows look and behave (sound, picture, controls, keys). Its Apps page is the Phone apps
+// plugin's (shared/plugins/phone-apps/ui.js).
 // Only while an Android phone is connected (an iPhone's or iPad's screen: shared/ui-ios-screen.js).
 // Mirroring goes through ADB (wireless debugging) or Native (the phone shares its screen itself:
-// shared/nativescreen.js); phone apps in windows need ADB.
+// shared/nativescreen.js).
 'use strict';
 
 (function () {
@@ -32,17 +31,19 @@
     color: 'linear-gradient(#64d2ff, #0a84ff)',
     desc: tr('The phone’s screen in a window, with touch, mouse and keyboard.'),
     for: ['android'], // an iPhone's or iPad's: shared/ui-ios-screen.js
-    hidden: (s) => !isPhone(s),
+    hidden: (s) => !isPhone(s) || (!!window.TdPlugin && !window.TdPlugin('phone-screen').running(s)), // no phone, or the Phone screen plugin off
     build(body) {
       const { el, api } = UI;
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.
       const adb = needAdb(tr('Mirroring in Full (ADB) needs it. Set it up once on the Connection page, or choose Limited.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
       const mode = UI.segmented([{ value: 'auto', label: tr('Auto') }, { value: 'adb', label: tr('Full (ADB)') }, { value: 'native', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
+      mode.el.setAttribute('aria-label', tr('Show the screen through'));
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');
       const showRow = UI.row(tr('Phone screen'), tr('Opens in its own window. Close it any time; the phone keeps running.'), [showBtn]);
       // Two phones or more (Multi-device on the Mac): which one this page is for (#263).
       const pick = api.phonePick ? UI.select([], (v) => api.phonePick(v)) : null;
+      if (pick) pick.el.setAttribute('aria-label', tr('Phone'));
       const pickRow = pick && typeof pick.options === 'function' ? UI.row(tr('Phone'), tr('Which phone Show Phone Screen opens, and this page shows'), [pick.el]) : null;
       if (pickRow) pickRow.hidden = true;
       const winList = el('div');
@@ -53,6 +54,7 @@
         { value: '4', label: tr('Data saver · 4 Mb/s') }, { value: '8', label: tr('Balanced · 8 Mb/s') },
         { value: '16', label: tr('Sharp · 16 Mb/s') }, { value: '24', label: tr('Sharpest · 24 Mb/s') },
       ], (v) => api.setPhone({ bitrateMbps: Number(v) }));
+      quality.el.setAttribute('aria-label', tr('Picture quality'));
       // Full (ADB) over Wi-Fi: past adbd straight to this computer (scrcpy.js; settings.phone.direct, off
       // by default: adb's forward as before), and the encoder's low-latency profile (settings.phone.lowLatency).
       const direct = UI.switch((v) => api.setPhone({ direct: v }), { label: tr('Skip adbd') });
@@ -119,6 +121,9 @@
         mode.set(br.mirrorMode || (native ? 'native' : 'adb'));
         const ready = br.state === 'ready';
         const name = (ph.connected && ph.connected.name) || tr('the phone');
+        // The phone it opens, by name (Multi-device: the one picked at the top, or above).
+        const scrLabel = ph.connected && ph.connected.name ? tr('{name}’s screen', { name: ph.connected.name }) : tr('Phone screen');
+        if (showRow.label.textContent !== scrLabel) showRow.label.textContent = scrLabel;
         modeRow.setHint(br.mirrorMode === 'native' && !br.nativeMirror ? tr('Update TwinDesk on {phone} to share its screen without wireless debugging', { phone: name })
           : br.mirrorMode === 'auto' ? (native ? tr('Auto: Limited until wireless debugging is set up') : tr('Auto: Full (ADB), wireless debugging is ready'))
             : native ? tr('Limited: {phone} shares its screen itself. Tap Start there each time. Touch and typing need the full app’s Accessibility; no dragging in steps, hover or pinch', { phone: name })
@@ -152,64 +157,15 @@
         const wk = JSON.stringify(wins);
         if (wk !== winKey) {
           winKey = wk;
-          winList.replaceChildren(...wins.map((w) => UI.row(w.kind === 'screen' ? tr('Phone screen') : w.title, w.kind === 'screen' ? tr('Mirror') : w.app, [UI.button(tr('Close'), () => api.phoneCloseView(w.id), 'small')], { literal: true })));
+          winList.replaceChildren(...wins.map((w, i) => {
+            const close = UI.button(tr('Close'), () => api.phoneCloseView(w.id), 'small');
+            const r = UI.row(w.kind === 'screen' ? tr('Phone screen') : w.title, w.kind === 'screen' ? tr('Mirror') : w.app, [close], { literal: true });
+            r.label.id = 'mirror-win-' + i; // Close, read with the window it closes
+            close.setAttribute('aria-describedby', r.label.id);
+            return r;
+          }));
         }
       };
-    },
-  });
-
-  UI.tab({
-    id: 'papps',
-    order: 7.5,
-    title: tr('Apps'),
-    heading: tr('Phone apps'),
-    icon: 'apps',
-    color: 'linear-gradient(#5ac8fa, #007aff)',
-    desc: tr('Open any phone app in its own window.'),
-    for: ['android'], // an iPhone's apps can't open here (iOS gives no app them)
-    hidden: (s) => !isPhone(s),
-    build(body) {
-      const { el, api } = UI;
-      const adb = needAdb(tr('Phone apps in windows need it. Set it up once on the Connection page.'));
-      const search = el('input', { type: 'search', placeholder: tr('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': tr('Search apps') } });
-      const count = el('span', { class: 'hint' });
-      const grid = el('div', { class: 'app-grid' });
-      const note = UI.note('info', '');
-      search.oninput = () => { key = ''; UI.state && render(UI.state); };
-      const menuWord = mac ? 'add it to the Dock' : linux ? '' : 'pin it to Start';
-      // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
-      const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
-      if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
-      body.append(adb.el, el('div', { class: 'papps-bar' }, installBtn ? [search, count, installBtn] : [search, count]), note, el('div', { class: 'card' }, [grid]));
-
-      let key = '';
-      function render(s) {
-        adb.update(s);
-        const ph = s.phone || {};
-        const ready = (ph.bridge || {}).state === 'ready';
-        const apps = (UI.phoneAssets && UI.phoneAssets.apps) || [];
-        const term = search.value.trim().toLowerCase();
-        const shown = term ? apps.filter((a) => a.name.toLowerCase().includes(term)) : apps;
-        count.textContent = apps.length ? tr(term ? '{shown} of {total}' : '{total} apps', { shown: shown.length, total: apps.length }) : '';
-        const inst = (ph.bridge || {}).appInstall;
-        const busy = !!(inst && inst.state === 'installing');
-        if (installBtn) {
-          installBtn.hidden = !ready;
-          installBtn.disabled = busy;
-          installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
-        }
-        note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');
-        const k = JSON.stringify([shown.length, term, ph.assets, ready]);
-        if (k === key) return;
-        key = k;
-        grid.replaceChildren(...shown.slice(0, 400).map((a) => {
-          const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr(mac ? 'Open {app} · Right-click to add it to the Dock' : menuWord ? 'Open {app} · Right-click to pin it to Start' : 'Open {app}', { app: a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
-          b.onclick = () => api.phoneOpenApp({ id: a.id, name: a.name });
-          if (api.phoneAppMenu && menuWord) b.oncontextmenu = (e) => { e.preventDefault(); api.phoneAppMenu({ id: a.id, name: a.name }); };
-          return b;
-        }));
-      }
-      return render;
     },
   });
 })();

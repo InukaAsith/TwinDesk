@@ -6,12 +6,16 @@
 // Multi-device tab's, the selected device's through its settings (syncAction), any other device's
 // pair through consent. One-to-one (createPairControlApi, wired by */main.js): the one other device
 // is "peer", and its switches are this computer's own settings (pairsync.js FEATURES).
+// Most of these switches belong to a plugin (o.running(pluginId), shared/plugin-host.js): while it is off,
+// GET shows its switches as they are kept with "plugin": false beside them, and POST refuses them (409).
 'use strict';
 
 // Audio › the switches a script may set: booleans, and the volume (0–1).
 const AUDIO_BOOL = ['send', 'receive', 'muteLocal', 'micSend', 'micReceive'];
 // The Multi-device tab's matrix (shared/mesh-edges.js): the switches GET/POST /v1/pair know.
 const MATRIX = ['clipboard', 'notifs', 'audio', 'files', 'cursor', 'terminal', 'apps'];
+// The plugin each switch belongs to (shared/plugins/<id>); cursor is the app's own.
+const PLUGIN = { clipboard: 'clipboard', notifs: 'notifications', audio: 'audio', files: 'files', terminal: 'terminal', apps: 'apps' };
 
 function setPair({ hub, consent, syncAction }, id, feature, dir, on) {
   if (hub && id === hub.selectedId) {
@@ -34,11 +38,15 @@ function createMeshControlApi(o) {
   };
   const features = Object.fromEntries(MATRIX.filter((f) => o.features && o.features[f]).map((f) => [f, o.features[f]]));
   const peers = () => (knownIds() || []).filter((id) => id !== selfId);
+  // The switch's plugin while it is off, else ''.
+  const offPlugin = (f) => (PLUGIN[f] && o.running && !o.running(PLUGIN[f]) ? PLUGIN[f] : '');
+  const pluginOff = (f) => ({ ok: false, status: 409, error: `plugin off: ${PLUGIN[f]}` });
   const pairOf = (id) => {
     const out = {};
     for (const f of Object.keys(features)) {
       out[f] = {};
       for (const dir of ['out', 'in']) if (features[f][dir]) out[f][dir] = on(id, f, dir);
+      if (offPlugin(f)) out[f].plugin = false;
     }
     return out;
   };
@@ -48,6 +56,7 @@ function createMeshControlApi(o) {
     const out = { volume: typeof a.volume === 'number' ? a.volume : 1, peers: {} };
     for (const k of AUDIO_BOOL) out[k] = !!a[k];
     for (const id of peers()) out.peers[id] = { out: on(id, 'audio', 'out'), in: on(id, 'audio', 'in') };
+    if (offPlugin('audio')) out.plugin = false;
     return out;
   };
   // { id, feature, dir, on } or { id, feature, out?, in? }
@@ -56,6 +65,7 @@ function createMeshControlApi(o) {
     const f = Object.prototype.hasOwnProperty.call(features, body.feature) ? features[body.feature] : null;
     if (!id || !peers().includes(id)) return { ok: false, status: 400, error: 'unknown device' };
     if (!f) return { ok: false, status: 400, error: 'feature' };
+    if (offPlugin(body.feature)) return pluginOff(body.feature);
     const sets = [];
     if (typeof body.dir === 'string') sets.push([body.dir, body.on]);
     for (const dir of ['out', 'in']) if (dir in body) sets.push([dir, body[dir]]);
@@ -66,6 +76,7 @@ function createMeshControlApi(o) {
   };
   // { send?, receive?, muteLocal?, micSend?, micReceive?, volume?, peers?: { id: { out?, in? } } }
   const postAudio = (body) => {
+    if (offPlugin('audio')) return pluginOff('audio');
     const partial = {};
     for (const k of AUDIO_BOOL) {
       if (!(k in body)) continue;
@@ -108,9 +119,9 @@ function createMeshControlApi(o) {
 // (feature → dir → [section, key] of this computer's settings); setSwitch(feature, dir, on) changes
 // one as the window does (and pair sync tells the other computer); kvm() → the Kvm (its mode).
 const PEER = 'peer';
-function createPairControlApi({ features, settings, setSwitch, setAudio, kvm }) {
+function createPairControlApi({ features, settings, setSwitch, setAudio, kvm, running }) {
   return createMeshControlApi({
-    hub: { selectedId: PEER }, consent: null, features, settings, setAudio,
+    hub: { selectedId: PEER }, consent: null, features, settings, setAudio, running,
     getSwitch: (id, f, dir) => {
       const p = features[f] && features[f][dir];
       return !!(p && (settings()[p[0]] || {})[p[1]]);
@@ -124,4 +135,4 @@ function createPairControlApi({ features, settings, setSwitch, setAudio, kvm }) 
   });
 }
 
-module.exports = { createMeshControlApi, createPairControlApi, setPair, AUDIO_BOOL, PEER };
+module.exports = { createMeshControlApi, createPairControlApi, setPair, AUDIO_BOOL, PEER, PLUGIN };

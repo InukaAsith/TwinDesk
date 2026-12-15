@@ -38,9 +38,10 @@ fs.writeFileSync(file, 'x');
   const { foldersHost } = require('../folders-host.js');
   const app = { drive: { on: false, folder: '' } };
   let saved = 0, shown = 0, told = 0, loaded = 0;
+  require('../app-hooks.js').on('settings', (sec) => { if (sec === 'drive') told++; }); // the Phone folders plugin hears it
   const fh = foldersHost({
     settings: () => app, save: () => saved++, push() {}, getDrive: () => null, loadDrive: () => { loaded++; return null; },
-    phoneShare: () => ({ host: async () => told++ }), devices: () => [{ id: 'PHONE', name: 'Pixel', os: 'android' }, { id: 'PC', name: 'Desk', os: 'windows' }],
+    devices: () => [{ id: 'PHONE', name: 'Pixel', os: 'android' }, { id: 'PC', name: 'Desk', os: 'windows' }],
     show: () => shown++,
   });
   fh.ask(dir);
@@ -63,8 +64,8 @@ fs.writeFileSync(file, 'x');
   assert.ok(fs.existsSync(dir));
   assert.ok(saved >= 3);
 
-  // FolderShare's act('folder'): this folder, shared
-  const { FolderShare } = require('../foldershare.js');
+  // Phone folders' FolderShare: act('folder'): this folder, shared
+  const { FolderShare } = require('../plugins/phone-folders/foldershare.js');
   const s = { shareServe: false, shareFolder: '' };
   const fsh = Object.create(FolderShare.prototype);
   Object.assign(fsh, { hub: { save: () => saved++ }, host: async () => {}, emit() {} });

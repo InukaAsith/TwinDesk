@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// shared/foldershare.js with shared folders (shared/drive-folders.js): the phone is served the folders
+// shared/plugins/phone-folders/foldershare.js with shared folders (shared/drive-folders.js): the phone is served the folders
 // shared with it as a top level by name, beside this computer's folder while that's on; a folder shared
 // with other devices only isn't there; nothing above a folder is reachable; without any, as before.
 // Run: node shared/test/foldershare-folders.js
@@ -9,7 +9,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { FolderShare } = require('../foldershare.js');
+const { FolderShare } = require('../plugins/phone-folders/foldershare.js');
 
 (async () => {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'td-fsfolders-')));

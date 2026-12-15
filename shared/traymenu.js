@@ -35,6 +35,8 @@ const on = (m, id) => !(m.off || []).includes(id); // General › Modules
 function kinds(m, t, short = false) {
   const cursor = on(m, 'cursor');
   const keyboard = on(m, 'keyboard');
+  // Screen's items, each its plugin's or module's (of: 'share' | 'receive'): those off go, with the separators they leave.
+  const screen = (m.screen || []).filter((x) => x && (!x.of || on(m, x.of))).filter((x, i, l) => !x.sep || (i > 0 && i < l.length - 1 && !l[i - 1].sep));
   const clipSound = [...(on(m, 'clipboard') ? [check(t('Share Clipboard'), m.clipboard)] : []), ...(on(m, 'audio') ? [check(t('Send Sound'), m.sound)] : [])];
   return [
     ...(cursor || keyboard ? [{
@@ -51,7 +53,7 @@ function kinds(m, t, short = false) {
         ] : []),
       ],
     }] : []),
-    ...(on(m, 'share') || on(m, 'receive') ? [{ label: t('Screen'), submenu: m.screen.map((x) => (x.sep ? sep : check(x.label, x))) }] : []),
+    ...(screen.length ? [{ label: t('Screen'), submenu: screen.map((x) => (x.sep ? sep : check(x.label, x))) }] : []),
     ...(clipSound.length ? [{ label: t(short ? 'Clipboard & Sound' : 'Clipboard and Sound'), submenu: clipSound }] : []),
     ...(on(m, 'files') ? [{ label: t('Files'), submenu: [check(t('Drag Files Across the Screen Edge'), m.drag), check(m.shortcuts.label, m.shortcuts)] }] : []),
     { label: t('Connection'), submenu: [...(m.disconnect ? [m.disconnect, sep] : []), connectTo(m, t)] },

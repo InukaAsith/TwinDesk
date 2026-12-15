@@ -5,6 +5,7 @@ const { powerMonitor } = require('electron');
 const { DevLocal } = require('./devlocal.js');
 const { GROUP_NETS } = require('./netlink.js');
 const { ProximityLock, isAuthenticatedPhone } = require('./proximity-lock.js');
+const ProximityGate = require('./proximity-gate.js'); // the Proximity lock plugin's switch
 const { countdownPrompt } = require('./proximity-lock-prompt.js');
 const { watchLinuxSession } = require('./proximity-lock-linux.js');
 
@@ -33,7 +34,7 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
     !candidate.authed && candidate.pendingId === ctx.deviceId && !candidate.expectedClose && !candidate.released &&
     candidate.ws.readyState === candidate.ws.OPEN);
   const controller = new ProximityLock({
-    enabled: () => settings.app.proximityLock === true,
+    enabled: () => ProximityGate.on && settings.app.proximityLock === true, // and while its plugin runs
     canLock: (ctx) => !present(ctx) && !occupied(ctx) && !replacing(ctx) && paired(ctx) && isUnlocked(),
     prompt: countdownPrompt({ i18n, messageKey: 'Computer locks in {seconds} s', isUnlocked,
       wayland: linux && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY) }),
@@ -52,7 +53,7 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
   // Linux: the logind watcher (a gdbus monitor process) runs only while the switch is on.
   const apply = () => {
     if (!linux || !nativeLock) return;
-    const want = settings.app.proximityLock === true;
+    const want = ProximityGate.on && settings.app.proximityLock === true;
     if (want && !linuxSession && linuxProbe !== false) {
       linuxSession = watchLinuxSession(reset, onChange);
       linuxProbe = !!linuxSession;

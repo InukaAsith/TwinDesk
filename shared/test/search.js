@@ -37,6 +37,11 @@ const deskIds = (os) => {
   for (const dir of [os, 'shared']) for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /^ui-.*\.js$/.test(n))) {
     for (const m of fs.readFileSync(path.join(ROOT, dir, f), 'utf8').matchAll(/\bid: '([a-z-]+)'/g)) ids.add(m[1]);
   }
+  // Pages that bundled plugins' window scripts register (shared/plugins/<id>/ui.js: Drop, TwinDesk iPhone …).
+  for (const pl of fs.readdirSync(path.join(ROOT, 'shared', 'plugins'))) {
+    const f = path.join(ROOT, 'shared', 'plugins', pl, 'ui.js');
+    if (fs.existsSync(f)) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\bid: '([a-z-]+)'/g)) ids.add(m[1]);
+  }
   return ids;
 };
 for (const os of ['mac', 'windows', 'linux']) {

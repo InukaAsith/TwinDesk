@@ -2,8 +2,13 @@
 // Apps tab: Mac apps on the PC and PC apps on this Mac, in equal places.
 'use strict';
 
+// The Apps plugin (shared/plugins/apps) switches it: running or not. TdPlugin (shared/plugin-ui.js) loads after the
+// page scripts.
+const AppsPlugin = () => (window.TdPlugin ? window.TdPlugin('apps') : null);
+
 UI.tab({
   id: 'apps',
+  hidden: (s) => !!AppsPlugin() && !AppsPlugin().running(s), // the Apps plugin off: no page
   for: ['computer'], // another computer's (shared/ui-kinds.js)
   group: 'More',
   order: 80,
@@ -47,11 +52,11 @@ UI.tab({
         ]);
         b.onclick = () => api.openPcApp(a.id);
         // Pin: keep it in the Dock (and Launchpad), like a Mac app.
-        const pin = el('span', { class: 'app-pin', title: I18n.t('Add {app} to the Dock', { app: a.name }), attrs: { role: 'button', 'aria-label': I18n.t('Add {app} to the Dock', { app: a.name }) } }, [UI.icon('pin')]);
-        pin.onclick = (e) => { e.stopPropagation(); api.keepPcAppInDock(a.id); };
-        b.append(pin);
+        // Its own button next to the tile's (a button can't hold another one: a screen reader wouldn't find it).
+        const pin = el('button', { type: 'button', class: 'app-pin', title: I18n.t('Add {app} to the Dock', { app: a.name }), attrs: { 'aria-label': I18n.t('Add {app} to the Dock', { app: a.name }) } }, [UI.icon('pin')]);
+        pin.onclick = () => api.keepPcAppInDock(a.id);
         b.oncontextmenu = (e) => { e.preventDefault(); api.keepPcAppInDock(a.id); };
-        return b;
+        return el('div', { class: 'app-cell' }, [b, pin]);
       }));
       if (!apps.length) grid.append(el('div', { class: 'app-empty', text: p.listing ? I18n.t('Loading {device}’s apps…', { device: UI.peer(UI.state).name }) : q ? I18n.t('No app matches') : I18n.t('No apps yet. Press Refresh.') }));
     }
@@ -64,7 +69,10 @@ UI.tab({
     const moveKey = UI.select(MOVE_KEYS.map(([value, label]) => ({ value, label })), (v) => api.setApps({ moveKey: v }));
     const moveRow = UI.row(I18n.t('Move windows to {name}'), I18n.t('Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home'), [moveSw]);
     const moveKeyRow = UI.row(I18n.t('Key to hold'), I18n.t('Hold it, then click anywhere in a window and drag'), [moveKey]);
-    const moveCard = UI.card(I18n.t('Move windows'), [moveRow, moveKeyRow]);
+    // Multi-device: the window in front sent without a drag (shared/sendwin.js).
+    const sendRow = UI.row(I18n.t('Send the window in front'), I18n.t('Press {key}, then pick a computer: Move to sends the window there, Show on puts a live copy there and leaves it here', { key: '⌃⌥M' }), [], { literal: true });
+    const sendKey = /\/mesh\//.test(location.pathname);
+    const moveCard = UI.card(I18n.t('Move windows'), [moveRow, moveKeyRow, sendRow]);
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the other computer's ReZume (shared/ui-rezume.js; not in Multi-device)
     // The page: the two switches (the gear at their end) and the apps; the rest in its settings.
     UI.gearView(body, {
@@ -81,6 +89,7 @@ UI.tab({
       moveSw.set(!!a.moveWindows);
       moveKey.set(a.moveKey || 'MetaRight');
       moveKeyRow.hidden = !a.moveWindows;
+      sendRow.hidden = !sendKey || !a.moveWindows;
       moveRow.setHint(a.moveWindows && !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)') : I18n.t('Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home'));
       offerRow.setHint(!a.offer ? ''
         : !s.permissions.accessibility ? I18n.t('Needs Accessibility (General)')

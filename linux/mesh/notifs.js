@@ -108,10 +108,12 @@ class Notifs extends EventEmitter {
 
   // Our pair with that device: our notifications go there / theirs show here (shared/consent.js).
   _sendsTo(id) {
+    if (this.switchedOff) return false; // the plugin off (setOff)
     return this.consent ? this.consent.get(id, 'notifs', 'out') : !!this.cfg.send;
   }
 
   _takes(id) {
+    if (this.switchedOff) return false;
     if (this.consent && this.cfg.takeAll) return true; // Receive all notifications (Multi-device)
     return this.consent ? this.consent.get(id, 'notifs', 'in') : !!this.cfg.receive;
   }
@@ -160,7 +162,7 @@ class Notifs extends EventEmitter {
   // dbus-monitor runs only while something would be sent; whether it could start is `readable`
   // (Notifications tab).
   _watch() {
-    const on = this._anyAccepts() || !!this.webWant;
+    const on = !this.switchedOff && (this._anyAccepts() || !!this.webWant);
     if (!on) {
       if (this.mon) { this.mon.stdin.end(); this.mon = null; } // the wrapper stops dbus-monitor
       return;
@@ -231,6 +233,7 @@ class Notifs extends EventEmitter {
   }
 
   _local(ev) {
+    if (this.switchedOff) return; // the plugin off (setOff)
     const app = str(ev.app, 300);
     if (!app) return;
     // One we showed from another device, read back from this computer's notifications: sending it

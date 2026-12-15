@@ -120,9 +120,9 @@ class PcApps {
 
   // Move windows (shared/movewin.js, loaded only when used): a grabbed window crossed with the
   // pointer goes over there; bringBack returns one or all of them.
-  moveOut(wid, from) {
+  moveOut(wid, from, opts) {
     if (!this.settings.pcApps.moveWindows || WAYLAND) return Promise.resolve(false);
-    return require('../shared/movewin.js').moveOut(this, wid, from);
+    return require('../shared/movewin.js').moveOut(this, wid, from, opts);
   }
 
   bringBack(wid, home = false) {
