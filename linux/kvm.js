@@ -302,7 +302,9 @@ class Kvm {
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
       deadmanMs: P.HELPER_DEADMAN_MS,
       doubleTapMs: P.DOUBLE_TAP_MS,
-      cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+      cooldownMs: k.crossCooldownMs,
+      arrivalGuardMs: k.arrivalGuardMs,
+      arrivalGuardPx: k.arrivalGuardPx,
       dwellMs: P.KVM_EDGE_DWELL_MS,
       zones: this.map.zones(), // only where the monitors touch (null: anywhere on the side)
       ...this._portalCfg(), // cursor portals (portals, portalList)

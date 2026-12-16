@@ -42,11 +42,8 @@ static double retResistance, retPush, retLast, retSince;
 // over by then, a push meant to cross goes on.
 static double dwellMs = 150;
 static int dwelt(double resistance, double since, double now) { return resistance <= 0 || now - since >= dwellMs; }
-// No new crossing within cooldownMs of the last one, either way (kvmConfig cooldownMs,
-// KVM_CROSS_COOLDOWN_MS). After arriving, the edge it came through only counts once the pointer
-// moved 8 px inward or GUARD_MS passed, so the end of a flick doesn't bounce straight back.
-#define GUARD_MS 500
-static double cooldownMs = 250, lastCross;
+// Arrival-edge cooldown (kvmConfig cooldownMs) and guard (arrivalGuardMs / arrivalGuardPx).
+static double cooldownMs = 250, guardMs = 500, guardPx = 8, lastCross;
 static int arrivalSide = SIDE_NONE;
 static double arrivalAt, arrivalInward;
 // Where along the side the other computer's monitors touch ours (shared/kvm-geom.js zones): the edge
@@ -207,6 +204,8 @@ void capture_config(const JObj *c) {
   deadmanMs = jnum(c, "deadmanMs", 1500);
   doubleTapMs = jnum(c, "doubleTapMs", 400);
   cooldownMs = jnum(c, "cooldownMs", 250);
+  guardMs = jnum(c, "arrivalGuardMs", 500);
+  guardPx = jnum(c, "arrivalGuardPx", 8);
   dwellMs = jnum(c, "dwellMs", 150);
   nEdgeZ = zones_parse(jstr(c, "zones", NULL), edgeZ, MAX_ZONES);
   shortcut_config(c);
@@ -237,12 +236,20 @@ void capture_arrived(int s) {
 // outward part for that side (negative = inward).
 static int may_cross(int s, double outward) {
   double now = now_ms();
-  if (now - lastCross < cooldownMs) return 0;
-  if (arrivalSide != SIDE_NONE && arrivalSide == s) {
-    if (outward < 0) arrivalInward -= outward;
-    if (now - arrivalAt < GUARD_MS && arrivalInward < 8) return 0;
-    arrivalSide = SIDE_NONE;
+  if (arrivalSide == SIDE_NONE) return 1;
+  if (arrivalSide != s) {
+    if (outward > 0) { arrivalSide = SIDE_NONE; arrivalInward = 0; }
+    return 1;
   }
+  if (outward < 0) arrivalInward -= outward;
+  if (outward > 0) {
+    if (cooldownMs > 0 && now - arrivalAt < cooldownMs) return 0;
+    if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
+    arrivalSide = SIDE_NONE;
+    arrivalInward = 0;
+    return 1;
+  }
+  if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
   return 1;
 }
 

@@ -62,6 +62,9 @@ const DEFAULT_SETTINGS = {
     driveOther: true,
     beDriven: true,
     resistancePx: 120,
+    crossCooldownMs: require('../shared/protocol.js').KVM_CROSS_COOLDOWN_MS,
+    arrivalGuardMs: require('../shared/protocol.js').KVM_ARRIVAL_GUARD_MS,
+    arrivalGuardPx: require('../shared/protocol.js').KVM_ARRIVAL_GUARD_PX,
     crossingModifier: '', // optional modifier held while leaving this Mac at an edge
     stayFullscreen: false, // #373: the pointer stays while an app is fullscreen
     speed: 1.0,
@@ -140,6 +143,7 @@ function loadSettings() {
   for (const k of ['wake', 'sharing', 'virtual', 'kvm', 'keys', 'clipboard', 'ui', 'app', 'audio', 'terminal', 'files', 'smb', 'apps', 'receive', 'papps', 'notifs', 'updates', 'phone', 'mount', 'drive', 'hub', 'camera', 'remote', 'web']) out[k] = { ...DEFAULT_SETTINGS[k], ...(s[k] || {}) };
   out.app.proximityLock = out.app.proximityLock === true;
   if (!['', 'Command', 'Control', 'Alt', 'Shift'].includes(out.kvm.crossingModifier)) out.kvm.crossingModifier = '';
+  Object.assign(out.kvm, require('../shared/kvm-cross-timing.js').normalizeCrossTiming(out.kvm));
   out.rezume = require('../shared/rezume.js').normalize(s.rezume);
   out.modules = require('../shared/modules.js').normalize(s.modules); // General › Modules
   out.ui.language = require('../shared/i18n.js').savedLanguage(out.ui.language);

@@ -70,10 +70,12 @@ namespace MacShare
         double push; DateTime lastPush, pushSince;
         bool retArmed; string retSide; double retResistance, retPush; DateTime retLast, retSince;
 #endif
-        // No new crossing within CooldownMs of the last one, either way (kvmConfig cooldownMs,
-        // KVM_CROSS_COOLDOWN_MS). After arriving, the edge it came through only counts once the pointer
-        // moved 8 px inward or GuardMs passed, so the end of a flick doesn't bounce straight back.
+        // On the edge the pointer arrived through: outbound crossing waits CooldownMs (kvmConfig
+        // cooldownMs, kvm.crossCooldownMs). Inward motion or another edge is unaffected.
         public int CooldownMs = 250;
+        // The same edge: no crossing back until inward ArrivalGuardPx or ArrivalGuardMs (kvmConfig).
+        public int ArrivalGuardMs = 500;
+        public int ArrivalGuardPx = 8;
         // A push crosses once it went the resistance outward and lasted DwellMs (kvmConfig dwellMs,
         // KVM_EDGE_DWELL_MS; none with no resistance): the end of a quick flick that reaches the edge
         // is over by then, a push meant to cross goes on.
@@ -125,7 +127,6 @@ namespace MacShare
             }
             return false;
         }
-        const int GuardMs = 500;
         DateTime lastCross = DateTime.MinValue, arrivalAt;
         string arrivalSide; double arrivalInward;
 
@@ -368,18 +369,27 @@ namespace MacShare
 #endif
         }
 
-        // False while a crossing through `side` has to wait (cooldown, arrival guard). `outward`: this
-        // move's outward part for that side (negative = inward).
+        // False while a crossing through `side` has to wait (arrival-edge cooldown or guard).
+        // `outward`: this move's outward part for that side (negative = inward).
         bool MayCross(string side, double outward)
         {
             DateTime now = DateTime.UtcNow;
-            if ((now - lastCross).TotalMilliseconds < CooldownMs) return false;
-            if (arrivalSide != null && arrivalSide == side)
+            if (arrivalSide == null) return true;
+            if (arrivalSide != side)
             {
-                if (outward < 0) arrivalInward -= outward;
-                if ((now - arrivalAt).TotalMilliseconds < GuardMs && arrivalInward < 8) return false;
-                arrivalSide = null;
+                if (outward > 0) { arrivalSide = null; arrivalInward = 0; }
+                return true;
             }
+            if (outward < 0) arrivalInward -= outward;
+            if (outward > 0)
+            {
+                if (CooldownMs > 0 && (now - arrivalAt).TotalMilliseconds < CooldownMs) return false;
+                if (ArrivalGuardMs > 0 && arrivalInward < ArrivalGuardPx && (now - arrivalAt).TotalMilliseconds < ArrivalGuardMs) return false;
+                arrivalSide = null;
+                arrivalInward = 0;
+                return true;
+            }
+            if (ArrivalGuardMs > 0 && arrivalInward < ArrivalGuardPx && (now - arrivalAt).TotalMilliseconds < ArrivalGuardMs) return false;
             return true;
         }
 
