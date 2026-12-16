@@ -56,6 +56,8 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask); // Multi-device: not there
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
+    const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
     const via = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'phone', label: t('Limited (Accessibility)') }],
       (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
@@ -70,6 +72,8 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
+        UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
         crossing.stayRow,
       ] },
@@ -140,6 +144,8 @@ UI.tab({
       shakeLevelRow.hidden = k.shakeHome === false;
       ble.set(k.ble !== false);
       resistance.set(k.resistancePx);
+      crossCooldown.set(k.crossCooldownMs);
+      arrivalGuard.set(k.arrivalGuardMs);
       // kvm.layout says where this computer is seen from the other one; the other one is opposite.
       const p = UI.peer(s);
       const m = (s.kvmState && s.kvmState.map) || { mine: [], theirs: [], along: null };

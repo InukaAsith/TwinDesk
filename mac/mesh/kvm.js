@@ -533,7 +533,9 @@ class Kvm extends EventEmitter {
         stayFullscreen: !!k.stayFullscreen, // #373
         portals,
         emergencyKeys: Crossing.emergency(this.getSettings().keys.emergencyKeys),
-        cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+        cooldownMs: k.crossCooldownMs,
+        arrivalGuardMs: k.arrivalGuardMs,
+        arrivalGuardPx: k.arrivalGuardPx,
         dwellMs: P.KVM_EDGE_DWELL_MS,
         gestures: k.gestures !== false, // Trackpad gestures go over as k.ge
         takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)

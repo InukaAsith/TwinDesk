@@ -59,6 +59,8 @@ UI.tab({
     const viaCard = UI.card(t('Phone'), [viaRow]);
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
+    const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     const pair = UI.dirCards(
       { on: { get: (s) => s.kvm.beDriven, set: (v) => set({ beDriven: v }) }, label: t('Use {name}’s mouse and keyboard on {me}'), hint: t('Push the pointer past the edge there'), rows: [
         UI.row(t('Pointer speed here'), '', [speed]),
@@ -66,6 +68,8 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
+        UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
         crossing.stayRow,
       ] },
@@ -122,6 +126,8 @@ UI.tab({
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
       resistance.set(k.resistancePx);
+      crossCooldown.set(k.crossCooldownMs);
+      arrivalGuard.set(k.arrivalGuardMs);
       ble.set(k.ble !== false);
       lock.update(s);
       if (portals) portals.update(s);
