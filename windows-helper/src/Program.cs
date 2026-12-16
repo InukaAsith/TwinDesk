@@ -328,6 +328,8 @@ namespace MacShare
 #endif
                         capture.ResistancePx = Json.Num(c, "resistancePx", 120);
                         capture.CooldownMs = (int)Json.Num(c, "cooldownMs", 250);
+                        capture.ArrivalGuardMs = (int)Json.Num(c, "arrivalGuardMs", 500);
+                        capture.ArrivalGuardPx = (int)Json.Num(c, "arrivalGuardPx", 8);
                         capture.DwellMs = (int)Json.Num(c, "dwellMs", 150);
                         capture.EdgeZones = Capture.ParseZones(Json.Str(c, "zones", null));
                         capture.HotkeyVks = HotkeyVks(Json.Str(c, "hotkey", "AltRight"));

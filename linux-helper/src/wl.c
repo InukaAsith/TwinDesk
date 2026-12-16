@@ -104,9 +104,8 @@ static int parse_side_list(const char *list, int fallback, int *out) {
 // over by then, a push meant to cross goes on.
 static double dwellMs = 150;
 static int dwelt(double resistance, double since, double now) { return resistance <= 0 || now - since >= dwellMs; }
-// Cooldown and arrival guard, as in capture.c.
-#define GUARD_MS 500
-static double cooldownMs = 250, lastCross;
+// Arrival-edge cooldown and guard, as in capture.c.
+static double cooldownMs = 250, guardMs = 500, guardPx = 8, lastCross;
 static int arrivalSide = SIDE_NONE;
 static double arrivalAt, arrivalInward;
 static double edgeZ[MAX_ZONES][3], retZ[MAX_ZONES][3]; // zones, as in capture.c
@@ -355,12 +354,20 @@ void wl_arrived(int s) {
 // 0 while a crossing through `s` has to wait (cooldown, arrival guard).
 static int may_cross(int s, double outward) {
   double now = now_ms();
-  if (now - lastCross < cooldownMs) return 0;
-  if (arrivalSide != SIDE_NONE && arrivalSide == s) {
-    if (outward < 0) arrivalInward -= outward;
-    if (now - arrivalAt < GUARD_MS && arrivalInward < 8) return 0;
-    arrivalSide = SIDE_NONE;
+  if (arrivalSide == SIDE_NONE) return 1;
+  if (arrivalSide != s) {
+    if (outward > 0) { arrivalSide = SIDE_NONE; arrivalInward = 0; }
+    return 1;
   }
+  if (outward < 0) arrivalInward -= outward;
+  if (outward > 0) {
+    if (cooldownMs > 0 && now - arrivalAt < cooldownMs) return 0;
+    if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
+    arrivalSide = SIDE_NONE;
+    arrivalInward = 0;
+    return 1;
+  }
+  if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
   return 1;
 }
 
@@ -545,6 +552,8 @@ void wl_config(const JObj *c) {
   nEdgeSides = parse_side_list(jstr(c, "sideList", NULL), side, edgeSides);
   resistancePx = jnum(c, "resistancePx", 120);
   cooldownMs = jnum(c, "cooldownMs", 250);
+  guardMs = jnum(c, "arrivalGuardMs", 500);
+  guardPx = jnum(c, "arrivalGuardPx", 8);
   dwellMs = jnum(c, "dwellMs", 150);
   nEdgeZ = zones_parse(jstr(c, "zones", NULL), edgeZ, MAX_ZONES);
   const char *hk = jstr(c, "hotkey", "AltRight");
