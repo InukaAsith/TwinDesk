@@ -171,15 +171,30 @@ class Hub extends EventEmitter {
   }
 
   // The microphone's graph (docs/mesh-graph.md, step 3): one device, the one using this computer (the input
-  // peer, from MeshShadow) before the selection; a live microphone stays where it is.
-  setInputPeer(id) {
-    if ((this._inputPeer || null) === (id || null)) return;
-    this._inputPeer = id || null;
+  // peer, from MeshShadow) before the selection; a live microphone stays where it is, unless follow is on
+  // (audio.micFollow): then it stops there first ('mic-leave', shared/mic.js) and starts on the input peer.
+  setInputPeer(id, follow = false) {
+    const next = id || null;
+    if ((this._inputPeer || null) === next && !!this._micFollow === follow) return;
+    this._inputPeer = next;
+    this._micFollow = follow;
+    const live = this._audioSticky.mic;
+    if (follow && live && live !== next && this._followPeer()) {
+      console.log('[audio-route] the microphone follows the input peer: it stops on', this._nameOf(live));
+      this.emit('mic-leave', live);
+    }
     if (this._audioRoute) this._audioRoute.refresh();
   }
 
+  // The input peer when the microphone can go there: connected, and not a phone (its microphone has its own stack).
+  _followPeer() {
+    const p = this._inputPeer ? this.sessions.get(this._inputPeer) : null;
+    return p && p.connected && !P.isPhoneOs(p.peerOs) ? p.id : null;
+  }
+
   _pickAudioRoute() {
-    for (const id of Object.values(this._audioSticky)) {
+    for (const [which, id] of Object.entries(this._audioSticky)) {
+      if (which === 'mic' && this._micFollow && this._followPeer()) continue; // follow: the input peer's, below
       const s = id ? this.sessions.get(id) : null;
       if (s && s.connected) return id;
     }
