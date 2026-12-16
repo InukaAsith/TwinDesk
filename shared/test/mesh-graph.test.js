@@ -248,4 +248,57 @@ const MAC = { id: '788f', os: 'mac', name: 'MacBook-Air-de-Ortega' };
   assert.match(lines[0], /^\[graph\] shadow stopped logging: Error: boom/);
 }
 
+// Follow (audio.micFollow): the shadow hands the hub the microphone's own input peer, with its own wait;
+// off, the hub hears exactly what it did before.
+{
+  let t = 0;
+  const calls = [];
+  const sessions = [RYZEN, MAC].map((d) => ({ id: d.id, connected: true, peerOs: d.os, displayName: () => d.name }));
+  const hub = { device: { id: NITRO.id, name: NITRO.name }, selectedId: MAC.id, sessions: { list: () => sessions }, setInputPeer: (...a) => calls.push(a) };
+  const kvm = { mode: 'driven', partner: MAC.id };
+  const settings = { audio: {} };
+  const sh = new MeshShadow({ hub, kvm: () => kvm, sound: () => null, mic: () => null, settings: () => settings, log: () => {}, now: () => t, os: 'linux' });
+
+  sh.tick();
+  t = 2500;
+  sh.tick();
+  assert.deepStrictEqual(calls, [[null], [MAC.id]], 'off: one argument, the shared input peer');
+
+  calls.length = 0;
+  settings.audio = { micFollow: true, micFollowMs: 0 };
+  sh.tick();
+  assert.deepStrictEqual(calls, [[MAC.id, true]], 'on: it starts where the input peer is');
+
+  // Ryzen9 takes over: with no wait the microphone moves at once; the input peer (name line) still waits.
+  calls.length = 0;
+  Object.assign(kvm, { partner: RYZEN.id });
+  t = 3000;
+  sh.tick();
+  assert.deepStrictEqual(calls, [[RYZEN.id, true]]);
+  assert.strictEqual(sh.peer.id, MAC.id, 'the input peer keeps its own wait');
+  t = 5000;
+  sh.tick();
+  assert.strictEqual(sh.peer.id, RYZEN.id);
+
+  // A longer wait holds the microphone back until it's over.
+  calls.length = 0;
+  settings.audio.micFollowMs = 5000;
+  Object.assign(kvm, { partner: MAC.id });
+  t = 6000;
+  sh.tick();
+  t = 10000;
+  sh.tick();
+  assert.deepStrictEqual(calls.map((c) => c[0]), [RYZEN.id, RYZEN.id], 'still waiting');
+  t = 11000;
+  sh.tick();
+  assert.deepStrictEqual(calls[calls.length - 1], [MAC.id, true]);
+
+  // Off again: back to one argument, the shared input peer.
+  calls.length = 0;
+  settings.audio.micFollow = false;
+  sh.tick();
+  assert.deepStrictEqual(calls, [[MAC.id]]);
+  assert.strictEqual(sh.micPeer, null);
+}
+
 console.log('mesh-graph: all passed');

@@ -135,7 +135,8 @@ disagree with what happens.
 ## Stability
 
 - An active edge that came from the input peer changes after the dwell, or at once on a click: a quick
-  crossing never moves sound back and forth.
+  crossing never moves sound back and forth. The microphone with Follow on has its own dwell
+  (`audio.micFollowMs`); every other service keeps the input peer's.
 - Every change of an active edge is one line with its reason: `[graph] mic nitro→Ryzen9 active: the
   device using me`.
 
@@ -219,6 +220,17 @@ microphone's alone, picks a live microphone's device first, then the input peer 
 selection (`_pickAudioRoute`, Windows, Linux and the Mac). So the shadow's `would` and `does` for the
 microphone are the same, and a crossing that only passes through a device doesn't move it (the
 dwell).
+
+**Follow the computer in use** (Audio › Microphone, Multi-device; `audio.micFollow`, off at first): a
+live microphone no longer stays where it started. The shadow keeps a second input peer for the
+microphone alone, with its own wait (`audio.micFollowMs`, 2 s at first, right away to 5 s in the app,
+up to 10 s in the settings file; checked each tick, once a second), and tells the hub
+`setInputPeer(id, true)`. `_pickAudioRoute` then skips the microphone's stay when that input peer is a
+connected computer. Before the route moves, the hub emits `mic-leave` and `shared/mic.js` stops on the
+device it leaves (`mic.stop` while that device is still the one connected, its own player too), so
+nothing plays twice; the route's goodbyes then turn the policy off there, and the new device starts
+from its welcome. One device at a time, as before. Sound, the camera and the name in popups keep the
+input peer's own dwell. Off, the shadow calls `setInputPeer(id)` as it always did.
 
 **Camera** (`shared/cam-multi.js`): one CamShare per connected device, each on the hub's bus for that
 device alone, instead of one link that follows the selection:
