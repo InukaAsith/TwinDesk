@@ -39,6 +39,25 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val bleOn get() = store.flag("ble", true)
     val bleWifiOff get() = store.flag("bleWifiOff", true) // General's Turn off Bluetooth on Wi-Fi connections (bleTick)
     // … and PCs that connect to us: this phone advertises (BleServe.kt), as a PC's Bluetooth often can't.
+    // Let computers connect (DialIn.kt): off until the switch is on.
+    val dialIn = DialIn(this)
+    val dialInOn get() = store.flag("dialIn", false)
+    fun setDialIn(on: Boolean) {
+        store.setFlag("dialIn", on)
+        discovery.dialPort = if (on) dialIn.start() else 0.also { dialIn.stop() }
+        discovery.beacon()
+        changed()
+    }
+    // Only one session: not while a computer holds it, a pairing is on, or a phone has it.
+    fun dialInAdmits(): Boolean = dialInOn && !link.connected && link.state != "connecting" && link.pair == null && !peer.connected
+    // A computer dialed this phone: the usual session over the pipe, or pairing when it isn't paired yet.
+    fun onDialed(id: String, port: Int) {
+        stopReturn()
+        resumeUntil = 0
+        val h = store.hosts().find { it.id == id }
+        if (h != null) link.connect(h.copy(address = "127.0.0.1", port = port))
+        else link.startPairing("127.0.0.1", port, tr("Your computer"))
+    }
     val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen)
     init {
         link.bleRx = { maxOf(ble.lastDown, serve.lastRx) }
@@ -132,6 +151,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (started || store.flag("exited", false)) return
         started = true
         discovery.start()
+        if (dialInOn) discovery.dialPort = dialIn.start()
         bg.scheduleWithFixedDelay({ runCatching { returnTick() }.onFailure { Log.e("TwinDesk", "reconnect", it) } }, 3, 3, TimeUnit.SECONDS)
         runCatching { peer.start() }.onFailure { Log.e("TwinDesk", "peer", it) }
         Notify.channels(ctx)
