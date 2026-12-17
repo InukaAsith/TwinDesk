@@ -1012,8 +1012,18 @@ class PhoneBridge extends EventEmitter {
   _gesture(m) {
     // A pinch: two fingers on the phone (shared/pinch.js, #222).
     if (m.g === 'zoom') return void (this.pinch || (this.pinch = new (require('../shared/pinch.js').Pinch)())).feed(this.ctl, m, this.kvm, this._display());
-    if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
-    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[m.g];
+    // The Mac's 3 and 4-finger swipes arrive as 'dock' and say what they meant when they end.
+    let g = m.g;
+    if (g === 'dock') {
+      if (m.phase !== 'end' || typeof m.mean !== 'string') return;
+      g = m.mean;
+    } else if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
+    if (!this.ctl) return;
+    // What each Mac gesture does on the phone (phone.in, through Accessibility): swipe up = recent apps,
+    // down = notifications, sideways = the app before, spread = home, pinch in = home; two fingers sideways = Back.
+    const system = { back: 'back', overview: 'recents', appWindows: 'notifications', spaceLeft: 'prevApp', spaceRight: 'prevApp', desktop: 'home', launcher: 'home' }[g];
+    if (system && this.ctl === this.input && typeof this.input.system === 'function') return this.input.system(system);
+    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[g];
     if (key) this.ctl.tap(key);
   }
 

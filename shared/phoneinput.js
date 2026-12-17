@@ -8,6 +8,7 @@
 //   phone.in {a: 'd'|'m'|'u', x, y}            touch down / move / up (phone pixels)
 //   phone.in {a: 's', x, y, h, v}              scroll (wheel steps, + = up / left)
 //   phone.in {a: 'k', d: 0|1, k, m, c?}        key (Android keycode, meta state); c: the text it types on this computer's layout
+//   phone.in {a: 'g', n}                       system action: back | home | recents | prevApp | notifications | quickSettings
 //   phone.in {a: 'z', x, y, from, to, vert}    pinch: two fingers from `from` px off (x, y) to `to`,
 //                                              up and down when vert is 1 (shared/pinch.js)
 'use strict';
@@ -69,6 +70,11 @@ class PhoneInput {
   tap(keycode, meta = 0) {
     this.key(ACTION.DOWN, keycode, meta);
     this.key(ACTION.UP, keycode, meta);
+  }
+
+  // A system action on the phone (Accessibility): back | home | recents | prevApp | notifications | quickSettings.
+  system(name) {
+    if (['back', 'home', 'recents', 'prevApp', 'notifications', 'quickSettings'].includes(name)) this.send({ t: P.T.PHONE_IN, a: 'g', n: name });
   }
 
   backOrScreenOn(action) {
