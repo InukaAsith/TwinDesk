@@ -217,6 +217,8 @@ class Discovery extends EventEmitter {
       os: o,
       address: rinfo.address,
       port,
+      // An Android phone that lets computers connect (Let computers connect): this computer dials it (shared/dialphone.js).
+      dialPort: o === P.OS.ANDROID && Number.isInteger(m.dp) && m.dp > 0 && m.dp < 65536 ? m.dp : 0,
       fp: P.normFingerprint(m.fp),
       lastSeen: Date.now(),
       invited: (old && old.invited) || m.t === P.T.INVITE,
@@ -226,7 +228,7 @@ class Discovery extends EventEmitter {
     const w = this.waiters.get(rinfo.address);
     if (w) w(d);
     if (m.t === P.T.INVITE) this.emit('invite', d);
-    if (!old || old.name !== d.name || old.address !== d.address || old.os !== d.os || old.invited !== d.invited) this.emit('change');
+    if (!old || old.name !== d.name || old.address !== d.address || old.os !== d.os || old.dialPort !== d.dialPort || old.invited !== d.invited) this.emit('change');
   }
 
   _prune() {

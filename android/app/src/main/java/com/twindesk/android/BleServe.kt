@@ -48,6 +48,8 @@ class BleServe(
     // A PC opened a pipe without our asking (its Pair or Connect): the port to connect the session
     // to is ready. False: not taken (busy, or not paired: shown as an invite), the pipe closes.
     private val onOpen: (Found, Int) -> Boolean,
+    // The port of this phone's own PeerServer (0: not listening), for a Mac that dials it through a pipe.
+    private val serverPort: () -> Int = { 0 },
 ) {
     companion object {
         val PHONE_SERVICE: UUID = UUID.fromString("b7f30006-2c4e-4d1a-9a57-3e8c2f6d0a91")
@@ -266,6 +268,7 @@ class BleServe(
         @Volatile var mtu = 23
         @Volatile var os = "" // its hello's: "linux" gets its responses sent until Android takes them (respond)
         @Volatile var asked: CountDownLatch? = null // our open(): waiting for the PC's {op: open}
+        @Volatile var dialer = false // a Mac's hello {as: client}: its pipe ends at our own server, as a connection from the network would
         @Volatile private var sock: Socket? = null
         @Volatile private var listener: ServerSocket? = null // waiting for the session's socket
         val piped get() = sock != null || listener != null
@@ -283,6 +286,7 @@ class BleServe(
                 "hello" -> {
                     val id = o.optString("id")
                     if (id.isEmpty()) return
+                    if (o.optString("as") == "client") { dialer = true; return } // a Mac that dials us: not a computer to connect to
                     os = o.optString("os", "win")
                     val f = Found(id.take(64), o.optString("name").take(100).ifEmpty { "Computer" }, o.optString("os", "win"), "blp:${dev.address}",
                         o.optInt("port", Proto.PORT), Proto.normFingerprint(o.optString("fp")), System.currentTimeMillis(), false)
@@ -291,6 +295,7 @@ class BleServe(
                     if (old == null || old.name != f.name || old.address != f.address) onChange()
                 }
                 "open" -> {
+                    if (dialer) { serveDialer(); return }
                     val a = asked
                     if (a != null) { asked = null; a.countDown(); return } // the answer to our want
                     val f = found.values.find { it.address == "blp:${dev.address}" }
@@ -313,16 +318,35 @@ class BleServe(
                 if (listener !== server) { runCatching { s?.close() }; return@thread } // closed meanwhile
                 listener = null
                 if (s == null) { ctrlNote(JSONObject().put("op", "closed")); return@thread }
-                s.tcpNoDelay = true
-                synchronized(pending) {
-                    sock = s
-                    gen++
-                    if (pending.size() > 0) runCatching { s.getOutputStream().write(pending.toByteArray()) }
-                    pending.reset()
-                }
-                pump(s, gen)
+                attach(s)
             }
             return server.localPort
+        }
+
+        // The Mac opened a pipe to dial this phone: the other end of it is our PeerServer, so its TLS,
+        // pairing and token are those of any connection to it.
+        fun serveDialer() {
+            closePipe(false)
+            val port = serverPort()
+            if (port <= 0) { ctrlNote(JSONObject().put("op", "closed")); return }
+            thread(name = "td-blp-dial", isDaemon = true) {
+                val s = runCatching { Socket().also { it.connect(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 3000) } }.getOrNull()
+                if (s == null) { ctrlNote(JSONObject().put("op", "closed")); return@thread }
+                attach(s)
+            }
+        }
+
+        private fun attach(s: Socket) {
+            s.tcpNoDelay = true
+            val g: Int
+            synchronized(pending) {
+                sock = s
+                gen++
+                g = gen
+                if (pending.size() > 0) runCatching { s.getOutputStream().write(pending.toByteArray()) }
+                pending.reset()
+            }
+            pump(s, g)
         }
 
         fun up(v: ByteArray) {

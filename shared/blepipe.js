@@ -686,4 +686,4 @@ class BlePhones extends EventEmitter {
   }
 }
 
-module.exports = { BleHost, BleGuest, BleLook, BlePhones, backlog };
+module.exports = { BleHost, BleGuest, BleLook, BlePhones, Pipe, backlog };

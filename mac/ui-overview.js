@@ -28,6 +28,12 @@ UI.tab({
     ipInput.onkeydown = (e) => { if (e.key === 'Enter') ipBtn.click(); };
     const ipRow = UI.row(tr('Connect by address'), '', [ipInput, ipBtn], { literal: true });
 
+    // Bluetooth: a tablet near that isn't on this network (Let computers connect on it); Find lists them.
+    const bleFindBtn = UI.button(tr('Find'), () => api.bleFind(), 'small');
+    const bleRow = UI.row(tr('Connect over Bluetooth'), tr('For a tablet that isn’t on this network. Turn on Let computers connect there.'), [bleFindBtn], { literal: true });
+    const bleList = el('div');
+    let bleKey = '';
+
     // ---- nearby ----
     const discRow = UI.row('', '', [], { literal: true });
     const discFix = UI.button(tr('Allow'), () => api.allowPermission('localNetwork'), 'small');
@@ -97,7 +103,7 @@ UI.tab({
     body.append(UI.groupedSections([
       { id: 'nearby', title: tr('Nearby'), cards: [
           permCard,
-          UI.card('', [addrRow, ipRow]),
+          UI.card('', [addrRow, ipRow, bleRow, bleList]),
           UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
           hero,
@@ -198,6 +204,14 @@ UI.tab({
       const gp = g.pairing;
       ipBtn.disabled = !!cn.busy || !!(gp && gp.phase !== 'failed');
       const staleHint = c && ((cn.pending && cn.pending.id === c.id) || (cn.inviting && cn.inviting.id === c.id));
+      const ba = s.bleAndroid || { scanning: false, tablets: [] };
+      bleFindBtn.disabled = !!ba.scanning;
+      bleFindBtn.textContent = ba.scanning ? tr('Looking…') : tr('Find');
+      const bk = JSON.stringify([ba.tablets, ba.scanning]);
+      if (bk !== bleKey) {
+        bleKey = bk;
+        bleList.replaceChildren(...ba.tablets.map((t) => UI.row(t.name, tr('Nearby over Bluetooth'), [UI.button(tr('Connect'), () => api.connectBle(t.id), 'small primary')], { literal: true })));
+      }
       ipRow.setHint(gp && gp.phase === 'failed' ? gp.error : staleHint ? '' : cn.messageKey ? tr(cn.messageKey, cn.messageVars) : cn.error ? cn.message : tr(cn.message || ''));
       ipRow.hint.classList.toggle('bad', !!(cn.error || (gp && gp.phase === 'failed')));
 

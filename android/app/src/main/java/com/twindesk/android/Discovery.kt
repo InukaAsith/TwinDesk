@@ -60,6 +60,7 @@ class Discovery(
     // Connect with Android on (Peer.kt): our beacon says `ap` (every phone app lists only a phone that
     // does), and other phones are listed and heard. Off: phones don't see this one at all.
     @Volatile var peerOn = false
+    @Volatile var dialPort = 0 // ours, in our beacon as `dp` while computers may connect (DialIn.kt)
     @Volatile var onPeerAsk: ((Found, JSONObject) -> Unit)? = null // another phone's peer.* (Peer.kt)
     @Volatile var onHost: ((Found) -> Unit)? = null // every computer beacon, including one whose fields did not change
     @Volatile var error = ""
@@ -144,6 +145,7 @@ class Discovery(
 
     private fun beaconMsg(): JSONObject = self().put("t", Proto.T.BEACON).put("v", Proto.VERSION).put("os", Proto.OS)
         .put("role", "guest").put("port", Proto.PORT).put("fp", "")
+        .apply { if (dialPort > 0) put("dp", dialPort) } // computers that dial this phone (Connection › Let computers connect)
         .apply { if (peerOn) { put("ap", 1); if (peerPort > 0) put("phost", peerPort) } } // a phone for other phones (computers ignore both)
 
     // A packet to one address (Peer.kt's peer.ask to another phone).
