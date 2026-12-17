@@ -231,7 +231,7 @@ func handle(_ line: String) {
   case "keyLayout": // what each key types alone and with Shift in the current layout (shared/keylayout.js); type: it takes "type"
     let source = msg["source"] as? String
     var r: [String: Any] = ["layout": KeyLayout.current(sourceID: source), "shift": KeyLayout.current(sourceID: source, shift: true),
-                            "type": true, "selectInput": true]
+                            "type": true, "selectInput": true, "dead": KeyLayout.dead(sourceID: source)]
     if let im = InputSources.currentIM() { r["im"] = im } // typing with an input method: its language
     reply(id, r)
   case "selectInput": // an input method of the other computer's language ({lang}), or back to ours ({restore})
