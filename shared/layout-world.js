@@ -3,7 +3,11 @@
 // display settings, and where the pointer crosses from one device to another.
 //
 // A world is { [deviceId]: { x, y } }: where the top-left of the device's monitors (the bounding box of
-// its displays, in its own OS coordinates, points) sits in one shared plane. Displays come from each
+// its displays, in its own OS coordinates, points) sits in one shared plane. A stored world also says
+// which point of the device's own coordinates that was ({ x, y, ox, oy }: its bounding box's top-left when
+// it was placed), so a monitor added or taken away (a virtual display above the others, say) moves no
+// other monitor of it: anchor() turns a stored world into the plane as the displays are now, pin()
+// records the origins again before it's stored. Displays come from each
 // device ({ [deviceId]: [{ id, x, y, w, h }] }, shared/screen-mesh.js normalizeDisplays); a device that
 // sent none (a phone, an older app) counts as one screen of a usual size.
 //
@@ -39,7 +43,34 @@
       const p = value[id];
       if (!id || id.length > 64 || !p || !isPos(p.x) || !isPos(p.y)) continue;
       if (Object.keys(out).length >= MAX_DEVICES) break;
-      out[id] = { x: Math.round(p.x), y: Math.round(p.y) };
+      out[id] = { x: Math.round(p.x), y: Math.round(p.y), ...(isPos(p.ox) && isPos(p.oy) ? { ox: Math.round(p.ox), oy: Math.round(p.oy) } : {}) };
+    }
+    return out;
+  }
+
+  // A stored world in the plane as each device's displays are now: a device whose bounding box grew or
+  // shrank on one side (a monitor added above, a virtual display gone) keeps its other monitors where they
+  // were. A device without an origin (stored by an older app) or without displays of its own yet (the
+  // usual screen stands in) is as stored. The result has no origins: the bounding-box positions every
+  // other function works with.
+  function anchor(world, displays) {
+    const out = {};
+    for (const [id, p] of Object.entries(normalize(world))) {
+      const own = displays && Array.isArray(displays[id]) ? displays[id].filter((d) => d && d.w > 0 && d.h > 0) : [];
+      const b = own.length && p.ox !== undefined ? bounds(own) : null;
+      out[id] = b ? { x: p.x + (b.x - p.ox), y: p.y + (b.y - p.oy) } : { x: p.x, y: p.y };
+    }
+    return out;
+  }
+
+  // A world about to be stored: each device's origin as its displays are now (none for one without
+  // displays of its own: it's anchored when they come).
+  function pin(world, displays) {
+    const out = {};
+    for (const [id, p] of Object.entries(normalize(world))) {
+      const own = displays && Array.isArray(displays[id]) ? displays[id].filter((d) => d && d.w > 0 && d.h > 0) : [];
+      const b = own.length ? bounds(own) : null;
+      out[id] = b ? { x: p.x, y: p.y, ox: Math.round(b.x), oy: Math.round(b.y) } : { x: p.x, y: p.y };
     }
     return out;
   }
@@ -512,7 +543,7 @@
     return out;
   }
 
-  const api = { SIDES, OPPOSITE, MIN_TOUCH, normalize, bounds, screensOf, placed, fromCells, complete, stretches, spanOf, zonesText, sidesOf, cross, land, drop, settle, groupsOf, leaf };
+  const api = { SIDES, OPPOSITE, MIN_TOUCH, normalize, anchor, pin, bounds, screensOf, placed, fromCells, complete, stretches, spanOf, zonesText, sidesOf, cross, land, drop, settle, groupsOf, leaf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LayoutWorld = api;
 })(typeof self !== 'undefined' ? self : this);
