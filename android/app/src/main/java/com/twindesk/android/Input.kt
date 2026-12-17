@@ -14,6 +14,8 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.os.Build
+import android.os.Looper
+import android.os.Handler
 import android.os.Bundle
 import android.util.Log
 import android.provider.Settings
@@ -85,6 +87,19 @@ class InputService : AccessibilityService() {
 
     private val path = ArrayList<FloatArray>() // x, y
     private var downAt = 0L
+
+    // The Mac's trackpad gestures (phone.in {a: "g"}): what a swipe or pinch on it means here.
+    fun system(name: String) {
+        when (name) {
+            "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+            "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+            "quickSettings" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+            // Recents twice in a row goes back to the app before (Android's quick switch).
+            "prevApp" -> { performGlobalAction(GLOBAL_ACTION_RECENTS); Handler(Looper.getMainLooper()).postDelayed({ performGlobalAction(GLOBAL_ACTION_RECENTS) }, 250) }
+        }
+    }
 
     fun touch(a: String, x: Float, y: Float) {
         when (a) {
@@ -444,6 +459,7 @@ class Input(core: Core) : Feature(core) {
                         val to = m.optDouble("to", 0.0).toFloat()
                         if (x.isFinite() && y.isFinite() && from.isFinite() && to.isFinite()) s.pinch(x, y, from, to, m.optInt("vert") == 1)
                     }
+                    "g" -> s.system(m.optString("n"))
                     "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"), m.optString("c").take(8))
                 }
                 if (!on) {
