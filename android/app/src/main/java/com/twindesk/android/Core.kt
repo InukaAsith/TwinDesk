@@ -58,7 +58,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (h != null) link.connect(h.copy(address = "127.0.0.1", port = port))
         else link.startPairing("127.0.0.1", port, tr("Your computer"))
     }
-    val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen)
+    val serve = BleServe(ctx, { JSONObject().put("id", store.deviceId).put("name", store.deviceName).put("os", Proto.OS) }, ::changed, ::onServeOpen, { dialIn.port })
     init {
         link.bleRx = { maxOf(ble.lastDown, serve.lastRx) }
         discovery.onHost = { returnTick(); lateResume() }

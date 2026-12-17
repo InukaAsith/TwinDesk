@@ -454,6 +454,25 @@ func handle(_ line: String) {
   case "bleInvite":
     if let dev = msg["dev"] as? String, let text = msg["msg"] as? String { BleLook.shared.invite(dev: dev, text: text) }
     reply(id)
+  case "blpScan":
+    BlePhones.shared.scan((msg["on"] as? Bool) ?? false)
+    reply(id)
+  case "blpLink":
+    if let dev = msg["dev"] as? String { BlePhones.shared.link(dev: dev, hello: (msg["hello"] as? String) ?? "{}") }
+    reply(id)
+  case "blpOpen":
+    if let dev = msg["dev"] as? String { BlePhones.shared.open(dev: dev, as: (msg["as"] as? String) ?? "") }
+    reply(id)
+  case "blpEnd":
+    if let dev = msg["dev"] as? String { BlePhones.shared.end(dev: dev) }
+    reply(id)
+  case "blpSend":
+    if let dev = msg["dev"] as? String, let b64 = msg["data"] as? String, let data = Data(base64Encoded: b64) {
+      BlePhones.shared.send(dev: dev, data: data)
+    }
+  case "blpDrop":
+    if let dev = msg["dev"] as? String { BlePhones.shared.drop(dev: dev) }
+    reply(id)
   case "wifiInfo":
     reply(id, WifiCtl.shared.info())
   case "wifiLocation":
