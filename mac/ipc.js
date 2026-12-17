@@ -9,6 +9,7 @@ const emergencyShortcut = require('./emergency-shortcut');
 const Portals = require('../shared/cursor-portals.js');
 const { LINKS } = require('../shared/about.js');
 const store = require('./store');
+const { dialPhone, parseTarget } = require('../shared/dialphone.js');
 const { planConnect, settleConnect, sessionIsUp } = require('./connect-plan');
 
 const SETTINGS_URLS = {
@@ -131,6 +132,19 @@ function setupIpc(ctx) {
     link.startPairing({ address: plan.address, port: plan.port || P.PORT, name: plan.name });
   }
 
+  // The phone listens, this Mac dials it and the connection goes to its own session server (shared/dialphone.js).
+  async function dialPhoneAt(address, port, name = address) {
+    if (ctx.server.current || ctx.server.phoneHolds?.()) return report('Disconnect first: this Mac has a session.', true);
+    Object.assign(connect, { busy: true, message: `Connecting to ${name}…`, error: false, messageKey: 'Connecting to {name}…', messageVars: { name } });
+    pushState();
+    try {
+      await dialPhone({ server: ctx.server.server, address, port, id: ctx.state.macId });
+    } catch (e) {
+      return report(`${name}: ${e.message}`, true);
+    }
+    report(connect.message, false, null, connect.messageKey, connect.messageVars);
+  }
+
   const actions = {
     // Biometric unlock from this Mac (shared/unlock-client.js): Unlock other computers, and Unlock.
     unlocker(o) {
@@ -141,12 +155,19 @@ function setupIpc(ctx) {
       else if (op === 'unlock') u.want(String(arg));
     },
     async connectAddress(text) {
-      const address = String(text || '').trim();
+      const typed = String(text || '').trim();
+      // "ip:port" is a phone that lets computers connect: this Mac dials it (shared/dialphone.js).
+      if (/:\d+$/.test(typed)) {
+        const t = parseTarget(typed);
+        return t ? dialPhoneAt(t.address, t.port) : report('Type an address like 192.168.1.20 or 192.168.1.20:47807.', true);
+      }
+      const address = typed;
       if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) return report('Type an address like 192.168.1.20.', true);
       if (ctx.state.addresses.includes(address)) return report('That’s this Mac.', true);
       Object.assign(connect, { busy: true, message: `Looking at ${address}…`, error: false, messageKey: 'Looking at {address}…', messageVars: { address } });
       pushState();
       const dev = await ctx.discovery.ask(address);
+      if (dev && dev.dialPort) return dialPhoneAt(address, dev.dialPort, dev.name);
       connectTo(dev, address); // no answer: try the WSS port directly (a Mac host answers there)
     },
     connectPhone(deviceId) {
