@@ -972,6 +972,16 @@ class PhoneBridge extends EventEmitter {
     let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
     const down = m.t === T.K_KEY_DOWN;
 
+    // A dead key (' on US International) types nothing by itself: the next key's text carries it (kvm.js, KeyLayout.press).
+    // Text that goes as it is (é, ç) is typed whole where keys can't make it, and its release goes with it.
+    const held = this.swallowed || (this.swallowed = new Set());
+    if (m.dead) { held.add(m.code); return; }
+    if (!down && held.delete(m.code)) return;
+    if (down && m.tc && /[^\x00-\x7f]/.test(m.tc) && this.ctl !== this.input && !(this.kbViaPhone) && typeof this.ctl.text === 'function') {
+      held.add(m.code);
+      return this.ctl.text(m.tc);
+    }
+
     // Enter in a chat app sends (shared/phonechat.js; the setting is the phone windows' one). Its
     // release goes with it. Through the phone's own input (Accessibility) there's no text to type:
     // Shift+Enter is a key there, which it makes a new line itself.
