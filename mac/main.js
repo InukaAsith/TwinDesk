@@ -108,6 +108,7 @@ const { PhoneViews } = require('./phoneview');
 const { PhoneDrive } = require('./phonedrive');
 const { Updates } = require('../shared/updates.js');
 const { BleHost, BleLook } = require('../shared/blepipe.js');
+const { BleAndroid } = require('./ble-android.js');
 const { wifiQuiet } = require('../shared/blepolicy.js');
 const { NetLink } = require('../shared/netlink.js');
 const { aboutInfo } = require('../shared/about.js');
@@ -227,6 +228,7 @@ function pushState() {
       state.found = discovery.list();
     }
     if (link) state.guest = link.view();
+    state.bleAndroid = svc && svc.bleAndroid ? { scanning: svc.bleAndroid.scanning, tablets: svc.bleAndroid.list() } : null;
     const c = peer && peer.current;
     state.client = c ? { id: c.deviceId, name: c.name, os: c.os, role: c.role, address: c.address, rttMs: c.rttMs, transport: c.transport || 'ip' } : null;
     if (svc && svc.net) {
@@ -1499,6 +1501,9 @@ function setupNet() {
   // Looked for only while there's no session; Invite asks one to connect.
   svc.bleLook = new BleLook({ helper: svc.helper, self: () => ({ id: id.macId, name: id.macName.slice(0, 40), os: P.OS.MAC }) });
   svc.bleLook.on('change', pushState);
+  // Android tablets near over Bluetooth that let computers connect: a pipe to one is dialed (ipc connectBle, shared/dialphone.js).
+  svc.bleAndroid = new BleAndroid({ helper: svc.helper, self: () => ({ id: id.macId, name: id.macName.slice(0, 40), os: P.OS.MAC }) });
+  svc.bleAndroid.on('change', pushState);
   setInterval(() => {
     // The session on the same Wi-Fi a while (General's Turn off Bluetooth on Wi-Fi connections,
     // blepolicy.js wifiQuiet): no advertising, its pipes and the session's Bluetooth fallback closed;

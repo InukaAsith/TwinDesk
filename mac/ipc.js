@@ -170,6 +170,23 @@ function setupIpc(ctx) {
       if (dev && dev.dialPort) return dialPhoneAt(address, dev.dialPort, dev.name);
       connectTo(dev, address); // no answer: try the WSS port directly (a Mac host answers there)
     },
+    // Connect through Bluetooth: Find looks for tablets for a while; Connect opens a pipe to one and dials it.
+    bleFind() {
+      if (ctx.bleAndroid) ctx.bleAndroid.scan(20000);
+    },
+    async connectBle(deviceId) {
+      const tablet = ctx.bleAndroid && ctx.bleAndroid.list().find((d) => d.id === String(deviceId || ''));
+      if (!tablet) return report('That tablet isn’t near over Bluetooth. Press Find again.', true);
+      let port;
+      try {
+        port = await ctx.bleAndroid.open(tablet.id);
+      } catch (e) {
+        return report(`${tablet.name}: ${e.message}`, true);
+      }
+      ctx.bleAndroid.stopScan();
+      // The pipe's far end is the tablet's Let computers connect listener: dialed as over Wi-Fi.
+      await dialPhoneAt('127.0.0.1', port, tablet.name);
+    },
     connectPhone(deviceId) {
       ctx.proximityLock?.cancel();
       ctx.phone.connect(String(deviceId));
