@@ -97,6 +97,7 @@ class PhoneBridge extends EventEmitter {
     server.on(`t:${T.PHONE_INPUT}`, (m, ctx) => {
       if (!this._currentPhone(ctx)) return;
       this.phoneInput = m.on === true;
+      this.kbViaPhone = m.on === true && m.kbHide === true; // Hide the on-screen keyboard: typing goes through Accessibility, not a hardware keyboard
       // The phone's choice of input (changed there, or on connecting): the same setting here.
       const ph = this.getSettings().phone;
       if ((m.via === 'adb' || m.via === 'phone') && ph && (ph.input !== m.via || !ph.inputPicked)) { // 'auto' there: as it is here
@@ -872,7 +873,7 @@ class PhoneBridge extends EventEmitter {
   _pointer(on) {
     const k = this.kvm;
     const now = Date.now();
-    const gap = this.ctl === this.input ? 40 : 8; // through the session (maybe Bluetooth): fewer
+    const gap = this.ctl === this.input ? 40 : 16; // through the session (maybe Bluetooth): fewer
     if (on && now - (this.lastPointer || 0) < gap) {
       clearTimeout(this.pointerTimer);
       this.pointerTimer = setTimeout(() => this._pointer(true), gap);
@@ -1001,8 +1002,11 @@ class PhoneBridge extends EventEmitter {
     // Else letters by what they type here (an AZERTY Ctrl+A is Ctrl+A there, shared/phonetype.js, #260).
     if (!uhid) code = (this.keyType || (this.keyType = new (require('../shared/phonetype.js').PhoneType)())).fromHelper(code, down, m.ch).code || code;
     const e = this.keys.event(code, down);
-    if (uhidKey(this.ctl, uhid, code, down)) return;
-    if (e) this.ctl.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta);
+    // With the phone's on-screen keyboard hidden, Android would hand a hardware keyboard's keys to that keyboard
+    // (and show it): the text goes through the phone's Accessibility instead, whatever the mouse goes through.
+    const kb = this.kbViaPhone && !uhid ? this.input : this.ctl;
+    if (kb === this.ctl && uhidKey(this.ctl, uhid, code, down)) return;
+    if (e) kb.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta, !uhid && kb === this.input && !chat.isEnter(code) ? m.tc : '');
   }
 
   _gesture(m) {

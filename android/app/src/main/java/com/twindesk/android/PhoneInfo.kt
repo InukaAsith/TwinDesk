@@ -373,6 +373,12 @@ class Adb(core: Core) : Feature(core) {
         core.changed()
     }
 
+    // The computer that dialed us: its apps window through wireless debugging too (ReZume's phone apps).
+    fun sessionStarted() {
+        need = null
+        sendState()
+    }
+
     override fun onWelcome(host: Host) {
         need = null
         autoOff.removeCallbacksAndMessages(null)

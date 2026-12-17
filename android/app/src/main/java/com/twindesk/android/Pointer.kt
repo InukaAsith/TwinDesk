@@ -75,8 +75,19 @@ class Pointer(core: Core) : Feature(core) {
         val p = lp ?: return
         p.x = x + 1
         p.y = y + 1
-        runCatching { wm?.updateViewLayout(v, p) }
+        // Wireless debugging moves it far more often than the screen draws: one layout per frame, the latest place.
+        if (!layoutPending) {
+            layoutPending = true
+            main.postDelayed({
+                layoutPending = false
+                val cur = view ?: return@postDelayed
+                val q = lp ?: return@postDelayed
+                runCatching { wm?.updateViewLayout(cur, q) }
+            }, 16)
+        }
     }
+
+    private var layoutPending = false
 
     fun hide() {
         main.post { remove() }
