@@ -850,7 +850,6 @@ class Kvm extends EventEmitter {
     }
     if (m.g === 'dock') { // keys mode: only the meaning, at the end
       if (m.phase !== 'end' || typeof m.mean !== 'string') return;
-      if (!GM.dockOnce(this.dockSeen || (this.dockSeen = {}), m.mean)) return;
       return this._onGesture({ g: m.mean });
     }
     const combo = (...codes) => {

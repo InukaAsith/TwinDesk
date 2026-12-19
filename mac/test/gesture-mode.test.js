@@ -29,16 +29,6 @@ test('Mission Control opens through LaunchServices', () => {
   ]);
 });
 
-test('one action per swipe: repeats of the same meaning within 2 s are dropped', () => {
-  const { dockOnce } = require('../gesture-mode.js');
-  const s = {};
-  // The ends macOS 27 reported for one swipe to the right (#529), in ms.
-  const ends = [27433, 28689, 29523, 30177, 30656, 31173];
-  assert.deepStrictEqual(ends.map((t) => dockOnce(s, 'spaceRight', t)), [true, false, false, false, false, false]);
-  assert.strictEqual(dockOnce(s, 'spaceRight', 33500), true); // a new swipe after a pause
-  assert.strictEqual(dockOnce(s, 'overview', 33600), true); // another meaning at once
-});
-
 test('a Mac turns the horizontal swipes around', () => {
   const { MAC_SPACE_KEY } = require('../gesture-mode.js');
   assert.deepStrictEqual(MAC_SPACE_KEY, { spaceLeft: 'ArrowRight', spaceRight: 'ArrowLeft' });
