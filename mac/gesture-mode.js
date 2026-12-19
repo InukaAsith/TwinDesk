@@ -19,4 +19,21 @@ function missionControl(arg, run = execFile) {
   run('/usr/bin/open', ['-a', 'Mission Control', ...(arg ? ['--args', arg] : [])], () => {});
 }
 
-module.exports = { nativeDockSwipes, missionControl };
+// One action per system swipe. When TwinDesk swallows a swipe on the Mac it comes from, macOS 27
+// reports its end again and again, up to six times within four seconds (#529). Mission Control's
+// app toggles, so a repeat would close it again. A repeat of the same meaning within 2 s of the
+// last one is dropped; each repeat restarts the 2 s.
+const DOCK_REPEAT_MS = 2000;
+function dockOnce(state, mean, now = Date.now()) {
+  const repeat = state.mean === mean && now - (state.at || 0) < DOCK_REPEAT_MS;
+  state.mean = mean;
+  state.at = now;
+  return !repeat;
+}
+
+// On a Mac the desktops follow the fingers: a swipe to the left shows the desktop on the right.
+// Capture.swift names the horizontal swipes the way a PC goes (its "sign swapped"), so a Mac turns
+// them around.
+const MAC_SPACE_KEY = { spaceLeft: 'ArrowRight', spaceRight: 'ArrowLeft' };
+
+module.exports = { nativeDockSwipes, missionControl, dockOnce, MAC_SPACE_KEY };

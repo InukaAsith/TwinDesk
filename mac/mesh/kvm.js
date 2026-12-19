@@ -1152,6 +1152,7 @@ class Kvm extends EventEmitter {
     }
     if (m.g === 'dock') { // keys mode: only the meaning, at the end
       if (m.phase !== 'end' || typeof m.mean !== 'string') return;
+      if (!GM.dockOnce(this.dockSeen || (this.dockSeen = {}), m.mean)) return;
       return this._onGesture({ g: m.mean }, from);
     }
     const combo = (...codes) => {
@@ -1173,8 +1174,7 @@ class Kvm extends EventEmitter {
       case 'overview': mc(); break;
       case 'appWindows': mc('2'); break;
       case 'desktop': mc('1'); break;
-      case 'spaceLeft': combo('ControlLeft', 'ArrowLeft'); break;
-      case 'spaceRight': combo('ControlLeft', 'ArrowRight'); break;
+      case 'spaceLeft': case 'spaceRight': combo('ControlLeft', GM.MAC_SPACE_KEY[m.g]); break; // the desktops follow the fingers
       case 'launcher': { // Apps (macOS 26+), else Launchpad, else Spotlight
         const open = (app, next) => require('child_process').execFile('/usr/bin/open', ['-a', app], (err) => err && next());
         open('Apps', () => open('Launchpad', () => combo('MetaLeft', 'Space')));
