@@ -319,7 +319,7 @@ EOF
               openFirewall = mkOption {
                 type = types.bool;
                 default = true;
-                description = "Whether to open required firewall ports (TCP 47800, UDP 47801, and UDP 5353 for mDNS).";
+                description = "Whether to open required firewall ports (TCP 47800, TCP 47802 for Share by QR code, UDP 47801, and UDP 5353 for mDNS).";
               };
 
               uinput = mkOption {
@@ -390,7 +390,7 @@ EOF
               security.polkit.enable = mkDefault true;
 
               # Open ports for TwinDesk communication and discovery
-              networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ 47800 ];
+              networking.firewall.allowedTCPPorts = mkIf cfg.openFirewall [ 47800 47802 ];
               networking.firewall.allowedUDPPorts = mkIf cfg.openFirewall [ 47801 5353 ];
 
               # Wayland input emulation

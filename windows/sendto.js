@@ -18,6 +18,8 @@ const ARG = '--send-files';
 const TO = '--send-to='; // the device, in Multi-device
 const SUFFIX = ' (TwinDesk).lnk';
 const OLD_SUFFIX = ' (MacShare).lnk'; // the app's old name: replaced by the new one
+const QR = 'qr'; // --send-to=qr: Share by QR code's window, sharing them (shared/qrshare-host.js)
+const QR_NAME = 'Share by QR code'; // its shortcut: "Share by QR code (TwinDesk)", paired or not
 
 class SendTo {
   // opts: fileDrop, link, peerName() → name | '', popup(kind, text, sub)
@@ -43,6 +45,7 @@ class SendTo {
     const list = (Array.isArray(peers) ? peers : peers ? [{ id: '', name: peers }] : [])
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, ''), name: String(p.name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) }))
       .filter((p) => p.name);
+    list.push({ id: QR, name: QR_NAME, qr: true });
     const key = list.map((p) => p.id + '=' + p.name).join('|');
     if (key === this.key) return;
     this.key = key;
@@ -56,7 +59,7 @@ class SendTo {
         const args = (app.isPackaged ? [] : [app.getAppPath()]).map((x) => (/\s/.test(x) ? '"' + x + '"' : x)).concat(ARG, p.id ? [TO + p.id] : []).join(' ');
         const file = path.join(this.dir, p.name + SUFFIX);
         const ok = shell.writeShortcutLink(file, fs.existsSync(file) ? 'replace' : 'create', {
-          target: launcher(), args, description: 'Send to ' + p.name + ' with TwinDesk', icon: process.execPath, iconIndex: 0,
+          target: launcher(), args, description: p.qr ? 'Share with a device without TwinDesk, by QR code' : 'Send to ' + p.name + ' with TwinDesk', icon: process.execPath, iconIndex: 0,
         });
         if (!ok) console.warn('[sendto] Windows refused the Send to shortcut');
       }
@@ -84,6 +87,7 @@ class SendTo {
       && !skip.has(path.resolve(a).toLowerCase()) && fs.existsSync(a)).slice(0, 1000);
     if (!paths.length) return true;
     const toArg = list.find((a) => typeof a === 'string' && a.startsWith(TO));
+    if (toArg === TO + QR) { require('../shared/qrshare-host.js').queue(paths); return true; }
     const to = toArg && this.bus ? toArg.slice(TO.length) : null;
     if (!(to ? this.bus.connectedIds().includes(to) : this.link.status.state === 'connected')) {
       this.pending = { paths, until: Date.now() + 30000, to }; // sent once the link is up

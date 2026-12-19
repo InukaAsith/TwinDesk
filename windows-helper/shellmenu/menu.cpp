@@ -2,6 +2,7 @@
 // Windows 11's first-level right-click menu: "TwinDesk" with
 //   Send to <device>   files and folders, one per paired device (the same as Send to's shortcuts,
 //                      windows/sendto.js): TwinDesk --send-files [--send-to=<id>] <paths>
+//   Share by QR code   the device "qr", paired or not, titled by its name: --send-files --send-to=qr
 //   Share folder       one folder, or a folder's background: TwinDesk --td share <folder>
 //                      (shared/foldermenu.js)
 // An IExplorerCommand, as Windows 11 wants for that menu, in TwinDesk's sparse package
@@ -160,6 +161,7 @@ class Leaf : public Command {
   IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
     std::wstring t;
     if (share_) t = label(L"ShareLabel", L"Share folder");
+    else if (dev_.id == L"qr") t = dev_.name; // Share by QR code (windows/shellmenu.js): its own words, not "Send to"
     else {
       t = label(L"SendLabel", L"Send to {name}");
       size_t at = t.find(L"{name}");

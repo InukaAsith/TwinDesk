@@ -42,10 +42,11 @@ function fromUrl(url) {
 }
 
 // macshare://send-files?h=… (Finder › Send with TwinDesk): the file or folder ('' when it isn't one), or null.
-function sendFromUrl(url) {
+// what 'qr-share': Finder › Share by QR code (TwinDesk), the same way.
+function sendFromUrl(url, what = 'send-files') {
   let u;
   try { u = new URL(String(url)); } catch { return null; }
-  if (u.host !== 'send-files' && u.pathname.replace(/^\/+/, '') !== 'send-files') return null;
+  if (u.host !== what && u.pathname.replace(/^\/+/, '') !== what) return null;
   const h = u.searchParams.get('h') || '';
   if (!/^(?:[0-9a-fA-F]{2}){1,1000}$/.test(h)) return '';
   const p = Buffer.from(h, 'hex').toString('utf8');

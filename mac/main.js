@@ -176,6 +176,8 @@ function openPhoneApp(pkg) {
 let linkQueue = [];
 function handleLink(url) {
   if (!svc) return linkQueue.push(url);
+  const qrItem = FolderMenu.sendFromUrl(url, 'qr-share'); // Finder › Share by QR code (TwinDesk)
+  if (qrItem !== null) return qrItem && require('../shared/qrshare-host.js').queue(qrItem);
   const item = FolderMenu.sendFromUrl(url); // Finder › Send with TwinDesk: to the other device, at once
   if (item !== null) return item && actions.sendFiles([item]);
   if (/^macshare:\/\/send\b/.test(String(url))) return handleSendLink(String(url));
@@ -1036,6 +1038,8 @@ app.whenReady().then(() => {
       get current() { return peer.current; },
     }, dir: app.getPath('userData'), want: () => settings.ui.chats === true, onChange: pushState });
   // Connection › Pair a phone with a QR code (shared/ui-qrpair.js), and wireless debugging's (shared/adbqr.js).
+  // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
+  require('../shared/qrshare-host.js').installQrShare({ win: () => win, saveDir: () => settings.files.folder || app.getPath('downloads'), addresses: () => (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4), name: () => id.macName });
   svc.qrPair = () => {
     if (!qrPair || Date.now() > qrPair.until) qrPair = { nonce: require('crypto').randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
     const addrs = (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4);
