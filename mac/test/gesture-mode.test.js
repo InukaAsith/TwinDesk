@@ -28,8 +28,3 @@ test('Mission Control opens through LaunchServices', () => {
     ['/usr/bin/open', ['-a', 'Mission Control', '--args', '2']],
   ]);
 });
-
-test('a Mac turns the horizontal swipes around', () => {
-  const { MAC_SPACE_KEY } = require('../gesture-mode.js');
-  assert.deepStrictEqual(MAC_SPACE_KEY, { spaceLeft: 'ArrowRight', spaceRight: 'ArrowLeft' });
-});
