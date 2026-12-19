@@ -19,9 +19,4 @@ function missionControl(arg, run = execFile) {
   run('/usr/bin/open', ['-a', 'Mission Control', ...(arg ? ['--args', arg] : [])], () => {});
 }
 
-// On a Mac the desktops follow the fingers: a swipe to the left shows the desktop on the right.
-// Capture.swift names the horizontal swipes the way a PC goes (its "sign swapped"), so a Mac turns
-// them around.
-const MAC_SPACE_KEY = { spaceLeft: 'ArrowRight', spaceRight: 'ArrowLeft' };
-
-module.exports = { nativeDockSwipes, missionControl, MAC_SPACE_KEY };
+module.exports = { nativeDockSwipes, missionControl };
