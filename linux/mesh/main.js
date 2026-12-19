@@ -713,6 +713,8 @@ function start() {
     show: () => goTab('files'),
     open: (f) => require('electron').shell.openPath(f),
   });
+  // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
+  require('../../shared/qrshare-host.js').installQrShare({ win: () => mainWin, saveDir: () => receivedDir(settings, app.getPath('downloads')), addresses: () => ownAddresses().filter((a) => isIPv4(a)).slice(0, 4), name: () => device.name });
   const ipc = setupIpc({ showFileShelf, batteryAlerts, disconnectAlerts, iosScreen: (pid) => {
     const k = hub.mesh.known().find((x) => x.id === pid);
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);

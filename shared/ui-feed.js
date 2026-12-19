@@ -58,7 +58,8 @@
   }
 
   // The picker: All devices (includes those added later) or the ones ticked. Centred, Cancel and Save.
-  function pick({ title, devs, sel, onSave }) {
+  // extra: {label, run()}: a button at the foot's start (Send's Share by QR code), which closes it.
+  function pick({ title, devs, sel, onSave, extra = null }) {
     const box = (on, change, label) => {
       const c = el('input', { type: 'checkbox', attrs: { 'aria-label': label } });
       c.checked = on;
@@ -88,7 +89,7 @@
     draw();
     const sheet = el('div', { class: 'sf-sheet', attrs: { role: 'dialog', 'aria-modal': 'true' } }, [
       el('div', { class: 'sf-editor', attrs: { 'data-literal': '' } }, [el('h2', { text: title }), allRow, list,
-        el('div', { class: 'sf-foot' }, [el('span', { class: 'sf-grow' }), UI.button(t('Cancel'), () => close()), save])]),
+        el('div', { class: 'sf-foot' }, [extra ? UI.button(extra.label, () => { close(); extra.run(); }) : null, el('span', { class: 'sf-grow' }), UI.button(t('Cancel'), () => close()), save])]),
     ]);
     const dlg = el('dialog', { class: 'sf-dialog' }, [sheet]);
     const close = () => { try { dlg.close(); } catch (_) { /* gone */ } dlg.remove(); };
@@ -110,6 +111,8 @@
       pick({
         title: t('Send “{name}” to', { name }), devs, sel: sel.length ? sel : 'all',
         onSave: (picked) => UI.api.sendFiles(paths, picked === 'all' ? devs.filter((d) => d.connected).map((d) => d.id) : picked),
+        // Or for a device without TwinDesk: Share by QR code's window, sharing them (shared/qrshare-host.js).
+        extra: UI.api.qrShare ? { label: t('Share by QR code'), run: () => UI.api.qrShare({ op: 'window', files: paths }) } : null,
       });
     });
   }, 0);

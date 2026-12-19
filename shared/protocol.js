@@ -10,6 +10,7 @@
     PROTOCOL_VERSION: 1,
     PORT: 47800, // WSS control channel; the host listens
     DISCOVERY_PORT: 47801, // UDP beacons, probes and invites; every app sends and listens
+    QR_SHARE_PORT: 47802, // TCP, plain HTTP: Share by QR code's page for a browser (shared/qrshare.js); another port when it's taken
     BEACON_MS: 2000,
     PROBE_MS: 10000, // broadcast probe while not connected
     PROBE_REPLY_MS: 1500, // a unicast probe without a reply by then = nobody there

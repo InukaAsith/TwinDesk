@@ -98,7 +98,8 @@ class ShellMenu {
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64), name: String(p.name || '').replace(/[\x00-\x1f\\]/g, ' ').trim().slice(0, 80) }))
       .filter((p) => p.name)
       .slice(0, 10);
-    if (!list.length) return this._del('Devices');
+    // And Share by QR code, paired or not (the DLL titles the device "qr" by its name; sendto.js takes it).
+    list.push({ id: 'qr', name: this.t('Share by QR code') });
     this._set('Devices', 'REG_MULTI_SZ', list.map((p) => `${p.id}\t${p.name}`).join('\\0'));
   }
 
