@@ -12,7 +12,7 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"),
     ]
     private static let key = "language"
 
@@ -54,6 +54,7 @@ final class I18n: ObservableObject {
         if first.hasPrefix("de") { return "de" }
         if first.hasPrefix("es") { return "es" }
         if first.hasPrefix("he") || first.hasPrefix("iw") { return "he" }
+        if first.hasPrefix("pl") { return "pl" }
         return "en"
     }
 

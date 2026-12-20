@@ -34,6 +34,10 @@ assert.strictEqual(I18n.savedLanguage('pt-br'), '', 'saved preferences are exact
 for (const system of ['he', 'he-IL', 'he_IL', 'iw', 'iw-IL']) assert.strictEqual(I18n.resolveLanguage('', system), 'he', `${system} selects Hebrew`);
 assert.strictEqual(I18n.resolveLanguage('he', 'en-US'), 'he');
 assert.strictEqual(I18n.isRtl('he'), true);
+for (const system of ['pl', 'pl-PL', 'pl_PL']) assert.strictEqual(I18n.resolveLanguage('', system), 'pl', `${system} selects Polish`);
+assert.strictEqual(I18n.resolveLanguage('pl', 'en-US'), 'pl');
+assert.strictEqual(I18n.resolveLanguage('', 'plx'), 'en');
+assert.strictEqual(I18n.isRtl('pl'), false);
 assert.strictEqual(I18n.isRtl('en'), false);
 assert.strictEqual(I18n.create('he').dir, 'rtl');
 assert.strictEqual(I18n.create('en').dir, 'ltr');

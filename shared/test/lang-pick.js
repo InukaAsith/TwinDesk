@@ -15,6 +15,7 @@ function written(search, src = 'file:///Applications/TwinDesk.app/Contents/Resou
 }
 assert.deepStrictEqual(written('?language=ru&look=glass'), ['<script src="file:///Applications/TwinDesk.app/Contents/Resources/app/shared/lang/ru.js"></script>']);
 assert.deepStrictEqual(written('?kind=mic&language=pt-BR', 'file:///C:/TwinDesk/resources/app/shared/lang/pick.js?v=1'), ['<script src="file:///C:/TwinDesk/resources/app/shared/lang/pt-BR.js"></script>']);
+assert.deepStrictEqual(written('?language=pl'), ['<script src="file:///Applications/TwinDesk.app/Contents/Resources/app/shared/lang/pl.js"></script>']);
 assert.deepStrictEqual(written('?language=zh-TW'), ['<script src="file:///Applications/TwinDesk.app/Contents/Resources/app/shared/lang/zh-TW.js"></script>']);
 for (const s of ['', '?language=en', '?language=xx', '?language=../../evil', '?language=%22%3E%3Cscript%3E']) assert.deepStrictEqual(written(s), [], s);
 

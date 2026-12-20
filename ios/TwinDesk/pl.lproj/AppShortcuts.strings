@@ -1,0 +1,7 @@
+/* Siri and Spotlight phrases. */
+"Send clipboard with ${applicationName}" = "Wyślij schowek w ${applicationName}";
+"Save copied files with ${applicationName}" = "Zapisz skopiowane pliki w ${applicationName}";
+"Connect with ${applicationName}" = "Połącz w ${applicationName}";
+"Show computer screen with ${applicationName}" = "Pokaż ekran komputera w ${applicationName}";
+"Play or pause with ${applicationName}" = "Odtwórz lub wstrzymaj w ${applicationName}";
+"Lock computer with ${applicationName}" = "Zablokuj komputer w ${applicationName}";
