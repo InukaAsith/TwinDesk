@@ -102,13 +102,24 @@ class Notifs(core: Core) : Feature(core) {
     // sideloaded apps with one. The computer installs the full build over it (adb, not checked).
     val supported get() = BuildConfig.NOTIF_LISTENER
 
-    val hasAccess: Boolean
+    // Listed in Android's enabled notification listeners: the permission as granted.
+    private val listed: Boolean
         get() {
             if (!supported) return false
             val flat = Settings.Secure.getString(core.ctx.contentResolver, "enabled_notification_listeners") ?: return false
             val me = ComponentName(core.ctx, NotifListener::class.java).flattenToString()
             return flat.split(':').any { it == me }
         }
+
+    // Actually bound and listening now, like Input.on: after a force-stop the component stays
+    // in that list while nothing is bound, and a tick that says otherwise is a lie.
+    val hasAccess: Boolean
+        get() = supported && NotifListener.running != null
+
+    // Granted in settings but not (yet) listening: between a force-stop and the system
+    // rebinding, and on Android 13+ after its restricted-setting reset on sideloaded apps.
+    val allowedButUnbound: Boolean
+        get() = supported && listed && NotifListener.running == null
 
     fun sendPolicy() {
         core.send(msg(Proto.T.NOTIF_POLICY, "accept" to core.sync.get("notifs", "in")))
