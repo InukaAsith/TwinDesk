@@ -44,6 +44,14 @@ function named(mine, theirs, rules) {
   return (Array.isArray(rules) ? rules : []).map((r) => ({ ...r, source: add(mine, r.source), target: add(theirs, r.target) }));
 }
 
+// Rules saved before names existed, named once from the displays they point at now (the first start after
+// the update, or once the other computer's displays are known). Null when there is nothing new to save.
+function withNames(mine, theirs, rules) {
+  if (!Array.isArray(rules) || rules.every((r) => r.source.name && r.target.name)) return null;
+  const out = named(mine, theirs, rules);
+  return JSON.stringify(out) === JSON.stringify(rules) ? null : out;
+}
+
 function overlaps(a, b) {
   return a.display === b.display && a.side === b.side && Math.max(a.from, b.from) < Math.min(a.to, b.to);
 }
@@ -194,7 +202,7 @@ function helperList(rules) {
   }).join(';');
 }
 
-const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
+const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, withNames, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);

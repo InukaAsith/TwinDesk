@@ -503,8 +503,15 @@ class Kvm {
 
   // Saved rules with their displays found again by name, in case the ids changed (cursor-portals.js resolve).
   resolvedFor(id) {
-    const mine = this._myDisplays();
-    return Portals.resolve(mine, id === Portals.LOCAL_PEER ? mine : this._theirDisplays(id), this.rulesFor(id));
+    const mine = this._myDisplays(), theirs = id === Portals.LOCAL_PEER ? mine : this._theirDisplays(id);
+    let rules = this.rulesFor(id);
+    const named = Portals.withNames(mine, theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: named };
+      if (this.save) this.save();
+      rules = named;
+    }
+    return Portals.resolve(mine, theirs, rules);
   }
 
   // What the helper watches: every usable rule towards a computer we may drive now. A rule whose source range

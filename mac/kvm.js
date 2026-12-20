@@ -237,7 +237,12 @@ class Kvm extends EventEmitter {
     if (!this.cfg.portalsOn || !cur || P.isPhoneOs(cur.os)) return []; // off, or a phone: no portals
     const byPeer = this.cfg.portalsByPeer || {};
     const rules = id && byPeer[id] !== undefined ? Portals.normalize(byPeer[id]) : [];
-    return rules && Portals.resolve(this.map.mine, this.map.theirs, rules);
+    const named = rules && Portals.withNames(this.map.mine, this.map.theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...byPeer, [id]: named };
+      store.saveSettings(this.getSettings());
+    }
+    return rules && Portals.resolve(this.map.mine, this.map.theirs, named || rules);
   }
 
   get portalsReady() {

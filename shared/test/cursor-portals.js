@@ -138,4 +138,9 @@ console.log('cursor portal geometry and validation passed');
   // Rules saved without names keep going by id; a saved name is never overwritten.
   assert.deepEqual(resolve(after, after, [wrap]), [wrap]);
   assert.equal(named(after, after, saved)[0].source.name, 'Optix');
+  // Saved before names existed: named once from where they point now, then nothing more to save.
+  const { withNames } = require('../cursor-portals.js');
+  assert.deepEqual(withNames(before, before, [wrap]), saved);
+  assert.equal(withNames(before, before, saved), null, 'already named');
+  assert.equal(withNames([], [], [wrap]), null, 'displays not known yet: nothing saved');
 }
