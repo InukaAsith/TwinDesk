@@ -126,6 +126,8 @@
     if (UI.state) renderPage(v, UI.state);
   }
 
+  // Another page's settings shown elsewhere (Home's settings cards, shared/ui-home.js) follow the state too.
+  UI.renderOf = (id) => { const v = views.get(id); if (v && UI.state) renderPage(v, UI.state); };
   function renderPage(v, s) {
     if (v.wifiNote) {
       const off = onBle(s);
@@ -205,7 +207,7 @@
   // The kind of the selected device: its sections follow it (shared/sidebar-model.js).
   const kindOfState = (s) => (UI.isPhone(s) ? 'phone' : M.selectedKind(s.peers) === 'none' ? 'none' : 'computer');
   // Sections that exist for a kind of device.
-  const availableFor = (kind) => [...views.keys()].filter((id) => M.sectionVisible(id, kind));
+  const availableFor = (kind) => [...views.keys()].filter((id) => M.sectionVisible(id, kind) && !(UI.state && views.get(id).def.hidden && views.get(id).def.hidden(UI.state))); // a hidden page (Home with a device connected) is no place to go
 
   // Tiles of the selected device's sections: lit while one of its own sections is open.
   function markTiles() {

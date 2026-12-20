@@ -260,7 +260,11 @@
         anisette,
       ]);
 
-      body.append(missing, onCard, hero, warn, webNote, expCard, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how);
+      // The iPhone's sharing without the app is here too (shared/ui-web.js, AirPlay & SMB): AirPlay to this
+      // computer and this computer's folder in the Files app.
+      const sharing = UI.card(tr('AirPlay and the Files app'), [UI.row(tr('Share with an iPhone or iPad'), tr('Receive AirPlay, and show a folder of this computer in its Files app (SMB).'),
+        [UI.button(tr('Open'), () => { UI.tourPeek = 'airplay'; UI.go('airplay'); }, 'small')])]);
+      body.append(missing, onCard, hero, warn, webNote, expCard, progCard, devCard, installCard, refreshCard, autoCard, keepCard, how, sharing);
 
       let devKey = '';
       let appKey = '';

@@ -129,6 +129,7 @@ UI.tab({
       ]),
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), '', [loginSw]),
+        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),

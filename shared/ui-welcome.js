@@ -1,23 +1,37 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The setup window (shared/welcome.html; window.welcome from shared/preload-welcome.js):
+// The setup, in the main window, on a first start (shared/ui-tour.js starts it; Home's Get started too):
 //   0 all your devices (the intro, shared/ui-intro.js)   1 the language   2 the features of each kind of
 //   device (the pages' own scenes, shared/feature-art.js)   3 one device or several (Multi-device)
 //   4 connect one: the real pairing (the phone pairing QR code, Allow / Deny here, the Connection page)
-//   5 set up: Finish, or Show me around (the tour in the main window).
-// After an update (mode 'intro'): the intro only. Icons are drawn here (SVG): nothing is an image but the
-// app's own icon, which every installer already has.
+//   5 set up: Finish, or Show me around (shared/ui-tour.js).
+// A new language or Multi-device restarts TwinDesk: where it was is kept (localStorage) and it goes on
+// there. A page opened from it (the Connection page…) shows with a small Continue setup button.
+//   TwinWelcome.start()   TwinWelcome.resume() → true when it went on from a restart
 'use strict';
 
 (function () {
-  const I18n = TwinDeskI18n.create(new URLSearchParams(location.search).get('language'));
-  window.I18n = I18n; // the intro's and the scenes' words
-  document.documentElement.lang = I18n.locale;
-  document.documentElement.dir = I18n.dir;
   const t = (s, v) => I18n.t(s, v);
-  const api = window.welcome;
+  const KEY = 'td.welcome';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } };
+  const keep = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (_) { /* this time only */ } };
+  const api = {
+    state: () => Promise.resolve(UI.state),
+    qrPair: () => (UI.api.qrPair ? UI.api.qrPair() : Promise.resolve({ url: '' })),
+    allow: (yes) => (UI.api.pairRespond ? UI.api.pairRespond(yes === true) : UI.api.respondPair(yes === true)),
+    act: (name, arg) => (typeof UI.api[name] === 'function' ? UI.api[name](arg) : undefined),
+  };
+  const MAC = /Mac/.test(navigator.platform);
 
   // ---- line icons (24 × 24, stroke = currentColor) ----
   const P = {
+    qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2M14 18v2M17 17h3v3h-3"/>',
+    prev: '<path d="M15 5l-7 7 7 7"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     android: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
     iphone: '<rect x="6.5" y="2.5" width="11" height="19" rx="3"/><path d="M10.5 5h3"/>',
@@ -119,7 +133,7 @@
   const el = (tag, props = {}, kids = []) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
-      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'on') e.onclick = v; else e.setAttribute(k, v);
+      if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'on') e.onclick = v; else if (k === 'style') e.style.cssText = v; /* the CSSOM: the window's CSP allows no style attribute */ else e.setAttribute(k, v);
     }
     for (const c of [].concat(kids)) if (c != null) e.append(c);
     return e;
@@ -132,9 +146,10 @@
     const p = [[150, 70, 'laptop', 34], [50, 36, 'monitor', 26], [250, 36, 'tv', 26], [62, 114, 'android', 24], [238, 114, 'tablet', 24]];
     let l = '';
     for (let i = 1; i < p.length; i++) l += `<line class="lk" x1="150" y1="70" x2="${p[i][0]}" y2="${p[i][1]}"/>`;
-    l += '<line class="lk" x1="50" y1="36" x2="250" y2="36" style="opacity:.45"/><line class="lk" x1="62" y1="114" x2="238" y2="114" style="opacity:.45"/>';
+    l += '<line class="lk" x1="50" y1="36" x2="250" y2="36" opacity=".45"/><line class="lk" x1="62" y1="114" x2="238" y2="114" opacity=".45"/>';
     return `<svg viewBox="0 0 300 140" width="260" aria-hidden="true">${l}${p.map((x) => node(...x)).join('')}</svg>`;
   };
+
 
   // ---- the app's state: who is connected, who asks to pair ----
   // One-to-one: the other computer or the phone (s.client, a Windows or Linux link); Multi-device: its devices.
@@ -158,37 +173,69 @@
     return { name: p.name || t('A device'), code: p.code || '', qr: !!p.qr, wired: !!p.wired };
   }
 
+
   // ---- the steps ----
-  const st = { step: 0, mode: 'setup', kind: 'android', feat: 0, many: null, later: false, multi: false, icon: '', mac: false, lang: I18n.locale };
-  const save = () => api.call('save', { value: { step: st.step, kind: st.kind, many: st.many, later: st.later } });
+  const st = { step: 0, kind: 'android', feat: 0, many: null, later: false, multi: false, mac: MAC, lang: I18n.locale };
+  const save = () => keep({ open: true, step: st.step, kind: st.kind, many: st.many, later: st.later, wantsTour: !!st.wantsTour });
   let timers = [];
   const every = (fn, ms) => { timers.push(setInterval(fn, ms)); };
+  let wrap = null;
+  let pill = null;
   const go = (n) => { st.step = n; save(); draw(); };
+  const close = (tour) => {
+    for (const x of timers) clearInterval(x);
+    timers = [];
+    keep({ open: false });
+    if (wrap) wrap.remove();
+    if (pill) pill.remove();
+    wrap = pill = null;
+    if (tour && window.Tour) Tour.start();
+  };
+  // A page in the window (Connection, TwinDesk iPhone, TwinDesk Web): the setup steps aside, a small
+  // Continue setup button stays, and it says when the device is connected.
+  const goPage = (tab) => {
+    UI.go(tab);
+    wrap.hidden = true;
+    pill = pill || el('div', { class: 'tw-pill', role: 'status' });
+    const label = el('span', { text: t('Setting up TwinDesk') });
+    const back = btn(t('Continue setup'), () => { wrap.hidden = true; wrap.hidden = false; pill.remove(); pill = null; });
+    pill.replaceChildren(label, back);
+    document.body.append(pill);
+    const watch = setInterval(() => {
+      if (!pill) { clearInterval(watch); return; }
+      const name = connected(UI.state);
+      if (name) { pill.classList.add('good'); label.textContent = t('{name} is connected', { name }); }
+    }, 1000);
+    timers.push(watch);
+  };
+  const api2 = { call: (op, o) => (op === 'done' ? close(false) : op === 'tour' ? close(true) : op === 'go' ? goPage(o.tab) : null) };
 
   function draw() {
     for (const x of timers) clearInterval(x);
     timers = [];
-    const dots = document.getElementById('dots');
-    dots.replaceChildren(...(st.step ? Array.from({ length: STEPS }, (_, i) => el('i', { class: i < st.step ? 'on' : '' })) : []));
-    const root = document.getElementById('root');
-    root.replaceChildren();
-    document.body.classList.toggle('intro', st.step === 0);
-    if (st.step > 1 && st.step < 5) root.append(btn(t('Back'), () => go(st.step - 1), 'back'));
-    if (st.step && st.step < 5) root.append(btn(t('Set up later'), () => api.call('done'), 'later'));
+    if (!wrap) {
+      wrap = el('div', { class: 'tw', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Set up TwinDesk') });
+      document.body.append(wrap);
+      document.body.classList.toggle('mac-shell', MAC);
+    }
+    const dots = el('div', { class: 'dots' }, st.step ? Array.from({ length: STEPS }, (_, i) => el('i', { class: i < st.step ? 'on' : '' })) : []);
+    wrap.replaceChildren(el('div', { class: 'top' }, [dots]));
+    if (st.step > 1 && st.step < 5) wrap.append(btn(t('Back'), () => go(st.step - 1), 'back'));
+    if (st.step && st.step < 5) wrap.append(btn(t('Set up later'), () => close(false), 'later'));
     const step = el('div', { class: 'step' });
-    root.append(step);
+    wrap.append(step);
     const next = (label = t('Continue'), to = st.step + 1) => btn(label, () => go(to), 'pri');
     [intro, language, features, howMany, connect, done][st.step](step, next);
   }
-
   // 0: all your devices.
   function intro() {
+    wrap.hidden = true;
     TwinIntro.play(document.body, {
-      icon: st.icon,
+      icon: 'assets/sidebar-icon@4x.png', // each app's own icon (the sidebar's), already in every installer
       onDone: (c) => {
-        if (st.mode === 'intro') { api.call(c === 'tour' ? 'tour' : 'done'); return; } // after an update
-        if (c === 'skip') { api.call('done'); return; }
+        if (c === 'skip') { close(false); return; }
         st.wantsTour = c === 'tour';
+        wrap.hidden = false;
         go(1);
       },
     });
@@ -211,7 +258,7 @@
       goOn.disabled = true;
       goOn.textContent = t('Restarting…');
       api.act('setLanguage', st.lang); // TwinDesk restarts in it; the setup opens again at the next step
-      setTimeout(() => api.call('language'), 2500); // an app that applies it without a restart: this window again
+      
     }, 'pri');
     step.append(g, el('div', { class: 'go' }, [goOn]));
   }
@@ -283,7 +330,7 @@
     const k = KINDS.find((x) => x[0] === st.kind);
     const TITLE = { android: 'Connect your Android phone', ios: 'Connect your iPhone or iPad', computer: 'Connect your other computer', tv: 'Connect your Android TV', web: 'Connect a browser' };
     step.append(el('h1', { text: t(TITLE[st.kind]) }));
-    const goPage = (tab) => api.call('go', { tab });
+    const goPage = (tab) => api2.call('go', { tab });
     const status = el('div', { class: 'status', role: 'status' }, [el('span', { class: 'spin' }), t('Waiting for the device…')]);
     const ask = el('div');
     let left;
@@ -383,21 +430,34 @@
       : st.multi || st.many ? t('Multi-device mode is on. Add more devices from Nearby in the sidebar.')
         : st.connectedName ? t('{name} is connected. Its features are in the sidebar.', { name: st.connectedName }) : t('Your device’s features are in the sidebar once it is connected.');
     step.append(el('p', { class: 'lead', text: line }));
-    const tour = btn(t('Show me around'), () => api.call('tour'), st.wantsTour ? 'pri' : 'big');
-    const fin = btn(t('Finish'), () => api.call('done'), st.wantsTour ? 'big' : 'pri');
+    const tour = btn(t('Show me around'), () => api2.call('tour'), st.wantsTour ? 'pri' : 'big');
+    const fin = btn(t('Finish'), () => api2.call('done'), st.wantsTour ? 'big' : 'pri');
     step.append(el('div', { class: 'go' }, [fin, tour]));
     (st.wantsTour ? tour : fin).focus();
   }
 
+
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && st.step > 0 && st.step < 5) api.call('done');
+    if (e.key === 'Escape' && wrap && !wrap.hidden && st.step > 0 && st.step < 5) close(false);
   });
 
-  api.call('init').then((v) => {
-    if (!v) return;
-    Object.assign(st, { mode: v.mode, kind: v.kind, many: v.many, later: v.later, multi: v.multi, icon: v.icon, mac: v.platform === 'darwin' });
-    document.body.classList.toggle('mac', st.mac);
-    st.step = v.mode === 'intro' ? 0 : Math.max(0, Math.min(5, v.step | 0));
+  function begin(from) {
+    if (wrap) return;
+    Object.assign(st, { kind: 'android', feat: 0, many: null, later: false, wantsTour: false }, from || {});
+    st.multi = !!(UI.state && Array.isArray(UI.state.peers)); // Multi-device runs (its state lists the devices)
+    st.lang = I18n.locale;
     draw();
-  });
+  }
+  window.TwinFeatures = { FEATS, KINDS, ICON, DOWNLOAD }; // Explore shows the same (shared/ui-explore.js)
+  window.TwinWelcome = {
+    start: () => begin({ step: 0 }),
+    // After a restart for a new language or Multi-device: on at the step it was at.
+    resume() {
+      const s = load();
+      if (!s || s.open !== true) return false;
+      const k = ['android', 'ios', 'computer', 'tv', 'web'];
+      begin({ step: Math.max(1, Math.min(5, s.step | 0)), kind: k.includes(s.kind) ? s.kind : 'android', many: typeof s.many === 'boolean' ? s.many : null, later: s.later === true, wantsTour: s.wantsTour === true });
+      return true;
+    },
+  };
 })();

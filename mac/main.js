@@ -52,6 +52,7 @@ const Engines = require('../shared/engines.js'); // General › Advanced › Eng
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const path = require('path');
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, systemPreferences, Notification, dialog, globalShortcut } = require('electron');
+require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const Look = require('../shared/look.js');
 
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
@@ -1040,8 +1041,6 @@ app.whenReady().then(() => {
   // Connection › Pair a phone with a QR code (shared/ui-qrpair.js), and wireless debugging's (shared/adbqr.js).
   // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
   require('../shared/qrshare-host.js').installQrShare({ win: () => win, saveDir: () => settings.files.folder || app.getPath('downloads'), addresses: () => (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4), name: () => id.macName });
-  // The setup window (shared/welcome-host.js): first start and after an update (the intro), opened by shared/ui-tour.js.
-  require('../shared/welcome-host.js').installWelcome({ win: () => win, icon: path.join(__dirname, 'assets/sidebar-icon@4x.png'), language: () => (settings.ui && settings.ui.language) || '', multi: () => false });
   svc.qrPair = () => {
     if (!qrPair || Date.now() > qrPair.until) qrPair = { nonce: require('crypto').randomBytes(8).toString('hex'), until: Date.now() + 10 * 60000 };
     const addrs = (state.addresses || []).filter((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a)).slice(0, 4);

@@ -33,18 +33,32 @@
   };
   // A device's os for its icon and label: 'tv' for a TwinDesk TV (its beacon's tv, or one seen here), else its own.
   UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
-  UI.deviceKind = (s) => (UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer');
-  const TV_PAGES = ['connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  // Anything connected: the other computer or a phone (one-to-one), a device of Multi-device.
+  UI.anyConnected = (s) => !!(s && (s.client || (s.phone && s.phone.connected) || (s.link && s.link.state === 'connected')
+    || (Array.isArray(s.peers) && s.peers.some((p) => p && p.connected && p.state !== 'via'))));
+  // Explore's preview (shared/ui-explore.js): with nothing connected, a kind's pages as they are when one is.
+  UI.preview = null;
+  const previewing = (s) => !!UI.preview && !UI.anyConnected(s);
+  UI.deviceKind = (s) => (previewing(s) && UI.preview !== 'web' ? UI.preview : UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer');
+  // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
+  // (File Sharing's shelf and Send, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
+  // The rest come with a device, or with Explore's preview.
+  const ALWAYS = ['home', 'connection', 'explore', 'files', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
+  UI.ALWAYS_PAGES = ALWAYS;
+  const bare = (def, s) => !def.web && !ALWAYS.includes(UI.baseOf(def)) && !previewing(s) && !UI.anyConnected(s);
+  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
   const register = UI.tab;
   UI.tab = function (def) {
-    const own = def.hidden;
+    const mine = def.hidden;
+    // In Explore's preview a device page shows as it would with the device (its own rule waits for one).
+    const own = mine && ((s) => (previewing(s) && !ALWAYS.includes(UI.baseOf(def)) ? false : mine(s)));
     if (Array.isArray(def.for)) {
-      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || !!(own && own(s));
+      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
     } else if (!def.web) {
-      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || !!(own && own(s));
+      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);
   };
