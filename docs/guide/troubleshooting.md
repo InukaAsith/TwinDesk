@@ -65,6 +65,16 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
   Plasma on Wayland uses krfb-virtualmonitor, and X11 needs a spare output (not on NVIDIA's driver).
 - **Linux: the screen picker keeps opening.** Pick the screen, or "Virtual remote monitor" for
   Extend, and press Share.
+- **Black bars around the picture on Linux.** A tiling window manager (sway, Hyprland, i3) tiles
+  the phone window across the workspace and ignores the size TwinDesk asks for, so a portrait phone
+  sits in a wide window with black bars either side. Float the window by rule and give it the
+  phone's shape instead. On sway, for example — replace `MyPhone` with the name in the window's
+  title and the size with your phone's (`adb shell wm size` gives it; the picture area takes the
+  phone's ratio, plus the window's own header):
+
+  ```sway
+  for_window [app_id="twindesk" title="MyPhone"] floating enable, border pixel 0, resize set 357 800, move position center
+  ```
 - **The share stopped after locking the computer.** It comes back on unlock. Update if it doesn't.
 
 ## Files and clipboard
