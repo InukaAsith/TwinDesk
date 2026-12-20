@@ -20,16 +20,16 @@ Module._load = function (request, parent, isMain) {
 process.on('exit', () => fs.rmSync(userData, { recursive: true, force: true }));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function run(dir) {
+async function run(dir, mesh = false) {
   const { PhoneBridge } = require(path.join(__dirname, '..', '..', dir, 'phone-bridge.js'));
-  const { Session } = require(path.join(__dirname, '..', '..', dir, 'scrcpy.js'));
+  const { Session } = require(path.join(__dirname, '..', '..', dir, ...(mesh ? ['..'] : []), 'scrcpy.js'));
   const server = new EventEmitter();
   server.current = null;
   server.sendToClient = () => {};
   const phone = new EventEmitter();
   phone._reset = () => { phone.adb = null; phone.info = null; };
   const settings = { phone: { input: 'adb', inputPicked: true, mirror: 'adb', soundVia: 'adb', wallpaper: false }, audio: {}, kvm: {} };
-  const bridge = new PhoneBridge({ server, phone, getSettings: () => settings, clipboard: null });
+  const bridge = new PhoneBridge({ server, phone, getSettings: () => settings, clipboard: null, adb: null });
   bridge.views = new Proxy({ closeAll() {}, list: () => [] }, { get: (t, k) => (k in t ? t[k] : () => {}) });
   bridge.clipWatch = true; // not the clipboard watcher's test: keep the real one out
   const pushes = [];
@@ -37,20 +37,24 @@ async function run(dir) {
   bridge._kick = () => kicked++;
   bridge.adb = {
     server: '/fake/adb', bin: '/fake/adb',
+    wake() {},
     async push(serial) { pushes.push(serial); return { code: 0, out: '', err: '' }; },
     async shell() { return { code: 0, out: '', err: '' }; },
     async forward() { return 43999; },
   };
 
-  // waitSerial: the next serial, when the bridge finds one.
-  bridge.serial = null;
-  const waiting = bridge.waitSerial(2000);
-  setTimeout(() => { bridge.serial = 'device-b:5555'; bridge.emit('change'); }, 20);
-  assert.strictEqual(await waiting, 'device-b:5555', `${dir}: waitSerial resolves with the next serial`);
-  bridge.serial = null;
-  assert.strictEqual(await bridge.waitSerial(30), null, `${dir}: waitSerial times out to null`);
-  bridge.serial = 'device-b:5555';
-  assert.strictEqual(await bridge.waitSerial(30), 'device-b:5555', `${dir}: waitSerial is immediate when set`);
+  // waitSerial (the top-level bridges only: nothing builds a Session on a mesh bridge but its
+  // own _startControl, which the serial guard below covers).
+  if (!mesh) {
+    bridge.serial = null;
+    const waiting = bridge.waitSerial(2000);
+    setTimeout(() => { bridge.serial = 'device-b:5555'; bridge.emit('change'); }, 20);
+    assert.strictEqual(await waiting, 'device-b:5555', `${dir}: waitSerial resolves with the next serial`);
+    bridge.serial = null;
+    assert.strictEqual(await bridge.waitSerial(30), null, `${dir}: waitSerial times out to null`);
+    bridge.serial = 'device-b:5555';
+    assert.strictEqual(await bridge.waitSerial(30), 'device-b:5555', `${dir}: waitSerial is immediate when set`);
+  }
 
   // No serial, no session: nothing is pushed anywhere, and a fresh poll is asked for.
   bridge.serial = null;
@@ -96,5 +100,6 @@ async function run(dir) {
 
 (async () => {
   for (const d of ['windows', 'linux']) await run(d);
+  for (const d of ['windows/mesh', 'linux/mesh', 'mac/mesh']) await run(d, true);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
