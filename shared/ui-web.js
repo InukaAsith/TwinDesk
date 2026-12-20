@@ -276,7 +276,9 @@
     desc: 'This computer’s shared folder in the Files app on an iPhone or iPad, and AirPlay.',
     color: 'linear-gradient(#ffd60a, #ff9f0a)',
     badge: (s) => ((W(s).share && W(s).share.on) || (W(s).airplay && W(s).airplay.on) ? 'on' : ''),
-    build(body) {
+    build(body, page) {
+      // Opened from TwinDesk iPhone: shown until another page is (UI.tourPeek keeps a hidden page showing).
+      if (page) new MutationObserver(() => { if (page.hidden && UI.tourPeek === 'airplay') UI.tourPeek = null; }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
       const shareSw = UI.switch((v) => api().webShareSet(v));
       const shareRow = UI.row(tr('Share a folder'), '', [shareSw], { literalHint: true });
       const folderRow = UI.row(tr('Folder'), '', [UI.button(tr('Choose…'), () => api().webShareFolder(), 'small')], { literalHint: true });

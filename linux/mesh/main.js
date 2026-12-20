@@ -13,6 +13,7 @@
 const { lanType } = require('../../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const FolderMenu = require('../../shared/foldermenu.js'); // the file manager's Share this folder
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification } = require('electron');
+require('../../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const { Updates } = require('../../shared/updates.js');
 const { aboutInfo } = require('../../shared/about.js');
 const { spawn } = require('child_process');
@@ -715,8 +716,6 @@ function start() {
   });
   // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
   require('../../shared/qrshare-host.js').installQrShare({ win: () => mainWin, saveDir: () => receivedDir(settings, app.getPath('downloads')), addresses: () => ownAddresses().filter((a) => isIPv4(a)).slice(0, 4), name: () => device.name });
-  // The setup window (shared/welcome-host.js): first start and after an update (the intro), opened by shared/ui-tour.js.
-  require('../../shared/welcome-host.js').installWelcome({ win: () => mainWin, icon: path.join(__dirname, '../assets/sidebar-icon@4x.png'), language: () => (settings.ui && settings.ui.language) || '', multi: () => true });
   const ipc = setupIpc({ showFileShelf, batteryAlerts, disconnectAlerts, iosScreen: (pid) => {
     const k = hub.mesh.known().find((x) => x.id === pid);
     console.log(`[relay] show ${pid}: ${JSON.stringify((ios && ios.cableFor(pid)) || (android && android.cableFor(pid)) || null)}`);

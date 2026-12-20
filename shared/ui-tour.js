@@ -561,15 +561,15 @@
     }
     // After the Mac's permissions screen, a pairing or an update popup: however long that takes.
     // Marked as seen when it opens (a restart from the permissions screen brings it back).
-    const wait = (fn) => setTimeout(() => (ready() ? fn() : wait(fn)), 1500);
-    // The setup window (shared/welcome-host.js), where the app has it: first start, the whole setup (its Show me
-    // around starts this tour); after an update, its intro once, What's new here as before.
-    const setup = typeof api.welcome === 'function';
+    const wait = (fn) => (ready() ? fn() : setTimeout(() => wait(fn), 1000)); // ready now (the usual first start): at once, before the window is seen
+    // The setup in this window (shared/ui-welcome.js): on a first start only, its intro first; its Show me
+    // around starts this tour. TwinDesk restarted half way through it (a language, Multi-device): it goes on.
+    const setup = !!window.TwinWelcome;
+    if (setup && TwinWelcome.resume()) return;
     if (!seen.tour) {
-      wait(() => { save({ tour: true, news: version, intro: version }); if (setup) api.welcome({ op: 'open', mode: 'setup' }); else start(); }); // once, even if it's skipped or the app quits half way
+      wait(() => { save({ tour: true, news: version }); if (setup) TwinWelcome.start(); else start(); }); // once, even if it's skipped or the app quits half way
       return;
     }
-    if (setup && seen.intro !== version) wait(() => { save({ intro: version }); api.welcome({ op: 'open', mode: 'intro' }); });
     if (newsFor(version) && seen.news !== version) {
       wait(() => { save({ news: version }); news(version); });
     }

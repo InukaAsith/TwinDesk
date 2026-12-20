@@ -12,6 +12,7 @@ let modulesAtStart = [];
 const Engines = require('../shared/engines.js'); // General › Advanced › Engines in use
 const { lanType } = require('../shared/lantype.js'); // Wi-Fi or Ethernet for Overview (#140)
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, Notification, shell, globalShortcut, systemPreferences } = require('electron');
+require('../shared/wallpaper.js').install(); // Home's This computer card: the desktop picture, small
 const Look = require('../shared/look.js');
 const { Updates } = require('../shared/updates.js');
 const { aboutInfo } = require('../shared/about.js');
@@ -551,8 +552,6 @@ function start() {
     kvm: () => kvm, devctl: () => devctl, loadVcam });
   // File Sharing › Share by QR code (shared/qrshare-host.js): for a device without TwinDesk on this network.
   require('../shared/qrshare-host.js').installQrShare({ win: () => mainWin, saveDir: () => receivedDir(settings, app.getPath('downloads')), addresses: () => ownAddresses().filter((a) => isIPv4(a)).slice(0, 4), name: () => device.name });
-  // The setup window (shared/welcome-host.js): first start and after an update (the intro), opened by shared/ui-tour.js.
-  require('../shared/welcome-host.js').installWelcome({ win: () => mainWin, icon: path.join(__dirname, 'assets/sidebar-icon@4x.png'), language: () => (settings.ui && settings.ui.language) || '', multi: () => false });
   const ipc = setupIpc({
     padShare: () => padShare, // Controller sharing
     ownSound: () => ownSound, // This device's extra speakers (own-sound.js)

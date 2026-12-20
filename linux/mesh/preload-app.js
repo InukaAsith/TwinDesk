@@ -24,8 +24,8 @@ contextBridge.exposeInMainWorld('macshare', {
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
+  wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
   qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
-  welcome: call('welcome'), // the setup window (shared/welcome-host.js), opened by the tour (shared/ui-tour.js)
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off)
   notifReply: call('notifReply'), // answer a phone chat's notification
   skipSetup: call('skipSetup'),

@@ -97,7 +97,7 @@
   const linked = (s) => !!(s && ((s.link && s.link.state === 'connected') || (s.phone && s.phone.connected)));
 
   // Where to go when a page isn't there (hidden, or nothing connected): the device, else Connection.
-  const home = (s) => (linked(s) ? 'overview' : 'connection');
+  const home = (s) => (linked(s) ? 'overview' : views.has('home') ? 'home' : 'connection'); // nothing connected: Home (shared/ui-home.js)
 
   // A web device's pages (shared/ui-web.js) while its tile is picked (UI.webDev); any other page
   // goes back to the sidebar's own.
@@ -129,6 +129,8 @@
     if (UI.state) renderPage(v, UI.state);
   }
 
+  // Another page's settings shown elsewhere (Home's settings cards, shared/ui-home.js) follow the state too.
+  UI.renderOf = (id) => { const v = views.get(id); if (v && UI.state) renderPage(v, UI.state); };
   function renderPage(v, s) {
     if (v.wifiNote) {
       const off = onBle(s);

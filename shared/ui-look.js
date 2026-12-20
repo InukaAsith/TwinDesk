@@ -138,7 +138,9 @@
   // below, room under them. The bar is the only way to switch. A tab can have its own switch in the bar
   // (Camera, Controller: each on or off by itself under the page's switch); its cards dim while it's off.
   // A tab whose cards are all hidden has no button. The chosen tab is remembered here (localStorage).
-  //   const t = UI.tabbed(pageId, [{ id, title, cards: [card | null], toggle?: { get(s), set(v) } }]); t.update(s)
+  // Nothing connected (shared/ui-kinds.js, UI.anyConnected): only the tabs that work alone (alone: true),
+  // and those only then (only: 'none': File Sharing's Share by QR code, which is in Send & receive after).
+  //   const t = UI.tabbed(pageId, [{ id, title, cards: [card | null], toggle?: { get(s), set(v) }, alone?, only? }]); t.update(s)
   UI.tabbed = (page, groups) => {
     const key = `td.tab.${page}`;
     let at = '';
@@ -162,13 +164,14 @@
       }
       bar.append(item);
       panes.append(box);
-      return { id: g.id, b, box, cards, sw, tog, toggle: g.toggle };
+      return { id: g.id, b, box, cards, sw, tog, toggle: g.toggle, alone: !!g.alone, only: g.only };
     });
-    const visible = (tb) => !tb.cards.length || tb.cards.some((c) => !c.hidden);
+    const bare = () => !!(UI.anyConnected && groups.some((g) => g.alone) && !UI.anyConnected(UI.state) && !UI.preview);
+    let wasBare = bare();
+    const visible = (tb) => (wasBare ? tb.alone : tb.only !== 'none') && (!tb.cards.length || tb.cards.some((c) => !c.hidden));
     function show(id) {
       const pick = tabs.find((tb) => tb.id === id && visible(tb)) || tabs.find(visible) || tabs[0];
-      at = pick.id;
-      try { localStorage.setItem(key, at); } catch (_) { /* not kept */ }
+      if (!wasBare || pick.id === id) { at = pick.id; try { localStorage.setItem(key, at); } catch (_) { /* not kept */ } } // the tab chosen with a device stays chosen for the next one
       for (const tb of tabs) {
         tb.b.parentElement.hidden = !visible(tb);
         tb.b.parentElement.classList.toggle('active', tb === pick);
@@ -181,8 +184,10 @@
     for (const tb of tabs) for (const c of tb.cards) new MutationObserver(() => show(at)).observe(c, { attributes: true, attributeFilter: ['hidden'] });
     show(at);
     wrap.show = show;
-    wrap.spy = () => {};
+    const follow = () => { const now = bare(); if (now !== wasBare) { wasBare = now; show(at); } }; // a device came or went
+    wrap.spy = follow;
     wrap.update = (s) => {
+      follow();
       for (const tb of tabs) {
         if (!tb.toggle) continue;
         const on = !!tb.toggle.get(s);

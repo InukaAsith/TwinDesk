@@ -121,7 +121,10 @@ UI.tab({
     const netFolders = UI.card(I18n.t('Open over the network (no copy)'), [shareRow, pcRow, foldersPick && foldersPick.el, drivesBox].filter(Boolean), { cls: 'keep-on' });
     const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
     const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui-qrshare.js)
+    const qrAlone = UI.qrShareCard ? UI.qrShareCard(api) : null; // its own copy, for the tab with nothing connected
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
+      // Nothing connected: only this and File Shelf (UI.tabbed); after, Share by QR code is in Send & receive.
+      { id: 'qr', title: I18n.t('Share by QR code'), alone: true, only: 'none', cards: [qrAlone ? qrAlone.card : null] },
       { id: 'share', title: I18n.t('Send & receive'), cards: [
         UI.card(I18n.t('Send'), [...(sendPick ? [sendPick.el] : []), sendRow, zone, progress], { cls: 'keep-on' }),
         UI.card(I18n.t('Receive'), [acceptRow, recvPick && recvPick.el].filter(Boolean), { cls: 'keep-on' }),
@@ -132,7 +135,7 @@ UI.tab({
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },
-      { id: 'shelf', title: I18n.t('File Shelf'), cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
+      { id: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
       { id: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
       { id: 'folders', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
       { id: 'settings', title: I18n.t('Settings'), cards: [
