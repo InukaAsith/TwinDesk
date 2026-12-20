@@ -594,7 +594,14 @@ class PhoneViews extends EventEmitter {
   }
 
   async _start(v, opts) {
-    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
+    // Between serials (a flip landing mid-handoff, say), bridge.serial is null and a Session
+    // built on it pushes its jar to "null": wait for the next serial instead (phone-bridge).
+    let serial = this.bridge.serial;
+    if (!v.native && !v.relay && !v.usb && !serial) {
+      serial = await this.bridge.waitSerial();
+      if (!serial || v.win.isDestroyed() || !this.views.has(v.id) || v.session) return;
+    }
+    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, serial, opts);
     const via = v.native || v.relay || v.usb ? null : this.bridge.via;
     if (v.native) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
