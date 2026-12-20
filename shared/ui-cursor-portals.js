@@ -196,6 +196,8 @@ const CursorPortalsUI = {
         /^(?:integriert\w*|eingebaut\w*|intern\w*)\s+.*(?:display|bildschirm)/i.test(named) ||
         named === t('Built-in display') || named === t('Built-in screen');
     };
+    // A saved end whose display wasn't found again by name (cursor-portals.js resolve) reads as unavailable.
+    const endId = (e) => (e.unmatched ? '' : e.display);
     const dispName = (displays, id) => {
       const ds = Array.isArray(displays) ? displays : [];
       const d = ds.find((x) => x.id === id);
@@ -298,10 +300,10 @@ const CursorPortalsUI = {
       const mine = (state && state.mine) || [];
       const theirs = (p && p.displays) || [];
       return {
-        srcKind: dispIconKind(mine.find((x) => x.id === rule.source.display)),
-        dstKind: dispIconKind(theirs.find((x) => x.id === rule.target.display)),
-        srcEnd: [shortDispName(mine, rule.source.display, OS), SIDE_NAMES[rule.source.side], rangeLabel(rule.source)].filter(Boolean).join(' '),
-        dstEnd: [shortDispName(theirs, rule.target.display, peerOs(p)), SIDE_NAMES[rule.target.side], rangeLabel(rule.target)].filter(Boolean).join(' '),
+        srcKind: dispIconKind(mine.find((x) => x.id === endId(rule.source))),
+        dstKind: dispIconKind(theirs.find((x) => x.id === endId(rule.target))),
+        srcEnd: [shortDispName(mine, endId(rule.source), OS), SIDE_NAMES[rule.source.side], rangeLabel(rule.source)].filter(Boolean).join(' '),
+        dstEnd: [shortDispName(theirs, endId(rule.target), peerOs(p)), SIDE_NAMES[rule.target.side], rangeLabel(rule.target)].filter(Boolean).join(' '),
         arrow: !p || !p.local || !!localPairOf(rule, list, p) ? '↔' : '→',
       };
     };
@@ -312,8 +314,8 @@ const CursorPortalsUI = {
     const fullRuleLabel = (rule, p = peer()) => {
       const mine = (state && state.mine) || [];
       const theirs = (p && p.displays) || [];
-      const srcText = `${HERE} ${dispName(mine, rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
-      const dstText = `${p ? peerName(p) : ''} ${dispName(theirs, rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+      const srcText = `${HERE} ${dispName(mine, endId(rule.source))} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
+      const dstText = `${p ? peerName(p) : ''} ${dispName(theirs, endId(rule.target))} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
       return t('Source: {source} → Destination: {destination}', { source: srcText, destination: dstText });
     };
     const ruleSummary = (rule, p = peer()) => compactRuleLabel(rule, p);
@@ -747,7 +749,7 @@ const CursorPortalsUI = {
       for (const rule of otherRules) {
         if (hiddenEditIds.has(rule.id)) continue;
         const e = mine ? rule.source : rule.target;
-        const d = displays.find((x) => x.id === e.display);
+        const d = !e.unmatched && displays.find((x) => x.id === e.display);
         if (!d) continue;
         const r = g.rect(d);
         const L = edgeLine(r, e.side);
@@ -768,7 +770,7 @@ const CursorPortalsUI = {
         const entry = ensurePortalEntry(rule.id, color);
         if (hiddenEditIds.has(rule.id)) return; // drawn below as the active editable range with handles
         const e = mine ? rule.source : rule.target;
-        const d = displays.find((x) => x.id === e.display);
+        const d = !e.unmatched && displays.find((x) => x.id === e.display);
         if (!d) return;
         const info = insets.get(rule.id) || { inset: 0, coincident: false };
         const L = offsetLine(edgeLine(g.rect(d), e.side), info.inset);

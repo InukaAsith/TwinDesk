@@ -252,6 +252,31 @@ test('local portals between displays on this Mac: validation, warp without switc
     assert.deepStrictEqual(cfg.portals[0].modifiers, ['Command'], 'local portal keeps its held modifier');
     assert.strictEqual(cfg.portals[0].target.display, '12');
 
+    // Saved with display names; when the OS swaps the ids of Left and Right, the portals follow the monitors.
+    assert.strictEqual(a.settings.kvm.portalsByPeer.self[0].source.name, 'Left', 'saved with the display name');
+    const named = displays;
+    displays = [{ ...named[0], id: '12' }, named[1], { ...named[2], id: '10' }];
+    a.layoutSync.displaysChanged();
+    await sleep(50);
+    a.kvm.config();
+    const swapped = a.helper.last('kvmConfig').portals;
+    assert.strictEqual(swapped.length, 2);
+    assert.strictEqual(swapped[0].source.display, '12', 'Left is now 12');
+    assert.strictEqual(swapped[0].target.display, '10', 'Right is now 10');
+    // Right gone and a second display named Left: the ends named Right are unmatched, nothing reaches the helper.
+    displays = [{ ...named[0], id: '12' }, named[1], { ...named[2], id: '10', name: 'Left' }];
+    a.layoutSync.displaysChanged();
+    await sleep(50);
+    a.kvm.config();
+    assert.deepStrictEqual(a.helper.last('kvmConfig').portals, []);
+    const shown = a.kvm.portalView().peers.find((p) => p.id === 'self').rules;
+    assert.ok(shown[0].target.unmatched && shown[1].source.unmatched, 'the ends named Right show as unavailable');
+    assert.ok(!shown[0].source.unmatched, 'an id that still has its name is kept');
+    displays = named;
+    a.layoutSync.displaysChanged();
+    await sleep(50);
+    a.kvm.config();
+
     assert.strictEqual(a.kvm.portalIds.has(cfg.portals[0].id), false, 'local warps never select a remote session');
     a.settings.kvm.linked = false;
     a.kvm.config();

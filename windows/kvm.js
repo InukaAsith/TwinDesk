@@ -373,7 +373,8 @@ class Kvm {
     const s = this._peerSession();
     if (!this.cfg.portalsOn || !s || P.isPhoneOs(s.os)) return []; // off, or a phone: no portals
     const byPeer = this.cfg.portalsByPeer || {};
-    return byPeer[String(s.id)] !== undefined ? Portals.normalize(byPeer[String(s.id)]) : [];
+    const rules = byPeer[String(s.id)] !== undefined ? Portals.normalize(byPeer[String(s.id)]) : [];
+    return rules && Portals.resolve(this.map.mine, this.map.theirs, rules);
   }
 
   // Every rule usable on both sides (or none set): edge crossing stays on.
@@ -395,7 +396,7 @@ class Kvm {
     const peer = s && !P.isPhoneOs(s.os) ? s : null;
     return { supported: this.helperPortalVersion === PORTAL_VERSION && this.map.peerPortalVersion === PORTAL_VERSION, on: !!this.cfg.portalsOn,
       mine: this.map.mine, rules: this.portalRules,
-      peers: peer ? [{ id: String(peer.id), name: peer.name || '', os: peer.os, displays: this.map.theirs, rules: (byPeer[String(peer.id)] !== undefined && Portals.normalize(byPeer[String(peer.id)])) || [] }] : [] };
+      peers: peer ? [{ id: String(peer.id), name: peer.name || '', os: peer.os, displays: this.map.theirs, rules: Portals.resolve(this.map.mine, this.map.theirs, (byPeer[String(peer.id)] !== undefined && Portals.normalize(byPeer[String(peer.id)])) || []) }] : [] };
   }
 
   // ipc setPortals {rules, peer}: one computer's list, checked against both sides' displays.
@@ -408,7 +409,7 @@ class Kvm {
     // Keep an unchanged missing-display rule while removing another; never add or edit an invalid one.
     if (rules.some((r) => (!Portals.usableSource(this.map.mine, r) || !Portals.usableTarget(this.map.theirs, r.target)) &&
       !previous.some((q) => JSON.stringify(q) === JSON.stringify(r)))) return false;
-    this.cfg.portalsByPeer = { ...byPeer, [String(s.id)]: rules };
+    this.cfg.portalsByPeer = { ...byPeer, [String(s.id)]: Portals.named(this.map.mine, this.map.theirs, rules) };
     if (this.save) this.save();
     this.applyConfig();
     this.onChange();

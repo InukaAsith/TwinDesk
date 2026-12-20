@@ -369,7 +369,7 @@ function setupIpc(ctx) {
       // Keep an unchanged missing-display rule while removing another; never add or edit an invalid one.
       if (rules.some((r) => (!Portals.usableSource(ctx.kvm.map.mine, r) || !Portals.usableTarget(ctx.kvm.map.theirs, r.target)) &&
         !previous.some((p) => JSON.stringify(p) === JSON.stringify(r)))) return;
-      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: rules };
+      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: Portals.named(ctx.kvm.map.mine, ctx.kvm.map.theirs, rules) };
       save();
       ctx.kvm.config();
     },

@@ -108,3 +108,34 @@ const routedLocal = route(localRules, { display: 'left', side: 'left', offset: 0
 assert.deepEqual(routedLocal, { id: 'wrap-lr', display: 'right', side: 'right', offset: 0.4 });
 assert.deepEqual(entryPoint(desk, routedLocal, routedLocal.offset), { x: 3430, y: 432 });
 console.log('cursor portal geometry and validation passed');
+
+// Displays renumbered by the OS (two monitors swapped ids): saved names find them again.
+{
+  const { resolve, resolveEnd, named } = require('../cursor-portals.js');
+  const before = [{ id: '2', name: 'Modern', x: -3440, y: 0, w: 3440, h: 1440 }, { id: '3', name: 'Optix', x: 1512, y: 0, w: 2560, h: 1440 }];
+  const after = [{ id: '3', name: 'Modern', x: -3440, y: 0, w: 3440, h: 1440 }, { id: '2', name: 'Optix', x: 1512, y: 0, w: 2560, h: 1440 }];
+  const wrap = { id: 'wrap', source: { display: '3', side: 'right', from: 0, to: 1 }, target: { display: '2', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  const saved = named(before, before, [wrap]);
+  assert.deepEqual(saved[0].source, { ...wrap.source, name: 'Optix' });
+  assert.deepEqual(saved[0].target, { ...wrap.target, name: 'Modern' });
+  assert.deepEqual(normalize(saved), saved, 'names survive normalize');
+  assert.equal(normalize([{ ...wrap, source: { ...wrap.source, name: 5 } }]), null);
+  assert.deepEqual(resolve(before, before, saved), saved, 'unchanged ids stay');
+  const moved = resolve(after, after, saved)[0];
+  assert.equal(moved.source.display, '2');
+  assert.equal(moved.target.display, '3');
+  assert.equal(usableLocal(after, moved), true);
+  assert.equal(route([moved], { display: '2', side: 'right', offset: 0.5 }, { modifiers: ['Command'], keys: [] }).display, '3');
+  assert.equal(route([moved], { display: '3', side: 'right', offset: 0.5 }, { modifiers: ['Command'], keys: [] }), null, 'nothing left on the old id');
+  // Name gone or on two displays: unmatched, unusable, never another monitor.
+  const twins = [{ id: '2', name: 'Optix', x: 0, y: 0, w: 100, h: 100 }, { id: '3', name: 'Optix', x: 100, y: 0, w: 100, h: 100 }];
+  assert.equal(resolveEnd(twins, { display: '4', side: 'left', from: 0, to: 1, name: 'Optix' }).unmatched, true);
+  const gone = resolve([{ id: '3', name: 'Other', x: 0, y: 0, w: 100, h: 100 }, { id: '2', name: 'Modern', x: 100, y: 0, w: 100, h: 100 }], after, saved)[0];
+  assert.equal(gone.source.unmatched, true);
+  assert.equal(usableSource(after, gone), false);
+  assert.equal(entryPoint(after, gone.source, 0.5), null);
+  assert.deepEqual(normalize([gone])[0].source, saved[0].source, 'the unmatched mark is not saved');
+  // Rules saved without names keep going by id; a saved name is never overwritten.
+  assert.deepEqual(resolve(after, after, [wrap]), [wrap]);
+  assert.equal(named(after, after, saved)[0].source.name, 'Optix');
+}
