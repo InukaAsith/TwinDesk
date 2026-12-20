@@ -240,6 +240,12 @@ test('local portals between displays on this Mac: validation, warp without switc
     a.settings.kvm.portalsByPeer.offline = [lr];
     assert.strictEqual(a.kvm.setPortals([lr, rl], 'self'), false, 'a saved remote portal already owns this edge');
     delete a.settings.kvm.portalsByPeer.offline;
+    // Rules saved by an older version have no names: the first read names them and saves them.
+    a.settings.kvm.portalsByPeer.self = [lr];
+    a.kvm.portalView();
+    assert.strictEqual(a.settings.kvm.portalsByPeer.self[0].source.name, 'Left', 'old rule named on first read');
+    assert.strictEqual(a.settings.kvm.portalsByPeer.self[0].target.name, 'Right');
+    delete a.settings.kvm.portalsByPeer.self;
     assert.strictEqual(a.kvm.setPortals([lr, rl], 'self'), true, 'local rules saved');
 
     a.settings.kvm.portalsOn = true;

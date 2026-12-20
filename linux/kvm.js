@@ -394,7 +394,12 @@ class Kvm {
     if (!this.cfg.portalsOn || !s || P.isPhoneOs(s.os)) return []; // off, or a phone: no portals
     const byPeer = this.cfg.portalsByPeer || {};
     const rules = byPeer[String(s.id)] !== undefined ? Portals.normalize(byPeer[String(s.id)]) : [];
-    return rules && Portals.resolve(this.map.mine, this.map.theirs, rules);
+    const named = rules && Portals.withNames(this.map.mine, this.map.theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...byPeer, [String(s.id)]: named };
+      if (this.save) this.save();
+    }
+    return rules && Portals.resolve(this.map.mine, this.map.theirs, named || rules);
   }
 
   // Every rule usable on both sides (or none set): edge crossing stays on.
