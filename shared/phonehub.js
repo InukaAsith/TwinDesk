@@ -197,6 +197,7 @@ class PhoneHub extends EventEmitter {
     const had = this.call;
     this.state = null;
     this.call = null;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.applyAudio();
     if (had) this.emit('call', null, had);
     this.emit('change');
@@ -205,6 +206,20 @@ class PhoneHub extends EventEmitter {
   policy() {
     const s = this.settings;
     this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && this.backup && this.backup.wanted), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
+    this._askMissing();
+  }
+
+  // A feature switched on here (or already on when the phone connects) whose permission was
+  // never granted used to stay silently off on the phone: the policy arrived, nothing asked.
+  // Ask once per feature per session; the phone shows its prompt, or a tappable notification
+  // when it can't, and after a permanent refusal it points at the app's page itself.
+  _askMissing() {
+    if (!this.asked) this.asked = new Set();
+    for (const what of WHAT) {
+      if (!this.settings[what] || this.asked.has(what)) continue;
+      this.asked.add(what);
+      this.server.sendToClient({ t: T.HUB_ASK, what });
+    }
   }
 
   // ---- from the window ----
