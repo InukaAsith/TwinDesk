@@ -12,8 +12,36 @@ const KEY = /^(?:Key[A-Z]|Digit[0-9]|F(?:[1-9]|1[0-9]|20)|Space|Tab|Escape|Enter
 function endpoint(value) {
   if (!value || typeof value !== 'object' || typeof value.display !== 'string' || !value.display || value.display.length > 200 ||
       !SIDES.has(value.side) || !Number.isFinite(value.from) || !Number.isFinite(value.to) ||
-      value.from < 0 || value.to > 1 || value.from >= value.to) return null;
-  return { display: value.display, side: value.side, from: value.from, to: value.to };
+      value.from < 0 || value.to > 1 || value.from >= value.to ||
+      (value.name !== undefined && (typeof value.name !== 'string' || value.name.length > 200))) return null;
+  const out = { display: value.display, side: value.side, from: value.from, to: value.to };
+  if (value.name) out.name = value.name;
+  return out;
+}
+
+// A saved endpoint also names its display, because the id the OS gives a display can change when monitors are
+// reconnected. Keep the id while it still has that name, else take the one display with that name. With the name
+// gone or on two displays, the endpoint is marked unmatched: it fires nowhere and shows as unavailable instead of
+// landing on another monitor. Rules saved without a name keep going by id.
+function resolveEnd(displays, e) {
+  if (!e || !e.name || !Array.isArray(displays)) return e;
+  const byId = displays.find((d) => d.id === e.display);
+  if (byId && byId.name === e.name) return e;
+  const same = displays.filter((d) => d.name === e.name);
+  return same.length === 1 ? { ...e, display: same[0].id } : { ...e, unmatched: true };
+}
+
+function resolve(mine, theirs, rules) {
+  return (Array.isArray(rules) ? rules : []).map((r) => ({ ...r, source: resolveEnd(mine, r.source), target: resolveEnd(theirs, r.target) }));
+}
+
+// Before saving: name each endpoint after its display, keeping a name it already has (an unmatched one included).
+function named(mine, theirs, rules) {
+  const add = (displays, e) => {
+    const d = !e.name && Array.isArray(displays) && displays.find((x) => x.id === e.display);
+    return d && typeof d.name === 'string' && d.name && d.name.length <= 200 ? { ...e, name: d.name } : e;
+  };
+  return (Array.isArray(rules) ? rules : []).map((r) => ({ ...r, source: add(mine, r.source), target: add(theirs, r.target) }));
 }
 
 function overlaps(a, b) {
@@ -79,7 +107,7 @@ function desktopOffset(displays, endpointValue, offset) {
 // Exact destination inside the selected display. Unlike a desktop-wide edge offset, this does not
 // accidentally pick another monitor when their positions overlap along an axis.
 function entryPoint(displays, target, offset) {
-  if (!Array.isArray(displays) || !target || !SIDES.has(target.side) || !Number.isFinite(offset)) return null;
+  if (!Array.isArray(displays) || !target || target.unmatched || !SIDES.has(target.side) || !Number.isFinite(offset)) return null;
   const d = displays.find((item) => item.id === target.display);
   if (!d || ![d.x, d.y, d.w, d.h].every(Number.isFinite) || d.w < 4 || d.h < 4) return null;
   const t = Math.max(0, Math.min(1, offset));
@@ -166,7 +194,7 @@ function helperList(rules) {
   }).join(';');
 }
 
-const api = { LOCAL_PEER, overlaps, normalize, endpoint, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
+const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);
