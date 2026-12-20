@@ -868,6 +868,7 @@
   "Show the pointer": "Mostrar el puntero",
   "Show this device’s notifications on your computer": "Mostrar las notificaciones de este dispositivo en tu equipo",
   "Show this device’s notifications on {name}": "Mostrar las notificaciones de este dispositivo en {name}",
+  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once": "Permitido en los ajustes de Android, pero aún no está escuchando: desactiva y vuelve a activar el acceso a notificaciones de TwinDesk en Ajustes, o fuerza el cierre de TwinDesk una vez",
   "Show this phone’s screen on {name}": "Mostrar la pantalla de este teléfono en {name}",
   "Show this screen": "Mostrar esta pantalla",
   "Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once.": "Muestra esta pantalla en tu equipo y contrólala con ratón y teclado. Solo hay que vincular una vez.",
