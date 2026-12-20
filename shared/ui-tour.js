@@ -562,9 +562,15 @@
     // After the Mac's permissions screen, a pairing or an update popup: however long that takes.
     // Marked as seen when it opens (a restart from the permissions screen brings it back).
     const wait = (fn) => setTimeout(() => (ready() ? fn() : wait(fn)), 1500);
+    // The setup window (shared/welcome-host.js), where the app has it: first start, the whole setup (its Show me
+    // around starts this tour); after an update, its intro once, What's new here as before.
+    const setup = typeof api.welcome === 'function';
     if (!seen.tour) {
-      wait(() => { save({ tour: true, news: version }); start(); }); // once, even if it's skipped or the app quits half way
-    } else if (newsFor(version) && seen.news !== version) {
+      wait(() => { save({ tour: true, news: version, intro: version }); if (setup) api.welcome({ op: 'open', mode: 'setup' }); else start(); }); // once, even if it's skipped or the app quits half way
+      return;
+    }
+    if (setup && seen.intro !== version) wait(() => { save({ intro: version }); api.welcome({ op: 'open', mode: 'intro' }); });
+    if (newsFor(version) && seen.news !== version) {
       wait(() => { save({ news: version }); news(version); });
     }
   }
