@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('macshare', {
   history: call('history'), // Keep history (shared/histkeeper.js)
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
   qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
+  welcome: call('welcome'), // the setup window (shared/welcome-host.js), opened by the tour (shared/ui-tour.js)
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off)
   notifReply: call('notifReply'), // answer a phone chat's notification
   skipSetup: call('skipSetup'),

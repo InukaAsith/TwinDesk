@@ -65,6 +65,7 @@ api.setDebug = (o) => ipcRenderer.invoke('setDebug', o); // Debug › This compu
 api.debugShow = (p) => ipcRenderer.invoke('debugShow', p); // Debug: show a kept log or screenshot in its folder
 api.qrPair = () => ipcRenderer.invoke('qrPair'); // Connection: pair a phone with a QR code (its link)
 api.qrShare = (r) => ipcRenderer.invoke('qrShare', r); // File Sharing: Share by QR code (shared/ui-qrshare.js)
+api.welcome = (r) => ipcRenderer.invoke('welcome', r); // the setup window (shared/welcome-host.js), opened by the tour (shared/ui-tour.js)
 api.phoneListCameras = () => ipcRenderer.invoke('phoneListCameras');
 
 contextBridge.exposeInMainWorld('macshare', api);
