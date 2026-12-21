@@ -300,3 +300,22 @@ body.no-peer:not(.previewing) #nav li.sep { margin-top: auto; }
 #page-home .hg-body > .hm-card { overflow: hidden; }
 #page-home .hg-card > .hg-body { overflow: hidden; }
 .hg-body > .hm-card > .hm-anchor { margin-top: auto; }
+
+/* A feature's page while its switch is off (shared/feature-art.js, inline): its picture at the top of the
+   page, not the whole window; the settings under it. */
+.feature-art.fa-off { min-height: 0; padding: 0 0 14px; }
+.feature-art.fa-off .fa-hero { max-width: none; padding: 16px 22px 20px; }
+.feature-art.fa-off svg { max-width: 360px; margin: 0 auto; }
+
+/* Search boxes on the pages (Phone apps, Apps, Calls, Messages…): one look, a magnifier and a soft field. */
+.page input[type="search"]:not(.search-input) {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; height: 34px; padding: 0 12px 0 34px;
+  border-radius: 10px; border: 1px solid var(--control-line, var(--line)); color: var(--text); font: inherit; font-size: 13px;
+  background: var(--control, rgba(127,127,127,.1)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 11px center;
+  box-shadow: none; user-select: text; min-width: 0; transition: border-color .15s, box-shadow .15s;
+}
+.page input[type="search"]:not(.search-input):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft, rgba(10,132,255,.25)); }
+.page input[type="search"]:not(.search-input)::placeholder { color: var(--muted); }
+.page input[type="search"]:not(.search-input)::-webkit-search-cancel-button { cursor: pointer; }
+html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 0 12px; background-position: calc(100% - 11px) center; }
+.page-body .card:empty { display: none; } /* a list with nothing in it yet: no empty bar */

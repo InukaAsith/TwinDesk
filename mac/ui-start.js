@@ -77,6 +77,7 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
+      inline: !!def.master, // with one, the page while it's off: at its top, the settings under it
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
     if (art) page.append(art.el);
@@ -153,7 +154,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
-      v.body.hidden = !v.art.el.hidden;
+      v.body.hidden = !v.def.master && !v.art.el.hidden;
     }
     try {
       v.render(s);

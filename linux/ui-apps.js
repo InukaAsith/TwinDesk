@@ -28,7 +28,7 @@ UI.tab({
       return message;
     };
     const refresh = UI.button(t('Refresh'), () => api.listApps(), 'small');
-    const filter = el('input', { type: 'text', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
+    const filter = el('input', { type: 'search', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
     const grid = el('div', { class: 'app-grid', attrs: { 'data-literal': '' } });
     const status = UI.row('', '');
     const openCount = UI.row('', '', [], { literal: true });
