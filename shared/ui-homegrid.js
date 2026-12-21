@@ -148,8 +148,7 @@
       if (!editing) return;
       e.preventDefault();
       f.classList.add('hg-dragging');
-      const grip = e.currentTarget;
-      grip.setPointerCapture(e.pointerId);
+      // On the window: each step lays the grid again, which moves the card and would end a capture.
       const over = (ev) => {
         const under = document.elementsFromPoint(ev.clientX, ev.clientY).map((n) => n.closest && n.closest('.hg-card')).find((n) => n && n !== f && n.parentNode === grid);
         if (!under) return;
@@ -163,22 +162,20 @@
       };
       const up = () => {
         f.classList.remove('hg-dragging');
-        grip.removeEventListener('pointermove', over);
-        grip.removeEventListener('pointerup', up);
-        grip.removeEventListener('pointercancel', up);
+        window.removeEventListener('pointermove', over);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
         commit();
       };
-      grip.addEventListener('pointermove', over);
-      grip.addEventListener('pointerup', up);
-      grip.addEventListener('pointercancel', up);
+      window.addEventListener('pointermove', over);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     }
 
     // Drag an edge: the width in columns (or the height in rows), shown on the card as it changes.
     function resize(e, id, f, dir) {
       if (!editing) return;
       e.preventDefault();
-      const edge = e.currentTarget;
-      edge.setPointerCapture(e.pointerId);
       const gap = parseFloat(getComputedStyle(grid).columnGap) || 14;
       const col = (grid.clientWidth + gap) / COLS;
       const r0 = f.getBoundingClientRect();
@@ -186,28 +183,28 @@
       f.classList.add('hg-sizing');
       const show = () => { const x = lay[at(id)]; size.textContent = dir === 'w' ? t('{n} of 12 columns', { n: x.w }) : t('Height {n}', { n: x.h }); };
       show();
-      // One step at a time toward the pointer: a column (or a row) per move, never a jump.
+      // Follows the pointer in whole columns (or rows): the grid's steps, never in between. Saved on release.
       const mv = (ev) => {
         const x = lay[at(id)];
         if (!x) return;
-        const want = Math.round(dir === 'w' ? (ev.clientX - r0.left + gap) / col : (ev.clientY - r0.top + gap) / (row + gap));
-        const have = dir === 'w' ? x.w : x.h;
-        if (want === have) return;
-        const next = have + Math.sign(want - have);
-        if (dir === 'w') setSize(id, next, null); else setSize(id, null, next);
+        const want = dir === 'w' ? clampW((ev.clientX - r0.left + gap) / col) : clampH((ev.clientY - r0.top + gap) / (row + gap));
+        if (want === (dir === 'w' ? x.w : x.h)) return;
+        if (dir === 'w') x.w = want; else x.h = want;
+        paint();
         show();
       };
       const up = () => {
         sizing = null;
         f.classList.remove('hg-sizing');
-        edge.removeEventListener('pointermove', mv);
-        edge.removeEventListener('pointerup', up);
-        edge.removeEventListener('pointercancel', up);
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        commit();
       };
       sizing = up;
-      edge.addEventListener('pointermove', mv);
-      edge.addEventListener('pointerup', up);
-      edge.addEventListener('pointercancel', up);
+      window.addEventListener('pointermove', mv);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     }
 
     let open = null;
