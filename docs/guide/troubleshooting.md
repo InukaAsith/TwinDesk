@@ -70,11 +70,15 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
   sits in a wide window with black bars either side. Float the window by rule and give it the
   phone's shape instead. On sway, for example — replace `MyPhone` with the name in the window's
   title and the size with your phone's (`adb shell wm size` gives it; the picture area takes the
-  phone's ratio, plus the window's own header):
+  phone's ratio, and TwinDesk's own toolbar adds 32 px on top — so a 1080×2400 phone fits in
+  `346×800`, giving a `346×768` picture):
 
   ```sway
-  for_window [app_id="twindesk" title="MyPhone"] floating enable, border pixel 0, resize set 357 800, move position center
+  for_window [app_id="twindesk" title="MyPhone"] floating enable, border pixel 0, resize set 346 800, move position center
   ```
+
+  If the rule doesn't match (for example when running from source instead of a packaged install),
+  check the actual `app_id` and `title` with `swaymsg -t get_tree`.
 - **The share stopped after locking the computer.** It comes back on unlock. Update if it doesn't.
 
 ## Files and clipboard
