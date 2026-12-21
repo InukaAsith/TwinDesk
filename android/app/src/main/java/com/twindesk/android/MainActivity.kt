@@ -1407,13 +1407,11 @@ private fun CursorPage(core: Core, v: Int) {
         MacRow(tr("Right-click"), tr("Back"))
         MacRow(tr("Middle click"), tr("Home"))
         // Without the Accessibility service the arrow is an app's overlay: Android draws it under the
-        // notification shade, Quick Settings and lock screen (#261). The service's window is above them.
+        // notification shade and hides it on the lock screen (#261). The service's window is above both.
         if (core.input.supported && InputService.running == null) {
             MacRow(tr("Pointer over the lock screen"), tr("Lock screen and notification shade need the Accessibility service")) {
                 Primary(tr("Allow")) { core.input.openSettings() }
             }
-        } else if (!core.input.supported) {
-            MacRow(tr("Pointer over the lock screen"), tr("Requires the full version (from {name})", "name" to name))
         }
     }
     MacCard(tr("Not on the same network")) {

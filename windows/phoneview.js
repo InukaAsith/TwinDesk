@@ -33,7 +33,7 @@ const { launcher } = require('./storepkg'); // the Store's MSIX starts its alias
 const T = P.T;
 const NOTIFIED_MS = 60000; // how long a clicked notification waits for the unlock and wireless debugging
 // The window's own bars around the picture (phoneview.css): the title bar and the side panel.
-const TITLE_H = 32, PANEL_W = 44, BOTTOM_H = 36;
+const TITLE_H = 32, PANEL_W = 44;
 const HIDDEN = ['sound', 'netsound', 'mic']; // windows that only play the phone's sound: no picture, no bars
 let nextId = 1;
 let quitting = false; // a camera's window hides on close, but not on quit
@@ -452,12 +452,6 @@ class PhoneViews extends EventEmitter {
       for (const [ch, m] of v.queue.splice(0)) win.webContents.send(ch, m);
       if (kind === 'app') this._send(v, 'phoneview:opts', { minimized: win.isMinimized() });
     });
-    if (kind === 'app') {
-      const paintState = () => this._send(v, 'phoneview:opts', { minimized: win.isMinimized() });
-      win.on('minimize', paintState);
-      win.on('restore', paintState);
-      win.on('show', paintState);
-    }
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
     win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
@@ -494,8 +488,7 @@ class PhoneViews extends EventEmitter {
   // page › Side panel: all of them in a panel down the right).
   _controls() {
     const ph = this.getSettings().phone;
-    const c = ph && ph.controls;
-    return c === 'side' || c === 'bottom' ? c : 'top';
+    return ph && ph.controls === 'side' ? 'side' : 'top';
   }
 
   // The Phone page's Rotate and Phone screen off, for the phone screen window (as on the Mac).
@@ -509,7 +502,7 @@ class PhoneViews extends EventEmitter {
 
   // The size of a window's bars around the picture.
   _chrome(controls = this._controls()) {
-    return { w: controls === 'side' ? PANEL_W : 0, h: TITLE_H + (controls === 'bottom' ? BOTTOM_H : 0) };
+    return { w: controls === 'side' ? PANEL_W : 0, h: TITLE_H };
   }
 
   // The window's switches as they are now (its controls light up).
