@@ -36,11 +36,19 @@ function fullApk(opts = {}) {
   const here = localApk(vendor, dist);
   if (here) return Promise.resolve(here);
   if (!version || !cacheDir) return Promise.reject(new Error('this build of TwinDesk doesn’t know its version'));
-  const key = path.join(cacheDir, NAME(version));
-  if (inflight.has(key)) return inflight.get(key); // a second Install click joins the one already running
-  const p = downloadApk(opts, key);
-  inflight.set(key, p);
-  const done = () => { if (inflight.get(key) === p) inflight.delete(key); };
+  const key = path.resolve(cacheDir, NAME(version));
+  const running = inflight.get(key);
+  if (running) {
+    if (typeof opts.onProgress === 'function') running.listeners.add(opts.onProgress);
+    return running.promise; // a second Install click joins the one already running
+  }
+  const listeners = new Set();
+  if (typeof opts.onProgress === 'function') listeners.add(opts.onProgress);
+  const fanOut = (f) => { for (const fn of listeners) { try { fn(f); } catch {} } };
+  const p = downloadApk({ ...opts, onProgress: fanOut }, key);
+  const entry = { promise: p, listeners };
+  inflight.set(key, entry);
+  const done = () => { if (inflight.get(key) === entry) inflight.delete(key); };
   p.then(done, done);
   return p;
 }
@@ -64,7 +72,7 @@ async function downloadApk({ cacheDir, version, fetch = globalThis.fetch, onProg
     const p = path.join(cacheDir, f);
     try {
       if (/-full\.apk$/.test(f)) fs.rmSync(p, { force: true });
-      else if (/-full\.apk\..*\.part$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.rmSync(p, { force: true });
+      else if (/-full\.apk(\..+)?\.part$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.rmSync(p, { force: true });
     } catch (_) { /* next */ }
   }
   const part = `${file}.${process.pid}.${++partSeq}.part`;
