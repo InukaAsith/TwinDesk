@@ -165,9 +165,9 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => {
       if (!this._live(v) || !v.win.isFocused()) return false;
       const b = v.win.getBounds();
-      // A native Wayland window doesn't know where it is (0,0 always): it can't be said to reach
-      // the side, so the edge crosses as without the window (#356).
-      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return false;
+      // A native Wayland window doesn't know where it is (0,0 always): hold the side while it has
+      // focus instead of letting every edge cross (#356).
+      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return true;
       const d = screen.getDisplayMatching(b).bounds;
       const near = 3;
       if (side === 'left') return b.x <= d.x + near;
@@ -433,7 +433,13 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
-    win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
+    // `moved` is macOS and Windows only; Linux reports `move` as the window is dragged.
+    const moved = () => {
+      if (v.moveTimer) return;
+      v.moveTimer = setTimeout(() => { v.moveTimer = null; this.emit('focus'); }, 120); // moved to or off the crossing side (#356)
+    };
+    win.on('moved', moved);
+    win.on('move', moved);
     // Its warnings in the log (a decoder that failed: the picture that never came).
     win.webContents.on('console-message', (e, level, message) => {
       const lvl = e && e.level !== undefined ? e.level : level;
@@ -450,6 +456,7 @@ class PhoneViews extends EventEmitter {
       win.on('show', () => this.emit('change'));
     }
     win.on('closed', () => {
+      if (v.moveTimer) clearTimeout(v.moveTimer);
       if (v.h264) v.h264.close();
       if (v.session) v.session.stop();
       this.saver.closed(id); // a recording keeps what it has
