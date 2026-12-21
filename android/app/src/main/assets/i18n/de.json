@@ -1455,5 +1455,19 @@
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android sperrt TwinDesk den Zugriff auf dein WLAN, daher finden Computer dieses Gerät nur über Bluetooth. Setze unter Berechtigungen „Geräte in der Nähe“ auf Zulassen.",
   "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android sperrt TwinDesk den Zugriff auf dein WLAN. Setze „Geräte in der Nähe“ auf Zulassen",
   "Reverse touchpad scrolling": "Touchpad-Scrollen umkehren",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "In die andere Richtung scrollen: Finger nach unten scrollt nach unten, wie ein Mausrad",
+  "Add to Home screen": "Zum Startbildschirm hinzufügen",
+  "Apps on {name}": "Apps auf {name}",
+  "Couldn’t open {app}.": "{app} konnte nicht geöffnet werden.",
+  "Fit": "Anpassen",
+  "No app matches.": "Keine passende App.",
+  "No apps yet.": "Noch keine Apps.",
+  "Open windows": "Offene Fenster",
+  "Open {name}’s apps on this phone, each in a window of its own. Touch and hold an app to add it to your home screen.": "Öffne die Apps von {name} auf diesem Smartphone, jede in einem eigenen Fenster. Halte eine App gedrückt, um sie zum Startbildschirm hinzuzufügen.",
+  "Opening {app}…": "{app} wird geöffnet…",
+  "Tap Refresh.": "Tippe auf Aktualisieren.",
+  "That computer isn’t paired with this phone any more.": "Dieser Computer ist nicht mehr mit diesem Smartphone gekoppelt.",
+  "Your home screen doesn’t take shortcuts.": "Dein Startbildschirm unterstützt keine Verknüpfungen.",
+  "{app} on {name}": "{app} auf {name}",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} teilt seine Apps nicht. Aktiviere in TwinDesk auf {name} Fernbedienung › Apps teilen."
 }

@@ -103,6 +103,32 @@
             android:windowSoftInputMode="adjustNothing"
             android:launchMode="singleTask" />
 
+        <!-- One of the computer's app windows (PcApps.kt): a task of its own per window. -->
+        <activity
+            android:name=".AppWindowActivity"
+            android:exported="false"
+            android:label="@string/label_screen"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:resizeableActivity="true"
+            android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="true" />
+
+        <!-- A computer's app pinned to the home screen: opens it (connecting first). -->
+        <activity
+            android:name=".PcAppShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="com.twindesk.android.OPEN_PC_APP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- The Remote page: this device as the computer's touchpad and keyboard, or gamepad. -->
         <activity
             android:name=".RemoteActivity"
