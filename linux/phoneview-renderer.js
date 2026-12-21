@@ -105,7 +105,6 @@
     return 'avc1.42e01f';
   }
 
-  let appFrame = null;
   let rail = null;
   let minimized = false;
   let heldFrame = null;
@@ -181,10 +180,6 @@
           try { paintFrame(frame); } finally { frame.close(); }
         }
         if (!status.hidden) setStatus('');
-        if (kind === 'app' && appFrame) {
-          api.send({ t: 'appFrame', capture: appFrame });
-          appFrame = null;
-        }
       },
       error: (e) => {
         if (epoch !== videoEpoch) return;
@@ -245,7 +240,6 @@
   });
 
   api.on('status', (s) => {
-    if (kind === 'app' && typeof s.appFrame === 'string') appFrame = s.appFrame;
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';
@@ -254,7 +248,7 @@
       playerI18n.translate(el);
       el.hidden = false;
     }
-    if (s.closed || s.error) { appFrame = null; releasePendingFrame(); releaseHeldFrame(); }
+    if (s.closed || s.error) { releasePendingFrame(); releaseHeldFrame(); }
     if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
@@ -455,7 +449,6 @@
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     down = true;
-    api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
     api.send({ t: 'touch', action: ACTION.DOWN, pointer: FINGER, ...at(e) });
   });
   canvas.addEventListener('pointermove', (e) => {
@@ -621,7 +614,7 @@
   // next to Keep on top. Not in the hidden sound and mic windows.
   if (window.MirrorRail && kind !== 'sound' && kind !== 'mic' && kind !== 'netsound') {
     rail = window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) });
-    for (const control of rail.controls || []) {
+    for (const control of rail.controls) {
       if (control.k === 'shot' || control.k === 'rec') {
         const orig = control.el.onclick;
         if (typeof orig === 'function') control.el.onclick = function (e) { paintHeldFrame(); return orig.call(this, e); };

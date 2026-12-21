@@ -26,7 +26,7 @@ const { Session, ACTION } = require('./scrcpy');
 const { KeyState, ANDROID } = require('./android-keys');
 const chat = require('../shared/phonechat.js');
 const { uhidKey } = require('../shared/uhidkbd.js');
-const { PhoneInput, bridgeHover, bridgeMouseEnd, bridgeButton, launcherState, openLauncher } = require('../shared/phoneinput.js');
+const { PhoneInput } = require('../shared/phoneinput.js');
 const Modes = require('../shared/phonemodes.js');
 const { NativeScreen } = require('../shared/nativescreen.js');
 
@@ -253,7 +253,6 @@ class PhoneBridge extends EventEmitter {
       mirror: this.mirrorVia, mirrorMode: this.mirrorMode, nativeMirror: this.nativeMirrorOk,
       soundVia: this.soundVia, soundMode: this.soundMode, need: this.need,
       control: !!(this.control && !this.control.closed), driving: !!this.kvm,
-      launcherAction: launcherState(this),
       install: this.install, fullApk: true, appInstall: this.appInstall || null, // appInstall: Phone › Apps › Install Apps (shared/apkinstall.js)
       windows: this.views ? this.views.list() : [],
       // the phone's sound without adb: asked for, playing, waiting for Start on the phone, or why not
@@ -314,8 +313,6 @@ class PhoneBridge extends EventEmitter {
     this.canPair = false;
     this.install = null;
     this._resetPhoneInfo();
-    this._launcherCaps = null;
-    this._launcherAction = null;
     this._set('off', message);
   }
 
@@ -890,7 +887,8 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     const d = this._display();
     if (!k || !d || !this.ctl) return;
-    bridgeHover(this.ctl, k, d, (this.getSettings().phone || {}).hover !== false);
+    if (k.buttons) this.ctl.mouse(ACTION.MOVE, k.x, k.y, d.w, d.h, 0, k.buttons);
+    else if ((this.getSettings().phone || {}).hover !== false) this.ctl.mouse(ACTION.HOVER_MOVE, k.x, k.y, d.w, d.h, 0, 0); // Phone › Hover (#330)
     this._pointer(true);
   }
 
@@ -930,7 +928,9 @@ class PhoneBridge extends EventEmitter {
     const k = this.kvm;
     if (!k) return;
     const d = this._display();
-    if (d && this.ctl) bridgeMouseEnd(this.ctl, k, d);
+    if (k.buttons && d && this.ctl) this.ctl.mouse(ACTION.UP, k.x, k.y, d.w, d.h, k.buttons, 0);
+    // The pointer leaves: without a hover exit Android keeps a mouse hovering where it was.
+    if (d && this.ctl) this.ctl.mouse(ACTION.HOVER_EXIT, k.x, k.y, d.w, d.h, 0, 0);
     for (const code of [...this.keys.held]) this._key({ t: T.K_KEY_UP, code });
     this.kvm = null;
     clearTimeout(this.pointerTimer);
@@ -952,7 +952,7 @@ class PhoneBridge extends EventEmitter {
     const bit = BUTTON[b] || 1;
     if (down) k.buttons |= bit;
     else k.buttons &= ~bit;
-    bridgeButton(this.ctl, k, d, bit, down);
+    this.ctl.mouse(down ? ACTION.DOWN : ACTION.UP, k.x, k.y, d.w, d.h, bit, k.buttons);
   }
 
   _wheel(m) {
@@ -1030,11 +1030,10 @@ class PhoneBridge extends EventEmitter {
     } else if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
     if (!this.ctl) return;
     // What each Mac gesture does on the phone (phone.in, through Accessibility): swipe up = recent apps,
-    // down = notifications, sideways = the app before, spread = home, pinch in = the app drawer; two fingers sideways = Back.
-    const system = { back: 'back', overview: 'recents', appWindows: 'notifications', spaceLeft: 'prevApp', spaceRight: 'prevApp', desktop: 'home' }[g];
-    if (g === 'launcher') return void openLauncher(this, ANDROID.ALL_APPS, ANDROID.HOME); // Launchpad: the app drawer, Home where there's none
+    // down = notifications, sideways = the app before, spread = home, pinch in = home; two fingers sideways = Back.
+    const system = { back: 'back', overview: 'recents', appWindows: 'notifications', spaceLeft: 'prevApp', spaceRight: 'prevApp', desktop: 'home', launcher: 'home' }[g];
     if (system && this.ctl === this.input && typeof this.input.system === 'function') return this.input.system(system);
-    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME }[g];
+    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[g];
     if (key) this.ctl.tap(key);
   }
 
