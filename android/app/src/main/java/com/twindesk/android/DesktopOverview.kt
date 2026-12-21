@@ -359,7 +359,7 @@ private fun OverviewList(
             if (display.truncated) {
                 item(key = "more-${display.id}", contentType = "note") {
                     Text(
-                        tr("More desktops are on this Mac than this list shows"),
+                        tr("More desktops on this Mac than listed"),
                         color = Muted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),

@@ -20,7 +20,7 @@ object QuickActions {
     val ALL get() = listOf(
         Btn("clip", tr("Send clipboard"), tr("Sends this phone’s clipboard to the computer")),
         Btn("files", tr("Send files"), tr("Opens the file picker")),
-        Btn("voice", tr("Voice note"), tr("Records a voice note and sends it to the computer")),
+        Btn("voice", tr("Voice note"), tr("Voice note to the computer")),
         Btn("remote", tr("Touchpad"), tr("Opens the Remote’s touchpad and keyboard")),
         Btn("media", tr("Play/Pause"), tr("Media playing on the computer")),
         Btn("ring", tr("Ring computer"), tr("Plays a sound on the computer")),

@@ -136,7 +136,7 @@ class Tether(core: Core) : Feature(core) {
         val name = core.host?.name ?: tr("your computer")
         val open = PendingIntent.getActivity(ctx, 19, Intent(ctx, TetherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = tr("This phone can use {name}’s internet through the USB cable. Tap Allow, then confirm Android’s VPN request.", "name" to name)
+        val text = tr("{name}’s internet over USB. Requires the VPN permission.", "name" to name)
         runCatching {
             Notify.nm(ctx).notify(Notify.ID_TETHER, Notification.Builder(ctx, Notify.CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -174,7 +174,7 @@ class TetherActivity : Activity() {
         if (ask == null) { core.tether.launch(); finish(); return }
         @Suppress("DEPRECATION")
         runCatching { startActivityForResult(ask, 1) }.onFailure {
-            core.tether.userStop(tr("Android didn’t let TwinDesk ask for the VPN permission"))
+            core.tether.userStop(tr("VPN permission request refused"))
             finish()
         }
     }
@@ -245,7 +245,7 @@ class TetherVpn : VpnService() {
                 .setBlocking(true)
                 .setConfigureIntent(Notify.openApp(this))
                 .setMetered(false)
-                .establish() ?: throw Exception(tr("Android didn’t start the VPN (the permission was taken back?)"))
+                .establish() ?: throw Exception(tr("VPN not started. Permission revoked?"))
             r.tun = pfd
             if (r.stopping) return
             core.tether.vpnState("on")
@@ -281,7 +281,7 @@ class TetherVpn : VpnService() {
         val line = readLine(inp)
         val parts = line.split(" ")
         if (parts.size != 2 || !java.security.MessageDigest.isEqual(parts[0].toByteArray(), Tether.hmac(token, "r$nonce").toByteArray()) || !parts[1].matches(Regex("[0-9a-f]{32}")))
-            throw Exception(tr("Something else answered on the cable, not TwinDesk on the computer"))
+            throw Exception(tr("Unexpected answer on the cable"))
         out.write("${Tether.hmac(token, "p${parts[1]}")}\n".toByteArray(Charsets.ISO_8859_1))
         out.flush()
         s.soTimeout = 0
@@ -355,7 +355,7 @@ class TetherVpn : VpnService() {
         stopRun()
         cur = null
         running = null
-        if (r != null) Core.get(this).tether.userStop(tr("Another VPN took over, or the VPN was switched off in Android’s settings"))
+        if (r != null) Core.get(this).tether.userStop(tr("VPN replaced or turned off"))
         stopSelf()
     }
 

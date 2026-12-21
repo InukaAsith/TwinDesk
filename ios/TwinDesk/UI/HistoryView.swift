@@ -95,7 +95,7 @@ struct HistoryCard: View {
             }
             if !h.error.isEmpty { Text(h.error).font(.caption).foregroundStyle(TDColor.warn) }
             Divider()
-            ToggleRow(title: tr("Shortcut on the Overview"), detail: tr("Opens this history"),
+            ToggleRow(title: tr("Shortcut on Home"), detail: tr("Opens this history"),
                       on: Binding(get: { _ = core.tick; return TileLayout.has(core.store, tile) }, set: { TileLayout.set(core.store, tile, $0); core.changed() }))
         }
         .glassCard()

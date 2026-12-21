@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -177,7 +178,8 @@ object Ico {
     val clipboard = lineIcon("clipboard", "M6 4h8v13H6z M8 3h4v2.5H8z M8 9h4 M8 12h4")
     val files = lineIcon("files", "M3 5h5l1.5 2H17v9H3z")
     val audio = lineIcon("audio", "M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5 M16 5.5c2.2 1.8 2.2 7.2 0 9")
-    val general = lineIcon("general", "M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M10 2.5v2 M10 15.5v2 M2.5 10h2 M15.5 10h2 M4.7 4.7l1.4 1.4 M13.9 13.9l1.4 1.4 M4.7 15.3l1.4-1.4 M13.9 6.1l1.4-1.4")
+    // A gear (the computers' own, shared/ui-feed.js), not rays: those read as brightness.
+    val general = lineIcon("general", "M16.02 8.14 L18.04 8.37 L18.04 11.63 L16.02 11.86 L15.57 12.94 L16.83 14.53 L14.53 16.83 L12.94 15.57 L11.86 16.02 L11.63 18.04 L8.37 18.04 L8.14 16.02 L7.06 15.57 L5.47 16.83 L3.17 14.53 L4.43 12.94 L3.98 11.86 L1.96 11.63 L1.96 8.37 L3.98 8.14 L4.43 7.06 L3.17 5.47 L5.47 3.17 L7.06 4.43 L8.14 3.98 L8.37 1.96 L11.63 1.96 L11.86 3.98 L12.94 4.43 L14.53 3.17 L16.83 5.47 L15.57 7.06Z M12.5 10a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z")
     val about = lineIcon("about", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M10 9v5 M10 6.2v.1")
     val activity = lineIcon("activity", "M3.5 5h13 M3.5 10h13 M3.5 15h8") // a short list, as on the computers
     val bell = lineIcon("bell", "M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M8.5 16.5a1.5 1.5 0 0 0 3 0")
@@ -291,7 +293,7 @@ fun NewPill() {
 @Composable
 fun AppearanceCard() {
     MacCard(tr("Appearance")) {
-        MacRow(tr("Theme"), tr("System follows this phone’s light or dark setting"), first = true) {
+        MacRow(tr("Theme"), tr("System: follows Android"), first = true) {
             Row(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.trackOff).padding(2.dp)) {
                 for ((v, label) in listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark"))) {
                     val on = Look.theme == v
@@ -509,5 +511,31 @@ fun LayoutPicker(me: String, other: String, side: String, onPick: (String) -> Un
         Slot("bottom", Modifier.width(150.dp).height(44.dp))
         val where = mapOf("left" to tr("to the left of"), "right" to tr("to the right of"), "top" to tr("above"), "bottom" to tr("below"))[side]
         Text(tr("{other} is {where} {me}. Tap a side to move it.", "other" to other, "where" to where, "me" to me), color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+    }
+}
+
+// A message box (Drop, a phone's Messages): the field as a filled pill, an optional + before it, and a round
+// send button in the accent that lights up once there's something to send (as Messages apps have it).
+private val sendUp = lineIcon("send.up", "M10 15.5V4.5 M5.5 9 10 4.5 14.5 9")
+
+@Composable
+fun MessageBox(text: String, onText: (String) -> Unit, placeholder: String, onSend: () -> Unit, onAttach: (() -> Unit)? = null) {
+    val ready = text.isNotBlank()
+    val tint by androidx.compose.animation.animateColorAsState(if (ready) pal.accent else pal.trackOff, label = "send")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.Bottom) {
+        if (onAttach != null) Box(Modifier.padding(bottom = 2.dp).size(36.dp).clip(CircleShape).background(pal.trackOff.copy(alpha = 0.5f)).clickable(onClick = onAttach), contentAlignment = Alignment.Center) {
+            Icon(Ico.plus, tr("Attach files"), tint = pal.text, modifier = Modifier.size(18.dp))
+        }
+        androidx.compose.foundation.text.BasicTextField(
+            text, onText,
+            textStyle = androidx.compose.ui.text.TextStyle(color = pal.text, fontSize = 16.sp, lineHeight = 21.sp),
+            cursorBrush = SolidColor(pal.accent), maxLines = 6,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp))
+                .background(pal.trackOff.copy(alpha = 0.5f)).border(0.5.dp, pal.line, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            decorationBox = { inner -> Box { if (text.isEmpty()) Text(placeholder, color = pal.faint, fontSize = 16.sp, maxLines = 1); inner() } },
+        )
+        Box(Modifier.padding(bottom = 2.dp).size(36.dp).clip(CircleShape).background(tint).clickable(enabled = ready, onClick = onSend), contentAlignment = Alignment.Center) {
+            Icon(sendUp, tr("Send"), tint = Color.White, modifier = Modifier.size(20.dp))
+        }
     }
 }

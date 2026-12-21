@@ -125,7 +125,7 @@ class PcMedia(core: Core) : Feature(core) {
         )
         s.isActive = true
         nm.createNotificationChannel(NotificationChannel(CH, tr("Computer’s media"), NotificationManager.IMPORTANCE_LOW).apply {
-            description = tr("What plays on your computer, with its controls")
+            description = tr("Computer’s media controls")
             setShowBadge(false)
         })
         val act = { icon: Int, label: String, a: String, req: Int ->

@@ -224,7 +224,7 @@ class Rezume(core: Core) : Feature(core) {
         val url = URL_IN.find(text)?.value ?: return tr("That has no link to open")
         val p = peer
         val name = core.host?.name ?: tr("your computer")
-        if (p == null) return tr("{name} has no ReZume yet: update TwinDesk there", "name" to name)
+        if (p == null) return tr("No ReZume on {name}. Update TwinDesk.", "name" to name)
         if (!p.optBoolean("on") || !p.optBoolean("web", true)) return tr("ReZume is off on {name}", "name" to name)
         send(JSONObject().put("kind", "web").put("url", url).put("title", Uri.parse(url).host?.removePrefix("www.") ?: url).put("app", "").put("appName", ""), true)
         return null

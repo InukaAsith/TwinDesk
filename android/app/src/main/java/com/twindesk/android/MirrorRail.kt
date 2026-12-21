@@ -95,7 +95,7 @@ class MirrorRail(private val activity: Activity, private val surface: () -> Surf
         auto = on
         // Off: locked the way it is now (Android keeps the current orientation).
         activity.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        val label = if (on) tr("Auto-rotate is on: the screen turns with this phone") else tr("Auto-rotate is off: the screen stays as it is")
+        val label = if (on) tr("Auto-rotate on") else tr("Auto-rotate is off: the screen stays as it is")
         rotateBtn?.let { it.alpha = if (on) 1f else 0.5f; it.text = if (on) "⟳" else "🔒"; it.contentDescription = label }
         if (!quiet && on != prefs.getBoolean("auto", true)) Toast.makeText(activity, label, Toast.LENGTH_SHORT).show()
         prefs.edit().putBoolean("auto", on).apply()

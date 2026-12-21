@@ -62,7 +62,7 @@ fun MediaPage(core: Core, v: Int) {
         core.pcMedia.page(true)
         onDispose { core.pcMedia.page(false) }
     }
-    PageHead(tr("Media"), tr("Control what plays on {name}, and every device’s volume.", "name" to name))
+    PageHead(tr("Media"), tr("Now playing and volume on {name}.", "name" to name))
     Segments(listOf("play" to tr("Play"), "devices" to tr("Devices")), tab) { tab = it }
     Spacer(Modifier.height(14.dp))
     if (tab == "play") PlayTab(core, name) else DevicesTab(core, name)
@@ -88,7 +88,7 @@ private fun PlayTab(core: Core, name: String) {
     val m = core.pcMedia
     val now = m.now
     val connected = core.host != null
-    if (!connected) Note(tr("Connect to {name} to view and control its media.", "name" to name))
+    if (!connected) Note(tr("Not connected.", "name" to name))
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -117,13 +117,13 @@ private fun PlayTab(core: Core, name: String) {
     ComputerVolume(core, name)
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Show in the notification shade"), tr("What plays on {name} appears with this phone’s media controls", "name" to name), m.notifOn, first = true) { m.setNotif(it) }
+        SwitchRow(tr("Show in the notification shade"), tr("{name}’s media in this phone’s media controls", "name" to name), m.notifOn, first = true) { m.setNotif(it) }
     }
     Note(
         when (core.host?.os) {
-            "mac" -> tr("On a Mac, TwinDesk sees any app in its Now Playing, YouTube in a browser too.")
-            "linux" -> tr("On Linux, TwinDesk sees any player that supports MPRIS (most do), through playerctl.")
-            else -> tr("TwinDesk controls the player shown in Windows media controls, such as browsers, Spotify and Media Player.")
+            "mac" -> tr("Mac: apps in Now Playing.")
+            "linux" -> tr("Linux: MPRIS players via playerctl.")
+            else -> tr("Windows: the player in system media controls.")
         },
     )
 }
@@ -150,7 +150,7 @@ private fun ComputerVolume(core: Core, name: String, first: Boolean = true, inCa
         when {
             !connected -> MacRow(name, tr("Not connected"), first = first)
             c == null -> MacRow(name, tr("Waiting for {name}…", "name" to name), first = first)
-            !can || level < 0 -> MacRow(name, tr("Volume control requires a newer version of TwinDesk on {name}.", "name" to name), first = first)
+            !can || level < 0 -> MacRow(name, tr("Volume requires a newer TwinDesk on {name}.", "name" to name), first = first)
             else -> VolumeRow(name, Ico.display, level.toFloat(), first) { core.dev.ask("volume", "level" to it.toDouble()) }
         }
     }
@@ -213,5 +213,5 @@ private fun DevicesTab(core: Core, name: String) {
             }
         }
     }
-    Note(tr("Changes apply to the main output on {name}. The phone’s volume buttons also adjust these sliders.", "name" to name))
+    Note(tr("Main output on {name}. Volume keys adjust it.", "name" to name))
 }

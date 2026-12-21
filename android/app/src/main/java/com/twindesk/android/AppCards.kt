@@ -112,8 +112,8 @@ fun NotifAppsCard(core: Core, name: String) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         Choice(listOf("block" to tr("Block list"), "allow" to tr("Allow list")), if (allow) "allow" else "block") { n.setAllowMode(it == "allow") }
         Text(
-            if (allow) tr("Only the apps switched on send notifications to {name}. New apps stay off.", "name" to name)
-            else tr("Every app sends notifications to {name} except the ones switched off. New apps are on.", "name" to name),
+            if (allow) tr("Only apps switched on. New apps: off.", "name" to name)
+            else tr("All apps except those switched off. New apps: on.", "name" to name),
             color = pal.muted, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 20.dp),
         )
         Search(q) { q = it }
@@ -143,18 +143,18 @@ fun BankCard(core: Core, v: Int) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         SwitchRow(
             tr("Close TwinDesk for banking apps"),
-            if (b.devOff) tr("When a banking app opens, TwinDesk turns off USB and wireless debugging, Developer options and its Accessibility service, then closes")
-            else tr("When a banking app opens, TwinDesk turns off USB and wireless debugging and its Accessibility service, then closes"),
+            if (b.devOff) tr("When a banking app opens: USB and wireless debugging, Developer options and the Accessibility service off, TwinDesk closes")
+            else tr("When a banking app opens: USB and wireless debugging and the Accessibility service off, TwinDesk closes"),
             b.on, first = true,
         ) { b.setOn(it) }
         if (b.on) {
             SwitchRow(tr("Turn off Developer options"), tr("Checked by most banking apps"), b.devOff) { b.setDevOff(it) }
-            if (!core.adb.canEnable) MacRow(tr("Wireless debugging required"), tr("Without it, TwinDesk closes but can’t turn debugging off")) { }
-            if (b.how.isEmpty()) MacRow(tr("Usage access"), tr("Detects when a banking app opens (or use the Accessibility service)")) {
+            if (!core.adb.canEnable) MacRow(tr("Wireless debugging required"), tr("Without it, debugging stays on")) { }
+            if (b.how.isEmpty()) MacRow(tr("Usage access"), tr("Detects banking apps. Or use the Accessibility service")) {
                 TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text(tr("Allow"), color = pal.accent) }
             }
             if (b.last.isNotEmpty()) MacRow(tr("Last closed for"), b.last)
-            MacRow(tr("Back on"), tr("When you open TwinDesk again, what it turned off comes back on"))
+            MacRow(tr("Back on"), tr("Restored when TwinDesk opens again"))
             MacRow(
                 tr("Banking apps"),
                 if (banks.isEmpty()) tr("None selected") else banks.take(4).joinToString(", ") { it.label } + if (banks.size > 4) tr(" and {count} more", "count" to banks.size - 4) else "",
@@ -183,7 +183,7 @@ fun NotifButtonsCard(core: Core) {
     val chosen = QuickActions.chosen(core)
     MacCard(tr("Notification buttons")) {
         Text(
-            tr("Shown on TwinDesk’s notification while connected · {count} of {max} selected", "count" to chosen.size, "max" to QuickActions.MAX),
+            tr("In TwinDesk’s notification while connected · {count} of {max}", "count" to chosen.size, "max" to QuickActions.MAX),
             color = pal.muted, fontSize = 12.5.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
         )
         QuickActions.ALL.forEach { btn ->

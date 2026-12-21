@@ -404,7 +404,7 @@ class Adb(core: Core) : Feature(core) {
                 } ?: Camera()
                 if (pairing && bridge != "connecting") {
                     pairing = false
-                    if (bridge == "ready") Notify.pairResult(core.ctx, tr("Paired with {name}", "name" to (core.host?.name ?: tr("your computer"))), tr("Its screen, mouse, keyboard and sound work with this device now."), false)
+                    if (bridge == "ready") Notify.pairResult(core.ctx, tr("Paired with {name}", "name" to (core.host?.name ?: tr("your computer"))), tr("Screen, input and sound available."), false)
                     else if (bridge == "needsPair") Notify.pairResult(core.ctx, tr("Pairing didn’t work"), bridgeMessage.ifEmpty { tr("Try a new code.") }, true)
                 }
                 if (bridge == "ready" && was != "ready") stopPortSearch()

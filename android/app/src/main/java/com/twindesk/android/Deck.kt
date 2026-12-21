@@ -368,7 +368,7 @@ fun DeckPage(core: Core, v: Int) {
     // The screen kept on here too, as in the full Deck (DeckActivity).
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
-    PageHead(tr("Deck"), tr("Tiles that run shortcuts, media, sound, windows and more on {name}", "name" to name))
+    PageHead(tr("Deck"), tr("Tiles for shortcuts, media, sound and windows on {name}", "name" to name))
     if (d.layout == null || d.spaces.isEmpty()) {
         Text(tr("Waiting for {name}…", "name" to name), color = pal.muted)
         return
@@ -383,7 +383,7 @@ fun DeckPage(core: Core, v: Int) {
     }
     var pinned by remember { mutableStateOf(Tiles.has(core.store, "deck")) }
     MacCard(tr("Settings")) {
-        MacRow(tr("Hold the phone"), tr("The Deck opens full screen this way up. Also set on {name}’s Deck page.", "name" to name), first = true) {
+        MacRow(tr("Hold the phone"), tr("Full-screen orientation. Also set on {name}.", "name" to name), first = true) {
             val portrait = d.portrait
             SingleChoiceSegmentedButtonRow {
                 listOf(false to tr("Landscape"), true to tr("Portrait")).forEachIndexed { i, (p, label) ->
@@ -392,16 +392,16 @@ fun DeckPage(core: Core, v: Int) {
                 }
             }
         }
-        SwitchRow(tr("Swipe between pages"), tr("Off: switch pages with the page bar, or a Go to page tile"), d.swipePages) { on ->
+        SwitchRow(tr("Swipe between pages"), tr("Off: page bar or Go to page tile"), d.swipePages) { on ->
             d.edit { l -> (l.optJSONObject("swipe") ?: JSONObject().also { l.put("swipe", it) }).put("pages", on) }
         }
-        SwitchRow(tr("Three-finger swipes"), tr("Along the screen’s long side for the next space, across it for the next page; past the last, back to the first"), d.swipeSpaces) { on ->
+        SwitchRow(tr("Three-finger swipes"), tr("Long side: next space. Short side: next page. Wraps around"), d.swipeSpaces) { on ->
             d.edit { l -> (l.optJSONObject("swipe") ?: JSONObject().also { l.put("swipe", it) }).put("spaces", on) }
         }
-        SwitchRow(tr("Your wallpaper behind it"), tr("The phone’s wallpaper shows through the Deck, its tiles and widgets see-through"), d.wallpaper) { on -> core.store.setFlag("deck.wallpaper", on); core.changed() }
-        SwitchRow(tr("Open Deck on the Overview"), tr("A shortcut among the Overview’s tiles"), pinned) { on -> Tiles.set(core.store, "deck", on); pinned = on }
+        SwitchRow(tr("Your wallpaper behind it"), tr("Wallpaper behind see-through tiles and widgets"), d.wallpaper) { on -> core.store.setFlag("deck.wallpaper", on); core.changed() }
+        SwitchRow(tr("Open Deck on Home"), tr("A shortcut on Home"), pinned) { on -> Tiles.set(core.store, "deck", on); pinned = on }
     }
-    Note(tr("The Deck opens full screen and keeps the screen on. Swipe with three fingers to change page or space; tap × in its corner to close it."))
+    Note(tr("Full screen, screen stays on. Three-finger swipe: page or space. × closes."))
     DeckEditor(core, d)
 }
 
@@ -579,7 +579,7 @@ private fun BoxScope.DeckIntro(d: Deck, go: () -> Unit) {
                 Fingers(t, d.portrait, Modifier.align(Alignment.Center).graphicsLayer { scaleX = 1.6f; scaleY = 1.6f })
             }
             Text(tr("Your computer’s windows are one swipe away"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text(if (d.portrait) tr("Swipe up or down with three fingers to reach your windows") else tr("Swipe sideways with three fingers to reach your windows"),
+            Text(if (d.portrait) tr("Three-finger swipe up or down for windows") else tr("Three-finger swipe sideways for windows"),
                 color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, textAlign = TextAlign.Center)
             Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
                 if (ready) Box(Modifier.clip(RoundedCornerShape(50)).background(tourBlue).clickable { goNow() }.padding(horizontal = 20.dp, vertical = 10.dp)) {
@@ -599,9 +599,9 @@ private fun BoxScope.WindowTour(done: () -> Unit) {
     LaunchedEffect(step) { delay(1600); ready = true }
     val t by rememberInfiniteTransition(label = "tour").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "t")
     val texts = listOf(
-        tr("Tap an app: the ways it can sit show up. Tap one to arrange it."),
-        tr("Hold an app to pick a few, then choose how they sit together."),
-        tr("Or drag an app onto the display: a corner, a side or the middle."),
+        tr("Tap an app, then a layout."),
+        tr("Hold to select several, then pick a layout."),
+        tr("Or drag an app to a corner, side or the middle."),
     )
     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.8f))
         .pointerInput(Unit) { awaitEachGesture { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) } },
@@ -863,7 +863,7 @@ private fun ColumnScope.TileSpace(core: Core, d: Deck, space: JSONObject, pageOf
         pages.indices.forEach { i -> Box(Modifier.padding(3.dp).size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) pal.text else pal.muted.copy(alpha = 0.4f))) }
     }
     if (editing) {
-        Text(tr("Tap a tile to set it up, or an empty place to add one. Move and resize tiles by dragging on {name}’s Deck page.", "name" to (core.host?.name ?: "")),
+        Text(tr("Tap a tile to edit, an empty slot to add. Move and resize on {name}.", "name" to (core.host?.name ?: "")),
             color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
         val cur = pages.getOrNull(pager.currentPage)
         if (cur != null && pages.size > 1) TextButton(onClick = {
@@ -1442,7 +1442,7 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
     // Along the bottom: a hint, or what the picked apps can do: order turned round, Save, Clear.
     val row: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().height(48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (picked.isEmpty()) Text(if (armed != null) tr("Now tap the app for that place") else tr("Tap an app to see where it can go, hold one to pick more. Or drag it onto the display."),
+            if (picked.isEmpty()) Text(if (armed != null) tr("Now tap the app for that place") else tr("Tap an app for its layouts, hold to select several, or drag it."),
                 color = if (armed != null) pal.accent else pal.muted, fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(horizontal = 4.dp))
             if (picked.size > 1) Chip(tr("Swap order")) { sel = sel.drop(1) + sel.first() }
             if (last != null && (sel.isEmpty() || last?.first == sel)) Chip(tr("Save"), accent = true) { saveSet() }
@@ -1502,7 +1502,7 @@ private fun shelfView(d: Deck, sets: List<JSONObject>, shelf: Boolean, setShelf:
             Text(tr("Saved sets"), color = pal.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(28.dp).clip(CircleShape).clickable { setShelf(false) }, contentAlignment = Alignment.Center) { Icon(Ico.right, tr("Close"), tint = pal.muted, modifier = Modifier.size(14.dp)) }
         }
-        if (sets.isEmpty()) Text(tr("Pick apps, choose how they sit, then Save: they wait here, ready to arrange (and open) in one tap."), color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        if (sets.isEmpty()) Text(tr("Saved app layouts, opened and arranged in one tap."), color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (s in sets) key(s.optString("id")) {
                 val items = s.optJSONArray("items").objs()
@@ -1689,8 +1689,8 @@ private fun TileEditor(core: Core, d: Deck, t: JSONObject, page: JSONObject, clo
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(tr("In the Overview’s shortcuts"), color = pal.text, fontSize = 14.sp)
-                        Text(tr("Runs from the Overview too"), color = pal.muted, fontSize = 12.sp)
+                        Text(tr("In Home’s shortcuts"), color = pal.text, fontSize = 14.sp)
+                        Text(tr("Runs from Home too"), color = pal.muted, fontSize = 12.sp)
                     }
                     Switch(pinned, { pinned = it })
                 }
@@ -1761,7 +1761,7 @@ private fun ActionOptions(d: Deck, a: JSONObject, page: JSONObject, put: (Array<
     }
     when (k) {
         "keys" -> OutlinedTextField(a.optString("combo"), { set("combo" to it.trim()) }, label = { Text(tr("Shortcut, like Mod+Shift+KeyS")) }, singleLine = true,
-            supportingText = { Text(tr("Mod is ⌘ on a Mac and Ctrl elsewhere. Or record it on the computer’s Deck page."), fontSize = 11.sp) })
+            supportingText = { Text(tr("Mod: ⌘ on Mac, Ctrl elsewhere. Or record it on the computer."), fontSize = 11.sp) })
         "text" -> {
             OutlinedTextField(a.optString("text"), { set("text" to it.take(4000)) }, label = { Text(tr("Text")) })
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1775,7 +1775,7 @@ private fun ActionOptions(d: Deck, a: JSONObject, page: JSONObject, put: (Array<
             val names = o?.optJSONArray(if (w == "scene") "scenes" else "inputs")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotEmpty() } } ?: emptyList()
             when {
                 o == null -> Text(tr("Loading…"), color = pal.muted)
-                !o.optBoolean("on") -> Text(tr("Open OBS Studio on the computer to choose. Its connection is set on the computer’s Deck page."), color = pal.muted, fontSize = 12.sp)
+                !o.optBoolean("on") -> Text(tr("Open OBS Studio on the computer. Connection is set on its Deck page."), color = pal.muted, fontSize = 12.sp)
                 else -> pick((names + listOfNotNull(a.optString("name").takeIf { it.isNotEmpty() && it !in names })).map { it to it }, a.optString("name")) { set("name" to it) }
             }
         }

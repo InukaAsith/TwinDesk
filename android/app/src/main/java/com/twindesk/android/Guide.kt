@@ -75,11 +75,11 @@ fun WirelessGuide(core: Core, ctx: Context, v: Int) {
                 Tile(Ico.display, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF)), 44)
                 Column(Modifier.padding(start = 14.dp)) {
                     Text(tr("Wireless debugging"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = pal.text)
-                    Text(tr("A one-time setup so {name} can show this screen and control it with a mouse and keyboard", "name" to name), color = pal.muted, fontSize = 13.5.sp)
+                    Text(tr("One-time setup for screen, mouse and keyboard from {name}", "name" to name), color = pal.muted, fontSize = 13.5.sp)
                 }
             }
             Spacer(Modifier.height(20.dp))
-            if (a.paired) Note(tr("Done. {name} is paired with this device’s wireless debugging.", "name" to name), "info")
+            if (a.paired) Note(tr("Paired with {name} over wireless debugging.", "name" to name), "info")
             WirelessSteps(core, ctx, "")
             Spacer(Modifier.height(8.dp))
             Button(
@@ -100,7 +100,7 @@ private fun WirelessSteps(core: Core, ctx: Context, title: String, foot: @Compos
     val connected = core.host != null
     class S(val title: String, val hint: String, val done: Boolean, val optional: Boolean = false, val short: String = title, val action: @Composable () -> Unit = {})
     val steps = listOfNotNull(
-        S(tr("Connect to {name}", "name" to name), tr("Open TwinDesk on {name}, then tap Connect on Overview.", "name" to name), connected, short = tr("Connect")) {
+        S(tr("Connect to {name}", "name" to name), tr("Open TwinDesk on {name}, then Connect.", "name" to name), connected, short = tr("Connect")) {
             core.hosts().firstOrNull()?.let { h -> Secondary(tr("Connect")) { core.connect(h) } }
         },
         S(
@@ -110,13 +110,13 @@ private fun WirelessSteps(core: Core, ctx: Context, title: String, foot: @Compos
         // Without it MIUI and HyperOS refuse the computer's touches and keys (the computer tells us).
         if (xiaomi) S(
             tr("Xiaomi: “USB debugging (Security settings)”"),
-            tr("Turn on Developer options › USB debugging (Security settings) to allow touch, mouse and keyboard input from {name}. A Mi account is required.", "name" to name),
+            tr("Developer options › USB debugging (Security settings) for input from {name}. Requires a Mi account.", "name" to name),
             a.paired && !a.inputBlocked, optional = !a.inputBlocked,
         ) { Secondary(tr("Open")) { a.openSettings() } } else null,
-        S(tr("Turn on USB and Wireless debugging"), tr("In Developer options, turn on USB debugging and Wireless debugging."), a.wifiDebugging, short = tr("USB and Wireless debugging")) { Secondary(tr("Open")) { a.turnOn() } },
+        S(tr("Turn on USB and Wireless debugging"), tr("Developer options › USB debugging and Wireless debugging."), a.wifiDebugging, short = tr("USB and Wireless debugging")) { Secondary(tr("Open")) { a.turnOn() } },
         S(
             tr("Pair with {name}", "name" to name),
-            if (a.pairing) tr("Pairing…") else tr("Tap “Pair device with pairing code”, then enter the code in TwinDesk’s notification."), a.paired, short = tr("Pair"),
+            if (a.pairing) tr("Pairing…") else tr("“Pair device with pairing code”, then enter it in TwinDesk’s notification."), a.paired, short = tr("Pair"),
         ) { Primary(tr("Pair")) { a.askForCode(); a.openSettings() } },
     )
     val current = steps.indexOfFirst { !it.done && !it.optional }

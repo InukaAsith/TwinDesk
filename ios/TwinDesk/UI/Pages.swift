@@ -490,36 +490,38 @@ enum Orientation {
 
 struct NotificationsView: View {
     @EnvironmentObject var core: Core
+    @EnvironmentObject var ui: AppUI
 
     var body: some View {
-        PageScroll(title: tr("Notifications")) {
-            Columns {
-                VStack(alignment: .leading, spacing: 12) {
-                    CardHeader(symbol: "bell.badge.fill", color: Page.notifications.color, title: tr("The computer’s notifications"),
-                               detail: core.notifs.shown > 0 ? tr("{shown} shown this session", ["shown": core.notifs.shown]) : nil)
-                    ToggleRow(title: tr("Show notifications"), detail: tr("Messages, mail and reminders from {name}, while connected", ["name": core.host?.name ?? tr("the computer")]),
-                              on: Binding(get: { _ = core.tick; return core.sync.get("notifs", "in") }, set: { core.sync.set("notifs", "in", $0) }))
-                    if core.connected {
-                        ToggleRow(title: tr("Task alerts"), detail: tr("Receive completion alerts for tasks you start on {name}.", ["name": core.host?.name ?? tr("the computer")]),
-                                  on: Binding(get: { _ = core.tick; return core.taskAlerts.enabled(core.link.host) }, set: { core.taskAlerts.setEnabled($0) }))
-                    }
-                    Button(tr("Notification Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
-                        .secondaryButton()
-                }
-                .glassCard()
-            } right: {
-                VStack(alignment: .leading, spacing: 10) {
-                    CardHeader(symbol: "iphone", color: Color(white: 0.45), title: tr("This {device}’s notifications", ["device": Device.word]))
-                    Text(tr("iOS lets no app read other apps’ notifications, so they can’t go to the computer from TwinDesk."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassCard()
-                // History (HistoryView.swift), and the computer's notifications shown here.
-                SectionTitle(text: tr("History"))
-                HistoryCard(what: "notifs")
-                RecentNotifs()
+        let _ = core.tick
+        let name = core.host?.name ?? tr("the computer")
+        // As on the computers (Feed.swift): Share (iOS lets no app read others' notifications: off) and
+        // Receive, the computer's notifications shown here, the gear for the rest.
+        let items = core.history.notifs().sorted { $0.at > $1.at }.map { e in
+            FeedItem(id: e.id, out: false, from: e.app.isEmpty ? name : e.app, title: e.title, text: e.text, at: e.at) {
+                core.clip.write([e.title, e.text].filter { !$0.isEmpty }.joined(separator: "\n"))
             }
+        }
+        FeedPage(title: tr("Notifications"),
+                 share: (tr("Share"), tr("Not available on iOS")), shareOn: .constant(false), shareEnabled: false,
+                 receive: (tr("Receive"), tr("From {name}", ["name": name])),
+                 receiveOn: Binding(get: { _ = core.tick; return core.sync.get("notifs", "in") }, set: { core.sync.set("notifs", "in", $0) }),
+                 items: items, empty: tr("No notifications yet. Notifications from {name} show here.", ["name": name]),
+                 onClear: { core.history.clear("notifs") }, onAll: { ui.history = "notifs" }) {
+            EmptyView()
+        } settings: {
+            VStack(alignment: .leading, spacing: 12) {
+                if core.connected {
+                    ToggleRow(title: tr("Task alerts"), detail: tr("Alerts when tasks on {name} finish.", ["name": name]),
+                              on: Binding(get: { _ = core.tick; return core.taskAlerts.enabled(core.link.host) }, set: { core.taskAlerts.setEnabled($0) }))
+                }
+                Button(tr("Notification Settings")) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                    .secondaryButton()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard()
+            SectionTitle(text: tr("History"))
+            HistoryCard(what: "notifs")
         }
     }
 }
@@ -752,6 +754,7 @@ struct ShortcutsView: View {
 
 struct AboutView: View {
     @EnvironmentObject var core: Core
+    @EnvironmentObject var ui: AppUI
     @Environment(\.openURL) private var openURL
     @State private var copied = false
 
@@ -768,6 +771,12 @@ struct AboutView: View {
         PageScroll(title: tr("About")) {
             Columns {
                 hero
+                DenseCard(title: tr("This version")) {
+                    DenseRow(symbol: "sparkles", title: tr("What’s new"), hint: tr("TwinDesk {version}", ["version": version]), divider: false) {
+                        Button(tr("Show")) { ui.news = true }.secondaryButton()
+                    }
+                    DenseRow(symbol: "play.circle", title: tr("Intro")) { Button(tr("Play")) { ui.intro = true }.secondaryButton() }
+                }
                 DenseCard(title: tr("Made by")) {
                     DenseRow(symbol: "person.crop.circle", title: "Inuka Asith", hint: tr("Designed and built TwinDesk · inukaasith.vercel.app"), divider: false) {
                         Button(tr("Portfolio")) { openURL(Self.portfolio) }.secondaryButton()
