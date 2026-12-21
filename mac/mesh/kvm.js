@@ -1193,7 +1193,7 @@ class Kvm extends EventEmitter {
     if (side && typeof offset === 'number') msg.side = side;
     const to = this.partner;
     this._send(to, msg);
-    this.caps.handOver((c) => this._send(to, c)); // our Caps Lock, home
+    this.caps.handOver((c) => this._send(to, c), true); // our Caps Lock, home
     this._drivenHome(message);
   }
 
