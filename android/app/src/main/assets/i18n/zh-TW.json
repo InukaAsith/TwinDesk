@@ -868,7 +868,7 @@
   "Show the pointer": "顯示指標",
   "Show this device’s notifications on your computer": "在電腦上顯示此裝置的通知",
   "Show this device’s notifications on {name}": "在 {name} 上顯示此裝置的通知",
-  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once": "已在 Android 設定中允許，但尚未在聆聽：請在設定中關閉再重新開啟 TwinDesk 的通知存取權限，或強制停止一次 TwinDesk",
+  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings": "已在 Android 設定中允許，但尚未在聆聽：請在設定中關閉再重新開啟 TwinDesk 的通知存取權限",
   "Show this phone’s screen on {name}": "在 {name} 上顯示此手機的螢幕",
   "Show this screen": "顯示此螢幕",
   "Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once.": "在電腦上顯示此螢幕並用滑鼠和鍵盤控制它。只需配對一次。",

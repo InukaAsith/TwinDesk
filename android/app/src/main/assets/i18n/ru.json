@@ -868,7 +868,7 @@
   "Show the pointer": "Показывать указатель",
   "Show this device’s notifications on your computer": "Показывать уведомления этого устройства на компьютере",
   "Show this device’s notifications on {name}": "Показывать уведомления этого устройства на {name}",
-  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once": "Разрешено в настройках Android, но ещё не прослушивается: выключите и снова включите доступ к уведомлениям для TwinDesk в настройках или принудительно остановите TwinDesk один раз",
+  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings": "Разрешено в настройках Android, но ещё не прослушивается: выключите и снова включите доступ к уведомлениям для TwinDesk в настройках",
   "Show this phone’s screen on {name}": "Показывать экран этого телефона на {name}",
   "Show this screen": "Показать этот экран",
   "Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once.": "Показывайте этот экран на компьютере и управляйте им мышью и клавиатурой. Сопряжение нужно только один раз.",

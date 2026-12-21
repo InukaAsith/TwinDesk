@@ -1658,6 +1658,7 @@ private fun NotificationsPage(core: Core, v: Int) {
     // this same Core, so a switch, a count or an access row stayed put until the page was left.
     val supported = core.notifs.supported
     val access = core.notifs.hasAccess
+    val unbound = core.notifs.allowedButUnbound
     val outOn = core.sync.get("notifs", "out")
     val sent = core.notifs.sent
     val hideText = core.store.flag("notifs.hideText", false)
@@ -1679,12 +1680,13 @@ private fun NotificationsPage(core: Core, v: Int) {
             tr("Once wireless debugging is set up, install the full version from the Phone page on {name}. Your settings and pairings are kept.", "name" to name),
         "warn",
     )
+    else if (unbound) Note(tr("Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings"), "warn")
     else if (!access) Note(tr("Allow Notification access to show this device’s notifications on {name}.", "name" to name), "warn")
     MacCard {
         DirHead(me, true, name, false)
         SwitchRow(tr("Show this device’s notifications on {name}", "name" to name), tr("{count} sent", "count" to sent), outOn, first = true) { core.sync.set("notifs", "out", it) }
         SwitchRow(tr("Hide the message text"), tr("Only the app name and title are shown on {name}", "name" to name), hideText) { core.store.setFlag("notifs.hideText", it); core.changed() }
-        if (supported && !access) MacRow(tr("Notification access"), tr("Required to read notifications")) { Primary(tr("Allow")) { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
+        if (supported && !access) MacRow(tr("Notification access"), if (unbound) tr("Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings") else tr("Required to read notifications")) { Primary(tr("Allow")) { if (unbound) core.notifs.requestRebind(); ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
         if (!supported && !paired) MacRow(tr("Wireless debugging"), tr("Set it up, then install the full version from {name}", "name" to name)) { Primary(tr("Guide")) { Guide.open.value = true } }
     }
     MacCard {
@@ -2053,7 +2055,8 @@ private fun GeneralPage(core: Core, v: Int) {
                 if (perm == "none") MacRow(Hub.label(what), if (what == "files") tr("Requires Android 11 or later") else tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
                 else Setup(Hub.label(what), if (perm == "partial") tr("Partially allowed · {hint}", "hint" to hint) else hint, perm == "ok", tr("Allow")) { core.hub.askHere(what) }
             }
-            if (core.notifs.supported) Setup(tr("Notification access"), if (core.notifs.allowedButUnbound) tr("Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once") else tr("Show this device’s notifications on {name}", "name" to name), core.notifs.hasAccess, tr("Allow")) {
+            if (core.notifs.supported) Setup(tr("Notification access"), if (core.notifs.allowedButUnbound) tr("Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings") else tr("Show this device’s notifications on {name}", "name" to name), core.notifs.hasAccess, tr("Allow")) {
+                if (core.notifs.allowedButUnbound) core.notifs.requestRebind()
                 ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } else MacRow(tr("Notification access"), tr("Requires the full version of TwinDesk (install it from {name})", "name" to name))
             Setup(tr("Battery optimization"), tr("Exempts TwinDesk so {name} can connect at any time", "name" to name), pm.isIgnoringBatteryOptimizations(ctx.packageName), tr("Allow")) {

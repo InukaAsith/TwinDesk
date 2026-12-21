@@ -80,6 +80,7 @@ class NotifListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (running === this) running = null
+        runCatching { Core.get(this).changed() }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -94,6 +95,7 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerConnected() {
         running = this
         runCatching { Core.get(this).nowPlaying.retry() }
+        runCatching { Core.get(this).changed() }
     }
 }
 

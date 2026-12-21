@@ -242,6 +242,7 @@ fun PeerPage(core: Core, v: Int, tab: String) {
             Note(when {
                 !peer.notifsOn -> "Off."
                 core.notifs.hasAccess -> tr("On. Each phone’s notifications appear on the other.")
+                core.notifs.allowedButUnbound -> tr("Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings")
                 else -> tr("{name}’s notifications show here. Yours go there with notification access for TwinDesk (the full version).", "name" to name)
             })
         }

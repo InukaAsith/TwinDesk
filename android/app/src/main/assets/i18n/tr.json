@@ -868,7 +868,7 @@
   "Show the pointer": "İşaretçiyi göster",
   "Show this device’s notifications on your computer": "Bu cihazın bildirimlerini bilgisayarınızda göster",
   "Show this device’s notifications on {name}": "Bu cihazın bildirimlerini {name} üzerinde göster",
-  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once": "Android ayarlarında izin verilmiş ama henüz dinlemiyor: TwinDesk için Bildirim erişimini Ayarlar'da kapatıp tekrar açın veya TwinDesk'i bir kez zorla durdurun",
+  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings": "Android ayarlarında izin verilmiş ama henüz dinlemiyor: TwinDesk için Bildirim erişimini Ayarlar'da kapatıp tekrar açın",
   "Show this phone’s screen on {name}": "Bu telefonun ekranını {name} üzerinde göster",
   "Show this screen": "Bu ekranı göster",
   "Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once.": "Bu ekranı bilgisayarınızda gösterin ve fare ile klavyeyle kontrol edin. Eşleştirme yalnızca bir kez gerekir.",
