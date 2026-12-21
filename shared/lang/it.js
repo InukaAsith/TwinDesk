@@ -13,7 +13,7 @@
   "Letters and numbers": "Lettere e numeri",
   "Symbols": "Simboli",
   "Office": "Ufficio",
-  "Media controls": "Controlli multimediali",
+  "Media controls": "Controlli media",
   "Work": "Lavoro",
   "Creative": "Creatività",
   "Favorite": "Preferito",
