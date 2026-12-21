@@ -1,8 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// An introduction to a feature, on its page: a picture of its own, animated, in the colours of its sidebar
-// icon, its name and what it does. On a page with a switch at the top it's the page while that's off, at the
-// top of the page, its settings under it (inline: no Dismiss, every time it's off); on one without (Terminal,
-// Mount) it's in place of the settings until dismissed, which is remembered. Every desktop app;
+// An introduction to a feature, on its page in place of the settings: a picture of its own, animated, in
+// the colours of its sidebar icon, its name, what it does, and Dismiss, which shows the settings. On a page
+// with a switch at the top it's there while that's off, and Dismiss holds until TwinDesk starts again; on
+// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Messages, Calls and
+// Photos (inline): their page has nothing to show while off, so the picture fills the room under its top
+// (the search box, the settings button), every time it's off, without Dismiss. Every desktop app;
 // shared/mesh-intro.js draws devices with device().
 //   FeatureArt.FREE                -> tab ids that work without a connected device; on the others (and Overview's
 //                                     feature cards) switches do nothing while body.no-peer (nothing connected)
@@ -10,7 +12,7 @@
 //   FeatureArt.device(kind, x, y)  -> 'monitor' | 'laptop' | 'phone' as an outline (shared/mesh-intro.js)
 //   FeatureArt.dismissed(id)
 //   FeatureArt.create(id, { color, keep, onDismiss, inline }) -> { el, set(show) }; color: the tab's (a CSS gradient),
-//     keep: Dismiss is remembered; inline: the page's off state, the settings stay under it
+//     keep: Dismiss is remembered; inline: the page's off state, under the page's own top
 //   FeatureArt.picture(scene, { color }) -> a scene alone, part of a page (Full KVM's, shared/ui-fullkvm.js)
 (function () {
   const t = (text) => window.I18n ? window.I18n.t(text) : text;
@@ -508,6 +510,7 @@
     }
     return {
       el,
+      inline, // the page's off state, under its own top (Messages, Calls, Photos)
       // The page's switch is on: its introduction never shows again.
       seen() {
         if (gone || inline) return;
