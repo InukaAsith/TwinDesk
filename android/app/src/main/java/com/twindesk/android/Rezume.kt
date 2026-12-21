@@ -79,7 +79,9 @@ class Rezume(core: Core) : Feature(core) {
         )
     }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         incoming = null
         outId = ""; outKey = ""; seenKey = ""
         detectSaid = null
@@ -186,7 +188,7 @@ class Rezume(core: Core) : Feature(core) {
     }.getOrDefault("")
 
     private fun icon(pkg: String): String = icons.getOrPut(pkg) {
-        if (core.link.ble) return "" // slow there: the computer has the phone's app list
+        if (core.link.connected && core.link.ble) return "" // slow there: the computer has the phone's app list
         runCatching {
             val d = core.ctx.packageManager.getApplicationIcon(pkg)
             val size = 64
