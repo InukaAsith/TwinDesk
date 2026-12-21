@@ -1143,6 +1143,7 @@
   "All devices": "כל המכשירים",
   "All files access. For ADB, mount it on {name}.": "גישה לכל הקבצים. עבור ADB, יש לחבר אותו ב-{name}.",
   "All your devices.": "כל המכשירים שלך.",
+  "Allowed, but not listening. Turn it off and on in Settings.": "מאושר, אבל לא מאזין. כבו והפעילו מחדש בהגדרות.",
   "Also a Quick Settings tile": "גם כאריח בהגדרות המהירות",
   "Also plays here. Wireless debugging plays it only on the computer.": "מתנגן גם כאן. עם ניפוי שגיאות אלחוטי מתנגן רק במחשב.",
   "Also the gamepad’s right stick and the touchpad": "גם הסטיק הימני של השלט והמשטח",

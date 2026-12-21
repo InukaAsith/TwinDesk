@@ -1143,6 +1143,7 @@
   "All devices": "所有裝置",
   "All files access. For ADB, mount it on {name}.": "所有檔案存取權。如用 ADB，請在 {name} 上掛載。",
   "All your devices.": "你的所有裝置。",
+  "Allowed, but not listening. Turn it off and on in Settings.": "已允許，但未在監聽。請在設定中關閉再開啟。",
   "Also a Quick Settings tile": "也可作為快速設定圖塊",
   "Also plays here. Wireless debugging plays it only on the computer.": "這裡也會播放。使用無線偵錯時只在電腦上播放。",
   "Also the gamepad’s right stick and the touchpad": "也用於手把的右搖桿和觸控板",
