@@ -115,6 +115,13 @@ const read = (f) => { try { return fs.readFileSync(path.join(dir, f), 'utf8'); }
     assert.ok(fs.statSync(path.join(dir, 'crash.1.log')).size <= 3000, 'crash.1.log capped');
     assert.ok(/crash number 59/.test(read('crash.log')), 'the newest is kept');
     assert.ok(!fs.existsSync(path.join(dir, 'crash.2.log')), 'two files at most');
+
+    // Quitting is not a crash: the children and the renderer end as the app goes.
+    const beforeQuit = read('crash.log');
+    app.emit('before-quit');
+    app.emit('render-process-gone', {}, { getURL: () => 'file:///app.html' }, { reason: 'clean-exit', exitCode: 0 });
+    app.emit('child-process-gone', {}, { type: 'Utility', name: 'Audio Service', reason: 'killed', exitCode: 15 });
+    assert.strictEqual(read('crash.log'), beforeQuit, 'quitting adds no crash lines');
   } finally {
     process.stdout.write = realOut;
     process.stderr.write = realErr;
