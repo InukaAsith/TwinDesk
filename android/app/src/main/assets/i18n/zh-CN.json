@@ -868,7 +868,7 @@
   "Show the pointer": "显示指针",
   "Show this device’s notifications on your computer": "在电脑上显示此设备的通知",
   "Show this device’s notifications on {name}": "在 {name} 上显示此设备的通知",
-  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings, or force-stop it once": "已在 Android 设置中允许，但尚未在监听：请在设置中关闭再重新打开 TwinDesk 的通知访问权限，或强制停止一次 TwinDesk",
+  "Allowed in Android settings, but not listening yet: turn Notification access off and on for TwinDesk in Settings": "已在 Android 设置中允许，但尚未在监听：请在设置中关闭再重新打开 TwinDesk 的通知访问权限",
   "Show this phone’s screen on {name}": "在 {name} 上显示此手机的屏幕",
   "Show this screen": "显示此屏幕",
   "Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once.": "在电脑上显示此屏幕并用鼠标和键盘控制它。只需配对一次。",

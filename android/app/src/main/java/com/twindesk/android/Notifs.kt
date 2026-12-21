@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
 import org.json.JSONObject
@@ -120,6 +121,11 @@ class Notifs(core: Core) : Feature(core) {
     // rebinding, and on Android 13+ after its restricted-setting reset on sideloaded apps.
     val allowedButUnbound: Boolean
         get() = supported && listed && NotifListener.running == null
+
+    fun requestRebind() {
+        if (!allowedButUnbound) return
+        runCatching { NotificationListenerService.requestRebind(ComponentName(core.ctx, NotifListener::class.java)) }
+    }
 
     fun sendPolicy() {
         core.send(msg(Proto.T.NOTIF_POLICY, "accept" to core.sync.get("notifs", "in")))
