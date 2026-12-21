@@ -51,7 +51,7 @@ const wanted = keys();
 assert.ok(wanted.length > 500, 'the page wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
 const tags = (s) => (s.match(/<\/?\w+>/g) || []).sort();
-const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl'];
+const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa'];
 for (const lang of LANGS) {
   const m = catalog(lang);
   assert.deepStrictEqual(wanted.filter((k) => !(k in m)), [], `every text has ${lang}`);
@@ -66,7 +66,7 @@ for (const lang of LANGS) {
 
 // The picker (with flags), pick.js before the page, and the same languages in both.
 const app = fs.readFileSync(path.join(WEB, 'app.js'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳']]) {
   assert.ok(app.includes(`['${code}', '${name}', '${flag}']`), `General offers ${name} with its flag`);
 }
 const pick = fs.readFileSync(path.join(WEB, 'lang/pick.js'), 'utf8');
@@ -94,6 +94,14 @@ assert.deepStrictEqual(picked('zh-TW', 'zh-CN'), ['<script src="/lang/zh-TW.js">
 assert.deepStrictEqual(picked('zh-CN', 'zh-Hant-HK'), ['<script src="/lang/zh-CN.js"></script>']);
 assert.deepStrictEqual(picked('../evil', 'zh-TW'), ['<script src="/lang/zh-TW.js"></script>']);
 assert.deepStrictEqual(picked('', 'zh-TW', true), ['<script src="/lang/zh-TW.js"></script>'], 'system matching works without storage');
+for (const language of ['pa', 'pa-IN', 'pa_Guru_IN', 'pa-Guru-PK']) {
+  assert.deepStrictEqual(picked('', language), ['<script src="/lang/pa.js"></script>'], language);
+}
+// Pakistani Punjabi reads Shahmukhi, not the catalog's Gurmukhi: English unless Punjabi is picked.
+for (const language of ['pa-PK', 'pa-Arab', 'pa-Arab-PK', 'pa-Deva', 'pa-Deva-IN', 'pa-Latn', 'pap']) {
+  assert.deepStrictEqual(picked('', language), [], `${language} stays English`);
+}
+assert.deepStrictEqual(picked('pa', 'pa-PK'), ['<script src="/lang/pa.js"></script>'], 'picked Punjabi still applies');
 const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
 assert.ok(html.indexOf('/lang/pick.js') > 0 && html.indexOf('/lang/pick.js') < html.indexOf('/app.js'), 'the language comes before the page');
 assert.ok(fs.existsSync(path.join(WEB, 'lang/flags.woff2')), 'flags for Windows and Linux');

@@ -1,0 +1,7 @@
+/* Siri and Spotlight phrases. */
+"Send clipboard with ${applicationName}" = "${applicationName} ਨਾਲ ਕਲਿੱਪਬੋਰਡ ਭੇਜੋ";
+"Save copied files with ${applicationName}" = "${applicationName} ਨਾਲ ਕਾਪੀ ਕੀਤੀਆਂ ਫ਼ਾਈਲਾਂ ਸੇਵ ਕਰੋ";
+"Connect with ${applicationName}" = "${applicationName} ਨਾਲ ਜੁੜੋ";
+"Show computer screen with ${applicationName}" = "${applicationName} ਨਾਲ ਕੰਪਿਊਟਰ ਦੀ ਸਕਰੀਨ ਦਿਖਾਓ";
+"Play or pause with ${applicationName}" = "${applicationName} ਨਾਲ ਚਲਾਓ ਜਾਂ ਰੋਕੋ";
+"Lock computer with ${applicationName}" = "${applicationName} ਨਾਲ ਕੰਪਿਊਟਰ ਲੌਕ ਕਰੋ";
