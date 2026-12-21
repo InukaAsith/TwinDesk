@@ -5,7 +5,7 @@
 "Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Переносит файлы, скопированные на компьютере (там ⌃⌥C), в «Файлы › TwinDesk».";
 "Connect to Computer" = "Подключиться к компьютеру";
 "Send Files to Computer" = "Отправить файлы на компьютер";
-"Sends files or photos to the connected computer (its Downloads)." = "Отправляет файлы или фото на подключённый компьютер (в его «Загрузки»).";
+"Sends files or photos to the connected computer or phone." = "Отправляет файлы или фото на подключённый компьютер или телефон.";
 Files = "Файлы";
 "Show Computer’s Screen" = "Показать экран компьютера";
 "Play or Pause on Computer" = "Пуск или пауза на компьютере";
