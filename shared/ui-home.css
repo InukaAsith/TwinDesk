@@ -162,10 +162,11 @@
 .hm-qr { width: 148px; height: 148px; border-radius: 10px; background: #fff; display: grid; place-items: center; color: #1c1c1e; }
 .hm-qr canvas { width: 132px; height: 132px; image-rendering: pixelated; }
 /* Explore: one icon per kind of device */
-.hm-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; padding: 0 12px 14px; }
+.hm-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 0 10px 12px; } /* one row, whatever the width */
+.hm-kind > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-kind { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 10px; background: none; border: 0; color: inherit; font: inherit; font-size: 11px; cursor: pointer; text-align: center; }
 .hm-kind:hover { background: rgba(127,127,127,.08); }
-.hm-kind-ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: rgba(127,127,127,.14); }
+.hm-kind-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(127,127,127,.14); }
 /* Customize Home */
 .hm-foot { display: flex; justify-content: center; padding: 4px 0 8px; }
 .hm-edit { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
@@ -295,3 +296,7 @@ body.no-peer:not(.previewing) #nav li.sep { margin-top: auto; }
 .hm-row-off { display: none !important; }
 #page-home .hm-foot[hidden] { display: none; }
 .hm-mini svg { transform: rotate(90deg); }
+/* Home's cards: no scrollbar of their own; a list's link (All devices…) at the foot of its card */
+#page-home .hg-body > .hm-card { overflow: hidden; }
+#page-home .hg-card > .hg-body { overflow: hidden; }
+.hg-body > .hm-card > .hm-anchor { margin-top: auto; }

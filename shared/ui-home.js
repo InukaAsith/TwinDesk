@@ -156,7 +156,9 @@
     } },
     nearby: { name: 'Nearby devices', group: 'Connect', make() {
       const list = deviceList('all', 'Looking for devices…');
-      return { el: card(tr('Nearby devices'), '', [list.el, link('', tr('All devices'), () => UI.go('connection'))]), paint: list.paint };
+      const all = link('', tr('All devices'), () => UI.go('connection'));
+      all.classList.add('hm-anchor'); // at the foot of the card, however few devices
+      return { el: card(tr('Nearby devices'), '', [list.el, all]), paint: list.paint };
     } },
     paired: { name: 'Paired devices', group: 'Connect', make() {
       const list = deviceList('paired', 'No paired devices yet');
@@ -197,7 +199,7 @@
         if (!tiles.length) { box.replaceChildren(waiting(tr('No browsers connected'))); return; }
         box.replaceChildren(...tiles.map((b) => device('globe', b.querySelector('.phone-name').textContent, (b.querySelector('.phone-sub') || {}).textContent || '', UI.button(tr('Open'), () => b.click(), 'small'))));
       };
-      return { el: card(tr('TwinDesk Web devices'), '', [box, link('', tr('Manage TwinDesk Web'), () => UI.go('web'))]), paint };
+      return { el: card(tr('TwinDesk Web devices'), '', [box, Object.assign(link('', tr('Manage TwinDesk Web'), () => UI.go('web')), { className: 'hm-link hm-anchor' })]), paint };
     } },
     explore: { name: 'Explore TwinDesk', group: 'TwinDesk', make() {
       const F = window.TwinFeatures;
@@ -245,8 +247,12 @@
 
   // The layout Home starts with: 12 columns; the same gap everywhere, both sides ending level.
   // Rows of 29 px (two of them and the gap between, 72 px): heights in finer steps.
+  // Explore turned off (General › Modules): no card for it either.
+  if (window.TdModules && TdModules.pageOff(TdModules.off || [], 'explore')) delete OWN.explore;
+
   const SIZE = { me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [6, 6], found: [6, 6], webdevs: [6, 6] };
   const SHOWN = ['me', 'nearby', 'pair', 'explore', 'share', 'start'];
+  if (!OWN.explore) SIZE.share = [12, 6]; // the row Explore shared, to itself
 
   UI.tab({
     id: 'home',
