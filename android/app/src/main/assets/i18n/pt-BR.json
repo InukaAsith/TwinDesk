@@ -1143,6 +1143,7 @@
   "All devices": "Todos os dispositivos",
   "All files access. For ADB, mount it on {name}.": "Acesso a todos os arquivos. Para ADB, monte em {name}.",
   "All your devices.": "Todos os seus dispositivos.",
+  "Allowed, but not listening. Turn it off and on in Settings.": "Permitido, mas sem escutar. Desative e ative em Configurações.",
   "Also a Quick Settings tile": "Também como bloco de Configurações rápidas",
   "Also plays here. Wireless debugging plays it only on the computer.": "Também toca aqui. Com depuração por Wi-Fi toca só no computador.",
   "Also the gamepad’s right stick and the touchpad": "Também o analógico direito do controle e o touchpad",

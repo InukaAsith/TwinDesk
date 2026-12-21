@@ -1143,6 +1143,7 @@
   "All devices": "Все устройства",
   "All files access. For ADB, mount it on {name}.": "Доступ ко всем файлам. Для ADB подключите его на {name}.",
   "All your devices.": "Все ваши устройства.",
+  "Allowed, but not listening. Turn it off and on in Settings.": "Разрешено, но не слушает. Выключите и включите в Настройках.",
   "Also a Quick Settings tile": "Также плитка быстрых настроек",
   "Also plays here. Wireless debugging plays it only on the computer.": "Играет и здесь. С отладкой по Wi-Fi — только на компьютере.",
   "Also the gamepad’s right stick and the touchpad": "Также правый стик геймпада и тачпад",

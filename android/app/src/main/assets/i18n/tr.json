@@ -1143,6 +1143,7 @@
   "All devices": "Tüm cihazlar",
   "All files access. For ADB, mount it on {name}.": "Tüm dosyalara erişim. ADB için {name} üzerinde bağlayın.",
   "All your devices.": "Tüm cihazlarınız.",
+  "Allowed, but not listening. Turn it off and on in Settings.": "İzin verildi ama dinlemiyor. Ayarlar'da kapatıp açın.",
   "Also a Quick Settings tile": "Hızlı Ayarlar kutucuğu olarak da",
   "Also plays here. Wireless debugging plays it only on the computer.": "Burada da çalar. Kablosuz hata ayıklamayla yalnızca bilgisayarda çalar.",
   "Also the gamepad’s right stick and the touchpad": "Ayrıca oyun kumandasının sağ çubuğu ve dokunmatik yüzey",
