@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Polish for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">Debugowanie bezprzewodowe</string>
+    <string name="sc_adb_long">Włącz debugowanie bezprzewodowe</string>
+    <string name="sc_screen_short">Ekran Maca</string>
+    <string name="sc_screen_long">Pokaż ekran Maca</string>
+    <string name="input_service">TwinDesk: mysz i klawiatura twojego komputera</string>
+    <string name="input_service_desc">Pozwala komputerowi sparowanemu w aplikacji TwinDesk stukać, przewijać i pisać na tym telefonie jego myszą i klawiaturą, gdy debugowanie bezprzewodowe jest niedostępne (na przykład przez Bluetooth). TwinDesk wykonuje tylko to, co wysyła ten komputer, gdy udostępniasz jego kursor; nie odczytuje zawartości ekranu.</string>
+    <string name="label_screen">Ekran Maca</string>
+    <string name="label_remote">Pilot</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Wyślij do komputera</string>
+    <string name="label_copy">Kopiuj na komputer</string>
+    <string name="label_open">Otwórz na komputerze</string>
+    <string name="label_clip_tile">Wyślij schowek</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>
