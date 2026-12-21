@@ -126,6 +126,13 @@ class PcApps extends EventEmitter {
 
   open(id) {
     if (!this.server.current || !this.takes) return;
+    const open = [...this.wins.values()].find((w) => w.info.id === String(id) && !w.info.popup && !w.win.isDestroyed());
+    if (open) {
+      if (open.win.isMinimized()) open.win.restore();
+      open.win.show();
+      open.win.focus();
+      return;
+    }
     const name = this._appName(String(id)) || { key: 'the app' };
     this.emit('popup', 'away', { key: 'Opening {app} on {name}…', vars: { app: name, name: this.server.current.name } });
     this.launch[String(id)] = '';
@@ -267,10 +274,23 @@ class PcApps extends EventEmitter {
       this._toWin(w, { t: 'blur' });
     });
     // The person resized it here: resize the PC window to match (the capture follows).
-    win.on('resized', () => {
+    // Throttled during drag so the remote window keeps up smoothly without waiting for drag end.
+    const sendSize = (force) => {
+      if (win.isDestroyed() || !this.server.current) return;
       const [cw, ch] = win.getContentSize();
+      const pw = Math.round(cw * w.info.scale), ph = Math.round(ch * w.info.scale);
+      if (!force && Math.abs(pw - w.info.w) <= 2 && Math.abs(ph - w.info.h) <= 2) return;
       w.sizedAt = Date.now();
-      if (this.server.current) this.server.sendToClient({ t: T.PAPP_SIZE, wid: w.info.wid, w: Math.round(cw * w.info.scale), h: Math.round(ch * w.info.scale) });
+      this.server.sendToClient({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
+    };
+    win.on('resize', () => {
+      clearTimeout(w.sizeTimer);
+      const wait = Math.max(0, 100 - (Date.now() - w.sizedAt));
+      w.sizeTimer = setTimeout(() => sendSize(false), wait);
+    });
+    win.on('resized', () => {
+      clearTimeout(w.sizeTimer);
+      sendSize(true);
     });
     // The red button closes the PC window; this one goes when the PC's list drops it.
     win.on('close', (e) => {
@@ -279,6 +299,7 @@ class PcApps extends EventEmitter {
       if (this.server.current) this.server.sendToClient({ t: T.PAPP_CLOSE, wid: w.info.wid });
     });
     win.on('closed', () => {
+      clearTimeout(w.sizeTimer);
       w.keys.release();
       if (this.wins.get(w.info.wid) === w) this.wins.delete(w.info.wid);
       this._stubs();

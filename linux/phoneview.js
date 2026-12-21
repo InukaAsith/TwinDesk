@@ -178,6 +178,13 @@ class PhoneViews extends EventEmitter {
     });
   }
 
+  _showWin(win) {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
   // An iPhone whose USB cable is on a computer of the mesh (shared/ios-mesh.js cableFor), whichever
   // computer its app is connected to: its screen through that cable. False: none.
   openCable(phone, name) {
@@ -185,10 +192,10 @@ class PhoneViews extends EventEmitter {
     if (!c) return false;
     if (c.relay) { this.openRelay({ ...c.relay, name }); return true; }
     const open = [...this.views.values()].find((v) => v.usb === c.udid);
-    if (open) { open.win.show(); open.win.focus(); return true; }
+    if (open) { this._showWin(open.win); return true; }
     if (this.onUsbScreen) this.onUsbScreen(c.udid);
     const h = Math.min(860, screen.getPrimaryDisplay().workAreaSize.height - 80);
-    this._open({ kind: 'screen', usb: c.udid, title: name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
+    this._open({ kind: 'screen', usb: c.udid, title: name || 'iPhone', titleKey: '', width: Math.round((h - 32) * 9 / 19.5), height: h, opts: { maxSize: 0, videoBitRate: 12000000, control: c.control } });
     return true;
   }
 
@@ -205,19 +212,19 @@ class PhoneViews extends EventEmitter {
   openRelay(relay) {
     if (!relay || !relay.host || !relay.id || !this.makeRelay) return;
     const open = [...this.views.values()].find((v) => v.relay && v.relay.id === relay.id);
-    if (open) return open.win.show(), open.win.focus();
+    if (open) return this._showWin(open.win);
     const h = Math.min(860, require('electron').screen.getPrimaryDisplay().workAreaSize.height - 80);
-    this._open({ kind: 'screen', relay, title: relay.name || 'iPhone', titleKey: '', width: Math.round(h * 9 / 19.5), height: h, opts: {} });
+    this._open({ kind: 'screen', relay, title: relay.name || 'iPhone', titleKey: '', width: Math.round((h - 32) * 9 / 19.5), height: h, opts: {} });
   }
 
   openScreen() {
     const open = [...this.views.values()].find((v) => v.kind === 'screen');
-    if (open) return open.win.show(), open.win.focus();
+    if (open) return this._showWin(open.win);
     const info = this.phone.info || {};
     const d = info.display || { w: 1080, h: 2400 };
     const work = screen.getPrimaryDisplay().workAreaSize;
     const h = Math.min(860, work.height - 80);
-    const w = Math.round(h * Math.min(d.w, d.h) / Math.max(d.w, d.h));
+    const w = Math.round((h - 32) * Math.min(d.w, d.h) / Math.max(d.w, d.h));
     const name = (this.server.current && this.server.current.name) || this._i18n().t('Phone');
     const titleKey = (this.server.current && this.server.current.name) ? '' : 'Phone';
     // An iPhone whose USB cable is on a Mac of the mesh (shared/ios-links.js, main.js cableFor): its
@@ -256,10 +263,7 @@ class PhoneViews extends EventEmitter {
     if (opts.do) return;
     if (open) {
       if (want && want !== open.facing) this._flip(open, want);
-      if (opts.show) {
-        open.win.show();
-        open.win.focus();
-      }
+      if (opts.show) this._showWin(open.win);
       return;
     }
     const facing = want || 'back';
@@ -330,7 +334,10 @@ class PhoneViews extends EventEmitter {
 
   openApp(pkg, name) {
     const open = [...this.views.values()].find((v) => v.kind === 'app' && v.app === pkg);
-    if (open) return open.win.show(), open.win.focus();
+    if (open) {
+      if (!open.ending && (!open.session || !open.session.closed)) return this._showWin(open.win);
+      this.close(open.id);
+    }
     const w = 412;
     const h = 860;
     // At least 2 pixels per point (sharp at 100% scaling); the dpi keeps 1 dp = 1 point, so the
@@ -422,14 +429,27 @@ class PhoneViews extends EventEmitter {
       // click never comes: without this its AudioContext stays suspended and silent).
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
     });
-    const v = { id, kind, app, title, win, sink, native, net, relay, usb, session: null, keys: new KeyState(), eaten: new Set(), size: null, ready: false, queue: [] };
+    const v = { id, kind, app, title, win, sink, native, net, relay, usb, session: null, keys: new KeyState(), eaten: new Set(), size: null, stage: kind === 'app' ? { w: width, h: height - 32 } : null, lastDisplay: null, started: false, ready: false, queue: [] };
     this.views.set(id, v);
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), language: this._i18n().locale } });
+    if (kind === 'screen' || kind === 'camera') {
+      let fitTimer = null;
+      win.on('resize', () => {
+        clearTimeout(fitTimer);
+        fitTimer = setTimeout(() => this._fit(v, 'height'), 140);
+      });
+    }
+    if (kind === 'app') {
+      const paintState = () => this._send(v, 'phoneview:opts', { minimized: win.isMinimized() });
+      win.on('minimize', paintState);
+      win.on('restore', paintState);
+      win.on('show', paintState);
+    }
     if (!hidden) win.once('ready-to-show', () => win.show());
     win.webContents.once('did-finish-load', () => {
       v.ready = true;
       for (const [ch, m] of v.queue.splice(0)) win.webContents.send(ch, m);
-      win.webContents.send('phoneview:opts', { panel: this.getSettings().phone.panel !== false });
+      win.webContents.send('phoneview:opts', { panel: this.getSettings().phone.panel !== false, ...(kind === 'app' ? { minimized: win.isMinimized() } : {}) });
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
@@ -464,6 +484,27 @@ class PhoneViews extends EventEmitter {
     return v;
   }
 
+  _fit(v, keep) {
+    if (!v.size || !v.win || v.win.isDestroyed() || v.win.isMaximized() || v.win.isFullScreen()) return;
+    const b = v.win.getContentBounds();
+    const a = v.size.width / v.size.height;
+    const bar = 32;
+    let cw, ch;
+    if (keep === 'height') {
+      ch = Math.max(200, b.height - bar);
+      cw = Math.round(ch * a);
+    } else {
+      const long = Math.max(b.width, b.height - bar);
+      cw = a >= 1 ? long : Math.round(long * a);
+      ch = a >= 1 ? Math.round(long / a) : long;
+    }
+    const nh = ch + bar;
+    if (Math.abs(b.width - cw) > 2 || Math.abs(b.height - nh) > 2) {
+      v.win.setContentBounds({ x: b.x, y: b.y, width: cw, height: nh });
+    }
+    v.win.setAspectRatio(cw / nh);
+  }
+
   _send(v, ch, m) {
     if (!v.win || v.win.isDestroyed()) return;
     if (!v.ready) return v.queue.push([ch, m]);
@@ -482,7 +523,7 @@ class PhoneViews extends EventEmitter {
       this._send(v, 'phoneview:size', size);
       const auto = require('../shared/appturn.js').autoRotate(this.getSettings());
       if (v.kind === 'app') require('../shared/appturn.js').appSized(v, size, auto); // the app turned its display round (#258)
-      else if ((v.kind === 'camera' || auto || !v.shaped) && v.win && !v.win.isDestroyed()) v.win.setAspectRatio(size.width / size.height); // Auto-rotate off: the window keeps its shape
+      else if ((v.kind === 'camera' || auto || !v.shaped) && v.win && !v.win.isDestroyed()) this._fit(v, 'long'); // Auto-rotate off: the window keeps its shape
       v.shaped = true;
     });
     s.on('video', (p) => {
@@ -508,10 +549,12 @@ class PhoneViews extends EventEmitter {
       }
     });
     await s.start();
+    v.started = true;
+    const live = () => this.views.get(v.id) === v && v.session === s && !v.ending && !s.closed && !v.win.isDestroyed();
     // An app window on an asleep phone waited for a picture that never came (#247, #239): the phone
     // wakes first (a phone that's awake ignores it), so its new display draws.
     if (v.app && !v.native) s.tap(ANDROID.WAKEUP);
-    if (v.app) setTimeout(() => require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial: this.bridge.serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app }), 300); // full screen on HyperOS (#265)
+    if (v.app) setTimeout(() => live() && require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial: this.bridge.serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app, live }), 300); // full screen on HyperOS (#265)
     this._send(v, 'phoneview:status', { ready: true, via });
     this._send(v, 'phoneview:opts', this._opts(v));
   }
@@ -684,7 +727,12 @@ class PhoneViews extends EventEmitter {
         break;
       }
       case 'resize': // an app window changed size: its virtual display follows (flex)
-        if (v.kind === 'app' && m.w > 50 && m.h > 50) s.resizeDisplay(...require('../shared/appturn.js').appResized(v, m)); // a phone-like size (shared/appsize.js), swapped back while the app has it turned (#258)
+        if (v.kind === 'app' && m.w > 50 && m.h > 50) {
+          const [dw, dh] = require('../shared/appturn.js').appResized(v, m); // a phone-like size (shared/appsize.js), swapped back while the app has it turned (#258)
+          if (v.lastDisplay && v.lastDisplay[0] === dw && v.lastDisplay[1] === dh) break;
+          v.lastDisplay = [dw, dh];
+          s.resizeDisplay(dw, dh);
+        }
         break;
       case 'swipe':
         if (typeof m.dir === 'string') this._swipe(v, m.dir);
