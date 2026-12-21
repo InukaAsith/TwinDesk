@@ -53,5 +53,19 @@ function fakeFetch({ digest = `sha256:${sha}`, release = true, data = body } = {
   const f3 = fakeFetch();
   assert.strictEqual(await fullApk({ ...none, vendor, fetch: f3.fetch }), vendor, 'a bundled copy wins');
   assert.strictEqual(f3.calls.length, 0);
+
+  // A second Install click while the first download runs joins it, instead of deleting its .part.
+  fs.rmSync(cacheDir, { recursive: true });
+  const f4 = fakeFetch();
+  const slow = async (url) => {
+    const r = await f4.fetch(url);
+    if (url.includes('/releases/tags/')) return r;
+    return { ...r, body: { getReader() { let done = false; return { read: async () => { await new Promise((x) => setTimeout(x, 30)); return done ? { done: true } : (done = true, { done: false, value: body }); } }; } } };
+  };
+  const [a1, a2] = await Promise.all([fullApk({ ...none, fetch: slow }), fullApk({ ...none, fetch: slow })]);
+  assert.strictEqual(a1, a2, 'both callers get the same APK');
+  assert.strictEqual(f4.calls.filter((u) => u.includes('/releases/tags/')).length, 1, 'only one release lookup');
+  assert.ok(fs.readFileSync(a1).equals(body));
+  assert.deepStrictEqual(fs.readdirSync(cacheDir), ['TwinDesk-3.3.3-full.apk'], 'no .part left behind');
   console.log('androidfull: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
