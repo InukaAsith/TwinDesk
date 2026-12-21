@@ -60,6 +60,25 @@
   };
   UI.focus = focus;
 
+  // The line under TwinDesk: a device that keeps trying (Connecting…, then Not connected, again and again)
+  // would flicker. Connecting… holds for HOLD after the last try, then the line settles; one timer at most.
+  const HOLD = 6000;
+  let lastTry = null; // { text, dot, at }
+  let settle = 0;
+  UI.steadyPeer = (dotEl, textEl) => {
+    if (!dotEl || !textEl) return;
+    const text = textEl.textContent;
+    const trying = dotEl.classList.contains('warn') || /…$/.test(text) && /^(Connecting|Reconnecting)/.test(text) || [t('Connecting…'), t('Reconnecting…')].includes(text);
+    const settled = dotEl.classList.contains('good') || dotEl.classList.contains('bad');
+    if (trying) { lastTry = { text, dot: dotEl.className, at: Date.now() }; return; }
+    if (settled || !lastTry) { lastTry = settled ? null : lastTry; return; }
+    const left = lastTry.at + HOLD - Date.now();
+    if (left <= 0) { lastTry = null; return; }
+    textEl.textContent = lastTry.text;
+    dotEl.className = lastTry.dot;
+    if (!settle) settle = setTimeout(() => { settle = 0; if (UI.rerender) UI.rerender(); }, left + 50);
+  };
+
   // How long ago, in words.
   function ago(at) {
     const m = Math.max(0, Math.round((Date.now() - (at || 0)) / 60000));

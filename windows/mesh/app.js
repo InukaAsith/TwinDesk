@@ -177,6 +177,7 @@
     else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Reconnecting…');
     else if (l.state === 'identity_changed') text = t('Identity changed');
     $('peer-text').textContent = text;
+    if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
     if (UI.webDev && !UI.webDevOf(s)) UI.webDev = null; // forgotten meanwhile
     renderPhones(s);
     if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
