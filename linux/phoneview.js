@@ -451,6 +451,12 @@ class PhoneViews extends EventEmitter {
       for (const [ch, m] of v.queue.splice(0)) win.webContents.send(ch, m);
       win.webContents.send('phoneview:opts', { panel: this.getSettings().phone.panel !== false, ...(kind === 'app' ? { minimized: win.isMinimized() } : {}) });
     });
+    if (kind === 'app') {
+      const paintState = () => this._send(v, 'phoneview:opts', { minimized: win.isMinimized() });
+      win.on('minimize', paintState);
+      win.on('restore', paintState);
+      win.on('show', paintState);
+    }
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
     // `moved` is macOS and Windows only; Linux reports `move` as the window is dragged.
