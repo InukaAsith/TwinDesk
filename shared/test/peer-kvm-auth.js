@@ -1,8 +1,10 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 'use strict';
 const assert = require('assert');
+const P = require('../protocol.js');
 const Peer = require('../../windows/peer');
 const Kvm = require('../../windows/kvm');
+const { normalize } = require('../../windows/settings.js');
 
 // Use the production Peer adapter, KVM connection gate and helper configuration together.
 const guest = {
@@ -14,7 +16,7 @@ const peer = new Peer(guest);
 const commands = [];
 const kvm = Object.assign(Object.create(Kvm.prototype), {
   link: peer, helper: { send: (cmd, args) => commands.push({ cmd, args }) },
-  settings: { kvm: { linked: true, mouse: true, keyboard: true, driveOther: true, ble: true }, keys: {}, files: {} },
+  settings: { ...normalize({}), kvm: { ...normalize({}).kvm, linked: true, mouse: true, keyboard: true, driveOther: true, ble: true }, files: {} },
   pcSide: 'left', mode: 'home', locked: false,
   blockEdge: () => false, map: { zones: () => '0-1' },
 });
@@ -40,6 +42,15 @@ kvm.settings.kvm.linked = false;
 assert.strictEqual(configured().driveOther, false, 'sharing off still prevents crossing');
 kvm.settings.kvm.linked = true; kvm.locked = true;
 assert.strictEqual(configured().driveOther, false, 'cursor lock still prevents crossing');
+const cfg = configured();
+assert.strictEqual(cfg.cooldownMs, P.KVM_CROSS_COOLDOWN_MS, 'kvmConfig keeps default crossing cooldown');
+assert.strictEqual(cfg.arrivalGuardMs, P.KVM_ARRIVAL_GUARD_MS, 'kvmConfig keeps default arrival guard');
+assert.strictEqual(cfg.arrivalGuardPx, P.KVM_ARRIVAL_GUARD_PX, 'kvmConfig keeps default arrival guard distance');
+kvm.settings.kvm.crossCooldownMs = 0;
+kvm.settings.kvm.arrivalGuardMs = 0;
+const zero = configured();
+assert.strictEqual(zero.cooldownMs, 0, 'zero crossing cooldown propagates live');
+assert.strictEqual(zero.arrivalGuardMs, 0, 'zero arrival guard propagates live');
 console.log('peer-kvm-auth: authenticated guest/host sessions enable crossing; stale, off and locked states block it');
 
 // Linux's Peer has the same gate (linux/kvm.js reads link.authed the same way).
