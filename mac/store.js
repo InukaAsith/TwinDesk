@@ -144,6 +144,8 @@ function loadSettings() {
   out.app.proximityLock = out.app.proximityLock === true;
   if (!['', 'Command', 'Control', 'Alt', 'Shift'].includes(out.kvm.crossingModifier)) out.kvm.crossingModifier = '';
   Object.assign(out.kvm, require('../shared/kvm-cross-timing.js').normalizeCrossTiming(out.kvm));
+  out.keys.modMap = require('../shared/modmap.js').clean(out.keys.modMap, true);
+  out.keys.presets = require('../shared/key-presets').clean(out.keys.presets);
   out.rezume = require('../shared/rezume.js').normalize(s.rezume);
   out.modules = require('../shared/modules.js').normalize(s.modules); // General › Modules
   out.ui.language = require('../shared/i18n.js').savedLanguage(out.ui.language);

@@ -20,7 +20,11 @@ extension Injector {
     case "k.wh":
       scroll(dx: num("dx"), dy: num("dy"), lines: (ev["mode"] as? String) == "line")
     case "k.kd", "k.ku":
-      if let code = ev["code"] as? String { key(code, down: t == "k.kd") }
+      if let code = ev["code"] as? String { key(code, down: t == "k.kd", preset: ev["preset"] as? Bool == true) }
+    case "nextInputSource":
+      nextInputSource()
+    case "showDesktop", "lockScreen":
+      _ = try? Deck.sys(t == "showDesktop" ? "desktop" : "lock")
     default:
       log("inject: unknown \(t)")
     }
