@@ -265,7 +265,10 @@ class PcScreen {
     const key = [d.id, rect.x, rect.y, rect.width, rect.height, width, this.cfg.mbps, this.cfg.sound, fps, transport, steady].join(',');
     if (this.sending && this.sending.key === key) return;
     // Wayland: the portal's picker lists the virtual monitor with the others.
-    if (WAYLAND && this.mode === 'extend' && this.popup) this.popup('away', 'Choose “Virtual remote monitor” to extend onto {name}');
+    if (WAYLAND && this.mode === 'extend' && this.popup) {
+      const extra = this.vdd.state.kind === 'sway' ? 'the new extra screen' : '“Virtual remote monitor”';
+      this.popup('away', `Choose ${extra} to extend onto {name}`);
+    }
     let sources;
     try {
       sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
