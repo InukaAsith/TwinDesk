@@ -11,6 +11,7 @@ const { apply } = require('./settings');
 // ctx: link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, vdd, sound, pcScreen, notifs, wake, terminal,
 //      sshd, apps, pcApps, peerApps, phone, phoneViews, connectPhoneDev(d), settings, save(), push(), buildState(), checkFirewall(), fixFirewall(), setStartup(on)
 function setupIpc(ctx) {
+  require('../shared/preset-input').registerRecorder(ipcMain, ctx.kvm);
   const { link, discovery, screen, clip, kvm, fileDrop, smb, fileClip, sound, pcScreen, notifs, wake, sshd, apps, pcApps, peerApps, settings } = ctx;
 
   const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));

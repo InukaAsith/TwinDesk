@@ -20,6 +20,7 @@ const ACTIONS = [
 ];
 
 const api = {
+  recordPresetKey: on => ipcRenderer.invoke('recordPresetKey', !!on),
   getState: () => ipcRenderer.invoke('getState'),
   phoneAssets: () => ipcRenderer.invoke('phoneAssets'),
   sysApps: (o) => ipcRenderer.invoke('sysApps', o), // shared/sysapps.js
