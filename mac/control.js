@@ -315,7 +315,8 @@ const UI = {
       if (e.closest('[data-literal]')) continue;
       const q = UI.namedHere && UI.namedHere(e) ? p : sp; // this device, the other device; Connection keeps names
       const filled = e.dataset.peer.replace(/\{(\w+)\}/g, (m, k) => (k in q ? q[k] : k === 'me' ? I18n.t('this computer') : m)); // nothing connected yet: no names
-      e.textContent = q === sp && UI.sideText ? UI.sideText(filled, sp) : filled;
+      const txt = q === sp && UI.sideText ? UI.sideText(filled, sp) : filled;
+      e.textContent = e.parentElement && e.parentElement.tagName === 'H1' ? txt.charAt(0).toUpperCase() + txt.slice(1) : txt; // a page title: a capital first
     }
     return p;
   },

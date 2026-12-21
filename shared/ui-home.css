@@ -319,3 +319,37 @@ body.no-peer:not(.previewing) #nav li.sep { margin-top: auto; }
 .page input[type="search"]:not(.search-input)::-webkit-search-cancel-button { cursor: pointer; }
 html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 0 12px; background-position: calc(100% - 11px) center; }
 .page-body .card:empty { display: none; } /* a list with nothing in it yet: no empty bar */
+
+/* The device the window is about (shared/ui-focus.js): away, its tile as the others, its × at the right edge;
+   the others nearby folded into one line under it, a short list on Show. */
+#focus-slot:empty { display: none; }
+.phone-tile.away { position: relative; }
+.phone-tile.away .phone-wall, .phone-tile.away .pc-wall { opacity: .55; }
+.phone-tile.away .phone-sub { color: var(--muted); }
+.focus-x { margin-left: auto; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--muted); background: rgba(127,127,127,.14); cursor: pointer; opacity: .75; transition: opacity .15s, background .15s; }
+.focus-x:hover, .focus-x:focus-visible { opacity: 1; background: rgba(127,127,127,.26); outline: none; }
+.focus-more { display: flex; align-items: center; gap: 8px; margin: 2px 4px 8px; padding: 6px 6px 6px 12px; border-radius: 10px;
+  font-size: 12px; color: var(--muted); background: rgba(127,127,127,.07); }
+.focus-more[hidden] { display: none; }
+.focus-more-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-go { flex: none; border: 0; border-radius: 7px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--accent); background: rgba(127,127,127,.12); cursor: pointer; }
+.focus-go:hover { background: rgba(127,127,127,.2); }
+.focus-list { margin: -4px 4px 8px; padding: 4px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+  box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.focus-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 0; border-radius: 7px; background: none;
+  color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.focus-row:hover { background: rgba(127,127,127,.1); }
+.focus-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-row-go { color: var(--accent); font-size: 12px; font-weight: 600; }
+
+/* Home: the device last connected, while it's away */
+.hm-away-top { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.hm-away-ic { width: 44px; height: 44px; border-radius: 12px; }
+.hm-away-acts { display: flex; gap: 8px; flex: none; }
+.hg-body > .hm-card.hm-away { overflow: hidden; }
+/* Messages, Calls, Photos while off: their parts shrink to what they hold (the search box, the settings
+   button), so the picture takes the room under them. */
+.page:has(> .feature-art.fa-off:not([hidden])) > .page-body > *:not([hidden]) { min-height: 0 !important; height: auto !important; flex: none !important; }
+.page:has(> .feature-art.fa-off:not([hidden])) > .page-body { min-height: 0 !important; height: auto !important; flex: none !important; }

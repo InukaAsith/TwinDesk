@@ -166,7 +166,7 @@
       panes.append(box);
       return { id: g.id, b, box, cards, sw, tog, toggle: g.toggle, alone: !!g.alone, only: g.only };
     });
-    const bare = () => !!(UI.anyConnected && groups.some((g) => g.alone) && !UI.anyConnected(UI.state) && !UI.preview);
+    const bare = () => !!(UI.anyConnected && groups.some((g) => g.alone) && !UI.anyConnected(UI.state) && !UI.preview && !(UI.focus && UI.focus.away(UI.state))); // away: every tab (the outbox, Recent)
     let wasBare = bare();
     const visible = (tb) => (wasBare ? tb.alone : tb.only !== 'none') && (!tb.cards.length || tb.cards.some((c) => !c.hidden));
     function show(id) {
