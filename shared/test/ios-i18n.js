@@ -73,7 +73,7 @@ if (process.argv.includes('--keys')) {
 const wanted = keys();
 assert.ok(wanted.length > 500, 'the app wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
-const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl'];
+const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa'];
 for (const lang of LANGS) {
   const catalog = JSON.parse(fs.readFileSync(path.join(LANG, `${lang}.json`), 'utf8'));
   assert.deepStrictEqual(wanted.filter((k) => !(k in catalog)), [], `every text has ${lang}`);
@@ -87,10 +87,13 @@ for (const lang of LANGS) {
 
 // The picker (with flags), the iPhone's language first, and the extensions get the catalogs too.
 const i18n = fs.readFileSync(path.join(IOS, 'TwinDesk/Core/I18n.swift'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳']]) {
   assert.ok(i18n.includes(`("${code}", "${name}", "${flag}")`), `General offers ${name} with its flag`);
 }
 const project = fs.readFileSync(path.join(IOS, 'project.yml'), 'utf8');
+// The catalog is Gurmukhi: exact pa with a Gurmukhi script, or no script outside Pakistan, only.
+assert.ok(i18n.includes('parts.first == "pa"'), 'pap is not Punjabi');
+assert.ok(i18n.includes('script == "guru" || (script == nil && !parts.contains("pk"))'), 'pa-Deva and pa-PK do not start in Gurmukhi');
 assert.strictEqual((project.match(/path: TwinDesk\/Core\/I18n\.swift/g) || []).length, 2, 'Share and Broadcast build I18n.swift');
 assert.strictEqual((project.match(/path: TwinDesk\/Lang\b/g) || []).length, 2, 'Share and Broadcast carry the catalogs');
 // Shortcuts, Siri and iOS's own prompts follow the iPhone's language: <lang>.lproj has every title,
@@ -101,7 +104,7 @@ const phrases = [...intents.matchAll(/phrases: \["([^"]+)"\]/g)].map((m) => m[1]
 const usage = [...fs.readFileSync(path.join(IOS, 'TwinDesk/Info.plist'), 'utf8').matchAll(/<key>(NS\w+UsageDescription)<\/key>/g)].map((m) => m[1]);
 assert.ok(titles.length >= 10 && phrases.length >= 6 && usage.length >= 6);
 const strings = (f) => Object.fromEntries([...fs.readFileSync(f, 'utf8').matchAll(/^"?([^"=\n]+?)"? = "((?:[^"\\]|\\.)*)";$/gm)].map((m) => [m[1], m[2]]));
-for (const lp of ['zh-Hans', 'zh-Hant', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl']) {
+for (const lp of ['zh-Hans', 'zh-Hant', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa']) {
   const dir = path.join(IOS, `TwinDesk/${lp}.lproj`);
   for (const [file, want] of [['Localizable.strings', titles], ['AppShortcuts.strings', phrases], ['InfoPlist.strings', usage]]) {
     const have = strings(path.join(dir, file));
