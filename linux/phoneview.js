@@ -478,7 +478,16 @@ class PhoneViews extends EventEmitter {
   }
 
   async _start(v, opts) {
-    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, this.bridge.serial, opts);
+    // Between serials (a flip landing mid-handoff, say), bridge.serial is null and a Session
+    // built on it pushes its jar to "null": wait for the next serial instead (phone-bridge).
+    let serial = this.bridge.serial;
+    if (!v.native && !v.relay && !v.usb && !serial) {
+      const flips = v.flips || 0;
+      serial = await this.bridge.waitSerial(60000, v.win);
+      if (v.win.isDestroyed() || !this.views.has(v.id) || v.session || (v.flips || 0) !== flips) return;
+      if (!serial) throw new Error('The phone connection did not come back in time.');
+    }
+    const s = v.relay ? this.makeRelay(v.relay) : v.usb ? new IosUsbScreen({ ...opts, id: v.usb }) : v.native ? new NativeScreen(this.server, opts) : new Session(this.bridge.adb, serial, opts);
     const via = v.native || v.relay || v.usb ? null : this.bridge.via;
     if (v.native) setImmediate(() => this.bridge._sound()); // its sound, when it plays it
     if (v.native) s.on('waiting', () => this._send(v, 'phoneview:status', { error: 'Tap Start on the phone to share its screen', errorKey: 'Tap Start on the phone to share its screen' }));
@@ -518,7 +527,7 @@ class PhoneViews extends EventEmitter {
     // An app window on an asleep phone waited for a picture that never came (#247, #239): the phone
     // wakes first (a phone that's awake ignores it), so its new display draws.
     if (v.app && !v.native) s.tap(ANDROID.WAKEUP);
-    if (v.app) setTimeout(() => require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial: this.bridge.serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app }), 300); // full screen on HyperOS (#265)
+    if (v.app) setTimeout(() => require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app }), 300); // full screen on HyperOS (#265)
     this._send(v, 'phoneview:status', { ready: true, via });
     this._send(v, 'phoneview:opts', this._opts(v));
   }

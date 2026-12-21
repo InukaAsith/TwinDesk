@@ -503,11 +503,16 @@ class PhoneBridge extends EventEmitter {
   }
 
   async _startControl() {
+    const serial = this.serial;
     if (this.control && !this.control.closed) return this._set('ready');
+    if (!serial) {
+      if (this.phone) setTimeout(() => this._kick(), 2000);
+      return;
+    }
     this._set('connecting', 'Connecting to the phone’s screen…');
     // powerOn false: scrcpy presses the power key as it starts, and this session restarts whenever
     // the phone's adb drops (adb tcpip too), so a phone lying locked kept lighting up its lock screen.
-    const s = new Session(this.adb, this.serial, { video: false, audio: false, control: true, clipboardAutosync: true, powerOn: false });
+    const s = new Session(this.adb, serial, { video: false, audio: false, control: true, clipboardAutosync: true, powerOn: false });
     s.on('clipboard', (text) => this._phoneCopied(text));
     s.on('closed', (why) => {
       if (this.control !== s) return;
@@ -520,6 +525,13 @@ class PhoneBridge extends EventEmitter {
       setTimeout(() => this._kick(), 2000);
     });
     await s.start();
+    // The phone went away while the session was opening: it is not this phone's session
+    // anymore, so stop it and let the poll redo the lookup.
+    if (this.serial !== serial) {
+      s.stop();
+      if (this.phone) setTimeout(() => this._kick(), 2000);
+      return;
+    }
     this.control = s;
     if (!this.clipWatch) this.clipWatch = require('../../shared/clippoll.js').clipWatch(this); // copies a missing listener doesn't report (#257)
     // A session that ended without its hover exit (the Wi-Fi gone, the app quit) left Android a mouse
