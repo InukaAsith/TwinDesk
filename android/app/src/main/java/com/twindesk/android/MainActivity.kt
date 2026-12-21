@@ -2180,6 +2180,8 @@ private fun GeneralPage(core: Core, v: Int) {
             BleSwitch(core, tr("Requires the Nearby devices permission"), first = true, revision = v)
             SwitchRow(tr("Turn off Bluetooth on Wi-Fi connections"), if (core.bleWifiOff) tr("On the same Wi-Fi as {name}", "name" to name)
                 else tr("Bluetooth fallback if Wi-Fi drops"), core.bleWifiOff) { core.store.setFlag("bleWifiOff", it); core.changed() }
+            SwitchRow(tr("Let computers connect"), if (core.dialInOn) tr("For computers that can’t accept connections{port}", "port" to core.dialIn.port.let { if (it > 0) " · $it" else "" })
+                else tr("Off: this phone connects to computers"), core.dialInOn) { core.setDialIn(it) }
             val n = core.net
             if (n.state != "idle") MacRow(tr("Wi-Fi Direct"), when (n.state) {
                 "asking", "hosting" -> tr("Starting a direct Wi-Fi link…")
