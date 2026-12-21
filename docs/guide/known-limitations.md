@@ -30,6 +30,9 @@ issue when there is one.
 
 - **Wayland:** dragging files out of Linux and opening its apps in windows on the other computer
   need an Xorg session.
+- **Tiling window managers (sway, Hyprland, i3):** the phone screen window opens tiled across the
+  workspace and letterboxes with black bars; TwinDesk cannot force it floating. Float it by rule
+  instead (Troubleshooting › Screens).
 - **Extend on X11** needs a spare output from the graphics driver, which NVIDIA's driver doesn't have.
 - **KDE Plasma on Wayland:** identify labels can overlap (#182), and the phone's touchpad can't reach
   a second monitor (#183).
