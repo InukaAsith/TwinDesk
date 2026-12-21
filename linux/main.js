@@ -1361,6 +1361,7 @@ function pushState() {
   pushQueued = true;
   setImmediate(() => {
     pushQueued = false;
+    if (quitting) return; // the window and its renderer are going away
     if (fileShelf) fileShelf.refresh(); // nothing while its window is closed
     applyShelfWatch(); // nothing while File Shelf's Shake to open is off
     const s = buildState();
@@ -1371,7 +1372,7 @@ function pushState() {
     const phase = s.pairing ? s.pairing.phase : null;
     if (phase === 'code' && lastPairPhase !== 'code') showMain(); // a code to compare: to the front
     lastPairPhase = phase;
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('state', s);
+    if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isDestroyed()) mainWin.webContents.send('state', s);
     updateTray(s);
   });
 }
