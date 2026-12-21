@@ -16,6 +16,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | עברית (Hebrew) | `he` | ✓ | ✓ | ✓ | ✓ | [@181aff](https://github.com/181aff) |
 | Polski (Polish) | `pl` | ✓ | ✓ | ✓ | ✓ | [@brzuchal](https://github.com/brzuchal) |
 | ਪੰਜਾਬੀ (Punjabi) | `pa` | ✓ | ✓ | ✓ | ✓ | [@kaileyventures](https://github.com/kaileyventures), #506 |
+| Italiano (Italian) | `it` | ✓ |  |  | ✓ | [@albanobattistella](https://github.com/albanobattistella) |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.
