@@ -1455,5 +1455,19 @@
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor, bu yüzden bilgisayarlar bu cihazı yalnızca Bluetooth ile buluyor. İzinler'de Yakındaki cihazlar'ı İzin ver olarak ayarlayın.",
   "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android, TwinDesk'in Wi-Fi ağınıza erişimini engelliyor. Yakındaki cihazlar'ı İzin ver olarak ayarlayın",
   "Reverse touchpad scrolling": "Dokunmatik yüzeyde ters kaydırma",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Diğer yöne kaydırın: parmaklar aşağı gidince aşağı kaydırır, fare tekerleği gibi",
+  "Add to Home screen": "Ana ekrana ekle",
+  "Apps on {name}": "{name} üzerindeki uygulamalar",
+  "Couldn’t open {app}.": "{app} açılamadı.",
+  "Fit": "Sığdır",
+  "No app matches.": "Eşleşen uygulama yok.",
+  "No apps yet.": "Henüz uygulama yok.",
+  "Open windows": "Açık pencereler",
+  "Open {name}’s apps on this phone, each in a window of its own. Touch and hold an app to add it to your home screen.": "{name} uygulamalarını bu telefonda, her biri kendi penceresinde açın. Ana ekranınıza eklemek için bir uygulamaya dokunup basılı tutun.",
+  "Opening {app}…": "{app} açılıyor…",
+  "Tap Refresh.": "Yenile’ye dokunun.",
+  "That computer isn’t paired with this phone any more.": "Bu bilgisayar artık bu telefonla eşli değil.",
+  "Your home screen doesn’t take shortcuts.": "Ana ekranınız kısayolları desteklemiyor.",
+  "{app} on {name}": "{name} üzerinde {app}",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uzaktan Kumanda › Uygulamaları paylaş’ı açın."
 }

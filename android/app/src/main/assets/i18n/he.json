@@ -1455,5 +1455,19 @@
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android חוסם את TwinDesk מרשת ה-Wi-Fi שלך, כך שמחשבים מוצאים מכשיר זה רק דרך Bluetooth. תחת הרשאות, הגדר מכשירים בקרבת מקום לאפשר.",
   "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android חוסם את TwinDesk מרשת ה-Wi-Fi שלך. הגדר מכשירים בקרבת מקום לאפשר",
   "Reverse touchpad scrolling": "גלילה הפוכה במשטח המגע",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "גלילה בכיוון ההפוך: אצבעות למטה גוללות למטה, כמו גלגלת עכבר",
+  "Add to Home screen": "הוספה למסך הבית",
+  "Apps on {name}": "אפליקציות ב-{name}",
+  "Couldn’t open {app}.": "לא ניתן לפתוח את {app}.",
+  "Fit": "התאמה",
+  "No app matches.": "אין אפליקציה תואמת.",
+  "No apps yet.": "אין עדיין אפליקציות.",
+  "Open windows": "חלונות פתוחים",
+  "Open {name}’s apps on this phone, each in a window of its own. Touch and hold an app to add it to your home screen.": "פתיחת האפליקציות של {name} בטלפון הזה, כל אחת בחלון משלה. לחיצה ארוכה על אפליקציה מוסיפה אותה למסך הבית.",
+  "Opening {app}…": "פותח את {app}…",
+  "Tap Refresh.": "יש להקיש על רענון.",
+  "That computer isn’t paired with this phone any more.": "המחשב הזה כבר לא מותאם לטלפון הזה.",
+  "Your home screen doesn’t take shortcuts.": "מסך הבית שלך לא תומך בקיצורי דרך.",
+  "{app} on {name}": "{app} ב-{name}",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל שלט › שיתוף אפליקציות."
 }

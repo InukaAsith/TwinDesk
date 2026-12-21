@@ -21,6 +21,8 @@ import org.json.JSONObject
 
 class WebHost(ctx: Context, page: String, private val core: Core, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
     private val main = Handler(Looper.getMainLooper())
+    // Set: what the page sends goes here instead of to the computer (an app window, PcApps.kt, adds its wid).
+    @Volatile var outbound: ((JSONObject) -> Unit)? = null
     private var ready = false
     private val queue = mutableListOf<JSONObject>()
     private val videoDecoders by lazy {
@@ -61,13 +63,15 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         }
 
         @JavascriptInterface fun send(json: String) {
-            runCatching { core.send(JSONObject(json)) }
+            runCatching { JSONObject(json).let { m -> outbound?.invoke(m) ?: core.send(m) } }
         }
         // A pointer move or a wheel step (remote.js, viewer.js), many a second: written straight to the
         // socket (Link.sendMove), with no JSON string from the page and no JSONObject to parse and
         // write out again for each one. kind: 0 remote.mm {dx: a, dy: b, smooth}, 1 remote.wh {dx, dy},
         // 2 in.mm {x: a, y: b}.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {
+            val out = outbound
+            if (out != null) { if (kind == 2) out(msg("in.mm", "x" to a, "y" to b)); return }
             core.link.sendMove(kind, a, b, smooth)
         }
         @JavascriptInterface fun ready() = main.post {

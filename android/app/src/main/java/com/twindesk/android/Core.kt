@@ -95,6 +95,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val dev = DevCtl(this) // this phone's controls on the computer's Overview, the computer's on the Computer page
     val appList = AppList(this) // the phone's apps, for the pages that pick some (Notifications, Banking apps)
     val bank = BankGuard(this) // a banking app opened: debugging off, and TwinDesk exits (General › Banking apps)
+    val pcApps = PcApps(this) // the computer's apps here, each window in its own window (the Apps page)
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
     val taskAlerts = TaskAlerts(this) // terminal task alerts from the computer (TaskAlerts.kt, docs/local-api.md)
@@ -105,7 +106,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -117,6 +118,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 sound, macSound -> moduleOn("sound")
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
                 deck -> moduleOn("deck")
+                pcApps -> moduleOn("apps")
                 else -> true
             }
         }

@@ -1455,5 +1455,19 @@
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android 正在阻止 TwinDesk 存取你的 Wi-Fi 網路，因此電腦只能透過藍牙找到此裝置。請在「權限」中將「附近的裝置」設為「允許」。",
   "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android 正在阻止 TwinDesk 存取你的 Wi-Fi 網路。請將「附近的裝置」設為「允許」",
   "Reverse touchpad scrolling": "觸控板反向捲動",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向捲動：手指向下即向下捲動，與滑鼠滾輪相同"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "反方向捲動：手指向下即向下捲動，與滑鼠滾輪相同",
+  "Add to Home screen": "加入主畫面",
+  "Apps on {name}": "{name} 上的 App",
+  "Couldn’t open {app}.": "無法開啟 {app}。",
+  "Fit": "符合",
+  "No app matches.": "沒有相符的 App。",
+  "No apps yet.": "尚無 App。",
+  "Open windows": "開啟的視窗",
+  "Open {name}’s apps on this phone, each in a window of its own. Touch and hold an app to add it to your home screen.": "在這支手機上開啟 {name} 的 App，每個都在獨立的視窗中。長按 App 即可加入主畫面。",
+  "Opening {app}…": "正在開啟 {app}…",
+  "Tap Refresh.": "輕觸「重新整理」。",
+  "That computer isn’t paired with this phone any more.": "那台電腦已不再與這支手機配對。",
+  "Your home screen doesn’t take shortcuts.": "你的主畫面不支援捷徑。",
+  "{app} on {name}": "{name} 上的 {app}",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} 未分享其 App。請在 {name} 上的 TwinDesk 中開啟「遙控器 › 分享 App」。"
 }

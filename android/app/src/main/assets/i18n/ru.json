@@ -1455,5 +1455,19 @@
   "Android is blocking TwinDesk from your Wi-Fi network, so computers only find this device over Bluetooth. In Permissions, set Nearby devices to Allow.": "Android блокирует TwinDesk доступ к вашей сети Wi-Fi, поэтому компьютеры находят это устройство только по Bluetooth. В разделе «Разрешения» установите для «Устройства поблизости» значение «Разрешить».",
   "Android is blocking TwinDesk from your Wi-Fi network. Set Nearby devices to Allow": "Android блокирует TwinDesk доступ к вашей сети Wi-Fi. Установите для «Устройства поблизости» значение «Разрешить»",
   "Reverse touchpad scrolling": "Обратная прокрутка тачпада",
-  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Прокрутка в другую сторону: пальцы вниз — прокрутка вниз, как колёсиком мыши"
+  "Scroll the other way: fingers down scroll down, as a mouse wheel": "Прокрутка в другую сторону: пальцы вниз — прокрутка вниз, как колёсиком мыши",
+  "Add to Home screen": "Добавить на главный экран",
+  "Apps on {name}": "Приложения на {name}",
+  "Couldn’t open {app}.": "Не удалось открыть {app}.",
+  "Fit": "Подогнать",
+  "No app matches.": "Нет подходящих приложений.",
+  "No apps yet.": "Приложений пока нет.",
+  "Open windows": "Открытые окна",
+  "Open {name}’s apps on this phone, each in a window of its own. Touch and hold an app to add it to your home screen.": "Открывайте приложения {name} на этом телефоне, каждое в своём окне. Нажмите и удерживайте приложение, чтобы добавить его на главный экран.",
+  "Opening {app}…": "Открывается {app}…",
+  "Tap Refresh.": "Нажмите «Обновить».",
+  "That computer isn’t paired with this phone any more.": "Этот компьютер больше не сопряжён с этим телефоном.",
+  "Your home screen doesn’t take shortcuts.": "Ваш главный экран не поддерживает ярлыки.",
+  "{app} on {name}": "{app} на {name}",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Пульт» › «Поделиться приложениями»."
 }
