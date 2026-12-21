@@ -266,8 +266,7 @@ class PcScreen {
     if (this.sending && this.sending.key === key) return;
     // Wayland: the portal's picker lists the virtual monitor with the others.
     if (WAYLAND && this.mode === 'extend' && this.popup) {
-      const extra = this.vdd.state.kind === 'sway' ? 'the new extra screen' : '“Virtual remote monitor”';
-      this.popup('away', `Choose ${extra} to extend onto {name}`);
+      this.popup('away', this.vdd.state.kind === 'sway' ? 'Choose the new extra screen to extend onto {name}' : 'Choose “Virtual remote monitor” to extend onto {name}');
     }
     let sources;
     try {
