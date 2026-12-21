@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -17,6 +17,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .receive: return tr("Receive screen")
         case .share: return tr("Share screen")
         case .remote: return tr("Remote")
+        case .apps: return tr("Apps")
         case .deck: return tr("Deck")
         case .clipboard: return tr("Clipboard")
         case .notifications: return tr("Notifications")
@@ -44,6 +45,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .receive: return "display"
         case .share: return "rectangle.on.rectangle"
         case .remote: return "gamecontroller.fill"
+        case .apps: return "macwindow.on.rectangle"
         case .deck: return "square.grid.3x3.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .notifications: return "bell.fill"
@@ -72,6 +74,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .connection, .receive, .share, .files, .about: return TDColor.accent
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
+        case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
         case .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
         case .notifications: return TDColor.bad
@@ -94,7 +97,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static var groups: [[Page]] { NavOrder.load() == nil ? defaultGroups : [NavOrder.ordered(), NavOrder.fixed] }
     static let defaultGroups: [[Page]] = [
         [.overview, .connection],
-        [.receive, .share, .remote, .deck],
+        [.receive, .share, .remote, .apps, .deck],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
@@ -132,8 +135,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
 // What's over the pages now (full screen).
 enum Cover: Identifiable, Equatable {
-    case viewer, remote(String), peerScreen, deck
-    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .remote(let m): return "remote." + m } }
+    case viewer, remote(String), peerScreen, deck, pcApp
+    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .remote(let m): return "remote." + m } }
 }
 
 // iPhone's tabs: a page of its own, or More (the rest, as a list).
@@ -334,6 +337,7 @@ private struct Covers: ViewModifier {
             // is presented from here, outside RootView's .environmentObject(ui).
             .fullScreenCover(item: $ui.cover) { c in cover(c).environmentObject(core).environmentObject(ui) }
             .onChange(of: core.tick) { _ in
+                if core.pcApps.wantCover && ui.cover == nil && core.connected { ui.cover = .pcApp } // an app window of the computer (PcApps.swift)
                 guard core.screen.autoOpen else { return }
                 core.screen.autoOpen = false
                 if ui.cover == nil && core.connected { ui.cover = .viewer }
@@ -347,6 +351,7 @@ private struct Covers: ViewModifier {
         case .remote(let mode): RemoteScreen(mode: mode)
         case .peerScreen: PeerScreenView()
         case .deck: DeckScreen()
+        case .pcApp: PcWindowScreen()
         }
     }
 }
@@ -627,6 +632,7 @@ struct PageView: View {
         case .share: ShareScreenView()
         case .remote: RemoteView()
         case .deck: DeckView()
+        case .apps: PcAppsView()
         case .clipboard: ClipboardView()
         case .notifications: NotificationsView()
         case .files: FilesView()

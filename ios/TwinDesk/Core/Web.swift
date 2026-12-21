@@ -19,6 +19,8 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     private var queue: [JSON] = []
     private var motion: CMMotionManager?
     var onEvent: (String, JSON?) -> Void = { _, _ in }
+    // Set: what the page sends goes here instead of to the computer (an app window, PcApps.swift, adds its wid).
+    var outbound: ((JSON) -> Void)?
 
     private static let shim = """
     (() => {
@@ -103,6 +105,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         switch k {
         case "send":
             if let s = o["s"] as? String, let m = decodeJSON(s) {
+                if let out = outbound { out(m); return }
                 if m.str("t") == "cam.state" { core.camera.pageStatus(m) }
                 core.send(m)
             }
@@ -110,6 +113,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
             let kind = (o["kind"] as? NSNumber)?.intValue ?? 0
             let a = (o["a"] as? NSNumber)?.doubleValue ?? 0
             let b = (o["b"] as? NSNumber)?.doubleValue ?? 0
+            if let out = outbound { if kind == 2 { out(msg("in.mm", ["x": a, "y": b])) }; return }
             switch kind {
             case 0: core.send(msg("remote.mm", ["dx": a, "dy": b, "smooth": (o["smooth"] as? Bool) ?? false]))
             case 1: core.send(msg("remote.wh", ["dx": a, "dy": b]))

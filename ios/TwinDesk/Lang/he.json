@@ -1086,5 +1086,16 @@
   "Not found on Wi-Fi yet": "עדיין לא נמצא ב-Wi-Fi",
   "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "כדי להתחבר גם בלי כבל, הצטרף לאותה רשת Wi-Fi כמו {name} ואשר גישה לרשת המקומית בהגדרות › TwinDesk.",
   "As {name} last saw them.": "כפי ש-{name} ראה אותן לאחרונה.",
-  "Refresh {name}": "רענון {name}"
+  "Refresh {name}": "רענון {name}",
+  "Apps": "אפליקציות",
+  "Apps on {name}": "אפליקציות ב-{name}",
+  "Couldn’t open {app}.": "לא ניתן לפתוח את {app}.",
+  "Fit": "התאמה",
+  "No app matches.": "אין אפליקציה תואמת.",
+  "No apps yet.": "אין עדיין אפליקציות.",
+  "Open windows": "חלונות פתוחים",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל שלט › שיתוף אפליקציות.",
+  "Open {name}’s apps on this {device}, full screen.": "פתיחת האפליקציות של {name} ב-{device} הזה, במסך מלא.",
+  "Opening…": "פותח…",
+  "its apps": "האפליקציות שלו"
 }

@@ -1086,5 +1086,16 @@
   "Not found on Wi-Fi yet": "Пока не найден в Wi-Fi",
   "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Чтобы подключаться и без кабеля, подключитесь к той же сети Wi-Fi, что и {name}, и разрешите «Локальная сеть» в Настройки › TwinDesk.",
   "As {name} last saw them.": "Как их в последний раз видел {name}.",
-  "Refresh {name}": "Обновить {name}"
+  "Refresh {name}": "Обновить {name}",
+  "Apps": "Приложения",
+  "Apps on {name}": "Приложения на {name}",
+  "Couldn’t open {app}.": "Не удалось открыть {app}.",
+  "Fit": "Подогнать",
+  "No app matches.": "Нет подходящих приложений.",
+  "No apps yet.": "Приложений пока нет.",
+  "Open windows": "Открытые окна",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Пульт» › «Поделиться приложениями».",
+  "Open {name}’s apps on this {device}, full screen.": "Открывайте приложения {name} на этом {device} во весь экран.",
+  "Opening…": "Открывается…",
+  "its apps": "его приложения"
 }
