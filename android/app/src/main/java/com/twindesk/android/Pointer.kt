@@ -15,6 +15,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -65,6 +66,7 @@ class Pointer(core: Core) : Feature(core) {
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                if (Build.VERSION.SDK_INT >= 30) fitInsetsTypes = 0
                 title = "TwinDesk pointer"
             }
             val m = want.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -82,7 +84,7 @@ class Pointer(core: Core) : Feature(core) {
                 layoutPending = false
                 val cur = view ?: return@postDelayed
                 val q = lp ?: return@postDelayed
-                runCatching { wm?.updateViewLayout(cur, q) }
+                runCatching { wm?.updateViewLayout(cur, q) }.onFailure { remove() }
             }, 16)
         }
     }

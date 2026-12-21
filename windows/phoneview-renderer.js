@@ -105,6 +105,7 @@
     return 'avc1.42e01f';
   }
 
+  let appFrame = null;
   let recorder = null;
   let minimized = false;
   let heldFrame = null;
@@ -180,6 +181,10 @@
           try { paintFrame(frame); } finally { frame.close(); }
         }
         if (!status.hidden) setStatus('');
+        if (kind === 'app' && appFrame) {
+          api.send({ t: 'appFrame', capture: appFrame });
+          appFrame = null;
+        }
       },
       error: (e) => {
         if (epoch !== videoEpoch) return;
@@ -232,6 +237,7 @@
   });
 
   api.on('status', (s) => {
+    if (kind === 'app' && typeof s.appFrame === 'string') appFrame = s.appFrame;
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';
@@ -240,7 +246,7 @@
       playerI18n.translate(el);
       el.hidden = false;
     }
-    if (s.closed || s.error) { releasePendingFrame(); releaseHeldFrame(); }
+    if (s.closed || s.error) { appFrame = null; releasePendingFrame(); releaseHeldFrame(); }
     if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
@@ -453,6 +459,7 @@
     if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     down = true;
+    api.send({ t: 'touch', action: ACTION.HOVER_EXIT, pointer: -1, ...at(e) });
     api.send({ t: 'touch', action: ACTION.DOWN, pointer: FINGER, ...at(e) });
   });
 
@@ -633,6 +640,15 @@
   const CAMERA = ['torch', 'flip', 'zoomIn', 'zoomOut'];
   // Record (shared/mirror-rail.js, its recorder without a rail of its own: the side panel is ours).
   recorder = window.MirrorRail && !['sound', 'mic', 'netsound'].includes(kind) ? window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }) : null;
+  if (recorder) {
+    for (const control of recorder.controls || []) {
+      if (control.k === 'shot' || control.k === 'rec') {
+        const orig = control.el.onclick;
+        if (typeof orig === 'function') control.el.onclick = function (e) { paintHeldFrame(); return orig.call(this, e); };
+        control.el.addEventListener('click', paintHeldFrame, { capture: true });
+      }
+    }
+  }
   const CONTROLS = [
     { k: 'volumeUp', title: 'Volume up' },
     { k: 'volumeDown', title: 'Volume down' },
@@ -688,7 +704,7 @@
   if (sideBtn) sideBtn.onclick = () => { api.send({ t: 'sidePanel' }); canvas.focus(); };
   window.addEventListener('keydown', (e) => { if (e.key === 'F11') { e.preventDefault(); e.stopPropagation(); api.send({ t: 'full' }); } }, true);
   function layout(mode) {
-    mode = mode === 'side' ? 'side' : 'top';
+    mode = mode === 'side' || mode === 'bottom' ? mode : 'top';
     document.body.dataset.controls = mode;
     const panel = document.getElementById('panel');
     const tools = document.querySelector('#bar .tools');
@@ -698,6 +714,9 @@
       const gap = document.createElement('div');
       gap.className = 'gap';
       panel.append(...els(CONTROLS.filter((c) => !c.nav)), gap, ...nav);
+    } else if (mode === 'bottom') {
+      panel.append(...nav);
+      tools.append(...els(TOP.map((k) => CONTROLS.find((c) => c.k === k)).filter(Boolean)));
     } else tools.append(...nav, ...els(TOP.map((k) => CONTROLS.find((c) => c.k === k)).filter(Boolean)));
   }
   layout(q.get('controls'));
@@ -708,7 +727,7 @@
       minimized = m.minimized;
       if (!minimized) paintHeldFrame();
     }
-    if (m.controls) layout(m.controls);
+    if (m.controls) { layout(m.controls); fit(); }
     if (m.controls && sideBtn) { sideBtn.classList.toggle('on', m.controls === 'side'); sideBtn.setAttribute('aria-pressed', String(m.controls === 'side')); }
     if (typeof m.full === 'boolean') { document.body.classList.toggle('full', m.full); fit(); }
     for (const c of CONTROLS) if (c.toggle && typeof m[OPT[c.k]] === 'boolean') c.el.classList.toggle('on', m[OPT[c.k]]);
