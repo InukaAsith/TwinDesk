@@ -158,9 +158,19 @@ const CursorPortalsUI = {
     undoBtn.hidden = true;
     const listStatusBar = el('div', { class: 'cp-list-bar', hidden: true }, [listStatus, undoBtn]);
     const list = el('div', { class: 'cp-list' });
+    // Save a computer's portals as text (display names, no machine ids) and bring them back later:
+    // the same box shows the export to copy or save as a file, and takes a paste to import.
+    const exportBtn = UI.button(t('Export portals'), () => showExport(), 'cp-export-portals');
+    const importBtn = UI.button(t('Import portals'), () => showImport(), 'cp-import-portals');
+    const transferRow = el('div', { class: 'cp-transfer' }, [exportBtn, importBtn]);
+    const transferBox = el('textarea', { class: 'cp-transfer-text', value: '', attrs: { rows: 6, 'aria-label': t('Portal export') } });
+    const applyImportBtn = UI.button(t('Apply import'), () => applyImport(), 'cp-apply-import');
+    const cancelTransferBtn = UI.button(t('Cancel'), () => hideTransfer(), 'cp-cancel-transfer');
+    const transferActions = el('div', { class: 'cp-transfer-actions' }, [applyImportBtn, cancelTransferBtn]);
+    const transferBoxRow = el('div', { class: 'cp-transfer-box', hidden: true }, [transferBox, transferActions]);
     const menuId = 'cp-portal-menu';
     const menu = el('div', { class: 'cp-menu', hidden: true, attrs: { id: menuId, role: 'menu', 'aria-label': t('Portal actions') } });
-    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysGroup, wayRow, addRow, warnRow, listStatusBar, list, menu]);
+    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysGroup, wayRow, addRow, warnRow, listStatusBar, list, transferRow, transferBoxRow, menu]);
 
     const wrap = UI.card(t('Cursor portals'), [intro, note, editor]);
     wrap.classList.add('cp-card');
@@ -444,6 +454,70 @@ const CursorPortalsUI = {
       }
       drawKey = '';
       api.setPortals({ rules: next, peer: peerId });
+    }
+
+    let transferMode = ''; // '' | 'export' | 'import'
+    function syncTransfer() {
+      const p = peer();
+      exportBtn.disabled = !p || where !== 'home' || !rules().length;
+      importBtn.disabled = !p || where !== 'home';
+      if (where !== 'home') hideTransfer();
+    }
+    function hideTransfer() {
+      transferMode = '';
+      transferBoxRow.hidden = true;
+    }
+    function showExport() {
+      const p = peer();
+      if (!p || where !== 'home') return;
+      const bundle = CursorPortals.exportRules(rules(), {
+        mine: (state && state.mine) || [], theirs: p.displays || [],
+        local: !!p.local, peerName: p.local ? null : peerName(p),
+      });
+      if (!bundle) {
+        setListStatus(t('These portals cannot be exported because a display has no name or two displays share one.'), { warn: true });
+        return;
+      }
+      transferMode = 'export';
+      transferBox.value = JSON.stringify(bundle, null, 2);
+      transferBox.readOnly = true;
+      transferBox.setAttribute('aria-label', t('Portal export'));
+      applyImportBtn.hidden = true;
+      transferBoxRow.hidden = false;
+      setListStatus(t('Portal export ready. Copy it or save it as a .json file.'), { undo: false });
+      if (transferBox.focus) transferBox.focus();
+    }
+    function showImport() {
+      if (!peer() || where !== 'home') return;
+      transferMode = 'import';
+      transferBox.value = '';
+      transferBox.readOnly = false;
+      transferBox.setAttribute('aria-label', t('Portal export to import'));
+      applyImportBtn.hidden = false;
+      transferBoxRow.hidden = false;
+      if (transferBox.focus) transferBox.focus();
+    }
+    function applyImport() {
+      const p = peer();
+      if (!p || where !== 'home' || transferMode !== 'import') return;
+      const refuse = () => setListStatus(
+        t('Import refused: a display named in it is not here (or is not unique), or a portal would overlap another one.'), { warn: true });
+      const imported = CursorPortals.importRules(transferBox.value, {
+        mine: (state && state.mine) || [], theirs: p.displays || [],
+        local: !!p.local, peerName: p.local ? null : peerName(p),
+      });
+      if (!imported) return refuse();
+      const reserved = ((state && state.peers) || []).filter((x) => x.id !== peerId)
+        .flatMap((x) => (x.rules || []).map((r) => r.source));
+      if (imported.some((r) => reserved.some((s) => CursorPortals.overlaps(s, r.source)))) return refuse();
+      hideTransfer();
+      editingId = '';
+      retargetMode = false;
+      pick.src = null;
+      pick.dst = null;
+      commitRules(imported);
+      redraw();
+      setListStatus(t('Imported {count} portals.', { count: imported.length }), { undo: true });
     }
 
     function startEdit(rule, { retarget = false } = {}) {
@@ -1836,6 +1910,7 @@ const CursorPortalsUI = {
       play();
       drawList();
       check();
+      syncTransfer();
       restoreFocus(savedFocus);
     }
 
