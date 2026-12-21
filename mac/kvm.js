@@ -237,7 +237,13 @@ class Kvm extends EventEmitter {
     const id = cur && cur.deviceId;
     if (!this.cfg.portalsOn || !cur || P.isPhoneOs(cur.os)) return []; // off, or a phone: no portals
     const byPeer = this.cfg.portalsByPeer || {};
-    return id && byPeer[id] !== undefined ? Portals.normalize(byPeer[id]) : [];
+    const rules = id && byPeer[id] !== undefined ? Portals.normalize(byPeer[id]) : [];
+    const named = rules && Portals.withNames(this.map.mine, this.map.theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...byPeer, [id]: named };
+      store.saveSettings(this.getSettings());
+    }
+    return rules && Portals.resolve(this.map.mine, this.map.theirs, named || rules);
   }
 
   get portalsReady() {
@@ -264,7 +270,7 @@ class Kvm extends EventEmitter {
     const peer = cur && cur.deviceId && !P.isPhoneOs(cur.os) ? cur : null;
     return { supported: this.helperPortalVersion === PORTAL_VERSION && this.map.peerPortalVersion === PORTAL_VERSION, on: !!this.cfg.portalsOn,
       mine: this.map.mine, rules: this.portalRules,
-      peers: peer ? [{ id: peer.deviceId, name: peer.name, os: peer.os, displays: this.map.theirs, rules: (byPeer[peer.deviceId] !== undefined && Portals.normalize(byPeer[peer.deviceId])) || [] }] : [] };
+      peers: peer ? [{ id: peer.deviceId, name: peer.name, os: peer.os, displays: this.map.theirs, rules: Portals.resolve(this.map.mine, this.map.theirs, (byPeer[peer.deviceId] !== undefined && Portals.normalize(byPeer[peer.deviceId])) || []) }] : [] };
   }
 
   // Cursor lock: at home the edge doesn't cross, driven the way back isn't watched, driving the
