@@ -165,9 +165,9 @@ class PhoneViews extends EventEmitter {
     return [...this.views.values()].some((v) => {
       if (!this._live(v) || !v.win.isFocused()) return false;
       const b = v.win.getBounds();
-      // A native Wayland window doesn't know where it is (0,0 always): hold the side while it has
-      // focus instead of letting every edge cross (#356).
-      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return true;
+      // A native Wayland window doesn't know where it is (0,0 always): it can't be said to reach
+      // the side, so the edge crosses as without the window (#356).
+      if (process.env.XDG_SESSION_TYPE === 'wayland' && !b.x && !b.y) return false;
       const d = screen.getDisplayMatching(b).bounds;
       const near = 3;
       if (side === 'left') return b.x <= d.x + near;
