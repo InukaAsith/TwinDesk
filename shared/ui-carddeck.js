@@ -206,7 +206,14 @@
       sheet(tr('Edit {card}', { card: c.name }), tr('The settings this card shows here, and their order. On {page} they all stay.', { page: tr(c.from) }), list);
     }
 
-    return { grid: g, render, fill, giveAll };
+    // The default layout for now (Home: with or without paired devices). Until the person arranges the
+    // deck it's what shows; after, theirs stays and this is only what Reset gives.
+    const customized = () => get(key) != null;
+    function useDefault(list) {
+      g.setDefaults(list);
+      if (!customized() && !g.editing()) { g.set(list); fill(); }
+    }
+    return { grid: g, render, fill, giveAll, useDefault, customized };
   };
 
   // Each device's Home (its Overview): its sections become its cards, with any page's settings to add.
