@@ -801,7 +801,7 @@
   "Off on {name}": "Off on {name}",
   "Off on {name}: turn it on there too": "Off on {name}. Turn it on there too",
   "Off. Turn it on in Sharing settings.": "Off. Turn it on in Sharing settings.",
-  "Off. When you switch it on, {phone} asks for what it needs.": "Off. {phone} requests permissions when turned on.",
+  "Off. When you switch it on, {phone} asks for what it needs.": "Off. Turning it on asks {phone} for permissions.",
   "Off: calls sound on {phone}": "When off, call audio plays on {phone}",
   "Off: files cross the network unencrypted, so others on it can read them (changes are still caught). Turn it off on both computers; a phone follows its computer.": "When off, files are sent unencrypted and readable on the network (tampering is still detected). Turn off on both computers; phones follow their computer.",
   "Off: nobody sees it": "When off, the camera is not shared",

@@ -1,16 +1,16 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// An introduction to a feature, on its page in place of the settings: a picture of its own, animated, in
-// the colours of its sidebar icon, its name, what it does, and Dismiss, which shows the settings. On a page
-// with a switch at the top it's there while that's off, and Dismiss holds until TwinDesk starts again; on
-// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Every desktop app;
+// An introduction to a feature, on its page: a picture of its own, animated, in the colours of its sidebar
+// icon, its name and what it does. On a page with a switch at the top it's the page while that's off, at the
+// top of the page, its settings under it (inline: no Dismiss, every time it's off); on one without (Terminal,
+// Mount) it's in place of the settings until dismissed, which is remembered. Every desktop app;
 // shared/mesh-intro.js draws devices with device().
 //   FeatureArt.FREE                -> tab ids that work without a connected device; on the others (and Overview's
 //                                     feature cards) switches do nothing while body.no-peer (nothing connected)
 //   FeatureArt.has(id)             -> an introduction for that tab
 //   FeatureArt.device(kind, x, y)  -> 'monitor' | 'laptop' | 'phone' as an outline (shared/mesh-intro.js)
 //   FeatureArt.dismissed(id)
-//   FeatureArt.create(id, { color, keep, onDismiss }) -> { el, set(show) }; color: the tab's (a CSS gradient),
-//     keep: Dismiss is remembered
+//   FeatureArt.create(id, { color, keep, onDismiss, inline }) -> { el, set(show) }; color: the tab's (a CSS gradient),
+//     keep: Dismiss is remembered; inline: the page's off state, the settings stay under it
 //   FeatureArt.picture(scene, { color }) -> a scene alone, part of a page (Full KVM's, shared/ui-fullkvm.js)
 (function () {
   const t = (text) => window.I18n ? window.I18n.t(text) : text;
@@ -464,10 +464,10 @@
   // Every page with a switch: its introduction closes once the switch is on, and stays closed for good after
   // (the feature has been used: turning it off again shows the settings, not the introduction).
 
-  function create(tabId, { color, keep = false, onDismiss }) {
+  function create(tabId, { color, keep = false, onDismiss, inline = false }) {
     const id = base(tabId); // the scene, words and dismissal; tabId: this page's own (the SVG's ids are unique per page)
     const el = document.createElement('div');
-    el.className = 'feature-art';
+    el.className = inline ? 'feature-art fa-off' : 'feature-art';
     el.hidden = true;
     const [c1, c2] = String(color || '').match(/#[0-9a-f]{3,8}\b/gi) || [];
     if (c1) el.style.setProperty('--fa1', c1); // CSSOM: the CSP allows it, style attributes it doesn't
@@ -503,19 +503,19 @@
         el.hidden = true;
         onDismiss();
       };
-      hero.append(pic, h, p, ok);
+      hero.append(pic, h, p, ...(inline ? [] : [ok]));
       el.append(hero);
     }
     return {
       el,
       // The page's switch is on: its introduction never shows again.
       seen() {
-        if (gone) return;
+        if (gone || inline) return;
         gone = true;
         dismiss(id);
       },
       set(show) {
-        show = !!show && !gone;
+        show = !!show && (inline || !gone);
         if (show && !built) build();
         el.hidden = !show;
       },
