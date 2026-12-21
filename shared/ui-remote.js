@@ -6,6 +6,9 @@
 // Real gamepad: the gamepad page as a real controller here (an Xbox 360 controller on Windows, a
 // uinput gamepad on Linux), its driver installed the first time it's turned on; the Mac says why
 // it can't and points to the phone's As a Bluetooth gamepad.
+// Share apps: the phone's Apps page lists this computer's apps and opens each window there, as another
+// computer does (mac/appsend.js, windows/pcapps.js, linux/pcapps.js). The same switch as the Apps tab's
+// "Share my apps" (the Mac's apps.offer, the PC's and Linux's pcApps.allow).
 'use strict';
 
 (() => {
@@ -39,8 +42,15 @@ UI.tab({
     const kindSel = UI.select([{ value: 'xbox', label: tr('Xbox 360 controller') }, { value: 'ds4', label: tr('PlayStation (DualShock 4)') }], (v) => UI.api.setRemote({ padKind: v }));
     const kindRow = UI.row(tr('Controller'), tr('For games that take only a PlayStation controller. Nintendo controllers can’t be made here'), [kindSel]);
     const padCard = UI.card(tr('Gamepad'), [padRow, kindRow, padNote]);
-    body.append(note, card, padCard);
+    const mac = /Mac/.test(navigator.platform);
+    const appsSwitch = UI.switch((v) => (mac ? UI.api.setApps({ offer: v }) : UI.api.setPcApps({ allow: v })), { label: tr('Share apps') });
+    const appsRow = UI.row(tr('Open {me}’s apps on {name}', { me: UI.fill('{me}') }), '', [appsSwitch]);
+    const appsCard = UI.card(tr('Share apps'), [appsRow]);
+    body.append(note, card, appsCard, padCard);
     return (s) => {
+      const shared = mac ? s.apps && s.apps.offer : s.pcApps && s.pcApps.allow;
+      appsCard.hidden = (mac ? !s.apps : !s.pcApps) || (mac ? !UI.api.setApps : !UI.api.setPcApps);
+      appsSwitch.set(!!shared);
       const r = s.remote || {};
       const p = r.pad || {};
       padSwitch.set(p.on);
