@@ -95,14 +95,12 @@
     return out;
   }
   // A list of devices that follows the state; a click shows a spinner for a moment.
-  // Paired devices is on Home (and has some): Nearby leaves them to it, so none shows twice.
-  const pairedShown = (s) => !!document.querySelector('#page-home .hg-card[data-id="paired"]') && devices(s, 'paired').length > 0;
   function deviceList(which, empty) {
     const box = el('div', { class: 'hm-list' });
     const busy = {};
     let key = '';
     const paint = (s) => {
-      const items = devices(s, which === 'all' && pairedShown(s) ? 'found' : which);
+      const items = devices(s, which);
       const now = Date.now();
       const k = JSON.stringify(items.map((x) => [x.name, x.sub, x.label, (busy[x.name] || 0) > now]));
       if (k === key) return;
@@ -331,6 +329,13 @@
           else if (h.hasAttribute('data-literal')) { h.removeAttribute('data-literal'); h.textContent = tr('Connect a device to get started'); p.textContent = tr('Pick a device nearby, or pair a new one.'); }
         }
         deck.render(s);
+        // Nothing paired yet (a new start): no Paired devices; Explore takes its whole row, Share too.
+        const fresh = !devices(s, 'paired').length;
+        for (const id of ['explore', 'share']) {
+          const fr = deck.grid.frame(id);
+          const x = deck.grid.layout().find((y) => y.id === id);
+          if (fr && x && !deck.grid.editing()) fr.style.gridColumn = `span ${fresh ? 12 : x.w}`;
+        }
       };
     },
   });

@@ -129,6 +129,7 @@
     const f = UI.webDev ? null : focus.get(s);
     const all = tiles();
     for (const b of all) b.hidden = false;
+    if (!f || f.state === 'connected') for (const x of document.querySelectorAll('#phones .focus-x, #pcs .focus-x')) x.remove();
     // No device to be about: the tiles as they are (nearby ones), nothing added.
     if (!f) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
     const mine = all.find((b) => (f.state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));

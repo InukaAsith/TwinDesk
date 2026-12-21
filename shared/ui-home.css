@@ -271,7 +271,8 @@
 /* Nothing connected: the sidebar is short, so Multi-device, General and About (the bottom group, under its
    line) sit at the bottom of the window, as in System Settings. With a device, they follow the pages. */
 body.no-peer:not(.previewing) #sidebar { display: flex; flex-direction: column; }
-body.no-peer:not(.previewing) #nav { flex: 1; display: flex; flex-direction: column; }
+body.no-peer:not(.previewing) #sidebar > * { flex-shrink: 0; } /* a long list scrolls; nothing squeezed above the top */
+body.no-peer:not(.previewing) #nav { flex: 1 0 auto; display: flex; flex-direction: column; }
 body.no-peer:not(.previewing) #nav li.sep { margin-top: auto; }
 
 /* The sheet is solid in both looks (Glass makes cards translucent): the window's own colour under the card's. */
