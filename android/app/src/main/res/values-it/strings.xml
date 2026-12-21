@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Italian for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">Debug wireless</string>
+    <string name="sc_adb_long">Attiva il debug wireless</string>
+    <string name="sc_screen_short">Schermo del Mac</string>
+    <string name="sc_screen_long">Mostra lo schermo del Mac</string>
+    <string name="input_service">TwinDesk: mouse e tastiera del tuo computer</string>
+    <string name="input_service_desc">Consente al computer abbinato nell\'app TwinDesk di toccare, scorrere e scrivere su questo telefono con il suo mouse e la sua tastiera quando il debug wireless non è disponibile (ad esempio via Bluetooth). TwinDesk esegue solo ciò che invia quel computer mentre condividi il suo cursore; non legge il contenuto dello schermo.</string>
+    <string name="label_screen">Schermo del Mac</string>
+    <string name="label_remote">Telecomando</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Invia al computer</string>
+    <string name="label_copy">Copia sul computer</string>
+    <string name="label_open">Apri sul computer</string>
+    <string name="label_clip_tile">Invia appunti</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>
