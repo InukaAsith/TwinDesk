@@ -214,7 +214,7 @@
     const scroll = el('div', { class: 'hub-conv-scroll' }, [empty, bubbles]);
     const clear = UI.button(t('Clear'), () => (o.kind === 'clip' ? api.clearHistory && api.clearHistory() : api.clearNotifHistory && api.clearNotifHistory()), 'small');
     const conv = el('div', { class: 'hub-conv' }, [el('div', { class: 'hub-conv-head web-conv-head' }, [el('div', { class: 'hub-conv-name', text: t('Recent') }), clear]), scroll]);
-    const feed = el('div', { class: 'card web-drop drop-room feed-room' }, [conv]);
+    const feed = el('div', { class: 'card web-drop drop-room feed-room keep-on' }, [conv]); // its list kept here: readable while off
 
     // ---- More settings: Devices and Settings, with Back ----
     const shareRow = UI.row(o.shareWith || t('Share with'), '', [UI.button(t('Edit'), () => edit('out'), 'small')]);

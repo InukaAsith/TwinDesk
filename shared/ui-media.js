@@ -145,7 +145,9 @@ UI.tab({
       el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
-    const mainView = el('div', { class: 'gear-main' }, [top.el, wrap]);
+    // Off (or not ready): the settings button alone at the top right, the picture under it (shared/feature-art.js).
+    const offBar = el('div', { class: 'msg-bar', hidden: true }, [UI.gearButton(() => backup.show(true))]);
+    const mainView = el('div', { class: 'gear-main' }, [top.el, offBar, wrap]);
     // The viewer beside .gear-main, not in it (#413): the page's entry animation (rise, fill both) stays
     // on each child of .page-body, and Chromium then holds a position: fixed descendant inside that
     // child, so the viewer covered only the scrolled grid with the photo below it, not the window.
@@ -566,6 +568,7 @@ UI.tab({
       bigSave.say(tr('Save to {me}', { me: UI.fill('{me}') }));
       const ready = UI.hubReady(s, 'media') && !UI.onBle(s); // over Bluetooth: the Wi-Fi Direct note only
       wrap.hidden = !ready;
+      offBar.hidden = ready;
       if (!ready) { loaded = false; view(null); return; }
       if (!loaded) { loaded = true; reset(); UI.hubAsk({ t: 'media.albums' }); }
     };

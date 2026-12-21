@@ -237,9 +237,11 @@ UI.tab({
     // the gear at the top right; Back returns.
     const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, recentCard, contactsCard]);
     const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard]);
-    const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; };
+    let gearBar = null; // the gear's row: hidden while the settings are open (Back is there)
+    const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; if (gearBar) gearBar.hidden = on; };
     if (UI.gearButton) {
-      body.append(top.el, el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]), callsMain, callsSettings);
+      gearBar = el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]);
+      body.append(top.el, gearBar, callsMain, callsSettings);
       callsSettings.prepend(el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]));
     } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard);
 
@@ -326,9 +328,10 @@ UI.tab({
       // The calls' sound over Bluetooth where this computer can carry it; Pause what plays here
       // everywhere (the Mac has no Bluetooth calls' sound, #293).
       const btSound = !!h.calls && !!h.canAudio;
-      soundCard.hidden = !h.calls;
-      audioRow.hidden = statusRow.hidden = !btSound;
-      storeCard.hidden = !h.calls || !h.audioStore;
+      soundCard.hidden = false; // off too: greyed, so what it holds is seen
+      // Not available here (no Bluetooth calls' sound, off): shown greyed, not hidden.
+      for (const r of [audioRow, statusRow]) r.classList.toggle('td-na', !btSound);
+      storeCard.hidden = !h.audioStore;
       if (!storeCard.hidden) storeRow.setHint(tr('Talking and listening on {me} over Bluetooth needs the TwinDesk installer from GitHub. Calls sound on {phone}', { phone: UI.phoneName(s), me: UI.fill('{me}') }));
       audioSw.set(!!h.callAudio);
       pauseSw.set(!!h.callPause);
