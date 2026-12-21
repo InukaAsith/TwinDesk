@@ -129,7 +129,7 @@ class Kvm {
     bus.on(T.K_GESTURE, (m, from) => this._onWire(m, from)); // Trackpad gestures
     // Caps Lock follows the input (shared/capsync.js, #131): after the handlers above.
     this.caps = new CapsSync({ helper: this.helper, platform: 'linux' });
-    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.expect(); });
+    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.taken(); });
     bus.on(T.KVM_HOME, () => { if (this.mode === 'home') this.caps.expect(); });
     bus.on(T.KVM_CAPS, (m, from) => { if (this.mode === 'home' || from === this.partner) this.caps.onPeer(m); });
     bus.on(T.KVM_LOCK, (m, from) => {
@@ -1143,7 +1143,7 @@ class Kvm {
     const to = this.partner;
     const out = this._dragHome(msg, drag, to);
     this._send(to, msg);
-    this.caps.handOver((c) => this._send(to, c)); // our Caps Lock, home
+    this.caps.handOver((c) => this._send(to, c), true); // our Caps Lock, home
     if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
     this._drivenHome(message, true);
   }
@@ -1232,6 +1232,7 @@ class Kvm {
     const was = this.mode;
     this.mode = mode;
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
+    if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
     this._markBusy(mode === 'home' ? null : this.partner);
