@@ -433,7 +433,13 @@ class PhoneViews extends EventEmitter {
     });
     win.on('focus', () => this.emit('focus'));
     win.on('blur', () => this.emit('focus'));
-    win.on('moved', () => this.emit('focus')); // moved to or off the crossing side (#356)
+    // `moved` is macOS and Windows only; Linux reports `move` as the window is dragged.
+    const moved = () => {
+      if (v.moveTimer) return;
+      v.moveTimer = setTimeout(() => { v.moveTimer = null; this.emit('focus'); }, 120); // moved to or off the crossing side (#356)
+    };
+    win.on('moved', moved);
+    win.on('move', moved);
     // Its warnings in the log (a decoder that failed: the picture that never came).
     win.webContents.on('console-message', (e, level, message) => {
       const lvl = e && e.level !== undefined ? e.level : level;
@@ -450,6 +456,7 @@ class PhoneViews extends EventEmitter {
       win.on('show', () => this.emit('change'));
     }
     win.on('closed', () => {
+      if (v.moveTimer) clearTimeout(v.moveTimer);
       if (v.h264) v.h264.close();
       if (v.session) v.session.stop();
       this.saver.closed(id); // a recording keeps what it has
