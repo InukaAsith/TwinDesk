@@ -53,7 +53,7 @@ object SetupCheck {
             Ico.bell, c(0xFFFF6961, 0xFFFF3B30), true,
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
         )
-        if (core.notifs.supported) list += Item("listener", tr("Notification access"), tr("Notifications on the computer"), Ico.bell, c(0xFFFFB340, 0xFFFF9500), true, core.notifs.hasAccess)
+        if (core.notifs.supported) list += Item("listener", tr("Notification access"), if (core.notifs.allowedButUnbound) tr("Allowed, but not listening. Turn it off and on in Settings.") else tr("Notifications on the computer"), Ico.bell, c(0xFFFFB340, 0xFFFF9500), true, core.notifs.hasAccess)
         list += Item("battery", tr("Run in the background"), tr("Background connection"), Ico.general, c(0xFFAEAEB2, 0xFF636366), true, pm.isIgnoringBatteryOptimizations(ctx.packageName))
         list += Item("overlay", tr("Show the pointer"), tr("Shows your computer’s pointer over other apps"), Ico.cursor, c(0xFFFFB340, 0xFFFF9500), true, core.pointer.allowed)
         list += Item("adb", tr("Wireless debugging"), tr("Screen and input. Pair once."), Ico.display, c(0xFF5AC8FA, 0xFF0A84FF), false, core.adb.wifiDebugging)

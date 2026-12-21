@@ -242,6 +242,7 @@ fun PeerPage(core: Core, v: Int, tab: String, head: Boolean = true) {
             Note(when {
                 !peer.notifsOn -> "Off."
                 core.notifs.hasAccess -> tr("On.")
+                core.notifs.allowedButUnbound -> tr("Allowed, but not listening. Turn it off and on in Settings.")
                 else -> tr("Theirs here. Yours require Notification access (full version).", "name" to name)
             })
         }
