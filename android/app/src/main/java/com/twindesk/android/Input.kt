@@ -20,8 +20,6 @@ import android.os.Looper
 import android.os.Handler
 import android.os.Bundle
 import android.util.Log
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.os.SystemClock
 import android.view.KeyCharacterMap
