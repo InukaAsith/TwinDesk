@@ -229,7 +229,7 @@ UI.tab({
       const extend = !v.checked || (v.setup && !v.message) ? '' : !v.installed ? t(v.message || 'Extend isn’t available on this desktop') + '.'
         : v.message ? t(v.message) + '.' : '';
       note.set([
-        wayland ? (p.mode === 'extend' ? t('Wayland: your desktop asks which screen to share each time sharing starts, choose “Virtual remote monitor”.') : t('Wayland: your desktop asks which screen to share each time sharing starts.'))
+        wayland ? (p.mode === 'extend' && v.kind !== 'sway' ? t('Wayland: your desktop asks which screen to share each time sharing starts, choose “Virtual remote monitor”.') : t('Wayland: your desktop asks which screen to share each time sharing starts.'))
           + (s.session.input === 'uinput' ? '' : ' ' + t('Input from {device} needs input access (General).', { device: UI.peer(s).the })) : '',
         extend,
       ].filter(Boolean).join(' '));

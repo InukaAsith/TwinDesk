@@ -61,8 +61,9 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
   screen › Picture) and try again (#133). Codec **H.264** works everywhere, H.265 needs both sides
   to support it.
 - **Extend isn't offered.** Windows needs the virtual display driver (Share screen installs it).
-  Windows on ARM can't load it (#14). On Linux, GNOME on Wayland uses Mutter's virtual monitor, KDE
-  Plasma on Wayland uses krfb-virtualmonitor, and X11 needs a spare output (not on NVIDIA's driver).
+  Windows on ARM can't load it (#14). On Linux, GNOME on Wayland uses Mutter's virtual monitor, Sway
+  adds a headless output, KDE Plasma on Wayland uses krfb-virtualmonitor, and X11 needs a spare output
+  (not on NVIDIA's driver).
 - **Linux: the screen picker keeps opening.** Pick the screen, or "Virtual remote monitor" for
   Extend, and press Share.
 - **Black bars around the picture on Linux.** A tiling window manager (sway, Hyprland, i3) tiles
