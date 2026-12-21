@@ -850,7 +850,15 @@ class PeerViewActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                if (r - l != or - ol || b - t != ob - ot) {
+                    val (w, h) = size
+                    if (w > 0 && h > 0) post { fit(w, h) }
+                }
+            }
+        }
         view = SurfaceView(this)
         label = TextView(this).apply { setTextColor(Color.WHITE); textSize = 16f; gravity = Gravity.CENTER; setPadding(48, 48, 48, 48) }
         frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))

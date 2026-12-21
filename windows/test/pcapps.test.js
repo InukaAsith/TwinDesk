@@ -98,3 +98,18 @@ test('many overlapping capture refreshes start only the latest requested windows
   assert.equal(calls, 1); assert.equal(f.started.length, 1);
   assert.equal(f.started[0].sourceId, 'window:20:0');
 });
+test('opening a minimized app restores it instead of relaunching', async t => {
+  const f = fixture(t);
+  let launches = 0;
+  const raised = [];
+  launch = () => { launches++; throw new Error('must not relaunch minimized app'); };
+  f.helper.send = (cmd, arg) => { if (cmd === 'winRaise') raised.push(arg.wid); };
+  f.helper.request = async (cmd) => (cmd === 'deckMinWins'
+    ? { windows: [{ wid: 42, pid: 100, ppid: 1, exe: 'c:\\app.exe', aumid: 'app' }] }
+    : { windows: [] });
+  await f.apps._launch('app');
+  assert.equal(launches, 0);
+  assert.deepEqual(raised, [42]);
+  assert.equal(f.apps.launched.has('app'), true);
+  assert.equal(f.sent.at(-1).ok, true);
+});

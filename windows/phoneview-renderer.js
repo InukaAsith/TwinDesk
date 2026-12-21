@@ -105,35 +105,96 @@
     return 'avc1.42e01f';
   }
 
+  let recorder = null;
+  let minimized = false;
+  let heldFrame = null;
+  let pendingFrame = null;
+  let rafId = 0;
+  let videoEpoch = 0;
+
+  function releaseHeldFrame() {
+    if (heldFrame) heldFrame.close();
+    heldFrame = null;
+  }
+
+  function releasePendingFrame() {
+    if (pendingFrame) pendingFrame.close();
+    pendingFrame = null;
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  function paintFrame(frame) {
+    // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
+    // without saying so in the stream): the screen's part only.
+    const fw = frame.displayWidth;
+    const fh = frame.displayHeight;
+    const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
+    const cw = crop ? size.width : fw;
+    const ch = crop ? size.height : fh;
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+      fit();
+    }
+    ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
+    if (vcam) vcam.push(frame, fw, fh);
+  }
+
+  function flushPendingFrame() {
+    rafId = 0;
+    if (!pendingFrame) return;
+    const f = pendingFrame;
+    pendingFrame = null;
+    try { paintFrame(f); } finally { f.close(); }
+  }
+
+  function paintHeldFrame() {
+    flushPendingFrame();
+    if (!heldFrame) return;
+    try { paintFrame(heldFrame); } finally { releaseHeldFrame(); }
+  }
+
+  window.addEventListener('beforeunload', () => { videoEpoch++; releasePendingFrame(); releaseHeldFrame(); });
   function makeDecoder(codec) {
     if (decoder && decoder.state !== 'closed') try { decoder.close(); } catch {}
+    releasePendingFrame();
+    releaseHeldFrame();
+    const epoch = ++videoEpoch;
     decoder = new VideoDecoder({
       output: (frame) => {
-        // A picture a little larger than the screen it shows (an iPhone's encoder pads to its blocks,
-        // without saying so in the stream): the screen's part only.
-        const fw = frame.displayWidth;
-        const fh = frame.displayHeight;
-        const crop = size && size.width <= fw && size.height <= fh && fw - size.width < 32 && fh - size.height < 32;
-        const cw = crop ? size.width : fw;
-        const ch = crop ? size.height : fh;
-        if (canvas.width !== cw || canvas.height !== ch) {
-          canvas.width = cw;
-          canvas.height = ch;
-          fit();
+        if (epoch !== videoEpoch) { frame.close(); return; }
+        const recording = !!(recorder && recorder.recording());
+        if (kind === 'app' && minimized && !recording) {
+          releasePendingFrame();
+          releaseHeldFrame();
+          heldFrame = frame;
+        } else if (typeof requestAnimationFrame === 'function' && !recording && !vcam) {
+          releaseHeldFrame();
+          if (pendingFrame) pendingFrame.close();
+          pendingFrame = frame;
+          if (!rafId) rafId = requestAnimationFrame(flushPendingFrame);
+        } else {
+          releasePendingFrame();
+          releaseHeldFrame();
+          try { paintFrame(frame); } finally { frame.close(); }
         }
-        ctx.drawImage(frame, 0, 0, cw, ch, 0, 0, cw, ch);
-        if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
-        frame.close();
         if (!status.hidden) setStatus('');
       },
       error: (e) => {
+        if (epoch !== videoEpoch) return;
+        releasePendingFrame();
+        releaseHeldFrame();
         console.warn('decoder', e.message);
         // The GPU's decoder refused this stream (some drivers, a high H.264 level): the window waited
         // for the picture for good (#233), as a closed decoder takes nothing more. Software from then on.
         if (hwDecode) {
           hwDecode = false;
           console.warn('decoder: trying software decoding');
-          setTimeout(() => { makeDecoder(codec); waitingKey = true; needKey(); }, 0);
+          setTimeout(() => {
+            if (epoch !== videoEpoch) return;
+            makeDecoder(codec); waitingKey = true; needKey();
+          }, 0);
           return;
         }
         needKey();
@@ -179,6 +240,8 @@
       playerI18n.translate(el);
       el.hidden = false;
     }
+    if (s.closed || s.error) { releasePendingFrame(); releaseHeldFrame(); }
+    if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
       if (s.errorKey) setStatus(s.errorKey, s.errorVars);
@@ -192,25 +255,64 @@
   // 1-pixel display looks blurry. Same rule as phoneview.js's openApp.
   const appScale = () => Math.max(2, devicePixelRatio);
 
-  // Letterbox: the canvas keeps the phone's aspect inside the window.
+  // Keep the picture fitted to the stage. For an app window in the same orientation as the stage,
+  // fill the stage smoothly when aspect differences are small (16px encoder snapping and active
+  // resize drags) so black bars do not appear while dragging in portrait or landscape.
+  let resizing = false;
+  let resizeEndTimer = 0;
   function fit() {
     const stage = document.getElementById('stage');
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    if (!sw || !sh) return;
     const w = canvas.width || (size && size.width) || 9;
     const h = canvas.height || (size && size.height) || 19;
     const side = turn % 180 !== 0; // turned sideways: fitted by its turned size
-    const k = Math.min(stage.clientWidth / (side ? h : w), stage.clientHeight / (side ? w : h));
-    canvas.style.width = `${Math.floor(w * k)}px`;
-    canvas.style.height = `${Math.floor(h * k)}px`;
+    const vw = side ? h : w;
+    const vh = side ? w : h;
+    let cw, ch;
+    const isFull = !!(document.body && document.body.classList && typeof document.body.classList.contains === 'function' && document.body.classList.contains('full'));
+    if (kind === 'app' && !side && !isFull
+        && Math.max(sw / sh, sh / sw) <= 22 / 9 + 0.05
+        && (resizing || (sw >= sh) === (vw >= vh))) {
+      cw = sw;
+      ch = sh;
+    } else {
+      const k = Math.min(sw / vw, sh / vh);
+      cw = Math.round(w * k);
+      ch = Math.round(h * k);
+    }
+    canvas.style.width = `${cw}px`;
+    canvas.style.height = `${ch}px`;
     canvas.style.transform = [mirrored ? 'scaleX(-1)' : '', turn ? `rotate(${turn}deg)` : ''].join(' ').trim(); // Camera › Mirror: after the turn
   }
   if (vcam) vcam.onRotate((deg, mir) => { turn = deg; mirrored = !!mir; fit(); });
+  let lastResizeSent = '';
+  let lastResizeAt = 0;
+  function sendAppResize() {
+    const stage = document.getElementById('stage');
+    const cw = stage.clientWidth, ch = stage.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    const s = appScale();
+    const w = Math.round(cw * s), h = Math.round(ch * s);
+    const key = `${w}x${h}:${cw}x${ch}`;
+    if (key === lastResizeSent) return;
+    lastResizeSent = key;
+    lastResizeAt = performance.now();
+    api.send({ t: 'resize', w, h, cw, ch });
+  }
   new ResizeObserver(() => {
+    if (kind === 'app') {
+      resizing = true;
+      clearTimeout(resizeEndTimer);
+      resizeEndTimer = setTimeout(() => { resizing = false; fit(); }, 450);
+    }
     fit();
     // An app window: its virtual display follows the window (device pixels).
     if (kind === 'app') {
       clearTimeout(fit.timer);
-      const stage = document.getElementById('stage');
-      fit.timer = setTimeout(() => api.send({ t: 'resize', w: stage.clientWidth * appScale(), h: stage.clientHeight * appScale(), cw: stage.clientWidth, ch: stage.clientHeight }), 250);
+      const elapsed = performance.now() - lastResizeAt;
+      fit.timer = setTimeout(sendAppResize, elapsed >= 80 ? 16 : 80 - elapsed);
     }
   }).observe(document.getElementById('stage'));
 
@@ -529,7 +631,7 @@
   const PHONE = ['screen', 'app'];
   const CAMERA = ['torch', 'flip', 'zoomIn', 'zoomOut'];
   // Record (shared/mirror-rail.js, its recorder without a rail of its own: the side panel is ours).
-  const recorder = window.MirrorRail && !['sound', 'mic', 'netsound'].includes(kind) ? window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }) : null;
+  recorder = window.MirrorRail && !['sound', 'mic', 'netsound'].includes(kind) ? window.MirrorRail({ api, canvas, kind, sound: () => (actx && player ? { actx, node: player } : null) }) : null;
   const CONTROLS = [
     { k: 'volumeUp', title: 'Volume up' },
     { k: 'volumeDown', title: 'Volume down' },
@@ -567,7 +669,7 @@
     c.el.innerHTML = `<svg viewBox="0 0 20 20">${ICONS[c.k]}</svg>`;
     c.el.onclick = () => {
       if (c.k === 'shot') return shot();
-      if (c.k === 'rec') return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); // shared/mirror-rail.js
+      if (c.k === 'rec') { paintHeldFrame(); return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); } // shared/mirror-rail.js
       if (c.k === 'pin') return api.send({ t: 'pin' });
       if (c.k === 'enterSends' || c.k === 'arrowSwipe' || c.k === 'autoRotate') api.send({ t: 'toggle', what: c.k });
       else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });
@@ -601,6 +703,10 @@
   if (sideBtn) sideBtn.classList.toggle('on', q.get('controls') === 'side');
   api.on('opts', (m) => {
     if (!m) return;
+    if (kind === 'app' && typeof m.minimized === 'boolean') {
+      minimized = m.minimized;
+      if (!minimized) paintHeldFrame();
+    }
     if (m.controls) layout(m.controls);
     if (m.controls && sideBtn) { sideBtn.classList.toggle('on', m.controls === 'side'); sideBtn.setAttribute('aria-pressed', String(m.controls === 'side')); }
     if (typeof m.full === 'boolean') { document.body.classList.toggle('full', m.full); fit(); }
@@ -609,6 +715,7 @@
 
   // The picture as it is now, as a PNG (phoneview.js puts it on the clipboard).
   function shot() {
+    paintHeldFrame();
     if (!canvas.width || !canvas.height) return;
     canvas.toBlob((blob) => { if (blob) blob.arrayBuffer().then((b) => api.send({ t: 'shot', png: new Uint8Array(b), save: true })); }, 'image/png');
   }

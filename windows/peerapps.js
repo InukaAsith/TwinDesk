@@ -140,6 +140,13 @@ class PeerApps {
 
   launch(id) {
     if (!this.appsHere || !this.takes || typeof id !== 'string') return;
+    const open = [...this.wins.values()].find((w) => w.info.id === id && !w.info.popup && !w.win.isDestroyed());
+    if (open) {
+      if (open.win.isMinimized()) open.win.restore();
+      open.win.show();
+      open.win.focus();
+      return;
+    }
     const a = this.list.find((x) => x.id === id);
     this.message = '';
     this.popup('away', { key: 'Opening {app} on {name}…', vars: { app: a ? a.name : { key: 'the app' }, name: this.peerName() } });
@@ -282,10 +289,23 @@ class PeerApps {
       this._toWin(w, { t: 'blur' });
     });
     // Resized here: resize the window over there to match (its capture follows).
-    win.on('resized', () => {
+    // Throttled during drag so the remote window keeps up smoothly without waiting for drag end.
+    const sendSize = (force) => {
+      if (win.isDestroyed() || !this.active) return;
       const [cw, ch] = win.getContentSize();
+      const pw = Math.round(cw * w.info.scale), ph = Math.round(ch * w.info.scale);
+      if (!force && Math.abs(pw - w.info.w) <= 2 && Math.abs(ph - w.info.h) <= 2) return;
       w.sizedAt = Date.now();
-      if (this.active) this.link.send({ t: T.PAPP_SIZE, wid: w.info.wid, w: Math.round(cw * w.info.scale), h: Math.round(ch * w.info.scale) });
+      this.link.send({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
+    };
+    win.on('resize', () => {
+      clearTimeout(w.sizeTimer);
+      const wait = Math.max(0, 100 - (Date.now() - w.sizedAt));
+      w.sizeTimer = setTimeout(() => sendSize(false), wait);
+    });
+    win.on('resized', () => {
+      clearTimeout(w.sizeTimer);
+      sendSize(true);
     });
     // The close button closes the window over there; this one goes when its list drops it.
     win.on('close', (e) => {
@@ -294,6 +314,7 @@ class PeerApps {
       this.link.send({ t: T.PAPP_CLOSE, wid: w.info.wid });
     });
     win.on('closed', () => {
+      clearTimeout(w.sizeTimer);
       w.keys.release();
       if (this.wins.get(w.info.wid) === w) this.wins.delete(w.info.wid);
       this.onChange();

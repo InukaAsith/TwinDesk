@@ -238,14 +238,39 @@ class PcApps {
       this._raise(open.wid);
       return reply(true);
     }
-    const now = await this.helper.request('windows').catch(() => ({ windows: [] }));
+    const [now, min] = await Promise.all([
+      this.helper.request('windows').catch(() => ({ windows: [] })),
+      this.helper.request('windows', { minimized: true }).catch(() => ({ windows: [] })),
+    ]);
+    const cls = String(app.wmClass || app.id.replace(/\.desktop$/, '')).toLowerCase();
+    const prev = this.launched.get(id);
+    const appExe = String(app.exec || '').trim().split(/\s+/)[0].replace(/^.*\//, '').toLowerCase();
+    const minWin = (min.windows || []).find((w) => {
+      const pi = w.pid ? procInfo(w.pid) : { ppid: 0, exe: '' };
+      const c = [w.cls, w.inst].map((x) => String(x || '').toLowerCase());
+      return (cls && c.includes(cls))
+        || (appExe && pi.exe === appExe)
+        || (prev && ((prev.exe && pi.exe === prev.exe) || prev.pids.has(w.pid) || prev.pids.has(pi.ppid)));
+    });
+    if (minWin) {
+      const pi = minWin.pid ? procInfo(minWin.pid) : { ppid: 0, exe: '' };
+      const pids = new Set(prev ? prev.pids : []);
+      if (minWin.pid) pids.add(minWin.pid);
+      this.launched.set(id, {
+        id, exe: (prev && prev.exe) || pi.exe || appExe, cls, pids, since: Date.now(), had: true, lastSeen: Date.now(),
+        before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
+      });
+      this._raise(minWin.wid);
+      reply(true);
+      this._poll(true);
+      return;
+    }
     let started;
     try {
       started = desktopApps.launch(app);
     } catch (e) {
       return reply(false, e.message);
     }
-    const cls = String(app.wmClass || app.id.replace(/\.desktop$/, '')).toLowerCase();
     this.launched.set(id, {
       id, exe: started.exe.toLowerCase(), cls, pids: new Set(started.pid ? [started.pid] : []), since: Date.now(), had: false, lastSeen: 0,
       before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
