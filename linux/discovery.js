@@ -201,6 +201,9 @@ class Discovery extends EventEmitter {
     if (!this.sock) return;
     this.sock.send(Buffer.from(JSON.stringify(msg)), port || P.DISCOVERY_PORT, address, (err) => {
       if (!err) return;
+      // No IPv4 interface is up yet (Wi-Fi still connecting, cable out): the limited broadcast has
+      // no route (ENETUNREACH). The next beacon tries again, so don't log it as a failure.
+      if (address === '255.255.255.255' && !interfaces().length && (err.code === 'ENETUNREACH' || err.code === 'EHOSTUNREACH')) return;
       const key = address + ':' + err.code;
       if (this.sendErrors.has(key)) return;
       this.sendErrors.add(key);
