@@ -30,7 +30,7 @@
 
   UI.homeGrid = ({ cards, layout = [], defaults = null, save = () => {}, menuExtra = null, onAdd = null, quiet = false, onEdit = null, auto = false, row = ROW, maxH = MAX_H }) => {
     const byId = new Map(cards.map((c) => [c.id, c]));
-    const start = (defaults || cards.map((c) => ({ id: c.id, w: c.w || 6, h: c.h || 3, hidden: !!c.hidden }))).map((x) => ({ ...x }));
+    let start = (defaults || cards.map((c) => ({ id: c.id, w: c.w || 6, h: c.h || 3, hidden: !!c.hidden }))).map((x) => ({ ...x }));
     const clampW = (w) => Math.max(MIN_W, Math.min(COLS, Math.round(Number(w) || 6)));
     const clampH = (h) => Math.max(1, Math.min(maxH, Math.round(Number(h) || 3)));
     // The saved layout, cleaned: unknown ids out, new cards after, as they come.
@@ -279,6 +279,8 @@
       }
       paint();
     }
-    return { el: grid, toolbar, edit, show, addCards, frame: (id) => (frames.get(id) || {}).f, editing: () => editing, hide(id) { const x = lay[at(id)]; if (x) { x.hidden = true; commit(); } }, layout: () => lay.map((x) => ({ ...x })), set(list) { lay = normal(list); paint(); } };
+    return { el: grid, toolbar, edit, show, addCards, frame: (id) => (frames.get(id) || {}).f, editing: () => editing, hide(id) { const x = lay[at(id)]; if (x) { x.hidden = true; commit(); } }, layout: () => lay.map((x) => ({ ...x })), set(list) { lay = normal(list); paint(); },
+      // Another default layout (what Reset gives); kept is the caller's: a saved layout stays.
+      setDefaults(list) { start = normal(list).map((x) => ({ ...x })); } };
   };
 })();

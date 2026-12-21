@@ -200,9 +200,7 @@
     } },
     paired: { name: 'Paired devices', group: 'Connect', make() {
       const list = deviceList('paired', 'No paired devices yet');
-      const c = card(tr('Paired devices'), '', [list.el]);
-      // Nothing paired yet: no card (Pair a phone and Nearby are the start); it comes with the first.
-      return { el: c, paint: (s) => { list.paint(s); c.hidden = !devices(s, 'paired').length; } };
+      return { el: card(tr('Paired devices'), '', [list.el]), paint: list.paint };
     } },
     found: { name: 'New devices', group: 'Connect', make() {
       const list = deviceList('found', 'Looking for computers…');
@@ -291,6 +289,7 @@
   if (window.TdModules && TdModules.pageOff(TdModules.off || [], 'explore')) delete OWN.explore;
 
   const SIZE = { away: [12, 5], me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
+  const FRESH = { explore: [12, 6], share: [12, 5] }; // nothing paired yet: Explore and Share each across the row
   const SHOWN = ['away', 'me', 'nearby', 'paired', 'pair', 'explore', 'share', 'start'];
   if (!OWN.explore) SIZE.share = [12, 6]; // the row Explore shared, to itself
 
@@ -306,6 +305,12 @@
     hidden: (s) => UI.anyConnected(s) || !!UI.preview, // a device's own Home then (and in Explore's preview, the kind's)
     build(body, page) {
       let deck = null;
+      let wasFresh = null;
+      let ownIds = [];
+      const defaults = (fresh) => ownIds.map((id) => {
+        const [w, h] = (fresh ? FRESH : {})[id] || SIZE[id] || [6, 4];
+        return { id, w, h, hidden: !SHOWN.includes(id) || (fresh && id === 'paired') };
+      });
       // Made the first time Home shows (the pages' switches and settings are read then).
       const make = () => {
         addSwitches();
@@ -314,6 +319,7 @@
           const [w, h] = SIZE[id] || [6, 4];
           return { id, title: tr(c.name), el: m.el, paint: m.paint, w, h, hidden: !SHOWN.includes(id), group: tr(c.group) };
         });
+        ownIds = own.map((c) => c.id);
         deck = UI.cardDeck({ page, body, key: 'td.home.grid6', own, row: 29, maxH: 14, sources: () => SOURCES.filter(([p]) => UI.tabs.some((d) => d.id === p)), label: 'Customize Home' });
         deck.fill();
       };
@@ -329,13 +335,10 @@
           else if (h.hasAttribute('data-literal')) { h.removeAttribute('data-literal'); h.textContent = tr('Connect a device to get started'); p.textContent = tr('Pick a device nearby, or pair a new one.'); }
         }
         deck.render(s);
-        // Nothing paired yet (a new start): no Paired devices; Explore takes its whole row, Share too.
+        // The default layout follows what's paired: nothing yet (a new start), no Paired devices and Explore
+        // across the row; with some, Paired devices. Only the default: an arranged Home stays as arranged.
         const fresh = !devices(s, 'paired').length;
-        for (const id of ['explore', 'share']) {
-          const fr = deck.grid.frame(id);
-          const x = deck.grid.layout().find((y) => y.id === id);
-          if (fr && x && !deck.grid.editing()) fr.style.gridColumn = `span ${fresh ? 12 : x.w}`;
-        }
+        if (fresh !== wasFresh) { wasFresh = fresh; deck.useDefault(defaults(fresh)); }
       };
     },
   });
