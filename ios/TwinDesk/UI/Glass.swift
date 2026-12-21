@@ -153,16 +153,7 @@ struct Backdrop: View {
         let dark = scheme == .dark
         ZStack {
             (dark ? Color(red: 0.035, green: 0.035, blue: 0.055) : TDColor.content)
-            // The accent's glow from the top left; the colours beside it on the wheel to the right
-            // and low down (a blue accent: violet, teal and ember, as the computers have it).
-            RadialGradient(colors: [Accent.shifted(0.15, brightness: 0.85).opacity(dark ? 0.30 : 0.16), .clear],
-                           center: UnitPoint(x: 0.2, y: -0.05), startRadius: 0, endRadius: 620)
-            RadialGradient(colors: [Accent.shifted(-0.12, brightness: 0.7).opacity(dark ? 0.20 : 0.12), .clear],
-                           center: UnitPoint(x: 1.05, y: 0.35), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Accent.shifted(0.45, brightness: 0.75).opacity(dark ? 0.16 : 0.08), .clear],
-                           center: UnitPoint(x: 0.85, y: 1.05), startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Accent.shifted(0.25, brightness: 0.65).opacity(dark ? 0.12 : 0.06), .clear],
-                           center: UnitPoint(x: -0.1, y: 0.9), startRadius: 0, endRadius: 460)
+            // Neutral, as Apple's own apps (Music, Preview): no coloured glows.
             LinearGradient(colors: [TDColor.sheen, .clear], startPoint: .top, endPoint: .center)
         }
         .ignoresSafeArea()

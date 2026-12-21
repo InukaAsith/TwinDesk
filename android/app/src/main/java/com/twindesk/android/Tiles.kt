@@ -265,7 +265,7 @@ fun TilesCard(core: Core) {
                             set(layout.copy(items = layout.items.map { x -> if (x.id == cur.id) x.copy(size = s) else x }))
                         }
                     }
-                } else Text(tr("Tap a shortcut to move or resize it, or − to remove it."), color = pal.muted, fontSize = 13.sp)
+                } else Text(tr("Tap to move or resize, − to remove."), color = pal.muted, fontSize = 13.sp)
                 // The rest, to add.
                 val rest = (defs + deckPageDefs).filter { d -> d.has() && layout.items.none { x -> x.id == d.id } }
                 if (rest.isNotEmpty()) {

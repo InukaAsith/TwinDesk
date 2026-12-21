@@ -103,7 +103,7 @@ const ENTRIES = [
   { t: 'Several devices at once', page: 'multi', on: 'desk', k: 'multi device, mesh, three computers, many phones' },
   { t: 'TwinDesk Web for any browser', page: 'web', on: 'desk', k: 'iphone browser, ipad, web client, no app' },
   { t: 'AirPlay to this computer', page: 'airplay', k: 'airplay receiver, cast, smb, files app, iphone' },
-  { t: 'Shortcuts on the Overview', page: 'overview', k: 'quick actions, tiles, home buttons, add shortcut, rows' },
+  { t: 'Shortcuts on Home', page: 'overview', k: 'quick actions, tiles, home buttons, add shortcut, rows' },
   { t: 'Shortcuts app actions', page: 'shortcuts', on: 'ios', k: 'siri, automation, shortcuts app' },
   // Connection
   { t: 'Pair a device', page: 'connection', k: 'pair, connect, add phone, add computer, qr code, link, setup' },

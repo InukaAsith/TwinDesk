@@ -7,7 +7,7 @@
 //
 // To the app: a JSON line, then for a file its bytes:
 //   {"t":"hello"}  {"t":"file","name","size"} <size bytes>  {"t":"text","text"}  {"t":"end"}
-// From the app: {"ok":true,"to":"<computer>","connected":bool} after hello; {"done":true,"sent":bool} after end.
+// From the app: {"ok":true,"to":"<computer, or a phone in session>","connected":bool} after hello; {"done":true,"sent":bool} after end.
 import UIKit
 import Network
 import UniformTypeIdentifiers
@@ -176,7 +176,7 @@ final class ShareViewController: UIViewController {
                     let to = (o["to"] as? String) ?? ""
                     let on = o["connected"] as? Bool == true
                     self.show(on ? tr("Sending to {name}", ["name": to.isEmpty ? tr("the computer") : to]) : tr("Send to Computer"),
-                              on ? self.summary(items) : tr("TwinDesk isn’t connected: they go when it is."))
+                              on ? self.summary(items) : tr("Not connected. Queued until it is."))
                     self.send(items, 0)
                 }
             case .failed, .waiting: if !started { started = true; self.notRunning() }
@@ -197,7 +197,7 @@ final class ShareViewController: UIViewController {
 
     private func notRunning() {
         conn?.cancel()
-        show(tr("TwinDesk isn’t running"), tr("Open TwinDesk, then share again. With Stay connected on (General) it keeps running in the background and this works from anywhere."), done: true)
+        show(tr("TwinDesk isn’t running"), tr("Open TwinDesk, then share again. Stay connected (General) keeps it running."), done: true)
     }
 
     private func line(_ o: [String: Any]) {
@@ -212,7 +212,7 @@ final class ShareViewController: UIViewController {
             return readLine(timeout: 30) { o in
                 let on = o?["sent"] as? Bool == true
                 self.show(o == nil ? tr("Something went wrong") : on ? tr("Sent") : tr("Waiting to send"),
-                          o == nil ? tr("TwinDesk stopped answering.") : on ? tr("It’s on its way to the computer.") : tr("TwinDesk sends them once it’s connected."), done: true)
+                          o == nil ? tr("TwinDesk stopped answering.") : on ? tr("On its way.") : tr("Queued until connected."), done: true)
                 if o != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { self.close() } }
             }
         }

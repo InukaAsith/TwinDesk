@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Overview: the connected computer (how it's reached, Disconnect), what to do with it in a tap
+// Home (Home.swift lays out its deck): the connected computer (how it’s reached, Disconnect), what to do with it in a tap
 // (send the clipboard, photos, files; see its screen; the Remote), its controls (volume, Lock,
 // Sleep), what plays there, what it copied last and its latest notifications.
 // Connection: the computers nearby, the paired ones, pairing by QR code or address.
@@ -15,35 +15,52 @@ struct OverviewView: View {
     @State private var photos: [PhotosPickerItem] = []
 
     var body: some View {
-        PageScroll(title: tr("Overview")) {
-            Columns {
-                Hero()
-                if core.connected { actions }
-                if core.connected && (core.dev.can.contains(.volume) || core.dev.can.contains(.lock)) { controls }
-            } right: {
-                if core.connected, let n = core.media.now { NowPlayingCard(now: n) }
-                if core.connected { UnlockCard() }
-                if core.connected { MeshCard() }
-                if core.connected { PcClipCard(); PcNotifsCard() }
-                if !core.connected {
-                    VStack(alignment: .leading, spacing: 10) {
-                        CardHeader(symbol: "link", color: TDColor.accent, title: core.hosts.isEmpty ? tr("Pair a computer") : tr("Connect"),
-                                   detail: core.hosts.isEmpty ? tr("TwinDesk on a Mac, PC or Linux computer") : tr("Pick one in Connection"))
-                        Button(tr("Open Connection")) { ui.open(.connection) }.primaryButton()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassCard()
+        let _ = core.tick
+        // One deck per state (Home.swift): a computer's, a phone's, or nothing connected (away too).
+        let state = core.connected ? "pc" : core.peer.connected ? (core.peer.can("tv") ? "tv" : "phone") : "idle"
+        PageScroll(title: tr("Home")) {
+            HomeHead()
+            Group {
+                switch state {
+                case "pc": CardDeck(key: "home.deck.pc", cards: pcCards)
+                case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad))
+                default: CardDeck(key: "home.deck." + state, cards: phoneCards)
                 }
             }
-            // At the bottom: this TwinDesk runs out within 7 days (its own provisioning profile); off in App refresh.
-            // Only for a TwinDesk a computer installed (AltStore and SideStore refresh their own).
-            if core.signer.homeCard, core.signer.mine, Signer.expires > 0, Signer.expires - Date().timeIntervalSince1970 < 7 * 86400 { ExpiryCard() }
+            .id(state)
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
+            .animation(.easeInOut(duration: 0.3), value: state)
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
             if case .success(let urls) = r { for u in urls { core.files.adopt(u) }; core.files.flushShares() }
         }
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 50, matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { items in sendPhotos(items) }
+    }
+
+    // A computer's Home: its cards (what Overview had), the pages' settings and the pages, to add.
+    private var pcCards: [DeckCard] {
+        let dev = tr("This device")
+        let half = Device.isPad ? 6 : 12
+        let controlsOn = core.dev.can.contains(.volume) || core.dev.can.contains(.lock)
+        let expiring = core.signer.homeCard && core.signer.mine && Signer.expires > 0 && Signer.expires - Date().timeIntervalSince1970 < 7 * 86400
+        return [
+            DeckCard(id: "hero", title: tr("Connection"), group: dev, view: AnyView(Hero())),
+            DeckCard(id: "actions", title: tr("Quick actions"), group: dev, view: AnyView(actions)),
+            DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, w: half, present: controlsOn, view: AnyView(controls)),
+            DeckCard(id: "media", title: tr("Now playing"), group: dev, w: half, present: core.media.now != nil,
+                     view: AnyView(Group { if let n = core.media.now { NowPlayingCard(now: n) } })),
+            DeckCard(id: "unlock", title: tr("Biometric unlock"), group: dev, w: half, view: AnyView(UnlockCard())),
+            DeckCard(id: "mesh", title: tr("Computers"), group: dev, w: half, view: AnyView(MeshCard())),
+            DeckCard(id: "pcclip", title: tr("Clipboard"), group: dev, w: half, view: AnyView(PcClipCard())),
+            DeckCard(id: "pcnotifs", title: tr("Notifications"), group: dev, w: half, view: AnyView(PcNotifsCard())),
+            DeckCard(id: "expiry", title: tr("App refresh"), group: dev, present: expiring, view: AnyView(ExpiryCard())),
+        ] + homeSettingsCards(core) + homePageCards(core, ui, wide: Device.isPad)
+    }
+
+    // Another phone (or a TV) holds the session: the link, and its pages.
+    private var phoneCards: [DeckCard] {
+        [DeckCard(id: "hero", title: tr("Connection"), group: tr("This device"), view: AnyView(Hero()))] + homePageCards(core, ui, wide: Device.isPad)
     }
 
     // Quick actions (Tiles.swift): what to do with the computer in a tap, edited in place.
@@ -244,7 +261,7 @@ struct Hero: View {
                     .animation(.easeInOut(duration: 0.4), value: up)
             }
             Divider().overlay(TDColor.line).padding(.top, 16)
-            Text(phone.map { tr("Connected to {name}. The pages show what it can do.", ["name": $0.peerName]) } ?? statusText).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn)
+            Text(phone.map { tr("Connected to {name}", ["name": $0.peerName]) } ?? statusText).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 11)
             HStack(spacing: 10) {
                 if let p = phone {
@@ -285,10 +302,10 @@ struct Hero: View {
     }
 
     private var statusText: String {
-        if core.connected { return tr("Connected. Clipboard, files and screens go both ways.") }
+        if core.connected { return tr("Connected") }
         if core.state == "connecting" { return tr("Connecting to {name}…", ["name": core.host?.name ?? tr("the computer")]) }
         if !core.message.isEmpty { return core.message }
-        return core.hosts.isEmpty ? tr("Pick a computer in Nearby, or connect by address.") : tr("Open TwinDesk on the computer to connect.")
+        return core.hosts.isEmpty ? tr("No computer paired") : tr("Not connected")
     }
 }
 

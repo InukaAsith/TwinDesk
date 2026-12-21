@@ -53,7 +53,7 @@ object Notify {
     fun channels(ctx: Context) {
         val n = nm(ctx)
         n.createNotificationChannel(NotificationChannel(CH_LINK, tr("Connection"), NotificationManager.IMPORTANCE_LOW).apply {
-            description = tr("Shown while TwinDesk is ready for your computer")
+            description = tr("While TwinDesk is running")
             setShowBadge(false)
         })
         n.createNotificationChannel(NotificationChannel(CH_INVITE, tr("Pairing requests"), NotificationManager.IMPORTANCE_HIGH))
@@ -61,14 +61,14 @@ object Notify {
             description = tr("Files arriving from your computer")
         })
         n.createNotificationChannel(NotificationChannel(CH_CLIP, tr("Copied on your computer"), NotificationManager.IMPORTANCE_HIGH).apply {
-            description = tr("Files copied with the shortcut, ready to paste or save")
+            description = tr("Copied files, ready to paste or save")
         })
         n.createNotificationChannel(NotificationChannel(CH_COMPUTER, tr("Your computer’s notifications"), NotificationManager.IMPORTANCE_HIGH))
         n.createNotificationChannel(NotificationChannel(CH_TASK, tr("Task alerts"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             lockscreenVisibility = Notification.VISIBILITY_SECRET
         })
         n.createNotificationChannel(NotificationChannel(CH_SCREEN, tr("Shared screens"), NotificationManager.IMPORTANCE_HIGH).apply {
-            description = tr("Your computer is sharing its screen with this phone")
+            description = tr("Receiving the computer’s screen")
         })
         n.createNotificationChannel(NotificationChannel(CH_UPDATES, tr("Updates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = tr("A new version of TwinDesk on GitHub")
@@ -158,8 +158,8 @@ object Notify {
             nm(ctx).notify(ID_HOTSPOT, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Turn on the hotspot for {name}", "name" to name))
-                .setContentText(tr("{name} isn’t on this phone’s network. Tap to open the hotspot, then type its name and password on {name}.", "name" to name))
-                .setStyle(Notification.BigTextStyle().bigText(tr("{name} isn’t on this phone’s network. Tap to open the hotspot, then type its name and password on {name}.", "name" to name)))
+                .setContentText(tr("{name} isn’t on this network. Tap for hotspot.", "name" to name))
+                .setStyle(Notification.BigTextStyle().bigText(tr("{name} isn’t on this network. Tap for hotspot.", "name" to name)))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build())
@@ -173,7 +173,7 @@ object Notify {
         val panel = Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI else android.provider.Settings.ACTION_WIFI_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val open = PendingIntent.getActivity(ctx, 9, panel, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = tr("Files and screens with {name} use Wi-Fi Direct. Tap to turn on Wi-Fi; no network connection is required.", "name" to name)
+        val text = tr("Wi-Fi Direct needs Wi-Fi on. No network required.", "name" to name)
         runCatching {
             nm(ctx).notify(ID_WIFI, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -197,7 +197,7 @@ object Notify {
             nm(ctx).notify(ID_DIAL, Notification.Builder(ctx, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Dial {code}", "code" to code))
-                .setContentText(tr("Code from the computer. Tap to open it in the dialer."))
+                .setContentText(tr("Code from the computer. Tap to dial."))
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build())
@@ -210,8 +210,8 @@ object Notify {
         val to = if (supported) Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS) else Intent(ctx, MainActivity::class.java)
         val open = PendingIntent.getActivity(ctx, 10, to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (supported) tr("To use {name}’s mouse and keyboard without wireless debugging, turn on TwinDesk in Accessibility (Installed apps). Tap to open settings.", "name" to name)
-            else tr("This version of TwinDesk requires wireless debugging for the mouse and keyboard from {name}. Set up wireless debugging, then install the full version from the Phone page on {name}.", "name" to name)
+        val text = if (supported) tr("Input without wireless debugging: turn on TwinDesk in Accessibility.", "name" to name)
+            else tr("Input from {name} requires wireless debugging or the full version.", "name" to name)
         runCatching {
             nm(ctx).notify(ID_INPUT, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -231,8 +231,8 @@ object Notify {
     fun sound(ctx: Context, name: String, screen: Boolean = false) {
         val start = PendingIntent.getActivity(ctx, 12, Intent(ctx, SoundActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (screen) tr("Without wireless debugging, TwinDesk shares the screen itself. Tap Start, then confirm. Stop it from this notification at any time.")
-            else tr("Without wireless debugging, TwinDesk captures the audio itself. Tap Start, then confirm. Apps that block capture stay silent.")
+        val text = if (screen) tr("Screen capture without wireless debugging.")
+            else tr("Audio capture without wireless debugging. Protected apps stay silent.")
         runCatching {
             nm(ctx).notify(ID_SOUND, Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -267,12 +267,12 @@ object Notify {
         val what = if (count == 1) tr("1 photo or video") else tr("{count} photos and videos", "count" to count)
         runCatching {
             nm(ctx).createNotificationChannel(NotificationChannel(CH_ASK, tr("Requests from your computer"), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = tr("Access requested by your computer (Calls, Messages, Photos)")
+                description = tr("Calls, Messages, Photos access requests")
             })
             nm(ctx).notify(ID_MEDIA_DEL, Notification.Builder(ctx, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Remove {what}?", "what" to what))
-                .setContentText(tr("{name} asks to remove them from this phone. Tap to confirm.", "name" to name))
+                .setContentText(tr("{name} requests removal. Tap to confirm.", "name" to name))
                 .setContentIntent(confirm)
                 .setAutoCancel(true)
                 .build())
@@ -284,10 +284,10 @@ object Notify {
     fun hubAsk(ctx: Context, what: String, name: String) {
         val open = PendingIntent.getActivity(ctx, 11, Intent(ctx, PermActivity::class.java).putExtra("what", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = tr("{name} asks to use {feature} from this phone. Tap to allow it.", "name" to name, "feature" to Hub.label(what))
+        val text = tr("{name} requests {feature}. Tap to allow.", "name" to name, "feature" to Hub.label(what))
         runCatching {
             nm(ctx).createNotificationChannel(NotificationChannel(CH_ASK, tr("Requests from your computer"), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = tr("Access requested by your computer (Calls, Messages, Photos)")
+                description = tr("Calls, Messages, Photos access requests")
             })
             nm(ctx).notify(ID_HUB_ASK, Notification.Builder(ctx, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
@@ -329,7 +329,7 @@ object Notify {
             Notification.Builder(ctx, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("TwinDesk {latest} is ready to install", "latest" to latest))
-                .setContentText(tr("Tap to update. Your settings and permissions stay."))
+                .setContentText(tr("Tap to update."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),
@@ -348,7 +348,7 @@ object Notify {
             Notification.Builder(ctx, CH_UPDATES)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("TwinDesk {latest} is available", "latest" to latest))
-                .setContentText(if (inPlace) tr("You have {current}. Tap to update.", "current" to current) else tr("You have {current}. Tap to download the new version.", "current" to current))
+                .setContentText(if (inPlace) tr("You have {current}. Tap to update.", "current" to current) else tr("Installed: {current}. Tap to download.", "current" to current))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build(),
@@ -366,8 +366,8 @@ object Notify {
             Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Wireless debugging is off"))
-                .setContentText(tr("{computer} needs it for this screen, its mouse and keyboard here, and sound. Tap, then turn on USB debugging and Wireless debugging (both).", "computer" to computer))
-                .setStyle(Notification.BigTextStyle().bigText(tr("{computer} needs it for this screen, its mouse and keyboard here, and sound. Tap, then turn on USB debugging and Wireless debugging (both).", "computer" to computer)))
+                .setContentText(tr("Needed by {computer} for screen, input and sound. Turn on USB and Wireless debugging.", "computer" to computer))
+                .setStyle(Notification.BigTextStyle().bigText(tr("Needed by {computer} for screen, input and sound. Turn on USB and Wireless debugging.", "computer" to computer)))
                 .setContentIntent(open)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)
@@ -390,8 +390,8 @@ object Notify {
             Notification.Builder(ctx, CH_INVITE)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Enter the pairing code"))
-                .setContentText(tr("Enter the 6-digit code shown in Settings to pair with {computer}.", "computer" to computer))
-                .setStyle(Notification.BigTextStyle().bigText(tr("Settings shows a 6-digit code under “Pair with device”. Tap Enter code, type it and send. {computer} completes the pairing.", "computer" to computer)))
+                .setContentText(tr("Enter the 6-digit code from Settings.", "computer" to computer))
+                .setStyle(Notification.BigTextStyle().bigText(tr("Enter the 6-digit code from “Pair with device”.", "computer" to computer)))
                 .setOnlyAlertOnce(false)
                 .addAction(Notification.Action.Builder(null, tr("Enter code"), pi).addRemoteInput(input).build())
                 .build(),

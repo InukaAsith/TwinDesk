@@ -82,7 +82,7 @@ struct SignerView: View {
             ToggleRow(title: tr("App refresh"), detail: tr("The computer re-signs TwinDesk before its 7-day provisioning profile expires. Switching this on or off does the same in TwinDesk on the computer."),
                       on: Binding(get: { s.on }, set: { if $0 { askOn = true } else { s.on = false } }))
             Divider()
-            ToggleRow(title: tr("Expiry on Overview"), detail: tr("In TwinDesk’s last 7 days, Overview shows when it expires, with Refresh now."),
+            ToggleRow(title: tr("Expiry on Home"), detail: tr("Last 7 days: Home shows the expiry, with Refresh now."),
                       on: Binding(get: { s.homeCard }, set: { s.homeCard = $0 }))
         }
         .glassCard()

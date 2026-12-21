@@ -37,7 +37,7 @@ enum SearchIndex {
         Entry(en: "Text messages on the computer", title: { tr("Text messages on the computer") }, k: "sms, texts, whatsapp, chat, send message", page: "messages", dir: "p2c"),
         Entry(en: "What’s playing on the computer", title: { tr("What’s playing on the computer") }, k: "media controls, play pause, music, spotify, volume, next track", page: "media", dir: "c2p"),
         Entry(en: "AirPlay to this computer", title: { tr("AirPlay to this computer") }, k: "airplay receiver, cast, smb, files app, iphone", page: "airplay", dir: ""),
-        Entry(en: "Shortcuts on the Overview", title: { tr("Shortcuts on the Overview") }, k: "quick actions, tiles, home buttons, add shortcut, rows", page: "overview", dir: ""),
+        Entry(en: "Shortcuts on Home", title: { tr("Shortcuts on Home") }, k: "quick actions, tiles, home buttons, add shortcut, rows", page: "overview", dir: ""),
         Entry(en: "Shortcuts app actions", title: { tr("Shortcuts app actions") }, k: "siri, automation, shortcuts app", page: "shortcuts", dir: ""),
         Entry(en: "Pair a device", title: { tr("Pair a device") }, k: "pair, connect, add phone, add computer, qr code, link, setup", page: "connection", dir: ""),
         Entry(en: "Connect over Bluetooth or Wi-Fi Direct", title: { tr("Connect over Bluetooth or Wi-Fi Direct") }, k: "no wifi, offline, bluetooth, wifi direct, hotspot, cable, usb", page: "connection", dir: ""),

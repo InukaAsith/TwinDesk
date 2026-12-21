@@ -96,7 +96,11 @@ final class ShareIn: Feature {
                 guard let o = (try? JSONSerialization.jsonObject(with: line)) as? JSON else { return false }
                 switch o.str("t", max: 16) {
                 case "hello":
-                    let st = DispatchQueue.main.sync { (self.core.connected, self.core.link.host?.name ?? Store.shared.hosts().first?.name ?? "") }
+                    // No computer, but a phone (or a TV) in session: it gets them.
+                    let st = DispatchQueue.main.sync { () -> (Bool, String) in
+                        if !self.core.connected && self.core.peer.connected { return (true, self.core.peer.peerName) }
+                        return (self.core.connected, self.core.link.host?.name ?? Store.shared.hosts().first?.name ?? "")
+                    }
                     reply(["ok": true, "connected": st.0, "to": st.1])
                 case "text":
                     let t = o.str("text", max: Proto.clipMaxBytes)
@@ -118,6 +122,13 @@ final class ShareIn: Feature {
                     s.texts = []
                     let sent = DispatchQueue.main.sync { () -> Bool in
                         let on = self.core.connected
+                        // No computer, but another phone in session: files and text to it.
+                        if !on && self.core.peer.connected {
+                            let ok = files.isEmpty || self.core.peer.sendFiles(files)
+                            for t in texts { self.core.peer.clipOut(t) }
+                            if !files.isEmpty || !texts.isEmpty { self.core.changed() }
+                            return ok
+                        }
                         if !files.isEmpty { self.core.files.queue(files) }
                         for t in texts { if on { self.core.clip.sendText(t) } else { self.pendingText.append(t) } }
                         if !files.isEmpty || !texts.isEmpty { self.core.changed() }

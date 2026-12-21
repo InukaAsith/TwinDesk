@@ -442,7 +442,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 val port = blePipe(f.id)
                 if (link.pair?.phase != "connecting" || link.pair?.port != 0) return@execute // cancelled meanwhile
                 if (port != null) { stopReturn(); link.startPairing("127.0.0.1", port, f.name, viaBle = true) }
-                else link.pairUnreachable(tr("{name} didn’t answer over Bluetooth. Open TwinDesk on it, or put both on the same Wi-Fi, then Pair again.", "name" to f.name))
+                else link.pairUnreachable(tr("No answer from {name} over Bluetooth. Open TwinDesk on it or use the same Wi-Fi, then pair again.", "name" to f.name))
             }
             return
         }

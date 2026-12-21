@@ -460,7 +460,7 @@ class PeerCaptureService : Service() {
             else -> tr("Sharing sound with {name}", "name" to peer.peerName)
         }
         val text = when {
-            codec != null -> tr("Only to look at: {name} can’t control this phone.", "name" to peer.peerName)
+            codec != null -> tr("View only.", "name" to peer.peerName)
             else -> tr("Audio is playing on {name}.", "name" to peer.peerName)
         }
         val stop = PendingIntent.getService(this, 20, Intent(this, PeerCaptureService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)

@@ -12,7 +12,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .overview: return tr("Overview")
+        case .overview: return tr("Home")
         case .connection: return tr("Connection")
         case .receive: return tr("Receive screen")
         case .share: return tr("Share screen")
@@ -64,7 +64,9 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var color: Color {
+    // Neutral, as Apple's own apps: one grey for every page's icon (the colours were a rainbow).
+    var color: Color { Color(white: 0.42) }
+    var hue: Color {
         switch self {
         case .overview: return Color(white: 0.45)
         case .connection, .receive, .share, .files, .about: return TDColor.accent
@@ -148,6 +150,8 @@ final class AppUI: ObservableObject {
     @Published var searching = false  // Search as a sheet (More's field, the iPad, ⌘K)
     @Published var arranging = false  // the Arrange sheet
     @Published var history: String?   // a history's own view: "clip" or "notifs" (HistoryView.swift)
+    @Published var intro = false      // the intro (Intro.swift), over everything
+    @Published var news = false       // What's new
 
     // Open a page: iPad, in the sidebar. iPhone: a tab's own page, that tab (at its root); any
     // other, over the tab that's open, so Back returns to where it was opened from.
@@ -192,6 +196,14 @@ struct RootView: View {
                 NavigationStack { SearchView(sheet: true) }.environmentObject(core).environmentObject(ui)
             }
             .sheet(isPresented: $ui.arranging) { ArrangeSheet() }
+            // The device Home leads with once it's away (Home.swift).
+            .onChange(of: core.tick) { _ in HomeFocus.record(core) }
+            // The intro (Intro.swift): a first start, or once after an update; then What's new for someone updating.
+            .fullScreenCover(isPresented: Binding(get: { ui.intro }, set: { ui.intro = $0 })) {
+                IntroView { ui.intro = false; if Intro.done(core) { ui.news = true } }
+            }
+            .sheet(isPresented: $ui.news) { WhatsNewSheet() }
+            .onAppear { if Intro.due(core) { ui.intro = true } }
             .sheet(isPresented: Binding(get: { ui.history != nil }, set: { if !$0 { ui.history = nil } })) {
                 NavigationStack { HistoryView(what: ui.history ?? "clip") }.environmentObject(core).environmentObject(ui)
             }

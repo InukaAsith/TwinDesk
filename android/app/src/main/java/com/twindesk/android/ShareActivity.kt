@@ -43,12 +43,12 @@ class ShareActivity : Activity() {
             if (last != null && uris.isNotEmpty()) {
                 for (u in uris) runCatching { grantUriPermission(packageName, u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 core.bg.execute { core.files.send(core.files.describe(uris), "send") }
-                toast(tr("{items} wait for {name}: they go when it connects", "items" to trCount(uris.size, "item"), "name" to last.name))
+                toast(tr("{items} queued for {name}", "items" to trCount(uris.size, "item"), "name" to last.name))
                 return finish()
             }
         }
         if (host == null) {
-            toast(tr("Not connected. Open TwinDesk to connect to your computer."))
+            toast(tr("Not connected."))
             return finish()
         }
         // ReZume's "Open on computer": the link opens there now.

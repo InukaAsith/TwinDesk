@@ -128,7 +128,7 @@ class Updates(private val core: Core) {
         if (stage == "downloading" || stage == "installing") return
         if (!allowed()) {
             // Android's "Install unknown apps" for TwinDesk, once: then Update again.
-            installError = tr("Allow TwinDesk to install apps, then tap Install now again")
+            installError = tr("Requires Install unknown apps")
             core.changed()
             if (asked) runCatching {
                 core.ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + core.ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
