@@ -5,7 +5,7 @@
 "Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Bilgisayarda kopyalanan dosyaları (orada ⌃⌥C) Dosyalar › TwinDesk’e getirir.";
 "Connect to Computer" = "Bilgisayara bağlan";
 "Send Files to Computer" = "Dosyaları bilgisayara gönder";
-"Sends files or photos to the connected computer (its Downloads)." = "Dosyaları veya fotoğrafları bağlı bilgisayara (İndirilenler’ine) gönderir.";
+"Sends files or photos to the connected computer or phone." = "Dosyaları veya fotoğrafları bağlı bilgisayara ya da telefona gönderir.";
 Files = "Dosyalar";
 "Show Computer’s Screen" = "Bilgisayarın ekranını göster";
 "Play or Pause on Computer" = "Bilgisayarda Oynat veya Duraklat";
