@@ -191,12 +191,12 @@ class PhoneViews extends EventEmitter {
 
   openScreen() {
     const open = [...this.views.values()].find((v) => v.kind === 'screen');
-    if (open) return open.win.show(), open.win.focus();
+    if (open) return this._showApp(open);
     const info = this.phone.info || {};
     const d = info.display || { w: 1080, h: 2400 };
     const work = screen.getPrimaryDisplay().workAreaSize;
     const h = Math.min(860, work.height - 80);
-    const w = Math.round(h * Math.min(d.w, d.h) / Math.max(d.w, d.h));
+    const w = Math.round((h - 32) * Math.min(d.w, d.h) / Math.max(d.w, d.h));
     const name = (this.server.current && this.server.current.name) || this._i18n().t('Phone');
     const titleKey = (this.server.current && this.server.current.name) ? '' : 'Phone';
     // An iPhone: its cable when it's on one (iosusb.js: the picture, and input with iOS 27), else its Share Screen.
@@ -212,7 +212,7 @@ class PhoneViews extends EventEmitter {
     const c = this.cableFor ? this.cableFor(phone) : null;
     if (!c) return false;
     const open = [...this.views.values()].find((v) => (c.relay ? v.relay && v.relay.id === phone : v.usb === c.udid));
-    if (open) { open.win.show(); open.win.focus(); return true; }
+    if (open) { this._showApp(open); return true; }
     const h = Math.min(860, screen.getPrimaryDisplay().workAreaSize.height - 80);
     const w = Math.round(h * 9 / 19.5);
     if (c.relay) return void this._open({ kind: 'screen', relay: { ...c.relay, name }, title: name || 'iPhone', titleKey: '', width: w, height: h, opts: {} }) || true;
@@ -237,7 +237,7 @@ class PhoneViews extends EventEmitter {
     const cur = this.server.current;
     const ios = cur && cur.os === 'ios';
     const open = [...this.views.values()].find((v) => v.kind === 'screen' && (v.usb || v.relay || ios)); // not an Android phone's
-    if (open) return open.win.show(), open.win.focus();
+    if (open) return this._showApp(open);
     if (this.cableFor) {
       const c = ios ? this.cableFor(cur.deviceId) : null;
       if (c && c.relay) return void this._open({ kind: 'screen', relay: { ...c.relay, name: cur.name }, title: o.title || cur.name, titleKey: o.titleKey || '', width: o.width || 397, height: o.height || 860, opts: {} });
@@ -279,10 +279,7 @@ class PhoneViews extends EventEmitter {
     if (opts.do) return;
     if (open) {
       if (want && want !== open.facing) this._flip(open, want);
-      if (opts.show) {
-        open.win.show();
-        open.win.focus();
-      }
+      if (opts.show) this._showApp(open);
       return;
     }
     const facing = want || 'back';
@@ -361,7 +358,7 @@ class PhoneViews extends EventEmitter {
     const open = [...this.views.values()].find((v) => v.kind === 'app' && v.app === pkg);
     if (open) {
       const dark = this.getSettings().phone?.keepPanelOff === true;
-      if (!open.session?.closed && open.keepPanelOff === dark && !(open.started && !open.session?.videoStarted)) {
+      if (!open.ending && !open.session?.closed && open.keepPanelOff === dark && !(open.started && !open.size && !open.session?.videoStarted)) {
         this._showApp(open);
         if (dark) this._resumeDarkApp(open);
         return;
@@ -458,10 +455,11 @@ class PhoneViews extends EventEmitter {
       titleBarStyle: 'hiddenInset', backgroundColor: '#000000',
       webPreferences: { preload: path.join(__dirname, 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    const v = { id, kind, app, title, win, sink, native, net, usb, relay, session: null, keys: new KeyState(), size: null, ready: false, queue: [], screenOff: false, eaten: new Set() };
+    const v = { id, kind, app, title, win, sink, native, net, usb, relay, session: null, keys: new KeyState(), size: null, stage: kind === 'app' ? { w: width, h: height - 32 } : null, lastDisplay: null, ready: false, queue: [], screenOff: false, eaten: new Set() };
     this._send(v, 'phoneview:opts', this._opts(v));
     this.views.set(id, v);
     if (kind === 'app') setImmediate(() => this._stubs());
+    if (kind === 'screen' || kind === 'camera') win.on('resized', () => this._fit(v, 'height'));
     win.loadFile(path.join(__dirname, 'phoneview.html'), { query: { kind, title, titleKey, titleName, ...(kind === 'mic' ? { sink, virtual: process.platform === 'linux' ? '1' : '' } : {}), language: this._i18n().locale } });
     if (!hidden) win.once('ready-to-show', () => win.show());
     win.webContents.once('did-finish-load', () => {
@@ -507,6 +505,27 @@ class PhoneViews extends EventEmitter {
     return v;
   }
 
+  _fit(v, keep) {
+    if (!v.size || !v.win || v.win.isDestroyed() || v.win.isMaximized() || v.win.isFullScreen()) return;
+    const b = v.win.getContentBounds();
+    const a = v.size.width / v.size.height;
+    const bar = 32;
+    let cw, ch;
+    if (keep === 'height') {
+      ch = Math.max(200, b.height - bar);
+      cw = Math.round(ch * a);
+    } else {
+      const long = Math.max(b.width, b.height - bar);
+      cw = a >= 1 ? long : Math.round(long * a);
+      ch = a >= 1 ? Math.round(long / a) : long;
+    }
+    const nh = ch + bar;
+    if (Math.abs(b.width - cw) > 1 || Math.abs(b.height - nh) > 1) {
+      v.win.setContentBounds({ x: b.x, y: b.y, width: cw, height: nh });
+    }
+    v.win.setAspectRatio(a, { width: 0, height: bar });
+  }
+
   _send(v, ch, m) {
     if (!v.win || v.win.isDestroyed()) return;
     if (!v.ready) return v.queue.push([ch, m]);
@@ -531,7 +550,7 @@ class PhoneViews extends EventEmitter {
       this._send(v, 'phoneview:size', size);
       const auto = require('../shared/appturn.js').autoRotate(this.getSettings());
       if (v.kind === 'app') require('../shared/appturn.js').appSized(v, size, auto); // the app turned its display round (#258)
-      else if ((v.kind === 'camera' || auto || !v.shaped) && v.win && !v.win.isDestroyed()) v.win.setAspectRatio(size.width / size.height); // Auto-rotate off: the window keeps its shape
+      else if ((v.kind === 'camera' || auto || !v.shaped) && v.win && !v.win.isDestroyed()) this._fit(v, 'long'); // Auto-rotate off: the window keeps its shape
       v.shaped = true;
     });
     s.on('video', (p) => this._send(v, 'phoneview:video', p));
@@ -773,7 +792,12 @@ class PhoneViews extends EventEmitter {
         break;
       }
       case 'resize': // an app window changed size: its virtual display follows (flex)
-        if (v.kind === 'app' && m.w > 50 && m.h > 50) s.resizeDisplay(...require('../shared/appturn.js').appResized(v, m)); // a phone-like size (shared/appsize.js), swapped back while the app has it turned (#258)
+        if (v.kind === 'app' && m.w > 50 && m.h > 50) {
+          const [dw, dh] = require('../shared/appturn.js').appResized(v, m); // a phone-like size (shared/appsize.js), swapped back while the app has it turned (#258)
+          if (v.lastDisplay && v.lastDisplay[0] === dw && v.lastDisplay[1] === dh) break;
+          v.lastDisplay = [dw, dh];
+          s.resizeDisplay(dw, dh);
+        }
         break;
       case 'swipe':
         if (typeof m.dir === 'string') this._swipe(v, m.dir);

@@ -57,8 +57,15 @@ enum Apps {
 
   static func launch(id: String, done: @escaping (Result<Int, HelperError>) -> Void) {
     if let running = NSRunningApplication.runningApplications(withBundleIdentifier: id).first {
+      let pid = Int(running.processIdentifier)
+      for w in axWindows(pid) {
+        var m: CFTypeRef?
+        if AXUIElementCopyAttributeValue(w, kAXMinimizedAttribute as CFString, &m) == .success, (m as? Bool) == true {
+          AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+      }
       running.activate()
-      return done(.success(Int(running.processIdentifier)))
+      return done(.success(pid))
     }
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
       return done(.failure(HelperError(message: "not installed")))

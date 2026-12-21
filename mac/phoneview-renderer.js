@@ -109,11 +109,20 @@
   let rail = null;
   let minimized = false;
   let heldFrame = null;
+  let pendingFrame = null;
+  let rafId = 0;
   let videoEpoch = 0;
 
   function releaseHeldFrame() {
     if (heldFrame) heldFrame.close();
     heldFrame = null;
+  }
+
+  function releasePendingFrame() {
+    if (pendingFrame) pendingFrame.close();
+    pendingFrame = null;
+    if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+    rafId = 0;
   }
 
   function paintFrame(frame) {
@@ -130,30 +139,46 @@
       fit();
     }
     ctx.drawImage(frame, 0, 0, w, h, 0, 0, w, h);
+    if (vcam) vcam.push(frame, fw, fh);
+  }
+
+  function flushPendingFrame() {
+    rafId = 0;
+    if (!pendingFrame) return;
+    const f = pendingFrame;
+    pendingFrame = null;
+    try { paintFrame(f); } finally { f.close(); }
   }
 
   function paintHeldFrame() {
+    flushPendingFrame();
     if (!heldFrame) return;
     try { paintFrame(heldFrame); } finally { releaseHeldFrame(); }
   }
 
-  window.addEventListener('beforeunload', () => { videoEpoch++; releaseHeldFrame(); });
+  window.addEventListener('beforeunload', () => { videoEpoch++; releasePendingFrame(); releaseHeldFrame(); });
   function makeDecoder(codec) {
     if (decoder && decoder.state !== 'closed') try { decoder.close(); } catch {}
+    releasePendingFrame();
     releaseHeldFrame();
     const epoch = ++videoEpoch;
     decoder = new VideoDecoder({
       output: (frame) => {
         if (epoch !== videoEpoch) { frame.close(); return; }
-        if (kind === 'app' && minimized && !rail?.recording()) {
+        const recording = !!(rail && rail.recording());
+        if (kind === 'app' && minimized && !recording) {
+          releasePendingFrame();
           releaseHeldFrame();
           heldFrame = frame;
-        } else {
+        } else if (typeof requestAnimationFrame === 'function' && !recording && !vcam) {
           releaseHeldFrame();
-          try {
-            paintFrame(frame);
-            if (vcam) vcam.push(frame, frame.displayWidth, frame.displayHeight);
-          } finally { frame.close(); }
+          if (pendingFrame) pendingFrame.close();
+          pendingFrame = frame;
+          if (!rafId) rafId = requestAnimationFrame(flushPendingFrame);
+        } else {
+          releasePendingFrame();
+          releaseHeldFrame();
+          try { paintFrame(frame); } finally { frame.close(); }
         }
         if (!status.hidden) setStatus('');
         if (kind === 'app' && appFrame) {
@@ -163,6 +188,7 @@
       },
       error: (e) => {
         if (epoch !== videoEpoch) return;
+        releasePendingFrame();
         releaseHeldFrame();
         console.warn('decoder', e.message);
         // The GPU's decoder refused this stream (some drivers, a high H.264 level): the window waited
@@ -220,7 +246,7 @@
       I.translate(el);
       el.hidden = false;
     }
-    if (s.closed || s.error) { appFrame = null; releaseHeldFrame(); }
+    if (s.closed || s.error) { appFrame = null; releasePendingFrame(); releaseHeldFrame(); }
     if (s.closed) videoEpoch++;
     if (s.error) {
       closedStatus = null;
@@ -236,26 +262,64 @@
   // 1-pixel display looks blurry. Same rule as phoneview.js's openApp.
   const appScale = () => Math.max(2, devicePixelRatio);
 
-  // Letterbox: the canvas keeps the phone's aspect inside the window.
+  // Keep the picture fitted to the stage. For an app window in the same orientation as the stage,
+  // fill the stage smoothly when resizing or matching 16px encoder snapping so black bars do not appear.
+  let resizing = false;
+  let resizeEndTimer = 0;
   function fit() {
     const stage = document.getElementById('stage');
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    if (!sw || !sh) return;
     const w = canvas.width || (size && size.width) || 9;
     const h = canvas.height || (size && size.height) || 19;
     const side = turn % 180 !== 0; // turned sideways: fitted by its turned size
-    const k = Math.min(stage.clientWidth / (side ? h : w), stage.clientHeight / (side ? w : h));
-    canvas.style.width = `${Math.floor(w * k)}px`;
-    canvas.style.height = `${Math.floor(h * k)}px`;
+    const vw = side ? h : w;
+    const vh = side ? w : h;
+    let cw, ch;
+    const isFull = !!(document.body && document.body.classList && typeof document.body.classList.contains === 'function' && document.body.classList.contains('full'));
+    if (kind === 'app' && !side && !isFull
+        && Math.max(sw / sh, sh / sw) <= 22 / 9 + 0.05
+        && (resizing || (sw >= sh) === (vw >= vh))) {
+      cw = sw;
+      ch = sh;
+    } else {
+      const k = Math.min(sw / vw, sh / vh);
+      cw = Math.round(w * k);
+      ch = Math.round(h * k);
+    }
+    canvas.style.width = `${cw}px`;
+    canvas.style.height = `${ch}px`;
     canvas.style.transform = [mirrored ? 'scaleX(-1)' : '', turn ? `rotate(${turn}deg)` : ''].join(' ').trim(); // Camera › Mirror: after the turn
   }
   if (vcam) vcam.onRotate((deg, mir) => { turn = deg; mirrored = !!mir; fit(); });
 
+  let lastResizeSent = '';
+  let lastResizeAt = 0;
+  function sendAppResize() {
+    const stage = document.getElementById('stage');
+    const cw = stage.clientWidth, ch = stage.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    const s = appScale();
+    const w = Math.round(cw * s), h = Math.round(ch * s);
+    const key = `${w}x${h}:${cw}x${ch}`;
+    if (key === lastResizeSent) return;
+    lastResizeSent = key;
+    lastResizeAt = performance.now();
+    api.send({ t: 'resize', w, h, cw, ch });
+  }
   new ResizeObserver(() => {
+    if (kind === 'app') {
+      resizing = true;
+      clearTimeout(resizeEndTimer);
+      resizeEndTimer = setTimeout(() => { resizing = false; fit(); }, 450);
+    }
     fit();
     // An app window: its virtual display follows the window (device pixels).
     if (kind === 'app') {
       clearTimeout(fit.timer);
-      const stage = document.getElementById('stage');
-      fit.timer = setTimeout(() => api.send({ t: 'resize', w: stage.clientWidth * appScale(), h: stage.clientHeight * appScale(), cw: stage.clientWidth, ch: stage.clientHeight }), 250);
+      const elapsed = performance.now() - lastResizeAt;
+      fit.timer = setTimeout(sendAppResize, elapsed >= 80 ? 16 : 80 - elapsed);
     }
   }).observe(document.getElementById('stage'));
 
