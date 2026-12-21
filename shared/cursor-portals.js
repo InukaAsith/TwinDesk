@@ -194,6 +194,98 @@ function helperRules(displays, rules) {
 }
 
 const BITS = { Command: 1, Control: 2, Alt: 4, Shift: 8 };
+
+// ---- Export / import bundles -------------------------------------------------
+// Display ids are per machine (and peer ids per pairing), so a saved bundle names displays
+// instead. An import resolves those names against the displays present here and is refused
+// wholesale when a name is missing or ambiguous, rather than guessing a monitor.
+const BUNDLE_KIND = 'twindesk-cursor-portals';
+const BUNDLE_VERSION = 1;
+
+function displayName(d) {
+  if (!d || typeof d.name !== 'string') return null;
+  const name = d.name.trim();
+  return name && name.length <= 200 ? name : null;
+}
+
+// name -> display, with duplicates marked null so they can never resolve.
+function byName(displays) {
+  const map = new Map();
+  if (!Array.isArray(displays)) return map;
+  for (const d of displays) {
+    const name = displayName(d);
+    if (!name || typeof d.id !== 'string' || !d.id) continue;
+    map.set(name, map.has(name) ? null : d);
+  }
+  return map;
+}
+
+function namedEndpoint(e, names) {
+  if (!e || typeof e !== 'object') return null;
+  const name = typeof e.displayName === 'string' ? e.displayName.trim() : '';
+  const d = name ? names.get(name) : null;
+  if (!d || !SIDES.has(e.side) || !Number.isFinite(e.from) || !Number.isFinite(e.to) ||
+      e.from < 0 || e.to > 1 || e.from >= e.to) return null;
+  return { display: d.id, side: e.side, from: e.from, to: e.to };
+}
+
+function nameOfEndpoint(e, displays) {
+  const d = (displays || []).find((x) => x.id === e.display);
+  const name = d && displayName(d);
+  // A name shared by two displays cannot be told apart on import, so it cannot be exported.
+  if (!name || (displays || []).filter((x) => displayName(x) === name).length !== 1) return null;
+  return { displayName: name, side: e.side, from: e.from, to: e.to };
+}
+
+// opts: { mine, theirs, local, peerName } — theirs is the peer's displays (mine again when local).
+function exportRules(value, opts = {}) {
+  const local = !!opts.local;
+  const rules = normalize(value, { local });
+  if (!rules) return null;
+  const theirs = local ? opts.mine : opts.theirs;
+  const out = [];
+  for (const r of rules) {
+    const source = nameOfEndpoint(r.source, opts.mine);
+    const target = nameOfEndpoint(r.target, theirs);
+    if (!source || !target) return null;
+    out.push({ id: r.id, source, target, modifiers: r.modifiers, key: r.key });
+  }
+  return {
+    app: 'TwinDesk', kind: BUNDLE_KIND, version: BUNDLE_VERSION, local,
+    ...(!local && typeof opts.peerName === 'string' && opts.peerName.trim() ? { peerName: opts.peerName.trim().slice(0, 200) } : {}),
+    rules: out,
+  };
+}
+
+function importRules(value, opts = {}) {
+  let bundle = value;
+  if (typeof value === 'string') {
+    try { bundle = JSON.parse(value); } catch { return null; }
+  }
+  if (!bundle || typeof bundle !== 'object' || bundle.app !== 'TwinDesk' || bundle.kind !== BUNDLE_KIND ||
+      bundle.version !== BUNDLE_VERSION || typeof bundle.local !== 'boolean' || !Array.isArray(bundle.rules)) return null;
+  const local = !!opts.local;
+  if (bundle.local !== local) return null;
+  if (!local && typeof bundle.peerName === 'string' && typeof opts.peerName === 'string' && opts.peerName.trim() &&
+      bundle.peerName.trim().toLowerCase() !== opts.peerName.trim().toLowerCase()) return null;
+  const mineNames = byName(opts.mine), theirsNames = byName(local ? opts.mine : opts.theirs);
+  const rules = [];
+  for (const r of bundle.rules) {
+    if (!r || typeof r !== 'object') return null;
+    const source = namedEndpoint(r.source, mineNames), target = namedEndpoint(r.target, theirsNames);
+    if (!source || !target) return null;
+    rules.push({ id: r.id, source, target, modifiers: r.modifiers, key: r.key });
+  }
+  const normalized = normalize(rules, { local });
+  if (!normalized) return null;
+  for (const r of normalized) {
+    const usable = local ? usableLocal(opts.mine, r)
+      : usableSource(opts.mine, r) && usableTarget(opts.theirs, r.target);
+    if (!usable) return null;
+  }
+  return normalized;
+}
+
 // The Linux helper's list (its JSON reader skips arrays): "id,side,from,to,cx,cy,bits,key;…".
 function helperList(rules) {
   return (Array.isArray(rules) ? rules : []).filter((r) => r && r.source && Number.isFinite(r.source.cx)).map((r) => {
@@ -202,7 +294,7 @@ function helperList(rules) {
   }).join(';');
 }
 
-const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, withNames, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList };
+const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, withNames, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList, exportRules, importRules };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);

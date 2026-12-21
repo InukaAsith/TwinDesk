@@ -116,6 +116,29 @@ const remoteRuleText = byClass('cp-rule-text').textContent;
 assert.equal(remoteRuleText, 'Laptop right ↔ ARZOPA bottom 0–60%', 'compact remote list row omits 0–100% and uses ↔');
 assert.match(remoteRuleRow.attributes['aria-label'], /^Source: This Mac Laptop right 0–100% → Destination: Office PC ARZOPA bottom 0–60%$/, 'full wording preserved in aria-label');
 
+// Export shows a portable bundle (display names, no ids); importing it back restores the rules.
+button('Export portals').click();
+const transferText = byClass('cp-transfer-text');
+const exported = JSON.parse(transferText.value);
+assert.equal(exported.kind, 'twindesk-cursor-portals');
+assert.equal(exported.peerName, 'Office PC');
+assert.equal(exported.rules[0].source.displayName, 'Laptop');
+assert.equal(exported.rules[0].target.displayName, 'ARZOPA');
+assert.equal(byClass('cp-apply-import').hidden, true, 'no apply while showing an export');
+button('Import portals').click();
+transferText.value = JSON.stringify(exported);
+byClass('cp-apply-import').click();
+assert.equal(saved.rules.length, 1, 'import saved one portal');
+assert.equal(saved.rules[0].source.display, '1');
+assert.equal(saved.rules[0].target.display, '3');
+editor.update(state);
+button('Import portals').click();
+transferText.value = '{nope';
+const beforeBad = JSON.stringify(saved);
+byClass('cp-apply-import').click();
+assert.equal(JSON.stringify(saved), beforeBad, 'a refused import saves nothing');
+assert.match(listStatus().textContent, /Import refused/);
+
 // Remote portal context menu: right-click opens menu with 5 items, communicates remote Reverse unavailability, Remove works.
 {
   const row = byClass('cp-rule');

@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { LOCAL_PEER, normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal } = require('../cursor-portals.js');
+const { LOCAL_PEER, normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, exportRules, importRules } = require('../cursor-portals.js');
 const { KvmMap } = require('../kvm-map.js');
 
 const laptop = { id: 'laptop', source: { display: '1', side: 'top', from: 0, to: 0.5 },
@@ -107,6 +107,35 @@ assert.equal(route(localRules, { display: 'left', side: 'left', offset: 0.4 }, {
 const routedLocal = route(localRules, { display: 'left', side: 'left', offset: 0.4 }, { modifiers: ['Command'], keys: [] });
 assert.deepEqual(routedLocal, { id: 'wrap-lr', display: 'right', side: 'right', offset: 0.4 });
 assert.deepEqual(entryPoint(desk, routedLocal, routedLocal.offset), { x: 3430, y: 432 });
+
+// Export/import bundles name displays instead of machine ids, and resolve them on the other machine.
+const named = (arr) => arr.map((d, i) => ({ ...d, id: String(i + 1), name: d.id === 'left' ? 'LeftMon' : d.id === 'right' ? 'RightMon' : 'MacBook' }));
+const deskA = named(desk);
+const wrapA = localRules.map((r) => ({ ...r, source: { ...r.source, display: r.source.display === 'left' ? '1' : '2' }, target: { ...r.target, display: r.target.display === 'left' ? '1' : '3' } }));
+const bundle = exportRules(wrapA, { mine: deskA, local: true });
+assert.ok(bundle && bundle.kind === 'twindesk-cursor-portals' && bundle.version === 1 && bundle.local === true, 'bundle header');
+assert.equal(bundle.rules[0].source.displayName, 'LeftMon');
+assert.equal(bundle.rules[0].target.displayName, 'RightMon');
+assert.ok(!JSON.stringify(bundle).includes('"display":'), 'bundle carries no display ids');
+const deskB = deskA.map((d) => ({ ...d, id: 'x' + d.id }));
+const back = importRules(JSON.stringify(bundle), { mine: deskB, local: true });
+assert.deepEqual(back, wrapA.map((r) => ({ ...r, source: { ...r.source, display: 'x' + r.source.display }, target: { ...r.target, display: 'x' + r.target.display } })),
+  'round trip lands on the same named edges with this machine ids');
+assert.equal(importRules(bundle, { mine: deskB.slice(0, 2), local: true }), null, 'a named display missing here refuses the whole import');
+assert.equal(importRules(bundle, { mine: deskB, local: false, theirs: deskB }), null, 'local bundle will not import as remote');
+assert.equal(importRules('not json', { mine: deskB, local: true }), null, 'garbage refuses');
+assert.equal(exportRules(wrapA, { mine: deskA.map((d) => ({ ...d, name: 'Same' })), local: true }), null, 'two displays sharing a name cannot be exported');
+const dupDesk = deskB.map((d) => ({ ...d, name: d.name === 'RightMon' ? 'LeftMon' : d.name }));
+assert.equal(importRules(bundle, { mine: dupDesk, local: true }), null, 'ambiguous name refuses the import');
+// Remote bundles are tied to the peer they were made for.
+const mineR = [{ id: 'a', name: 'Laptop', x: 0, y: 0, w: 100, h: 100 }];
+const theirsR = [{ id: 'b', name: 'ARZOPA', x: 0, y: 0, w: 100, h: 100 }];
+const remoteRule = [{ id: 'r1', source: { display: 'a', side: 'right', from: 0, to: 0.5 }, target: { display: 'b', side: 'bottom', from: 0, to: 1 }, modifiers: ['Command'], key: '' }];
+const remoteBundle = exportRules(remoteRule, { mine: mineR, theirs: theirsR, peerName: 'Office PC' });
+assert.equal(remoteBundle.peerName, 'Office PC');
+assert.ok(importRules(remoteBundle, { mine: mineR, theirs: theirsR, peerName: 'Office PC' }), 'same peer imports');
+assert.equal(importRules(remoteBundle, { mine: mineR, theirs: theirsR, peerName: 'Other PC' }), null, 'a bundle for another peer refuses');
+assert.equal(importRules(remoteBundle, { mine: mineR, theirs: [], peerName: 'Office PC' }), null, 'peer displays not connected refuses');
 console.log('cursor portal geometry and validation passed');
 
 // Displays renumbered by the OS (two monitors swapped ids): saved names find them again.
