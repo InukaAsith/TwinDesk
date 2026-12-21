@@ -67,6 +67,8 @@ class Session extends EventEmitter {
     this.height = 0;
     this.seq = 1n;
     this.log = [];
+    this.videoStarted = false;
+    this.pendingResize = null;
   }
 
   async start() {
@@ -275,8 +277,15 @@ class Session extends EventEmitter {
           const ptsFlags = h.readBigUInt64BE(0);
           const size = h.readUInt32BE(8);
           const data = Buffer.from(await read(size)); // own copy: it goes to the window
+          const config = !!(ptsFlags & (1n << 62n));
+          if (!config && !this.videoStarted) {
+            this.videoStarted = true;
+            const pending = this.pendingResize;
+            this.pendingResize = null;
+            if (pending) this.resizeDisplay(...pending);
+          }
           this.emit('video', {
-            config: !!(ptsFlags & (1n << 62n)), key: !!(ptsFlags & (1n << 61n)),
+            config, key: !!(ptsFlags & (1n << 61n)),
             pts: Number(ptsFlags & ((1n << 61n) - 1n)), data,
           });
         }
@@ -460,6 +469,12 @@ class Session extends EventEmitter {
   }
 
   resizeDisplay(w, h) {
+    if (this.closed) return;
+    // Flex resize can arrive from ResizeObserver before scrcpy initializes its encoder.
+    if (this.opts.newDisplay && !this.videoStarted) {
+      this.pendingResize = [w, h];
+      return;
+    }
     const b = Buffer.alloc(5);
     b[0] = TYPE.RESIZE_DISPLAY;
     b.writeUInt16BE(Math.max(1, Math.min(0xffff, w | 0)), 1);

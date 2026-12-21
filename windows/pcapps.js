@@ -260,8 +260,27 @@ class PcApps {
       this._raise(open.wid);
       return reply(true);
     }
-    const now = await this.helper.request('windows').catch(() => ({ windows: [] }));
+    const [now, min] = await Promise.all([
+      this.helper.request('windows').catch(() => ({ windows: [] })),
+      this.helper.request('deckMinWins').catch(() => ({ windows: [] })),
+    ]);
     if (!this._current(generation)) return;
+    const prev = this.launched.get(id);
+    const lowId = id.toLowerCase();
+    const minWin = (min.windows || []).find((w) => (w.aumid && w.aumid.toLowerCase() === lowId)
+      || (app.exe && String(w.exe || '').toLowerCase() === app.exe)
+      || (prev && (prev.pids.has(w.pid) || prev.pids.has(w.ppid))));
+    if (minWin) {
+      const pids = new Set(prev ? prev.pids : []);
+      if (minWin.pid) pids.add(minWin.pid);
+      this.launched.set(id, {
+        id, exe: app.exe || String(minWin.exe || '').toLowerCase(), pids, since: Date.now(), had: true, lastSeen: Date.now(),
+        before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
+      });
+      this._raise(minWin.wid);
+      this._poll(true);
+      return reply(true);
+    }
     this.launched.set(id, {
       id, exe: app.exe, pids: new Set(), since: Date.now(), had: false, lastSeen: 0,
       before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
