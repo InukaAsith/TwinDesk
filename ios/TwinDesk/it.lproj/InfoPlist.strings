@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk cerca i tuoi computer su questa rete e si connette a loro.";
+NSLocationWhenInUseUsageDescription = "TwinDesk usa la tua posizione approssimativa (senza GPS) solo per restare connesso al computer quando l'app non è sullo schermo. Non salva né invia mai dove ti trovi.";
+NSPhotoLibraryUsageDescription = "Invia foto e video al tuo computer e lascia che li mostri e li salvi (Foto sul computer, se la funzione è attiva).";
+NSCameraUsageDescription = "Usa questa fotocamera sul tuo computer (la sua scheda Fotocamera e la webcam virtuale) finché lo consenti.";
+NSMicrophoneUsageDescription = "Invia l'audio di questo microfono al tuo computer finché lo consenti.";
+NSBluetoothAlwaysUsageDescription = "TwinDesk resta connesso al tuo computer via Bluetooth, così le sue notifiche ti arrivano in background e la sessione continua anche fuori dalla portata del Wi-Fi.";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk usa la tua posizione approssimativa (senza GPS) solo per restare connesso al computer quando l'app non è sullo schermo. Non salva né invia mai dove ti trovi.";
+"NSPhotoLibraryAddUsageDescription" = "Per salvare gli screenshot del computer.";
+"NSFaceIDUsageDescription" = "Conferma che sei tu prima che un computer della tua rete Mesh venga riavviato, spento o sbloccato, o prima di rispondere a una richiesta di abbinamento.";
