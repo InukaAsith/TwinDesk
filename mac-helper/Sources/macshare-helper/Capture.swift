@@ -158,8 +158,8 @@ final class Capture {
   // On the edge the pointer arrived through: outbound crossing waits `cooldown` (kvmConfig
   // `cooldownMs`). Inward motion or another edge is unaffected.
   private var cooldown = 0.25
-  private var guardWindow = 0.5 // kvmConfig `arrivalGuardMs`
-  private var guardInwardPx = 8.0 // kvmConfig `arrivalGuardPx`
+  var guardWindow = 0.5 // kvmConfig `arrivalGuardMs`
+  var guardInwardPx = 8.0 // kvmConfig `arrivalGuardPx`
   // A push crosses once it went `resistance` outward and lasted `dwell` (kvmConfig `dwellMs`,
   // KVM_EDGE_DWELL_MS; none with no resistance): the end of a quick flick that reaches the edge
   // is over by then, a push meant to cross goes on.
