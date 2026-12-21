@@ -23,6 +23,7 @@ const { LaneMesh, LANE_TYPES, meshNative } = require('../../shared/inputlane.js'
 const { KeyLayout } = require('../../shared/keylayout.js');
 const CL = require('../../shared/cursorlock.js');
 const store = require('./store');
+const GM = require('../gesture-mode.js');
 // Hold a key to cross (#230; in Multi-device, only this Mac's own mouse and trackpad at its edges)
 // and the emergency return (#178).
 const Crossing = require('../../shared/crossing.js');
@@ -1121,12 +1122,13 @@ class Kvm extends EventEmitter {
   // system swipes become real macOS gesture events (Gesture.swift), so macOS itself zooms and
   // moves Spaces / Mission Control with the fingers. One-off gestures (from a PC), and everything
   // when MACSHARE_GESTURE_KEYS=1, use Mac keys (no Ctrl/Cmd swap) and Mission Control's own app.
+  // macOS 27 ignores the synthetic system swipes, so there they go the keys way too (#529).
   _onGesture(m, from) {
     if (this.mode !== 'driven' || from !== this.partner || this.cfg.gestures === false || !m || typeof m.g !== 'string') return;
     const native = !process.env.MACSHARE_GESTURE_KEYS;
     const num = (v) => (Number.isFinite(v) ? v : 0);
     const PH = ['begin', 'change', 'end', 'cancel'];
-    if (native && m.g === 'dock') {
+    if (native && m.g === 'dock' && GM.nativeDockSwipes()) {
       const motion = [1, 2, 3, 4].includes(m.motion) ? (m.motion === 4 ? 3 : m.motion) : 0;
       if (!motion) return;
       this.helper.send('gesture', { kind: 'dock', motion, v: num(m.v), exit: num(m.exit), phase: PH.includes(m.phase) ? m.phase : 'change' });
@@ -1156,7 +1158,7 @@ class Kvm extends EventEmitter {
       for (const code of codes) this.helper.send('inject', { ev: { t: P.T.K_KEY_DOWN, code } });
       for (const code of codes.slice().reverse()) this.helper.send('inject', { ev: { t: P.T.K_KEY_UP, code } });
     };
-    const mc = (arg) => require('child_process').execFile('/System/Applications/Mission Control.app/Contents/MacOS/Mission Control', arg ? [arg] : [], () => {});
+    const mc = (arg) => GM.missionControl(arg);
     switch (m.g) {
       case 'zoom': { // pinch: ⌘+ / ⌘− for every 0.15 of magnification
         if (m.phase === 'begin') this.zoomAcc = 0;
