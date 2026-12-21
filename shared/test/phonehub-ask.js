@@ -1,7 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // shared/phonehub.js: switching a feature on here asks the phone for its permission, once
-// per feature per session. Before, the policy arrived and nothing asked, so a permission
-// declined at first run left the feature silently off on the phone.
+// per feature per session, and only after hub.state reports perm === 'ask'.
 'use strict';
 
 const assert = require('assert');
@@ -18,34 +17,49 @@ const all = { hub: { calls: false, messages: false, media: false, files: false }
 const hub = new PhoneHub({ server, getSettings: () => all, save: () => {} });
 const asks = (what) => sent.filter((m) => m.t === T.HUB_ASK && (!what || m.what === what)).length;
 const policies = () => sent.filter((m) => m.t === T.HUB_POLICY);
+const sendState = (overrides = {}) => server.emit(`t:${T.HUB_STATE}`, {
+  calls: { perm: 'ask' },
+  messages: { perm: 'none' },
+  media: { perm: 'ok' },
+  files: { perm: 'partial' },
+  ...overrides,
+}, server.current);
 
-// Switching Calls on: the policy goes out, then the permission is asked for, once.
+// Before hub.state arrives (or on older phones that never send it): nothing is asked.
 hub.act({ do: 'set', what: 'calls', on: true });
 assert.strictEqual(policies().at(-1).calls, true, 'the policy says calls on');
-assert.strictEqual(asks('calls'), 1, 'asked once for calls');
-assert.ok(sent.indexOf(policies().at(-1)) < sent.findIndex((m) => m.t === T.HUB_ASK), 'the ask follows the policy');
+assert.strictEqual(asks(), 0, 'no ask before hub.state');
 
-// The same switch again (off/on across renders) does not ask again this session.
+// Once hub.state arrives, only enabled features whose perm is 'ask' are asked.
+all.hub.messages = true;
+all.hub.media = true;
+all.hub.files = true;
+sendState();
+assert.strictEqual(asks('calls'), 1, 'asked once for calls (perm: ask)');
+assert.strictEqual(asks('messages'), 0, 'skipped messages (perm: none)');
+assert.strictEqual(asks('media'), 0, 'skipped media (perm: ok)');
+assert.strictEqual(asks('files'), 0, 'skipped files (perm: partial)');
+
+// Toggling off and back on does not ask again in the same session.
+hub.act({ do: 'set', what: 'calls', on: false });
 hub.act({ do: 'set', what: 'calls', on: true });
 assert.strictEqual(asks('calls'), 1, 'not asked twice in one session');
 
-// Another feature asks for itself; turning one off asks for nothing.
-hub.act({ do: 'set', what: 'media', on: true });
-assert.strictEqual(asks('media'), 1, 'asked once for media');
-const before = sent.length;
-hub.act({ do: 'set', what: 'media', on: false });
-assert.strictEqual(asks(), 2, 'turning off asks for nothing');
-assert.ok(sent.slice(before).every((m) => m.t !== T.HUB_ASK));
+// Another hub.state reporting perm 'ask' does not repeat the prompt.
+sendState({ calls: { perm: 'ask' } });
+assert.strictEqual(asks('calls'), 1, 'repeated hub.state does not re-ask');
 
-// Already on when the phone (re)connects: policy() asks for what's missing, once.
-all.hub.messages = true;
-hub.policy();
-hub.policy();
-assert.strictEqual(asks('messages'), 1, 'reconnect asks once for an already-on feature');
+// A new session (started without an intervening stopped) resets the asked set.
+server.current = { deviceId: 'p2', os: P.OS.IOS };
+hub.started();
+assert.strictEqual(asks(), 1, 'started() before hub.state asks nothing');
+sendState({ calls: { perm: 'none' }, messages: { perm: 'none' }, media: { perm: 'ok' }, files: { perm: 'ok' } });
+assert.strictEqual(asks(), 1, 'iOS with Photos already ok is never asked');
 
-// A new session (stopped) may ask again.
+// iOS with Photos still at 'ask' is asked once for media.
 hub.stopped();
-hub.act({ do: 'set', what: 'calls', on: true });
-assert.strictEqual(asks('calls'), 2, 'a new session asks again');
+hub.started();
+sendState({ calls: { perm: 'none' }, messages: { perm: 'none' }, media: { perm: 'ask' }, files: { perm: 'ok' } });
+assert.strictEqual(asks('media'), 1, 'iOS with Photos at ask is asked once');
 
 console.log('passed: phonehub ask');
