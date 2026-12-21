@@ -93,12 +93,14 @@
     return out;
   }
   // A list of devices that follows the state; a click shows a spinner for a moment.
+  // Paired devices is on Home (and has some): Nearby leaves them to it, so none shows twice.
+  const pairedShown = (s) => !!document.querySelector('#page-home .hg-card[data-id="paired"]') && devices(s, 'paired').length > 0;
   function deviceList(which, empty) {
     const box = el('div', { class: 'hm-list' });
     const busy = {};
     let key = '';
     const paint = (s) => {
-      const items = devices(s, which);
+      const items = devices(s, which === 'all' && pairedShown(s) ? 'found' : which);
       const now = Date.now();
       const k = JSON.stringify(items.map((x) => [x.name, x.sub, x.label, (busy[x.name] || 0) > now]));
       if (k === key) return;
@@ -162,7 +164,9 @@
     } },
     paired: { name: 'Paired devices', group: 'Connect', make() {
       const list = deviceList('paired', 'No paired devices yet');
-      return { el: card(tr('Paired devices'), '', [list.el]), paint: list.paint };
+      const c = card(tr('Paired devices'), '', [list.el]);
+      // Nothing paired yet: no card (Pair a phone and Nearby are the start); it comes with the first.
+      return { el: c, paint: (s) => { list.paint(s); c.hidden = !devices(s, 'paired').length; } };
     } },
     found: { name: 'New devices', group: 'Connect', make() {
       const list = deviceList('found', 'Looking for computers…');
@@ -250,8 +254,8 @@
   // Explore turned off (General › Modules): no card for it either.
   if (window.TdModules && TdModules.pageOff(TdModules.off || [], 'explore')) delete OWN.explore;
 
-  const SIZE = { me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [6, 6], found: [6, 6], webdevs: [6, 6] };
-  const SHOWN = ['me', 'nearby', 'pair', 'explore', 'share', 'start'];
+  const SIZE = { me: [12, 3], nearby: [6, 6], pair: [6, 6], explore: [7, 6], share: [5, 6], start: [12, 4], paired: [12, 5], found: [6, 6], webdevs: [6, 6] };
+  const SHOWN = ['me', 'nearby', 'paired', 'pair', 'explore', 'share', 'start'];
   if (!OWN.explore) SIZE.share = [12, 6]; // the row Explore shared, to itself
 
   UI.tab({
@@ -274,7 +278,7 @@
           const [w, h] = SIZE[id] || [6, 4];
           return { id, title: tr(c.name), el: m.el, paint: m.paint, w, h, hidden: !SHOWN.includes(id), group: tr(c.group) };
         });
-        deck = UI.cardDeck({ page, body, key: 'td.home.grid4', own, row: 29, maxH: 14, sources: () => SOURCES.filter(([p]) => UI.tabs.some((d) => d.id === p)), label: 'Customize Home' });
+        deck = UI.cardDeck({ page, body, key: 'td.home.grid5', own, row: 29, maxH: 14, sources: () => SOURCES.filter(([p]) => UI.tabs.some((d) => d.id === p)), label: 'Customize Home' });
         deck.fill();
       };
       return (s) => {
