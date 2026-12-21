@@ -894,7 +894,7 @@ class Kvm extends EventEmitter {
       if (plan) msg.drag = { count: plan.items.length };
     }
     this.server.sendToClient(msg);
-    this.caps.handOver((c) => this.server.sendToClient(c)); // our Caps Lock, home
+    this.caps.handOver((c) => this.server.sendToClient(c), true); // our Caps Lock, home
     if (plan) { // after kvm.home: drag.start, then the files
       const id = this.fileSend.startDrag(plan);
       console.log(`[drag] back ${id}: ${plan.items.length} item(s), ${plan.files} file(s), ${plan.bytes} bytes`);

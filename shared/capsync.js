@@ -3,9 +3,12 @@
 // other one, or sending it home) says whether its Caps Lock and Num Lock are on (`kvm.caps` {on, num}),
 // and the one getting it turns its own that way, so the lights, the letters and the numpad match on
 // both. Numpad keys go over as their physical keys: with Num Lock off there, 1 was End and 8 an arrow.
+// The driven computer's own Num Lock comes back when it isn't driven any more (taken / release): left on,
+// a laptop with its numpad under the letters types 4 5 6 for U I O on its own keyboard.
 //   Windows         the helper's `caps` command: {set?, num?} → {on, num} (Native.Caps, Native.Num)
 //   macOS           the helper's `caps` command: {set?} → {on}; no Num Lock, its numpad always types
-//                   digits: it hands over num: true and leaves a num it gets alone
+//                   digits: it hands over num: true when it takes the other one, no num when it sends
+//                   the input home (it has none to say), and leaves a num it gets alone
 //   Linux           the keyboard's lights (/sys/class/leds/*::capslock, *::numlock, which the desktop
 //                   keeps), and a Caps Lock or Num Lock tap through the helper to change them
 // An older helper (no `caps`, or no num in its answer), an older peer (no num), or a Linux with no
@@ -35,11 +38,25 @@ class CapsSync {
   constructor({ helper, platform, leds = LEDS }) {
     Object.assign(this, { helper, platform, leds });
     this.until = 0; // a kvm.caps counts only just after we took the input (a take accepted, or home)
+    this.own = null; // driven: a Promise of our Num Lock as it was before (taken → release)
   }
 
   // We were just taken (driven), or our input came home: the other side's kvm.caps follows.
   expect(ms = 3000) {
     this.until = Date.now() + ms;
+  }
+
+  // We were just taken (driven): the driver's kvm.caps follows; our own Num Lock is kept for release().
+  taken() {
+    this.expect();
+    if (!this.own && this.platform !== 'mac') this.own = this.get().then((r) => r.num);
+  }
+
+  // Not driven any more: our Num Lock as it was before.
+  async release() {
+    const own = this.own;
+    this.own = null;
+    if (own) await this.set(undefined, await own);
   }
 
   // {on, num}: each true/false, or null when this computer can't tell.
@@ -75,8 +92,10 @@ class CapsSync {
   }
 
   // Our input goes over (send: the message's way there): tell the other computer our Caps Lock and Num Lock.
-  async handOver(send) {
-    const { on, num } = await this.get();
+  // home: we were driven and send the input home; a Mac has no Num Lock to say then.
+  async handOver(send, home = false) {
+    const r = await this.get();
+    const on = r.on, num = home && this.platform === 'mac' ? null : r.num;
     if (typeof on !== 'boolean' && typeof num !== 'boolean') return;
     const m = { t: P.T.KVM_CAPS };
     if (typeof on === 'boolean') m.on = on;
