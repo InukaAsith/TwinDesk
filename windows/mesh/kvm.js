@@ -425,7 +425,9 @@ class Kvm {
       keyboard: !!k.keyboard,
       deadmanMs: P.HELPER_DEADMAN_MS,
       doubleTapMs: P.DOUBLE_TAP_MS,
-      cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+      cooldownMs: k.crossCooldownMs,
+      arrivalGuardMs: k.arrivalGuardMs,
+      arrivalGuardPx: k.arrivalGuardPx,
       dwellMs: P.KVM_EDGE_DWELL_MS,
       // The edge strip that picks up file drags (DropEdge.cs): our own switches; at home on the sides whose
       // device takes them (one flag for the first side alone turned it off everywhere), and on the way back
