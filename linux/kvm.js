@@ -121,7 +121,7 @@ class Kvm {
     link.on(T.KVM_IDENTIFY, () => this.map.identify(false));
     // Caps Lock follows the input (shared/capsync.js, #131): after the handlers above.
     this.caps = new CapsSync({ helper: this.helper, platform: 'linux' });
-    link.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.expect(); });
+    link.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.taken(); });
     link.on(T.KVM_HOME, () => { if (this.mode === 'home') this.caps.expect(); });
     link.on(T.KVM_CAPS, (m) => this.caps.onPeer(m));
     link.on(T.KVM_TAKE, (m) => this._onTake(m));
@@ -856,7 +856,7 @@ class Kvm {
     const msg = typeof offset === 'number' ? { t: T.KVM_HOME, route: this.peerRoute, offset: this.map.toPeer(offset) } : { t: T.KVM_HOME, route: this.peerRoute };
     const out = this._dragHome(msg, drag);
     this.link.send(msg);
-    this.caps.handOver((c) => this.link.send(c)); // our Caps Lock, home
+    this.caps.handOver((c) => this.link.send(c), true); // our Caps Lock, home
     if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
     this._drivenHome(message, true);
   }
@@ -931,6 +931,7 @@ class Kvm {
     if (this.link.il) this.link.il.active(mode !== 'home');
     if (was === 'driving' && mode !== 'driving') this.lane.idle(); // the helper's lane: no more moves from the tap
     if (was === 'driven' && mode !== 'driven') this.laneIn.home(); // … and none injected
+    if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     if (was !== mode && this.locked) { // moved by the hotkey, the tray or a disconnect: the lock was for where it was
       this.locked = false;
       if (was === 'home') this.applyConfig();
