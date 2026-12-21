@@ -5,7 +5,7 @@
 "Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Trae los archivos copiados en el equipo (⌃⌥C allí) a Archivos › TwinDesk.";
 "Connect to Computer" = "Conectar al equipo";
 "Send Files to Computer" = "Enviar archivos al equipo";
-"Sends files or photos to the connected computer (its Downloads)." = "Envía archivos o fotos al equipo conectado (a sus Descargas).";
+"Sends files or photos to the connected computer or phone." = "Envía archivos o fotos al ordenador o teléfono conectado.";
 Files = "Archivos";
 "Show Computer’s Screen" = "Mostrar la pantalla del equipo";
 "Play or Pause on Computer" = "Reproducir o pausar en el equipo";
