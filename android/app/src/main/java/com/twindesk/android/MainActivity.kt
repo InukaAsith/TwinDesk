@@ -1413,7 +1413,7 @@ private fun CursorPage(core: Core, v: Int) {
                 Primary(tr("Allow")) { core.input.openSettings() }
             }
         } else if (!core.input.supported) {
-            MacRow(tr("Pointer over notification shade and lock screen"), tr("Android draws app overlays under the notification shade, Quick Settings, and lock screen; install the full version from this computer’s Phone page and enable Accessibility to show the pointer above them"))
+            MacRow(tr("Pointer over the lock screen"), tr("Requires the full version (from {name})", "name" to name))
         }
     }
     MacCard(tr("Not on the same network")) {
