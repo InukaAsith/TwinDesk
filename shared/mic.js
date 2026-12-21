@@ -12,7 +12,8 @@
 // Its WebRTC runs in a hidden window (mic.html), closed while both ways are off.
 //
 // opts: link (Windows/Linux peer.js or the mesh facade) | server (the Mac's), cfg() → settings.audio,
-//       onChange(), platform ('mac'|'win'|'linux'), askMic?() → Promise<bool> (macOS permission).
+//       onChange(), platform ('mac'|'win'|'linux'), askMic?() → Promise<bool> (macOS permission),
+//       meshHub? (Multi-device: where a live microphone stays, and 'mic-leave' when it follows).
 'use strict';
 
 const path = require('path');
@@ -92,6 +93,10 @@ class Mic {
     ipcMain.on('mic-out', this._onOut);
     ipcMain.on('mic-state', this._onState);
     ipcMain.on('mic-ready', this._onReady);
+    // Multi-device, follow on (hub setInputPeer): the route is about to move, so the device it leaves
+    // hears mic.stop now, while it is still the one connected, and nothing plays twice.
+    this._onLeave = () => { this._stopSend(true); this._toWin({ t: 'stop-recv' }); };
+    if (this.meshHub && this.meshHub.on) this.meshHub.on('mic-leave', this._onLeave);
     this.apply(true);
   }
 
@@ -207,6 +212,7 @@ class Mic {
 
   // Quit: everything stops, the Linux microphone goes.
   async shutdown() {
+    if (this.meshHub && this.meshHub.off) this.meshHub.off('mic-leave', this._onLeave);
     this._stopSend(true);
     this._close();
     if (this.modules.length) await this._linuxMic(false);

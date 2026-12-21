@@ -190,6 +190,9 @@ function normalize(s) {
       micReceive: bool(audio.micReceive, false),
       micDevice: typeof audio.micDevice === 'string' ? audio.micDevice.slice(0, 200) : '',
       micOut: typeof audio.micOut === 'string' ? audio.micOut.slice(0, 200) : '',
+      // Multi-device: a live microphone follows the computer in use (micFollow), after micFollowMs there
+      micFollow: bool(audio.micFollow, false),
+      micFollowMs: Math.round(num(audio.micFollowMs, 2000, 0, 10000)),
       phoneBtDevice: typeof audio.phoneBtDevice === 'string' ? audio.phoneBtDevice.slice(0, 400) : '',
     },
     terminal: {
