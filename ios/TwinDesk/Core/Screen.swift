@@ -137,6 +137,9 @@ final class Screen: Feature {
 
     // ---- the keyboard (KeyProxy): characters as the keys that type them, US layout ----
 
+    // Set while an app window of the computer is shown (PcWindowScreen): the keys go to that window.
+    var keyWid: Int64?
+
     func typeText(_ text: String) {
         for ch in text {
             if let (code, shift) = Keys.forChar(ch) {
@@ -151,6 +154,7 @@ final class Screen: Feature {
     // whose key-up never came (a stuck Shift typed symbols for digits and made Enter Shift+Enter); nil = not known.
     func key(_ code: String, _ down: Bool, mods: Int? = nil) {
         var m: JSON = ["code": code]
+        if let w = keyWid { m["wid"] = w } // typing into one of the computer's app windows (PcApps.swift)
         if down, let mods { m["mods"] = mods }
         core.send(msg(down ? "in.kd" : "in.ku", m))
     }

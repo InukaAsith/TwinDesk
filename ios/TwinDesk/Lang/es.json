@@ -1086,5 +1086,16 @@
   "Not found on Wi-Fi yet": "Aún no encontrado en la Wi-Fi",
   "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Para conectar también sin cable, únete a la misma Wi-Fi que {name} y permite Red local en Ajustes › TwinDesk.",
   "As {name} last saw them.": "Tal como {name} las vio por última vez.",
-  "Refresh {name}": "Actualizar {name}"
+  "Refresh {name}": "Actualizar {name}",
+  "Apps": "Apps",
+  "Apps on {name}": "Apps en {name}",
+  "Couldn’t open {app}.": "No se pudo abrir {app}.",
+  "Fit": "Ajustar",
+  "No app matches.": "Ninguna app coincide.",
+  "No apps yet.": "Aún no hay apps.",
+  "Open windows": "Ventanas abiertas",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} no comparte sus apps. En TwinDesk en {name}, activa Remoto › Compartir apps.",
+  "Open {name}’s apps on this {device}, full screen.": "Abre las apps de {name} en este {device}, a pantalla completa.",
+  "Opening…": "Abriendo…",
+  "its apps": "sus apps"
 }

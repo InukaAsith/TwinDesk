@@ -1086,5 +1086,16 @@
   "Not found on Wi-Fi yet": "Henüz Wi-Fi’da bulunamadı",
   "To connect without the cable too, join the same Wi-Fi as {name} and allow Local Network in Settings › TwinDesk.": "Kablo olmadan da bağlanmak için {name} ile aynı Wi-Fi’a katılın ve Ayarlar › TwinDesk’te Yerel Ağ’a izin verin.",
   "As {name} last saw them.": "{name} bunları en son gördüğü haliyle.",
-  "Refresh {name}": "{name} uygulamasını yenile"
+  "Refresh {name}": "{name} uygulamasını yenile",
+  "Apps": "Uygulamalar",
+  "Apps on {name}": "{name} üzerindeki uygulamalar",
+  "Couldn’t open {app}.": "{app} açılamadı.",
+  "Fit": "Sığdır",
+  "No app matches.": "Eşleşen uygulama yok.",
+  "No apps yet.": "Henüz uygulama yok.",
+  "Open windows": "Açık pencereler",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uzaktan Kumanda › Uygulamaları paylaş’ı açın.",
+  "Open {name}’s apps on this {device}, full screen.": "{name} uygulamalarını bu {device} cihazında tam ekran açın.",
+  "Opening…": "Açılıyor…",
+  "its apps": "uygulamalarını"
 }
