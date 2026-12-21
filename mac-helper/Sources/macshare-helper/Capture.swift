@@ -783,6 +783,8 @@ final class Capture {
   // and pinches: Mission Control, Spaces, App Exposé, Launchpad, Show Desktop), 31 swipe, 32 smart zoom.
   static let gestureTypes: Set<UInt32> = [18, 19, 20, 29, 30, 31, 32]
   static let systemDefined: UInt32 = 14 // NX_SYSDEFINED
+  // On macOS 27 a three-finger swipe up ends with a positive progress (#529).
+  static let upIsPositive = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
   // Private gesture fields (as WindowServer fills them for dock swipes).
   private static let fHidType = CGEventField(rawValue: 110)!, fMotion = CGEventField(rawValue: 123)!,
     fProgress = CGEventField(rawValue: 124)!, fPhase = CGEventField(rawValue: 132)!, fExit = CGEventField(rawValue: 129)!
@@ -809,7 +811,7 @@ final class Capture {
         if ProcessInfo.processInfo.environment["MACSHARE_DEBUG_GESTURES"] != nil { log("dock swipe motion \(m) progress \(p)") }
         if abs(p) > 0.1 {
           out["mean"] = m == 1 ? (p < 0 ? "spaceLeft" : "spaceRight") // sign swapped: the PC went the wrong way
-            : m == 2 ? (p < 0 ? "overview" : "appWindows") // up: Mission Control; down: App Exposé
+            : m == 2 ? ((p < 0) != Capture.upIsPositive ? "overview" : "appWindows") // up: Mission Control; down: App Exposé
             : (p < 0 ? "launcher" : "desktop") // pinch in: Launchpad; spread: desktop
         }
         dock = nil
