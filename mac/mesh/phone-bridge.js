@@ -510,7 +510,10 @@ class PhoneBridge extends EventEmitter {
   async _startControl() {
     const serial = this.serial;
     if (this.control && !this.control.closed) return this._set('ready');
-    if (!serial) return void setTimeout(() => this._kick(), 2000);
+    if (!serial) {
+      if (this.phone) setTimeout(() => this._kick(), 2000);
+      return;
+    }
     this._set('connecting', 'Connecting to the phone’s screen…');
     // powerOn false: scrcpy presses the power key as it starts, and this session restarts whenever
     // the phone's adb drops (adb tcpip too), so a phone lying locked kept lighting up its lock screen.
@@ -528,7 +531,8 @@ class PhoneBridge extends EventEmitter {
     // anymore, so stop it and let the poll redo the lookup.
     if (this.serial !== serial) {
       s.stop();
-      return void setTimeout(() => this._kick(), 2000);
+      if (this.phone) setTimeout(() => this._kick(), 2000);
+      return;
     }
     this.control = s;
     if (!this.clipWatch) this.clipWatch = require('../../shared/clippoll.js').clipWatch(this); // copies a missing listener doesn't report (#257)
