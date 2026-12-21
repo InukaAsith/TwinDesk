@@ -274,7 +274,8 @@
     const isFull = !!(document.body && document.body.classList && typeof document.body.classList.contains === 'function' && document.body.classList.contains('full'));
     if (kind === 'app' && !side && !isFull
         && Math.max(sw / sh, sh / sw) <= 22 / 9 + 0.05
-        && (resizing || (sw >= sh) === (vw >= vh))) {
+        && (sw >= sh) === (vw >= vh) // an app turned the other way (#258) stays letterboxed, even mid-drag
+        && (resizing || Math.abs(Math.log((sw / sh) / (vw / vh))) <= 0.08)) { // settled: only a few pixels' snap is filled
       cw = sw;
       ch = sh;
     } else {
