@@ -199,6 +199,31 @@ class PhoneBridge extends EventEmitter {
     return /[:]/.test(this.serial) || this.serial.includes('._adb-tls') ? 'wifi' : 'usb';
   }
 
+  // A scrcpy Session built while the bridge is between serials (a USB-to-Wi-Fi handoff, a flip
+  // landing mid-reconnect) pushes its jar to "null" and fails. Starts wait here for the next
+  // serial instead: 60 s, the same patience as main.js's pendingView.
+  waitSerial(timeout = 60000, onWin = null) {
+    if (this.serial) return Promise.resolve(this.serial);
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.off('change', check);
+        this.off('serial', check);
+        if (onWin && onWin.off) onWin.off('closed', abort);
+        resolve(val);
+      };
+      const check = () => { if (this.serial) done(this.serial); };
+      const abort = () => done(null);
+      const timer = setTimeout(abort, timeout);
+      this.on('change', check);
+      this.on('serial', check);
+      if (onWin && onWin.once) onWin.once('closed', abort);
+    });
+  }
+
   // viewed: a phone window is open here (meanwhile the phone keeps its Wi-Fi out of power save);
   // camera: its camera here, for its Camera page ({on, facing, error, virtual}: phoneview.js cameraState).
   _tellPhone() {
@@ -338,6 +363,7 @@ class PhoneBridge extends EventEmitter {
     if (ready) {
       this._known(true);
       this.serial = ready;
+      this.emit('serial', ready);
       await this._setup(ready);
       if (await this._tcpip(ready)) return; // adbd restarts: found again on the next poll
       await this._checkInput(ready);
@@ -523,11 +549,17 @@ class PhoneBridge extends EventEmitter {
   }
 
   async _startControl() {
+    const epoch = this.phoneEpoch || 0;
+    const serial = this.serial;
     if (this.control && !this.control.closed) return this._set('ready');
+    if (!serial || epoch !== (this.phoneEpoch || 0)) {
+      if (epoch === (this.phoneEpoch || 0) && this.phone) setTimeout(() => this._kick(), 2000);
+      return;
+    }
     this._set('connecting', 'Connecting to the phone’s screen…');
     // powerOn false: scrcpy presses the power key as it starts, and this session restarts whenever
     // the phone's adb drops (adb tcpip too), so a phone lying locked kept lighting up its lock screen.
-    const s = new Session(this.adb, this.serial, { video: false, audio: false, control: true, clipboardAutosync: true, powerOn: false });
+    const s = new Session(this.adb, serial, { video: false, audio: false, control: true, clipboardAutosync: true, powerOn: false });
     s.on('clipboard', (text) => this._phoneCopied(text));
     s.on('closed', (why) => {
       if (this.control !== s) return;
@@ -537,6 +569,13 @@ class PhoneBridge extends EventEmitter {
       setTimeout(() => this._kick(), 2000);
     });
     await s.start();
+    // The phone went away (or was switched) while the session was opening: it is not this
+    // phone's session anymore, so stop it and let the poll redo the lookup.
+    if (epoch !== (this.phoneEpoch || 0) || this.serial !== serial) {
+      s.stop();
+      if (epoch === (this.phoneEpoch || 0) && this.phone) setTimeout(() => this._kick(), 2000);
+      return;
+    }
     this.control = s;
     if (!this.clipWatch) this.clipWatch = require('../shared/clippoll.js').clipWatch(this); // copies a missing listener doesn't report (#257)
     // A session that ended without its hover exit (the Wi-Fi gone, the app quit) left Android a mouse
