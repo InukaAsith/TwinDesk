@@ -195,15 +195,16 @@ function start(app, opts = {}) {
   // Handled here, the app goes on (as Electron's own dialog let it), and it's in the log.
   process.on('uncaughtException', (e) => crash('uncaughtException', e));
   process.on('unhandledRejection', (e) => crash('unhandledRejection', e));
+  const quitReason = (r) => r === 'clean-exit' || r === 'killed';
   app.on('before-quit', () => { stopping = true; });
   app.on('render-process-gone', (_e, wc, d) => {
-    if (stopping) return; // the renderer goes as the app quits, not a crash
+    if (stopping && quitReason(d && d.reason)) return; // expected teardown as the app quits
     let url = '';
     try { url = wc.getURL(); } catch (_) { /* gone */ }
     crash('render-process-gone', `${d.reason} (exit ${d.exitCode}) ${url}`);
   });
   app.on('child-process-gone', (_e, d) => {
-    if (stopping || d.reason === 'clean-exit') return;
+    if ((d && d.reason === 'clean-exit') || (stopping && quitReason(d && d.reason))) return;
     crash('child-process-gone', `${d.type}${d.name ? ' ' + d.name : ''}: ${d.reason} (exit ${d.exitCode})`);
   });
 }
