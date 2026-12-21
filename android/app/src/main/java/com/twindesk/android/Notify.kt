@@ -279,17 +279,22 @@ object Notify {
         }
     }
 
-    // The computer's Allow for Calls, Messages or Photos, when the prompt can't open by itself
-    // (no "Display over other apps"): tap for Android's prompt. Its channel is made the first time.
+    // The computer's Allow for Calls, Messages, Photos or Files, when the prompt can't open by
+    // itself (no "Display over other apps"): tap for Android's prompt. Tagged per feature so
+    // asking for several at once doesn't overwrite earlier ones.
     fun hubAsk(ctx: Context, what: String, name: String) {
-        val open = PendingIntent.getActivity(ctx, 11, Intent(ctx, PermActivity::class.java).putExtra("what", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val intent = Intent(ctx, PermActivity::class.java)
+            .setData(Uri.parse("twindesk://hub-ask/$what"))
+            .putExtra("what", what)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val open = PendingIntent.getActivity(ctx, 11, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = tr("{name} asks to use {feature} from this phone. Tap to allow it.", "name" to name, "feature" to Hub.label(what))
         runCatching {
             nm(ctx).createNotificationChannel(NotificationChannel(CH_ASK, tr("Requests from your computer"), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = tr("Access requested by your computer (Calls, Messages, Photos)")
             })
-            nm(ctx).notify(ID_HUB_ASK, Notification.Builder(ctx, CH_ASK)
+            nm(ctx).notify("hub.ask.$what", ID_HUB_ASK, Notification.Builder(ctx, CH_ASK)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(tr("Allow {feature} for {name}", "feature" to Hub.label(what), "name" to name))
                 .setContentText(text)
@@ -319,7 +324,10 @@ object Notify {
 
     fun cancelRinging(ctx: Context) = runCatching { nm(ctx).cancel(ID_RING) }.let { }
 
-    fun cancelHubAsk(ctx: Context) = runCatching { nm(ctx).cancel(ID_HUB_ASK) }.let { }
+    fun cancelHubAsk(ctx: Context, what: String? = null) = runCatching {
+        if (!what.isNullOrEmpty()) nm(ctx).cancel("hub.ask.$what", ID_HUB_ASK)
+        else nm(ctx).cancel(ID_HUB_ASK)
+    }.let { }
 
     // An update downloaded and handed to Android, which wants the person's OK: tap to confirm it.
     fun updateReady(ctx: Context, confirm: Intent, latest: String) = runCatching {

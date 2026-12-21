@@ -129,6 +129,7 @@ class PhoneHub extends EventEmitter {
       };
       if (this.audio) this.audio.phone(this.state.bt.name);
       if (this.backup) this.backup.kick(true); // the phone says what it can: a pass, if backup is on
+      this._askMissing(); // only now do we know which enabled features still say 'ask'
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -179,6 +180,7 @@ class PhoneHub extends EventEmitter {
     this.state = null;
     this.call = null;
     this.unread = 0;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.loadBackup(false);
     this.policy();
     this.applyAudio();
@@ -211,12 +213,14 @@ class PhoneHub extends EventEmitter {
 
   // A feature switched on here (or already on when the phone connects) whose permission was
   // never granted used to stay silently off on the phone: the policy arrived, nothing asked.
-  // Ask once per feature per session; the phone shows its prompt, or a tappable notification
-  // when it can't, and after a permanent refusal it points at the app's page itself.
+  // Ask once per feature per session, only after hub.state says perm === 'ask', so already-
+  // granted, unavailable ('none'), partial and older phones (no hub.state) are never prompted.
   _askMissing() {
+    if (!this.state) return;
     if (!this.asked) this.asked = new Set();
     for (const what of WHAT) {
       if (!this.settings[what] || this.asked.has(what)) continue;
+      if (!this.state[what] || this.state[what].perm !== 'ask') continue;
       this.asked.add(what);
       this.server.sendToClient({ t: T.HUB_ASK, what });
     }
