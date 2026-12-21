@@ -353,3 +353,9 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
    button), so the picture takes the room under them. */
 .page:has(> .feature-art.fa-off:not([hidden])) > .page-body > *:not([hidden]) { min-height: 0 !important; height: auto !important; flex: none !important; }
 .page:has(> .feature-art.fa-off:not([hidden])) > .page-body { min-height: 0 !important; height: auto !important; flex: none !important; }
+
+/* Messages, Calls, Photos: their settings open (the gear) take the page, no picture under them; while the
+   feature is off they show greyed, as what they hold, not to change. */
+.page:has(.msg-settings:not([hidden]), .gear-settings:not([hidden])) > .feature-art.fa-off { display: none; }
+.page.off .msg-settings > .card-wrap, .page.off .gear-settings > .card-wrap, .page.off .gear-settings > .card { opacity: .5; pointer-events: none; }
+.row.td-na, .card-wrap.td-na { opacity: .45; pointer-events: none; } /* a setting that can't be used now: seen, greyed */
