@@ -23,7 +23,7 @@ const QR_NAME = 'Share by QR code'; // its shortcut: "Share by QR code (TwinDesk
 
 class SendTo {
   // opts: fileDrop, link, peerName() → name | '', popup(kind, text, sub)
-  //   bus, nameOf(id): Multi-device (fileDrop is the FileDropSet: unit(id) sends to that device)
+  //   shown() → Send to has them (General › Right-click menu); bus, nameOf(id): Multi-device (fileDrop is the FileDropSet: unit(id) sends to that device)
   constructor(opts) {
     Object.assign(this, opts);
     this.dir = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'SendTo');
@@ -46,6 +46,7 @@ class SendTo {
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, ''), name: String(p.name || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '').slice(0, 80) }))
       .filter((p) => p.name);
     list.push({ id: QR, name: QR_NAME, qr: true });
+    if (this.shown && !this.shown()) list.length = 0; // switched off: ours go
     const key = list.map((p) => p.id + '=' + p.name).join('|');
     if (key === this.key) return;
     this.key = key;

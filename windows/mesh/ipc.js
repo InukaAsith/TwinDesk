@@ -3,6 +3,7 @@
 const { ipcMain, dialog, shell, BrowserWindow, clipboard, Menu, app } = require('electron');
 const path = require('path');
 const P = require('../../shared/protocol.js');
+const MenuItems = require('../../shared/menuitems.js');
 const { receivedDir } = require('../../shared/received.js');
 const { LINKS } = require('../../shared/about.js');
 const { apply } = require('./settings');
@@ -167,6 +168,12 @@ function setupIpc(ctx) {
     if (!partial || typeof partial !== 'object') return;
     const { proximityLock, ...appSettings } = partial;
     change('app', appSettings, () => ctx.onApp && ctx.onApp());
+  });
+  // General › Right-click menu: { on } or one entry (shared/menuitems.js).
+  handle('setMenu', (partial) => {
+    const next = {};
+    for (const k of ['on', ...MenuItems.ITEMS]) if (partial && typeof partial[k] === 'boolean') next[k] = partial[k];
+    change('app', { menu: { ...settings.app.menu, ...next } }, () => ctx.onMenu && ctx.onMenu());
   });
   handle('setProximityLock', (on) => {
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;

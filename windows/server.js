@@ -213,7 +213,7 @@ class Server extends EventEmitter {
         // Each of the session's sockets on its own (a quiet fallback goes; the session lives on).
         for (const ws of [ctx.ws, ctx.alt]) {
           if (!ws) continue;
-          const limit = ws.transport === 'ble' ? P.BLE_TIMEOUT_MS : P.TIMEOUT_MS;
+          const limit = ws.transport === 'ble' ? P.BLE_TIMEOUT_MS : Quiet.silence(P.TIMEOUT_MS, P.isPhoneOs(ctx.os));
           let rx = Math.max(ws.lastRx, (ws.blePort && this.blePorts.get(ws.blePort)) || 0); // through Bluetooth, bytes of a big message count too
           // Quiet links (shared/quiet.js): both ends idle, a ping every few minutes. Not through Bluetooth.
           if (ws.transport !== 'ble' && ws.readyState === ws.OPEN) {

@@ -3915,5 +3915,20 @@
   "Through TwinDesk on the iPhone.": "דרך TwinDesk ב-iPhone.",
   "There’s nothing to refresh on the device": "אין מה לרענן במכשיר",
   "Click to refresh it and your other apps from this computer. Their data stays.": "יש ללחוץ כדי לרענן אותה ואת שאר האפליקציות שלך מהמחשב הזה. הנתונים שלהן נשארים.",
-  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "יש לחבר אותו בכבל או בסנכרון Wi-Fi, ואז לרענן אותה מ-TwinDesk ל-iPhone במחשב הזה."
+  "Connect it by cable or Wi-Fi sync, then refresh it from TwinDesk iPhone on this computer.": "יש לחבר אותו בכבל או בסנכרון Wi-Fi, ואז לרענן אותה מ-TwinDesk ל-iPhone במחשב הזה.",
+  "Right-click menu": "תפריט לחיצה ימנית",
+  "TwinDesk in the right-click menu": "TwinDesk בתפריט הלחיצה הימנית",
+  "On files and folders in File Explorer. Choose what it has:": "על קבצים ותיקיות בסייר הקבצים. בחר מה יופיע בו:",
+  "Send files to a device": "שליחת קבצים למכשיר",
+  "Share by QR code": "שיתוף באמצעות קוד QR",
+  "In Windows 11’s menu": "בתפריט של Windows 11",
+  "Import from phone": "ייבוא מהטלפון",
+  "Capture from phone": "צילום מהטלפון",
+  "Share folder": "שיתוף תיקייה",
+  "On folders": "על תיקיות",
+  "Calls on this PC need Windows 11": "לשיחות במחשב הזה נדרש Windows 11",
+  "Always type the other keyboard’s letters": "להקליד תמיד את האותיות של המקלדת השנייה",
+  "Off: when this PC has that language too, its own language switch decides": "כבוי: אם השפה מותקנת גם במחשב הזה, בורר השפה שלו קובע",
+  "Multitouch with several displays": "מגע רב־אצבעות עם כמה מסכים",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "צביטה ומחוות אחרות. ב־Wayland וב־GNOME המגע עלול להגיע למסך הלא נכון; כשכבוי, אצבע אחת היא העכבר שם"
 });

@@ -145,7 +145,16 @@ class Vdd {
     }
   }
 
+  // TwinDesk is quitting: every virtual monitor goes, the added ones too (they come back at the next start).
+  // Left on, the pointer went off the screen's edge into a monitor nothing shows (#528).
+  shutdown() {
+    const any = this.state.on || this.wanted || this.extras.length > 0 || !!this.mon || this.extraMons.length > 0;
+    this.closing = true; // nothing switches it on again on the way out
+    if (this.state.installed && any) this._task(false);
+  }
+
   _task(on) {
+    if (on && this.closing) return Promise.resolve();
     return new Promise((resolve) => execFile(SCHTASKS, ['/run', '/tn', on ? '\\MacShare\\Extend on' : '\\MacShare\\Extend off'],
       { windowsHide: true, timeout: 15000 }, (err) => {
         if (err) this.state.message = 'Couldn’t switch the virtual monitor: ' + String(err.message).split('\n')[0];
@@ -198,9 +207,11 @@ class Vdd {
     this._writeCount(1);
     await this._task(on);
     const until = Date.now() + 20000;
+    let again = false;
     for (;;) {
-      const mon = await this.find().catch(() => null);
-      if (!!mon === on) {
+      const mon = await this.find().catch(() => undefined); // undefined: the helper didn't answer, nothing known
+      if (!on && mon && !again && Date.now() > until - 14000) { again = true; await this._task(false); } // still there after 6 s: once more
+      if (mon !== undefined && !!mon === on) {
         this._set({ on });
         return mon || true;
       }

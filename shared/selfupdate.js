@@ -28,7 +28,7 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 
 const run = (cmd, args, opts = {}) => new Promise((resolve) => {
-  execFile(cmd, args, { timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+  execFile(...require('./pkexec.js').command(cmd, args), { timeout: 10 * 60 * 1000, maxBuffer: 4 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
     resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(stdout || ''), err: String(stderr || ''), error: err });
   });
 });

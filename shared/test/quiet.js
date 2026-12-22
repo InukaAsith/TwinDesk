@@ -155,6 +155,16 @@ try {
     assert.equal(Q.keep(), true);
   }
 
+  { // Silence while files move: a phone gets longer, a computer doesn't (#496, #327).
+    Q.hold('files', false);
+    assert.equal(Q.silence(8000, true), 8000);
+    Q.hold('files', true);
+    assert.equal(Q.silence(8000, true), 30000);
+    assert.equal(Q.silence(8000, false), 8000);
+    assert.equal(Q.silence(60000, true), 60000, 'never shorter');
+    Q.hold('files', false);
+  }
+
   console.log('quiet: ok');
 } finally {
   Date.now = realNow;

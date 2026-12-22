@@ -6,6 +6,7 @@
 // (modules-load.d, modprobe.d). linux-helper/bin/twindesk-vcam writes the frames to it (YUYV),
 // all the while the switch is on: with exclusive_caps, apps list it only while something writes.
 const { execFile, spawn } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const fs = require('fs');
 const path = require('path');
 
@@ -15,7 +16,7 @@ const SYS = '/sys/class/video4linux';
 
 function run(cmd, args, timeout = 600000) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout }, (err, stdout, stderr) => {
+    execFile(...Pkexec.command(cmd, args), { timeout }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() });
     });
   });

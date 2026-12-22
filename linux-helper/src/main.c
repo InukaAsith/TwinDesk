@@ -132,7 +132,7 @@ static void dispatch(const char *line) {
       JObj *pen = jobj(c, "pen");
       if (pen) pen_at(1, (int)jnum(c, "x", 0), (int)jnum(c, "y", 0), pen);
     } else if (!strcmp(cmd, "touch")) { // a viewer's fingers (touch.c)
-      touch_set(1, jstr(c, "p", ""));
+      touch_set(1, jstr(c, "p", ""), jbool(c, "multi", 0));
     } else if (!strcmp(cmd, "releaseAll")) {
       pen_leave(1);
       touch_leave(1);
@@ -230,7 +230,7 @@ static void dispatch(const char *line) {
     JObj *pen = jobj(c, "pen");
     if (pen) pen_at(0, (int)jnum(c, "x", 0), (int)jnum(c, "y", 0), pen);
   } else if (!strcmp(cmd, "touch")) { // a viewer's fingers (touch.c)
-    touch_set(0, jstr(c, "p", ""));
+    touch_set(0, jstr(c, "p", ""), jbool(c, "multi", 0));
   } else if (!strcmp(cmd, "releaseAll")) {
     pen_leave(0);
     touch_leave(0);

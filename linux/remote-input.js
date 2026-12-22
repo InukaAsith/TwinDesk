@@ -96,7 +96,8 @@ class RemoteInput {
 
 // The helper's `touch` command: in.tc's fingers at the helper's pixels (at(x, y) → {x, y}), as
 // "id,x,y;id,x,y" (the helpers' JSON readers take no arrays).
-RemoteInput.touchCmd = (list, at) => ({ p: list.map(([i, x, y]) => { const a = at(x, y); return `${i},${a.x},${a.y}`; }).join(';') });
+// multi: real touch with several screens too (pcScreen.multitouch, linux-helper touch.c)
+RemoteInput.touchCmd = (list, at, multi) => ({ ...(multi ? { multi: true } : {}), p: list.map(([i, x, y]) => { const a = at(x, y); return `${i},${a.x},${a.y}`; }).join(';') });
 
 RemoteInput.MOD_BIT = { Shift: 1, Control: 2, Alt: 4, Meta: 8 };
 

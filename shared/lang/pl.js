@@ -3006,5 +3006,20 @@
   "Turn on Messages or Calls first": "Najpierw włącz Wiadomości lub Połączenia",
   "A backup is already under way": "Kopia zapasowa jest już w toku",
   "The phone went away": "Telefon się rozłączył",
-  "The backup didn’t finish": "Kopia zapasowa nie została ukończona"
+  "The backup didn’t finish": "Kopia zapasowa nie została ukończona",
+  "Right-click menu": "Menu kontekstowe",
+  "TwinDesk in the right-click menu": "TwinDesk w menu kontekstowym",
+  "On files and folders in File Explorer. Choose what it has:": "Na plikach i folderach w Eksploratorze plików. Wybierz, co zawiera:",
+  "Send files to a device": "Wyślij pliki do urządzenia",
+  "Share by QR code": "Udostępnij kodem QR",
+  "In Windows 11’s menu": "W menu systemu Windows 11",
+  "Import from phone": "Importuj z telefonu",
+  "Capture from phone": "Zrób zdjęcie telefonem",
+  "Share folder": "Udostępnij folder",
+  "On folders": "Na folderach",
+  "Calls on this PC need Windows 11": "Połączenia na tym komputerze wymagają Windows 11",
+  "Always type the other keyboard’s letters": "Zawsze wpisuj litery drugiej klawiatury",
+  "Off: when this PC has that language too, its own language switch decides": "Wył.: gdy ten komputer też ma ten język, decyduje jego własny przełącznik języka",
+  "Multitouch with several displays": "Wielodotyk przy kilku ekranach",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "Szczypanie i inne gesty. W Wayland i GNOME dotyk może trafić na niewłaściwy ekran; po wyłączeniu jeden palec działa tam jak mysz"
 });

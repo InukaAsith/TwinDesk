@@ -14,7 +14,9 @@
 // typed as it is (the helper's type) instead of the key: a Russian PC types Russian on an English Mac.
 // Where the other side's key types the same (Russian there too), the key goes as it is (its own layout
 // types it). On such a layout its punctuation goes the same way (. in the ' place on Sinhala), digits
-// too where the other side's differ. Not with Ctrl, Cmd or Alt held (shortcuts), and not where the helper can't type (an older
+// too where the other side's differ. Unless this side has that alphabet among its own keyboard layouts
+// (the Windows helper's `letters`): then the person chooses here, with this computer's language switch, and
+// keys go as they are (#519: Greek typed on a PC switched to English), unless Keyboard's option says always. Not with Ctrl, Cmd or Alt held (shortcuts), and not where the helper can't type (an older
 // one, Wayland).
 // Input methods (Japanese, Pinyin, Korean…): their keys type a–z here and the input method composes
 // them, which ours never sees while the keys go over. So each typing key also says its language (`im`,
@@ -62,14 +64,18 @@ function cleanDead(dead) {
 
 class KeyLayout {
   // request(cmd, args) -> Promise of the helper's reply; send(cmd, args): to the helper, no reply.
-  constructor(request, send = () => {}) {
+  // always() -> true: the other side's letters are typed even where this side has that alphabet too (keys.typeTheirs).
+  constructor(request, send = () => {}, always = () => false) {
     this.request = request;
+    this.always = always;
     this.send = send;
     this.map = {}; // code -> what it types alone
     this.shiftMap = {}; // code -> what it types with Shift (empty from an older helper)
     this.foreign = false; // our letter keys type another alphabet (Russian, Sinhala…)
     this.byChar = new Map(); // a–z -> our code for it
     this.canType = false; // the helper types text (its keyLayout says type: true)
+    this.letters = new Set(); // the letters of other alphabets our installed layouts type (the helper's `letters`)
+    this.ours = false; // the other side's alphabet is one of them: our own layout decides
     this.im = null; // the language of the input method typed with here (sending), or null
     this.canSelect = false; // the helper selects input methods (its keyLayout says selectInput: true)
     this.imHere = null; // the language we switched to for the other side's keys (receiving)
@@ -91,6 +97,7 @@ class KeyLayout {
         if (generation !== this.generation) return;
         this.set(r && r.layout, r && r.shift, r && r.dead);
         this.canType = !!(r && r.type === true);
+        this.letters = new Set(r && typeof r.letters === 'string' ? r.letters.slice(0, 4000) : '');
         this.canSelect = !!(r && r.selectInput === true);
         this.im = r && typeof r.im === 'string' && IM_LANG.test(r.im) ? r.im : null;
       })
@@ -187,7 +194,8 @@ class KeyLayout {
       if (was === null) this._type(tx);
       return was;
     }
-    if (!this.mods.size && this._typeable(tx) && this._here(code) !== tx) { // our key types something else there
+    if (this._typeable(tx) && ALPHA.test(tx)) this.ours = [...tx.toLowerCase()].every((c) => this.letters.has(c)); // its punctuation goes the same way
+    if (!this.mods.size && this._typeable(tx) && !(this.ours && !this.always()) && this._here(code) !== tx) { // our key types something else there
       this.held.set(code, null);
       this._type(tx);
       return null;

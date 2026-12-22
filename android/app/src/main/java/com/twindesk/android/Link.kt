@@ -27,6 +27,7 @@ private const val QUIET_IDLE = "idle"
 private const val QUIET_ACTIVE_MS = 15000L
 private const val QUIET_PING_MS = 5 * 60 * 1000L
 private const val QUIET_TIMEOUT_MS = 11 * 60 * 1000L
+private const val MOVING_TIMEOUT_MS = 30000L // as a transfer's own requests (FxHttp)
 
 data class PairState(
     val phase: String, // connecting | starting | code | waiting | failed
@@ -117,6 +118,7 @@ class Link(
     // computer saying busy or wake() do. A computer that never says idle (an older app) keeps today's
     // pings. Not through Bluetooth.
     @Volatile var busyHere: () -> Boolean = { false }
+    @Volatile var moving: () -> Boolean = { false } // files going either way now (Core)
     @Volatile var keepPinging = false
     @Volatile private var peerIdle = false
     @Volatile private var saidIdle = false
@@ -679,7 +681,9 @@ class Link(
         run {
             for (w in listOfNotNull(ws, alt)) {
                 val onBle = if (w === ws) ble else altBle
-                val limit = if (onBle) Proto.BLE_TIMEOUT_MS else Proto.TIMEOUT_MS
+                // Files on their way fill the Wi-Fi: pongs then wait behind them, and 8 s of silence cut the
+                // session, and the transfer with it, again and again on a slower network (#496, #327).
+                val limit = if (onBle) Proto.BLE_TIMEOUT_MS else if (runCatching { moving() }.getOrDefault(false)) maxOf(MOVING_TIMEOUT_MS, Proto.TIMEOUT_MS) else Proto.TIMEOUT_MS
                 val rx = maxOf(lastRxOf[w] ?: lastRx, if (onBle) bleRx() else 0L, if (onBle) 0L else quietEnd)
                 if (!onBle && quietNow) {
                     if (w === ws && probeAt != 0L) { // something went out while quiet: is anyone there?

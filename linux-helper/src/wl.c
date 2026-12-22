@@ -52,7 +52,7 @@ typedef struct {
 
 static In ins[MAX_IN];
 static int nin;
-static int uabs = -1, urel = -1;
+static int uabsfd = -1, urel = -1;
 static double lastScan;
 
 // config (kvmConfig), as capture.c
@@ -282,9 +282,9 @@ static void grab_all(int on) {
 static void abs_in(double x, double y, int bx, int by, int bw, int bh) {
   int ax = (int)lround((x - bx) * ABS_MAXV / (bw > 1 ? bw - 1 : 1));
   int ay = (int)lround((y - by) * ABS_MAXV / (bh > 1 ? bh - 1 : 1));
-  uemit(uabs, EV_ABS, ABS_X, ax < 0 ? 0 : ax > ABS_MAXV ? ABS_MAXV : ax);
-  uemit(uabs, EV_ABS, ABS_Y, ay < 0 ? 0 : ay > ABS_MAXV ? ABS_MAXV : ay);
-  usyn(uabs);
+  uemit(uabsfd, EV_ABS, ABS_X, ax < 0 ? 0 : ax > ABS_MAXV ? ABS_MAXV : ax);
+  uemit(uabsfd, EV_ABS, ABS_Y, ay < 0 ? 0 : ay > ABS_MAXV ? ABS_MAXV : ay);
+  usyn(uabsfd);
 }
 
 // Where an absolute pointer's 0..65535 lands. Most compositors spread it over all the monitors (the
@@ -993,9 +993,9 @@ static void read_in(int i) {
 // ---- loop ----
 
 int wl_init(void) {
-  uabs = make_device(1);
+  uabsfd = make_device(1);
   urel = make_device(0);
-  if (uabs < 0 || urel < 0) {
+  if (uabsfd < 0 || urel < 0) {
     fprintf(stderr, "no access to /dev/uinput (%s)\n", strerror(errno));
     return 0;
   }
@@ -1163,7 +1163,7 @@ void wl_shutdown(void) {
   if (capturing) wl_capture_stop(SIDE_NONE, 0, 0);
   wl_release_all();
   grab_all(0);
-  if (uabs >= 0) { ioctl(uabs, UI_DEV_DESTROY); close(uabs); uabs = -1; }
+  if (uabsfd >= 0) { ioctl(uabsfd, UI_DEV_DESTROY); close(uabsfd); uabsfd = -1; }
   if (urel >= 0) { ioctl(urel, UI_DEV_DESTROY); close(urel); urel = -1; }
 }
 

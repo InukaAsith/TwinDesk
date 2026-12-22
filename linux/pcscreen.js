@@ -385,7 +385,7 @@ class PcScreen {
     const r = this.sending.rect;
     const at = (x, y) => ({ x: Math.round(r.x + x * (r.width - 1)), y: Math.round(r.y + y * (r.height - 1)) });
     this.input.handle(m, (x, y) => this.helper.send('moveTo', at(x, y)), null, (x, y, pen) => this.helper.send('pen', { ...at(x, y), pen }),
-      false, (list) => this.helper.send('touch', RemoteInput.touchCmd(list, at)));
+      false, (list) => this.helper.send('touch', RemoteInput.touchCmd(list, at, this.settings.pcScreen.multitouch)));
   }
 
   applyInput() {

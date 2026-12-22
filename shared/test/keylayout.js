@@ -115,6 +115,24 @@ const up = (k, code, ch) => k.code(false, code, ch);
     await old.refresh();
     assert.strictEqual(old.code(true, 'KeyA', undefined, 'ф'), 'KeyA', 'a helper that can\'t type: the key');
     assert.strictEqual(typed.length, 3);
+
+    // #519: Russian installed here, English active: this side's own layout decides, punctuation too.
+    const own = [];
+    const mine = new KeyLayout(() => Promise.resolve({ layout: US, type: true, letters: 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя' }), (cmd, a) => own.push(a.text));
+    await mine.refresh();
+    assert.strictEqual(mine.code(true, 'KeyA', undefined, 'ф'), 'KeyA', 'the alphabet is installed here: the key goes as it is');
+    mine.code(false, 'KeyA');
+    assert.strictEqual(mine.code(true, 'KeyS', undefined, 'σ'), null, 'an alphabet that isn’t: typed');
+    assert.deepStrictEqual(own, ['σ']);
+    mine.reset();
+    let always = true; // Keyboard › Always type the other keyboard's letters
+    const forced = new KeyLayout(() => Promise.resolve({ layout: US, type: true, letters: 'ф' }), (cmd, a) => own.push(a.text), () => always);
+    await forced.refresh();
+    assert.strictEqual(forced.code(true, 'KeyA', undefined, 'ф'), null, 'typed even though it is installed');
+    forced.code(false, 'KeyA');
+    always = false;
+    assert.strictEqual(forced.code(true, 'KeyA', undefined, 'ф'), 'KeyA', 'switched off: at once');
+    forced.reset();
     us.reset();
   }
 

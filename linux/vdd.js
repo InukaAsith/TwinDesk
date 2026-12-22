@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 
 const WAYLAND = process.env.XDG_SESSION_TYPE === 'wayland';
 
@@ -215,7 +216,7 @@ except Exception as e:
 // An X error's own line (BadMatch, BadName…) says more than xrandr's last line (the serial number).
 function run(cmd, args, timeout = 10000) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout }, (err, stdout, stderr) => {
+    execFile(...Pkexec.command(cmd, args), { timeout }, (err, stdout, stderr) => {
       if (!err) return resolve(String(stdout));
       const lines = String(stderr || err.message).trim().split('\n');
       const e = new Error((lines.find((l) => /^X Error/.test(l)) || lines.pop()).trim());

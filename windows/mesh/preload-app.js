@@ -6,6 +6,7 @@ const call = (name) => (...args) => ipcRenderer.invoke(name, ...args);
 
 contextBridge.exposeInMainWorld('macshare', {
   getState: call('getState'),
+  setMenu: call('setMenu'), // the right-click menu's entries
   setLanguage: call('setLanguage'),
   setLook: call('setLook'), // General › Appearance: theme and accent colour
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),

@@ -3008,5 +3008,20 @@
   "Turn on Messages or Calls first": "Сначала включите «Сообщения» или «Вызовы»",
   "A backup is already under way": "Резервное копирование уже идёт",
   "The phone went away": "Телефон отключился",
-  "The backup didn’t finish": "Резервное копирование не завершилось"
+  "The backup didn’t finish": "Резервное копирование не завершилось",
+  "Right-click menu": "Контекстное меню",
+  "TwinDesk in the right-click menu": "TwinDesk в контекстном меню",
+  "On files and folders in File Explorer. Choose what it has:": "Для файлов и папок в Проводнике. Выберите, что в нём есть:",
+  "Send files to a device": "Отправить файлы на устройство",
+  "Share by QR code": "Поделиться по QR-коду",
+  "In Windows 11’s menu": "В меню Windows 11",
+  "Import from phone": "Импорт с телефона",
+  "Capture from phone": "Снять на телефон",
+  "Share folder": "Поделиться папкой",
+  "On folders": "Для папок",
+  "Calls on this PC need Windows 11": "Для звонков на этом ПК нужна Windows 11",
+  "Always type the other keyboard’s letters": "Всегда печатать буквы другой клавиатуры",
+  "Off: when this PC has that language too, its own language switch decides": "Выкл.: если этот язык есть и на этом ПК, решает его собственный переключатель языка",
+  "Multitouch with several displays": "Мультитач при нескольких экранах",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "Масштабирование щипком и другие жесты. В Wayland и GNOME касания могут попадать не на тот экран; если выключено, один палец там работает как мышь"
 });

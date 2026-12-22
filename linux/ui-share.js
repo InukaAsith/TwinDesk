@@ -69,6 +69,8 @@ UI.tab({
     const sound = UI.switch((v) => set({ sound: v }), { label: t('Include sound') });
     const input = UI.switch((v) => set({ input: v }), { label: t('Receive input') });
     const inputRow = UI.row(t('Receive input'), '', [input], { literal: true }); // "Receive input from Mac" / "from PC2"
+    const multitouch = UI.switch((v) => set({ multitouch: v }), { label: t('Multitouch with several displays') });
+    const multitouchRow = UI.row(t('Multitouch with several displays'), t('Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there'), [multitouch]);
     const remote = UI.switch((v) => set({ remote: v }), { label: t('Remote start') });
     const remoteRow = UI.row(t('Let the other computer start and switch this screen'), '', [remote], { literal: true }); // screen.ctl
 
@@ -144,7 +146,7 @@ UI.tab({
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
         { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
-        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [driverCard] },
@@ -194,6 +196,7 @@ UI.tab({
       codecRow.render(p.codec);
       sound.set(p.sound);
       input.set(p.input);
+      multitouch.set(p.multitouch === true);
       remote.set(p.remote);
 
       const on = p.mode !== 'off';

@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const Pkexec = require('../../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const { app, ipcMain, session } = require('electron');
 
 const UNIT = '/etc/systemd/system/twindesk-fullkvm.service';
@@ -18,7 +19,7 @@ const APP_ROOT = path.join(__dirname, '..', '..');
 const MODES = ['off', 'simple', 'system'];
 
 function run(cmd, args, ms = 10000) {
-  return new Promise((resolve) => execFile(cmd, args, { timeout: ms, maxBuffer: 1 << 20 }, (err, out, errOut) =>
+  return new Promise((resolve) => execFile(...Pkexec.command(cmd, args), { timeout: ms, maxBuffer: 1 << 20 }, (err, out, errOut) =>
     resolve({ code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(out || ''), err: String(errOut || '').trim() })));
 }
 
