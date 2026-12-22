@@ -34,7 +34,7 @@
     try { r = await window.plugins.act(a); } finally { busy = false; }
     if (r && r.view) v = r.view;
     if (r && !r.ok && r.error) error = t(r.error);
-    draw();
+    draw(a.do === 'setting'); // saved: drawn though the field still has the keyboard
     return r;
   }
 
@@ -197,7 +197,7 @@
     return out;
   }
 
-  function draw() {
+  function draw(saved) {
     if (!v) return;
     const ups = v.plugins.filter((p) => p.update).length;
     $('tabs').replaceChildren(...[['installed', t('Installed')], ['browse', t('Browse')], ['updates', t('Updates')]].map(([id, name]) => {
@@ -215,7 +215,7 @@
     const at = list.scrollTop;
     const f = document.activeElement;
     const key = f && f.dataset ? f.dataset.key : '';
-    if (f && list.contains(f) && f.matches('input:not(.switch), select') && !busy) return; // being written in
+    if (f && list.contains(f) && f.matches('input:not(.switch), select') && !busy && saved !== true) return; // being written in
     list.replaceChildren(...{ installed, updates, browse }[tab]().filter(Boolean));
     list.scrollTop = at;
     if (key && f !== $('find')) { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key); if (b) b.focus({ preventScroll: true }); }
