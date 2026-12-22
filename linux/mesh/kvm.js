@@ -84,6 +84,7 @@ class Kvm {
     });
     const im = inputMethods.wrap((cmd, args) => this.helper.request(cmd, args), (cmd, args) => this.helper.send(cmd, args)); // Fcitx 5 / IBus
     this.keys = new KeyLayout(im.request, im.send); // shortcuts, alphabets and input methods across layouts
+    this.presetInput = new (require('../../shared/preset-input.js').PresetInput)('linux', (ev) => this._injectEv(ev), () => this.keys.refresh()); // Keyboard › Key presets, for whichever computer drives this one
     this.locked = false; // cursor lock (shared/cursorlock.js): the pointer stays on the device it is on
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
     this.lockAt = 0;
@@ -931,6 +932,10 @@ class Kvm {
         return;
       }
       if (route <= this.peerRoute) return;
+      this.helper.send('releaseAll'); // a new crossing: nothing held or mapped from the last one
+      this.presetInput.reset();
+      this.lockKey.reset();
+      this.keys.reset();
       this.peerRoute = route;
       this._send(from, { t: T.KVM_ACCEPT, route });
       this.lanes.take(from, route); // the lane's totals start again (a move that came ahead goes now)
@@ -1038,19 +1043,23 @@ class Kvm {
     if (this.mode !== 'driven' || from !== this.partner) return;
     const k = this.cfg;
     const ev = { ...m };
-    if ((ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) && typeof ev.code === 'string') {
-      const swap = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC);
-      if (this._lockKeyHere({ t: ev.t, code: swap ? P.mapKeyFromOtherPlatform(ev.code) : ev.code })) return;
-    }
+    const isKey = ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP;
+    if (isKey && typeof ev.code !== 'string') return;
+    const swap = isKey && this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC);
+    if (ev.t === T.K_DOWN) this.presetInput.interrupt(); // a click with a modifier held: not a tap of it
     if (this.sub) { // the input goes on to the phone, in this computer's key codes (the bridge swaps for the phone)
-      if ((ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) && typeof ev.code === 'string' && this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
+      if (swap) ev.code = P.mapKeyFromOtherPlatform(ev.code); // presets are for this computer's own apps
+      if (isKey && this._lockKeyHere(ev)) return;
       this.local.handle(ev, this.sub.to);
       return;
     }
-    if (ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) {
-      if (typeof ev.code !== 'string') return;
-      if (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
-      ev.code = this.keys.code(ev.t === T.K_KEY_DOWN, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
+    if (isKey) {
+      const down = ev.t === T.K_KEY_DOWN;
+      const key = this.presetInput.key(down, ev.code, this.settings.keys, swap, P.isPhoneOs(this._peerOs(from)));
+      if (!key) return; // a preset's shortcut or action took it
+      ev.code = key.output;
+      if (this._lockKeyHere(ev)) return;
+      ev.code = key.mapped ? this.keys.code(down, ev.code) : this.keys.code(down, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
       if (!ev.code) return; // another alphabet's letter: typed as it is
       delete ev.ch;
       delete ev.tx;
@@ -1080,6 +1089,7 @@ class Kvm {
   _relayTo(to, side, offset, viaTake = false) {
     this.subRoute++;
     this.sub = { to, side, route: this.subRoute, viaTake };
+    this.presetInput.reset();
     console.log('[kvm] relay to ' + to + ' side ' + side + ' (driven by ' + this.partner + ')');
     this.helper.send('armReturn', { on: false });
     this.local.handle({ t: T.KVM_TAKE, route: this.subRoute, side: P.opposite(side), offset, mouse: true, keyboard: true }, to);
@@ -1090,6 +1100,7 @@ class Kvm {
     const sub = this.sub;
     if (!sub) return;
     this.sub = null;
+    this.presetInput.reset();
     console.log('[kvm] relay back from ' + sub.to);
     if (this.mode !== 'driven') return;
     if (sub.viaTake) { // the driver asked for this phone: the pointer goes straight back to it
@@ -1258,6 +1269,7 @@ class Kvm {
     if (was !== mode) this.lockKey.reset();
     if (was !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (was !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.presetInput.reset(mode === 'driven');
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }

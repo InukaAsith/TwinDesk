@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "按键预设",
   "Customize modifier keys, shortcuts and actions": "自定义左右修饰键、快捷键与常用动作",
+  "Works with every computer that types here. Keys are named as on {name}.": "适用于在此输入的每台电脑。按键名称以 {name} 为准。",
   "Left {key}": "左 {key}",
   "Right {key}": "右 {key}",
   "Modifier keys": "修饰键",

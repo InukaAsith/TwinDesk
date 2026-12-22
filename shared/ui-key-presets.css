@@ -92,6 +92,7 @@
 .kp-host .td-target.td-inherit>svg:last-of-type{visibility:hidden}
 .kp-host .td-target-name{overflow-wrap:anywhere;min-width:0;line-height:1.35;flex:1}
 .kp-host .td-mod-hint{display:flex;align-items:flex-start;gap:6px;margin:10px 1px 0;font-size:12px;color:var(--td-muted)}
+.kp-host .kp-everyone{margin:10px 16px 14px}
 .kp-host .td-mod-hint svg{width:14px;height:14px;margin-top:1px}
 .kp-host .td-side-label{display:none}
 .kp-host .td-mod-test{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}

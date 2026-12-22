@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "按鍵預設",
   "Customize modifier keys, shortcuts and actions": "自訂左右輔助鍵、快速鍵與常用動作",
+  "Works with every computer that types here. Keys are named as on {name}.": "適用於在此輸入的每台電腦。按鍵名稱以 {name} 為準。",
   "Left {key}": "左 {key}",
   "Right {key}": "右 {key}",
   "Modifier keys": "輔助鍵",

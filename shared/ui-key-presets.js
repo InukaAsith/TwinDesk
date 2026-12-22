@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The one-to-one Keyboard tab. Keep the original modifier table as the default.
+// The Keyboard tab, one-to-one and Multi-device. Keep the original modifier table as the default.
 // State pushes update the summary, never rebuild an open editor under the user's hands.
 'use strict';
 
@@ -46,7 +46,8 @@ UI.modMapCard = () => {
   const sheet = UI.el('div', { class: 'td-details', hidden: true });
   const editor = UI.el('div', { class: 'td-editor', hidden: true });
   const live = UI.el('span', { class: 'td-announce', attrs: { 'aria-live': 'polite' } });
-  const region = UI.el('div', { id: 'kp-settings', class: 'kp-body dir-more', hidden: true }, [editor, sheet]);
+  const everyone = UI.el('div', { class: 'td-mod-hint kp-everyone', hidden: true }); // Multi-device: whose keys work, and whose names they have
+  const region = UI.el('div', { id: 'kp-settings', class: 'kp-body dir-more', hidden: true }, [everyone, editor, sheet]);
   const root = UI.card('', [header, region, live], { cls: 'keep-on' });
   root.classList.add('kp-host');
   const $ = (s) => root.querySelector(s),
@@ -264,18 +265,29 @@ UI.modMapCard = () => {
     else presetList();
   }
 
+  // Whose keyboard the page shows. One-to-one: the other computer. Multi-device: presets work for every
+  // computer that types here, shown as the selected one's keys (or a connected one's, with a phone selected).
+  function source(s) {
+    if (!s.mesh) return UI.peer(s).phone ? null : { os: UI.peer(s).os, ...pick(host === 'mac' ? s.client : s.peer) };
+    const computers = (s.peers || []).filter((p) => ['mac', 'win', 'linux'].includes(p.os));
+    const p = computers.find((x) => x.selected) || computers.find((x) => x.connected) || computers[0];
+    return p ? { os: p.os, name: p.name, ...pick(p) } : null;
+  }
+  const pick = (d) => ({ id: d?.id || d?.name || '' });
+
   function update(s) {
-    const other = UI.peer(s);
-    root.hidden = !!(s.mesh || other.phone);
+    const other = source(s);
+    root.hidden = !other;
     if (root.hidden) {
       if (!region.hidden) collapse();
       return;
     }
+    everyone.hidden = !s.mesh;
+    if (s.mesh) everyone.textContent = t('Works with every computer that types here. Keys are named as on {name}.', { name: other.name || t('the other computer') });
     const keys = s.keys || {},
       map = keys.modMap || {};
     // A recorder belongs to one input source, even between two peers with the same OS.
-    const device = host === 'mac' ? s.client : s.peer;
-    const id = device?.id || device?.name || '';
+    const id = other.id;
     const next = JSON.stringify([keys.presets, keys.swapCtrlCmd, map, other.os, id]);
     if (signature === next) return;
     signature = next;
