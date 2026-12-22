@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ukrainian for what Android itself shows. -->
+<resources>
+    <string name="sc_adb_short">Бездротове налагодження</string>
+    <string name="sc_adb_long">Увімкнути бездротове налагодження</string>
+    <string name="sc_screen_short">Екран Mac</string>
+    <string name="sc_screen_long">Показати екран Mac</string>
+    <string name="input_service">TwinDesk: миша й клавіатура комп’ютера</string>
+    <string name="input_service_desc">Дозволяє комп’ютеру, сполученому з TwinDesk, натискати, прокручувати та вводити текст на цьому телефоні за допомогою його миші й клавіатури, коли бездротове налагодження недоступне (наприклад, через Bluetooth). TwinDesk виконує лише дії, які надсилає цей комп’ютер, поки ви надаєте спільний доступ до його курсора; програма не читає вміст екрана.</string>
+    <string name="label_screen">Екран Mac</string>
+    <string name="label_remote">Пульт</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Надіслати на комп’ютер</string>
+    <string name="label_copy">Скопіювати на комп’ютер</string>
+    <string name="label_open">Відкрити на комп’ютері</string>
+    <string name="label_clip_tile">Надіслати буфер обміну</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>
