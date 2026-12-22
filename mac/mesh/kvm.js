@@ -87,6 +87,7 @@ class Kvm extends EventEmitter {
       send: (m) => this.mode === 'driven' && (this.helper.sendMove ? this.helper.sendMove(m.dx, m.dy) : this.helper.send('inject', { ev: { t: P.T.K_MOVE, dx: m.dx, dy: m.dy } })),
     });
     this.keys = new KeyLayout((cmd, args) => this.helper.request(cmd, args), (cmd, args) => this.helper.send(cmd, args)); // shortcuts and alphabets across layouts
+    this.presetInput = new (require('../../shared/preset-input.js').PresetInput)('mac', (ev) => this._injectEv(ev), () => this.keys.refresh()); // Keyboard › Key presets, for whichever computer drives this one
     this.local = null; // phone-bridge.js: drives a phone itself (its input goes through adb, not the link)
     this.locked = false; // cursor lock (shared/cursorlock.js): the pointer stays on the device it is on
     this.lockAt = 0;
@@ -665,6 +666,7 @@ class Kvm extends EventEmitter {
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.presetInput.reset(mode === 'driven');
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
@@ -971,6 +973,12 @@ class Kvm extends EventEmitter {
       ? { target: m._portal, id: typeof m.portal.id === 'string' ? m.portal.id : '', returns: this._portalReturns(m.portal.returns, m._portal) } : null;
     // Come over an ordinary edge (or a shortcut): the driver's portals here are ways back too, beside the edges
     this.portalExits = this.portalReturn ? [] : this._portalReturns(m.portalReturns, null);
+    if (!first) { // a new crossing: nothing held or mapped from the last one
+      this.helper.send('releaseAll');
+      this.presetInput.reset();
+      this.lockKey.reset();
+      this.keys.reset();
+    }
     this.partner = from;
     this.peerRoute = m.route;
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
@@ -1101,6 +1109,7 @@ class Kvm extends EventEmitter {
         break;
       case P.T.K_DOWN:
       case P.T.K_UP:
+        if (m.t === P.T.K_DOWN) this.presetInput.interrupt(); // a click with a modifier held: not a tap of it
         ev = { t: m.t, b: Math.max(0, Math.min(4, num(m.b) | 0)) };
         if (m.t === P.T.K_UP && ev.b === 0) this.drop.release(); // a drag from the PC ends here
         break;
@@ -1120,9 +1129,15 @@ class Kvm extends EventEmitter {
           if (m.t === P.T.K_KEY_DOWN) this.drop.dragIn.cancel();
           return;
         }
-        ev = { t: m.t, code: this._swapKeys(from) ? P.mapKeyFromOtherPlatform(m.code) : m.code };
-        if (this._lockKeyHere(ev)) return;
-        ev.code = this.keys.code(m.t === P.T.K_KEY_DOWN, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
+        {
+          const down = m.t === P.T.K_KEY_DOWN;
+          const key = this.presetInput.key(down, m.code, this.getSettings().keys, this._swapKeys(from), P.isPhoneOs(this._peerOs(from)));
+          if (!key) return; // a preset's shortcut or action took it
+          ev = { t: m.t, code: key.output };
+          if (key.managed) ev.preset = true;
+          if (this._lockKeyHere(ev)) return;
+          ev.code = key.mapped ? this.keys.code(down, ev.code) : this.keys.code(down, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
+        }
         if (!ev.code) return; // another alphabet's letter: typed as it is
     }
     this._injectEv(ev);

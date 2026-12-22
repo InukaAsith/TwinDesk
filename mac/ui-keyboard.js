@@ -36,7 +36,7 @@ UI.tab({
       UI.pair(UI.dir('m2w', [shortcutsRow]), UI.dir('w2m', [otherHotkey, swapRow])),
       ...(jump ? [jump.el] : []),
     );
-    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Key presets (shared/ui-key-presets.js)
     if (modMap) body.append(modMap.el);
 
     // Multi-device: which device's mouse and keyboard goes to which (shared/ui-matrix.js), as on Clipboard.

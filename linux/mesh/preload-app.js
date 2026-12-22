@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('macshare', {
   removeFromLayout: call('removeFromLayout'),
   devHelperEvent: call('devHelperEvent'), // dev only: the main process has no handler without MACSHARE_DEV_PORT
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),

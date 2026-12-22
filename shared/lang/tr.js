@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "Klavye profilleri",
   "Customize modifier keys, shortcuts and actions": "Değiştiricileri, kısayolları ve eylemleri özelleştir",
+  "Works with every computer that types here. Keys are named as on {name}.": "Burada yazan her bilgisayarla çalışır. Tuş adları {name} üzerindeki gibidir.",
   "Left {key}": "Sol {key}",
   "Right {key}": "Sağ {key}",
   "Modifier keys": "Değiştiriciler",

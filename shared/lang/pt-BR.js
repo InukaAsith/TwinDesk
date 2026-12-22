@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "Perfis de teclado",
   "Customize modifier keys, shortcuts and actions": "Personalize modificadores, atalhos e ações",
+  "Works with every computer that types here. Keys are named as on {name}.": "Funciona com todos os computadores que digitam aqui. As teclas têm os nomes usados em {name}.",
   "Left {key}": "{key} à esquerda",
   "Right {key}": "{key} à direita",
   "Function keys": "Teclas de função",

@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "Tastenvorlagen",
   "Customize modifier keys, shortcuts and actions": "Modifikatortasten, Kurzbefehle und Aktionen anpassen",
+  "Works with every computer that types here. Keys are named as on {name}.": "Gilt für jeden Computer, der hier tippt. Die Tasten heißen wie auf {name}.",
   "Left {key}": "{key} links",
   "Right {key}": "{key} rechts",
   "Modifier keys": "Modifikatortasten",

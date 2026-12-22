@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "Профили клавиш",
   "Customize modifier keys, shortcuts and actions": "Настройка модификаторов, сочетаний и действий",
+  "Works with every computer that types here. Keys are named as on {name}.": "Работает со всеми компьютерами, с которых здесь печатают. Клавиши названы как на {name}.",
   "Left {key}": "{key} слева",
   "Right {key}": "{key} справа",
   "Modifier keys": "Модификаторы",

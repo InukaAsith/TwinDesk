@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// One-to-one incoming keyboard only. Match the driver's physical codes before the
+// The keyboard of the computer driving this one, one-to-one and Multi-device. Match the driver's physical codes before the
 // Ctrl/Command swap, then send ordinary keys through the existing lock/layout path.
 'use strict';
 

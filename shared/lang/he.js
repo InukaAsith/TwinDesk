@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "פרופילי מקשים",
   "Customize modifier keys, shortcuts and actions": "התאמה של מקשי צירוף, קיצורים ופעולות",
+  "Works with every computer that types here. Keys are named as on {name}.": "פועל עם כל מחשב שמקלידים ממנו כאן. שמות המקשים הם כמו ב-{name}.",
   "Left {key}": "{key} שמאלי",
   "Right {key}": "{key} ימני",
   "Function keys": "מקשי פונקציה",

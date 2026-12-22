@@ -5,6 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
   "Key presets": "ਕੁੰਜੀ ਪ੍ਰੀਸੈੱਟ",
   "Customize modifier keys, shortcuts and actions": "ਮੋਡੀਫਾਇਰ ਕੁੰਜੀਆਂ, ਸ਼ਾਰਟਕੱਟ ਅਤੇ ਕਾਰਵਾਈਆਂ ਆਪਣੇ ਮੁਤਾਬਕ ਬਣਾਓ",
+  "Works with every computer that types here. Keys are named as on {name}.": "ਇੱਥੇ ਟਾਈਪ ਕਰਨ ਵਾਲੇ ਹਰ ਕੰਪਿਊਟਰ ਨਾਲ ਕੰਮ ਕਰਦਾ ਹੈ। ਕੁੰਜੀਆਂ ਦੇ ਨਾਂ {name} ਵਾਲੇ ਹਨ।",
   "Left {key}": "ਖੱਬਾ {key}",
   "Right {key}": "ਸੱਜਾ {key}",
   "Modifier keys": "ਮੋਡੀਫਾਇਰ ਕੁੰਜੀਆਂ",
