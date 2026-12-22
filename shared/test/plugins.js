@@ -1,0 +1,192 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// Plugins (docs/plugins.md): the manifest, the signed store, unpacking, the runner over a session and a mesh, and
+// what everyone's start costs. Run with: node shared/test/plugins.js
+'use strict';
+
+const assert = require('assert');
+const crypto = require('crypto');
+const { EventEmitter } = require('events');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const M = require('../plugin-model.js');
+const Store = require('../plugin-store.js');
+const { PluginHost } = require('../plugin-host.js');
+const Mods = require('../modules.js');
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-plugins-'));
+const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
+const base = { id: 'demo', name: 'Demo', version: '1.0.0' };
+
+function zip(list) { // [{name, data, mode?, lie?}]
+  const parts = [], dirs = [];
+  let at = 0;
+  for (const { name, data, mode = 0o100644, lie } of list) {
+    const n = Buffer.from(name), d = Buffer.from(data), z = zlib.deflateRawSync(d);
+    const l = Buffer.alloc(30), c = Buffer.alloc(46);
+    l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(zlib.crc32(d), 14); l.writeUInt32LE(z.length, 18); l.writeUInt32LE(d.length, 22); l.writeUInt16LE(n.length, 26);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(zlib.crc32(d), 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(lie || d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE((mode << 16) >>> 0, 38); c.writeUInt32LE(at, 42);
+    parts.push(l, n, z); dirs.push(c, n); at += 30 + n.length + z.length;
+  }
+  const dir = Buffer.concat(dirs), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(list.length, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...parts, dir, e]);
+}
+
+(async () => {
+  // ---- the manifest ----
+  assert.ok(M.manifest(base).ok);
+  for (const [bad, what] of [[{ id: '../x' }, 'id'], [{ id: 'A' }, 'id'], [{ version: '1' }, 'version'], [{ main: '../main.js' }, 'main'], [{ main: '/etc/x.js' }, 'main'], [{ needs: ['screen'] }, 'needs'], [{ needs: ['constructor'] }, 'needs'], [{ engines: { api: 2 } }, 'engines'], [{ page: { html: '../a.html' } }, 'page.html'], [{ platforms: ['ios'] }, 'platforms']]) {
+    const r = M.manifest({ ...base, ...bad });
+    assert.ok(!r.ok && r.why.startsWith(what), `${JSON.stringify(bad)} refused: ${r.why}`);
+  }
+  const fits = (x, sys = 'win', v = '3.3.5') => M.fit(M.manifest({ ...base, ...x }).m, sys, v).ok;
+  assert.ok(fits({ engines: { twindesk: '>=3.3.0 <4' } }) && !fits({ engines: { twindesk: '>=3.4.0' } }) && !fits({ platforms: ['mac'] }) && !fits({ engines: { twindesk: '*' } }));
+  assert.deepStrictEqual(M.page([{ title: 'T', rows: [{ label: '<b>', button: { op: 'go', label: 'Go' } }, { label: 'x', button: { op: '../x' } }] }])[0].rows.map((r) => !!r.button), [true, false]);
+
+  // ---- the store ----
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+  const key = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
+  const sign = (t) => crypto.sign(null, Buffer.from(t), privateKey).toString('base64');
+  const pkg = zip([{ name: 'twindesk-plugin.json', data: JSON.stringify(base) }, { name: 'main.js', data: 'exports.activate = () => {};' }]);
+  const file = (o) => ({ os: 'any', arch: 'any', url: 'https://x.test/a', sha256: crypto.createHash('sha256').update(pkg).digest('hex'), size: pkg.length, ...o });
+  const index = { format: 1, serial: 5, plugins: [
+    { id: 'demo', name: 'Demo', homepage: 'javascript:alert(1)', versions: [{ version: '1.2.0', files: [file()] }, { version: '1.10.0', files: [file()] }, { version: '2.0.0', twindesk: '>=9.0.0', files: [file()] }] },
+    { id: 'maconly', versions: [{ version: '1.0.0', files: [file({ os: 'mac' })] }] },
+    { id: 'plain', versions: [{ version: '1.0.0', files: [file({ url: 'http://x.test/a' })] }] },
+  ] };
+  const text = JSON.stringify(index);
+  assert.strictEqual(Store.parseIndex(text, sign(text), key).serial, 5);
+  assert.throws(() => Store.parseIndex(text + ' ', sign(text), key), /signed/, 'a changed list');
+  assert.throws(() => Store.parseIndex(text, sign(text)), /signed/, 'another key');
+  assert.throws(() => Store.parseIndex(text, '', key), /signed/, 'no signature');
+  assert.throws(() => Store.parseIndex(text, sign(text), key, 6), /older/, 'an old list again');
+  const list = Store.pick(index, 'win', 'x64', '3.3.5');
+  assert.deepStrictEqual(list.map((x) => [x.id, x.version, x.why, x.homepage]), [['demo', '1.10.0', undefined, ''], ['maconly', '', 'system', ''], ['plain', '', 'system', '']], 'the newest that fits, https only');
+  const answers = { 'https://x.test/a': pkg, 'https://s.test/index.json': Buffer.from(text), 'https://s.test/index.json.sig': Buffer.from(sign(text)) };
+  const fetch = async (u) => new Response(answers[u] || '', { status: answers[u] ? 200 : 404 });
+  assert.strictEqual((await Store.fetchIndex({ fetch, base: 'https://s.test/', key })).serial, 5);
+  assert.deepStrictEqual(await Store.download({ fetch, entry: list[0] }), pkg);
+  await assert.rejects(Store.download({ fetch, entry: { ...list[0], sha256: '0'.repeat(64) } }), /match/, 'a swapped download');
+  assert.strictEqual(Store.publicKey(Store.KEY).asymmetricKeyType, 'ed25519', 'the app has a real store key');
+
+  // ---- unpacking ----
+  const into = () => fs.mkdtempSync(path.join(tmp, 'u-'));
+  const good = into();
+  Store.unzip(pkg, good);
+  assert.deepStrictEqual(fs.readdirSync(good).sort(), ['main.js', 'twindesk-plugin.json']);
+  for (const name of ['../evil.js', '/evil.js', 'a/../../evil.js', 'C:/evil.js', 'a\\..\\evil.js', 'con.js', 'x.', '.hidden']) assert.throws(() => Store.unzip(zip([{ name, data: 'x' }]), into()), /damaged/, name);
+  assert.throws(() => Store.unzip(zip([{ name: 'l', data: '/etc/passwd', mode: 0o120777 }]), into()), /damaged/, 'a link');
+  assert.throws(() => Store.unzip(zip([{ name: 'A.js', data: 'x' }, { name: 'a.js', data: 'y' }]), into()), /damaged/, 'one name twice');
+  assert.throws(() => Store.unzip(zip([{ name: 'b', data: Buffer.alloc(1e6), lie: 10 }]), into()), /damaged/, 'more than it says');
+  assert.throws(() => Store.unzip(Buffer.from('nothing'), into()), /damaged/);
+  assert.ok(!fs.existsSync(path.join(tmp, 'evil.js')));
+
+  // ---- running, over a mesh of three and over one session ----
+  const CODE = `exports.activate = (ctx) => {
+    globalThis.tdLive = (globalThis.tdLive || 0) + 1;
+    ctx.peer.on('hi', (d, from) => { if (d.boom) throw new Error('boom'); return { me: ctx.system.name(), from, d }; });
+    ctx.handle('ask', ({ to, d }) => ctx.peer.ask(to, 'hi', d || {}));
+    ctx.handle('devices', () => ctx.peer.devices());
+    ctx.every(300, () => { globalThis.tdTicks = (globalThis.tdTicks || 0) + 1; });
+    ctx.page(() => [{ title: 'P', rows: [{ label: 'v', value: ctx.settings().n }] }]);
+    ctx.handle('gave', () => Object.keys(ctx));
+    return { dispose() { globalThis.tdLive -= 1; } };
+  };`;
+  const dirs = {};
+  const make = (name, code = CODE, extra = {}) => {
+    const root = path.join(tmp, name), dir = path.join(root, 'plugins', 'demo');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify({ ...base, needs: ['peer'], settings: [{ key: 'n', type: 'number', max: 9, default: 1 }], ...extra }));
+    fs.writeFileSync(path.join(dir, 'main.js'), code);
+    dirs[name] = dir;
+    const kept = {}, secrets = {};
+    return new PluginHost({ system: 'win', version: '3.3.5', dir: path.join(root, 'plugins'), dataDir: path.join(root, 'data'), log: () => {}, services: { name: () => name, notify() {} },
+      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
+  };
+  const sent = [];
+  const mesh = {};
+  const hubOf = (id) => {
+    const types = new Map(), peerFns = { welcome: [], closed: [] };
+    mesh[id] = { types, peerFns };
+    return { peers: () => Object.keys(mesh).filter((x) => x !== id).map((x) => ({ id: x, name: x.toUpperCase(), os: 'win' })),
+      bus: { connectedIds: () => Object.keys(mesh).filter((x) => x !== id), on: (t, fn) => types.set(t, fn), onPeer: (e, fn) => peerFns[e].push(fn),
+        send: (to, m) => { sent.push(m); const s = JSON.stringify(m); setImmediate(() => { const f = mesh[to] && mesh[to].types.get(m.t); if (f) f(JSON.parse(s), id); }); return true; } } };
+  };
+  const [a, b, c] = ['a', 'b', 'c'].map((n) => { const h = make(n); h.attach({ hub: hubOf(n) }); return h; });
+  assert.strictEqual(sent.length, 0, 'a computer with no plugin on sends nothing');
+  assert.deepStrictEqual(a.run('demo'), { ok: true });
+  await tick();
+  assert.strictEqual((await a.call('demo', 'devices')).value.filter((d) => d.has).length, 0);
+  b.run('demo');
+  await tick();
+  assert.deepStrictEqual((await a.call('demo', 'devices')).value.map((d) => [d.id, d.has]), [['b', true], ['c', false]], 'on there, whichever came first');
+  assert.deepStrictEqual(await a.call('demo', 'ask', { to: 'b', d: { x: 1 } }), { ok: true, value: { me: 'b', from: 'a', d: { x: 1 } } });
+  assert.strictEqual((await a.call('demo', 'ask', { to: 'b', d: { boom: 1 } })).error, 'boom');
+  assert.strictEqual((await a.call('demo', 'ask', { to: 'c' })).error, 'not on there');
+  assert.strictEqual((await a.call('demo', 'ask', { to: 'b', d: { big: 'x'.repeat(M.MAX_MSG) } })).error, 'message too large');
+  assert.ok(!(await a.call('demo', 'gave')).value.some((k) => ['notify', 'clipboard', 'open'].includes(k)), 'only what it asked for');
+  a.setSettings('demo', { n: 50, other: 1 });
+  assert.deepStrictEqual(a.view('demo').values, { n: 9 });
+  assert.strictEqual(a.view('demo').cards[0].rows[0].value.text, '9');
+
+  // Off: nothing of it stays.
+  b.stop('demo');
+  await tick();
+  assert.strictEqual((await a.call('demo', 'ask', { to: 'b' })).error, 'not on there');
+  a.stop('demo');
+  assert.strictEqual(globalThis.tdLive, 0, 'disposed');
+  const ticks = globalThis.tdTicks || 0;
+  await tick(650);
+  assert.strictEqual(globalThis.tdTicks || 0, ticks, 'its timers are gone');
+  assert.ok(!Object.keys(require.cache).some((f) => f.startsWith(dirs.a) || f.startsWith(dirs.b)), 'its code is out of memory');
+  fs.writeFileSync(path.join(dirs.a, 'main.js'), "exports.activate = (ctx) => ctx.handle('v', () => 2);");
+  a.run('demo');
+  assert.strictEqual((await a.call('demo', 'v')).value, 2, 'an update runs its new code');
+  a.stopAll(); c.stopAll();
+
+  // One that fails says why, and only it stops.
+  for (const code of ['syntax error here', 'exports.x = 1', "exports.activate = () => { throw new Error('no'); }"]) { const h = make('bad', code); assert.ok(!h.run('demo').ok); assert.ok(h.view('demo').error && !h.view('demo').running); }
+  const late = make('late', "exports.activate = async () => { throw new Error('later'); }");
+  late.run('demo');
+  await tick();
+  assert.strictEqual(late.view('demo').error, 'later');
+
+  // One-to-one.
+  const pair = [new EventEmitter(), new EventEmitter()];
+  pair.forEach((l, i) => { const o = pair[1 - i]; l.current = { deviceId: i ? 'one' : 'two', name: i ? 'One' : 'Two', os: 'mac' }; l.send = (m) => { const s = JSON.stringify(m); setImmediate(() => o.emit(m.t, JSON.parse(s))); return true; }; });
+  const one = make('one'), two = make('two');
+  one.attach({ link: pair[0] }); two.attach({ link: pair[1] });
+  one.run('demo'); two.run('demo');
+  await tick();
+  assert.strictEqual((await one.call('demo', 'ask', { to: 'two' })).value.me, 'two', 'the same plugin over one session');
+  const asking = one.call('demo', 'ask', { to: 'two' });
+  pair[0].send = () => true; // the question is lost, then the session
+  const lost = one.call('demo', 'ask', { to: 'two' });
+  pair[0].current = null; pair[0].emit('closed');
+  assert.strictEqual((await lost).error, 'disconnected');
+  await asking;
+  one.stopAll(); two.stopAll();
+
+  // ---- the features that come with TwinDesk ----
+  let m = Mods.set({}, 'camera', false, true, true);
+  assert.deepStrictEqual(m, { off: ['camera'], was: ['camera'], gone: ['camera'] });
+  assert.deepStrictEqual(Mods.set(m, 'camera', false, false, true).was, ['camera'], 'asked twice: its page’s switch is still remembered');
+  m = Mods.set(m, 'deck', false, false);
+  assert.deepStrictEqual([m.off, m.gone], [['camera', 'deck'], ['camera']], 'off alone isn’t uninstalled');
+  m = Mods.set(m, 'camera', true);
+  assert.ok(!m.gone && Mods.view(m, []).restore.includes('camera'), 'installed again: as it was');
+  assert.ok(!Mods.normalize({ off: [], gone: ['camera'] }).gone, 'never uninstalled and on');
+
+  // ---- what everyone pays at start ----
+  for (const f of ['windows', 'linux', 'mac', 'windows/mesh', 'linux/mesh', 'mac/mesh']) {
+    const s = fs.readFileSync(path.join(__dirname, '../..', f, 'main.js'), 'utf8');
+    assert.strictEqual(s.split('plugins-app.js').length - 1, 2, `${f}: wired once`);
+    assert.ok(!/plugin-(host|store|model)/.test(s), `${f}: loads nothing more itself`);
+    assert.ok(new RegExp(`plugins-app\\.js'\\)\\.start\\(\\{.*${f.includes('/') ? ', hub }' : 'link'}`).test(s), `${f}: its own connection`);
+  }
+  const top = fs.readFileSync(path.join(__dirname, '../plugins-app.js'), 'utf8').split('function start(')[0];
+  assert.deepStrictEqual([...top.matchAll(/require\('([^']+)'\)/g)].map((x) => x[1]), ['fs', 'path']);
+  console.log('plugins: ok');
+})().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));

@@ -162,6 +162,7 @@ UI.tab({
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
+      ...(modules.plugins ? [modules.plugins] : []),
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...engines.rows]),
       debugCard,
