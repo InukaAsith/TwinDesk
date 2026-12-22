@@ -42,7 +42,14 @@ function begin(o, getWin) {
     try { v = obj(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (_) { /* no plugins yet */ }
     const installed = {};
     for (const [id, p] of Object.entries(obj(v.installed))) if (/^[a-z][a-z0-9-]{1,39}$/.test(id) && p && typeof p.version === 'string') installed[id] = { version: p.version, name: String(p.name || id).slice(0, 60), source: p.source === 'store' ? 'store' : 'manual', on: p.on === true };
-    return { installed, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
+    // Which devices may use a plugin here (ctx.remote): {plugin id: {device id: {until, name}}}.
+    const allowed = {};
+    for (const [id, devs] of Object.entries(obj(v.allowed))) {
+      if (!installed[id]) continue;
+      const ok = Object.entries(obj(devs)).filter(([dev, a]) => dev.length <= 100 && a && Number.isSafeInteger(a.until) && a.until >= 0);
+      allowed[id] = Object.fromEntries(ok.map(([dev, a]) => [dev, { until: a.until, name: String(a.name || '').slice(0, 100) }]));
+    }
+    return { installed, allowed, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
   })();
   const save = () => {
     const tmp = file + '.tmp';
@@ -76,6 +83,8 @@ function begin(o, getWin) {
       store: {
         settings: (id) => cfg.settings[id],
         saveSettings: (id, v) => { cfg.settings[id] = v; save(); },
+        allowed: (id) => cfg.allowed[id],
+        saveAllowed: (id, devs) => { cfg.allowed[id] = devs; save(); },
         secret: (id, key) => Seal.unseal(obj(cfg.secrets[id])[key]),
         saveSecret: (id, key, text) => { cfg.secrets[id] = { ...obj(cfg.secrets[id]), [key]: Seal.seal(text) }; if (!text) delete cfg.secrets[id][key]; save(); },
       },
@@ -143,6 +152,7 @@ function begin(o, getWin) {
       if (fs.existsSync(to)) { old = path.join(dir, `.old-${id}-${Date.now()}`); await settle(() => fs.renameSync(to, old)); }
       try { await settle(() => fs.renameSync(tmp, to)); } catch (e) { if (old) { fs.renameSync(old, to); old = ''; } throw e; }
       const had = cfg.installed[id];
+      if (had && had.source !== source) delete cfg.allowed[id]; // the store's, then one loaded by hand: asked for again
       cfg.installed[id] = { version: r.m.version, name: r.m.name, source, on: had ? had.on : true };
       save();
       log(`[plugins] ${id} ${r.m.version} installed (${source})`);
@@ -179,6 +189,7 @@ function begin(o, getWin) {
     await settle(() => fs.rmSync(path.join(root, 'plugin-data', id), { recursive: true, force: true }));
     delete cfg.installed[id];
     delete cfg.settings[id];
+    delete cfg.allowed[id];
     delete cfg.secrets[id];
     save();
     log(`[plugins] ${id} uninstalled`);
@@ -217,7 +228,7 @@ function begin(o, getWin) {
 
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {} };
+      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
       let m = null;
       try { m = require('./plugin-model.js').manifest(JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8'))).m; } catch (_) { /* gone from the disk */ }
       const u = updateOf(id);
@@ -305,6 +316,7 @@ function begin(o, getWin) {
         for (const [k, x] of Object.entries(cfg.installed)) if (x.source === 'manual') { if (may(k)) run(k); else stop(k); }
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
+      case 'allow': return { ok: !!host && host.allow(id, String(a.device), String(a.how)) };
       case 'call': return host ? host.call(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'page': return { ok: openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);

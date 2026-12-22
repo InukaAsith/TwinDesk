@@ -10,6 +10,7 @@ const API = 1; // engines.api: a change old plugins can't ignore raises it
 // runs in TwinDesk's own process, which is why only reviewed ones are in the store).
 const CAPS = {
   peer: { label: 'Talk to this plugin on your other computers' },
+  remote: { label: 'Be used from your other computers: only the ones you allow' },
   notify: { label: 'Show notifications' },
   open: { label: 'Open links and files' },
   files: { label: 'Ask you to pick files' },
@@ -87,6 +88,7 @@ function manifest(raw) {
   const odd = [...unknownCaps(raw.needs)];
   if (odd.length) return bad(`needs: this TwinDesk doesn’t give ${odd.map(String).join(', ').slice(0, 100)}`);
   const needs = capsOf(raw.needs);
+  if ([...needs, ...capsOf(raw.wants)].includes('remote') && !needs.includes('peer')) return bad('needs: remote goes with peer');
   let page = null;
   if (raw.page && typeof raw.page === 'object') {
     page = { title: str(raw.page.title, 40) || name, desc: str(raw.page.desc, 300) };

@@ -101,9 +101,9 @@ function zip(list) { // [{name, data, mode?, lie?}]
     fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify({ ...base, needs: ['peer'], settings: [{ key: 'n', type: 'number', max: 9, default: 1 }], ...extra }));
     fs.writeFileSync(path.join(dir, 'main.js'), code);
     dirs[name] = dir;
-    const kept = {}, secrets = {};
+    const kept = {}, secrets = {}, allowed = {};
     return new PluginHost({ system: 'win', version: '3.3.5', dir: path.join(root, 'plugins'), dataDir: path.join(root, 'data'), log: () => {}, services: { name: () => name, notify() {} },
-      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
+      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, allowed: (id) => allowed[id], saveAllowed: (id, v) => { allowed[id] = JSON.parse(JSON.stringify(v)); }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
   };
   const sent = [];
   const mesh = {};
@@ -152,6 +152,65 @@ function zip(list) { // [{name, data, mode?, lie?}]
   late.run('demo');
   await tick();
   assert.strictEqual(late.view('demo').error, 'later');
+
+  // Used from other computers (needs: remote): only by the devices allowed here.
+  assert.ok(!M.manifest({ ...base, needs: ['remote'] }).ok && !M.manifest({ ...base, wants: ['remote', 'peer'] }).ok && M.manifest({ ...base, needs: ['peer'], wants: ['remote'] }).ok, 'remote goes with peer');
+  const RCODE = `exports.activate = (ctx) => {
+    ctx.handle('ask', ({ to, op }) => ctx.peer.ask(to, op || 'use', {}));
+    if (!ctx.remote) return;
+    const gone = [];
+    ctx.peer.on('use', () => 'unguarded');
+    ctx.remote.on('use', (d, from) => 'used by ' + from);
+    ctx.remote.on('slow', () => new Promise((r) => { globalThis.tdSlow = r; }));
+    ctx.remote.onRevoke((dev) => gone.push(dev));
+    ctx.handle('gone', () => gone);
+    ctx.handle('may', ({ dev }) => ctx.remote.allowed(dev));
+  };`;
+  for (const k of Object.keys(mesh)) delete mesh[k];
+  const [here, r1, r2] = ['here', 'r1', 'r2'].map((n) => { const h = make(n, RCODE, { needs: n === 'here' ? ['peer', 'remote'] : ['peer'] }); h.attach({ hub: hubOf(n) }); h.run('demo'); return h; });
+  const saved = () => here.store.allowed('demo') || {};
+  const use = async (h, op) => { const r = await h.call('demo', 'ask', { to: 'here', op }); return r.ok ? r.value : r.error; };
+  await tick();
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.id, d.name, d.allowed, d.away]), [['r1', 'R1', '', false], ['r2', 'R2', '', false]]);
+  assert.strictEqual(r1.view('demo').devices, null, 'one that doesn’t ask for it has no list');
+  assert.strictEqual(await use(r1), 'not allowed', 'nobody at first, whatever peer.on says');
+  for (const [dev, how] of [['nobody', 'always'], ['r1', 'forever'], ['__proto__', 'always'], [undefined, 'hour']]) assert.strictEqual(here.allow('demo', dev, how), false, `${dev} ${how}`);
+  assert.strictEqual(r1.allow('demo', 'here', 'always'), false, 'a plugin that doesn’t offer it');
+  assert.ok(here.allow('demo', 'r1', 'always'));
+  assert.deepStrictEqual([await use(r1), await use(r2)], ['used by r1', 'not allowed'], 'that one only');
+  assert.deepStrictEqual(saved(), { r1: { until: 0, name: 'R1' } });
+  assert.deepStrictEqual([(await here.call('demo', 'may', { dev: 'r1' })).value, (await here.call('demo', 'may', { dev: 'constructor' })).value], [true, false]);
+  // Kept over a restart of the plugin; taken back while it answers: no answer, and the plugin hears it.
+  here.run('demo');
+  await tick();
+  assert.strictEqual(await use(r1), 'used by r1');
+  const slowly = use(r1, 'slow');
+  await tick();
+  assert.ok(here.allow('demo', 'r1', ''));
+  globalThis.tdSlow('a picture');
+  assert.strictEqual(await slowly, 'not allowed');
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r1']);
+  assert.strictEqual(await use(r1), 'not allowed');
+  // For an hour: over by itself, and never longer because the clock was set back.
+  here.allow('demo', 'r2', 'hour');
+  assert.ok(Math.abs(saved().r2.until - Date.now() - 3600e3) < 2000);
+  assert.strictEqual(await use(r2), 'used by r2');
+  here.store.saveAllowed('demo', { r2: { until: Date.now() + 120, name: 'R2' }, r1: { until: Date.now() + 9e6, name: 'R1' }, old: { until: 5, name: 'Old' } });
+  here.run('demo');
+  await tick();
+  assert.deepStrictEqual([await use(r2), await use(r1)], ['used by r2', 'not allowed']);
+  await tick(250);
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r2'], 'the plugin hears the hour end');
+  assert.strictEqual(await use(r2), 'not allowed');
+  assert.deepStrictEqual(saved(), {}, 'and it’s forgotten');
+  // Allowed, then away: still in the list, to take back.
+  here.allow('demo', 'r2', 'always');
+  delete mesh.r2;
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.name, d.allowed, d.away]), [['R1', '', false], ['R2', 'always', true]]);
+  assert.ok(here.allow('demo', 'r2', '') && !here.view('demo').devices.some((d) => d.name === 'R2'));
+  here.stop('demo');
+  assert.strictEqual(here.allow('demo', 'r1', 'always'), false, 'off: nothing to allow');
+  r1.stopAll(); r2.stopAll();
 
   // One-to-one.
   const pair = [new EventEmitter(), new EventEmitter()];

@@ -3091,5 +3091,12 @@
   "The plugin list is older than the last one": "The plugin list is older than the last one",
   "The download is too large": "The download is too large",
   "The download doesn’t match the plugin store": "The download doesn’t match the plugin store",
-  "The plugin’s file is damaged": "The plugin’s file is damaged"
+  "The plugin’s file is damaged": "The plugin’s file is damaged",
+  "Other devices": "Other devices",
+  "For an hour": "For an hour",
+  "Until I switch it off": "Until I switch it off",
+  "Allowed until {time}": "Allowed until {time}",
+  "No other device connected": "No other device connected",
+  "Be used from your other computers: only the ones you allow": "Be used from your other computers: only the ones you allow",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Which of your computers may use {name} on this one. None until you allow it."
 });

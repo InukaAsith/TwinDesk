@@ -97,6 +97,27 @@
     c.onchange = () => set(d.type === 'number' ? Number(c.value) : c.value);
     return c;
   }
+  // Which of the other computers may use it here (ctx.remote): none until allowed.
+  function devices(p) {
+    if (!p.devices) return [];
+    const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+    return [
+      row(t('Other devices'), '', [{ text: t('Which of your computers may use {name} on this one. None until you allow it.', { name: p.name }) }], []),
+      ...p.devices.map((d) => {
+        const c = el('select', { disabled: busy }, [['', t('Not allowed')], ['hour', t('For an hour')], ['always', t('Until I switch it off')]].map(([value, text]) => el('option', { value, text })));
+        c.value = d.allowed;
+        c.setAttribute('aria-label', d.name);
+        c.dataset.key = `${p.id}@${d.id}`;
+        c.onchange = async () => {
+          await act({ do: 'allow', id: p.id, device: d.id, how: c.value });
+          const now = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === c.dataset.key);
+          if (now) now.focus({ preventScroll: true }); // it was drawn anew
+        };
+        return row(d.name, '', [d.away ? { text: t('Not connected') } : null, d.until ? { text: t('Allowed until {time}', { time: time(d.until) }) } : null], [c]);
+      }),
+      p.devices.length ? null : row(t('No other device connected'), '', [], []),
+    ].filter(Boolean);
+  }
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
@@ -118,6 +139,7 @@
       }
     }
     for (const d of p.settings) settingRow(d.key);
+    rows.push(...devices(p));
     return rows.length ? el('div', { className: 'more' }, rows) : null;
   }
 
