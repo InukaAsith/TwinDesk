@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS 只允许屏幕上的应用读取剪贴板。设置 › TwinDesk › 从其他 App 粘贴：允许。",
   "iPhone": "iPhone",
   "just now": "刚刚",
-  "{page} settings": "{page}设置"
+  "{page} settings": "{page}设置",
+  "Each kind of device has its own order, used while one is connected.": "每种设备都有自己的顺序，在连接该种设备时使用。",
+  "Mac/PC": "Mac/PC"
 }

@@ -6,13 +6,31 @@
 //
 // Arrange: the pages in the order the person likes, and how many are tabs (the rest under More,
 // the iPad's sidebar in the same order). General and About stay last. From More's Edit, or
-// General › Page order. As the computers' Arrange (shared/ui-arrange.js) and Android's.
+// General › Page order. As the computers' Arrange (shared/ui-arrange.js) and Android's: one layout
+// per kind of device connected, picked at the top. They stay on this device; nothing is synced.
 import SwiftUI
 
 // MARK: - Arrange
 
 enum NavOrder {
+    // "nav.order.<kind>"; "nav.order" alone is the one there was for every kind, used until a kind has its own.
     private static let key = "nav.order"
+    // What is connected (nothing: computer), and its name in the picker.
+    static var kinds: [(id: String, name: String)] { [("computer", tr("Mac/PC")), ("android", tr("Android")), ("ios", tr("iPhone")), ("tv", tr("TV"))] }
+    static var now: String {
+        let core = Core.shared
+        guard core.peerMode else { return "computer" }
+        return core.peer.can("tv") ? "tv" : core.peer.peerOs == "ios" ? "ios" : "android"
+    }
+    // The pages a kind can have: as connected now, else as such a device usually is.
+    static func has(_ p: Page, _ kind: String) -> Bool {
+        if fixed.contains(p) || !Modules.isOn(p, Core.shared.store) { return false }
+        if kind == "computer" { return p != .messages }
+        let peer = Core.shared.peer
+        if kind == now { return peerShows(p, peer) }
+        let caps: Set<String> = kind == "tv" ? ["tv", "trackpad"] : Peer.defaultCaps(kind)
+        return peerHas(p, mine: peer.myCaps, can: { caps.contains($0) })
+    }
     static let minBar = 2, maxBar = 5
     static let fixed: [Page] = [.general, .about]
     struct Saved: Codable { var order: [String]; var bar: Int }
@@ -29,23 +47,23 @@ enum NavOrder {
         let k = "nav.bar4"
         guard !UserDefaults.standard.bool(forKey: k) else { return }
         UserDefaults.standard.set(true, forKey: k)
-        guard !searchButton, barLimit(search: false) > barLimit(search: true), let s = load(), s.bar == barLimit(search: true) else { return }
+        guard !searchButton, barLimit(search: false) > barLimit(search: true), let s = load("computer"), s.bar == barLimit(search: true) else { return }
         if let d = try? JSONEncoder().encode(Saved(order: s.order, bar: s.bar + 1)) { UserDefaults.standard.set(d, forKey: key) }
     }
 
-    static func load() -> Saved? {
-        guard let d = UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty else { return nil }
+    static func load(_ kind: String = now) -> Saved? {
+        guard let d = UserDefaults.standard.data(forKey: key + "." + kind) ?? UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty else { return nil }
         return Saved(order: s.order, bar: min(max(s.bar, minBar), maxBar))
     }
 
-    static func save(_ order: [Page], bar: Int) {
-        if let d = try? JSONEncoder().encode(Saved(order: order.map(\.rawValue), bar: min(max(bar, minBar), maxBar))) { UserDefaults.standard.set(d, forKey: key) }
+    static func save(_ kind: String, _ order: [Page], bar: Int) {
+        if let d = try? JSONEncoder().encode(Saved(order: order.map(\.rawValue), bar: min(max(bar, minBar), maxBar))) { UserDefaults.standard.set(d, forKey: key + "." + kind) }
         AppUI.shared.navVersion += 1
     }
 
-    static func reset() {
-        UserDefaults.standard.removeObject(forKey: key)
-        UserDefaults.standard.removeObject(forKey: searchKey)
+    // Back to the default, also when there was one for every kind.
+    static func reset(_ kind: String) {
+        UserDefaults.standard.set(Data("{}".utf8), forKey: key + "." + kind)
         AppUI.shared.navVersion += 1
     }
 
@@ -59,9 +77,9 @@ enum NavOrder {
 
     // The pages but General and About, in the saved order; one new since keeps its place after
     // the one it follows by default.
-    static func ordered() -> [Page] {
+    static func ordered(_ kind: String = now) -> [Page] {
         let all = Page.allCases.filter { !fixed.contains($0) }
-        guard let s = load() else { return all }
+        guard let s = load(kind) else { return all }
         var rank: [String: Double] = [:]
         for (i, id) in s.order.enumerated() where rank[id] == nil { rank[id] = Double(i) }
         var last = -1.0
@@ -78,22 +96,78 @@ extension Page {
     }
 }
 
+// The layout being made for a kind; only the changed ones are saved.
+private struct ArrangeDraft {
+    var pages: [Page]
+    var bar: Int
+    var changed = false
+    var reset = false
+
+    // As it is, or the default: the pages in the bar first when there is no layout yet.
+    init(_ kind: String, search: Bool, byDefault: Bool = false) {
+        let saved = byDefault ? nil : NavOrder.load(kind)
+        let first = Page.defaultBottom.filter { NavOrder.has($0, kind) }
+        let all = saved == nil ? first + Page.allCases.filter { !first.contains($0) } : NavOrder.ordered(kind)
+        pages = all.filter { NavOrder.has($0, kind) }
+        bar = min(max(saved?.bar ?? first.count, NavOrder.minBar), NavOrder.barLimit(search: search))
+    }
+}
+
 struct ArrangeSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var pages: [Page] = NavOrder.ordered()
-    @State private var bar: Int = min(NavOrder.load()?.bar ?? Page.bottom.count, NavOrder.barLimit(search: NavOrder.searchButton))
-    @State private var search: Bool = NavOrder.searchButton
+    @State private var kind: String
+    @State private var drafts: [String: ArrangeDraft]
+    @State private var search: Bool
+
+    init() {
+        let on = NavOrder.searchButton
+        _kind = State(initialValue: NavOrder.now)
+        _search = State(initialValue: on)
+        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: NavOrder.kinds.map { ($0.id, ArrangeDraft($0.id, search: on)) }))
+    }
+
+    private var pages: [Page] { drafts[kind]?.pages ?? [] }
+    private var bar: Int { drafts[kind]?.bar ?? NavOrder.minBar }
+    private func edit(_ f: (inout ArrangeDraft) -> Void) {
+        guard var d = drafts[kind] else { return }
+        f(&d)
+        d.changed = true
+        d.reset = false
+        drafts[kind] = d
+    }
+    private func done() {
+        for (k, d) in drafts {
+            if d.reset { NavOrder.reset(k) } else if d.changed { NavOrder.save(k, d.pages, bar: d.bar) }
+        }
+        NavOrder.setSearchButton(search)
+        dismiss()
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Stepper(value: $bar, in: NavOrder.minBar...NavOrder.barLimit(search: search)) {
+                    Picker(tr("Arrange the pages"), selection: $kind) {
+                        ForEach(NavOrder.kinds, id: \.id) { k in Text(k.name).tag(k.id) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } footer: { Text(tr("Each kind of device has its own order, used while one is connected.")) }
+                Section {
+                    Stepper(value: Binding(get: { bar }, set: { v in edit { $0.bar = v } }), in: NavOrder.minBar...NavOrder.barLimit(search: search)) {
                         HStack { Text(tr("In the bar")); Spacer(); Text("\(bar)").foregroundStyle(.secondary) }
                     }
                     Toggle(tr("Search button"), isOn: $search)
                         // Search off: its place in the bar goes to one more page; on: the bar gives one back.
-                        .onChange(of: search) { on in let d = NavOrder.barLimit(search: false) - NavOrder.barLimit(search: true); bar = min(max(bar + (on ? -d : d), NavOrder.minBar), NavOrder.barLimit(search: on)) }
+                        .onChange(of: search) { on in
+                            let d = NavOrder.barLimit(search: false) - NavOrder.barLimit(search: true)
+                            guard d != 0 else { return }
+                            for (k, x) in drafts {
+                                let n = min(max(x.bar + (on ? -d : d), NavOrder.minBar), NavOrder.barLimit(search: on))
+                                // A default stays one; a layout keeps its new count.
+                                if n != x.bar { drafts[k]?.bar = n; if NavOrder.load(k) != nil && !x.reset { drafts[k]?.changed = true } }
+                            }
+                        }
                 } footer: { Text(tr("The first ones are in the bottom bar, the rest under More.")) }
                 Section {
                     ForEach(Array(pages.enumerated()), id: \.element) { i, p in
@@ -105,7 +179,7 @@ struct ArrangeSheet: View {
                             if i < bar { Text(tr("In the bar")).font(.caption).foregroundStyle(.secondary) }
                         }
                     }
-                    .onMove { from, to in pages.move(fromOffsets: from, toOffset: to) }
+                    .onMove { from, to in edit { $0.pages.move(fromOffsets: from, toOffset: to) } }
                 }
             }
             .environment(\.editMode, .constant(.active))
@@ -113,8 +187,12 @@ struct ArrangeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { NavOrder.save(pages, bar: bar); NavOrder.setSearchButton(search); dismiss() }.bold() }
-                ToolbarItem(placement: .bottomBar) { Button(tr("Reset"), role: .destructive) { NavOrder.reset(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { done() }.bold() }
+                ToolbarItem(placement: .bottomBar) { Button(tr("Reset"), role: .destructive) {
+                    var d = ArrangeDraft(kind, search: search, byDefault: true)
+                    d.reset = true
+                    drafts[kind] = d
+                } }
             }
         }
     }

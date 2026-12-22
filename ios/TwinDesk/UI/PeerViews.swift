@@ -12,17 +12,18 @@ extension Core {
 }
 
 // Which pages show while a phone holds the session.
-func peerShows(_ p: Page, _ peer: Peer) -> Bool {
+func peerShows(_ p: Page, _ peer: Peer) -> Bool { peerHas(p, mine: peer.myCaps, can: peer.can) }
+func peerHas(_ p: Page, mine: Set<String>, can: (String) -> Bool) -> Bool {
     switch p {
     case .overview, .connection, .general, .about: return true
-    case .receive: return peer.can("screen")
+    case .receive: return can("screen")
     case .share: return true // it views this screen (Share Screen first)
-    case .clipboard: return peer.can("clip")
-    case .notifications: return peer.can("notifs")
-    case .files: return peer.can("files")
-    case .photos: return peer.can("photos") || peer.myCaps.contains("photos")
-    case .messages: return peer.can("messages")
-    case .activity: return peer.can("clip") || peer.can("notifs") || peer.can("files")
+    case .clipboard: return can("clip")
+    case .notifications: return can("notifs")
+    case .files: return can("files")
+    case .photos: return can("photos") || mine.contains("photos")
+    case .messages: return can("messages")
+    case .activity: return can("clip") || can("notifs") || can("files")
     default: return false // Remote, Audio, Camera, Media, AirPlay & SMB, Shortcuts: a computer's
     }
 }

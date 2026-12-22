@@ -1535,5 +1535,6 @@
   "{what} requires Wi-Fi Direct. {error}": "{what} דורש Wi-Fi Direct. {error}",
   "{what} requires Wi-Fi or Wi-Fi Direct.": "{what} דורש Wi-Fi או Wi-Fi Direct.",
   "“Pair device with pairing code”, then enter it in TwinDesk’s notification.": "„התאמת מכשיר באמצעות קוד התאמה”, ואז להזין אותו בהתראה של TwinDesk.",
-  "“{name}” in Files and file pickers": "„{name}” בקבצים ובבוחרי קבצים"
+  "“{name}” in Files and file pickers": "„{name}” בקבצים ובבוחרי קבצים",
+  "Each kind of device has its own order, used while one is connected.": "לכל סוג מכשיר יש סדר משלו, שמשמש כל עוד מכשיר כזה מחובר."
 }

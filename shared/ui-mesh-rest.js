@@ -24,7 +24,7 @@
   // A page for computers that the picked device doesn't show.
   function isRest(v) {
     const d = v.def;
-    if (d.web || d.bottom || d.navHidden || !v.navBtn.parentElement) return false;
+    if (d.web || d.own || d.bottom || d.navHidden || !v.navBtn.parentElement) return false;
     if (Array.isArray(d.for) && !d.for.includes('computer')) return false;
     if (!M.sectionVisible(d.id, 'computer')) return false;
     return v.navBtn.parentElement.hidden;

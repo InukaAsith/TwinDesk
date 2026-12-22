@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS pozwala czytać schowek tylko aplikacji na ekranie. Ustawienia › TwinDesk › Wklejanie z innych aplikacji: Zezwalaj.",
   "iPhone": "iPhone",
   "just now": "przed chwilą",
-  "{page} settings": "Ustawienia: {page}"
+  "{page} settings": "Ustawienia: {page}",
+  "Each kind of device has its own order, used while one is connected.": "Każdy rodzaj urządzenia ma własną kolejność, używaną, gdy takie urządzenie jest połączone.",
+  "Mac/PC": "Mac/PC"
 }

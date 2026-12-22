@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS מאפשר רק לאפליקציה שעל המסך לקרוא את לוח ההעתקה. הגדרות › TwinDesk › הדבקה מאפליקציות אחרות: לאפשר.",
   "iPhone": "iPhone",
   "just now": "זה עתה",
-  "{page} settings": "הגדרות {page}"
+  "{page} settings": "הגדרות {page}",
+  "Each kind of device has its own order, used while one is connected.": "לכל סוג מכשיר יש סדר משלו, שמשמש כל עוד מכשיר כזה מחובר.",
+  "Mac/PC": "Mac/PC"
 }

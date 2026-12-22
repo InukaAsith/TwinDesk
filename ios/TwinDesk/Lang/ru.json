@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS даёт читать буфер обмена только приложению на экране. Настройки › TwinDesk › Вставка из других приложений: Разрешить.",
   "iPhone": "iPhone",
   "just now": "только что",
-  "{page} settings": "Настройки: {page}"
+  "{page} settings": "Настройки: {page}",
+  "Each kind of device has its own order, used while one is connected.": "У каждого типа устройств свой порядок: он действует, пока такое устройство подключено.",
+  "Mac/PC": "Mac/PC"
 }

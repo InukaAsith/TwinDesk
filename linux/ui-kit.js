@@ -413,8 +413,8 @@ const UI = {
     };
     const make = (dir, def) => {
       const toMe = dir === 'm2p';
-      const route = UI.el('span', { class: 'route', attrs: { role: 'img' } }, [node(!toMe), UI.el('span', { class: 'flow' }), node(toMe)]);
-      const head = UI.el('div', { class: 'dir-head' }, [route, def.soon ? UI.el('span', { class: 'pill muted', text: I18n.t('Coming in phase {phase}', { phase: def.soon }) }) : null]);
+      const line = UI.el('span', { class: 'route', attrs: { role: 'img' } }, [node(!toMe), UI.el('span', { class: 'flow' }), node(toMe)]);
+      const head = UI.el('div', { class: 'dir-head' }, [line, def.soon ? UI.el('span', { class: 'pill muted', text: I18n.t('Coming in phase {phase}', { phase: def.soon }) }) : null]);
       let sw = null, main = null;
       if (def.on) {
         const label = def.label || I18n.t(toMe ? '{name} on {me}' : '{me} on {name}');

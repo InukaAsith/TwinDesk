@@ -124,7 +124,7 @@ class Peer(val core: Core) : PeerServer.Handler, Link.Events {
         if (core.hub.perm("files") != "none") add("fs")
     }
     // A phone older than caps: an iPhone has no messages or storage to browse; an Android phone has all.
-    private fun defaultCaps(os: String) = if (os == "ios") setOf("clip", "notifs", "files", "screen", "photos")
+    fun defaultCaps(os: String) = if (os == "ios") setOf("clip", "notifs", "files", "screen", "photos")
         else setOf("clip", "notifs", "files", "screen", "photos", "messages", "fs", "sound")
     @Volatile var message = ""; private set
 

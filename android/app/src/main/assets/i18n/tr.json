@@ -1535,5 +1535,6 @@
   "{what} requires Wi-Fi Direct. {error}": "{what} Wi-Fi Direct gerektirir. {error}",
   "{what} requires Wi-Fi or Wi-Fi Direct.": "{what} Wi-Fi veya Wi-Fi Direct gerektirir.",
   "“Pair device with pairing code”, then enter it in TwinDesk’s notification.": "“Cihazı eşleme koduyla eşle”, sonra kodu TwinDesk bildirimine girin.",
-  "“{name}” in Files and file pickers": "Dosyalar’da ve dosya seçicilerde “{name}”"
+  "“{name}” in Files and file pickers": "Dosyalar’da ve dosya seçicilerde “{name}”",
+  "Each kind of device has its own order, used while one is connected.": "Her cihaz türünün kendi sırası vardır ve böyle bir cihaz bağlıyken kullanılır."
 }
