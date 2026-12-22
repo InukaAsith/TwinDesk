@@ -220,6 +220,20 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   deferring.onMessage({ t: P.T.DRIVE_UPDATE, entries: [], r: { e: 'e9', from: 5, to: 6 } });
   await sleep(50);
   assert.deepStrictEqual(mem.have, { e: 'e9', n: 6 }, 'one that follows on: moves on');
+  // A multi-part index whose earlier part defers must not advance memory.have on the last part.
+  fake.merge = async () => Object.defineProperty([], 'deferred', { value: true });
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: false });
+  await sleep(50);
+  fake.merge = async () => Object.defineProperty([], 'deferred', { value: false });
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: true, upto: { e: 'e9', n: 9 } });
+  await sleep(50);
+  assert.deepStrictEqual(mem.have, { e: 'e9', n: 6 }, 'multi-part index with deferred earlier part: stays where it had all');
+  // A subsequent clean multi-part index recovers and advances memory.have.
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: false });
+  await sleep(50);
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: true, upto: { e: 'e9', n: 9 } });
+  await sleep(50);
+  assert.deepStrictEqual(mem.have, { e: 'e9', n: 9 }, 'clean subsequent multi-part index: moves on');
   deferring.destroy();
 
   // ---- a link that keeps coming back waits before Drive says hello ----
