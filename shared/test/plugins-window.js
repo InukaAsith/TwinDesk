@@ -41,7 +41,7 @@ function zip(list) {
   return Buffer.concat([...parts, dir, e]);
 }
 const demo = (version, needs) => zip({
-  'twindesk-plugin.json': JSON.stringify({ id: 'demo', name: 'Demo', version, description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', needs, page: { title: 'Demo page', html: 'ui/index.html' }, settings: [{ key: 'loud', type: 'bool', label: 'Loud', default: false }] }),
+  'twindesk-plugin.json': JSON.stringify({ id: 'demo', name: 'Demo', version, description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', needs, page: { title: 'Demo page', html: 'ui/index.html' }, settings: [{ key: 'loud', type: 'bool', label: 'Loud', default: false }, { key: 'pace', type: 'choice', label: 'Pace', options: [{ value: 'slow' }, { value: 'fast' }] }] }),
   'main.js': `exports.activate = (ctx) => { let n = 0; ctx.state(() => ({ n, v: '${version}' })); ctx.handle('add', () => { n += 1; ctx.refresh(); return n; }); ctx.page(() => [{ rows: [{ label: 'Count', value: n }, { label: 'More', button: { label: 'Add', op: 'add' } }] }]); };`,
   'ui/index.html': '<!doctype html><meta charset="utf-8"><title>x</title><p id="s"></p><script src="page.js"></script>',
   'ui/page.js': "TwinDesk.onState((s) => { document.getElementById('s').textContent = s.v + ':' + s.n; });",
@@ -155,6 +155,11 @@ async function run() {
   await until(async () => /Count\s+1/.test(await text()), 'its button works');
   await press('demo:loud');
   await until(() => { try { return JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.loud; } catch (_) { return false; } }, 'its setting is saved');
+
+  // A choice, changed with the keyboard still on it: shown as chosen, and nothing left disabled.
+  await js("(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo:pace'); s.focus(); s.value = 'fast'; s.dispatchEvent(new Event('change')); })()");
+  await until(() => JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.pace === 'fast', 'the choice is saved');
+  await until(() => js("(() => { const by = (k) => [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k); return by('demo:pace').value === 'fast' && document.activeElement === by('demo:pace') && !by('rm:demo').disabled; })()"), 'the choice shown, the rest usable');
 
   // Which devices may use it here: nobody at first, for an hour, until switched off, and taken back.
   const kept = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).allowed || {}).demo || {};
