@@ -3008,5 +3008,20 @@
   "Turn on Messages or Calls first": "Turn on Messages or Calls first",
   "A backup is already under way": "A backup is already under way",
   "The phone went away": "The phone went away",
-  "The backup didn’t finish": "The backup didn’t finish"
+  "The backup didn’t finish": "The backup didn’t finish",
+  "Right-click menu": "Right-click menu",
+  "TwinDesk in the right-click menu": "TwinDesk in the right-click menu",
+  "On files and folders in File Explorer. Choose what it has:": "On files and folders in File Explorer. Choose what it has:",
+  "Send files to a device": "Send files to a device",
+  "Share by QR code": "Share by QR code",
+  "In Windows 11’s menu": "In Windows 11’s menu",
+  "Import from phone": "Import from phone",
+  "Capture from phone": "Capture from phone",
+  "Share folder": "Share folder",
+  "On folders": "On folders",
+  "Calls on this PC need Windows 11": "Calls on this PC need Windows 11",
+  "Always type the other keyboard’s letters": "Always type the other keyboard’s letters",
+  "Off: when this PC has that language too, its own language switch decides": "Off: when this PC has that language too, its own language switch decides",
+  "Multitouch with several displays": "Multitouch with several displays",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there"
 });

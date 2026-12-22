@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Windows 11's first-level right-click menu: "TwinDesk" › Send to <device> (one per paired device,
-// as Send to's shortcuts, sendto.js) and Share folder (one folder, shared/foldermenu.js), where
-// Windows 11 otherwise puts the classic menu (explorer.js) under Show more options. Windows shows
+// phones too) and the classic menu's entries (explorer.js), which Windows 11
+// otherwise puts under Show more options. Windows shows
 // only a packaged app's IExplorerCommand there, so the menu is windows-helper/shellmenu's DLL in a
 // sparse package of its own, for this PC's architecture, registered for this user (pointing at where
 // TwinDesk is; the installer trusts its certificate, the calls' one). The DLL reads what to start,
@@ -9,7 +9,9 @@
 // this writes (only when they change). Windows 10, the Store's MSIX (which would declare its own) and
 // the portable build keep the classic menu only. So does a Windows 11 with its old full menu brought
 // back (CLASSIC_KEY, as tweak tools set it): that menu would list both, the classic one and ours (#451),
-// so ours is taken away there, and comes back when the old menu goes.
+// so ours is taken away there, and comes back when the old menu goes. Show more options lists both the
+// same way, so there is only ever one: the classic entry is taken away once the package is there, and put
+// back whenever it isn't (onClassic). What the menu has: settings.app.menu (shared/menuitems.js).
 'use strict';
 
 const { app } = require('electron');
@@ -19,6 +21,7 @@ const os = require('os');
 const path = require('path');
 const { launcher, STORE } = require('./storepkg');
 const Portable = require('./portable');
+const MenuItems = require('../shared/menuitems.js');
 
 const ROOT = path.join(__dirname, '..'); // the package's external location, as the calls' (callaudio.js)
 const BIN = path.join(ROOT, 'windows-helper', 'bin');
@@ -36,8 +39,12 @@ const win11 = () => process.platform === 'win32' && Number(String(os.release()).
 
 class ShellMenu {
   // t(text, vars): the app's translation. markFile: where the last registration is noted (version, place).
-  constructor({ t, markFile }) {
+  // items() → what the menu has (MenuItems.clean). onClassic(on): whether the classic menu is the one to show.
+  constructor({ t, markFile, items, onClassic }) {
     this.t = t || ((s) => s);
+    this.items = items || (() => MenuItems.clean());
+    this.onClassic = onClassic || (() => {});
+    this.peers = null; // as devices() got them last
     this.markFile = markFile;
     this.msix = path.join(BIN, `twindesk-shell-${ARCH}.msix`);
     this.on = win11() && !STORE && !Portable.ON && fs.existsSync(this.msix) && fs.existsSync(path.join(BIN, `twindesk-shell-${ARCH}.dll`));
@@ -46,15 +53,16 @@ class ShellMenu {
 
   // At start: the values the DLL reads, then the package (again only when its version or place changed).
   start() {
-    if (!this.on) return;
+    if (!this.on) return this.onClassic(true);
     this.labels();
     const pre = app.isPackaged ? '' : ` "${path.resolve(process.argv[1] || app.getAppPath())}"`; // a dev copy: electron.exe <app folder>
     this._set('Command', 'REG_SZ', `"${launcher()}"${pre}`);
     this._set('Icon', 'REG_SZ', `${process.execPath},0`);
     let mark = {};
     try { mark = JSON.parse(fs.readFileSync(this.markFile, 'utf8')); } catch {}
-    classicMenu().then((classic) => {
+    return classicMenu().then((classic) => {
       if (classic) { // the old full menu: the classic entry (explorer.js) is enough
+        this.onClassic(true);
         if (mark.classic) return; // taken away already
         console.log('[shellmenu] Windows’ old full menu is on: only the classic TwinDesk entry');
         return this._package({ Remove: true }).then((r) => { // marked only when it's gone: else the next start tries again (#457)
@@ -71,6 +79,7 @@ class ShellMenu {
     return this._package({ Force: force }).then((r) => {
       if (r.ok) this._mark({ version: PKG_VERSION, root: ROOT, arch: ARCH });
       else console.log(`[shellmenu] package: ${r.error || 'not added'}`);
+      this.onClassic(!r.ok); // one entry: this one, or the classic one when it couldn't be added
     });
   }
 
@@ -89,18 +98,31 @@ class ShellMenu {
     this._set('Title', 'REG_SZ', 'TwinDesk');
     this._set('SendLabel', 'REG_SZ', this.t('Send to {name}', { name: '{name}' }));
     this._set('ShareLabel', 'REG_SZ', this.t('Share folder'));
+    this._set('ImportLabel', 'REG_SZ', this.t('Import from phone'));
+    this._set('CaptureLabel', 'REG_SZ', this.t('Capture from phone'));
+    this.apply();
+  }
+
+  // What the menu has (again when a switch in General changes it).
+  apply() {
+    if (!this.on) return;
+    this._set('Items', 'REG_SZ', MenuItems.names(this.items()).filter((k) => ['import', 'capture', 'share'].includes(k)).join(' '));
+    if (this.peers) this.devices(this.peers.list);
   }
 
   // The paired devices, as sendto.js gets them: a name (one-to-one) or [{id, name}] (Multi-device).
   devices(peers) {
     if (!this.on) return;
-    const list = (Array.isArray(peers) ? peers : peers ? [{ id: '', name: peers }] : [])
+    this.peers = { list: peers };
+    const has = MenuItems.names(this.items());
+    const list = (!has.includes('send') ? [] : Array.isArray(peers) ? peers : peers ? [{ id: '', name: peers }] : [])
       .map((p) => ({ id: String(p.id || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 64), name: String(p.name || '').replace(/[\x00-\x1f\\]/g, ' ').trim().slice(0, 80) }))
       .filter((p) => p.name)
       .slice(0, 10);
     // And Share by QR code, paired or not (the DLL titles the device "qr" by its name; sendto.js takes it).
-    list.push({ id: 'qr', name: this.t('Share by QR code') });
-    this._set('Devices', 'REG_MULTI_SZ', list.map((p) => `${p.id}\t${p.name}`).join('\\0'));
+    if (has.includes('qr')) list.push({ id: 'qr', name: this.t('Share by QR code') });
+    if (list.length) this._set('Devices', 'REG_MULTI_SZ', list.map((p) => `${p.id}\t${p.name}`).join('\\0'));
+    else this._del('Devices'); // none: reg add takes no empty list
   }
 
   _set(name, type, data) {

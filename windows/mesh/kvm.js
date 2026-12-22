@@ -78,7 +78,7 @@ class Kvm {
     this.injectMoves = new KvmMoves({
       send: (m) => this.mode === 'driven' && (this.helper.sendMove ? this.helper.sendMove(m.dx, m.dy) : this.helper.send('inject', { ev: { t: P.T.K_MOVE, dx: m.dx, dy: m.dy } })),
     });
-    this.keys = new KeyLayout((cmd, args) => this.helper.request(cmd, args), (cmd, args) => this.helper.send(cmd, args)); // shortcuts and alphabets across layouts
+    this.keys = new KeyLayout((cmd, args) => this.helper.request(cmd, args), (cmd, args) => this.helper.send(cmd, args), () => this.settings.keys.typeTheirs === true); // shortcuts and alphabets across layouts
     this.presetInput = new (require('../../shared/preset-input.js').PresetInput)('win', (ev) => this._injectEv(ev), () => this.keys.refresh()); // Keyboard › Key presets, for whichever computer drives this one
     this.locked = false; // cursor lock (shared/cursorlock.js): the pointer stays on the device it is on
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)

@@ -264,7 +264,7 @@ class Server extends EventEmitter {
             }
             rx = q.rx;
           }
-          const timeout = busy ? (ble ? P.BLE_TIMEOUT_MS : P.TIMEOUT_MS) : (ble ? P.BLE_TIMEOUT_MS : P.IDLE_TIMEOUT_MS);
+          const timeout = busy ? (ble ? P.BLE_TIMEOUT_MS : Quiet.silence(P.TIMEOUT_MS, P.isPhoneOs(ctx.os))) : (ble ? P.BLE_TIMEOUT_MS : Quiet.silence(P.IDLE_TIMEOUT_MS, P.isPhoneOs(ctx.os)));
           const every = busy ? P.PING_MS : P.IDLE_PING_MS;
           const tx = primary ? ctx.lastTx || 0 : ws.lastTx || 0;
           if (now - rx > timeout) {

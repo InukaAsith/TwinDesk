@@ -603,6 +603,7 @@ namespace MacShare
                         c["layout"] = Keys.Layout();
                         c["shift"] = Keys.Layout(true);
                         c["type"] = true;
+                        c["letters"] = Keys.Letters();
                         c["im"] = InputMethods.Current(); // typing with an input method: its language
                         break;
                     case "selectInput": // an input method of the other computer's language ({lang}), or back to ours ({restore}); in line: keys after it go to it
@@ -649,7 +650,7 @@ namespace MacShare
             if (cmd == "folderAt") { reply["path"] = c["path"]; reply["desktop"] = c["desktop"]; }
             if (cmd == "keyLayout")
             {
-                reply["layout"] = c["layout"]; reply["shift"] = c["shift"]; reply["type"] = c["type"]; reply["selectInput"] = true;
+                reply["layout"] = c["layout"]; reply["shift"] = c["shift"]; reply["type"] = c["type"]; reply["letters"] = c["letters"]; reply["selectInput"] = true;
                 if (c["im"] != null) reply["im"] = c["im"];
             }
             if (cmd == "selectInput" && c.ContainsKey("found")) reply["found"] = c["found"];

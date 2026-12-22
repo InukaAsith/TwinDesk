@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setKeys: call('setKeys'),
   recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
+  setMenu: call('setMenu'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),
   skipUpdate: call('skipUpdate'),

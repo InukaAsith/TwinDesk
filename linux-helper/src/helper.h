@@ -188,7 +188,7 @@ int wl_devices(void);
 void pen_at(int wl, int x, int y, const JObj *pen);
 void pen_leave(int wl);
 // ---- touch.c: a viewer's fingers as a uinput touch screen (both backends) ----
-void touch_set(int wl, const char *p);
+void touch_set(int wl, const char *p, int multi);
 void touch_leave(int wl);
 
 // ---- ble.c: Bluetooth LE through BlueZ (Ble.cs's commands and events), its own thread ----

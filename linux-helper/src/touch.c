@@ -2,8 +2,10 @@
 // A viewer's fingers (the `touch` command: in.tc, shared/protocol.js P.touchesOf) as a touch screen,
 // on X11 and Wayland alike: a uinput multitouch device (protocol B, INPUT_PROP_DIRECT, 10 slots)
 // that libinput hands the desktop as a touch screen, so a swipe scrolls and a pinch zooms where apps
-// take touch. Its area is the whole desktop (screens_box), like pen.c's tablet; a Wayland compositor
-// with several screens may map it onto one of them. Without /dev/uinput the first finger is the mouse.
+// take touch. Its area is the whole desktop (screens_box), like pen.c's tablet. A Wayland compositor
+// (and GNOME on X11) ties a touch screen to one screen instead, the main one when it can't tell: with several
+// screens a finger on an extended one landed on the main one (#573). There, and without /dev/uinput, the
+// first finger is the mouse, which goes where it should.
 #include "helper.h"
 #include <fcntl.h>
 #include <linux/uinput.h>
@@ -105,11 +107,22 @@ static void mouse(int wl, int n, const int *ids, const int *xs, const int *ys) {
   if (wl) wl_button(0, 1); else inject_button(0, 1);
 }
 
-// Every finger touching now (`p`, "" = none).
-void touch_set(int wl, const char *p) {
+// The desktop would put our touch screen on one of its several screens.
+static int one_screen(int wl) {
+  if (screens_count() < 2) return 0;
+  if (wl) return 1;
+  const char *d = getenv("XDG_CURRENT_DESKTOP");
+  return d && (strstr(d, "GNOME") || strstr(d, "Unity") || strstr(d, "Budgie"));
+}
+
+// Every finger touching now (`p`, "" = none). multi: a touch screen even where the desktop ties it to one
+// screen (Share screen's Multitouch option).
+void touch_set(int wl, const char *p, int multi) {
   int ids[SLOTS], xs[SLOTS], ys[SLOTS];
   int n = parse(p, ids, xs, ys);
-  if (!ready()) { mouse(wl, n, ids, xs, ys); return; }
+  int touching = 0;
+  for (int s = 0; s < SLOTS; s++) touching |= downs[s];
+  if (mouseId >= 0 || (!touching && !multi && one_screen(wl)) || !ready()) { mouse(wl, n, ids, xs, ys); return; } // as it began, until lifted
   if (now_ms() - bornAt < 300) return; // the desktop opens a new device a moment later
   int bx, by, bw, bh;
   screens_box(&bx, &by, &bw, &bh);
@@ -143,5 +156,5 @@ void touch_set(int wl, const char *p) {
 void touch_leave(int wl) {
   int was = mouseDown;
   for (int s = 0; s < SLOTS; s++) was |= downs[s];
-  if (was) touch_set(wl, "");
+  if (was) touch_set(wl, "", 0);
 }

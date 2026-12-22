@@ -166,6 +166,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         // Clipboard, notifications and cursor sharing switched on don't: their messages go when
         // something happens, and a message makes the link active at once.
         link.keepPinging = performance
+        link.moving = { files.moving }
         link.busyHere = {
             screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null ||
                 MainActivity.shown

@@ -3009,5 +3009,20 @@
   "Turn on Messages or Calls first": "请先打开“信息”或“通话”",
   "A backup is already under way": "已有备份正在进行",
   "The phone went away": "手机已断开",
-  "The backup didn’t finish": "备份未完成"
+  "The backup didn’t finish": "备份未完成",
+  "Right-click menu": "右键菜单",
+  "TwinDesk in the right-click menu": "在右键菜单中显示 TwinDesk",
+  "On files and folders in File Explorer. Choose what it has:": "用于文件资源管理器中的文件和文件夹。选择要显示的项目：",
+  "Send files to a device": "发送文件到设备",
+  "Share by QR code": "通过二维码共享",
+  "In Windows 11’s menu": "在 Windows 11 的菜单中",
+  "Import from phone": "从手机导入",
+  "Capture from phone": "用手机拍摄",
+  "Share folder": "共享文件夹",
+  "On folders": "用于文件夹",
+  "Calls on this PC need Windows 11": "在这台电脑上通话需要 Windows 11",
+  "Always type the other keyboard’s letters": "始终输入另一键盘的字母",
+  "Off: when this PC has that language too, its own language switch decides": "关闭：如果这台电脑也有该语言，则由它自己的语言切换决定",
+  "Multitouch with several displays": "多显示器时使用多点触控",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "捏合等手势。在 Wayland 和 GNOME 上，触摸可能落到错误的显示器；关闭时，单指在那里就是鼠标"
 });

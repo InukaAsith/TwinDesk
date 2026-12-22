@@ -43,7 +43,18 @@ UI.tab({
     // (as the Mac): wake is a switch; Send to sends files from Explorer.
     const wakeSw = UI.switch((v) => api.setWake(v), { label: t('Wake from the network') });
     const wakeRow = UI.row(t('Let the other computer wake {me}'), '', [wakeSw]);
-    const sendToRow = UI.row(t('TwinDesk in Send to'), '', [], { literal: true });
+    // Right-click menu (shared/menuitems.js): TwinDesk's entries in File Explorer, all or one by one.
+    const menuSw = {};
+    const menuRow = (k, label, hint) => { menuSw[k] = UI.switch((v) => api.setMenu({ [k]: v }), { label }); return UI.row(label, hint, [menuSw[k]]); };
+    const menuAll = menuRow('on', t('TwinDesk in the right-click menu'), t('On files and folders in File Explorer. Choose what it has:'));
+    const menuRows = [
+      menuRow('send', t('Send files to a device'), ''),
+      menuRow('qr', t('Share by QR code'), t('In Windows 11’s menu')),
+      menuRow('import', t('Import from phone'), t('On folders')),
+      menuRow('capture', t('Capture from phone'), t('On folders')),
+      menuRow('share', t('Share folder'), t('On folders')),
+      menuRow('sendto', t('TwinDesk in Send to'), ''),
+    ];
     const helperPill = el('span', { class: 'pill' });
     const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill]);
     const vddPill = el('span', { class: 'pill' });
@@ -154,7 +165,8 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, sendToRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow]),
+      UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
@@ -227,7 +239,10 @@ UI.tab({
       wakeRow.setHint(w.error ? t(w.error) : w.busy ? t('Changing…') : !w.checked ? t('Checking…')
         : w.on == null ? t('No network adapter here can wake {me}')
           : t('Its network adapter wakes {me} on a magic packet. Asks for administrator rights to change it'));
-      sendToRow.setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
+      const menu = (s.app && s.app.menu) || {};
+      for (const k of Object.keys(menuSw)) menuSw[k].set(menu[k] !== false);
+      for (const r of menuRows) r.hidden = menu.on === false;
+      menuRows[menuRows.length - 1].setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
       const h = s.kvmState.helper;
       helperPill.textContent = h ? (h === 'starting' ? t('Starting…') : t('Not running')) : t('Running');
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');

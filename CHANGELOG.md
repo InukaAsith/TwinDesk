@@ -9,6 +9,39 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+### New
+- **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
+  TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
+  folder and the Send to menu.
+
+### Fixed
+- **Windows 11: TwinDesk was in “Show more options” twice.** The older entry goes once the
+  Windows 11 one is there; it stays where that one can't be installed.
+- **Windows 10: macshare-calls.exe crashed** (#571): calls on the PC need Windows 11, and TwinDesk
+  says so now. Thanks to [@ABDO-TECK](https://github.com/ABDO-TECK).
+- **Windows: Hangul, Hanja and Kana keys reach the other PC** (#565). Thanks to
+  [@purnyee](https://github.com/purnyee).
+- **Windows: the PC's own language switch counts again** (#519): letters of an alphabet that is
+  installed on the PC follow the layout picked there. Keyboard › Always type the other keyboard's
+  letters brings the old way back. Thanks to [@vppoulis](https://github.com/vppoulis).
+- **Windows: a removed screen could stay behind Extend**, and the pointer went into it (#528).
+  Thanks to [@caliban511](https://github.com/caliban511).
+- **Microphone: “Live into CABLE Input” while it played on the speakers** (#492): the output is
+  tried again, and the page says when it can't be used. Thanks to [@RicardoMiles](https://github.com/RicardoMiles).
+- **Verification codes in Chinese and Japanese texts are found** (#516), also right after a colon.
+  Thanks to [@Gallatnt](https://github.com/Gallatnt).
+- **Android: a big file transfer no longer closes its own connection** (#496, #327): while files
+  move, both ends wait 30 seconds for an answer, not 8. Thanks to [@SUZQC](https://github.com/SUZQC)
+  and [@nxbeeeel](https://github.com/nxbeeeel).
+- **Linux: Extend and every Fix work when the desktop starts TwinDesk without the right to ask for
+  a password** (#515, Deepin). Thanks to [@edulagsys](https://github.com/edulagsys).
+- **Linux: touch on a phone or tablet used as a second screen landed on the main one** (#573) on
+  Wayland and GNOME: with several screens, one finger is the mouse there. Share
+  screen › Multitouch with several displays keeps real touch. Thanks to
+  [@fish-out-water](https://github.com/fish-out-water).
+
 ## 3.3.5
 
 ### New

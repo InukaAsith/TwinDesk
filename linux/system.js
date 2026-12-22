@@ -16,6 +16,7 @@
 'use strict';
 
 const { execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +26,7 @@ const PORTS = { tcp: P.PORT, udp: P.DISCOVERY_PORT };
 
 function run(cmd, args, timeout = 8000) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout }, (err, stdout, stderr) => {
+    execFile(...Pkexec.command(cmd, args), { timeout }, (err, stdout, stderr) => {
       resolve({ ok: !err, code: err ? (typeof err.code === 'number' ? err.code : -1) : 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() });
     });
   });

@@ -3008,5 +3008,20 @@
   "Turn on Messages or Calls first": "Önce Mesajlar veya Aramalar'ı açın",
   "A backup is already under way": "Zaten bir yedekleme sürüyor",
   "The phone went away": "Telefonun bağlantısı kesildi",
-  "The backup didn’t finish": "Yedekleme bitmedi"
+  "The backup didn’t finish": "Yedekleme bitmedi",
+  "Right-click menu": "Sağ tık menüsü",
+  "TwinDesk in the right-click menu": "Sağ tık menüsünde TwinDesk",
+  "On files and folders in File Explorer. Choose what it has:": "Dosya Gezgini’ndeki dosya ve klasörlerde. İçinde ne olacağını seçin:",
+  "Send files to a device": "Bir cihaza dosya gönder",
+  "Share by QR code": "QR koduyla paylaş",
+  "In Windows 11’s menu": "Windows 11 menüsünde",
+  "Import from phone": "Telefondan içe aktar",
+  "Capture from phone": "Telefonla çek",
+  "Share folder": "Klasörü paylaş",
+  "On folders": "Klasörlerde",
+  "Calls on this PC need Windows 11": "Bu bilgisayarda aramalar için Windows 11 gerekir",
+  "Always type the other keyboard’s letters": "Her zaman diğer klavyenin harflerini yaz",
+  "Off: when this PC has that language too, its own language switch decides": "Kapalı: bu bilgisayarda da o dil varsa kendi dil seçimi belirler",
+  "Multitouch with several displays": "Birden çok ekranda çoklu dokunma",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "Kıstırma ve diğer hareketler. Wayland ve GNOME’da dokunuşlar yanlış ekrana gidebilir; kapalıyken orada tek parmak faredir"
 });

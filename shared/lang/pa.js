@@ -3006,5 +3006,20 @@
   "Turn on Messages or Calls first": "ਪਹਿਲਾਂ ਸੁਨੇਹੇ ਜਾਂ ਕਾਲਾਂ ਚਾਲੂ ਕਰੋ",
   "A backup is already under way": "ਬੈਕਅੱਪ ਪਹਿਲਾਂ ਹੀ ਚੱਲ ਰਿਹਾ ਹੈ",
   "The phone went away": "ਫ਼ੋਨ ਚਲਾ ਗਿਆ",
-  "The backup didn’t finish": "ਬੈਕਅੱਪ ਪੂਰਾ ਨਹੀਂ ਹੋਇਆ"
+  "The backup didn’t finish": "ਬੈਕਅੱਪ ਪੂਰਾ ਨਹੀਂ ਹੋਇਆ",
+  "Right-click menu": "ਸੱਜਾ-ਕਲਿੱਕ ਮੀਨੂ",
+  "TwinDesk in the right-click menu": "ਸੱਜਾ-ਕਲਿੱਕ ਮੀਨੂ ਵਿੱਚ TwinDesk",
+  "On files and folders in File Explorer. Choose what it has:": "File Explorer ਵਿੱਚ ਫ਼ਾਈਲਾਂ ਅਤੇ ਫ਼ੋਲਡਰਾਂ ਉੱਤੇ। ਚੁਣੋ ਕਿ ਇਸ ਵਿੱਚ ਕੀ ਹੋਵੇ:",
+  "Send files to a device": "ਕਿਸੇ ਡਿਵਾਈਸ ਨੂੰ ਫ਼ਾਈਲਾਂ ਭੇਜੋ",
+  "Share by QR code": "QR ਕੋਡ ਰਾਹੀਂ ਸਾਂਝਾ ਕਰੋ",
+  "In Windows 11’s menu": "Windows 11 ਦੇ ਮੀਨੂ ਵਿੱਚ",
+  "Import from phone": "ਫ਼ੋਨ ਤੋਂ ਇੰਪੋਰਟ ਕਰੋ",
+  "Capture from phone": "ਫ਼ੋਨ ਨਾਲ ਫ਼ੋਟੋ ਖਿੱਚੋ",
+  "Share folder": "ਫ਼ੋਲਡਰ ਸਾਂਝਾ ਕਰੋ",
+  "On folders": "ਫ਼ੋਲਡਰਾਂ ਉੱਤੇ",
+  "Calls on this PC need Windows 11": "ਇਸ PC ’ਤੇ ਕਾਲਾਂ ਲਈ Windows 11 ਚਾਹੀਦਾ ਹੈ",
+  "Always type the other keyboard’s letters": "ਹਮੇਸ਼ਾ ਦੂਜੇ ਕੀਬੋਰਡ ਦੇ ਅੱਖਰ ਟਾਈਪ ਕਰੋ",
+  "Off: when this PC has that language too, its own language switch decides": "ਬੰਦ: ਜੇ ਇਸ PC ’ਤੇ ਵੀ ਉਹ ਭਾਸ਼ਾ ਹੈ, ਤਾਂ ਇਸਦੀ ਆਪਣੀ ਭਾਸ਼ਾ ਚੋਣ ਫ਼ੈਸਲਾ ਕਰਦੀ ਹੈ",
+  "Multitouch with several displays": "ਕਈ ਡਿਸਪਲੇਅ ਨਾਲ ਮਲਟੀਟੱਚ",
+  "Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there": "ਪਿੰਚ ਅਤੇ ਹੋਰ ਇਸ਼ਾਰੇ। Wayland ਅਤੇ GNOME ’ਤੇ ਛੋਹ ਗਲਤ ਡਿਸਪਲੇਅ ’ਤੇ ਜਾ ਸਕਦੀ ਹੈ; ਬੰਦ ਹੋਣ ’ਤੇ ਉੱਥੇ ਇੱਕ ਉਂਗਲ ਮਾਊਸ ਹੈ"
 });

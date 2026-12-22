@@ -186,6 +186,12 @@ class CallAudio extends EventEmitter {
         this.forced = true;
         return this._launch(this.gen, true);
       }
+      // Windows 10 has no way for an app to move a call's sound here (PhoneCall came with Windows 11): said, not tried (#571).
+      if (m.calls === false) {
+        this._end();
+        this.error = 'Calls on this PC need Windows 11';
+        return this._set('unavailable');
+      }
       this.power = m.power !== false;
       this.devices = (Array.isArray(m.devices) ? m.devices : []).filter((d) => d && typeof d.id === 'string' && d.id)
         .slice(0, 20).map((d) => ({ id: d.id, name: String(d.name || 'Phone') }));

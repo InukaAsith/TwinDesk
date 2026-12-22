@@ -61,7 +61,7 @@ class Mic {
     this.sending = null; // {session} while our microphone goes over
     this.counter = 0;
     this.modules = []; // Linux: the pactl modules we loaded
-    this.status = { sending: false, receiving: false, error: '', into: '', inputs: [], outputs: [] };
+    this.status = { sending: false, receiving: false, error: '', into: '', outError: '', inputs: [], outputs: [] };
 
     this.tx.welcome(() => { this.peerAccepts = false; this.apply(true); });
     this.tx.closed(() => { this.peerAccepts = false; this._stopSend(false); this._toWin({ t: 'stop-recv' }); this.apply(); this._syncMicSticky(); });
@@ -81,7 +81,7 @@ class Mic {
     this._onState = (e, s) => {
       if (!this._ours(e) || !s) return;
       const list = (v) => (Array.isArray(v) ? v.slice(0, 40).map((d) => ({ id: String(d.id || '').slice(0, 200), label: String(d.label || '').slice(0, 200) })) : []);
-      Object.assign(this.status, { sending: !!s.sending, receiving: !!s.receiving, error: String(s.error || '').slice(0, 300), into: String(s.into || '').slice(0, 200), inputs: list(s.inputs), outputs: list(s.outputs) });
+      Object.assign(this.status, { sending: !!s.sending, receiving: !!s.receiving, error: String(s.error || '').slice(0, 300), into: String(s.into || '').slice(0, 200), outError: String(s.outError || '').slice(0, 300), inputs: list(s.inputs), outputs: list(s.outputs) });
       this._syncMicSticky();
       this.onChange();
     };
@@ -207,7 +207,7 @@ class Mic {
     this.win = null;
     this.ready = false;
     this.queue = [];
-    Object.assign(this.status, { sending: false, receiving: false, into: '' });
+    Object.assign(this.status, { sending: false, receiving: false, into: '', outError: '' });
   }
 
   // Quit: everything stops, the Linux microphone goes.
