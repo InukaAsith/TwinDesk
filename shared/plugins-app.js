@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Plugins in the apps (docs/plugins.md): the Plugins window (General › Plugins) and the plugins that are on. The
+// Plugins in the apps (docs/plugins.md): the Plugins window (General › Plugins & Modules) and the plugins that are on. The
 // same in all six mains. This file is the only part everyone loads, and at start it reads one small file, if it's
 // there. The runner (plugin-host.js) is loaded once a plugin is on, the store (plugin-store.js) once the window
 // or an update check asks for it, and the window exists only while it's open.
@@ -17,7 +17,7 @@ const path = require('path');
 const RUN_AFTER = 4000; // plugins start once the app has
 const CHECK_AFTER = 90 * 1000;
 const CHECK_EVERY = 6 * 60 * 60 * 1000;
-// Basic to TwinDesk: switched off in Modules at most, never uninstalled.
+// Basic to TwinDesk: switched off at most, never uninstalled.
 const BASIC = ['cursor', 'keyboard', 'multi', 'home', 'explore'];
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -193,8 +193,8 @@ function begin(o, getWin) {
     const Mods = require('./modules.js');
     const v = obj(o.modules());
     const fixed = pro() ? [...BASIC, 'fullkvm', 'phoneunlock'] : BASIC;
-    return Mods.LIST.filter((m) => opened.known.includes(m.id) && !fixed.includes(m.id)).map((m) => ({
-      id: m.id, label: m.label, pro: ['fullkvm', 'phoneunlock'].includes(m.id),
+    return Mods.LIST.filter((m) => opened.known.includes(m.id)).map((m) => ({
+      id: m.id, label: m.label, fixed: fixed.includes(m.id), pro: !pro() && ['fullkvm', 'phoneunlock'].includes(m.id),
       on: !(v.off || []).includes(m.id), gone: (v.gone || []).includes(m.id),
       restart: (v.off || []).includes(m.id) !== (v.atStart || []).includes(m.id),
     }));
@@ -202,7 +202,7 @@ function begin(o, getWin) {
   async function feature(id, on, gone) {
     const f = features().find((x) => x.id === id);
     const w = getWin();
-    if (!f || (gone && on)) return { ok: false };
+    if (!f || (gone && (on || f.fixed))) return { ok: false };
     if (!w || w.isDestroyed()) throw new Error('Open TwinDesk’s window first');
     w.webContents.send('plugins-feature', { id, on, gone });
     for (let i = 0; i < 40; i++) { // the main window switches it, then saves
@@ -241,7 +241,7 @@ function begin(o, getWin) {
     if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '' };
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     win = new BrowserWindow({
-      width: 780, height: 640, minWidth: 560, minHeight: 420, show: false, title: 'Plugins', autoHideMenuBar: true,
+      width: 780, height: 640, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
       backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
       webPreferences: { preload: path.join(__dirname, 'plugins-preload.js'), contextIsolation: true, sandbox: true },
     });
@@ -316,7 +316,7 @@ function begin(o, getWin) {
   ipcMain.handle('plugins', async (e, a) => {
     if (!a || typeof a !== 'object') return null;
     const main = getWin();
-    if (main && !main.isDestroyed() && e.sender === main.webContents) { if (a.do === 'open') open(a); return null; } // General › Plugins
+    if (main && !main.isDestroyed() && e.sender === main.webContents) { if (a.do === 'open') open(a); return null; } // General › Plugins & Modules
     if (!win || e.sender !== win.webContents) return null;
     let r;
     try { r = await act(a); } catch (x) { r = { ok: false, error: errText(x) }; }

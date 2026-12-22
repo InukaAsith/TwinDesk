@@ -51,7 +51,7 @@ You pair once. After that, devices connect by themselves whenever they can reach
 ## 4. Turn on what you want
 
 Every feature starts off and isn't loaded until you switch it on. Each two-way feature has a switch
-per direction, named after your devices. General › Modules hides pages you never use.
+per direction, named after your devices. General › Plugins & Modules hides pages you never use.
 
 ## Android: wireless debugging, once
 

@@ -101,8 +101,8 @@ async function run() {
   const inMain = (code) => main.webContents.executeJavaScript(code);
   const t = require('../i18n.js').create(LANG).t;
 
-  // General › Plugins › Open
-  assert.ok(await inMain(`(() => { const r = [...document.querySelectorAll('#page-general .row')].find((x) => x.textContent.includes(${JSON.stringify(t('Add features from the plugin store, and uninstall the ones you don’t use.'))})); if (!r) return false; r.scrollIntoView(); r.querySelector('button').click(); return true; })()`), 'General has Plugins');
+  // General › Plugins & Modules › Open
+  assert.ok(await inMain(`(() => { const r = [...document.querySelectorAll('#page-general .row')].find((x) => x.textContent.includes(${JSON.stringify(t('Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.'))})); if (!r) return false; r.scrollIntoView(); [...r.querySelectorAll('button')].pop().click(); return true; })()`), 'General has Plugins & Modules');
   await shot(main, '0-general');
   const win = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main), 'the Plugins window');
   const js = (code) => win.webContents.executeJavaScript(code);
@@ -115,6 +115,15 @@ async function run() {
   // The features that come with TwinDesk: basic ones aren't there to uninstall, the Professional page is.
   await shot(win, '1-installed');
   for (const id of ['cursor', 'keyboard', 'home', 'multi']) assert.ok(!(await has('rm:' + id)), `${id} can’t be uninstalled`);
+  // …but switched off and on here, now that General has no list of its own.
+  assert.strictEqual(await has('on:multi'), !mesh, 'Multi-device stays on in Multi-device');
+  assert.strictEqual(await js("window.plugins.act({ do: 'feature', id: 'cursor', on: false, gone: true }).then((r) => r.ok)"), false);
+  await press('on:cursor');
+  await until(() => settings.modules.off.includes('cursor'), 'the cursor off');
+  assert.ok(!(settings.modules.gone || []).includes('cursor'));
+  assert.ok(await until(() => inMain("[...document.querySelectorAll('#page-general .mod-restart')].some((x) => !x.hidden)"), 'General says a restart is needed'));
+  await press('on:cursor');
+  await until(() => !settings.modules.off.includes('cursor'), 'and on');
   const pro = fs.existsSync(path.join(ROOT, 'shared/fullkvm/svc-link.js'));
   assert.strictEqual(await has('rm:fullkvm'), !pro, 'Login & UAC: uninstalled in the standard edition only');
   for (const id of ['iossign', 'clipboard']) assert.ok(await has('rm:' + id), id);
@@ -183,13 +192,13 @@ async function run() {
   await press('manual'); await yes();
   await until(() => has('load'), 'allowed');
 
-  // After a restart: the uninstalled pages aren't there, nor in Modules; installing brings them back.
+  // After a restart: the uninstalled pages aren't there; installing brings them back.
   win.close();
   main.destroy();
   atStart = settings.modules.off.slice();
   await loadMain();
   assert.deepStrictEqual(await inMain("UI.tabs.filter((d) => ['iossign', 'camera'].includes(d.id)).map((d) => d.id)"), []);
-  assert.strictEqual(await inMain(`[...document.querySelectorAll('#page-general .row')].filter((r) => r.querySelector('.mod-restart') && !r.hidden && r.textContent.startsWith(${JSON.stringify(t('TwinDesk iPhone'))})).length`), 0, 'not in Modules');
+  assert.strictEqual(await inMain("document.querySelectorAll('#page-general .mod-restart').length"), 1, 'one card for all of them');
   await inMain("UI.api.setModules({ id: 'camera', on: true, wasOn: false })");
   await until(() => !settings.modules.off.includes('camera'), 'installed again');
   assert.ok(!(settings.modules.gone || []).includes('camera'));

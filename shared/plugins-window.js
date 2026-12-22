@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The Plugins window (General › Plugins): Installed, Browse and Updates. It draws what shared/plugins-app.js says
+// The Plugins window (General › Plugins & Modules): Installed, Browse and Updates. It draws what shared/plugins-app.js says
 // (view()) and sends it what's pressed; text from plugins and the store is only ever text.
 'use strict';
 
@@ -9,7 +9,7 @@
   const t = i18n.t;
   document.documentElement.lang = i18n.locale;
   document.documentElement.dir = i18n.dir;
-  document.title = t('Plugins');
+  document.title = t('Plugins & Modules');
   if (/^#[0-9a-f]{6}$/i.test(q.get('accent') || '')) document.documentElement.style.setProperty('--accent', q.get('accent'));
 
   const $ = (id) => document.getElementById(id);
@@ -153,9 +153,9 @@
     out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => !f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [
       f.pro ? { text: t('Only in TwinDesk Professional (free)') } : null, f.restart ? { text: t('Restart needed') } : null,
     ], [
-      button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It stops and leaves the app after a restart. Its settings are kept, and Browse brings it back.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
+      f.fixed ? null : button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It stops and leaves the app after a restart. Its settings are kept, and Browse brings it back.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
       toggle(t(f.label), f.on, (on) => act({ do: 'feature', id: f.id, on, gone: false }), 'on:' + f.id),
-    ]))));
+    ].filter(Boolean)))));
     if (!$('find').value.trim()) {
       out.push(...section(t('Advanced'), [
         row(t('Allow plugins loaded by hand'), '', [{ text: t('For people who make plugins. TwinDesk hasn’t checked these, and they can do anything you can on this computer.') }], [
