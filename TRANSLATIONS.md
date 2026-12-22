@@ -1,6 +1,6 @@
 # Translating TwinDesk
 
-TwinDesk speaks ten languages on every app: the computers (Windows, macOS, Linux), Android,
+TwinDesk speaks thirteen languages on every app: the computers (Windows, macOS, Linux), Android,
 iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are welcome.
 
 | Language | Code | Desktop | Android | iPhone | Web | Translated by |
@@ -17,6 +17,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Polski (Polish) | `pl` | ✓ | ✓ | ✓ | ✓ | [@brzuchal](https://github.com/brzuchal) |
 | ਪੰਜਾਬੀ (Punjabi) | `pa` | ✓ | ✓ | ✓ | ✓ | [@kaileyventures](https://github.com/kaileyventures), #506 |
 | Italiano (Italian) | `it` | ✓ | ✓ | ✓ | ✓ | [@albanobattistella](https://github.com/albanobattistella) |
+| Українська (Ukrainian) | `uk` | ✓ | ✓ | ✓ | ✓ | [@VoronUA1](https://github.com/VoronUA1) |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.
@@ -31,7 +32,7 @@ and Macao without duplicate regional catalogs.
 
 | App | Catalogs |
 | --- | --- |
-| Computers | `shared/lang/<code>.js` (English: `shared/lang/en.js`) |
+| Computers | `shared/lang/<code>.js` (English: `shared/lang/en.js`); Ukrainian: `shared/lang/uk.js` and its ordered `uk-part*.js` chunks) |
 | Android | `android/app/src/main/assets/i18n/<code>.json`; what Android itself shows in `res/values-<code>/strings.xml` |
 | iPhone and iPad | `ios/TwinDesk/Lang/<code>.json`; what iOS shows in `<code>.lproj` (`Localizable.strings`, `AppShortcuts.strings`, `InfoPlist.strings`) |
 | TwinDesk Web | `web/lang/<code>.js` |
