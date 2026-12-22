@@ -3996,5 +3996,12 @@
   "The plugin list is older than the last one": "רשימת התוספים ישנה מהרשימה האחרונה",
   "The download is too large": "ההורדה גדולה מדי",
   "The download doesn’t match the plugin store": "ההורדה לא תואמת לחנות התוספים",
-  "The plugin’s file is damaged": "קובץ התוסף פגום"
+  "The plugin’s file is damaged": "קובץ התוסף פגום",
+  "Other devices": "מכשירים אחרים",
+  "For an hour": "לשעה",
+  "Until I switch it off": "עד שאכבה אותו",
+  "Allowed until {time}": "מותר עד {time}",
+  "No other device connected": "אין מכשיר אחר מחובר",
+  "Be used from your other computers: only the ones you allow": "לשמש מהמחשבים האחרים שלך: רק מאלה שתאשר",
+  "Which of your computers may use {name} on this one. None until you allow it.": "אילו מהמחשבים שלך רשאים להשתמש ב-{name} במחשב הזה. אף אחד, עד שתאשר."
 });

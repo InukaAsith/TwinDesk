@@ -66,6 +66,7 @@ exports.activate = (ctx) => {
 | Asked for | Gives |
 |---|---|
 | `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()`: the same plugin on the other computers |
+| `remote` (with `peer`) | `remote.on(op, fn)` `allowed(device)` `onRevoke(fn(device))`: what only the devices allowed here may ask for |
 | `notify` | `notify(title, body, onClick)` |
 | `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()`, `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
@@ -73,5 +74,13 @@ exports.activate = (ctx) => {
 An HTML page has `TwinDesk.call(op, args)` and `TwinDesk.onState(fn)`. It loads only files of its own folder, with no
 network; that goes through `main.js`. The same plugin works one-to-one and in Multi-device: `peer.devices()` has
 one computer or several. A message is at most 256 KB.
+
+**What other computers may do here.** `peer.on(op, fn)` answers the same plugin on every connected computer. For what
+the person should decide first (showing the screen, running something), ask for `remote` and use
+`remote.on(op, fn)`: only the devices they allowed, in the plugin's rows in the Plugins window on this computer,
+get through, for an hour or until switched off. The others' `peer.ask()` fails with `not allowed`. Nobody is allowed at
+first, a plugin can't allow a device itself, and an answer isn't sent once the device isn't allowed any more.
+`remote.onRevoke(fn)` is called then too, so the plugin lets go of what it was doing. An older TwinDesk refuses a
+plugin that needs `remote`.
 
 The format and the runner come from [icariantk](https://github.com/icariantk)'s plugin system (#497).

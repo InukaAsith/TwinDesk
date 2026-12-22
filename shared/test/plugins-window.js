@@ -60,7 +60,7 @@ function publish(list) {
 
 async function run() {
   protocol.handle('https', (r) => { asked += 1; const b = web[r.url]; return new Response(b || '', { status: b ? 200 : 404 }); });
-  publish([['1.0.0', ['peer']]]);
+  publish([['1.0.0', ['peer', 'remote']]]);
   const mesh = MODE.endsWith('/mesh');
   const dir = path.join(ROOT, MODE);
   const Mods = require('../modules.js');
@@ -79,10 +79,12 @@ async function run() {
   require(path.join(dir, 'ipc.js'))({ settings, buildState: state, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) }, link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }), sound: {}, audio: {} });
   const errors = [];
   app.on('web-contents-created', (_e, w) => w.on('console-message', (m) => { if (m.level === 'error' || /Uncaught/.test(m.message)) errors.push(m.message); }));
-  const bus = { connectedIds: () => [], on() {}, onPeer() {}, send: () => true };
+  // A Mac and, in Multi-device, a phone too: only computers run plugins.
+  const near = [{ id: 'mac1', name: 'MacBook <i>Air</i>', os: 'mac' }, ...(mesh ? [{ id: 'phone1', name: 'Phone', os: 'android' }] : [])];
+  const bus = { connectedIds: () => near.map((d) => d.id), on() {}, onPeer() {}, send: () => true };
   const manager = require('../plugins-app.js').start({
     system: MODE.startsWith('linux') ? 'linux' : 'win', modules: () => Mods.view(settings.modules, atStart), language: () => LANG, id: () => 'local', name: () => 'This PC', updates: () => true, log: (m) => { if (process.env.TWINDESK_VERBOSE) console.log(m); },
-    ...(mesh ? { hub: { bus, peers: () => [] } } : { link: { current: null, on() {}, send() {} } }),
+    ...(mesh ? { hub: { bus, peers: () => near } } : { link: { current: { deviceId: 'mac1', name: near[0].name, os: 'mac' }, on() {}, send() {} } }),
   }, () => main);
   assert.ok(manager);
   await delay(100);
@@ -145,13 +147,33 @@ async function run() {
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
   await press('in:demo');
-  assert.ok((await yes()).includes(t('Talk to this plugin on your other computers')), 'it says what it asks for');
+  const asks = await yes();
+  for (const c of ['Talk to this plugin on your other computers', 'Be used from your other computers: only the ones you allow']) assert.ok(asks.includes(t(c)), 'it says what it asks for');
   await press('tab:installed');
   await until(() => has('demo:add'), 'it runs');
   await press('demo:add');
   await until(async () => /Count\s+1/.test(await text()), 'its button works');
   await press('demo:loud');
   await until(() => { try { return JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.loud; } catch (_) { return false; } }, 'its setting is saved');
+
+  // Which devices may use it here: nobody at first, for an hour, until switched off, and taken back.
+  const kept = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).allowed || {}).demo || {};
+  const choice = (id) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); return s && !s.disabled ? { value: s.value, focused: s === document.activeElement } : null; })()`);
+  const choose = (id, v) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  assert.strictEqual((await until(() => choice('mac1'), 'the Mac in its list')).value, '');
+  assert.strictEqual(await choice('phone1'), null, 'a phone isn’t');
+  assert.ok((await text()).includes('MacBook <i>Air</i>'), 'its name is only text');
+  await choose('mac1', 'hour');
+  await until(() => kept().mac1 && kept().mac1.until > Date.now(), 'allowed for an hour');
+  assert.ok(await until(async () => { const c = await choice('mac1'); return c && c.value === 'hour' && c.focused; }, 'the choice shown, the keyboard still on it'));
+  assert.ok((await text()).includes(t('Allowed until {time}').split('{time}')[0].trim()), 'and until when');
+  await js("document.querySelector('[data-key=\"demo@mac1\"]').scrollIntoView({ block: 'center' })");
+  await shot(win, '4-devices');
+  await choose('mac1', 'always');
+  await until(() => kept().mac1 && kept().mac1.until === 0, 'until switched off');
+  await until(async () => ((await choice('mac1')) || {}).value === 'always', 'shown');
+  assert.strictEqual(await js("window.plugins.act({ do: 'allow', id: 'demo', device: 'someone', how: 'always' }).then((r) => r.ok)"), false, 'one that isn’t there');
+
   await press('open:demo');
   const page = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main && w !== win), 'its page');
   const inPage = (code) => page.webContents.executeJavaScript(code);
@@ -164,7 +186,7 @@ async function run() {
   assert.strictEqual(await inPage("window.plugins === undefined && window.macshare === undefined"), true);
   errors.length = 0; // those refusals
 
-  publish([['1.0.0', ['peer']], ['1.1.0', ['peer', 'clipboard']]]);
+  publish([['1.0.0', ['peer', 'remote']], ['1.1.0', ['peer', 'remote', 'clipboard']]]);
   await js("window.plugins.act({ do: 'refresh' })");
   await press('tab:updates');
   await until(() => has('up:demo'), 'an update');
@@ -176,11 +198,19 @@ async function run() {
   await press('tab:installed');
   await until(() => has('open:demo'), 'the new one runs');
   assert.ok(await js("[...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === 'demo:loud').checked"), 'its settings are kept');
+  assert.strictEqual(((await until(() => choice('mac1'), 'the list')) || {}).value, 'always', 'and who may use it');
+  await choose('mac1', '');
+  await until(() => !kept().mac1, 'taken back');
+  await until(async () => ((await choice('mac1')) || {}).value === '', 'shown');
+  await choose('mac1', 'always');
+  await until(() => kept().mac1, 'allowed again');
+  await until(() => choice('mac1'), 'saved');
 
   // A changed download changes nothing.
   web['https://store.test/1.1.0'] = Buffer.from('something else');
   await press('rm:demo'); await yes();
   await until(() => !fs.existsSync(path.join(temp, 'plugins', 'demo')), 'uninstalled');
+  await until(() => !JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).allowed.demo, 'nobody is allowed any more');
   await press('tab:browse');
   await press('in:demo'); await yes();
   await until(async () => (await js("document.getElementById('bar').className")) === 'bad', 'it says why');

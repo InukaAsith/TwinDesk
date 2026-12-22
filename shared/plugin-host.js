@@ -6,8 +6,11 @@
 //
 //   new PluginHost({system, version, dir, dataDir, services, store, push, log})
 //     dir      <userData>/plugins: one folder per plugin
-//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text)}
+//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text),
+//               allowed(id) → {device id: {until, name}}, saveAllowed(id, those)}
 //   attach({hub} | {link}), run(id) → {ok, error}, stop(id), stopAll(), call(id, op, args), view(id)
+//   allow(id, device id, '' | 'hour' | 'always'): which devices may use what the plugin offers through
+//     ctx.remote.on(). None until the person at this computer says so; until 0 is until they switch it off.
 'use strict';
 
 const fs = require('fs');
@@ -17,6 +20,8 @@ const M = require('./plugin-model.js');
 const ASK_MS = 10000;
 const ASK_MAX_MS = 120000;
 const MIN_EVERY_MS = 250;
+const HOUR_MS = 60 * 60 * 1000;
+const COMPUTERS = ['mac', 'win', 'linux'];
 
 const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
@@ -99,8 +104,9 @@ class PluginHost {
       const fit = M.fit(r.m, this.system, this.version);
       if (!fit.ok) throw new Error(fit.why);
       const file = path.resolve(dir, r.m.main);
-      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null };
+      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, remoteOps: new Map(), onRevoke: [], refused: new Set(), ends: null };
       this.live.set(id, live);
+      this._ends(live);
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${r.m.main} doesn’t export activate(ctx)`);
       const ret = mod.activate(this._ctx(live));
@@ -131,6 +137,7 @@ class PluginHost {
     if (!live) return;
     this.live.delete(id);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
+    clearTimeout(live.ends);
     for (const fn of live.stops.reverse()) this._safe(live, fn);
     for (const [q, a] of this.asks) if (a.plugin === id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
     unload(live.dir);
@@ -185,6 +192,15 @@ class PluginHost {
     if (can('clipboard') && s.clipboard) ctx.clipboard = s.clipboard;
     if (can('devices')) ctx.devices = { list: () => (this.net ? this.net.ids().map((d) => ({ id: d, ...this.net.info(d) })) : []) };
     if (can('peer')) ctx.peer = this._peer(live);
+    if (can('remote')) {
+      ctx.remote = {
+        // Like peer.on(), for the devices the person here allowed: the others get 'not allowed'.
+        on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.remoteOps.set(op, fn); },
+        allowed: (dev) => this._mayUse(id, dev),
+        // A device isn't allowed any more: let go of what it was doing.
+        onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
+      };
+    }
     return ctx;
   }
 
@@ -218,6 +234,65 @@ class PluginHost {
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => live.onPeers.push(fn),
     };
+  }
+
+  // ---- which devices may use it here (ctx.remote) ----
+
+  // Those allowed now. An hour that would end later than in an hour (the clock was set back) is over.
+  _allowed(id) {
+    const now = Date.now();
+    const all = Object.entries(this.store.allowed(id) || {});
+    return Object.fromEntries(all.filter(([, a]) => a.until === 0 || (a.until > now && a.until <= now + HOUR_MS)));
+  }
+
+  _mayUse(id, dev) { return typeof dev === 'string' && Object.hasOwn(this._allowed(id), dev); }
+
+  allow(id, dev, how) {
+    const live = this.live.get(id);
+    if (!live || typeof dev !== 'string' || !['', 'hour', 'always'].includes(how)) return false;
+    if (!live.m.needs.includes('remote') && !live.m.wants.includes('remote')) return false;
+    const now = this._allowed(id);
+    const had = Object.hasOwn(now, dev);
+    if (!had && !(this.net && this.net.ids().includes(dev))) return false;
+    if (how) now[dev] = { until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (had && now[dev].name) || '').slice(0, 100) };
+    else delete now[dev];
+    this.store.saveAllowed(id, now);
+    this.log(`[plugins] ${id}: ${dev} ${how ? `allowed (${how})` : 'not allowed any more'}`);
+    live.refused.delete(dev);
+    if (had && !how) this._revoked(live, dev);
+    this._ends(live);
+    this.push();
+    return true;
+  }
+
+  _revoked(live, dev) { for (const fn of live.onRevoke) this._safe(live, fn, dev); }
+
+  // The next hour to end: the plugin hears it then, not at the device's next question.
+  _ends(live) {
+    const id = live.m.id;
+    clearTimeout(live.ends);
+    const now = this._allowed(id);
+    const next = Math.min(...Object.values(now).filter((a) => a.until).map((a) => a.until));
+    if (!Number.isFinite(next)) return;
+    live.ends = setTimeout(() => {
+      if (this.live.get(id) !== live) return;
+      const left = this._allowed(id);
+      const over = Object.keys(now).filter((dev) => !Object.hasOwn(left, dev));
+      if (over.length) this.store.saveAllowed(id, left);
+      for (const dev of over) this._revoked(live, dev);
+      this._ends(live);
+      if (over.length) this.push();
+    }, Math.max(50, next - Date.now() + 5));
+    if (live.ends.unref) live.ends.unref();
+  }
+
+  // The window's list: the computers connected now, and those allowed that aren't.
+  _devices(live) {
+    if (!live.m.needs.includes('remote') && !live.m.wants.includes('remote')) return null;
+    const now = this._allowed(live.m.id);
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || COMPUTERS.includes(d.os) || Object.hasOwn(now, d.dev));
+    const away = Object.keys(now).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: now[dev].name, away: true }));
+    return [...here, ...away].map((d) => ({ id: d.dev, name: d.name || d.dev, away: !!d.away, allowed: Object.hasOwn(now, d.dev) ? (now[d.dev].until ? 'hour' : 'always') : '', until: Object.hasOwn(now, d.dev) ? now[d.dev].until : 0 }));
   }
 
   _fits(m) { try { return Buffer.byteLength(JSON.stringify(m)) <= M.MAX_MSG; } catch (_) { return false; } }
@@ -260,9 +335,15 @@ class PluginHost {
     }
     const l = this.live.get(m.p);
     const answer = (x) => { if (m.q !== undefined && this.net) this.net.send(from, { t: M.T.MSG, p: m.p, r: m.q, ...x }); };
-    const fn = l && l.peerOps.get(m.op);
+    const remote = l && l.remoteOps.get(m.op); // before peerOps: one that is for allowed devices stays so
+    if (remote && !this._mayUse(m.p, from)) {
+      if (!l.refused.has(from)) { l.refused.add(from); this.log(`[plugins] ${m.p}: ${from} asked for ${m.op}, not allowed here`); }
+      return answer({ e: 'not allowed' });
+    }
+    const fn = remote || (l && l.peerOps.get(m.op));
     if (!fn) return answer({ e: 'not on there' });
     Promise.resolve().then(() => fn(m.d, from)).then((d) => {
+      if (remote && !(this.live.get(m.p) === l && this._mayUse(m.p, from))) return answer({ e: 'not allowed' }); // taken back meanwhile
       const x = { d: d === undefined ? null : d };
       answer(this._fits(x) ? x : { e: 'answer too large' });
     }, (e) => answer({ e: errText(e) }));
@@ -306,6 +387,7 @@ class PluginHost {
       running: !!l, error: this.errors.get(id) || '',
       cards: l && l.page ? M.page(this._safe(l, l.page)) : [],
       settings: l ? l.m.settings : [], values: l ? M.settings(l.m, this.store.settings(id)) : {},
+      devices: l ? this._devices(l) : null,
     };
   }
 }

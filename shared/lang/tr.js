@@ -3091,5 +3091,12 @@
   "The plugin list is older than the last one": "Eklenti listesi öncekinden eski",
   "The download is too large": "İndirilen dosya çok büyük",
   "The download doesn’t match the plugin store": "İndirilen dosya eklenti mağazasıyla eşleşmiyor",
-  "The plugin’s file is damaged": "Eklenti dosyası bozuk"
+  "The plugin’s file is damaged": "Eklenti dosyası bozuk",
+  "Other devices": "Diğer cihazlar",
+  "For an hour": "Bir saat boyunca",
+  "Until I switch it off": "Ben kapatana kadar",
+  "Allowed until {time}": "{time} saatine kadar izinli",
+  "No other device connected": "Bağlı başka cihaz yok",
+  "Be used from your other computers: only the ones you allow": "Diğer bilgisayarlarınızdan kullanılmak: yalnızca izin verdikleriniz",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Hangi bilgisayarlarınızın bu bilgisayarda {name} kullanabileceği. Siz izin verene kadar hiçbiri."
 });

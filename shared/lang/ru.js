@@ -3091,5 +3091,12 @@
   "The plugin list is older than the last one": "Список плагинов старее предыдущего",
   "The download is too large": "Загружаемый файл слишком большой",
   "The download doesn’t match the plugin store": "Загруженный файл не совпадает с магазином плагинов",
-  "The plugin’s file is damaged": "Файл плагина повреждён"
+  "The plugin’s file is damaged": "Файл плагина повреждён",
+  "Other devices": "Другие устройства",
+  "For an hour": "На час",
+  "Until I switch it off": "Пока я не выключу",
+  "Allowed until {time}": "Разрешено до {time}",
+  "No other device connected": "Нет других подключённых устройств",
+  "Be used from your other computers: only the ones you allow": "Работать по запросу с других ваших компьютеров: только тех, которым вы разрешите",
+  "Which of your computers may use {name} on this one. None until you allow it.": "Какие из ваших компьютеров могут использовать {name} на этом. Никакие, пока вы не разрешите."
 });
