@@ -32,6 +32,7 @@
     // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own; pa-Arab/pa-Deva/pa-PK stay English unless picked.
     if (/^pa(?:-guru(?:-|$)|-(?![a-z]{4}(?:-|$))(?!pk(?:-|$))[a-z0-9]+(?:-|$)|$)/.test(system)) return 'pa';
     if (/^it(-|$)/.test(system)) return 'it';
+    if (/^uk(-|$)/.test(system)) return 'uk';
     // Every Portuguese locale (pt-BR, pt-PT, pt-AO…) reads Brazilian Portuguese better than English.
     if (/^pt(-|$)/.test(system)) return 'pt-BR';
     return 'en';
