@@ -22,17 +22,15 @@
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
-  const custom = UI.navCustom(); // Arrange (shared/ui-arrange.js): the person's order, without the groups' gaps
-  for (const def of UI.arrangeSort(UI.tabs.slice().sort((a, b) => orderOf(a) - orderOf(b)))) {
+  for (const def of UI.arrangeOwn(UI.tabs.slice().sort((a, b) => orderOf(a) - orderOf(b)))) {
 
     if (def.navHidden) { // reached another way (the phone tile)
       views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
-    const group = custom ? 0 : GROUP[UI.baseOf(def)];
-    // Custom order (Arrange): its own spaces and separators; else a space between the default groups.
-    const split = custom ? UI.arrangeGapBefore(UI.baseOf(def)) : lastGroup !== undefined && group !== lastGroup;
-    if (!def.bottom && split && nav.children.length) nav.append(gap = el('li', { class: split === 'rule' ? 'gap rule' : 'gap', attrs: { role: 'presentation' } })); // a space; a line only where Arrange put one
+    const group = GROUP[UI.baseOf(def)];
+    const split = lastGroup !== undefined && group !== lastGroup;
+    if (!def.bottom && split && nav.children.length) nav.append(gap = el('li', { class: 'gap', attrs: { role: 'presentation' } })); // a space
     lastGroup = group;
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
     const stateEl = el('span', { class: 'state' });
@@ -50,7 +48,7 @@
     nav.append(el('li', {}, [navBtn]));
     views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, navLabel, gap }));
   }
-  UI.arrangeHold(nav);
+  UI.arrangeHold(nav); // the person's own order, for the kind of device in session (shared/ui-arrange.js)
 
   function buildPage(def) {
     const page = el('section', { class: 'page', id: 'page-' + def.id, hidden: true, attrs: { role: 'tabpanel' } });

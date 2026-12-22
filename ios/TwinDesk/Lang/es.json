@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS solo deja leer el portapapeles a la app en pantalla. Ajustes › TwinDesk › Pegar de otras apps: Permitir.",
   "iPhone": "iPhone",
   "just now": "ahora mismo",
-  "{page} settings": "Ajustes de {page}"
+  "{page} settings": "Ajustes de {page}",
+  "Each kind of device has its own order, used while one is connected.": "Cada tipo de dispositivo tiene su propio orden, que se usa mientras hay uno conectado.",
+  "Mac/PC": "Mac/PC"
 }

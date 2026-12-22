@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "O iOS só deixa o app na tela ler a área de transferência. Ajustes › TwinDesk › Colar de Outros Apps: Permitir.",
   "iPhone": "iPhone",
   "just now": "agora mesmo",
-  "{page} settings": "Configurações de {page}"
+  "{page} settings": "Configurações de {page}",
+  "Each kind of device has its own order, used while one is connected.": "Cada tipo de dispositivo tem sua própria ordem, usada enquanto um deles está conectado.",
+  "Mac/PC": "Mac/PC"
 }

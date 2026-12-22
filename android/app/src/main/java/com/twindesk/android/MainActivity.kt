@@ -175,35 +175,47 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
 // Another phone holds the session (Peer.kt; one at a time, so no computer): the pages are that
 // phone's, and only those both phones can do (its caps in peer.info), as a computer's pages adapt to a phone.
 private fun peerMode(core: Core) = core.host == null && core.peer.connected
-private fun peerShown(core: Core, t: Tab): Boolean {
-    val p = core.peer
-    val mine = p.myCaps()
+private fun peerShown(core: Core, t: Tab) = peerHas(t, core.peer.myCaps(), core.peer::can)
+private fun peerHas(t: Tab, mine: Set<String>, can: (String) -> Boolean): Boolean {
     return when (t) {
         Tab.Overview, Tab.Connection, Tab.General, Tab.About -> true
-        Tab.Screen -> p.can("screen")
-        Tab.Clipboard -> p.can("clip")
-        Tab.Notifications -> p.can("notifs")
-        Tab.Files -> p.can("files")
-        Tab.Messages -> p.can("messages") || "messages" in mine
-        Tab.Photos -> p.can("photos") || "photos" in mine
-        Tab.FileAccess -> p.can("fs") || "fs" in mine
-        Tab.Sound -> p.can("sound")
-        Tab.Activity -> p.can("clip") || p.can("notifs") || p.can("files")
-        Tab.Remote -> p.can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
+        Tab.Screen -> can("screen")
+        Tab.Clipboard -> can("clip")
+        Tab.Notifications -> can("notifs")
+        Tab.Files -> can("files")
+        Tab.Messages -> can("messages") || "messages" in mine
+        Tab.Photos -> can("photos") || "photos" in mine
+        Tab.FileAccess -> can("fs") || "fs" in mine
+        Tab.Sound -> can("sound")
+        Tab.Activity -> can("clip") || can("notifs") || can("files")
+        Tab.Remote -> can("trackpad") // a TwinDesk TV: its trackpad (PeerUi TvPad)
         else -> false // Calls, Mouse, Keyboard, Remote, ReZume, Media, Camera: a computer's
     }
 }
 
+// What is connected, for the pages' layout (Arrange.kt): each kind has its own. Nothing: the computer's.
+private fun navKind(core: Core) = when { !peerMode(core) -> "computer"; core.peer.isTv -> "tv"; core.peer.peerOs == "ios" -> "ios"; else -> "android" }
+// A kind's layout for Arrange: the pages it can have (as connected now, else as such a device usually is), those
+// in the bar by default first when there is none yet.
+private fun arrangeStart(core: Core, kind: String, default: Boolean): ArrangeStart {
+    val caps = if (kind == "tv") setOf("tv", "trackpad") else core.peer.defaultCaps(kind)
+    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
+    val saved = if (default) null else NavOrder.load(core.store, kind)
+    val first = defaultBar(kind).filter(has).take(4)
+    val tabs = (if (saved != null) ordered(core, kind) else first + (Tab.entries - first.toSet())).filter { it.group != "bottom" && has(it) }
+    return ArrangeStart(tabs.map { ArrangeItem(it.name.lowercase(), tr(it.title), it.icon, it.colors) }, saved?.bar ?: first.size)
+}
+
 // The pages in the person's order (Arrange.kt), General and About last.
-private fun ordered(core: Core): List<Tab> =
-    NavOrder.sort(core.store, Tab.entries.filter { it.group != "bottom" }) { it.name.lowercase() } + Tab.entries.filter { it.group == "bottom" }
+private fun ordered(core: Core, kind: String = navKind(core)): List<Tab> =
+    NavOrder.sort(core.store, kind, Tab.entries.filter { it.group != "bottom" }) { it.name.lowercase() } + Tab.entries.filter { it.group == "bottom" }
 
 // The bottom bar, four pages and More: Home first, Connection second, the same connected or not.
 // Arranged: the first pages shown, as many as chosen.
-private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store)?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) } ?: when {
-    peerMode(core) -> listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files).filter { peerShown(core, it) }.take(4)
-    else -> listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
-}
+private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
+    ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4)
+private fun defaultBar(kind: String) = if (kind == "computer") listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
+    else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
@@ -352,9 +364,7 @@ fun App(core: Core, resumed: Int) {
     if (Guide.open.value) return WirelessGuide(core, ctx, v + resumed)
 
     if (NavOrder.open.value) {
-        val items = ordered(core).filter { it.group != "bottom" && core.moduleOn(it.name.lowercase()) }
-            .map { ArrangeItem(it.name.lowercase(), tr(it.title), it.icon, it.colors) }
-        ArrangeDialog(core.store, items, NavOrder.load(core.store)?.bar ?: BOTTOM.size) { NavOrder.open.value = false }
+        ArrangeDialog(core.store, navKind(core), { kind, default -> arrangeStart(core, kind, default) }) { NavOrder.open.value = false }
     }
     // A history's own view (History.kt): from its page or an Overview shortcut.
     History.view.value?.let { what -> return HistoryScreen(core, v, what) }
@@ -455,7 +465,7 @@ private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }
         var group: String? = null
-        val custom = NavOrder.load(core.store) != null // arranged: no groups' gaps
+        val custom = NavOrder.load(core.store, navKind(core)) != null // arranged: no groups' gaps
         for (t in ordered(core).filter { shown(core, it) }) {
             val g = if (custom && t.group != "bottom") "" else t.group
             if (g == "bottom" && group != "bottom") Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))

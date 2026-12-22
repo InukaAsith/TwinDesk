@@ -6,6 +6,15 @@
 // UI.modulesCard() → {card, update(state)}.
 'use strict';
 
+// A module on or off (here and in Arrange, shared/ui-arrange.js): applies after a restart. gone: uninstalled too.
+UI.setModule = (id, on, s, gone) => {
+  const d = UI.tabs.find((x) => window.TdModules.ofPage(x.id) === id && (x.master || x.moduleSwitch));
+  const ctl = d && (d.master || d.moduleSwitch);
+  const wasOn = !!(ctl && s && ctl.get(s));
+  if (!on && wasOn) ctl.set(false); // stop it the way its page does
+  return UI.api.setModules({ id, on, wasOn, ...(gone ? { gone } : {}) });
+};
+
 UI.modulesCard = () => {
   const t = (...args) => (typeof I18n === 'undefined' ? args[0] : I18n.t(...args));
   const M = window.TdModules;
@@ -14,8 +23,6 @@ UI.modulesCard = () => {
     ...UI.tabs.map((d) => M.ofPage(d.id)).filter(Boolean),
     ...(M.skipped || []),
   ]);
-  const defsOf = (id) => UI.tabs.filter((d) => M.ofPage(d.id) === id);
-  const switchOf = (id) => { const d = defsOf(id).find((x) => x.master || x.moduleSwitch); return d ? d.master || d.moduleSwitch : null; };
 
   let cur = null;
   const rows = [];
@@ -23,12 +30,7 @@ UI.modulesCard = () => {
   const needs = {}; // per module: the red note and its Restart button, beside the switch toggled
   for (const m of M.LIST) {
     if (!known.has(m.id) || (M.keep || []).includes(m.id)) continue;
-    const sw = UI.switch((on) => {
-      const ctl = switchOf(m.id);
-      const wasOn = !!(ctl && cur && ctl.get(cur));
-      if (!on && wasOn) ctl.set(false); // stop it the way its page does
-      UI.api.setModules({ id: m.id, on, wasOn });
-    }, { label: t(m.label) });
+    const sw = UI.switch((on) => UI.setModule(m.id, on, cur), { label: t(m.label) });
     sws[m.id] = sw;
     const note = UI.el('span', { class: 'mod-restart', text: t('Restart needed') });
     const btn = UI.button(t('Restart'), () => UI.api.relaunch(), 'small primary');
@@ -38,6 +40,7 @@ UI.modulesCard = () => {
   }
   const head = UI.row(t('Modules'), t('A module that’s off isn’t loaded at all: no page, no menu items, nothing running. General, About, Connection and Overview are always on.'), []);
   const card = UI.card(t('Modules'), [head, ...rows]);
+  card.dataset.sec = 'modules'; // UI.goSection('general', 'modules'): the sidebar's Manage modules
 
   return {
     card,

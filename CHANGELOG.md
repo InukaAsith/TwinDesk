@@ -12,6 +12,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## Unreleased
 
 ### New
+- **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
+  Arrange sidebar and Manage modules. In Arrange, drag pages into groups that open and close, or
+  make a page that opens others as a grid or a list, each with a name and an icon. The ⋯ menu turns
+  a page off; those turned off are at the bottom.
+- **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,
+  Android TV or Web. The computer's sidebar has that arrangement while such a device is connected
+  (in Multi-device, picked), and changes with it.
+- **Android and iPhone: a layout for each kind of device.** Arrange has the same picker (Mac/PC,
+  Android, iPhone, TV): the bottom bar and the order follow what is connected. Each phone keeps its
+  own; nothing is synced with the computer.
 - **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.

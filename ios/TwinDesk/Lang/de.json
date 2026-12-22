@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS lässt nur die App auf dem Bildschirm die Zwischenablage lesen. Einstellungen › TwinDesk › Aus anderen Apps einsetzen: Erlauben.",
   "iPhone": "iPhone",
   "just now": "gerade eben",
-  "{page} settings": "Einstellungen: {page}"
+  "{page} settings": "Einstellungen: {page}",
+  "Each kind of device has its own order, used while one is connected.": "Jede Geräteart hat ihre eigene Reihenfolge, die gilt, solange ein solches Gerät verbunden ist.",
+  "Mac/PC": "Mac/PC"
 }

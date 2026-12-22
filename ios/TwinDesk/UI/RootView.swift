@@ -104,10 +104,11 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         [.general, .about],
     ]
 
+    static let defaultBottom: [Page] = [.overview, .connection, .receive, .files]
     // iPhone's tab bar: these as tabs, everything else under More.
     // Arranged: the first pages shown, as many as chosen.
     static var bottom: [Page] {
-        guard let s = NavOrder.load() else { return [.overview, .connection, .receive, .files] }
+        guard let s = NavOrder.load() else { return defaultBottom }
         return Array(NavOrder.ordered().filter { $0.shown(Core.shared) }.prefix(s.bar))
     }
     var tabTitle: String {

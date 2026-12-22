@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS panoyu yalnızca ekrandaki uygulamanın okumasına izin verir. Ayarlar › TwinDesk › Diğer Uygulamalardan Yapıştır: İzin Ver.",
   "iPhone": "iPhone",
   "just now": "az önce",
-  "{page} settings": "{page} ayarları"
+  "{page} settings": "{page} ayarları",
+  "Each kind of device has its own order, used while one is connected.": "Her cihaz türünün kendi sırası vardır ve böyle bir cihaz bağlıyken kullanılır.",
+  "Mac/PC": "Mac/PC"
 }

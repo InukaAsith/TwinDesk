@@ -1165,5 +1165,7 @@
   "iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow.": "iOS ਸਿਰਫ਼ ਸਕ੍ਰੀਨ 'ਤੇ ਖੁੱਲ੍ਹੀ ਐਪ ਨੂੰ ਕਲਿੱਪਬੋਰਡ ਪੜ੍ਹਨ ਦਿੰਦਾ ਹੈ। Settings › TwinDesk › Paste from Other Apps: Allow।",
   "iPhone": "iPhone",
   "just now": "ਹੁਣੇ",
-  "{page} settings": "{page} ਸੈਟਿੰਗਾਂ"
+  "{page} settings": "{page} ਸੈਟਿੰਗਾਂ",
+  "Each kind of device has its own order, used while one is connected.": "ਹਰ ਕਿਸਮ ਦੇ ਡਿਵਾਈਸ ਦਾ ਆਪਣਾ ਕ੍ਰਮ ਹੈ, ਜੋ ਉਸਦੇ ਕਨੈਕਟ ਹੋਣ ਵੇਲੇ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।",
+  "Mac/PC": "Mac/PC"
 }
