@@ -194,7 +194,7 @@ function setupIpc(ctx) {
   handle('setModules', (m) => {
     if (!m || typeof m !== 'object') return;
     const Mods = require('../shared/modules.js');
-    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true);
+    settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true, m.gone === true);
     ctx.save();
     ctx.push();
   });
