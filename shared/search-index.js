@@ -124,6 +124,7 @@ const ENTRIES = [
   { t: 'Glass or simple look', page: 'general', on: 'desk', k: 'style, glass, transparency, blur, appearance' },
   { t: 'Arrange the pages', page: 'general', k: 'sidebar order, bottom bar, reorder, customize tabs, arrange, move tabs' },
   { t: 'Modules: turn pages off', page: 'general', k: 'modules, hide pages, disable features, lighter' },
+  { t: 'Plugins & Modules', page: 'general', on: 'desk', k: 'plugins, plugin store, add-ons, uninstall a feature, install' },
   { t: 'Tour of TwinDesk', page: 'general', on: 'desk', k: 'tutorial, tour, guide, help, getting started, introduction, how to use, what is new, whats new, new features, changelog' },
   { t: 'Open at login', page: 'general', on: 'desk', k: 'startup, launch at login, autostart, boot' },
   { t: 'Lock Mac when the phone disconnects', page: 'general', on: 'mac', k: 'proximity lock, auto lock, walk away, security, paired phone' },

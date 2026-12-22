@@ -50,6 +50,9 @@ async function run() {
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
     hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
   });
+  const opened = []; // what asked for the Plugins window (shared/plugins-app.js, not started here)
+  ipcMain.removeHandler('plugins');
+  ipcMain.handle('plugins', (_e, a) => { opened.push(a); return null; });
   const js = (code) => win.webContents.executeJavaScript(code);
   const shot = async (name) => {
     if (!process.env.SHOTS) return;
@@ -68,14 +71,50 @@ async function run() {
   await ready();
   // ---- the right-click menu
   await js(`document.querySelector('#nav .nav-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
-  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`), ['Arrange sidebar', 'Manage modules']);
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`), ['Arrange sidebar', 'Plugins & Modules']);
   await shot('1-menu');
-  await click('.arrange-menu button', 'Manage modules');
+  await click('.arrange-menu button', 'Plugins & Modules');
   await delay(150);
-  assert.ok(await js(`!document.getElementById('page-general').hidden && !!document.querySelector('[data-sec="modules"]')`), 'General, at Modules');
+  assert.strictEqual(opened.length, 1, 'the Plugins window');
+  assert.ok(opened[0].do === 'open' && opened[0].known.includes('keyboard') && opened[0].known.includes('clipboard'), 'told every module');
+  assert.strictEqual(opened[0].known.includes('multi'), !mode.endsWith('/mesh') && await js(`UI.tabs.some((d) => d.id === 'multi')`), 'in Multi-device its own page stays on');
 
   // ---- a group with two pages dragged in, a page of one's own, one turned off
   await js('UI.arrangeOpen()');
+  await click('.arrange-top button', 'Plugins & Modules');
+  await delay(100);
+  assert.strictEqual(opened.length, 2, 'from Arrange too');
+  // Switched off there while Arrange is open: under Turned off, and out of the sidebar; and back.
+  const offNow = (id) => js(`[document.querySelector('${row(id)}').hidden, document.querySelector('#nav .nav-item[data-base="${id}"]').parentElement.classList.contains('mod-off')]`);
+  settings.modules = Mods.set(settings.modules, 'terminal', false, false);
+  push(); await delay(150);
+  assert.deepStrictEqual(await offNow('terminal'), [true, true]);
+  settings.modules = Mods.set(settings.modules, 'terminal', true);
+  push(); await delay(150);
+  assert.deepStrictEqual(await offNow('terminal'), [false, false]);
+
+  // ---- one page dropped on another asks; Esc leaves them as they were
+  const order = () => js(`[...document.querySelectorAll('.arrange-list > li')].map((li) => li.dataset.id)`);
+  const before = await order();
+  await drag(row('files'), row('clipboard'), 0.5);
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`), ['Make a group', 'Make a page']);
+  await shot('2-join');
+  await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
+  assert.deepStrictEqual(await order(), before);
+  assert.ok(await js(`!document.querySelector('.arrange-menu') && !!document.querySelector('.arrange-pop')`), 'only the menu closes');
+  for (const [what, k] of [['Make a group', 'Group'], ['Make a page', 'Page']]) {
+    await drag(row('files'), row('clipboard'), 0.5);
+    await click('.arrange-menu button', what);
+    const box = await js(`(() => { const li = document.querySelector('.arrange-box'); return [li.querySelector('.arrange-kind').textContent, [...li.querySelectorAll('.arrange-kids > li')].map((x) => x.dataset.id), document.activeElement === li.querySelector('.arrange-name')]; })()`);
+    assert.deepStrictEqual(box, [k, ['clipboard', 'files'], true], 'both in it, its name to type');
+    assert.strictEqual((await order()).length, before.length - 1);
+    await click('.arrange-actions button', 'Reset');
+    assert.deepStrictEqual(await order(), before);
+  }
+  await drag(row('files'), row('clipboard'), 0.1);
+  assert.ok(!(await js(`!!document.querySelector('.arrange-menu')`)), 'on its edge: only moved');
+  assert.strictEqual((await order()).indexOf('files') + 1, (await order()).indexOf('clipboard'));
+  await click('.arrange-actions button', 'Reset');
   assert.strictEqual(await js(`document.querySelectorAll('.arrange-up, .arrange-down').length`), 0, 'no arrows');
   const add = async (what, name) => {
     await click('.arrange-actions button', 'Add');

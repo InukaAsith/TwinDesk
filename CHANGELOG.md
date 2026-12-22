@@ -13,8 +13,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### New
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
-  Arrange sidebar and Manage modules. In Arrange, drag pages into groups that open and close, or
-  make a page that opens others as a grid or a list, each with a name and an icon. The ⋯ menu turns
+  Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
+  opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
   a page off; those turned off are at the bottom.
 - **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,
   Android TV or Web. The computer's sidebar has that arrangement while such a device is connected
@@ -22,8 +22,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Android and iPhone: a layout for each kind of device.** Arrange has the same picker (Mac/PC,
   Android, iPhone, TV): the bottom bar and the order follow what is connected. Each phone keeps its
   own; nothing is synced with the computer.
-- **Plugins** (Windows, Mac, Linux): General › Plugins opens a window with what's installed, updates,
-  and the plugin store, where every plugin is read before it's listed and signed. Features you don't
+- **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
+  window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
   use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins loaded by hand
   are off unless you allow them. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.

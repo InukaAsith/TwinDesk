@@ -1,13 +1,13 @@
 # Plugins
 
-General › Plugins › Open, on Windows, Mac and Linux, one-to-one and in Multi-device:
+General › Plugins & Modules › Open, or a right click on the sidebar, on Windows, Mac and Linux, one-to-one and in Multi-device:
 
 - **Installed**: the features that come with TwinDesk and the plugins you added, each with a switch and Uninstall.
 - **Updates**: newer versions of your plugins. Nothing updates by itself.
 - **Browse**: the store, and the features you uninstalled.
 
 **The features that come with TwinDesk** are all installed at first. Uninstalling one switches its module off (the
-same switch as General › Modules) and takes it out of the lists after a restart. Its files and settings stay, and
+same as its switch) and takes it out of the lists after a restart. Its files and settings stay, and
 Install in Browse brings it back. Mouse, keyboard and the main pages can't be uninstalled. Login & UAC and Phone
 unlock can, except in Professional, where they're built in.
 

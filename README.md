@@ -646,9 +646,9 @@ a sleeping computer with Wake-on-LAN.
 | **Deck** | The phone's grid of buttons and window space for this computer |
 | **TwinDesk iPhone** | Sign, install and refresh the iPhone app with your own Apple ID |
 | **Login & UAC** | Windows and Linux: the login screen, UAC and admin windows (TwinDesk Professional, free) |
-| **General** | Appearance (Glass or Simple, light or dark, accent), language, Modules, Arrange, Tailscale, permissions, the tour |
+| **General** | Appearance (Glass or Simple, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
 
-Every page but General, About, Connection and Overview can be switched off in **General › Modules**,
+Every page but General, About, Connection and Overview can be switched off in **General › Plugins & Modules**,
 and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does.
 
 <a name="mesh"></a>

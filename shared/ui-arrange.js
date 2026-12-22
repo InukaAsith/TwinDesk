@@ -1,8 +1,8 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Arrange the sidebar (Mac, Windows, Linux): the pages in the order the person likes, in groups (they
-// open and close, as a browser's tab groups), or on pages of the person's own (a grid or list that
+// open and close, as a browser's tab groups; one page dropped on another asks for one), or on pages of the person's own (a grid or list that
 // opens them). Opened from General › Appearance › Sidebar order, by holding the sidebar, or with a right
-// click on it (a menu: Arrange sidebar, Manage modules). General and About stay at the bottom.
+// click on it (a menu: Arrange sidebar, Plugins & Modules). General and About stay at the bottom.
 // One arrangement per kind of device (Android, iPhone, Mac/PC, Android TV, Web: picked at the top of the
 // window): the sidebar has the one for the device in session, and changes with it. They are this window's
 // own (localStorage); nothing changes on the devices. The data is shared/navlayout.js; a page that's new
@@ -106,8 +106,16 @@
   const defaultLis = (k) => (k === 'web' && UI.webOrder ? UI.webOrder(base) : base);
   UI.arranged = () => custom;
 
+  let follow = null; // the open window's: modules switched meanwhile in the Plugins window
+  let lastMods = null;
   UI.arrangeFollow = (s) => {
     if (!nav) return;
+    const m = s && s.modules;
+    const mods = m && JSON.stringify([m.off, m.gone]);
+    if (m && mods !== lastMods) {
+      if (lastMods !== null) { hideOff(m.off); if (follow) follow(m); }
+      lastMods = mods;
+    }
     const k = kindOf(s);
     if (k !== nowKind) { nowKind = k; lay(k); }
     if (custom) queueMicrotask(tidy); // after the shell showed and hid the pages
@@ -240,10 +248,10 @@
   UI.arrangeOpen = () => {
     if (open || !L) return;
     const { el } = UI;
-    const offAtOpen = modsOff();
+    let offAtOpen = modsOff();
     const mods = new Map(); // modules turned off or on here, for every kind
     // Uninstalled (the Plugins window, shared/plugins-app.js, installs it again): off, and in no list here.
-    const wasGone = (UI.state && UI.state.modules && UI.state.modules.gone) || [];
+    let wasGone = (UI.state && UI.state.modules && UI.state.modules.gone) || [];
     const gone = new Set();
     const isGone = (m) => gone.has(m) || (wasGone.includes(m) && !mods.get(m));
     const isOff = (id) => { const m = modOf(id); return !!m && (mods.has(m) ? !mods.get(m) : offAtOpen.includes(m)); };
@@ -274,11 +282,14 @@
     // ---- the rows
     const list = el('ul', { class: 'arrange-list', attrs: { 'aria-label': t('Sidebar order') } });
     let dragging = null;
+    let into = null; // the page the dragged one is held over: dropped there, they become a group or a page
+    let dropped = null;
+    const aim = (li) => { if (into === li) return; if (into) into.classList.remove('arrange-into'); into = li; if (li) li.classList.add('arrange-into'); };
     const drags = (li, id) => {
       li.draggable = true;
       li.tabIndex = 0;
       li.addEventListener('dragstart', (e) => { e.stopPropagation(); dragging = li; setTimeout(() => li.classList.add('dragging'), 0); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); } catch (_) { /* fine */ } });
-      li.addEventListener('dragend', (e) => { e.stopPropagation(); li.classList.remove('dragging'); dragging = null; fromDom(); });
+      li.addEventListener('dragend', (e) => { e.stopPropagation(); li.classList.remove('dragging'); dragging = null; aim(null); fromDom(); if (dropped) askJoin(dropped, id); dropped = null; });
       // Without a mouse: Alt and an arrow moves the row (in and out of groups from its menu).
       li.addEventListener('keydown', (e) => {
         if (e.target !== li || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -379,6 +390,7 @@
     list.addEventListener('dragover', (e) => {
       if (!dragging) return;
       e.preventDefault();
+      aim(null);
       const page = !L.isMark(dragging.dataset.id) && !dragging.classList.contains('arrange-box');
       let over = e.target.closest && e.target.closest('.arrange-item');
       if (over && (over === dragging || dragging.contains(over))) return;
@@ -398,13 +410,16 @@
         }
       } else if (box) over = box; // a group or a space never goes into a group
       const r = over.getBoundingClientRect();
+      const part = (e.clientY - r.top) / r.height;
+      if (page && !box && !L.isMark(over.dataset.id) && part > 0.3 && part < 0.7) return aim(over); // on it: the two together
       if (e.clientY > r.top + r.height / 2) over.after(dragging); else over.before(dragging);
     });
-    list.addEventListener('drop', (e) => e.preventDefault());
+    list.addEventListener('dragleave', (e) => { if (!list.contains(e.relatedTarget)) aim(null); });
+    list.addEventListener('drop', (e) => { e.preventDefault(); if (into) dropped = { id: into.dataset.id, x: e.clientX, y: e.clientY }; });
 
     // ---- the window
     const tabs = el('div', { class: 'arrange-kinds', attrs: { role: 'tablist' } });
-    const hint = el('p', { class: 'hint', text: t('Each kind of device has its own order, used while one is connected. Drag the pages, also into groups. General and About stay at the bottom.') });
+    const hint = el('p', { class: 'hint', text: t('Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.') });
     const restart = el('p', { class: 'hint arrange-restart', text: t('Turning a page off or on finishes when TwinDesk restarts.') });
     const restartBtn = UI.button(t('Done and restart'), () => done(true), 'small primary');
     const doneBtn = UI.button(t('Done'), () => done(false), 'small primary');
@@ -428,14 +443,25 @@
       tabs.append(b);
     }
 
-    const add = (k) => {
-      const x = L.isMark(k) ? k : { k, id: L.newId(), name: k === 'page' ? t('More') : t('Group'), icon: k === 'page' ? 'apps' : 'folder', view: 'grid', items: [] };
-      change([...d().items, x]);
-      const li = [...list.children].filter((i) => i.dataset.id).pop();
+    const newBox = (k, items) => ({ k, id: L.newId(), name: k === 'page' ? t('More') : t('Group'), icon: k === 'page' ? 'apps' : 'folder', view: 'grid', items });
+    const nameIt = (li) => {
       li.scrollIntoView({ block: 'nearest' });
       const name = li.querySelector('.arrange-name');
       if (name) { name.focus(); name.select(); }
     };
+    const add = (k) => {
+      change([...d().items, L.isMark(k) ? k : newBox(k, [])]);
+      nameIt([...list.children].filter((i) => i.dataset.id).pop());
+    };
+    // One page dropped on another: a group or a page of the two, where that one is. Closed: as they were.
+    function askJoin(at, id) {
+      const join = (k) => {
+        const x = newBox(k, [at.id, id]);
+        change(without(d().items, id).map((y) => (y === at.id ? x : y)));
+        nameIt([...list.children].find((li) => li.dataset.id === x.id));
+      };
+      popMenu(at, [{ label: t('Make a group'), icon: 'folder', run: () => join('group') }, { label: t('Make a page'), icon: 'apps', run: () => join('page') }]);
+    }
     const addBtn = UI.button(t('Add'), () => popMenu(addBtn, [
       { label: t('Group'), icon: 'folder', run: () => add('group') },
       { label: t('Page'), icon: 'apps', run: () => add('page') },
@@ -443,7 +469,7 @@
     ]), 'small');
     const reset = () => { d().items = defaultItems(kind, d().pages); d().dirty = d().reset = true; render(); };
 
-    const close = () => { if (!open) return; closeMenu(); open.remove(); open = null; document.removeEventListener('keydown', onKey, true); };
+    const close = () => { if (!open) return; closeMenu(); open.remove(); open = follow = null; document.removeEventListener('keydown', onKey, true); };
     const onKey = (e) => { if (e.key === 'Escape' && !menu) { e.preventDefault(); close(); } };
     let busy = false;
     async function done(andRestart) {
@@ -462,18 +488,19 @@
       } catch (e) { busy = false; restart.hidden = false; restart.textContent = t('Couldn’t save: {error}', { error: e.message }); }
     }
     const pop = el('div', { class: 'arrange-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Arrange the sidebar') } }, [
-      el('h2', { text: t('Arrange the sidebar') }), tabs, hint, list, restart,
+      el('div', { class: 'arrange-top' }, [el('h2', { text: t('Arrange the sidebar') }), UI.button(t('Plugins & Modules'), () => UI.openPlugins(), 'small')]), tabs, hint, list, restart,
       el('div', { class: 'arrange-actions' }, [UI.button(t('Reset'), reset, 'small'), addBtn, el('span', { class: 'arrange-space' }), UI.button(t('Cancel'), close, 'small'), doneBtn, restartBtn]),
     ]);
     open = el('div', { class: 'arrange-overlay' }, [pop]);
     open.addEventListener('mousedown', (e) => { if (e.target === open) close(); });
     document.addEventListener('keydown', onKey, true);
     document.body.append(open);
+    follow = (m) => { offAtOpen = m.off; wasGone = m.gone || []; if (!dragging && !busy) render(); };
     render();
     const first = tabs.querySelector('.on');
     if (first) first.focus();
   };
-  // Uninstall is offered where there are plugins (General › Plugins), for what plugins-app.js lets go: not the
+  // Uninstall is offered where there are plugins (General › Plugins & Modules), for what plugins-app.js lets go: not the
   // basic ones, nor what Professional has built in.
   const BASIC = ['cursor', 'keyboard', 'multi', 'home', 'explore', ...(window.tdFullKvm ? ['fullkvm', 'phoneunlock'] : [])];
   const canGo = (m) => !!(UI.api && UI.api.plugins) && !BASIC.includes(m);
@@ -512,7 +539,7 @@
       stop();
       popMenu({ x: e.clientX, y: e.clientY }, [
         { label: t('Arrange sidebar'), icon: 'activity', run: () => UI.arrangeOpen() },
-        { label: t('Manage modules'), icon: 'apps', run: () => UI.goSection('general', 'modules') },
+        { label: t('Plugins & Modules'), icon: 'apps', run: () => UI.openPlugins() },
       ]);
     });
   };
