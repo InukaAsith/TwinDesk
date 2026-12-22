@@ -1,0 +1,18 @@
+/node_modules
+/oh_modules
+/entry/oh_modules
+/.hvigor
+/build
+/entry/build
+/local.properties
+/entry/.preview
+oh-package-lock.json5
+# Copied from ../android at build time (entry/hvigorfile.ts)
+/entry/src/main/resources/rawfile/web
+/entry/src/main/resources/rawfile/i18n
+# Signing material: yours, never in the repo
+*.p12
+*.p7b
+*.cer
+*.csr
+/dist

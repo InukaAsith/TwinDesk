@@ -1,0 +1,16 @@
+// Two products of the same code:
+//   default      with Huawei's HarmonyOS SDK (DevEco Studio): what goes to people
+//   openharmony  with the public OpenHarmony SDK, which needs no Huawei account: CI, and any machine
+{
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      { "name": "default", "signingConfig": "default", "compatibleSdkVersion": "5.0.0(12)", "runtimeOS": "HarmonyOS" },
+      { "name": "openharmony", "signingConfig": "default", "compileSdkVersion": 20, "compatibleSdkVersion": 12, "targetSdkVersion": 20, "runtimeOS": "OpenHarmony" }
+    ],
+    "buildModeSet": [{ "name": "debug" }, { "name": "release" }]
+  },
+  "modules": [
+    { "name": "entry", "srcPath": "./entry", "targets": [{ "name": "default", "applyToProducts": ["default", "openharmony"] }] }
+  ]
+}

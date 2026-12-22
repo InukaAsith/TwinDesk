@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Overview of a TwinDesk TV (android-tv/), Mac, PC and Linux, in Overview's place while one is connected.
+// Overview of a TwinDesk TV (android-tv/) or a HarmonyOS phone or tablet (harmonyos/), Mac, PC and
+// Linux, in Overview's place while one is connected.
 // A TV takes only this computer's screen and sound, files both ways and the cursor and keyboard
 // (shared/ui-kinds.js TV_PAGES): its picture, link, Share screen, Send files, Disconnect, and those
 // pages as tiles.
@@ -12,7 +13,7 @@
   UI.tab({
     id: 'tv-overview',
     variantOf: 'overview',
-    for: ['tv'],
+    for: ['tv', 'harmony'],
     order: 0,
     title: 'Overview',
     heading: 'Overview',
@@ -32,7 +33,8 @@
       const hero = D.hero([shareBtn, sendBtn, discBtn]);
 
       // Drop files on it: they go to the TV's Downloads › TwinDesk.
-      const zone = el('div', { class: 'dropzone dv-drop' }, [el('div', {}, [el('div', { class: 'big', text: t('Drop files here') }), el('div', { class: 'hint', text: t('They go to Downloads › TwinDesk on the TV.') })])]);
+      const hint = el('div', { class: 'hint', text: t('They go to Downloads › TwinDesk on the TV.') });
+      const zone = el('div', { class: 'dropzone dv-drop' }, [el('div', {}, [el('div', { class: 'big', text: t('Drop files here') }), hint])]);
       zone.ondragover = (e) => { e.preventDefault(); zone.classList.add('over'); };
       zone.ondragleave = () => zone.classList.remove('over');
       zone.ondrop = (e) => {
@@ -52,8 +54,10 @@
         const name = c ? c.name : (s.client && s.client.name) || p.name;
         h1.textContent = name;
         hero.name.textContent = name;
-        hero.pic.className = 'device big tv';
-        desc.textContent = [info.maker && info.model ? `${info.maker} ${info.model}` : info.model, info.release && `Android TV ${info.release}`].filter(Boolean).join(', ');
+        const harmony = UI.isHarmony(s);
+        hero.pic.className = harmony ? 'device big phone' : 'device big tv';
+        hint.hidden = harmony; // they're listed in TwinDesk there
+        desc.textContent = [info.maker && info.model ? `${info.maker} ${info.model}` : info.model, info.release && `${harmony ? 'HarmonyOS' : 'Android TV'} ${info.release}`].filter(Boolean).join(', ');
         const rtt = c && c.rttMs;
         const via = D.viaOf(s);
         hero.sub.textContent = [t('Connected'), via, rtt != null ? t('{value} ms', { value: rtt }) : ''].filter(Boolean).join(', ');

@@ -1,0 +1,40 @@
+{
+  "zh-CN": {
+    "Received {name}": "已接收 {name}",
+    "Received {count} files": "已接收 {count} 个文件",
+    "Receiving {name}…": "正在接收 {name}…",
+    "Receiving {count} files…": "正在接收 {count} 个文件…",
+    "Sending {count} files…": "正在发送 {count} 个文件…",
+    "Couldn’t send {name}": "无法发送 {name}",
+    "Some files didn’t arrive": "部分文件未送达",
+    "The computer didn’t take the file.": "电脑未接收该文件。",
+    "That computer runs a different version of TwinDesk. Update both devices.": "该电脑运行的 TwinDesk 版本不同。请更新两台设备。",
+    "Name": "名称",
+    "Your computers": "你的电脑",
+    "{name} looks different now. Forget it and pair again.": "{name} 的身份已改变。请忘记该设备并重新配对。",
+    "Take the clipboard from {name}": "接收 {name} 的剪贴板",
+    "Files from {name} are kept here. Save them where you want them.": "来自 {name} 的文件保存在这里，可将其保存到任意位置。",
+    "Tap Paste to send the clipboard.": "点按“粘贴”以发送剪贴板。",
+    "The computer’s IP address": "电脑的 IP 地址",
+    "Open TwinDesk on a computer on the same network.": "请在同一网络中的电脑上打开 TwinDesk。"
+  },
+  "zh-TW": {
+    "Received {name}": "已接收 {name}",
+    "Received {count} files": "已接收 {count} 個檔案",
+    "Receiving {name}…": "正在接收 {name}…",
+    "Receiving {count} files…": "正在接收 {count} 個檔案…",
+    "Sending {count} files…": "正在傳送 {count} 個檔案…",
+    "Couldn’t send {name}": "無法傳送 {name}",
+    "Some files didn’t arrive": "部分檔案未送達",
+    "The computer didn’t take the file.": "電腦未接收該檔案。",
+    "That computer runs a different version of TwinDesk. Update both devices.": "該電腦執行的 TwinDesk 版本不同。請更新兩部裝置。",
+    "Name": "名稱",
+    "Your computers": "你的電腦",
+    "{name} looks different now. Forget it and pair again.": "{name} 的身分已改變。請忘記該裝置並重新配對。",
+    "Take the clipboard from {name}": "接收 {name} 的剪貼簿",
+    "Files from {name} are kept here. Save them where you want them.": "來自 {name} 的檔案保存在這裡，可將其儲存到任意位置。",
+    "Tap Paste to send the clipboard.": "點按「貼上」以傳送剪貼簿。",
+    "The computer’s IP address": "電腦的 IP 位址",
+    "Open TwinDesk on a computer on the same network.": "請在同一網路中的電腦上開啟 TwinDesk。"
+  }
+}

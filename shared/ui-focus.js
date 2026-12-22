@@ -23,7 +23,7 @@
   function live(s) {
     if (!s || !UI.anyConnected || !UI.anyConnected(s)) return null;
     const ph = s.phone && s.phone.connected ? (s.phone.nearby || []).find((d) => d && d.connected) || s.phone.connected : null;
-    const kind = UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv && UI.isTv(s) ? 'tv' : ph ? 'android' : 'computer';
+    const kind = UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv && UI.isTv(s) ? 'tv' : UI.isHarmony && UI.isHarmony(s) ? 'harmony' : ph ? 'android' : 'computer';
     if (ph && (ph.id || ph.name)) return { id: ph.id || ph.name, name: ph.name || (s.phone.info && s.phone.info.name) || t('Phone'), kind, os: kind === 'ios' ? 'ios' : 'android' };
     const sel = (s.peers || []).find((p) => p && p.connected && p.selected) || (s.peers || []).find((p) => p && p.connected);
     const pc = s.peer || sel || (s.client && { id: s.client.id, name: s.client.name, os: s.client.os });
@@ -90,7 +90,7 @@
     return d === 1 ? t('yesterday') : t('{n} days ago', { n: d });
   }
   focus.ago = ago;
-  const ICON = { android: 'phone', ios: 'phone', tv: 'tv', computer: 'laptop' };
+  const ICON = { android: 'phone', ios: 'phone', harmony: 'phone', tv: 'tv', computer: 'laptop' };
 
   // The slot above the tiles (the away tile) and the line under them (the others nearby).
   function slots() {

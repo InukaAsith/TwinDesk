@@ -1,0 +1,9 @@
+{
+  "modelVersion": "6.0.0",
+  "name": "twindesk",
+  "version": "3.4.0",
+  "description": "TwinDesk for HarmonyOS",
+  "license": "GPL-3.0",
+  "dependencies": {},
+  "devDependencies": {}
+}

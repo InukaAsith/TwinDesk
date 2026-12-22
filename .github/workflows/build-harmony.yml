@@ -1,0 +1,69 @@
+name: Build HarmonyOS
+
+# An unsigned .hap: HarmonyOS installs it only once it's signed with a Huawei developer's own
+# certificate (harmonyos/README.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SDK_SHA256: a315834ac133625efc912bd078f3e2b2550868d04aef1b5aa4f9679c8b3c9d8e
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: SDK from the cache
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/ohos-sdk
+          key: ohos-sdk-6.0-${{ env.SDK_SHA256 }}
+
+      # The public OpenHarmony SDK (API 20). The app has no native code: of that part only the manifest.
+      - name: Download the SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/sdk.tar.gz https://repo.huaweicloud.com/openharmony/os/6.0-Release/ohos-sdk-windows_linux-public.tar.gz
+          echo "$SDK_SHA256  /tmp/sdk.tar.gz" | sha256sum -c
+          mkdir -p /tmp/sdk ~/ohos-sdk/20
+          tar -xzf /tmp/sdk.tar.gz -C /tmp/sdk --wildcards '*linux/*'
+          rm /tmp/sdk.tar.gz
+          for part in ets js toolchains previewer; do
+            unzip -q "$(find /tmp/sdk -path '*linux*' -name "$part-*.zip")" -d ~/ohos-sdk/20
+          done
+          unzip -q "$(find /tmp/sdk -path '*linux*' -name 'native-*.zip')" native/oh-uni-package.json -d ~/ohos-sdk/20
+
+      - name: Install the build tool
+        run: |
+          mkdir ~/hvigor && cd ~/hvigor
+          echo '@ohos:registry=https://repo.harmonyos.com/npm/' > .npmrc
+          npm install --ignore-scripts @ohos/hvigor@6.0.6 @ohos/hvigor-ohos-plugin@6.0.6
+
+      - name: Build the HAP
+        working-directory: harmonyos
+        run: |
+          export OHOS_BASE_SDK_HOME=~/ohos-sdk NODE_PATH=~/hvigor/node_modules
+          node ~/hvigor/node_modules/@ohos/hvigor/bin/hvigor.js --mode module -p product=openharmony -p module=entry@default -p buildMode=release assembleHap --no-daemon
+          v=$(grep -m1 versionName AppScope/app.json5 | sed 's/.*: "\(.*\)".*/\1/')
+          mkdir -p dist
+          cp entry/build/openharmony/outputs/default/entry-default-unsigned.hap "dist/TwinDesk-HarmonyOS-$v-unsigned.hap"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: twindesk-harmonyos
+          path: harmonyos/dist/*.hap

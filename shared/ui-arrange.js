@@ -33,7 +33,8 @@
   const modOf = (base) => (window.TdModules ? TdModules.ofPage(base) : null);
   const modsOff = () => (UI.state && UI.state.modules && UI.state.modules.off) || [];
   // The kind whose pages show: a web device picked, else the device in session (with nothing: computer).
-  const kindOf = (s) => (UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer');
+  // HarmonyOS has the Android arrangement; the pages it can't use stay hidden (shared/ui-kinds.js).
+  const kindOf = (s) => { const k = UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer'; return k === 'harmony' ? 'android' : k; };
   // A page (one version of it) that the kind has.
   const isFor = (d, k) => {
     if (k === 'web') return !!d.web || UI.WEB_KEEP.includes(d.id);

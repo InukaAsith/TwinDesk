@@ -4,8 +4,10 @@
 //   UI.deviceKind(s): the device in session: 'android', 'ios' (an iPhone or iPad), 'tv' (TwinDesk TV:
 //     an Android TV that says caps 'tv' in phone.info, android-tv/) or 'computer' (also with nothing
 //     connected: the computer pages are this computer's own settings then).
+//     'harmony' (TwinDesk for HarmonyOS, harmonyos/): on the wire an Android phone that says caps
+//     'harmony'. It takes the screen, the sound, files, the clipboard's text and notifications, and is a remote.
 //   A TV takes only the screen, the sound, files and the cursor and keyboard: a page without `for`
-//   is shown for it only when it is one of TV_PAGES (this computer's own settings and those features).
+//   is shown for it only when it is one of TV_PAGES (for HarmonyOS, HARMONY_PAGES; this computer's own settings and those features).
 //   A page's `for: ['computer', 'android', 'ios']`: the kinds it is for (left out: every kind). Its
 //     own hidden(s) still applies on top.
 //   A page's `variantOf: 'overview'`: its kind's own version of that page. It takes the same place
@@ -17,7 +19,7 @@
 'use strict';
 
 (function () {
-  UI.DEVICE_KINDS = ['computer', 'android', 'ios', 'tv'];
+  UI.DEVICE_KINDS = ['computer', 'android', 'ios', 'tv', 'harmony'];
   // TVs seen here (their ids), so a TV keeps its icon in the lists after it disconnects.
   let tvIds;
   try { tvIds = new Set(JSON.parse(localStorage.getItem('td.tvIds') || '[]').filter((x) => typeof x === 'string').slice(0, 50)); } catch { tvIds = new Set(); }
@@ -31,6 +33,7 @@
     if (tv) rememberTv((s.phone.connected && s.phone.connected.id) || (s.client && s.client.id) || (s.session && s.session.id) || (s.peerSession && s.peerSession.id));
     return tv;
   };
+  UI.isHarmony = (s) => !!(UI.isPhone && UI.isPhone(s) && s.phone && s.phone.info && Array.isArray(s.phone.info.caps) && s.phone.info.caps.includes('harmony'));
   // A device's os for its icon and label: 'tv' for a TwinDesk TV (its beacon's tv, or one seen here), else its own.
   UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
   // Anything connected: the other computer or a phone (one-to-one), a device of Multi-device.
@@ -45,7 +48,7 @@
     if (previewing(s) && UI.preview !== 'web') return UI.preview;
     const a = awayOf(s);
     if (a) return a.kind;
-    return UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer';
+    return UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isHarmony(s) ? 'harmony' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer';
   };
   // Away: the pages that are only the device itself (its screen, its apps, its photos, its terminal…) go;
   // the rest stay, with what's kept here (history, queues, settings).
@@ -61,6 +64,8 @@
     || (UI.baseOf(def) === 'explore' && !!awayOf(s)); // a device kept at the top: Explore is for before any
   const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
+  const HARMONY_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'clipboard', 'notifications', 'activity', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  const LIMITED = { tv: TV_PAGES, harmony: HARMONY_PAGES };
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
   const register = UI.tab;
@@ -71,7 +76,7 @@
     if (Array.isArray(def.for)) {
       def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
     } else if (!def.web) {
-      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || bare(def, s) || !!(own && own(s));
+      def.hidden = (s) => (LIMITED[UI.deviceKind(s)] && !LIMITED[UI.deviceKind(s)].includes(def.id)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);
   };

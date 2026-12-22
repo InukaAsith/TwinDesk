@@ -119,6 +119,8 @@ Each is switched on by a field the computer sends; the messages themselves are d
 |---|---|---|---|
 | `phone.info` (phone to computer) | `caps` | `mirror.native`: the phone can share its own screen without wireless debugging | the Screen page offers mirroring in Limited mode |
 | `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
+| `phone.info`, `hello` (HarmonyOS to computer) | `caps` | `harmony`: TwinDesk for HarmonyOS (`harmonyos/`), `os: 'android'` on the wire so a computer released before it takes it too | the computer shows only the pages it can use (below); an older computer shows Android's, of which wireless debugging, calls and texts do nothing |
+| `beacon` (HarmonyOS) | `hm: 1` | the same, before it connects | nothing yet |
 | `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
 | `beacon` (TV) | `ap: 1`, `phost` | the TV hosts phones (Connect with Android, `android-tv/.../Phones.kt`) | phones list it, as a TV |
 | `peer.info` (TV to phone) | `caps: ['tv', 'trackpad']` | a TV: no clipboard, notifications, screen or files yet | the phone shows only Overview, Connection and Remote (its trackpad) |
@@ -164,9 +166,11 @@ General › Network for TwinDesk (`net.iface`, the order of this computer's own 
 ## Per-device pages
 
 Pages are chosen by the kind of device in session (`shared/ui-kinds.js`): `computer`, `android`,
-`ios` or `tv`, plus TwinDesk Web's own pages. A TV (`caps: ['tv']` in `phone.info`) gets its own
+`ios`, `tv` or `harmony`, plus TwinDesk Web's own pages. A TV (`caps: ['tv']` in `phone.info`) gets its own
 Overview, and of the pages without a `for` only `TV_PAGES`: Share screen, Audio, File Sharing,
-Cursor, Keyboard and this computer's own settings. A page lists the kinds it's for: Calls, Messages and Mount are
+Cursor, Keyboard and this computer's own settings. HarmonyOS (`caps: ['harmony']`) shares the TV's
+Overview and has `HARMONY_PAGES`: Share screen, Audio, File Sharing, Clipboard, Notifications, and
+Remote. A page lists the kinds it's for: Calls, Messages and Mount are
 `for: ['android']`, because iOS gives no app its calls or texts and Mount goes through adb. On top of that, each page can hide itself when its
 feature can't run (a permission, the OS, wireless debugging).
 

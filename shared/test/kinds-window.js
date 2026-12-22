@@ -39,6 +39,10 @@ const EXPECT = {
     has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
     not: ['overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
   },
+  harmony: { // TwinDesk for HarmonyOS (harmonyos/): an Android phone on the wire, with only what it takes
+    has: ['tv-overview', 'files', 'audio', 'clipboard', 'notifications', 'remote', 'pc-mac'],
+    not: ['overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'mirror', 'papps', 'cursor', 'keyboard', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
+  },
   ios: {
     has: ['ios-overview', 'ios-mirror', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
     not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal'],
@@ -91,7 +95,7 @@ async function testMode(mode) {
     const session = (kind) => {
       const pad = kind === 'ipad';
       const peer = kind === 'computer' ? { id: 'pc2', name: 'Other PC', os: 'win' }
-        : { id: 'ph', name: pad ? 'My iPad' : kind === 'ios' ? 'My iPhone' : kind === 'tv' ? 'Living room TV' : 'Pixel', os: kind === 'android' || kind === 'tv' ? 'android' : 'ios' };
+        : { id: 'ph', name: pad ? 'My iPad' : kind === 'ios' ? 'My iPhone' : kind === 'tv' ? 'Living room TV' : kind === 'harmony' ? 'My Mate' : 'Pixel', os: ['android', 'tv', 'harmony'].includes(kind) ? 'android' : 'ios' };
       const s = { ...base, peer, peers: [{ ...peer, connected: true, selected: true, state: 'connected' }], mesh: { selectedId: peer.id },
         link: { state: 'connected', macName: peer.name, rtt: 3 } };
       s.session = { ...peer, role: 'guest' }; // the PC's and Windows' peer
@@ -101,6 +105,7 @@ async function testMode(mode) {
         return s;
       }
       const info = kind === 'tv' ? { maker: 'Google', model: 'Chromecast', release: '14', caps: ['tv'], app: '3.2.1', display: { w: 1920, h: 1080 } }
+        : kind === 'harmony' ? { battery: 70, maker: 'HUAWEI', model: 'Mate 70', release: '5.0.0', caps: ['harmony'], app: '3.4.0', display: { w: 1260, h: 2720 } }
         : kind === 'android' ? { battery: 65, maker: 'Google', model: 'Pixel 8', release: '15' }
         : { battery: 80, charging: true, maker: 'Apple', model: pad ? 'iPad Air' : 'iPhone 15', release: '18.1', platform: pad ? 'ipados' : 'ios' };
       s.phone = { ...base.phone, nearby: [{ id: peer.id, name: peer.name, os: peer.os, connected: true }], connected: { ...peer, rttMs: 4 }, info,
@@ -112,7 +117,7 @@ async function testMode(mode) {
     const as = async (kind) => { state = session(kind); push(); await delay(120); };
     const go = async (id) => { win.webContents.send('go', id); await delay(80); };
 
-    for (const kind of ['computer', 'android', 'tv', 'ios']) {
+    for (const kind of ['computer', 'android', 'tv', 'harmony', 'ios']) {
       await as(kind);
       const v = await visible();
       const nav = await navShown();
@@ -120,7 +125,7 @@ async function testMode(mode) {
       for (const id of EXPECT[kind].has.filter((x) => loaded.includes(x))) assert.ok(v.includes(id) && nav.includes(id), `${mode} ${kind}: ${id} in the sidebar (${nav.join(' ')})`);
       for (const id of EXPECT[kind].not) assert.ok(!v.includes(id) && !nav.includes(id), `${mode} ${kind}: no ${id} (${nav.join(' ')})`);
       await go('overview'); // the tray's and the popups' name: the kind's own
-      const ov = kind === 'computer' ? 'overview' : `${kind}-overview`;
+      const ov = kind === 'computer' ? 'overview' : `${kind === 'harmony' ? 'tv' : kind}-overview`;
       assert.deepStrictEqual(await open(), [ov], `${mode} ${kind}: Overview is ${ov}`);
       for (const id of v) { await go(id); assert.deepStrictEqual(await open(), [id], `${mode} ${kind}: ${id} opens`); }
     }
@@ -134,6 +139,10 @@ async function testMode(mode) {
     assert.deepStrictEqual(await shownBtns('tv-overview'), ['Share screen', 'Send files', 'Disconnect'], `${mode}: a TV's actions`);
     assert.ok((await text('tv-overview')).includes('Living room TV') && (await text('tv-overview')).includes('1920 × 1080'), `${mode}: a TV's Overview`);
     assert.ok(await read(`document.querySelector('#page-tv-overview .device.tv') !== null`), `${mode}: a TV's picture`);
+    await as('harmony'); await go('overview');
+    assert.deepStrictEqual(await shownBtns('tv-overview'), ['Share screen', 'Send files', 'Disconnect'], `${mode}: a HarmonyOS phone's actions`);
+    assert.ok((await text('tv-overview')).includes('HUAWEI Mate 70, HarmonyOS 5.0.0'), `${mode}: a HarmonyOS phone's Overview`);
+    assert.ok(await read(`document.querySelector('#page-tv-overview .device.phone') !== null && document.querySelector('#page-tv-overview .dropzone .hint').hidden`), `${mode}: a phone's picture, and nothing about a TV`);
     await as('android'); await go('overview');
     assert.deepStrictEqual(await shownBtns('android-overview'), ['Show screen', 'Ring', 'Lock', 'Disconnect'], `${mode}: an Android phone's actions`);
     const a = await text('android-overview');
@@ -194,7 +203,7 @@ async function testMode(mode) {
       assert.strictEqual(await read('document.querySelector("#phones .phone-tile.computer") === null'), true, `${mode}: the iPad's tile is a phone's`);
     }
     assert.deepStrictEqual(errors, [], 'no page throws');
-    console.log(`kinds-window ${mode}: computer, Android, TV, iPhone and iPad pages passed`);
+    console.log(`kinds-window ${mode}: computer, Android, TV, HarmonyOS, iPhone and iPad pages passed`);
   } finally {
     win.destroy();
     ipcMain.removeAllListeners();

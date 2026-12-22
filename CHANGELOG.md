@@ -27,6 +27,11 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins loaded by hand
   are off unless you allow them. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.
+- **TwinDesk for HarmonyOS (preview, #526).** A native app for HarmonyOS 5 phones and tablets: pair,
+  send files both ways, copy text both ways, see the computer's notifications and screen, hear its
+  sound, and use the phone as a touchpad, gamepad, voice keyboard or presenter. Not yet tried on a
+  real device, and it has to be built and signed yourself for now
+  ([how](harmonyos/README.md)).
 - **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.
