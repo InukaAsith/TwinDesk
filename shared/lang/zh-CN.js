@@ -3090,6 +3090,8 @@
   "This plugin requires permission to:": "此插件需要以下权限：",
   "The plugin store is currently unavailable.": "目前无法访问插件商店。",
   "Browse": "浏览",
+  "Themes": "主题",
+  "Featured": "精选",
   "Restart TwinDesk to finish.": "重启 TwinDesk 以完成。",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "关闭功能或卸载不使用的功能，并从插件商店添加更多功能。关闭的功能完全不会加载。",
   "Communicate with this plugin on your other computers": "与您其他电脑上的此插件通信",

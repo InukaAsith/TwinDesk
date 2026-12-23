@@ -798,6 +798,7 @@ function control(S) {
   const valid = ([p, , type, x = {}], v) => {
     if (type === 'switch') return typeof v === 'boolean' && !(x.offOnly && v);
     if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= most(p, x);
+    if (p === 'ui.style') return require('./look.js').styles().includes(v); // a plugin's theme too
     if (type === 'select') return x.options.includes(v);
     return v === '' || /^#[0-9a-f]{6}$/i.test(v);
   };

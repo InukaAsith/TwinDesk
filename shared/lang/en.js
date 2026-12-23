@@ -3089,6 +3089,8 @@
   "This plugin requires permission to:": "This plugin requires permission to:",
   "The plugin store is currently unavailable.": "The plugin store is currently unavailable.",
   "Browse": "Browse",
+  "Themes": "Themes",
+  "Featured": "Featured",
   "Restart TwinDesk to finish.": "Restart TwinDesk to finish.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.",
   "Communicate with this plugin on your other computers": "Communicate with this plugin on your other computers",

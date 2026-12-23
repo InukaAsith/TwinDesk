@@ -3087,6 +3087,8 @@
   "This plugin requires permission to:": "මෙම plugin එකට අවසර අවශ්‍යයි:",
   "The plugin store is currently unavailable.": "Plugin store දැන් ලබා ගත නොහැක.",
   "Browse": "Browse",
+  "Themes": "තේමා",
+  "Featured": "විශේෂිත",
   "Restart TwinDesk to finish.": "නිම කිරීමට TwinDesk යළි ආරම්භ කරන්න.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "ඔබ භාවිත නොකරන විශේෂාංග ක්‍රියාවිරහිත කරන්න හෝ අස්ථාපනය කරන්න, සහ plugin store වෙතින් තව එකතු කරන්න. ක්‍රියාවිරහිත විශේෂාංගයක් කිසිසේත් load නොවේ.",
   "Communicate with this plugin on your other computers": "මෙම plugin සමඟ ඔබේ අනෙක් පරිගණකවල සන්නිවේදනය කරන්න",

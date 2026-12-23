@@ -22,7 +22,7 @@ header { display: flex; align-items: center; gap: 12px; padding: 14px 20px 12px;
 #tabs { display: flex; gap: 4px; flex: 1; }
 #tabs button { border: 0; background: none; padding: 6px 12px; border-radius: 7px; font-weight: 600; color: var(--muted); }
 #tabs button[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
-#tabs .count { margin-inline-start: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; }
+#tabs .count { margin-inline-start: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--on-accent, #fff); font-size: 11px; }
 #find { width: 190px; padding: 6px 10px; border: 1px solid var(--control-line); border-radius: 7px; background: var(--control); }
 
 #bar { display: flex; align-items: center; gap: 12px; padding: 9px 20px; border-bottom: 1px solid var(--line); background: var(--card); }
@@ -46,7 +46,7 @@ h2:first-child { margin-top: 0; }
 .empty { padding: 28px 14px; text-align: center; color: var(--muted); }
 
 .btn { padding: 5px 12px; border: 1px solid var(--control-line); border-radius: 7px; background: var(--control); white-space: nowrap; }
-.btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent, #fff); }
 .btn:disabled { opacity: 0.5; }
 .btn:active:not(:disabled) { filter: brightness(0.94); }
 .switch { appearance: none; width: 36px; height: 21px; margin: 0; border-radius: 11px; background: var(--track-off); position: relative; flex: none; transition: background 0.15s; }
@@ -74,6 +74,8 @@ button.text { border: 0; padding: 0; background: none; text-align: start; }
 .row.opens:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .badge { padding: 3px 10px; border-radius: 11px; font-size: 12px; font-weight: 600; color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); white-space: nowrap; }
 .badge::before { content: "✓"; margin-inline-end: 5px; }
+.badge.featured { color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.badge.featured::before { content: "★"; }
 
 /* a plugin's page */
 #tabs .back { color: var(--text); background: var(--card); box-shadow: 0 0 0 1px var(--line); }

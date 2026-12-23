@@ -102,7 +102,8 @@ server or a socket until the person switched on what needs it, and end it in `ct
 "contributes": {
   "pages":   [{ "id": "main", "title": "LocalSend", "desc": "", "icon": "files", "color": "#30b0c7", "html": "ui/x.html" }],
   "cards":   [{ "id": "keys", "page": "camera", "tab": "controller", "title": "Key mapping" }],
-  "general": [{ "id": "main", "title": "Rules" }]
+  "general": [{ "id": "main", "title": "Rules" }],
+  "themes":  [{ "id": "night", "name": "Night", "light": {}, "dark": {} }]
 }
 ```
 
@@ -119,6 +120,8 @@ Up to 8 pages, 20 cards and 8 sections; an `id` is 1 to 20 lowercase letters, di
   about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files. A page this app or device doesn't have is
   simply not shown. A page with a plugin's card shows its settings at once, without its introduction. An unknown tab: at the end of the page.
 - **general**: a section of General, in its list.
+- **themes**: a look for TwinDesk's window, up to 8: the person picks it in General › Appearance › Style, or with *Use* in the
+  Plugins window's Themes tab. It's used at once, without a restart. See *Themes* below.
 
 Each is filled by a function, asked only while the place can be seen: when it comes into view, after something in it
 was used, and after `ctx.ui.refresh()`.
@@ -131,6 +134,26 @@ ctx.ui.general('main', () => ({ note: { kind: 'warn', text: '…' }, rows: [...]
 
 Return what you have at once (these aren't async): load in the background, then `ctx.ui.refresh()`. A function that
 throws leaves its place empty.
+
+### Themes
+
+```json
+{ "id": "night", "name": "Night", "radius": 14, "colors": ["#b5ead7", "#ffcdb2", "#cdb4f6"],
+  "light": { "background": "#f6f6f4", "card": "#ffffff", "text": "#1d1d1f", "accent": "#1f7a55" },
+  "dark":  { "background": "#151517", "card": "#202023", "text": "#f4f4f5", "accent": "#b5ead7" } }
+```
+
+Only data: a plugin with nothing but themes has no `main`, and nothing of it runs. Colours are `#rrggbb`. Both `light` and `dark`
+are needed, as Theme (System, Light, Dark) stays the person's; so does Accent colour, with yours in place of the system's.
+
+- `background`, `card`, `text` and `accent` are needed; `sidebar`, `control`, `muted`, `good`, `warn` and `bad` are optional, and
+  the rest (lines, hover, faint text) comes from `text`.
+- `colors`: three, one after the other on the sidebar's icons and the tiles that are on. Without it, the accent.
+- `radius`: the cards' corners, 0 to 24. 10 without it.
+- A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
+  4.5 on `card`, `accent` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
+
+A theme is for TwinDesk's main window; other windows take its accent.
 
 ### Cards and rows
 

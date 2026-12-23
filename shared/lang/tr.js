@@ -3089,6 +3089,8 @@
   "This plugin requires permission to:": "Bu eklenti şu izinleri gerektiriyor:",
   "The plugin store is currently unavailable.": "Eklenti mağazasına şu anda ulaşılamıyor.",
   "Browse": "Göz at",
+  "Themes": "Temalar",
+  "Featured": "Öne çıkan",
   "Restart TwinDesk to finish.": "Tamamlamak için TwinDesk’i yeniden başlatın.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "Özellikleri kapatın veya kullanmadıklarınızı kaldırın, eklenti mağazasından yenilerini ekleyin. Kapalı bir özellik hiç yüklenmez.",
   "Communicate with this plugin on your other computers": "Diğer bilgisayarlarınızdaki bu eklentiyle iletişim kurmak",

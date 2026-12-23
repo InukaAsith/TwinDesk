@@ -3994,6 +3994,8 @@
   "This plugin requires permission to:": "התוסף הזה דורש את ההרשאות הבאות:",
   "The plugin store is currently unavailable.": "אי אפשר להגיע כרגע לחנות התוספים.",
   "Browse": "עיון",
+  "Themes": "ערכות נושא",
+  "Featured": "מומלץ",
   "Restart TwinDesk to finish.": "יש להפעיל את TwinDesk מחדש כדי לסיים.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "כיבוי תכונות או הסרת אלה שלא בשימוש, והוספת תכונות מחנות התוספים. תכונה כבויה לא נטענת כלל.",
   "Communicate with this plugin on your other computers": "לתקשר עם התוסף הזה במחשבים האחרים שלך",

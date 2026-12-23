@@ -3087,6 +3087,8 @@
   "This plugin requires permission to:": "ਇਸ ਪਲੱਗਇਨ ਨੂੰ ਇਹਨਾਂ ਇਜਾਜ਼ਤਾਂ ਦੀ ਲੋੜ ਹੈ:",
   "The plugin store is currently unavailable.": "ਇਸ ਵੇਲੇ ਪਲੱਗਇਨ ਸਟੋਰ ਤੱਕ ਪਹੁੰਚ ਨਹੀਂ ਹੋ ਰਹੀ।",
   "Browse": "ਬ੍ਰਾਊਜ਼",
+  "Themes": "ਥੀਮ",
+  "Featured": "ਖਾਸ",
   "Restart TwinDesk to finish.": "ਪੂਰਾ ਕਰਨ ਲਈ TwinDesk ਰੀਸਟਾਰਟ ਕਰੋ।",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "ਜੋ ਵਿਸ਼ੇਸ਼ਤਾਵਾਂ ਤੁਸੀਂ ਨਹੀਂ ਵਰਤਦੇ ਉਹ ਬੰਦ ਜਾਂ ਅਣਇੰਸਟਾਲ ਕਰੋ, ਅਤੇ ਪਲੱਗਇਨ ਸਟੋਰ ਤੋਂ ਹੋਰ ਜੋੜੋ। ਬੰਦ ਵਿਸ਼ੇਸ਼ਤਾ ਬਿਲਕੁਲ ਲੋਡ ਨਹੀਂ ਹੁੰਦੀ।",
   "Communicate with this plugin on your other computers": "ਤੁਹਾਡੇ ਹੋਰ ਕੰਪਿਊਟਰਾਂ 'ਤੇ ਇਸ ਪਲੱਗਇਨ ਨਾਲ ਗੱਲ ਕਰਨਾ",

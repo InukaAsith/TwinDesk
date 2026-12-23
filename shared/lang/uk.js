@@ -3060,6 +3060,8 @@
   "Not available for this computer": "Недоступно для цього комп’ютера",
   "Install {name}?": "Встановити {name}?",
   "Browse": "Переглянути",
+  "Themes": "Теми",
+  "Featured": "Рекомендовано",
   "Restart TwinDesk to finish.": "Перезапустіть TwinDesk, щоб завершити процес.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "Вимкніть функції або видаліть ті, якими не користуєтеся, а також додайте нові з магазину плагінів. Функція, яка вимкнена, взагалі не завантажується.",
   "Show notifications": "Показати сповіщення",
