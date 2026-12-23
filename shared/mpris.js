@@ -26,7 +26,7 @@ function field(text, key) {
   return m ? unquote(m[1]) : '';
 }
 function list(text, key) {
-  const m = new RegExp(String.raw`'${key}': <(?:@as )?\[([^\]]*)\]>`).exec(text);
+  const m = new RegExp(String.raw`'${key}': <(?:@as )?\[((?:${STR}|[^\]'"])*)\]>`).exec(text);
   if (!m) return [];
   return (m[1].match(new RegExp(STR, 'g')) || []).map(unquote);
 }
