@@ -335,6 +335,8 @@ class Arrivals {
     fs.appendFile(this.file, s, () => {
       this.busy = false;
       if (this.gone) { this.gone = false; this._rm(); }
+      // A later arrival's timer may have fired while this append was busy.
+      if (!this.timer) this._go();
     });
   }
 
