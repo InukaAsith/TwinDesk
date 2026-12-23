@@ -710,6 +710,7 @@
   "Snap windows from the phone": "Pencereleri telefondan yerleştir",
   "Software update": "Yazılım güncellemesi",
   "Some files didn’t arrive from {from}": "{from} cihazından bazı dosyalar gelmedi",
+  "It doesn’t accept files from this device": "Bu cihazdan dosya kabul etmiyor",
   "Some files weren’t delivered": "Bazı dosyalar teslim edilmedi",
   "Some of {what} from {from}": "{from} cihazından {what} öğesinin bir kısmı",
   "Some {title} features need more permissions.": "Bazı {title} özellikleri daha fazla izin gerektirir.",

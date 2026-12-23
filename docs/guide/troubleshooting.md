@@ -84,6 +84,11 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
 
 ## Files and clipboard
 
+- **Files from the phone aren't taken, or stay at 0 %.** Turn on **Files › Accept files from** the
+  phone on the computer (in Multi-device: **Receive files from**). It starts off. Then press Retry on
+  the phone's Files page. If it's on, turn off any VPN or proxy app on the phone, or let it leave the
+  local network alone: it can keep new connections from reaching the computer while TwinDesk still
+  says connected (#496).
 - **Slow files.** Engines in use should say **fx2**. Over Bluetooth, TwinDesk moves big transfers to
   Wi-Fi Direct by itself. For the most speed on a network you trust, turn off **Files › Encrypt file
   transfers** on both sides.

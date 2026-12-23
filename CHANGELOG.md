@@ -119,6 +119,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Android: a big file transfer no longer closes its own connection** (#496, #327): while files
   move, both ends wait 30 seconds for an answer, not 8. Thanks to [@SUZQC](https://github.com/SUZQC)
   and [@nxbeeeel](https://github.com/nxbeeeel).
+- **Android: files the computer doesn't accept no longer stay at “Sending… 0%”** (#496): the phone says
+  why, and they wait for Retry on the Files page. Thanks to [@SUZQC](https://github.com/SUZQC).
 - **Linux: Extend and every Fix work when the desktop starts TwinDesk without the right to ask for
   a password** (#515, Deepin). Thanks to [@edulagsys](https://github.com/edulagsys).
 - **Linux: touch on a phone or tablet used as a second screen landed on the main one** (#573) on

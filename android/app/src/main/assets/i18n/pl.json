@@ -710,6 +710,7 @@
   "Snap windows from the phone": "Przyciągaj okna z poziomu telefonu",
   "Software update": "Aktualizacja oprogramowania",
   "Some files didn’t arrive from {from}": "Niektóre pliki z urządzenia {from} nie dotarły",
+  "It doesn’t accept files from this device": "Nie przyjmuje plików z tego urządzenia",
   "Some files weren’t delivered": "Niektóre pliki nie zostały dostarczone",
   "Some of {what} from {from}": "Część z urządzenia {from}: {what}",
   "Some {title} features need more permissions.": "Niektóre funkcje aplikacji {title} wymagają dodatkowych uprawnień.",

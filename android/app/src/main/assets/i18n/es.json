@@ -710,6 +710,7 @@
   "Snap windows from the phone": "Ajustar ventanas desde el teléfono",
   "Software update": "Actualización de software",
   "Some files didn’t arrive from {from}": "Algunos archivos no llegaron de {from}",
+  "It doesn’t accept files from this device": "No acepta archivos de este dispositivo",
   "Some files weren’t delivered": "Algunos archivos no se entregaron",
   "Some of {what} from {from}": "Parte de {what} de {from}",
   "Some {title} features need more permissions.": "Algunas funciones de {title} necesitan más permisos.",
