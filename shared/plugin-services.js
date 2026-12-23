@@ -727,13 +727,13 @@ function places(S) {
   const { LIST, ofPage, isOn } = require('./modules.js');
   const { PAGES, forApp } = require('./search-index.js');
   const mac = S.system === 'mac', out = [], names = {};
-  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About' };
+  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About', cursor: 'Mouse', files: 'File Sharing', camera: 'Camera & Controller' }; // as the sidebar has them
   for (const p of Object.values(PAGES)) {
     const id = (mac ? p.mac : p.win) || p.desk;
     if (!id || names[id] || id === 'fullkvm') continue; // Professional's own
     const m = LIST.find((x) => x.id === ofPage(id));
     if (m ? !isOn(S.d.settings.modules, m.id) : !label[id]) continue;
-    names[id] = S.t(m ? m.label : label[id]);
+    names[id] = S.t(label[id] || m.label);
     out.push({ id, title: names[id], page: '', words: '' });
   }
   for (const e of forApp(mac ? 'mac' : 'windows')) if (names[e.id]) out.push({ id: e.id, title: S.t(e.t), page: names[e.id], words: str(e.k, 500) });
