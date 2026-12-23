@@ -79,6 +79,32 @@ jobs:
             echo "::notice title=Not notarized::No Developer ID certificate: this build is signed with TwinDesk's own certificate, not notarized. Gatekeeper asks once (or brew install --cask inukaasith/twindesk/twindesk clears it)."
           fi
 
+      # TwinDesk's own certificate (mac/scripts/signing-identity.sh), the same one every release is signed
+      # with, so people's permissions carry over the update. Without the secret the script makes a new
+      # one for this run: fine to try, not to release. MAC_SIGNING_P12: the .p12 in base64.
+      - name: TwinDesk's own certificate
+        if: env.MAC_IDENTITY == ''
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_P12_PASSWORD }}
+        run: |
+          if [ -z "$P12" ]; then
+            [ -z "${{ inputs.tag }}" ] || { echo "::error::No MAC_SIGNING_P12 secret: a release needs the certificate the others are signed with"; exit 1; }
+            echo "::warning::No MAC_SIGNING_P12 secret: signed with a certificate of this run's own"
+            exit 0
+          fi
+          DIR="$HOME/.twindesk-signing"; KC="$DIR/signing.keychain-db"; PW=twindesk # as signing-identity.sh has them
+          mkdir -p "$DIR"; chmod 700 "$DIR"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/own.p12"
+          security create-keychain -p "$PW" "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p "$PW" "$KC"
+          security import "$RUNNER_TEMP/own.p12" -f pkcs12 -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          rm -f "$RUNNER_TEMP/own.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PW" "$KC" >/dev/null
+          sh mac/scripts/signing-identity.sh # fails when the certificate in it isn't TwinDesk's
+          echo "OWN_CERTIFICATE=1" >> "$GITHUB_ENV"
+
       # The iPhone helpers (ios-signer/build.sh and ios-control/build.sh, from build-app.sh) are Rust,
       # built for each architecture the app is.
       - name: Rust targets for both Mac architectures
@@ -108,9 +134,33 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
+      # The app on the disk image has the last release's designated requirement: macOS takes it for the same app.
+      - name: Same signature as the last release
+        if: env.OWN_CERTIFICATE == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          requirement() {
+            m=$(mktemp -d)
+            hdiutil attach "$1" -nobrowse -readonly -mountpoint "$m" >/dev/null
+            codesign -dr - "$m/TwinDesk.app" 2>/dev/null | grep designated
+            codesign --verify --deep "$m/TwinDesk.app" || echo "invalid signature: $1"
+            hdiutil detach "$m" -force >/dev/null
+          }
+          last=$(gh release view --json tagName -q .tagName)
+          gh release download "$last" -p 'TwinDesk-*-arm64.dmg' -D "$RUNNER_TEMP/last"
+          was=$(requirement "$(ls "$RUNNER_TEMP"/last/*.dmg)")
+          echo "$last: $was"
+          for d in mac/dist/*.dmg; do
+            now=$(requirement "$d")
+            echo "$(basename "$d"): $now"
+            [ -n "$now" ] && [ "$now" = "$was" ] || { echo "::error::$(basename "$d") isn't signed as $last is: people would have to allow everything again"; exit 1; }
+          done
+
       - name: Cleanup signing keychain
         if: always()
         run: |
+          rm -rf "$HOME/.twindesk-signing"
           if [ -n "$SIGNING_KEYCHAIN_PATH" ] && [ -f "$SIGNING_KEYCHAIN_PATH" ]; then
             security delete-keychain "$SIGNING_KEYCHAIN_PATH" || true
           fi
