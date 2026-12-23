@@ -62,7 +62,8 @@ function copyDeps(names, seen = new Set()) {
 }
 
 async function main() {
-  if (STORE) delete process.env.TWINDESK_SIGNER_ANY_IPA; // ios-signer/build.cmd: TwinDesk's own IPA only
+  // ios-signer/build.cmd: any IPA the person picks, as on the Mac and Linux; in the Store's copy, TwinDesk's own only.
+  if (STORE) delete process.env.TWINDESK_SIGNER_ANY_IPA; else process.env.TWINDESK_SIGNER_ANY_IPA = '1';
   // The helper needs Windows' C# compiler; elsewhere (a Mac) the installer reuses the .exe already
   // in windows-helper/bin/, e.g. one taken from the last release.
   if (process.platform === 'win32') {

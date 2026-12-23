@@ -41,6 +41,7 @@ Some new text is in English for now in the other languages.
 - **Themes as plugins.** General › Appearance › Style is a list now: Glass, Simple and the themes you installed, used at once.
   A theme is only colours and corners, light and dark; nothing of it runs. **Pastels** is the first.
 - **Plugins window: a Themes tab**, and Browse shows what's featured first, then the most downloaded.
+- **iPhone apps: Choose an IPA… on Windows too** (not in the Microsoft Store's version), as on the Mac and Linux.
 - **General shows one section at a time.** Search and links open the right one.
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
