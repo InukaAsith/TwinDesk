@@ -38,7 +38,7 @@ A folder with `twindesk-plugin.json` and `main.js`. `plugins/ping` in twindesk-p
 {
   "id": "ping", "name": "Ping", "version": "1.0.0",
   "description": "…", "author": "…", "license": "GPL-3.0",
-  "engines": { "api": 1, "twindesk": ">=3.5.0" },
+  "engines": { "api": 1, "twindesk": ">=3.4.0" },
   "platforms": ["mac", "win", "linux"],
   "main": "main.js",
   "needs": ["peer"], "wants": ["notify"],
