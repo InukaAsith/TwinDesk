@@ -12,7 +12,8 @@
 //   program. Windows' main hands it over once (PcMedia.useHelper); without it nothing is read.
 // new PcMedia({key(code)}) — key presses one media key (MediaPlayPause, MediaTrackNext, …).
 // state() → {title, artist, album, playing, app} or {}; art() → a data: URL or ''; do(cmd); active(on).
-// Events: 'change'.
+// time() → {position, duration, at} (seconds; at: Date.now() of that position) where the player says, or null.
+// Events: 'change'; 'time': it went on from another place (a seek), not as time passes.
 'use strict';
 
 const fs = require('fs');
@@ -52,7 +53,7 @@ function readMac() {
 function readLinux() {
   return require('../mpris.js').now().then((p) => {
     if (p === undefined) return readPlayerctl(); // no gdbus here
-    return p ? JSON.stringify({ app: p.app, title: p.title, artist: p.artist, album: p.album, playing: p.playing }) : '{}';
+    return p ? JSON.stringify({ app: p.app, title: p.title, artist: p.artist, album: p.album, playing: p.playing, position: p.position, duration: p.duration }) : '{}';
   });
 }
 
@@ -72,7 +73,7 @@ function readWin() {
   return winHelper('deckMedia', {}).then((r) => {
     const p = r && r.playing;
     if (!p || !p.title) return '{}';
-    return JSON.stringify({ app: p.app || '', title: p.title, artist: p.artist || '', album: p.album || '', playing: p.state === 'playing' });
+    return JSON.stringify({ app: p.app || '', title: p.title, artist: p.artist || '', album: p.album || '', playing: p.state === 'playing', position: p.position, duration: p.duration, posAge: p.posAge });
   }, () => '{}');
 }
 
@@ -93,6 +94,7 @@ class PcMedia extends EventEmitter {
     this.timer = null;
     this.busy = false;
     this.artUrl = '';
+    this.when = null; // where it is (time())
     this.proc = null; // macOS: the Now Playing stream (perl + the dylib), while active
     this.streamOk = platform === 'darwin' && fs.existsSync(NOWPLAYING) && fs.existsSync('/usr/bin/perl');
   }
@@ -148,11 +150,33 @@ class PcMedia extends EventEmitter {
   _set(m, art) {
     const next = m.title ? { title: str(m.title), artist: str(m.artist), album: str(m.album), app: str(m.app, 100), playing: m.playing !== false && m.playing !== 0 } : {};
     const k = JSON.stringify(next);
-    if (k === this.last && art === this.artUrl) return;
+    const moved = this._time(m, next, k !== this.last);
+    if (k === this.last && art === this.artUrl) { if (moved) this.emit('time'); return; }
     this.last = k;
     this.now = next;
     this.artUrl = next.title ? art : '';
     this.emit('change');
+  }
+
+  // Where it is. Players report a position now and then (a browser only when something happens): the same
+  // one again isn't news, and one that is where it should be by now isn't either. True: it jumped.
+  _time(m, next, fresh) {
+    const pos = Number(m.position), dur = Number(m.duration);
+    if (!next.title || m.position === null || m.position === undefined || !(pos >= 0) || !(dur > 0)) { this.when = null; return false; }
+    const now = Date.now();
+    const at = now - (Number(m.posAge) > 0 ? Number(m.posAge) * 1000 : 0);
+    const w = this.when;
+    const next1 = { position: Math.min(pos, dur), duration: dur, at, raw: pos, playing: !!next.playing };
+    if (!w || fresh || w.duration !== dur) { this.when = next1; return true; }
+    const at1 = (x) => x.position + (x.playing ? (now - x.at) / 1000 : 0);
+    if (!(Number(m.posAge) >= 0) && pos === w.raw && next.playing) return false;
+    if (Math.abs(at1(next1) - at1(w)) < 3) return false;
+    this.when = next1;
+    return true;
+  }
+
+  time() {
+    return this.when ? { position: this.when.position, duration: this.when.duration, at: this.when.at } : null;
   }
 
   art() {

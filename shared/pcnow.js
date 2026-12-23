@@ -19,6 +19,7 @@ class PcNow {
     this.want = false;
     this.sentArt = null; // the artwork the phone has (sent only when it changes)
     this.media.on('change', () => this.send());
+    this.media.on('time', () => this.send()); // a seek: the widget's progress
     server.on('closed', (ctx) => isPhone(ctx) && this.stop());
     server.on(`t:${T.PC_MEDIA_WANT}`, (m, ctx) => {
       if (!isPhone(ctx || server.current)) return;
@@ -46,6 +47,9 @@ class PcNow {
     const ble = (this.server.current || {}).transport === 'ble'; // no artwork over Bluetooth: too slow for it
     const art = this.media.art && !ble ? this.media.art() : '';
     const m = { t: T.PC_MEDIA, ...s };
+    // Where it is, for the phone's Now playing widget: pos and dur in seconds, age: ms since that position.
+    const w = this.media.time && this.media.time();
+    if (w) Object.assign(m, { pos: Math.round(w.position * 10) / 10, dur: Math.round(w.duration * 10) / 10, age: Math.max(0, Math.round(Date.now() - w.at)) });
     if (art !== this.sentArt) { m.art = art; this.sentArt = art; } // left out: the one it has stays
     this.server.sendToClient(m);
   }
