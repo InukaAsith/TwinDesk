@@ -384,7 +384,7 @@ class Updates {
     clearInterval(this.idleTimer);
     const tryNow = () => {
       if (this.cfg.install !== true || this.status.stage !== 'ready') return clearInterval(this.idleTimer);
-      if (this.isBusy() || idleSeconds() < IDLE_S) return;
+      if (this.status.skipped || this.isBusy() || idleSeconds() < IDLE_S) return;
       clearInterval(this.idleTimer);
       this.install();
     };
