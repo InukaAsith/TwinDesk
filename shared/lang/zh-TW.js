@@ -2680,6 +2680,7 @@
   "Bring the pointer back to this Mac to change portals.": "把指標移回這臺 Mac 後再更改傳送門。",
   "Today": "今天",
   "Copied here": "在此複製",
+  "Any colour": "任意顏色",
   "Clear All": "全部清除",
   "Click an edge of a display on this Mac.": "點按這臺 Mac 上某個顯示器的一條邊。",
   "Windows key": "Windows 鍵",

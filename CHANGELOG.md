@@ -39,10 +39,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Plugins can do more**: windows that float at an edge or round a Mac's notch, take dropped files and give them out; their own
   crossing animation; the pointer straight to a place on another computer; and cursor portals, File Shelf, transfers,
   the other computer's apps, waking and virtual displays ([docs/plugins.md](docs/plugins.md)).
-- **Themes as plugins.** General › Appearance › Style is a list now: Glass, Simple and the themes you installed, used at once.
+- **Themes as plugins.** General › Appearance › Style shows Glass, Simple and the themes you installed as pictures; a click uses one.
   A theme is only colours and corners, light and dark; nothing of it runs. **Pastels** is the first.
   A theme can bring accent colours of its own; with one that has none, General has no Accent colour.
 - **Plugins window: a Themes tab**, and Browse shows what's featured first, then the most downloaded.
+- **Plugins draw like TwinDesk:** their own icon in the sidebar, pictures to pick from, and round colour swatches with one for
+  any colour.
 - **iPhone apps: Choose an IPA… in TwinDesk Professional (Full KVM) for Windows**, as on the Mac and Linux.
 - **General shows one section at a time.** Search and links open the right one.
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for

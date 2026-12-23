@@ -59,7 +59,33 @@ h2:first-child { margin-top: 0; }
 /* a plugin's own controls (shared/plugin-rows.js) */
 .btn.danger { color: var(--bad); }
 .btn.recording { border-color: var(--accent); color: var(--accent); }
-.more input[type="color"] { width: 44px; height: 26px; padding: 2px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--control); }
+/* Pictures to pick from: a plugin's (shared/plugin-rows.js) and General › Appearance › Style */
+.row:has(.picks) { flex-wrap: wrap; row-gap: 8px; }
+.row:has(.picks) > .controls { flex: 1 0 100%; max-width: none; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; width: 100%; }
+.pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-align: center; cursor: default; outline: none; }
+.pick > :first-child { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 10px; overflow: hidden; object-fit: cover; box-shadow: 0 0 0 1px var(--control-line); }
+.pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick:hover > :first-child { box-shadow: 0 0 0 1px var(--muted); }
+.pick.on > :first-child { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.pick.on > span { font-weight: 600; }
+.pick:focus-visible > :first-child { outline: 2px solid var(--accent); outline-offset: 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
+.swatch {
+  width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); position: relative;
+}
+/* System: the system's colour, marked with a ring of its own */
+.swatch.sys { background: conic-gradient(var(--sw) 0 50%, color-mix(in srgb, var(--sw) 45%, #fff) 50% 100%); }
+.swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
+.swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+/* The last of a plugin's colours: any (shared/plugin-rows.js) */
+.swatch.any { display: block; overflow: hidden; }
+.swatch.any.none { background: conic-gradient(#ff453a, #ffd60a, #30d158, #32ade6, #5e5ce6, #d6409f, #ff453a); }
+.swatch.any.none::after { content: '+'; position: absolute; inset: 0; color: #fff; font: 600 15px/19px system-ui, sans-serif; text-align: center; text-shadow: 0 0 3px rgba(0, 0, 0, .55); pointer-events: none; }
+.swatch.any input { width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; }
+.swatch.any:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft, var(--accent)); }
+.swatch.any.on:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .slider { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .plugin-icon { width: 24px; height: 24px; border-radius: 5px; object-fit: contain; flex: none; }
 .plugin-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line); }

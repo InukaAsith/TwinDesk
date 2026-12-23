@@ -2673,6 +2673,7 @@
   "Bring the pointer back to this Mac to change portals.": "Devuelve el puntero a este Mac para cambiar los portales.",
   "Today": "Hoy",
   "Copied here": "Copiado aquí",
+  "Any colour": "Cualquier color",
   "Clear All": "Borrar todo",
   "Click an edge of a display on this Mac.": "Haz clic en un borde de una pantalla de este Mac.",
   "Windows key": "Tecla de Windows",

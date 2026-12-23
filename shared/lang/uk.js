@@ -2679,6 +2679,7 @@
   "Bring the pointer back to this Mac to change portals.": "Наведіть курсор на цей Mac, щоб змінити портал.",
   "Today": "Сьогодні",
   "Copied here": "Скопійовано тут",
+  "Any colour": "Будь-який колір",
   "Clear All": "Очистити все",
   "Click an edge of a display on this Mac.": "Натисніть на край екрана цього Mac.",
   "Windows key": "Клавіша Windows",

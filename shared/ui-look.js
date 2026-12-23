@@ -23,12 +23,36 @@
     document.documentElement.style.setProperty('--accent', c);
   };
 
-  // Glass (the default: the iPad app's look), Simple (flat, as before), or a theme of a plugin.
+  // Glass (the default: the iPad app's look), Simple (flat, as before), or a theme of a plugin: each as a small window in
+  // its colours, light or dark as this one is.
   UI.styleRow = (onChange) => {
-    const list = (skins) => [{ value: 'glass', label: t('look.glass') }, { value: 'simple', label: t('look.simple') }, ...skins.map((s) => ({ value: s.id, label: s.name }))];
-    const sel = UI.select(list([]), onChange);
-    const row = UI.row(t('Style'), t('Glass: soft colours from the accent behind translucent cards'), [sel.el]);
-    row.render = (look) => { if (look) { sel.options(list(look.skins || [])); sel.set(look.style || 'glass'); } };
+    const box = UI.el('div', { class: 'picks', attrs: { role: 'radiogroup', 'aria-label': t('Style') } });
+    const row = UI.row(t('Style'), '', [box]);
+    const plain = (accent) => ({ light: { background: '#f5f5f7', sidebar: '#e6e6ea', card: '#ffffff', accent }, dark: { background: '#1e1e20', sidebar: '#161618', card: '#2e2e31', accent } });
+    let built = '';
+    row.render = (look) => {
+      if (!look) return;
+      const list = [{ value: 'glass', name: t('look.glass'), ...plain(look.color) }, { value: 'simple', name: t('look.simple'), ...plain(look.color) }, ...(look.skins || []).map((s) => ({ ...s, value: s.id }))];
+      const key = JSON.stringify(list);
+      if (key !== built) {
+        built = key;
+        box.replaceChildren(...list.map((s) => {
+          const mini = UI.el('div', { class: s.value === 'glass' ? 'mini glassy' : 'mini' }, [1, 2, 3, 4, 5, 6].map(() => document.createElement('i')));
+          const both = (k) => `light-dark(${s.light[k] || s.light.background}, ${s.dark[k] || s.dark.background})`;
+          ['background', 'sidebar', 'card', 'accent'].forEach((k, i) => mini.style.setProperty(`--m${i}`, both(k)));
+          [0, 1, 2].forEach((i) => mini.style.setProperty(`--t${i}`, s.colors ? s.colors[i] : both('accent')));
+          const b = UI.el('button', { class: 'pick', attrs: { role: 'radio' } }, [mini, UI.el('span', { text: s.name })]);
+          b.value = s.value;
+          b.onclick = () => onChange(s.value);
+          return b;
+        }));
+      }
+      for (const b of box.children) {
+        const on = b.value === (look.style || 'glass');
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      }
+    };
     return row;
   };
 
@@ -214,7 +238,9 @@
   // A long page's scrolling list, by groups: each group a heading over its cards, the list beside them
   // following the scroll. A group with nothing shown has no heading and no link.
   //   UI.groupedSections([{ id, title, cards }])
-  UI.groupedSections = (groups) => UI.sections(groups.map((g) => {
+  UI.groupedSections = (groups) => {
+    const adders = {};
+    const wrap = UI.sections(groups.map((g) => {
     const cards = g.cards.filter(Boolean);
     // A card titled like its group ("Paired" under "Paired") shows the group's heading only; its
     // buttons, if any, stay where they were.
@@ -227,10 +253,15 @@
     }
     const box = UI.el('div', { class: 'sec-group', attrs: { 'data-sec': g.id || '' } }, [UI.el('div', { class: 'card-title sec-group-title' }, [UI.el('span', { text: g.title })]), ...cards]);
     const sync = () => { box.hidden = !cards.some((c) => !c.hidden); };
-    for (const c of cards) new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+    const heed = (c) => new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+    cards.forEach(heed);
+    adders[g.id] = (c) => { box.append(c); cards.push(c); heed(c); sync(); };
     sync();
     return box;
-  }));
+    }));
+    wrap.add = (id, card) => { if (adders[id]) adders[id](card); return !!adders[id]; }; // a plugin's (shared/ui-plugins.js)
+    return wrap;
+  };
 
   // A sidebar page built the first time it's needed (shown, searched, pointed at by the tour), not
   // with the window: only its sidebar button exists until then. Its parts (page, body, master,

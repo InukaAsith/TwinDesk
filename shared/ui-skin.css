@@ -16,11 +16,11 @@
 
 /* The icons in the sidebar: one colour after the other. */
 .skin #nav .tile { background: var(--tint-0) !important; box-shadow: none; }
-.skin #nav .tile svg { stroke: var(--ink-0); }
+.skin #nav .tile svg { stroke: var(--ink-0); color: var(--ink-0); }
 .skin #nav > li:nth-child(3n + 2) .tile { background: var(--tint-1) !important; }
-.skin #nav > li:nth-child(3n + 2) .tile svg { stroke: var(--ink-1); }
+.skin #nav > li:nth-child(3n + 2) .tile svg { stroke: var(--ink-1); color: var(--ink-1); }
 .skin #nav > li:nth-child(3n) .tile { background: var(--tint-2) !important; }
-.skin #nav > li:nth-child(3n) .tile svg { stroke: var(--ink-2); }
+.skin #nav > li:nth-child(3n) .tile svg { stroke: var(--ink-2); color: var(--ink-2); }
 .skin .dv-tile-ico { background: var(--tint-0) !important; color: var(--ink-0); box-shadow: none; }
 .skin .dv-tile:nth-child(3n + 2) .dv-tile-ico { background: var(--tint-1) !important; color: var(--ink-1); }
 .skin .dv-tile:nth-child(3n) .dv-tile-ico { background: var(--tint-2) !important; color: var(--ink-2); }

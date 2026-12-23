@@ -2680,6 +2680,7 @@
   "Bring the pointer back to this Mac to change portals.": "Bring the pointer back to this Mac to change portals.",
   "Today": "Today",
   "Copied here": "Copied here",
+  "Any colour": "Any colour",
   "Clear All": "Clear All",
   "Click an edge of a display on this Mac.": "Click an edge of a display on this Mac.",
   "Windows key": "Windows key",
