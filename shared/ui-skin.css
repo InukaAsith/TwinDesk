@@ -30,3 +30,11 @@
 .skin :is(.dv-qs-tile, .dv-tile).on { background: var(--tint-0); border-color: transparent; color: var(--ink-0); }
 .skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n + 2) { background: var(--tint-1); color: var(--ink-1); }
 .skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n) { background: var(--tint-2); color: var(--ink-2); }
+
+/* What else has colours of its own for the system's light or dark: a theme can be dark in Light, and light in Dark. */
+.skin .sec-link.active { color: var(--text); }
+.skin :is(select option, select optgroup) { background-color: var(--card); color: var(--text); }
+.skin .btn:not(.primary):not(.link):not(.danger):hover { background: color-mix(in srgb, var(--text) 12%, var(--card)); }
+.skin .sf-sheet { background: var(--card); color: var(--text); }
+.skin .tour { --tour-bg: var(--card); }
+.skin :is(.deck-sheet, .deck-menu) { --deck-solid: var(--card); --deck-solid-2: var(--content); }
