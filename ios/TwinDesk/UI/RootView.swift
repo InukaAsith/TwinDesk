@@ -66,9 +66,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    // Neutral, as Apple's own apps: one grey for every page's icon (the colours were a rainbow).
-    var color: Color { Color(white: 0.42) }
-    var hue: Color {
+    // Each page's icon in its own colour, wherever it's drawn (the sidebar, More, Home, the cards).
+    var color: Color {
         switch self {
         case .overview: return Color(white: 0.45)
         case .connection, .receive, .share, .files, .about: return TDColor.accent
@@ -667,7 +666,7 @@ struct PairSheet: View {
             case "code":
                 Text(tr("Check that {name} shows this code", ["name": p?.name ?? tr("the computer")])).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Text(spaced(p?.code ?? "")).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                HStack(spacing: 14) {
+                ButtonRow(spacing: 14) {
                     Button(tr("Cancel"), role: .cancel) { core.cancelPairing() }.secondaryButton()
                     Button(tr("They Match")) { core.confirmCode() }.primaryButton()
                 }

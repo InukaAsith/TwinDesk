@@ -5,7 +5,8 @@
 //   away       nothing is, but one was: it leads Home (last seen, Connect, Not now), with what waits for it;
 //   none       never connected, or let go: This iPhone, Nearby devices, Pair a computer, Explore, Get started.
 // Customize Home (the link under the cards, or a long press on one): drag a card by its grip, drag its right
-// edge or tap its width to resize it (half or whole on an iPhone; whole columns on an iPad), × hides it;
+// edge or tap its width to resize it (half or whole on an iPhone; whole columns on an iPad; upright,
+// whole until made half, a width of its own), × hides it;
 // Add card brings back a hidden one, any page as a shortcut, or a page's settings, whose Edit settings picks
 // which show and in what order. Each state keeps its own arrangement; until it's arranged, the default.
 import SwiftUI
@@ -80,7 +81,8 @@ struct DeckCard: Identifiable {
     let view: AnyView
 }
 
-private struct Slot: Codable, Equatable { let id: String; var w: Int; var h: Bool }
+// w: the width sideways; u: the one picked upright (none: whole).
+private struct Slot: Codable, Equatable { let id: String; var w: Int; var h: Bool; var u: Int? = nil }
 
 private enum DeckStore {
     static func load(_ core: Core, _ key: String) -> [Slot]? {
@@ -146,6 +148,7 @@ extension EnvironmentValues { var homeCompact: Bool { get { self[CompactKey.self
 struct CardDeck: View {
     @EnvironmentObject var core: Core
     @Environment(\.pageWide) private var wide
+    @Environment(\.pageSingle) private var single // upright: whole or half, apart from the widths sideways
     let key: String
     let cards: [DeckCard]
     @State private var saved: [Slot]?
@@ -161,6 +164,21 @@ struct CardDeck: View {
 
     init(key: String, cards: [DeckCard]) { self.key = key; self.cards = cards }
 
+    private func shownSpan(_ s: Slot) -> Int {
+        guard single else { return span(s.w, wide) }
+        if let u = s.u { return span(u, false) }
+        // An iPhone's card made half before upright had widths of its own stays half; an iPad's was for sideways.
+        if !Device.isPad, let c = card(s.id), c.w != s.w { return span(s.w, false) }
+        return 12
+    }
+    private func resized(_ id: String, _ w: Int) -> [Slot] {
+        slots.map { s in
+            guard s.id == id else { return s }
+            var n = s
+            if single { n.u = w } else { n.w = w }
+            return n
+        }
+    }
     private var slots: [Slot] { arrange(saved, cards) }
     private func card(_ id: String) -> DeckCard? { cards.first { $0.id == id } }
     private func commit(_ l: [Slot]) { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { saved = l }; DeckStore.save(core, key, l) }
@@ -170,14 +188,14 @@ struct CardDeck: View {
         var rows: [[Slot]] = []
         var used = 12
         for s in visible {
-            let w = span(s.w, wide)
+            let w = shownSpan(s)
             if used + w > 12 { rows.append([]); used = 0 }
             rows[rows.count - 1].append(s); used += w
         }
         return VStack(spacing: 14) {
             if edit { editBar.transition(.move(edge: .top).combined(with: .opacity)) }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                DeckRow(spans: row.map { span($0.w, wide) }) {
+                DeckRow(spans: row.map(shownSpan)) {
                     ForEach(row, id: \.id) { s in cardFrame(s, index: visible.firstIndex(of: s) ?? 0) }
                 }
             }
@@ -197,16 +215,29 @@ struct CardDeck: View {
     private struct IdBox: Identifiable { let id: String }
 
     private var editBar: some View {
-        HStack(spacing: 10) {
-            Text(tr("Customize Home")).font(.headline)
-            Spacer()
-            Button(tr("Add card")) { adding = true }.secondaryButton()
-            Button(tr("Reset")) { withAnimation(.spring(response: 0.35)) { saved = nil }; DeckStore.save(core, key, nil) }.secondaryButton()
-            Button(tr("Done")) { withAnimation(.spring(response: 0.35)) { edit = false } }.primaryButton()
+        // The buttons under the title when they don't fit beside it.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                Text(tr("Customize Home")).font(.headline).lineLimit(1)
+                Spacer()
+                editButtons
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("Customize Home")).font(.headline)
+                ButtonRow { editButtons }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .controlSize(.small)
         .padding(14)
         .background(TDColor.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var editButtons: some View {
+        Button(tr("Add card")) { adding = true }.secondaryButton()
+        Button(tr("Reset")) { withAnimation(.spring(response: 0.35)) { saved = nil }; DeckStore.save(core, key, nil) }.secondaryButton()
+        Button(tr("Done")) { withAnimation(.spring(response: 0.35)) { edit = false } }.primaryButton()
     }
 
     @ViewBuilder
@@ -215,7 +246,7 @@ struct CardDeck: View {
             VStack(spacing: 6) {
                 if edit { strip(s, c).transition(.opacity.combined(with: .move(edge: .top))) }
                 c.view
-                    .environment(\.homeCompact, span(s.w, wide) <= (wide ? 4 : 6))
+                    .environment(\.homeCompact, shownSpan(s) <= (wide ? 4 : 6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(!edit)
                     .opacity(edit ? 0.88 : 1)
@@ -246,9 +277,9 @@ struct CardDeck: View {
             Text(c.title).font(.footnote.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 4)
             if c.settings != nil { Button { editing = c } label: { Image(systemName: "pencil") }.buttonStyle(.borderless).accessibilityLabel(tr("Edit settings")) }
-            Button(spanLabel(s.w, wide)) { commit(slots.map { $0.id == s.id ? Slot(id: $0.id, w: nextSpan(span($0.w, wide), wide), h: $0.h) : $0 }) }
-                .buttonStyle(.borderless).font(.footnote.weight(.semibold))
-            Button { commit(slots.map { $0.id == s.id ? Slot(id: $0.id, w: $0.w, h: true) : $0 }) } label: { Image(systemName: "xmark") }
+            Button(spanLabel(shownSpan(s), wide)) { commit(resized(s.id, nextSpan(shownSpan(s), wide))) }
+                .buttonStyle(.borderless).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+            Button { commit(slots.map { x in var n = x; if n.id == s.id { n.h = true }; return n }) } label: { Image(systemName: "xmark") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary).accessibilityLabel(tr("Hide"))
         }
         .padding(.horizontal, 6).padding(.vertical, 4)
@@ -263,11 +294,11 @@ struct CardDeck: View {
             .offset(x: 18)
             .gesture(DragGesture(minimumDistance: 4)
                 .onChanged { g in
-                    if sizing != s.id { sizing = s.id; sizeFrom = span(s.w, wide) }
+                    if sizing != s.id { sizing = s.id; sizeFrom = shownSpan(s) }
                     let col = max(deckWidth / 12, 1)
                     let w = snap(Double(sizeFrom) + Double(g.translation.width / col), wide)
-                    if let cur = slots.first(where: { $0.id == s.id }), span(cur.w, wide) != w {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { saved = slots.map { $0.id == s.id ? Slot(id: $0.id, w: w, h: $0.h) : $0 } }
+                    if let cur = slots.first(where: { $0.id == s.id }), shownSpan(cur) != w {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { saved = resized(s.id, w) }
                     }
                 }
                 .onEnded { _ in sizing = nil; DeckStore.save(core, key, slots) })
@@ -300,8 +331,9 @@ struct CardDeck: View {
                     Section(entry.key) {
                         ForEach(entry.value) { c in
                             Button {
-                                let w = slots.first { $0.id == c.id }?.w ?? c.w
-                                commit(slots.filter { $0.id != c.id } + [Slot(id: c.id, w: w, h: false)])
+                                var n = slots.first { $0.id == c.id } ?? Slot(id: c.id, w: c.w, h: false)
+                                n.h = false
+                                commit(slots.filter { $0.id != c.id } + [n])
                             } label: { Label(c.title, systemImage: "plus.circle.fill") }
                         }
                     }
@@ -503,7 +535,7 @@ struct AwayCard: View {
                     }
                     Spacer()
                 }
-                HStack(spacing: 10) {
+                ButtonRow {
                     if connecting { ProgressView() }
                     else if d.kind == "computer" || near { Button(tr("Connect")) { HomeFocus.connect(core, d) }.primaryButton() }
                     Button(tr("Not now")) { HomeFocus.letGo(core) }.secondaryButton()
@@ -548,6 +580,7 @@ struct MeCard: View {
 struct DevicesCard: View {
     @EnvironmentObject var core: Core
     @EnvironmentObject var ui: AppUI
+    @Environment(\.homeCompact) private var compact
     let which: String
     private struct D: Identifiable { let id: String; let symbol: String; let name: String; let sub: String; let pair: Bool; let busy: Bool; let go: () -> Void }
     var body: some View {
@@ -560,7 +593,7 @@ struct DevicesCard: View {
         HomeCard(title: title, detail: detail) {
             if list.isEmpty { DenseRow(symbol: "magnifyingglass", title: empty, divider: false) { ProgressView() } }
             ForEach(Array(list.prefix(6).enumerated()), id: \.element.id) { i, d in
-                DenseRow(symbol: d.symbol, title: d.name, hint: d.sub, divider: i > 0) {
+                DenseRow(symbol: d.symbol, title: d.name, hint: d.sub, divider: i > 0, stacked: compact) {
                     if d.busy { ProgressView() }
                     else if d.pair { Button(tr("Pair"), action: d.go).primaryButton() }
                     else { Button(tr("Connect"), action: d.go).secondaryButton() }
@@ -617,7 +650,7 @@ struct PairCard: View {
                 }
                 Text(tr("Computer: Connection › Pair a phone. Scan its code with the Camera.")).font(.caption).foregroundStyle(.secondary)
             }
-            Button(tr("By address")) { ui.open(.connection) }.secondaryButton().controlSize(.small)
+            ButtonRow { Button(tr("By address")) { ui.open(.connection) }.secondaryButton() }.controlSize(.small)
         }
     }
 }
