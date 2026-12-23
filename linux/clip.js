@@ -36,6 +36,7 @@ class Clip {
     this.awayTimer = setInterval(() => this._awayLook(), 2000);
     if (this.awayTimer.unref) this.awayTimer.unref();
     this.poll = null;
+    this.pollToken = null; // the poll that is running: a read from an older one is dropped
     this.ticks = 0;
     this.seen = null; // last clipboard text the instant poll saw
     this.formats = ''; // … and the formats on it, for a new picture
@@ -110,28 +111,40 @@ class Clip {
 
   _startPoll() {
     if (this.poll) return;
+    // wl-paste and Klipper both give up after 2 s, so a read can fail or outlast POLL_MS: a failed
+    // one is swallowed, only one runs at a time, and a read from a stopped poll no longer lands (#586).
+    const token = this.pollToken = {};
+    let reading = true;
     // New copies only: what is already on the clipboard when instant mode starts stays here.
-    readText().then((t) => { this.seen = t; });
-    eclip.formats(clipboard).then((f) => { this.formats = f.join(); });
+    readText().then((t) => { if (this.pollToken === token) this.seen = t; }).catch(() => {}).finally(() => { reading = false; });
+    eclip.formats(clipboard).then((f) => { if (this.pollToken === token) this.formats = f.join(); }).catch(() => {});
     this.copied = false;
     this.poll = setInterval(async () => {
-      const t = await readText();
-      const list = await eclip.formats(clipboard);
-      const formats = list.join();
-      // A new picture: the helper saw a copy, the formats changed, or (no helper) now and then.
-      const picture = !t && this.images.canSend && list.some((f) => /^image\//.test(f)) &&
-        (this.copied || formats !== this.formats || (!this.watched && ++this.ticks % IMAGE_POLL_EVERY === 0));
-      this.copied = false;
-      this.formats = formats;
-      if (t === this.seen && !picture) return;
-      this.seen = t;
-      this.sendIfChanged('instant');
+      if (reading || this.pollToken !== token) return;
+      reading = true;
+      try {
+        const t = await readText();
+        if (this.pollToken !== token) return;
+        const list = await eclip.formats(clipboard);
+        if (this.pollToken !== token) return;
+        const formats = list.join();
+        // A new picture: the helper saw a copy, the formats changed, or (no helper) now and then.
+        const picture = !t && this.images.canSend && list.some((f) => /^image\//.test(f)) &&
+          (this.copied || formats !== this.formats || (!this.watched && ++this.ticks % IMAGE_POLL_EVERY === 0));
+        this.copied = false;
+        this.formats = formats;
+        if (t === this.seen && !picture) return;
+        this.seen = t;
+        await this.sendIfChanged('instant');
+      } catch (_) { /* clipboard temporarily unavailable */ }
+      finally { reading = false; }
     }, POLL_MS);
   }
 
   _stopPoll() {
     clearInterval(this.poll);
     this.poll = null;
+    this.pollToken = null;
   }
 
   _remember(dir, item, at = Date.now()) {
