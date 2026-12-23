@@ -3073,6 +3073,7 @@
   "Couldn’t save: {error}": "無法儲存：{error}",
   "Done and restart": "完成並重新啟動",
   "Drag pages here": "將頁面拖到這裡",
+  "Nothing connected": "未連接裝置",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "每種裝置都有自己的順序，在連接該種裝置時使用。拖曳頁面；將一個頁面放到另一個上，可將它們組成群組或頁面。「一般」和「關於」固定在底部。",
   "Mac/PC": "Mac/PC",
   "Grid": "格狀",

@@ -4,7 +4,9 @@
 // opens them). Opened from General › Appearance › Sidebar order, by holding the sidebar, or with a right
 // click on it (a menu: Arrange sidebar, Plugins & Modules). General and About stay at the bottom.
 // One arrangement per kind of device (Android, iPhone, Mac/PC, Android TV, Web: picked at the top of the
-// window): the sidebar has the one for the device in session, and changes with it. They are this window's
+// window): the sidebar has the one for the device in session, and changes with it. Nothing connected
+// (the short sidebar, no device at the top) has one too, Mac/PC's until it is made; a device that is away
+// keeps its kind's. They are this window's
 // own (localStorage); nothing changes on the devices. The data is shared/navlayout.js; a page that's new
 // since keeps its place after the one it follows by default.
 //
@@ -19,7 +21,7 @@
   const OLD = 'twindesk.navOrder'; // before there was one per kind: for each kind (not a web device's pages) until it's arranged
   const SHUT = 'twindesk.navShut'; // the groups closed in the sidebar
   const GREY = 'linear-gradient(180deg, #8e8e93, #636366)'; // a group's and an own page's tile
-  const KINDS = [['android', 'Android'], ['ios', 'iPhone'], ['computer', 'Mac/PC'], ['tv', 'Android TV'], ['web', 'Web']];
+  const KINDS = [['android', 'Android'], ['ios', 'iPhone'], ['computer', 'Mac/PC'], ['tv', 'Android TV'], ['web', 'Web'], ['none', 'Nothing connected']];
   const L = window.NavLayout;
   const t = (s, v) => I18n.t(s, v);
   const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
@@ -32,11 +34,16 @@
   const isBox = (x) => typeof x === 'object';
   const modOf = (base) => (window.TdModules ? TdModules.ofPage(base) : null);
   const modsOff = () => (UI.state && UI.state.modules && UI.state.modules.off) || [];
-  // The kind whose pages show: a web device picked, else the device in session (with nothing: computer).
-  const kindOf = (s) => (UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer');
+  // The kind whose pages show: a web device picked, else the device in session (with nothing: the last one's, or computer).
+  const pagesKind = (s) => (UI.webDev ? 'web' : s ? UI.deviceKind(s) : 'computer');
+  // Nothing connected and no device kept at the top (shared/ui-focus.js): an away one keeps its own.
+  const alone = (s) => !!s && !UI.webDev && !UI.preview && !UI.anyConnected(s) && !(UI.focus && UI.focus.away(s));
+  // The kind whose arrangement the sidebar has: with nothing connected its own, once there is one.
+  const kindOf = (s) => (alone(s) && hasOwn('none') ? 'none' : pagesKind(s));
   // A page (one version of it) that the kind has.
   const isFor = (d, k) => {
     if (k === 'web') return !!d.web || UI.WEB_KEEP.includes(d.id);
+    if (k === 'none') return !d.web && UI.ALWAYS_PAGES.includes(UI.baseOf(d));
     if (d.web || (k !== 'computer' && (d.id === 'home' || d.id === 'explore'))) return false; // those two: nothing connected
     return Array.isArray(d.for) ? d.for.includes(k) : k !== 'tv' || UI.TV_PAGES.includes(d.id);
   };
@@ -232,12 +239,13 @@
   function pagesOf(k) {
     const out = new Map();
     const defs = new Map(UI.tabs.map((d) => ['page-' + d.id, d]));
+    const now = k === (alone(UI.state) ? 'none' : pagesKind(UI.state));
     const home = UI.tabs.some((d) => UI.baseOf(d) === 'overview' && isFor(d, k)); // the device's Home; the one with nothing connected stays before it
     for (const li of defaultLis(k)) {
       const id = baseId(li);
       const d = id && defs.get(li.firstElementChild.getAttribute('aria-controls'));
       if (!d || !isFor(d, k) || out.has(id) || (id === 'home' && home)) continue;
-      out.set(id, { label: li.querySelector('.label').textContent, tile: li.querySelector('.tile'), shown: k !== nowKind || !li.hidden });
+      out.set(id, { label: li.querySelector('.label').textContent, tile: li.querySelector('.tile'), shown: !now || !li.hidden });
     }
     return out;
   }
@@ -257,12 +265,12 @@
     const isOff = (id) => { const m = modOf(id); return !!m && (mods.has(m) ? !mods.get(m) : offAtOpen.includes(m)); };
     // One draft per kind: { pages, items, dirty, reset }; saved together by Done.
     const drafts = {};
-    let kind = kindOf(UI.state);
+    let kind = alone(UI.state) ? 'none' : pagesKind(UI.state);
     const draft = (k) => {
       const pages = pagesOf(k);
-      const was = read(k);
-      const fresh = !hasOwn(k); // from the one there was for all: groups and pages of its own from here on
-      const items = was ? L.place(was, [...pages.keys()]).map((x) => (fresh && isBox(x) ? { ...x, id: L.newId() } : x)) : defaultItems(k, pages);
+      const fresh = !hasOwn(k); // from the one there was for all, or for nothing connected Mac/PC's: groups and pages of its own from here on
+      const was = read(k === 'none' && fresh ? 'computer' : k);
+      const items = was ? L.place(was, [...pages.keys()]).filter((x) => k !== 'none' || !fresh || !isBox(x) || x.items.length).map((x) => (fresh && isBox(x) ? { ...x, id: L.newId() } : x)) : defaultItems(k, pages);
       return { pages, items, dirty: false, reset: false };
     };
     const d = () => drafts[kind] || (drafts[kind] = draft(kind));
@@ -369,7 +377,7 @@
       // Modules off since the start: their pages aren't in this window.
       const loaded = new Set(UI.tabs.map((x) => modOf(x.id)));
       for (const m of TdModules.LIST) {
-        if (!(TdModules.skipped || []).includes(m.id) || loaded.has(m.id) || isGone(m.id) || (kind === 'tv' && !m.pages.some((p) => UI.TV_PAGES.includes(p))) || (kind === 'web' && !m.pages.some((p) => UI.WEB_KEEP.includes(p)))) continue;
+        if (!(TdModules.skipped || []).includes(m.id) || loaded.has(m.id) || isGone(m.id) || (kind === 'tv' && !m.pages.some((p) => UI.TV_PAGES.includes(p))) || (kind === 'web' && !m.pages.some((p) => UI.WEB_KEEP.includes(p))) || (kind === 'none' && !m.pages.some((p) => UI.ALWAYS_PAGES.includes(p)))) continue;
         const on = mods.has(m.id) ? mods.get(m.id) : !offAtOpen.includes(m.id);
         const tile = el('span', { class: 'tile' }, [UI.icon(MOD_ICON[m.id] || m.id)]);
         tile.style.background = GREY;

@@ -3028,6 +3028,7 @@
   "Couldn’t save: {error}": "Impossibile salvare: {error}",
   "Done and restart": "Fine e riavvia",
   "Drag pages here": "Trascina qui le pagine",
+  "Nothing connected": "Niente connesso",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Ogni tipo di dispositivo ha il suo ordine, usato mentre ne è connesso uno. Trascina le pagine; rilasciane una su un’altra per farne un gruppo o una pagina. Generali e Informazioni restano in basso.",
   "Mac/PC": "Mac/PC",
   "Grid": "Griglia",

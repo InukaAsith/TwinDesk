@@ -1536,5 +1536,6 @@
   "{what} requires Wi-Fi or Wi-Fi Direct.": "{what} 需要 Wi-Fi 或 Wi-Fi Direct。",
   "“Pair device with pairing code”, then enter it in TwinDesk’s notification.": "“使用配对码配对设备”，然后在 TwinDesk 的通知中输入配对码。",
   "“{name}” in Files and file pickers": "“文件”和文件选择器中的“{name}”",
+  "Nothing connected": "未连接设备",
   "Each kind of device has its own order, used while one is connected.": "每种设备都有自己的顺序，在连接该种设备时使用。"
 }

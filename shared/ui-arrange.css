@@ -173,7 +173,7 @@
 .arrange-item:focus-visible { outline: 2px solid var(--accent, #0a84ff); outline-offset: -2px; }
 
 /* Which kind of device the order is for */
-.arrange-kinds { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--nav-hover, rgba(127, 127, 127, 0.15)); }
+.arrange-kinds { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 9px; background: var(--nav-hover, rgba(127, 127, 127, 0.15)); }
 .arrange-kinds button { flex: 1 1 auto; min-width: 0; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .arrange-kinds button.on { background: var(--accent, #0a84ff); color: #fff; }
 

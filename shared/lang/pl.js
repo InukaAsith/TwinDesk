@@ -3026,6 +3026,7 @@
   "Couldn’t save: {error}": "Nie udało się zapisać: {error}",
   "Done and restart": "Gotowe i uruchom ponownie",
   "Drag pages here": "Przeciągnij tu strony",
+  "Nothing connected": "Nic niepołączone",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Każdy rodzaj urządzenia ma własną kolejność, używaną, gdy takie urządzenie jest połączone. Przeciągaj strony; upuść jedną na drugą, aby utworzyć z nich grupę lub stronę. Ogólne i Informacje zostają na dole.",
   "Mac/PC": "Mac/PC",
   "Grid": "Siatka",

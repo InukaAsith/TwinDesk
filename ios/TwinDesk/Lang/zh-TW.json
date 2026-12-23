@@ -1166,6 +1166,7 @@
   "iPhone": "iPhone",
   "just now": "剛剛",
   "{page} settings": "{page}設定",
+  "Nothing connected": "未連接裝置",
   "Each kind of device has its own order, used while one is connected.": "每種裝置都有自己的順序，在連接該種裝置時使用。",
   "Mac/PC": "Mac/PC"
 }

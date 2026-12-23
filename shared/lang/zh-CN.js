@@ -3029,6 +3029,7 @@
   "Couldn’t save: {error}": "无法保存：{error}",
   "Done and restart": "完成并重启",
   "Drag pages here": "将页面拖到这里",
+  "Nothing connected": "未连接设备",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "每种设备都有自己的顺序，在连接该种设备时使用。拖动页面；将一个页面放到另一个上，可将它们组成群组或页面。“通用”和“关于”始终在底部。",
   "Mac/PC": "Mac/PC",
   "Grid": "网格",

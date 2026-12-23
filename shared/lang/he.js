@@ -3935,6 +3935,7 @@
   "Couldn’t save: {error}": "השמירה נכשלה: {error}",
   "Done and restart": "סיום והפעלה מחדש",
   "Drag pages here": "גררו לכאן דפים",
+  "Nothing connected": "שום דבר לא מחובר",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "לכל סוג מכשיר יש סדר משלו, שמשמש כל עוד מכשיר כזה מחובר. גררו את הדפים; שחררו דף על דף אחר כדי ליצור מהם קבוצה או דף. הדפים כללי ואודות נשארים למטה.",
   "Mac/PC": "Mac/PC",
   "Grid": "רשת",

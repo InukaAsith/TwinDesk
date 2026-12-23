@@ -7,7 +7,7 @@
 // Arrange: the pages in the order the person likes, and how many are tabs (the rest under More,
 // the iPad's sidebar in the same order). General and About stay last. From More's Edit, or
 // General › Page order. As the computers' Arrange (shared/ui-arrange.js) and Android's: one layout
-// per kind of device connected, picked at the top. They stay on this device; nothing is synced.
+// per kind of device connected, and one for nothing connected, picked at the top. They stay on this device; nothing is synced.
 import SwiftUI
 
 // MARK: - Arrange
@@ -15,17 +15,21 @@ import SwiftUI
 enum NavOrder {
     // "nav.order.<kind>"; "nav.order" alone is the one there was for every kind, used until a kind has its own.
     private static let key = "nav.order"
-    // What is connected (nothing: computer), and its name in the picker.
+    // Nothing connected, no device away either: its own layout, the computer's until it has one.
+    static let none = "none"
+    // What is connected, and its name in the picker.
     static var kinds: [(id: String, name: String)] { [("computer", tr("Mac/PC")), ("android", tr("Android")), ("ios", tr("iPhone")), ("tv", tr("TV"))] }
     static var now: String {
         let core = Core.shared
-        guard core.peerMode else { return "computer" }
+        if core.connected { return "computer" }
+        guard core.peer.connected else { return HomeFocus.away(core) == nil ? none : "computer" }
         return core.peer.can("tv") ? "tv" : core.peer.peerOs == "ios" ? "ios" : "android"
     }
     // The pages a kind can have: as connected now, else as such a device usually is.
     static func has(_ p: Page, _ kind: String) -> Bool {
         if fixed.contains(p) || !Modules.isOn(p, Core.shared.store) { return false }
         if kind == "computer" { return p != .messages }
+        if kind == none { return p != .messages && p != .deck }
         let peer = Core.shared.peer
         if kind == now { return peerShows(p, peer) }
         let caps: Set<String> = kind == "tv" ? ["tv", "trackpad"] : Peer.defaultCaps(kind)
@@ -52,7 +56,9 @@ enum NavOrder {
     }
 
     static func load(_ kind: String = now) -> Saved? {
-        guard let d = UserDefaults.standard.data(forKey: key + "." + kind) ?? UserDefaults.standard.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty else { return nil }
+        let store = UserDefaults.standard
+        let own = store.data(forKey: key + "." + kind) ?? (kind == none ? store.data(forKey: key + ".computer") : nil)
+        guard let d = own ?? store.data(forKey: key), let s = try? JSONDecoder().decode(Saved.self, from: d), !s.order.isEmpty else { return nil }
         return Saved(order: s.order, bar: min(max(s.bar, minBar), maxBar))
     }
 
@@ -123,7 +129,7 @@ struct ArrangeSheet: View {
         let on = NavOrder.searchButton
         _kind = State(initialValue: NavOrder.now)
         _search = State(initialValue: on)
-        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: NavOrder.kinds.map { ($0.id, ArrangeDraft($0.id, search: on)) }))
+        _drafts = State(initialValue: Dictionary(uniqueKeysWithValues: (NavOrder.kinds.map(\.id) + [NavOrder.none]).map { ($0, ArrangeDraft($0, search: on)) }))
     }
 
     private var pages: [Page] { drafts[kind]?.pages ?? [] }
@@ -152,6 +158,17 @@ struct ArrangeSheet: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                    // Under them: its name is too long for a fifth beside them.
+                    Button { kind = NavOrder.none } label: {
+                        HStack {
+                            Text(tr("Nothing connected")).foregroundStyle(Color.primary)
+                            Spacer()
+                            if kind == NavOrder.none { Image(systemName: "checkmark").foregroundStyle(TDColor.accent) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(kind == NavOrder.none ? .isSelected : [])
                 } footer: { Text(tr("Each kind of device has its own order, used while one is connected.")) }
                 Section {
                     Stepper(value: Binding(get: { bar }, set: { v in edit { $0.bar = v } }), in: NavOrder.minBar...NavOrder.barLimit(search: search)) {
