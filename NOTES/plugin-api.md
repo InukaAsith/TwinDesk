@@ -10,3 +10,4 @@
 - Swift isn't compiled here: `mac-helper/Sources/macshare-helper/FrontWatch.swift` and `main.swift` (frontWatch takes `who`).
 - Nothing ran on a real Mac or Linux computer, nor with a real phone: messages to phones, phone windows and system events there were checked with stand-ins.
 - `windows-helper/src/SysWatch.cs` compiles for both helpers with this PC's compiler; see the report for what of it was run.
+- SysWatch.cs was also run on its own here: the media and power words came; no window change happened while it ran, so app.front wasn't seen for real.
