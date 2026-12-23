@@ -256,37 +256,67 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 # ✨ New in 3.4
 
 <p align="center">
-  <img src=".github/assets/v34-hero.jpg" alt="TwinDesk 3.4: Your desk, your way. Plugins, themes and a Home of your own. The ten plugins in the store, and Transfers" width="100%">
+  <img src=".github/assets/v34-hero.jpg" alt="TwinDesk 3.4: Your desk, your way. Plugins, themes and a Home of your own. The plugin store, and Transfers" width="100%">
 </p>
 
-**Make it yours.** Plugins and themes, a Home page of cards you arrange, a sidebar in your own order,
-and files that carry on where they stopped.
+**Everything in TwinDesk is now yours to change.** Add AI agents, a command palette or new animations from the
+plugin store, pick a theme, and arrange Home, the sidebar and the pages the way you work.
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-**🧩 [Plugins and themes](#plugins)**<br>
-A store inside TwinDesk: AI agents, automations, phone games on your keyboard, a command palette and
+**🧩 [Plugin store](#plugins)**<br>
+AI agents, a command palette, eight crossing animations, phone games on your keyboard, automations and
 more. With none on, nothing runs.
 
 </td>
 <td width="33%" valign="top">
 
-**🏠 Home, your way**<br>
-The first page on computers, Android and iPhone is cards you arrange. Group, rename and reorder the
-sidebar, with a layout for each kind of device.
+**🎨 Themes**<br>
+Glass, Simple, or one from the store, in light and dark. Pastels is the first, with accent colours of its own. Yours
+needs no code.
 
 </td>
 <td width="33%" valign="top">
+
+**🏠 A Home of your own**<br>
+The first page on computers, Android and iPhone: cards you add, move and resize, each showing the settings
+you pick.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**🗂️ Sidebar and pages, your way**<br>
+Reorder and group the sidebar, and make pages of your own with cards from anywhere. Each kind of device you
+connect can have its own arrangement.
+
+</td>
+<td valign="top">
+
+**🎚️ Only what you use**<br>
+One window with a switch for every feature. Turn off or uninstall what you don't need, and choose what
+Windows' right-click menu shows.
+
+</td>
+<td valign="top">
+
+**🔗 Share by QR code**<br>
+Files, a folder or a text to any phone or computer on your network, without TwinDesk on it. They can send
+files back, too.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
 
 **📦 [Transfers that go on](#files)**<br>
 A large file that was cut off continues from what had arrived. Every transfer is in one list, to
 pause, retry or reorder.
 
 </td>
-</tr>
-<tr>
 <td valign="top">
 
 **📁 [Drive on your phone](#drive)**<br>
@@ -298,12 +328,6 @@ TwinDesk Drive and synced folders on Android, iPhone and iPad, both ways or one 
 **📲 More from your phone**<br>
 Home screen widgets, work profile and cloned apps in windows, files dragged out of the phone's window,
 and the computer's apps on the phone.
-
-</td>
-<td valign="top">
-
-**🔗 Share by QR code**<br>
-Files, a folder or a text to any phone or computer, without TwinDesk on it.
 
 </td>
 </tr>
@@ -338,24 +362,51 @@ Older versions: [3.2](https://github.com/InukaAsith/TwinDesk/releases/tag/v3.2.1
 
 # 🧩 Plugins
 
+Plugins add whole features to TwinDesk: pages, tools, windows, animations and themes.
+
 <table>
 <tr>
-<td width="33%" align="center"><a href="plugins/README.md"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/key-mapping/editor.png" alt="Key mapping: keys placed on a phone game's picture"></a><br><b>Key mapping</b></td>
-<td width="33%" align="center"><a href="plugins/README.md"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/automations/automations.png" alt="Automations: a list of rules such as Lock when I walk away"></a><br><b>Automations</b></td>
-<td width="33%" align="center"><a href="plugins/README.md"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/crossing-animations/styles.png" alt="Crossing animations: eight styles, from Tide to Fireflies"></a><br><b>Crossing animations</b></td>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ai-agents"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/ai-agents/agents.png" alt="The AI agents page with Claude Code and Cursor added"></a><br>
+<b>🤖 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ai-agents">AI agents</a></b><br>
+Claude, Cursor, Codex and other agents can look up a message, find a contact, save a photo or send a file for you. Every permission is Off, Ask or Allow, a window shows the exact text or file before it goes, and Stop is always there. What an agent reads goes to its provider.
+</td>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/command-palette"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/command-palette/home.png" alt="The command palette, listing contacts, notifications and devices"></a><br>
+<b>⌘ <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/command-palette">Command palette</a></b><br>
+One shortcut finds and runs anything: actions, devices, contacts, phone apps, notifications, settings and pages. It forgives typos, learns what you use, and lets you message someone or change a setting without opening TwinDesk.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/crossing-animations"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/crossing-animations/styles.png" alt="Eight styles: Tide, Aurora, Petals, Constellation, Confetti, Sound bars, Frost and Fireflies"></a><br>
+<b>✨ <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/crossing-animations">Crossing animations</a></b><br>
+Eight new ways for your pointer to cross to another computer: Tide, Aurora, Petals, Constellation, Confetti, Sound bars, Frost and Fireflies. Multicolour or any two colours, in your size and speed.
+</td>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/key-mapping"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/key-mapping/editor.png" alt="Keys placed on a phone game's picture"></a><br>
+<b>🎮 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/key-mapping">Key mapping</a></b><br>
+Phone games with your keyboard, mouse or controller. Drag a control onto the picture and press its key: movement stick, mouse aim, swipes, skill pads. Each game keeps its own layout. Some online games forbid it, so check their rules.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/automations"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/automations/automations.png" alt="A list of rules such as Lock when I walk away"></a><br>
+<b>⚡ <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/automations">Automations</a></b><br>
+When this happens, do that. Lock when you walk away, mute for a call, copy sign-in codes: twelve come ready-made, and your own can start from calls, messages, files, battery, Wi-Fi, a time or a shortcut.
+</td>
+<td width="50%" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/localsend"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/localsend/send.png" alt="Sending a text to a computer nearby"></a><br>
+<b>📡 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/localsend">LocalSend</a></b><br>
+Files, folders and text to and from any device with the free LocalSend app, right in TwinDesk, all on your own network. You are asked before anything is saved.
+</td>
 </tr>
 </table>
 
-| | |
-|---|---|
-| <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/key-mapping/icon.svg" width="24" align="top" alt=""> **[Key mapping](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/key-mapping)**: phone games with your keyboard, mouse or controller | <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/ai-agents/icon.svg" width="24" align="top" alt=""> **[AI agents](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ai-agents)**: let Claude, Cursor and others use your devices, as far as you allow |
-| <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/automations/icon.svg" width="24" align="top" alt=""> **[Automations](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/automations)**: when this happens, do that | <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/command-palette/icon.svg" width="24" align="top" alt=""> **[Command palette](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/command-palette)**: one shortcut finds and runs anything |
-| <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/crossing-animations/icon.svg" width="24" align="top" alt=""> **[Crossing animations](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/crossing-animations)**: eight more for the pointer | <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/localsend/icon.svg" width="24" align="top" alt=""> **[LocalSend](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/localsend)**: send to and receive from any device with it |
-| <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/neko/icon.svg" width="24" align="top" alt=""> **[Neko](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/neko)**: a pixel cat that chases your pointer | <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/twindesk-cli/icon.svg" width="24" align="top" alt=""> **[TwinDesk CLI](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/twindesk-cli)**: TwinDesk from your terminal and scripts |
-| <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/ping/icon.svg" width="24" align="top" alt=""> **[Ping](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ping)**: how fast your computers answer | <img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/pastels/icon.svg" width="24" align="top" alt=""> **[Pastels](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/pastels)**: a theme in mint, peach and lavender |
+**And more in the store:** the **[Pastels](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/pastels)** theme in mint, peach and lavender, with accent colours of its own; **[TwinDesk CLI](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/twindesk-cli)**, twenty-four commands for your terminal and scripts; and **[Ping](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ping)**, how fast your computers answer.
 
-Add what you want in **General › Plugins & Modules › Open › Browse** (Mac, Windows and Linux, 3.4 or later).
-Every plugin is open source and read before it's listed.
+Add what you want in **General › Plugins & Modules › Open › Browse** (Mac, Windows and Linux, 3.4 or later). Each one shows
+what it may use before you install it. Every plugin is open source and read before it's listed.
 
 <p align="center">
   <a href="https://github.com/InukaAsith/twindesk-plugins"><img src=".github/assets/buttons/get-plugins.png" width="520" alt="Open the plugin store: twindesk-plugins"></a><br>
