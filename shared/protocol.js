@@ -316,7 +316,7 @@
       REMOTE_TEXT: 'remote.text', // {text}: characters no key here types (Cyrillic, accents…), typed as they are; only while remote.state says text
       // The Deck (shared/deck.js): a phone's or web device's buttons that this computer runs.
       PERF_ASK: 'perf.ask', // phone->computer {}: how busy it is, once (its dev.state said perf: 1; shared/perf.js)
-      PERF: 'perf', // computer->phone {cpu, ram, memTotal?, gpu?, temp?, disk?, net?, battery?, charging?}
+      PERF: 'perf', // computer->phone {cpu?, ram?, memTotal, temp?, disk?, net?, battery?, charging?}
       DECK_OFFER: 'deck.offer', // computer->phone {v}: this computer has the Deck on (none: no Deck page anywhere)
       DECK_HELLO: 'deck.hello', // device->computer {}: it has a Deck
       DECK_LAYOUT: 'deck.layout', // computer->device {layout (no paths), can: [action kinds], caps, mac} | {off: true} (TwinDesk Web, module off)
