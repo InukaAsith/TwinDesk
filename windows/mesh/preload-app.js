@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setModules: call('setModules'), // General › Modules
   plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
   onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
   relaunch: call('relaunch'),
   setEncoder: call('setEncoder'),
   setAudio: call('setAudio'),

@@ -221,7 +221,7 @@ function row(r) {
   x = run(r.input);
   if (x) o.input = { ...x, value: typeof r.input.value === 'string' || typeof r.input.value === 'number' ? String(r.input.value).slice(0, 4000) : '', placeholder: str(r.input.placeholder, 120), max: Math.round(Math.min(4000, Math.max(1, num(r.input.max, 200)))), ...(r.input.password === true ? { password: true } : {}) };
   x = run(r.keys);
-  if (x) o.keys = { ...x, value: str(r.keys.value, 80) };
+  if (x) o.keys = { ...x, value: str(r.keys.value, 80), ...(r.keys.any === true ? { any: true } : {}) }; // any: one key on its own, by its code
   return o;
 }
 const rows = (list, max = 50) => (Array.isArray(list) ? list : []).slice(0, max).map(row).filter(Boolean);

@@ -628,6 +628,7 @@ class PhoneViews extends EventEmitter {
       v.size = size;
       this.emit('focus'); // a focused window that now shows the phone: its edges stop crossing
       this._send(v, 'phoneview:size', size);
+      this.emit('size', v); // a plugin's rotate (shared/plugin-phonewindow.js)
       const auto = require('../shared/appturn.js').autoRotate(this.getSettings());
       if (v.kind === 'app') require('../shared/appturn.js').appSized(v, size, auto); // the app turned its display round (#258)
       else if (v.kind === 'camera' || auto || !v.shaped) this._fit(v, 'long'); // Auto-rotate off: the window keeps its shape

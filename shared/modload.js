@@ -10,6 +10,7 @@
   const me = document.currentScript;
   const src = me && me.dataset.src;
   if (!src || !window.TdModules) return;
+  if (me.dataset.if && !new URLSearchParams(location.search).has(me.dataset.if)) return; // plugins' part of the window, only while one adds to it
   if (!TdModules.scriptOn(TdModules.off || [], src)) {
     for (const m of TdModules.SCRIPTS[src.split("/").pop()] || []) if (!TdModules.skipped.includes(m)) TdModules.skipped.push(m); // General › Modules still lists them
     return;

@@ -434,6 +434,9 @@ namespace MacShare
                     case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(Json.Bool(c, "iconic", false)); }); return;
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
+                    case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
+                        SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
+                        break;
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":
                     case "deckState": case "deckApps": case "deckAppOpen": case "deckMix": case "deckMixSet": case "deckMedia": case "deckMediaCtl":
                         {
