@@ -890,6 +890,7 @@ app.whenReady().then(() => {
           },
           local: devLocal,
           sharedLocal: true,
+          perf: { helper: () => svc && svc.helper },
           version: app.getVersion(),
           adb: () => { // the phone's wireless debugging, for that phone only
             if (hub.selectedId !== pid) return null;

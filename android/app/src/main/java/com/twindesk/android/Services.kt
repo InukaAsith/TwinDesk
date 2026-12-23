@@ -37,6 +37,9 @@ class TwinService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
         if (closed(Core.get(this))) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); START_NOT_STICKY } else START_STICKY
 
+    // The phone's dark theme: the home screen widgets on Android 10 and 11 (Widgets.kt; nothing without one).
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Core.get(this).widgets.changed()
+
     // Swiped away from Recents with General › Run in the background off: TwinDesk stops, as Exit does.
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
