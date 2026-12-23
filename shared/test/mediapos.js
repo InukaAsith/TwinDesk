@@ -22,7 +22,7 @@ function probe(platform, value) {
   return module.exports;
 }
 
-test('video handoff replaces an old URL timestamp even near the beginning', () => {
+test('video handoff never keeps an old URL timestamp, near the beginning too', () => {
   const cases = [
     ['https://www.youtube.com/watch?v=video&t=120s', 't', 'search'],
     ['https://vimeo.com/123#t=120s', 't', 'hash'],
@@ -34,7 +34,8 @@ test('video handoff replaces an old URL timestamp even near the beginning', () =
     for (const [url, key, where] of cases) {
       const result = new URL(atTime(url, seconds));
       const value = where === 'hash' ? new URLSearchParams(result.hash.slice(1)).get(key) : result.searchParams.get(key);
-      const expected = result.hostname.includes('twitch') ? `0h0m${seconds}s`
+      // In its first seconds the old time goes; later it's replaced.
+      const expected = seconds < 3 ? null : result.hostname.includes('twitch') ? `0h0m${seconds}s`
         : result.hostname.includes('youtube') || result.hostname.includes('vimeo') ? `${seconds}s` : String(seconds);
       assert.equal(value, expected, `${url} at ${seconds}`);
     }
@@ -48,7 +49,9 @@ test('unavailable media probes stay unknown while a real zero position stays zer
   assert.equal(await probe('darwin', '0').position('com.apple.Safari'), 0);
   assert.equal(await probe('darwin', '12.9').position('com.apple.Safari'), 12);
   assert.equal(await probe('win32', {}).position(), null);
-  assert.equal(await probe('win32', { playing: { position: 0 } }).position(), 0);
+  assert.equal(await probe('win32', { playing: { position: 0, duration: 0 } }).position(), null); // no time reported
+  assert.equal(await probe('win32', { playing: { position: 0, duration: 60 } }).position(), 0);
+  assert.equal(await probe('win32', { playing: { position: 12.9, duration: 0 } }).position(), 12);
   assert.equal(await probe('linux', null).position(), null);
   assert.equal(await probe('linux', { position: 0 }).position(), 0);
 });
