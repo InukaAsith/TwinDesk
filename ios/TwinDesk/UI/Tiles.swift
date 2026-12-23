@@ -117,7 +117,8 @@ struct TilesCard: View {
                 Button(editing ? tr("Done") : tr("Edit")) { withAnimation(Self.anim) { editing.toggle(); sel = nil } }
                     .font(.subheadline.weight(editing ? .semibold : .regular))
             }
-            let cell = min(120, (width - gap * 3) / 4)
+            // Four across; two in a narrow card (half an iPhone), the rest a swipe away.
+            let cell = max(40, min(120, width < 250 ? (width - gap) / 2 : (width - gap * 3) / 4))
             let placed = TileLayout.pack(shown, rows: layout.rows)
             let cols = placed.map { $0.col + $0.w }.max() ?? 0
             Group {
@@ -254,7 +255,7 @@ struct TilesCard: View {
                         Text(tr("Small")).tag("s"); Text(tr("Wide")).tag("w")
                         if layout.rows >= 2 { Text(tr("Large")).tag("b") }
                     }
-                    .pickerStyle(.segmented).frame(width: layout.rows >= 2 ? 210 : 150)
+                    .pickerStyle(.segmented).frame(maxWidth: layout.rows >= 2 ? 210 : 150)
                 }
             } else {
                 Text(tr("Tap a quick action to move or resize it, or − to remove it.")).font(.footnote).foregroundStyle(.secondary)
@@ -262,7 +263,7 @@ struct TilesCard: View {
             let rest = defs.filter { d in d.has && !d.id.hasPrefix("auto.") && !d.id.hasPrefix("deck:") && !layout.items.contains { $0.id == d.id } }
             if !rest.isEmpty {
                 Text(tr("Add")).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: width < 250 ? 100 : 150), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(rest, id: \.id) { d in
                         Button {
                             withAnimation(Self.anim) { set(TileLayout(rows: layout.rows, items: layout.items + [TileItem(id: d.id, size: "s")])); sel = d.id }

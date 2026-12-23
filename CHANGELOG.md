@@ -103,6 +103,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixed
 - **A phone or tablet that took over showed the last one's wallpaper**, and an iPhone or iPad had a Wireless debugging section.
+- **iPhone and iPad: held upright, every page is one column.** Home's cards are full width there until you make one half;
+  sideways keeps its own widths. Buttons no longer get squeezed or cut off in a narrow card: they wrap, or show their icon. The pages' icons have their colours again.
+- **iPhone and iPad: Home had an empty Computers card** with a single computer. It shows only with two or more in Multi-device.
 - **A file could arrive twice** ("photo 2.jpg") when the connection dropped, or TwinDesk closed, just as it finished (#608).
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
 - **Clear All for notifications** (#543) works on the Mac, Linux and in Multi-device; its button did nothing there. On

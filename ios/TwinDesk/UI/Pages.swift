@@ -434,6 +434,8 @@ enum Orientation {
     static func lockAsNow() { request(scene?.interfaceOrientation.isLandscape == true ? .landscape : .portrait) }
     // The window's size as it is now: the full Deck waits on it to turn before drawing its tiles.
     static var size: CGSize { scene?.keyWindow?.bounds.size ?? scene?.coordinateSpace.bounds.size ?? .zero }
+    // Taller than wide: the window's own shape (Split View, Stage Manager), which the keyboard doesn't change.
+    static var upright: Bool { let s = size; return s.height > s.width }
     // The app's allowed orientations (AppDelegate): what was last asked for.
     static private(set) var mask: UIInterfaceOrientationMask = Device.isPad ? .all : .allButUpsideDown
     static func toggle() {
@@ -802,8 +804,9 @@ struct AboutView: View {
                 }
                 DenseCard(title: tr("Updates")) {
                     let u = core.updates
-                    DenseRow(symbol: "arrow.triangle.2.circlepath", title: "TwinDesk", hint: updateHint, divider: false) {
-                        HStack(spacing: 8) {
+                    DenseRow(symbol: "arrow.triangle.2.circlepath", title: "TwinDesk", hint: updateHint, divider: false,
+                             stacked: u.available || (core.signer.mine && !core.signer.newer.isEmpty)) {
+                        ButtonRow(spacing: 8) {
                             // Installed by a computer's TwinDesk: it installs the new version over this one.
                             let s = core.signer
                             if s.mine && !s.newer.isEmpty {
