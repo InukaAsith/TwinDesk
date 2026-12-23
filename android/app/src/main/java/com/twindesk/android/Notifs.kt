@@ -358,7 +358,7 @@ class Notifs(core: Core) : Feature(core) {
                 if (buttons.isNotEmpty()) put("actions", jsonArray(buttons.map { it.title.toString().take(40) }))
                 if (live != null) put("live", live)
                 if (held && quiet) put("held", true)
-                if (core.dnd.on) put("dnd", true) // this phone is in Do Not Disturb (Dnd.kt)
+                if (core.dnd.followed && core.dnd.on) put("dnd", true) // this phone is in Do Not Disturb (Dnd.kt)
                 if (peerRich && !hide) {
                     picOf(n)?.let { put("pic", it) } // a big picture (a photo sent in a chat, a screenshot)
                     avatarOf(n)?.let { put("avatar", it) } // the sender's or the chat's picture
