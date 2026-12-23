@@ -69,8 +69,8 @@ class DevCtl extends EventEmitter {
   // watching(): this side's window is on screen (so it asks the other side); null: never asks.
   // sharedLocal: one DevLocal for every device's DevCtl (devctl-mesh.js): a device going stops only a
   // ring it started, and DevCtlSet hears the ring stopping by itself.
-  // perf: {helper()} for shared/perf.js; null: this side never offers it.
-  constructor({ link, local, adb, version = '', peerName = null, watching = null, sharedLocal = false, perf = null }) {
+  // perf: {helper()?} for shared/perf.js (the Mac's helper); null: this side never offers it.
+  constructor({ link, local, adb, version = '', peerName = null, watching = null, sharedLocal = false, perf = {} }) {
     super();
     Object.assign(this, { link, local, adb: adb || (() => null), version, peerName, watching, sharedLocal, perf });
     this.rang = false; // this device started a ring here
@@ -180,13 +180,13 @@ class DevCtl extends EventEmitter {
     setTimeout(() => this._sendState(true), m.do === 'bluetooth' ? 1500 : 300); // the radio takes a moment
   }
 
-  // A phone's PC performance widget: one answer to each ask.
+  // A tap on a phone's PC performance widget: one answer to each ask.
   async _perfAsked() {
     const cur = this.link.current;
     if (!this.sessionUp || !cur || (cur.os !== 'android' && cur.os !== 'ios')) return;
     const { shared, T: PT } = require('./perf.js');
     try {
-      const v = await shared({ helper: this.perf.helper, battery: () => (this.local && this.local.batteryNow ? this.local.batteryNow() : {}) }).get();
+      const v = await shared({ helper: this.perf.helper, battery: () => (this.local && this.local.batteryKnown ? this.local.batteryKnown() : {}) }).get();
       if (this.sessionUp) this.link.send({ t: PT.PERF, ...v });
     } catch (e) { console.log('[perf] ' + e.message); }
   }

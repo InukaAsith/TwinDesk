@@ -441,7 +441,6 @@ namespace MacShare
                             Async(c, delegate (Dictionary<string, object> r) { DeckSys.Dispatch(dc, c, r); }, dc == "deckApps" || dc == "deckAppOpen");
                             return;
                         }
-                    case "perfCounters": Async(c, delegate (Dictionary<string, object> r) { Perf.Read(r); }); return; // Perf.cs: the network's bytes and the graphics card (shared/perf.js)
                     // Biometric unlock from this PC (Hello.cs): Windows Hello keys, prompts on their own thread
                     case "helloCan": case "helloCreate": case "helloSign": case "helloDelete": case "helloProtect": case "helloUnprotect":
                         {

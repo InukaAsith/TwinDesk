@@ -92,19 +92,12 @@ static void read_(void) {
                         lastArtKey = @""; lastArt = @"";
                     }
                     NSNumber *dur = info[@"kMRMediaRemoteNowPlayingInfoDuration"];
-                    // Where it was, and how long ago that was said (seconds).
-                    NSNumber *pos = info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"];
-                    NSDate *said = info[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
-                    BOOL hasPos = [pos isKindOfClass:[NSNumber class]];
-                    double age = [said isKindOfClass:[NSDate class]] ? MAX(0.0, -said.timeIntervalSinceNow) : 0.0;
                     emit(@{ @"title": title,
                             @"artist": [info[@"kMRMediaRemoteNowPlayingInfoArtist"] description] ?: @"",
                             @"album": [info[@"kMRMediaRemoteNowPlayingInfoAlbum"] description] ?: @"",
                             @"bundle": b ?: @"", @"app": appName(b),
                             @"playing": @(playing ? YES : NO),
                             @"duration": [dur isKindOfClass:[NSNumber class]] ? @(round(dur.doubleValue)) : @0,
-                            @"position": hasPos ? @(pos.doubleValue) : (id)[NSNull null],
-                            @"posAge": @(age),
                             @"art": lastArt });
                 }
                 busy = NO;
