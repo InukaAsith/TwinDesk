@@ -15,10 +15,14 @@ class CallPause {
     this.on = on;
     this.paused = false; // this paused it, and owes a play
     this.busy = false;
+    this.active = false;
+    this.resumeTimer = null;
   }
 
   async onCall(call) {
     const active = !!call && (call.state === 'ringing' || call.state === 'offhook');
+    this.active = active;
+    if (active) { clearTimeout(this.resumeTimer); this.resumeTimer = null; }
     const m = this.media && this.media();
     if (!m) return;
     if (active) {
@@ -26,18 +30,22 @@ class CallPause {
       this.busy = true;
       try {
         await m.poll(); // what plays now (it's read only while asked otherwise)
-        if (m.state().playing === true) {
+        if (this.active && this.on() && m.state().playing === true) {
           m.do('pause');
           this.paused = true;
         }
       } catch (_) { /* nothing known: nothing paused */ }
-      this.busy = false;
+      finally { this.busy = false; }
       return;
     }
-    if (!this.paused) return;
-    this.paused = false;
-    const t = setTimeout(() => { try { m.do('play'); } catch (_) { /* gone */ } }, RESUME_MS);
-    if (t && t.unref) t.unref();
+    if (!this.paused || this.resumeTimer) return;
+    this.resumeTimer = setTimeout(() => {
+      this.resumeTimer = null;
+      if (this.active || !this.paused) return;
+      this.paused = false;
+      try { m.do('play'); } catch (_) { /* gone */ }
+    }, RESUME_MS);
+    if (this.resumeTimer && this.resumeTimer.unref) this.resumeTimer.unref();
   }
 }
 
