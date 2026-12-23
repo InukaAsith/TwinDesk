@@ -186,4 +186,11 @@ assert.strictEqual(signBtn.disabled, true, 'not while a run goes');
 update(exp({ devices: [], udid: '', apps: [], expired: { udid: 'U1', name: '', seen: false, apps: [{ ...tdGone }, { bundleId: 'x', name: 'Other', expires: gone }] } }));
 assert.strictEqual(signBtn.hidden, true);
 assert.match(card('Expired').children.find((c) => c.label).label.textContent, /your iPhone or iPad/);
+// Another sign-in server (#572): an https address or nothing is sent, else only said.
+const urlIn = (e) => [...(e.tag === 'input' && e.type === 'url' ? [e] : []), ...e.children.flatMap((c) => (c instanceof El ? urlIn(c) : []))];
+update(base);
+const srv = urlIn(body)[0];
+sent.length = 0;
+for (const v of ['http://a.example', 'nonsense', ' https://a.example ', '']) { srv.value = v; srv.onchange(); }
+assert.deepStrictEqual(sent.splice(0), [{ a: 'set', server: 'https://a.example' }, { a: 'set', server: '' }]);
 console.log('ui-ios-sign: ok');

@@ -45,7 +45,7 @@ const SCHEMA = {
   app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool, hideFromShares: bool }, // localApi: General › Local API (Debug's MCP server too)
   mesh: { autoJoin: bool, shareLogs: bool, collectLogs: bool },
   updates: { auto: bool, remind: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
-  audio: { send: bool, receive: bool, muteLocal: bool, volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, micFollow: bool, micFollowMs: clamp(0, 10000, 2000), routes: (v) => require('../../shared/sound-route.js').normRoutes(v), sync: bool }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
+  audio: { send: bool, receive: bool, muteLocal: bool, volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, micFollow: bool, micFollowMs: clamp(0, 10000, 2000), routes: (v) => require('../../shared/sound-route.js').normRoutes(v), sync: bool, buffer: (v) => require('../../shared/sound-route.js').normBuffer(v) }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
   terminal: { allowPc: bool, connectPc: bool },
   files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool, batteryAlerts: bool, disconnectAlerts: bool },
@@ -637,6 +637,7 @@ function setupIpc(ctx) {
       if (typeof partial.ble === 'boolean') settings.net.ble = partial.ble;
       if (typeof partial.blePc === 'boolean') settings.net.blePc = partial.blePc;
       if (typeof partial.bleWifiOff === 'boolean') settings.net.bleWifiOff = partial.bleWifiOff; // blepolicy.js wifiQuiet
+      if (typeof partial.autoPhone === 'boolean') { settings.net.autoPhone = partial.autoPhone; if (partial.autoPhone) setImmediate(() => require('../../shared/autophone.js').kick()); }
       if (typeof partial.tailscale === 'boolean') settings.net.tailscale = partial.tailscale; // shared/tailnet.js
       if (typeof partial.bleInput === 'boolean') settings.net.bleInput = partial.bleInput; // shared/bleinput.js
       save();

@@ -32,7 +32,7 @@ async function onOffer(m) {
   const pc = new RTCPeerConnection(m.ice || { iceServers: [] }); // m.ice: through the USB cable
   me.pc = pc;
   pc.ontrack = (e) => {
-    if (e.receiver.jitterBufferTarget !== undefined) e.receiver.jitterBufferTarget = 0;
+    if (e.receiver.jitterBufferTarget !== undefined) e.receiver.jitterBufferTarget = Math.max(0, Math.min(1000, Number(m.buffer) || 0)); // the computer's Sound buffer
     out.srcObject = new MediaStream([e.track]);
     out.play().catch(() => {});
   };

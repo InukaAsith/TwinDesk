@@ -432,6 +432,7 @@ function setupIpc(ctx) {
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
     change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
+    if (partial?.autoPhone === true) require('../shared/autophone.js').kick();
   });
   handle('netCancel', () => { ctx.proximityLock?.reset(); return ctx.net?.cancel(); });
   handle('wifiSetup', () => ctx.wifi && ctx.wifi.setup()); // Keep Wi-Fi while hosting: the password prompt (wifi.js)

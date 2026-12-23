@@ -158,6 +158,7 @@ function normalize(s) {
       send: bool(audio.send, false), // send this PC's sound to the Mac (dir w2m)
       muteLocal: bool(audio.muteLocal, false), // silence this PC while sending
       routes: normRoutes(audio.routes), // the mixer: each sender's sound on which of our speakers, how loud (shared/sound-route.js)
+      buffer: require('../shared/sound-route.js').normBuffer(audio.buffer), // Sound buffer, ms: 0 (lowest delay), 100 or 250
       sync: bool(audio.sync, false), // Keep speakers in sync: our sound held to one delay on every receiver
       // This computer's own sound (Audio › the mixer, This device): 'system' plays on the default output only, as
       // always; 'custom' also on the speakers picked (ownOuts [{id, vol, delay}], shared/own-sound.js)
@@ -263,7 +264,7 @@ function normalize(s) {
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
-    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
+    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
     mount: { on: bool(mt.on, false) }, // the phone as a drive (phonedrive.js), only when Mount is clicked
     drive: { on: bool(dr.on, false), folder: typeof dr.folder === 'string' ? dr.folder.slice(0, 1024) : '', ...require('../shared/drive-folders.js').clean(dr) }, // File Sharing › TwinDesk Shared folders (shared/drive-host.js); '' = ~/TwinDesk Drive; devices and the shared folders (shared/drive-folders.js)
     // Calls, Messages, Photos and Files from a phone (shared/phonehub.js), each off until switched on.

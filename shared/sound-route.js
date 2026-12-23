@@ -21,6 +21,8 @@ const MAX_OUTS = 8;
 const MAX_LIST = 16;
 const MAX_ROUTES = 32;
 const SYNC_MS = 200;
+const BUFFERS = [0, 100, 250]; // settings.audio.buffer, ms of the received sound held back: Low latency, Balanced, Steady (#501)
+const normBuffer = (v) => (BUFFERS.includes(v) ? v : 0);
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const vol = (v) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100) / 100;
@@ -93,7 +95,7 @@ class Routes {
 
   // The window: where and when to play the peer's sound.
   push() {
-    this.toWin({ t: 'route', outs: this.route(), sync: this.sync, volume: this.cfg().volume });
+    this.toWin({ t: 'route', outs: this.route(), sync: this.sync, buffer: normBuffer(this.cfg().buffer), volume: this.cfg().volume });
   }
 
   // audio.route from the sender: its pick of our speakers, and/or its sync.
@@ -227,4 +229,4 @@ class Routes {
   }
 }
 
-module.exports = { Routes, normOuts, normList, normRoutes, normSync, SYNC_MS, MAX_OUTS };
+module.exports = { Routes, normOuts, normList, normRoutes, normSync, normBuffer, SYNC_MS, MAX_OUTS };
