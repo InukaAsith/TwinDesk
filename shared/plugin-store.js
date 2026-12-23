@@ -58,7 +58,7 @@ function pick(index, system, arch, version) {
     }
     out.push({
       id: p.id, name: String(p.name || p.id).slice(0, 60), description: String(p.description || '').slice(0, 300), author: String(p.author || '').slice(0, 100), license: String(p.license || '').slice(0, 40),
-      homepage: isHttps(p.homepage) ? p.homepage : '',
+      homepage: isHttps(p.homepage) ? p.homepage : '', featured: p.featured === true, theme: p.theme === true,
       icon: isIcon(p.icon) ? p.icon : '', about: String(p.about || '').slice(0, 20000), pictures: (Array.isArray(p.pictures) ? p.pictures : []).filter((x) => x && PICTURE.test(x.file || '') && /^[0-9a-f]{64}$/.test(x.sha256 || '')).slice(0, 10).map((x) => ({ file: x.file, sha256: x.sha256, text: String(x.text || '').slice(0, 200) })),
       ...(best || { version: '', why: anySystem ? 'newer' : 'system' }),
     });

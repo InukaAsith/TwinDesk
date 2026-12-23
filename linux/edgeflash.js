@@ -6,6 +6,7 @@
 // X11 only: Wayland doesn't let an app place a window. Skipped when the desktop's animations are off
 // (GNOME, Cinnamon, MATE, Budgie: org.gnome.desktop.interface enable-animations) or no compositor
 // draws transparent windows (they'd show as a black square; the helper says, `ready` composited).
+// A plugin's animation (setAnim, shared/crossanim.js) is drawn there instead, given to the page once.
 //   const flash = require('./edgeflash'); flash.play({ side, leaving, composited, at? })
 'use strict';
 
@@ -17,6 +18,8 @@ const IDLE_MS = 60000;
 let win = null;
 let idle = null;
 let hideTimer = null;
+let anim = null; // a plugin's animation
+let has = null; // the one the window's page was given
 let allowed = null; // null until read: animations on and a compositor running
 
 function x11() {
@@ -44,6 +47,7 @@ function window() {
   win.setIgnoreMouseEvents(true);
   win.setAlwaysOnTop(true, 'screen-saver');
   win.loadFile(path.join(__dirname, 'edgeflash.html'));
+  has = null;
   win.on('closed', () => { win = null; });
   return win;
 }
@@ -63,13 +67,15 @@ async function play({ side = null, leaving = false, at = null, accent = '', comp
   try { if (!color && systemPreferences.getAccentColor) color = '#' + systemPreferences.getAccentColor().slice(0, 6); } catch (_) { /* none on this desktop */ }
   const w = window();
   w.setBounds({ x, y, width: SIZE, height: SIZE });
+  const clip = anim && anim[(leaving ? 'leave' : 'arrive') + (side ? '' : 'Spot')];
   const args = { px: p.x - x, py: p.y - y, side, leaving: !!leaving, color: /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#3584e4' };
   const go = () => {
     if (w.isDestroyed()) return;
+    if (has !== anim) w.webContents.executeJavaScript(`window.setAnim(${JSON.stringify(has = anim)})`).catch(() => {});
     w.webContents.executeJavaScript(`window.play && window.play(${JSON.stringify(args)})`).catch(() => {});
     w.showInactive();
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => { if (!w.isDestroyed()) w.hide(); }, 800);
+    hideTimer = setTimeout(() => { if (!w.isDestroyed()) w.hide(); }, Math.max(800, clip ? clip.ms + 80 : 0));
   };
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', go); else go();
   clearTimeout(idle);
@@ -77,4 +83,7 @@ async function play({ side = null, leaving = false, at = null, accent = '', comp
   if (idle.unref) idle.unref();
 }
 
-module.exports = { play };
+const setAnim = (a) => { anim = a; };
+const why = () => (x11() ? '' : 'Wayland doesn’t let an app draw at the edge of the screen');
+
+module.exports = { play, setAnim, why };

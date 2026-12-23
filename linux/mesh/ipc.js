@@ -29,10 +29,13 @@ function setupIpc(ctx) {
     if (!require('../../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { theme } and/or { accent } ('' follows the system); local only.
-  handle('setLook', (o) => o && typeof o === 'object' && change('ui', {
-    ...(typeof o.theme === 'string' ? { theme: o.theme } : {}), ...(typeof o.accent === 'string' ? { accent: o.accent } : {}),
-  }, () => ctx.onLook && ctx.onLook()));
+  // General › Appearance: { style }, { theme } and/or { accent } ('' follows the system); local only.
+  // {}: the plugins' themes changed (shared/plugins-app.js), so only the window is told.
+  handle('setLook', (o) => {
+    if (!o || typeof o !== 'object') return;
+    const p = Object.fromEntries(['style', 'theme', 'accent'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
+  });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
   handle('hub', (r) => ctx.phoneHub().act(r));
 

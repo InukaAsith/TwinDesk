@@ -104,6 +104,7 @@ function normalize(s) {
       gestures: bool(kvm.gestures, true), // Trackpad gestures work on the other computer (pair.sync 'gestures')
       shakeHome: bool(kvm.shakeHome, false), // shake this computer's mouse while driving: the pointer comes home (the helper's shake)
       shakeLevel: ['gentle', 'normal', 'firm'].includes(kvm.shakeLevel) ? kvm.shakeLevel : 'normal', // how hard that shake is (windows-helper/src/Shake.cs)
+      crossAnim: bool(kvm.crossAnim, true), // the animation where the pointer leaves or arrives (#569)
       syncPads: bool(kvm.syncPads, false), // every mouse and trackpad moves the one pointer; off: this PC's own takes it back (pair.sync 'syncPads')
       ble: bool(kvm.ble, true), // cursor sharing while the session runs through Bluetooth (pair.sync 'ble')
       hotkeySwitch: bool(kvm.hotkeySwitch, false), // keyboard only (Cursor off): double-tap moves the keyboard over and back

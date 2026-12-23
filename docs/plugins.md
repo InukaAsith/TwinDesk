@@ -102,7 +102,8 @@ server or a socket until the person switched on what needs it, and end it in `ct
 "contributes": {
   "pages":   [{ "id": "main", "title": "LocalSend", "desc": "", "icon": "files", "color": "#30b0c7", "html": "ui/x.html" }],
   "cards":   [{ "id": "keys", "page": "camera", "tab": "controller", "title": "Key mapping" }],
-  "general": [{ "id": "main", "title": "Rules" }]
+  "general": [{ "id": "main", "title": "Rules" }],
+  "themes":  [{ "id": "night", "name": "Night", "light": {}, "dark": {} }]
 }
 ```
 
@@ -119,6 +120,8 @@ Up to 8 pages, 20 cards and 8 sections; an `id` is 1 to 20 lowercase letters, di
   about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files. A page this app or device doesn't have is
   simply not shown. A page with a plugin's card shows its settings at once, without its introduction. An unknown tab: at the end of the page.
 - **general**: a section of General, in its list.
+- **themes**: a look for TwinDesk's window, up to 8: the person picks it in General › Appearance › Style, or with *Use* in the
+  Plugins window's Themes tab. It's used at once, without a restart. See *Themes* below.
 
 Each is filled by a function, asked only while the place can be seen: when it comes into view, after something in it
 was used, and after `ctx.ui.refresh()`.
@@ -131,6 +134,26 @@ ctx.ui.general('main', () => ({ note: { kind: 'warn', text: '…' }, rows: [...]
 
 Return what you have at once (these aren't async): load in the background, then `ctx.ui.refresh()`. A function that
 throws leaves its place empty.
+
+### Themes
+
+```json
+{ "id": "night", "name": "Night", "radius": 14, "colors": ["#b5ead7", "#ffcdb2", "#cdb4f6"],
+  "light": { "background": "#f6f6f4", "card": "#ffffff", "text": "#1d1d1f", "accent": "#1f7a55" },
+  "dark":  { "background": "#151517", "card": "#202023", "text": "#f4f4f5", "accent": "#b5ead7" } }
+```
+
+Only data: a plugin with nothing but themes has no `main`, and nothing of it runs. Colours are `#rrggbb`. Both `light` and `dark`
+are needed, as Theme (System, Light, Dark) stays the person's; so does Accent colour, with yours in place of the system's.
+
+- `background`, `card`, `text` and `accent` are needed; `sidebar`, `control`, `muted`, `good`, `warn` and `bad` are optional, and
+  the rest (lines, hover, faint text) comes from `text`.
+- `colors`: three, one after the other on the sidebar's icons and the tiles that are on. Without it, the accent.
+- `radius`: the cards' corners, 0 to 24. 10 without it.
+- A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
+  4.5 on `card`, `accent` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
+
+A theme is for TwinDesk's main window; other windows take its accent.
 
 ### Cards and rows
 
@@ -166,7 +189,7 @@ inline, if you set a Content-Security-Policy (do). In the page:
 |---|---|
 | `call(op, args)` | runs a `ctx.handle()` op → its value, or throws its error |
 | `onState(fn)` | `ctx.state()`'s value, now and at each `ctx.refresh()` |
-| `send(msg)` `onMessage(fn)` `close()` | in a `ctx.window` window only |
+| `send(msg)` `onMessage(fn)` `drop(files)` `close()` | in a `ctx.window` window only |
 
 `language` and `accent` (#rrggbb) are in the address; light or dark is `prefers-color-scheme`. A contributed page is out of the way while something of TwinDesk's is
 drawn over it, and keeps running while another page is shown.
@@ -190,7 +213,7 @@ for it. A plugin that shows the screen or runs something for others should still
 
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -292,13 +315,24 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
 - `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. A developer plugin goes on only in developer mode.
 - `control.pairs.get()` and `.set(id, feature, {out, in})`, Multi-device's per-device switches. `in: true` and `terminal` are refused.
 - `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
-- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only); `.locked()` and `.lock(on)`, the pointer kept where it is.
+- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)`, the keyboard and mouse straight to that device, or
+  `.to(id, {display, side, offset})` to a place on an edge there (offset 0 to 1) → whether they went; `.displays(id)` →
+  `[{id, name, x, y, w, h}]`, that computer's displays; `.locked()` and `.lock(on)`, the pointer kept where it is.
 - `control.send(paths, id)` sends files. `control.clipboard.get()`, `.set(text)`, `.send(id, text)` (what's copied, without text).
   `.recent()` → `[{at, dir: 'in' or 'out', image, text}]`, Clipboard's Recent with the start of each text; `.copy(at)` puts one back.
 - `control.pages.list()` → `[{id, title, page, words}]`: TwinDesk's pages (`page` is '') and what is on them, as its own search
   has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
 - `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
   `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
+
+- `control.portals.get()` → `{supported, on, mine, peers: [{id, name, displays, rules}]}`, Mouse › Cursor portals; `.set(rules, device)` → `{ok, why}`.
+- `control.shelf.open('shelf' or 'recent')`, `control.shelf.add(paths)`: File Shelf's window. `control.transfers()`: File Sharing ›
+  Transfers. `control.apps()`: the other computer's apps, after `control.run('listApps')`.
+- `control.run(name, …args)`: more of what TwinDesk's window does, with the arguments its page gives (`*/ipc.js`). `control.can()`
+  lists what this app has of: `pauseSend` `resumeSend` `forgetSend` `cancelDrop` `transfer` `pinHistory` `muteNotifApp`
+  `openReceivedFolder` `openDrive` `listApps` `launchApp` `wakePeer` `refreshFound` `openMonitor` `remoteScreen` `iosScreen`
+  `identifyDisplays` `addVirtual` `resizeVirtual` `removeVirtual` `checkUpdates`.
+- Not for plugins: pairing, what other devices may do here, debugging, the terminal, shared folders, the camera and microphones.
 
 ### confirm
 
@@ -328,6 +362,50 @@ clicks elsewhere: `show()` brings it back at once, so keep one that opens often.
 It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
+
+**One that floats** over other apps: at an edge, round a Mac's notch, a strip that catches the pointer. Any of these makes one; it
+has no frame and may be of any size.
+
+| Option | |
+|---|---|
+| `at` | `'top'` `'bottom'` `'left'` `'right'`: the middle of that edge of the display, kept as displays change; or `{x, y}` |
+| `display` | the id of the display for `at`; without it, the one the pointer is on |
+| `over: true` | over the menu bar, the taskbar and full-screen apps |
+| `transparent: true` | only what the page draws is seen |
+| `clickThrough: true` | clicks go to what is under it |
+| `focusable: false` | it never takes the keyboard |
+
+- `win.place({at, display, width, height})`: another size or place, growing from its edge. `win.clickThrough(on)`.
+- Files dropped on it (`files` capability): in the page `TwinDesk.drop([...event.dataTransfer.files])`, and `win.on('drop', paths)`
+  in the plugin gets their paths. The page never does.
+- Files out of it (`files`): `win.drag(paths)`, asked for by its page's `dragstart`.
+- `window.displays()` → a promise of `[{id, name, x, y, width, height, work, scale, primary, notch}]`; `notch` is `{width, height}` at the middle
+  of its top, or null. `window.pointer()` → `{x, y}`.
+
+It goes away while TwinDesk asks something (`confirm`) and comes back after. Windows draws none smaller than 32 × 39: what is
+beyond your size is cut off, so give the page's parts sizes in px. A page that isn't moving costs next to nothing: use CSS
+transitions, and no timers while it is idle.
+
+A portal of your own is a thin strip that asks for the crossing. At rest it runs nothing:
+
+```js
+const [to] = ctx.devices.list();
+const strip = ctx.window.open({ html: 'strip.html', at: 'left', width: 2, height: 300, transparent: true, focusable: false, focus: false });
+strip.on('message', () => ctx.control.kvm.to(to.id, { display: ctx.control.kvm.displays(to.id)[0].id, side: 'top', offset: 0.5 })); // sent on mouseenter
+```
+
+### crossing
+
+The animation where the pointer leaves or arrives, in place of TwinDesk's own. You give its frames once; TwinDesk draws them, and
+nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
+
+- `crossing.set({leave, arrive, leaveSpot, arriveSpot})`, or null for TwinDesk's own; it throws what's wrong. The last plugin to set one
+  has it, until it stops. `crossing.preview({arriving})` plays it at the nearest edge. `crossing.why()` is '' or why nothing shows.
+- Each is `{ms, frames}`: 100 to 1500 ms, up to 90 frames of up to 80 shapes, 200 KB in all.
+- A shape is `[kind, colour, alpha, width, …numbers]`. Kind 0 is a circle (x, y, r), 1 a closed shape (x, y, …), 2 a line (x, y, …), 3 a soft
+  spot of light (x, y, r). Colour is 0xRRGGBB, or -1 for the system's accent. Width 0 is filled.
+- x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
+  and `arriveSpot` are for a jump with no edge, around the pointer.
 
 ### phonewindow
 
@@ -362,8 +440,10 @@ when the layer goes. Until `capture()` the window's input is untouched, and with
 | `shortcuts` | yes | yes | yes | no, `why` says so |
 | `wifi` of this computer | name needs Location on | macOS may hide the name: '' | with NetworkManager | with NetworkManager |
 | `clipboard` event | at once | up to 2 s | up to 2 s | up to 2 s, where the desktop lets apps read it |
+| `crossing` | yes | yes | with compositing | no, `why()` says so |
+| Placed windows (`at`) | yes | yes | yes | the system places them |
 | `actions` | the catalogue says what isn't there | the same | the same | fewer: no windows, no app in front |
 
-`control.kvm.to` and Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.
+Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.
 
 The format and the runner come from [icariantk](https://github.com/icariantk)'s plugin system (#497).
