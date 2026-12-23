@@ -130,10 +130,10 @@ final class Core: ObservableObject, LinkEvents {
         if started { return }
         started = true
         _ = Files.receivedDir // Files › On My iPad › TwinDesk › Received, there from the start
+        _ = peer // made before discovery's queue asks it (free)
         discovery.start()
         remote.watchControllers()
         ble.start()
-        _ = peer
         refresh()
         Background.shared.apply()
         link.keepPinging = performance
