@@ -117,6 +117,9 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val pcApps = PcApps(this) // the computer's apps here, each window in its own window (the Apps page)
     val pcMedia = PcMedia(this) // what plays on the computer: the Media page and a media notification here
     val debugLog = DebugLog(this) // this app's own log, kept in files, for the computers' Debug (shared/phone-debug.js)
+    val pcPerf = PcPerf(this) // the PC performance widget's numbers (Widgets.kt)
+    val wakePc = WakePc(this) // how to wake the computers over the network (Widgets.kt)
+    val widgets = Widgets(this) // the home screen widgets: nothing runs until one is placed
     val taskAlerts = TaskAlerts(this) // terminal task alerts from the computer (TaskAlerts.kt, docs/local-api.md)
     // Connect with Android: another phone, on a session of its own beside the computer's (Peer.kt).
     // Not a Feature: the computer's messages never reach it, nor its the computer.
@@ -125,7 +128,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -300,7 +303,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         runCatching { wifiFast.hold(pcFast || peerFast) }
         runCatching { link.nudge() } // a hold started or ended: the computer hears within a tick
         version.value++
-        main.post { TwinService.refresh(ctx); if (started) bank.checkSoon() }
+        main.post { TwinService.refresh(ctx); if (started) bank.checkSoon(); widgets.changed() }
     }
 
     // Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
@@ -496,6 +499,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         clip.forgetQueue(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
+        store.setPrefsString("wol.$id", "")
         if (link.host?.id == id) link.disconnect()
         store.forgetHost(id)
         changed()
