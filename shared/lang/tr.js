@@ -4116,5 +4116,6 @@
   "AirPlay & SMB": "AirPlay ve SMB",
   "Browser": "Tarayıcı",
   "Receiving {files}": "{files} alınıyor",
-  "Send queue": "Gönderme kuyruğu"
+  "Send queue": "Gönderme kuyruğu",
+  "Nothing connected": "Bağlı cihaz yok"
 });

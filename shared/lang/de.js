@@ -4114,5 +4114,6 @@
   "{h} h {m} min": "{h} Std. {m} Min.",
   "{h} h": "{h} Std.",
   "Receiving {files}": "Empfange {files}",
-  "Send queue": "Sendewarteschlange"
+  "Send queue": "Sendewarteschlange",
+  "Nothing connected": "Nichts verbunden"
 });

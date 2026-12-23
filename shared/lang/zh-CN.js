@@ -4117,5 +4117,6 @@
   "AirPlay & SMB": "AirPlay 与 SMB",
   "Browser": "浏览器",
   "Receiving {files}": "正在接收 {files}",
-  "Send queue": "发送队列"
+  "Send queue": "发送队列",
+  "Nothing connected": "未连接设备"
 });

@@ -4114,5 +4114,6 @@
   "AirPlay & SMB": "AirPlay y SMB",
   "Browser": "Navegador",
   "Receiving {files}": "Recibiendo {files}",
-  "Send queue": "Cola de envío"
+  "Send queue": "Cola de envío",
+  "Nothing connected": "Nada conectado"
 });

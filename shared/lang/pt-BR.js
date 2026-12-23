@@ -4187,5 +4187,6 @@
   "AirPlay & SMB": "AirPlay e SMB",
   "Browser": "Navegador",
   "Receiving {files}": "Recebendo {files}",
-  "Send queue": "Fila de envio"
+  "Send queue": "Fila de envio",
+  "Nothing connected": "Nada conectado"
 });

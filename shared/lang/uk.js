@@ -4114,5 +4114,6 @@
   "Symbol": "Символ",
   "Text": "Текст",
   "AirPlay & SMB": "AirPlay і SMB",
-  "Browser": "Браузер"
+  "Browser": "Браузер",
+  "Nothing connected": "Нічого не підключено"
 });
