@@ -348,6 +348,7 @@ const UI = {
     const fill = (value) => literal ? value || '' : UI.fill(value);
     const n = UI.el('div', { class: `note ${kind}`, text: fill(text) });
     if (literal) n.dataset.literal = '';
+    n.hidden = !text; // an empty one is only a coloured line: hidden until set() gives it text
     n.set = (t) => { const v = fill(t || ''); if (n.textContent !== v) n.textContent = v; n.hidden = !t; }; // the same text: left alone (no repaint)
     return n;
   },
