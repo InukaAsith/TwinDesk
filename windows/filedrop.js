@@ -388,14 +388,14 @@ class FileDrop {
     const { id, name } = cur;
     this._progress();
     if (job.batch) this.tx.file(job.batch, id, name, job.size);
-    const mtime = job.kind === 'send' && big(job.size) ? this._stat(job, cur) : null;
+    const mtime = job.kind === 'send' ? this._stat(job, cur) : null;
     const offer = { t: T.FILE_OFFER, id, name, size: job.size, index: job.index, count: job.count };
     if (job.drag) Object.assign(offer, { drop: 'drag', drag: job.drag, rel: job.rel });
     else if (job.batch) {
       const b = this.batches.get(job.batch) || {};
       Object.assign(offer, { drop: job.kind, batch: job.batch, rel: job.rel, bytes: b.bytes, ...(b.cont ? { cont: b.cont } : {}) }); // bytes: the batch, for the receiver's progress
       if (job.kind === 'send') offer.q = 1; // we take files.ctl
-      if (mtime !== null && this.link.fx && this.link.fx.resumable && this.link.fx.resumable()) offer.rs = { id: fileId(b.cont || job.batch, job.rel), m: mtime };
+      if (mtime !== null && (!big(job.size) || (this.link.fx && this.link.fx.resumable && this.link.fx.resumable()))) offer.rs = { id: fileId(b.cont || job.batch, job.rel), m: mtime };
     }
     else if (job.release) offer.drop = 'release';
     else { offer.drop = 'point'; if (typeof job.x === 'number') { offer.x = job.x; offer.y = job.y; } }
