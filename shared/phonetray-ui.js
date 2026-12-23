@@ -7,7 +7,7 @@
 'use strict';
 
 (function (root) {
-  const SMALL = 12 * 1024 * 1024; // fetched as soon as the pointer rests on it
+  const SMALL = 5 * 1024 * 1024; // fetched as soon as the pointer rests on it
   const REST_MS = 250;
 
   function PhoneTray({ api, canvas, i18n = root.PlayerI18n }) {
@@ -34,7 +34,6 @@
 
     let box = null, body = null, last = null, rest = 0;
     const tiles = new Map(); // key → {el, bar, note, stop, item}
-    const thumbs = new Map(); // key → ImageBitmap
     const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n > 0 ? `${Math.max(1, Math.round(n / 1000))} KB` : '');
 
     function open() {
@@ -69,8 +68,6 @@
       box.remove();
       box = body = last = null;
       tiles.clear();
-      for (const b of thumbs.values()) b.close();
-      thumbs.clear();
       document.removeEventListener('pointerup', up, true);
       document.body.classList.remove('trayopen');
       api.send({ t: 'tray', a: 'shut' });
@@ -100,7 +97,7 @@
         sec.append(p);
         return sec;
       }));
-      for (const k of [...tiles.keys()]) if (!live.has(k)) { tiles.delete(k); const b = thumbs.get(k); if (b) { b.close(); thumbs.delete(k); } }
+      for (const k of [...tiles.keys()]) if (!live.has(k)) tiles.delete(k);
       if (focus && tiles.has(focus)) tiles.get(focus).el.focus();
     }
 
@@ -154,16 +151,16 @@
     async function thumb({ key, data }) {
       const x = tiles.get(key);
       const m = /^data:image\/(\w+);base64,(.+)$/.exec(data || '');
-      if (!x || !m || thumbs.has(key)) return;
+      if (!x || !m || x.pic.firstElementChild) return;
       try {
         const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
         const bmp = await createImageBitmap(new Blob([bytes], { type: `image/${m[1]}` }));
-        if (!tiles.has(key) || thumbs.has(key)) return bmp.close();
-        thumbs.set(key, bmp);
+        if (!tiles.has(key)) return bmp.close();
         const c = document.createElement('canvas');
         const s = Math.min(bmp.width, bmp.height);
         c.width = c.height = 144;
         c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 144, 144);
+        bmp.close(); // only the small picture stays, until the tray closes
         x.pic.replaceChildren(c);
         if (x.item.video) x.pic.classList.add('video');
       } catch (_) {}

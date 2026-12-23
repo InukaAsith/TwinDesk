@@ -255,7 +255,7 @@
       PAPP_RETURN: 'papp.return', // M->W {wid}: a window moved here (papp.windows moved: true) goes back, dragged past the edge home
       // A phone (os 'android') as the peer
       PHONE_INFO: 'phone.info', // phone->Mac {model, maker, sdk, release, battery?, charging?, colors: ['#rrggbb'], wallpaper?: data URL (small JPEG), app? (versionName), caps?: ['mirror.native', …] (what it can do without wireless debugging; an older app sends none)}
-      PHONE_APPS_LIST: 'phone.apps.list', // Mac->phone
+      PHONE_APPS_LIST: 'phone.apps.list', // Mac->phone; {profiles: true} (caps 'profiles'): phone.apps with only profiles: [{user, quiet, apps}], its work profile's and cloned apps
       PHONE_APPS: 'phone.apps', // phone->Mac {apps: [{id (package), name, icon (data URL PNG)}]}
       PHONE_POINTER: 'phone.pointer', // Mac->phone {on, x?, y?}: where the Mac's pointer is while it drives the phone (the app draws it)
       // Driving the phone without wireless debugging (shared/phoneinput.js): the phone applies the input itself

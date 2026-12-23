@@ -177,12 +177,23 @@
       const note = UI.note('info', '');
       search.oninput = () => { key = ''; UI.state && render(UI.state); };
       // Its other profiles' apps, an app's menu, Manage… and the lists of its states (shared/ui-papps.js).
-      const more = UI.phoneAppsMore && UI.popMenu && api.phoneApps ? UI.phoneAppsMore({ redraw: () => { key = ''; UI.state && render(UI.state); } }) : null;
+      // Made once the page is on the screen, so it opens as fast as it did without them.
+      let more = null;
       const gridCard = el('div', { class: 'card' }, [grid]);
+      if (UI.phoneAppsMore && UI.popMenu && api.phoneApps) {
+        requestAnimationFrame(() => setTimeout(() => {
+          more = UI.phoneAppsMore({ redraw: () => { key = ''; UI.state && render(UI.state); } });
+          search.after(more.bar);
+          note.after(more.note);
+          gridCard.after(more.list, more.card);
+          more.menus(grid, '.app-tile');
+          if (UI.state) render(UI.state); // the tiles stay as they are
+        }, 0));
+      }
       // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
       const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
       if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
-      body.append(adb.el, el('div', { class: 'papps-bar' }, [search, more && more.bar, count, installBtn].filter(Boolean)), note, ...(more ? [more.note] : []), gridCard, ...(more ? [more.list, more.card] : []));
+      body.append(adb.el, el('div', { class: 'papps-bar' }, [search, count, installBtn].filter(Boolean)), note, gridCard);
 
       let key = '';
       function render(s) {
@@ -204,12 +215,13 @@
           installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
         }
         note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');
-        const k = JSON.stringify([shown.length, term, ph.assets, ready, more && more.stamp]);
+        const k = JSON.stringify([shown.length, term, ph.assets, ready, more ? more.stamp : 'apps:0']);
         if (k === key) return;
         key = k;
         grid.replaceChildren(...shown.slice(0, 400).map((a) => {
           const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr('Open {app}', { app: more ? more.title(a) : a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
           b.onclick = () => api.phoneOpenApp({ id: a.id, name: more ? more.title(a) : a.name });
+          b.app = a; // for its menu
           return more ? more.tile(b, a) : b;
         }));
       }

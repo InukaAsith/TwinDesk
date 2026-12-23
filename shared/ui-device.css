@@ -72,6 +72,7 @@
 .papps-bar .btn { margin-left: auto; white-space: nowrap; } /* + Install Apps */
 #page-papps .app-grid { max-height: none; }
 /* shared/ui-papps.js: badges, the lists of states, Manage… */
+.papps-bar .seg button.on { font-weight: 400; } /* no other weight on this page: loading one made it open 20 ms later */
 .app-badge { position: absolute; top: 4px; inset-inline-end: 6px; padding: 1px 6px; border-radius: 8px; background: var(--accent, #0a84ff); color: #fff; font-size: 10px; line-height: 14px; }
 .app-tile span.app-badge { font-size: 10px; line-height: 14px; }
 .app-badge.inline { position: static; margin-inline-start: 8px; font-weight: 500; vertical-align: 2px; }

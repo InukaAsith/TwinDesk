@@ -529,6 +529,7 @@ class Drop extends EventEmitter {
     const from = this.server.current && this.server.current.deviceId; // the device it came from
     this.recent.unshift({ ...r, at: Date.now(), ...(from ? { from } : {}) });
     this.recent.length = Math.min(this.recent.length, MAX_RECENT);
+    if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
     this._changed();
   }
 

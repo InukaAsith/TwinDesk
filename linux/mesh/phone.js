@@ -67,12 +67,15 @@ class Phone extends EventEmitter {
       this.emit('change');
     });
     on(T.PHONE_APPS, (m) => {
+      if (Array.isArray(m.profiles)) { // asked for by the Phone apps page (shared/phoneapps.js)
+        this.profiles = require('../../shared/phoneusers.js').cleanProfiles(m.profiles);
+        this.emit('profiles');
+      }
       if (!Array.isArray(m.apps)) return;
       this.apps = m.apps.slice(0, 2000).filter((a) => a && typeof a.id === 'string' && /^[\w.]{1,200}$/.test(a.id)).map((a) => ({
         id: a.id, name: str(a.name, 100) || a.id,
         icon: typeof a.icon === 'string' && a.icon.startsWith('data:image/png;base64,') && a.icon.length < 60000 ? a.icon : '',
       })).sort((a, b) => a.name.localeCompare(b.name));
-      this.profiles = Array.isArray(m.profiles) && m.profiles.length ? require('../../shared/phoneusers.js').cleanProfiles(m.profiles) : []; // its work profile's and cloned apps
       this.assets++;
       this.emit('change');
     });

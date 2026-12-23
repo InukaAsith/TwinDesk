@@ -139,6 +139,35 @@ assert.strictEqual(parseRoles({ ...ROLES, sms: [null, null], dialer: [null, null
   const u = await pa.act({ a: 'users', dev: 'D1' });
   assert.deepStrictEqual(u.apps, [{ id: 'com.corp.mail@10', user: 10, kind: 'work', name: 'Mail', icon: png }, { id: 'com.whatsapp@95', user: 95, kind: 'clone', name: 'WhatsApp', icon: png }]);
 
+  // Asked once for each connection: opening the page again runs nothing. A phone with one user costs one call.
+  const after = calls.length;
+  await pa.act({ a: 'users' });
+  assert.strictEqual(calls.length, after);
+  assert.strictEqual(after, 5, 'two users, their apps, and what was cloned');
+  await pa.act({ a: 'users', fresh: true });
+  assert.strictEqual(calls.length, after * 2, 'Check again');
+  {
+    const ran = [], told = [];
+    const ph = Object.assign(new (require('events').EventEmitter)(), { apps: [], profiles: [], users: [], info: { caps: ['profiles'] } });
+    let list = 'UserInfo{0:Me:c13} running';
+    const cur = { deviceId: 'D9' };
+    const b = { server: { current: cur, sendToClient: (m) => { told.push(m); ph.profiles = [{ user: 10, quiet: false, apps: [{ id: 'com.corp.mail', name: 'Mail', icon: png }] }]; setImmediate(() => ph.emit('profiles')); } }, state: 'ready', serial: 'S', phone: ph,
+      adb: { run: async (a) => { ran.push(a.slice(3).join(' ')); return { code: 0, err: '', out: /list users/.test(a.join(' ')) ? list : /query/.test(a.join(' ')) ? 'com.corp.mail/.M' : '' }; } } };
+    const one = forBridge({ bridge: () => b, views: () => null, settings: () => ({}), save() {} });
+    assert.deepStrictEqual((await one.act({ a: 'users' })).users, []);
+    assert.deepStrictEqual(ran, ['pm list users']);
+    assert.strictEqual(told.length, 0, 'and nothing of the phone’s app');
+    list += '\nUserInfo{10:Work profile:1030} running';
+    b.server.current = { deviceId: 'D9' }; // it connected again
+    const u2 = await one.act({ a: 'users' });
+    assert.deepStrictEqual(u2.apps.map((x) => [x.id, x.name]), [['com.corp.mail@10', 'Mail']]);
+    assert.strictEqual(told.length, 1, 'the icons are asked for once, only when one is missing');
+    const n0 = ran.length;
+    await one.act({ a: 'info', id: 'com.x.y' });
+    await one.act({ a: 'info', id: 'com.x.z' });
+    assert.deepStrictEqual(ran.slice(n0), ['dumpsys package com.x.y', 'dumpsys diskstats', 'dumpsys package com.x.z'].sort((x, y) => ran.indexOf(x) - ran.indexOf(y)), 'the sizes once');
+  }
+
   // Off until switched on for this phone.
   const off = await pa.act({ a: 'stop', id: 'com.a.b' });
   assert.ok(!off.ok && off.needsSwitch);

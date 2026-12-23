@@ -73,6 +73,7 @@ class FilesSet {
       expectBackup: (batch, dir, on) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir, on); },
       progress: (batch) => set.units.map((u) => u.fileRecv.progress(batch)).find(Boolean) || null,
       stopBatch: (batch) => { for (const u of set.units) u.fileRecv.stopBatch(batch); },
+      set onRecent(fn) { for (const u of set.units) u.fileRecv.onRecent = fn; },
       recentOf: (id) => { const u = set.byId.get(id); return u ? u.fileRecv.recentOf(id) : []; },
       busy: () => set.units.some((u) => u.fileRecv.busy()),
       set onBackup(fn) { set.cb.onBackup = fn; },

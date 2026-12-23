@@ -37,7 +37,7 @@ function world({ os: phoneOs = P.OS.ANDROID, media = true, files = true, one = t
   const tray = new PhoneTray({ hub: () => hub, dev: () => 'D1', adb: () => adb, send: (m) => out.push(m), startDrag: (f) => drags.push(f), root: path.join(tmp, 'root') });
   const answer = (m) => [...hub.taps].some((fn) => fn(m));
   const sections = () => { const s = out.filter((m) => m.sections).pop().sections; return Object.fromEntries(s.map((x) => [x.id, x])); };
-  return { tray, hub, sent, out, drags, acts, expected, stopped, answer, sections, setRecents: (r) => { recents = r; } };
+  return { tray, hub, receiver, sent, out, drags, acts, expected, stopped, answer, sections, setRecents: (r) => { recents = r; } };
 }
 
 (async () => {
@@ -109,9 +109,12 @@ function world({ os: phoneOs = P.OS.ANDROID, media = true, files = true, one = t
 
   // Shut: no listeners, no timers; the copies go with the window.
   const dir = w.tray.dir;
+  w.receiver.onRecent();
   assert.ok(fs.existsSync(dir));
   w.tray.handle({ a: 'shut' });
   assert.strictEqual(w.hub.taps.size, 0);
+  assert.strictEqual(w.receiver.onRecent, null);
+  assert.ok([...w.tray.items.values()].every((i) => !i.thumb), 'its pictures are let go');
   assert.strictEqual(w.hub.listenerCount('change'), 0);
   w.tray.close(true);
   assert.ok(!fs.existsSync(dir), 'the temp copies are gone');
