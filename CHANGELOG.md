@@ -41,6 +41,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   the other computer's apps, waking and virtual displays ([docs/plugins.md](docs/plugins.md)).
 - **Themes as plugins.** General › Appearance › Style is a list now: Glass, Simple and the themes you installed, used at once.
   A theme is only colours and corners, light and dark; nothing of it runs. **Pastels** is the first.
+  A theme can bring accent colours of its own; with one that has none, General has no Accent colour.
 - **Plugins window: a Themes tab**, and Browse shows what's featured first, then the most downloaded.
 - **iPhone apps: Choose an IPA… in TwinDesk Professional (Full KVM) for Windows**, as on the Mac and Linux.
 - **General shows one section at a time.** Search and links open the right one.

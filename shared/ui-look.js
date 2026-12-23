@@ -14,8 +14,8 @@
   UI.look = (look) => {
     if (look && look.style) {
       document.documentElement.classList.toggle('glass', !look.skin && look.style !== 'simple');
-      SkinLook.set(look.skin, look.accent);
-      if (look.skin) { applied = ''; return; } // its own accent, or the person's: set there
+      SkinLook.set(look.skin, look.themeAccent);
+      if (look.skin) { applied = ''; return; } // its own accents: set there
     }
     const c = look && look.color;
     if (!c || c === applied) return;
@@ -41,33 +41,38 @@
     return row;
   };
 
-  // Swatches: "System" (the system's accent colour) first, then the fixed colours.
+  // Swatches: "System" (the system's accent colour) first, then the fixed colours. With a plugin's theme: its own accent,
+  // then the others it has; without others, no row.
   UI.accentRow = (onChange) => {
     const box = UI.el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': t('Accent colour') } });
     const row = UI.row(t('Accent colour'), t('System uses this computer’s accent colour'), [box]);
+    const hint = row.querySelector('.hint');
     let built = '';
     const buttons = [];
-    const make = (value, color, label) => {
-      const b = UI.el('button', { class: 'swatch' + (value ? '' : ' sys'), attrs: { title: label, 'aria-label': label, role: 'radio' } });
+    const make = (value, color, label, own) => {
+      const b = UI.el('button', { class: 'swatch' + (value || own ? '' : ' sys'), attrs: { title: label, 'aria-label': label, role: 'radio' } });
       b.style.setProperty('--sw', color);
-      b.onclick = () => onChange(value);
+      b.onclick = () => onChange(own ? { themeAccent: value } : { accent: value });
       b.value = value;
       buttons.push(b);
       box.append(b);
     };
     row.render = (look) => {
       if (!look) return;
-      const os = look.skin ? SkinLook.accent(look.skin) : look.os; // a theme's own accent first, the system's without one
-      const key = [os, look.skin && look.skin.name, look.accents].join();
+      const own = look.skin ? look.skin.accents || [] : null;
+      row.hidden = !!own && !own.length;
+      const key = JSON.stringify([look.os, look.skin, look.accents]);
       if (key !== built) {
         built = key;
         box.textContent = '';
         buttons.length = 0;
-        make('', os, look.skin ? look.skin.name : t('System'));
-        for (const c of look.accents || []) make(c, c, c);
+        if (hint) hint.hidden = !!own;
+        if (own) for (const a of [{ id: '', name: t('Default'), light: look.skin.light.accent, dark: look.skin.dark.accent }, ...own]) make(a.id, `light-dark(${a.light}, ${a.dark})`, a.name, true);
+        else { make('', look.os, t('System')); for (const c of look.accents || []) make(c, c, c); }
       }
+      const has = own ? (own.some((a) => a.id === look.themeAccent) ? look.themeAccent : '') : look.accent || '';
       for (const b of buttons) {
-        const on = b.value === (look.accent || '');
+        const on = b.value === has;
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       }

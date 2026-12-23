@@ -146,7 +146,7 @@
     if (d.type === 'bool') return toggle(d.label, now, set, key);
     let c;
     if (d.type === 'choice') c = el('select', {}, d.options.map((x) => el('option', { value: x.value, text: x.label })));
-    else c = el('input', { type: d.type === 'number' ? 'number' : 'text', spellcheck: false });
+    else c = el('input', { type: d.type === 'number' || d.type === 'color' ? d.type : 'text', spellcheck: false });
     c.value = now;
     c.setAttribute('aria-label', d.label);
     c.dataset.key = key;
