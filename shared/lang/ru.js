@@ -4116,5 +4116,6 @@
   "AirPlay & SMB": "AirPlay и SMB",
   "Browser": "Браузер",
   "Receiving {files}": "Получение: {files}",
-  "Send queue": "Очередь отправки"
+  "Send queue": "Очередь отправки",
+  "Nothing connected": "Ничего не подключено"
 });

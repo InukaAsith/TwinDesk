@@ -4114,5 +4114,6 @@
   "AirPlay & SMB": "AirPlay ਅਤੇ SMB",
   "Browser": "ਬਰਾਊਜ਼ਰ",
   "Receiving {files}": "{files} ਪ੍ਰਾਪਤ ਹੋ ਰਹੀਆਂ ਹਨ",
-  "Send queue": "ਭੇਜਣ ਦੀ ਕਤਾਰ"
+  "Send queue": "ਭੇਜਣ ਦੀ ਕਤਾਰ",
+  "Nothing connected": "ਕੁਝ ਵੀ ਕਨੈਕਟ ਨਹੀਂ"
 });

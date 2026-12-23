@@ -4116,5 +4116,6 @@
   "Text": "Testo",
   "AirPlay & SMB": "AirPlay e SMB",
   "Receiving {files}": "Ricezione di {files}",
-  "Send queue": "Coda di invio"
+  "Send queue": "Coda di invio",
+  "Nothing connected": "Niente connesso"
 });

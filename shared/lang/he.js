@@ -4222,5 +4222,6 @@
   "Signed in: the lock screen, admin prompts and admin windows": "מחובר: מסך הנעילה, בקשות מנהל וחלונות מנהל",
   "Always: the login screen too": "תמיד: גם מסך הכניסה",
   "Receiving {files}": "מקבל את {files}",
-  "Send queue": "תור שליחה"
+  "Send queue": "תור שליחה",
+  "Nothing connected": "שום דבר לא מחובר"
 });

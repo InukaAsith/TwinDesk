@@ -4116,5 +4116,6 @@
   "{h} h": "{h} h",
   "Windows": "Windows",
   "Receiving {files}": "Receiving {files}",
-  "Send queue": "Send queue"
+  "Send queue": "Send queue",
+  "Nothing connected": "Nothing connected"
 });
