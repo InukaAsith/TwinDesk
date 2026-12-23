@@ -90,16 +90,26 @@ class PhoneViews extends EventEmitter {
     ipcMain.on('phoneview:in', (e, m) => {
       const v = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
       if (v && this.saver.handle(v.id, m)) return;
+      if (v && m && m.t === 'tray') return this._tray(v, m);
       if (v && m && typeof m === 'object') this._input(v, m);
     });
     // Files dropped on a phone window go to the phone (its Downloads).
     ipcMain.on('phoneview:drop', (e, paths) => {
       // Only this phone's windows: in Multi-device every phone has a PhoneViews listening here.
-      if (![...this.views.values()].some((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender)) return;
+      const from = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
+      if (!from) return;
       if (!Array.isArray(paths) || !paths.length || !this.server.current) return;
+      if (from.tray) paths = paths.filter((p) => typeof p === 'string' && !from.tray.owns(p)); // the tray's own, let go over the window
+      if (!paths.length) return;
       const b = this.fileSend.sendBatch(paths.filter((p) => typeof p === 'string' && p.startsWith('/')).slice(0, 1000), 'send');
       if (b) this.bridge.emit('popup', 'away', `Sending ${b.name} to ${this.server.current.name}`);
     });
+  }
+
+  // The tray of files to drag out of the window (shared/phonetray.js), loaded when first opened.
+  _tray(v, m) {
+    if (!v.tray && m.a !== 'open') return;
+    (v.tray ||= require('../shared/phonetray.js').create(this, v)).handle(m);
   }
 
   // The phone's sound on its own (no screen window): an audio-only session in a hidden window.
@@ -372,7 +382,7 @@ class PhoneViews extends EventEmitter {
     const scale = Math.max(2, screen.getPrimaryDisplay().scaleFactor || 1);
     const [dw, dh] = require('../shared/appsize.js').appSize(w * scale, (h - 32) * scale); // a phone-like size (shared/appsize.js)
     const newDisplay = `${dw}x${dh}/${Math.round(160 * scale)}`;
-    this._open({ kind: 'app', app: pkg, title: name || pkg, width: w, height: h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
+    this._open({ kind: 'app', app: pkg, title: name || this._info(pkg).name, width: w, height: h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
   }
 
   // A notification from the phone was clicked: wake it (unlocked: it answers at once), then open
@@ -490,6 +500,7 @@ class PhoneViews extends EventEmitter {
         try { v.session.setDisplayPower(true); } catch {}
       }
       if (v.session) v.session.stop();
+      if (v.tray) v.tray.close();
       this.saver.closed(id); // a recording keeps what it has
       this.views.delete(id);
       this._stubs();
@@ -590,7 +601,7 @@ class PhoneViews extends EventEmitter {
     const maker = this.phone?.info?.maker;
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (!live() || (dark && !await waitForUnlock()) || !live()) return;
-    await startApp(s, { adb, serial, maker, app: v.app, live });
+    await startApp(s, { adb, serial, maker, app: v.app, live, fail: (key) => this._send(v, 'phoneview:status', { error: key, errorKey: key }) });
     if (dark) await this._blankAfterAppFrame(v, s, panel, live);
   }
 
@@ -600,7 +611,7 @@ class PhoneViews extends EventEmitter {
   }
 
   async _blankAfterAppFrame(v, s, panel, live) {
-    if (!live() || this.appPanel.off || !await this.appPanel.waitForApp(s, v.app, live) || !live()) return false;
+    if (!live() || this.appPanel.off || !await this.appPanel.waitForApp(s, v.app.split('@')[0], live) || !live()) return false;
     v.appFrame = { panel, capture: s.scid };
     this._send(v, 'phoneview:status', { appFrame: s.scid });
     s.simple(TYPE.RESET_VIDEO);
@@ -677,7 +688,7 @@ class PhoneViews extends EventEmitter {
       done = chat.enter({
         on: ph.enterSends !== false,
         all: ph.enterAll === true,
-        pkg: v.app || this.activeApp,
+        pkg: v.app ? v.app.split('@')[0] : this.activeApp, // a profile's app: its package
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
         phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
@@ -912,7 +923,7 @@ class PhoneViews extends EventEmitter {
   // ---- the Dock ----
 
   _info(pkg, name) {
-    const a = (this.phone.apps || []).find((x) => x.id === pkg);
+    const a = require('../shared/phoneusers.js').find(this.phone, pkg, (x) => this._i18n().t(x));
     return { id: `phone:${pkg}`, name: (a && a.name) || name || pkg, icon: (a && a.icon) || '' };
   }
 

@@ -12,6 +12,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Bitmap
@@ -26,7 +27,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Base64
 import android.view.Display
@@ -120,7 +123,7 @@ class PhoneInfo(core: Core) : Feature(core) {
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
                 "colors" to jsonArray(colors()), "display" to display(),
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log")), // debug.log: DebugLog.kt
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log", "profiles")), // debug.log: DebugLog.kt; profiles: phone.apps.list {profiles}
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth
@@ -134,7 +137,9 @@ class PhoneInfo(core: Core) : Feature(core) {
 class Apps(core: Core) : Feature(core) {
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != Proto.T.PHONE_APPS_LIST) return false
-        core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()))) }
+        // The other profiles' only when the computer's Apps page asks for them, never with the list it gets on connecting.
+        if (m.optBoolean("profiles")) core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "profiles" to jsonArray(if (core.link.ble) emptyList() else runCatching { profiles() }.getOrDefault(emptyList())))) }
+        else core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()))) }
         return true
     }
 
@@ -146,6 +151,23 @@ class Apps(core: Core) : Feature(core) {
             val pkg = ri.activityInfo.packageName
             if (pkg == core.ctx.packageName || !seen.add(pkg)) return@mapNotNull null
             JSONObject().put("id", pkg).put("name", ri.loadLabel(pm).toString().take(100)).put("icon", if (core.link.ble) "" else icon(ri.loadIcon(pm)))
+        }
+    }
+
+    // The apps of this person's other profiles (a work profile, cloned apps) that Android shows a launcher:
+    // their names and icons for the computer, which opens them with their user's number.
+    private fun profiles(): List<JSONObject> {
+        val la = core.ctx.getSystemService(LauncherApps::class.java) ?: return emptyList()
+        val um = core.ctx.getSystemService(UserManager::class.java)
+        return la.profiles.filter { it != Process.myUserHandle() }.take(8).mapNotNull { u ->
+            val seen = mutableSetOf<String>()
+            val apps = runCatching { la.getActivityList(null, u) }.getOrDefault(emptyList()).mapNotNull { a ->
+                val pkg = a.applicationInfo.packageName
+                if (pkg == core.ctx.packageName || !seen.add(pkg)) return@mapNotNull null
+                JSONObject().put("id", pkg).put("name", a.label.toString().take(100)).put("icon", icon(a.getIcon(0)))
+            }
+            val quiet = runCatching { um.isQuietModeEnabled(u) }.getOrDefault(false)
+            JSONObject().put("user", u.hashCode()).put("quiet", quiet).put("apps", jsonArray(apps)) // a UserHandle's hash code is its number
         }
     }
 

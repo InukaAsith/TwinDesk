@@ -259,6 +259,7 @@ function start() {
   modulesAtStart = settings.modules.off; // fixed for this run: the window's scripts are
   require('../shared/edition.js').moduleOff(modulesAtStart.includes('fullkvm')); // General › Modules › Full KVM, before the helper is made
   require('../shared/inputlane.js').setLaneProtocol(settings.app.inputProtocol); // General › Advanced, before any lane binds
+  hideShares(); // before the first window
   // Quiet links (#143): an idle session stops pinging every second; General › Advanced › Keep pinging.
   require('../shared/quiet.js').use(() => !!(settings && settings.app && settings.app.keepPinging === true));
   require('../shared/tailnet.js').use(() => !(settings && settings.net && settings.net.tailscale === false)); // General › Tailscale (#161)
@@ -579,7 +580,7 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get net() { return net; }, applyNet, joinHotspot,
-    checkFirewall, fixFirewall, setStartup, onApp: () => { updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
+    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   systemPreferences.on('accent-color-changed', () => pushState());
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
@@ -740,6 +741,7 @@ function startPhone(server, pairing) {
   viaWifi(phoneViews, 'openScreen', 'phone');
   viaWifi(phoneViews, 'openApp', 'phone');
   // On Wi-Fi after Bluetooth, wireless debugging takes a moment more: the window opens once it's up.
+  phoneViews.hub = () => loadHub(); // its tray of photos and downloads (shared/phonetray.js)
   phoneViews.onNoAdb = (v) => {
     const c = pl.current;
     if (!c || c.os !== P.OS.ANDROID || !(c.transport === 'ble' || net.linked)) return false;
@@ -976,6 +978,7 @@ function loadTerminal() {
 
 function setupHub(pl) {
   phoneLink = pl;
+  if (fileRecv) fileRecv.peerId = () => (pl.current ? pl.current.deviceId : ''); // whose files they are (the phone window's tray)
   const anyOn = () => settings.hub.calls || settings.hub.messages || settings.hub.media || settings.hub.files || settings.hub.shareServe || settings.hub.tether || settings.hub.phoneNet || !!(settings.drive.folders || []).length; // shared folders: the phone's are served
   pl.on('client', (ctx) => P.isPhoneOs(ctx.os) && !hub && anyOn() && loadHub());
   // The phone shares a folder: loaded for it (its listener comes with it, so this one passes it on).
@@ -1322,7 +1325,7 @@ function openPhoneAppArg(argv) {
   const arg = (argv || []).find((a) => typeof a === 'string' && a.startsWith('--phone-app='));
   if (!arg) return false;
   const pkg = arg.slice('--phone-app='.length);
-  if (/^[\w.]{1,200}$/.test(pkg)) openPhoneApp(pkg);
+  if (/^[\w.]{1,200}(@\d{1,5})?$/.test(pkg)) openPhoneApp(pkg);
   return true;
 }
 
@@ -1479,6 +1482,15 @@ function enginesView() {
     current: link.current, il: link.il, lane: link.lane(), fx: link.fx, fx2: link.fx2, net: net ? net.view : null,
     lan: lanType(link.current && link.current.address), screen: live,
   });
+}
+
+// General › Privacy › Hide TwinDesk from screen shares (shared/hideshare.js): not loaded while it's off.
+let sharesHidden = false;
+function hideShares() {
+  const on = settings.app.hideFromShares === true;
+  if (on === sharesHidden) return;
+  sharesHidden = on;
+  require('../shared/hideshare.js').apply(require('electron'), on);
 }
 
 // General › Local API switched (setApp → onApp).

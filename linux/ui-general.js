@@ -140,6 +140,9 @@ UI.tab({
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
       UI.card(t('Security'), [proximityRow]),
+      UI.card(t('Privacy'), [
+        UI.row(t('Hide TwinDesk from screen shares'), t('Not available on Linux: its desktops have no way to leave a window out of a screen share.')),
+      ]),
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,

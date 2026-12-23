@@ -605,6 +605,7 @@
   // of its own, so what acts on the phone's main screen (Recents, the shade, Power) isn't there,
   // and its Rotate turns the window round. A camera window has the camera's own.
   const ICONS = {
+    tray: '<path d="M3.5 11.5v4h13v-4 M10 3.5v8 M6.8 8.4l3.2 3.2 3.2-3.2"/>',
     back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
     home: '<circle cx="10" cy="10" r="5.5"/>',
     recents: '<rect x="5" y="5" width="10" height="10" rx="1.5"/>',
@@ -644,6 +645,7 @@
     { k: 'zoomOut', title: 'Zoom out', in: ['camera'] },
     { k: 'shot', title: 'Screenshot (copied, and saved in Pictures › TwinDesk)', in: ['screen', 'app', 'camera'] },
     { k: 'rec', title: 'Record (saved in Videos › TwinDesk)', in: ['screen', 'app', 'camera'] },
+    ...(recorder && recorder.controls.some((x) => x.k === 'tray') ? [{ k: 'tray', title: 'Files from the phone, to drag out' }] : []),
     { k: 'notifications', title: 'Notifications', in: ['screen'] },
     { k: 'settings', title: 'Quick settings', in: ['screen'] },
     { k: 'power', title: 'Power (lock or wake the phone)', in: ['screen'] },
@@ -658,7 +660,7 @@
   ].filter((c) => (c.in || PHONE).includes(kind));
   // The title bar has what the Mac's has: Back, Home, Recents, Notifications, and a camera's own.
   // Rotate, Phone screen off, Enter sends and Arrow keys swipe are on the Phone page.
-  const TOP = ['notifications', ...CAMERA, 'pin'];
+  const TOP = ['tray', 'notifications', ...CAMERA, 'pin'];
   const OPT = { pin: 'pinned', screenOff: 'screenOff', autoRotate: 'autoRotate', enterSends: 'enterSends', arrowSwipe: 'arrowSwipe', torch: 'torch' };
   for (const c of CONTROLS) {
     c.el = document.createElement('button');
@@ -671,6 +673,7 @@
     c.el.onclick = () => {
       if (c.k === 'shot') return shot();
       if (c.k === 'rec') { paintHeldFrame(); return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); } // shared/mirror-rail.js
+      if (c.k === 'tray') return recorder.controls.find((x) => x.k === 'tray').el.click(); // shared/phonetray-ui.js
       if (c.k === 'pin') return api.send({ t: 'pin' });
       if (c.k === 'enterSends' || c.k === 'arrowSwipe' || c.k === 'autoRotate') api.send({ t: 'toggle', what: c.k });
       else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });

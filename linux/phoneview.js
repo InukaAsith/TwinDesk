@@ -78,14 +78,26 @@ class PhoneViews extends EventEmitter {
     ipcMain.on('phoneview:in', (e, m) => {
       const v = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
       if (v && this.saver.handle(v.id, m)) return;
+      if (v && m && m.t === 'tray') return this._tray(v, m);
       if (v && m && typeof m === 'object') this._input(v, m);
     });
     // Files dropped on a phone window go to the phone (its Downloads).
     ipcMain.on('phoneview:drop', (e, paths) => {
+      // Only this phone's windows: in Multi-device every phone has a PhoneViews listening here.
+      const from = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
+      if (!from) return;
       if (!Array.isArray(paths) || !paths.length || !this.server.current) return;
+      if (from.tray) paths = paths.filter((p) => typeof p === 'string' && !from.tray.owns(p)); // the tray's own, let go over the window
+      if (!paths.length) return;
       const b = this.fileSend.sendBatch(paths.filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, 1000), 'send');
       if (b) this.bridge.emit('popup', 'away', `Sending ${b.name} to ${this.server.current.name}`);
     });
+  }
+
+  // The tray of files to drag out of the window (shared/phonetray.js), loaded when first opened.
+  _tray(v, m) {
+    if (!v.tray && m.a !== 'open') return;
+    (v.tray ||= require('../shared/phonetray.js').create(this, v)).handle(m);
   }
 
   // The phone's sound on its own (no screen window): an audio-only session in a hidden window.
@@ -345,7 +357,7 @@ class PhoneViews extends EventEmitter {
     const scale = Math.max(2, screen.getPrimaryDisplay().scaleFactor || 1);
     const [dw, dh] = require('../shared/appsize.js').appSize(w * scale, (h - 32) * scale); // a phone-like size (shared/appsize.js)
     const newDisplay = `${dw}x${dh}/${Math.round(160 * scale)}`;
-    this._open({ kind: 'app', app: pkg, title: name || pkg, width: w, height: h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
+    this._open({ kind: 'app', app: pkg, title: name || (require('../shared/phoneusers.js').find(this.phone, pkg, (x) => this._i18n().t(x)) || {}).name || pkg, width: w, height: h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
   }
 
   // A notification from the phone was clicked: wake it (unlocked: it answers at once), then open
@@ -479,6 +491,7 @@ class PhoneViews extends EventEmitter {
       if (v.moveTimer) clearTimeout(v.moveTimer);
       if (v.h264) v.h264.close();
       if (v.session) v.session.stop();
+      if (v.tray) v.tray.close();
       this.saver.closed(id); // a recording keeps what it has
       this.views.delete(id);
       this.emit('change');
@@ -571,7 +584,7 @@ class PhoneViews extends EventEmitter {
     // An app window on an asleep phone waited for a picture that never came (#247, #239): the phone
     // wakes first (a phone that's awake ignores it), so its new display draws.
     if (v.app && !v.native) s.tap(ANDROID.WAKEUP);
-    if (v.app) setTimeout(() => live() && require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app, live }), 300); // full screen on HyperOS (#265)
+    if (v.app) setTimeout(() => live() && require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app, live, fail: (key) => this._send(v, 'phoneview:status', { error: key, errorKey: key }) }), 300); // full screen on HyperOS (#265)
     this._send(v, 'phoneview:status', { ready: true, via });
     this._send(v, 'phoneview:opts', this._opts(v));
   }
@@ -603,7 +616,7 @@ class PhoneViews extends EventEmitter {
       done = chat.enter({
         on: ph.enterSends !== false,
         all: ph.enterAll === true,
-        pkg: v.app || this.activeApp,
+        pkg: v.app ? v.app.split('@')[0] : this.activeApp, // a profile's app: its package
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
         phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
