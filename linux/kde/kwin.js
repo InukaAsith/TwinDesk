@@ -15,8 +15,18 @@ function rect(w) {
   return { x: g.x, y: g.y, width: g.width, height: g.height };
 }
 
+function screenInfo(output) {
+  const g = output.geometry;
+  return { name: output.name, x: g.x, y: g.y, width: g.width, height: g.height,
+    scale: Number(output.devicePixelRatio) || 1 };
+}
+
 function info(w) {
-  return Object.assign(rect(w), { uuid: String(w.internalId), pid: w.pid, title: String(w.caption),
+  const out = screenInfo(w.output);
+  const g = rect(w);
+  const area = workspace.clientArea(KWin.MaximizeArea, w);
+  return Object.assign(g, { uuid: String(w.internalId), pid: w.pid, title: String(w.caption),
+    scale: out.scale, screenWidth: area.width, screenHeight: area.height,
     active: !!w.active, minimized: !!w.minimized });
 }
 
@@ -34,8 +44,12 @@ function observe(w) {
   if (!w.normalWindow || !w.moveable || !w.minimizable || w.specialWindow) return;
   const id = String(w.internalId);
   let origin;
-  let moving = false;
-  w.interactiveMoveResizeStarted.connect(() => { origin = rect(w); moving = w.move; });
+  let moving = false, originalScreen;
+  w.interactiveMoveResizeStarted.connect(() => {
+    origin = rect(w);
+    originalScreen = screenInfo(w.output);
+    moving = w.move;
+  });
   w.interactiveMoveResizeStepped.connect(() => { moving = moving || w.move; });
   w.interactiveMoveResizeFinished.connect(() => {
     const home = origin;
@@ -43,11 +57,12 @@ function observe(w) {
     if (!home || !moving || tracked.has(id) || w.deleted || !w.active || w.fullScreen) return;
     const at = edge();
     if (!at) return;
-    candidate = { w, home, time: Date.now() };
-    emit('drag', Object.assign(info(w), at));
+    candidate = { w, home, originalScreen, time: Date.now() };
+    emit('drag', Object.assign(info(w), at, { home }));
   });
   const changed = () => { if (tracked.has(id) && !w.deleted) emit('change', info(w)); };
   w.frameGeometryChanged.connect(changed);
+  w.outputChanged.connect(changed);
   w.captionChanged.connect(changed);
   w.activeChanged.connect(changed);
   w.minimizedChanged.connect(changed);
@@ -56,9 +71,23 @@ function observe(w) {
 function place(item) {
   const w = item.w;
   if (w.deleted) return;
-  w.minimized = false;
+  const dest = workspace.screens.find(s => s.name === item.originalScreen.name) || workspace.screens[0];
+  const g = dest.geometry;
+  const home = item.home;
+  if (w.tile) w.tile = null;
   if (w.maximizeMode) w.setMaximize(false, false);
-  w.frameGeometry = Object.assign({}, item.home);
+  w.frameGeometry = { x: g.x + home.x - item.originalScreen.x, y: g.y + home.y - item.originalScreen.y,
+    width: home.width, height: home.height };
+  w.minimized = false;
+}
+
+function position(w, size) {
+  if (!(size.width > 0 && size.height > 0)) return;
+  const area = workspace.clientArea(KWin.MaximizeArea, w);
+  const width = Math.min(area.width, size.width), height = Math.min(area.height, size.height);
+  const x = Math.max(area.x, Math.min(w.frameGeometry.x, area.x + area.width - width));
+  const y = Math.max(area.y, Math.min(w.frameGeometry.y, area.y + area.height - height));
+  w.frameGeometry = { x, y, width, height };
 }
 
 function execute(m) {
@@ -70,6 +99,7 @@ function execute(m) {
   }
   if (m.cmd === 'claim' && candidate && String(candidate.w.internalId) === m.uuid &&
       Date.now() - candidate.time < 2000 && !candidate.w.deleted) {
+    if (!candidate.originalScreen) candidate.originalScreen = screenInfo(candidate.w.output);
     tracked.set(m.uuid, candidate);
     candidate = null;
   }
@@ -77,28 +107,28 @@ function execute(m) {
   if (!item || item.w.deleted) return emit('gone', { uuid: m.uuid });
   const w = item.w;
   switch (m.cmd) {
-    case 'claim': place(item); break;
-    case 'park': w.minimized = true; break;
+    case 'claim':
+      place(item);
+      position(w, m);
+      break;
+    case 'park':
+      w.minimized = true;
+      position(w, m);
+      break;
     case 'focus':
-      w.minimized = false;
-      workspace.activeWindow = w;
+      // Only an explicit button press during an outgoing KVM session can get here.
+      if (w.minimized) {
+        w.minimized = false;
+        if (!w.active) workspace.activeWindow = w;
+      }
       break;
-    case 'resize': {
-      const g = rect(w);
-      const area = w.output.geometry;
-      g.width = Math.min(area.width, m.width);
-      g.height = Math.min(area.height, m.height);
-      g.x = Math.max(area.x, Math.min(g.x, area.x + area.width - g.width));
-      g.y = Math.max(area.y, Math.min(g.y, area.y + area.height - g.height));
-      w.frameGeometry = g;
-      break;
-    }
+    case 'resize': position(w, m); break;
     case 'return':
       tracked.delete(m.uuid);
       place(item);
       return;
   }
-  emit('status', Object.assign(info(w), { cmd: m.cmd }));
+  emit('status', Object.assign(info(w), { cmd: m.cmd, request: m.request }));
 }
 
 function next() {

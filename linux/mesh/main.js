@@ -528,6 +528,7 @@ function start() {
     hud.show(on ? 'linkOn' : 'linkOff', { key: on ? 'Cursor sharing on' : ble ? 'Cursor sharing off over Bluetooth' : 'Cursor sharing off' }, sub);
   };
   kvm.onWhere = (mode) => { // the switching popup
+    kdeMoves?.modeChanged();
     // The device the pointer is with (the input peer, docs/mesh-graph.md), not the selected one.
     const p = kvm.partner ? hub.sessions.get(kvm.partner) : null;
     const name = p ? p.displayName() : peerName();

@@ -7,8 +7,12 @@ const path = require('path');
 const { binary } = require('./frames');
 const { T } = require('../../shared/protocol');
 
+const { target, fit, describe } = require('./geometry');
+
+// Stock Windows ignores remote size changes for 1500 ms after a local resize.
+const RESIZE_GUARD_MS = 1600;
+
 const START_MS = 15000;
-const IDLE_MS = 2500;
 const INPUT_QUEUE = 64;
 const MAX_WINDOWS = 6;
 
@@ -52,6 +56,7 @@ class Moves {
     Object.assign(this, { kvm, helper, settings, apps, peers, onChange });
     this.windows = new Map();
     this.counter = 0;
+    this.request = 0;
     this.error = '';
     this.apply();
   }
@@ -113,18 +118,24 @@ class Moves {
     if (m.cmd === 'claim') {
       w.claimed = true;
       this.sync(pc);
-    } else if (w.claimed && (old.width !== m.width || old.height !== m.height || old.title !== m.title)) {
-      this.sync(pc);
+      return;
     }
-    if (!m.active && old.active && w.live) {
-      w.pressed.clear();
-      pc.input.release();
-    }
-    if (m.cmd === 'focus') {
+    if (w.claimed && old.title !== m.title) this.sync(pc);
+    if (w.live && (m.cmd === 'resize' || old.width !== m.width || old.height !== m.height)) this.settle(w);
+    if (m.cmd === 'focus' && w.pending && m.request === w.request) {
       clearTimeout(w.focusTimer);
-      const queued = w.pending || [];
+      const queued = w.pending;
       w.pending = null;
-      if (m.active && !m.minimized) for (const msg of queued) this.input(pc, msg);
+      if (!this.canDrive(w) || !this.settings.pcScreen.input || !m.active || m.minimized) {
+        if (!m.minimized) this.park(w);
+        return;
+      }
+      w.focused = true;
+      for (const msg of queued) this.input(pc, msg);
+    } else if (w.focused && (!m.active || m.minimized)) {
+      pc.input.release();
+      this.cancel(w);
+      if (!m.minimized) this.command(w, 'park');
     }
   }
 
@@ -140,11 +151,13 @@ class Moves {
     } else {
       if (!allows(pc) || this.windows.size >= MAX_WINDOWS) return;
       const wid = ++this.counter;
-      const w = { pc, wid, uuid: m.uuid, info: m, pressed: new Set() };
+      const display = target(this.kvm, pc, m);
+      const home = m.home || m;
+      const w = { pc, wid, uuid: m.uuid, info: m, target: display, size: fit(home.width, home.height, display) };
       this.windows.set(m.uuid, w);
       pc.moved.set(wid, w);
       w.timer = setTimeout(() => this.lost(w, 'No connection to the window viewer'), START_MS);
-      this.command(w, 'claim');
+      this.command(w, 'claim', w.size);
     }
     if (this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.kvm.cfg.keyboard }) === false) {
       const w = this.windows.get(m.uuid);
@@ -158,9 +171,7 @@ class Moves {
     const list = [];
     for (const w of pc.moved.values()) {
       if (!w.claimed) continue;
-      const g = w.info;
-      list.push({ wid: w.wid, id: 'moved', moved: true, title: g.title,
-        w: Math.round(g.width), h: Math.round(g.height), scale: 1 });
+      list.push(describe(w));
     }
     pc._sync(list);
   }
@@ -171,8 +182,8 @@ class Moves {
       this.windows.delete(w.uuid);
       pc.moved.delete(w.wid);
       clearTimeout(w.timer);
-      clearTimeout(w.idle);
-      clearTimeout(w.focusTimer);
+      this.cancel(w);
+      clearTimeout(w.settled);
       this.command(w, 'return');
     }
     pc.input.release();
@@ -195,13 +206,15 @@ class Moves {
       if (!w) return;
       if (s.status === 'live') {
         clearTimeout(w.timer);
-        if (!w.live) this.command(w, 'park');
+        if (w.live) return;
         w.live = true;
+        this.command(w, 'park', w.size);
+        this.settle(w);
         this.error = '';
         this.onChange();
       } else if (s.status === 'disconnected') {
         w.live = false;
-        pc.input.release();
+        this.park(w);
         clearTimeout(w.timer);
         w.timer = setTimeout(() => this.lost(w, 'Window connection lost'), 4000);
       } else if (['failed', 'ended', 'closed'].includes(s.status)) {
@@ -211,40 +224,81 @@ class Moves {
     }
   }
 
+  canDrive(w) {
+    return w.live && this.windows.get(w.uuid) === w && allows(w.pc) &&
+      this.kvm.mode === 'driving' && !this.kvm.keyboardOnly &&
+      (!this.kvm.partner || this.kvm.partner === w.pc.link.current?.deviceId);
+  }
+
+  modeChanged() {
+    for (const w of this.windows.values()) {
+      if (!this.canDrive(w) && (w.focused || w.pending)) this.park(w);
+    }
+  }
+
+  cancel(w) {
+    clearTimeout(w.focusTimer);
+    w.pending = null;
+    w.pointer = null;
+    w.focused = false;
+  }
+
+  park(w) {
+    this.cancel(w);
+    w.pc.input.release();
+    this.command(w, 'park');
+  }
+
+  settle(w) {
+    clearTimeout(w.settled);
+    const delay = Math.max(200, (w.resizeUntil || 0) - Date.now());
+    w.settled = setTimeout(() => {
+      if (!w.live || this.windows.get(w.uuid) !== w) return;
+      // Terminals and fixed-size apps can quantize or refuse a resize.
+      const width = Math.round(w.info.width), height = Math.round(w.info.height);
+      if (width === w.size.width && height === w.size.height) return;
+      w.size = { width, height };
+      this.sync(w.pc);
+    }, delay);
+  }
+
   resize(w, width, height) {
-    if (w?.live) this.command(w, 'resize', { width, height });
+    if (!w) return;
+    const { scale } = w.target;
+    w.size = { width: Math.round(Math.min(width, w.target.width) / scale),
+      height: Math.round(Math.min(height, w.target.height) / scale) };
+    w.resizeUntil = Date.now() + RESIZE_GUARD_MS;
+    this.sync(w.pc);
+    if (w.live) {
+      this.command(w, 'resize', w.size);
+      this.settle(w);
+    }
   }
 
   input(pc, msg) {
     const w = pc.moved.get(msg.wid);
-    if (!w?.live || !allows(pc) || !this.settings.pcScreen.input || this.kvm.mode === 'driven' ||
-        (this.kvm.partner && this.kvm.partner !== pc.link.current?.deviceId)) return;
+    if (!w || !this.canDrive(w) || !this.settings.pcScreen.input) return;
     if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(msg.t) &&
         (!Number.isFinite(msg.x) || !Number.isFinite(msg.y))) return;
-    if (msg.t === T.IN_MOVE) w.pointer = { x: msg.x, y: msg.y };
-    if (!w.info.active || w.info.minimized || w.pending) {
+    if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(msg.t)) w.pointer = { x: msg.x, y: msg.y };
+    if (!w.focused || !w.info.active || w.info.minimized || w.pending) {
       if (!w.pending) {
-        if (![T.IN_DOWN, T.IN_KEY_DOWN, T.IN_WHEEL].includes(msg.t)) return;
+        if (msg.t !== T.IN_DOWN || !Number.isInteger(msg.b) || !w.info.minimized) return;
         w.pending = [];
-        w.focusTimer = setTimeout(() => this.lost(w, 'KWin focus timeout'), 1500);
-        this.command(w, 'focus');
+        w.request = ++this.request;
+        w.focusTimer = setTimeout(() => this.park(w), 1500);
+        this.command(w, 'focus', { request: w.request });
       }
+      if (msg.t === T.IN_MOVE && w.pending.at(-1)?.t === T.IN_MOVE) w.pending.pop();
       if (w.pending.length < INPUT_QUEUE) w.pending.push(msg);
-      else this.lost(w, 'KWin focus timeout');
+      else this.park(w);
       return;
     }
     if (msg.t === T.IN_WHEEL) {
       const p = w.pointer || { x: 0.5, y: 0.5 };
       this.helper.send('moveTo', point(w.info, Math.max(0, Math.min(1, p.x)), Math.max(0, Math.min(1, p.y))));
     }
-    const key = msg.code || 'button' + msg.b;
-    if (msg.t === T.IN_DOWN || msg.t === T.IN_KEY_DOWN) w.pressed.add(key);
-    if (msg.t === T.IN_UP || msg.t === T.IN_KEY_UP) w.pressed.delete(key);
     pc.input.handle(msg, (x, y) => this.helper.send('moveTo', point(w.info, x, y)), null, undefined, true);
-    clearTimeout(w.idle);
-    if (!w.pressed.size) w.idle = setTimeout(() => {
-      if (w.live && w.info.active) this.command(w, 'park');
-    }, IDLE_MS);
   }
 }
 

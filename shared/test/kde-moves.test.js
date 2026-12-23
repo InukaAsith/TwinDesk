@@ -8,6 +8,7 @@ const vm = require('node:vm');
 const Module = require('node:module');
 const { T } = require('../protocol');
 const { Frames } = require('../../linux/kde/frames');
+const { target, fit, describe } = require('../../linux/kde/geometry');
 const { Moves, destination, point } = require('../../linux/kde/moves');
 
 const load = Module._load;
@@ -16,6 +17,7 @@ Module._load = function (name) {
   return load.apply(this, arguments);
 };
 const PcApps = require('../../linux/pcapps');
+const PeerApps = require('../../windows/peerapps');
 Module._load = load;
 
 const drag = { uuid: 'test-window', pid: 12345, title: 'Demo', side: 'right', offset: 0.4, x: 20, y: 70, width: 420, height: 320 };
@@ -30,7 +32,7 @@ function model(t) {
   const kvm = { mode: 'home', cfg: { mouse: true }, map: { zones: () => '0.1000-0.7000' }, crossingSide: 'right',
     _canDrive: () => true, blockEdge: () => false, _onHelper: () => { kvm.mode = 'driving'; } };
   const moves = new Moves({ kvm, settings, helper, onChange, apps: () => pc });
-  moves.command = (w, cmd) => commands.push({ cmd, uuid: w.uuid });
+  moves.command = (w, cmd, args) => commands.push({ cmd, uuid: w.uuid, ...args });
   const pc = new PcApps({ link, settings, helper, sender, kdeMoves: moves, onChange, inputAllowed: () => false });
   settings.pcApps.moveWindows = true;
   link.emit(T.PAPP_POLICY, { accept: true });
@@ -44,16 +46,17 @@ function model(t) {
 
 test('KWin only nominates normal moves at the outer boundary, and restores the original rectangle on exit', () => {
   const signal = () => ({ connect(fn) { this.fire = fn; } });
-  const w = { normalWindow: true, moveable: true, minimizable: true, active: true, internalId: 'one',
+  const output = { name: 'panel', devicePixelRatio: 1.5, geometry: { x: 0, y: 0, width: 1200, height: 900 } };
+  const w = { output, normalWindow: true, moveable: true, minimizable: true, active: true, internalId: 'one',
     frameGeometry: { x: 31, y: 42, width: 512, height: 312 } };
-  for (const key of ['interactiveMoveResizeStarted', 'interactiveMoveResizeStepped', 'interactiveMoveResizeFinished',
+  for (const key of ['outputChanged', 'interactiveMoveResizeStarted', 'interactiveMoveResizeStepped', 'interactiveMoveResizeFinished',
     'frameGeometryChanged', 'captionChanged', 'activeChanged', 'minimizedChanged']) w[key] = signal();
-  const workspace = { stackingOrder: [w], windowAdded: signal(), windowRemoved: signal(),
+  const workspace = { clientArea: () => output.geometry, screens: [output], stackingOrder: [w], windowAdded: signal(), windowRemoved: signal(),
     cursorPos: { x: 70, y: 80 }, virtualScreenGeometry: { x: -500, y: 0, width: 1700, height: 900 } };
   const events = [];
   let next;
   vm.runInNewContext(fs.readFileSync(require.resolve('../../linux/kde/kwin.js'), 'utf8'), {
-    workspace, callDBus(bus, path, iface, method, arg) {
+    workspace, KWin: { MaximizeArea: 1 }, callDBus(bus, path, iface, method, arg) {
       if (method === 'Next') next = arg;
       else events.push(JSON.parse(arg));
     },
@@ -71,10 +74,14 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   assert.deepEqual(events.map(e => e.event), ['ready']);
   gesture(true, 1199);
   assert.equal(events.at(-1).side, 'right');
-  const cmd = cmd => next(JSON.stringify({ uuid: 'one', cmd }));
+  const cmd = cmd => next(JSON.stringify({ uuid: 'one', cmd, width: 512, height: 312 }));
   cmd('claim');
   cmd('park');
   assert.equal(w.minimized, true);
+  next(JSON.stringify({ uuid: 'one', cmd: 'resize', width: 408, height: 220 }));
+  assert.equal(w.frameGeometry.width, 408);
+  assert.equal(w.minimized, true);
+  assert.equal(workspace.activeWindow, undefined);
   w.frameGeometry.x = 999;
   cmd('stop');
   assert.equal(w.minimized, false);
@@ -145,7 +152,7 @@ test('minimized window must regain focus before click, ignores other IDs and rev
   settings.pcScreen.input = true;
   link.emit(msg.t, msg);
   assert.equal(commands.at(-1).cmd, 'focus');
-  moves.event({ ...drag, event: 'status', cmd: 'focus', active: true });
+  moves.event({ ...drag, event: 'status', cmd: 'focus', active: true, minimized: false, request: commands.at(-1).request });
   assert.deepEqual(commands.at(-2), { cmd: 'moveTo', ...point(drag, .2, .7) });
   assert.equal(commands.at(-1).cmd, 'inject');
   link.emit('closed');
@@ -178,4 +185,110 @@ test('I420 framing handles odd dimensions, split headers, backpressure and inval
   frames.pull(f => received.push(f.data[0]));
   assert.deepEqual(received, [1, 3]);
   assert.throws(() => frames.push(Buffer.alloc(8, 255)), /dimensions/);
+});
+
+test('home transition invalidates in-flight focus and ignores all returned viewer input', t => {
+  const { moves, kvm, start, sender, commands, link } = model(t);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  const virtual = { ...drag, event: 'status' };
+  moves.event({ ...virtual, cmd: 'park', minimized: true });
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: .3, y: .5, b: 0 });
+  assert.equal(commands.at(-1).cmd, 'focus');
+  kvm.mode = 'home';
+  moves.modeChanged();
+  assert.equal(commands.at(-1).cmd, 'park');
+  const before = commands.length;
+  moves.event({ ...virtual, cmd: 'focus', active: true, minimized: false });
+  for (const type of [T.IN_DOWN, T.IN_MOVE, T.IN_UP, T.IN_KEY_DOWN, T.IN_WHEEL]) {
+    link.emit(type, { t: type, wid: 1, x: .1, y: .1, code: 'KeyA', b: 0 });
+  }
+  moves.event({ ...virtual, cmd: 'park', active: false, minimized: true });
+  assert.equal(commands.length, before);
+  assert.equal(moves.windows.get(drag.uuid).focused, false);
+});
+
+test('hover, wheel, typing and a locally restored window never initiate focus', t => {
+  const { moves, start, sender, commands, link } = model(t);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  moves.event({ ...drag, event: 'status', cmd: 'park', minimized: true });
+  for (const type of [T.IN_MOVE, T.IN_KEY_DOWN, T.IN_WHEEL, T.IN_UP]) {
+    link.emit(type, { t: type, wid: 1, x: .1, y: .1, code: 'KeyA', b: 0 });
+  }
+  moves.event({ ...drag, event: 'change', active: true, minimized: false });
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: 0, y: 0, b: 0 });
+  assert.ok(!commands.some(c => ['inject', 'moveTo', 'focus'].includes(c.cmd)));
+});
+
+test('Windows sizes round trip in DIP at fractional scales, including a resize before video is live', t => {
+  const { pc, moves, start, kvm, link, sent } = model(t);
+  kvm.map.theirs = [{ w: 1536, h: 864, primary: true, scale: 1.25 }];
+  start();
+  const initial = sent.at(-1).windows[0];
+  assert.deepEqual([initial.scale, initial.w, initial.h], [1.25, 525, 400]);
+  link.emit(T.PAPP_SIZE, { wid: 1, w: 556, h: 268 });
+  const w = pc.moved.get(1);
+  assert.deepEqual(w.size, { width: 445, height: 214 });
+  for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+    w.target.scale = scale;
+    const wire = describe(w);
+    moves.resize(w, wire.w, wire.h);
+    assert.deepEqual(w.size, { width: 445, height: 214 });
+  }
+});
+
+test('uses DPI of the arrival display and fits an oversized window proportionally', () => {
+  const map = { theirs: [
+    { x: 0, y: 0, w: 1920, h: 1080, primary: true, scale: 1 },
+    { x: 0, y: 1080, w: 1440, h: 960, scale: 1.5 },
+  ], toPeer: () => 0.8 };
+  const display = target({ map }, { link: {} }, drag);
+  assert.deepEqual(display, { width: 2160, height: 1440, scale: 1.5 });
+  const fitted = fit(2400, 1200, display);
+  assert.equal(fitted.width, fitted.height * 2);
+  assert.ok(fitted.width < 1440 && fitted.height < 960);
+});
+
+test('Windows follows intermediate sizes, flushes the final size and suppresses echoes', async () => {
+  const peer = Object.create(PeerApps.prototype);
+  const sent = [];
+  peer.link = { peerOs: 'linux', status: { state: 'connected' }, send: msg => sent.push(msg) };
+  let bounds = [420, 320];
+  const win = Object.assign(new EventEmitter(), {
+    getContentSize: () => bounds, isDestroyed: () => false, isMinimized: () => false,
+  });
+  const info = { moved: true, scale: 1.25, wid: 1, w: 525, h: 400 };
+  peer._watchSize({ win, info });
+  win.emit('resized');
+  assert.equal(sent.length, 0);
+  bounds = [444, 215];
+  win.emit('resize');
+  bounds = [445, 214];
+  win.emit('resize');
+  await new Promise(resolve => setTimeout(resolve, 160));
+  assert.deepEqual(sent, [{ t: T.PAPP_SIZE, wid: 1, w: 556, h: 268 }]);
+  bounds = [540, 330];
+  win.emit('resize');
+  win.emit('resized');
+  assert.equal(sent.length, 2);
+  Object.assign(info, { w: 675, h: 413 });
+  win.emit('resized');
+  assert.equal(sent.length, 2);
+  win.emit('closed');
+});
+
+test('initial geometry comes from the drag origin, then reflects constrained application sizes', async t => {
+  const { moves, sender, link, sent, pc, kvm } = model(t);
+  kvm.map.theirs = [{ w: 1536, h: 864, scale: 1.25 }];
+  moves.drag({ ...drag, width: 860, height: 800, home: drag });
+  moves.event({ ...drag, cmd: 'claim', event: 'status' });
+  assert.equal(sent.at(-1).windows[0].w, 525);
+  sender.emit('state', 1, { status: 'live' });
+  link.emit(T.PAPP_SIZE, { wid: 1, w: 556, h: 268 });
+  moves.event({ ...drag, event: 'change', minimized: true, width: 441, height: 210 });
+  assert.equal(pc.windows[0].w, 556);
+  await new Promise(resolve => setTimeout(resolve, 1700));
+  assert.equal(pc.windows[0].w, 551);
+  assert.equal(pc.windows[0].h, 263);
 });

@@ -14,6 +14,7 @@ const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
+const WINDOW_RESIZE_MS = 100;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
 class PeerApps {
@@ -281,12 +282,7 @@ class PeerApps {
       w.keys.release();
       this._toWin(w, { t: 'blur' });
     });
-    // Resized here: resize the window over there to match (its capture follows).
-    win.on('resized', () => {
-      const [cw, ch] = win.getContentSize();
-      w.sizedAt = Date.now();
-      if (this.active) this.link.send({ t: T.PAPP_SIZE, wid: w.info.wid, w: Math.round(cw * w.info.scale), h: Math.round(ch * w.info.scale) });
-    });
+    this._watchSize(w);
     // The close button closes the window over there; this one goes when its list drops it.
     win.on('close', (e) => {
       if (w.closing || !this.active) return;
@@ -300,6 +296,33 @@ class PeerApps {
     });
     this.wins.set(info.wid, w);
     win.loadFile(path.join(__dirname, 'appview.html'), { query: { language: this._i18n().locale, ...this._playerTitle(info) } });
+  }
+
+  _watchSize(w) {
+    const { win } = w;
+    const follow = w.info.moved && this.link.peerOs === P.OS.LINUX;
+    let timer;
+    const sendSize = () => {
+      clearTimeout(timer);
+      timer = null;
+      if (!this.active || win.isDestroyed() || win.isMinimized()) return;
+      const [cw, ch] = win.getContentSize();
+      const { wid, scale } = w.info;
+      // Compare in DIPs. Fractional DPI makes rounding the same size twice lossy.
+      if (follow && cw === Math.round(w.info.w / scale) && ch === Math.round(w.info.h / scale)) return;
+      if (cw <= 0 || ch <= 0) return;
+      w.sizedAt = Date.now();
+      this.link.send({ t: T.PAPP_SIZE, wid, w: Math.round(cw * scale), h: Math.round(ch * scale) });
+    };
+    win.on('resized', sendSize);
+    if (!follow) return;
+    // The native frame, taskbar or snap layout can constrain even the first size.
+    const schedule = () => {
+      if (!timer) timer = setTimeout(sendSize, WINDOW_RESIZE_MS);
+    };
+    win.once('ready-to-show', schedule);
+    win.on('resize', schedule);
+    win.once('closed', () => clearTimeout(timer));
   }
 
   // Its own taskbar button per app (AppUserModelID per app id) with the app's icon.
