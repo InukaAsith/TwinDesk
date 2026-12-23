@@ -324,7 +324,7 @@
         if (installCard.nextSibling !== before) body.insertBefore(installCard, before);
         installCard.querySelector('.card-title span').textContent = missingTd ? tr('Install TwinDesk') : tr('Reinstall');
         installHead.label.textContent = !v.udid ? (devs.length ? tr('Select a device above') : tr('No device connected'))
-          : missingTd ? tr('TwinDesk is not installed on {device}', { device: devName }) : tr('Reinstall TwinDesk or install another app');
+          : missingTd ? tr('TwinDesk is not installed on {device}', { device: devName }) : v.anyIpa ? tr('Reinstall TwinDesk or install another app') : tr('TwinDesk');
         installHead.setHint(!v.udid ? tr('Then sign in with your Apple ID to install TwinDesk.')
           : missingTd ? tr('Sign in with your Apple ID to install it. The TwinDesk iOS app then requests future refreshes through {computer}.', { computer: here })
             : tr('Not normally required, as TwinDesk refreshes itself through the iOS app. Use this for a first install with a different Apple ID, or if the app has expired.'));
