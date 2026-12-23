@@ -127,6 +127,9 @@ class DevCtl(core: Core) : Feature(core) {
             core.changed()
             main.post { onComputer?.invoke() }
         }
+        // The widgets' volume steps count from the last level: one after another before the computer answers.
+        val level = fields.firstOrNull { it.first == "level" }?.second
+        if (cmd == "volume" && level is Double && c.has("volume")) { computer = JSONObject(c.toString()).put("volume", level); core.changed() }
     }
 
     // ---- what the computer asks ----

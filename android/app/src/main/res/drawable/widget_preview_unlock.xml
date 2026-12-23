@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="190dp" android:height="72dp" android:viewportWidth="190" android:viewportHeight="72">
+    <path android:fillColor="@color/wp_card" android:pathData="M22,0h146a22,22 0 0 1 22,22v28a22,22 0 0 1 -22,22h-146a22,22 0 0 1 -22,-22v-28a22,22 0 0 1 22,-22z" />
+    <path android:fillColor="@color/wp_soft" android:pathData="M35.989999999999995,16h0.020000000000003126a19.99,19.99 0 0 1 19.99,19.99v0.020000000000003126a19.99,19.99 0 0 1 -19.99,19.99h-0.020000000000003126a19.99,19.99 0 0 1 -19.99,-19.99v-0.020000000000003126a19.99,19.99 0 0 1 19.99,-19.99z" />
+    <group android:translateX="25" android:translateY="25" android:scaleX="1.1" android:scaleY="1.1"><path android:pathData="M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9 M10 12v2" android:strokeColor="@color/wp_accent" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" /></group>
+    <path android:fillColor="@color/wp_text" android:pathData="M72.5,24h65.0a4.5,4.5 0 0 1 4.5,4.5v0.0a4.5,4.5 0 0 1 -4.5,4.5h-65.0a4.5,4.5 0 0 1 -4.5,-4.5v-0.0a4.5,4.5 0 0 1 4.5,-4.5z" />
+    <path android:fillColor="@color/wp_muted" android:pathData="M71.5,40h93.0a3.5,3.5 0 0 1 3.5,3.5v0.0a3.5,3.5 0 0 1 -3.5,3.5h-93.0a3.5,3.5 0 0 1 -3.5,-3.5v-0.0a3.5,3.5 0 0 1 3.5,-3.5z" />
+</vector>

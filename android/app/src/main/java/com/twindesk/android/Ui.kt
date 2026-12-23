@@ -125,11 +125,9 @@ object Look {
         } else Color(FALLBACK)
 }
 
-@Composable
-fun Theme(content: @Composable () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+// The app's colours, light or dark (the pages, and the home screen widgets: WidgetDraw.kt).
+internal fun paletteOf(ctx: android.content.Context, dark: Boolean): Palette {
     Look.load(ctx)
-    val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
     val a = if (Look.accent != 0L) Color(Look.accent) else Look.system(ctx, dark)
     val base = (if (dark) Dark else Light)
     // The phone: neutral greys, no accent in the backgrounds. The branding on the grey, the page in a
@@ -142,12 +140,20 @@ fun Theme(content: @Composable () -> Unit) {
     val card = if (dark) up(sheet, 0.06f) else Color.White
     // The tablet has the same (its sidebar on the tinted background, the page in the sheet beside it:
     // MainActivity).
-    val p = base.copy(
+    return base.copy(
         accent = a, accentSoft = a.copy(alpha = if (dark) 0.22f else 0.12f),
         content = outer, sidebar = outer, sheet = sheet, card = card,
         chip = if (dark) up(card, 0.07f) else androidx.compose.ui.graphics.lerp(sheet, Color.Black, 0.03f),
         line = if (dark) Color(0x14FFFFFF) else Color(0x0F000000),
     )
+}
+
+@Composable
+fun Theme(content: @Composable () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Look.load(ctx)
+    val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+    val p = paletteOf(ctx, dark)
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = p.accent, onPrimary = Color.White, surface = p.content, background = p.content,
         onSurface = p.text, onSurfaceVariant = p.muted, outline = p.faint, surfaceContainer = p.card,

@@ -137,7 +137,7 @@ class ClipActivity : Activity() {
         val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
         val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         val msg = when {
-            core.host == null -> tr("Not connected to your computer")
+            core.host == null || (intent.getStringExtra("host") ?: core.host?.id) != core.host?.id -> tr("Not connected to your computer")
             uri != null -> {
                 val items = core.files.describe((0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri })
                 if (core.fclip.copy(items)) tr("Copied for {name}. Paste on it with ⌃⌥V", "name" to name) else tr("Couldn’t copy that")
