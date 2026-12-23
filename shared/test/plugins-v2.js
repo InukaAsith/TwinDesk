@@ -322,6 +322,39 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     assert.strictEqual(n, 3, 'only what is about addresses');
   }
 
+  // ---- its windows: where the pointer is at each show, and the keyboard back to the app before ----
+  {
+    const Module = require('module');
+    const made = [];
+    let area = { x: 0, y: 0, width: 1000, height: 800 };
+    class Win extends EventEmitter {
+      constructor(o) { super(); this.o = o; this.did = []; this.up = false; this.webContents = Object.assign(new EventEmitter(), { id: made.length + 1, setWindowOpenHandler() {}, isDestroyed: () => false, isLoading: () => false, send() {} }); made.push(this); }
+      setMenuBarVisibility() {} setAlwaysOnTop() {} loadFile() {} isDestroyed() { return false; }
+      show() { this.up = true; } focus() { this.has = true; } isVisible() { return this.up; } isFocused() { return !!this.has; }
+      blur() { this.did.push('blur'); this.has = false; this.emit('blur'); } hide() { this.did.push('hide'); this.up = false; } setBounds(b) { this.did.push([b.x, b.y]); }
+    }
+    const fake = { BrowserWindow: Win, ipcMain: { handle() {}, on() {} }, nativeTheme: {}, shell: {}, screen: { getCursorScreenPoint: () => ({}), getDisplayNearestPoint: () => ({ workArea: area }) },
+      session: { fromPartition: () => ({ webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }) } };
+    const load = Module._load, real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
+    const { PluginWindows } = require('../plugin-windows.js');
+    const live = { m: { name: 'Demo' }, dir: tmp };
+    const windows = new PluginWindows({ host: () => ({ live: new Map([['demo', live]]), onState: () => () => {} }), language: () => 'en', accent: () => '' });
+    const open = (platform, o) => { Object.defineProperty(process, 'platform', { value: platform }); const h = windows.open('demo', { html: 'a.html', width: 200, height: 100, frame: false, onTop: true, ...o }, (fn, ...a) => fn(...a)); const w = made[made.length - 1]; w.emit('ready-to-show'); return [h, w]; };
+    try {
+      const [h, w] = open('win32', { center: true });
+      assert.deepStrictEqual([w.o.x, w.o.y, w.o.type], [400, 350, undefined]);
+      h.hide();
+      area = { x: 1000, y: 0, width: 600, height: 400 };
+      h.show();
+      h.show();
+      assert.deepStrictEqual(w.did, ['blur', 'hide', [1200, 150]], 'the other display; not moved while it shows');
+      const [m, mac] = open('darwin');
+      m.hide(); m.show();
+      assert.deepStrictEqual([mac.o.type, mac.did], ['panel', ['hide']]);
+    } finally { Object.defineProperty(process, 'platform', real); Module._load = load; delete require.cache[require.resolve('../plugin-windows.js')]; }
+  }
+
   // ---- nothing of this without a plugin ----
   {
     const Module = require('module');
