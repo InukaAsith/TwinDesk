@@ -89,7 +89,8 @@ class Routes {
   playing() {
     const r = this.route();
     if (r) return r;
-    const def = this.local.outs.find((o) => o.def) || this.local.outs[0];
+    const list = this.speakers();
+    const def = list.find((o) => o.def) || list[0];
     return def ? [{ id: def.id, vol: Math.round((Number(this.cfg().volume) || 0) * 100) / 100 }] : [];
   }
 
@@ -177,8 +178,8 @@ class Routes {
   tell(force) {
     const list = this.speakers();
     if (!list.length) return;
-    const route = this.route() || this.playing();
-    const m = { t: T.AUDIO_OUTS, outs: list, route: route.length ? route : (list.find((o) => o.def) ? [{ id: list.find((o) => o.def).id, vol: 1 }] : []), lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
+    const route = this.playing();
+    const m = { t: T.AUDIO_OUTS, outs: list, route, lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
     const key = JSON.stringify(m);
     if (!force && key === this.told) return;
     this.told = key;
