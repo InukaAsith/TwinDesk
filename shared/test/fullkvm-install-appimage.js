@@ -38,6 +38,22 @@ assert.match(unit, /StartLimitBurst=10/);
 assert.ok(fs.existsSync(path.join(dir, 'lib', 'TwinDesk-FullKVM.AppImage')));
 assert.match(fs.readFileSync(path.join(dir, 'lib', 'fullkvm-boot.js'), 'utf8'), /process\.env\.APPDIR/);
 
+// One that unpacks: run from there, nothing unpacked at each start, no copy of the AppImage kept
+fs.writeFileSync(appimage, `#!/bin/sh
+[ "$1" = --appimage-extract ] || exit 1
+mkdir -p squashfs-root/resources/app/linux/fullkvm
+: > squashfs-root/resources/app/linux/fullkvm/service.js
+printf '#!/bin/sh\\n' > squashfs-root/twindesk; chmod 700 squashfs-root/twindesk squashfs-root
+`, { mode: 0o755 });
+run('install', 'simple', appimage, '@APPDIR', path.join(dir, 'cfg'));
+run('install', 'simple', appimage, '@APPDIR', path.join(dir, 'cfg')); // again, over the last one
+unit = fs.readFileSync(path.join(dir, 'unit.service'), 'utf8');
+assert.match(unit, new RegExp(`ExecStart=${dir}/lib/runtime/twindesk ${dir}/lib/fullkvm-boot.js`), unit);
+assert.doesNotMatch(unit, /APPIMAGE_EXTRACT_AND_RUN/);
+assert.ok(!fs.existsSync(path.join(dir, 'lib', 'TwinDesk-FullKVM.AppImage')) && !fs.existsSync(path.join(dir, 'lib', 'squashfs-root')));
+assert.strictEqual(fs.statSync(path.join(dir, 'lib', 'runtime')).mode & 0o777, 0o755);
+assert.ok(fs.readFileSync(path.join(dir, 'lib', 'fullkvm-boot.js'), 'utf8').includes(`"${dir}/lib/runtime/resources/app"`));
+
 // Not an AppImage: the Electron binary and the app's folder, as they are
 const app = path.join(dir, 'app');
 fs.mkdirSync(path.join(app, 'linux', 'fullkvm'), { recursive: true });
