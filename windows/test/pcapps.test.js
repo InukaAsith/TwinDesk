@@ -113,3 +113,13 @@ test('opening a minimized app restores it instead of relaunching', async t => {
   assert.equal(f.apps.launched.has('app'), true);
   assert.equal(f.sent.at(-1).ok, true);
 });
+test('an app hidden in Apps is neither listed nor opened, and the list follows', async t => {
+  const f = fixture(t); f.apps._build = async () => [{ id: 'app', name: 'A', icon: '' }, { id: 'other', name: 'B', icon: '' }];
+  f.settings.pcApps.hidden = ['app'];
+  await f.apps._list(); assert.deepEqual(f.sent.at(-1).apps.map(a => a.id), ['other']);
+  assert.equal((await f.apps.ownApps()).length, 2);
+  let calls = 0; launch = () => { calls++; throw new Error('must not launch'); };
+  await f.apps._launch('app'); assert.equal(calls, 0); assert.equal(f.sent.at(-1).ok, false);
+  f.settings.pcApps.hidden = []; f.apps.apply(); await new Promise(r => setTimeout(r, 900));
+  assert.deepEqual(f.sent.at(-1).apps.map(a => a.id), ['app', 'other']);
+});

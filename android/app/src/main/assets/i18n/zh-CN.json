@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "那台电脑已不再与这部手机配对。",
   "Your home screen doesn’t take shortcuts.": "你的主屏幕不支持快捷方式。",
   "{app} on {name}": "{name} 上的 {app}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} 未共享其应用。请在 {name} 上的 TwinDesk 中打开“遥控器 › 共享应用”。",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} 未共享其应用。请在 {name} 上的 TwinDesk 中打开“应用 › 共享应用”。",
   "1 send waiting": "1 项发送等待中",
   "2 min after {name} disconnects, if TwinDesk turned it on": "{name} 断开 2 分钟后（如果是 TwinDesk 打开的）",
   "A folder on {name} in the Files app": "“文件”应用中 {name} 上的一个文件夹",

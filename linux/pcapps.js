@@ -14,6 +14,7 @@ const path = require('path');
 const P = require('../shared/protocol.js');
 const desktopApps = require('./desktopapps');
 const RemoteInput = require('./remote-input');
+const { offer } = require('../shared/apps-offer.js');
 const PcScreen = require('./pcscreen'); // fps()
 
 const T = P.T;
@@ -52,10 +53,11 @@ class PcApps {
     this.sentKey = '';
     this.message = '';
     this.input = new RemoteInput(opts);
+    this.offer = offer({ hidden: () => this.settings.pcApps.hidden, allowed: () => this.allowed, connected: () => this.link.status.state === 'connected', list: () => this._list() });
 
     const link = this.link;
-    link.on('welcome', () => { this.macAccepts = false; this.sentKey = ''; });
-    link.on('closed', () => { this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
+    link.on('welcome', () => { this.offer.reset(); this.macAccepts = false; this.sentKey = ''; });
+    link.on('closed', () => { this.offer.reset(); this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
     link.on(T.PAPP_POLICY, (m) => {
       this.macAccepts = m.accept === true;
       if (this.macAccepts && this.allowed) this._build().catch(() => {}); // icons ready before the Mac asks
@@ -109,7 +111,13 @@ class PcApps {
       if (this.launched.size) this._poll(true);
       else this._sync([]);
     }
+    this.offer.changed();
     this.onChange();
+  }
+
+  // This computer's apps for Apps › Apps it can open, the hidden ones too.
+  ownApps() {
+    return this._build();
   }
 
   // The helper grabs a window with the move key and a click (wins.c, X11); "" = off.
@@ -211,13 +219,14 @@ class PcApps {
   }
 
   async _list() {
+    this.offer.asked();
     if (!this.allowed || WAYLAND) {
       if (WAYLAND) this.message = 'Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows';
       this.onChange();
       return this.link.send({ t: T.PAPPS_RESULT, apps: [] });
     }
     try {
-      const apps = await this._build();
+      const apps = this.offer.shown(await this._build());
       this.message = '';
       this.link.send({ t: T.PAPPS_RESULT, apps });
     } catch (e) {
@@ -228,11 +237,12 @@ class PcApps {
   }
 
   async _launch(id) {
+    const hid = !this.offer.has(id); // hidden here: as if it weren't installed
     const reply = (ok, why) => this.link.send(why ? { t: T.PAPP_LAUNCHED, id, ok, why } : { t: T.PAPP_LAUNCHED, id, ok });
     if (!this.allowed) return reply(false, 'This computer doesn’t let you open its apps (its Apps tab)');
     if (WAYLAND) return reply(false, 'Needs an Xorg session on this computer');
     const app = (await this._apps().catch(() => [])).find((a) => a.id === id);
-    if (!app) return reply(false, 'No such app on this computer');
+    if (!app || hid) return reply(false, 'No such app on this computer');
     const open = this.windows.find((w) => w.id === id);
     if (open) {
       this._raise(open.wid);
@@ -404,6 +414,7 @@ class PcApps {
 
   // Quit: stop the window streams (the apps keep running on the PC).
   shutdown() {
+    this.offer.reset();
     this.launched.clear();
     this.bringBack(); // quitting: every moved window back here
     for (const session of this.streams.values()) this.sender.stop(session);
@@ -411,7 +422,7 @@ class PcApps {
   }
 
   view() {
-    return { wayland: WAYLAND, allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, message: this.message };
+    return { wayland: WAYLAND, allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, hidden: this.settings.pcApps.hidden || [], message: this.message };
   }
 }
 

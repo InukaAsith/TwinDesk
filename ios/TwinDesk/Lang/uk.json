@@ -1055,7 +1055,7 @@
   "No app matches.": "Не знайдено відповідних додатків.",
   "No apps yet.": "Поки що немає додатків.",
   "Open windows": "Відкрити вікна",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не надає доступ до своїх додатків. У програмі TwinDesk на пристрої {name} увімкніть «Віддалений доступ» › «Поділитися додатками».",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} не надає доступ до своїх додатків. У програмі TwinDesk на пристрої {name} увімкніть «Додатки» › «Поділитися додатками».",
   "Open {name}’s apps on this {device}, full screen.": "Відкрити програми {name} на цьому {device} у повноекранному режимі.",
   "Opening…": "Відкриття…",
   "its apps": "його додатки",

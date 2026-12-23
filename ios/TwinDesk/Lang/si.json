@@ -1054,7 +1054,7 @@
   "No app matches.": "ගැළපෙන app නැත.",
   "No apps yet.": "තවම apps නැත.",
   "Open windows": "විවෘත කවුළු",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} එහි apps බෙදාගන්නේ නැත. {name} හි TwinDesk තුළ, Remote › Share apps සක්‍රිය කරන්න.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} එහි apps බෙදාගන්නේ නැත. {name} හි TwinDesk තුළ, Apps › Share apps සක්‍රිය කරන්න.",
   "Open {name}’s apps on this {device}, full screen.": "මෙම {device} හි {name} හි apps full screen එකෙන් විවෘත කරන්න.",
   "Opening…": "විවෘත කරමින්…",
   "its apps": "එහි apps",
