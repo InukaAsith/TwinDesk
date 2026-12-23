@@ -17,7 +17,7 @@
       { value: 0, label: t('Off') }, { value: 1, label: t('1 hour') }, { value: 24, label: t('1 day') }, { value: 168, label: t('1 week') },
     ], (v) => api.setFiles({ outboxHours: Number(v) }));
     const keepRow = UI.row(t('Keep files to send'), t('Sent while the other device isn’t connected, or cut off: they go when it’s back'), [keep.el || keep], { literalHint: true });
-    const none = el('div', { class: 'hint', text: t('Nothing is being sent or received') });
+    const none = UI.row(t('Nothing is being sent or received'), '', []);
     const list = el('div', { class: 'history' });
     const all = {
       pauseAll: UI.button(t('Pause all'), () => act('pauseAll'), 'small'),
@@ -25,7 +25,7 @@
       cancelAll: UI.button(t('Cancel all'), () => act('cancelAll'), 'small'),
       clear: UI.button(t('Clear finished'), () => act('clear'), 'small'),
     };
-    const card = UI.card(t('Transfers'), [none, list, keepRow], { cls: 'keep-on', actions: Object.values(all) });
+    const card = UI.card(t('Transfers'), [list, none, keepRow], { cls: 'keep-on', actions: Object.values(all) });
     const rows = new Map(); // id -> row
     let order = '';
 

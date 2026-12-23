@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Messages › Back up contacts (Mac, Windows, Linux, one-to-one and Multi-device): all of a phone's
+// Calls › settings › Back up contacts (Mac, Windows, Linux, one-to-one and Multi-device): all of a phone's
 // contacts in one .vcf here (vcard.js), Documents/TwinDesk/<phone> contacts.vcf unless another folder
 // is chosen. Back up now, or once a day while the phone is connected (off at first). The phone must
 // allow it: its own switch for this computer, and Android's Contacts permission.

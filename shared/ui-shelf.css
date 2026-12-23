@@ -50,7 +50,10 @@
   100% { transform: scale(1); opacity: 0; }
 }
 @keyframes sh-dev { 0%, 70% { stroke: var(--muted, #8a8a90); } 74%, 86% { stroke: var(--good, #30b94d); stroke-width: 2.4; } 90%, 100% { stroke: var(--muted, #8a8a90); } }
-.shelf-steps { margin: 0 0 8px; padding-left: 18px; color: var(--muted, #8a8a90); font-size: 12px; line-height: 1.6; }
+/* The points under it, in line with the rows (14px) on either side, a longer one's lines under its own text. */
+.shelf-steps { display: grid; gap: 5px; margin: 0; padding: 2px 14px 12px; list-style: none; color: var(--muted, #8a8a90); font-size: 12px; line-height: 1.45; }
+.shelf-steps li { position: relative; padding-inline-start: 14px; }
+.shelf-steps li::before { content: ""; position: absolute; inset-inline-start: 1px; top: calc(0.725em - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.7; }
 @media (prefers-reduced-motion: reduce) {
   .shelf-demo .sh-drag, .shelf-demo .sh-shelf, .shelf-demo .sh-kept, .shelf-demo .sh-corner, .shelf-demo .sh-dev1 { animation: none; }
   .shelf-demo .sh-drag { transform: translate(196px, 52px); opacity: 0; }
