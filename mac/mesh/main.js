@@ -317,7 +317,7 @@ function publishState() {
     if (svc) {
       const { secret, ...smb } = settings.smb; // never send the share password to the window
       state.smb = { ...smb, ...svc.smb.view };
-      state.apps = { ...settings.apps, ...svc.apps.view };
+      state.apps = { ...settings.apps, ...svc.apps.view, sent: svc.appSend.view.open || 0 }; // sent: its windows on another device (appsend.js)
       state.receive = { ...settings.receive, ...svc.pcView.view };
       state.papps = { ...settings.papps, ...svc.pcApps.view };
     }

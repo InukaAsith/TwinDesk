@@ -41,5 +41,7 @@ Built, uncommitted on branch phone-pc-apps:
 - iOS: PcApps.swift, PcAppsView.swift (Apps page; windows full screen with a switcher bar, keys via
   Screen.keyWid). Not compiled here (no Xcode on this Mac). Info.plist has no multiple scenes, so no
   separate iPad windows yet.
-- Desktop: Remote page (phones) has Share apps (Mac apps.offer, PC/Linux pcApps.allow).
+- Desktop: the phone's Apps page has the switch (shared/ui-apps-share.js; Mac apps.offer, PC/Linux pcApps.allow):
+  above an Android phone's apps, a page of its own (`ios-papps`) with an iPhone or iPad. `hidden` (the same groups)
+  leaves apps out of papps.result and refuses papp.launch, for every device (shared/apps-offer.js).
 Not tried on devices yet. Linux's phone path and Multi-device per-phone consent are unverified.

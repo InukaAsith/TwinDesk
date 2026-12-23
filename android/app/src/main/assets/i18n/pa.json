@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "ਉਹ ਕੰਪਿਊਟਰ ਹੁਣ ਇਸ ਫ਼ੋਨ ਨਾਲ ਪੇਅਰ ਨਹੀਂ ਹੈ।",
   "Your home screen doesn’t take shortcuts.": "ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ ਸ਼ਾਰਟਕੱਟ ਨਹੀਂ ਲੈਂਦੀ।",
   "{app} on {name}": "{name} 'ਤੇ {app}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} ਆਪਣੀਆਂ ਐਪਸ ਸਾਂਝੀਆਂ ਨਹੀਂ ਕਰਦਾ। {name} 'ਤੇ TwinDesk ਵਿੱਚ, ਰਿਮੋਟ › ਐਪਸ ਸਾਂਝੀਆਂ ਕਰੋ ਚਾਲੂ ਕਰੋ।",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} ਆਪਣੀਆਂ ਐਪਸ ਸਾਂਝੀਆਂ ਨਹੀਂ ਕਰਦਾ। {name} 'ਤੇ TwinDesk ਵਿੱਚ, ਐਪਸ › ਐਪਸ ਸਾਂਝੀਆਂ ਕਰੋ ਚਾਲੂ ਕਰੋ।",
   "1 send waiting": "1 ਭੇਜਣਾ ਉਡੀਕ ਵਿੱਚ",
   "2 min after {name} disconnects, if TwinDesk turned it on": "{name} ਦੇ ਡਿਸਕਨੈਕਟ ਹੋਣ ਤੋਂ 2 ਮਿੰਟ ਬਾਅਦ, ਜੇ TwinDesk ਨੇ ਇਸਨੂੰ ਚਾਲੂ ਕੀਤਾ ਸੀ",
   "A folder on {name} in the Files app": "Files ਐਪ ਵਿੱਚ {name} 'ਤੇ ਇੱਕ ਫ਼ੋਲਡਰ",

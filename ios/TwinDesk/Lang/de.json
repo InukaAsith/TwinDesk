@@ -1054,7 +1054,7 @@
   "No app matches.": "Keine passende App.",
   "No apps yet.": "Noch keine Apps.",
   "Open windows": "Offene Fenster",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} teilt seine Apps nicht. Aktiviere in TwinDesk auf {name} Fernbedienung › Apps teilen.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} teilt seine Apps nicht. Aktiviere in TwinDesk auf {name} Apps › Apps teilen.",
   "Open {name}’s apps on this {device}, full screen.": "Öffne die Apps von {name} auf diesem {device} im Vollbild.",
   "Opening…": "Wird geöffnet…",
   "its apps": "seine Apps",

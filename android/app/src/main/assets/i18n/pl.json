@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "Ten komputer nie jest już sparowany z tym telefonem.",
   "Your home screen doesn’t take shortcuts.": "Twój ekran główny nie przyjmuje skrótów.",
   "{app} on {name}": "{app} na {name}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} nie udostępnia swoich aplikacji. W TwinDesk na {name} włącz Pilot › Udostępniaj aplikacje.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} nie udostępnia swoich aplikacji. W TwinDesk na {name} włącz Aplikacje › Udostępniaj aplikacje.",
   "1 send waiting": "1 wysyłka czeka",
   "2 min after {name} disconnects, if TwinDesk turned it on": "2 min po rozłączeniu {name}, jeśli włączył je TwinDesk",
   "A folder on {name} in the Files app": "Folder na {name} w aplikacji Pliki",

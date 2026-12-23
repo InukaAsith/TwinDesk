@@ -1054,7 +1054,7 @@
   "No app matches.": "Eşleşen uygulama yok.",
   "No apps yet.": "Henüz uygulama yok.",
   "Open windows": "Açık pencereler",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uzaktan Kumanda › Uygulamaları paylaş’ı açın.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uygulamalar › Uygulamaları paylaş’ı açın.",
   "Open {name}’s apps on this {device}, full screen.": "{name} uygulamalarını bu {device} cihazında tam ekran açın.",
   "Opening…": "Açılıyor…",
   "its apps": "uygulamalarını",

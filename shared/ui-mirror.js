@@ -193,10 +193,13 @@
       // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
       const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
       if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
+      const share = UI.appsShare ? UI.appsShare({ compact: true }) : null; // this computer's apps on the phone (shared/ui-apps-share.js)
+      if (share) body.append(share.el);
       body.append(adb.el, el('div', { class: 'papps-bar' }, [search, count, installBtn].filter(Boolean)), note, gridCard);
 
       let key = '';
       function render(s) {
+        if (share) share.update(s);
         adb.update(s);
         const ph = s.phone || {};
         const ready = (ph.bridge || {}).state === 'ready';

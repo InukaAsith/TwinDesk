@@ -1127,7 +1127,7 @@
   "That computer isn’t paired with this phone any more.": "Цей комп’ютер більше не з’єднаний із цим телефоном.",
   "Your home screen doesn’t take shortcuts.": "На головному екрані немає ярликів.",
   "{app} on {name}": "{app} на {name}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не надає доступ до своїх додатків. У програмі TwinDesk на пристрої {name} увімкніть «Віддалений доступ» › «Поділитися додатками».",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} не надає доступ до своїх додатків. У програмі TwinDesk на пристрої {name} увімкніть «Додатки» › «Поділитися додатками».",
   "1 send waiting": "1 відправлення в режимі очікування",
   "2 min after {name} disconnects, if TwinDesk turned it on": "Через 2 хвилини після того, як {name} відключиться, якщо TwinDesk увімкнув його",
   "A folder on {name} in the Files app": "Папка «{name}» у додатку «Файли»",

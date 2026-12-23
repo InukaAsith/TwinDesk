@@ -202,7 +202,7 @@ class PcApps(core: Core) : Feature(core) {
                     if (id.isEmpty() || id.length > 1024) null else App(id, a.optString("name").take(120).ifBlank { id }, a.optString("icon"))
                 }.sortedBy { it.name.lowercase() }
                 loading = false
-                message = if (apps.isEmpty()) tr("{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.", "name" to (core.host?.name ?: tr("the computer"))) else ""
+                message = if (apps.isEmpty()) tr("{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.", "name" to (core.host?.name ?: tr("the computer"))) else ""
                 core.changed()
             }
             Proto.T.PAPP_LAUNCHED -> {

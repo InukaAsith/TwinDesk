@@ -29,18 +29,18 @@ const watchdog = setTimeout(() => { console.error('kinds-window timed out'); app
 const EXPECT = {
   computer: {
     has: ['overview', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'clipboard', 'files', 'audio', 'fullkvm'],
-    not: ['android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'ios-mirror', 'mount'],
+    not: ['android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'ios-papps', 'ios-mirror', 'mount'],
   },
   android: {
     has: ['android-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'cursor', 'keyboard', 'clipboard', 'files'],
-    not: ['overview', 'ios-overview', 'ios-mirror', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
+    not: ['overview', 'ios-overview', 'ios-mirror', 'ios-papps', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
   tv: { // TwinDesk TV (android-tv/): the screen, the sound, files, cursor and keyboard only
     has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
     not: ['fullkvm', 'overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
   },
   ios: {
-    has: ['ios-overview', 'ios-mirror', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
+    has: ['ios-overview', 'ios-mirror', 'ios-papps', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
     not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
 };
@@ -76,7 +76,8 @@ async function testMode(mode) {
     notifs: { clearHistory: () => cleared.push('notifs') }, clip: { clearHistory: () => cleared.push('clip') },
     settings, buildState: () => ({ ...state, ui: settings.ui }), save() {}, push, onLanguage() {}, sound: { setSpeakers() {}, apply() {} },
     phone: { assetsView: () => ({ wallpaper: '', apps: [] }) },
-    link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
+    pcApps: { ownApps: async () => [{ id: 'notes', name: 'Notes', icon: '' }, { id: 'secrets', name: 'Secrets', icon: '' }], apply() {}, input: { release() {} } }, // Apps it can open
+    link: { peerOs: 'win' }, peerApps: { refresh() {}, apply() {} }, apps: { refresh() {} },
     hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
   };
   require(path.join(dir, 'ipc.js'))(ctx);
@@ -191,6 +192,44 @@ async function testMode(mode) {
     assert.deepStrictEqual(await open(), ['mirror'], `${mode}: and back`);
     await go('cursor'); await as('ios');
     assert.deepStrictEqual(await open(), ['ios-overview'], `${mode}: a page the iPhone has no version of: its Overview`);
+
+    // This computer's apps on the phone (shared/ui-apps-share.js): above an Android phone's apps, an iPad's
+    // own page; not on Remote. Its options come with the switch; an app switched off is saved as hidden.
+    const inPage = (id, code) => read(`((page) => { const row = (l) => [...page.querySelectorAll('.row')].find((r) => r.querySelector('.label').textContent === l); const shown = (l) => { const r = row(l); return !!r && r.getClientRects().length > 0; }; return ${code}; })(document.getElementById('page-${id}'))`);
+    const sharing = (kind, on) => { state = session(kind); state.pcApps = { ...settings.pcApps, ...({}), allow: on, hidden: settings.pcApps.hidden, open: 2, sent: 2 }; push(); return delay(120); };
+    for (const [kind, id] of [['ipad', 'ios-papps'], ['android', 'papps']]) {
+      const title = kind === 'ipad' ? 'My iPad' : 'Pixel';
+      await sharing(kind, false); await go('papps');
+      assert.deepStrictEqual(await open(), [id], `${mode} ${kind}: its Apps page`);
+      const label = (await inPage(id, `[...page.querySelectorAll('.row .label')].map((l) => l.textContent).find((l) => l.includes('apps on'))`)) || '';
+      assert.ok(/^Open This (PC|Mac)’s apps on /.test(label) && !label.includes('{'), `${mode} ${kind}: the switch (${label})`);
+      assert.strictEqual(await inPage(id, `shown('Apps it can open') || shown('Open there now')`), false, `${mode} ${kind}: off, only the switch`);
+      await sharing(kind, true);
+      if (kind === 'android') {
+        assert.strictEqual(await inPage(id, `shown('Apps it can open')`), false, `${mode}: its own apps come first`);
+        await inPage(id, `[...page.querySelectorAll('button')].find((b) => b.textContent === 'Options').click()`); await delay(60);
+      }
+      assert.ok(await inPage(id, `shown('Apps it can open') && shown('Picture quality') && row('Open there now').textContent.includes('2 open on ${title}')`), `${mode} ${kind}: its options (${await inPage(id, 'page.innerText')})`);
+      settings.pcApps.hidden = []; await sharing(kind, true);
+      await inPage(id, `row('Apps it can open').querySelector('button').click()`); await delay(120);
+      assert.deepStrictEqual(await inPage(id, `[...page.querySelectorAll('.papps-list .row .label')].map((l) => l.textContent).filter((l) => /^(Notes|Secrets)$/.test(l))`), ['Notes', 'Secrets'], `${mode} ${kind}: this computer's apps`);
+      if (process.env.SHOTS) { await read(`[...document.body.children].filter((e) => e.getClientRects().length && getComputedStyle(e).position === 'fixed' && e.querySelector('button') && /Skip|Not now/.test(e.textContent)).forEach((e) => e.remove())`); await delay(500); fs.writeFileSync(path.join(process.env.SHOTS, `${mode.replace('/', '-')}-${kind}-share.png`), (await win.webContents.capturePage()).toPNG()); }
+      await inPage(id, `row('Secrets').querySelector('input, button, [role=switch]').click()`); await delay(120);
+      assert.deepStrictEqual(settings.pcApps.hidden, ['secrets'], `${mode} ${kind}: hidden`);
+      await sharing(kind, true);
+      assert.match(await inPage(id, `row('Apps it can open').textContent`), /1 hidden, on every device/);
+      await inPage(id, `row('Secrets').querySelector('input, button, [role=switch]').click()`); await delay(120);
+      assert.deepStrictEqual(settings.pcApps.hidden, [], `${mode} ${kind}: and back`);
+    }
+    if ((await read('UI.tabs.map((d) => d.id)')).includes('remote')) assert.ok(!(await text('remote')).includes('apps on'), `${mode}: not on Remote any more`);
+
+    // Another phone nearby: one-to-one folds it into a line; Multi-device lists it as a tile of its own.
+    state = session('ipad');
+    state.phone.nearby = [...state.phone.nearby, { id: 'n1', name: 'Near One', os: 'android' }, { id: 'n2', name: 'Near Two', os: 'android' }];
+    push(); await delay(120);
+    const near = await read(`(() => { const on = (e) => !!e && e.getClientRects().length > 0; return { tiles: [...document.querySelectorAll('#phones .phone-tile')].filter(on).map((b) => b.querySelector('.phone-name').textContent), line: on(document.getElementById('focus-more')) }; })()`);
+    if (mode.endsWith('mesh')) assert.deepStrictEqual([near.tiles.sort(), near.line], [['My iPad', 'Near One', 'Near Two'], false], `${mode}: every available device listed`);
+    else assert.deepStrictEqual([near.tiles, near.line], [['My iPad'], true], `${mode}: the others in a line`);
 
     // Camera: an iPhone shares its own (camshare.js, as a computer does); an Android phone's goes
     // through wireless debugging. The PC and Linux used to send an iPhone's through ADB.

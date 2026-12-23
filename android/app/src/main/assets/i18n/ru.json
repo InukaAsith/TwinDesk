@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "Этот компьютер больше не сопряжён с этим телефоном.",
   "Your home screen doesn’t take shortcuts.": "Ваш главный экран не поддерживает ярлыки.",
   "{app} on {name}": "{app} на {name}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Пульт» › «Поделиться приложениями».",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Приложения» › «Поделиться приложениями».",
   "1 send waiting": "1 отправка ждёт",
   "2 min after {name} disconnects, if TwinDesk turned it on": "Через 2 мин после отключения {name}, если TwinDesk его включил",
   "A folder on {name} in the Files app": "Папка на {name} в приложении «Файлы»",

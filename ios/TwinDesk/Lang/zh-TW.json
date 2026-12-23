@@ -1054,7 +1054,7 @@
   "No app matches.": "沒有相符的 App。",
   "No apps yet.": "尚無 App。",
   "Open windows": "開啟的視窗",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} 未分享其 App。請在 {name} 上的 TwinDesk 中開啟「遙控器 › 分享 App」。",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} 未分享其 App。請在 {name} 上的 TwinDesk 中開啟「App › 分享 App」。",
   "Open {name}’s apps on this {device}, full screen.": "在這台 {device} 上全螢幕開啟 {name} 的 App。",
   "Opening…": "正在開啟…",
   "its apps": "它的 App",
