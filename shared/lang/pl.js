@@ -4115,5 +4115,7 @@
   "Browser": "Przeglądarka",
   "Receiving {files}": "Odbieranie: {files}",
   "Send queue": "Kolejka wysyłania",
-  "Nothing connected": "Nic niepołączone"
+  "Nothing connected": "Nic niepołączone",
+  "Stop sharing when a device disconnects": "Zatrzymaj udostępnianie, gdy urządzenie się rozłączy",
+  "Off, sharing continues when the device reconnects.": "Gdy wyłączone, udostępnianie jest kontynuowane po ponownym połączeniu urządzenia."
 });

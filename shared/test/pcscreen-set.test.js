@@ -52,7 +52,8 @@ function fakeScreen(link, extendFree) {
   hub.scoped = () => rawLink();
 
   const model = () => [{ id: 'primary', x: 0, y: 0, w: 1920, h: 1080, primary: true }];
-  const pcScreen = new PcScreenSet({ hub, make: fakeScreen, model });
+  let stop = false;
+  const pcScreen = new PcScreenSet({ hub, make: fakeScreen, model, stopOnDrop: () => stop });
 
   const first = await pcScreen.setTarget('devA', { mode: 'extend' });
   assert.strictEqual(first.ok, true);
@@ -80,6 +81,27 @@ function fakeScreen(link, extendFree) {
   assert.strictEqual(pcScreen.byId.get('devB').mode, 'extend', 'another device can use Extend');
   assert.strictEqual(pcScreen.byId.get('devB').status.error, '');
   assert.strictEqual(pcScreen.byId.get('devA').mode, 'off', 'the device that left gave it up');
+
+  // Stop sharing when a device disconnects: off once it's gone, not on a new socket (down and up at once).
+  stop = true;
+  const devB = pcScreen.byId.get('devB');
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  hub.sessions.get('devB').connected = false;
+  hub.emit('peerRemoved', 'devB');
+  hub.sessions.get('devB').connected = true;
+  hub.emit('peerAdded', 'devB');
+  await tick();
+  assert.strictEqual(devB.mode, 'extend', 'a new socket is no disconnect');
+  hub.sessions.get('devB').connected = false;
+  hub.emit('peerRemoved', 'devB');
+  await tick();
+  assert.strictEqual(devB.mode, 'off', 'stopped with the setting on');
+
+  for (const os of ['windows', 'linux']) {
+    const { normalize } = require('../../' + os + '/settings.js');
+    assert.strictEqual(normalize({}).pcScreen.stopOnDrop, false, 'off by default on ' + os);
+    assert.strictEqual(normalize({ pcScreen: { stopOnDrop: true } }).pcScreen.stopOnDrop, true);
+  }
 
   console.log('pcscreen-set ok');
 })().catch((err) => { console.error(err); process.exit(1); });

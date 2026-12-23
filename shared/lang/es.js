@@ -4115,5 +4115,7 @@
   "Browser": "Navegador",
   "Receiving {files}": "Recibiendo {files}",
   "Send queue": "Cola de envío",
-  "Nothing connected": "Nada conectado"
+  "Nothing connected": "Nada conectado",
+  "Stop sharing when a device disconnects": "Dejar de compartir cuando un dispositivo se desconecta",
+  "Off, sharing continues when the device reconnects.": "Si está desactivado, se sigue compartiendo cuando el dispositivo vuelve a conectarse."
 });

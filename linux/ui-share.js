@@ -73,6 +73,8 @@ UI.tab({
     const multitouchRow = UI.row(t('Multitouch with several displays'), t('Pinch and other gestures. On Wayland and GNOME, touches may land on the wrong display; off, one finger is the mouse there'), [multitouch]);
     const remote = UI.switch((v) => set({ remote: v }), { label: t('Remote start') });
     const remoteRow = UI.row(t('Let the other computer start and switch this screen'), '', [remote], { literal: true }); // screen.ctl
+    const stopOnDrop = UI.switch((v) => set({ stopOnDrop: v }), { label: t('Stop sharing when a device disconnects') });
+    const stopOnDropRow = UI.row(t('Stop sharing when a device disconnects'), t('Off, sharing continues when the device reconnects.'), [stopOnDrop]); // Multi-device (shared/pcscreen-set.js)
 
     const monitorRow = UI.row(t('Display'), '', [monitor], { literal: true });
     const extendRow = UI.row(t('Size'), '', [extendSize]);
@@ -146,7 +148,7 @@ UI.tab({
       UI.groupedSections([
         { id: 'screens', title: t('Screens'), cards: [...(shareMap ? [shareMap.el] : []), screens, screenCard, kdeCard, note] },
         { id: 'quality', title: t('Quality'), cards: [UI.card(t('Quality'), [UI.row(t('Resolution'), '', [streamSize]), UI.row(t('Quality'), '', [quality]), UI.row(t('Frame rate'), '', [frameRate]), paceRow, codecRow], { cls: 'keep-on' })] },
-        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow], { cls: 'keep-on' })] },
+        { id: 'sound', title: t('Sound and control'), cards: [UI.card(t('Sound and control'), [UI.row(t('Include sound'), '', [sound]), inputRow, multitouchRow], { cls: 'keep-on' }), UI.card(t('Remote'), [remoteRow, stopOnDropRow], { cls: 'keep-on' })] },
         { id: 'stats', title: t('Statistics'), cards: [details] },
         // The display driver last: installed once, rarely touched.
         { id: 'driver', title: t('Display driver'), cards: [driverCard] },
@@ -198,6 +200,8 @@ UI.tab({
       input.set(p.input);
       multitouch.set(p.multitouch === true);
       remote.set(p.remote);
+      stopOnDrop.set(p.stopOnDrop === true);
+      stopOnDropRow.hidden = !p.targets; // one-to-one has no targets
 
       const on = p.mode !== 'off';
       const st = p.status === 'live' && p.stats;
