@@ -1,4 +1,0 @@
-desktop	No such page
-desktop	Not paired with this computer
-desktop	That device isn’t near
-desktop	That copy is gone
