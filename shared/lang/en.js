@@ -4135,5 +4135,7 @@
   "Send queue": "Send queue",
   "Nothing connected": "Nothing connected",
   "Stop sharing when a device disconnects": "Stop sharing when a device disconnects",
-  "Off, sharing continues when the device reconnects.": "Off, sharing continues when the device reconnects."
+  "Off, sharing continues when the device reconnects.": "Off, sharing continues when the device reconnects.",
+  "Keep the connected device": "Keep the connected device",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first."
 });

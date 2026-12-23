@@ -32,6 +32,9 @@ class Phone extends EventEmitter {
 
     server.on('client', (ctx) => {
       if (!isPhone(ctx)) return this._reset();
+      // Another phone took over from one still connected: its wallpaper, battery, adb and apps aren't this one's.
+      if (this.infoOf !== ctx.deviceId) this._reset();
+      this.infoOf = ctx.deviceId;
       this._doneConnecting('');
       if (ctx.os === P.OS.ANDROID) this.server.sendToClient({ t: T.PHONE_APPS_LIST });
       this.emit('change');
@@ -105,6 +108,7 @@ class Phone extends EventEmitter {
 
   // The tile was clicked: ask the phone to connect. Its hello takes the session from the computer.
   connect(id) {
+    if (this.pairing.expect) this.pairing.expect(String(id)); // asked for here: Keep the connected device lets it in
     if (this.wired && !this.connected && this.wired.connect(String(id))) {
       const p = this.pairing.list().find((x) => x.id === String(id));
       clearTimeout(this.connecting && this.connecting.timer);

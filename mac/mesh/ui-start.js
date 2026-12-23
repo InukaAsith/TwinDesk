@@ -245,7 +245,7 @@
   // A phone clicked to connect becomes the selected device once it's connected (#317), as a second
   // click did: { id, until }, given up after a minute.
   let connectWant = null;
-  let assetsSeen = -1;
+  let assetsSeen = '';
   // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
   let foldOpen = false;
   let lastPhones = null;
@@ -273,8 +273,9 @@
   function renderPhones(s) {
     lastPhones = s;
     const ph = s.phone || { nearby: [] };
-    if (ph.assets !== assetsSeen) {
-      assetsSeen = ph.assets;
+    const assetsKey = (ph.activeId || '') + ':' + ph.assets; // the counter is per phone: two phones can show the same number
+    if (assetsKey !== assetsSeen) {
+      assetsSeen = assetsKey;
       api.phoneAssets().then((a) => {
         UI.phoneAssets = a;
         UI.phoneWall = a.wallpaper ? 'url("' + a.wallpaper + '")' : '';

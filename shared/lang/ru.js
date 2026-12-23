@@ -4135,5 +4135,7 @@
   "Send queue": "Очередь отправки",
   "Nothing connected": "Ничего не подключено",
   "Stop sharing when a device disconnects": "Прекращать показ экрана при отключении устройства",
-  "Off, sharing continues when the device reconnects.": "Если выключено, показ продолжится, когда устройство снова подключится."
+  "Off, sharing continues when the device reconnects.": "Если выключено, показ продолжится, когда устройство снова подключится.",
+  "Keep the connected device": "Сохранять подключённое устройство",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "Телефон или планшет, открывший TwinDesk, не вытесняет используемое устройство. Подключите его отсюда или сначала отключите текущее."
 });
