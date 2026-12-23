@@ -53,6 +53,7 @@ UI.tab({
     const hideSw = UI.switch((v) => api.setApp({ hideFromShares: v }), { label: t('Hide TwinDesk from screen shares') }); // shared/hideshare.js
     const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
+    const notices = UI.noticeRows ? UI.noticeRows() : null;
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // Wake this Mac from the other computer; the Share menu entry.
     const wakeSw = UI.switch((v) => api.setWakeOnLan(v), { label: t('Wake from the network') });
@@ -148,6 +149,7 @@ UI.tab({
         accentRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
+        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
         wallRow,
         media.el,
       ]),
@@ -212,6 +214,7 @@ UI.tab({
         lockSw.set(s.app.lockTogether === true);
       hideSw.set(s.app.hideFromShares === true);
         hudSw.set(s.app.hud !== false);
+        if (notices) notices.set(s);
         pingSw.set(s.app.keepPinging === true);
         apiRow.hidden = !s.localApi;
         notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';

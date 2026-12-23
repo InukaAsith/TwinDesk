@@ -1766,9 +1766,14 @@ function showMain() {
 
 function showUpdateWindow() {
   showMain();
-  if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.webContents.send('show-update');
-  }
+  whenLoaded(mainWin, (wc) => wc.send('show-update'));
+}
+
+// A window just made hears nothing until its page has loaded.
+function whenLoaded(w, fn) {
+  if (!w || w.isDestroyed()) return;
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', () => fn(w.webContents));
+  else fn(w.webContents);
 }
 
 // Tray: the app mark's two screens, white on a dark

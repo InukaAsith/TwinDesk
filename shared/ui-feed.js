@@ -102,8 +102,8 @@
   // Finder › Send with TwinDesk (Multi-device, mac/finder.js): which devices get what was picked there.
   setTimeout(() => {
     if (!UI.api || !UI.api.onSendPick) return;
-    UI.api.onSendPick((paths) => {
-      const s = UI.state;
+    UI.api.onSendPick(async (paths) => {
+      const s = UI.state || await UI.api.getState(); // the window may just have been made
       if (!s || !Array.isArray(paths) || !paths.length) return;
       const devs = devicesOf(s, 'files', null);
       const sel = (s.peers || []).filter((p) => p.selected).map((p) => p.id);

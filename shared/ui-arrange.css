@@ -32,6 +32,7 @@
 .arrange-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .arrange-pop h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .arrange-pop .hint { margin: 0; }
+.arrange-plugins .row { padding-left: 0; padding-right: 0; } /* in line with the list and the buttons */
 
 .arrange-list {
   list-style: none;

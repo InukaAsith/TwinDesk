@@ -48,9 +48,11 @@ Some new text is in English for now in the other languages.
 - **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
   window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
   use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins from
-  outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. The format comes from [@icariantk](https://github.com/icariantk)'s
+  outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. Plugins is there too, above General; Arrange can hide it. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.
 - **General scrolls on.** At the end of a section it holds back a little, then opens the next one.
+- **Turn off New badges and update reminders** (General › Appearance, Windows, Mac and Linux). Without reminders,
+  About still shows a new version.
 - **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.
@@ -70,6 +72,12 @@ Some new text is in English for now in the other languages.
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
+  Started in the tray, it isn't made until you open it.
+- **Less memory with no sound shared**: the speakers are listed only once a device is connected with audio sharing on,
+  or when Audio opens.
+- **Italian** is used in the app's windows; they stayed in English.
+- Opening a new version's details from the tray while the window was closed showed only the window.
 - Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
 - Drive: each received file made its sender look through the whole folder again.
 - Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.

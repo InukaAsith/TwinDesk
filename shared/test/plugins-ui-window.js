@@ -55,6 +55,7 @@ function pcWindow(dir) {
     settings, buildState: state, save() {}, push, sound: { setSpeakers() {}, apply() {} }, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) },
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
     hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
+    updates: { start() {}, setInstall() {} },
   });
   return { win, push, settings };
 }
@@ -95,6 +96,7 @@ function macWindow(dir) { // as shared/test/kinds-mac-window.js
     phone: { assetsView: () => ({ apps: [], wallpaper: '' }) },
     server: Object.assign(new (require('events').EventEmitter)(), { current: null, server: { current: null } }),
     hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
+    updates: { start() {}, setInstall() {} },
   });
   return { win, push, settings };
 }
@@ -173,6 +175,48 @@ async function run() {
   await click('#page-general .sec-link', 'Plugins & Modules');
   assert.deepStrictEqual(await shown(), ['Plugins & Modules']);
   await shot('3-general');
+
+  // ---- Appearance: New badges and Update reminders ----
+  await click('#page-general .sec-link', 'Appearance');
+  const flip = (label) => js(`(() => { const i = document.querySelector('#page-general [aria-label="${label}"]'); i.click(); return i.checked; })()`);
+  await js("[...document.querySelectorAll('#page-general .row')].find((r) => r.textContent.startsWith('New badges')).scrollIntoView({ block: 'center' })");
+  await shot('3b-appearance');
+  await until('a New badge', () => js("!!document.querySelector('#nav .new-pill')"));
+  assert.strictEqual(await flip('New badges'), false);
+  assert.ok(await js("!document.querySelector('.new-pill') && !UI.newPill('activity') && localStorage.getItem('td.new.off') === '1'"), 'no badges');
+  assert.strictEqual(await flip('New badges'), true);
+  await until('the badges are back', () => js("!!document.querySelector('#nav .new-pill')"));
+  await flip('Update reminders');
+  await until('kept', () => settings.updates.remind === false);
+
+  // ---- Plugins in the sidebar, right above General; Arrange's switch hides it ----
+  const nav = () => js("[...document.querySelectorAll('#nav > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
+  const above = async () => { const l = await nav(); const i = l.indexOf('General'); return [l[i - 1], l[i]]; };
+  assert.deepStrictEqual(await above(), ['Plugins', 'General']);
+  await js('UI.arrangeOpen()');
+  await shot('3c-arrange');
+  const arrange = async (button) => { await js("document.querySelector('.arrange-plugins .switch').click()"); await click('.arrange-actions .btn', button); };
+  await arrange('Cancel');
+  assert.deepStrictEqual(await above(), ['Plugins', 'General'], 'Cancel leaves it');
+  await js('UI.arrangeOpen()');
+  await arrange('Done');
+  assert.ok(!(await nav()).includes('Plugins'), 'hidden');
+  await load(); await until('drawn', nav);
+  assert.ok(!(await nav()).includes('Plugins'), 'still hidden after a restart');
+  await js('UI.arrangeOpen()');
+  await arrange('Done');
+  assert.deepStrictEqual(await above(), ['Plugins', 'General']);
+
+  // ---- the speakers are listed only when they're needed ----
+  await js("(() => { window.listed = 0; const m = navigator.mediaDevices, was = m.enumerateDevices.bind(m); m.enumerateDevices = () => { window.listed++; return was(); }; })()");
+  push(); await delay(400);
+  assert.strictEqual(await js('window.listed'), 0, 'connected, sound off: not listed');
+  if (!mac) { settings.audio.send = true; push(); await until('sound on: listed', () => js('window.listed === 1')); settings.audio.send = false; }
+  await js("UI.go('audio')");
+  await until('the mixer lists them', () => js('window.listed >= 1'));
+  await delay(300);
+  assert.strictEqual(await js('window.listed'), 1, 'once');
+  await js("UI.go('general')");
   await click('#page-general .sec-link', 'Rules');
   await until('its section', () => js("/Two rules/.test(document.querySelector('#page-general .plugin-spot').textContent)"));
   await shot('4-general-plugin');

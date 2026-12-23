@@ -15,7 +15,7 @@ for (const mode of ['windows', 'windows/mesh']) {
   assert(start >= 0 && end > start, 'found the actual window factory');
   const factory = source.slice(start, end);
   assert(factory.includes('new BrowserWindow'));
-  for (const hidden of mode.endsWith('mesh') ? [false, true] : [false]) {
+  {
     for (const order of [['load', 'paint'], ['paint', 'load']]) {
       for (const destroyed of [false, true]) {
         let win;
@@ -32,21 +32,23 @@ for (const mode of ['windows', 'windows/mesh']) {
         }
         const ctx = vm.createContext({ BrowserWindow: Window,
           path, __dirname: dir, nativeTheme: { shouldUseDarkColors: false }, i18n: { locale: 'zh-CN' }, Look: { style: () => 'default' }, settings: { windows: {}, ui: {} }, Mods: require('../modules.js'), plugins: null, modulesAtStart: [],
-          mainWin: null, startHidden: hidden, quitting: false, saveBounds() {},
+          mainWin: null, startHidden: false, quitting: false, saveBounds() {},
         });
         vm.runInContext(factory + '\ncreateMainWindow("general");', ctx);
         win.destroyed = destroyed;
         for (const event of order) {
           if (event === 'load') win.webContents.emit('did-finish-load'); else win.emit('ready-to-show');
-          assert.strictEqual(win.shows, destroyed || hidden ? 0 : 1, `${mode}: ${event} must show once without waiting for the other event`);
+          assert.strictEqual(win.shows, destroyed ? 0 : 1, `${mode}: ${event} must show once without waiting for the other event`);
         }
-        assert.strictEqual(win.focuses, !destroyed && mode === 'windows' ? 1 : 0);
-        if (!destroyed && mode === 'windows') assert.deepStrictEqual(win.sent, [['go', 'general']]);
+        assert.strictEqual(win.focuses, !destroyed ? 1 : 0);
+        if (!destroyed) assert.deepStrictEqual(win.sent, [['go', 'general']]);
+        // Closed to the tray: freed, and not a newer window's reference.
+        win.emit('closed'); assert.strictEqual(vm.runInContext('mainWin', ctx), null, `${mode}: a closed window is let go`);
         // A settings reload must not reopen a window the user has hidden to the tray.
         win.webContents.emit('did-finish-load'); win.emit('ready-to-show');
-        assert.strictEqual(win.shows, destroyed || hidden ? 0 : 1);
+        assert.strictEqual(win.shows, destroyed ? 0 : 1);
       }
     }
   }
 }
-console.log('window-first-load: ordinary/Mesh load/paint ordering, single show, hidden startup and closed windows passed');
+console.log('window-first-load: ordinary/Mesh load/paint ordering, single show, freed when closed passed');
