@@ -101,7 +101,7 @@ UI.tab({
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook({ accent: v }));
-    // One page that scrolls, its sections listed beside it; Permissions first.
+    // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
     let protoStart = null; // the protocol this run started with
@@ -130,7 +130,7 @@ UI.tab({
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
-    const sections = UI.sections([
+    const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
       UI.card(t('Permissions'), [fwRow, btRow, steadyRow]),
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), t('Starts in the tray'), [startup]),
@@ -168,7 +168,8 @@ UI.tab({
       UI.card(t('Quit'), [
         UI.row(t('Quit TwinDesk'), t('Stops sharing until you open it again'), [UI.button(t('Quit'), () => api.quit(), 'small')]),
       ], { cls: 'keep-on' }),
-    ]);
+      ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
+    ], { tabs: true });
     body.append(sections);
 
     return (s) => {

@@ -14,7 +14,8 @@ function setupIpc(ctx) {
   require('../shared/preset-input').registerRecorder(ipcMain, ctx.kvm);
   const { link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, settings } = ctx;
 
-  const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
+  const calls = {}; // by name, for the plugins that may change settings (shared/plugin-services.js)
+  const handle = (name, fn) => { calls[name] = fn; ipcMain.handle(name, (_e, ...args) => fn(...args)); };
   const change = (section, partial, after) => {
     if (!apply(settings, section, partial)) return;
     ctx.save();
@@ -473,7 +474,7 @@ function setupIpc(ctx) {
     terminal: () => { if (ctx.terminal) ctx.terminal.apply(); else ctx.loadTerminal(); sshd.apply(); },
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section]) };
+  return { calls, set: (section, partial) => change(section, partial, AFTER[section]) };
 }
 
 module.exports = setupIpc;

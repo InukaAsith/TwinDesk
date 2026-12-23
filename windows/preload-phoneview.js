@@ -2,7 +2,7 @@
 // The phone window's bridge to main: video, size, sound, status and the window's options in; input out.
 'use strict';
 
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('phoneview', {
   on: (ch, fn) => {
@@ -23,4 +23,22 @@ contextBridge.exposeInMainWorld('camout', {
 
 contextBridge.exposeInMainWorld('playerLanguage', {
   onChange: (fn) => ipcRenderer.on('ui-language', (_e, language) => fn(language)),
+});
+
+// A plugin's layer over this window (shared/plugin-phonewindow.js): a JavaScript world of its own, with a bridge to the
+// plugin alone. Nothing of it until a plugin puts one here.
+const layers = new Map();
+ipcRenderer.on('phoneview:layer', (_e, { key, world, name, m }) => {
+  if (m) {
+    for (const fn of layers.get(key) || []) fn(m);
+    if (m.t === 'stop') layers.delete(key);
+    return;
+  }
+  layers.set(key, []);
+  webFrame.setIsolatedWorldInfo(world, { securityOrigin: 'null', csp: "default-src 'none'", name });
+  contextBridge.exposeInIsolatedWorld(world, 'twindeskLayer', {
+    send: (x) => ipcRenderer.send('phoneview:layer', { key, m: x }),
+    on: (fn) => { layers.get(key)?.push(fn); },
+  });
+  ipcRenderer.send('phoneview:layer', { key, ready: true });
 });

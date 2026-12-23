@@ -97,10 +97,18 @@
     c.onchange = () => set(d.type === 'number' ? Number(c.value) : c.value);
     return c;
   }
+  // The controls of its own rows (shared/plugin-rows.js).
+  const kit = (p) => ({
+    t,
+    run: async (op, args, confirm) => { if (!confirm || await ask(p.name, confirm, [], t('OK'))) act({ do: 'call', id: p.id, op, args }); },
+    button: (label, fn, b = {}) => { const x = button(label, fn, { primary: b.primary, key: b.op ? `${p.id}:${b.op}` : '' }); if (b.danger) x.classList.add('danger'); return x; },
+    toggle: (label, on, fn, disabled) => toggle(label, on, fn, `${p.id}:${label}`, disabled),
+  });
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
     const rows = [];
+    const own = (r) => { const x = row(r.label, '', [{ text: r.hint }], PluginRows.controls(r, kit(p))); const i = PluginRows.icon(r); if (i) x.prepend(i); return x; };
     const settingRow = (k) => {
       const d = p.settings.find((x) => x.key === k);
       if (!d || used.has(k)) return;
@@ -111,11 +119,9 @@
       if (c.note && c.note.text) rows.push(row(c.title, '', [{ text: c.note.text, bad: c.note.kind === 'bad' }], []));
       for (const r of c.rows) {
         if (r.setting) settingRow(r.setting);
-        else rows.push(row(r.label, '', [{ text: r.hint }], [
-          r.value ? el('span', { className: `value ${r.value.kind}`, text: r.value.text }) : null,
-          r.button ? button(r.button.label, () => act({ do: 'call', id: p.id, op: r.button.op, args: r.button.args }), { primary: r.button.primary, key: `${p.id}:${r.button.op}` }) : null,
-        ].filter(Boolean)));
+        else rows.push(own(r));
       }
+      if (c.list && c.list.length) rows.push(el('div', { className: 'plugin-list' }, c.list.map(own)));
     }
     for (const d of p.settings) settingRow(d.key);
     return rows.length ? el('div', { className: 'more' }, rows) : null;
@@ -139,6 +145,7 @@
         { text: p.description },
         p.source === 'manual' ? { text: t('Loaded by hand: not checked by TwinDesk') } : null,
         p.error ? { text: p.error, bad: true } : null,
+        p.restart ? { text: t('Restart needed') } : null,
         p.missing ? { text: t('Its files are gone. Uninstall it, then install it again.'), bad: true } : null,
       ], [
         p.update ? updateButton(p) : null,
@@ -207,7 +214,7 @@
       b.dataset.key = 'tab:' + id;
       return b;
     }));
-    const restart = v.features.some((f) => f.restart);
+    const restart = v.restart || v.features.some((f) => f.restart);
     $('bar').hidden = !error && !restart;
     $('bar').className = error ? 'bad' : '';
     $('bar').replaceChildren(el('span', { text: error || t('Restart TwinDesk to finish.') }), error ? '' : button(t('Restart'), () => act({ do: 'relaunch' }), { primary: true, key: 'restart' }));
@@ -215,7 +222,7 @@
     const at = list.scrollTop;
     const f = document.activeElement;
     const key = f && f.dataset ? f.dataset.key : '';
-    if (f && list.contains(f) && f.matches('input:not(.switch), select') && !busy) return; // being written in
+    if ((f && list.contains(f) && f.matches('input:not(.switch), select') && !busy) || PluginRows.busy(list)) return; // being written in
     list.replaceChildren(...{ installed, updates, browse }[tab]().filter(Boolean));
     list.scrollTop = at;
     if (key && f !== $('find')) { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key); if (b) b.focus({ preventScroll: true }); }

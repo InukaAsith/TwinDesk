@@ -75,6 +75,7 @@ class FilesSet {
       set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },
       set last(v) { for (const u of set.units) u.fileRecv.last = v; },
+      get onBatch() { return set.cb.onBatch; }, // a plugin that hears received files goes in front of it (plugin-services.js)
       set onBatch(fn) { set.cb.onBatch = fn; },
       set onBatchProgress(fn) { set.cb.onBatchProgress = fn; },
       view: () => ({ receiving: set.units.reduce((n, u) => n + u.fileRecv.view().receiving, 0), last: set._newest((u) => u.fileRecv) }),
