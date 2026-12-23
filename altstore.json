@@ -30,6 +30,15 @@
       ],
       "versions": [
         {
+          "version": "3.4.0",
+          "buildVersion": "154",
+          "date": "2026-12-23",
+          "localizedDescription": "A Home page of cards you arrange, with a layout for each kind of device; TwinDesk Drive and synced folders; the computer's apps on your iPhone or iPad; Polish, Punjabi and Italian.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk.ipa",
+          "size": 5707204,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.3.5",
           "buildVersion": "132",
           "date": "2026-12-15",
