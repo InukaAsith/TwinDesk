@@ -36,6 +36,8 @@ UI.tab({
       { value: 'gentle', label: t('Gentle') }, { value: 'normal', label: t('Normal') }, { value: 'firm', label: t('Firm') },
     ], (v) => set({ shakeLevel: v }));
     const shakeLevelRow = UI.row(t('Shake strength'), t('Gentle: a short, light shake is enough. Firm: only a long, hard one, so it never happens by chance'), [shakeLevel]);
+    const crossAnim = UI.switch((v) => set({ crossAnim: v }), { label: t('Crossing animation') }); // #569
+    const crossAnimRow = UI.row(t('Crossing animation'), t('A short glow where the pointer leaves or arrives. For this computer only'), [crossAnim]);
     const ble = UI.switch((v) => set({ ble: v }), { label: t('Over Bluetooth') });
     const bleRow = UI.row(t('Over Bluetooth'), t('When {name} isn’t on this network and you’re connected through Bluetooth (slower). Off: nothing crosses until you’re on Wi-Fi again. The same on both'), [ble]);
     // #158: the pointer and keys over Bluetooth while the rest stays on Wi-Fi (shared/bleinput.js), for
@@ -104,7 +106,7 @@ UI.tab({
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
           crossing.card,
-          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, shakeLevelRow]),
+          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, shakeLevelRow, crossAnimRow]),
         ] },
         { id: 'more', title: t('More'), cards: [
           UI.card(t('Not on the same network'), [bleRow]),
@@ -140,6 +142,7 @@ UI.tab({
       gestures.set(k.gestures !== false);
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
+      crossAnim.set(k.crossAnim !== false);
       shakeLevel.set(k.shakeLevel || 'normal');
       shakeLevelRow.hidden = k.shakeHome === false;
       ble.set(k.ble !== false);

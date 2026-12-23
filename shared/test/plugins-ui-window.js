@@ -327,6 +327,48 @@ async function run() {
   assert.ok(!small.isFocused(), 'it never takes the keyboard');
   await op('windowClose');
 
+  // A floating one: at the top edge over everything, see-through, growing from its edge.
+  const { screen } = require('electron');
+  const named = (re) => BrowserWindow.getAllWindows().find((w) => re.test(w.webContents.getURL()));
+  await op('float', { at: 'top', over: true, transparent: true, width: 220, height: 34 });
+  const bar = await until('the floating window', () => { const w = named(/small\.html/); return w && w.isVisible() && w; });
+  const b0 = screen.getDisplayMatching(bar.getBounds()).bounds;
+  const least = (w, h) => (process.platform === 'win32' ? [Math.max(32, w), Math.max(39, h)] : [w, h]); // Windows' own; the rest is cut off
+  const top = (w, h) => { const b = bar.getBounds(); return String([b.width, b.height]) === String(least(w, h)) && Math.abs(b.x + w / 2 - b0.x - b0.width / 2) <= 1 && (b.y === b0.y || process.platform === 'linux'); };
+  assert.ok(top(220, 34), JSON.stringify([bar.getBounds(), b0]));
+  assert.ok(!bar.isFocused() && bar.isAlwaysOnTop());
+  await op('floatDo', { what: 'place', arg: { width: 460, height: 180 } });
+  await until('grown from its edge', () => top(460, 180));
+  await until('drawn too', () => bar.webContents.executeJavaScript('innerWidth === 460'));
+  await shot('8-float', bar);
+  // Files dropped on it: their paths go to the plugin, never to the page; without the files capability nowhere.
+  bar.webContents.debugger.attach();
+  const drop = async () => { for (const type of ['dragEnter', 'dragOver', 'drop']) await bar.webContents.debugger.sendCommand('Input.dispatchDragEvent', { type, x: 40, y: 20, data: { items: [], files: [__filename], dragOperationsMask: 1 } }); };
+  await bar.webContents.executeJavaScript("addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); TwinDesk.drop([...e.dataTransfer.files]); }); 1");
+  await drop();
+  await until('dropped', async () => JSON.stringify(await got()).includes('["drop"'));
+  assert.ok(JSON.stringify(await got()).includes(JSON.stringify(['drop', [__filename]])), 'its path, to the plugin');
+  bar.webContents.debugger.detach();
+  assert.ok(/needs files/.test((await op('floatDo', { what: 'drag', arg: ['relative.txt'] })).error || '') === false, 'it has files');
+  assert.strictEqual((await op('floatDo', { what: 'drag', arg: ['relative.txt'] })).value, false, 'no file: no drag');
+  // TwinDesk's question is never under it: it goes while one is open, and comes back.
+  const over = op('cap', { path: 'confirm', args: [{ title: 'Over it?', timeout: 6000 }] });
+  await until('out of the way', () => named(/plugin-confirm/) && !bar.isVisible());
+  await op('floatDo', { what: 'show' });
+  assert.ok(!bar.isVisible(), 'nor can it come back over the question');
+  named(/plugin-confirm/).close();
+  assert.deepStrictEqual(await over, { ok: true, value: 'deny' });
+  await until('back', () => bar.isVisible());
+  await op('floatDo', { what: 'hide' });
+  await op('floatDo', { what: 'close' });
+  // A thin strip along an edge: a plugin's portal.
+  await op('float', { at: 'left', transparent: true, width: 2, height: 300 });
+  const strip = await until('the strip', () => { const w = named(/small\.html/); return w && w !== bar && w.isVisible() && w; });
+  assert.deepStrictEqual([strip.getBounds().width, strip.getBounds().height], least(2, 300));
+  await op('floatDo', { what: 'close' });
+  const ds = (await op('displays')).value;
+  assert.ok(ds.length === screen.getAllDisplays().length && ds.some((d) => d.primary) && ds.every((d) => typeof d.id === 'string' && d.width > 0 && d.work.width > 0 && d.notch === null), JSON.stringify(ds));
+
   const pw = new BrowserWindow({ show: false, width: 420, height: 800, webPreferences: { preload: path.join(dir.replace(/[\\/]mesh$/, ''), 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, offscreen: true, backgroundThrottling: false } });
   await pw.loadFile(path.join(dir.replace(/[\\/]mesh$/, ''), 'phoneview.html'), { query: { kind: 'screen', title: 'Pixel' } });
   const v = { id: 5, kind: 'screen', app: '', title: 'Pixel', win: pw, size: { width: 1000, height: 2000 } };

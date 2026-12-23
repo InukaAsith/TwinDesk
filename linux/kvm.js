@@ -786,7 +786,7 @@ class Kvm {
   // The crossing animation (edgeflash.js, X11 with a compositor): arriving, once the helper placed
   // the pointer.
   _flash(side, leaving) {
-    if (!this.helper.composited) return;
+    if (!this.helper.composited || this.settings.kvm.crossAnim === false) return;
     const go = () => require('./edgeflash').play({ side: side || null, leaving, composited: true });
     if (leaving) go(); else setTimeout(go, 60);
   }
@@ -911,6 +911,19 @@ class Kvm {
   }
 
   // Tray "Bring Mouse and Keyboard Back".
+  // The keyboard and mouse straight to the other device (ctx.control.kvm.to), as Multi-device's jump.
+  jumpTo(id, to) {
+    if (id === 'self') { this.home(); return true; }
+    const s = this._peerSession();
+    if (!s || String(s.id) !== id || this.locked || !this.cfg.mouse) return false;
+    if (this.mode === 'driving') return true;
+    if (this.mode !== 'home' || !this._canDrive()) return false;
+    const at = to ? this.map.peerPortalVersion === PORTAL_VERSION && Portals.landing(this.map.theirs, to) : { side: P.opposite(this.crossingSide || 'right'), offset: 0.5 };
+    if (!at) return false;
+    this._take(at); // it starts the capture
+    return true;
+  }
+
   home() {
     if (this.mode === 'driving') this._release('');
     else if (this.mode === 'driven') this._sendHome(undefined);

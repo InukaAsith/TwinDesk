@@ -436,6 +436,7 @@ class Kvm {
       dragFiles: !!(this.settings.files.edgeDrag && this.settings.files.dropToMac),
       dragSides,
       gestures: k.gestures !== false, // Touchpad gestures go over as k.ge while capturing
+      flash: k.crossAnim !== false, // Crossing animation (Flash.cs)
       shake: k.shakeLevel || 'normal', // Shake to bring the pointer back: how hard (Shake.cs)
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
     });
@@ -1226,18 +1227,21 @@ class Kvm {
 
   // Jump shortcuts (kvm.jumps; Mouse › Screen and Keyboard): the pointer straight to device `id`, coming in by
   // its edge that faces this computer (its middle), as if it had crossed; 'self' brings everything home.
-  jumpTo(id) {
+  // to: {display, side, offset}, where the pointer comes out there (a plugin's portal); else as over the edge.
+  jumpTo(id, to) {
     if (id === 'self') { this.home(); return true; }
     if (!id || this.mode === 'driven' || this.locked || !this.cfg.mouse || !this._canDriveTo(id)) return false;
     if (this.mode === 'driving') {
       if (this.partner === id) return true;
       this._release('');
     }
+    const at = to ? Portals.landing(this._theirDisplays(id), to) : null;
+    if (to && !at) return false;
     const before = this.hub.selectedId;
     if (!this.hub.select(id)) return false;
     const side = this._sideOf(id);
     this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
-    this._take({ side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
+    this._take(at || { side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
     return true;
   }
 

@@ -2,13 +2,23 @@
 // More of ctx.control (docs/plugins.md): devices and their connections, sharing this screen, the monitors, exact places
 // in the layout, the pointer lock and the other plugins. Everything goes through the calls TwinDesk's own window makes,
 // read from the state it draws. Loaded with the control capability only (shared/plugin-services.js).
-//   extras(S, refuse) → {devices, connect, disconnect, monitors, share, plugins, lock, move, map}
+//   extras(S, refuse) → {devices, connect, disconnect, monitors, share, plugins, lock, move, map, portals, shelf, transfers, apps, run, can}
 'use strict';
 
 const P = require('./protocol.js');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const SIDES = P.SIDES;
+
+// What else of TwinDesk's window a plugin may do: control.run(name, …args), the window's own calls (*/ipc.js), which check
+// what they're given. Never here: a call that lets another device in or shows it more (pairing, consent, debugging, the
+// terminal, shared folders, the camera, microphones), installs something, or changes what isn't this person's.
+const CALLS = [
+  'pauseSend', 'resumeSend', 'forgetSend', 'cancelDrop', 'transfer', 'pinHistory', 'muteNotifApp', 'openReceivedFolder', 'openDrive',
+  'listApps', 'launchApp', 'wakePeer', 'refreshFound', 'openMonitor', 'remoteScreen', 'iosScreen', 'identifyDisplays',
+  'addVirtual', 'resizeVirtual', 'removeVirtual', 'checkUpdates',
+];
+const plain = (v) => { try { return JSON.parse(JSON.stringify(v)); } catch (_) { return null; } };
 
 function extras(S, refuse) {
   const mac = () => S.system === 'mac';
@@ -175,7 +185,31 @@ function extras(S, refuse) {
     },
   };
 
-  return { devices, connect, disconnect, monitors, map, move, share, plugins, lock };
+  // Mouse › Cursor portals: the rules for one computer, as the page has them.
+  const portals = {
+    get: () => plain(S.d.kvm.portalView()),
+    set: async (rules, device) => {
+      if (!Array.isArray(rules)) refuse('rules: a list');
+      await S.call('setPortals', { rules, ...(device === undefined ? {} : { peer: String(device) }) });
+      const now = (S.d.kvm.portalView().peers || []).find((x) => device === undefined || x.id === String(device));
+      return now && JSON.stringify(now.rules.map((x) => x.id)) === JSON.stringify(rules.map((x) => x && x.id)) ? { ok: true } : { ok: false, why: 'TwinDesk didn’t take it' };
+    },
+  };
+
+  // File Shelf's own window: open it, or put files on it.
+  const shelf = {
+    open: (view) => { S.call('showFileShelf', view === 'shelf' ? 'shelf' : 'recent'); return true; },
+    add: (paths) => { if (typeof S.d.shelf !== 'function') refuse('Not in this app'); S.d.shelf({ view: 'shelf', add: (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string').slice(0, 200) }); return true; },
+  };
+
+  const own = () => S.d.actions || {};
+  const can = () => CALLS.filter((n) => typeof own()[n] === 'function');
+  const run = async (name, ...a) => plain((await (CALLS.includes(name) ? S.call(name, ...a) : refuse('Not something a plugin may do'))) ?? null);
+  // File Sharing › Transfers, and the other computer's apps (after run('listApps')).
+  const transfers = () => plain((state().files || {}).transfers) || [];
+  const apps = () => plain((state().apps || {}).list) || [];
+
+  return { devices, connect, disconnect, monitors, map, move, share, plugins, lock, portals, shelf, transfers, apps, run, can };
 }
 
 module.exports = { extras };

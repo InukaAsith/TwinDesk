@@ -34,6 +34,10 @@ Some new text is in English for now in the other languages.
 - **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
 - **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
   shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
+- **Turn off the crossing animation** (#569): Mouse › Feel, on every computer. On as before. More animations come as a plugin.
+- **Plugins can do more**: windows that float at an edge or round a Mac's notch, take dropped files and give them out; their own
+  crossing animation; the pointer straight to a place on another computer; and cursor portals, File Shelf, transfers,
+  the other computer's apps, waking and virtual displays ([docs/plugins.md](docs/plugins.md)).
 - **General shows one section at a time.** Search and links open the right one.
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
@@ -115,6 +119,11 @@ Some new text is in English for now in the other languages.
 - **App and phone windows: no black bars after resizing** (#563 by [@atharva9167j](https://github.com/atharva9167j)).
 - **Windows: the pointer stays while a file drop is pending** (#564 by [@tirtadhi](https://github.com/tirtadhi)).
 - **Num Lock goes back to what it was** when a computer isn't driven any more (#568 by [@Velesey](https://github.com/Velesey)).
+- **A received file's acknowledgement is kept when the disk is slow** (#592, #598 by [@rudycelekli](https://github.com/rudycelekli)).
+- **ReZume: a video handed on in its first seconds starts there** (#594), not at an older time in its address. **Linux: artists with
+  a bracket in their name are shown** (#593). **Skip this version stops an update already waiting to install** (#595). **Media
+  paused for a call resumes only for that call** (#596). **Documents whose name has joining characters are found** (#597).
+  All reported by [@rudycelekli](https://github.com/rudycelekli).
 - **Phones: a feature switched on from the computer asks the phone for its permission** (#540), and
   fixes for Android's notification access and app download, phone sessions, Linux windows, logs and
   packages (#534, #535, #536, #541, #553, #554, #555, #556), all by [@sandikodev](https://github.com/sandikodev).
