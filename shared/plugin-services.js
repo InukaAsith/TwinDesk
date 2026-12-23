@@ -825,7 +825,8 @@ function control(S) {
       list: () => places(S),
       open: (id) => { if (!places(S).some((x) => x.id === id)) refuse('No such page'); return typeof S.d.goTab === 'function' ? (S.d.goTab(id), true) : refuse('Not in this app'); },
     },
-    devices: {
+    // devices() the whole list (plugin-control.js); .list and .connect what the palette shows.
+    devices: Object.assign(() => more.devices(), {
       list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near })),
       connect: async (id) => {
         const d = known(S).get(id);
@@ -835,7 +836,8 @@ function control(S) {
         await S.call(...d.go);
         return true;
       },
-    },
+    }),
+
     get: (p) => { find(p); return here(p); },
     set,
     list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x, ...(type === 'number' ? { max: most(p, x) } : {}) })),
@@ -874,7 +876,6 @@ function control(S) {
       locked: more.lock.get,
       lock: more.lock.set,
     },
-    devices: more.devices,
     connect: more.connect,
     disconnect: more.disconnect,
     monitors: more.monitors,
