@@ -40,15 +40,19 @@ async function position(app) {
   else if (process.platform === 'darwin' && /^[A-Za-z0-9.-]{1,200}$/.test(String(app || '')) && !/firefox|librewolf|zen/i.test(app)) {
     out = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', MAC, app], 5000);
   }
-  const n = Math.floor(Number(String(out).split(/\r?\n/).pop()));
+  const last = String(out).split(/\r?\n/).pop().trim();
+  if (!last) return null; // not known, which isn't the start (#594)
+  const n = Math.floor(Number(last));
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 const FILE = /\.(mp4|m4v|webm|mov|ogv|mkv)$/i;
 
-// A video's link with its time; anything else as it is.
+// A video's link with its time; anything else as it is. In its first seconds: from the start, so an older
+// time in the link goes. null: not known, the link as it is.
 function atTime(url, sec) {
-  if (!sec || sec < 3) return url;
+  if (typeof sec !== 'number' || !(sec >= 0)) return url;
+  if (sec < 3) return fromStart(url);
   try {
     const u = new URL(url);
     const h = u.hostname.replace(/^(www|m)\./, '');
@@ -64,6 +68,17 @@ function atTime(url, sec) {
       u.hash = `t=${sec}`;
     } else return url;
     return u.href;
+  } catch (_) { return url; }
+}
+
+function fromStart(url) {
+  try {
+    const u = new URL(url);
+    if (!isVideo(url)) return url;
+    let had = false;
+    if (!FILE.test(u.pathname)) for (const k of ['t', 'start', 'time_continue']) if (u.searchParams.has(k)) { u.searchParams.delete(k); had = true; }
+    if (/^#t=/.test(u.hash)) { u.hash = ''; had = true; }
+    return had ? u.href : url;
   } catch (_) { return url; }
 }
 
