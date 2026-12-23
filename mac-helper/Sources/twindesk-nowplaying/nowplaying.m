@@ -97,7 +97,8 @@ static void read_(void) {
                             @"album": [info[@"kMRMediaRemoteNowPlayingInfoAlbum"] description] ?: @"",
                             @"bundle": b ?: @"", @"app": appName(b),
                             @"playing": @(playing ? YES : NO),
-                            @"duration": [dur isKindOfClass:[NSNumber class]] ? @(round(dur.doubleValue)) : @0,
+                            // JSON has no infinity or NaN: NSJSONSerialization throws on them (a stream's duration can be one).
+                            @"duration": [dur isKindOfClass:[NSNumber class]] && isfinite(dur.doubleValue) ? @(round(dur.doubleValue)) : @0,
                             @"art": lastArt });
                 }
                 busy = NO;
