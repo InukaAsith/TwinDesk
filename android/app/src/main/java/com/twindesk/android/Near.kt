@@ -43,9 +43,6 @@ import java.util.UUID
 
 class Near(core: Core) : Feature(core) {
     companion object {
-        // Core: is there anything to do? Read once, at the start of the app.
-        fun on(store: Store, id: String) = store.flag("near.hold.$id", false) || store.flag("near.screen.$id", false)
-        fun leftOn(store: Store) = store.prefsString("near.adb", "").isNotEmpty() || store.hosts().any { on(store, it.id) }
         private const val ANSWER_MS = 5_000L // no near.key by then: a TwinDesk there that doesn't know this
         private const val LOOK_MS = 3_000L // a look at most; three readings end it, mostly within a second
         private const val LINK_GAP_MS = 250L // between readings of a session's own link
@@ -75,7 +72,7 @@ class Near(core: Core) : Feature(core) {
         else if (!screen(id)) openAdb()
         refresh()
         if (!hold(hostId)) release()
-        if (!lockWanted && !leftOn(core.store)) core.nearDrop() // all off: as if it had never been
+        core.nearSlot.settle(lockWanted) // all off: as if it had never been
         core.changed()
     }
     // Hold was switched off while away: what waited goes now, as it would coming back.
@@ -228,7 +225,7 @@ class Near(core: Core) : Feature(core) {
                 told = ""
                 apply()
                 refresh()
-                if (!lockWanted && !leftOn(core.store)) core.nearDrop()
+                core.nearSlot.settle(lockWanted)
             }
             else -> return false
         }
