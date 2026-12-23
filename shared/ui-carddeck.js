@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Card decks (Mac, Windows, Linux; one-to-one and Multi-device): Home with nothing connected (shared/ui-home.js)
-// and each device's Home once one is (its Overview), as a deck of cards to arrange like the Deck's tiles.
+// and each device's Home once one is (its Overview), as a deck of cards to arrange like the Deck's tiles; and
+// the cards under a page of the person's own (shared/ui-arrange.js).
 // Customize (the link under the cards, a right-click, or Cmd/Ctrl+E): drag a card by its blue tab, resize
 // it by its edges, … for its menu; Add card brings in the page's own cards and any settings card of the
 // other pages (General's, Screen sharing's…). A settings card is the card itself, not a copy: on Home while
@@ -35,6 +36,9 @@
   }
   // The rows of a settings card that can be chosen: its own, not those of a card inside it.
   const rowsOf = (wrap) => [...wrap.querySelectorAll('.row')].filter((r) => r.closest('.card-wrap') === wrap && label(r));
+
+  // A card is in one deck at a time: the page now shown takes it from the one left.
+  const decks = new Set(); // each deck's giveAll
 
   UI.cardDeck = ({ page, body, key, own, sources, auto = false, row, maxH, label: editText = 'Customize' }) => {
     const setH = row ? 8 : 4; // a settings card's height to start: about 330 px
@@ -77,6 +81,9 @@
       borrowed.delete(w);
     }
     const giveAll = () => { for (const w of [...borrowed.keys()]) giveBack(w); };
+    const takeOver = () => { for (const f of decks) if (f !== giveAll) f(); };
+    decks.add(giveAll);
+    takeOver();
 
     // The settings cards known so far (those on Home read at start, all of them when Add card opens).
     function learn(list) {
@@ -115,6 +122,7 @@
     // The settings cards shown come into their places; the rest go back.
     function fill() {
       if (page.hidden) return;
+      takeOver();
       const shown = new Set(g.layout().filter((x) => !x.hidden).map((x) => x.id));
       for (const c of sets.values()) {
         if (shown.has(c.id)) { const w = borrow(c); if (c.holder.firstChild !== w) c.holder.replaceChildren(w); }
@@ -218,7 +226,7 @@
 
   // Each device's Home (its Overview): its sections become its cards, with any page's settings to add.
   const SKIP = ['home', 'explore', 'overview'];
-  const allPages = () => {
+  const allPages = UI.deckPages = () => {
     const out = [];
     const seen = new Set();
     for (const d of UI.tabs) {

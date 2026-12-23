@@ -203,6 +203,26 @@ async function run() {
   await click('.own-view button', 'List');
   assert.strictEqual((await saved()).computer.find((x) => x.id === page).view, 'list');
   await shot('7-list');
+  // Cards under it, as on Home: Customize, Add card, a settings card there and back on its page after.
+  await click(`#page-${page} .hm-edit`);
+  await click(`#page-${page} .hg-bar .btn`, await js(`[...document.querySelectorAll('#page-${page} .hg-bar .btn')].find((b) => b.textContent.startsWith('Add card')).textContent`));
+  await delay(200);
+  const chip = await js(`document.querySelector('.hm-chip span + span').textContent`);
+  await click('.hm-chip');
+  await click('.hm-sheet-foot .btn', 'Done');
+  await click(`#page-${page} .hg-bar .btn.primary`, 'Done');
+  await delay(150);
+  const there = `document.querySelector('#page-${page} .hg-card .card-wrap > .card-title > span')`;
+  assert.strictEqual(await js(`${there}.textContent.trim()`), chip, 'the card is on the page');
+  assert.ok(await js(`${there}.offsetHeight > 0 && !document.querySelector('#page-${page} .hm-foot').hidden`));
+  const src = await js(`JSON.parse(localStorage.getItem('td.deck.${page}')).find((c) => !c.hidden).id.split(':')[1]`);
+  await shot('7-cards');
+  await js(`UI.go('general')`);
+  await delay(100);
+  assert.ok(await js(`!${there} && [...UI.pageEl('${src}').querySelectorAll('.card-title > span')].some((t) => t.textContent.trim() === ${JSON.stringify(chip)})`), 'back on its own page');
+  await click(nav(page));
+  await delay(150);
+  assert.strictEqual(await js(`${there}.textContent.trim()`), chip, 'and on the page again');
   await click('.own-item');
   await delay(100);
   assert.ok(await js(`document.querySelector('${nav(page)}').classList.contains('within') && [...document.querySelectorAll('#page-files, #page-audio')].some((p) => !p.hidden)`), 'its page open, the own page lit');
