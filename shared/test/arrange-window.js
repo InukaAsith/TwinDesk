@@ -80,6 +80,14 @@ async function run() {
   assert.ok(opened[0].do === 'open' && opened[0].known.includes('keyboard') && opened[0].known.includes('clipboard'), 'told every module');
   assert.strictEqual(opened[0].known.includes('multi'), !mode.endsWith('/mesh') && await js(`UI.tabs.some((d) => d.id === 'multi')`), 'in Multi-device its own page stays on');
 
+  // A slow click on a page is a click: it opens the page, not Arrange.
+  const spot = JSON.parse(await js(`(() => { const r = document.querySelector('#nav .nav-item[data-base="keyboard"]').getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }); })()`));
+  win.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...spot });
+  await delay(900);
+  win.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...spot });
+  await delay(250);
+  assert.deepStrictEqual(await js(`[!!document.querySelector('.arrange-top'), document.querySelector('#nav .nav-item[data-base="keyboard"]').classList.contains('active')]`), [false, true], 'held a little: the page');
+
   // ---- a group with two pages dragged in, a page of one's own, one turned off
   await js('UI.arrangeOpen()');
   await click('.arrange-top button', 'Plugins & Modules');

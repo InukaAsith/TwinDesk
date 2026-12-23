@@ -195,6 +195,7 @@ class Updates {
     this.openUrl = opts.openUrl || ((url) => require('electron').shell.openExternal(url));
     this.onShowModal = opts.onShowModal || (() => this.open());
     this.isBusy = opts.isBusy || (() => false);
+    this.idle = opts.idle || idleSeconds;
     // The Microsoft Store's copy (windows/storepkg.js): the Store updates it. Nothing is checked,
     // downloaded or installed here.
     this.store = opts.store === true;
@@ -256,6 +257,7 @@ class Updates {
     if (!v) return;
     this.cfg.skipped = v;
     this.save();
+    if (this.status.latest === v) clearInterval(this.idleTimer); // nor installed by itself, downloaded or not (#595)
     this._set({ skipped: this.status.latest === v, promptUpdate: false });
   }
 
@@ -264,6 +266,7 @@ class Updates {
     this.cfg.skipped = '';
     this.save();
     this._set({ skipped: false });
+    if (this.cfg.install === true && this.status.stage === 'ready') this._whenIdle();
   }
 
   // Trigger modal display (from tray, menu, notification, or manual action).
@@ -381,10 +384,15 @@ class Updates {
   async _autoInstall() {
     if (!this._installable() || this.status.stage) return;
     try { await this._fetchFile(); } catch (e) { this._set({ stage: '', installError: (e && e.message) || '' }); return; }
+    this._whenIdle();
+  }
+
+  _whenIdle() {
     clearInterval(this.idleTimer);
+    if (this.status.skipped) return; // skipped while it downloaded: unskip() goes on
     const tryNow = () => {
       if (this.cfg.install !== true || this.status.stage !== 'ready') return clearInterval(this.idleTimer);
-      if (this.isBusy() || idleSeconds() < IDLE_S) return;
+      if (this.isBusy() || this.idle() < IDLE_S) return;
       clearInterval(this.idleTimer);
       this.install();
     };

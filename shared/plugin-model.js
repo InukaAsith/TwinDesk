@@ -23,6 +23,7 @@ const CAPS = {
   shortcuts: { label: 'Register keyboard shortcuts that work in every app' },
   window: { label: 'Open its own windows' },
   phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
+  crossing: { label: 'Change the animation shown when the pointer crosses to another computer' },
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };
