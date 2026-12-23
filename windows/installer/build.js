@@ -62,7 +62,9 @@ function copyDeps(names, seen = new Set()) {
 }
 
 async function main() {
-  if (STORE) delete process.env.TWINDESK_SIGNER_ANY_IPA; // ios-signer/build.cmd: TwinDesk's own IPA only
+  // ios-signer/build.cmd: any IPA the person picks in the Full KVM build only (it isn't signed); in the installer,
+  // TwinDesk Portable and the Store's copy, TwinDesk's own only.
+  if (FULL_KVM && !STORE) process.env.TWINDESK_SIGNER_ANY_IPA = '1'; else delete process.env.TWINDESK_SIGNER_ANY_IPA;
   // The helper needs Windows' C# compiler; elsewhere (a Mac) the installer reuses the .exe already
   // in windows-helper/bin/, e.g. one taken from the last release.
   if (process.platform === 'win32') {
