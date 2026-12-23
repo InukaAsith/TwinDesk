@@ -52,6 +52,13 @@ assert.strictEqual(d.inFolders('img_0002.JPG - Photos', [dir]), b);
 assert.strictEqual(d.inFolders('IMG_0003.jpg - Photos', [dir]), null);
 assert.strictEqual(d.inFolders('Photos', [dir]), null);
 assert.strictEqual(d.nameMatch('gone.pdf - Viewer', [path.join(dir, 'gone.pdf')]), null);
+// Joiners are part of a name (#597); the marks around it aren't.
+for (const n of ['\u0dc1\u0dca\u200d\u0dbb\u0dd3.pdf', '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645.pdf']) {
+  const f = path.join(dir, n);
+  fs.writeFileSync(f, 'x');
+  assert.strictEqual(d.nameMatch(`\u200e${n}\u200e - Viewer`, [f]), f);
+  assert.strictEqual(d.inFolders(`${n} - Viewer`, [dir]), f);
+}
 fs.rmSync(dir, { recursive: true, force: true });
 
 console.log('docfind: ok');
