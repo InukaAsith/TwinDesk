@@ -38,6 +38,7 @@ UI.tab({
     const mute = UI.switch((v) => api.setMonitor({ mute: !v }), { label: t('Play sound') });
     const paceRow = UI.paceRow(); // One Playback setting, synced with the other computer
     const framegen = UI.switch((v) => api.setMonitor({ framegen: v }), { label: t('Frame generation') });
+    const bar = UI.select(UI.barSides(), (v) => api.setMonitor({ bar: v }));
 
     const details = UI.details(['Status', 'Display', 'Picture', 'Speed', 'Round trip', 'Codec', 'Decoder', 'Delay', 'Frames dropped', 'Freezes']);
 
@@ -50,6 +51,7 @@ UI.tab({
         modeRow,
         paceRow,
         UI.row(t('Frame generation'), t('Fills in late or dropped frames, and adds in-between frames when this screen is faster than the stream'), [framegen]),
+        UI.barRow(bar),
         UI.row(t('Sound'), '', [mute, volume]),
         UI.row(t('Full screen'), '', [el('kbd', { text: 'F11' })]),
       ], { cls: 'keep-on' }),
@@ -79,6 +81,7 @@ UI.tab({
       volume.set(s.monitor.volume);
       paceRow.render(s);
       framegen.set(s.monitor.framegen);
+      bar.set(s.monitor.bar || 'top');
       const x = on && st.stats;
       details.set({
         Status: !connected ? t('Not connected') : !on ? (sharing ? t('Paused, nobody watching') : t('Off')) : s.macInput ? t('Live') : t('Live, view only'),

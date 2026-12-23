@@ -30,7 +30,7 @@ function load(file, language = I18n) {
     card(title, children) { return node('card', { title }, children); }, pair: (...children) => node('pair', {}, children), dir: (id, children) => node('dir', {}, children),
     slider: () => node('slider'), phoneAudioCard: () => ({ el: node('div'), update() {} }),
     historyCard: () => ({ el: node('div'), update() {} }), nowPlaying: () => ({ el: node('div'), update() {} }), adbBle: () => false, appIcon: () => node('img'),
-    paceRow: () => ({ render() {} }), codecImpl: (name, hw) => I18n.t(hw ? 'Hardware' : 'Software') + ` (${name})`,
+    paceRow: () => ({ render() {} }), barSides: () => [], barRow: () => node('row'), codecImpl: (name, hw) => I18n.t(hw ? 'Hardware' : 'Software') + ` (${name})`,
     feedPage: (body, o) => { body.append(...(o.settings || [])); return { render() {}, show() {} }; },
     groupedSections: (groups) => node('div', {}, groups.flatMap((g) => g.cards || [])), gearButton: () => node('button'),
     gearView: (body, o) => { body.append(...(o.top || []), ...(o.main || []), ...(o.settings || [])); return { show() {} }; },

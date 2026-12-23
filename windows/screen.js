@@ -273,7 +273,7 @@ class Screen {
     const m = this.settings.monitor;
     if (!this.ready || !this.win || this.win.isDestroyed()) return;
     this.win.webContents.send('audio', { on: !m.mute, volume: m.volume });
-    this.win.webContents.send('pacing', { pacing: m.pacing, framegen: m.framegen });
+    this.win.webContents.send('pacing', { pacing: m.pacing, framegen: m.framegen, bar: m.bar });
   }
 
   // Input allowed changed elsewhere (KVM mode): tell the renderer.
