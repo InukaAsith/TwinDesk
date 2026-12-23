@@ -15,4 +15,14 @@
     <string name="label_open">在電腦上開啟</string>
     <string name="label_clip_tile">傳送剪貼簿</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">電腦效能</string>
+    <string name="widget_perf_desc">你的電腦有多忙碌</string>
+    <string name="widget_media">正在播放</string>
+    <string name="widget_media_desc">電腦上正在播放的內容</string>
+    <string name="widget_send">傳送到電腦</string>
+    <string name="widget_send_desc">將檔案、剪貼簿或照片傳送到電腦</string>
+    <string name="widget_actions">快速動作</string>
+    <string name="widget_actions_desc">一鍵鎖定、響鈴、調整音量等</string>
+    <string name="widget_unlock">解鎖</string>
+    <string name="widget_unlock_desc">用指紋解鎖你的電腦</string>
 </resources>
