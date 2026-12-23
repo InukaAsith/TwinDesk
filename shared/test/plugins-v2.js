@@ -33,7 +33,17 @@ const man = (x) => M.manifest({ ...base, ...x });
     const bad = look(x);
     assert.ok(!bad.ok && bad.why.includes(why), `${why}: ${bad.why}`);
   }
+  // Accents of its own, or none.
+  const acc = (list) => look({ accents: list });
+  assert.deepStrictEqual(acc([{ id: 'peach', name: 'Peach', light: '#B0561F', dark: '#ffccab', x: 1 }]).m.contributes.themes[0].accents, [{ id: 'peach', name: 'Peach', light: '#b0561f', dark: '#ffccab' }]);
+  assert.ok(!('accents' in acc([]).m.contributes.themes[0]), 'an empty list is none');
+  const peach = { id: 'peach', name: 'Peach', light: '#b0561f', dark: '#ffccab' };
+  for (const [why, list] of Object.entries({ 'up to 12': Array(13).fill(peach), 'an id of its own': [peach, peach], 'a name': [{ ...peach, name: '' }], 'a colour like': [{ ...peach, dark: 'red' }], 'can’t be read': [{ ...peach, light: '#ffccab' }] })) assert.ok(!acc(list).ok && acc(list).why.includes(why), `${why}: ${acc(list).why}`);
+  // A colour as a setting.
+  const cm = man({ settings: [{ key: 'c', type: 'color', default: '#FF0000' }, { key: 'd', type: 'color', default: 'x' }] }).m;
+  assert.deepStrictEqual([M.settings(cm, {}), M.settings(cm, { c: '#00FF00', d: 'url(x)' })], [{ c: '#ff0000', d: '#0a84ff' }, { c: '#00ff00', d: '#0a84ff' }]);
   const Look = require('../look.js');
+  assert.deepStrictEqual(['peach', '', '<b>', null].map(Look.themeAccent), ['peach', '', '', '']);
   assert.strictEqual(Look.style('nights/night'), 'nights/night', 'kept while it’s away');
   assert.deepStrictEqual(['../x', 'a/b/c', 'x/<b>', {}].map(Look.style), ['glass', 'glass', 'glass', 'glass']);
   assert.deepStrictEqual([Look.view({ style: 'nights/night' }).style, Look.view({ style: 'nights/night' }).skin], ['glass', null]);

@@ -57,7 +57,7 @@ A folder with `twindesk-plugin.json` and `main.js`. `plugins/ping` in twindesk-p
   *The newer capabilities* needs the TwinDesk that brought them, so say so in `engines.twindesk`. An older one refuses
   an unknown name in `needs`, and leaves out one in `wants`.
 - `needs` are required, `wants` are used if there: check `ctx.can('notify')`, or whether `ctx.notify` exists.
-- `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`).
+- `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`), `color` (`#rrggbb`).
 - `page.html` is optional: without it the plugin's page is the rows of `ctx.page()`, inside the Plugins window.
 - A plugin with a page of its own should have it in the sidebar: `contributes.pages`. *Open* in the Plugins window then
   goes there, and it needs no `page.html`.
@@ -144,14 +144,16 @@ throws leaves its place empty.
 ```
 
 Only data: a plugin with nothing but themes has no `main`, and nothing of it runs. Colours are `#rrggbb`. Both `light` and `dark`
-are needed, as Theme (System, Light, Dark) stays the person's; so does Accent colour, with yours in place of the system's.
+are needed, as Theme (System, Light, Dark) stays the person's.
 
 - `background`, `card`, `text` and `accent` are needed; `sidebar`, `control`, `muted`, `good`, `warn` and `bad` are optional, and
   the rest (lines, hover, faint text) comes from `text`.
 - `colors`: three, one after the other on the sidebar's icons and the tiles that are on. Without it, the accent.
+- `accents`: up to 12 more accent colours, `{ "id": "peach", "name": "Peach", "light": "#b0561f", "dark": "#ffccab" }`. General ›
+  Appearance › Accent colour then has your `accent` first and these after it. Without `accents` that setting isn't shown.
 - `radius`: the cards' corners, 0 to 24. 10 without it.
 - A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
-  4.5 on `card`, `accent` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
+  4.5 on `card`, `accent` and each of `accents` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
 
 A theme is for TwinDesk's main window; other windows take its accent.
 
@@ -173,10 +175,11 @@ A row: `label`, `hint`, `icon` (a `data:image/png` or `webp` of up to 32 KB), an
 | `select` | `{op, args, value, options: ['a', {value, label}]}`, up to 200 |
 | `slider` | `{op, args, value, min, max, step}` |
 | `input` | `{op, args, value, placeholder, max, password}`: when the person leaves it or presses Enter |
+| `color` | `{op, args, value}`: `#rrggbb`, sent when the picker closes |
 | `keys` | `{op, args, value}` records a shortcut as `Control+Shift+K` (Command or Super for that key), '' when cleared. With `any: true`, one key on its own by its code (`KeyW`, `ShiftLeft`, `Space`) or a mouse button (`Mouse1` middle, `Mouse2` right) |
 | `setting` | the key of one of the manifest's settings: its own control |
 
-`op` is one of your `ctx.handle()` names. It gets `args`, and `value` in it for the last six. What it throws is shown to
+`op` is one of your `ctx.handle()` names. It gets `args`, and `value` in it for the last seven. What it throws is shown to
 the person under the card, so throw a sentence. The place is drawn again after each.
 
 ### HTML pages

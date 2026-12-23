@@ -73,7 +73,8 @@ function setting(s) {
       .map((x) => ({ value: x.value.slice(0, 40), label: str(x.label, 60) || x.value }));
     if (!o.options.length) return null;
     o.default = o.options.some((x) => x.value === s.default) ? s.default : o.options[0].value;
-  } else return null;
+  } else if (s.type === 'color') o.default = typeof s.default === 'string' && HEX6.test(s.default) ? s.default.toLowerCase() : '#0a84ff';
+  else return null;
   return o;
 }
 
@@ -111,6 +112,21 @@ function themes(list) {
     if (x.colors !== undefined) {
       if (!Array.isArray(x.colors) || x.colors.length !== 3 || !x.colors.every((c) => typeof c === 'string' && HEX6.test(c))) return bad(`${x.id}.colors: three colours`);
       o.colors = x.colors.map((c) => c.toLowerCase());
+    }
+    if (x.accents !== undefined) { // what Accent colour offers beside the theme's own; without them there's no such setting
+      if (!Array.isArray(x.accents) || x.accents.length > 12) return bad(`${x.id}.accents: a list of up to 12`);
+      o.accents = [];
+      for (const a of x.accents) {
+        const n = { id: a && a.id, name: title(a && a.name, 40) };
+        if (typeof n.id !== 'string' || !CONTRIB_ID.test(n.id) || !n.name || o.accents.some((y) => y.id === n.id)) return bad(`${x.id}.accents: each needs a name, and an id of its own`);
+        for (const k of ['light', 'dark']) {
+          if (typeof a[k] !== 'string' || !HEX6.test(a[k])) return bad(`${x.id}.accents.${n.id}.${k}: a colour like #1e1e1f`);
+          if (contrast(a[k], o[k].card) < 3) return bad(`${x.id}.accents.${n.id}.${k}: can’t be read on card (contrast ${contrast(a[k], o[k].card).toFixed(1)}, at least 3)`);
+          n[k] = a[k].toLowerCase();
+        }
+        o.accents.push(n);
+      }
+      if (!o.accents.length) delete o.accents;
     }
     out.push(o);
   }
@@ -207,6 +223,7 @@ function value(d, v) {
   if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
   if (d.type === 'text') return typeof v === 'string' ? v.slice(0, d.max) : d.default;
   if (d.type === 'number') return v !== '' && v !== null && Number.isFinite(Number(v)) ? Math.min(d.max, Math.max(d.min, Number(v))) : d.default;
+  if (d.type === 'color') return typeof v === 'string' && HEX6.test(v) ? v.toLowerCase() : d.default;
   return d.options.some((o) => o.value === v) ? v : d.default;
 }
 function settings(m, saved) {
@@ -215,7 +232,7 @@ function settings(m, saved) {
 }
 
 // A page as a plugin describes it: cards of rows, each a label, a hint, an icon and its controls: a value, buttons,
-// a switch, a select, a slider, an input, a shortcut recorder, a menu, or one of its settings. Every control names
+// a switch, a select, a slider, an input, a colour, a shortcut recorder, a menu, or one of its settings. Every control names
 // one of the plugin's ops (ctx.handle). Text only: everything else is dropped.
 const KINDS = ['', 'good', 'warn', 'bad'];
 const ICON_MAX = 32 * 1024;
@@ -259,6 +276,8 @@ function row(r) {
   }
   x = run(r.input);
   if (x) o.input = { ...x, value: typeof r.input.value === 'string' || typeof r.input.value === 'number' ? String(r.input.value).slice(0, 4000) : '', placeholder: str(r.input.placeholder, 120), max: Math.round(Math.min(4000, Math.max(1, num(r.input.max, 200)))), ...(r.input.password === true ? { password: true } : {}) };
+  x = run(r.color);
+  if (x) o.color = { ...x, value: typeof r.color.value === 'string' && HEX6.test(r.color.value) ? r.color.value.toLowerCase() : '#000000' };
   x = run(r.keys);
   if (x) o.keys = { ...x, value: str(r.keys.value, 80), ...(r.keys.any === true ? { any: true } : {}) }; // any: one key on its own, by its code
   return o;
