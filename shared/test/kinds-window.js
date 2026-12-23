@@ -86,7 +86,7 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     const visible = () => read('UI.tabs.filter((d) => !d.navHidden && !d.web && !(d.hidden && d.hidden(UI.state))).map((d) => d.id)');
-    const navShown = () => read('[...document.querySelectorAll("#nav .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
+    const navShown = () => read('[...document.querySelectorAll(":is(#nav, #nav-pins) .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
     const open = () => read('[...document.querySelectorAll("#pages > .page")].filter((p) => !p.hidden).map((p) => p.id.slice(5))');
     const text = (id) => read(`document.getElementById('page-${id}').textContent`);
     const shownBtns = (id) => read(`[...document.querySelectorAll('#page-${id} .dv-actions button')].filter((b) => !b.hidden).map((b) => b.textContent.trim())`);
@@ -223,12 +223,12 @@ async function testMode(mode) {
     }
     if ((await read('UI.tabs.map((d) => d.id)')).includes('remote')) assert.ok(!(await text('remote')).includes('apps on'), `${mode}: not on Remote any more`);
 
-    // Other phones nearby: folded into a line under the device in use, in both modes.
+    // Other phones nearby: folded into a line under the device in use; Multi-device shows them all, and folds those that are away.
     state = session('ipad');
     state.phone.nearby = [...state.phone.nearby, { id: 'n1', name: 'Near One', os: 'android' }, { id: 'n2', name: 'Near Two', os: 'android' }];
     push(); await delay(120);
     const near = await read(`(() => { const on = (e) => !!e && e.getClientRects().length > 0; return { tiles: [...document.querySelectorAll('#phones .phone-tile')].filter(on).map((b) => b.querySelector('.phone-name').textContent), line: on(document.getElementById('focus-more')) }; })()`);
-    assert.deepStrictEqual([near.tiles, near.line], [['My iPad'], true], `${mode}: the others in a line`);
+    assert.deepStrictEqual([near.tiles, near.line], mode.endsWith('mesh') ? [['My iPad', 'Near One', 'Near Two'], false] : [['My iPad'], true], `${mode}: the others in a line; Multi-device's as tiles`);
 
     // Camera: an iPhone shares its own (camshare.js, as a computer does); an Android phone's goes
     // through wireless debugging. The PC and Linux used to send an iPhone's through ADB.

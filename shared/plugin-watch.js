@@ -86,14 +86,15 @@ function unavailable(S, name) {
 }
 
 function idle(S, secs, fn) {
-  let is = false, timer = null;
+  let is = false, timer = null, stopped = false;
   const look = () => {
+    if (stopped) return;
     const s = S.el.powerMonitor.getSystemIdleTime();
     if ((s >= secs) !== is) { is = s >= secs; fn({ idle: is, seconds: s }); }
-    timer = quiet(setTimeout(look, is ? BACK_MS : Math.max(1, secs - s) * 1000));
+    if (!stopped) timer = quiet(setTimeout(look, is ? BACK_MS : Math.max(1, secs - s) * 1000));
   };
   look();
-  return () => clearTimeout(timer);
+  return () => { stopped = true; clearTimeout(timer); };
 }
 
 function clipboard(S, look) {

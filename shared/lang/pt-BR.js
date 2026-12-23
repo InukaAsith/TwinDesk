@@ -3781,6 +3781,8 @@
   "{n} hours ago": "há {n} horas",
   "yesterday": "ontem",
   "{n} days ago": "há {n} dias",
+  "Away": "Ausente",
+  "{n} away": "{n} ausentes",
   "Away, {when}": "Ausente, {when}",
   "{name} nearby": "{name} por perto",
   "{n} nearby": "{n} por perto",

@@ -4100,6 +4100,8 @@
   "{n} hours ago": "לפני {n} שעות",
   "yesterday": "אתמול",
   "{n} days ago": "לפני {n} ימים",
+  "Away": "לא זמין",
+  "{n} away": "{n} לא זמינים",
   "Away, {when}": "לא זמין, {when}",
   "{name} nearby": "{name} בקרבת מקום",
   "{n} nearby": "{n} בקרבת מקום",

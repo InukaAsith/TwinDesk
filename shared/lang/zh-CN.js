@@ -3388,6 +3388,8 @@
   "{n} hours ago": "{n} 小时前",
   "yesterday": "昨天",
   "{n} days ago": "{n} 天前",
+  "Away": "离开",
+  "{n} away": "{n} 台离开",
   "Away, {when}": "离开，{when}",
   "{name} nearby": "附近的 {name}",
   "{n} nearby": "附近有 {n} 台",
