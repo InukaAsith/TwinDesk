@@ -460,6 +460,8 @@ function begin(o, getWin) {
     if (!loaded || loaded === '[]' || !cfg.installed[id]) return null;
     if (/^#[0-9a-f]{6}$/i.test(a.accent || '')) opened.accent = a.accent;
     switch (a.do) {
+      case 'state': return { on: may(id) };
+      case 'set': return theirs().set(id, a.on === true); // the switch on its page
       case 'surface': return { on: may(id), ...(host ? host.surface(id, String(a.kind), String(a.what)) : { running: false, error: '', cards: [] }) };
       case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'view': return { ok: !!host && (a.rect || windows ? theWindows().view(id, String(a.what), a.rect && typeof a.rect === 'object' ? a.rect : null) : false) };

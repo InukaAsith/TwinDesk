@@ -103,6 +103,15 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **Multi-device: devices that are away say so.** Paired devices that aren't around fold into one line ("5 away") instead of
+  staying at Connecting…; the ones nearby each have a tile. Away ones still connect by themselves when they are back.
+- **Multi-device: Multi-device, Login & UAC, Plugins, General and About stay at the bottom of the sidebar.** Connection › Paired
+  has just the paired devices, as in one-to-one; each feature's switches are on its own page.
+- **A plugin's page has its on/off switch** at the top.
+- **Multi-device, Windows and Linux: flags in the language list** showed as letters.
+- **Receiver volume stays** when you choose devices before anything plays (#636), handoff finds pages in older Chromium
+  profiles (#633), and plugins no longer leave a poll running after they stop listening (#632). Thanks to
+  [@rudycelekli](https://github.com/rudycelekli).
 - **A phone or tablet that took over showed the last one's wallpaper**, and an iPhone or iPad had a Wireless debugging section.
 - **iPhone and iPad: held upright, every page is one column.** Home's cards are full width there until you make one half;
   sideways keeps its own widths. Buttons no longer get squeezed or cut off in a narrow card: they wrap, or show their icon. The pages' icons have their colours again.

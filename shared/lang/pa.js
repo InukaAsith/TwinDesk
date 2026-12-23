@@ -3386,6 +3386,8 @@
   "{n} hours ago": "{n} ਘੰਟੇ ਪਹਿਲਾਂ",
   "yesterday": "ਕੱਲ੍ਹ",
   "{n} days ago": "{n} ਦਿਨ ਪਹਿਲਾਂ",
+  "Away": "ਦੂਰ",
+  "{n} away": "{n} ਦੂਰ",
   "Away, {when}": "ਦੂਰ, {when}",
   "{name} nearby": "{name} ਨੇੜੇ",
   "{n} nearby": "{n} ਨੇੜੇ",

@@ -3387,6 +3387,8 @@
   "{n} hours ago": "{n} ч назад",
   "yesterday": "вчера",
   "{n} days ago": "{n} дн. назад",
+  "Away": "Не на связи",
+  "{n} away": "Не на связи: {n}",
   "Away, {when}": "Не на связи, {when}",
   "{name} nearby": "Рядом: {name}",
   "{n} nearby": "Рядом: {n}",
