@@ -159,8 +159,9 @@
     id: 'fullkvm',
     order: 96,
     bottom: true, // with Phone unlock, Multi-device, General and About: not one of the pages Arrange moves (shared/ui-arrange.js)
-    // This computer's own, whatever device is in session (#466): with `for: ['computer']` it went away while a
-    // phone was connected, and Phone unlock's "Open Login & UAC" landed on the phone's Overview.
+    // Not in the sidebar with a phone, tablet or TV connected (there it is no use); there with a computer, and with
+    // nothing connected. Phone unlock's Open button and search open it all the same (UI.peek, #466).
+    hidden: (s) => UI.anyConnected(s) && UI.deviceKind(s) !== 'computer',
     icon: 'fullkvm', // the icon sets (windows/ and linux/ui-kit.js, mac/control.js)
     title: TITLE,
     color: COLOR,
@@ -327,12 +328,14 @@
         : UI.row(t('Ask the phone when the lock screen opens'), t('Waking the lock or login screen asks the phone by itself. Off: unlock from the phone'), [askSw]);
       const phones = m.addRow('phone');
       const uNote = UI.note('info', '');
-      const mainCard = UI.card(t('Phone unlock'), [onRow, askRow]);
+      const openLogin = () => { UI.peek('fullkvm'); UI.go('fullkvm'); };
+      const mainCard = UI.card(t('Phone unlock'), [onRow, askRow,
+        UI.row(t(TITLE), t('The mouse and keyboard on the lock screen, admin prompts and the login screen.'), [UI.button(t('Open'), openLogin, 'small')])]);
       const devCard = UI.card(t('Phones'), phones.els);
       // Professional, but Login & UAC is off: its service carries the unlock.
       const needCard = UI.card(t('Needs {page}', { page: t(TITLE) }), [
         UI.row(t('Turn on {page} first', { page: t(TITLE) }), t('Phone unlock works through its system service: choose Signed in or Always there.'),
-          [UI.button(t('Open {page}', { page: t(TITLE) }), () => UI.go('fullkvm'), 'small primary')]),
+          [UI.button(t('Open {page}', { page: t(TITLE) }), openLogin, 'small primary')]),
       ]);
       if (!api) {
         onSw.disable(true);

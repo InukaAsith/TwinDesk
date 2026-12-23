@@ -31,7 +31,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **When this phone isn't near** (Android, General › Connections), off: hold notifications, or allow the screen and
   control only while near. By the same network, or by Bluetooth, which uses a little battery.
   **Lock when the phone moves away** (General › Security), off.
-- **Back up contacts** (Messages) into one vCard file, now or once a day.
+- **Back up contacts** (Calls, behind its gear) into one vCard file, now or once a day.
 - **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
 - **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
   shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
@@ -84,6 +84,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixed
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
+- **Login & UAC** is out of the sidebar while a phone, tablet or TV is connected; Phone unlock opens it.
+- **Back up texts and calls** is in Messages' settings (its gear), no longer under the conversations.
 - **Style (Glass or Simple) is kept in Multi-device** on Windows and Linux; a change there did nothing.
 - **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
   Started in the tray, it isn't made until you open it.
