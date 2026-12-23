@@ -63,6 +63,18 @@
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
+  // Opens a page hidden for now anyway, until another is shown (UI.tourPeek lets a hidden page show).
+  UI.peek = (id) => {
+    const want = UI.pick(id); // the version of the page shown for the device kind
+    const def = UI.tabs.find((d) => d.id === want) || UI.tabs.find((d) => UI.baseOf(d) === id);
+    if (!def || !def.hidden || !UI.state || !def.hidden(UI.state)) return;
+    UI.tourPeek = def.id;
+    const page = UI.pageEl ? UI.pageEl(def.id) : document.getElementById('page-' + def.id);
+    if (!page) return;
+    const mo = new MutationObserver(() => { if (page.hidden) { mo.disconnect(); if (UI.tourPeek === def.id) UI.tourPeek = null; } });
+    setTimeout(() => mo.observe(page, { attributes: true, attributeFilter: ['hidden'] }), 0);
+  };
+
   const register = UI.tab;
   UI.tab = function (def) {
     const mine = def.hidden;

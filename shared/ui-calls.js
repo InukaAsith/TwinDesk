@@ -35,6 +35,47 @@
     ? tr('In Settings › Bluetooth & devices: Add device › Bluetooth, then pick {phone} (the one with a phone icon)', { phone: a.ui.phoneName || tr('the phone') })
     : tr((a && a.pairHow) || '');
 
+// Back up contacts (shared/contacts-backup.js), in the page's settings: all the phone's contacts in one .vcf
+// file here, now or once a day. Nothing is loaded before the card is seen, unless once a day is on.
+function contactsBackupCard() {
+  const act = (a, more) => UI.api.hub({ do: 'contacts', a, ...more });
+  const now = UI.button(tr('Back up now'), () => act('now'), 'small');
+  const show = UI.button(tr('Show in folder'), () => act('reveal'), 'small');
+  const folder = UI.button(tr('Choose folder…'), () => act('folder'), 'small');
+  const auto = UI.switch((v) => act('auto', { on: v }), { label: tr('Once a day while connected') });
+  const row = UI.row(tr('Back up contacts'), '', [show, folder, now], { literalHint: true });
+  const card = UI.card(tr('Contacts'), [row, UI.row(tr('Once a day while connected'), '', [auto])]);
+  const line = (c) => {
+    if (c.running) return c.running.total ? tr('Backing up {done} of {total}…', { done: c.running.done, total: c.running.total }) : tr('Backing up…');
+    if (c.cant) return tr(c.cant);
+    if (c.error) return tr(c.error);
+    if (!c.last) return tr('One vCard file with all its contacts, in {folder}', { folder: c.folder });
+    const at = new Date(c.last.at).toLocaleString(I18n.locale, { dateStyle: 'medium', timeStyle: 'short' });
+    return tr('{count} contacts in {file}, {when}', { count: c.last.count, file: c.last.file, when: at }) + (c.last.kept ? `. ${tr('Far fewer than before, so the older copy is kept: {file}', { file: c.last.kept })}` : '');
+  };
+  // Seen (the page's settings opened): asked for then.
+  let c = null;
+  let seen = false;
+  const load = () => { if (seen && c && !c.loaded) act('load'); };
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; load(); }).observe(card);
+  return {
+    el: card,
+    update(s) {
+      const had = !!(c && c.loaded);
+      c = (s.hub && s.hub.contacts) || null;
+      card.hidden = !c;
+      if (!c) return;
+      if (had && !c.loaded) load(); // another phone meanwhile
+      now.disabled = !c.loaded || !!c.running || !!c.cant;
+      show.hidden = !(c.last && c.last.file);
+      folder.disabled = !c.loaded || !!c.running;
+      auto.set(!!c.auto);
+      auto.disable(!c.loaded);
+      row.setHint(c.loaded ? line(c) : '');
+    },
+  };
+}
+
 UI.tab({
   id: 'calls',
   group: 'Phone',
@@ -235,15 +276,16 @@ UI.tab({
 
     // As Notifications and Messages: the calls themselves here, their settings (Sound, Bluetooth setup) behind
     // the gear at the top right; Back returns.
+    const backup = contactsBackupCard();
     const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, recentCard, contactsCard]);
-    const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard]);
+    const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard, backup.el]);
     let gearBar = null; // the gear's row: hidden while the settings are open (Back is there)
     const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; if (gearBar) gearBar.hidden = on; };
     if (UI.gearButton) {
       gearBar = el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]);
       body.append(top.el, gearBar, callsMain, callsSettings);
       callsSettings.prepend(el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]));
-    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard);
+    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard, backup.el);
 
     let loaded = false;
     let hadCall = false;
@@ -278,6 +320,7 @@ UI.tab({
     return (s) => {
       const h = s.hub || {};
       top.render(s);
+      backup.update(s);
       const ready = UI.hubReady(s, 'calls');
       if (!ready) {
         loaded = false;

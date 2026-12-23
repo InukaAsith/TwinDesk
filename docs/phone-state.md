@@ -99,7 +99,7 @@ Any other phone still near keeps the computer unlocked.
 
 ## Contacts backup
 
-Messages > Back up contacts writes `Documents/TwinDesk/<phone> contacts.vcf`, vCard 3.0. The phone has its own
+Calls > settings > Back up contacts writes `Documents/TwinDesk/<phone> contacts.vcf`, vCard 3.0. The phone has its own
 switch for each computer (off) and needs Android's Contacts permission. The computer asks
 `contacts.dump {ref, after, stamp?}`; the phone answers `{ref, items, next, done}` in pages under 256 KB, the first
 with `total` and `stamp`, or `{ref, error}` (`off`, `permission`, `bluetooth`, `away`, `read`).

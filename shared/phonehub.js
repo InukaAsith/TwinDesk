@@ -312,7 +312,7 @@ class PhoneHub extends EventEmitter {
         if (r.a === 'load') return this.emit('change');
         return b.act(r);
       }
-      case 'contacts': { // Messages › Back up contacts: {a: 'load'} when its panel opens, then contacts-backup.js's act
+      case 'contacts': { // Calls › settings › Back up contacts: {a: 'load'} when its panel opens, then contacts-backup.js's act
         const b = this.loadContacts(true);
         if (!b) return;
         if (r.a === 'load') return this.emit('change');
