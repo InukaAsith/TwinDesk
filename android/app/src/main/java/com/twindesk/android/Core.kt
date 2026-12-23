@@ -162,6 +162,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     private fun start() {
         if (started || store.flag("exited", false)) return
         started = true
+        discovery.free = { !link.connected && link.state != "connecting" && link.pair == null && !peer.connected }
         discovery.start()
         if (dialInOn) discovery.dialPort = dialIn.start()
         bg.scheduleWithFixedDelay({ runCatching { returnTick() }.onFailure { Log.e("TwinDesk", "reconnect", it) } }, 3, 3, TimeUnit.SECONDS)

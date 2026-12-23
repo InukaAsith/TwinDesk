@@ -537,6 +537,7 @@ function setupIpc(ctx) {
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
     change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
+    if (partial?.autoPhone === true) require('../../shared/autophone.js').kick();
   });
   handle('setMesh', (partial) => change('mesh', partial, () => ctx.applyMesh && ctx.applyMesh()));
   // Debug (shared/debug-start.js, docs/debug.md): ask any device of the mesh; who may debug this computer.

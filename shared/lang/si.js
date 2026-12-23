@@ -2680,6 +2680,8 @@
   "Today": "අද",
   "Copied here": "මෙහි copy කළා",
   "Any colour": "ඕනෑම වර්ණයක්",
+  "Connect to a paired phone when it’s nearby": "යුගල කළ දුරකථනයක් අසල ඇති විට සම්බන්ධ වන්න",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "එකම ජාලයේ, දුරකථනයේ නවතම TwinDesk සමඟ. ඔබ විසන්ධි කරන දුරකථනයක් විසන්ධිව පවතී.",
   "Top": "ඉහළ",
   "Bottom": "පහළ",
   "Left": "වම",

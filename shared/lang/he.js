@@ -2664,6 +2664,8 @@
   "Bring the pointer back to this Mac to change portals.": "החזר את הסמן ל-Mac זה כדי לשנות שערים.",
   "Today": "היום",
   "Any colour": "כל צבע",
+  "Connect to a paired phone when it’s nearby": "התחברות לטלפון מותאם כשהוא בקרבת מקום",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "באותה רשת, עם TwinDesk עדכני בטלפון. טלפון שניתקת נשאר מנותק.",
   "Top": "למעלה",
   "Bottom": "למטה",
   "Left": "שמאל",

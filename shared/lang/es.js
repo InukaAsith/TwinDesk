@@ -2674,6 +2674,8 @@
   "Today": "Hoy",
   "Copied here": "Copiado aquí",
   "Any colour": "Cualquier color",
+  "Connect to a paired phone when it’s nearby": "Conectar con un teléfono vinculado cuando esté cerca",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "En la misma red y con TwinDesk actualizado en el teléfono. Un teléfono que desconectas sigue desconectado.",
   "Top": "Arriba",
   "Bottom": "Abajo",
   "Left": "Izquierda",

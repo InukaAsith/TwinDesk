@@ -2681,6 +2681,8 @@
   "Today": "今天",
   "Copied here": "在此複製",
   "Any colour": "任意顏色",
+  "Connect to a paired phone when it’s nearby": "已配對的手機在附近時自動連線",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "需在同一網路，且手機上的 TwinDesk 為最新版本。你中斷連線的手機會保持中斷。",
   "Top": "頂端",
   "Bottom": "底部",
   "Left": "左側",
