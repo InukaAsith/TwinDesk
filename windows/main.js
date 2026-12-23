@@ -319,6 +319,7 @@ function start() {
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: saveSettings, push: pushState, getDrive: () => drive, folders: () => folders, loadDrive,
+    on: (t, fn) => link.on(t, (m) => fn(m)),
     phoneShare: () => { const h = hub || (phoneLink ? loadHub() : null); return h && h.share; },
     devices: () => (() => { const v = peerView(); return v && v.id ? [{ id: v.id, name: v.name, os: v.os }] : []; })(),
     pick: async () => { const r = await require('electron').dialog.showOpenDialog(mainWin, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
@@ -1439,6 +1440,8 @@ function loadDrive() {
       send: (m) => link.send(m),
       session: () => link._fxSession(),
       peerName: () => peerName(),
+      peerId: () => link.current && link.current.deviceId,
+      isComputer: () => !(link.current && P.isPhoneOs(link.current.os)),
       setRequest: (fn) => { link.drive = fn; },
     },
     onChange: pushState,
