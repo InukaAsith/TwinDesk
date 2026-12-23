@@ -21,9 +21,13 @@
   <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-arm64.dmg"><img src=".github/assets/buttons/get-dmg.png" width="210" alt="Download for macOS (Apple silicon)"></a>
   <a href="#homebrew"><img src=".github/assets/buttons/get-brew.png" width="210" alt="Install with Homebrew"></a>
   <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-x86_64.AppImage"><img src=".github/assets/buttons/get-linux.png" width="210" alt="Download for Linux (AppImage)"></a>
+  <br>
+  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-Setup-3.4.0.exe"><img src=".github/assets/buttons/get-windows-pro.png" width="210" alt="Download TwinDesk Pro for Windows"></a>
+  <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-x86_64.AppImage"><img src=".github/assets/buttons/get-linux-pro.png" width="210" alt="Download TwinDesk Pro for Linux (AppImage)"></a>
 </p>
 
 <p align="center">
+  <sub><b>TwinDesk Pro is free too.</b> It also works on the lock screen, the login screen and admin prompts: <a href="#download-pro"><b>all Pro downloads</b></a></sub><br>
   <sub>Intel Macs, Windows on ARM, .deb, Arch, NixOS and everything else: <a href="#download"><b>all downloads</b></a> · iPhone without an app: <a href="#twindesk-web"><b>TwinDesk Web</b></a></sub>
 </p>
 
@@ -140,7 +144,7 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-Setup-3.4.0.exe"><img src="https://img.shields.io/badge/x64-Installer-0078d4?style=for-the-badge" alt="Windows, x64"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-Setup-3.4.0-arm64.exe"><img src="https://img.shields.io/badge/ARM64-Installer-005a9e?style=for-the-badge" alt="Windows on ARM"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-Portable-3.4.0.exe"><img src="https://img.shields.io/badge/Portable-.exe-3a6ea5?style=for-the-badge" alt="Windows, Portable"></a><br>
-<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-Portable-3.4.0-arm64.exe">ARM64</a>). <a href="#full-kvm">Professional (free)</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-Setup-3.4.0.exe">x64</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-Setup-3.4.0-arm64.exe">ARM64</a></sub>
+<sub>Portable runs without installing (<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-Portable-3.4.0-arm64.exe">ARM64</a>).<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
 
 </td>
 <td width="20%" align="center" valign="top">
@@ -151,7 +155,7 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 <a href="#apt"><img src="https://img.shields.io/badge/Debian_·_Ubuntu-APT-a80030?style=for-the-badge" alt="Linux, APT repository"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-x86_64.AppImage"><img src="https://img.shields.io/badge/Any_distro-AppImage-f0a30a?style=for-the-badge" alt="Linux, AppImage"></a><br>
 <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/twindesk-bin-3.4.0-1-x86_64.pkg.tar.zst"><img src="https://img.shields.io/badge/Arch-pkg.tar.zst-1793d1?style=for-the-badge" alt="Linux, Arch package"></a><br>
-<sub>ARM: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-arm64.deb">.deb</a>, <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-arm64.AppImage">AppImage</a><br>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#full-kvm">Professional (free)</a>: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-amd64.deb">.deb</a> · <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-x86_64.AppImage">AppImage</a></sub>
+<sub>ARM: <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-arm64.deb">.deb</a>, <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-3.4.0-arm64.AppImage">AppImage</a><br>NixOS: <code>nix run github:InukaAsith/TwinDesk</code> (<a href="#nixos--nix-flakes">more</a>)<br><a href="#download-pro"><b>TwinDesk Pro (free)</b></a> is below</sub>
 
 </td>
 <td width="20%" align="center" valign="top">
@@ -175,6 +179,38 @@ A native Rust input lane over UDP, a parallel file engine, hardware video. [How]
 </td>
 </tr>
 </table>
+
+<a name="download-pro"></a>
+
+## 🔐 TwinDesk Pro (free)
+
+Everything in TwinDesk, plus a system service, so your mouse and keyboard keep working at the **lock
+screen**, the **login screen**, **admin (UAC) prompts** and **Ctrl+Alt+Del**. It also unlocks the computer
+with your **phone's fingerprint or Face ID**. Free and open source like the rest, for Windows and Linux.
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+
+**🪟 Pro for Windows**<br><sub>10 and 11</sub>
+
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-Setup-3.4.0.exe"><img src="https://img.shields.io/badge/Pro_x64-Installer-0078d4?style=for-the-badge" alt="TwinDesk Pro, Windows x64"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-Setup-3.4.0-arm64.exe"><img src="https://img.shields.io/badge/Pro_ARM64-Installer-005a9e?style=for-the-badge" alt="TwinDesk Pro, Windows on ARM"></a>
+
+</td>
+<td width="50%" align="center" valign="top">
+
+**🐧 Pro for Linux**<br><sub>X11 and Wayland</sub>
+
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-amd64.deb"><img src="https://img.shields.io/badge/Pro_x64-.deb-d70a53?style=for-the-badge" alt="TwinDesk Pro, Linux .deb x64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-x86_64.AppImage"><img src="https://img.shields.io/badge/Pro_x64-AppImage-f0a30a?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage x64"></a><br>
+<a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-arm64.deb"><img src="https://img.shields.io/badge/Pro_ARM64-.deb-a80030?style=for-the-badge" alt="TwinDesk Pro, Linux .deb ARM64"></a> <a href="https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.0/TwinDesk-FullKVM-3.4.0-arm64.AppImage"><img src="https://img.shields.io/badge/Pro_ARM64-AppImage-b87708?style=for-the-badge" alt="TwinDesk Pro, Linux AppImage ARM64"></a>
+
+</td>
+</tr>
+</table>
+
+<p align="center"><sub>Already have TwinDesk? Install Pro over it: your pairings and settings stay. Then turn it on under <b>Login &amp; UAC</b> (<b>Login &amp; admin</b> on Linux).<br>
+The files are named <code>FullKVM</code>; the app calls it TwinDesk Professional. <a href="#full-kvm">Compare the editions</a>.</sub></p>
 
 <a name="homebrew"></a>
 
@@ -723,7 +759,7 @@ you have.
   admin** on Linux). It also has **Biometric unlock** (a phone's fingerprint or Face ID, Touch ID or
   Windows Hello unlocks and signs in; on Windows as the default sign-in option or picked from
   Sign-in options) and mesh managers. The Standard edition shows these pages but has none of it
-  inside. Its files are the `FullKVM` ones. [Details](docs/full-kvm.md).
+  inside. Its files are the `FullKVM` ones: **[download it](#download-pro)**. [Details](docs/full-kvm.md).
 - **TwinDesk Portable** (Windows) is one .exe that runs without installing. As administrator it also
   does the firewall, folder sharing and Wake on LAN; drivers, Login & UAC and the calls' sound need
   the installed app.
