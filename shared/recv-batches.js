@@ -87,7 +87,8 @@ class RecvBatches {
       else if (all) this.recv.partials.dropBatch(this.from(), b.root);
       else this.keep(b, 'failed', b.error || 'Not everything arrived');
     }
-    if (all) this.recv.tx.finish(key(batch), 'done', { path: b.placed[0] });
+    if (this.quiet(b)) this.stopped(batch);
+    else if (all) this.recv.tx.finish(key(batch), 'done', { path: b.placed[0] });
     else if (b.cancelled || (b.kind === 'send' && !b.to)) this.stopped(batch); // a failed Send is listed from what's kept of it
     else this.recv.tx.finish(key(batch), 'failed', { error: b.error || 'Not everything arrived' });
   }
@@ -115,17 +116,24 @@ class RecvBatches {
     return false;
   }
 
-  // A file offered again that came whole just before the connection dropped: said so, nothing goes.
+  // A file offered again that came whole just before the connection dropped: said so, nothing goes. Also when
+  // it was the last one, so that its batch was over here.
   whole(m, b, size) {
-    if (!b.cont || b.kind !== 'send' || !m.rs) return false;
+    if (b.kind !== 'send' || b.to || !m.rs) return false;
     const at = this.recv.partials.whole(this.from(), m.rs, size);
     if (!at) return false;
     this.send({ t: T.FILE_ACCEPT, id: m.id, rs: { done: 1 } });
+    b.had = (b.had || 0) + 1;
     if ('doneBytes' in b) b.doneBytes += size; else b.got += size;
     b.gotBytes = (b.gotBytes || 0) + size;
     this.recv.tx.fileEnd(key(m.batch), m.id, true, size);
     this.recv._batchStep(m.batch, true);
     return true;
+  }
+
+  // Nothing of this batch is new: it was over here, and shown, before the sender heard.
+  quiet(b) {
+    return !b.cont && b.had === b.count;
   }
 
   // ---- from the Files page ----
