@@ -134,7 +134,7 @@ function begin(o, getWin) {
     try {
       const list = contributions();
       loaded = JSON.stringify(list);
-      return { ...(list.length ? { plug: loaded } : {}), ...(themes.size ? { skins: JSON.stringify(looks()) } : {}) };
+      return { ...(list.length ? { plug: loaded } : {}), ...(themes.size ? { skins: JSON.stringify(looks()), themeAccent: Look.themeAccent(obj(obj(o.deps ? o.deps() : {}).settings).ui?.themeAccent) } : {}) };
     } catch (e) { log('[plugins] ' + errText(e)); loaded = '[]'; return {}; }
   }
   const restart = () => loaded !== null && JSON.stringify(contributions()) !== loaded;

@@ -2,7 +2,7 @@
 // In the control window's <head>, before it paints: Glass or Simple (General › Appearance › Style)
 // from the window's ?look= query (the main process passes settings.ui.style), so the first frame is
 // already the right one. Glass unless it says simple; UI.look keeps it in step afterwards.
-// A plugin's theme (contributes.themes) is colours only: SkinLook.set(theme, the person's accent) puts them into the
+// A plugin's theme (contributes.themes) is colours only: SkinLook.set(theme, the id of one of its accents) puts them into the
 // window's own CSS variables, light or dark as the window is (shared/ui-skin.css has the rest).
 'use strict';
 const SkinLook = (() => {
@@ -22,7 +22,8 @@ const SkinLook = (() => {
     if (!skin) return;
     const c = now(skin);
     const mix = (n, over = 'transparent') => `color-mix(in srgb, ${c.text} ${n}%, ${over})`;
-    const accent = own || c.accent;
+    const pick = (skin.accents || []).find((a) => a.id === own);
+    const accent = pick ? now(pick) : c.accent;
     const vars = {
       '--accent': accent, '--on-accent': ink(accent), '--content': c.background, '--sidebar': c.sidebar || c.background, '--card': c.card, '--text': c.text,
       '--muted': c.muted || mix(68, c.card), '--faint': mix(48, c.card), '--idle': mix(48, c.card), '--line': mix(9), '--row-line': mix(8),
@@ -35,14 +36,14 @@ const SkinLook = (() => {
     put = Object.keys(vars);
   }
   dark.addEventListener('change', draw);
-  return { set(s, accent) { skin = s || null; own = accent || ''; draw(); }, accent: (s) => now(s).accent };
+  return { set(s, accent) { skin = s || null; own = accent || ''; draw(); } };
 })();
 try {
   const q = new URLSearchParams(location.search);
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
-  if (skin) SkinLook.set(skin);
+  if (skin) SkinLook.set(skin, q.get('themeAccent'));
 } catch {
   document.documentElement.classList.add('glass');
 }

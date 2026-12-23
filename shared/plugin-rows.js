@@ -72,6 +72,11 @@
       i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
       out.push(i);
     }
+    if (r.color) {
+      const i = el('input', { type: 'color', value: r.color.value, ariaLabel: r.label });
+      i.onchange = () => put(r.color, i.value); // once, when the picker closes
+      out.push(i);
+    }
     if (r.keys) out.push(...recorder(r.keys, r.label, k).filter(Boolean));
     for (const b of [r.button, ...(r.buttons || [])].filter(Boolean)) out.push(k.button(b.label, () => press(b), b));
     if (r.menu) { // a list that opens, and goes back to its name
