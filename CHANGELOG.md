@@ -38,6 +38,9 @@ Some new text is in English for now in the other languages.
 - **Plugins can do more**: windows that float at an edge or round a Mac's notch, take dropped files and give them out; their own
   crossing animation; the pointer straight to a place on another computer; and cursor portals, File Shelf, transfers,
   the other computer's apps, waking and virtual displays ([docs/plugins.md](docs/plugins.md)).
+- **Themes as plugins.** General › Appearance › Style is a list now: Glass, Simple and the themes you installed, used at once.
+  A theme is only colours and corners, light and dark; nothing of it runs. **Pastels** is the first.
+- **Plugins window: a Themes tab**, and Browse shows what's featured first, then the most downloaded.
 - **General shows one section at a time.** Search and links open the right one.
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
@@ -79,6 +82,7 @@ Some new text is in English for now in the other languages.
 
 ### Fixed
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
+- **Style (Glass or Simple) is kept in Multi-device** on Windows and Linux; a change there did nothing.
 - **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
   Started in the tray, it isn't made until you open it.
 - **Less memory with no sound shared**: the speakers are listed only once a device is connected with audio sharing on,

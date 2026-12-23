@@ -46,6 +46,8 @@ const demo = (version, needs) => zip({
   'ui/index.html': '<!doctype html><meta charset="utf-8"><title>x</title><p id="s"></p><script src="page.js"></script>',
   'ui/page.js': "TwinDesk.onState((s) => { document.getElementById('s').textContent = s.v + ':' + s.n; });",
 });
+const NIGHT = { id: 'night', name: 'Night', radius: 14, colors: ['#b5ead7', '#ffcdb2', '#cdb4f6'], light: { background: '#f6f6f4', card: '#ffffff', text: '#1d1d1f', accent: '#1f7a55' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7' } };
+const theme = zip({ 'twindesk-plugin.json': JSON.stringify({ id: 'nights', name: 'Nights', version: '1.0.0', description: 'A made-up theme.', author: 'Someone', contributes: { themes: [NIGHT] } }) });
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 process.env.TWINDESK_PLUGIN_STORE = 'https://store.test/';
 process.env.TWINDESK_PLUGIN_KEY = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
@@ -61,7 +63,9 @@ web['https://store.test/media/demo/one.png'] = PNG;
 web['https://store.test/media/demo/two.png'] = PNG;
 function publish(list) {
   const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', date: '2026-12-20', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
-  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [{ id: 'demo', name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  web['https://store.test/nights'] = theme;
+  const nights = { id: 'nights', name: 'Nights', description: 'A made-up theme.', author: 'Someone', license: 'GPL-3.0', theme: true, versions: [{ version: '1.0.0', needs: [], files: [{ os: 'any', arch: 'any', url: 'https://store.test/nights', sha256: crypto.createHash('sha256').update(theme).digest('hex'), size: theme.length }] }] };
+  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
@@ -81,17 +85,17 @@ async function run() {
     clipboard: { ...s.clipboard, history: [] }, vcam: {}, pcScreen: { ...s.pcScreen, mode: 'off', monitors: [], extendPx: [1920, 1080], mac: { accept: false }, vdd: { checked: true, installed: true } }, pcApps: {}, apps: { list: [] },
     terminal: { ...s.terminal, server: {} }, files: { ...s.files, received: '', smb: {}, incoming: [], drag: {}, clip: {} }, notifs: { ...s.notifs, history: [], apps: [] }, phone: { nearby: [], assets: 0, settings: s.phone },
     setup: { missing: [], show: false }, net: { ...s.net, radio: 'on' }, hub: { ...s.hub, connected: false }, about: { app: { name: 'TwinDesk', version: '3.3.5' }, pc: {} }, updates: {}, mesh: {}, peers: [],
-    modules: Mods.view(s.modules, atStart),
+    modules: Mods.view(s.modules, atStart), look: require('../look.js').view(s.ui),
   });
   const push = () => { if (main && !main.isDestroyed()) main.webContents.send('state', state()); };
-  require(path.join(dir, 'ipc.js'))({ settings, buildState: state, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) }, link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }), sound: {}, audio: {} });
+  const { calls } = require(path.join(dir, 'ipc.js'))({ settings, buildState: state, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) }, link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }), sound: {}, audio: {} });
   const errors = [];
   app.on('web-contents-created', (_e, w) => w.on('console-message', (m) => { if (m.level === 'error' || /Uncaught/.test(m.message)) errors.push(m.message); }));
   // A Mac and, in Multi-device, a phone too: only computers run plugins.
   const near = [{ id: 'mac1', name: 'MacBook <i>Air</i>', os: 'mac' }, ...(mesh ? [{ id: 'phone1', name: 'Phone', os: 'android' }] : [])];
   const bus = { connectedIds: () => near.map((d) => d.id), on() {}, onPeer() {}, send: () => true };
   const manager = require('../plugins-app.js').start({
-    system: MODE.startsWith('linux') ? 'linux' : 'win', modules: () => Mods.view(settings.modules, atStart), language: () => LANG, id: () => 'local', name: () => 'This PC', updates: () => true, log: (m) => { if (process.env.TWINDESK_VERBOSE) console.log(m); },
+    system: MODE.startsWith('linux') ? 'linux' : 'win', modules: () => Mods.view(settings.modules, atStart), language: () => LANG, id: () => 'local', name: () => 'This PC', updates: () => true, deps: () => ({ settings, actions: calls }), log: (m) => { if (process.env.TWINDESK_VERBOSE) console.log(m); },
     ...(mesh ? { hub: { bus, peers: () => near } } : { link: { current: { deviceId: 'mac1', name: near[0].name, os: 'mac' }, on() {}, send() {} } }),
   }, () => main);
   assert.ok(manager);
@@ -123,7 +127,7 @@ async function run() {
   const has = (key) => js(`[...document.querySelectorAll('[data-key]')].some((x) => x.dataset.key === ${JSON.stringify(key)})`);
 
   // Browse is first, then Installed, then Updates; every feature has its icon.
-  assert.deepStrictEqual(await js("[...document.querySelectorAll('#tabs [data-key]')].map((b) => [b.dataset.key, b.getAttribute('aria-selected')].join())"), ['tab:browse,true', 'tab:installed,false', 'tab:updates,false']);
+  assert.deepStrictEqual(await js("[...document.querySelectorAll('#tabs [data-key]')].map((b) => [b.dataset.key, b.getAttribute('aria-selected')].join())"), ['tab:browse,true', 'tab:themes,false', 'tab:installed,false', 'tab:updates,false']);
   await press('tab:installed');
   await until(() => js("document.querySelectorAll('.app-icon.tile svg').length > 20"), 'the features’ icons');
   assert.deepStrictEqual(await js("[...document.querySelectorAll('.row')].filter((r) => r.querySelector('[data-key^=\"on:\"]') && !r.querySelector('.app-icon svg path[d*=\"M\"]')).map((r) => r.innerText)"), [], 'none without one');
@@ -154,6 +158,32 @@ async function run() {
   await until(() => (settings.modules.gone || []).includes('camera'), 'camera uninstalled');
   await press('tab:browse');
   await until(() => has('in:iossign'), 'in Browse');
+
+  // A theme: in a tab of its own, not in Browse; installed without a question, used at once, nothing of it runs, and Glass again without it.
+  await until(() => has('in:demo'), 'the store');
+  assert.ok(!(await has('in:nights')), 'no theme in Browse');
+  assert.ok((await text()).includes(t('Featured')), 'what’s featured says so');
+  await press('tab:themes');
+  assert.deepStrictEqual([await until(() => has('in:nights'), 'the theme'), await has('in:demo')], [true, false]);
+  await press('in:nights'); await yes();
+  await press('use:nights/night');
+  const look = () => inMain("(() => { const c = getComputedStyle(document.documentElement), d = matchMedia('(prefers-color-scheme: dark)').matches, r = document.documentElement.classList; return [r.contains('skin'), r.contains('glass'), c.getPropertyValue('--content') === (d ? '#151517' : '#f6f6f4'), c.getPropertyValue('--on-accent') === (d ? '#161618' : '#ffffff')].join(); })()");
+  await until(async () => (await look()) === 'true,false,true,true', 'the theme used');
+  assert.ok(!Object.keys(require.cache).some((f) => /plugin-host\.js$/.test(f)), 'nothing runs for a theme');
+  assert.deepStrictEqual(await inMain("[...[...document.querySelectorAll('#page-general select')].find((x) => [...x.options].some((o) => o.value === 'simple')).options].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
+  assert.strictEqual(settings.ui.style, 'nights/night');
+  assert.ok(JSON.parse(manager.query().skins)[0].id === 'nights/night', 'there from the first frame');
+  await shot(main, '1b-theme'); await shot(win, '1c-themes');
+  await inMain("document.querySelector('#nav [data-base=\"cursor\"]').click()"); await shot(main, '1d-theme-mouse'); await inMain("document.querySelector('#nav [data-base=\"general\"]').click()");
+  await press('tab:installed'); await press('on:nights');
+  await until(async () => (await look()).startsWith('false,true'), 'off: Glass');
+  await press('on:nights');
+  await until(async () => (await look()).startsWith('true,false'), 'on: the theme');
+  await press('rm:nights'); await yes();
+  await until(async () => (await look()).startsWith('false,true'), 'uninstalled: Glass');
+  settings.ui.style = 'glass';
+  assert.ok(!(await text()).includes(t('Restart TwinDesk to finish.')) || settings.modules.gone.length, 'no restart for it');
+  await press('tab:browse');
 
   // The store: install, run, its own page, a setting, an update that asks for more, uninstall.
   await until(() => has('in:demo'), 'the store’s plugin');

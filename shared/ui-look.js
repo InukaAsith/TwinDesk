@@ -12,18 +12,23 @@
   let applied = '';
 
   UI.look = (look) => {
-    if (look && look.style) document.documentElement.classList.toggle('glass', look.style !== 'simple');
+    if (look && look.style) {
+      document.documentElement.classList.toggle('glass', !look.skin && look.style !== 'simple');
+      SkinLook.set(look.skin, look.accent);
+      if (look.skin) { applied = ''; return; } // its own accent, or the person's: set there
+    }
     const c = look && look.color;
     if (!c || c === applied) return;
     applied = c;
     document.documentElement.style.setProperty('--accent', c);
   };
 
-  // Glass (the default: the iPad app's look) or Simple (flat, as before).
+  // Glass (the default: the iPad app's look), Simple (flat, as before), or a theme of a plugin.
   UI.styleRow = (onChange) => {
-    const seg = UI.segmented([{ value: 'glass', label: t('look.glass') }, { value: 'simple', label: t('look.simple') }], onChange);
-    const row = UI.row(t('Style'), t('Glass: soft colours from the accent behind translucent cards'), [seg.el]);
-    row.render = (v) => seg.set(v === 'simple' ? 'simple' : 'glass');
+    const list = (skins) => [{ value: 'glass', label: t('look.glass') }, { value: 'simple', label: t('look.simple') }, ...skins.map((s) => ({ value: s.id, label: s.name }))];
+    const sel = UI.select(list([]), onChange);
+    const row = UI.row(t('Style'), t('Glass: soft colours from the accent behind translucent cards'), [sel.el]);
+    row.render = (look) => { if (look) { sel.options(list(look.skins || [])); sel.set(look.style || 'glass'); } };
     return row;
   };
 
@@ -52,12 +57,13 @@
     };
     row.render = (look) => {
       if (!look) return;
-      const key = look.os + (look.accents || []).join();
+      const os = look.skin ? SkinLook.accent(look.skin) : look.os; // a theme's own accent first, the system's without one
+      const key = [os, look.skin && look.skin.name, look.accents].join();
       if (key !== built) {
         built = key;
         box.textContent = '';
         buttons.length = 0;
-        make('', look.os, t('System'));
+        make('', os, look.skin ? look.skin.name : t('System'));
         for (const c of look.accents || []) make(c, c, c);
       }
       for (const b of buttons) {

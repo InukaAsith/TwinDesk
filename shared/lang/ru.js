@@ -3089,6 +3089,8 @@
   "This plugin requires permission to:": "Плагину требуются следующие разрешения:",
   "The plugin store is currently unavailable.": "Магазин плагинов сейчас недоступен.",
   "Browse": "Обзор",
+  "Themes": "Темы",
+  "Featured": "Рекомендуем",
   "Restart TwinDesk to finish.": "Перезапустите TwinDesk, чтобы завершить.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "Отключайте функции или удаляйте те, которыми не пользуетесь, и добавляйте новые из магазина плагинов. Отключённая функция вообще не загружается.",
   "Communicate with this plugin on your other computers": "Связываться с этим плагином на других ваших компьютерах",

@@ -3134,6 +3134,8 @@
   "This plugin requires permission to:": "此外掛程式需要以下權限：",
   "The plugin store is currently unavailable.": "目前無法連線到外掛程式商店。",
   "Browse": "瀏覽",
+  "Themes": "主題",
+  "Featured": "精選",
   "Restart TwinDesk to finish.": "重新啟動 TwinDesk 以完成。",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "關閉功能或解除安裝不使用的功能，並從外掛程式商店新增更多功能。關閉的功能完全不會載入。",
   "Communicate with this plugin on your other computers": "與您其他電腦上的此外掛程式通訊",

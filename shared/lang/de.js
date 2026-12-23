@@ -3087,6 +3087,8 @@
   "This plugin requires permission to:": "Dieses Plugin benötigt folgende Berechtigungen:",
   "The plugin store is currently unavailable.": "Der Plugin-Store ist gerade nicht erreichbar.",
   "Browse": "Entdecken",
+  "Themes": "Designs",
+  "Featured": "Empfohlen",
   "Restart TwinDesk to finish.": "Starte TwinDesk neu, um abzuschließen.",
   "Turn features off or uninstall the ones you don’t use, and add more from the plugin store. A feature that’s off isn’t loaded at all.": "Schalte Funktionen aus oder deinstalliere, was du nicht brauchst, und füge weitere aus dem Plugin-Store hinzu. Eine ausgeschaltete Funktion wird gar nicht geladen.",
   "Communicate with this plugin on your other computers": "Mit diesem Plugin auf deinen anderen Computern kommunizieren",

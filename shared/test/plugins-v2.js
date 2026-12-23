@@ -20,6 +20,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-plugins2-'));
 const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const base = { id: 'demo', name: 'Demo', version: '1.0.0' };
 const man = (x) => M.manifest({ ...base, ...x });
+// Themes: colours only, and none that can't be read.
+{
+  const night = { id: 'night', name: 'Night {me}', light: { background: '#F6F6F4', card: '#ffffff', text: '#1d1d1f', accent: '#1f7a55' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7', evil: 'url(x)' } };
+  const look = (x) => man({ main: undefined, needs: [], page: undefined, contributes: { themes: [{ ...night, ...x }] } });
+  const r = look({ radius: 99 });
+  assert.ok(r.ok, r.why);
+  assert.deepStrictEqual([r.m.main, M.onlyThemes(r.m)], ['', true], 'nothing to run');
+  assert.deepStrictEqual(r.m.contributes.themes, [{ id: 'night', name: 'Night me', radius: 24, light: { ...night.light, background: '#f6f6f4' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7' } }]);
+  assert.strictEqual(M.onlyThemes(man({ contributes: { themes: [night] }, main: 'main.js' }).m), false, 'one with code too');
+  for (const [why, x] of Object.entries({ 'light.card': { light: { ...night.light, card: undefined } }, 'a colour like': { dark: { ...night.dark, sidebar: 'red;}' } }, 'can’t be read': { dark: { ...night.dark, text: '#444444' } }, 'accent can’t': { light: { ...night.light, accent: '#b5ead7' } }, 'three colours': { colors: ['#ffffff'] }, name: { name: '' }, 'an id': { id: 'A/b' } })) {
+    const bad = look(x);
+    assert.ok(!bad.ok && bad.why.includes(why), `${why}: ${bad.why}`);
+  }
+  const Look = require('../look.js');
+  assert.strictEqual(Look.style('nights/night'), 'nights/night', 'kept while it’s away');
+  assert.deepStrictEqual(['../x', 'a/b/c', 'x/<b>', {}].map(Look.style), ['glass', 'glass', 'glass', 'glass']);
+  assert.deepStrictEqual([Look.view({ style: 'nights/night' }).style, Look.view({ style: 'nights/night' }).skin], ['glass', null]);
+}
 
 // ---- what the manifest may add ----
 {
