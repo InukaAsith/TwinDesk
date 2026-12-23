@@ -168,7 +168,7 @@ async function testMode(mode) {
       const startBtn = `[...document.querySelectorAll('#page-camera button')].find((b) => b.textContent === 'Start')`;
       for (const kind of ['ios', 'ipad']) {
         state = session(kind);
-        state.camera = { on: true, connected: true, peerShares: true };
+        state.camera = { on: true, connected: true, peerShares: true, sources: [{ id: 'ph', name: 'My iPhone', os: 'ios' }] }; // sources: Multi-device's (shared/cam-multi.js)
         state.phone.bridge = { state: 'off', windows: [] }; // no wireless debugging: it isn't needed
         push(); await delay(120); await go('camera');
         const c = await text('camera');
