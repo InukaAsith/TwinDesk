@@ -166,6 +166,7 @@ function setupIpc(ctx) {
     if (a) shell.openExternal(a.url);
   });
   handle('clearHistory', () => clip.clearHistory());
+  handle('clearNotifHistory', () => notifs.clearHistory());
   handle('pinHistory', (arg) => arg && clip.pinHistory(Number(arg.index), arg.on === true)); // shared/cliprecent.js
   handle('history', (r) => { if (r && typeof r === 'object' && ctx.history) ctx.history(r); });
   handle('setTab', (tab) => change('ui', { tab }));

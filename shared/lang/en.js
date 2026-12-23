@@ -2678,6 +2678,8 @@
   "Block": "Block",
   "Blocked: its messages aren’t shown here": "Blocked: its messages aren’t shown here",
   "Bring the pointer back to this Mac to change portals.": "Bring the pointer back to this Mac to change portals.",
+  "Today": "Today",
+  "Copied here": "Copied here",
   "Clear All": "Clear All",
   "Click an edge of a display on this Mac.": "Click an edge of a display on this Mac.",
   "Windows key": "Windows key",

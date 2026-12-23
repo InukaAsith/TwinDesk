@@ -2671,6 +2671,8 @@
   "Block": "Blockieren",
   "Blocked: its messages aren’t shown here": "Blockiert: Seine Nachrichten werden hier nicht angezeigt",
   "Bring the pointer back to this Mac to change portals.": "Hol den Zeiger zurück zu diesem Mac, um Portale zu ändern.",
+  "Today": "Heute",
+  "Copied here": "Hier kopiert",
   "Clear All": "Alle löschen",
   "Click an edge of a display on this Mac.": "Klicke auf einen Rand eines Bildschirms dieses Macs.",
   "Windows key": "Windows-Taste",

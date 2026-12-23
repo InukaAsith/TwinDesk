@@ -2677,6 +2677,8 @@
   "Block": "Zablokuj",
   "Blocked: its messages aren’t shown here": "Zablokowano: wiadomości z tego urządzenia nie są tu wyświetlane",
   "Bring the pointer back to this Mac to change portals.": "Przenieś wskaźnik z powrotem na tego Maca, aby zmienić portale.",
+  "Today": "Dzisiaj",
+  "Copied here": "Skopiowano tutaj",
   "Clear All": "Wyczyść wszystko",
   "Click an edge of a display on this Mac.": "Kliknij krawędź ekranu na tym Macu.",
   "Windows key": "Klawisz Windows",
