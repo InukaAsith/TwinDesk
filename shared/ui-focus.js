@@ -5,11 +5,10 @@
 //              those that need it there hidden (UI.AWAY_HIDE); its × lets it go until it connects again;
 //   none       never paired, or let go: Home, Connection, Explore and what works alone (shared/ui-kinds.js).
 // The top of the sidebar holds one device; the others nearby fold into one line under it (one: its name
-// and Connect; more: "2 nearby", a short list). Multi-device lists every available device instead: its
-// tiles all stay, only offline ones fold (shared/sidebar-model.js fold).
+// and Connect; more: "2 nearby", a short list).
 //   UI.focus.get(s) -> { id, name, kind, os, at, state: 'connected' | 'nearby' | 'away' } | null
 //   UI.focus.away(s) -> that device while nothing is connected, else null
-//   UI.focusSidebar(s, { all }): after the shell's own tiles are drawn (#phones, #pcs); all: none folded (Multi-device)
+//   UI.focusSidebar(s): after the shell's own tiles are drawn (#phones, #pcs)
 'use strict';
 
 (function () {
@@ -123,7 +122,7 @@
   document.addEventListener('pointerdown', (e) => { if (openList && !openList.contains(e.target) && !e.target.closest('.focus-more')) closeList(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeList(); });
 
-  UI.focusSidebar = (s, { all: every = false } = {}) => {
+  UI.focusSidebar = (s) => {
     record(s);
     const { top, more } = slots();
     if (!top) return;
@@ -134,7 +133,7 @@
     // No device to be about: the tiles as they are (nearby ones), nothing added.
     if (!f) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
     const mine = all.find((b) => (f.state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));
-    const others = every ? [] : all.filter((b) => b !== mine && !b.classList.contains('connected'));
+    const others = all.filter((b) => b !== mine && !b.classList.contains('connected'));
     for (const b of others) b.hidden = true;
     // Away: a tile of its own, in the shell's style, with the time it was last seen and its ×.
     if (f.state === 'away') {
