@@ -41,15 +41,13 @@ function dosTime(d) {
 async function listFolder(dir) {
   const out = [];
   async function walk(abs, rel) {
-    let ents;
-    try { ents = await fsp.readdir(abs, { withFileTypes: true }); } catch (_) { return; }
+    const ents = await fsp.readdir(abs, { withFileTypes: true });
     ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const e of ents) {
       if (out.length >= MAX_ENTRIES) throw new Error('too many files');
       const a = path.join(abs, e.name);
       const r = rel ? `${rel}/${e.name}` : e.name;
-      let st;
-      try { st = await fsp.lstat(a); } catch (_) { continue; }
+      const st = await fsp.lstat(a);
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { out.push({ rel: r, abs: a, size: 0, mtime: st.mtime, dir: true }); await walk(a, r); }
       else if (st.isFile()) out.push({ rel: r, abs: a, size: st.size, mtime: st.mtime, dir: false });
