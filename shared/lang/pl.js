@@ -3387,6 +3387,8 @@
   "{n} hours ago": "{n} godz. temu",
   "yesterday": "wczoraj",
   "{n} days ago": "{n} dni temu",
+  "Away": "Poza zasięgiem",
+  "{n} away": "{n} poza zasięgiem",
   "Away, {when}": "Poza zasięgiem, {when}",
   "{name} nearby": "{name} w pobliżu",
   "{n} nearby": "W pobliżu: {n}",

@@ -65,7 +65,7 @@
 
   // ---------------------------------------------------------------- a page of the person's own
   // The sidebar button of a page's version shown now, or null.
-  const shownBtn = (base) => [...document.querySelectorAll(`#nav .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
+  const shownBtn = (base) => [...document.querySelectorAll(`:is(#nav, #nav-pins) .nav-item[data-base="${base}"]`)].find((b) => b.parentElement && !b.parentElement.hidden && !b.parentElement.classList.contains('mod-off'));
 
   function ownPage(x0, k0) {
     const cur = (s) => (read(kindOf(s)) || []).find((x) => x.id === x0.id); // as it is for the kind in session
@@ -113,6 +113,7 @@
 
   // ---------------------------------------------------------------- the sidebar, for the kind in session
   let nav = null;
+  let pins = null; // Multi-device's: the line and what is under it, in a list of its own that stays at the window's bottom
   let base = []; // the sidebar as the shell built it: the default order
   const ownLis = new Map(); // the person's own pages' items, in the sidebar only for their kind
   let mine = []; // the gaps and groups laid out here
@@ -150,7 +151,9 @@
     const order = items ? build(items, k) : defaultLis(k);
     if (!items) mine = order.filter((li) => !base.includes(li));
     const at = order.findIndex((li) => li.classList.contains('sep'));
-    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...(at < 0 ? [] : order.slice(at)));
+    const bottom = at < 0 ? [] : order.slice(at);
+    nav.replaceChildren(...order.slice(0, at < 0 ? order.length : at), ...extra, ...(pins ? [] : bottom));
+    if (pins) pins.replaceChildren(...bottom);
     lit();
   }
 
@@ -559,6 +562,7 @@
   UI.arrangeHold = (el) => {
     if (!el) return;
     nav = el;
+    pins = document.getElementById('nav-pins');
     addPlugins();
     for (const li of nav.children) {
       const id = baseId(li);
@@ -567,9 +571,10 @@
       if (base.length && isGap(base[base.length - 1])) base.pop(); // the space before the first of them
     }
     nav.replaceChildren(...base);
+    if (pins) { const at = base.findIndex((li) => li.classList.contains('sep')); if (at >= 0) pins.replaceChildren(...base.slice(at)); }
     new MutationObserver(lit).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
     if (UI.api && UI.api.getState) Promise.resolve(UI.api.getState()).then((s) => hideOff((s && s.modules && s.modules.off) || []), () => {});
-    nav.addEventListener('contextmenu', (e) => {
+    for (const list of [nav, pins]) if (list) list.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       popMenu({ x: e.clientX, y: e.clientY }, [
         { label: t('Arrange sidebar'), icon: 'activity', run: () => UI.arrangeOpen() },

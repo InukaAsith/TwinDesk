@@ -166,13 +166,15 @@
 
   function renderSidebar(s) {
     const l = s.link;
+    const trying = (l.state === 'connecting' || l.state === 'reconnecting') && M.trying(s); // one that is away is tried without saying so
     const dot = l.state === 'connected' ? 'good' : l.state === 'identity_changed' ? 'bad'
-      : (s.pairing || l.state === 'connecting' || l.state === 'reconnecting') ? 'warn' : '';
+      : (s.pairing || trying) ? 'warn' : '';
     $('peer-dot').className = 'dot ' + dot;
     let text = t('Not paired');
     if (l.state === 'connected') text = l.macName + (UI.via(s) !== 'Wi-Fi' ? ', ' + UI.via(s) : '') + (l.rtt != null ? ', ' + t('{value} ms', { value: l.rtt }) : '');
     else if (s.pairing) text = t('Pairing…');
-    else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Reconnecting…');
+    else if (trying) text = t('Reconnecting…');
+    else if (l.state === 'connecting' || l.state === 'reconnecting') text = t('Not connected');
     else if (l.state === 'identity_changed') text = t('Identity changed');
     $('peer-text').textContent = text;
     if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
@@ -264,15 +266,17 @@
     for (const x of tiles) if (x.connected && now - (seen[x.id] || 0) > 60000) { seen[x.id] = now; changed = true; }
     if (changed) try { localStorage.setItem('td.sidebar.seen', JSON.stringify(seen)); } catch (_) { /* no storage */ }
   }
-  function foldButton(hidden) {
-    const b = el('button', { class: 'phones-more', text: foldOpen ? t('Show fewer') : t('Show {count} more', { count: hidden }) });
+  const awaySub = (tile) => { const at = Math.max(0, ...[tile.id, ...tile.forget].map((id) => seen[id] || 0)); return at && UI.focus ? t('Away, {when}', { when: UI.focus.ago(at) }) : t('Away'); };
+  function foldButton(hidden, away) {
+    const b = el('button', away ? { class: 'focus-go', text: foldOpen ? t('Hide') : t('Show') } : { class: 'phones-more', text: foldOpen ? t('Show fewer') : t('Show {count} more', { count: hidden }) });
     b.setAttribute('aria-expanded', foldOpen ? 'true' : 'false');
     b.onclick = () => {
       foldOpen = !foldOpen;
       try { localStorage.setItem('td.sidebar.more', foldOpen ? '1' : '0'); } catch (_) { /* no storage */ }
       if (lastPhones) renderPhones(lastPhones);
     };
-    return b;
+    // The ones that are away: one line, as the one-to-one window's others nearby (shared/ui-focus.js).
+    return away ? el('div', { class: 'focus-more phones-away' }, [el('span', { class: 'focus-more-t', text: t('{n} away', { n: hidden }) }), b]) : b;
   }
 
   function renderPhones(s) {
@@ -301,7 +305,7 @@
       return (rtt != null ? t('{value} ms', { value: rtt }) : t('Connected')) + (bat != null ? ', ' + bat + '%' + (chg ? ' ⚡' : '') : '');
     };
     const phones = ph.nearby.map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected, connecting: !!(ph.connecting && ph.connecting.id === d.id), sub: subOf(d) }));
-    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [] });
+    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [], near: M.nearOf(s) });
     // An iPhone through another computer whose screen comes through a USB cable of the mesh: its tile opens it.
     for (const tile of tiles) {
       if (tile.kind === 'phone') continue;
@@ -309,6 +313,7 @@
       tile.sub = tile.state === 'via' ? t('via {via}', { via: tile.via.join(', ') || t('another device') })
         : tile.connected ? (peer.rtt != null ? t('{value} ms', { value: peer.rtt }) : t('Connected')) + (tile.selected && UI.via(s) && UI.via(s) !== 'Wi-Fi' ? ', ' + UI.via(s) : '')
         : tile.state === 'connecting' ? t('Connecting…')
+        : tile.away ? awaySub(tile)
         : peer.state === 'waiting' ? t('Waiting for it to connect')
         : peer.state === 'identity_changed' ? t('Identity changed') : t('Not connected');
     }
@@ -352,6 +357,7 @@
         tile.connected ? el('span', { class: 'dot good' }) : tile.state === 'connecting' ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : tile.state === 'via' ? el('span', { class: 'pill muted', text: t('via {via}', { via: tile.via[0] || '…' }) }) : null,
       ]);
       b.dataset.id = tile.id;
+      b.dataset.near = tile.state === 'offline' || tile.state === 'via' ? '' : '1'; // shared/ui-focus.js
       b.dataset.connected = tile.connected ? '1' : '';
       b.dataset.selected = tile.selected ? '1' : '';
       if (tile.action === 'none' && !tile.cable) b.setAttribute('aria-disabled', 'true');
@@ -362,7 +368,7 @@
         b.oncontextmenu = (e) => { e.preventDefault(); forget(); };
       }
       return b;
-    }), ...(folded.hidden ? [foldButton(folded.hidden)] : []));
+    }), ...(folded.hidden ? [foldButton(folded.hidden, tiles.some((x) => x.away))] : []));
     markTiles();
   }
 
@@ -462,7 +468,7 @@
   api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
 
   // ↑/↓ move between tabs while the sidebar has focus.
-  nav.addEventListener('keydown', (e) => {
+  for (const list of [nav, $('nav-pins')]) list.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const ids = [...views.keys()].filter((id) => { const v = views.get(id); return !v.def.navHidden && !(v.def.hidden && UI.state && v.def.hidden(UI.state)); });
