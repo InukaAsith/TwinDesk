@@ -234,6 +234,23 @@ const cases = {
     assert.strictEqual(sha(await arrived(g, other)), sha(other));
     end(h, g);
   },
+  async 'the disk fills up half way: it fails with the reason, what is there goes, Retry works'() {
+    for (const kind of ['windows', 'linux', 'mac']) {
+      const [h, g] = await pair(kind, 'windows', `en${++n}`);
+      const src = source(200);
+      g.sender.send([src]);
+      await midway(h, src);
+      const [f] = kind === 'mac' ? h.receiver.active.values() : h.receiver.bfiles.values();
+      h.fx.cancel(f.id);
+      h.receiver._rsFail(f, 'ENOSPC: no space left on device, write');
+      await until(() => g.sender.outbox.all.some((e) => e.state === 'failed'), 'it failed');
+      assert.match(g.sender.outbox.all[0].error, /space/);
+      assert.deepStrictEqual(fs.readdirSync(h.dir), []);
+      queue(g).act('resume', queue(g).view.find((x) => x.state === 'failed').id);
+      assert.strictEqual(sha(await arrived(h, src)), sha(src));
+      end(h, g);
+    }
+  },
   async 'an older app on either end: as before'() {
     for (const oldSends of [true, false]) {
       const [h, g] = await pair('windows', 'linux', `old${++n}`);
@@ -251,6 +268,33 @@ const cases = {
       assert.deepStrictEqual(fs.readdirSync(g.dir), [path.basename(src)]);
       end(h, g);
     }
+  },
+  async 'the receiving app is killed: its engine at once, nothing saved on the way out'() {
+    const h = device('hkill', { os: 'windows', host: true });
+    let g = device('gkill', { os: 'linux', fork: true });
+    const src = source(400);
+    await join(h, g);
+    h.sender.send([src]);
+    let went = 0;
+    for (let i = 0; i < 4; i++) {
+      await until(() => moved(g) > fs.statSync(src).size * (0.15 + i * 0.15), 'part of it is there');
+      if (!i) await wait(600); // the list of parts is written half a second after one is made
+      if (fs.existsSync(path.join(g.dir, path.basename(src)))) break;
+      const old = g;
+      old.fx2.engine.child.kill('SIGKILL');
+      old.up = false; // the dead app says nothing more
+      h.cut();
+      old.partials.save = () => {}; // … and writes nothing more
+      g = device('gkill', { os: 'linux', fork: true });
+      await join(h, g);
+      await until(() => accepts(g).length, 'offered again');
+      if (accepts(g).pop().rs.have.length) went++;
+    }
+    assert.strictEqual(sha(await arrived(g, src)), sha(src));
+    assert.ok(went, 'it went on after a kill');
+    console.log(`    went on ${went} times after a kill`);
+    await until(() => fs.readdirSync(g.dir).length === 1, 'nothing left over');
+    end(h, g);
   },
   async 'the queue: order, a big file lets others go first, and a restart'() {
     let [h, g] = await pair('windows', 'windows', 'q');

@@ -1804,21 +1804,7 @@ private fun FilesPage(core: Core, v: Int) {
         MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name))
     }
 
-    val moving = core.files.sending.map { Triple(tr("Sending {file}", "file" to it.name), Files.pct(it.sent, it.bytes), it.id) } +
-        core.files.receiving.map { Triple(tr("Receiving {files}", "files" to trCount(it.count, "file")), Files.pct(it.got, it.bytes), it.id) }
-    if (moving.isNotEmpty() || core.fclip.status.isNotEmpty()) MacCard(tr("In progress")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, pct, id) in moving) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$label · $pct%", color = pal.text, modifier = Modifier.weight(1f))
-                    if (core.files.sending.any { it.id == id && it.kind == "send" }) Secondary(tr("Pause")) { core.files.pause(id) }
-                    Secondary(tr("Cancel")) { core.files.cancel(id) }
-                }
-                LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth(), color = pal.accent, trackColor = pal.trackOff)
-            }
-            if (core.fclip.status.isNotEmpty()) Text(core.fclip.status, color = pal.muted)
-        }
-    }
+    if (core.fclip.status.isNotEmpty()) MacCard(tr("In progress")) { Text(core.fclip.status, color = pal.muted, modifier = Modifier.padding(16.dp)) }
     WaitingToSend(core, v)
     if (core.files.recent.isNotEmpty()) MacCard(tr("Recent")) {
         core.files.recent.take(10).forEachIndexed { i, r -> MacRow(r, "", first = i == 0) }
@@ -1827,21 +1813,54 @@ private fun FilesPage(core: Core, v: Int) {
     }
 }
 
-// Files waiting to go (Files.Waiting): sent while away, paused, cut off; Resume, Remove, and how long
-// they're kept.
+// What is sent and received (Files.queue): on its way, waiting, paused, stopped, failed, half here, done;
+// its buttons, and how long files wait for a computer that's away. Drawn when Core changes: at most once a
+// second while files move, not at all else.
 @Composable
 internal fun WaitingToSend(core: Core, v: Int) {
-    MacCard(tr("Send queue")) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision: Remove and Resume show at once
-        core.files.waiting.forEachIndexed { i, w ->
-            MacRow(w.name, if (w.paused) tr("Paused") else tr("Waiting for {device}", "device" to w.hostName), first = i == 0) {
-                if (w.paused) Primary(tr("Resume")) { core.files.resume(w.id) }
-                Secondary(tr("Remove")) { core.files.forget(w.id) }
+    val ctx = LocalContext.current
+    val rows = remember(v) { core.files.queue }
+    MacCard(tr("Transfers")) {
+        rows.forEachIndexed { i, r ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.trackOff))
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(r.name, color = pal.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                val who = if (r.who.isEmpty()) "" else tr(if (r.out) "To {device}" else "From {device}", "device" to r.who)
+                val some = tr("{done} of {total}", "done" to FileClip.size(r.moved), "total" to FileClip.size(r.bytes))
+                val state = when (r.state) {
+                    "active" -> listOfNotNull("${Files.pct(r.moved, r.bytes)}%", some, if (r.speed > 0) FileClip.size(r.speed) + "/s" else null, Files.left(r.moved, r.bytes, r.speed)).joinToString(", ")
+                    "waiting" -> tr("Waiting for {device}", "device" to r.who) + if (r.moved > 0) ", $some" else ""
+                    "failed" -> tr("Failed: {error}", "error" to tr(r.error))
+                    "done" -> tr(if (r.out) "Sent" else "Received") + ", " + FileClip.size(r.bytes)
+                    else -> tr(if (r.state == "stopped") "Stopped" else "Paused") + ", $some"
+                }
+                Text(listOf(who, if (r.files > 1) tr("{done} of {total} files", "done" to r.filesDone, "total" to r.files) else "", if (r.files > 1) r.now else "").filter { it.isNotEmpty() }.joinToString(", "), color = pal.muted, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (r.state != "done" && r.moved > 0) LinearProgressIndicator(progress = { Files.pct(r.moved, r.bytes) / 100f }, modifier = Modifier.fillMaxWidth(), color = pal.accent, trackColor = pal.trackOff)
+                Text(state, color = if (r.state == "failed") pal.text else pal.muted, fontSize = 13.sp)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (op in listOf("pause", "stop", "resume", "top", "up", "down", "open", "cancel", "delete", "remove")) if (op in r.can) {
+                        val label = when (op) {
+                            "pause" -> tr("Pause"); "stop" -> tr("Stop"); "resume" -> if (r.state == "failed") tr("Retry") else tr("Resume")
+                            "top" -> tr("To the top"); "up" -> tr("Up"); "down" -> tr("Down"); "open" -> tr("Open")
+                            "cancel" -> tr("Cancel"); "delete" -> if (r.moved > 0) tr("Delete") else tr("Remove"); else -> tr("Remove")
+                        }
+                        Secondary(label) { if (op == "open") core.files.openOf(r.id)?.let { runCatching { ctx.startActivity(it) } } else core.files.act(op, r.id) }
+                    }
+                }
             }
+        }
+        val pausable = rows.count { "pause" in it.can }
+        val resumable = rows.count { "resume" in it.can }
+        val live = rows.count { it.state != "done" }
+        if (pausable > 1 || resumable > 1 || live > 1 || live < rows.size) androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (pausable > 1) Secondary(tr("Pause all")) { core.files.act("pauseAll", "") }
+            if (resumable > 1) Secondary(tr("Resume all")) { core.files.act("resumeAll", "") }
+            if (live > 1) Secondary(tr("Cancel all")) { core.files.act("cancelAll", "") }
+            if (live < rows.size) Secondary(tr("Clear finished")) { core.files.act("clear", "") }
         }
         val hours = core.files.keepHours
         val label = when (hours) { 0 -> tr("Off"); 1 -> tr("1 hour"); 168 -> tr("1 week"); else -> tr("1 day") }
-        MacRow(tr("Keep queued files"), tr("Sent once the device is online") + " · " + label, first = core.files.waiting.isEmpty()) {
+        MacRow(tr("Keep queued files"), tr("Sent once the device is online") + " · " + label, first = rows.isEmpty()) {
             Secondary(tr("Change")) { core.files.setKeepHours(when (hours) { 0 -> 1; 1 -> 24; 24 -> 168; else -> 0 }) }
         }
     }
