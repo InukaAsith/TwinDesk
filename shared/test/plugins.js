@@ -169,6 +169,18 @@ function zip(list) { // [{name, data, mode?, lie?}]
   await asking;
   one.stopAll(); two.stopAll();
 
+  // ---- files: folders too, and where TwinDesk puts what arrives; only for a plugin that asked for files ----
+  for (const needs of [['files'], ['open']]) {
+    const dir = path.join(tmp, `pick-${needs[0]}`);
+    fs.mkdirSync(path.join(dir, 'picker'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'picker/twindesk-plugin.json'), JSON.stringify({ id: 'picker', name: 'Picker', version: '1.0.0', needs }));
+    fs.writeFileSync(path.join(dir, 'picker/main.js'), "exports.activate = (ctx) => { ctx.handle('go', async () => (ctx.pickFiles ? [await ctx.pickFiles(), await ctx.pickFiles({ folders: true }), ctx.receivedFolder()] : [typeof ctx.receivedFolder])); };");
+    const h = new PluginHost({ system: 'win', version: '3.5.0', dir, dataDir: path.join(tmp, 'pick-data'), log: () => {}, services: { pick: async (o) => (o.folders ? ['/folder'] : ['/file']), received: () => '/in' }, store: { settings: () => ({}), saveSettings() {}, secret: () => '', saveSecret() {} } });
+    assert.ok(h.run('picker').ok);
+    assert.deepStrictEqual((await h.call('picker', 'go')).value, needs[0] === 'files' ? [['/file'], ['/folder'], '/in'] : ['undefined']);
+    h.stopAll();
+  }
+
   // ---- the features that come with TwinDesk ----
   let m = Mods.set({}, 'camera', false, true, true);
   assert.deepStrictEqual(m, { off: ['camera'], was: ['camera'], gone: ['camera'] });
