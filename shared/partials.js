@@ -26,6 +26,7 @@ const KEEP_MS = 7 * 86400000;
 const DONE_MS = 86400000; // a finished file, for a sender that didn't hear of it
 const MAX = 500;
 const MAX_BATCHES = 50;
+const MAX_SMALL = 2000; // small files that came whole, remembered in this run only
 const SAVE_MS = 500;
 const SPARE = 64 * 1024 * 1024; // left free on the disk
 const ID = /^[0-9a-f]{32}$/;
@@ -80,6 +81,8 @@ class Partials {
     this.batches = new Map(); // `${from}|${root}` -> {from, root, dir, tops, placed, at, name, files, bytes, …}
     this.busy = new Set(); // parts being received
     this.ours = new Set(); // … received in this run: their hashes needn't be read again
+    this.small = new Map(); // small files that came whole: key -> {size, mtime, path}
+    this.moves = new Map(); // files going to their place now: key -> a promise
     this.saved = '';
     this.timer = null;
     this._load();
@@ -138,14 +141,59 @@ class Partials {
       e = { from, id: rs.id, root, name, size, mtime: rs.m, part: base + PART, log: `${base}.log${PART}`, final, at: this.now() };
       have = new Map();
     }
+    e.final = final;
     return new Part(this, key, e, have, this.ours.has(key));
   }
 
   // That file came whole before, and the sender didn't hear of it: where it is, else ''.
   whole(from, rs, size) {
-    const e = rs && this.parts.get(`${from}|${rs.id}`);
-    if (!e || !e.done || e.size !== size || e.mtime !== rs.m) return '';
-    try { return fs.lstatSync(e.done).isFile() && fs.statSync(e.done).size === size ? e.done : ''; } catch (_) { return ''; }
+    if (!rs || typeof rs !== 'object') return '';
+    const key = `${from}|${rs.id}`;
+    const s = this.small.get(key);
+    const e = this.parts.get(key);
+    const at = s ? s.size === size && s.mtime === rs.m && s.path : e && e.size === size && e.mtime === rs.m && (e.done || (!this.busy.has(key) && this._landed(key, e)));
+    if (!at) return '';
+    try { const st = fs.lstatSync(at); return st.isFile() && st.size === size ? at : ''; } catch (_) { return ''; }
+  }
+
+  // The app ended between a file taking its place and that being noted: the file there is the part
+  // itself (the same one on the disk), which gets its name only when it's whole. → where, else ''.
+  _landed(key, e) {
+    try {
+      const st = fs.lstatSync(e.final, { bigint: true });
+      if (!e.ino || !st.isFile() || String(st.ino) !== e.ino) return '';
+    } catch (_) { return ''; }
+    try { if (fs.existsSync(e.part)) fs.unlinkSync(e.part); } catch (_) { /* its other name: swept later */ }
+    this._done(key, e, e.final);
+    return e.final;
+  }
+
+  _done(key, { from, id, root, name, size, mtime, log }, final) {
+    this.ours.delete(key);
+    this.parts.set(key, { from, id, root, name, size, mtime, done: final, at: this.now() });
+    this.save(); // at once: a sender may ask after a crash
+    if (plain(log)) try { fs.unlinkSync(log); } catch (_) { /* swept later */ }
+  }
+
+  // A small file (no part of its own) came whole.
+  arrived(from, rs, size, final) {
+    if (!from || !rs || typeof rs !== 'object' || !ID.test(rs.id) || !Number.isSafeInteger(rs.m)) return;
+    this.small.set(`${from}|${rs.id}`, { size, mtime: rs.m, path: final });
+    if (this.small.size > MAX_SMALL) this.small.delete(this.small.keys().next().value);
+  }
+
+  // A file is going to its place: until the function returned is called, moving() has a promise, and an
+  // offer of it waits for that.
+  move(from, rs) {
+    if (!rs || !ID.test(rs.id)) return () => {};
+    const key = `${from}|${rs.id}`;
+    let end;
+    this.moves.set(key, new Promise((r) => { end = r; }));
+    return () => { this.moves.delete(key); end(); };
+  }
+
+  moving(from, rs) {
+    return (rs && typeof rs === 'object' && this.moves.get(`${from}|${rs.id}`)) || null;
   }
 
   // The segments in a part, from its log: Map segment -> hash, or null when it can't go on.
@@ -267,6 +315,8 @@ class Part {
     try {
       if (!this.all.parts.has(this.key)) {
         fs.closeSync(fs.openSync(e.part, 'wx', 0o644)); // never something already there, a link included
+        const { ino } = fs.lstatSync(e.part, { bigint: true });
+        e.ino = ino ? String(ino) : ''; // which file it is on the disk, whatever its name (_landed)
         const head = { v: 1, from: e.from, id: e.id, name: e.name, size: e.size, mtime: e.mtime, seg: segSize(e.size), final: e.final, at: e.at };
         fs.writeFileSync(e.log, JSON.stringify(head) + '\n', { flag: 'wx', mode: 0o644 });
         fs.truncateSync(e.part, e.size);
@@ -295,8 +345,8 @@ class Part {
     this.all._later();
   }
 
-  // It stopped: what there is waits.
-  keep() { this._free(); }
+  // It stopped: what there is waits. (Not while it goes to its place: that ends with done(), or keep() after.)
+  keep() { if (!this.placing) this._free(); }
 
   discard() {
     this._free();
@@ -306,11 +356,9 @@ class Part {
   // It's in its place now (the receiver moved it there): only the log goes. final is remembered a day,
   // for a sender the connection dropped on before it heard.
   done(final) {
+    this.placing = false;
     this._free();
-    if (plain(this.e.log)) try { fs.unlinkSync(this.e.log); } catch (_) { /* swept later */ }
-    this.all.ours.delete(this.key);
-    const { from, id, root, name, size, mtime } = this.e;
-    this.all.parts.set(this.key, { from, id, root, name, size, mtime, done: final, at: this.all.now() });
+    this.all._done(this.key, this.e, final);
   }
 }
 

@@ -298,7 +298,7 @@ class FileRecv {
       return this._batchStep(m.batch, false);
     }
     // The Mac offers a whole folder at once: the file is opened with its first chunk.
-    this.bfiles.set(m.id, { id: m.id, batch: m.batch, name: segs[segs.length - 1], size, final, tmp, got: 0, seq: 0, hash: crypto.createHash('sha256'), out: null, done: false, rs });
+    this.bfiles.set(m.id, { id: m.id, batch: m.batch, name: segs[segs.length - 1], size, final, tmp, got: 0, seq: 0, hash: crypto.createHash('sha256'), out: null, done: false, rs, src: b.kind === 'send' && !b.to ? m.rs : null });
     if (!rs || !rs.held) this.rb.file(b, this.bfiles.get(m.id));
     this.link.send({ t: T.FILE_ACCEPT, id: m.id, ...(rs ? { rs: rs.accept } : {}) });
     this.onChange();
@@ -325,7 +325,7 @@ class FileRecv {
       return this._batchFail(f, e.message);
     }
     this.bfiles.delete(f.id);
-    if (f.rs) f.rs.done(f.final);
+    if (f.rs) f.rs.done(f.final); else this.partials.arrived(this.rb.from(), f.src, f.size, f.final);
     this.link.send({ t: T.FILE_DONE, id: f.id, ok: true, path: f.final });
     this.rb.fileEnd(f, true);
     this._batchStep(f.batch, true);
@@ -417,6 +417,7 @@ class FileRecv {
     this.batches.delete(batch);
     this.rb.ended(batch, b);
     this.link.send({ t: T.FILES_DONE, batch, ok: b.ok === b.count, where: b.dir, files: b.ok });
+    if (this.rb.quiet(b)) return this.onChange();
     if (b.kind === 'backup') { if (b.on) b.on({ batch, ok: b.ok === b.count, placed: b.placed }); else if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };

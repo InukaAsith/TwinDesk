@@ -83,6 +83,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **A file could arrive twice** ("photo 2.jpg") when the connection dropped, or TwinDesk closed, just as it finished (#608).
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
 - **Login & UAC** is out of the sidebar while a phone, tablet or TV is connected; Phone unlock opens it.
 - **Back up texts and calls** is in Messages' settings (its gear), no longer under the conversations.
