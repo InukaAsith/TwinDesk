@@ -52,16 +52,21 @@ class PcScreenSet extends EventEmitter {
     this.onChange();
   }
 
+  // Its main stream keeps its mode: a short drop, or a new socket (hub.js _down), goes on where it was.
   _gone(id) {
     delete this.table[id];
-    const pc = this.byId.get(id);
-    if (pc && pc.mode !== 'off') pc.setMode('off');
     for (const pc of (this.extras.get(id) || new Map()).values()) if (pc.mode !== 'off') pc.setMode('off');
     this.onChange();
   }
 
+  // May pc go on Extend? A device that left gives the virtual display up here, when another one asks for
+  // it (#585). The display itself stays on: pc takes it over (its setMode sizes it).
   _extendFree(pc) {
-    return !this.all.some((x) => x !== pc && x.mode === 'extend');
+    const holder = this.all.find((x) => x !== pc && x.mode === 'extend');
+    if (!holder) return true;
+    if (holder.busy || this.hub.sessions.get(holder.link.id)?.connected) return false;
+    holder.mode = 'off';
+    return true;
   }
 
   get active() {

@@ -106,7 +106,8 @@ class PcScreen {
       const size = this._extendSize();
       try {
         const [w, h] = size;
-        this.vdd.addMode(w, h);
+        // Still on from a device that left (pcscreen-set.js): a size new to the driver is read when it starts.
+        if (this.vdd.addMode(w, h) && this.vdd.wanted) await this.vdd.restart();
         const mon = await this.vdd.setOn(true);
         if (mon && mon.name) await this.vdd.setMode(mon, w, h);
         if (!mon) this.mode = 'off';
