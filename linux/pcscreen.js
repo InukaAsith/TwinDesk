@@ -158,7 +158,7 @@ class PcScreen {
       const size = this._extendSize();
       try {
         const [w, h] = size;
-        this.vdd.addMode(w, h);
+        if (this.vdd.addMode(w, h)) await this.vdd.setOn(false); // still on, at another size, from a device that left (pcscreen-set.js)
         const mon = await this.vdd.setOn(true);
         if (mon && mon.name) await this.vdd.setMode(mon, w, h);
         if (!mon) this.mode = 'off';

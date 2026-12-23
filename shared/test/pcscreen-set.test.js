@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith, Erdoğan Yeşil. GPL-3.0, see LICENSE.
-// Disconnecting the device on Extend releases the virtual display for another device (#585).
+// A device on Extend that disconnected gives the virtual display up when another device asks for it (#585);
+// one that only dropped for a moment goes on where it was.
 // Run: node shared/test/pcscreen-set.test.js
 'use strict';
 
@@ -57,14 +58,28 @@ function fakeScreen(link, extendFree) {
   assert.strictEqual(first.ok, true);
   assert.strictEqual(pcScreen.byId.get('devA').mode, 'extend');
 
+  await pcScreen.setTarget('devB', { mode: 'mirror' });
+  await pcScreen.byId.get('devB').setMode('extend');
+  assert.strictEqual(pcScreen.byId.get('devB').mode, 'mirror', 'taken while devA is connected');
+
+  // A short drop, or a new socket: Extend and Mirror both go on.
+  for (const id of ['devA', 'devB']) {
+    hub.sessions.get(id).connected = false;
+    hub.emit('peerRemoved', id);
+    hub.sessions.get(id).connected = true;
+    hub.emit('peerAdded', id);
+  }
+  assert.strictEqual(pcScreen.byId.get('devA').mode, 'extend', 'Extend survives a short drop');
+  assert.strictEqual(pcScreen.byId.get('devB').mode, 'mirror', 'Mirror survives a short drop');
+
   hub.sessions.get('devA').connected = false;
   hub.emit('peerRemoved', 'devA');
-  assert.strictEqual(pcScreen.byId.get('devA').mode, 'off', 'disconnected Extend device turns off');
 
   const second = await pcScreen.setTarget('devB', { mode: 'extend' });
   assert.strictEqual(second.ok, true);
   assert.strictEqual(pcScreen.byId.get('devB').mode, 'extend', 'another device can use Extend');
   assert.strictEqual(pcScreen.byId.get('devB').status.error, '');
+  assert.strictEqual(pcScreen.byId.get('devA').mode, 'off', 'the device that left gave it up');
 
   console.log('pcscreen-set ok');
 })().catch((err) => { console.error(err); process.exit(1); });
