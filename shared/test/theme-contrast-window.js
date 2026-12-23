@@ -3,6 +3,10 @@
 // dark, on every page of the window. Each text's contrast with what's behind it is measured in the page.
 // Run with Electron: electron shared/test/theme-contrast-window.js   (TWINDESK_SHOTS=<folder>: pictures)
 'use strict';
+if (!process.versions.electron) {
+  console.log('theme-contrast-window: run with Electron to measure the actual window');
+  return;
+}
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
