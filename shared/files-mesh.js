@@ -75,6 +75,7 @@ class FilesSet {
       stopBatch: (batch) => { for (const u of set.units) u.fileRecv.stopBatch(batch); },
       set onRecent(fn) { for (const u of set.units) u.fileRecv.onRecent = fn; },
       recentOf: (id) => { const u = set.byId.get(id); return u ? u.fileRecv.recentOf(id) : []; },
+      get units() { return set.units.map((u) => u.fileRecv); }, // the Files page's list (shared/transfers.js)
       busy: () => set.units.some((u) => u.fileRecv.busy()),
       set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },

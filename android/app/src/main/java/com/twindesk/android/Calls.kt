@@ -149,7 +149,7 @@ class Calls(private val hub: Hub, private val core: Core) {
         if (state == "idle" && ac != null) {
             core.send(msg(Proto.T.CALL_STATE, "state" to (if (ac.ringing) "ringing" else "offhook"), "number" to "", "name" to ac.who, "dir" to ac.dir, "since" to ac.since,
                 "held" to false, "silenced" to false, "can" to jsonArrayOf(), "app" to ac.app, "pkg" to ac.pkg,
-                "quiet" to if (ac.ringing && !core.dnd.appRings(ac.key)) true else null))
+                "quiet" to if (ac.ringing && core.dnd.followed && !core.dnd.appRings(ac.key)) true else null))
             return
         }
         val st = state; val d = dir; val at = since
@@ -165,7 +165,7 @@ class Calls(private val hub: Hub, private val core: Core) {
             val who = if (n.isNotEmpty()) lookup(n) else null
             core.send(msg(Proto.T.CALL_STATE, "state" to st, "number" to n, "name" to (who?.first ?: ""), "photo" to who?.second, "dir" to d, "since" to at,
                 "held" to held, "silenced" to sil, "can" to jsonArray(can),
-                "quiet" to if (st == "ringing" && !core.dnd.rings(n)) true else null)) // Do Not Disturb keeps it silent (Dnd.kt)
+                "quiet" to if (st == "ringing" && core.dnd.followed && !core.dnd.rings(n)) true else null)) // Do Not Disturb keeps it silent (Dnd.kt)
         }
     }
 

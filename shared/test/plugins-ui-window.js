@@ -9,6 +9,7 @@ if (!process.versions.electron) {
   return;
 }
 const { app, BrowserWindow, ipcMain } = require('electron');
+for (const x of ['uncaughtException', 'unhandledRejection']) process.on(x, (e) => { console.error(e); app.exit(1); }); // never a dialog on someone's screen
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

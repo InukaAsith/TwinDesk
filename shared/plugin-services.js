@@ -11,9 +11,13 @@
 //       phones                     {unit(id) → {phone, views}, all}: each phone's stack (*/phones.js); one-to-one: phone, views
 //       discovery                  list() → the devices seen around, connected or not
 //       notifs, devctl, kvm, helper, fileRecv | drop, files (the sender; unit(id) in Multi-device), api (the Local API's calls)
+//       goTab(page)                TwinDesk's window on one of its pages
+//       state()                    what its window is told, where actions.getState isn't there (the Mac)
 //       hub() → PhoneHub, phoneCtx(id), clipboard() where Electron's isn't the one (Wayland), t
+//       state() → what the window draws, where actions has no getState (Mac); mesh: Multi-device's hub (its links and sessions)
 //     net()     plugin-host.js transportOf()
 //     windows() shared/plugin-windows.js
+//     plugins() {list(), set(id, on)}: the installed plugins and their switches (shared/plugins-app.js)
 //   v2(cap, h) → what ctx has under that capability
 'use strict';
 
@@ -35,7 +39,7 @@ const refuse = (why) => { throw new Error(why); };
 
 const EVENTS = [
   'device.connected', 'device.disconnected', 'device.near', 'device.away', 'call.ringing', 'call.started', 'call.ended', 'notification', 'sms', 'battery',
-  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm',
+  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'computer.awake', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm',
 ];
 
 // ---- the settings a plugin may change ----
@@ -53,9 +57,15 @@ const SETTINGS = [
   ['kvm.gestures', 'Trackpad gestures', 'switch'],
   ['kvm.shakeHome', 'Shake to bring the pointer home', 'switch'],
   ['kvm.hotkeySwitch', 'Double-tap the hotkey to switch the keyboard', 'switch'],
+  ['kvm.shakeLevel', 'How hard to shake', 'select', opts('gentle', 'normal', 'firm')],
+  ['kvm.syncPads', 'Every mouse moves the one pointer', 'switch'],
+  ['kvm.ble', 'Mouse and keyboard over Bluetooth', 'switch'],
+  ['kvm.crossingModifier', 'Hold a key to cross', 'select', opts('', 'Command', 'Control', 'Alt', 'Shift')],
+  ['kvm.scrollSpeed', 'Scrolling speed', 'number', { min: 0.25, max: 4, step: 0.05 }],
   ['kvm.speed', 'Pointer speed', 'number', { min: 0.25, max: 4, step: 0.05 }],
   ['kvm.resistancePx', 'Edge resistance', 'number', { min: 0, max: 400, step: 10 }],
   ['keys.swapCtrlCmd', 'Swap Control and Command', 'switch'],
+  ['keys.hotkey', 'Hotkey', 'select', { options: P.HOTKEYS }],
   ['app.hud', 'Switching popup', 'switch'],
   ['app.keepAwake', 'Keep awake while connected', 'switch'],
   ['app.keepAwakeAlways', 'Keep awake always', 'switch'],
@@ -147,6 +157,7 @@ class PluginServices {
     this.borrowed = new Map(); // phone id → timer: asked past the phone the pages are on
     this.holds = 0; // events that keep every phone's calls and messages coming
     this.keys = new Map(); // accelerator → the plugin that has it
+    this.commands = new Map(); // 'plugin/name' → what `twindesk --plugin=…` runs (Linux)
     this.made = {};
   }
 
@@ -229,6 +240,8 @@ class PluginServices {
   // The device's Overview controls (shared/devctl.js): one for it in Multi-device.
   ctl(id) { const c = this.d.devctl; return c ? (c.byId ? c.byId.get(id) || null : c) : null; }
   tell(id, cmd) { const c = this.ctl(id); return c ? c.do(cmd) : refuse('Not on that phone'); }
+  // What TwinDesk's window shows, asked for once: only a few lists of it are ever handed on.
+  view() { const { state, actions: a } = this.d; const v = state ? state() : a && a.getState ? a.getState() : null; return isObj(v) ? v : {}; }
   stateOf(id) { const c = this.ctl(id); return (c && c.remote) || null; }
   units() { const { phones, phone, views } = this.d; return phones ? phones.all || [] : phone ? [{ phone, views }] : []; }
   unit(id) { const { phones } = this.d; return (phones ? phones.unit(id) : this.units()[0]) || {}; }
@@ -267,6 +280,7 @@ class PluginServices {
   }
 
   get clipboard() { return this.made.clipboard ||= this.d.clipboard ? this.d.clipboard() : this.el.clipboard; }
+  runCommand(k) { const fn = this.commands.get(k); if (fn) fn(); }
   async clipText() { return String((await this.clipboard.readText()) || ''); }
 
   stop() {
@@ -403,6 +417,44 @@ async function battery(S) { // not Windows: its helper says it with the change
   const l = S.d.devctl && S.d.devctl.local;
   return l && l._readBattery ? l._readBattery() : {};
 }
+// events.now(name): read once, when asked, and nothing watched for it. null: this computer can't tell.
+const NOW_MS = 3000;
+const NOW = {
+  'wifi': async (S) => { const name = await ssid(S); return { device: '', ssid: name, connected: !!name }; },
+  'app.front': async (S) => {
+    if (watch().unavailable(S, 'app.front')) return null;
+    const { windows, front } = await S.deck().sys.wins();
+    const w = windows.find((x) => x.wid === front);
+    return w ? frontOf(w) : null;
+  },
+  'computer.battery': async (S) => {
+    if (S.system !== 'win') { const b = await battery(S); return Number.isFinite(b.battery) && b.battery >= 0 ? { level: Math.round(b.battery), charging: !!b.charging } : null; }
+    if (S.power && S.heard.has('computerBattery')) return S.power;
+    return new Promise((resolve) => { // Windows' helper says it at once when it's asked to watch
+      let off = null, timer = null, over = false;
+      const end = (x) => { if (over) return; over = true; clearTimeout(timer); if (off) off(); resolve(x); };
+      timer = setTimeout(() => end(null), NOW_MS);
+      off = listen(S, 'computer.battery', end);
+      if (over) off();
+    });
+  },
+  'computer.locked': async (S) => { const s = S.el.powerMonitor.getSystemIdleState(60); return s === 'unknown' ? null : { locked: s === 'locked' }; },
+  'computer.idle': async (S) => ({ seconds: S.el.powerMonitor.getSystemIdleTime() }),
+};
+// One more listener of an event's source, which starts with the first and stops with the last → stop.
+function listen(S, name, fn) {
+  const [key, src] = Object.entries(SOURCES).find(([, x]) => x.names.includes(name));
+  const l = { name, fn };
+  let e = S.heard.get(key);
+  if (!e) {
+    e = { fns: new Set(), stop: () => {} };
+    S.heard.set(key, e);
+    try { e.stop = src.start(S, (n, x) => { for (const y of [...e.fns]) if (y.name === n) y.fn(x); }); } catch (err) { S.heard.delete(key); throw err; }
+  }
+  e.fns.add(l);
+  return () => { if (e.fns.delete(l) && !e.fns.size && S.heard.get(key) === e) { S.heard.delete(key); e.stop(); } };
+}
+
 const AWAY_MS = 20000;
 const frontOf = (w) => ({ device: '', app: str(w && w.app, 300), title: str(w && w.title, 300) });
 
@@ -477,10 +529,15 @@ const SOURCES = {
       const k = `${b.battery}/${!!b.charging}`;
       if (!Number.isFinite(b.battery) || b.battery < 0 || k === was) return;
       was = k;
-      emit('computer.battery', { level: Math.round(b.battery), charging: !!b.charging });
+      emit('computer.battery', S.power = { level: Math.round(b.battery), charging: !!b.charging });
     });
   } },
   lock: { names: ['computer.locked', 'computer.unlocked'], start: lockState },
+  awake: { names: ['computer.awake'], start: (S, emit) => {
+    const { powerMonitor } = S.el, up = () => emit('computer.awake', {});
+    powerMonitor.on('resume', up);
+    return () => powerMonitor.removeListener('resume', up);
+  } },
   wifi: { names: ['wifi'], start: (S, emit) => {
     const was = new Map();
     const say = (device, name) => { if (was.get(device) === name) return; const first = !was.has(device); was.set(device, name); if (!first) emit('wifi', { device, ssid: name, connected: !!name }); };
@@ -564,16 +621,7 @@ function events(S, h) {
       const secs = int(o && o.seconds, 10, 86400, 300);
       off = watch().idle(S, secs, (x) => h.safe(fn, x));
     } else {
-      const [key, src] = Object.entries(SOURCES).find(([, x]) => x.names.includes(name));
-      const l = { name, fn: (x) => h.safe(fn, x) };
-      let e = S.heard.get(key);
-      if (!e) {
-        e = { fns: new Set(), stop: () => {} };
-        S.heard.set(key, e);
-        try { e.stop = src.start(S, (n, x) => { for (const y of [...e.fns]) if (y.name === n) y.fn(x); }); } catch (err) { S.heard.delete(key); throw err; }
-      }
-      e.fns.add(l);
-      off = () => { if (e.fns.delete(l) && !e.fns.size && S.heard.get(key) === e) { S.heard.delete(key); e.stop(); } };
+      off = listen(S, name, (x) => h.safe(fn, x));
     }
     let gone = false;
     const once = () => { if (!gone) { gone = true; off(); } };
@@ -582,7 +630,12 @@ function events(S, h) {
   };
   // why(name): '' when this computer tells of it, else a sentence for the person.
   const why = (name) => (EVENTS.includes(name) ? S.t(watch().unavailable(S, name)) : S.t('No such event'));
-  return { names: EVENTS.slice(), on, why };
+  // now(name): how it is at this moment, for the names in NOW → the event's own payload, or null when it can't be told.
+  const now = async (name) => {
+    if (!Object.hasOwn(NOW, name)) refuse(`Nothing to read for "${String(name).slice(0, 40)}"`);
+    try { return await NOW[name](S); } catch (_) { return null; }
+  };
+  return { names: EVENTS.slice(), on, why, now };
 }
 
 // ---- phone ----
@@ -689,6 +742,8 @@ function phone(S) {
         return S.tell(id, { do: 'qs', id: k, on: v === true });
       },
     },
+    // The phone's screen in a window here, as from its page.
+    screen: (dev) => { const { views } = S.unit(S.phone(dev)); if (!views || !views.openScreen) refuse('Not on this phone'); views.openScreen(); return true; },
     ring: (on, dev) => S.tell(S.phone(dev), { do: on === false ? 'ringStop' : 'ring' }),
     lock: (dev) => S.tell(S.phone(dev), { do: 'lock' }),
   };
@@ -696,13 +751,50 @@ function phone(S) {
 
 // ---- control ----
 
+// The devices this computer is paired with: connected, or near and ready to be connected. Never a new pairing.
+function known(S) {
+  const v = S.view(), out = new Map();
+  const list = (x) => (Array.isArray(x) ? x : isObj(x) ? [x] : []);
+  const near = new Set([...list(v.found), ...(S.d.discovery && S.d.discovery.list ? S.d.discovery.list() : [])].map((d) => d && d.id));
+  const put = (id, name, os, connected, go) => {
+    if (typeof id !== 'string' || !id || out.has(id)) return;
+    out.set(id, { id, name: str(name, 100), os: str(os, 20), phone: P.isPhoneOs(os), connected, near: connected || near.has(id), go });
+  };
+  for (const id of S.net().ids()) { const i = S.net().info(id); put(id, i.name, i.os, true, null); }
+  for (const d of list(isObj(v.phone) && v.phone.nearby)) { near.add(d.id); put(d.id, d.name, d.os || 'android', d.connected === true, ['connectPhone', d.id]); }
+  // The Mac's paired list and the computers it is a guest of; elsewhere the one it is a guest of, and its own guests.
+  if (Array.isArray(v.paired)) for (const d of [...v.paired, ...list(isObj(v.guest) && v.guest.hosts)]) put(d && d.id, d && d.name, d && d.os, false, ['pairWith', d && d.id]);
+  else if (isObj(v.paired)) put(v.paired.macId, v.paired.macName, v.paired.os, false, ['connectAgain']);
+  for (const d of list(v.guests)) put(d && d.id, d && d.name, d && d.os, false, ['connectGuest', d && d.id]);
+  return out;
+}
+
+// TwinDesk's pages and what is on them, as its own search has it (shared/search-index.js).
+function places(S) {
+  const { LIST, ofPage, isOn } = require('./modules.js');
+  const { PAGES, forApp } = require('./search-index.js');
+  const mac = S.system === 'mac', out = [], names = {};
+  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About', cursor: 'Mouse', files: 'File Sharing', camera: 'Camera & Controller' }; // as the sidebar has them
+  for (const p of Object.values(PAGES)) {
+    const id = (mac ? p.mac : p.win) || p.desk;
+    if (!id || names[id] || id === 'fullkvm') continue; // Professional's own
+    const m = LIST.find((x) => x.id === ofPage(id));
+    if (m ? !isOn(S.d.settings.modules, m.id) : !label[id]) continue;
+    names[id] = S.t(label[id] || m.label);
+    out.push({ id, title: names[id], page: '', words: '' });
+  }
+  for (const e of forApp(mac ? 'mac' : 'windows')) if (names[e.id]) out.push({ id: e.id, title: S.t(e.t), page: names[e.id], words: str(e.k, 500) });
+  return out;
+}
+
 function control(S) {
   const here = (p) => { const [g, k] = p.split('.'); const s = S.d.settings; return s && isObj(s[g]) && s[g][k] !== undefined ? s[g][k] : undefined; };
   const can = (e) => { const g = e[0].split('.')[0]; const a = S.d.actions || {}; return g === 'hub' ? typeof a.hub === 'function' : (SETTERS[g] || []).some((n) => typeof a[n] === 'function'); };
   const find = (p) => { const e = SETTINGS.find((x) => x[0] === p); return e && here(p) !== undefined && can(e) ? e : refuse(`No setting "${String(p).slice(0, 60)}"`); };
-  const valid = ([, , type, x = {}], v) => {
+  const most = (p, x) => (p === 'kvm.speed' && S.system !== 'mac' ? 3 : x.max); // what each app keeps (*/settings.js)
+  const valid = ([p, , type, x = {}], v) => {
     if (type === 'switch') return typeof v === 'boolean' && !(x.offOnly && v);
-    if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= x.max;
+    if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= most(p, x);
     if (type === 'select') return x.options.includes(v);
     return v === '' || /^#[0-9a-f]{6}$/i.test(v);
   };
@@ -726,23 +818,44 @@ function control(S) {
   const outer = (o) => (S.net().mesh || !o || !o[PEER] ? o : only() ? { [only()]: o[PEER] } : {});
   const lets = (o) => o.in === true;
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
-  const SIDES = ['left', 'right', 'top', 'bottom'];
+  const { SIDES } = P;
+  const more = require('./plugin-control.js').extras(S, refuse);
   return {
+    pages: {
+      list: () => places(S),
+      open: (id) => { if (!places(S).some((x) => x.id === id)) refuse('No such page'); return typeof S.d.goTab === 'function' ? (S.d.goTab(id), true) : refuse('Not in this app'); },
+    },
+    // devices() the whole list (plugin-control.js); .list and .connect what the palette shows.
+    devices: Object.assign(() => more.devices(), {
+      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near })),
+      connect: async (id) => {
+        const d = known(S).get(id);
+        if (!d) refuse('Not paired with this computer');
+        if (d.connected) return true;
+        if (!d.near) refuse('That device isn’t near');
+        await S.call(...d.go);
+        return true;
+      },
+    }),
+
     get: (p) => { find(p); return here(p); },
     set,
-    list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x })),
-    // Multi-device: {selfId, cells: [{id, x, y}]} as the Local API's /v1/layout. One-to-one: {side}, where the other computer is.
+    list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x, ...(type === 'number' ? { max: most(p, x) } : {}) })),
+    // Multi-device: {selfId, cells: [{id, x, y}]} as the Local API's /v1/layout. One-to-one: {side, along}, where the other computer is.
+    // (kvm.pcSide is that on a Mac; on Windows and Linux it's where this one is, seen from the other.)
     layout: {
-      get: () => { const l = (S.d.api || {}).layout; if (l) { const r = l.get(); return r && r.error ? refuse(r.error) : r; } const { kvm } = S.d.settings; return { side: kvm.pcSide || '' }; },
+      get: () => { const l = (S.d.api || {}).layout; if (l) { const r = l.get(); return r && r.error ? refuse(r.error) : r; } const { pcSide, along } = S.d.settings.kvm; return { side: !pcSide ? '' : S.system === 'mac' ? pcSide : P.opposite(pcSide), along: Number.isFinite(along) ? along : null }; },
       set: async (v) => {
         const l = (S.d.api || {}).layout;
         if (l) { const r = await l.post(isObj(v) ? v : {}); return r && (r.ok === false || r.error) ? { ok: false, why: String(r.error || 'failed') } : { ok: true, value: l.get() }; }
         const side = isObj(v) ? v.side : v;
         if (!SIDES.includes(side)) return { ok: false, why: `side: ${SIDES.join(', ')}` };
         const a = S.d.actions || {};
-        if (typeof a.setLayout === 'function') await a.setLayout(side); else await S.call('setKvm', { pcSide: side });
+        if (typeof a.setLayout === 'function') await a.setLayout(side); else await S.call('setKvm', { pcSide: S.system === 'mac' ? side : P.opposite(side) });
         return { ok: true, value: { side } };
       },
+      map: more.map,
+      move: more.move,
     },
     pairs: {
       get: () => outer(api('pair').get()),
@@ -760,7 +873,14 @@ function control(S) {
       home: () => { S.d.kvm.home(); return true; },
       // The keyboard and mouse straight to a computer, as its jump shortcut does (Multi-device).
       to: (id) => (typeof S.d.kvm.jumpTo === 'function' ? !!S.d.kvm.jumpTo(String(id)) : refuse('Only in Multi-device')),
+      locked: more.lock.get,
+      lock: more.lock.set,
     },
+    connect: more.connect,
+    disconnect: more.disconnect,
+    monitors: more.monitors,
+    share: more.share,
+    plugins: more.plugins,
     send: async (paths, dev) => {
       const list = localPaths(paths), ids = S.net().ids();
       const id = dev || ids[0] || refuse('No device is connected');
@@ -770,6 +890,9 @@ function control(S) {
     clipboard: {
       get: () => S.clipText(),
       set: (text) => { S.clipboard.writeText(String(text || '').slice(0, 1e6)); return true; },
+      // Recent, newest first: the start of each text. copy(at) puts one back on the clipboard.
+      recent: () => { const l = (S.view().clipboard || {}).history; return (Array.isArray(l) ? l : []).slice(0, 100).map((h) => ({ at: Number(h.at) || 0, dir: h.dir === 'in' ? 'in' : 'out', image: !!h.image, text: h.image ? '' : str(h.text, 300) })); },
+      copy: async (at) => { const l = (S.view().clipboard || {}).history, i = Array.isArray(l) ? l.findIndex((h) => Number(h.at) === at) : -1; if (i < 0) refuse('That copy is gone'); await S.call('copyHistory', i); return true; },
       send: (dev, text) => { const id = dev || S.net().ids()[0] || refuse('No device is connected'); return sendClip(S, id, text === undefined ? S.clipText() : String(text)); },
     },
   };
@@ -781,9 +904,19 @@ function shortcuts(S, h) {
   const { globalShortcut } = S.el;
   const mine = new Map(); // id → accelerator
   const drop = (id) => { const a = mine.get(id); if (!a) return; mine.delete(id); S.keys.delete(a); try { globalShortcut.unregister(a); } catch (_) { /* the app is quitting */ } };
-  h.onStop(() => { for (const id of [...mine.keys()]) drop(id); });
+  h.onStop(() => { for (const id of [...mine.keys()]) drop(id); for (const k of [...S.commands.keys()]) if (k.startsWith(`${h.id}/`)) S.commands.delete(k); });
   const wayland = () => S.system === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY);
   return {
+    // A command that runs fn in the TwinDesk that is open, for a shortcut of the system's own: Linux, where Wayland
+    // lets no app have one. '' elsewhere.
+    command: (id, fn) => {
+      if (S.system !== 'linux' || typeof fn !== 'function' || !/^[a-z][a-z0-9-]{0,19}$/.test(id)) return '';
+      S.commands.set(`${h.id}/${id}`, () => h.safe(fn));
+      const q = (s) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
+      const { app } = S.el;
+      const own = process.env.APPIMAGE || process.execPath;
+      return [own, ...(app && app.isPackaged === false ? [path.resolve(process.argv[1] || '.')] : [])].map(q).join(' ') + ` --plugin=${h.id}/${id}`;
+    },
     set: (id, accelerator, fn) => {
       id = String(id);
       drop(id);

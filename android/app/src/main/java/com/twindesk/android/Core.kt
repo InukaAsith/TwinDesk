@@ -82,9 +82,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val fclip = FileClip(this)
     // When the phone isn't near (Near.kt): what a computer gets and may do then. Made only once one of its
     // switches is on, or the computer locks itself by it; while all is off there's none, and nothing asks it.
-    @Volatile var nearIf: Near? = null; private set
-    fun nearMake(): Near = nearIf ?: synchronized(this) { nearIf ?: Near(this).also { nearIf = it } }
-    fun nearDrop() { nearIf = null }
+    val nearSlot = NearSlot({ NearSlot.leftOn({ store.flag(it, false) }, store.prefsString("near.adb", ""), store.hosts().map { it.id }) }) { Near(this) }
+    val nearIf: Near? get() = nearSlot.now
     val dnd = Dnd(ctx) // Do Not Disturb here, for a computer that follows it
     val info = PhoneInfo(this)
     val apps = Apps(this)
@@ -107,6 +106,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val net = Netlink(this)
     val hub = Hub(this) // Calls, Messages and Photos on the computer: nothing runs until one is on
     val share = FolderShare(this) // shared folders with the computer, both ways
+    val phoneDrive = PhoneDrive(this) // TwinDesk Drive and synced folders with the computers (off until turned on)
     val tether = Tether(this) // Internet over USB: the computer's internet through the cable (only when it offers it)
     val phoneNet = PhoneNet(this) // this phone's internet for the computer (only when it asks, #361)
     val sound = PhoneSound(this) // this phone's sound there without wireless debugging
@@ -134,7 +134,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -147,6 +147,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
                 deck -> moduleOn("deck")
                 pcApps -> moduleOn("apps")
+                phoneDrive -> moduleOn("files")
                 else -> true
             }
         }
@@ -180,7 +181,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null ||
                 MainActivity.shown
         }
-        if (Near.leftOn(store)) nearMake()
+        nearSlot.start()
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
         // within seconds instead of at the next quiet ping).
         runCatching {
@@ -211,6 +212,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // current one.
     fun foreground() {
         bank.opened() // Banking apps: Restore when TwinDesk opens
+        phoneDrive.opened()
         link.wake()
         if (returnHost() != null) { returnAfter = 0L; returnTick(); return }
         val h = resumeLater ?: return
@@ -314,7 +316,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // Away from the computer, what's held stays here (Near.kt). Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
-    fun send(m: JSONObject): Boolean = nearIf?.holds(m) == true || net.holdOut(m) || link.send(m)
+    fun send(m: JSONObject): Boolean = nearSlot.asks { it.holds(m) } || net.holdOut(m) || link.send(m)
 
     fun hosts(): List<Host> = store.hosts()
 
@@ -506,7 +508,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         clip.forgetQueue(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
-        (nearIf ?: if (Near.on(store, id)) nearMake() else null)?.forget(id)
+        nearIf?.forget(id)
         store.setFlag("contacts.backup.$id", false)
         store.setPrefsString("wol.$id", "")
         if (link.host?.id == id) link.disconnect()
@@ -539,6 +541,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     override fun onChange() {
         screen.doctorLinkChanged()
         runCatching { share.linkChanged() } // the session moved (Bluetooth <-> Wi-Fi): shared folders follow
+        runCatching { phoneDrive.linkChanged() } // … and synced folders
         runCatching { remote.linkChanged() } // … and the Remote page's pace
         runCatching { taskAlerts.linkChanged() }
         changed()
@@ -577,8 +580,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 screen.onOffer(m, route)
                 return@post
             }
-            if (t == "near.lock" && nearIf == null) { if (m.optBoolean("on")) nearMake().onMessage(t, m); return@post }
-            nearIf?.let { if (it.refuses(t, m) || it.onMessage(t, m)) return@post } // away from the computer (Near.kt)
+            if (t == "near.lock") { nearSlot.lock(m.optBoolean("on"))?.onMessage(t, m); return@post }
+            if (nearSlot.asks { it.refuses(t, m) || it.onMessage(t, m) }) return@post // away from the computer (Near.kt)
             for (f in features) {
                 val mine = try {
                     if (f === clip) clip.onMessage(t, m, route) else f.onMessage(t, m)

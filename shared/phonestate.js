@@ -6,8 +6,10 @@
 //   near.want {on, beacon}   from the phone: it measures; beacon: by Bluetooth (near.js, loaded only then)
 //   near.key {state, key…}   to it: the beacon's key and state ('none': none asked for)
 //   near.state {near, why, hold, screen, lock?: {near, why}}   from it, at each change
+//   dnd.follow {on}          to it: this computer follows its Do Not Disturb (settings.notifs.followDnd),
+//                            so it says each change at once; never sent while that's off
 //   near.lock {on}           to it: this computer locks when it moves away, so it measures for that too
-// An older phone app sends none of these and ignores near.lock. Nothing runs until a phone asks.
+// An older phone app sends none of these and ignores the last two. Nothing runs until a phone asks.
 //
 // events (one emitter for the whole app, for any other code): 'device.near' and 'device.away', {id, name, why}.
 'use strict';
@@ -29,6 +31,7 @@ class PhoneState {
   constructor({ settings, helper = () => null, lock = () => null, onChange = () => {}, popup = () => {}, beacon = null }) {
     Object.assign(this, { settings, helper, lock, onChange, popup, makeBeacon: beacon });
     this.units = [];
+    this.said = { 'near.lock': this._lockOn, 'dnd.follow': this._dndOn };
     this.beacon = null;
   }
 
@@ -45,10 +48,12 @@ class PhoneState {
     return u;
   }
 
+  get _dndOn() { const n = this.settings().notifs; return !!n && n.followDnd === true; }
   get _lockOn() { return this.settings().app.proximityLockAway === true; }
 
   _started(u) {
     this._reset(u);
+    if (this._dndOn) u.link.sendToClient({ t: 'dnd.follow', on: true });
     if (this._lockOn) u.link.sendToClient({ t: 'near.lock', on: true });
   }
 
@@ -120,13 +125,18 @@ class PhoneState {
     return false;
   }
 
-  // Lock when the phone moves away was switched, or Bluetooth in General.
+  // Lock when the phone moves away was switched, Follow the phone's Do Not Disturb, or Bluetooth in General.
   apply() {
     if (this.beacon) this.beacon.apply();
-    const on = this._lockOn;
-    if (on === !!this.lockSaid) return;
-    this.lockSaid = on;
-    for (const u of this.units) if (isAndroid(u.link.current)) u.link.sendToClient({ t: 'near.lock', on });
+    this._tellAll('near.lock', this._lockOn);
+    this._tellAll('dnd.follow', this._dndOn);
+  }
+
+  // A switch here that phones go by, when it changed (said = what they were told, at the start of the app: the setting).
+  _tellAll(t, on) {
+    if (on === this.said[t]) return;
+    this.said[t] = on;
+    for (const u of this.units) if (isAndroid(u.link.current)) u.link.sendToClient({ t, on });
   }
 
   // A phone forgotten: the key it had is changed.

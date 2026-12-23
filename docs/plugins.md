@@ -172,7 +172,7 @@ Each asked for is shown to the person before installing.
 |---|---|
 | `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
 | `notify` | `notify(title, body, onClick)`, `openPage()` |
-| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()`, `clipboard.read()/write()`, `devices.list()` |
+| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
 
 ## The newer capabilities
@@ -220,12 +220,17 @@ listener to its last, once for all plugins.
 | `computer.battery` | `{level, charging}` | Windows; `pmset -g pslog`; UPower |
 | `computer.locked` `computer.unlocked` | `{}` | the system |
 | `computer.idle` | `{idle, seconds}` | `options.seconds` (300 if not given): one timer, see below |
+| `computer.awake` | `{}` | the system: it slept and is back |
 | `wifi` | `{device, ssid, connected}`, device '' for this computer | Windows; `route monitor`; `nmcli monitor`. A phone's when it says |
 | `app.front` | `{device, app, title}`, device '' for this computer | Windows and macOS say; `xprop -spy` on X11. Not on Wayland: only phones' own |
 | `clipboard` | `{device: '', text}`: something copied here | Windows says; macOS and Linux: a look every 2 s |
 | `file.received` | `{device, paths, count, complete}` | TwinDesk |
 | `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
 | `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
+
+`events.now(name)` reads how something is at this moment, once, and watches nothing: a promise of what the event gives, or
+null where this computer can't tell. For `wifi`, `app.front`, `computer.battery` (this computer's), `computer.locked`
+→ `{locked}` (on Linux only where the desktop says) and `computer.idle` → `{seconds}`.
 
 Where a look can't be avoided it's slow and only while you listen: the clipboard on macOS (its change number only) and
 Linux, 2 s; idle, a timer set for when the time can be up at the soonest, and while idle a look every 15 s for the
@@ -251,6 +256,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
 | `toggles.get(id)` `.set(name, value, id)` | wifi, bluetooth, data, hotspot, torch, dnd, rotate, saver: true or false; volume 0–1; ringer normal, vibrate, silent. What the phone can't change it refuses |
 | `ring(on, id)` `lock(id)` | |
+| `screen(id)` | the phone's screen in a window here, as from its page |
 
 An iPhone has only what TwinDesk has there: no calls, messages or notifications of its own.
 
@@ -262,11 +268,24 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
 - `offOnly: true` marks the switches that let another device in, or a plugin at your phone's things. They can be switched
   off here, never on: *Only you can switch this on, in TwinDesk*.
 - `control.layout.get()` and `.set()`: in Multi-device `{selfId, cells: [{id, x, y}]}`; one-to-one `{side}`, where the
-  other computer is: left, right, top or bottom.
+  other computer is: left, right, top or bottom; `along` there is how far along that side, null when centred.
+- `control.layout.move()`, one exact place: `{id, cell: {x, y}}` in the grid, `{id, x, y, snap}` on the monitor map (snap 0: right there), `{reset: true}`,
+  `{skip}` (pass devices that are away); one-to-one `{side, along}`. `control.layout.map()`: where every monitor is (Multi-device, else null).
+- `control.devices()` → `[{id, name, os, phone, paired, connected, selected, nearby, dial}]`: every device TwinDesk knows, not only the
+  connected ones. `control.connect(id)` asks a paired one for its connection and `control.disconnect(id)` ends it. Pairing is the person's.
+- `control.monitors()` → `[{device, id, name, x, y, width, height, scale, primary}]`; device '' is this computer, and one-to-one has the other's too.
+- `control.share.get()` → `{on, mode, status, error, targets}`; `.start({mode: 'mirror' or 'extend', monitor, device})`, `.stop(device)`: this
+  computer's screen on the other device, as Share Screen.
+- `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. What was loaded by hand goes on only while that is allowed.
 - `control.pairs.get()` and `.set(id, feature, {out, in})`, Multi-device's per-device switches. `in: true` and `terminal` are refused.
 - `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
-- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only).
+- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only); `.locked()` and `.lock(on)`, the pointer kept where it is.
 - `control.send(paths, id)` sends files. `control.clipboard.get()`, `.set(text)`, `.send(id, text)` (what's copied, without text).
+  `.recent()` → `[{at, dir: 'in' or 'out', image, text}]`, Clipboard's Recent with the start of each text; `.copy(at)` puts one back.
+- `control.pages.list()` → `[{id, title, page, words}]`: TwinDesk's pages (`page` is '') and what is on them, as its own search
+  has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
+- `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
+  `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
 
 ### confirm
 
@@ -284,11 +303,17 @@ once; more are denied. `signal` (an AbortSignal) takes the question back: aborte
 Electron's words; '' removes it. It needs Ctrl, Alt or Command (F1 to F24 and media keys don't). `why` says when TwinDesk or
 another app has it. Not on Wayland, which lets no app have them.
 
+`shortcuts.command(id, fn)` → a command that runs `fn` in the TwinDesk that is open, to show to the person for a shortcut of
+the system's own (`twindesk --plugin=<plugin>/<id>`). Linux only, '' elsewhere. `id` is 1 to 20 lowercase letters, digits
+and dashes. With TwinDesk not open it opens TwinDesk.
+
 ### window
 
 `window.open({html, width, height, frame, onTop, center, corner, focus, hideOnBlur})` → `{send(msg), on(name, fn), show(), hide(), close(), visible}`.
 `on`: message, closed, blur, shown, hidden. `html` is a file of the plugin. With `hideOnBlur` it hides when the person
 clicks elsewhere: `show()` brings it back at once, so keep one that opens often. Up to 6. On Wayland the system places it.
+It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
+Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
 
 ### phonewindow
