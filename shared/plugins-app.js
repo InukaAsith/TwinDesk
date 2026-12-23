@@ -4,7 +4,7 @@
 // there. The runner (plugin-host.js) is loaded once a plugin is on, the store (plugin-store.js) once the window
 // or an update check asks for it, and the window exists only while it's open.
 //
-//   start({system, hub | link, modules(), language(), name(), id(), updates(), deps()}, () => main window) → {open, query()}
+//   start({system, hub | link, modules(), language(), name(), id(), updates(), deps()}, () => main window) → {open, query(), argv(list)}
 //     query()     what the main window's address carries: the pages, cards and General entries of the plugins that are on
 //                 (shared/ui-plugins.js), {} with none. Fixed until the window loads again: a change says Restart needed.
 //     deps()      what the newer capabilities work with (shared/plugin-services.js)
@@ -381,7 +381,13 @@ function begin(o, getWin) {
   arm = () => { if (armed) return; armed = true; keep(setTimeout(check, CHECK_AFTER)); keep(setInterval(check, CHECK_EVERY)); }; // no plugin: no timer
   if (ids.length) arm();
   app.on('before-quit', () => { quitting = true; for (const t of timers) { clearTimeout(t); clearInterval(t); } if (host) host.stopAll(); if (services) services.stop(); });
-  return { open, query };
+  // `twindesk --plugin=<id>/<name>` (ctx.shortcuts.command, Linux): for the TwinDesk that is open. true: it was one.
+  const argv = (list) => {
+    const m = /^--plugin=([a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{0,19})$/.exec((list || []).find((x) => typeof x === 'string' && x.startsWith('--plugin=')) || '');
+    if (m && services) services.runCommand(m[1]);
+    return !!m;
+  };
+  return { open, query, argv };
 }
 
 module.exports = { start, BASIC };
