@@ -579,6 +579,7 @@ function setupIpc(ctx) {
       if (typeof partial.autoPhone === 'boolean') { settings.net.autoPhone = partial.autoPhone; if (partial.autoPhone) setImmediate(() => require('../shared/autophone.js').kick()); }
       if (typeof partial.tailscale === 'boolean') settings.net.tailscale = partial.tailscale; // shared/tailnet.js
       if (typeof partial.bleInput === 'boolean') settings.net.bleInput = partial.bleInput; // shared/bleinput.js
+      if (typeof partial.keepDevice === 'boolean') settings.net.keepDevice = partial.keepDevice; // Connection › Keep the connected device
       if (typeof partial.fallback === 'boolean') settings.net.fallback = partial.fallback; // Network fallback (shared/netlink.js)
       if (partial.relay !== undefined) settings.net.relay = require('../shared/relay.js').clean(partial.relay); // your own relay
       save();

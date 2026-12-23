@@ -4146,5 +4146,7 @@
   "Send queue": "Sendewarteschlange",
   "Nothing connected": "Nichts verbunden",
   "Stop sharing when a device disconnects": "Freigabe beenden, wenn ein Gerät die Verbindung trennt",
-  "Off, sharing continues when the device reconnects.": "Aus: Die Freigabe läuft weiter, sobald das Gerät wieder verbunden ist."
+  "Off, sharing continues when the device reconnects.": "Aus: Die Freigabe läuft weiter, sobald das Gerät wieder verbunden ist.",
+  "Keep the connected device": "Verbundenes Gerät behalten",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "Ein Telefon oder Tablet, das TwinDesk öffnet, übernimmt nicht vom verwendeten Gerät. Verbinde es von hier aus oder trenne zuerst die Verbindung."
 });

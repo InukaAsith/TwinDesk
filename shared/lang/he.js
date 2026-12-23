@@ -4253,5 +4253,7 @@
   "Send queue": "תור שליחה",
   "Nothing connected": "שום דבר לא מחובר",
   "Stop sharing when a device disconnects": "הפסקת השיתוף כשמכשיר מתנתק",
-  "Off, sharing continues when the device reconnects.": "כשהאפשרות כבויה, השיתוף ממשיך כשהמכשיר מתחבר מחדש."
+  "Off, sharing continues when the device reconnects.": "כשהאפשרות כבויה, השיתוף ממשיך כשהמכשיר מתחבר מחדש.",
+  "Keep the connected device": "השארת המכשיר המחובר",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "טלפון או טאבלט שפותח את TwinDesk לא מחליף את המכשיר שבשימוש. חבר אותו מכאן, או נתק קודם."
 });

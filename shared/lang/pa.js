@@ -4146,5 +4146,7 @@
   "Send queue": "ਭੇਜਣ ਦੀ ਕਤਾਰ",
   "Nothing connected": "ਕੁਝ ਵੀ ਕਨੈਕਟ ਨਹੀਂ",
   "Stop sharing when a device disconnects": "ਡਿਵਾਈਸ ਡਿਸਕਨੈਕਟ ਹੋਣ ’ਤੇ ਸਾਂਝਾ ਕਰਨਾ ਬੰਦ ਕਰੋ",
-  "Off, sharing continues when the device reconnects.": "ਬੰਦ ਹੋਣ ’ਤੇ, ਡਿਵਾਈਸ ਦੇ ਦੁਬਾਰਾ ਕਨੈਕਟ ਹੋਣ ’ਤੇ ਸਾਂਝਾ ਕਰਨਾ ਜਾਰੀ ਰਹਿੰਦਾ ਹੈ।"
+  "Off, sharing continues when the device reconnects.": "ਬੰਦ ਹੋਣ ’ਤੇ, ਡਿਵਾਈਸ ਦੇ ਦੁਬਾਰਾ ਕਨੈਕਟ ਹੋਣ ’ਤੇ ਸਾਂਝਾ ਕਰਨਾ ਜਾਰੀ ਰਹਿੰਦਾ ਹੈ।",
+  "Keep the connected device": "ਕਨੈਕਟ ਕੀਤਾ ਡਿਵਾਈਸ ਰੱਖੋ",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "TwinDesk ਖੋਲ੍ਹਣ ਵਾਲਾ ਫ਼ੋਨ ਜਾਂ ਟੈਬਲੇਟ ਵਰਤੋਂ ਵਾਲੇ ਡਿਵਾਈਸ ਦੀ ਥਾਂ ਨਹੀਂ ਲੈਂਦਾ। ਇਸਨੂੰ ਇੱਥੋਂ ਕਨੈਕਟ ਕਰੋ, ਜਾਂ ਪਹਿਲਾਂ ਡਿਸਕਨੈਕਟ ਕਰੋ।"
 });

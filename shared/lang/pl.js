@@ -4146,5 +4146,7 @@
   "Send queue": "Kolejka wysyłania",
   "Nothing connected": "Nic niepołączone",
   "Stop sharing when a device disconnects": "Zatrzymaj udostępnianie, gdy urządzenie się rozłączy",
-  "Off, sharing continues when the device reconnects.": "Gdy wyłączone, udostępnianie jest kontynuowane po ponownym połączeniu urządzenia."
+  "Off, sharing continues when the device reconnects.": "Gdy wyłączone, udostępnianie jest kontynuowane po ponownym połączeniu urządzenia.",
+  "Keep the connected device": "Zachowaj połączone urządzenie",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "Telefon lub tablet, który otwiera TwinDesk, nie zastępuje używanego urządzenia. Połącz go stąd albo najpierw rozłącz obecne."
 });

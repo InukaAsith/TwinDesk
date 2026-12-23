@@ -87,6 +87,9 @@ UI.tab({
     const bleSw = UI.switch((v) => api.setNet({ ble: v }), { label: t('Bluetooth with phones') });
     const blePcSw = UI.switch((v) => api.setNet({ blePc: v }), { label: t('Bluetooth with computers') });
     const bleRows = [UI.row(t('Bluetooth with phones'), '', [bleSw]), UI.row(t('Bluetooth with computers'), '', [blePcSw])];
+    // A phone that opens TwinDesk takes the session by itself; on, whoever is connected stays (hostpair.js, pairing.js keep).
+    const keepSw = UI.switch((v) => api.setNet({ keepDevice: v }), { label: t('Keep the connected device') });
+    const keepRow = UI.row(t('Keep the connected device'), t('A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.'), [keepSw]);
     const refresh = UI.button(t('Refresh'), () => { // the list empties and fills again with whoever answers
       api.refreshFound();
       refresh.disabled = true;
@@ -128,6 +131,7 @@ UI.tab({
       // without a connected phone).
       { id: 'adb', title: t('Wireless debugging'), cards: [adb.el] },
       { id: 'settings', title: t('Settings'), cards: [
+          UI.card('', [keepRow]),
           UI.card(t('Bluetooth'), bleRows),
           ...(airplay ? [airplay.el] : []),
           ...(unlockCard ? [unlockCard] : []),
@@ -216,6 +220,7 @@ UI.tab({
       last = s;
       bleSw.set(!s.net || s.net.ble !== false);
       blePcSw.set(!!s.net && s.net.blePc === true);
+      keepSw.set(!!s.net && s.net.keepDevice === true);
       const l = s.link;
       const connected = l.state === 'connected';
       pcName.textContent = s.device.name;
