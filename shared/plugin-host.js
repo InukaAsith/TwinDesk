@@ -161,7 +161,10 @@ class PluginHost {
     const id = m.id;
     const s = this.services;
     const can = (c) => m.needs.includes(c) || m.wants.includes(c);
+    // Turned off while it was still starting (an async activate): what it asks for after that isn't kept.
+    const gone = () => this.live.get(id) !== live;
     const timer = (set, clear, min, once) => (ms, fn) => {
+      if (gone()) return () => {};
       const t = set(() => { if (once) live.timers.delete(t); this._safe(live, fn); }, Math.max(min, Number(ms) || 0));
       live.timers.add(t);
       return () => { clear(t); live.timers.delete(t); };
@@ -191,7 +194,7 @@ class PluginHost {
       refresh: state,
       every: timer(setInterval, clearInterval, MIN_EVERY_MS, false),
       after: timer(setTimeout, clearTimeout, 0, true),
-      onStop: (fn) => live.stops.push(fn),
+      onStop: (fn) => { if (gone()) this._safe(live, fn); else live.stops.push(fn); },
       deviceName: (dev) => (this.net ? this.net.info(dev).name : ''),
     };
     if (can('notify') && s.notify) ctx.notify = (title, body, onClick) => s.notify(String(title || m.name).slice(0, 100), String(body || '').slice(0, 300), onClick);

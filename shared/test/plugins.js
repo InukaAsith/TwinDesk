@@ -153,6 +153,19 @@ function zip(list) { // [{name, data, mode?, lie?}]
   await tick();
   assert.strictEqual(late.view('demo').error, 'later');
 
+  // Turned off while it's still starting: its timers don't start, and what it cleans up is cleaned up.
+  const slow = make('slow', `exports.activate = async (ctx) => {
+    await new Promise((r) => setTimeout(r, 30));
+    ctx.every(250, () => { globalThis.tdSlow = 'every'; });
+    ctx.after(0, () => { globalThis.tdSlow = 'after'; });
+    ctx.onStop(() => { globalThis.tdSlowStopped = (globalThis.tdSlowStopped || 0) + 1; });
+  };`);
+  slow.run('demo');
+  slow.stop('demo');
+  await tick(400);
+  assert.strictEqual(globalThis.tdSlow, undefined, 'no timer of a plugin that is off');
+  assert.strictEqual(globalThis.tdSlowStopped, 1, 'its onStop ran, once');
+
   // One-to-one.
   const pair = [new EventEmitter(), new EventEmitter()];
   pair.forEach((l, i) => { const o = pair[1 - i]; l.current = { deviceId: i ? 'one' : 'two', name: i ? 'One' : 'Two', os: 'mac' }; l.send = (m) => { const s = JSON.stringify(m); setImmediate(() => o.emit(m.t, JSON.parse(s))); return true; }; });
