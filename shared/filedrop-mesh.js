@@ -76,6 +76,10 @@ class MeshOutbox {
       connected: () => box.connected(id),
       resume: (x) => box.resume(x),
       remove: (x) => o.remove(x),
+      began: (batch, k) => o.began(batch, { ...k, peer: box.named(id) }),
+      arrived: (batch, rel) => o.arrived(batch, rel),
+      ended: (batch) => o.ended(batch),
+      rank: (batch) => o.rank(batch),
       on: (event, fn) => o.on(event, fn),
       get view() { return o.view; },
       get last() { return o.last; },
@@ -153,6 +157,11 @@ class FileDropSet {
   pause(batch) { return this.units.some((u) => u.batches.has(batch) && u.pause(batch)); }
   cancel() { for (const u of this.units) u.cancel(); }
   forget(id) { this.outbox.remove(id); }
+
+  // The queue (shared/transfers.js): the FileDrop that sends that batch, or to that device.
+  cancelBatch(batch) { return this.units.some((u) => u.batches.has(batch) && u.cancelBatch(batch)); }
+  reorder() { for (const u of this.units) u.reorder(); }
+  abandon(peer, root) { const u = this.byId.get(peer); if (u) u.abandon(peer, root); }
 
   resume(id) { return this.box.resume(id); }
 

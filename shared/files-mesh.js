@@ -71,6 +71,7 @@ class FilesSet {
       expectBatch: (...args) => { const u = set.byId.get(set.hub.selectedId); if (u) u.fileRecv.expectBatch(...args); },
       // Photo backup's one file: its batch id is new, so every device's receiver may take it (only the phone's will).
       expectBackup: (batch, dir) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir); },
+      get units() { return set.units.map((u) => u.fileRecv); }, // the Files page's list (shared/transfers.js)
       busy: () => set.units.some((u) => u.fileRecv.busy()),
       set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },

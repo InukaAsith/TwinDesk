@@ -30,7 +30,7 @@ class MeshFx2 {
       const v = i > 0 ? this.views.get(s.slice(0, i)) : null;
       return v ? [v, s.slice(i + 1)] : [null, s];
     };
-    this.fx2.want = (id, size) => { const [v, raw] = route(id); return v && v.want ? v.want(raw, size) : null; };
+    this.fx2.want = (id, size, rs) => { const [v, raw] = route(id); return v && v.want ? v.want(raw, size, rs) : null; };
     this.fx2.doneRecv = (id, hashes) => { const [v, raw] = route(id); if (v && v.doneRecv) v.doneRecv(raw, hashes); };
     this.fx2.failedRecv = (id, early, message) => { const [v, raw] = route(id); if (v && v.failedRecv) v.failedRecv(raw, early, message); };
     this.fx2.bytesRecv = (id, n) => { const [v, raw] = route(id); if (v && v.bytesRecv) v.bytesRecv(raw, n); };
@@ -65,9 +65,9 @@ class MeshFx2 {
         if (t) m.tokens.set(key, t); else m.tokens.delete(key);
         m._syncTokens();
       },
-      serve: (id, file, size, onBytes) => fx2.serve(pre + id, file, size, onBytes),
-      put: (id, file, size, to, onBytes) => fx2.put(pre + id, file, size, to, onBytes),
-      pull: (id, file, size, to, onBytes) => fx2.pull(pre + id, file, size, to, onBytes),
+      serve: (id, file, size, onBytes, rs) => fx2.serve(pre + id, file, size, onBytes, rs),
+      put: (id, file, size, to, onBytes, rs) => fx2.put(pre + id, file, size, to, onBytes, rs),
+      pull: (id, file, size, to, onBytes, rs) => fx2.pull(pre + id, file, size, to, onBytes, rs),
       cancel: (id) => fx2.cancel(pre + id),
       // This session's files only (Fx2.reset would stop every session's).
       reset() {
