@@ -539,6 +539,8 @@ class FileDrop {
   _answer(m) {
     const c = this.active.get(m.id);
     if (m.t === T.FILE_CANCEL && c) c.cancelled = true;
+    // Why, for the batch's line: files.done follows at once.
+    if (m.t === T.FILE_DONE && !m.ok && !m.again && m.error && c && this.batches.has(c.batch)) this.batches.get(c.batch).error = String(m.error).slice(0, 300);
     if (m.t === T.FILE_DONE && m.again && c && c.rs && this.link.fx) this.link.fx.cancel(m.id); // what's still going of it stops; it goes again
     const w = this.waiters.get(m.id);
     if (w && w.types.includes(m.t)) w.resolve(m);
