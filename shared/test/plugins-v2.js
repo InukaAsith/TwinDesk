@@ -146,7 +146,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
 
   // ---- control: no more than its list, and never a consent ----
   assert.deepStrictEqual(await cap('control.set', 'kvm.speed', 2), { ok: true, value: 2 });
-  assert.strictEqual((await cap('control.set', 'kvm.speed', 99)).ok, false);
+  assert.strictEqual((await cap('control.set', 'kvm.speed', 3.5)).ok, false, 'Windows keeps no more than 3');
   for (const p of ['clipboard.receive', 'hub.messages']) { assert.match((await cap('control.set', p, true)).why, /Only you/); }
   assert.ok((await cap('control.set', 'hub.calls', false)).ok && settings.hub.calls === false);
   await assert.rejects(cap('control.get', 'ui.token'), /No setting/);
@@ -154,8 +154,9 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.ok((await cap('control.list')).every((x) => x.path && x.type && x.label && x.path !== 'ui.token'));
   assert.match((await cap('control.pairs.set', 'phone1', 'terminal', { out: true })).why, /Only you/);
   assert.match((await cap('control.pairs.set', 'phone1', 'files', { in: true })).why, /Only you/);
-  assert.deepStrictEqual(await cap('control.layout.get'), { side: 'left' });
-  assert.ok((await cap('control.layout.set', { side: 'top' })).ok && settings.kvm.pcSide === 'top');
+  assert.deepStrictEqual(await cap('control.layout.get'), { side: 'right', along: null }, 'where the other computer is: pcSide is this one, seen from it');
+  assert.ok((await cap('control.layout.set', { side: 'top' })).ok && settings.kvm.pcSide === 'bottom');
+  assert.strictEqual((await cap('control.layout.get')).side, 'top');
 
   assert.strictEqual(await cap('confirm', { title: 'May I?' }), 'deny');
   assert.deepStrictEqual(did.pop(), ['full', 'Full', 'May I?']);

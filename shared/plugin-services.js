@@ -700,9 +700,10 @@ function control(S) {
   const here = (p) => { const [g, k] = p.split('.'); const s = S.d.settings; return s && isObj(s[g]) && s[g][k] !== undefined ? s[g][k] : undefined; };
   const can = (e) => { const g = e[0].split('.')[0]; const a = S.d.actions || {}; return g === 'hub' ? typeof a.hub === 'function' : (SETTERS[g] || []).some((n) => typeof a[n] === 'function'); };
   const find = (p) => { const e = SETTINGS.find((x) => x[0] === p); return e && here(p) !== undefined && can(e) ? e : refuse(`No setting "${String(p).slice(0, 60)}"`); };
-  const valid = ([, , type, x = {}], v) => {
+  const most = (p, x) => (p === 'kvm.speed' && S.system !== 'mac' ? 3 : x.max); // what each app keeps (*/settings.js)
+  const valid = ([p, , type, x = {}], v) => {
     if (type === 'switch') return typeof v === 'boolean' && !(x.offOnly && v);
-    if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= x.max;
+    if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= most(p, x);
     if (type === 'select') return x.options.includes(v);
     return v === '' || /^#[0-9a-f]{6}$/i.test(v);
   };
@@ -726,21 +727,22 @@ function control(S) {
   const outer = (o) => (S.net().mesh || !o || !o[PEER] ? o : only() ? { [only()]: o[PEER] } : {});
   const lets = (o) => o.in === true;
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
-  const SIDES = ['left', 'right', 'top', 'bottom'];
+  const { SIDES } = P;
   return {
     get: (p) => { find(p); return here(p); },
     set,
-    list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x })),
-    // Multi-device: {selfId, cells: [{id, x, y}]} as the Local API's /v1/layout. One-to-one: {side}, where the other computer is.
+    list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x, ...(type === 'number' ? { max: most(p, x) } : {}) })),
+    // Multi-device: {selfId, cells: [{id, x, y}]} as the Local API's /v1/layout. One-to-one: {side, along}, where the other computer is.
+    // (kvm.pcSide is that on a Mac; on Windows and Linux it's where this one is, seen from the other.)
     layout: {
-      get: () => { const l = (S.d.api || {}).layout; if (l) { const r = l.get(); return r && r.error ? refuse(r.error) : r; } const { kvm } = S.d.settings; return { side: kvm.pcSide || '' }; },
+      get: () => { const l = (S.d.api || {}).layout; if (l) { const r = l.get(); return r && r.error ? refuse(r.error) : r; } const { pcSide, along } = S.d.settings.kvm; return { side: !pcSide ? '' : S.system === 'mac' ? pcSide : P.opposite(pcSide), along: Number.isFinite(along) ? along : null }; },
       set: async (v) => {
         const l = (S.d.api || {}).layout;
         if (l) { const r = await l.post(isObj(v) ? v : {}); return r && (r.ok === false || r.error) ? { ok: false, why: String(r.error || 'failed') } : { ok: true, value: l.get() }; }
         const side = isObj(v) ? v.side : v;
         if (!SIDES.includes(side)) return { ok: false, why: `side: ${SIDES.join(', ')}` };
         const a = S.d.actions || {};
-        if (typeof a.setLayout === 'function') await a.setLayout(side); else await S.call('setKvm', { pcSide: side });
+        if (typeof a.setLayout === 'function') await a.setLayout(side); else await S.call('setKvm', { pcSide: S.system === 'mac' ? side : P.opposite(side) });
         return { ok: true, value: { side } };
       },
     },
