@@ -2673,6 +2673,8 @@
   "Bring the pointer back to this Mac to change portals.": "Traga o ponteiro de volta a este Mac para alterar os portais.",
   "Today": "Hoje",
   "Any colour": "Qualquer cor",
+  "Connect to a paired phone when it’s nearby": "Conectar a um telefone pareado quando estiver por perto",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "Na mesma rede, com o TwinDesk atualizado no telefone. Um telefone que você desconecta continua desconectado.",
   "Top": "Em cima",
   "Bottom": "Embaixo",
   "Left": "Esquerda",

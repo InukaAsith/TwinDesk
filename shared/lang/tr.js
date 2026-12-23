@@ -2681,6 +2681,8 @@
   "Today": "Bugün",
   "Copied here": "Burada kopyalandı",
   "Any colour": "Herhangi bir renk",
+  "Connect to a paired phone when it’s nearby": "Eşleştirilmiş telefon yakındayken bağlan",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "Aynı ağda, telefonda güncel TwinDesk ile. Bağlantısını kestiğin telefon bağlantısız kalır.",
   "Top": "Üst",
   "Bottom": "Alt",
   "Left": "Sol",

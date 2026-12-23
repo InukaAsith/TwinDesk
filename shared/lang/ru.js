@@ -2681,6 +2681,8 @@
   "Today": "Сегодня",
   "Copied here": "Скопировано здесь",
   "Any colour": "Любой цвет",
+  "Connect to a paired phone when it’s nearby": "Подключаться к сопряжённому телефону, когда он рядом",
+  "On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.": "В той же сети, с актуальной версией TwinDesk на телефоне. Отключённый вами телефон остаётся отключённым.",
   "Top": "Сверху",
   "Bottom": "Снизу",
   "Left": "Слева",

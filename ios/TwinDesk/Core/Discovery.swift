@@ -44,6 +44,7 @@ final class Discovery {
     var onChange: () -> Void = {}
     var onInvite: (Found) -> Void = { _ in }
     var wantSweep: () -> Bool = { true } // not connected, or the app is open: look for computers
+    var free: () -> Bool = { false } // in no session (Core)
 
     func start() { q.async { self.open() } }
 
@@ -166,6 +167,7 @@ final class Discovery {
         let me = self_()
         var m: JSON = ["t": Proto.T.beacon, "v": Proto.version, "id": me.id, "name": me.name, "os": Proto.os,
                        "role": "guest", "port": Int(Proto.port), "fp": ""]
+        if free() { m["free"] = 1 } // in no session: a computer may connect by itself (shared/autophone.js there)
         if peerOn() { m["ap"] = 1; let p = peerPort(); if p > 0 { m["phost"] = Int(p) } } // a phone for other phones
         return m
     }
@@ -221,6 +223,7 @@ final class Discovery {
             return
         }
         guard t == Proto.T.beacon || t == Proto.T.invite else { return }
+        if t == Proto.T.invite, m.int("auto") == 1, !free() { return } // nobody pressed Connect there, and we have a session
         let os = m.str("os").isEmpty ? "mac" : m.str("os")
         if os == "android" || os == Proto.os { // a phone for other phones (Peer.swift)
             guard t == Proto.T.beacon, m.int("ap") == 1, peerOn() else { return }

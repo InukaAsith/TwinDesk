@@ -125,6 +125,7 @@ UI.tab({
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
     const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
       UI.card(t('Permissions'), [
         ...perms.map((x) => x.row),
@@ -132,6 +133,7 @@ UI.tab({
       ]),
       UI.card(t('Startup'), [
         UI.row(t('Open at login'), '', [loginSw]),
+        ...(autoRow ? [autoRow] : []),
         ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
@@ -189,6 +191,7 @@ UI.tab({
       media.update(s);
       engines.update(s);
       modules.update(s);
+      if (autoRow) autoRow.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
       const ov = (s.ui && s.ui.overview) || {};
       for (const k of Object.keys(partSw)) partSw[k].set(ov[k] !== false);

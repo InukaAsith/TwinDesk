@@ -43,6 +43,13 @@
     seg.set(get(START) === 'connection' ? 'connection' : 'home');
     return UI.row(tr('Open TwinDesk to'), tr('While nothing is connected'), [seg.el]);
   };
+  // Connect to a paired phone when it's nearby (shared/autophone.js), off at first.
+  UI.autoPhoneRow = () => {
+    const sw = UI.switch((v) => UI.api.setNet({ autoPhone: v }), { label: tr('Connect to a paired phone when it’s nearby') });
+    const row = UI.row(tr('Connect to a paired phone when it’s nearby'), tr('On the same network, with a current TwinDesk on the phone. A phone you disconnect stays disconnected.'), [sw]);
+    row.update = (s) => sw.set(!!(s.net && s.net.autoPhone));
+    return row;
+  };
   let opened = false; // the first time Home shows at start: Connection instead, if that's the choice
 
   // Pieces: a card (a title, an optional line, its rows), a row that opens something, a device row.

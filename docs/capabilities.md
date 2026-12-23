@@ -126,6 +126,7 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | `phone.info` (phone to computer) | `caps` | `near`: it can tell near from away ([phone-state.md](phone-state.md)) | General > Lock when the phone moves away |
 | `hub.state` (phone to computer) | `contacts: {on, perm}` | Contacts backup, allowed there or not | Calls > settings > Back up contacts; without it the phone needs an update |
 | `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
+| `beacon` (phone) | `free: 1` while it is in no session, and it ignores an `invite` with `auto: 1` when it isn’t | the same, before it connects | General › Startup › Connect to a paired phone when it’s nearby ([autophone.js](../shared/autophone.js)) asks only a phone that says it; without it, Connect as before |
 | `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
 | `beacon` (TV) | `ap: 1`, `phost` | the TV hosts phones (Connect with Android, `android-tv/.../Phones.kt`) | phones list it, as a TV |
 | `peer.info` (TV to phone) | `caps: ['tv', 'trackpad']` | a TV: no clipboard, notifications, screen or files yet | the phone shows only Overview, Connection and Remote (its trackpad) |
