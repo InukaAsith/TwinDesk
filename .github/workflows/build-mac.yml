@@ -124,8 +124,21 @@ jobs:
             echo "$MAC_CAMERA_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/camera.provisionprofile"
             export MAC_APP_PROFILE="$RUNNER_TEMP/app.provisionprofile" MAC_CAMERA_PROFILE="$RUNNER_TEMP/camera.provisionprofile"
           fi
-          npm run dist
-          npm run dmg
+          VER=$(node -p "require('./package.json').version")
+          for arch in arm64 x64; do
+            ./build-app.sh $arch
+            # Every program in it runs on that Mac, and the iPhone helpers are there.
+            want=$arch; name=$arch; [ $arch = arm64 ] || { want=x86_64; name=x64_Intel; }
+            wrong=$(find dist/TwinDesk.app -type f | while IFS= read -r f; do
+              archs=$(lipo -archs "$f" 2>/dev/null) || continue
+              case " $archs " in *" $want "*) ;; *) echo "$archs: $f" ;; esac
+            done)
+            [ -z "$wrong" ] || { echo "$wrong"; echo "::error::Not for $want"; exit 1; }
+            for h in twindesk-ios-signer twindesk-ios-control; do
+              [ -n "$(find dist/TwinDesk.app -type f -name $h)" ] || { echo "::error::No $h in the $arch app"; exit 1; }
+            done
+            ./build-dmg.sh "TwinDesk-$VER-$name.dmg"
+          done
         env:
           MAC_APP_PROFILE_BASE64: ${{ secrets.MAC_APP_PROFILE_BASE64 }}
           MAC_CAMERA_PROFILE_BASE64: ${{ secrets.MAC_CAMERA_PROFILE_BASE64 }}
