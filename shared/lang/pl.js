@@ -3103,5 +3103,11 @@
   "The plugin list is older than the last one": "Lista wtyczek jest starsza niż poprzednia",
   "The download is too large": "Pobierany plik jest za duży",
   "The download doesn’t match the plugin store": "Pobrany plik nie zgadza się ze sklepem z wtyczkami",
-  "The plugin’s file is damaged": "Plik wtyczki jest uszkodzony"
+  "The plugin’s file is damaged": "Plik wtyczki jest uszkodzony",
+  "Other computers": "Inne komputery",
+  "For an hour": "Na godzinę",
+  "Allowed until {time}": "Dozwolone do {time}",
+  "No other computer connected": "Żaden inny komputer nie jest połączony",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "Które z Twoich komputerów mogą używać {name} na tym. Wszystkie, dopóki tego nie zmienisz.",
+  "Always allowed": "Zawsze dozwolone"
 });

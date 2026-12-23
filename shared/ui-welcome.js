@@ -125,7 +125,7 @@
   };
   const KINDS = [['android', 'Android phone', 'android'], ['ios', 'iPhone or iPad', 'iphone'], ['computer', 'PC or Mac', 'laptop'], ['tv', 'Android TV', 'tv'], ['web', 'Any browser', 'globe']];
   // The app's own list and flags (General › Language); Traditional Chinese has none.
-  const LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹']];
+  const LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦']];
   const DOWNLOAD = 'https://github.com/InukaAsith/TwinDesk/releases/latest'; // every app's download, the same page for all
   const STEPS = 5; // language, devices, how many, connect, done
 

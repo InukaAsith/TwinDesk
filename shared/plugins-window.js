@@ -104,6 +104,27 @@
     button: (label, fn, b = {}) => { const x = button(label, fn, { primary: b.primary, key: b.op ? `${p.id}:${b.op}` : '' }); if (b.danger) x.classList.add('danger'); return x; },
     toggle: (label, on, fn, disabled) => toggle(label, on, fn, `${p.id}:${label}`, disabled),
   });
+  // Which of the other computers may use it here: all of them until one is changed.
+  function devices(p) {
+    if (!p.devices) return [];
+    const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+    return [
+      row(t('Other computers'), '', [{ text: t('Which of your computers may use {name} on this one. All of them, unless you change it.', { name: p.name }) }], []),
+      ...p.devices.map((d) => {
+        const c = el('select', { disabled: busy }, [['always', t('Always allowed')], ['hour', t('For an hour')], ['no', t('Not allowed')]].map(([value, text]) => el('option', { value, text })));
+        c.value = d.how;
+        c.setAttribute('aria-label', d.name);
+        c.dataset.key = `${p.id}@${d.id}`;
+        c.onchange = async () => {
+          await act({ do: 'allow', id: p.id, device: d.id, how: c.value });
+          const now = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === c.dataset.key);
+          if (now) now.focus({ preventScroll: true }); // it was drawn anew
+        };
+        return row(d.name, '', [d.away ? { text: t('Not connected') } : null, d.until ? { text: t('Allowed until {time}', { time: time(d.until) }) } : null], [c]);
+      }),
+      p.devices.length ? null : row(t('No other computer connected'), '', [], []),
+    ].filter(Boolean);
+  }
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
@@ -125,6 +146,7 @@
       if (c.list && c.list.length) rows.push(el('div', { className: 'plugin-list' }, c.list.map(own)));
     }
     for (const d of p.settings) settingRow(d.key);
+    rows.push(...devices(p));
     return rows.length ? el('div', { className: 'more' }, rows) : null;
   }
 

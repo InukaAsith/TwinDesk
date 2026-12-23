@@ -45,7 +45,15 @@ function begin(o, getWin) {
     try { v = obj(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (_) { /* no plugins yet */ }
     const installed = {};
     for (const [id, p] of Object.entries(obj(v.installed))) if (/^[a-z][a-z0-9-]{1,39}$/.test(id) && p && typeof p.version === 'string') installed[id] = { version: p.version, name: String(p.name || id).slice(0, 60), source: p.source === 'store' ? 'store' : 'manual', on: p.on === true };
-    return { installed, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
+    // The computers a plugin's rows say something else than "Always allowed" for: {plugin id: {device id: {how, until, name}}}.
+    const access = {};
+    for (const [id, devs] of Object.entries(obj(v.access))) {
+      if (!installed[id]) continue;
+      const ok = Object.entries(obj(devs)).filter(([dev, a]) => dev.length <= 100 && a && typeof a === 'object');
+      // One that can't be read stays not allowed: a damaged file never lets anyone in.
+      access[id] = Object.fromEntries(ok.map(([dev, a]) => [dev, { how: a.how === 'hour' && Number.isSafeInteger(a.until) ? 'hour' : 'no', until: Number.isSafeInteger(a.until) ? a.until : 0, name: String(a.name || '').slice(0, 100) }]));
+    }
+    return { installed, access, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
   })();
   const save = () => {
     const tmp = file + '.tmp';
@@ -139,6 +147,8 @@ function begin(o, getWin) {
       store: {
         settings: (id) => cfg.settings[id],
         saveSettings: (id, v) => { cfg.settings[id] = v; save(); },
+        access: (id) => cfg.access[id],
+        saveAccess: (id, devs) => { if (Object.keys(devs).length) cfg.access[id] = devs; else delete cfg.access[id]; save(); },
         secret: (id, key) => Seal.unseal(obj(cfg.secrets[id])[key]),
         saveSecret: (id, key, text) => { cfg.secrets[id] = { ...obj(cfg.secrets[id]), [key]: Seal.seal(text) }; if (!text) delete cfg.secrets[id][key]; save(); },
       },
@@ -247,6 +257,7 @@ function begin(o, getWin) {
     await settle(() => fs.rmSync(path.join(root, 'plugin-data', id), { recursive: true, force: true }));
     delete cfg.installed[id];
     delete cfg.settings[id];
+    delete cfg.access[id];
     delete cfg.secrets[id];
     save();
     log(`[plugins] ${id} uninstalled`);
@@ -297,7 +308,7 @@ function begin(o, getWin) {
 
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {} };
+      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
       const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
@@ -356,6 +367,7 @@ function begin(o, getWin) {
         for (const [k, x] of Object.entries(cfg.installed)) if (x.source === 'manual') { if (may(k)) run(k); else stop(k); }
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
+      case 'allow': return { ok: !!host && host.allow(id, String(a.device), String(a.how)) };
       case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'page': return { ok: !!host && openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);

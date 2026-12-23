@@ -101,9 +101,9 @@ function zip(list) { // [{name, data, mode?, lie?}]
     fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify({ ...base, needs: ['peer'], settings: [{ key: 'n', type: 'number', max: 9, default: 1 }], ...extra }));
     fs.writeFileSync(path.join(dir, 'main.js'), code);
     dirs[name] = dir;
-    const kept = {}, secrets = {};
+    const kept = {}, secrets = {}, access = {};
     return new PluginHost({ system: 'win', version: '3.3.5', dir: path.join(root, 'plugins'), dataDir: path.join(root, 'data'), log: () => {}, services: { name: () => name, notify() {} },
-      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
+      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, access: (id) => access[id], saveAccess: (id, v) => { access[id] = JSON.parse(JSON.stringify(v)); }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
   };
   const sent = [];
   const mesh = {};
@@ -165,6 +165,58 @@ function zip(list) { // [{name, data, mode?, lie?}]
   await tick(400);
   assert.strictEqual(globalThis.tdSlow, undefined, 'no timer of a plugin that is off');
   assert.strictEqual(globalThis.tdSlowStopped, 1, 'its onStop ran, once');
+
+  // Which computers may use it here: all of them, until the person here changes one.
+  const RCODE = `exports.activate = (ctx) => {
+    const gone = [];
+    ctx.handle('ask', ({ to, op }) => ctx.peer.ask(to, op || 'use', {}));
+    ctx.peer.on('use', (d, from) => 'used by ' + from);
+    ctx.peer.on('slow', () => new Promise((r) => { globalThis.tdAnswer = r; }));
+    ctx.peer.onRevoke((dev) => gone.push(dev));
+    ctx.handle('gone', () => gone);
+    ctx.handle('may', ({ dev }) => ctx.peer.allowed(dev));
+  };`;
+  for (const k of Object.keys(mesh)) delete mesh[k];
+  const [here, r1, r2] = ['here', 'r1', 'r2'].map((n) => { const h = make(n, RCODE); h.attach({ hub: hubOf(n) }); h.run('demo'); return h; });
+  const saved = () => here.store.access('demo') || {};
+  const use = async (h, op) => { const r = await h.call('demo', 'ask', { to: 'here', op }); return r.ok ? r.value : r.error; };
+  await tick();
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.id, d.name, d.how, d.away]), [['r1', 'R1', 'always', false], ['r2', 'R2', 'always', false]]);
+  assert.deepStrictEqual([await use(r1), await use(r2), saved()], ['used by r1', 'used by r2', {}], 'all of them at first, nothing kept');
+  for (const [dev, how] of [['nobody', 'no'], ['r1', 'forever'], ['__proto__', 'no'], [undefined, 'hour']]) assert.strictEqual(here.allow('demo', dev, how), false, `${dev} ${how}`);
+  // Not allowed: that one only, also while it was being answered, and the plugin hears it.
+  const slowly = use(r1, 'slow');
+  await tick();
+  assert.ok(here.allow('demo', 'r1', 'no'));
+  globalThis.tdAnswer('a picture');
+  assert.strictEqual(await slowly, 'not allowed');
+  assert.deepStrictEqual([await use(r1), await use(r2)], ['not allowed', 'used by r2']);
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r1']);
+  assert.deepStrictEqual(saved(), { r1: { how: 'no', until: 0, name: 'R1' } });
+  assert.deepStrictEqual([(await here.call('demo', 'may', { dev: 'r1' })).value, (await here.call('demo', 'may', { dev: 'r2' })).value], [false, true]);
+  assert.strictEqual((await here.call('demo', 'ask', { to: 'r1' })).value, 'used by here', 'this one may still use it there');
+  here.run('demo');
+  await tick();
+  assert.strictEqual(await use(r1), 'not allowed', 'kept when it starts again');
+  // For an hour: over by itself, and never longer because the clock was set back.
+  here.allow('demo', 'r1', 'hour');
+  assert.ok(Math.abs(saved().r1.until - Date.now() - 3600e3) < 2000);
+  assert.strictEqual(await use(r1), 'used by r1');
+  here.store.saveAccess('demo', { r1: { how: 'hour', until: Date.now() + 200, name: 'R1' }, r2: { how: 'hour', until: Date.now() + 9e6, name: 'R2' } });
+  here.run('demo');
+  await tick();
+  assert.deepStrictEqual([await use(r1), await use(r2)], ['used by r1', 'not allowed']);
+  await tick(400);
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r1'], 'the plugin hears the hour end');
+  assert.strictEqual(await use(r1), 'not allowed');
+  // Away: still in the list, to change back.
+  delete mesh.r1;
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.name, d.how, d.away]), [['R2', 'no', false], ['R1', 'no', true]]);
+  assert.ok(here.allow('demo', 'r2', 'always') && here.allow('demo', 'r1', 'always'));
+  assert.deepStrictEqual([await use(r2), saved()], ['used by r2', {}]);
+  here.stop('demo');
+  assert.strictEqual(here.allow('demo', 'r2', 'no'), false, 'off: nothing to change');
+  r1.stopAll(); r2.stopAll();
 
   // One-to-one.
   const pair = [new EventEmitter(), new EventEmitter()];
