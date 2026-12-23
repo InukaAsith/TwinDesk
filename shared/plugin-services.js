@@ -12,8 +12,10 @@
 //       discovery                  list() → the devices seen around, connected or not
 //       notifs, devctl, kvm, helper, fileRecv | drop, files (the sender; unit(id) in Multi-device), api (the Local API's calls)
 //       hub() → PhoneHub, phoneCtx(id), clipboard() where Electron's isn't the one (Wayland), t
+//       state() → what the window draws, where actions has no getState (Mac); mesh: Multi-device's hub (its links and sessions)
 //     net()     plugin-host.js transportOf()
 //     windows() shared/plugin-windows.js
+//     plugins() {list(), set(id, on)}: the installed plugins and their switches (shared/plugins-app.js)
 //   v2(cap, h) → what ctx has under that capability
 'use strict';
 
@@ -53,9 +55,15 @@ const SETTINGS = [
   ['kvm.gestures', 'Trackpad gestures', 'switch'],
   ['kvm.shakeHome', 'Shake to bring the pointer home', 'switch'],
   ['kvm.hotkeySwitch', 'Double-tap the hotkey to switch the keyboard', 'switch'],
+  ['kvm.shakeLevel', 'How hard to shake', 'select', opts('gentle', 'normal', 'firm')],
+  ['kvm.syncPads', 'Every mouse moves the one pointer', 'switch'],
+  ['kvm.ble', 'Mouse and keyboard over Bluetooth', 'switch'],
+  ['kvm.crossingModifier', 'Hold a key to cross', 'select', opts('', 'Command', 'Control', 'Alt', 'Shift')],
+  ['kvm.scrollSpeed', 'Scrolling speed', 'number', { min: 0.25, max: 4, step: 0.05 }],
   ['kvm.speed', 'Pointer speed', 'number', { min: 0.25, max: 4, step: 0.05 }],
   ['kvm.resistancePx', 'Edge resistance', 'number', { min: 0, max: 400, step: 10 }],
   ['keys.swapCtrlCmd', 'Swap Control and Command', 'switch'],
+  ['keys.hotkey', 'Hotkey', 'select', { options: P.HOTKEYS }],
   ['app.hud', 'Switching popup', 'switch'],
   ['app.keepAwake', 'Keep awake while connected', 'switch'],
   ['app.keepAwakeAlways', 'Keep awake always', 'switch'],
@@ -728,6 +736,7 @@ function control(S) {
   const lets = (o) => o.in === true;
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
   const { SIDES } = P;
+  const more = require('./plugin-control.js').extras(S, refuse);
   return {
     get: (p) => { find(p); return here(p); },
     set,
@@ -745,6 +754,8 @@ function control(S) {
         if (typeof a.setLayout === 'function') await a.setLayout(side); else await S.call('setKvm', { pcSide: S.system === 'mac' ? side : P.opposite(side) });
         return { ok: true, value: { side } };
       },
+      map: more.map,
+      move: more.move,
     },
     pairs: {
       get: () => outer(api('pair').get()),
@@ -762,7 +773,15 @@ function control(S) {
       home: () => { S.d.kvm.home(); return true; },
       // The keyboard and mouse straight to a computer, as its jump shortcut does (Multi-device).
       to: (id) => (typeof S.d.kvm.jumpTo === 'function' ? !!S.d.kvm.jumpTo(String(id)) : refuse('Only in Multi-device')),
+      locked: more.lock.get,
+      lock: more.lock.set,
     },
+    devices: more.devices,
+    connect: more.connect,
+    disconnect: more.disconnect,
+    monitors: more.monitors,
+    share: more.share,
+    plugins: more.plugins,
     send: async (paths, dev) => {
       const list = localPaths(paths), ids = S.net().ids();
       const id = dev || ids[0] || refuse('No device is connected');

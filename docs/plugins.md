@@ -262,10 +262,18 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
 - `offOnly: true` marks the switches that let another device in, or a plugin at your phone's things. They can be switched
   off here, never on: *Only you can switch this on, in TwinDesk*.
 - `control.layout.get()` and `.set()`: in Multi-device `{selfId, cells: [{id, x, y}]}`; one-to-one `{side}`, where the
-  other computer is: left, right, top or bottom.
+  other computer is: left, right, top or bottom; `along` there is how far along that side, null when centred.
+- `control.layout.move()`, one exact place: `{id, cell: {x, y}}` in the grid, `{id, x, y, snap}` on the monitor map (snap 0: right there), `{reset: true}`,
+  `{skip}` (pass devices that are away); one-to-one `{side, along}`. `control.layout.map()`: where every monitor is (Multi-device, else null).
+- `control.devices()` → `[{id, name, os, phone, paired, connected, selected, nearby, dial}]`: every device TwinDesk knows, not only the
+  connected ones. `control.connect(id)` asks a paired one for its connection and `control.disconnect(id)` ends it. Pairing is the person's.
+- `control.monitors()` → `[{device, id, name, x, y, width, height, scale, primary}]`; device '' is this computer, and one-to-one has the other's too.
+- `control.share.get()` → `{on, mode, status, error, targets}`; `.start({mode: 'mirror' or 'extend', monitor, device})`, `.stop(device)`: this
+  computer's screen on the other device, as Share Screen.
+- `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. What was loaded by hand goes on only while that is allowed.
 - `control.pairs.get()` and `.set(id, feature, {out, in})`, Multi-device's per-device switches. `in: true` and `terminal` are refused.
 - `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
-- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only).
+- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only); `.locked()` and `.lock(on)`, the pointer kept where it is.
 - `control.send(paths, id)` sends files. `control.clipboard.get()`, `.set(text)`, `.send(id, text)` (what's copied, without text).
 
 ### confirm

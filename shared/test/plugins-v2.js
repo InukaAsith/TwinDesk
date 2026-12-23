@@ -63,7 +63,7 @@ assert.deepStrictEqual([['Mod+Shift+KeyK', 'win'], ['ctrl+k', 'win'], ['Meta+Dig
 
 // Every event has its source, and every setting is one a plugin can't use to let a device in.
 assert.deepStrictEqual(Object.values(SOURCES).flatMap((s) => s.names).concat('computer.idle').sort(), EVENTS.slice().sort());
-for (const [p] of SETTINGS) assert.ok(!/key$|token|secret|pass|pair|trust|terminal|ssh|drive|remote|allow/i.test(p.split('.')[1].replace(/driveOther/, '')), p);
+for (const [p] of SETTINGS) assert.ok(!/key$|token|secret|pass|pair|trust|terminal|ssh|drive|remote|allow/i.test(p.split('.')[1].replace(/driveOther|hotkey/, '')), p);
 for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receive', 'audio.micSend', 'notifs.receive', 'hub.calls', 'hub.messages', 'hub.media', 'hub.files']) assert.ok(SETTINGS.find((s) => s[0] === p)[3].offOnly, p);
 
 (async () => {
