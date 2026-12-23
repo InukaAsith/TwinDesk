@@ -15,4 +15,14 @@
     <string name="label_open">Bilgisayarda aç</string>
     <string name="label_clip_tile">Panoyu gönder</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">PC performansı</string>
+    <string name="widget_perf_desc">Bilgisayarınızın ne kadar meşgul olduğu</string>
+    <string name="widget_media">Şimdi çalıyor</string>
+    <string name="widget_media_desc">Bilgisayarınızda çalan</string>
+    <string name="widget_send">Bilgisayara gönder</string>
+    <string name="widget_send_desc">Bilgisayarınıza dosya, pano veya fotoğraf</string>
+    <string name="widget_actions">Hızlı eylemler</string>
+    <string name="widget_actions_desc">Tek dokunuşla kilitleme, çaldırma, ses ve daha fazlası</string>
+    <string name="widget_unlock">Kilidi aç</string>
+    <string name="widget_unlock_desc">Bilgisayarınızın kilidini parmak izinizle açın</string>
 </resources>

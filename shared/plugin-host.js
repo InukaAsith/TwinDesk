@@ -6,8 +6,15 @@
 //
 //   new PluginHost({system, version, dir, dataDir, services, store, push, log})
 //     dir      <userData>/plugins: one folder per plugin
-//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text)}
-//   attach({hub} | {link}), run(id) → {ok, error}, stop(id), stopAll(), call(id, op, args), view(id)
+//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text),
+//               access(id) → {device id: {how: 'hour' | 'no', until, name}}, saveAccess(id, those)}
+//     services.v2(cap, h)  builds what a newer capability gives (shared/plugin-services.js), only for a plugin that asked:
+//                          h = {id, m, dir, safe(fn, …args), onStop(fn), alive(), call(op, args), net()}
+//     services.stopped(id) it's off
+//     push(id)             something of that plugin (or, with no id, of any) changed
+//   attach({hub} | {link}), run(id) → {ok, error}, stop(id), stopAll(), call(id, op, args), view(id), surface(id, kind, what)
+//   allow(id, device id, 'always' | 'hour' | 'no'): whether the same plugin on that computer gets through to this one.
+//     Every computer does until the person here says otherwise; only what they changed is kept.
 'use strict';
 
 const fs = require('fs');
@@ -17,8 +24,12 @@ const M = require('./plugin-model.js');
 const ASK_MS = 10000;
 const ASK_MAX_MS = 120000;
 const MIN_EVERY_MS = 250;
+const HOUR_MS = 60 * 60 * 1000;
+const COMPUTERS = ['mac', 'win', 'linux'];
 
 const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
+// The capabilities services.v2() builds, and their names in ctx.
+const V2 = { actions: 'actions', events: 'events', phone: 'phone', control: 'control', confirm: 'confirm', shortcuts: 'shortcuts', window: 'window', phonewindow: 'phoneWindow' };
 const errText = (e) => String((e && e.message) || e || 'failed').slice(0, 300);
 
 // The session or the mesh, seen the same way: who's connected, send to one, hear a type.
@@ -27,6 +38,7 @@ function transportOf(o) {
     const { hub } = o;
     const peers = () => (hub.peers ? hub.peers() || [] : []);
     return {
+      mesh: true,
       ids: () => (hub.bus.connectedIds ? hub.bus.connectedIds() : []),
       send: (id, m) => hub.bus.send(id, m) !== false,
       on: (type, fn) => hub.bus.on(type, (m, from) => fn(m, from)),
@@ -99,8 +111,9 @@ class PluginHost {
       const fit = M.fit(r.m, this.system, this.version);
       if (!fit.ok) throw new Error(fit.why);
       const file = path.resolve(dir, r.m.main);
-      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null };
+      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, ui: new Map(), onRevoke: [], refused: new Set(), ends: null };
       this.live.set(id, live);
+      this._ends(live);
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${r.m.main} doesn’t export activate(ctx)`);
       const ret = mod.activate(this._ctx(live));
@@ -108,7 +121,7 @@ class PluginHost {
         if (!x || typeof x.dispose !== 'function') return;
         if (this.live.get(id) === live) live.stops.push(() => x.dispose()); else this._safe(live, () => x.dispose());
       };
-      if (ret && typeof ret.then === 'function') ret.then((x) => { keep(x); this.push(); }, (e) => { if (this.live.get(id) === live) this._fail(id, e); });
+      if (ret && typeof ret.then === 'function') ret.then((x) => { keep(x); this.push(id); }, (e) => { if (this.live.get(id) === live) this._fail(id, e); });
       else keep(ret);
       this.log(`[plugins] ${id} ${r.m.version} on`);
       this._sayHi();
@@ -123,7 +136,7 @@ class PluginHost {
     this.log(`[plugins] ${id}: ${(e && e.stack) || e}`);
     this.stop(id);
     this.errors.set(id, errText(e));
-    this.push();
+    this.push(id);
   }
 
   stop(id) {
@@ -131,8 +144,10 @@ class PluginHost {
     if (!live) return;
     this.live.delete(id);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
+    clearTimeout(live.ends);
     for (const fn of live.stops.reverse()) this._safe(live, fn);
     for (const [q, a] of this.asks) if (a.plugin === id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
+    if (this.services.stopped) this._safe(live, this.services.stopped, id); // its windows
     unload(live.dir);
     this._sayHi();
     this.log(`[plugins] ${id} off`);
@@ -153,12 +168,22 @@ class PluginHost {
     const id = m.id;
     const s = this.services;
     const can = (c) => m.needs.includes(c) || m.wants.includes(c);
+    // Turned off while it was still starting (an async activate): what it asks for after that isn't kept.
+    const gone = () => this.live.get(id) !== live;
     const timer = (set, clear, min, once) => (ms, fn) => {
+      if (gone()) return () => {};
       const t = set(() => { if (once) live.timers.delete(t); this._safe(live, fn); }, Math.max(min, Number(ms) || 0));
       live.timers.add(t);
       return () => { clear(t); live.timers.delete(t); };
     };
-    const state = () => { if (live.state) for (const fn of live.onState) this._safe(live, fn, this.stateOf(id)); this.push(); };
+    const state = () => { if (live.state) for (const fn of live.onState) this._safe(live, fn, this.stateOf(id)); this.push(id); };
+    const own = m.contributes || {};
+    // What it draws in TwinDesk's window: only the places its manifest names.
+    const ui = (kind, list) => (what, fn) => {
+      if (typeof fn !== 'function' || !(own[list] || []).some((x) => x.id === what)) return this.log(`[plugins] ${id}: contributes has no ${kind} "${what}"`);
+      live.ui.set(`${kind}:${what}`, fn);
+      this.push(id);
+    };
     const ctx = {
       id, version: m.version, dir: live.dir, can,
       system: { os: this.system, arch: process.arch, mesh: !!this.mesh, version: this.version, api: M.API, name: () => (s.name ? s.name() : ''), id: () => (s.id ? s.id() : ''), language: () => (s.language ? s.language() : 'en') },
@@ -171,20 +196,33 @@ class PluginHost {
       secret: { get: (key) => this.store.secret(id, String(key)), set: (key, text) => this.store.saveSecret(id, String(key), text ? String(text) : '') },
       handle: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.ops.set(op, fn); },
       page: (fn) => { live.page = fn; },
+      ui: { page: ui('page', 'pages'), card: ui('card', 'cards'), general: ui('general', 'general'), refresh: state },
       state: (fn) => { live.state = fn; },
       refresh: state,
       every: timer(setInterval, clearInterval, MIN_EVERY_MS, false),
       after: timer(setTimeout, clearTimeout, 0, true),
-      onStop: (fn) => live.stops.push(fn),
+      onStop: (fn) => { if (gone()) this._safe(live, fn); else live.stops.push(fn); },
       deviceName: (dev) => (this.net ? this.net.info(dev).name : ''),
     };
     if (can('notify') && s.notify) ctx.notify = (title, body, onClick) => s.notify(String(title || m.name).slice(0, 100), String(body || '').slice(0, 300), onClick);
     if (can('notify') && s.openPage) ctx.openPage = () => s.openPage(id);
     if (can('open') && s.open) ctx.open = (target) => s.open(String(target || ''));
-    if (can('files') && s.pick) ctx.pickFiles = () => s.pick();
+    if (can('files') && s.pick) ctx.pickFiles = (o) => s.pick({ folders: !!o && o.folders === true });
+    if (can('files') && s.received) ctx.receivedFolder = () => s.received();
     if (can('clipboard') && s.clipboard) ctx.clipboard = s.clipboard;
     if (can('devices')) ctx.devices = { list: () => (this.net ? this.net.ids().map((d) => ({ id: d, ...this.net.info(d) })) : []) };
     if (can('peer')) ctx.peer = this._peer(live);
+    if (s.v2) {
+      const h = {
+        id, m, dir: live.dir, net: () => this.net, alive: () => this.live.get(id) === live, call: (op, args) => this.call(id, op, args),
+        safe: (fn, ...args) => (this.live.get(id) === live ? this._safe(live, fn, ...args) : undefined),
+        onStop: (fn) => { if (this.live.get(id) === live) live.stops.push(fn); else fn(); },
+      };
+      for (const [cap, name] of Object.entries(V2)) {
+        if (!can(cap)) continue;
+        try { const x = s.v2(cap, h); if (x) ctx[name] = x; } catch (e) { this.log(`[plugins] ${id}: ${cap}: ${(e && e.stack) || e}`); }
+      }
+    }
     return ctx;
   }
 
@@ -217,7 +255,74 @@ class PluginHost {
       }),
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => live.onPeers.push(fn),
+      // Whether that computer may use it here, and when that ends: let go of what it was doing.
+      allowed: (dev) => this._mayUse(id, dev),
+      onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
+  }
+
+  // ---- which computers may use it here ----
+
+  _talks(l) { return l.m.needs.includes('peer') || l.m.wants.includes('peer'); }
+
+  _access(id) { return (this.store.access && this.store.access(id)) || {}; }
+
+  // An hour that would end later than in an hour (the clock was set back) is over.
+  _mayUse(id, dev) {
+    if (typeof dev !== 'string') return false;
+    const all = this._access(id);
+    if (!Object.hasOwn(all, dev)) return true;
+    const { how, until } = all[dev], now = Date.now();
+    return how === 'hour' && until > now && until <= now + HOUR_MS;
+  }
+
+  allow(id, dev, how) {
+    const live = this.live.get(id);
+    if (!live || !this._talks(live) || typeof dev !== 'string' || !['always', 'hour', 'no'].includes(how)) return false;
+    const all = { ...this._access(id) };
+    const known = Object.hasOwn(all, dev);
+    if (!known && !(this.net && this.net.ids().includes(dev))) return false;
+    const had = this._mayUse(id, dev);
+    if (how === 'always') delete all[dev];
+    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
+    this.store.saveAccess(id, all);
+    this.log(`[plugins] ${id}: ${dev} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
+    live.refused.delete(dev);
+    if (had && how === 'no') this._revoked(live, dev);
+    this._ends(live);
+    this.push();
+    return true;
+  }
+
+  _revoked(live, dev) { for (const fn of live.onRevoke) this._safe(live, fn, dev); }
+
+  // The next hour to end: the plugin hears it then, not at that computer's next question.
+  _ends(live) {
+    const id = live.m.id;
+    clearTimeout(live.ends);
+    const hours = Object.entries(this._access(id)).filter(([dev, a]) => a.how === 'hour' && this._mayUse(id, dev));
+    if (!hours.length) return;
+    live.ends = setTimeout(() => {
+      if (this.live.get(id) !== live) return;
+      const over = hours.map(([dev]) => dev).filter((dev) => !this._mayUse(id, dev));
+      for (const dev of over) this._revoked(live, dev);
+      this._ends(live);
+      if (over.length) this.push();
+    }, Math.max(50, Math.min(...hours.map(([, a]) => a.until)) - Date.now() + 5));
+    if (live.ends.unref) live.ends.unref();
+  }
+
+  // The window's list: the computers connected now, and those with a choice of their own that aren't.
+  _devices(live) {
+    if (!this._talks(live)) return null;
+    const id = live.m.id, all = this._access(id);
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || COMPUTERS.includes(d.os));
+    const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
+    return [...here, ...away].map((d) => {
+      const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;
+      const how = !a ? 'always' : this._mayUse(id, d.dev) ? 'hour' : 'no';
+      return { id: d.dev, name: d.name || d.dev, away: !!d.away, how, until: how === 'hour' ? a.until : 0 };
+    });
   }
 
   _fits(m) { try { return Buffer.byteLength(JSON.stringify(m)) <= M.MAX_MSG; } catch (_) { return false; } }
@@ -262,7 +367,12 @@ class PluginHost {
     const answer = (x) => { if (m.q !== undefined && this.net) this.net.send(from, { t: M.T.MSG, p: m.p, r: m.q, ...x }); };
     const fn = l && l.peerOps.get(m.op);
     if (!fn) return answer({ e: 'not on there' });
+    if (!this._mayUse(m.p, from)) {
+      if (!l.refused.has(from)) { l.refused.add(from); this.log(`[plugins] ${m.p}: ${from} isn’t allowed to use it here`); }
+      return answer({ e: 'not allowed' });
+    }
     Promise.resolve().then(() => fn(m.d, from)).then((d) => {
+      if (this.live.get(m.p) !== l || !this._mayUse(m.p, from)) return answer({ e: 'not allowed' }); // taken back meanwhile
       const x = { d: d === undefined ? null : d };
       answer(this._fits(x) ? x : { e: 'answer too large' });
     }, (e) => answer({ e: errText(e) }));
@@ -277,15 +387,23 @@ class PluginHost {
     for (const d of l.m.settings) if (Object.hasOwn(partial, d.key)) now[d.key] = M.value(d, partial[d.key]);
     this.store.saveSettings(id, now);
     for (const fn of l.onSettings) this._safe(l, fn, now);
-    this.push();
+    this.push(id);
     return true;
   }
 
   async call(id, op, args) {
     const l = this.live.get(id);
+    if (l && op === '@set') return { ok: this.setSettings(id, { [String(args && args.key)]: args && args.value }) };
     const fn = l && l.ops.get(op);
     if (!fn) return { ok: false, error: l ? `no ${op}` : 'off' };
     try { return { ok: true, value: await fn(args && typeof args === 'object' ? args : {}) }; } catch (e) { return { ok: false, error: errText(e) }; }
+  }
+
+  // For a window: what can't be sent there (a function, a window's object) is left out, never an error.
+  async callFrom(id, op, args) {
+    const r = await this.call(id, op, args);
+    if (r.ok) try { structuredClone(r.value); } catch (_) { return { ok: true }; }
+    return r;
   }
 
   stateOf(id) {
@@ -300,14 +418,38 @@ class PluginHost {
     return () => l.onState.delete(fn);
   }
 
+  // One place of it in TwinDesk's window (ctx.ui): kind 'page' | 'card' | 'general'.
+  surface(id, kind, what) {
+    const l = this.live.get(id);
+    const fn = l && l.ui.get(`${kind}:${what}`);
+    const x = fn ? this._safe(l, fn) : null;
+    const cards = !fn ? [] : kind === 'page' ? M.page(x) : [M.one(x)];
+    for (const c of cards) for (const r of [...c.rows, ...(c.list || [])]) if (r.setting) this._settingRow(l, r);
+    return { running: !!l, error: this.errors.get(id) || '', cards };
+  }
+
+  // A row that is one of its settings, as the control that changes it (call '@set').
+  _settingRow(l, r) {
+    const d = l.m.settings.find((x) => x.key === r.setting);
+    delete r.setting;
+    if (!d) return;
+    const x = { op: '@set', args: { key: d.key }, value: M.settings(l.m, this.store.settings(l.m.id))[d.key] };
+    r.label ||= d.label;
+    r.hint ||= d.hint || '';
+    if (d.type === 'bool') r.switch = x;
+    else if (d.type === 'choice') r.select = { ...x, options: d.options };
+    else r.input = { ...x, value: String(x.value), placeholder: '', max: d.max && d.type === 'text' ? d.max : 40 };
+  }
+
   view(id) {
     const l = this.live.get(id);
     return {
       running: !!l, error: this.errors.get(id) || '',
       cards: l && l.page ? M.page(this._safe(l, l.page)) : [],
       settings: l ? l.m.settings : [], values: l ? M.settings(l.m, this.store.settings(id)) : {},
+      devices: l ? this._devices(l) : null,
     };
   }
 }
 
-module.exports = { PluginHost, transportOf };
+module.exports = { PluginHost, transportOf, V2 };

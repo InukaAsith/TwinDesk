@@ -43,8 +43,8 @@ const SCHEMA = {
     resistancePx: (v) => Math.round(clamp(0, 400, 120)(v)), crossingModifier: oneOf(['', 'Command', 'Control', 'Alt', 'Shift'], ''), stayFullscreen: bool, speed: clamp(0.25, 4, 1), scrollSpeed: clamp(0.25, 4, 1), reverseScroll: bool, hotkeySwitch: bool, linked: bool, gestures: bool, ble: bool, syncPads: bool, shakeHome: bool, portalsOn: bool,
   },
   keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: emergencyShortcut.valid, modMap: v => require('../shared/modmap.js').clean(v, true), presets: require('../shared/key-presets').clean },
-  app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool },
-  updates: { auto: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
+  app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool, hideFromShares: bool },
+  updates: { auto: bool, remind: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
   audio: { send: bool, receive: bool, muteLocal: bool, engine: oneOf(['helper', 'system'], 'helper'), volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, routes: (v) => require('../shared/sound-route.js').normRoutes(v), sync: bool }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
   terminal: { allowPc: bool, connectPc: bool },
   files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, plain: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
@@ -246,7 +246,7 @@ function setupIpc(ctx) {
     },
     // Right-click on a phone app: open it, or keep it in the Dock (phoneview.js).
     phoneAppMenu(arg) {
-      if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}$/.test(arg.id)) return;
+      if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}(@\d{1,5})?$/.test(arg.id)) return;
       const name = String(arg.name || arg.id).slice(0, 100);
       Menu.buildFromTemplate([
         { label: t('Open in a Window'), click: () => ctx.phoneViews.openApp(arg.id, name) },
@@ -470,6 +470,7 @@ function setupIpc(ctx) {
     pauseSend(batch) { if (typeof batch === 'string') ctx.fileSend.pause(batch); },
     resumeSend(id) { if (typeof id === 'string') ctx.fileSend.resume(id); },
     forgetSend(id) { if (typeof id === 'string') ctx.fileSend.forget(id); },
+    transfer(m) { if (m && typeof m.op === 'string') ctx.fileQueue.act(m.op, m.id); }, // File Sharing › Transfers
     async chooseSendFiles() {
       const r = await dialog.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'], buttonLabel: t('Send') });
       if (!r.canceled) actions.sendFiles(r.filePaths);
@@ -479,6 +480,7 @@ function setupIpc(ctx) {
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
       save();
       ctx.notifs.applySettings();
+      ctx.phoneState?.apply();
       if (ctx.batteryAlerts) ctx.batteryAlerts.setting(!!settings.notifs.batteryAlerts);
       if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
     },
@@ -579,6 +581,7 @@ function setupIpc(ctx) {
       if (typeof partial.fallback === 'boolean') settings.net.fallback = partial.fallback; // Network fallback (shared/netlink.js)
       if (partial.relay !== undefined) settings.net.relay = require('../shared/relay.js').clean(partial.relay); // your own relay
       save();
+      ctx.phoneState?.apply();
       if (partial.relay !== undefined && ctx.applyRelay) ctx.applyRelay();
       ctx.ble.apply();
       if (partial.blePc === false && ctx.bleLook) ctx.bleLook.look(false); // computers off: stop looking now, not at the next tick
@@ -688,9 +691,17 @@ function setupIpc(ctx) {
       setGroup('app', partial);
       ctx.login.apply(settings.app.openAtLogin);
       ctx.updateAwake();
+      if (partial && 'hideFromShares' in partial) require('../shared/hideshare.js').apply(require('electron'), settings.app.hideFromShares === true); // General › Privacy
       if (ctx.applyLocalApi) ctx.applyLocalApi();
     },
     setProximityLock(on) {
+      if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+        settings.app.proximityLockAway = on.away;
+        if (!on.away) ctx.proximityLock?.cancel();
+        save();
+        ctx.phoneState?.apply();
+        return;
+      }
       if (typeof on !== 'boolean') return;
       settings.app.proximityLock = on;
       if (!on) ctx.proximityLock?.cancel();
@@ -805,7 +816,7 @@ function setupIpc(ctx) {
       if (ctx.onLanguage) ctx.onLanguage();
     },
     setTab(tab) {
-      if (!TABS.includes(tab)) return;
+      if (!TABS.includes(tab) && !/^p-[a-z0-9-]{1,62}$/.test(tab)) return; // or a plugin's page
       settings.ui.tab = tab;
       store.saveSettings(settings); // no state push needed; the window already shows it
     },
@@ -870,6 +881,12 @@ function setupIpc(ctx) {
   ipcMain.handle('deckSetObs', (_e, v) => (ctx.deck && v && typeof v === 'object' ? ctx.deck.setObs(v) : { on: false })); // → OBS's state with them
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
   ipcMain.handle('textBackup', () => ctx.hub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
+  // Phone apps: the work profile's and cloned apps, and Manage (shared/phoneapps.js, loaded when first asked).
+  let phoneApps = null;
+  ipcMain.handle('phoneApps', (_e, o) => (phoneApps ||= require('../shared/phoneapps.js').forBridge({
+    bridge: () => ctx.phone && ctx.phone.bridge, views: () => ctx.phoneViews, settings: () => settings.phone,
+    save: (partial) => { Object.assign(settings.phone, partial); save(); },
+  })).act(o));
   // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
   let sysApps = null;
   ipcMain.handle('sysApps', async (_e, o) => {

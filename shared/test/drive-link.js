@@ -86,6 +86,21 @@ const wait = async (fn, ms = 8000) => {
   assert.strictEqual(await status({ 'x-twindesk-drive': 'f'.repeat(32) }), 403);
   assert.strictEqual(await status({ 'x-twindesk-drive': token }), 404); // the right token, not a version it has
 
+  // The guest hangs up while the host is still opening the file: nothing is thrown (an unhandled rejection
+  // would end this test).
+  const real = H.open;
+  let opening = null;
+  H.open = (...a) => (opening = new Promise((r) => setTimeout(r, 200)).then(() => real.apply(H, a)));
+  const e = H.index.get('from-host.txt');
+  const gone = https.request({ host: '127.0.0.1', port, path: `/twindesk/drive/f?p=from-host.txt&h=${e.h}`, rejectUnauthorized: false, headers: { 'x-twindesk-drive': token } });
+  gone.on('error', () => {});
+  gone.end();
+  assert.ok(await wait(() => !!opening));
+  gone.destroy();
+  assert.ok(await opening);
+  await new Promise((r) => setTimeout(r, 50));
+  H.open = real;
+
   // A host whose certificate isn't the paired one gets nothing (the guest never sends its token).
   guestFp = 'ab'.repeat(32);
   write(H, 'secret.txt', 'not for impostors');

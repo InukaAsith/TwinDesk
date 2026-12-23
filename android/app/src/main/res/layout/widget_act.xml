@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One action: a round button and its name -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/a_cell" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="?android:attr/selectableItemBackgroundBorderless" android:gravity="center" android:orientation="vertical" android:padding="2dp">
+    <FrameLayout android:layout_width="42dp" android:layout_height="42dp">
+        <ImageView android:id="@+id/a_chip" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_oval" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/a_icon" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <TextView android:id="@+id/a_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:includeFontPadding="false" android:maxLines="1" android:paddingTop="4dp" android:textSize="11sp" />
+</LinearLayout>

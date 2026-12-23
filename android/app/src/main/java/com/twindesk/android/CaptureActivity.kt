@@ -221,7 +221,7 @@ class CaptureActivity : ComponentActivity() {
     private fun onPhoto(ok: Boolean) {
         val u = uri
         uri = null
-        if (ok && u != null && core.link.connected) {
+        if (ok && u != null && core.link.connected && (intent.getStringExtra("host") ?: core.host?.id) == core.host?.id) { // host: from a widget (Widgets.kt)
             core.bg.execute { core.files.send(core.files.describe(listOf(u)), "send") }
             if (intent.getBooleanExtra("once", false)) end(tell = false) else next() // once: Camera › Take a photo (shared/phonephoto.js), one photo
         } else {

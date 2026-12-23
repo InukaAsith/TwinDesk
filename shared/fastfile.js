@@ -23,6 +23,10 @@
 // fail), so receivers never see those bytes or that file.end. Anything wrong before a byte went: the
 // file goes the fx way, and so do the rest of the session's.
 //
+// Resuming inside a file (docs/protocol.md): a big Send files file whose receiver said in file.accept
+// what it has of it (rs) goes by fx2 with rs: only the missing segments, file.end with every segment's
+// hash. resumable(): this session can. shared/partials.js keeps the receiver's half-received files.
+//
 // Unencrypted file transfers (docs/protocol.md, `fxPlain`; Files › Encrypt file transfers off): the
 // guest's hello {fxPlain: 1} when it allows it (a phone always does: its computer decides), the host's
 // welcome {fxPlain: {port, fx2Port, token}} when it allows it too. The bytes then go over plain HTTP
@@ -86,7 +90,7 @@ class FastFiles {
     this.hooks = [];
     this.tokens2 = '';
     if (this.fx2) {
-      this.fx2.want = (id, size) => this._target(id, size);
+      this.fx2.want = (id, size, rs) => this._target(id, size, rs);
       this.fx2.doneRecv = (id, hashes) => this._got2(id, hashes);
       this.fx2.failedRecv = (id, isEarly, message) => this._recvFailed2(id, isEarly, message);
       this.fx2.bytesRecv = (id, n) => this._progress2(id, n);
@@ -238,7 +242,12 @@ class FastFiles {
 
   // fx2 for the next file: fx can, and both apps have the engine.
   usable2() {
-    if (!this.fx2 || this.broken2 || !this.usable()) return false;
+    return !this.broken2 && this.resumable();
+  }
+
+  // Files can go on where they stopped: both apps have the engine (even in the minute after it failed once).
+  resumable() {
+    if (!this.fx2 || !this.usable()) return false;
     const s = this.o.session();
     return !!s.fx2 && (s.host ? this.fx2.ready : this.fx2.client && Number.isInteger(s.fx2Port));
   }
@@ -302,8 +311,9 @@ class FastFiles {
   // ---- sending ----
 
   // Sends an accepted file; resolves with its SHA-256 (send file.end then). Rejects with e.early
-  // when nothing went. onBytes(n) as bytes go.
-  send(id, path, size, onBytes) {
+  // when nothing went. onBytes(n) as bytes go. rs: {key, have: [segment]} for a file the receiver can go
+  // on with: with something there already it never falls back to the fx way (that starts from zero).
+  send(id, path, size, onBytes, rs = null) {
     if (!onBytes.awake) { // the computer stays awake while the bytes go (shared/awake.js)
       const tell = onBytes;
       onBytes = (n) => { this._active(); tell(n); };
@@ -312,8 +322,11 @@ class FastFiles {
     if (this.outgoing.has(id) || this.out2.has(id)) return Promise.reject(new Error('file is already transferring'));
     const s = this.o.session();
     if (!s || !s.token) return Promise.reject(early('no fast files'));
-    if (this.usable2()) {
-      return this._send2(s, id, path, size, onBytes).catch((e) => {
+    const held = !!(rs && rs.have.length);
+    if (held && !this.resumable()) return Promise.reject(new Error('the files engine isn’t there'));
+    if (held || this.usable2()) {
+      return this._send2(s, id, path, size, onBytes, rs).catch((e) => {
+        if (held) delete e.early;
         if (!e.early) throw e;
         this.broken2 = true;
         this.why2 = e.message;
@@ -337,14 +350,14 @@ class FastFiles {
   // ---- fx2: sending ----
 
   // Resolves with a SHA-256 for file.end's sha256 (over the ranges' hashes); endFields() adds them.
-  _send2(s, id, path, size, onBytes) {
+  _send2(s, id, path, size, onBytes, rs) {
     const done = (hashes) => {
       this.ends.set(id, hashes);
       this._note('fx2', 'send');
       return crypto.createHash('sha256').update(hashes.join(',')).digest('hex');
     };
     if (!s.host) {
-      return this.fx2.put(id, path, size, this._to2(s), onBytes).then(done);
+      return this.fx2.put(id, path, size, this._to2(s), onBytes, rs).then(done);
     }
     this._syncTokens();
     return new Promise((resolve, reject) => {
@@ -355,7 +368,7 @@ class FastFiles {
         clearTimeout(w.timer);
         w.sent += n;
         onBytes(n);
-      }).then((hashes) => {
+      }, rs).then((hashes) => {
         if (this.out2.get(id) !== w) return;
         this.out2.delete(id);
         clearTimeout(w.timer);
@@ -366,7 +379,7 @@ class FastFiles {
         this._fail2(id, e);
       });
       try {
-        if (this.o.send({ t: T.FILE_PULL, id, fx2: 1, size }) === false) this._fail2(id, early('control connection unavailable'));
+        if (this.o.send({ t: T.FILE_PULL, id, fx2: 1, size, ...(rs ? { rs: 1 } : {}) }) === false) this._fail2(id, early('control connection unavailable'));
       } catch (e) { this._fail2(id, early(e.message)); }
     });
   }
@@ -384,12 +397,13 @@ class FastFiles {
   // ---- fx2: receiving ----
 
   // Where an incoming file goes (a receiver's tmp), or null; it's then tracked until its file.end.
-  async _target(id, size) {
+  // rs: it comes in segments, so p is {path, rs} (receiverHook).
+  async _target(id, size, rs = false) {
     for (const hook of this.hooks) {
       let p = null;
-      try { p = await hook.target(id, size); } catch (_) { p = null; }
+      try { p = await hook.target(id, size, rs); } catch (_) { p = null; }
       if (p) {
-        this.in2.set(id, { hook, hashes: null, end: null });
+        this.in2.set(id, { hook, hashes: null, end: null, rs });
         return p;
       }
     }
@@ -397,14 +411,14 @@ class FastFiles {
   }
 
   // As guest: the host said file.pull {fx2}.
-  async _pull2(id, size) {
+  async _pull2(id, size, rs) {
     const s = this.o.session();
     const failed = () => this.o.send({ t: T.FILE_PULL, id, failed: true, fx2: 1 });
     if (!s || s.host || !s.token || !this.fx2 || !this.fx2.client || !Number.isInteger(s.fx2Port)) return failed();
     if (this.arriving.has(id) || !Number.isSafeInteger(size) || size < 0) return failed();
-    const file = await this._target(id, size);
-    if (!file) return failed();
-    this.fx2.pull(id, file, size, this._to2(s), (n) => this._progress2(id, n)).then(
+    const to = await this._target(id, size, rs);
+    if (!to) return failed();
+    this.fx2.pull(id, rs ? to.path : to, size, this._to2(s), (n) => this._progress2(id, n), rs ? to.rs : null).then(
       (hashes) => this._got2(id, hashes),
       (e) => this._recvFailed2(id, !!e.early, e.message),
     );
@@ -442,8 +456,11 @@ class FastFiles {
     if (!r.hashes || !r.end) return;
     this.in2.delete(id);
     const theirs = r.end.fx2;
-    const ok = Array.isArray(theirs) && theirs.length === r.hashes.length && theirs.every((h, i) => typeof h === 'string' && h.toLowerCase() === r.hashes[i]);
+    const good = (h, i) => typeof h === 'string' && h.toLowerCase() === r.hashes[i];
+    const ok = Array.isArray(theirs) && theirs.length === r.hashes.length && theirs.every(good);
     try {
+      // Segments: only the ones that don't match are thrown away.
+      if (!ok && r.rs && r.hook.bad) r.hook.bad(id, r.hashes.map((_, i) => i).filter((i) => !Array.isArray(theirs) || !good(theirs[i], i)));
       if (ok) r.hook.adopt(id);
       else r.hook.fail(id, 'checksum mismatch');
     } catch (e) {
@@ -577,7 +594,7 @@ class FastFiles {
       case T.FILE_PULL:
         if (msg.fx2) {
           if (msg.failed) this._fail2(msg.id, early('the other computer couldn’t fetch it'));
-          else this._pull2(String(msg.id), Number(msg.size));
+          else this._pull2(String(msg.id), Number(msg.size), !!msg.rs);
           return true;
         }
         if (msg.failed) this._fail(msg.id, early('the other computer couldn’t fetch it'));
@@ -764,13 +781,21 @@ function streamReady(out) {
 // {tmp, size, got, seq, out?} while it waits for bytes, else null; o.open?(f) -> false when it
 // can't create the file (one opened only with its first chunk); o.end(f) -> as file.end with a
 // checksum that matches (f.verified is set: the hashes were checked by fastfile.js); o.fail(f, why);
-// o.progress?(f, n).
+// o.progress?(f, n). A file with f.rs (shared/partials.js) comes in segments, into its own part.
 function receiverHook(o) {
   const find = (id) => { try { return o.find(id) || null; } catch (_) { return null; } };
   return {
-    async target(id, size) {
+    async target(id, size, rs = false) {
       const f = find(id);
-      if (!f || f.fx2 || f.got || f.seq || Number(f.size) !== size || !f.tmp) return null;
+      if (!f || f.fx2 || f.got || f.seq || Number(f.size) !== size || !f.tmp || !!f.rs !== !!rs) return null;
+      if (rs) {
+        const to = f.rs.open(); // made now, not for every file offered
+        if (!to) return null;
+        f.fx2 = true;
+        f.got = f.rs.held;
+        if (o.held && f.got) o.held(f, f.got);
+        return to;
+      }
       if (o.open && !o.open(f)) return null;
       if (f.out && !(await streamReady(f.out))) return null; // its own open goes first: the engine's doesn't truncate
       if (find(id) !== f || f.got || f.seq) return null;
@@ -780,6 +805,10 @@ function receiverHook(o) {
     untarget(id) {
       const f = find(id);
       if (f) f.fx2 = false;
+    },
+    bad(id, list) {
+      const f = find(id);
+      if (f && f.rs) f.rs.bad(list);
     },
     progress(id, n) {
       const f = find(id);

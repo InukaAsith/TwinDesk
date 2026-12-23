@@ -14,7 +14,8 @@ function setupIpc(ctx) {
   require('../../shared/preset-input.js').registerRecorder(ipcMain, ctx.kvm);
   const { hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, settings } = ctx;
 
-  const handle = (name, fn) => ipcMain.handle(name, (_e, ...args) => fn(...args));
+  const calls = {}; // by name, for the plugins that may change settings (shared/plugin-services.js)
+  const handle = (name, fn) => { calls[name] = fn; ipcMain.handle(name, (_e, ...args) => fn(...args)); };
   const change = (section, partial, after) => {
     if (!apply(settings, section, partial)) return;
     ctx.save();
@@ -176,6 +177,12 @@ function setupIpc(ctx) {
     change('app', { menu: { ...settings.app.menu, ...next } }, () => ctx.onMenu && ctx.onMenu());
   });
   handle('setProximityLock', (on) => {
+    if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+      if (on.away && !ctx.proximityLock?.supported) return;
+      if (!on.away) ctx.proximityLock?.cancel();
+      change('app', { proximityLockAway: on.away }, () => { ctx.proximityLock?.apply?.(); ctx.phoneState?.apply(); });
+      return;
+    }
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;
     if (!on) ctx.proximityLock?.cancel();
     change('app', { proximityLock: on }, () => ctx.proximityLock?.apply?.()); // Linux: the session watcher starts or stops
@@ -184,6 +191,7 @@ function setupIpc(ctx) {
     const p = partial || {};
     const next = {};
     if (typeof p.auto === 'boolean') next.auto = p.auto;
+    if (typeof p.remind === 'boolean') next.remind = p.remind;
     if (typeof p.skipped === 'string') next.skipped = p.skipped;
     if (typeof p.install === 'boolean') next.install = p.install;
     change('updates', next, () => { if ('install' in next) ctx.updates.setInstall(next.install); ctx.updates.start(); });
@@ -224,7 +232,7 @@ function setupIpc(ctx) {
   // Audio › the mixer (shared/ui-sound-mix.js): a device's speakers for our sound (out) or ours for its (in);
   // this computer's own speakers' volume (read with no level).
   handle('soundRoute', (o) => { if (o && typeof o === 'object' && typeof o.id === 'string' && (Array.isArray(o.outs) || o.outs === null)) sound.setRoute(o.id, o.dir === 'in' ? 'in' : 'out', o.outs); ctx.push(); });
-  handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32 && sound.setSpeakers) sound.setSpeakers(list); }); // this computer's speakers, from the settings window (every device's mixer lists them)
+  handle('soundSpeakers', (list) => { if (Array.isArray(list) && list.length <= 32) { const last = ctx.speakersLast && ctx.speakersLast(); if (last) last.set(list); else if (sound.setSpeakers) sound.setSpeakers(list); } }); // this computer's speakers, from the settings window (every device's mixer lists them)
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices, the speakers picked (own-sound.js)
   handle('soundVolume', (level) => require('../../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
   handle('phoneMedia', (m) => m && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
@@ -292,6 +300,7 @@ function setupIpc(ctx) {
       ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
       if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
       notifs.applySettings();
+      ctx.phoneState?.apply();
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
@@ -317,6 +326,7 @@ function setupIpc(ctx) {
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));
   handle('forgetSend', (id) => typeof id === 'string' && fileDrop.forget(id));
+  handle('transfer', (m) => { if (m && typeof m.op === 'string' && ctx.fileQueue()) ctx.fileQueue().act(m.op, m.id); });
   // Activity › Show in Explorer: index into the received list, never a path from the page.
   handle('revealDrop', (index) => {
     const recv = ctx.fileRecv;
@@ -444,7 +454,7 @@ function setupIpc(ctx) {
   phone('phoneCloseView', (id) => ctx.phoneViews.close(Number(id)));
   // Right-click on a phone app: open it, or pin it to Start (phoneview.js).
   phone('phoneAppMenu', (arg) => {
-    if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}$/.test(arg.id)) return;
+    if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}(@\d{1,5})?$/.test(arg.id)) return;
     const name = String(arg.name || arg.id).slice(0, 100);
     Menu.buildFromTemplate([
       { label: 'Open in a Window', click: () => ctx.phoneViews.openApp(arg.id, name) },
@@ -455,6 +465,12 @@ function setupIpc(ctx) {
   phone('phoneInstallFull', () => ctx.phone.bridge.installFull());
   phone('phoneInstallApps', () => require('../../shared/apkinstall.js').choose(ctx.phone.bridge, (s) => (ctx.t ? ctx.t(s) : s))); // Phone › Apps › Install Apps
   phone('phoneScreenAct', (key) => (key === 'rotate' || key === 'screenPower') && ctx.phoneViews.screenAct(key)); // the Phone page's Rotate and Phone screen off
+  // Phone apps: the work profile's and cloned apps, and Manage (shared/phoneapps.js, loaded when first asked).
+  let phoneApps = null;
+  handle('phoneApps', (o) => (phoneApps ||= require('../../shared/phoneapps.js').forBridge({
+    bridge: () => ctx.phone && ctx.phone.bridge, views: () => ctx.phoneViews, settings: () => settings.phone,
+    save: (partial) => change('phone', partial),
+  })).act(o));
   // Connection › the phone's preinstalled apps (shared/sysapps.js), the active phone's.
   let sysApps = null;
   handle('sysApps', async (o) => {
@@ -516,7 +532,7 @@ function setupIpc(ctx) {
   // Not on the same network: Bluetooth on/off, and giving up on moving to Wi-Fi (netlink.js).
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
-    change('net', partial, () => ctx.applyNet());
+    change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
   });
   handle('setMesh', (partial) => change('mesh', partial, () => ctx.applyMesh && ctx.applyMesh()));
   // Debug (shared/debug-start.js, docs/debug.md): ask any device of the mesh; who may debug this computer.
@@ -625,7 +641,7 @@ function setupIpc(ctx) {
     terminal: () => { terminal.apply(); sshd.apply(); },
     files: () => { smb.applyMount(); kvm.applyConfig(); fileClip.apply(); },
   };
-  return { set: (section, partial) => change(section, partial, AFTER[section] && (() => AFTER[section](partial))) };
+  return { calls, set: (section, partial) => change(section, partial, AFTER[section] && (() => AFTER[section](partial))) };
 }
 
 module.exports = setupIpc;

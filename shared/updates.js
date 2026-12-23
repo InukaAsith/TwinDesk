@@ -296,7 +296,7 @@ class Updates {
       const download = pickAsset(r.assets, this.platform, this.arch, this.prefer, this.full);
       const skipped = this.cfg.skipped === latest;
       const isNewVersion = this.cfg.notified !== latest;
-      const promptUpdate = available && !skipped && (manual || isNewVersion);
+      const promptUpdate = available && !skipped && (manual || (isNewVersion && this.cfg.remind !== false)); // General › Appearance › Update reminders
       if (latest !== this.status.latest && this.status.stage === 'ready') { this.file = ''; this.status.stage = ''; } // a newer one than the download
 
       this._set({
@@ -315,7 +315,7 @@ class Updates {
       });
 
       if (available && !skipped && this.cfg.install === true) this._autoInstall();
-      if (available && isNewVersion) {
+      if (available && isNewVersion && (manual || this.cfg.remind !== false)) { // off: not announced; on again: at the next check
         this.cfg.notified = latest;
         this.save();
         if (!skipped) {
@@ -411,6 +411,7 @@ class Updates {
       current: this.current,
       auto: this.cfg.auto !== false,
       install: this.cfg.install === true,
+      remind: this.cfg.remind !== false,
       skippedVersion: this.cfg.skipped || '',
       ...this.status,
     };

@@ -616,7 +616,7 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
         DeckCard("unlock", tr("Biometric unlock"), dev) { UnlockCard(core, name) },
         DeckCard("mesh", tr("Computers"), dev) { MeshCard(core, v) },
         DeckCard("tiles", tr("Shortcuts"), dev, fits = false) { TilesCard(core) },
-        DeckCard("waiting", tr("Send queue"), dev, present = core.files.waiting.isNotEmpty()) { WaitingToSend(core, v) },
+        DeckCard("waiting", tr("Transfers"), dev, present = core.files.waiting.isNotEmpty() || core.files.moving || core.files.parts.waiting.isNotEmpty()) { WaitingToSend(core, v) },
     )
     // Settings cards: the switches of the pages there are now.
     val sync = core.sync

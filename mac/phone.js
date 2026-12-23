@@ -22,6 +22,8 @@ class Phone extends EventEmitter {
     this.info = null; // phone.info
     this.adb = null; // adb.state
     this.apps = []; // phone.apps
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets = 0; // bumps when the wallpaper or the app list changed (the window fetches them: assetsView)
     this.connecting = null; // {id, name, timer}
     this.message = '';
@@ -49,6 +51,8 @@ class Phone extends EventEmitter {
         model: str(m.model, 80), maker: str(m.maker, 40), release: str(m.release, 20), sdk: m.sdk | 0,
         battery: Number.isFinite(m.battery) ? Math.max(0, Math.min(100, Math.round(m.battery))) : null,
         charging: !!m.charging, colors, wallpaper, display, platform: str(m.platform, 10),
+        // In Do Not Disturb now (null: an app that doesn't say; Notifications › Follow the phone's Do Not Disturb).
+        dnd: typeof m.dnd === 'boolean' ? m.dnd : null,
         // This app's version and what it can do without wireless debugging (shared/phonemodes.js caps): an older app sends neither.
         app: str(m.app, 40), caps: Array.isArray(m.caps) ? m.caps.filter((c) => typeof c === 'string').slice(0, 50).map((c) => c.slice(0, 40)) : [],
       };
@@ -64,6 +68,10 @@ class Phone extends EventEmitter {
       this.emit('change');
     });
     on(T.PHONE_APPS, (m) => {
+      if (Array.isArray(m.profiles)) { // asked for by the Phone apps page (shared/phoneapps.js)
+        this.profiles = require('../shared/phoneusers.js').cleanProfiles(m.profiles);
+        this.emit('profiles');
+      }
       if (!Array.isArray(m.apps)) return;
       this.apps = m.apps.slice(0, 2000).filter((a) => a && typeof a.id === 'string' && /^[\w.]{1,200}$/.test(a.id)).map((a) => ({
         id: a.id, name: str(a.name, 100) || a.id,
@@ -149,6 +157,8 @@ class Phone extends EventEmitter {
     this.info = null;
     this.adb = null;
     this.apps = [];
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets++;
     this.emit('change');
   }

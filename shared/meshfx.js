@@ -83,9 +83,10 @@ function facadeFx(current, list, shared) {
     usable: () => { const f = cur(); return !!f && f.usable(); },
     get parallel() { const f = cur(); return f ? f.parallel : 1; },
     parallelFor: (size) => { const f = cur(); return f ? f.parallelFor(size) : 1; },
-    send: (id, path, size, onBytes) => {
+    resumable: () => { const f = cur(); return !!f && f.resumable(); },
+    send: (id, path, size, onBytes, rs) => {
       const f = cur();
-      if (f) return f.send(id, path, size, onBytes);
+      if (f) return f.send(id, path, size, onBytes, rs);
       const e = new Error('no fast files');
       e.early = true;
       return Promise.reject(e);

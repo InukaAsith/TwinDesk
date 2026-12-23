@@ -72,7 +72,7 @@ async function testMode(mode) {
   win.webContents.on('preload-error', (_e, _p, error) => errors.push(String(error)));
   const push = () => win.webContents.send('state', { ...state, ui: settings.ui });
   const ctx = {
-    settings, buildState: () => ({ ...state, ui: settings.ui }), save() {}, push, onLanguage() {},
+    settings, buildState: () => ({ ...state, ui: settings.ui }), save() {}, push, onLanguage() {}, sound: { setSpeakers() {}, apply() {} },
     phone: { assetsView: () => ({ wallpaper: '', apps: [] }) },
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
     hub: Object.assign(() => ({ act() {} }), { bus: { onPeer() {}, on() {} } }), phoneHub: () => ({ act() {} }),
@@ -83,7 +83,7 @@ async function testMode(mode) {
     await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
     for (let i = 0; i < 100 && !(await read('!!UI.state')); i++) await delay(30);
     const visible = () => read('UI.tabs.filter((d) => !d.navHidden && !d.web && !(d.hidden && d.hidden(UI.state))).map((d) => d.id)');
-    const navShown = () => read('[...document.querySelectorAll("#nav .nav-item")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
+    const navShown = () => read('[...document.querySelectorAll("#nav .nav-item[data-base]")].filter((b) => !b.parentElement.hidden).map((b) => b.getAttribute("aria-controls").slice(5))');
     const open = () => read('[...document.querySelectorAll("#pages > .page")].filter((p) => !p.hidden).map((p) => p.id.slice(5))');
     const text = (id) => read(`document.getElementById('page-${id}').textContent`);
     const shownBtns = (id) => read(`[...document.querySelectorAll('#page-${id} .dv-actions button')].filter((b) => !b.hidden).map((b) => b.textContent.trim())`);
@@ -168,7 +168,7 @@ async function testMode(mode) {
       const startBtn = `[...document.querySelectorAll('#page-camera button')].find((b) => b.textContent === 'Start')`;
       for (const kind of ['ios', 'ipad']) {
         state = session(kind);
-        state.camera = { on: true, connected: true, peerShares: true };
+        state.camera = { on: true, connected: true, peerShares: true, sources: [{ id: 'ph', name: 'My iPhone', os: 'ios' }] }; // sources: Multi-device's (shared/cam-multi.js)
         state.phone.bridge = { state: 'off', windows: [] }; // no wireless debugging: it isn't needed
         push(); await delay(120); await go('camera');
         const c = await text('camera');

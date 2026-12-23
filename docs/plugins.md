@@ -2,9 +2,14 @@
 
 General › Plugins & Modules › Open, or a right click on the sidebar, on Windows, Mac and Linux, one-to-one and in Multi-device:
 
+- **Browse**: the store, and the features you uninstalled.
 - **Installed**: the features that come with TwinDesk and the plugins you added, each with a switch and Uninstall.
 - **Updates**: newer versions of your plugins. Nothing updates by itself.
-- **Browse**: the store, and the features you uninstalled.
+
+A press on a plugin opens its page: who made it, pictures, its README, when it was last updated, its permissions and its source.
+In the store these come from the plugin's `README.md` (with its pictures) and `media/<id>/icon.svg`, in the signed list; a picture is
+loaded when the page is open, and has to match its SHA-256 there. A plugin you load yourself shows the `README.md` and the
+`icon.svg` or `icon.png` in its folder.
 
 **The features that come with TwinDesk** are all installed at first. Uninstalling one switches its module off (the
 same as its switch) and takes it out of the lists after a restart. Its files and settings stay, and
@@ -15,19 +20,24 @@ unlock can, except in Professional, where they're built in.
 and are listed once accepted. The list is signed with a key only that repo's publishing has (Ed25519), and each
 download has to match its SHA-256 in it. An older list than the last one seen is refused.
 
-**By hand**: switch on *Allow plugins loaded by hand* at the bottom of Installed, then *Load a plugin*. Off at
+**Developer mode**: switch it on at the bottom of Installed, then *Load plugin*. Off at
 first; switching it off stops those plugins.
 
 **What a plugin can do.** It runs inside TwinDesk, not in a sandbox. What it asks for is shown before it's installed,
 and TwinDesk's own functions are given to it only for that, but its code could do more. That's why the store's
-are read first, and why loading by hand is off.
+are read first, and why developer mode is off at first.
 
-**With no plugins**, TwinDesk loads one small file at start and nothing else: no timers of plugins, no network, and the
-window exists only while it's open.
+**With no plugin on**, TwinDesk loads one small file at start and nothing else: no timer, no message, no network, and
+nothing in its window. The Plugins window exists only while it's open.
 
-## Making one
+**Restart needed.** What a plugin adds to TwinDesk's window (below) is fixed when the window loads. After installing,
+updating, switching or uninstalling a plugin that adds something there, the Plugins window and General say *Restart
+needed*, with a Restart button. The plugin itself starts and stops at once.
 
-A folder with `twindesk-plugin.json` and `main.js`; `plugins/ping` in twindesk-plugins is a complete example.
+# Making one
+
+A folder with `twindesk-plugin.json` and `main.js`. `plugins/ping` in twindesk-plugins is a small complete example;
+`shared/test/fixtures/plugins/full` in this repo uses every place and every capability.
 
 ```json
 {
@@ -38,12 +48,19 @@ A folder with `twindesk-plugin.json` and `main.js`; `plugins/ping` in twindesk-p
   "main": "main.js",
   "needs": ["peer"], "wants": ["notify"],
   "page": { "title": "Ping", "html": "ui/index.html" },
+  "contributes": { "general": [{ "id": "main", "title": "Ping" }] },
   "settings": [{ "key": "every", "type": "number", "label": "Every (seconds)", "default": 0, "min": 0, "max": 3600 }]
 }
 ```
 
-`needs` are required, `wants` are used if there. `page.html` is optional: without it the plugin's page is the rows of
-`ctx.page()`, inside the Plugins window.
+- `engines.api` stays 1: everything here was added to it. A plugin that uses `contributes` or a capability from
+  *The newer capabilities* needs the TwinDesk that brought them, so say so in `engines.twindesk`. An older one refuses
+  an unknown name in `needs`, and leaves out one in `wants`.
+- `needs` are required, `wants` are used if there: check `ctx.can('notify')`, or whether `ctx.notify` exists.
+- `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`).
+- `page.html` is optional: without it the plugin's page is the rows of `ctx.page()`, inside the Plugins window.
+- A plugin with a page of its own should have it in the sidebar: `contributes.pages`. *Open* in the Plugins window then
+  goes there, and it needs no `page.html`.
 
 ```js
 exports.activate = (ctx) => {
@@ -53,25 +70,300 @@ exports.activate = (ctx) => {
 };
 ```
 
-| Always there | |
+`activate` may be async, and may return `{ dispose() }`. One that throws is stopped, and its error shown in the Plugins
+window; nothing else is touched. An error in anything called later is logged and the plugin runs on.
+
+## Cost
+
+A plugin that is on and idle must cost nothing you could measure. TwinDesk's own part follows that, so use it: listen
+to events instead of looking every few seconds, listen only while you need to (each `on()` returns the function that
+stops it), draw only when asked, and call `ctx.ui.refresh()` only when something changed. Don't start a program, a
+server or a socket until the person switched on what needs it, and end it in `ctx.onStop()`.
+
+## Always there
+
+| `ctx.` | |
 |---|---|
-| `id` `version` `dir` `can` `log()` | `can.notify` is true when that was given |
-| `system` | `os` `arch` `mesh` `version` `api` `name()` `id()` `language()` |
+| `id` `version` `dir` `can(cap)` `log()` | |
+| `system` | `os` ('mac', 'win', 'linux') `arch` `mesh` (Multi-device) `version` `api` `name()` `id()` `language()` |
 | `dataDir()` | a folder of its own, deleted with it |
-| `settings()` `save()` `onSettings()` | what `settings` in the manifest declares |
-| `secret.get()` `secret.set()` | kept encrypted by the system where it can |
-| `handle(op, fn)` `page(fn)` `state(fn)` `refresh()` | its page |
-| `every(ms, fn)` `after(ms, fn)` `onStop(fn)` | stopped with the plugin |
+| `settings()` `save(partial)` `onSettings(fn)` | what `settings` in the manifest declares |
+| `secret.get(key)` `secret.set(key, text)` | kept encrypted by the system where it can |
+| `handle(op, fn)` | what a button, a control or an HTML page runs: `fn(args)`, may be async |
+| `page(fn)` | its page in the Plugins window: cards, as below |
+| `ui.page()` `ui.card()` `ui.general()` `ui.refresh()` | what it adds to TwinDesk's window, below |
+| `state(fn)` `refresh()` | what its HTML pages get, now and at each `refresh()` |
+| `every(ms, fn)` `after(ms, fn)` `onStop(fn)` | stopped with the plugin. `every` and `after` return the function that ends them |
+| `deviceName(id)` | |
+
+## In TwinDesk's window: contributes
+
+```json
+"contributes": {
+  "pages":   [{ "id": "main", "title": "LocalSend", "desc": "", "icon": "files", "color": "#30b0c7", "html": "ui/x.html" }],
+  "cards":   [{ "id": "keys", "page": "camera", "tab": "controller", "title": "Key mapping" }],
+  "general": [{ "id": "main", "title": "Rules" }]
+}
+```
+
+Up to 8 pages, 20 cards and 8 sections; an `id` is 1 to 20 lowercase letters, digits and dashes.
+
+- **pages**: an entry in the sidebar. Its page id is `p-<plugin>-<id>`, and it takes part in Arrange, groups, search
+  and the layout kept per device like any other. It is there with every kind of device and with none. `icon` is one of
+  folder, apps, deck, explore, overview, display, phone, multi, link, globe, cursor, keyboard, remote, message, call,
+  bell, photo, camera, audio, files, doc, clipboard, activity, terminal, rezume, pin, general. With `html` the page is
+  your own file, in a view of its own (*HTML pages*); without it, the cards of `ctx.ui.page()`.
+- **cards**: a card at the end of one of TwinDesk's pages, or of a tab in it. Pages: home, connection, overview, messages,
+  calls, media, papps, mirror, share, receive (Mac), mac-pc and pc-mac (Windows, Linux), apps, cursor, keyboard, remote,
+  deck, activity, clipboard, notifications, files, pfiles, mount, audio, camera, rezume, terminal, drop, web, airplay, multi, general,
+  about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files. A page this app or device doesn't have is
+  simply not shown. A page with a plugin's card shows its settings at once, without its introduction. An unknown tab: at the end of the page.
+- **general**: a section of General, in its list.
+
+Each is filled by a function, asked only while the place can be seen: when it comes into view, after something in it
+was used, and after `ctx.ui.refresh()`.
+
+```js
+ctx.ui.page('main', () => [{ title: 'Devices', rows: [...] }, ...]);  // cards
+ctx.ui.card('keys', () => [{ label: 'Jump', keys: { op: 'key', args: { id: 1 }, value: 'Space', any: true } }]); // rows
+ctx.ui.general('main', () => ({ note: { kind: 'warn', text: '…' }, rows: [...], list: [...] }));  // rows, or one card
+```
+
+Return what you have at once (these aren't async): load in the background, then `ctx.ui.refresh()`. A function that
+throws leaves its place empty.
+
+### Cards and rows
+
+The same for `ctx.page()` and `ctx.ui`. Everything is text: HTML shows as it's written.
+
+A card: `{ title, note: { kind, text }, rows, list }`. Up to 20 cards of 50 rows; `list` is for long lists (1000 rows,
+in a box that scrolls). `kind` is '', 'good', 'warn' or 'bad'.
+
+A row: `label`, `hint`, `icon` (a `data:image/png` or `webp` of up to 32 KB), and any of:
+
+| | |
+|---|---|
+| `value`, `kind` | text at the right |
+| `button` `buttons` | `{label, op, args, primary, danger, confirm: 'text to ask first'}`, up to 6 |
+| `menu` | `[{label, op, args, danger, confirm}]`: More, up to 20 |
+| `switch` | `{op, args, value, disabled}` |
+| `select` | `{op, args, value, options: ['a', {value, label}]}`, up to 200 |
+| `slider` | `{op, args, value, min, max, step}` |
+| `input` | `{op, args, value, placeholder, max, password}`: when the person leaves it or presses Enter |
+| `keys` | `{op, args, value}` records a shortcut as `Control+Shift+K` (Command or Super for that key), '' when cleared. With `any: true`, one key on its own by its code (`KeyW`, `ShiftLeft`, `Space`) or a mouse button (`Mouse1` middle, `Mouse2` right) |
+| `setting` | the key of one of the manifest's settings: its own control |
+
+`op` is one of your `ctx.handle()` names. It gets `args`, and `value` in it for the last six. What it throws is shown to
+the person under the card, so throw a sentence. The place is drawn again after each.
+
+### HTML pages
+
+`page.html`, a contributed page's `html` and `ctx.window` load only files of the plugin's folder: no network, no
+permissions, no Node, a session of their own that keeps nothing. Reach the network from `main.js`. Scripts are files, not
+inline, if you set a Content-Security-Policy (do). In the page:
+
+| `TwinDesk.` | |
+|---|---|
+| `call(op, args)` | runs a `ctx.handle()` op → its value, or throws its error |
+| `onState(fn)` | `ctx.state()`'s value, now and at each `ctx.refresh()` |
+| `send(msg)` `onMessage(fn)` `close()` | in a `ctx.window` window only |
+
+`language` and `accent` (#rrggbb) are in the address; light or dark is `prefers-color-scheme`. A contributed page is out of the way while something of TwinDesk's is
+drawn over it, and keeps running while another page is shown.
+
+## Capabilities
+
+Each asked for is shown to the person before installing.
 
 | Asked for | Gives |
 |---|---|
-| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()`: the same plugin on the other computers |
-| `notify` | `notify(title, body, onClick)` |
-| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()`, `clipboard.read()/write()`, `devices.list()` |
+| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
+| `notify` | `notify(title, body, onClick)`, `openPage()` |
+| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
 
-An HTML page has `TwinDesk.call(op, args)` and `TwinDesk.onState(fn)`. It loads only files of its own folder, with no
-network; that goes through `main.js`. The same plugin works one-to-one and in Multi-device: `peer.devices()` has
-one computer or several. A message is at most 256 KB.
+**Which computers may use it here.** Every connected computer may, until the person at this one changes it in the
+plugin's rows in the Plugins window: *Always allowed*, *For an hour* or *Not allowed*, for each computer. From one that
+isn't allowed nothing reaches `peer.on()`, and its `peer.ask()` fails with `not allowed`. A plugin can't change this
+itself. `peer.onRevoke(fn)` is called when a computer is no longer allowed, so the plugin lets go of what it was doing
+for it. A plugin that shows the screen or runs something for others should still ask first (`confirm`).
+
+## The newer capabilities
+
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow`. The names in `ctx` are the same, but
+for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
+(`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
+Functions that ask a phone return promises, and throw a sentence you can show.
+
+### actions
+
+What the Deck can do, without the Deck module and without a phone, and a few things on a phone.
+
+- `actions.catalog()` → `[{id, label, desc, group, fields, ok, why}]`, in the person's language. `ok` is false with `why`
+  where this computer can't. `fields`: `[{key, type, label, min, max}]` with type text, number, switch, keys, path,
+  paths, app, device or steps. `label` changes with the language: keep `id`.
+- `actions.run({id, args})` → `{ok, why}`; never throws. `args` by the fields' keys.
+- `actions.apps()` → `[{id, name}]`, for a field of type app.
+
+```js
+await ctx.actions.run({ id: 'volume.set', args: { level: 30 } });
+await ctx.actions.run({ id: 'keys', args: { combo: 'Mod+Shift+KeyK' } });
+await ctx.actions.run({ id: 'macro', args: { steps: [{ action: { id: 'url', args: { url: 'https://…' } } }, { wait: 500 }, { action: { id: 'sys.lock' } }] } });
+await ctx.actions.run({ id: 'phone.torch', args: { device: id, on: true } });
+```
+
+The phone's: `phone.ring` `phone.ringstop` `phone.lock` `phone.dnd {on}` `phone.torch {on}` `phone.volume {level 0–100}`
+`phone.sendfile {paths}` `phone.sendclip` `phone.notify {title, text}`, each with an optional `device`. `ok` means the
+phone was told; whether it may (Do Not Disturb access, Lock) is the phone's.
+
+### events
+
+`events.on(name, fn, options)` → the function that stops it. `events.names` lists them; `events.why(name)` is '' or, where this
+computer can't tell of it, a sentence to show. `on()` is then harmless, and nothing is polled in its place. A source is watched from its first
+listener to its last, once for all plugins.
+
+| Name | `fn` gets | How it is known |
+|---|---|---|
+| `device.connected` `device.disconnected` | `{device, name, os, phone}` | the connection |
+| `device.near` `device.away` | `{device, name, os}` | TwinDesk's own search; away after 20 s without it |
+| `call.ringing` `call.started` `call.ended` | `{device, number, name, dir: 'in' or 'out'}`, ended also `missed` | the phone (Calls on) |
+| `sms` | `{device, thread, from, name, text, at}` | the phone (Messages on) |
+| `notification` | `{device, id, app, appName, title, text, at, reply}` | the other device (Notifications on) |
+| `battery` | `{device, level, charging}` | the device says |
+| `computer.battery` | `{level, charging}` | Windows; `pmset -g pslog`; UPower |
+| `computer.locked` `computer.unlocked` | `{}` | the system |
+| `computer.idle` | `{idle, seconds}` | `options.seconds` (300 if not given): one timer, see below |
+| `computer.awake` | `{}` | the system: it slept and is back |
+| `wifi` | `{device, ssid, connected}`, device '' for this computer | Windows; `route monitor`; `nmcli monitor`. A phone's when it says |
+| `app.front` | `{device, app, title}`, device '' for this computer | Windows and macOS say; `xprop -spy` on X11. Not on Wayland: only phones' own |
+| `clipboard` | `{device: '', text}`: something copied here | Windows says; macOS and Linux: a look every 2 s |
+| `file.received` | `{device, paths, count, complete}` | TwinDesk |
+| `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
+| `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
+
+`events.now(name)` reads how something is at this moment, once, and watches nothing: a promise of what the event gives, or
+null where this computer can't tell. For `wifi`, `app.front`, `computer.battery` (this computer's), `computer.locked`
+→ `{locked}` (on Linux only where the desktop says) and `computer.idle` → `{seconds}`.
+
+Where a look can't be avoided it's slow and only while you listen: the clipboard on macOS (its change number only) and
+Linux, 2 s; idle, a timer set for when the time can be up at the soonest, and while idle a look every 15 s for the
+return; a system program that isn't there (nmcli, xprop, dbus-monitor), 30 s.
+
+`title` in `app.front` is the title when the app came to the front; on Windows and Linux a changed title alone isn't told.
+What a password manager marks as concealed isn't told as `clipboard`.
+
+### phone
+
+Everything follows the person's switches: Calls, Messages, Photos, Files, Notifications and Media controls off in
+TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is the phone's id.
+
+| `phone.` | |
+|---|---|
+| `devices()` | `[{id, name, os, battery, charging}]`, connected ones |
+| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` | list: `[{id, app, appName, title, text, at, reply, actions: [{i, label}]}]` |
+| `messages.threads(id, n)` `.thread(threadId, {before, n}, id)` `.send(to, text, id)` | thread: `{items, more}` |
+| `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
+| `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
+| `files.list(path, id)` `.save(paths, id)` `.upload(folder, localPaths, id)` `.rename(path, name, id)` `.mkdir(folder, name, id)` `.delete(paths, id)` | paths are inside the phone's shared storage, '' its top. list: `{path, items, free, total}` |
+| `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position}` or null |
+| `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
+| `toggles.get(id)` `.set(name, value, id)` | wifi, bluetooth, data, hotspot, torch, dnd, rotate, saver: true or false; volume 0–1; ringer normal, vibrate, silent. What the phone can't change it refuses |
+| `ring(on, id)` `lock(id)` | |
+| `screen(id)` | the phone's screen in a window here, as from its page |
+
+An iPhone has only what TwinDesk has there: no calls, messages or notifications of its own.
+
+### control
+
+- `control.list()` → `[{path, type: 'switch', 'number', 'select' or 'color', label, value, options, min, max, step, offOnly}]`:
+  the settings this app has that a plugin may change. `control.get(path)`; `control.set(path, value)` → `{ok, value, why}`.
+  They change through the same calls as TwinDesk's own window. Keys, tokens, passwords and pairings are not among them.
+- `offOnly: true` marks the switches that let another device in, or a plugin at your phone's things. They can be switched
+  off here, never on: *Only you can switch this on, in TwinDesk*.
+- `control.layout.get()` and `.set()`: in Multi-device `{selfId, cells: [{id, x, y}]}`; one-to-one `{side}`, where the
+  other computer is: left, right, top or bottom; `along` there is how far along that side, null when centred.
+- `control.layout.move()`, one exact place: `{id, cell: {x, y}}` in the grid, `{id, x, y, snap}` on the monitor map (snap 0: right there), `{reset: true}`,
+  `{skip}` (pass devices that are away); one-to-one `{side, along}`. `control.layout.map()`: where every monitor is (Multi-device, else null).
+- `control.devices()` → `[{id, name, os, phone, paired, connected, selected, nearby, dial}]`: every device TwinDesk knows, not only the
+  connected ones. `control.connect(id)` asks a paired one for its connection and `control.disconnect(id)` ends it. Pairing is the person's.
+- `control.monitors()` → `[{device, id, name, x, y, width, height, scale, primary}]`; device '' is this computer, and one-to-one has the other's too.
+- `control.share.get()` → `{on, mode, status, error, targets}`; `.start({mode: 'mirror' or 'extend', monitor, device})`, `.stop(device)`: this
+  computer's screen on the other device, as Share Screen.
+- `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. A developer plugin goes on only in developer mode.
+- `control.pairs.get()` and `.set(id, feature, {out, in})`, Multi-device's per-device switches. `in: true` and `terminal` are refused.
+- `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
+- `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only); `.locked()` and `.lock(on)`, the pointer kept where it is.
+- `control.send(paths, id)` sends files. `control.clipboard.get()`, `.set(text)`, `.send(id, text)` (what's copied, without text).
+  `.recent()` → `[{at, dir: 'in' or 'out', image, text}]`, Clipboard's Recent with the start of each text; `.copy(at)` puts one back.
+- `control.pages.list()` → `[{id, title, page, words}]`: TwinDesk's pages (`page` is '') and what is on them, as its own search
+  has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
+- `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
+  `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
+
+### confirm
+
+```js
+const a = await ctx.confirm({ title: 'Delete 3 files?', body: 'From the phone.', detail: 'a.txt\nb.txt', allow: 'Delete', timeout: 60000 });
+```
+
+→ `'once'`, `'always'` or `'deny'`, in a window of TwinDesk's own that says which plugin asks. Deny is the default, Enter
+never allows, and closing it or the timeout (60 s) is deny. Remembering `'always'` is the plugin's. At most 5 wait at
+once; more are denied. `signal` (an AbortSignal) takes the question back: aborted, it closes and is `'deny'`.
+
+### shortcuts
+
+`shortcuts.set(id, accelerator, fn)` → `{ok, why}`: works in every app. `accelerator` as `row.keys` gives it, or
+Electron's words; '' removes it. It needs Ctrl, Alt or Command (F1 to F24 and media keys don't). `why` says when TwinDesk or
+another app has it. Not on Wayland, which lets no app have them.
+
+`shortcuts.command(id, fn)` → a command that runs `fn` in the TwinDesk that is open, to show to the person for a shortcut of
+the system's own (`twindesk --plugin=<plugin>/<id>`). Linux only, '' elsewhere. `id` is 1 to 20 lowercase letters, digits
+and dashes. With TwinDesk not open it opens TwinDesk.
+
+### window
+
+`window.open({html, width, height, frame, onTop, center, corner, focus, hideOnBlur})` → `{send(msg), on(name, fn), show(), hide(), close(), visible}`.
+`on`: message, closed, blur, shown, hidden. `html` is a file of the plugin. With `hideOnBlur` it hides when the person
+clicks elsewhere: `show()` brings it back at once, so keep one that opens often. Up to 6. On Wayland the system places it.
+It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
+Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
+`corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
+
+### phonewindow
+
+`ctx.phoneWindow`: the windows of a phone's screen, its apps and its camera on this computer.
+
+- `on('open' | 'close' | 'app' | 'rotate', fn)`, `list()`: `{id, device, kind: 'screen', 'app' or 'camera', app, title, width, height, focused, fingers}`.
+  `width` and `height` are the picture's. `fingers`: how many it can hold at once, 10 through wireless debugging, 1 otherwise (pointer 0). `app` is '' for the screen unless the phone tells which app is in front (its Accessibility, in the full app).
+- `button(win, {icon, title, op, args})` → `{remove()}`: in its title bar. `icon` is one of the Deck's symbols by name, or the
+  `d` of a 24 by 24 path. Your op gets `{win}`.
+- `layer(win, {js, css, data})` → `{send(msg), on('message' | 'closed', fn), remove()}`: a script of yours in that window, in a
+  JavaScript world of its own. In it is `layer`:
+
+| `layer.` | |
+|---|---|
+| `data` `root` | what you passed; an element over the window, for what you draw (it takes no clicks unless you say so) |
+| `canvasRect` `size` `locked` | the picture on screen `{x, y, width, height}`, the phone's `{width, height}`, whether the pointer is held |
+| `capture(fn)` | `fn(event)` sees keys and the mouse over the picture first; true keeps it from the phone. `null` ends it |
+| `touch(action, pointerId, x, y)` | 'down', 'move', 'up', 'cancel'; pointer 0–9, x and y 0–1 of the picture |
+| `scroll(x, y, dx, dy)` `pointerLock(on)` | |
+| `send(msg)` `on('message' | 'size' | 'lock' | 'stop', fn)` | |
+
+Events: `{type: 'keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'wheel' or 'blur', code, key, repeat, button, buttons, x, y,
+dx, dy, deltaX, deltaY, pointer, shift, ctrl, alt, meta}`. A mouse button you kept is told when
+it's let go wherever the pointer is by then. Let go of your fingers on `blur`; TwinDesk lifts those still down
+when the layer goes. Until `capture()` the window's input is untouched, and with no layer it has none of this.
+
+## By system
+
+| | Windows | Mac | Linux X11 | Linux Wayland |
+|---|---|---|---|---|
+| `app.front` of this computer | yes | yes; without Accessibility only app switches | yes, with xprop | no, `events.why('app.front')` says so |
+| `shortcuts` | yes | yes | yes | no, `why` says so |
+| `wifi` of this computer | name needs Location on | macOS may hide the name: '' | with NetworkManager | with NetworkManager |
+| `clipboard` event | at once | up to 2 s | up to 2 s | up to 2 s, where the desktop lets apps read it |
+| `actions` | the catalogue says what isn't there | the same | the same | fewer: no windows, no app in front |
+
+`control.kvm.to` and Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.
 
 The format and the runner come from [icariantk](https://github.com/icariantk)'s plugin system (#497).

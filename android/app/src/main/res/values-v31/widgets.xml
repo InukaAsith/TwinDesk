@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <color name="wp_accent">@android:color/system_accent1_600</color>
+    <color name="wp_soft">@android:color/system_accent1_100</color>
+</resources>

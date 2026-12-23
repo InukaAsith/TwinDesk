@@ -15,4 +15,14 @@
     <string name="label_open">Открыть на компьютере</string>
     <string name="label_clip_tile">Отправить буфер обмена</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Производительность ПК</string>
+    <string name="widget_perf_desc">Насколько загружен ваш компьютер</string>
+    <string name="widget_media">Сейчас играет</string>
+    <string name="widget_media_desc">Что воспроизводится на компьютере</string>
+    <string name="widget_send">Отправить на компьютер</string>
+    <string name="widget_send_desc">Файлы, буфер обмена или фото на ваш компьютер</string>
+    <string name="widget_actions">Быстрые действия</string>
+    <string name="widget_actions_desc">Блокировка, звонок, громкость и другое одним нажатием</string>
+    <string name="widget_unlock">Разблокировать</string>
+    <string name="widget_unlock_desc">Разблокируйте компьютер отпечатком пальца</string>
 </resources>

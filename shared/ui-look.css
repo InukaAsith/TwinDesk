@@ -12,6 +12,13 @@
 .sec-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sec-link:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 760px) { .sec-nav { display: none; } }
+/* General: one section at a time (UI.sections' tabs); in a narrow window their list is above it */
+.sec-off { display: none !important; }
+.sections.tabs .card-wrap { margin-top: 0; }
+@media (max-width: 760px) {
+  .sections.tabs { flex-direction: column; align-items: stretch; gap: 12px; }
+  .sections.tabs .sec-nav { display: flex; flex-flow: row wrap; position: static; width: auto; padding-top: 0; }
+}
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
@@ -238,3 +245,17 @@
 .tab-toggle { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); margin-left: auto; } /* the tab shown's switch, at the right edge */
 .tab-pane.tab-off > * { opacity: 0.5; }
 .pad-empty { padding: 10px 16px 14px; color: var(--muted); }
+
+/* What plugins add (shared/ui-plugins.js) */
+.plugin-spot { min-height: 1px; }
+.plugin-spot > .card-wrap + .card-wrap { margin-top: 18px; }
+.plugin-icon { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; flex: none; }
+.plugin-list { max-height: 420px; overflow-y: auto; outline: none; }
+.plugin-list > .row { content-visibility: auto; contain-intrinsic-size: auto 46px; }
+.plugin-spot .value.good { color: var(--ok, #248a3d); }
+.plugin-spot .value.bad { color: var(--bad); }
+.plugin-spot .plugin-menu { width: 88px; }
+.plugin-spot input[type="password"] { height: 26px; padding: 0 8px; border: 1px solid var(--control-line, var(--line)); border-radius: 6px; background: var(--control, transparent); color: inherit; font: inherit; }
+.plugin-sheet { height: 420px; }
+.tab-pane.tab-off > .plugin-spot { opacity: 1; } /* its own, not the tab's switch */
+.plugin-spot .card > .note { margin: 10px 0 4px; }

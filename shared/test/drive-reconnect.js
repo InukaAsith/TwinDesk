@@ -129,6 +129,22 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   await idle(guest);
   assert.strictEqual(indexed('host'), 0, 'an update that followed on moved the guest along');
 
+  // Forty files at once: the guest doesn't say each back to the host (a look at its folder for every one),
+  // only, once, where its index is now.
+  sent.guest = [];
+  for (let i = 0; i < 40; i++) write(H, `many/${i}.txt`, `many ${i}`);
+  await H.scan();
+  assert.ok(await wait(() => Array.from({ length: 40 }, (_, i) => read(G, `many/${i}.txt`)).every(Boolean)));
+  await idle(guest);
+  const back = sent.guest.filter((m) => m.t === P.T.DRIVE_UPDATE);
+  assert.strictEqual(back.reduce((n, m) => n + m.entries.length, 0), 0, 'none of them comes back');
+  assert.ok(back.length >= 1 && back.length <= 3, `${back.length} messages`);
+  drop();
+  connect();
+  await sleep(400);
+  await idle(guest);
+  assert.strictEqual(indexed('guest'), 0, 'and the host knows them as had');
+
   // A download that fails (the wrong certificate): the guest doesn't move on, and it comes next time.
   drop();
   write(H, 'h/9.txt', 'needs a second try', 3000);
@@ -150,7 +166,7 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   oldGuest = true;
   connect();
   await sleep(400);
-  assert.strictEqual(indexed('host'), 31, 'no have: the whole index');
+  assert.strictEqual(indexed('host'), 71, 'no have: the whole index');
   oldGuest = false;
 
   // The host restarted (a new epoch): everything once.
@@ -159,7 +175,7 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   await H.start();
   connect();
   await sleep(400);
-  assert.strictEqual(indexed('host'), 31, 'another epoch: the whole index');
+  assert.strictEqual(indexed('host'), 71, 'another epoch: the whole index');
   drop();
 
   await H.stop();
@@ -220,6 +236,20 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   deferring.onMessage({ t: P.T.DRIVE_UPDATE, entries: [], r: { e: 'e9', from: 5, to: 6 } });
   await sleep(50);
   assert.deepStrictEqual(mem.have, { e: 'e9', n: 6 }, 'one that follows on: moves on');
+  // A multi-part index whose earlier part defers must not advance memory.have on the last part.
+  fake.merge = async () => Object.defineProperty([], 'deferred', { value: true });
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: false });
+  await sleep(50);
+  fake.merge = async () => Object.defineProperty([], 'deferred', { value: false });
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: true, upto: { e: 'e9', n: 9 } });
+  await sleep(50);
+  assert.deepStrictEqual(mem.have, { e: 'e9', n: 6 }, 'multi-part index with deferred earlier part: stays where it had all');
+  // A subsequent clean multi-part index recovers and advances memory.have.
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: false });
+  await sleep(50);
+  deferring.onMessage({ t: P.T.DRIVE_INDEX, entries: [], last: true, upto: { e: 'e9', n: 9 } });
+  await sleep(50);
+  assert.deepStrictEqual(mem.have, { e: 'e9', n: 9 }, 'clean subsequent multi-part index: moves on');
   deferring.destroy();
 
   // ---- a link that keeps coming back waits before Drive says hello ----

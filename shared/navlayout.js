@@ -14,7 +14,7 @@
   const ICONS = ['folder', 'apps', 'deck', 'explore', 'overview', 'display', 'phone', 'multi', 'link', 'globe', 'cursor', 'keyboard', 'remote',
     'message', 'call', 'bell', 'photo', 'camera', 'audio', 'files', 'doc', 'clipboard', 'activity', 'terminal', 'rezume', 'pin', 'general'];
 
-  const PAGE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/i;
+  const PAGE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/i; // a plugin's page: p-<plugin>-<id> (shared/plugin-model.js), up to 63
   const OWN_ID = /^x-[a-z0-9]{1,16}$/;
   const isPageId = (x) => typeof x === 'string' && PAGE_ID.test(x) && !OWN_ID.test(x);
   const newId = () => 'x-' + Math.random().toString(36).slice(2, 10).padEnd(4, '0');

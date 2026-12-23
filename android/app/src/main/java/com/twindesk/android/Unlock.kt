@@ -72,6 +72,13 @@ class Unlock(core: Core) : Feature(core) {
     val state: State? get() = states[hostId]
     val connected: Boolean get() = hostId.isNotEmpty() && core.link.connected
     fun stateOf(id: String): State? = states[id]
+    // This phone still holds the key the connected computer knows (gone with a new fingerprint). Looked up once per key and state.
+    private var keySeen: Pair<State, Boolean>? = null
+    fun keyHere(): Boolean {
+        val s = state ?: return false
+        keySeen?.let { if (it.first === s) return it.second }
+        return hasKey(s.key).also { keySeen = s to it }
+    }
 
     var on: Boolean
         get() = core.store.flag("unlock", false)

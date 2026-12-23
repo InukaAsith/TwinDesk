@@ -15,10 +15,10 @@ import java.util.Locale
 object I18n {
     // What General offers, each in its own language.
     val LANGUAGES = listOf(
-        "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית", "pl" to "Polski", "pa" to "ਪੰਜਾਬੀ", "it" to "Italiano",
+        "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית", "pl" to "Polski", "pa" to "ਪੰਜਾਬੀ", "it" to "Italiano", "uk" to "Українська",
     )
     // Shown before each name in the picker.
-    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱", "pl" to "🇵🇱", "pa" to "🇮🇳", "it" to "🇮🇹")
+    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱", "pl" to "🇵🇱", "pa" to "🇮🇳", "it" to "🇮🇹", "uk" to "🇺🇦")
     private const val PREF = "language"
 
     // Read by every tr(): Compose redraws what it drew with it when the language changes.
@@ -58,6 +58,7 @@ object I18n {
         system.language == "he" || system.language == "iw" -> "he"
         system.language == "pl" -> "pl"
         system.language == "it" -> "it"
+        system.language == "uk" -> "uk"
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
         system.language == "pa" && (system.script == "Guru" || system.script.isEmpty() && system.country != "PK") -> "pa"
         else -> "en"

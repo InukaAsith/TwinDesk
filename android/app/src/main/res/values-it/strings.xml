@@ -15,4 +15,14 @@
     <string name="label_open">Apri sul computer</string>
     <string name="label_clip_tile">Invia appunti</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Prestazioni del PC</string>
+    <string name="widget_perf_desc">Quanto è impegnato il tuo computer</string>
+    <string name="widget_media">In riproduzione</string>
+    <string name="widget_media_desc">Cosa è in riproduzione sul computer</string>
+    <string name="widget_send">Invia al computer</string>
+    <string name="widget_send_desc">File, appunti o una foto al tuo computer</string>
+    <string name="widget_actions">Azioni rapide</string>
+    <string name="widget_actions_desc">Blocca, fai squillare, volume e altro con un tocco</string>
+    <string name="widget_unlock">Sblocca</string>
+    <string name="widget_unlock_desc">Sblocca il computer con la tua impronta</string>
 </resources>

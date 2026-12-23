@@ -41,7 +41,7 @@ function zip(list) {
   return Buffer.concat([...parts, dir, e]);
 }
 const demo = (version, needs) => zip({
-  'twindesk-plugin.json': JSON.stringify({ id: 'demo', name: 'Demo', version, description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', needs, page: { title: 'Demo page', html: 'ui/index.html' }, settings: [{ key: 'loud', type: 'bool', label: 'Loud', default: false }] }),
+  'twindesk-plugin.json': JSON.stringify({ id: 'demo', name: 'Demo', version, description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', needs, page: { title: 'Demo page', html: 'ui/index.html' }, settings: [{ key: 'loud', type: 'bool', label: 'Loud', default: false }, { key: 'pace', type: 'choice', label: 'Pace', options: [{ value: 'slow' }, { value: 'fast' }] }] }),
   'main.js': `exports.activate = (ctx) => { let n = 0; ctx.state(() => ({ n, v: '${version}' })); ctx.handle('add', () => { n += 1; ctx.refresh(); return n; }); ctx.page(() => [{ rows: [{ label: 'Count', value: n }, { label: 'More', button: { label: 'Add', op: 'add' } }] }]); };`,
   'ui/index.html': '<!doctype html><meta charset="utf-8"><title>x</title><p id="s"></p><script src="page.js"></script>',
   'ui/page.js': "TwinDesk.onState((s) => { document.getElementById('s').textContent = s.v + ':' + s.n; });",
@@ -51,9 +51,17 @@ process.env.TWINDESK_PLUGIN_STORE = 'https://store.test/';
 process.env.TWINDESK_PLUGIN_KEY = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
 const web = {};
 let asked = 0;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const SVG = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#f60"/></svg>').toString('base64');
+const PAGE = { // what the store says of Demo: one picture is as listed, one was changed since
+  icon: SVG, about: '**In short**\n\n## What you get\n\n- `One` <img src=x onerror=alert(1)>\n  and more\n- [Two](https://example.test/two) [bad](javascript:alert(1))\n\n| | |\n|---|---|\n| a | b |',
+  pictures: [{ file: 'media/demo/one.png', text: 'The first', sha256: crypto.createHash('sha256').update(PNG).digest('hex') }, { file: 'media/demo/two.png', text: 'Changed', sha256: '0'.repeat(64) }, { file: '../../secret.png', text: 'Outside', sha256: '0'.repeat(64) }],
+};
+web['https://store.test/media/demo/one.png'] = PNG;
+web['https://store.test/media/demo/two.png'] = PNG;
 function publish(list) {
-  const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
-  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [{ id: 'demo', name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', date: '2026-12-20', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
+  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [{ id: 'demo', name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
@@ -79,10 +87,12 @@ async function run() {
   require(path.join(dir, 'ipc.js'))({ settings, buildState: state, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) }, link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }), sound: {}, audio: {} });
   const errors = [];
   app.on('web-contents-created', (_e, w) => w.on('console-message', (m) => { if (m.level === 'error' || /Uncaught/.test(m.message)) errors.push(m.message); }));
-  const bus = { connectedIds: () => [], on() {}, onPeer() {}, send: () => true };
+  // A Mac and, in Multi-device, a phone too: only computers run plugins.
+  const near = [{ id: 'mac1', name: 'MacBook <i>Air</i>', os: 'mac' }, ...(mesh ? [{ id: 'phone1', name: 'Phone', os: 'android' }] : [])];
+  const bus = { connectedIds: () => near.map((d) => d.id), on() {}, onPeer() {}, send: () => true };
   const manager = require('../plugins-app.js').start({
     system: MODE.startsWith('linux') ? 'linux' : 'win', modules: () => Mods.view(settings.modules, atStart), language: () => LANG, id: () => 'local', name: () => 'This PC', updates: () => true, log: (m) => { if (process.env.TWINDESK_VERBOSE) console.log(m); },
-    ...(mesh ? { hub: { bus, peers: () => [] } } : { link: { current: null, on() {}, send() {} } }),
+    ...(mesh ? { hub: { bus, peers: () => near } } : { link: { current: { deviceId: 'mac1', name: near[0].name, os: 'mac' }, on() {}, send() {} } }),
   }, () => main);
   assert.ok(manager);
   await delay(100);
@@ -111,6 +121,12 @@ async function run() {
   const press = (key) => until(() => js(`(() => { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === ${JSON.stringify(key)}); if (!b || b.disabled) return false; b.click(); return true; })()`), key);
   const yes = async () => { const l = await until(() => js("(() => { const d = document.querySelector('dialog[open]'); return d && d.innerText; })()"), 'a question'); await js("document.querySelector('dialog .primary').click()"); return l; };
   const has = (key) => js(`[...document.querySelectorAll('[data-key]')].some((x) => x.dataset.key === ${JSON.stringify(key)})`);
+
+  // Browse is first, then Installed, then Updates; every feature has its icon.
+  assert.deepStrictEqual(await js("[...document.querySelectorAll('#tabs [data-key]')].map((b) => [b.dataset.key, b.getAttribute('aria-selected')].join())"), ['tab:browse,true', 'tab:installed,false', 'tab:updates,false']);
+  await press('tab:installed');
+  await until(() => js("document.querySelectorAll('.app-icon.tile svg').length > 20"), 'the features’ icons');
+  assert.deepStrictEqual(await js("[...document.querySelectorAll('.row')].filter((r) => r.querySelector('[data-key^=\"on:\"]') && !r.querySelector('.app-icon svg path[d*=\"M\"]')).map((r) => r.innerText)"), [], 'none without one');
 
   // The features that come with TwinDesk: basic ones aren't there to uninstall, the Professional page is.
   await shot(win, '1-installed');
@@ -144,14 +160,57 @@ async function run() {
   await shot(win, '2-browse');
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
+  // Its page: icon, author, the picture that is what the store signed, the README as text and elements, and back.
+  assert.ok((await text()).includes(t('By {name}', { name: 'Someone' })), 'who made it');
+  await press('about:demo');
+  await until(() => js("[...document.querySelectorAll('.shot')].filter((b) => !b.hidden && b.querySelector('img')).length === 1 && document.querySelectorAll('.shot[hidden]').length === 1"), 'its picture, not the changed one');
+  await until(() => js("!!document.querySelector('.readme h3')"), 'its README');
+  assert.deepStrictEqual(await js("[document.querySelector('.hero h1').textContent, document.querySelectorAll('.shot').length, document.querySelector('.hero img').src.startsWith('data:image/svg+xml'), document.querySelectorAll('.readme img, .readme script').length, [...document.querySelectorAll('.readme a')].map((a) => a.href).join(), document.querySelectorAll('.readme td').length, document.querySelector('#find').hidden]"), ['Demo', 2, true, 0, 'https://example.test/two', 2, true]);
+  assert.ok((await text()).includes('<img src=x onerror=alert(1)> and more'), 'HTML in it is only text');
+  assert.ok((await text()).includes('Someone') && /2026/.test(await text()), 'author and date');
+  await shot(win, '2b-page');
+  await press('shot:0');
+  await until(() => js("!!document.querySelector('dialog.look img').naturalWidth"), 'large');
+  await js("document.querySelector('dialog.look').close()");
+  await until(() => js("!document.querySelector('dialog')"), 'closed');
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
+  assert.strictEqual(await until(() => js("document.activeElement.dataset.key"), 'back in the list'), 'about:demo');
+  await press('about:demo');
   await press('in:demo');
-  assert.ok((await yes()).includes(t('Talk to this plugin on your other computers')), 'it says what it asks for');
+  assert.ok((await yes()).includes(t('Communicate with this plugin on your other computers')), 'it says what it asks for');
+  await until(() => js("!!document.querySelector('.hero .badge')"), 'its page says Installed');
+  await press('back');
+  assert.ok(await js("!!document.querySelector('.row .badge')") && !(await has('in:demo')), 'Installed in Browse too');
   await press('tab:installed');
   await until(() => has('demo:add'), 'it runs');
   await press('demo:add');
   await until(async () => /Count\s+1/.test(await text()), 'its button works');
   await press('demo:loud');
   await until(() => { try { return JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.loud; } catch (_) { return false; } }, 'its setting is saved');
+  // A choice, changed with the keyboard still on it: shown as chosen, and nothing left disabled.
+  await js("(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo:pace'); s.focus(); s.value = 'fast'; s.dispatchEvent(new Event('change')); })()");
+  await until(() => JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.pace === 'fast', 'the choice is saved');
+  await until(() => js("(() => { const by = (k) => [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k); return by('demo:pace').value === 'fast' && document.activeElement === by('demo:pace') && !by('rm:demo').disabled; })()"), 'the choice shown, the rest usable');
+  // Which computers may use it here: all at first; one not allowed, for an hour, and always again.
+  const kept = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).access || {}).demo || {};
+  const choice = (id) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); return s && !s.disabled ? { value: s.value, focused: s === document.activeElement } : null; })()`);
+  const choose = (id, v) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  assert.strictEqual((await until(() => choice('mac1'), 'the Mac in its list')).value, 'always');
+  assert.strictEqual(await choice('phone1'), null, 'a phone isn’t');
+  assert.ok((await text()).includes('MacBook <i>Air</i>'), 'its name is only text');
+  await js("document.querySelector('[data-key=\"demo@mac1\"]').scrollIntoView({ block: 'center' })");
+  await shot(win, '4-computers');
+  await choose('mac1', 'no');
+  await until(() => kept().mac1 && kept().mac1.how === 'no', 'not allowed');
+  await until(async () => { const c = await choice('mac1'); return c && c.value === 'no' && c.focused; }, 'shown, the keyboard still on it');
+  await choose('mac1', 'hour');
+  await until(() => kept().mac1 && kept().mac1.until > Date.now(), 'for an hour');
+  await until(async () => (await text()).includes(t('Allowed until {time}').split('{time}')[0].trim()), 'and until when');
+  await choose('mac1', 'always');
+  await until(() => !kept().mac1, 'always again: nothing kept');
+  await until(async () => ((await choice('mac1')) || {}).value === 'always', 'shown');
+  assert.strictEqual(await js("window.plugins.act({ do: 'allow', id: 'demo', device: 'someone', how: 'no' }).then((r) => r.ok)"), false, 'one that isn’t there');
+  await js('document.activeElement.blur()'); // as a real click elsewhere does
   await press('open:demo');
   const page = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main && w !== win), 'its page');
   const inPage = (code) => page.webContents.executeJavaScript(code);
@@ -170,7 +229,7 @@ async function run() {
   await until(() => has('up:demo'), 'an update');
   await shot(win, '3-updates');
   await press('up:demo');
-  assert.ok((await yes()).includes(t('Read and change what you copy')), 'what the update asks for besides');
+  assert.ok((await yes()).includes(t('Read and change the clipboard')), 'what the update asks for besides');
   await until(() => fs.readFileSync(path.join(temp, 'plugins', 'demo', 'main.js'), 'utf8').includes("'1.1.0'"), 'updated');
   await until(() => page.isDestroyed(), 'its old page closed');
   await press('tab:installed');

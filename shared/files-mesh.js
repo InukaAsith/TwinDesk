@@ -70,11 +70,17 @@ class FilesSet {
       // A paste or a file we asked the selected device for (fileclip.js, the phone's Save): its batch.
       expectBatch: (...args) => { const u = set.byId.get(set.hub.selectedId); if (u) u.fileRecv.expectBatch(...args); },
       // Photo backup's one file: its batch id is new, so every device's receiver may take it (only the phone's will).
-      expectBackup: (batch, dir) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir); },
+      expectBackup: (batch, dir, on) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir, on); },
+      progress: (batch) => set.units.map((u) => u.fileRecv.progress(batch)).find(Boolean) || null,
+      stopBatch: (batch) => { for (const u of set.units) u.fileRecv.stopBatch(batch); },
+      set onRecent(fn) { for (const u of set.units) u.fileRecv.onRecent = fn; },
+      recentOf: (id) => { const u = set.byId.get(id); return u ? u.fileRecv.recentOf(id) : []; },
+      get units() { return set.units.map((u) => u.fileRecv); }, // the Files page's list (shared/transfers.js)
       busy: () => set.units.some((u) => u.fileRecv.busy()),
       set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },
       set last(v) { for (const u of set.units) u.fileRecv.last = v; },
+      get onBatch() { return set.cb.onBatch; }, // a plugin that hears received files goes in front of it (plugin-services.js)
       set onBatch(fn) { set.cb.onBatch = fn; },
       set onBatchProgress(fn) { set.cb.onBatchProgress = fn; },
       view: () => ({ receiving: set.units.reduce((n, u) => n + u.fileRecv.view().receiving, 0), last: set._newest((u) => u.fileRecv) }),

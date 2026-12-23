@@ -4,7 +4,10 @@
 // there. The runner (plugin-host.js) is loaded once a plugin is on, the store (plugin-store.js) once the window
 // or an update check asks for it, and the window exists only while it's open.
 //
-//   start({system, hub | link, modules(), language(), name(), id(), updates()}, () => main window)
+//   start({system, hub | link, modules(), language(), name(), id(), updates(), deps()}, () => main window) → {open, query(), argv(list)}
+//     query()     what the main window's address carries: the pages, cards and General entries of the plugins that are on
+//                 (shared/ui-plugins.js), {} with none. Fixed until the window loads again: a change says Restart needed.
+//     deps()      what the newer capabilities work with (shared/plugin-services.js)
 //     modules()   shared/modules.js view(): the features that come with TwinDesk. Uninstalling one is switching its
 //                 module off and taking it out of the lists; its files stay, so nothing it shares can break.
 //                 The main window does the switching (shared/ui-modules.js), the way its own switch does.
@@ -42,7 +45,15 @@ function begin(o, getWin) {
     try { v = obj(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (_) { /* no plugins yet */ }
     const installed = {};
     for (const [id, p] of Object.entries(obj(v.installed))) if (/^[a-z][a-z0-9-]{1,39}$/.test(id) && p && typeof p.version === 'string') installed[id] = { version: p.version, name: String(p.name || id).slice(0, 60), source: p.source === 'store' ? 'store' : 'manual', on: p.on === true };
-    return { installed, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
+    // The computers a plugin's rows say something else than "Always allowed" for: {plugin id: {device id: {how, until, name}}}.
+    const access = {};
+    for (const [id, devs] of Object.entries(obj(v.access))) {
+      if (!installed[id]) continue;
+      const ok = Object.entries(obj(devs)).filter(([dev, a]) => dev.length <= 100 && a && typeof a === 'object');
+      // One that can't be read stays not allowed: a damaged file never lets anyone in.
+      access[id] = Object.fromEntries(ok.map(([dev, a]) => [dev, { how: a.how === 'hour' && Number.isSafeInteger(a.until) ? 'hour' : 'no', until: Number.isSafeInteger(a.until) ? a.until : 0, name: String(a.name || '').slice(0, 100) }]));
+    }
+    return { installed, access, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
   })();
   const save = () => {
     const tmp = file + '.tmp';
@@ -52,19 +63,79 @@ function begin(o, getWin) {
 
   let host = null;
   let win = null;
-  let opened = { known: [], accent: '' };
+  let opened = { known: [], accent: '', icons: {} };
   let list = null; // the store's plugins that fit here, once asked
   let listError = '';
   let working = ''; // the id being installed
   let pushTimer = null;
   let quitting = false;
-  const pages = new Map(); // id → its own window
+  let loaded = null; // what the main window was loaded with (query())
+  let windows = null; // plugin-windows.js, once a plugin has a window
+  let services = null; // plugin-services.js, once a plugin has one of its capabilities
+  const changed = new Set(); // plugins the main window hasn't heard of yet
+  let mainTimer = null;
+  let arm = () => {};
+  let told = false; // the main window: that a restart is needed
 
-  const push = () => {
+  const push = (id) => {
+    if (loaded && (loaded !== '[]' || restart() !== told)) { // the main window shows something of a plugin, or waits for a restart
+      if (id) changed.add(id);
+      mainTimer ||= setTimeout(() => {
+        mainTimer = null;
+        const w = getWin();
+        if (w && !w.isDestroyed()) w.webContents.send('plugins-ui', { restart: told = restart(), changed: [...changed] });
+        changed.clear();
+      }, 60);
+    }
     if (!win || pushTimer) return;
     pushTimer = setTimeout(() => { pushTimer = null; if (win && !win.isDestroyed()) win.webContents.send('plugins', view()); }, 60);
   };
   const may = (id) => { const p = cfg.installed[id]; return !!p && p.on && (p.source === 'store' || cfg.manual); };
+
+  // What the plugins that are on add to the main window (manifest contributes).
+  const manifestOf = (id) => { try { return require('./plugin-model.js').manifest(JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8'))).m || null; } catch (_) { return null; } };
+  function contributions() {
+    const out = [];
+    for (const id of Object.keys(cfg.installed).filter(may)) {
+      let adds = false; // most add nothing here: known without loading what checks a manifest
+      try { adds = !!JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8')).contributes; } catch (_) { /* gone from the disk */ }
+      const m = adds && manifestOf(id);
+      if (m && m.id === id && m.contributes && require('./plugin-model.js').fit(m, o.system, app.getVersion()).ok) out.push({ id, name: m.name, v: m.version, ...m.contributes });
+    }
+    return out;
+  }
+  function query() {
+    try {
+      const list = contributions();
+      loaded = JSON.stringify(list);
+      return list.length ? { plug: loaded } : {};
+    } catch (e) { log('[plugins] ' + errText(e)); loaded = '[]'; return {}; }
+  }
+  const restart = () => loaded !== null && JSON.stringify(contributions()) !== loaded;
+  const stale = (id) => { const mine = (l) => JSON.stringify(l.find((x) => x.id === id) || null); return loaded !== null && mine(contributions()) !== mine(JSON.parse(loaded)); };
+
+  function theWindows() {
+    if (!windows) windows = new (require('./plugin-windows.js').PluginWindows)({ host: () => host, mainWin: getWin, language: o.language, accent: () => opened.accent, log });
+    return windows;
+  }
+  // ctx.control.plugins: the switches of the Plugins window.
+  const theirs = () => ({
+    list: () => Object.entries(cfg.installed).map(([id, p]) => ({ id, name: p.name, version: p.version, source: p.source, on: p.on, running: !!host && host.view(id).running })),
+    set: (id, on) => {
+      const p = Object.hasOwn(cfg.installed, id) ? cfg.installed[id] : null;
+      if (!p) return { ok: false, why: 'No such plugin' };
+      if (on && p.source !== 'store' && !cfg.manual) return { ok: false, why: 'Developer mode is off' };
+      if (p.on === on) return { ok: true, restart: restart() };
+      p.on = on;
+      save();
+      setImmediate(() => { if (on) run(id); else stop(id); }); // it may be the one that asked
+      return { ok: true, restart: restart() };
+    },
+  });
+  function v2(cap, h) {
+    if (!services) services = new (require('./plugin-services.js').PluginServices)({ system: o.system, deps: o.deps || (() => ({})), net: () => host && host.net, windows: theWindows, plugins: theirs, log });
+    return services.v2(cap, h);
+  }
 
   function theHost() {
     if (host) return host;
@@ -76,6 +147,8 @@ function begin(o, getWin) {
       store: {
         settings: (id) => cfg.settings[id],
         saveSettings: (id, v) => { cfg.settings[id] = v; save(); },
+        access: (id) => cfg.access[id],
+        saveAccess: (id, devs) => { if (Object.keys(devs).length) cfg.access[id] = devs; else delete cfg.access[id]; save(); },
         secret: (id, key) => Seal.unseal(obj(cfg.secrets[id])[key]),
         saveSecret: (id, key, text) => { cfg.secrets[id] = { ...obj(cfg.secrets[id]), [key]: Seal.seal(text) }; if (!text) delete cfg.secrets[id][key]; save(); },
       },
@@ -83,16 +156,21 @@ function begin(o, getWin) {
         name: o.name, id: o.id, language: o.language,
         notify: (title, body, onClick) => { const { Notification } = require('electron'); const n = new Notification({ title, body }); if (onClick) n.on('click', onClick); n.show(); },
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
-        openPage: (id) => openPage(id),
-        pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        openPage,
+        v2, stopped: (id) => { if (windows) windows.stop(id); },
+        pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        received: () => { // General › Received files; the Mac's own name for it is files.folder
+          const s = obj((o.deps ? o.deps() : {}).settings), f = o.system === 'mac' && obj(s.files).folder;
+          return f || require('./received.js').receivedDir(s, app.getPath('downloads'));
+        },
         clipboard: { read: async () => require('electron').clipboard.readText(), write: (t) => require('electron').clipboard.writeText(String(t || '')) },
       },
     });
     host.attach(o.hub ? { hub: o.hub } : { link: o.link });
     return host;
   }
-  const run = (id) => { if (may(id) && !quitting) theHost().run(id); };
-  const stop = (id) => { closePage(id); if (host) host.stop(id); };
+  const run = (id) => { if (may(id) && !quitting) theHost().run(id); arm(); push(id); };
+  const stop = (id) => { if (host) host.stop(id); push(id); };
 
   // ---- the store ----
 
@@ -105,9 +183,48 @@ function begin(o, getWin) {
         if (!dev.base && index.serial !== cfg.serial) { cfg.serial = index.serial; save(); }
         list = Store.pick(index, o.system, process.arch, app.getVersion());
         listError = '';
+        keepIcons();
       } catch (e) { listError = errText(e); log('[plugins] store: ' + listError); }
     })().finally(() => { asking = null; push(); });
     return asking;
+  }
+  // The installed plugins' icons, for when the store can't be reached. Only the Plugins window reads them.
+  const iconFile = path.join(root, 'plugin-icons.json');
+  let kept = null;
+  const keptIcons = () => { if (!kept) { try { kept = obj(JSON.parse(fs.readFileSync(iconFile, 'utf8'))); } catch (_) { kept = {}; } } return kept; };
+  function keepIcons() {
+    const now = Object.fromEntries((list || []).filter((e) => cfg.installed[e.id] && e.icon).map((e) => [e.id, e.icon]));
+    if (JSON.stringify(now) === JSON.stringify(keptIcons())) return;
+    kept = now;
+    fs.writeFile(iconFile, JSON.stringify(now), () => {});
+  }
+  // An icon.svg or icon.png in a plugin's folder: one loaded in developer mode.
+  function ownIcon(id) {
+    for (const [f, type] of [['icon.svg', 'svg+xml'], ['icon.png', 'png']]) {
+      try { const b = fs.readFileSync(path.join(dir, id, f)); if (b.length <= 64 * 1024) return `data:image/${type};base64,${b.toString('base64')}`; } catch (_) { /* none */ }
+    }
+    return '';
+  }
+  function icons() {
+    const out = {};
+    for (const e of list || []) if (e.icon) out[e.id] = e.icon;
+    for (const id of Object.keys(cfg.installed)) out[id] = (cfg.installed[id].source === 'store' && (out[id] || keptIcons()[id])) || ownIcon(id);
+    return out;
+  }
+  // What a plugin's page shows besides the lists: its README and which pictures it has.
+  function about(id) {
+    const e = (list || []).find((x) => x.id === id);
+    const p = cfg.installed[id];
+    if (e && !(p && p.source === 'manual')) return { text: e.about, pictures: e.pictures.map((x) => x.text) };
+    let text = '';
+    if (p) try { text = require('./plugin-model.js').about(fs.readFileSync(path.join(dir, id, 'README.md'), 'utf8')); } catch (_) { /* none */ }
+    return { text, pictures: [] };
+  }
+  async function picture(id, n) {
+    const e = (list || []).find((x) => x.id === id);
+    const p = e && e.pictures[n];
+    if (!p) return '';
+    return require('./plugin-store.js').picture({ fetch: (u, x) => net.fetch(u, x), picture: p, ...(dev.base ? { base: dev.base } : {}) });
   }
   const updateOf = (id) => {
     const p = cfg.installed[id];
@@ -179,9 +296,11 @@ function begin(o, getWin) {
     await settle(() => fs.rmSync(path.join(root, 'plugin-data', id), { recursive: true, force: true }));
     delete cfg.installed[id];
     delete cfg.settings[id];
+    delete cfg.access[id];
     delete cfg.secrets[id];
     save();
     log(`[plugins] ${id} uninstalled`);
+    push(id);
     return { ok: true };
   }
 
@@ -215,20 +334,30 @@ function begin(o, getWin) {
 
   // ---- the windows ----
 
+  // A plugin's page: its place in TwinDesk's sidebar (there after a restart). A window of its own only for one without.
+  function openPage(id) {
+    const m = manifestOf(id);
+    const p = m && m.contributes && m.contributes.pages[0];
+    const { goTab } = o.deps ? o.deps() : {};
+    if (!p || !goTab) return theWindows().openPage(id);
+    if (stale(id)) return false;
+    goTab(`p-${id}-${p.id}`);
+    return true;
+  }
+
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {} };
-      let m = null;
-      try { m = require('./plugin-model.js').manifest(JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8'))).m; } catch (_) { /* gone from the disk */ }
+      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
+      const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
         id, ...p, ...v, blocked: p.source === 'manual' && !cfg.manual, missing: !m,
-        description: m ? m.description : '', author: m ? m.author : '', homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), needs: m ? [...m.needs, ...m.wants] : [],
+        description: m ? m.description : '', author: m ? m.author : '', license: m ? m.license : '', needs: m ? [...m.needs, ...m.wants] : [], systems: m ? m.platforms : [], homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
     const caps = Object.fromEntries(Object.entries(require('./plugin-model.js').CAPS).map(([k, c]) => [k, c.label]));
-    return { features: features(), plugins, store: list && list.map((e) => ({ ...e, url: undefined, sha256: undefined, installed: !!cfg.installed[e.id] })), storeError: listError, manual: cfg.manual, working, caps, system: o.system };
+    return { features: features(), plugins, store: list && list.map((e) => ({ ...e, url: undefined, sha256: undefined, icon: undefined, about: undefined, pictures: undefined, installed: !!cfg.installed[e.id] })), storeError: listError, manual: cfg.manual, working, caps, system: o.system, restart: restart() };
   }
 
   const lock = (w) => {
@@ -237,11 +366,14 @@ function begin(o, getWin) {
     w.webContents.on('will-navigate', (e) => e.preventDefault());
   };
 
+  // The main window's own icons for the features: {id: [an SVG path, the tile's colour]}.
+  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1])));
+
   function open(a) {
-    if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '' };
+    if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '', icons: featureIcons(a.icons) };
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     win = new BrowserWindow({
-      width: 780, height: 640, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
+      width: 840, height: 680, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
       backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
       webPreferences: { preload: path.join(__dirname, 'plugins-preload.js'), contextIsolation: true, sandbox: true },
     });
@@ -252,39 +384,14 @@ function begin(o, getWin) {
     refresh();
   }
 
-  // A plugin's own page (manifest page.html), in a window of its own: only files of its folder load there, nothing
-  // from the network, and it reaches its plugin through ctx.handle() and ctx.state() alone.
-  function openPage(id) {
-    const had = pages.get(id);
-    if (had) { had.show(); had.focus(); return true; }
-    const live = host && host.live.get(id);
-    if (!live || !live.m.page || !live.m.page.html) return false;
-    const { session } = require('electron');
-    const { pathToFileURL } = require('url');
-    const ses = session.fromPartition(`plugin-${id}`); // in memory
-    const own = pathToFileURL(live.dir + path.sep).href;
-    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:')) }));
-    ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
-    ses.setPermissionCheckHandler(() => false);
-    const w = new BrowserWindow({
-      width: 940, height: 680, minWidth: 420, minHeight: 360, title: live.m.page.title, autoHideMenuBar: true,
-      backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
-      webPreferences: { session: ses, preload: path.join(__dirname, 'plugin-page-preload.js'), contextIsolation: true, sandbox: true },
-    });
-    lock(w);
-    pages.set(id, w);
-    const off = host.onState(id, (s) => { if (!w.isDestroyed()) w.webContents.send('plugin-state', s); });
-    w.on('closed', () => { off(); if (pages.get(id) === w) pages.delete(id); });
-    w.loadFile(path.join(live.dir, ...live.m.page.html.split('/')), { query: { language: o.language(), accent: opened.accent } });
-    return true;
-  }
-  function closePage(id) { const w = pages.get(id); if (w && !w.isDestroyed()) w.destroy(); pages.delete(id); }
-
   async function act(a) {
     const id = String(a.id || '');
     const p = cfg.installed[id];
     switch (a.do) {
       case 'get': return { ok: true };
+      case 'icons': return { ok: true, plugins: icons(), features: opened.icons };
+      case 'about': return { ok: true, ...about(id) };
+      case 'picture': return { ok: true, src: await picture(id, Number(a.n)) };
       case 'refresh': await refresh(); return { ok: true };
       case 'install': case 'update': case 'manual': {
         if (working) return { ok: false, error: '' };
@@ -305,33 +412,46 @@ function begin(o, getWin) {
         for (const [k, x] of Object.entries(cfg.installed)) if (x.source === 'manual') { if (may(k)) run(k); else stop(k); }
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
-      case 'call': return host ? host.call(id, String(a.op), a.args) : { ok: false, error: 'off' };
-      case 'page': return { ok: openPage(id) };
+      case 'allow': return { ok: !!host && host.allow(id, String(a.device), String(a.how)) };
+      case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
+      case 'page': return { ok: !!host && openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);
       case 'relaunch': app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); app.quit(); return { ok: true };
       default: return { ok: false };
     }
   }
 
+  // The main window: opening the Plugins window (General › Plugins & Modules), and what plugins draw there (ui-plugins.js).
+  async function fromMain(a) {
+    if (a.do === 'open') { open(a); return null; }
+    const id = String(a.id || '');
+    if (a.do === 'restart') return { restart: restart() };
+    if (!loaded || loaded === '[]' || !cfg.installed[id]) return null;
+    if (/^#[0-9a-f]{6}$/i.test(a.accent || '')) opened.accent = a.accent;
+    switch (a.do) {
+      case 'surface': return { on: may(id), ...(host ? host.surface(id, String(a.kind), String(a.what)) : { running: false, error: '', cards: [] }) };
+      case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
+      case 'view': return { ok: !!host && (a.rect || windows ? theWindows().view(id, String(a.what), a.rect && typeof a.rect === 'object' ? a.rect : null) : false) };
+      default: return null;
+    }
+  }
+
   ipcMain.handle('plugins', async (e, a) => {
     if (!a || typeof a !== 'object') return null;
     const main = getWin();
-    if (main && !main.isDestroyed() && e.sender === main.webContents) { if (a.do === 'open') open(a); return null; } // General › Plugins & Modules
+    if (main && !main.isDestroyed() && e.sender === main.webContents) { try { return await fromMain(a); } catch (x) { return { ok: false, error: errText(x) }; } }
     if (!win || e.sender !== win.webContents) return null;
     let r;
+    if (['icons', 'about', 'picture'].includes(a.do)) { try { return await act(a); } catch (x) { return { ok: false, error: errText(x) }; } }
     try { r = await act(a); } catch (x) { r = { ok: false, error: errText(x) }; }
     return { ...r, view: view() };
   });
-  ipcMain.handle('plugin-page', async (e, a) => {
-    for (const [id, w] of pages) if (!w.isDestroyed() && w.webContents === e.sender) return a && a.op ? host.call(id, String(a.op), a.args) : { ok: true, value: host.stateOf(id) };
-    return null;
-  });
-
   // ---- at start ----
 
   const timers = [];
+  const keep = (t) => { if (t.unref) t.unref(); timers.push(t); };
   const ids = Object.keys(cfg.installed);
-  if (ids.some(may)) timers.push(setTimeout(() => { for (const id of ids) if (cfg.installed[id]) run(id); }, RUN_AFTER));
+  if (ids.some(may)) keep(setTimeout(() => { for (const id of ids) if (cfg.installed[id]) run(id); }, RUN_AFTER));
   // Updates of store plugins, with the app's own checks: only when there is one, and not when those are off.
   const check = async () => {
     if (!Object.values(cfg.installed).some((p) => p.source === 'store') || !o.updates()) return;
@@ -340,10 +460,17 @@ function begin(o, getWin) {
     const now = Object.keys(cfg.installed).filter((id) => updateOf(id) && !had.has(id));
     if (now.length) log('[plugins] updates: ' + now.join(', '));
   };
-  timers.push(setTimeout(check, CHECK_AFTER), setInterval(check, CHECK_EVERY));
-  for (const t of timers) if (t.unref) t.unref();
-  app.on('before-quit', () => { quitting = true; for (const t of timers) { clearTimeout(t); clearInterval(t); } if (host) host.stopAll(); });
-  return { open };
+  let armed = false;
+  arm = () => { if (armed) return; armed = true; keep(setTimeout(check, CHECK_AFTER)); keep(setInterval(check, CHECK_EVERY)); }; // no plugin: no timer
+  if (ids.length) arm();
+  app.on('before-quit', () => { quitting = true; for (const t of timers) { clearTimeout(t); clearInterval(t); } if (host) host.stopAll(); if (services) services.stop(); });
+  // `twindesk --plugin=<id>/<name>` (ctx.shortcuts.command, Linux): for the TwinDesk that is open. true: it was one.
+  const argv = (list) => {
+    const m = /^--plugin=([a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{0,19})$/.exec((list || []).find((x) => typeof x === 'string' && x.startsWith('--plugin=')) || '');
+    if (m && services) services.runCommand(m[1]);
+    return !!m;
+  };
+  return { open, query, argv };
 }
 
 module.exports = { start, BASIC };
