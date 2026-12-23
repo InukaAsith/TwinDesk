@@ -2029,6 +2029,7 @@
   "TCP (tdv1)": "TCP (tdv1)",
   "UDP moves the pointer faster. TCP works on networks that block UDP. Applies after a restart": "UDP moves the pointer faster. TCP works on networks that block UDP. Applies after a restart",
   "Move windows": "Move windows",
+  "Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.": "Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.",
   "Move windows to {name}": "Move windows to {name}",
   "Key to hold": "Key to hold",
   "Hold it, then click anywhere in a window and drag": "Hold it, then click anywhere in a window and drag",

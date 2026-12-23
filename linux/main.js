@@ -194,6 +194,7 @@ let phoneServer = null; // the phones' session (PhoneLink), for features loaded 
 let sshd = null;
 let apps = null;
 let pcApps = null;
+let kdeMoves = null;
 let peerApps = null;
 let pendingMacApp = null; // {id, until}: opened once the Mac connects (2 min)
 let wired = null; // wired.js, with the phone
@@ -476,7 +477,12 @@ function start() {
   vdd.check(); // Extend: can this desktop add a virtual monitor? (and one left on by a crash goes)
   apps = new Apps({ link, allowed: () => settings.macApps.on, getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
-  pcApps = new PcApps({ link, helper, sender, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState });
+  if (process.env.XDG_SESSION_TYPE === 'wayland') {
+    kdeMoves = require('./kde/moves').create({
+      kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
+    });
+  }
+  pcApps = new PcApps({ kdeMoves, link, helper, sender, settings, inputAllowed: () => kvm.mode === 'home', onChange: pushState });
   peerApps = new PeerApps({ link, settings, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState });
   // Apps › Move windows: a window grabbed with the move key crossed with the pointer. A
   // copy of the other computer's window goes home there (peerapps.js); one of this PC's goes over (pcapps.js).
@@ -1505,7 +1511,7 @@ function buildState() {
     files: { ...settings.files, ...fileDrop.view(), recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view(), session: session.type },
     terminal: { ...settings.terminal, ...(terminal ? terminal.view() : { status: 'off', message: '', command: 'ssh twindesk' }), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
-    pcApps: pcApps.view(),
+    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves, kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
     history: historyKeeper ? historyKeeper.view() : null,
@@ -1859,6 +1865,7 @@ app.on('before-quit', () => {
   if (discovery) discovery.stop();
   if (pcScreen) pcScreen.shutdown();
   if (pcApps) pcApps.shutdown();
+  kdeMoves?.shutdown();
   if (peerApps) peerApps.shutdown();
   desktopApps.shutdown();
   if (notifs) notifs.shutdown();

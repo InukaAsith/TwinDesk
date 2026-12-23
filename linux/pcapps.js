@@ -58,6 +58,7 @@ class PcApps {
     link.on('closed', () => { this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
     link.on(T.PAPP_POLICY, (m) => {
       this.macAccepts = m.accept === true;
+      if (!this.macAccepts && this.kdeMoves) this.bringBack();
       if (this.macAccepts && this.allowed) this._build().catch(() => {}); // icons ready before the Mac asks
       this._sync(this.windows);
       this.onChange();
@@ -70,13 +71,16 @@ class PcApps {
     link.on(T.PAPP_RETURN, (m) => this.moved.has(m.wid) && this.bringBack(m.wid, true));
     link.on(T.PAPP_SIZE, (m) => {
       const ok = (v) => Number.isInteger(v) && v >= 50 && v <= 16384;
-      if (this._mine(m.wid) && !this._popup(m.wid) && ok(m.w) && ok(m.h)) this.helper.send('winSize', { wid: m.wid, w: m.w, h: m.h });
+      if (!this._mine(m.wid) || this._popup(m.wid) || !ok(m.w) || !ok(m.h)) return;
+      if (this.kdeMoves) return this.kdeMoves.resize(this.moved.get(m.wid), m.w, m.h);
+      this.helper.send('winSize', { wid: m.wid, w: m.w, h: m.h });
     });
     for (const t of RemoteInput.TYPES) link.on(t, (m) => this._input(m));
     // A top-level window appeared or went (a menu opened?): look right away instead of at the next tick.
     this.helper.on('event', (name) => name === 'winShown' && (this.launched.size || this.moved.size) && this._poll(true));
     this.helper.on('ready', () => this._moveKey()); // a restarted helper is told the move key again
     this.sender.on('state', (session, s) => {
+      if (this.kdeMoves) return this.kdeMoves.state(this, session, s);
       if (s.status !== 'ended' && s.status !== 'failed') return;
       for (const [wid, ses] of this.streams) {
         if (ses !== session) continue;
@@ -104,6 +108,11 @@ class PcApps {
   apply() {
     if (!this.settings.pcApps.moveWindows) this.bringBack(); // moving is its own switch, apart from letting the other open apps
     this._moveKey();
+    if (this.kdeMoves) {
+      this.kdeMoves.apply();
+      this.onChange();
+      return;
+    }
     if (!this.allowed) {
       for (const [id, a] of this.launched) if (!a.rz) this.launched.delete(id);
       if (this.launched.size) this._poll(true);
@@ -126,6 +135,7 @@ class PcApps {
   }
 
   bringBack(wid, home = false) {
+    if (this.kdeMoves && this.moved.size) return this.kdeMoves.back(this, wid);
     if (this.moved.size) require('../shared/movewin.js').bringBack(this, wid, home);
   }
 
@@ -187,6 +197,7 @@ class PcApps {
   }
 
   _raise(wid) {
+    if (this.kdeMoves) return; // only focus on actual remote input
     this.lastRaised = wid;
     this.helper.send('winRaise', { wid });
   }
@@ -337,7 +348,8 @@ class PcApps {
     this.sentKey = key;
     this.windows = list;
     for (const wid of this.failed) if (!list.some((w) => w.wid === wid)) this.failed.delete(wid);
-    const want = this.macAccepts && (this.allowed || this.rezumes) ? new Set(list.map((w) => w.wid)) : new Set();
+    const want = new Set(list.filter((w) => this.macAccepts && (this.allowed || this.rezumes ||
+      (this.kdeMoves && w.moved && this.moved.has(w.wid)))).map((w) => w.wid));
     for (const [wid, session] of this.streams) {
       if (!want.has(wid)) {
         this.streams.delete(wid);
@@ -348,12 +360,13 @@ class PcApps {
     }
     const start = [...want].filter((wid) => !this.streams.has(wid) && !this.failed.has(wid));
     if (start.length) {
-      const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
+      const sources = this.kdeMoves ? [] : await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
       for (const wid of start) {
         if (this.streams.has(wid) || !this.windows.some((w) => w.wid === wid)) continue;
         const src = sources.find((s) => s.id.startsWith('window:' + wid + ':'));
         const session = this.sender.start({
-          sourceId: src ? src.id : 'window:' + wid + ':0', width: MAX_W, height: MAX_H, follow: true,
+          ...(this.kdeMoves ? { kdeWindow: this.moved.get(wid).uuid } : { sourceId: src ? src.id : 'window:' + wid + ':0' }),
+          width: MAX_W, height: MAX_H, follow: true,
           mbps: this.settings.pcScreen.mbps, fps: PcScreen.fps(displays.getPrimaryDisplay(), this.settings.pcScreen.fps),
           steady: !!(this.settings.monitor && this.settings.monitor.pacing === 'steady'), // Playback › Steady
           inset: (this.windows.find((w) => w.wid === wid) || {}).inset, offer: { kind: 'window', wid },
@@ -367,6 +380,7 @@ class PcApps {
 
   _input(m) {
     if (m.wid == null || !this.streams.has(m.wid)) return;
+    if (this.kdeMoves) return this.kdeMoves.input(this, m);
     const wid = m.wid;
     // A moved window (or its pop-up): back on a screen while it's used there, so the pointer reaches it.
     // Not while this computer drives the other one: the helper holds the X pointer then (XGrabPointer).

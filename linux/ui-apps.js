@@ -67,14 +67,14 @@ UI.tab({
       rezume.update(s);
       moveSw.set(!!s.pcApps.moveWindows);
       moveKey.set(s.pcApps.moveKey || 'ControlRight');
-      // Wayland can't grab another app's window (#249); the other side takes windows only with its own
-      // Move windows on too (#253): both said here instead of a drag that does nothing.
-      const noMove = !!s.pcApps.wayland;
+      const kde = s.pcApps.kdeMoves;
+      const noMove = !!s.pcApps.wayland && !kde;
       moveSw.disable(noMove);
-      moveKeyRow.hidden = !s.pcApps.moveWindows || noMove;
+      moveKeyRow.hidden = !s.pcApps.moveWindows || noMove || kde;
       moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
-          : t(MOVE_HINT));
+          : kde ? s.pcApps.kdeError || t('Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.')
+            : t(MOVE_HINT));
       const a = s.apps;
       const connected = s.link.state === 'connected';
       pair.update(s); // the two direction switches follow the settings

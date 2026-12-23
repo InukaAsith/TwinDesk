@@ -21,6 +21,7 @@ class Sender extends EventEmitter {
     this.ready = false;
     this.queue = [];
     this.counter = 0;
+    this.kdeFeeds = new Map();
     this.live = new Set(); // sessions started and not stopped
     this.detailOwners = new Map(); // physical socket for each Android full-screen viewer
     this.windows = new Set(); // the live sessions that are app windows (tagged win: 'send')
@@ -46,6 +47,12 @@ class Sender extends EventEmitter {
     ipcMain.on('sender-stats', (e, s) => {
       if (this._fromWin(e) && s && this.live.has(s.session)) this.emit('stats', s.session, s);
     });
+    ipcMain.on('sender-frame', (e, session) => {
+      if (!this._fromWin(e)) return;
+      this.kdeFeeds.get(session)?.pull((frame) => {
+        if (this.live.has(session) && this._fromWin(e)) e.sender.send('sender', { t: 'frame', session, frame });
+      });
+    });
     ipcMain.on('sender-ready', (e) => {
       if (!this._fromWin(e)) return;
       this.ready = true;
@@ -61,6 +68,12 @@ class Sender extends EventEmitter {
     if (owner) this.detailOwners.set(session, owner);
     if (opts.offer && opts.offer.kind === 'window') this.windows.add(session);
     // codec: Share screen › Encoder (settings.pcScreen.codec, shared/screencodec.js), for every session.
+    if (opts.kdeWindow) {
+      const feed = require('./kde/frames').capture(opts.kdeWindow, opts.fps, (error) => {
+        if (this.live.has(session)) this.emit('state', session, { status: 'failed', error });
+      });
+      this.kdeFeeds.set(session, feed);
+    }
     this._toWin({ ...opts, detailSource: owner ? opts.detailSource : null, codec: ScreenCodec.mode(this.codec ? this.codec() : undefined), ice: this._ice(), t: 'start', session });
     return session;
   }
@@ -78,6 +91,8 @@ class Sender extends EventEmitter {
 
   stop(session, tellMac = true) {
     if (!this.live.delete(session)) return;
+    this.kdeFeeds.get(session)?.stop();
+    this.kdeFeeds.delete(session);
     this.detailOwners.delete(session);
     const win = this.windows.delete(session);
     this._toWin({ t: 'stop', session });
@@ -111,6 +126,9 @@ class Sender extends EventEmitter {
       },
     });
     this.win.loadFile(path.join(__dirname, 'sender.html'));
+    this.win.webContents.on('render-process-gone', () => {
+      for (const session of this.kdeFeeds.keys()) this.emit('state', session, { status: 'failed', error: 'Window renderer stopped' });
+    });
     this.win.on('closed', () => { this.win = null; this.ready = false; });
   }
 }
