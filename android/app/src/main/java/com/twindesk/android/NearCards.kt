@@ -58,8 +58,8 @@ fun NearCard(core: Core, v: Int) {
     MacCard(tr("When this phone isn’t near")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         if (hosts.size > 1) Chips(hosts.map { it.id to it.name }, h.id) { picked = it }
-        SwitchRow(tr("Hold notifications while I’m away"), tr("They wait on this phone. Back near, what’s still here goes to {name} without pop-ups", "name" to name), hold, first = hosts.size < 2) { core.nearMake().setHold(h.id, it); switched(it) }
-        SwitchRow(tr("Screen and control only while I’m near"), tr("This phone’s screen, app windows, camera, typing and mouse, texts and calls from {name}", "name" to name), screen) { core.nearMake().setScreen(h.id, it); switched(it) }
+        SwitchRow(tr("Hold notifications while I’m away"), tr("They wait on this phone. Back near, what’s still here goes to {name} without pop-ups", "name" to name), hold, first = hosts.size < 2) { core.nearSlot.made().setHold(h.id, it); switched(it) }
+        SwitchRow(tr("Screen and control only while I’m near"), tr("Covers this phone’s screen, app windows, camera, typing and mouse, and texts and calls from {name}. Its photos, files and sound aren’t covered", "name" to name), screen) { core.nearSlot.made().setScreen(h.id, it); switched(it) }
         if (n != null && (hold || screen)) {
             MacRow(tr("How near"), when (level) {
                 "desk" -> if (desk != 0) tr("Measured where you sit") else tr("Close to {name}. Measure where you sit for a better fit", "name" to name)
