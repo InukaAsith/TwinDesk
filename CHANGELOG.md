@@ -9,6 +9,39 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.5.0
+
+New text is in English for now in the other languages.
+
+### New
+- **Files go on where they stopped.** A file over 8 MB that is cut off, paused or interrupted by closing TwinDesk
+  continues from what had arrived, between computers and with Android. Every part is checked first.
+- **Transfers.** Everything sent and received in one list, with percent, speed and time left. Pause, stop, retry and
+  change the order, also in the middle of a file. The list is kept over a restart.
+- **TwinDesk Drive and synced folders on Android** (Android 11 or later). Both ways or one way, with patterns for
+  what to leave out and a 30-day trash. Off until you turn it on; it never uses Bluetooth and waits in Battery Saver.
+- **Home screen widgets on Android**: PC performance, Now playing, Send to computer, Quick actions and Unlock. They
+  use no timers: they change when TwinDesk had something to do anyway, or when tapped. Unlock always asks for your fingerprint.
+- **Manage a phone's apps.** Right-click an app on Phone apps for Open, App info, Manage… and Force stop. Manage clears
+  its storage, turns it off or uninstalls it. Off until you turn it on, for each phone.
+- **Work profile and cloned apps** in Phone apps, with a badge, in windows of their own.
+- **Drag files out of a phone's window**: a tray with the latest photos, downloads and what the phone just sent.
+- **Follow the phone's Do Not Disturb** (Notifications), off.
+- **When this phone isn't near** (Android, General › Connections), off: hold notifications, or allow the screen and
+  control only while near. By the same network, or by Bluetooth, which uses a little battery.
+  **Lock when the phone moves away** (General › Security), off.
+- **Back up contacts** (Messages) into one vCard file, now or once a day.
+- **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
+- **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
+  shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
+- **General shows one section at a time.** Search and links open the right one.
+
+### Fixed
+- Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
+- Drive: each received file made its sender look through the whole folder again.
+- Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.
+- Mac, one-to-one: Pause, Resume and Remove for files being sent did nothing.
+
 ## 3.4.0
 
 ### New
