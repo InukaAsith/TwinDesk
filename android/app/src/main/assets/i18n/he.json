@@ -710,6 +710,7 @@
   "Snap windows from the phone": "הצמדת חלונות מהטלפון",
   "Software update": "עדכון תוכנה",
   "Some files didn’t arrive from {from}": "חלק מהקבצים לא הגיעו מ-{from}",
+  "It doesn’t accept files from this device": "הוא לא מקבל קבצים מהמכשיר הזה",
   "Some files weren’t delivered": "חלק מהקבצים לא נמסרו",
   "Some of {what} from {from}": "חלק מ-{what} מ-{from}",
   "Some {title} features need more permissions.": "חלק מתכונות {title} דורשות הרשאות נוספות.",

@@ -55,7 +55,8 @@ per direction, named after your devices. General › Plugins & Modules hides pag
 
 ## Android: wireless debugging, once
 
-Files, the clipboard, notifications, calls, texts and photos work right away. The phone's **screen**,
+Files, the clipboard, notifications, calls, texts and photos only need their switches on. To send files
+from the phone, that's **Files › Accept files from** the phone, on the computer. The phone's **screen**,
 its **apps in windows**, **touch**, your **mouse and keyboard on the phone**, its **camera** and its
 **sound** go through wireless debugging:
 

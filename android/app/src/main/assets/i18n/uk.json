@@ -711,6 +711,7 @@
   "Snap windows from the phone": "Знімати вікна з телефону",
   "Software update": "Оновлення програмного забезпечення",
   "Some files didn’t arrive from {from}": "Деякі файли не надійшли від {from}",
+  "It doesn’t accept files from this device": "Він не приймає файли з цього пристрою",
   "Some files weren’t delivered": "Деякі файли не були доставлені",
   "Some of {what} from {from}": "Частина {what} з {from}",
   "Some {title} features need more permissions.": "Для використання деяких функцій {title} потрібні додаткові права доступу.",

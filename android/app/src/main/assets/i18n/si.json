@@ -710,6 +710,7 @@
   "Snap windows from the phone": "දුරකථනයෙන් කවුළු snap කරන්න",
   "Software update": "Software update",
   "Some files didn’t arrive from {from}": "{from} වෙතින් ගොනු කිහිපයක් ළඟා වී නැත",
+  "It doesn’t accept files from this device": "එය මෙම උපාංගයෙන් ගොනු පිළිගන්නේ නැත",
   "Some files weren’t delivered": "ගොනු කිහිපයක් බෙදාහැරීම සිදු නොවීය",
   "Some of {what} from {from}": "{from} වෙතින් {what} හි සමහරක්",
   "Some {title} features need more permissions.": "{title} හි සමහර විශේෂාංග තව අවසර අවශ්‍යයි.",

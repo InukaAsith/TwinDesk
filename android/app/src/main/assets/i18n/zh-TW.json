@@ -710,6 +710,7 @@
   "Snap windows from the phone": "從手機排列視窗",
   "Software update": "軟體更新",
   "Some files didn’t arrive from {from}": "部分檔案未能從 {from} 到達",
+  "It doesn’t accept files from this device": "它不接收來自此裝置的檔案",
   "Some files weren’t delivered": "部分檔案未送達",
   "Some of {what} from {from}": "來自 {from} 的部分 {what}",
   "Some {title} features need more permissions.": "某些{title}功能需要更多權限。",
