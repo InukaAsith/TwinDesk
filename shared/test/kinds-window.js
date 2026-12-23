@@ -28,20 +28,20 @@ const watchdog = setTimeout(() => { console.error('kinds-window timed out'); app
 // What each kind must and must not have in the sidebar (ids of the PC's and Linux's pages).
 const EXPECT = {
   computer: {
-    has: ['overview', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'clipboard', 'files', 'audio'],
+    has: ['overview', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'clipboard', 'files', 'audio', 'fullkvm'],
     not: ['android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'ios-mirror', 'mount'],
   },
   android: {
     has: ['android-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'cursor', 'keyboard', 'clipboard', 'files'],
-    not: ['overview', 'ios-overview', 'ios-mirror', 'mac-pc', 'apps', 'terminal'],
+    not: ['overview', 'ios-overview', 'ios-mirror', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
   tv: { // TwinDesk TV (android-tv/): the screen, the sound, files, cursor and keyboard only
     has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
-    not: ['overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
+    not: ['fullkvm', 'overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
   },
   ios: {
     has: ['ios-overview', 'ios-mirror', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
-    not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal'],
+    not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
 };
 
@@ -148,6 +148,26 @@ async function testMode(mode) {
     assert.strictEqual(await read('document.querySelector("#page-ios-overview .dv-actions .primary").disabled'), false, `${mode}: Show screen without ADB`);
     await as('ipad'); await go('overview');
     assert.ok((await text('ios-overview')).includes('iPad Air, iPadOS 18.1'), `${mode}: iPadOS`);
+
+    // Login & UAC isn't in the sidebar with a phone; Phone unlock's button (UI.peek) opens it until another page is.
+    await as('android'); await go('biounlock');
+    await read("UI.peek('fullkvm'); UI.go('fullkvm')"); await delay(80); push(); await delay(80);
+    assert.deepStrictEqual(await open(), ['fullkvm'], `${mode}: Login & UAC opens from Phone unlock`);
+    await go('calls'); push(); await delay(80);
+    assert.ok(!(await navShown()).includes('fullkvm'), `${mode}: and is gone after`);
+
+    // The backups are in the pages' settings: contacts in Calls, texts and calls in Messages.
+    state = session('android');
+    state.hub = { ...base.hub, connected: true, supported: true, calls: true, messages: true, name: 'Pixel', perm: { calls: { ok: true, missing: [] }, messages: { ok: true, missing: [] } }, contacts: { loaded: true, auto: false, last: null, folder: 'TwinDesk' } };
+    push(); await delay(120);
+    const seen = (id, label) => read(`[...document.querySelectorAll('#page-${id} .row .label')].some((l) => l.textContent === '${label}' && l.getClientRects().length > 0)`);
+    for (const [id, label] of [['calls', 'Back up contacts'], ['messages', 'Back up texts and calls']]) {
+      await go(id); await delay(120);
+      assert.strictEqual(await seen(id, label), false, `${mode}: ${label} isn't on the page itself`);
+      await read(`document.querySelector('#page-${id} .msg-bar .gear-btn, #page-${id} .msg-bar > button:last-child').click()`); await delay(80);
+      assert.strictEqual(await seen(id, label), true, `${mode}: ${label} is in its settings`);
+    }
+    state = session('android'); push(); await delay(120);
 
     // The page that's open follows the device: Android's Mirroring, then an iPad: the iPad's.
     await as('android'); await go('mirror');

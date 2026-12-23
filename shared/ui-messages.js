@@ -73,45 +73,6 @@ function attacher({ el, button }, zone, box, enabled) {
   return { btn, chip, input, get: () => data, clear: () => set(''), show(on) { btn.hidden = !on; if (!on) set(''); } };
 }
 
-// Back up contacts (shared/contacts-backup.js): all the phone's contacts in one .vcf file here, now or once
-// a day. The button opens the panel; nothing is loaded before that, unless once a day is on.
-function contactsPanel(UI, tr) {
-  const { el, api } = UI;
-  const act = (a, more) => api.hub({ do: 'contacts', a, ...more });
-  const note = el('div', { class: 'hint hub-backup-note', attrs: { 'data-literal': '' } });
-  const now = UI.button(tr('Back up now'), () => act('now'), 'small');
-  const show = UI.button(tr('Show in folder'), () => act('reveal'), 'small');
-  const folder = UI.button(tr('Choose folder…'), () => act('folder'), 'small');
-  const auto = UI.switch((v) => act('auto', { on: v }), { label: tr('Once a day while connected') });
-  const autoRow = UI.row(tr('Once a day while connected'), '', [auto]);
-  const panel = el('div', { class: 'hub-contacts' }, [el('div', { class: 'hub-contacts-btns' }, [now, show, folder]), autoRow, note]);
-  panel.hidden = true;
-  const open = UI.button(tr('Back up contacts…'), () => { panel.hidden = !panel.hidden; if (!panel.hidden) act('load'); }, 'small');
-  const box = el('div', { class: 'hub-contacts-box' }, [open, panel]);
-  const line = (c) => {
-    if (c.running) return c.running.total ? tr('Backing up {done} of {total}…', { done: c.running.done, total: c.running.total }) : tr('Backing up…');
-    if (c.cant) return tr(c.cant);
-    if (c.error) return tr(c.error);
-    if (!c.last) return tr('One vCard file with all its contacts, in {folder}', { folder: c.folder });
-    const at = new Date(c.last.at).toLocaleString(I18n.locale, { dateStyle: 'medium', timeStyle: 'short' });
-    return tr('{count} contacts in {file}, {when}', { count: c.last.count, file: c.last.file, when: at }) + (c.last.kept ? `. ${tr('Far fewer than before, so the older copy is kept: {file}', { file: c.last.kept })}` : '');
-  };
-  return {
-    el: box,
-    update(s) {
-      const c = s.hub && s.hub.contacts;
-      box.hidden = !c;
-      if (!c || panel.hidden) return;
-      now.disabled = !c.loaded || !!c.running || !!c.cant;
-      show.hidden = !(c.last && c.last.file);
-      folder.disabled = !!c.running;
-      auto.set(!!c.auto);
-      const text = c.loaded ? line(c) : '';
-      if (note.textContent !== text) note.textContent = text;
-    },
-  };
-}
-
 UI.tab({
   id: 'messages',
   group: 'Phone',
@@ -159,19 +120,18 @@ UI.tab({
     const list = el('div', { class: 'hub-threads' });
     const newBtn = UI.button(tr('New message'), () => openNew(), 'small');
     // Back up texts and calls (shared/textbackup.js): where to save is asked, then it all goes there.
-    const backupNote = el('div', { class: 'hint hub-backup-note', attrs: { 'data-literal': '' } });
-    const backupBtn = UI.button(tr('Back up texts and calls…'), async () => {
+    const backupBtn = UI.button(tr('Save…'), async () => {
       if (!UI.api.textBackup) return;
       backupBtn.disabled = true;
-      backupNote.textContent = tr('Backing up…');
+      backupRow.setHint(tr('Backing up…'));
       const r = await UI.api.textBackup().catch((e) => ({ ok: false, error: String(e && e.message) }));
       backupBtn.disabled = false;
-      backupNote.textContent = r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
-        : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish'));
+      backupRow.setHint(r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
+        : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish')));
     }, 'small');
-    backupBtn.hidden = !UI.api.textBackup;
-    // Back up contacts (shared/contacts-backup.js): a small panel under it, loaded when it opens.
-    const contacts = contactsPanel(UI, tr);
+    const backupRow = UI.row(tr('Back up texts and calls'), '', [backupBtn], { literalHint: true });
+    const backupCard = UI.card('', [backupRow]);
+    backupCard.hidden = !UI.api.textBackup;
     const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const scroll = el('div', { class: 'hub-conv-scroll' });
     const more = UI.button(tr('Earlier messages'), () => loadThread(openId, true), 'small');
@@ -201,7 +161,7 @@ UI.tab({
       renderConv();
     }, 'small');
     delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
-    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list, el('div', { class: 'hub-side-foot' }, [backupBtn, backupNote, contacts.el])]), conv, empty]);
+    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list]), conv, empty]);
     // ---- chat apps in one inbox (the switch here, settings.ui.chats): pills on top ----
     // Texts are the phone's SMS and MMS (above); the chat apps are their conversations as the phone
     // sends them (s.chats: shared/chats.js), kept here, or with an older phone their notifications
@@ -388,10 +348,10 @@ UI.tab({
     const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
     const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
     const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
-    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
+    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard, backupCard]);
     body.append(top.el, main, settingsView);
     if (gear) settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
-    else main.append(chatsCard, shownCard);
+    else main.append(chatsCard, shownCard, backupCard);
     chatLayout.hidden = true;
 
     let threads = [];
