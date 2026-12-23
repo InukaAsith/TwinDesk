@@ -54,6 +54,8 @@ class PcScreenSet extends EventEmitter {
 
   _gone(id) {
     delete this.table[id];
+    const pc = this.byId.get(id);
+    if (pc && pc.mode !== 'off') pc.setMode('off');
     for (const pc of (this.extras.get(id) || new Map()).values()) if (pc.mode !== 'off') pc.setMode('off');
     this.onChange();
   }
