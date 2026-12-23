@@ -141,15 +141,19 @@ class InputService : AccessibilityService() {
         if (!dispatched) onRejected?.invoke()
     }
 
-    private fun clickAt(node: AccessibilityNodeInfo, x: Int, y: Int): Boolean {
+    private fun clickAt(root: AccessibilityNodeInfo, x: Int, y: Int) {
         val bounds = Rect()
-        node.getBoundsInScreen(bounds)
-        if (!node.isVisibleToUser || !bounds.contains(x, y)) return false
-        for (i in node.childCount - 1 downTo 0) {
-            val child = node.getChild(i) ?: continue
-            if (clickAt(child, x, y)) return true
-        }
-        return node.isEnabled && node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        val target = findUnambiguousClickTarget(
+            root,
+            containsPoint = { node ->
+                node.getBoundsInScreen(bounds)
+                node.isVisibleToUser && bounds.contains(x, y)
+            },
+            children = { node -> (0 until node.childCount).asSequence().mapNotNull { node.getChild(it) } },
+            isClickable = { it.isClickable },
+            isEnabled = { it.isEnabled },
+        )
+        target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     // ---- keys ----
