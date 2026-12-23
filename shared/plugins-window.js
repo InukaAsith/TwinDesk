@@ -144,9 +144,10 @@
     const set = (value) => act({ do: 'setting', id: p.id, key: d.key, value });
     const key = `${p.id}:${d.key}`;
     if (d.type === 'bool') return toggle(d.label, now, set, key);
+    if (d.type === 'color') return PluginRows.swatches({ value: now, options: d.options }, d.label, t('Any colour'), set);
     let c;
     if (d.type === 'choice') c = el('select', {}, d.options.map((x) => el('option', { value: x.value, text: x.label })));
-    else c = el('input', { type: d.type === 'number' || d.type === 'color' ? d.type : 'text', spellcheck: false });
+    else c = el('input', { type: d.type === 'number' ? 'number' : 'text', spellcheck: false });
     c.value = now;
     c.setAttribute('aria-label', d.label);
     c.dataset.key = key;

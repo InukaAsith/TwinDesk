@@ -40,6 +40,18 @@
     return [b, clear];
   }
 
+  // Colours as round swatches in a row; the last one takes any colour (the system's own picker, told once when it closes).
+  function swatches(x, label, any, put) {
+    const dot = (tag, on, cls, props, kids) => { const b = el(tag, { className: `swatch${cls}${on ? ' on' : ''}`, ...props }, kids); b.style.setProperty('--sw', props.color || 'var(--accent)'); if (props.colors) b.style.backgroundImage = `conic-gradient(${props.colors.map((c, i, l) => `${c} ${(i / l.length) * 100}% ${((i + 1) / l.length) * 100}%`).join()})`; return b; };
+    const own = !x.options.some((o) => o.value === x.value) && x.value;
+    const i = el('input', { type: 'color', value: own || '#0a84ff', ariaLabel: `${label}: ${any}` });
+    i.onchange = () => put(i.value);
+    return el('div', { className: 'swatches', role: 'radiogroup', ariaLabel: label }, [
+      ...x.options.map((o) => dot('button', o.value === x.value, o.colors ? ' multi' : o.color ? '' : ' sys', { colors: o.colors, type: 'button', role: 'radio', ariaChecked: String(o.value === x.value), title: o.label, ariaLabel: o.label, color: o.color, onclick: () => put(o.value) })),
+      dot('label', !!own, own ? ' any' : ' any none', { title: any, color: own }, [i]),
+    ]);
+  }
+
   function controls(r, k) {
     const out = [];
     const put = (x, value) => k.run(x.op, { ...x.args, value });
@@ -50,6 +62,14 @@
       s.value = String(r.select.options.findIndex((o) => o.value === r.select.value));
       s.onchange = () => put(r.select, r.select.options[Number(s.value)].value);
       out.push(s);
+    }
+    if (r.pick) { // pictures, under the row's name (.row:has(.picks))
+      out.push(el('div', { className: 'picks', role: 'radiogroup', ariaLabel: r.label }, r.pick.options.map((o) => {
+        const on = o.value === r.pick.value;
+        const b = el('button', { type: 'button', className: on ? 'pick on' : 'pick', role: 'radio', ariaChecked: String(on) }, [el('img', { src: o.image, alt: '' }), el('span', { textContent: o.label })]);
+        b.onclick = () => put(r.pick, o.value);
+        return b;
+      })));
     }
     if (r.slider) {
       const x = r.slider;
@@ -72,11 +92,7 @@
       i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
       out.push(i);
     }
-    if (r.color) {
-      const i = el('input', { type: 'color', value: r.color.value, ariaLabel: r.label });
-      i.onchange = () => put(r.color, i.value); // once, when the picker closes
-      out.push(i);
-    }
+    if (r.color) out.push(swatches(r.color, r.label, k.t('Any colour'), (v) => put(r.color, v)));
     if (r.keys) out.push(...recorder(r.keys, r.label, k).filter(Boolean));
     for (const b of [r.button, ...(r.buttons || [])].filter(Boolean)) out.push(k.button(b.label, () => press(b), b));
     if (r.menu) { // a list that opens, and goes back to its name
@@ -89,7 +105,7 @@
   }
 
   window.PluginRows = {
-    controls,
+    controls, swatches,
     icon: (r) => (r.icon ? el('img', { className: 'plugin-icon', src: r.icon, alt: '' }) : null),
     busy: (box) => {
       const f = document.activeElement;

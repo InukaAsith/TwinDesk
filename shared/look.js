@@ -42,7 +42,7 @@ function view(ui, systemPreferences) {
   const a = accent(ui && ui.accent);
   const skin = skinOf(ui && ui.style);
   const s = style(ui && ui.style);
-  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map((x) => ({ id: x.id, name: x.name })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
+  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors }) => ({ id, name, light, dark, colors })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
 }
 
 // nativeTheme.themeSource for a theme choice. On Linux, "system" is left to linux/theme.js.

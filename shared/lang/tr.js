@@ -2680,6 +2680,7 @@
   "Bring the pointer back to this Mac to change portals.": "Portalları değiştirmek için işaretçiyi bu Mac’e geri getirin.",
   "Today": "Bugün",
   "Copied here": "Burada kopyalandı",
+  "Any colour": "Herhangi bir renk",
   "Clear All": "Tümünü Temizle",
   "Click an edge of a display on this Mac.": "Bu Mac’teki bir ekranın kenarına tıklayın.",
   "Windows key": "Windows tuşu",

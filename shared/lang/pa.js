@@ -2679,6 +2679,7 @@
   "Bring the pointer back to this Mac to change portals.": "ਪੋਰਟਲ ਬਦਲਣ ਲਈ ਪੁਆਇੰਟਰ ਨੂੰ ਇਸ Mac ਉੱਤੇ ਵਾਪਸ ਲਿਆਓ।",
   "Today": "ਅੱਜ",
   "Copied here": "ਇੱਥੇ ਕਾਪੀ ਕੀਤਾ",
+  "Any colour": "ਕੋਈ ਵੀ ਰੰਗ",
   "Clear All": "ਸਭ ਸਾਫ਼ ਕਰੋ",
   "Click an edge of a display on this Mac.": "ਇਸ Mac ਉੱਤੇ ਕਿਸੇ ਡਿਸਪਲੇਅ ਦੇ ਕਿਨਾਰੇ ਉੱਤੇ ਕਲਿੱਕ ਕਰੋ।",
   "Windows key": "Windows ਕੁੰਜੀ",
