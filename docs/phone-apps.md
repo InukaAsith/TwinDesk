@@ -58,7 +58,7 @@ Nothing here polls, and nothing runs while its page, popup or tray is shut.
 | Opened again, or any state change | nothing |
 | Manage… opened, its switch off | 1, and `dumpsys diskstats` once for each connection |
 | Manage… opened, its switch on | those, and 5 to 8 for the protected apps, kept for a minute |
-| Turned off, System | 3, when first pressed |
+| Turned off, System | 4, when first pressed |
 | The tray opened | the lists it shows and up to 48 small pictures, let go when it's shut; a 500 ms timer only while a file is on its way |
 
 The page's extra parts are made after its first frame, with one set of listeners for the whole grid. 200 apps are on the screen as soon as they were without them (median 16 ms both ways, measured in Electron).
