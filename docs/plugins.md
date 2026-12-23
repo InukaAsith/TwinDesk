@@ -250,7 +250,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` | list: `[{id, app, appName, title, text, at, reply, actions: [{i, label}]}]` |
 | `messages.threads(id, n)` `.thread(threadId, {before, n}, id)` `.send(to, text, id)` | thread: `{items, more}` |
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
-| `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more}`. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
+| `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
 | `files.list(path, id)` `.save(paths, id)` `.upload(folder, localPaths, id)` `.rename(path, name, id)` `.mkdir(folder, name, id)` `.delete(paths, id)` | paths are inside the phone's shared storage, '' its top. list: `{path, items, free, total}` |
 | `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position}` or null |
 | `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
@@ -295,7 +295,7 @@ const a = await ctx.confirm({ title: 'Delete 3 files?', body: 'From the phone.',
 
 → `'once'`, `'always'` or `'deny'`, in a window of TwinDesk's own that says which plugin asks. Deny is the default, Enter
 never allows, and closing it or the timeout (60 s) is deny. Remembering `'always'` is the plugin's. At most 5 wait at
-once; more are denied.
+once; more are denied. `signal` (an AbortSignal) takes the question back: aborted, it closes and is `'deny'`.
 
 ### shortcuts
 
@@ -309,11 +309,12 @@ and dashes. With TwinDesk not open it opens TwinDesk.
 
 ### window
 
-`window.open({html, width, height, frame, onTop, center, hideOnBlur})` → `{send(msg), on(name, fn), show(), hide(), close(), visible}`.
+`window.open({html, width, height, frame, onTop, center, corner, focus, hideOnBlur})` → `{send(msg), on(name, fn), show(), hide(), close(), visible}`.
 `on`: message, closed, blur, shown, hidden. `html` is a file of the plugin. With `hideOnBlur` it hides when the person
 clicks elsewhere: `show()` brings it back at once, so keep one that opens often. Up to 6. On Wayland the system places it.
 It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
+`corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
 
 ### phonewindow
 

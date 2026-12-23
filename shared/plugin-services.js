@@ -688,7 +688,7 @@ function phone(S) {
       hangup: (dev) => call(dev, { a: 'end' }),
     },
     photos: {
-      list: async (o, dev) => { const x = isObj(o) ? o : {}; const kind = ['all', 'photos', 'videos', 'screenshots'].includes(x.kind) ? x.kind : 'all'; const m = await S.hubAsk('media', dev, { t: T.MEDIA_LIST, kind, before: str(x.before, 40), n: int(x.n, 1, 500, 120) }, T.MEDIA_LIST, (y) => !y.kind || y.kind === kind); return { items: m.items || [], more: !!m.more }; },
+      list: async (o, dev) => { const x = isObj(o) ? o : {}; const kind = ['all', 'photos', 'videos', 'screenshots'].includes(x.kind) ? x.kind : 'all'; const m = await S.hubAsk('media', dev, { t: T.MEDIA_LIST, kind, before: str(x.before, 40), n: int(x.n, 1, 500, 120) }, T.MEDIA_LIST, (y) => !y.kind || y.kind === kind); return { items: m.items || [], more: !!m.more, next: str(m.next, 40) }; },
       thumb: async (id, dev) => { const [one] = mediaIds(id); const m = await S.hubAsk('media', dev, { t: T.MEDIA_THUMB, ids: [one] }, T.MEDIA_THUMB, (y) => y.id === one); return str(m.data, 2e6); },
       save: async (ids, dev) => saved('media', dev, { t: T.MEDIA_SAVE, ids: mediaIds(ids) }),
       delete: async (ids, dev) => { const m = await S.hubAsk('media', dev, { t: T.MEDIA_DELETE, ids: mediaIds(ids) }, T.MEDIA_DELETE, () => true, 60000); return { gone: m.ids || [], failed: m.failed || 0, confirm: m.confirm === true }; },
