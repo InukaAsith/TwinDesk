@@ -59,6 +59,8 @@ UI.tab({
     const syncRow = UI.row(I18n.t('Sync touchpads'), I18n.t('On: every computer’s mouse and trackpad move the one pointer, wherever it is. Off: using a computer’s own trackpad takes its pointer back. The same on both'), [syncPads]);
     const shake = UI.switch((v) => api.setKvm({ shakeHome: v }), { label: I18n.t('Shake to bring the pointer back') });
     const shakeRow = UI.row(I18n.t('Shake to bring the pointer back'), I18n.t('While you use another computer, shake this computer’s mouse or trackpad left and right: the pointer comes back here'), [shake]);
+    const crossAnim = UI.switch((v) => api.setKvm({ crossAnim: v }), { label: I18n.t('Crossing animation') }); // #569
+    const crossAnimRow = UI.row(I18n.t('Crossing animation'), I18n.t('A short glow where the pointer leaves or arrives. For this computer only'), [crossAnim]);
     const ble = UI.switch((v) => api.setKvm({ ble: v }), { label: I18n.t('Over Bluetooth') });
     const bleRow = UI.row(I18n.t('Over Bluetooth'), I18n.t('When {name} isn’t on this network and you’re connected through Bluetooth (slower). Off: nothing crosses until you’re on Wi-Fi again. The same on both'), [ble]);
     // #158: the pointer and keys over Bluetooth while the rest stays on Wi-Fi (shared/bleinput.js), for
@@ -118,6 +120,7 @@ UI.tab({
         gestureRow,
         syncRow,
         shakeRow,
+        crossAnimRow,
       ]),
         ] },
         { id: 'more', title: I18n.t('More'), cards: [
@@ -161,6 +164,7 @@ UI.tab({
       gestures.set(k.gestures !== false);
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
+      crossAnim.set(k.crossAnim !== false);
       ble.set(k.ble !== false);
       viaRow.hidden = !UI.peer(s).phone;
       via.set(((s.phone || {}).bridge || {}).input || (((s.phone || {}).settings || {}).input === 'phone' ? 'phone' : 'adb'));

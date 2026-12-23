@@ -100,15 +100,41 @@ function begin(o, getWin) {
       let adds = false; // most add nothing here: known without loading what checks a manifest
       try { adds = !!JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8')).contributes; } catch (_) { /* gone from the disk */ }
       const m = adds && manifestOf(id);
-      if (m && m.id === id && m.contributes && require('./plugin-model.js').fit(m, o.system, app.getVersion()).ok) out.push({ id, name: m.name, v: m.version, ...m.contributes });
+      if (m && m.id === id && m.contributes && require('./plugin-model.js').fit(m, o.system, app.getVersion()).ok) {
+        const { themes, ...c } = m.contributes; // themes need no restart: setLooks()
+        if (c.pages.length || c.cards.length || c.general.length) out.push({ id, name: m.name, v: m.version, ...c });
+      }
     }
     return out;
+  }
+  // The themes of the plugins that are on (General › Appearance › Style): colours only, and no code. Read once per plugin,
+  // then when one is installed, switched or uninstalled; the window changes at once.
+  const themes = new Map(); // plugin id → its themes
+  const codeless = new Set(); // the plugins with nothing to run
+  const Look = require('./look.js');
+  function readLooks(id) {
+    themes.delete(id);
+    codeless.delete(id);
+    let has = false;
+    try { has = may(id) && !!JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8')).contributes.themes; } catch (_) { /* none */ }
+    const m = has && manifestOf(id);
+    if (!m || m.id !== id || !m.contributes || !m.contributes.themes || !require('./plugin-model.js').fit(m, o.system, app.getVersion()).ok) return;
+    themes.set(id, m.contributes.themes.map((x) => ({ ...x, id: `${id}/${x.id}` })));
+    if (!m.main) codeless.add(id);
+  }
+  const looks = () => [...themes.values()].flat();
+  function setLooks(id) {
+    const was = JSON.stringify(looks());
+    readLooks(id);
+    if (JSON.stringify(looks()) === was) return;
+    Look.setSkins(looks());
+    try { o.deps().actions.setLook({}); } catch (_) { /* the window isn't there yet */ }
   }
   function query() {
     try {
       const list = contributions();
       loaded = JSON.stringify(list);
-      return list.length ? { plug: loaded } : {};
+      return { ...(list.length ? { plug: loaded } : {}), ...(themes.size ? { skins: JSON.stringify(looks()) } : {}) };
     } catch (e) { log('[plugins] ' + errText(e)); loaded = '[]'; return {}; }
   }
   const restart = () => loaded !== null && JSON.stringify(contributions()) !== loaded;
@@ -169,8 +195,8 @@ function begin(o, getWin) {
     host.attach(o.hub ? { hub: o.hub } : { link: o.link });
     return host;
   }
-  const run = (id) => { if (may(id) && !quitting) theHost().run(id); arm(); push(id); };
-  const stop = (id) => { if (host) host.stop(id); push(id); };
+  const run = (id) => { setLooks(id); if (may(id) && !quitting && !codeless.has(id)) theHost().run(id); arm(); push(id); };
+  const stop = (id) => { if (!quitting) setLooks(id); if (host) host.stop(id); push(id); };
 
   // ---- the store ----
 
@@ -295,6 +321,7 @@ function begin(o, getWin) {
     await settle(() => fs.rmSync(path.join(dir, id), { recursive: true, force: true }));
     await settle(() => fs.rmSync(path.join(root, 'plugin-data', id), { recursive: true, force: true }));
     delete cfg.installed[id];
+    setLooks(id);
     delete cfg.settings[id];
     delete cfg.access[id];
     delete cfg.secrets[id];
@@ -347,11 +374,11 @@ function begin(o, getWin) {
 
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
+      const v = host && !codeless.has(id) ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
       const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
-        id, ...p, ...v, blocked: p.source === 'manual' && !cfg.manual, missing: !m,
+        id, ...p, ...v, themes: (themes.get(id) || []).map((x) => ({ id: x.id, name: x.name, using: obj(obj(o.deps ? o.deps() : {}).settings).ui?.style === x.id })), theme: !!m && require('./plugin-model.js').onlyThemes(m), blocked: p.source === 'manual' && !cfg.manual, missing: !m,
         description: m ? m.description : '', author: m ? m.author : '', license: m ? m.license : '', needs: m ? [...m.needs, ...m.wants] : [], systems: m ? m.platforms : [], homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };
@@ -400,6 +427,10 @@ function begin(o, getWin) {
         try { return a.do === 'manual' ? await manual() : await install(id); } finally { working = ''; }
       }
       case 'uninstall': return uninstall(id);
+      case 'theme': // Use, on a theme
+        if (!looks().some((x) => x.id === a.theme)) return { ok: false };
+        await o.deps().actions.setLook({ style: a.theme });
+        return { ok: true };
       case 'set':
         if (!p) return { ok: false };
         p.on = a.on === true;
@@ -451,6 +482,8 @@ function begin(o, getWin) {
   const timers = [];
   const keep = (t) => { if (t.unref) t.unref(); timers.push(t); };
   const ids = Object.keys(cfg.installed);
+  for (const id of ids) readLooks(id);
+  if (themes.size) Look.setSkins(looks());
   if (ids.some(may)) keep(setTimeout(() => { for (const id of ids) if (cfg.installed[id]) run(id); }, RUN_AFTER));
   // Updates of store plugins, with the app's own checks: only when there is one, and not when those are off.
   const check = async () => {

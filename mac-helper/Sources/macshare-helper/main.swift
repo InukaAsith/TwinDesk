@@ -126,6 +126,7 @@ func handle(_ line: String) {
       return Capture.Portal(id: id, side: side, display: displayID, from: from, to: to, flags: flags, key: vk, localTarget: localTarget)
     }
     guard Capture.shared.startTap() else { return replyError(id, "event tap failed (Accessibility / Input Monitoring)") }
+    Flash.shared.enabled = (msg["flash"] as? Bool) ?? true // Mouse › Crossing animation
     Flash.shared.prepare()
 #if MULTI
     // `sides` (every edge with a device behind it, Multi-device); `side` alone is one edge.
@@ -160,6 +161,11 @@ func handle(_ line: String) {
     reply(id)
   case "keepalive":
     break
+  case "crossAnim": // a plugin's crossing animation (shared/crossanim.js), null: ours
+    Flash.shared.setAnim(msg["anim"] as? [String: Any])
+  case "crossAnimPlay": // its preview
+    let at = CGPoint(x: (msg["x"] as? NSNumber)?.doubleValue ?? 0, y: (msg["y"] as? NSNumber)?.doubleValue ?? 0)
+    if (msg["leaving"] as? Bool) ?? true { Flash.shared.leave(at: at, side: msg["side"] as? String) } else { Flash.shared.arrive(at: at, side: msg["side"] as? String) }
   case "crossingWatch":
     Capture.shared.watchCrossingFlags()
   case "crossingFlags":
@@ -226,6 +232,16 @@ func handle(_ line: String) {
   case "lane": // the input lane (Lane.swift, native/tdfast)
     NativeLane.shared.handle(msg, id: id)
 #endif
+  case "notch": // each display's notch, for a plugin's window around it (shared/plugin-windows.js)
+    var notches: [[String: Any]] = []
+    if #available(macOS 12.0, *) {
+      for s in NSScreen.screens {
+        guard let left = s.auxiliaryTopLeftArea, let right = s.auxiliaryTopRightArea,
+              let number = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
+        notches.append(["id": number.intValue, "w": Double(s.frame.width - left.width - right.width), "h": Double(s.safeAreaInsets.top)])
+      }
+    }
+    reply(id, ["notch": notches])
   case "ping":
     reply(id)
   case "caps": // Caps Lock, as the other computer's (#131)

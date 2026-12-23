@@ -3,7 +3,8 @@
 // from the network, no permissions, a session of its own, and only plugin-page-preload.js between it and its plugin.
 //   openPage(id)               manifest page.html, in a window of its own
 //   view(id, page, rect)       a contributed page's html inside the main window's page, at rect (null: hidden)
-//   open(id, o)                ctx.window.open() → {send, on, close, show, hide}
+//   open(id, o)                ctx.window.open() → {send, on, close, show, hide, place, clickThrough, drag}
+//   displays(helper)           ctx.window.displays(): the displays, a Mac's with its notch
 //   confirm(name, o)           ctx.confirm(): TwinDesk's own question, one at a time, → 'once' | 'always' | 'deny'
 //   stop(id)                   the plugin stopped: everything of it closed
 // Required by shared/plugins-app.js once one of them is wanted.
@@ -14,6 +15,7 @@ const { pathToFileURL } = require('url');
 const { insidePath } = require('./plugin-model.js');
 
 const MAX_WINDOWS = 6; // per plugin
+const EDGES = ['top', 'bottom', 'left', 'right'];
 const ASK_MS = 60000;
 const MAX_ASKS = 5; // waiting at once: more are denied
 const dark = () => require('electron').nativeTheme.shouldUseDarkColors;
@@ -35,6 +37,8 @@ class PluginWindows {
       if (!x || !m || typeof m !== 'object') return;
       if (m.close === true && x.closable) return x.close();
       if ('msg' in m && x.on) x.on('message', m.msg);
+      const files = Array.isArray(m.drop) && x.files ? m.drop.filter((p) => typeof p === 'string' && path.isAbsolute(p)).slice(0, 200) : []; // the preload's: only what the person dropped
+      if (files.length && x.on) x.on('drop', files);
     });
   }
 
@@ -134,6 +138,28 @@ class PluginWindows {
 
   // ---- ctx.window ----
 
+  // [{id, name, x, y, width, height, work, scale, primary, notch}]; notch: {width, height} at the middle of its top, or null.
+  async displays(helper) {
+    const { screen } = require('electron');
+    let notches = [];
+    if (helper) try { notches = (await helper.request('notch', {}, 1500)).notch || []; } catch (_) { /* an older helper: none */ }
+    const main = screen.getPrimaryDisplay().id;
+    return screen.getAllDisplays().map((d) => {
+      const n = notches.find((x) => String(x.id) === String(d.id));
+      return { id: String(d.id), name: d.label || '', ...d.bounds, work: { ...d.workArea }, scale: d.scaleFactor, primary: d.id === main, notch: n ? { width: n.w, height: n.h } : null };
+    });
+  }
+
+  // Where a window with `at` goes: the middle of an edge of a display, or {x, y}.
+  _at(at, display, width, height) {
+    const { screen } = require('electron');
+    if (!EDGES.includes(at)) return { x: num(at.x, -100000, 100000, 0), y: num(at.y, -100000, 100000, 0), width, height };
+    const b = (screen.getAllDisplays().find((d) => String(d.id) === String(display)) || screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).bounds;
+    const x = at === 'left' ? b.x : at === 'right' ? b.x + b.width - width : b.x + Math.round((b.width - width) / 2);
+    const y = at === 'top' ? b.y : at === 'bottom' ? b.y + b.height - height : b.y + Math.round((b.height - height) / 2);
+    return { x, y, width, height };
+  }
+
   // safe(fn, ...args): how the plugin's own functions are called.
   open(id, o, safe) {
     const live = this._live(id);
@@ -142,31 +168,61 @@ class PluginWindows {
     if (!insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
     if ([...this.all.values()].filter((x) => x.id === id && x.extra).length >= MAX_WINDOWS) throw new Error('Too many windows open');
     const { BrowserWindow, screen } = require('electron');
-    const width = num(o.width, 120, 4000, 600), height = num(o.height, 60, 3000, 420);
+    // One that floats over other apps: placed, see-through, over the menu bar or not catching clicks. Never over
+    // TwinDesk's own question (_ask): nothing can be drawn on it to win a yes.
+    const placed = EDGES.includes(o.at) || (!!o.at && typeof o.at === 'object');
+    const floats = placed || o.over === true || o.transparent === true || o.clickThrough === true;
+    if (floats) o = { ...o, frame: false };
+    const least = floats ? [1, 1] : [120, 60];
+    let width = num(o.width, least[0], 4000, 600), height = num(o.height, least[1], 3000, 420);
     const at = {};
     const middle = () => { // of the display the pointer is on
       const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
       return { x: Math.round(a.x + Math.max(0, a.width - width) / 2), y: Math.round(a.y + Math.max(0, a.height - height) / 2) };
     };
     const corner = () => { const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea; return { x: Math.round(a.x + Math.max(0, a.width - width - 16)), y: Math.round(a.y + Math.max(0, a.height - height - 16)) }; };
-    if (o.corner === true) Object.assign(at, corner()); else if (o.center !== false) Object.assign(at, middle());
+    let where = placed ? o.at : null, on = o.display;
+    if (where) { const b = this._at(where, on, width, height); at.x = b.x; at.y = b.y; } else if (o.corner === true) Object.assign(at, corner()); else if (o.center !== false) Object.assign(at, middle());
     // A frameless window on top is a panel on the Mac: it takes the keys while the app in front stays in front.
-    const panel = process.platform === 'darwin' && o.frame === false && o.onTop === true;
+    const panel = process.platform === 'darwin' && o.frame === false && (o.onTop === true || floats);
     const w = new BrowserWindow({
       width, height, ...at, title: live.m.name, frame: o.frame !== false, autoHideMenuBar: true, show: false, ...(panel ? { type: 'panel' } : {}),
       ...(o.frame === false ? { resizable: false, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false } : {}),
-      backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5', webPreferences: this._prefs(id, live.dir),
+      ...(floats ? { movable: false, enableLargerThanScreen: true, hasShadow: o.shadow === true, thickFrame: false, focusable: o.focusable !== false } : {}),
+      ...(o.transparent === true ? { transparent: true, backgroundColor: '#00000000' } : { backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5' }), webPreferences: this._prefs(id, live.dir),
     });
     w.setMenuBarVisibility(false);
-    if (o.onTop === true) w.setAlwaysOnTop(true, 'floating');
-    const fns = { message: [], closed: [], blur: [], shown: [], hidden: [] };
+    if (o.over === true) {
+      w.setAlwaysOnTop(true, 'screen-saver'); // over the menu bar, the taskbar and full-screen apps
+      if (process.platform === 'darwin') w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    } else if (o.onTop === true || floats) w.setAlwaysOnTop(true, 'floating');
+    // Windows makes none under 32 × 39: the rest of a smaller one is cut off, and what's under it gets the clicks.
+    const size = (b) => {
+      w.setBounds(b);
+      if (process.platform !== 'win32') return;
+      const got = w.getBounds();
+      w.setShape(got.width > b.width || got.height > b.height ? [{ x: 0, y: 0, width: b.width, height: b.height }] : []);
+    };
+    if (floats) { const b = w.getBounds(); size({ x: at.x === undefined ? b.x : at.x, y: at.y === undefined ? b.y : at.y, width, height }); }
+    if (o.clickThrough === true) w.setIgnoreMouseEvents(true, { forward: true });
+    const fns = { message: [], closed: [], blur: [], shown: [], hidden: [], drop: [] };
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
-    this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit });
+    const can = (c) => live.m.needs.includes(c) || live.m.wants.includes(c);
+    const mine = this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit, files: can('files') });
     // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
     const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };
+    let covered = false; // out of the way of a question
     let want = true; // hide() before it was ready keeps it hidden
-    const appear = () => { if (o.focus === false) w.showInactive(); else { w.show(); w.focus(); } }; // focus: false: whoever is typing keeps typing
+    const appear = () => { if (floats && this.asks.length) { covered = true; return; } if (o.focus === false) w.showInactive(); else { w.show(); w.focus(); } }; // focus: false: whoever is typing keeps typing
     w.once('ready-to-show', () => { if (want && !w.isDestroyed()) appear(); });
+    if (floats) mine.cover = (yes) => { if (w.isDestroyed()) return; if (yes) { covered = covered || w.isVisible(); w.hide(); } else { if (covered && want) w.showInactive(); covered = false; } };
+    const put = () => { if (!w.isDestroyed()) size(this._at(where, on, width, height)); };
+    if (placed) { // it keeps its place as displays come, go and change
+      const { screen: s } = require('electron');
+      const evs = ['display-added', 'display-removed', 'display-metrics-changed'];
+      for (const e of evs) s.on(e, put);
+      w.once('closed', () => { for (const e of evs) s.off(e, put); });
+    }
     w.on('show', () => emit('shown'));
     w.on('hide', () => emit('hidden'));
     w.on('blur', () => { emit('blur'); if (o.hideOnBlur === true && !w.isDestroyed() && w.isVisible()) w.hide(); });
@@ -183,6 +239,31 @@ class PluginWindows {
       show: () => { want = true; if (w.isDestroyed()) return; if (o.center === true && !w.isVisible()) w.setBounds({ ...middle(), width, height }); appear(); },
       hide: () => { want = false; if (!w.isDestroyed()) hide(); },
       visible: () => !w.isDestroyed() && w.isVisible(),
+      // Only for one that opened with `at`: another size or place, its edge kept.
+      place: (p) => {
+        if (!placed) throw new Error('place: open it with at');
+        if (!p || typeof p !== 'object') return;
+        if (EDGES.includes(p.at) || (p.at && typeof p.at === 'object')) where = p.at;
+        if (p.display !== undefined) on = p.display;
+        width = num(p.width, 1, 4000, width);
+        height = num(p.height, 1, 3000, height);
+        put();
+      },
+      clickThrough: (yes) => {
+        if (!floats) throw new Error('clickThrough: open it with at, over or transparent');
+        if (!w.isDestroyed()) w.setIgnoreMouseEvents(yes === true, { forward: true });
+      },
+      // Files out of the window, from its page's dragstart: the person drops them in any app.
+      drag: async (paths) => {
+        if (!can('files')) throw new Error('drag: needs files');
+        const { app } = require('electron');
+        const files = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string' && path.isAbsolute(p) && require('fs').existsSync(p)).slice(0, 200);
+        if (!files.length || w.isDestroyed()) return false;
+        const icon = await app.getFileIcon(files[0]);
+        if (w.isDestroyed()) return false;
+        w.webContents.startDrag(files.length > 1 ? { file: files[0], files, icon } : { file: files[0], icon });
+        return true;
+      },
     };
   }
 
@@ -206,9 +287,14 @@ class PluginWindows {
     });
   }
 
+  // The floating windows of every plugin make way for the question.
+  _cover(yes) { for (const x of this.all.values()) if (x.cover) x.cover(yes); }
+
   _ask() {
     const q = this.asks[0];
+    if (!q) this._cover(false);
     if (!q || q.win) return;
+    this._cover(true);
     const { BrowserWindow, ipcMain, screen } = require('electron');
     if (!this.wired) {
       this.wired = true;

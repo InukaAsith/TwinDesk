@@ -41,7 +41,7 @@
       ['The monitor map', 'In Multi-device, every device’s monitors in one picture: drag them into place and the pointer crosses where they touch.'],
       ['Air mouse and Presentation', 'Point the phone to move the pointer, or run your slides from it, with a laser pointer.'],
       ['Search everywhere', 'Find any setting, shortcut or feature by what it does: the search button beside each page’s title, or {key}.'],
-      ['Arrange the sidebar', 'Put the pages in your own order, in General or by holding the sidebar.'],
+      ['Arrange the sidebar', 'Put the pages in your own order, in General or with a right-click on the sidebar.'],
       ['History that stays', 'The clipboard’s and notifications’ history kept across restarts, encrypted, for a day up to a year. Off until you turn it on.'],
       ['Touchpads and pinch', 'A Linux touchpad drives the other device with taps, scrolling and pinch, and pinching reaches Android phones from a Mac or Linux.'],
       ['Updates install in place', 'Install now updates TwinDesk without a trip to the download page.'],
