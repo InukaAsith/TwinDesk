@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Arrange the sidebar (Mac, Windows, Linux): the pages in the order the person likes, in groups (they
 // open and close, as a browser's tab groups; one page dropped on another asks for one), or on pages of the person's own (a grid or list that
-// opens them). Opened from General › Appearance › Sidebar order, or with a right
+// opens them, and under it cards as on Home: Customize, shared/ui-carddeck.js). Opened from General › Appearance › Sidebar order, or with a right
 // click on it (a menu: Arrange sidebar, Plugins & Modules). General and About stay at the bottom.
 // One arrangement per kind of device (Android, iPhone, Mac/PC, Android TV, Web: picked at the top of the
 // window): the sidebar has the one for the device in session, and changes with it. Nothing connected
@@ -31,7 +31,14 @@
   const hasOwn = (k) => Array.isArray(saved()[k]);
   // A kind's arrangement, or null (the default order).
   const read = (k) => { const v = L.cleanItems(hasOwn(k) ? saved()[k] : k === 'web' ? null : load(OLD)); return v.length ? v : null; };
-  const write = (k, v) => store(KEY, { ...saved(), [k]: v || [] });
+  const CARDS = 'td.deck.'; // + an own page's id: its cards (shared/ui-carddeck.js)
+  const write = (k, v) => {
+    const all = { ...saved(), [k]: v || [] };
+    const ids = (o) => Object.values(o).flatMap((x) => L.cleanItems(x)).filter(isBox).map((x) => x.id);
+    const kept = ids(all);
+    for (const id of ids(saved())) if (!kept.includes(id)) for (const end of ['', '.rows']) { try { localStorage.removeItem(CARDS + id + end); } catch (_) { /* stays */ } } // the page was removed
+    store(KEY, all);
+  };
   const isBox = (x) => typeof x === 'object';
   const modOf = (base) => (window.TdModules ? TdModules.ofPage(base) : null);
   const modsOff = () => (UI.state && UI.state.modules && UI.state.modules.off) || [];
@@ -78,11 +85,14 @@
         seg.el.classList.add('own-view');
         paint(x0.view);
         (page.querySelector('.page-head') || body).append(seg.el);
-        body.append(list);
+        const cards = el('div', { class: 'own-cards' });
+        body.append(list, cards);
+        let deck = null; // made the first time the page shows
         let key = '';
         return (s) => {
           const x = cur(s);
           if (!x) return;
+          if (!deck && !page.hidden) { deck = UI.cardDeck({ page, body: cards, key: CARDS + x0.id, own: [], sources: UI.deckPages, auto: true }); deck.fill(); } else if (deck) deck.render(s);
           const btns = x.items.map(shownBtn).filter(Boolean);
           const label = (b) => (b.querySelector('.label') || b).textContent;
           const on = (b) => !!b.querySelector('.state.on');
