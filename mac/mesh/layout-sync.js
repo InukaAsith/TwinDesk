@@ -211,7 +211,7 @@ class LayoutSync {
     const ids = Object.keys(world);
     const at = W.drop(world, this.allDisplays(), ids, id, x, y, Number.isFinite(snap) ? snap : 60, (k) => this._isPhone(k));
     Object.assign(world, W.settle({ ...world, [id]: at }, this.allDisplays(), ids, (k) => this._isPhone(k), id)); // the rest close up around it
-    const r = L.arrange(this.view(), W.pin(world, this.allDisplays()), this.selfId); // with each device's origin: its other monitors stay when one comes or goes
+    const r = L.arrange(this.view(), W.keep(this.view().world, world, id, this.allDisplays(), ids, (k) => this._isPhone(k)), this.selfId); // with each device's origin: its other monitors stay when one comes or goes
     if (!r.ok) return null;
     this._commit(L.keepUnknown(r.layout, this.layout, this._known()));
     return at;

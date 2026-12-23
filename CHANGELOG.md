@@ -61,6 +61,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **A shortcut to send what’s in front** (#430): ReZume › Sharing. The page, document or app in use opens on the other device, without the
   tray menu.
 - **Windows PC with no mouse plugged in**: the pointer shows when another computer’s mouse is on it (#476).
+- **Multi-device map**: moving a device while another’s monitor is off no longer saves the other devices’ temporary places (#472).
 - **The screen window’s toolbar on the side you like** (#527): Receive screen › Toolbar: Top, Bottom, Left, Right or None.
 - **Cards on your own pages.** Customize, under the page’s grid or list, adds settings cards from any page, as on Home:
   move them, resize them, and pick which settings each one shows.
