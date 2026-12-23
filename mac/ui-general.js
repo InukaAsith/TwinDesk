@@ -51,6 +51,7 @@ UI.tab({
     const proximityLockLabel = t('Lock Mac when the phone disconnects');
     const proximityLockSw = UI.switch((v) => api.setProximityLock(v), { label: proximityLockLabel });
     const hideSw = UI.switch((v) => api.setApp({ hideFromShares: v }), { label: t('Hide TwinDesk from screen shares') }); // shared/hideshare.js
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // Wake this Mac from the other computer; the Share menu entry.
@@ -136,6 +137,7 @@ UI.tab({
       ]),
       UI.card(t('Security'), [
         UI.row(proximityLockLabel, t('If the last connected paired phone drops unexpectedly, you have 15 seconds to cancel before this Mac locks.'), [proximityLockSw]),
+        ...(lockAway ? [lockAway.el] : []),
       ]),
       UI.card(t('Privacy'), [
         UI.row(t('Hide TwinDesk from screen shares'), t('Screenshots, recordings and screen shares from this computer leave out every TwinDesk window, phone windows too. TwinDesk’s own Share screen leaves them out as well.') + ' ' + t('On macOS 15 and later some apps can still capture them.'), [hideSw]),
@@ -206,6 +208,7 @@ UI.tab({
         loginSw.set(s.app.openAtLogin);
         awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
         proximityLockSw.set(s.app.proximityLock === true);
+        if (lockAway) lockAway.update(s);
         lockSw.set(s.app.lockTogether === true);
       hideSw.set(s.app.hideFromShares === true);
         hudSw.set(s.app.hud !== false);

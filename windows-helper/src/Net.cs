@@ -6,6 +6,7 @@
 //     events ble.state, ble.guest, ble.open, ble.data, ble.close, ble.gone, ble.sent
 //   Guest (this PC connects to a host): bleScan {on}, bleOpen {dev, hello}, bleSend, bleClose {dev}
 //     events ble.state, ble.found {dev, info}, ble.invite, ble.opened, ble.data, ble.close, ble.gone, ble.sent
+//   Near (a beacon the phone measures, Near.cs): bleNear {on, token}; event ble.near {state}
 //   Phones (they advertise, we connect; the link stays up between pipes): blpScan {on},
 //     blpLink {dev, hello}, blpOpen {dev}, blpEnd {dev}, blpSend {dev, data}, blpDrop {dev}
 //     events blp.found {dev, info}, blp.linked, blp.want, blp.opened, blp.data, blp.close, blp.gone, blp.sent
@@ -26,6 +27,7 @@ namespace MacShare
         static BleGuest guest;
         static BleGuest phones;
         static WfdHost wfd;
+        static NearBeacon near; // made at its first bleNear
 
         public static void Event(string name, string dev, string key, object value)
         {
@@ -96,6 +98,11 @@ namespace MacShare
                     case "bleSend":
                         byte[] data = Convert.FromBase64String(Json.Str(m, "data", ""));
                         if (!host.Send(dev, data)) guest.Send(dev, data);
+                        break;
+                    case "bleNear": // the near beacon (Near.cs)
+                        bool nearOn = Json.Bool(m, "on", false);
+                        if (near == null) near = new NearBeacon();
+                        Async(id, () => near.Set(nearOn, Json.Str(m, "token", "")));
                         break;
                     case "bleScan": guest.Scan(Json.Bool(m, "on", false)); Reply(id, null); break;
                     case "bleOpen": guest.Open(dev, Json.Str(m, "hello", "{}")); Reply(id, null); break;

@@ -73,6 +73,45 @@ function attacher({ el, button }, zone, box, enabled) {
   return { btn, chip, input, get: () => data, clear: () => set(''), show(on) { btn.hidden = !on; if (!on) set(''); } };
 }
 
+// Back up contacts (shared/contacts-backup.js): all the phone's contacts in one .vcf file here, now or once
+// a day. The button opens the panel; nothing is loaded before that, unless once a day is on.
+function contactsPanel(UI, tr) {
+  const { el, api } = UI;
+  const act = (a, more) => api.hub({ do: 'contacts', a, ...more });
+  const note = el('div', { class: 'hint hub-backup-note', attrs: { 'data-literal': '' } });
+  const now = UI.button(tr('Back up now'), () => act('now'), 'small');
+  const show = UI.button(tr('Show in folder'), () => act('reveal'), 'small');
+  const folder = UI.button(tr('Choose folder…'), () => act('folder'), 'small');
+  const auto = UI.switch((v) => act('auto', { on: v }), { label: tr('Once a day while connected') });
+  const autoRow = UI.row(tr('Once a day while connected'), '', [auto]);
+  const panel = el('div', { class: 'hub-contacts' }, [el('div', { class: 'hub-contacts-btns' }, [now, show, folder]), autoRow, note]);
+  panel.hidden = true;
+  const open = UI.button(tr('Back up contacts…'), () => { panel.hidden = !panel.hidden; if (!panel.hidden) act('load'); }, 'small');
+  const box = el('div', { class: 'hub-contacts-box' }, [open, panel]);
+  const line = (c) => {
+    if (c.running) return c.running.total ? tr('Backing up {done} of {total}…', { done: c.running.done, total: c.running.total }) : tr('Backing up…');
+    if (c.cant) return tr(c.cant);
+    if (c.error) return tr(c.error);
+    if (!c.last) return tr('One vCard file with all its contacts, in {folder}', { folder: c.folder });
+    const at = new Date(c.last.at).toLocaleString(I18n.locale, { dateStyle: 'medium', timeStyle: 'short' });
+    return tr('{count} contacts in {file}, {when}', { count: c.last.count, file: c.last.file, when: at }) + (c.last.kept ? `. ${tr('Far fewer than before, so the older copy is kept: {file}', { file: c.last.kept })}` : '');
+  };
+  return {
+    el: box,
+    update(s) {
+      const c = s.hub && s.hub.contacts;
+      box.hidden = !c;
+      if (!c || panel.hidden) return;
+      now.disabled = !c.loaded || !!c.running || !!c.cant;
+      show.hidden = !(c.last && c.last.file);
+      folder.disabled = !!c.running;
+      auto.set(!!c.auto);
+      const text = c.loaded ? line(c) : '';
+      if (note.textContent !== text) note.textContent = text;
+    },
+  };
+}
+
 UI.tab({
   id: 'messages',
   group: 'Phone',
@@ -131,6 +170,8 @@ UI.tab({
         : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish'));
     }, 'small');
     backupBtn.hidden = !UI.api.textBackup;
+    // Back up contacts (shared/contacts-backup.js): a small panel under it, loaded when it opens.
+    const contacts = contactsPanel(UI, tr);
     const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const scroll = el('div', { class: 'hub-conv-scroll' });
     const more = UI.button(tr('Earlier messages'), () => loadThread(openId, true), 'small');
@@ -160,7 +201,7 @@ UI.tab({
       renderConv();
     }, 'small');
     delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
-    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list, el('div', { class: 'hub-side-foot' }, [backupBtn, backupNote])]), conv, empty]);
+    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list, el('div', { class: 'hub-side-foot' }, [backupBtn, backupNote, contacts.el])]), conv, empty]);
     // ---- chat apps in one inbox (the switch here, settings.ui.chats): pills on top ----
     // Texts are the phone's SMS and MMS (above); the chat apps are their conversations as the phone
     // sends them (s.chats: shared/chats.js), kept here, or with an older phone their notifications

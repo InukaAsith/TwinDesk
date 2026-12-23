@@ -39,6 +39,11 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 class PhoneInfo(core: Core) : Feature(core) {
+    companion object {
+        // debug.log: DebugLog.kt; dnd: this says when it's in Do Not Disturb (Dnd.kt);
+        // near: Near.kt
+        val CAPS = listOf("mirror.native", "debug.log", "dnd", "near", "profiles")
+    }
     private var battery: Int? = null
     private var charging = false
     private var wallpaper: String? = null // data URL, made once per wallpaper change
@@ -65,6 +70,10 @@ class PhoneInfo(core: Core) : Feature(core) {
                 sendInfo(true)
             }
         }, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED))
+        // Do Not Disturb switched on or off: a computer that follows it hears at once (Dnd.kt).
+        core.ctx.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = sendInfo(false)
+        }, IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
         core.ctx.getSystemService(DisplayManager::class.java).registerDisplayListener(object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(id: Int) {}
             override fun onDisplayRemoved(id: Int) {}
@@ -121,9 +130,9 @@ class PhoneInfo(core: Core) : Feature(core) {
             val m = msg(
                 Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
-                "colors" to jsonArray(colors()), "display" to display(),
+                "colors" to jsonArray(colors()), "display" to display(), "dnd" to core.dnd.on,
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log", "profiles")), // debug.log: DebugLog.kt; profiles: phone.apps.list {profiles}
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(CAPS),
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth
@@ -348,7 +357,7 @@ class Adb(core: Core) : Feature(core) {
     // byPerson: the Quick Settings tile and the home screen shortcut, the person's own switch (auto-off
     // leaves it on); TwinDesk's own (connecting, the computer asking, Turn on in this app) is `ours`.
     fun enable(on: Boolean, byPerson: Boolean = false): Boolean {
-        if (!canEnable || on && !onWifiNetwork) return false
+        if (!canEnable || on && !onWifiNetwork || on && !byPerson && core.nearIf?.keepsAdbOff == true) return false // away from the computer (Near.kt)
         val was = wifiDebugging
         ourWriteAt = SystemClock.elapsedRealtime()
         val ok = runCatching {
@@ -377,7 +386,7 @@ class Adb(core: Core) : Feature(core) {
         // Not asked either while the computer reaches adb anyway (#239: a Pixel on the USB cable, its
         // wireless debugging off, was asked again and again): paired is its adb answering now, and
         // on the cable with USB debugging on, that's the way it goes.
-        if (!core.link.connected || wifiDebugging || !onWifiNetwork || !needed || paired || usbReach) return settle(false) // not used there: nothing to ask
+        if (!core.link.connected || wifiDebugging || !onWifiNetwork || !needed || paired || usbReach || core.nearIf?.keepsAdbOff == true) return settle(false) // not used there: nothing to ask
         if (!unlocked) return
         trying = enable(true)
         main.postDelayed({

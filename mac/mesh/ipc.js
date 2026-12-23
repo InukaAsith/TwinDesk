@@ -638,6 +638,7 @@ function setupIpc(ctx) {
       if (typeof partial.tailscale === 'boolean') settings.net.tailscale = partial.tailscale; // shared/tailnet.js
       if (typeof partial.bleInput === 'boolean') settings.net.bleInput = partial.bleInput; // shared/bleinput.js
       save();
+      ctx.phoneState?.apply();
       ctx.ble.apply();
       if (partial.blePc === false && ctx.bleLook) ctx.bleLook.look(false); // computers off: stop looking now, not at the next tick
       pushState();
@@ -804,6 +805,13 @@ function setupIpc(ctx) {
       if (ctx.applyLocalApi) ctx.applyLocalApi(); // General › Local API
     },
     setProximityLock(on) {
+      if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+        settings.app.proximityLockAway = on.away;
+        if (!on.away) ctx.proximityLock?.cancel();
+        save();
+        ctx.phoneState?.apply();
+        return;
+      }
       if (typeof on !== 'boolean') return;
       settings.app.proximityLock = on;
       if (!on) ctx.proximityLock?.cancel();

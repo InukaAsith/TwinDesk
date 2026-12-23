@@ -130,6 +130,12 @@ function setupIpc(ctx) {
     change('app', appSettings, () => ctx.onApp && ctx.onApp());
   });
   handle('setProximityLock', (on) => {
+    if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+      if (on.away && !ctx.proximityLock?.supported) return;
+      if (!on.away) ctx.proximityLock?.cancel();
+      change('app', { proximityLockAway: on.away }, () => { ctx.proximityLock?.apply?.(); ctx.phoneState?.apply(); });
+      return;
+    }
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;
     if (!on) ctx.proximityLock?.cancel();
     change('app', { proximityLock: on }, () => ctx.proximityLock?.apply?.()); // Linux: the session watcher starts or stops
@@ -418,7 +424,7 @@ function setupIpc(ctx) {
   // Not on the same network: Bluetooth on/off, and giving up on moving to Wi-Fi (netlink.js).
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
-    change('net', partial, () => ctx.applyNet());
+    change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
   });
   handle('netCancel', () => { ctx.proximityLock?.reset(); return ctx.net?.cancel(); });
   handle('wifiSetup', () => ctx.wifi && ctx.wifi.setup()); // Keep Wi-Fi while hosting: the password prompt (wifi.js)
