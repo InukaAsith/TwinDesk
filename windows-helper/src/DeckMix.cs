@@ -239,6 +239,9 @@ namespace MacShare
                 {
                     GlobalSystemMediaTransportControlsSessionTimelineProperties t = s.GetTimelineProperties();
                     d["position"] = Math.Round(t.Position.TotalSeconds, 1);
+                    // How long ago the player said so (a browser says it only when something happens).
+                    double age = (DateTimeOffset.Now - t.LastUpdatedTime).TotalSeconds;
+                    if (age >= 0 && age < 86400) d["posAge"] = Math.Round(age, 1);
                     d["duration"] = Math.Round((t.EndTime - t.StartTime).TotalSeconds, 1);
                 }
                 catch { }

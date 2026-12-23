@@ -303,7 +303,7 @@ function start() {
   devctl = require('../../shared/devctl-mesh.js').onHub(hub, {
     local: devLocal,
     make: (dl, pid) => new DevCtl({
-      link: dl, local: devLocal, sharedLocal: true, version: app.getVersion(),
+      link: dl, local: devLocal, sharedLocal: true, version: app.getVersion(), perf: { helper: () => helper },
       watching: () => watching() && hub.selectedId === pid, // asks only for the device Overview shows
       adb: () => { // the phone's wireless debugging, for that phone only
         if (hub.selectedId !== pid) return null;
