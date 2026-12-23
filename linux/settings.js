@@ -123,6 +123,7 @@ function normalize(s) {
       // 'steady' (no zero playout delay on the stream: WebRTC paces it itself, as a web browser plays it)
       pacing: ['smooth', 'steady'].includes(mon.pacing) && (s.rev || 0) >= 8 ? mon.pacing : 'fast', // rev 8: back to Fastest once
       framegen: bool(mon.framegen, false), // in-between frames on the GPU (shared/framegen.js), off by default
+      bar: ['top', 'bottom', 'left', 'right', 'none'].includes(mon.bar) ? mon.bar : 'top', // the side the screen window's toolbar comes in from (monitor-bar.js)
     },
     // Remote tab (shared/phone-remote.js): the phone's Remote page moves the pointer and types here
     // Real gamepad (pad): its sticks and buttons as a controller here, off until turned on
