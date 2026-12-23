@@ -886,6 +886,8 @@ app.whenReady().then(() => {
       send: (m) => peer.sendToClient(m),
       session: () => peer._fxSession(),
       peerName: () => (peer.current && peer.current.name) || '',
+      peerId: () => peer.current && peer.current.deviceId,
+      isComputer: () => !(peer.current && P.isPhoneOs(peer.current.os)),
       setRequest: (fn) => { peer.drive = fn; },
     },
     onChange: pushState,
@@ -915,6 +917,7 @@ app.whenReady().then(() => {
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet Finder's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: () => store.saveSettings(settings), push: pushState, getDrive: () => svc.getDrive(), loadDrive: () => svc.loadDrive(),
+    on: (t, fn) => peer.on(`t:${t}`, (m) => fn(m)),
     phoneShare: () => { const h = phoneHub || loadHub(); return h && h.share; },
     devices: () => (() => { const c = peer.current; if (c && c.deviceId) return [{ id: c.deviceId, name: c.name, os: c.os }]; return (pairing ? pairing.list() : []).slice(0, 1).map((d) => ({ id: d.id, name: d.name, os: d.os })); })(),
     pick: async () => { const r = await require('electron').dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
