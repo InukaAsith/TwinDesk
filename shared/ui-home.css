@@ -296,7 +296,7 @@ body.no-peer:not(.previewing) #nav li.sep { margin-top: auto; }
 .hg-body > .hm-set > .card-wrap { height: 100%; display: flex; flex-direction: column; margin: 0; }
 .hg-body > .hm-set > .card-wrap > .card { flex: 1; min-height: 0; overflow: auto; margin: 0; }
 .hm-row-off { display: none !important; }
-#page-home .hm-foot[hidden] { display: none; }
+.hm-foot[hidden] { display: none; }
 .hm-mini svg { transform: rotate(90deg); }
 /* Home's cards: no scrollbar of their own; a list's link (All devices…) at the foot of its card */
 #page-home .hg-body > .hm-card { overflow: hidden; }
