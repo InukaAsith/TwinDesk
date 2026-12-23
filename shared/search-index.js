@@ -124,6 +124,8 @@ const ENTRIES = [
   { t: 'Dark mode', page: 'general', sec: 'Appearance', k: 'theme, appearance, light, dark, look' },
   { t: 'Accent colour', page: 'general', sec: 'Appearance', k: 'color, accent, tint, look, appearance' },
   { t: 'Glass or simple look', page: 'general', sec: 'Appearance', on: 'desk', k: 'style, glass, transparency, blur, appearance' },
+  { t: 'New badges', page: 'general', sec: 'Appearance', on: 'desk', k: 'new pill, badge, hide new, highlights' },
+  { t: 'Update reminders', page: 'general', sec: 'Appearance', on: 'desk', k: 'updates, notification, banner, pop-up, stop asking, reminder' },
   { t: 'Arrange the pages', page: 'general', sec: 'Appearance', k: 'sidebar order, bottom bar, reorder, customize tabs, arrange, move tabs' },
   { t: 'Modules: turn pages off', page: 'general', sec: 'Plugins & Modules', k: 'modules, hide pages, disable features, lighter' },
   { t: 'Plugins & Modules', page: 'general', sec: 'Plugins & Modules', on: 'desk', k: 'plugins, plugin store, add-ons, uninstall a feature, install' },

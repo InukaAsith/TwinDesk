@@ -26,6 +26,7 @@ UI.tab({
     const recvReset = UI.button(t('Downloads'), () => api.resetReceivedFolder(), 'small');
     const recvOpen = UI.button(t('Open'), () => api.openReceivedFolder(), 'small');
     const recvRow = UI.row(t('Received files'), '', [recvOpen, recvReset, recvChange], { literal: true });
+    const notices = UI.noticeRows ? UI.noticeRows() : null;
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // Off, While connected, or Always: connected or not, for a computer on its own (settings.app.keepAwake, keepAwakeAlways)
     const awakeSeg = UI.segmented([
@@ -150,6 +151,7 @@ UI.tab({
         accentRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
+        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
         wallRow,
         media.el,
       ]),
@@ -197,6 +199,7 @@ UI.tab({
       for (const k of Object.keys(partSw)) partSw[k].set(ov[k] !== false);
       startup.set(s.startup);
       hudSw.set(s.app.hud);
+      if (notices) notices.set(s);
       awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
       const canLock = s.proximityLockSupported === true;
       proximitySw.disable(!canLock);

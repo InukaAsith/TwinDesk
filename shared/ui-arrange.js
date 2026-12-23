@@ -18,6 +18,7 @@
   const KEY = 'twindesk.navKinds'; // { android: items, … }; [] the default order
   const OLD = 'twindesk.navOrder'; // before there was one per kind: for each kind (not a web device's pages) until it's arranged
   const SHUT = 'twindesk.navShut'; // the groups closed in the sidebar
+  const NO_PLUGINS = 'twindesk.navPlugins'; // 'off': no Plugins above General (Arrange's switch)
   const GREY = 'linear-gradient(180deg, #8e8e93, #636366)'; // a group's and an own page's tile
   const KINDS = [['android', 'Android'], ['ios', 'iPhone'], ['computer', 'Mac/PC'], ['tv', 'Android TV'], ['web', 'Web']];
   const L = window.NavLayout;
@@ -420,7 +421,7 @@
 
     // ---- the window
     const tabs = el('div', { class: 'arrange-kinds', attrs: { role: 'tablist' } });
-    const hint = el('p', { class: 'hint', text: t('Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.') });
+    const hint = el('p', { class: 'hint', text: t('Drag to reorder. Drop one page on another to combine them. Each type of device keeps its own order.') });
     const restart = el('p', { class: 'hint arrange-restart', text: t('Turning a page off or on finishes when TwinDesk restarts.') });
     const restartBtn = UI.button(t('Done and restart'), () => done(true), 'small primary');
     const doneBtn = UI.button(t('Done'), () => done(false), 'small primary');
@@ -463,6 +464,11 @@
       };
       popMenu(at, [{ label: t('Make a group'), icon: 'folder', run: () => join('group') }, { label: t('Make a page'), icon: 'apps', run: () => join('page') }]);
     }
+    // Plugins above General: the same for every kind; kept by Done.
+    let plugOn = pluginsShown();
+    const plugSw = UI.switch((v) => { plugOn = v; }, { label: t('Show Plugins in the sidebar') });
+    plugSw.set(plugOn);
+    const plugRow = UI.api && UI.api.plugins ? el('div', { class: 'arrange-plugins' }, [UI.row(t('Show Plugins in the sidebar'), '', [plugSw])]) : null;
     const addBtn = UI.button(t('Add'), () => popMenu(addBtn, [
       { label: t('Group'), icon: 'folder', run: () => add('group') },
       { label: t('Page'), icon: 'apps', run: () => add('page') },
@@ -482,6 +488,7 @@
         for (const m of gone) if (!turned.some((x) => x[0] === m)) await UI.setModule(m, false, UI.state, true); // off already
         const changed = Object.entries(drafts).filter(([, v]) => v.dirty);
         for (const [k, v] of changed) write(k, v.reset ? [] : L.cleanItems(v.items));
+        if (plugOn !== pluginsShown()) showPlugins(plugOn);
         close();
         if (andRestart) UI.api.relaunch();
         else if (changed.length) location.reload();
@@ -489,7 +496,7 @@
       } catch (e) { busy = false; restart.hidden = false; restart.textContent = t('Couldn’t save: {error}', { error: e.message }); }
     }
     const pop = el('div', { class: 'arrange-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Arrange the sidebar') } }, [
-      el('div', { class: 'arrange-top' }, [el('h2', { text: t('Arrange the sidebar') }), UI.button(t('Plugins & Modules'), () => UI.openPlugins(), 'small')]), tabs, hint, list, restart,
+      el('div', { class: 'arrange-top' }, [el('h2', { text: t('Arrange the sidebar') }), UI.button(t('Plugins & Modules'), () => UI.openPlugins(), 'small')]), tabs, hint, list, plugRow, restart,
       el('div', { class: 'arrange-actions' }, [UI.button(t('Reset'), reset, 'small'), addBtn, el('span', { class: 'arrange-space' }), UI.button(t('Cancel'), close, 'small'), doneBtn, restartBtn]),
     ]);
     open = el('div', { class: 'arrange-overlay' }, [pop]);
@@ -508,10 +515,30 @@
   // Icons of modules whose pages aren't loaded (their page's icon, where it isn't the module's id).
   const MOD_ICON = { home: 'overview', share: 'display', notifications: 'bell', mount: 'folder', calls: 'call', messages: 'message', media: 'photo', pfiles: 'folder', papps: 'apps', mirror: 'phone', drop: 'message', web: 'globe', airplay: 'display', iossign: 'phone', phoneunlock: 'phone' };
 
+  // Plugins, above General: opens the Plugins window. One of the bottom items, so every arrangement keeps it there.
+  let plugLi = null;
+  const pluginsShown = () => { try { return localStorage.getItem(NO_PLUGINS) !== 'off'; } catch (_) { return true; } };
+  function showPlugins(on) {
+    try { if (on) localStorage.removeItem(NO_PLUGINS); else localStorage.setItem(NO_PLUGINS, 'off'); } catch (_) { /* this time only */ }
+    if (plugLi) plugLi.hidden = !on;
+  }
+  function addPlugins() {
+    const general = nav.querySelector('.nav-item[data-base="general"]');
+    if (!general || !UI.api || !UI.api.plugins) return;
+    const tile = UI.el('span', { class: 'tile' }, [UI.icon('apps')]);
+    tile.style.background = 'linear-gradient(180deg, #7d7aff, #5856d6)';
+    const b = UI.el('button', { class: 'nav-item nav-plugins' }, [tile, UI.el('span', { class: 'label', text: t('Plugins') }), UI.el('span', { class: 'state' })]);
+    b.onclick = () => UI.openPlugins();
+    plugLi = UI.el('li', {}, [b]);
+    plugLi.hidden = !pluginsShown();
+    general.parentElement.before(plugLi);
+  }
+
   // The groups, and the sidebar held (Arrange) or right-clicked (the menu).
   UI.arrangeHold = (el) => {
     if (!el) return;
     nav = el;
+    addPlugins();
     for (const li of nav.children) {
       const id = baseId(li);
       if (!id.startsWith('x-')) { base.push(li); continue; }

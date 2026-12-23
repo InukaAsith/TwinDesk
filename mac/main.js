@@ -602,9 +602,15 @@ function showWindow() {
 
 function showUpdateWindow() {
   showWindow();
-  if (win && !win.isDestroyed()) {
-    win.webContents.send('show-update');
-  }
+  whenLoaded((wc) => wc.send('show-update'));
+}
+
+// A window just made hears nothing until its page has loaded.
+function whenLoaded(fn) {
+  const w = win;
+  if (!w || w.isDestroyed()) return;
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', () => fn(w.webContents));
+  else fn(w.webContents);
 }
 
 // The menu bar's ReZume items: Continue the other side's, Send ours there.

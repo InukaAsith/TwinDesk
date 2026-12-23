@@ -12,6 +12,7 @@
   let overlay = null;
   let banner = null;
   let lastUpdates = null;
+  let wanted = false; // asked for before the first state came (a window just made)
   let dismissedPromptFor = '';
   let bannerDismissedFor = '';
 
@@ -331,6 +332,7 @@
   function show(updatesState) {
     createElements();
     const u = updatesState || lastUpdates;
+    wanted = !u;
     if (!u) return;
 
     const {
@@ -387,7 +389,7 @@
 
     // Check banner visibility
     if (banner && banner._refs) {
-      const showBanner = u.available && !u.skipped && bannerDismissedFor !== u.latest;
+      const showBanner = u.available && u.remind !== false && !u.skipped && bannerDismissedFor !== u.latest;
       banner.hidden = !showBanner;
       if (showBanner) {
         banner._refs.lead.textContent = t('TwinDesk {version} is available.', { version: u.latest });
@@ -397,6 +399,7 @@
       }
     }
 
+    if (wanted) return show(u);
     // Auto-prompt modal if newly available and not dismissed yet
     if (u.available && !u.skipped && u.promptUpdate && dismissedPromptFor !== u.latest) {
       dismissedPromptFor = u.latest;
