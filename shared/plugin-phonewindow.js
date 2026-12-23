@@ -29,6 +29,7 @@ function LAYER(host, data, run) {
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40';
   document.body.appendChild(root);
   let seen = null, last = null, swallowed = false, dead = false;
+  const pressed = new Set(); // mouse buttons it kept from the phone: their release is told wherever the pointer is by then
   const locked = () => document.pointerLockElement === canvas;
   const mods = (e) => ({ shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
   const ask = (e, x) => {
@@ -39,15 +40,20 @@ function LAYER(host, data, run) {
   };
   const key = (e) => ask(e, { type: e.type, code: e.code, key: e.key, repeat: e.repeat, ...mods(e) });
   const mouse = (e) => {
-    if (e.target !== canvas && !locked()) return; // the bars stay TwinDesk's
+    if (e.target !== canvas && !locked() && !(pressed.size && /^pointer(up|cancel|move)$/.test(e.type))) return; // the bars stay TwinDesk's
     const r = canvas.getBoundingClientRect();
     const x = { type: { pointerdown: 'mousedown', pointerup: 'mouseup', pointercancel: 'mouseup', pointermove: 'mousemove', wheel: 'wheel' }[e.type], x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, dx: e.movementX || 0, dy: e.movementY || 0, button: e.button, buttons: e.buttons, pointer: e.pointerType || 'mouse', ...mods(e) };
     if (e.type === 'wheel') { x.deltaX = e.deltaX; x.deltaY = e.deltaY; }
+    // A second button while one is held comes from the browser as a move that names it.
+    if (e.type === 'pointermove' && e.button >= 0) x.type = e.buttons & ([1, 4, 2, 8, 16][e.button] || 0) ? 'mousedown' : 'mouseup';
     const eat = ask(e, x);
     if (e.type === 'pointerdown') swallowed = eat;
+    if (x.type === 'mousedown' && eat) pressed.add(e.button);
+    else if (e.type === 'pointerup' || e.type === 'pointercancel') pressed.clear(); // the last one
+    else if (x.type === 'mouseup') pressed.delete(e.button);
   };
   const menu = (e) => { if (swallowed) { e.preventDefault(); e.stopImmediatePropagation(); } };
-  const blur = () => { try { seen({ type: 'blur' }); } catch (_) { /* its own trouble */ } };
+  const blur = () => { pressed.clear(); try { seen({ type: 'blur' }); } catch (_) { /* its own trouble */ } };
   const ALL = [['keydown', key], ['keyup', key], ['pointerdown', mouse], ['pointerup', mouse], ['pointercancel', mouse], ['pointermove', mouse], ['wheel', mouse], ['contextmenu', menu]];
   const listen = (on) => {
     const f = on ? 'addEventListener' : 'removeEventListener';
@@ -83,11 +89,14 @@ function LAYER(host, data, run) {
   try { run(layer); } catch (e) { host.send({ t: 'error', text: String((e && e.stack) || e) }); }
 }
 
-// A button in the window's title bar.
+// A button in the window's title bar, as its own look there (Linux and the Mac have no .ctl of their own).
+const BUTTON_CSS = `.td-plugin-ctl { -webkit-app-region: no-drag; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; display: grid; place-items: center; padding: 0; flex: none; }
+.td-plugin-ctl:hover { background: var(--hover); }
+.td-plugin-ctl svg { width: 15px; height: 15px; fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }`;
 function BUTTON(layer) {
   const { title, d } = layer.data;
   const b = document.createElement('button');
-  b.className = 'ctl';
+  b.className = 'ctl td-plugin-ctl';
   b.title = title;
   b.setAttribute('aria-label', title);
   const NS = 'http://www.w3.org/2000/svg';
@@ -110,6 +119,7 @@ class PhoneWindows {
     this.known = new Map(); // window id → what the plugins were told of it
     this.watched = new Map(); // PhoneViews → its listeners
     this.layers = new Map(); // key → layer
+    this.stops = new WeakSet(); // plugins (h) whose layers go when they stop
     this.seq = 0;
     this.offs = [];
   }
@@ -124,7 +134,8 @@ class PhoneWindows {
   }
   _view(u, v) {
     const s = v.size || {};
-    return { id: v.id, device: this._device(u), kind: v.kind, app: v.app || (v.kind === 'screen' ? u.views.activeApp || '' : ''), title: String(v.title || ''), width: s.width || 0, height: s.height || 0, focused: !!v.win && !v.win.isDestroyed() && v.win.isFocused() };
+    return { id: v.id, device: this._device(u), kind: v.kind, app: v.app || (v.kind === 'screen' ? u.views.activeApp || '' : ''), title: String(v.title || ''), width: s.width || 0, height: s.height || 0, focused: !!v.win && !v.win.isDestroyed() && v.win.isFocused(),
+      fingers: v.native || v.relay || v.usb ? 1 : 10 }; // only wireless debugging and the USB cable to an Android phone hold several
   }
   list() {
     const out = [];
@@ -190,19 +201,29 @@ class PhoneWindows {
     const key = `${++this.seq}`;
     const x = { key, win: f.v.id, wc, world: 1200 + this.seq, down: new Map(), ready: false, queue: [], onMessage, onClose, h };
     x.post = (m) => { if (!x.ready) x.queue.push(m); else if (!wc.isDestroyed()) wc.send(CH, { key, m }); };
+    x.end = () => {
+      if (wc.isDestroyed()) return;
+      wc.send(CH, { key, m: { t: 'stop' } });
+      if (x.css) wc.removeInsertedCSS(x.css).catch(() => {});
+    };
+    // Taken away while it was still starting: it ends as soon as it can hear it, or it would keep the window's keys.
+    const gone = () => { if (this.layers.has(key)) return false; x.end(); return true; };
     x.start = async () => {
       await wc.executeJavaScriptInIsolatedWorld(PRELOAD_WORLD, [{ code: `twindeskLayers(${JSON.stringify(key)}, ${x.world}, ${JSON.stringify(h.m.name)})` }]);
+      if (gone()) return;
       if (css) x.css = await wc.insertCSS(css);
+      if (gone()) return;
       const code = `(${LAYER})(globalThis.twindeskLayer, ${JSON.stringify(data === undefined ? null : data)}, function (layer) {\n${body}\n})`;
       await wc.executeJavaScriptInIsolatedWorld(x.world, [{ code, ...(url ? { url } : {}) }]);
+      if (gone()) return;
       x.ready = true;
       for (const m of x.queue.splice(0)) x.post(m);
     };
     this.layers.set(key, x);
     this._start();
-    const go = () => { if (!wc.isDestroyed() && this.layers.has(key)) x.start().catch((e) => { this.S.log(`[plugins] ${h.id}: phone window: ${e.message}`); this._drop(x); }); };
+    const go = () => { if (!wc.isDestroyed() && this.layers.has(key)) x.start().catch((e) => { this.S.log(`[plugins] ${h.id}: phone window: ${e.message}`); this._drop(x); x.end(); }); };
     if (wc.isLoading()) wc.once('did-finish-load', go); else go();
-    h.onStop(() => this._drop(x));
+    if (!this.stops.has(h)) { this.stops.add(h); h.onStop(() => { for (const l of [...this.layers.values()]) if (l.h === h) this._drop(l); }); }
     return x;
   }
   _from(x, m) {
@@ -228,10 +249,7 @@ class PhoneWindows {
     if (!this.layers.delete(x.key)) return;
     const f = closed ? null : this._find(x.win);
     if (f && f.v.size) for (const [id, [px, py]] of [...x.down]) this._touch(x, f, 'up', id, px, py); // no finger stays on the phone
-    if (!x.wc.isDestroyed()) {
-      x.wc.send(CH, { key: x.key, m: { t: 'stop' } });
-      if (x.css) x.wc.removeInsertedCSS(x.css).catch(() => {});
-    }
+    if (x.ready) x.end();
     if (x.onClose) x.onClose();
     this._maybeStop();
   }
@@ -254,7 +272,7 @@ class PhoneWindows {
         const d = String((o && icons.PATHS && icons.PATHS[o.icon]) || (o && o.icon) || '');
         if (!/^[Mm][0-9A-Za-z ,.\-]{4,4000}$/.test(d)) throw new Error('icon');
         const x = this._put(h, win, {
-          body: `(${BUTTON})(layer)`, data: { title: String((o && o.title) || h.m.name).slice(0, 80), d },
+          body: `(${BUTTON})(layer)`, css: BUTTON_CSS, data: { title: String((o && o.title) || h.m.name).slice(0, 80), d },
           onMessage: () => { const f = this._find(x.win); if (f) h.call(String(o.op), { ...(o.args && typeof o.args === 'object' ? o.args : {}), win: this._view(f.u, f.v) }).then((r) => { if (!r.ok) this.S.log(`[plugins] ${h.id}: ${r.error}`); }); },
         });
         return { remove: () => this._drop(x) };

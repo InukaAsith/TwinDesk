@@ -57,4 +57,5 @@ exports.activate = (ctx) => {
     layer.on('message', (m) => got.push(['layer', m]));
   });
   ctx.handle('layerOff', () => layer.remove());
+  ctx.handle('layerBrief', ({ win: w }) => ctx.phoneWindow.layer(w, { js: 'ui/layer.js', data: { key: 'KeyQ' } }).remove());
 };
