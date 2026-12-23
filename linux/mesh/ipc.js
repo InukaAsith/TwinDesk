@@ -168,6 +168,12 @@ function setupIpc(ctx) {
     change('app', appSettings, () => ctx.onApp && ctx.onApp());
   });
   handle('setProximityLock', (on) => {
+    if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+      if (on.away && !ctx.proximityLock?.supported) return;
+      if (!on.away) ctx.proximityLock?.cancel();
+      change('app', { proximityLockAway: on.away }, () => { ctx.proximityLock?.apply?.(); ctx.phoneState?.apply(); });
+      return;
+    }
     if (typeof on !== 'boolean' || (on && !ctx.proximityLock?.supported)) return;
     if (!on) ctx.proximityLock?.cancel();
     change('app', { proximityLock: on }, () => ctx.proximityLock?.apply?.()); // Linux: the session watcher starts or stops
@@ -474,7 +480,7 @@ function setupIpc(ctx) {
   handle('setNet', (partial) => {
     if (partial?.ble === false && settings.net.ble !== false) ctx.proximityLock?.reset();
     const { blePc, ...rest } = partial && typeof partial === 'object' ? partial : {};
-    change('net', rest, () => ctx.applyNet());
+    change('net', rest, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
   });
   handle('setMesh', (partial) => change('mesh', partial, () => ctx.applyMesh && ctx.applyMesh()));
   // Debug (shared/debug-start.js, docs/debug.md): ask any device of the mesh; who may debug this computer.

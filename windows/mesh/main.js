@@ -244,6 +244,7 @@ let net = null; // Wi-Fi for a session through Bluetooth (netlink.js)
 let wifi = null; // this PC's Wi-Fi for it: hosting, joining (wifi.js)
 let hostServer = null; // server.js, once the certificate exists
 let proximityLock = null;
+let phoneState = null; // each phone's Do Not Disturb, near or away (shared/phonestate.js)
 // (the screen and apps of a phone in windows here: phoneview.js, per phone, phone.views for the active one)
 let lastMode = 'home';
 let fw = { checking: true, ok: null, message: 'Checking…' }; // firewall self-check
@@ -757,6 +758,7 @@ function start() {
     devctl: () => devctl, chats: () => chats, consent: () => consent, edges: () => edges, pairSync: () => pairSync, termNames: () => termNames, mgr: () => mgr, padShare: () => padShare, ownSound: () => ownSound, unlocker: () => unlocker, viewers: () => viewers, qrPair: qrPairView, adbQr: adbQrDo, explorer: () => explorer, hub, link, discovery, screen, clip, kvm, layoutSync, terminal, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
+    get phoneState() { return phoneState; },
     get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
     checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
   Look.applyTheme(nativeTheme, settings.ui.theme);
@@ -948,6 +950,12 @@ function startPhone(server, pairing) {
     t, open: () => goTab('iossign'), // TwinDesk expired on the device: its notification opens this page
   });
   const { PcNow } = require('../../shared/pcnow.js');
+  // Each phone's Do Not Disturb, and near or away (shared/phonestate.js, docs/phone-state.md): it listens; nothing runs until a phone asks.
+  phoneState = new (require('../../shared/phonestate.js').PhoneState)({
+    settings: () => settings, helper: () => helper, lock: () => proximityLock, onChange: pushState,
+    popup: (key, vars) => hud && hud.show('away', { key, vars }),
+  });
+  server.on('forget', () => phoneState.forget());
   phone = new PhoneSet({
     hub, link: pl, raw: server, discovery, pairing, wired,
     make: (scoped) => {
@@ -972,6 +980,7 @@ function startPhone(server, pairing) {
       return { phone: ph, bridge, views };
     },
     onUnit: (u) => {
+      phoneState.add({ link: u.link, phone: u.phone, views: u.views });
       u.phone.on('change', () => layoutSync && layoutSync.phonesChanged()); // turned, or came and went: its tile on the map (#375)
       u.phone.on('change', pushState);
       if (vcam) u.views.vcam = vcam; // a phone's camera feeds the virtual camera too
@@ -1160,13 +1169,13 @@ function loadHub() {
   phoneHub.on('change', pushState);
   phoneHub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
   const popup = () => {
-    if (!callwin && !phoneHub.call) return;
+    if (!callwin && (!phoneHub.call || phoneHub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here
     callwin = callwin || require('../../shared/callwin.js');
     callwin.update(phoneHub, { corner: 'bottom', open: goTab, getLanguage: () => i18n.locale });
   };
   phoneHub.on('call', popup);
   // Calls › Pause what plays here: what plays on this computer pauses for a call (shared/callpause.js, #293).
-  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true });
+  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true && !phoneHub.quietCall });
   phoneHub.on('call', (c) => callPause.onCall(c));
   phoneHub.on('change', popup);
   phoneHub.on('call', () => hubLink.refresh()); // a call that ended lets it go to the active phone
@@ -1739,6 +1748,7 @@ function buildState() {
     look: Look.view(settings.ui, systemPreferences),
     app: settings.app,
     proximityLockSupported: proximityLock?.supported === true,
+    phoneState: phoneState ? phoneState.view() : [],
     engines: enginesView(),
     encoder: require('../encoder').view(), // General › Advanced › Hardware encoder
     version: app.getVersion(),

@@ -118,7 +118,9 @@ UI.tab({
     const viaCard = UI.card('', [viaRow]);
     const rezume = UI.rezumeCard ? UI.rezumeCard() : { el: UI.el('div', { hidden: true }), update() {} }; // the phone's ReZume (shared/ui-rezume.js; not in Multi-device)
     // The phone's apps fill the page; how it connects and its options open from the gear on its card.
+    const awayNote = UI.nearNote ? UI.nearNote('screen') : null; // Screen and control only while I'm near, on the phone (shared/ui-near.js)
     body.append(notConnected);
+    if (awayNote) body.append(awayNote.el);
     UI.gearView(body, { topCard: hero, main: [rezume.el, appsCard, winCard], settings: [viaCard, adbCard, optsCard] });
 
     let appsKey = '';
@@ -131,6 +133,7 @@ UI.tab({
     function render(s) {
       rezume.update(s);
       media.update(s);
+      if (awayNote) awayNote.update(s);
       const ph = s.phone || {};
       const c = ph.connected;
       const info = ph.info || {};

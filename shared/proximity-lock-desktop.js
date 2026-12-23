@@ -32,9 +32,14 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
   const replacing = (ctx) => [...server.sockets].some((candidate) =>
     !candidate.authed && candidate.pendingId === ctx.deviceId && !candidate.expectedClose && !candidate.released &&
     candidate.ws.readyState === candidate.ws.OPEN);
+  // Every other phone connected is away too.
+  const allAway = (ctx, away) => [...(server.clients ? server.clients.values() : [server.current])]
+    .every((c) => !isAuthenticatedPhone(c) || c.deviceId === ctx.deviceId || away.has(c.deviceId));
   const controller = new ProximityLock({
     enabled: () => settings.app.proximityLock === true,
     canLock: (ctx) => !present(ctx) && !occupied(ctx) && !replacing(ctx) && paired(ctx) && isUnlocked(),
+    awayEnabled: () => settings.app.proximityLockAway === true,
+    canLockAway: (ctx, away) => allAway(ctx, away) && paired(ctx) && isUnlocked(),
     prompt: countdownPrompt({ i18n, messageKey: 'Computer locks in {seconds} s', isUnlocked,
       wayland: linux && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY) }),
     lock() {
@@ -49,10 +54,10 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
     const clients = server.clients ? server.clients.values() : [server.current];
     for (const ctx of clients) if (isAuthenticatedPhone(ctx) && affected(ctx)) controller.forget(ctx.deviceId);
   };
-  // Linux: the logind watcher (a gdbus monitor process) runs only while the switch is on.
+  // Linux: the logind watcher (a gdbus monitor process) runs only while a switch is on.
   const apply = () => {
     if (!linux || !nativeLock) return;
-    const want = settings.app.proximityLock === true;
+    const want = settings.app.proximityLock === true || settings.app.proximityLockAway === true;
     if (want && !linuxSession && linuxProbe !== false) {
       linuxSession = watchLinuxSession(reset, onChange);
       linuxProbe = !!linuxSession;
@@ -88,6 +93,8 @@ function installProximityLock({ server, pairing, settings, i18n, occupied, onCha
     get supported() { return supported(); },
     apply, // the switch changed (General › Security)
     cancel: () => controller.cancel(),
+    movedAway: (ctx) => controller.movedAway(ctx), // Lock when the phone moves away (phonestate.js)
+    cameBack: (id) => controller.cameBack(id),
     forget: (id) => controller.forget(id),
     reset,
     bluetoothOff: () => disarmPhones((ctx) => ctx.transport === 'ble'),

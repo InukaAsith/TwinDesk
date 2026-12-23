@@ -118,6 +118,9 @@ Each is switched on by a field the computer sends; the messages themselves are d
 | Message | Field | Values | Used for |
 |---|---|---|---|
 | `phone.info` (phone to computer) | `caps` | `mirror.native`: the phone can share its own screen without wireless debugging | the Screen page offers mirroring in Limited mode |
+| `phone.info` (phone to computer) | `caps` | `dnd`: it says when it's in Do Not Disturb (`dnd: true/false`) | Notifications > Follow the phone's Do Not Disturb; without it the row says the phone needs an update |
+| `phone.info` (phone to computer) | `caps` | `near`: it can tell near from away ([phone-state.md](phone-state.md)) | General > Lock when the phone moves away |
+| `hub.state` (phone to computer) | `contacts: {on, perm}` | Contacts backup, allowed there or not | Messages > Back up contacts; without it the phone needs an update |
 | `phone.info` (TV to computer) | `caps` | `tv`: TwinDesk TV (`android-tv/`), a phone on the wire that takes only the screen, the sound, files and the cursor and keyboard | the computer shows it as a TV, with only those pages (below) |
 | `beacon` (TV) | `tv: 1` | the same, before it connects | a TV icon in the computers' lists |
 | `beacon` (TV) | `ap: 1`, `phost` | the TV hosts phones (Connect with Android, `android-tv/.../Phones.kt`) | phones list it, as a TV |

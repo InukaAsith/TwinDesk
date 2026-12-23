@@ -283,13 +283,14 @@ class Notifs(core: Core) : Feature(core) {
     }
 
     // From NotifListener: a new notification on this phone.
-    fun posted(sbn: StatusBarNotification) {
-        runCatching { chatPosted(sbn) }
+    // held: it came while this phone was away from the computer, which files it without a pop-up (Near.kt).
+    fun posted(sbn: StatusBarNotification, held: Boolean = false, quiet: Boolean = true) {
+        if (!held) runCatching { chatPosted(sbn) }
         // A call in an app (WhatsApp, Instagram…): the computer's call window, with Answer and Decline (Calls.kt).
         val cn = sbn.notification
-        if (cn != null && cn.category == Notification.CATEGORY_CALL && sbn.packageName != core.ctx.packageName &&
+        if (!held && cn != null && cn.category == Notification.CATEGORY_CALL && sbn.packageName != core.ctx.packageName &&
             runCatching { core.hub.appCallPosted(sbn, appNameOf(sbn.packageName), extractTitle(cn.extras)) }.getOrDefault(false)) return
-        runCatching { core.peer.notifPosted(sbn, this) } // and to a phone connected with Connect with Android (Peer.kt)
+        if (!held) runCatching { core.peer.notifPosted(sbn, this) } // and to a phone connected with Connect with Android (Peer.kt)
         if (!peerAccepts || !core.sync.get("notifs", "out") || !core.link.connected) return
         val n = sbn.notification ?: return
         val pkg = sbn.packageName
@@ -310,6 +311,7 @@ class Notifs(core: Core) : Feature(core) {
         val title = extractTitle(x)
         val text = extractText(x)
         if (title.isEmpty() && text.isEmpty()) return
+        if (!held && core.nearIf?.holdsNotif(sbn.key) == true) return // away: sent on coming back, if it's still here
 
         // Deduplicate rapid duplicate notifications (e.g. summary + child sent at same instant);
         // a progress bar instead: once a second, and always its end.
@@ -355,6 +357,8 @@ class Notifs(core: Core) : Feature(core) {
                 if (reply != null) put("reply", true) // the computer may answer it (notif.reply)
                 if (buttons.isNotEmpty()) put("actions", jsonArray(buttons.map { it.title.toString().take(40) }))
                 if (live != null) put("live", live)
+                if (held && quiet) put("held", true)
+                if (core.dnd.on) put("dnd", true) // this phone is in Do Not Disturb (Dnd.kt)
                 if (peerRich && !hide) {
                     picOf(n)?.let { put("pic", it) } // a big picture (a photo sent in a chat, a screenshot)
                     avatarOf(n)?.let { put("avatar", it) } // the sender's or the chat's picture
@@ -364,6 +368,15 @@ class Notifs(core: Core) : Feature(core) {
         sent++
         core.changed()
     }
+
+    // Back near the computer (Near.kt): of what came meanwhile, the notifications still here, oldest first.
+    // quiet: marked held, so they don't pop up there.
+    fun sendHeld(keys: Set<String>, max: Int, quiet: Boolean) {
+        val l = NotifListener.running ?: return
+        runCatching { l.activeNotifications }.getOrNull()?.filter { it.key in keys }?.sortedBy { it.postTime }?.takeLast(max)
+            ?.forEach { runCatching { posted(it, held = true, quiet = quiet) } }
+    }
+    fun chatsBack() { if (chatsWanted) chatSnapshot() }
 
     // From NotifListener: gone from this phone (swiped, opened, or the app took it back): from the
     // computer's list too.
