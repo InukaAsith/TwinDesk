@@ -236,6 +236,7 @@ function publishState() {
       state.found = discovery.list();
     }
     if (links) state.guest = links.view();
+    state.phoneState = svc && svc.phoneState ? svc.phoneState.view() : []; // shared/phonestate.js
     state.peers = hub ? hub.peers() : [];
     // The phones whose screen comes through another computer of the mesh (the sidebar opens it): iPhones on a USB cable, Android phones connected there.
     if (svc && svc.android) svc.android.refresh(); // the Android phones we serve to the mesh, when that changed
@@ -1131,6 +1132,12 @@ app.whenReady().then(() => {
       notify: (alert) => showDisconnectNotification(alert, { Notification, t, onClick: () => showWindow() }),
     });
   }
+  // Each phone's Do Not Disturb, and near or away (shared/phonestate.js, docs/phone-state.md): it listens; nothing runs until a phone asks.
+  svc.phoneState = new (require('../../shared/phonestate.js').PhoneState)({
+    settings: () => settings, helper: () => svc.helper, lock: () => proximityLock, onChange: pushState,
+    popup: (key, vars) => hud && hud.show('away', { key, vars }),
+  });
+  server.on('forget', () => svc.phoneState.forget());
   svc.phone = new PhoneSet({
     hub, link: phoneDir, raw: server, discovery, pairing, wired: svc.wired,
     make: (scoped) => {
@@ -1145,6 +1152,7 @@ app.whenReady().then(() => {
       return { phone: ph, bridge, views };
     },
     onUnit: (u) => {
+      svc.phoneState.add({ link: u.link, phone: u.phone, views: u.views });
       u.phone.on('change', () => layoutSync && layoutSync.phonesChanged()); // turned, or came and went: its tile on the map (#375)
       u.phone.on('change', pushState);
       const batteryCtx = (view) => {
@@ -1786,13 +1794,13 @@ function loadHub() {
   hub.on('change', pushState);
   hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m));
   const popup = () => {
-    if (!callwin && !hub.call) return;
+    if (!callwin && (!hub.call || hub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here
     callwin = callwin || require('../../shared/callwin.js');
     callwin.update(hub, { corner: 'top', open: goTab, getLanguage: () => i18n.locale });
   };
   hub.on('call', popup);
   // Calls › Pause what plays here: what plays on this computer pauses for a call (shared/callpause.js, #293).
-  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true });
+  const callPause = new (require('../../shared/callpause.js').CallPause)({ media: () => pcNowRef && pcNowRef.media, on: () => settings.hub.callPause === true && !hub.quietCall });
   hub.on('call', (c) => callPause.onCall(c));
   hub.on('change', popup);
   hub.on('call', () => hubLink.refresh()); // a call that ended lets it go to the active phone

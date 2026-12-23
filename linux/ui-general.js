@@ -35,6 +35,7 @@ UI.tab({
     const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -139,7 +140,7 @@ UI.tab({
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
-      UI.card(t('Security'), [proximityRow]),
+      UI.card(t('Security'), [proximityRow, lockAway && lockAway.el].filter(Boolean)),
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,
@@ -195,6 +196,7 @@ UI.tab({
       awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
       const canLock = s.proximityLockSupported === true;
       proximitySw.disable(!canLock);
+      if (lockAway) lockAway.update(s, canLock);
       proximitySw.set(canLock && s.app.proximityLock === true);
       proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
       lockSw.set(s.app.lockTogether === true);

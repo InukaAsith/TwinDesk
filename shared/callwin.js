@@ -65,7 +65,7 @@ function update(h, o) {
   opts = o;
   wire();
   const v = hub.view;
-  if (v.call) {
+  if (v.call && !hub.quietCall) {
     clearTimeout(closeTimer);
     closeTimer = null;
     if (!win || win.isDestroyed()) open();

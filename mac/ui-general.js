@@ -50,6 +50,7 @@ UI.tab({
     ], (v) => api.setApp({ keepAwake: v !== 'off', keepAwakeAlways: v === 'always' })); // #240, shared/keepawake.js
     const proximityLockLabel = t('Lock Mac when the phone disconnects');
     const proximityLockSw = UI.switch((v) => api.setProximityLock(v), { label: proximityLockLabel });
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // Wake this Mac from the other computer; the Share menu entry.
@@ -135,6 +136,7 @@ UI.tab({
       ]),
       UI.card(t('Security'), [
         UI.row(proximityLockLabel, t('If the last connected paired phone drops unexpectedly, you have 15 seconds to cancel before this Mac locks.'), [proximityLockSw]),
+        ...(lockAway ? [lockAway.el] : []),
       ]),
       UI.card(t('Appearance'), [
         styleRow,
@@ -201,6 +203,7 @@ UI.tab({
         loginSw.set(s.app.openAtLogin);
         awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
         proximityLockSw.set(s.app.proximityLock === true);
+        if (lockAway) lockAway.update(s);
         lockSw.set(s.app.lockTogether === true);
         hudSw.set(s.app.hud !== false);
         pingSw.set(s.app.keepPinging === true);
