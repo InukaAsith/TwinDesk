@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Arrange the sidebar (Mac, Windows, Linux): the pages in the order the person likes, in groups (they
 // open and close, as a browser's tab groups; one page dropped on another asks for one), or on pages of the person's own (a grid or list that
-// opens them). Opened from General › Appearance › Sidebar order, by holding the sidebar, or with a right
+// opens them). Opened from General › Appearance › Sidebar order, or with a right
 // click on it (a menu: Arrange sidebar, Plugins & Modules). General and About stay at the bottom.
 // One arrangement per kind of device (Android, iPhone, Mac/PC, Android TV, Web: picked at the top of the
 // window): the sidebar has the one for the device in session, and changes with it. Nothing connected
@@ -545,7 +545,7 @@
     general.parentElement.before(plugLi);
   }
 
-  // The groups, and the sidebar held (Arrange) or right-clicked (the menu).
+  // The groups, and the sidebar right-clicked (the menu). Not held: a slow click, or one while a page loads, counted as that.
   UI.arrangeHold = (el) => {
     if (!el) return;
     nav = el;
@@ -559,23 +559,8 @@
     nav.replaceChildren(...base);
     new MutationObserver(lit).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] });
     if (UI.api && UI.api.getState) Promise.resolve(UI.api.getState()).then((s) => hideOff((s && s.modules && s.modules.off) || []), () => {});
-    let timer = null;
-    let at = null;
-    let fired = false;
-    const stop = () => { clearTimeout(timer); timer = null; };
-    nav.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      fired = false;
-      at = [e.clientX, e.clientY];
-      stop();
-      timer = setTimeout(() => { timer = null; fired = true; UI.arrangeOpen(); }, 650);
-    });
-    nav.addEventListener('pointermove', (e) => { if (timer && at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 8) stop(); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) nav.addEventListener(ev, stop);
-    nav.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
     nav.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      stop();
       popMenu({ x: e.clientX, y: e.clientY }, [
         { label: t('Arrange sidebar'), icon: 'activity', run: () => UI.arrangeOpen() },
         { label: t('Plugins & Modules'), icon: 'apps', run: () => UI.openPlugins() },

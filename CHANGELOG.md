@@ -78,6 +78,7 @@ Some new text is in English for now in the other languages.
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
 - **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
   Started in the tray, it isn't made until you open it.
 - **Less memory with no sound shared**: the speakers are listed only once a device is connected with audio sharing on,
