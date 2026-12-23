@@ -944,6 +944,7 @@ function startPhone(server, pairing) {
       bridge.wired = wired;
       const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend: fileDrop });
       // On Wi-Fi after Bluetooth, wireless debugging takes a moment more: the window opens once it's up.
+      views.hub = () => loadHub(); // its tray of photos and downloads (shared/phonetray.js)
       views.onNoAdb = (v) => {
         const c = scoped.current;
         if (!c || c.os !== P.OS.ANDROID || !(c.transport === 'ble' || (net && net.linked))) return false;

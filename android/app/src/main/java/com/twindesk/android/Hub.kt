@@ -122,7 +122,7 @@ class Hub(core: Core) : Feature(core) {
             Proto.T.MEDIA_BACKUP -> if (mediaOn && !core.link.ble) media().let { md -> val id = m.str("id", 40); val batch = m.str("batch", 64); run { md.backup(id, batch) } }
             Proto.T.FS_LIST -> if (filesOn) fs().let { f -> run { core.send(f.list(m)) } }
             Proto.T.FS_DO -> if (filesOn) fs().let { f -> run { core.send(f.act(m)) } }
-            Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); run { f.save(paths) } }
+            Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); val batch = m.str("batch", 64); run { if (batch.isEmpty()) f.save(paths) else f.one(paths?.optString(0) ?: "", batch) } }
             Proto.T.FS_EXPECT -> if (filesOn) fs().expect(m.str("batch", 64), m.str("path", 1000))
             else -> return false
         }
@@ -192,7 +192,7 @@ class Hub(core: Core) : Feature(core) {
             "messages" to JSONObject().put("perm", perm("messages")).put("missing", jsonArray(missing("messages"))).put("sims", messages?.sims() ?: JSONArray())
                 .put("mms", true), // pictures and group texts (sms.send image, addrs)
             "media" to JSONObject().put("perm", perm("media")).put("remove", true).put("backup", true), // media.delete; backup: media.index, media.has, media.backup
-            "files" to JSONObject().put("perm", perm("files")),
+            "files" to JSONObject().put("perm", perm("files")).put("one", true), // one: fs.save takes a batch
             "bt" to if (callsOn) bt() else JSONObject(),
             "opens" to Settings.canDrawOverlays(core.ctx), // Allow on the computer opens the prompt here (else a notification)
         )

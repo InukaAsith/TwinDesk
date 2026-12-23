@@ -20,6 +20,7 @@
     volumeDown: '<path d="M3.5 8h2.5l3.5-3v10l-3.5-3H3.5z M11.5 10h5"/>',
     rotate: '<path d="M4.5 10a5.5 5.5 0 1 0 1.6-3.9 M4.5 3.5v3h3"/>',
     autoRotate: '<rect x="6.5" y="4" width="7" height="12" rx="1.5"/><path d="M3 8.5a7.5 7.5 0 0 1 2-4 M17 11.5a7.5 7.5 0 0 1-2 4 M3.5 4.2l1.5.3-.2 1.6 M16.5 15.8l-1.5-.3.2-1.6"/>',
+    tray: '<path d="M3.5 11.5v4h13v-4 M10 3.5v8 M6.8 8.4l3.2 3.2 3.2-3.2"/>',
     power: '<path d="M10 3.5v6 M6.2 6a5.5 5.5 0 1 0 7.6 0"/>',
     screenOff: '<rect x="6" y="3" width="8" height="14" rx="1.5"/><path d="M3.5 3.5l13 13"/>',
     rail: '<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/>',
@@ -42,9 +43,11 @@
   function MirrorRail({ api, canvas, kind, sound = () => null, i18n = root.PlayerI18n }) {
     const t = (k) => (i18n && i18n.t ? i18n.t(k) : k);
     const phone = kind === 'screen' || kind === 'app';
+    const tray = phone && root.PhoneTray ? root.PhoneTray({ api, canvas, i18n }) : null; // files to drag out (shared/phonetray-ui.js)
     const LIST = [
       { k: 'shot', title: 'Screenshot (copied, and saved in Pictures › TwinDesk)' },
       { k: 'rec', title: 'Record (saved in Movies › TwinDesk)' },
+      ...(tray ? [{ k: 'tray', title: 'Files from the phone, to drag out' }] : []),
       ...(phone ? [
         { k: 'volumeUp', title: 'Volume up' },
         { k: 'volumeDown', title: 'Volume down' },
@@ -139,6 +142,7 @@
       el.dataset.k = c.k;
       el.innerHTML = svg(c.k);
       el.onclick = () => {
+        if (c.k === 'tray') return tray.toggle();
         if (c.k === 'shot') shot();
         else if (c.k === 'rec') (rec ? stopRec : startRec)();
         else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });

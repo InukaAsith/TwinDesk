@@ -1607,6 +1607,7 @@ function setupNet() {
   svc.smb.wifi = (on) => (on ? svc.net.need('smb') : Promise.resolve(svc.net.release('smb')));
   // The phone's screen or an app window asked for while on Bluetooth: its hotspot, then the window.
   let pendingView = null;
+  svc.phoneViews.hub = () => loadHub(); // its tray of photos and downloads (shared/phonetray.js)
   svc.phoneViews.onNoAdb = (v) => {
     const c = peer.current;
     if (!c || c.transport !== 'ble' || c.os !== P.OS.ANDROID) return false;

@@ -73,6 +73,7 @@ class PhoneHub extends EventEmitter {
     this.backup = null; // Photo backup (shared/photo-backup.js), loaded only when needed
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
+    this.taps = new Set(); // the phone windows' trays (shared/phonetray.js): fn(m) → true: the answer was theirs
     this.share = null;
     if (share) {
       this.share = new (require('./foldershare.js').FolderShare)(this, share);
@@ -120,7 +121,7 @@ class PhoneHub extends EventEmitter {
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
         media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
-        files: { perm: perm(m.files) },
+        files: { perm: perm(m.files), one: !!(m.files && m.files.one) }, // one: fs.save takes a batch (one file, quietly)
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
           le: !!bt.le, bonding: !!bt.bonding, forget: !!bt.forget, // le: paired over Bluetooth LE only (no calls' sound through it)
@@ -147,7 +148,7 @@ class PhoneHub extends EventEmitter {
     on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
     // Photo backup's answers: for it only, never the window's.
-    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => this.backup && this.settings.media && this.backup.onAnswer(m));
+    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => { if (!this._tapped(m) && this.backup && this.settings.media) this.backup.onAnswer(m); });
   }
 
   // Photo backup, made now if `load` or it's on for a phone (one small file read, at a connection).
@@ -538,7 +539,13 @@ class PhoneHub extends EventEmitter {
       this.unread++;
       this.emit('change');
     }
-    this.emit('data', m);
+    if (!this._tapped(m)) this.emit('data', m);
+  }
+
+  _tapped(m) {
+    let own = false;
+    for (const fn of this.taps) own = fn(m) || own;
+    return own;
   }
 
   // ---- call sound over Bluetooth ----
