@@ -270,6 +270,7 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
     all: ['applySettings', 'shutdown'],
   });
   Object.defineProperty(appSend, 'moved', { get: () => ({ size: appSend.units.reduce((n, u) => n + u.moved.size, 0) }) });
+  appSend.ownApps = async () => { const u = appSend.selected || appSend.units[0]; return u ? u.ownApps() : []; };
   appSend.unit = (pid) => (pid && appSend.byId.get(pid)) || null;
   const sendUnit = (pid) => appSend.ensure(pid, () => {
     const p = new ScopedPhonePeer(meshHub, meshHub.server, null);

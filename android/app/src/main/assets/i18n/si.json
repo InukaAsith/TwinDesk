@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "එම පරිගණකය තවදුරටත් මෙම දුරකථනය සමඟ pair කර නැත.",
   "Your home screen doesn’t take shortcuts.": "ඔබේ home screen එක shortcuts පිළිනොගනී.",
   "{app} on {name}": "{name} මත {app}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} එහි apps බෙදාගන්නේ නැත. {name} හි TwinDesk තුළ, Remote › Share apps සක්‍රිය කරන්න.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} එහි apps බෙදාගන්නේ නැත. {name} හි TwinDesk තුළ, Apps › Share apps සක්‍රිය කරන්න.",
   "1 send waiting": "යැවීම බලා සිටී 1",
   "2 min after {name} disconnects, if TwinDesk turned it on": "{name} විසන්ධි වී මිනිත්තු 2 කට පසු, TwinDesk එය සක්‍රිය කර ඇත්නම්",
   "A folder on {name} in the Files app": "Files app එකේ {name} හි ෆෝල්ඩරයක්",

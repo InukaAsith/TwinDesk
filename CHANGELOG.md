@@ -64,6 +64,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   tray menu.
 - **Windows PC with no mouse plugged in**: the pointer shows when another computer’s mouse is on it (#476).
 - **Multi-device map**: moving a device while another’s monitor is off no longer saves the other devices’ temporary places (#472).
+- **Multi-device: the sidebar lists every available device again** instead of folding them into “3 nearby”. Offline ones stay under Show more.
 - **The screen window’s toolbar on the side you like** (#527): Receive screen › Toolbar: Top, Bottom, Left, Right or None.
 - **Cards on your own pages.** Customize, under the page’s grid or list, adds settings cards from any page, as on Home:
   move them, resize them, and pick which settings each one shows.
@@ -89,7 +90,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Home is the first page**, on the computers, Android and iPhone: cards you arrange, for what is
   connected, away or not there yet. This computer's card shows its IP address. A setup window on the computers' first start connects a device.
 - **Computer apps on the phone**: an Apps page on Android and iPhone opens the computer's apps there;
-  Remote › Share apps on the computer allows it.
+  Apps on the computer allows it (with an iPhone or iPad too, and in Multi-device), says what’s open there, and picks
+  which apps can be opened. The phone’s list follows by itself.
 - **Share by QR code**: files, a folder or a text to a phone or computer without TwinDesk.
 - **Keyboard › Key presets**, one-to-one (#514 by [@polang233](https://github.com/polang233)) and in Multi-device.
 - **Mac: connect to a phone that lets computers connect**, also over Bluetooth, and trackpad gestures

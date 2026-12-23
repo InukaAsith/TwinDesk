@@ -77,6 +77,7 @@
 .app-tile span.app-badge { font-size: 10px; line-height: 14px; }
 .app-badge.inline { position: static; margin-inline-start: 8px; font-weight: 500; vertical-align: 2px; }
 #page-papps .note { white-space: pre-line; }
+.apps-share-bar { margin: 0; padding: 4px 14px 10px; }
 .papps-list { max-height: 60vh; overflow-y: auto; }
 .papps-list .row > img { width: 28px; height: 28px; margin-inline-end: 10px; }
 .papps-listnote { padding: 10px 14px; }

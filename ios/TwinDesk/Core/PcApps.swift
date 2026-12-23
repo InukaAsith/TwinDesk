@@ -145,7 +145,7 @@ final class PcApps: Feature {
             }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             icons.removeAll()
             loading = false
-            message = apps.isEmpty ? tr("{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.", ["name": core.host?.name ?? tr("the computer")]) : ""
+            message = apps.isEmpty ? tr("{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.", ["name": core.host?.name ?? tr("the computer")]) : ""
             core.changed()
         case "papp.launched":
             if !m.bool("ok") {

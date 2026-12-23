@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "Ese ordenador ya no está emparejado con este teléfono.",
   "Your home screen doesn’t take shortcuts.": "Tu pantalla de inicio no admite accesos directos.",
   "{app} on {name}": "{app} en {name}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} no comparte sus apps. En TwinDesk en {name}, activa Remoto › Compartir apps.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} no comparte sus apps. En TwinDesk en {name}, activa Apps › Compartir apps.",
   "1 send waiting": "1 envío en espera",
   "2 min after {name} disconnects, if TwinDesk turned it on": "2 min después de que {name} se desconecte, si TwinDesk lo activó",
   "A folder on {name} in the Files app": "Una carpeta de {name} en la app Archivos",

@@ -1054,7 +1054,7 @@
   "No app matches.": "אין אפליקציה תואמת.",
   "No apps yet.": "אין עדיין אפליקציות.",
   "Open windows": "חלונות פתוחים",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל שלט › שיתוף אפליקציות.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל אפליקציות › שיתוף אפליקציות.",
   "Open {name}’s apps on this {device}, full screen.": "פתיחת האפליקציות של {name} ב-{device} הזה, במסך מלא.",
   "Opening…": "פותח…",
   "its apps": "האפליקציות שלו",

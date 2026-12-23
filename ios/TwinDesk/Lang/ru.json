@@ -1054,7 +1054,7 @@
   "No app matches.": "Нет подходящих приложений.",
   "No apps yet.": "Приложений пока нет.",
   "Open windows": "Открытые окна",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Пульт» › «Поделиться приложениями».",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} не делится своими приложениями. В TwinDesk на {name} включите «Приложения» › «Поделиться приложениями».",
   "Open {name}’s apps on this {device}, full screen.": "Открывайте приложения {name} на этом {device} во весь экран.",
   "Opening…": "Открывается…",
   "its apps": "его приложения",
