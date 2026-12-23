@@ -7,6 +7,7 @@
 //   parseIndex(text, sig, key, minSerial) → index       throws when it isn't the store's, or is older than one seen
 //   pick(index, system, arch, version) → [{id, …, version, url, sha256, size}]   the newest that fits here
 //   fetchIndex({fetch, key, minSerial}), download({fetch, entry}) → Buffer
+//   picture({fetch, picture}) → 'data:…'                 one of a plugin's pictures, as the index has it
 //   unzip(buf, dir)                                      a .tdplugin (a zip) into an empty folder
 'use strict';
 
@@ -26,6 +27,9 @@ const MAX_UNPACKED = 300 * 1024 * 1024;
 const MAX_FILES = 2000;
 
 const publicKey = (raw) => crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(raw, 'base64').toString('base64url') }, format: 'jwk' });
+const MAX_PICTURE = 4 * 1024 * 1024;
+const PICTURE = /^media\/[a-z][a-z0-9-]{1,39}\/[\w-]+\.png$/;
+const isIcon = (v) => typeof v === 'string' && v.length <= 24000 && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+=*$/.test(v); // shown as an image: no script in it runs
 const isHttps = (u) => { try { return new URL(u).protocol === 'https:'; } catch (_) { return false; } };
 
 function parseIndex(text, sig, key = KEY, minSerial = 0) {
@@ -50,11 +54,13 @@ function pick(index, system, arch, version) {
       if (!f || !isHttps(f.url) || !/^[0-9a-f]{64}$/.test(f.sha256 || '')) continue;
       anySystem = true;
       if (v.twindesk && !M.satisfies(version, v.twindesk)) continue;
-      if (!best || M.compare(v.version, best.version) > 0) best = { version: v.version, notes: String(v.notes || '').slice(0, 2000), needs: (Array.isArray(v.needs) ? v.needs : []).filter((c) => Object.hasOwn(M.CAPS, c)), url: f.url, sha256: f.sha256, size: Number(f.size) || 0 };
+      if (!best || M.compare(v.version, best.version) > 0) best = { version: v.version, notes: String(v.notes || '').slice(0, 2000), needs: (Array.isArray(v.needs) ? v.needs : []).filter((c) => Object.hasOwn(M.CAPS, c)), url: f.url, sha256: f.sha256, size: Number(f.size) || 0, date: /^\d{4}-\d\d-\d\d$/.test(v.date || '') ? v.date : '', systems: [...new Set(v.files.map((x) => x && x.os).filter((x) => x === 'any' || M.PLATFORMS.includes(x)))] };
     }
     out.push({
       id: p.id, name: String(p.name || p.id).slice(0, 60), description: String(p.description || '').slice(0, 300), author: String(p.author || '').slice(0, 100), license: String(p.license || '').slice(0, 40),
-      homepage: isHttps(p.homepage) ? p.homepage : '', ...(best || { version: '', why: anySystem ? 'newer' : 'system' }),
+      homepage: isHttps(p.homepage) ? p.homepage : '',
+      icon: isIcon(p.icon) ? p.icon : '', about: String(p.about || '').slice(0, 20000), pictures: (Array.isArray(p.pictures) ? p.pictures : []).filter((x) => x && PICTURE.test(x.file || '') && /^[0-9a-f]{64}$/.test(x.sha256 || '')).slice(0, 10).map((x) => ({ file: x.file, sha256: x.sha256, text: String(x.text || '').slice(0, 200) })),
+      ...(best || { version: '', why: anySystem ? 'newer' : 'system' }),
     });
   }
   return out;
@@ -82,6 +88,12 @@ async function download({ fetch, entry }) {
   const buf = await get(fetch, entry.url, MAX_PACKAGE, 10 * 60 * 1000);
   if (crypto.createHash('sha256').update(buf).digest('hex') !== entry.sha256) throw new Error('The download doesn’t match the plugin store');
   return buf;
+}
+
+async function picture({ fetch, base = BASE, picture: p }) {
+  const buf = await get(fetch, base + p.file, MAX_PICTURE, 30000);
+  if (crypto.createHash('sha256').update(buf).digest('hex') !== p.sha256) throw new Error('The picture doesn’t match the plugin store');
+  return 'data:image/png;base64,' + buf.toString('base64');
 }
 
 // Stored and deflated files only, each inside dir; no links. Files under bin/ may run.
@@ -126,4 +138,4 @@ function unzip(buf, dir) {
   }
 }
 
-module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, download, unzip };
+module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, download, picture, unzip };

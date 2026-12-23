@@ -57,6 +57,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // The synced folders' tests (SyncJsTest) run OkHttp, whose log calls then do nothing.
+    testOptions { unitTests.isReturnDefaultValues = true }
     lint {
         checkReleaseBuilds = false
     }
@@ -72,6 +74,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's own, for tests on the PC (SyncIndex.kt)
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// The Plugins window (General › Plugins & Modules): Installed, Browse and Updates. It draws what shared/plugins-app.js says
+// The Plugins window (General › Plugins & Modules): Browse, Installed and Updates, and each plugin's own page (its icon, author,
+// pictures and README, from the signed store list). It draws what shared/plugins-app.js says
 // (view()) and sends it what's pressed; text from plugins and the store is only ever text.
 'use strict';
 
@@ -21,7 +22,12 @@
     return e;
   };
   let v = null;
-  let tab = 'installed';
+  let tab = 'browse';
+  let shown = ''; // the plugin whose page is open
+  let icons = { plugins: {}, features: {} };
+  let iconsOf = null; // the plugins they were asked for
+  const abouts = new Map(); // id@version → {text, pictures}
+  const pictures = new Map(); // id/n → its data: URL ('' couldn't be had)
   let error = '';
   let busy = false;
 
@@ -34,7 +40,7 @@
     try { r = await window.plugins.act(a); } finally { busy = false; }
     if (r && r.view) v = r.view;
     if (r && !r.ok && r.error) error = t(r.error);
-    draw();
+    draw(true);
     return r;
   }
 
@@ -52,13 +58,58 @@
     s.onchange = () => run(s.checked);
     return s;
   };
-  const row = (name, small, subs, controls) => el('div', { className: 'row' }, [
-    el('div', { className: 'text' }, [
+  // A plugin's icon, or a feature's (the sidebar's); its first letter without one.
+  function icon(id, name, feature) {
+    const f = feature && icons.features && icons.features[id];
+    const src = !feature && icons.plugins && icons.plugins[id];
+    if (src) return el('img', { className: 'app-icon', src, alt: '' });
+    const tile = el('span', { className: 'app-icon tile' });
+    tile.setAttribute('aria-hidden', 'true');
+    if (f) {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      const p = document.createElementNS(NS, 'path');
+      svg.setAttribute('viewBox', '0 0 20 20');
+      p.setAttribute('d', f[0]);
+      svg.append(p);
+      tile.append(svg);
+      tile.style.background = f[1];
+    } else tile.textContent = [...name][0] || '';
+    return tile;
+  }
+  async function getIcons() {
+    const now = JSON.stringify([(v.store || []).map((e) => [e.id, e.version]), v.plugins.map((p) => p.id)]);
+    if (now === iconsOf) return;
+    iconsOf = now;
+    const r = await window.plugins.act({ do: 'icons' });
+    if (r && r.ok) { icons = r; if (!document.querySelector('dialog')) draw(); }
+  }
+  let from = [0, '']; // the list's place, and the plugin pressed there
+  const go = (id) => {
+    if (id) from = [$('list').scrollTop, id];
+    shown = id;
+    error = '';
+    draw(true);
+    $('list').scrollTop = id ? 0 : from[0];
+    const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === (id ? 'back' : 'about:' + from[1]));
+    if (b) b.focus({ preventScroll: true });
+  };
+
+  // o: its picture, and open(): what a press on its name does.
+  const row = (name, small, subs, controls, o = {}) => {
+    const r = el('div', { className: `row${o.open ? ' opens' : ''}`, onclick: o.open ? (e) => { if (!e.target.closest('.controls')) o.open(); } : null }, [
+    o.icon || null,
+    el(o.open ? 'button' : 'div', { className: 'text', ...(o.open ? { type: 'button' } : {}) }, [
       el('div', { className: 'name', text: name }, [small ? el('small', { text: small }) : null]),
       ...subs.filter((s) => s && s.text).map((s) => el('div', { className: `sub${s.bad ? ' bad' : ''}`, text: s.text })),
     ]),
     el('div', { className: 'controls' }, controls),
   ]);
+    if (o.key) r.querySelector('.text').dataset.key = o.key;
+    return r;
+  };
+  const opens = (p) => ({ icon: icon(p.id, p.name), open: () => go(p.id), key: 'about:' + p.id });
+  const by = (p) => ({ text: p.author ? t('By {name}', { name: p.author }) : '' });
   const section = (title, rows) => (rows.length ? [title ? el('h2', { text: title }) : null, el('div', { className: 'card' }, rows)] : []);
   const empty = (text) => el('div', { className: 'empty', text });
   const caps = (list) => list.map((c) => t(v.caps[c] || c));
@@ -97,10 +148,39 @@
     c.onchange = () => set(d.type === 'number' ? Number(c.value) : c.value);
     return c;
   }
+  // The controls of its own rows (shared/plugin-rows.js).
+  const kit = (p) => ({
+    t,
+    run: async (op, args, confirm) => { if (!confirm || await ask(p.name, confirm, [], t('OK'))) act({ do: 'call', id: p.id, op, args }); },
+    button: (label, fn, b = {}) => { const x = button(label, fn, { primary: b.primary, key: b.op ? `${p.id}:${b.op}` : '' }); if (b.danger) x.classList.add('danger'); return x; },
+    toggle: (label, on, fn, disabled) => toggle(label, on, fn, `${p.id}:${label}`, disabled),
+  });
+  // Which of the other computers may use it here: all of them until one is changed.
+  function devices(p) {
+    if (!p.devices) return [];
+    const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+    return [
+      row(t('Other computers'), '', [{ text: t('Which of your computers may use {name} on this one. All of them, unless you change it.', { name: p.name }) }], []),
+      ...p.devices.map((d) => {
+        const c = el('select', { disabled: busy }, [['always', t('Always allowed')], ['hour', t('For an hour')], ['no', t('Not allowed')]].map(([value, text]) => el('option', { value, text })));
+        c.value = d.how;
+        c.setAttribute('aria-label', d.name);
+        c.dataset.key = `${p.id}@${d.id}`;
+        c.onchange = async () => {
+          await act({ do: 'allow', id: p.id, device: d.id, how: c.value });
+          const now = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === c.dataset.key);
+          if (now) now.focus({ preventScroll: true }); // it was drawn anew
+        };
+        return row(d.name, '', [d.away ? { text: t('Not connected') } : null, d.until ? { text: t('Allowed until {time}', { time: time(d.until) }) } : null], [c]);
+      }),
+      p.devices.length ? null : row(t('No other computer connected'), '', [], []),
+    ].filter(Boolean);
+  }
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
     const rows = [];
+    const own = (r) => { const x = row(r.label, '', [{ text: r.hint }], PluginRows.controls(r, kit(p))); const i = PluginRows.icon(r); if (i) x.prepend(i); return x; };
     const settingRow = (k) => {
       const d = p.settings.find((x) => x.key === k);
       if (!d || used.has(k)) return;
@@ -108,16 +188,16 @@
       rows.push(row(d.label, '', [{ text: d.hint }], [settingControl(p, d)]));
     };
     for (const c of p.cards) {
+      if (p.tab) { for (const r of c.rows) if (r.setting) used.add(r.setting); continue; } // on its own page, in the sidebar
       if (c.note && c.note.text) rows.push(row(c.title, '', [{ text: c.note.text, bad: c.note.kind === 'bad' }], []));
       for (const r of c.rows) {
         if (r.setting) settingRow(r.setting);
-        else rows.push(row(r.label, '', [{ text: r.hint }], [
-          r.value ? el('span', { className: `value ${r.value.kind}`, text: r.value.text }) : null,
-          r.button ? button(r.button.label, () => act({ do: 'call', id: p.id, op: r.button.op, args: r.button.args }), { primary: r.button.primary, key: `${p.id}:${r.button.op}` }) : null,
-        ].filter(Boolean)));
+        else rows.push(own(r));
       }
+      if (c.list && c.list.length) rows.push(el('div', { className: 'plugin-list' }, c.list.map(own)));
     }
     for (const d of p.settings) settingRow(d.key);
+    rows.push(...devices(p));
     return rows.length ? el('div', { className: 'more' }, rows) : null;
   }
 
@@ -126,26 +206,33 @@
   const matches = (...texts) => { const f = $('find').value.trim().toLowerCase(); return !f || texts.some((x) => String(x || '').toLowerCase().includes(f)); };
 
   async function getUpdate(p) {
-    if (p.update.needs.length && !(await ask(t('Update {name}?', { name: p.name }), t('The new version also asks to:'), caps(p.update.needs), t('Update')))) return;
+    if (p.update.needs.length && !(await ask(t('Update {name}?', { name: p.name }), t('This version requires additional permissions:'), caps(p.update.needs), t('Update')))) return;
     act({ do: 'update', id: p.id });
   }
   const updateButton = (p) => button(v.working === p.id ? t('Updating…') : t('Update'), () => getUpdate(p), { primary: true, disabled: !!v.working, key: 'up:' + p.id, label: `${t('Update')} ${p.name}` });
+
+  const installButton = (e) => button(v.working === e.id ? t('Installing…') : t('Install'), async () => {
+    if (await ask(t('Install {name}?', { name: e.name }), e.needs.length ? t('This plugin requires permission to:') : '', caps(e.needs), t('Install'))) act({ do: 'install', id: e.id });
+  }, { primary: true, disabled: !!v.working, key: 'in:' + e.id, label: `${t('Install')} ${e.name}` });
+  const openButton = (p) => ((p.tab ? !p.restart : p.html) && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null);
+  const removeButton = (p) => button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer will also be deleted.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` });
+  const onSwitch = (p) => toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing);
+  const trouble = (p) => [
+    p.source === 'manual' ? { text: t('Developer plugin, not verified by TwinDesk') } : null,
+    p.error ? { text: p.error, bad: true } : null,
+    p.restart ? { text: t('Restart needed') } : null,
+    p.missing ? { text: t('Plugin files are missing. Uninstall the plugin, then install it again.'), bad: true } : null,
+  ].filter(Boolean);
+  const whyNot = (e) => (e.why === 'newer' ? t('Requires a newer version of TwinDesk') : t('Not available for this computer'));
+  const badge = () => el('span', { className: 'badge', text: t('Installed') });
 
   function installed() {
     const out = [];
     const own = [];
     for (const p of v.plugins.filter((x) => matches(x.name, x.description))) {
       own.push(row(p.name, p.version, [
-        { text: p.description },
-        p.source === 'manual' ? { text: t('Loaded by hand: not checked by TwinDesk') } : null,
-        p.error ? { text: p.error, bad: true } : null,
-        p.missing ? { text: t('Its files are gone. Uninstall it, then install it again.'), bad: true } : null,
-      ], [
-        p.update ? updateButton(p) : null,
-        p.html && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null,
-        button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer go too.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` }),
-        toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing),
-      ].filter(Boolean)));
+        by(p), ...trouble(p),
+      ], [p.update ? updateButton(p) : null, openButton(p), removeButton(p), onSwitch(p)].filter(Boolean), opens(p)));
       const d = details(p);
       if (d) own.push(d);
     }
@@ -153,18 +240,18 @@
     out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => !f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [
       f.pro ? { text: t('Only in TwinDesk Professional (free)') } : null, f.restart ? { text: t('Restart needed') } : null,
     ], [
-      f.fixed ? null : button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It stops and leaves the app after a restart. Its settings are kept, and Browse brings it back.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
+      f.fixed ? null : button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It will be removed after a restart. Its settings are kept, and you can reinstall it from Browse.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
       toggle(t(f.label), f.on, (on) => act({ do: 'feature', id: f.id, on, gone: false }), 'on:' + f.id),
-    ].filter(Boolean)))));
+    ].filter(Boolean), { icon: icon(f.id, t(f.label), true) }))));
     if (!$('find').value.trim()) {
       out.push(...section(t('Advanced'), [
-        row(t('Allow plugins loaded by hand'), '', [{ text: t('For people who make plugins. TwinDesk hasn’t checked these, and they can do anything you can on this computer.') }], [
-          toggle(t('Allow plugins loaded by hand'), v.manual, async (on) => {
-            if (on && !(await ask(t('Allow plugins loaded by hand?'), t('A plugin loaded by hand can read your files and what you type. Only load ones you made or trust.'), [], t('Allow')))) return draw();
+        row(t('Developer mode'), '', [{ text: t('Load and test plugins from outside the store. TwinDesk has not verified them, and they have the same access to this computer as you.') }], [
+          toggle(t('Developer mode'), v.manual, async (on) => {
+            if (on && !(await ask(t('Turn on developer mode?'), t('Unverified plugins can read your files and what you type. Only load plugins from developers you trust.'), [], t('Turn on')))) return draw();
             act({ do: 'allowManual', on });
           }, 'manual'),
         ]),
-        v.manual ? row(t('Load a plugin'), '', [{ text: t('A .tdplugin file, or the twindesk-plugin.json in a plugin’s folder') }], [button(t('Choose…'), () => act({ do: 'manual' }), { disabled: !!v.working, key: 'load' })]) : null,
+        v.manual ? row(t('Load plugin'), '', [{ text: t('Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder') }], [button(t('Choose…'), () => act({ do: 'manual' }), { disabled: !!v.working, key: 'load' })]) : null,
       ].filter(Boolean)));
     }
     return out.length ? out : [empty(t('Nothing found'))];
@@ -172,42 +259,120 @@
 
   function updates() {
     const list = v.plugins.filter((p) => p.update && matches(p.name));
-    if (!list.length) return [empty(t('Every plugin is up to date. The features that come with TwinDesk update with it.'))];
-    return section('', list.map((p) => row(p.name, `${p.version} → ${p.update.version}`, [{ text: p.update.notes }], [updateButton(p)])));
+    if (!list.length) return [empty(t('All plugins are up to date. Built-in features are updated with TwinDesk.'))];
+    return section('', list.map((p) => row(p.name, `${p.version} → ${p.update.version}`, [by(p), { text: p.update.notes }], [updateButton(p)], opens(p))));
   }
 
   function browse() {
     const out = [];
+    const list = (v.store || []).filter((e) => matches(e.name, e.description, e.author));
+    out.push(...section(t('Plugin store'), list.map((e) => row(e.name, e.version, [
+      { text: e.description }, by(e), e.version || e.installed ? null : { text: whyNot(e) },
+    ], [e.installed ? badge() : e.version ? installButton(e) : null].filter(Boolean), opens(e)))));
     out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [f.restart ? { text: t('Restart needed') } : null], [
       button(t('Install'), () => act({ do: 'feature', id: f.id, on: true, gone: false }), { primary: true, key: 'in:' + f.id, label: `${t('Install')} ${t(f.label)}` }),
-    ]))));
-    const list = (v.store || []).filter((e) => !e.installed && matches(e.name, e.description, e.author));
-    out.push(...section(t('Plugin store'), list.map((e) => row(e.name, e.version, [
-      { text: e.description }, { text: [e.author, e.license].filter(Boolean).join(' · ') },
-      e.version ? null : { text: e.why === 'newer' ? t('Needs a newer TwinDesk') : t('Not available for this computer') },
-    ], [
-      e.homepage ? button(t('Details'), () => window.open(e.homepage), { key: 'web:' + e.id, label: `${t('Details')} ${e.name}` }) : null,
-      e.version ? button(v.working === e.id ? t('Installing…') : t('Install'), async () => {
-        if (await ask(t('Install {name}?', { name: e.name }), e.needs.length ? t('It asks to:') : '', caps(e.needs), t('Install'))) act({ do: 'install', id: e.id });
-      }, { primary: true, disabled: !!v.working, key: 'in:' + e.id, label: `${t('Install')} ${e.name}` }) : null,
-    ].filter(Boolean)))));
-    if (v.storeError && !v.store) out.push(empty(t('The plugin store can’t be reached right now.')), el('div', { className: 'empty' }, [button(t('Try again'), () => act({ do: 'refresh' }), { key: 'again' })]));
+    ], { icon: icon(f.id, t(f.label), true) }))));
+    if (v.storeError && !v.store) out.push(empty(t('The plugin store is currently unavailable.')), el('div', { className: 'empty' }, [button(t('Try again'), () => act({ do: 'refresh' }), { key: 'again' })]));
     else if (!v.store) out.push(empty(t('Loading…')));
-    else if (!out.length) out.push(empty($('find').value.trim() ? t('Nothing found') : t('Everything in the store is installed.')));
+    else if (!out.length) out.push(empty(t('Nothing found')));
     return out;
   }
 
-  function draw() {
+  // ---- a plugin's own page ----
+
+  const date = (d) => { try { return new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(d)); } catch { return d; } };
+  const SYSTEMS = { win: 'Windows', mac: 'macOS', linux: 'Linux' };
+
+  // Its pictures, asked for once the page is open: each is checked against the signed list first (shared/plugin-store.js).
+  function gallery(id, texts) {
+    const box = el('div', { className: 'gallery' });
+    box.append(...texts.map((text, n) => {
+      const b = el('button', { type: 'button', className: 'shot', title: text, onclick: () => look(id, texts, n) });
+      b.dataset.key = `shot:${n}`;
+      b.setAttribute('aria-label', text);
+      const key = `${id}/${n}`;
+      const show = () => { const src = pictures.get(key); if (src) b.replaceChildren(el('img', { src, alt: '' })); else b.hidden = src === ''; };
+      if (pictures.has(key)) show();
+      else window.plugins.act({ do: 'picture', id, n }).then((r) => { pictures.set(key, (r && r.ok && r.src) || ''); show(); });
+      return b;
+    }));
+    return box;
+  }
+  // One of them large: the arrows go to the next, Esc or a press closes it.
+  function look(id, texts, n) {
+    if (!pictures.get(`${id}/${n}`)) return;
+    const img = el('img', { alt: texts[n] });
+    const cap = el('p');
+    const show = () => { img.src = pictures.get(`${id}/${n}`); cap.textContent = texts[n]; };
+    const step = (d) => { for (let i = 1; i <= texts.length; i++) { const k = (n + d * i + texts.length * i) % texts.length; if (pictures.get(`${id}/${k}`)) { n = k; return show(); } } return undefined; };
+    const d = el('dialog', { className: 'look', onclick: () => d.close(), onclose: () => { d.remove(); draw(); }, onkeydown: (e) => { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); } }, [img, cap]);
+    show();
+    document.body.append(d);
+    d.showModal();
+  }
+
+  function page() {
+    const e = (v.store || []).find((x) => x.id === shown);
+    const p = v.plugins.find((x) => x.id === shown);
+    if (!e && !p) return null; // gone from both
+    const x = { ...(e || {}), ...(p || {}) };
+    const key = `${x.id}@${(e && e.version) || ''}@${(p && p.version) || ''}`;
+    if (!abouts.has(key)) { abouts.set(key, null); window.plugins.act({ do: 'about', id: x.id }).then((r) => { abouts.set(key, r && r.ok ? r : { text: '', pictures: [] }); if (shown === x.id && !document.querySelector('dialog')) draw(); }); }
+    const more = abouts.get(key) || { text: '', pictures: [] };
+    const version = p ? p.version : e.version;
+    const subs = p ? trouble(p) : e.version ? [] : [{ text: whyNot(e) }];
+    const facts = [
+      [t('Author'), x.author], [t('Last update'), e && e.date ? date(e.date) : ''], [t('Version'), version],
+      [t('Works on'), (x.systems || []).flatMap((s) => (s === 'any' ? Object.keys(SYSTEMS) : [s])).map((s) => SYSTEMS[s]).filter(Boolean).join(', ')],
+      [t('Size'), e && e.size ? `${Math.max(1, Math.round(e.size / 1024))} KB` : ''], [t('Licence'), x.license],
+    ].filter((f) => f[1]);
+    const needs = caps(x.needs || []);
+    const fact = (name, kids) => el('div', { className: 'fact' }, [el('h4', { text: name }), ...kids]);
+    return [
+      el('div', { className: 'hero' }, [
+        icon(x.id, x.name),
+        el('div', { className: 'text' }, [
+          el('h1', { text: x.name }),
+          el('div', { className: 'sub', text: x.author ? t('By {name}', { name: x.author }) : '' }),
+          ...subs.map((s) => el('div', { className: `sub${s.bad ? ' bad' : ''}`, text: s.text })),
+        ]),
+        el('div', { className: 'controls' }, p ? [p.on ? badge() : null, p.update ? updateButton(p) : null, openButton(p), removeButton(p), onSwitch(p)].filter(Boolean) : e.version ? [installButton(e)] : []),
+      ]),
+      more.pictures.length ? gallery(x.id, more.pictures) : null,
+      el('div', { className: 'columns' }, [
+        el('div', { className: 'readme' }, [
+          el('h4', { text: t('Description') }), el('p', { text: x.description }),
+          ...(p && p.update && p.update.notes ? [el('h4', { text: t('What’s New') }), el('p', { text: p.update.notes })] : []),
+          ...PluginReadme(more.text),
+        ]),
+        el('div', { className: 'facts' }, [
+          ...facts.map(([name, text]) => fact(name, [el('div', { text })])),
+          needs.length ? fact(t('Permissions'), [el('ul', {}, needs.map((text) => el('li', { text })))]) : null,
+          x.homepage ? fact(t('Source code'), [el('a', { href: x.homepage, target: '_blank', text: t('Open on GitHub') })]) : null,
+        ]),
+      ]),
+    ];
+  }
+
+  function draw(now) { // now === true: something here was just used
     if (!v) return;
+    getIcons();
+    const body = shown ? page() : null;
+    if (!body) shown = '';
     const ups = v.plugins.filter((p) => p.update).length;
-    $('tabs').replaceChildren(...[['installed', t('Installed')], ['browse', t('Browse')], ['updates', t('Updates')]].map(([id, name]) => {
+    $('find').hidden = !!shown;
+    if (shown) {
+      const b = el('button', { type: 'button', className: 'back', text: t('Back'), onclick: () => go('') });
+      b.dataset.key = 'back';
+      $('tabs').replaceChildren(b);
+    } else $('tabs').replaceChildren(...[['browse', t('Browse')], ['installed', t('Installed')], ['updates', t('Updates')]].map(([id, name]) => {
       const b = el('button', { type: 'button', text: name, onclick: () => { tab = id; draw(); $('list').scrollTop = 0; } }, [id === 'updates' && ups ? el('span', { className: 'count', text: String(ups) }) : null]);
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(tab === id));
       b.dataset.key = 'tab:' + id;
       return b;
     }));
-    const restart = v.features.some((f) => f.restart);
+    const restart = v.restart || v.features.some((f) => f.restart);
     $('bar').hidden = !error && !restart;
     $('bar').className = error ? 'bad' : '';
     $('bar').replaceChildren(el('span', { text: error || t('Restart TwinDesk to finish.') }), error ? '' : button(t('Restart'), () => act({ do: 'relaunch' }), { primary: true, key: 'restart' }));
@@ -215,8 +380,8 @@
     const at = list.scrollTop;
     const f = document.activeElement;
     const key = f && f.dataset ? f.dataset.key : '';
-    if (f && list.contains(f) && f.matches('input:not(.switch), select') && !busy) return; // being written in
-    list.replaceChildren(...{ installed, updates, browse }[tab]().filter(Boolean));
+    if (now !== true && !busy && ((f && list.contains(f) && f.matches('input:not(.switch), select')) || PluginRows.busy(list))) return; // being written in
+    list.replaceChildren(...(body || { installed, updates, browse }[tab]()).filter(Boolean));
     list.scrollTop = at;
     if (key && f !== $('find')) { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key); if (b) b.focus({ preventScroll: true }); }
   }
@@ -224,6 +389,9 @@
   $('find').placeholder = t('Search');
   $('find').setAttribute('aria-label', t('Search'));
   $('find').oninput = draw;
+  // Back: Esc, Alt+Left and the mouse's back button. To the list where it was.
+  window.addEventListener('keydown', (e) => { if (shown && !document.querySelector('dialog') && (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft'))) { e.preventDefault(); go(''); } });
+  window.addEventListener('mouseup', (e) => { if (e.button === 3 && shown && !document.querySelector('dialog')) go(''); });
   window.plugins.onView((x) => { v = x; if (!document.querySelector('dialog')) draw(); });
   act({ do: 'get' });
 })();

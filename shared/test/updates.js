@@ -130,6 +130,20 @@ const u = new Updates({
   assert.strictEqual(u.view.skippedVersion, '');
   assert.strictEqual(u.status.releaseNotes, notes);
 
+  // Update reminders off: found and shown in About, not announced; on again, the next check announces it.
+  savedSettings.updates.notified = ''; savedSettings.updates.remind = false; notificationCalled = 0;
+  await u.check(false);
+  assert.strictEqual(u.status.available, true);
+  assert.strictEqual(u.status.promptUpdate, false);
+  assert.strictEqual(u.view.remind, false);
+  assert.strictEqual(notificationCalled, 0);
+  await u.check(true); // asked for: shown
+  assert.strictEqual(u.status.promptUpdate, true);
+  savedSettings.updates.notified = ''; savedSettings.updates.remind = true; notificationCalled = 0;
+  await u.check(false);
+  assert.strictEqual(u.status.promptUpdate, true);
+  assert.strictEqual(notificationCalled, 1);
+
   // Skip version 2.4.0
   u.skip('2.4.0');
   assert.strictEqual(savedSettings.updates.skipped, '2.4.0');

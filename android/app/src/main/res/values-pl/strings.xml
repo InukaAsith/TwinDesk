@@ -15,4 +15,14 @@
     <string name="label_open">Otwórz na komputerze</string>
     <string name="label_clip_tile">Wyślij schowek</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Wydajność PC</string>
+    <string name="widget_perf_desc">Jak obciążony jest Twój komputer</string>
+    <string name="widget_media">Teraz odtwarzane</string>
+    <string name="widget_media_desc">Co jest odtwarzane na komputerze</string>
+    <string name="widget_send">Wyślij na komputer</string>
+    <string name="widget_send_desc">Pliki, schowek lub zdjęcie na Twój komputer</string>
+    <string name="widget_actions">Szybkie działania</string>
+    <string name="widget_actions_desc">Blokada, dzwonek, głośność i więcej jednym dotknięciem</string>
+    <string name="widget_unlock">Odblokuj</string>
+    <string name="widget_unlock_desc">Odblokuj komputer odciskiem palca</string>
 </resources>

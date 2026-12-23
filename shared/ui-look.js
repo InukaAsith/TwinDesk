@@ -184,6 +184,7 @@
     for (const tb of tabs) for (const c of tb.cards) new MutationObserver(() => show(at)).observe(c, { attributes: true, attributeFilter: ['hidden'] });
     show(at);
     wrap.show = show;
+    wrap.add = (id, card) => { const tb = tabs.find((x) => x.id === id); if (tb) { tb.box.append(card); tb.cards.push(card); show(at); } return !!tb; }; // a plugin's (shared/ui-plugins.js)
     const follow = () => { const now = bare(); if (now !== wasBare) { wasBare = now; show(at); } }; // a device came or went
     wrap.spy = follow;
     wrap.update = (s) => {
@@ -199,7 +200,7 @@
     return wrap;
   };
 
-  // General's scrolling list, by groups: each group a heading over its cards, the list beside them
+  // A long page's scrolling list, by groups: each group a heading over its cards, the list beside them
   // following the scroll. A group with nothing shown has no heading and no link.
   //   UI.groupedSections([{ id, title, cards }])
   UI.groupedSections = (groups) => UI.sections(groups.map((g) => {
@@ -243,17 +244,129 @@
   // A page's element by its id, built if it wasn't yet (the tour points at pages).
   UI.pageEl = (id) => { const v = lazy.find((x) => x.def.id === id); return v ? v.page : document.getElementById('page-' + id); };
 
-  // Open a page at one of its groups (UI.groupedSections' id): Connection › Wireless debugging.
+  // Open a page at one of its groups (UI.groupedSections' id): Connection › Wireless debugging; or General at one of
+  // its sections, by the English title.
   UI.goSection = (page, sec) => {
     UI.go(page);
     setTimeout(() => {
       const host = UI.pageEl(page);
+      const tabs = host && host.querySelector('.sections.tabs');
+      if (tabs) return void tabs.reveal(sec);
       const box = host && host.querySelector(`[data-sec="${sec}"]`);
       if (box && !box.hidden) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
   };
+  // Before scrolling to something in a page: the section it's in is the one shown.
+  UI.reveal = (node) => { const w = node && node.closest && node.closest('.sections.tabs'); if (w) w.reveal(node); };
 
-  UI.sections = (cards) => {
+  // General: the sections' list beside the one that is open, and only that one shown. The choice lasts as long as the
+  // window. The others are put away by a class, never hidden: search still finds what's in them.
+  function sectionTabs(cards) {
+    cards = cards.filter(Boolean);
+    const list = UI.el('div', { class: 'sec-nav', attrs: { role: 'tablist', 'aria-orientation': 'vertical' } });
+    const wrap = UI.el('div', { class: 'sections tabs' }, [list, UI.el('div', { class: 'sec-body' }, cards)]);
+    let want = null;
+    const titles = cards.map((c) => { const x = c.querySelector('.card-title span'); return x ? x.textContent : ''; }); // a plugin's card has its title from the start
+    const links = cards.map((c, i) => {
+      const b = UI.el('button', { class: 'sec-link', text: titles[i], attrs: { role: 'tab' } });
+      b.onclick = () => open(c);
+      list.append(b);
+      c.setAttribute('role', 'tabpanel');
+      new MutationObserver(show).observe(c, { attributes: true, attributeFilter: ['hidden'] });
+      return b;
+    });
+    // One that's hidden (General's Portable in an installed app) has no link, and gets it when shown.
+    function show() {
+      const at = want && !want.hidden ? want : cards.find((c) => !c.hidden);
+      cards.forEach((c, i) => {
+        c.classList.toggle('sec-off', c !== at);
+        links[i].hidden = c.hidden;
+        links[i].classList.toggle('active', c === at);
+        links[i].setAttribute('aria-selected', String(c === at));
+      });
+    }
+    function open(c) {
+      if (!c || c.hidden) return;
+      const other = c !== want;
+      want = c;
+      show();
+      const s = document.getElementById('content');
+      if (s && other && wrap.offsetParent) s.scrollTop = 0;
+    }
+    // A section by something in it, or by its title in English.
+    wrap.reveal = (x) => open(typeof x === 'string' ? cards[titles.indexOf(I18n.t(x))] : cards.find((c) => c.contains(x)));
+    wrap.spy = () => {};
+    show();
+    pullOn(wrap, wrap.querySelector('.sec-body'), (dir) => {
+      const l = cards.filter((c) => !c.hidden);
+      return l[l.findIndex((c) => !c.classList.contains('sec-off')) + dir];
+    }, open);
+    return wrap;
+  }
+
+  // Scrolling on at the end of a section: it holds back a little, then the next one opens (up: the one before, at its
+  // end). near(dir) → that section, if there is one. Listened to only while the sections are on the screen.
+  const PULL = 220; // px of wheel at the end: two or three notches
+  const FLING = 700; // in the same scroll that came to the end, so a trackpad's run-out stops there
+  const PAUSE = 180; // ms without a wheel event: that scroll is over
+  function pullOn(wrap, body, near, open) {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let pull = 0, last = 0, moved = false, hold = 0, timer = null;
+    const lean = (y, ms) => { if (calm.matches) return; body.style.transition = ms ? `transform ${ms}ms ease-out` : 'none'; body.style.transform = y ? `translateY(${y}px)` : ''; };
+    const rest = () => { clearTimeout(timer); timer = null; if (pull) { pull = 0; lean(0, 160); } };
+    const inner = (e, box, dir) => { // a list or field under the pointer that scrolls by itself
+      for (let x = e.target; x && x !== box; x = x.parentElement) {
+        if (x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY) && (dir > 0 ? x.scrollTop + x.clientHeight < x.scrollHeight - 1 : x.scrollTop > 0)) return true;
+      }
+      return e.target === document.activeElement && e.target.matches('input[type="number"], input[type="range"], select');
+    };
+    function wheel(e) {
+      const box = e.currentTarget;
+      if (e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const now = e.timeStamp, fresh = now - last > PAUSE;
+      last = now;
+      if (hold) { // just opened: what is left of the scroll that opened it doesn't run on
+        if (!fresh && now < hold) { e.preventDefault(); return; }
+        hold = 0;
+        moved = false;
+      }
+      if (fresh) { moved = false; rest(); }
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const end = dir > 0 ? box.scrollTop + box.clientHeight >= box.scrollHeight - 2 : box.scrollTop <= 0;
+      if (!end || inner(e, box, dir)) { moved = true; rest(); return; }
+      const c = near(dir);
+      if (!c) { rest(); return; }
+      if (pull * dir < 0) pull = 0;
+      pull += e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      const most = moved ? FLING : PULL;
+      if (Math.abs(pull) < most) {
+        lean(Math.round(-dir * 26 * (1 - Math.exp((-2 * Math.abs(pull)) / most))), 90);
+        clearTimeout(timer);
+        timer = setTimeout(rest, 260);
+        return;
+      }
+      e.preventDefault();
+      clearTimeout(timer);
+      pull = 0;
+      hold = now + 600;
+      open(c);
+      if (dir < 0) box.scrollTop = box.scrollHeight;
+      lean(dir * 26, 0);
+      body.getBoundingClientRect();
+      lean(0, 180);
+    }
+    let on = null;
+    new IntersectionObserver((l) => {
+      const box = l[l.length - 1].isIntersecting ? document.getElementById('content') : null;
+      if (box === on) return;
+      if (on) { on.removeEventListener('wheel', wheel); rest(); }
+      on = box;
+      if (on) on.addEventListener('wheel', wheel, { passive: false });
+    }).observe(wrap);
+  }
+
+  UI.sections = (cards, { tabs = false } = {}) => {
+    if (tabs) return sectionTabs(cards);
     // A card a page has only sometimes comes as null (General's relay card where ui-relay.js isn't
     // loaded: the Mac's Multi-device window, whose General then didn't build at all).
     cards = cards.filter(Boolean);

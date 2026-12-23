@@ -70,7 +70,7 @@
     const own = mine && ((s) => (previewing(s) && !ALWAYS.includes(UI.baseOf(def)) ? false : mine(s)));
     if (Array.isArray(def.for)) {
       def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
-    } else if (!def.web) {
+    } else if (!def.web && !def.plugin) { // a plugin's page (shared/ui-plugins.js) is there whatever is connected
       def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);

@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'">
+  <title>TwinDesk</title>
+  <link rel="stylesheet" href="plugins-window.css">
+  <link rel="stylesheet" href="plugin-confirm.css">
+</head>
+<body class="ask">
+  <p id="who"></p>
+  <h1 id="title"></h1>
+  <p id="body"></p>
+  <pre id="detail" tabindex="0" hidden></pre>
+  <div class="controls">
+    <button type="button" class="btn" id="always"></button>
+    <button type="button" class="btn" id="once"></button>
+    <button type="button" class="btn primary" id="deny"></button>
+  </div>
+  <script src="lang/en.js"></script>
+  <script src="lang/pick.js"></script>
+  <script src="i18n.js"></script>
+  <script src="plugin-confirm.js"></script>
+</body>
+</html>

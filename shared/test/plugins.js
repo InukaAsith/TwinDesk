@@ -69,6 +69,18 @@ function zip(list) { // [{name, data, mode?, lie?}]
   assert.strictEqual((await Store.fetchIndex({ fetch, base: 'https://s.test/', key })).serial, 5);
   assert.deepStrictEqual(await Store.download({ fetch, entry: list[0] }), pkg);
   await assert.rejects(Store.download({ fetch, entry: { ...list[0], sha256: '0'.repeat(64) } }), /match/, 'a swapped download');
+  // What its page shows: only a plain icon, pictures of the store's own media folder, each as the list has it.
+  const show = (x) => Store.pick({ plugins: [{ ...index.plugins.find((p) => p.id === 'demo'), ...x }] }, 'win', 'x64', '3.3.5')[0];
+  assert.deepStrictEqual([show({}).icon, show({}).about, show({}).pictures], ['', '', []], 'a list from before pages');
+  assert.strictEqual(show({ icon: 'data:image/svg+xml;base64,PHN2Zy8+' }).icon, 'data:image/svg+xml;base64,PHN2Zy8+');
+  for (const icon of ['https://x.test/a.svg', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,"x', 5]) assert.strictEqual(show({ icon }).icon, '', String(icon));
+  const pic = Buffer.from('a picture');
+  const shot = { file: 'media/demo/a-1.png', sha256: crypto.createHash('sha256').update(pic).digest('hex'), text: 'A' };
+  assert.deepStrictEqual(show({ pictures: [shot, { ...shot, file: '../a.png' }, { ...shot, file: 'https://x.test/a.png' }, { ...shot, sha256: 'x' }, null] }).pictures, [shot]);
+  answers['https://s.test/media/demo/a-1.png'] = pic;
+  assert.strictEqual(await Store.picture({ fetch, base: 'https://s.test/', picture: shot }), 'data:image/png;base64,' + pic.toString('base64'));
+  await assert.rejects(Store.picture({ fetch, base: 'https://s.test/', picture: { ...shot, sha256: '0'.repeat(64) } }), /match/, 'a changed picture');
+  assert.strictEqual(M.about('# Demo\n\n**Short.**\n\n## What you get\n\nText\n\n![a](media/demo/a.png)\n*caption*\n\n## Install\n\nsteps\n\n## Limits\n\nnone\n'), '## What you get\n\nText\n\n## Limits\n\nnone');
   assert.strictEqual(Store.publicKey(Store.KEY).asymmetricKeyType, 'ed25519', 'the app has a real store key');
 
   // ---- unpacking ----
@@ -101,9 +113,9 @@ function zip(list) { // [{name, data, mode?, lie?}]
     fs.writeFileSync(path.join(dir, 'twindesk-plugin.json'), JSON.stringify({ ...base, needs: ['peer'], settings: [{ key: 'n', type: 'number', max: 9, default: 1 }], ...extra }));
     fs.writeFileSync(path.join(dir, 'main.js'), code);
     dirs[name] = dir;
-    const kept = {}, secrets = {};
+    const kept = {}, secrets = {}, access = {};
     return new PluginHost({ system: 'win', version: '3.3.5', dir: path.join(root, 'plugins'), dataDir: path.join(root, 'data'), log: () => {}, services: { name: () => name, notify() {} },
-      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
+      store: { settings: (id) => kept[id], saveSettings: (id, v) => { kept[id] = v; }, access: (id) => access[id], saveAccess: (id, v) => { access[id] = JSON.parse(JSON.stringify(v)); }, secret: (id, k) => secrets[id + k] || '', saveSecret: (id, k, v) => { secrets[id + k] = v; } } });
   };
   const sent = [];
   const mesh = {};
@@ -153,6 +165,71 @@ function zip(list) { // [{name, data, mode?, lie?}]
   await tick();
   assert.strictEqual(late.view('demo').error, 'later');
 
+  // Turned off while it's still starting: its timers don't start, and what it cleans up is cleaned up.
+  const slow = make('slow', `exports.activate = async (ctx) => {
+    await new Promise((r) => setTimeout(r, 30));
+    ctx.every(250, () => { globalThis.tdSlow = 'every'; });
+    ctx.after(0, () => { globalThis.tdSlow = 'after'; });
+    ctx.onStop(() => { globalThis.tdSlowStopped = (globalThis.tdSlowStopped || 0) + 1; });
+  };`);
+  slow.run('demo');
+  slow.stop('demo');
+  await tick(400);
+  assert.strictEqual(globalThis.tdSlow, undefined, 'no timer of a plugin that is off');
+  assert.strictEqual(globalThis.tdSlowStopped, 1, 'its onStop ran, once');
+
+  // Which computers may use it here: all of them, until the person here changes one.
+  const RCODE = `exports.activate = (ctx) => {
+    const gone = [];
+    ctx.handle('ask', ({ to, op }) => ctx.peer.ask(to, op || 'use', {}));
+    ctx.peer.on('use', (d, from) => 'used by ' + from);
+    ctx.peer.on('slow', () => new Promise((r) => { globalThis.tdAnswer = r; }));
+    ctx.peer.onRevoke((dev) => gone.push(dev));
+    ctx.handle('gone', () => gone);
+    ctx.handle('may', ({ dev }) => ctx.peer.allowed(dev));
+  };`;
+  for (const k of Object.keys(mesh)) delete mesh[k];
+  const [here, r1, r2] = ['here', 'r1', 'r2'].map((n) => { const h = make(n, RCODE); h.attach({ hub: hubOf(n) }); h.run('demo'); return h; });
+  const saved = () => here.store.access('demo') || {};
+  const use = async (h, op) => { const r = await h.call('demo', 'ask', { to: 'here', op }); return r.ok ? r.value : r.error; };
+  await tick();
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.id, d.name, d.how, d.away]), [['r1', 'R1', 'always', false], ['r2', 'R2', 'always', false]]);
+  assert.deepStrictEqual([await use(r1), await use(r2), saved()], ['used by r1', 'used by r2', {}], 'all of them at first, nothing kept');
+  for (const [dev, how] of [['nobody', 'no'], ['r1', 'forever'], ['__proto__', 'no'], [undefined, 'hour']]) assert.strictEqual(here.allow('demo', dev, how), false, `${dev} ${how}`);
+  // Not allowed: that one only, also while it was being answered, and the plugin hears it.
+  const slowly = use(r1, 'slow');
+  await tick();
+  assert.ok(here.allow('demo', 'r1', 'no'));
+  globalThis.tdAnswer('a picture');
+  assert.strictEqual(await slowly, 'not allowed');
+  assert.deepStrictEqual([await use(r1), await use(r2)], ['not allowed', 'used by r2']);
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r1']);
+  assert.deepStrictEqual(saved(), { r1: { how: 'no', until: 0, name: 'R1' } });
+  assert.deepStrictEqual([(await here.call('demo', 'may', { dev: 'r1' })).value, (await here.call('demo', 'may', { dev: 'r2' })).value], [false, true]);
+  assert.strictEqual((await here.call('demo', 'ask', { to: 'r1' })).value, 'used by here', 'this one may still use it there');
+  here.run('demo');
+  await tick();
+  assert.strictEqual(await use(r1), 'not allowed', 'kept when it starts again');
+  // For an hour: over by itself, and never longer because the clock was set back.
+  here.allow('demo', 'r1', 'hour');
+  assert.ok(Math.abs(saved().r1.until - Date.now() - 3600e3) < 2000);
+  assert.strictEqual(await use(r1), 'used by r1');
+  here.store.saveAccess('demo', { r1: { how: 'hour', until: Date.now() + 200, name: 'R1' }, r2: { how: 'hour', until: Date.now() + 9e6, name: 'R2' } });
+  here.run('demo');
+  await tick();
+  assert.deepStrictEqual([await use(r1), await use(r2)], ['used by r1', 'not allowed']);
+  await tick(400);
+  assert.deepStrictEqual((await here.call('demo', 'gone')).value, ['r1'], 'the plugin hears the hour end');
+  assert.strictEqual(await use(r1), 'not allowed');
+  // Away: still in the list, to change back.
+  delete mesh.r1;
+  assert.deepStrictEqual(here.view('demo').devices.map((d) => [d.name, d.how, d.away]), [['R2', 'no', false], ['R1', 'no', true]]);
+  assert.ok(here.allow('demo', 'r2', 'always') && here.allow('demo', 'r1', 'always'));
+  assert.deepStrictEqual([await use(r2), saved()], ['used by r2', {}]);
+  here.stop('demo');
+  assert.strictEqual(here.allow('demo', 'r2', 'no'), false, 'off: nothing to change');
+  r1.stopAll(); r2.stopAll();
+
   // One-to-one.
   const pair = [new EventEmitter(), new EventEmitter()];
   pair.forEach((l, i) => { const o = pair[1 - i]; l.current = { deviceId: i ? 'one' : 'two', name: i ? 'One' : 'Two', os: 'mac' }; l.send = (m) => { const s = JSON.stringify(m); setImmediate(() => o.emit(m.t, JSON.parse(s))); return true; }; });
@@ -169,6 +246,18 @@ function zip(list) { // [{name, data, mode?, lie?}]
   await asking;
   one.stopAll(); two.stopAll();
 
+  // ---- files: folders too, and where TwinDesk puts what arrives; only for a plugin that asked for files ----
+  for (const needs of [['files'], ['open']]) {
+    const dir = path.join(tmp, `pick-${needs[0]}`);
+    fs.mkdirSync(path.join(dir, 'picker'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'picker/twindesk-plugin.json'), JSON.stringify({ id: 'picker', name: 'Picker', version: '1.0.0', needs }));
+    fs.writeFileSync(path.join(dir, 'picker/main.js'), "exports.activate = (ctx) => { ctx.handle('go', async () => (ctx.pickFiles ? [await ctx.pickFiles(), await ctx.pickFiles({ folders: true }), ctx.receivedFolder()] : [typeof ctx.receivedFolder])); };");
+    const h = new PluginHost({ system: 'win', version: '3.5.0', dir, dataDir: path.join(tmp, 'pick-data'), log: () => {}, services: { pick: async (o) => (o.folders ? ['/folder'] : ['/file']), received: () => '/in' }, store: { settings: () => ({}), saveSettings() {}, secret: () => '', saveSecret() {} } });
+    assert.ok(h.run('picker').ok);
+    assert.deepStrictEqual((await h.call('picker', 'go')).value, needs[0] === 'files' ? [['/file'], ['/folder'], '/in'] : ['undefined']);
+    h.stopAll();
+  }
+
   // ---- the features that come with TwinDesk ----
   let m = Mods.set({}, 'camera', false, true, true);
   assert.deepStrictEqual(m, { off: ['camera'], was: ['camera'], gone: ['camera'] });
@@ -184,7 +273,7 @@ function zip(list) { // [{name, data, mode?, lie?}]
     const s = fs.readFileSync(path.join(__dirname, '../..', f, 'main.js'), 'utf8');
     assert.strictEqual(s.split('plugins-app.js').length - 1, 2, `${f}: wired once`);
     assert.ok(!/plugin-(host|store|model)/.test(s), `${f}: loads nothing more itself`);
-    assert.ok(new RegExp(`plugins-app\\.js'\\)\\.start\\(\\{.*${f.includes('/') ? ', hub }' : 'link'}`).test(s), `${f}: its own connection`);
+    assert.ok(new RegExp(`plugins-app\\.js'\\)\\.start\\(\\{.*${f.includes('/') ? ', hub,' : 'link'}`).test(s), `${f}: its own connection`);
   }
   const top = fs.readFileSync(path.join(__dirname, '../plugins-app.js'), 'utf8').split('function start(')[0];
   assert.deepStrictEqual([...top.matchAll(/require\('([^']+)'\)/g)].map((x) => x[1]), ['fs', 'path']);

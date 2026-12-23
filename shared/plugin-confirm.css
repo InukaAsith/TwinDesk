@@ -1,0 +1,9 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* The question a plugin asks (shared/plugin-confirm.html), with the Plugins window's look. */
+body.ask { display: flex; flex-direction: column; gap: 8px; height: 100vh; margin: 0; padding: 18px 20px; box-sizing: border-box; overflow: hidden; }
+.ask h1 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.ask p { margin: 0; overflow-wrap: anywhere; }
+#who { opacity: .65; font-size: 12px; }
+#body { overflow: auto; white-space: pre-wrap; min-height: 20px; }
+#detail { flex: 1; min-height: 60px; margin: 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px ui-monospace, Consolas, monospace; border-radius: 8px; background: rgba(127, 127, 127, .14); }
+.ask .controls { margin-top: auto; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setModules: call('setModules'), // General › Modules
   plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
   onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
   drop: call('drop'), // Drop (shared/drop-host.js)
   unlocker: call('unlocker'), // Unlock other computers (shared/unlock-client.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
@@ -100,6 +101,7 @@ contextBridge.exposeInMainWorld('macshare', {
   pauseSend: call('pauseSend'),
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
+  transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
@@ -136,6 +138,7 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneInstallApps: call('phoneInstallApps'),
   phoneAssets: call('phoneAssets'),
   sysApps: call('sysApps'), // shared/sysapps.js
+  phoneApps: call('phoneApps'), // shared/phoneapps.js
   textBackup: call('textBackup'), // shared/textbackup.js
   setPcApps: call('setPcApps'),
   setMacApps: call('setMacApps'),

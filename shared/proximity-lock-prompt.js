@@ -9,11 +9,11 @@ function countdownPrompt({ i18n, messageKey, isUnlocked, wayland = false }) {
   let loading = null;
   const message = (seconds) => i18n.t(messageKey, { seconds }).replace(/(\d) (?=\S)/g, '$1\u00a0');
   return {
-    show({ seconds, cancel, ready }) {
+    show({ seconds, cancel, ready, away }) {
       try {
         const width = 360, height = 102, margin = 12;
         const area = !wayland && screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-        const title = i18n.t('Phone disconnected');
+        const title = i18n.t(away ? 'Phone moved away' : 'Phone disconnected');
         const w = win = new BrowserWindow({
           ...(area ? { x: area.x + area.width - width - margin, y: area.y + margin } : {}), width, height,
           show: false, frame: false, resizable: false, minimizable: false, maximizable: false,

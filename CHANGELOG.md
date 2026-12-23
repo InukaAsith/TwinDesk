@@ -11,7 +11,30 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## 3.4.0
 
+Some new text is in English for now in the other languages.
+
 ### New
+- **Files go on where they stopped.** A file over 8 MB that is cut off, paused or interrupted by closing TwinDesk
+  continues from what had arrived, between computers and with Android. Every part is checked first.
+- **Transfers.** Everything sent and received in one list, with percent, speed and time left. Pause, stop, retry and
+  change the order, also in the middle of a file. The list is kept over a restart.
+- **TwinDesk Drive and synced folders on Android** (Android 11 or later). Both ways or one way, with patterns for
+  what to leave out and a 30-day trash. Off until you turn it on; it never uses Bluetooth and waits in Battery Saver.
+- **Home screen widgets on Android**: PC performance, Now playing, Send to computer, Quick actions and Unlock. They
+  use no timers: they change when TwinDesk had something to do anyway, or when tapped. Unlock always asks for your fingerprint.
+- **Manage a phone's apps.** Right-click an app on Phone apps for Open, App info, Manage… and Force stop. Manage clears
+  its storage, turns it off or uninstalls it. Off until you turn it on, for each phone.
+- **Work profile and cloned apps** in Phone apps, with a badge, in windows of their own.
+- **Drag files out of a phone's window**: a tray with the latest photos, downloads and what the phone just sent.
+- **Follow the phone's Do Not Disturb** (Notifications), off.
+- **When this phone isn't near** (Android, General › Connections), off: hold notifications, or allow the screen and
+  control only while near. By the same network, or by Bluetooth, which uses a little battery.
+  **Lock when the phone moves away** (General › Security), off.
+- **Back up contacts** (Messages) into one vCard file, now or once a day.
+- **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
+- **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
+  shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
+- **General shows one section at a time.** Search and links open the right one.
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
   opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
@@ -25,9 +48,13 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   own; nothing is synced with the computer.
 - **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
   window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
-  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins loaded by hand
-  are off unless you allow them. The format comes from [@icariantk](https://github.com/icariantk)'s
+  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins from
+  outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. Plugins is there too, above General; Arrange can hide it. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.
+  Every plugin has a page with its author, pictures, description and permissions.
+- **General scrolls on.** At the end of a section it holds back a little, then opens the next one.
+- **Turn off New badges and update reminders** (General › Appearance, Windows, Mac and Linux). Without reminders,
+  About still shows a new version.
 - **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.
@@ -47,6 +74,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
+  Started in the tray, it isn't made until you open it.
+- **Less memory with no sound shared**: the speakers are listed only once a device is connected with audio sharing on,
+  or when Audio opens.
+- **Italian** is used in the app's windows; they stayed in English.
+- Opening a new version's details from the tray while the window was closed showed only the window.
+- Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
+- Drive: each received file made its sender look through the whole folder again.
+- Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.
+- Mac, one-to-one: Pause, Resume and Remove for files being sent did nothing.
 - **Windows 11: TwinDesk was in “Show more options” twice.** The older entry goes once the
   Windows 11 one is there; it stays where that one can't be installed.
 - **Windows 10: macshare-calls.exe crashed** (#571): calls on the PC need Windows 11, and TwinDesk

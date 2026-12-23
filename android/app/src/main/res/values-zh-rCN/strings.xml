@@ -15,4 +15,14 @@
     <string name="label_open">在电脑上打开</string>
     <string name="label_clip_tile">发送剪贴板</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">电脑性能</string>
+    <string name="widget_perf_desc">你的电脑有多忙</string>
+    <string name="widget_media">正在播放</string>
+    <string name="widget_media_desc">电脑上正在播放的内容</string>
+    <string name="widget_send">发送到电脑</string>
+    <string name="widget_send_desc">将文件、剪贴板或照片发送到电脑</string>
+    <string name="widget_actions">快捷操作</string>
+    <string name="widget_actions_desc">一键锁定、响铃、调节音量等</string>
+    <string name="widget_unlock">解锁</string>
+    <string name="widget_unlock_desc">用指纹解锁你的电脑</string>
 </resources>

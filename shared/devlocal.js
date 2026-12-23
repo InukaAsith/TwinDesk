@@ -110,6 +110,13 @@ class DevLocal {
     return this.batt || {};
   }
 
+  // The battery without starting anything for it (shared/perf.js): the kernel's files on Linux, elsewhere
+  // what was read for something else in the last minutes, else nothing.
+  batteryKnown() {
+    if (this.os === 'linux') return this.batteryNow();
+    return this.batt && Date.now() - (this.battAt || 0) < 5 * 60000 ? this.batt : {};
+  }
+
   _battSeen(b) {
     const has = b && Number.isInteger(b.battery);
     if (!has && this.batt === undefined) this.battNone = true;

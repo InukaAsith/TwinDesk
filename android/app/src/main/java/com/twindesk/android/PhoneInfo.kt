@@ -12,6 +12,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.Bitmap
@@ -26,7 +27,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Base64
 import android.view.Display
@@ -36,6 +39,11 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 class PhoneInfo(core: Core) : Feature(core) {
+    companion object {
+        // debug.log: DebugLog.kt; dnd: this says when it's in Do Not Disturb (Dnd.kt);
+        // near: Near.kt
+        val CAPS = listOf("mirror.native", "debug.log", "dnd", "near", "profiles")
+    }
     private var battery: Int? = null
     private var charging = false
     private var wallpaper: String? = null // data URL, made once per wallpaper change
@@ -69,7 +77,25 @@ class PhoneInfo(core: Core) : Feature(core) {
         }, Handler(Looper.getMainLooper()))
     }
 
+    // Do Not Disturb switched on or off: told at once, but only to a computer that asked (dnd.follow, Dnd.kt).
+    private val dndChanged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = sendInfo(false) }
+    private fun followDnd(on: Boolean) {
+        if (on == core.dnd.followed) return
+        core.dnd.followed = on
+        if (on) {
+            core.ctx.registerReceiver(dndChanged, IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
+            sendInfo(false) // as it is now, if that isn't what it had
+        } else runCatching { core.ctx.unregisterReceiver(dndChanged) }
+    }
+    override fun onClosed() = followDnd(false)
+    override fun onMessage(t: String, m: JSONObject): Boolean {
+        if (t != "dnd.follow") return false
+        followDnd(m.optBoolean("on"))
+        return true
+    }
+
     override fun onWelcome(host: Host) {
+        followDnd(false)
         lastSent = ""
         // The Mac takes a peer that never says otherwise for an older viewer of its screen (and
         // starts sharing): say at once that the phone isn't watching its screen (MacSound tells
@@ -118,9 +144,9 @@ class PhoneInfo(core: Core) : Feature(core) {
             val m = msg(
                 Proto.T.PHONE_INFO, "model" to Build.MODEL, "maker" to Build.MANUFACTURER.replaceFirstChar { it.uppercase() },
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
-                "colors" to jsonArray(colors()), "display" to display(),
+                "colors" to jsonArray(colors()), "display" to display(), "dnd" to core.dnd.on,
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log")), // debug.log: DebugLog.kt
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(CAPS + if (PhoneDrive.supported && core.moduleOn("files")) listOf("drive") else emptyList()),
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth
@@ -134,7 +160,9 @@ class PhoneInfo(core: Core) : Feature(core) {
 class Apps(core: Core) : Feature(core) {
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != Proto.T.PHONE_APPS_LIST) return false
-        core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()))) }
+        // The other profiles' only when the computer's Apps page asks for them, never with the list it gets on connecting.
+        if (m.optBoolean("profiles")) core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "profiles" to jsonArray(if (core.link.ble) emptyList() else runCatching { profiles() }.getOrDefault(emptyList())))) }
+        else core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()))) }
         return true
     }
 
@@ -146,6 +174,23 @@ class Apps(core: Core) : Feature(core) {
             val pkg = ri.activityInfo.packageName
             if (pkg == core.ctx.packageName || !seen.add(pkg)) return@mapNotNull null
             JSONObject().put("id", pkg).put("name", ri.loadLabel(pm).toString().take(100)).put("icon", if (core.link.ble) "" else icon(ri.loadIcon(pm)))
+        }
+    }
+
+    // The apps of this person's other profiles (a work profile, cloned apps) that Android shows a launcher:
+    // their names and icons for the computer, which opens them with their user's number.
+    private fun profiles(): List<JSONObject> {
+        val la = core.ctx.getSystemService(LauncherApps::class.java) ?: return emptyList()
+        val um = core.ctx.getSystemService(UserManager::class.java)
+        return la.profiles.filter { it != Process.myUserHandle() }.take(8).mapNotNull { u ->
+            val seen = mutableSetOf<String>()
+            val apps = runCatching { la.getActivityList(null, u) }.getOrDefault(emptyList()).mapNotNull { a ->
+                val pkg = a.applicationInfo.packageName
+                if (pkg == core.ctx.packageName || !seen.add(pkg)) return@mapNotNull null
+                JSONObject().put("id", pkg).put("name", a.label.toString().take(100)).put("icon", icon(a.getIcon(0)))
+            }
+            val quiet = runCatching { um.isQuietModeEnabled(u) }.getOrDefault(false)
+            JSONObject().put("user", u.hashCode()).put("quiet", quiet).put("apps", jsonArray(apps)) // a UserHandle's hash code is its number
         }
     }
 
@@ -326,7 +371,7 @@ class Adb(core: Core) : Feature(core) {
     // byPerson: the Quick Settings tile and the home screen shortcut, the person's own switch (auto-off
     // leaves it on); TwinDesk's own (connecting, the computer asking, Turn on in this app) is `ours`.
     fun enable(on: Boolean, byPerson: Boolean = false): Boolean {
-        if (!canEnable || on && !onWifiNetwork) return false
+        if (!canEnable || on && !onWifiNetwork || on && !byPerson && core.nearIf?.keepsAdbOff == true) return false // away from the computer (Near.kt)
         val was = wifiDebugging
         ourWriteAt = SystemClock.elapsedRealtime()
         val ok = runCatching {
@@ -355,7 +400,7 @@ class Adb(core: Core) : Feature(core) {
         // Not asked either while the computer reaches adb anyway (#239: a Pixel on the USB cable, its
         // wireless debugging off, was asked again and again): paired is its adb answering now, and
         // on the cable with USB debugging on, that's the way it goes.
-        if (!core.link.connected || wifiDebugging || !onWifiNetwork || !needed || paired || usbReach) return settle(false) // not used there: nothing to ask
+        if (!core.link.connected || wifiDebugging || !onWifiNetwork || !needed || paired || usbReach || core.nearIf?.keepsAdbOff == true) return settle(false) // not used there: nothing to ask
         if (!unlocked) return
         trying = enable(true)
         main.postDelayed({

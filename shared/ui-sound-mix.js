@@ -87,9 +87,25 @@
     if (UI.api && UI.api.soundSpeakers) UI.api.soundSpeakers(mine);
     for (const fn of listeners) fn();
   }
-  if (navigator.mediaDevices) {
+  // Listing them starts the browser's camera and sound services (about 40 MB), so not until they're needed: a
+  // device connected with sound on, or the mixer opened.
+  let listing = false;
+  function startList() {
+    if (listing || !navigator.mediaDevices) return;
+    listing = true;
     navigator.mediaDevices.addEventListener('devicechange', relistMine);
-    setTimeout(relistMine, 0);
+    relistMine();
+  }
+  const soundOn = (s) => {
+    const a = s && s.audio;
+    if (!a) return false;
+    if (Array.isArray(a.edges)) return a.edges.some((e) => e.connected !== false && (e.sendOn || e.recvOn));
+    return !!(a.send || a.receive) && UI.anyConnected(s);
+  };
+  const look = (s) => { if (!listing && soundOn(s)) startList(); };
+  if (UI.api && UI.api.onState) {
+    UI.api.onState(look);
+    if (UI.api.getState) Promise.resolve(UI.api.getState()).then(look, () => {});
   }
 
   // The devices the mixer shows, the same shape in Multi-device and one-to-one.
@@ -131,6 +147,7 @@
   };
 
   UI.soundMixer = function () {
+    startList();
     const api = UI.api;
     let tab = 'out';
     let s = null;
