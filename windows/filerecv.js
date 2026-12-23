@@ -408,6 +408,7 @@ class FileRecv {
     const from = this.peerId ? this.peerId() : this.link.id; // the device it came from
     this.recent.unshift({ name, path: filePath, at: Date.now(), ok: r.ok !== false, ...(from ? { from } : {}), ...(files > 1 ? { files } : {}) });
     if (this.recent.length > 30) this.recent.length = 30;
+    if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
   }
 
   clearRecent() {

@@ -9,9 +9,12 @@
 // phone needs (guard()), and with `sure` for what loses something. Every id is checked here, not in the page.
 'use strict';
 
+const P = require('./protocol.js');
 const Users = require('./phoneusers.js');
 const { SysApps, parseLists, kept } = require('./sysapps.js');
 
+const PROFILES_MS = 4000; // the phone's own list of its profiles' apps, with their icons
+const ROLES_MS = 60000; // what the phone uses, as Manage… shows it; before a change it's always asked again
 const NO_ADB = 'Turn on wireless debugging for the phone first';
 const LOSES = new Set(['clear', 'off', 'uninstall', 'remove']); // asked again in the page
 const CHANGES = new Set(['stop', 'on', 'restore', ...LOSES]);
@@ -98,6 +101,7 @@ class PhoneApps {
   // phone: () → { adb, serial, dev, phone } (dev: the phone's device id; phone: phone.js) or null
   constructor({ phone, views, settings, save }) {
     Object.assign(this, { phone, views, settings, save });
+    this.kept = null; // {dev, of (its session), users, sizes, roles}: what was asked in this phone's session, not asked again
   }
 
   managed(dev) {
@@ -119,7 +123,15 @@ class PhoneApps {
     }
     if (!c.adb || !c.serial) return { ok: false, error: NO_ADB };
     const run = (...args) => c.adb.run(['-s', c.serial, 'shell', ...args], { timeout: 20000 });
-    if (o.a === 'users') return this._users(c, run);
+    if (!this.kept || this.kept.dev !== c.dev || this.kept.of !== c.of) this.kept = { dev: c.dev, of: c.of, users: null, sizes: null, roles: new Map() };
+    if (o.a === 'users') {
+      if (!this.kept.users || o.fresh === true) {
+        const r = await this._users(c, run);
+        if (!r.ok) return r;
+        this.kept.users = r;
+      }
+      return this.kept.users;
+    }
     if (o.a === 'list') return this._list(run);
     const k = Users.parseKey(o.id);
     if (!k) return { ok: false, error: 'Not a package name' };
@@ -140,11 +152,12 @@ class PhoneApps {
 
   // The apps with an icon of every other user that's running.
   async _users(c, run) {
-    const [l, d] = await Promise.all([run('pm', 'list', 'users'), run('dumpsys', 'user')]);
+    const l = await run('pm', 'list', 'users');
     if (!/UserInfo\{/.test(l.out || '')) return { ok: false, error: why(l, 'The phone didn’t answer'), users: [], apps: [] };
-    const users = Users.parseUsers(l.out, d.out);
+    // A phone with one user, as most are: that was all.
+    const users = /UserInfo\{[1-9]/.test(l.out) ? Users.parseUsers(l.out, (await run('dumpsys', 'user')).out) : [];
     if (c.phone) c.phone.users = users;
-    const apps = [];
+    const found = [];
     for (const u of users) {
       if (u.state) continue;
       const user = String(u.id);
@@ -158,11 +171,12 @@ class PhoneApps {
       }
       for (const pkg of pkgs) {
         if (/^com\.twindesk\.android(\.full)?$/.test(pkg)) continue;
-        const id = Users.keyOf(pkg, u.id);
-        const a = Users.find(c.phone, id);
-        apps.push({ id, user: u.id, kind: u.kind, name: a ? a.base : pkg, icon: a ? a.icon : '' });
+        found.push({ id: Users.keyOf(pkg, u.id), pkg, user: u.id, kind: u.kind });
       }
     }
+    // Names and icons: the phone's own apps have a cloned one's; the rest are asked for, once.
+    if (c.profiles && found.some((x) => !Users.find(c.phone, x.id))) await c.profiles(PROFILES_MS);
+    const apps = found.map(({ pkg, ...x }) => { const a = Users.find(c.phone, x.id); return { ...x, name: a ? a.base : pkg, icon: a ? a.icon : '' }; });
     return { ok: true, users, apps };
   }
 
@@ -177,26 +191,30 @@ class PhoneApps {
   }
 
   async _info(run, k, dev) {
-    const [d, s, prot] = await Promise.all([run('dumpsys', 'package', k.pkg), k.user ? { out: '' } : run('dumpsys', 'diskstats'), this._roles(run, k.user)]);
+    const manage = this.managed(dev);
+    if (!k.user && this.kept.sizes === null) this.kept.sizes = run('dumpsys', 'diskstats').then((r) => r.out || '', () => ''); // Android counts once a day
+    let roles = this.kept.roles.get(k.user);
+    if (manage && !kept(k.pkg) && (!roles || Date.now() - roles.at > ROLES_MS)) this.kept.roles.set(k.user, roles = { at: Date.now(), p: this._roles(run, k.user) });
+    const [d, s, prot] = await Promise.all([run('dumpsys', 'package', k.pkg), k.user ? '' : this.kept.sizes, manage && roles ? roles.p : new Set()]);
     const p = parsePackage(d.out, k.pkg, k.user);
     if (!p) return { ok: false, error: why({ out: '', err: d.err }, 'The phone doesn’t have this app') };
-    return { ok: true, ...p, pkg: k.pkg, user: k.user, size: parseSize(s.out, k.pkg), keep: this._kept(k.pkg, prot), manage: this.managed(dev) };
+    return { ok: true, ...p, pkg: k.pkg, user: k.user, size: parseSize(s, k.pkg), keep: this._kept(k.pkg, prot), manage };
   }
 
   async _roles(run, user) {
     const u = String(user);
     const ask = async (...a) => { const r = await run(...a).catch(() => null); return r && r.code === 0 && !/Unknown command|Exception|^Error/im.test(`${r.out}${r.err}`) ? r.out : null; };
-    const [home, homes, keyboard, sms1, sms2, tel1, tel2, webview] = await Promise.all([
-      ask('cmd', 'package', 'resolve-activity', '--brief', '--user', u, ...HOME),
-      ask('cmd', 'package', 'query-activities', '--brief', '--user', u, ...HOME),
+    // The second way of asking only where the first one says nothing.
+    const or = async (a, ...b) => { const x = await a; return x && Users.PKG.test(x.trim()) ? [x, null] : [x, await ask(...b)]; };
+    const homeOf = async () => { const x = await ask('cmd', 'package', 'resolve-activity', '--brief', '--user', u, ...HOME); return x && /\w\/[\w.]/.test(x) && !/^android\//m.test(x) ? [x, ''] : [x, await ask('cmd', 'package', 'query-activities', '--brief', '--user', u, ...HOME)]; };
+    const [[home, homes], keyboard, sms, dialer, webview] = await Promise.all([
+      homeOf(),
       ask('settings', 'get', '--user', u, 'secure', 'default_input_method'),
-      ask('settings', 'get', '--user', u, 'secure', 'sms_default_application'),
-      ask('cmd', 'role', 'get-role-holders', '--user', u, 'android.app.role.SMS'),
-      ask('settings', 'get', '--user', u, 'secure', 'dialer_default_application'),
-      ask('cmd', 'role', 'get-role-holders', '--user', u, 'android.app.role.DIALER'),
+      or(ask('settings', 'get', '--user', u, 'secure', 'sms_default_application'), 'cmd', 'role', 'get-role-holders', '--user', u, 'android.app.role.SMS'),
+      or(ask('settings', 'get', '--user', u, 'secure', 'dialer_default_application'), 'cmd', 'role', 'get-role-holders', '--user', u, 'android.app.role.DIALER'),
       ask('dumpsys', 'webviewupdate'),
     ]);
-    return parseRoles({ home, homes, keyboard, sms: [sms1, sms2], dialer: [tel1, tel2], webview }, user);
+    return parseRoles({ home, homes, keyboard, sms, dialer, webview }, user);
   }
 
   // '' it may be changed | 'needed' | 'unknown': the phone couldn't say what it uses.
@@ -224,6 +242,7 @@ class PhoneApps {
     }
     const r = await run(...argsFor(a, k.pkg, k.user, o.keepData === true));
     const said = `${r.out || ''}\n${r.err || ''}`;
+    if (k.user) this.kept.users = null; // its list may have changed
     const ok = a === 'stop' ? r.code === 0 && !/Error|Exception/i.test(said)
       : a === 'off' ? /new state: disabled/i.test(said) : a === 'on' ? /new state: (enabled|default)/i.test(said) : /^Success/m.test(said);
     return ok ? { ok: true } : { ok: false, error: why(r, 'The phone didn’t answer') };
@@ -239,7 +258,17 @@ function forBridge({ bridge, views, settings, save }) {
       const cur = b && b.server && b.server.current;
       if (!cur || !cur.deviceId) return null;
       const ready = b.state === 'ready' && b.serial;
-      return { adb: ready ? b.adb : null, serial: ready ? b.serial : null, dev: cur.deviceId, phone: b.phone };
+      const ph = b.phone;
+      const can = ph && ph.once && ph.info && (ph.info.caps || []).includes('profiles') && cur.transport !== 'ble';
+      return {
+        adb: ready ? b.adb : null, serial: ready ? b.serial : null, dev: cur.deviceId, phone: ph, of: cur,
+        profiles: !can ? null : (ms) => new Promise((done) => {
+          const end = () => { clearTimeout(t); ph.removeListener('profiles', end); done(); };
+          const t = setTimeout(end, ms);
+          ph.once('profiles', end);
+          b.server.sendToClient({ t: P.T.PHONE_APPS_LIST, profiles: true });
+        }),
+      };
     },
   });
 }

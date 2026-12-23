@@ -88,6 +88,14 @@ async function page(mode) {
     const tiles = () => read(`[...document.querySelectorAll('#page-papps .app-tile')].map((b) => b.textContent)`);
     await until(async () => (await tiles()).length === 3, 'the cloned app');
     assert.deepStrictEqual(await tiles(), ['WhatsApp', 'WhatsAppClone', 'Zed'], mode);
+    // What opening the page costs: these, once for a connection. Not again with the state, or when it's opened again.
+    assert.deepStrictEqual(calls.map((c) => c.split(' ').slice(0, 3).join(' ')), ['pm list users', 'dumpsys user', 'cmd package query-activities', 'pm list packages'], mode);
+    for (let i = 0; i < 10; i++) push();
+    win.webContents.send('go', 'connection');
+    await delay(100);
+    win.webContents.send('go', 'papps');
+    await delay(600);
+    assert.strictEqual(calls.length, 4, `${mode}: nothing asked again`);
     assert.match(await read(`document.querySelector('#page-papps').innerText`), /Work profile: paused or locked/);
     await delay(500);
     await shot(win, `${mode.replace('/', '-')}-apps`);

@@ -15,7 +15,7 @@ const P = require('./protocol.js');
 
 const T = P.T;
 const PHOTOS = 24, FILES = 24, SHARED = 12;
-const TICK_MS = 250, NO_ANSWER_MS = 30000, STALLED_MS = 60000, LOOK_MS = 3000;
+const TICK_MS = 500, NO_ANSWER_MS = 30000, STALLED_MS = 60000;
 const LEAVE_MS = 5 * 60000; // a copy may still be going when its window closes
 const OLD_MS = 24 * 3600000;
 
@@ -36,6 +36,9 @@ function sweep(root) {
     try { if (Date.now() - fs.statSync(p).mtimeMs > OLD_MS) fs.rmSync(p, { recursive: true, force: true }); } catch (_) {}
   }
 }
+
+const open = new Set(); // the trays open now: told when something arrives (the receivers' onRecent)
+const tellOpen = () => { for (const t of open) t._shared(); };
 
 class PhoneTray {
   // hub() → PhoneHub; dev() → this window's phone; adb() → {adb, serial} | null; send(m) to the page;
@@ -81,7 +84,9 @@ class PhoneTray {
     }
     for (const it of [...this.items.values()]) if (it.state !== 'ready' && it.state !== 'wait') this.items.delete(it.key);
     this.sec.photos.state = this.sec.files.state = 'new';
-    this.timer = setInterval(() => this._shared(), LOOK_MS);
+    open.add(this);
+    const r = this._recv();
+    if (r) r.onRecent = tellOpen;
     this._shared(true);
     this._look();
     this._push();
@@ -91,8 +96,10 @@ class PhoneTray {
     if (!this.open) return;
     this.open = false;
     this.held = '';
-    clearInterval(this.timer);
-    for (const it of this.items.values()) this._stop(it);
+    open.delete(this);
+    const r = this._recv();
+    if (r && !open.size) r.onRecent = null;
+    for (const it of this.items.values()) { this._stop(it); it.thumb = ''; }
     if (this.h && this.h.taps) {
       this.h.taps.delete(this.tap);
       this.h.removeListener('change', this.onHub);
@@ -110,6 +117,8 @@ class PhoneTray {
     const rm = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} if (this.gone) this.gone(); };
     if (now) rm(); else setTimeout(rm, LEAVE_MS).unref();
   }
+
+  _recv() { return (this.h && this.h.backupOpts && this.h.backupOpts.receiver()) || null; }
 
   // ---- what the phone has ----
 
@@ -155,7 +164,7 @@ class PhoneTray {
 
   _shared(first = false) {
     if (!this.open) return;
-    const r = this.h && this.h.backupOpts && this.h.backupOpts.receiver();
+    const r = this._recv();
     const list = (r && r.recentOf ? r.recentOf(this.dev()) : []).filter((x) => fs.existsSync(x.path)).slice(0, SHARED);
     const key = list.map((x) => x.path + x.at).join('\n');
     if (!first && key === this.sharedKey) return;
@@ -240,7 +249,7 @@ class PhoneTray {
     Object.assign(it, { state: 'wait', path: '', got: 0, to, at: Date.now(), moved: Date.now(), pulled: false });
     it.batch = crypto.randomUUID();
     const batch = it.batch;
-    const recv = this.h.backupOpts && this.h.backupOpts.receiver();
+    const recv = this._recv();
     if (what === 'files' && !this.h.state.files.one) this._pull(it, batch);
     else if (!recv || !recv.stopBatch) return this._done(it, false);
     else {
@@ -262,7 +271,7 @@ class PhoneTray {
   }
 
   _tick() {
-    const recv = this.h && this.h.backupOpts && this.h.backupOpts.receiver();
+    const recv = this._recv();
     let any = false;
     for (const it of this.items.values()) {
       if (it.state !== 'wait') continue;
@@ -291,7 +300,7 @@ class PhoneTray {
     const { batch, to } = it;
     it.batch = '';
     it.state = '';
-    const recv = this.h && this.h.backupOpts && this.h.backupOpts.receiver();
+    const recv = this._recv();
     if (recv && recv.stopBatch) recv.stopBatch(batch);
     if (!it.pulled) setTimeout(() => { try { fs.rmSync(to, { recursive: true, force: true }); } catch (_) {} }, 500).unref(); // its writer lets go first
     this._item(it);

@@ -123,7 +123,7 @@ class PhoneInfo(core: Core) : Feature(core) {
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
                 "colors" to jsonArray(colors()), "display" to display(),
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log")), // debug.log: DebugLog.kt
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("mirror.native", "debug.log", "profiles")), // debug.log: DebugLog.kt; profiles: phone.apps.list {profiles}
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth
@@ -137,10 +137,9 @@ class PhoneInfo(core: Core) : Feature(core) {
 class Apps(core: Core) : Feature(core) {
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != Proto.T.PHONE_APPS_LIST) return false
-        core.bg.execute {
-            val others = if (core.link.ble) emptyList() else runCatching { profiles() }.getOrDefault(emptyList())
-            core.send(if (others.isEmpty()) msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list())) else msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()), "profiles" to jsonArray(others)))
-        }
+        // The other profiles' only when the computer's Apps page asks for them, never with the list it gets on connecting.
+        if (m.optBoolean("profiles")) core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "profiles" to jsonArray(if (core.link.ble) emptyList() else runCatching { profiles() }.getOrDefault(emptyList())))) }
+        else core.bg.execute { core.send(msg(Proto.T.PHONE_APPS, "apps" to jsonArray(list()))) }
         return true
     }
 

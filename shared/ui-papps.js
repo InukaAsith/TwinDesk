@@ -16,27 +16,31 @@ UI.phoneAppsMore = ({ redraw }) => {
   const BADGE = { work: t('Work'), clone: t('Clone'), secure: t('Secure Folder'), private: t('Private space') };
   const PROFILE = { work: t('Work profile'), clone: t('Cloned apps'), secure: t('Secure Folder'), private: t('Private space') };
   const STATE = { on: t('On'), off: t('Turned off'), removed: t('Removed') };
-  const ASK_AGAIN_MS = 60000; // a paused profile may be on again
 
   let dev; // the phone shown
   let ready = false;
   let users = [];
   let extra = []; // the other users' apps
-  let askedFor = '';
-  let askedAt = 0;
+  let asked = false; // once for each connection, and on Check again: never by a timer
   let stamp = 0; // what the grid is drawn from changed
   let all = null; // the turned-off and preinstalled ones
   let term = '';
 
   // ---- the parts of the page ----
   const seg = UI.segmented([{ value: 'apps', label: t('Apps') }, { value: 'off', label: t('Turned off') }, { value: 'system', label: t('System') }], (v) => {
+    const was = me.view;
     me.view = v;
     seg.set(v);
-    if (v !== 'apps') loadAll();
+    if (v !== 'apps' && (!all || was === v)) loadAll(); // pressed again: asked again
+    else if (v === 'apps' && was === v && ready) loadUsers(true);
+    else paintAll();
     redraw();
   });
   seg.set('apps');
+  const noteText = el('span');
+  const again = UI.button(t('Check again'), async () => { again.disabled = true; await loadUsers(true); again.disabled = false; }, 'small');
   const note = UI.note('info', '', { literal: true });
+  note.append(noteText, ' ', again);
   const rows = el('div', { class: 'papps-list' });
   const listNote = el('div', { class: 'hint papps-listnote', attrs: { 'data-literal': '' } });
   const list = el('div', { class: 'card papps-states', hidden: true }, [listNote, rows]);
@@ -50,17 +54,18 @@ UI.phoneAppsMore = ({ redraw }) => {
   }
 
   // ---- the work profile's and cloned apps ----
-  async function loadUsers(key) {
-    askedFor = key;
-    askedAt = Date.now();
+  async function loadUsers(fresh = false) {
+    asked = true;
     const of = dev;
-    const r = await ask({ a: 'users' });
+    const r = await ask({ a: 'users', fresh });
     if (of !== dev) return;
+    if (r.ok && !r.users.length && !users.length) return; // one user, as most phones: nothing to draw again
     users = r.ok ? r.users : [];
     extra = r.ok ? r.apps : [];
-    note.set(users.filter((u) => u.state).map((u) => (u.state === 'refused'
+    noteText.textContent = users.filter((u) => u.state).map((u) => (u.state === 'refused'
       ? t('{profile}: the phone doesn’t let a computer open its apps.', { profile: PROFILE[u.kind] })
-      : t('{profile}: paused or locked. Turn it on and unlock it on the phone to see its apps.', { profile: PROFILE[u.kind] }))).join('\n'));
+      : t('{profile}: paused or locked. Turn it on and unlock it on the phone to see its apps.', { profile: PROFILE[u.kind] }))).join('\n');
+    again.hidden = !users.some((u) => u.state && u.state !== 'refused');
     stamp++;
     redraw();
   }
@@ -90,7 +95,7 @@ UI.phoneAppsMore = ({ redraw }) => {
         UI.button(t('Manage…'), () => manage(a), 'small'),
       ], { literal: true });
       if (a.icon) r.prepend(UI.appIcon(a.icon));
-      hold(r, a, (at) => menu(at, a));
+      r.app = a;
       return r;
     }));
   }
@@ -113,33 +118,41 @@ UI.phoneAppsMore = ({ redraw }) => {
     ]);
   }
 
-  // Right-click, a long press and the Menu key (or Shift+F10) on b.
-  function hold(b, a, open) {
+  // Right-click, a long press and the Menu key (or Shift+F10) on any of host's items (each with its
+  // app as .app): one set of listeners for them all.
+  function menus(host, items) {
+    const b = host;
+    const of = (e) => { const x = e.target.closest && e.target.closest(items); return x && ready ? x : null; };
+    const open = (at, x) => menu(at, x.app);
     let timer = null, held = false, byKey = 0, from = null;
     const stop = () => { clearTimeout(timer); timer = null; };
     b.addEventListener('contextmenu', (e) => {
+      const x = of(e);
+      if (!x) return;
       e.preventDefault();
       stop();
       if (Date.now() - byKey < 600 || held) return; // the key opened it already, or the press did
-      open({ x: e.clientX, y: e.clientY });
+      open({ x: e.clientX, y: e.clientY }, x);
     });
     b.addEventListener('pointerdown', (e) => {
       held = false;
       stop();
-      if (e.button !== 0) return;
+      const x = of(e);
+      if (e.button !== 0 || !x) return;
       from = e;
-      timer = setTimeout(() => { held = true; open({ x: from.clientX, y: from.clientY }); }, 600);
+      timer = setTimeout(() => { held = true; open({ x: from.clientX, y: from.clientY }, x); }, 600);
     });
     b.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 8) stop(); });
     for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, stop);
     b.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     b.addEventListener('keydown', (e) => {
-      if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+      const x = of(e);
+      if (!x || (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey))) return;
       e.preventDefault();
       e.stopPropagation();
       byKey = Date.now();
-      const r = b.getBoundingClientRect();
-      open({ x: r.left + Math.min(24, r.width / 2), y: r.top + Math.min(40, r.height / 2) });
+      const r = x.getBoundingClientRect();
+      open({ x: r.left + Math.min(24, r.width / 2), y: r.top + Math.min(40, r.height / 2) }, x);
     });
   }
 
@@ -194,7 +207,7 @@ UI.phoneAppsMore = ({ redraw }) => {
       tell(t('Asking the phone…'));
       const r = await ask({ a: act, id: a.id, ...more });
       if (!here()) return;
-      if (r.ok) { tell(DONE[act]); if (all) loadAll(); if (a.kind) askedAt = 0; } else tell(t(r.error || 'The phone didn’t answer'), true);
+      if (r.ok) { tell(DONE[act]); if (all) loadAll(); if (a.kind) loadUsers(true); } else tell(t(r.error || 'The phone didn’t answer'), true);
       await load(true);
     }
     function sure(act) {
@@ -252,14 +265,15 @@ UI.phoneAppsMore = ({ redraw }) => {
     load(!!error);
   }
 
+  menus(rows, '.row');
   const me = {
     bar: seg.el, note, list, card, view: 'apps',
     get stamp() { return `${me.view}:${stamp}`; },
     apps: (base) => (extra.length ? [...base, ...extra].sort((a, b) => a.name.localeCompare(b.name)) : base),
     title: titled,
+    menus,
     tile(b, a) {
       if (a.kind) b.append(el('span', { class: 'app-badge', text: BADGE[a.kind] }));
-      hold(b, a, (at) => menu(at, a));
       return b;
     },
     update(s, search) {
@@ -267,21 +281,22 @@ UI.phoneAppsMore = ({ redraw }) => {
       const now = ph.connected ? ph.connected.id : undefined;
       if (now !== dev) {
         dev = now;
-        users = []; extra = []; all = null; askedFor = ''; stamp++;
+        if (users.length) stamp++;
+        users = []; extra = []; all = null; asked = false;
         rows.replaceChildren();
-        note.set('');
+        noteText.textContent = '';
         if (shut) shut();
         if (me.view !== 'apps') seg.el.firstElementChild.click();
       }
       ready = !!dev && (ph.bridge || {}).state === 'ready';
       seg.el.hidden = card.hidden = !ready;
       list.hidden = me.view === 'apps';
-      note.hidden = !note.textContent || me.view !== 'apps' || !ready;
+      note.hidden = !noteText.textContent || me.view !== 'apps' || !ready;
       manageSw.set(((ph.settings || {}).manageApps || []).includes(dev));
       if (term !== search) { term = search; listNote.textContent = ''; paintAll(); }
-      if (!ready) return;
-      const key = JSON.stringify([dev, ph.assets]);
-      if (key !== askedFor || (users.some((u) => u.state && u.state !== 'refused') && Date.now() - askedAt > ASK_AGAIN_MS) || !askedAt) loadUsers(key);
+      if (!ready) { asked = false; return; } // asked when wireless debugging is back; the main process keeps the answer
+      // After the phone's own apps are on the page, which is drawn as soon as it ever was.
+      if (!asked && UI.phoneAssets && (UI.phoneAssets.apps || []).length) { asked = true; setTimeout(() => (dev ? loadUsers() : (asked = false)), 300); }
     },
   };
   return me;

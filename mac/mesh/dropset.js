@@ -62,6 +62,7 @@ class DropSet extends EventEmitter {
   expectBackup(batch, dir, on) { for (const d of this.units) d.expectBackup(batch, dir, on); }
   progress(batch) { return this.units.map((d) => d.progress(batch)).find(Boolean) || null; }
   stopBatch(batch) { for (const d of this.units) d.stopBatch(batch); }
+  set onRecent(fn) { for (const d of this.units) d.onRecent = fn; }
   recentOf(id) { const d = this.byId.get(id); return d ? d.recentOf(id) : []; }
   busy() { return this.units.some((d) => d.busy()); }
   // Photos › Save / Files › Save (#239): each Drop takes it only from that phone's session.
