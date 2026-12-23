@@ -83,6 +83,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **A file could arrive twice** ("photo 2.jpg") when the connection dropped, or TwinDesk closed, just as it finished (#608).
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
 - **Clear All for notifications** (#543) works on the Mac, Linux and in Multi-device; its button did nothing there. On
   Notifications and Clipboard it is an icon now, above the list. Pinned clipboard items stay.

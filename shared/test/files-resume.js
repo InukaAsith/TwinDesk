@@ -252,6 +252,58 @@ const cases = {
       end(h, g);
     }
   },
+  async 'it came whole, and the sender did not hear: no second copy'() {
+    for (const kind of ['windows', 'linux', 'mac']) {
+      for (const [what, again] of [['big', false], ['big', true], ['small', false], ['folder', false]]) { // again: the receiver starts again too
+        let [h, g] = await pair(kind, 'windows', `once${++n}`);
+        const src = what === 'folder' ? path.join(root, `folder${++n}`) : what === 'big' ? source(20) : path.join(root, `small${++n}.txt`);
+        if (what === 'small') fs.writeFileSync(src, 'small');
+        if (what === 'folder') { fs.mkdirSync(src); fs.writeFileSync(path.join(src, 'a.txt'), 'a'); fs.copyFileSync(source(20), path.join(src, 'b.bin')); }
+        const send = h.send.bind(h);
+        let lost = 0;
+        h.send = (m) => (m.t === 'file.done' && m.ok ? (lost++, true) : m.t === 'files.done' ? (lost++, true) : send(m));
+        const batches = [];
+        if (kind !== 'mac') h.receiver.onBatch = (b) => batches.push(b); else h.receiver.on('batch', (b) => batches.push(b));
+        g.sender.send([src]);
+        await until(() => h.receiver.batches.size === 0 && batches.length, 'it came');
+        h.cut(); g.cut();
+        h.send = send;
+        if (again) h = restart(h);
+        await wait(20);
+        await join(h, g);
+        await until(() => !g.sender.batches.size && !g.sender.outbox.entries.length, 'the sender knows');
+        assert.ok(lost);
+        assert.deepStrictEqual(fs.readdirSync(h.dir), [path.basename(src)], `${kind} ${what}: one copy`);
+        if (what === 'folder') assert.deepStrictEqual(fs.readdirSync(path.join(h.dir, path.basename(src))).sort(), ['a.txt', 'b.bin']);
+        else assert.strictEqual(sha(path.join(h.dir, path.basename(src))), sha(src));
+        assert.strictEqual(batches.length, 1, 'said once');
+        // The same file sent anew is a new one.
+        g.sender.send([src]);
+        await until(() => fs.readdirSync(h.dir).length === 2, 'sent again on purpose: a second copy');
+        end(h, g);
+      }
+    }
+  },
+  async 'the app is killed as the file takes its place: no second copy'() {
+    for (const kind of ['windows', 'linux', 'mac']) {
+      const [h0, g] = await pair(kind, 'windows', `die${++n}`);
+      let h = h0;
+      const src = source(20);
+      let died = false;
+      h.partials._done = (key, e) => { died = true; h.partials.save(); h.partials.save = () => {}; h.partials.parts.delete(key); h.cut(); g.cut(); return e; };
+      g.sender.send([src]);
+      await until(() => died, 'it took its place');
+      await wait(50);
+      assert.ok(JSON.parse(fs.readFileSync(h.partials.file, 'utf8')).parts.some((e) => e.part && !e.done), 'noted as not finished');
+      h.close();
+      h = device(h.id, { os: h.os, host: true });
+      await join(h, g);
+      await until(() => !g.sender.batches.size && !g.sender.outbox.entries.length, 'the sender knows');
+      assert.deepStrictEqual(fs.readdirSync(h.dir), [path.basename(src)], `${kind}: one copy, nothing left over`);
+      assert.strictEqual(sha(path.join(h.dir, path.basename(src))), sha(src));
+      end(h, g);
+    }
+  },
   async 'an older app on either end: as before'() {
     for (const oldSends of [true, false]) {
       const [h, g] = await pair('windows', 'linux', `old${++n}`);
