@@ -24,13 +24,14 @@ class FakePhone extends EventEmitter {
   sendToClient(m) {
     if (m.t !== 'contacts.dump') return;
     this.asked.push(m);
+    if (this.stamp && m.after === 0 && m.stamp === this.stamp) return setImmediate(() => this.emit('t:contacts.dump', { t: m.t, ref: m.ref, same: true }, this.current));
     if (this.mute) return;
     setImmediate(() => {
       if (this.error) return this.emit('t:contacts.dump', { t: m.t, ref: m.ref, error: this.error }, this.current);
       if (this.dropAt >= 0 && m.after >= this.dropAt) return this.onDrop();
       const items = this.people.filter((p) => p.id > m.after).slice(0, this.size);
       const next = items.length ? items[items.length - 1].id : m.after;
-      this.emit('t:contacts.dump', { t: m.t, ref: m.ref, items: items.map((p) => ({ name: p.name })), next, total: this.total === null ? this.people.length : this.total, done: !this.people.some((p) => p.id > next) }, this.current);
+      this.emit('t:contacts.dump', { t: m.t, ref: m.ref, items: items.map((p) => ({ name: p.name })), next, ...(m.after ? {} : { total: this.total === null ? this.people.length : this.total, stamp: this.stamp }), done: !this.people.some((p) => p.id > next) }, this.current);
     });
   }
 }
@@ -131,15 +132,26 @@ function fixture(count, opts = {}) {
     assert.strictEqual(f.b.timer, null, 'off: no timer');
     assert.strictEqual(f.phone.asked.length, 0);
     const settled = () => new Promise((r) => { const look = () => (f.b.running ? setImmediate(look) : r()); setImmediate(look); });
+    f.phone.stamp = '100-3';
     f.b.act({ a: 'auto', on: true });
     await settled();
     assert.strictEqual(f.phone.asked.length, 1);
+    const wrote = fs.statSync(f.file).mtimeMs;
     f.clock.now += 23 * 3600000;
     f.b.kick(); await settled();
     assert.strictEqual(f.phone.asked.length, 1, 'not yet');
     f.clock.now += 2 * 3600000;
     f.b.kick(); await settled();
     assert.strictEqual(f.phone.asked.length, 2);
+    assert.strictEqual(f.phone.asked[1].stamp, '100-3');
+    assert.strictEqual(fs.statSync(f.file).mtimeMs, wrote, 'nothing changed: nothing written');
+    assert.strictEqual(f.b.view.last.at, f.clock.now);
+    f.phone.stamp = '200-4';
+    f.phone.people = people(4);
+    f.clock.now += 25 * 3600000;
+    f.b.kick(); await settled();
+    assert.strictEqual(countOf(f.file), 4, 'changed: backed up');
+    f.phone.asked.length = 2;
     f.clock.now += 25 * 3600000;
     f.phone.error = 'read';
     f.b.kick(); await settled();
