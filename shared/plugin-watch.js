@@ -56,7 +56,8 @@ function follow(S, what, look) {
     offs.push(() => { helper.removeListener('event', heard); helper.removeListener('ready', arm); Promise.resolve(helper.request(cmd, { ...args, on: false }, 5000)).catch(() => {}); });
   };
   const program = (S.system === 'mac' ? PROGRAMS.mac : PROGRAMS.linux)[what];
-  if (S.system === 'win' && helper) viaHelper('sysWatch', { who: what }, (name, m) => name === 'sys' && m.who === what);
+  const who = what === 'wifi' ? 'net' : what; // the helper's word for it
+  if (S.system === 'win' && helper) viaHelper('sysWatch', { who }, (name, m) => name === 'sys' && m.who === who);
   else if (S.system === 'mac' && what === 'front' && helper) viaHelper('frontWatch', { who: 'plugins' }, (name) => name === 'front');
   else if (S.system !== 'win' && program) {
     const [cmd, args, re] = program;

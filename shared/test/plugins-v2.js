@@ -82,10 +82,10 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   const ctl = [];
   const discovery = Object.assign(new EventEmitter(), { near: [], list: () => discovery.near });
   const shortcuts = new Map();
-  let idle = 0;
+  let idle = 0, lock = 'active';
   const electron = {
     globalShortcut: { isRegistered: (a) => shortcuts.has(a), register: (a, fn) => { if (a === 'Control+T') return false; shortcuts.set(a, fn); return true; }, unregister: (a) => shortcuts.delete(a) },
-    powerMonitor: Object.assign(new EventEmitter(), { getSystemIdleTime: () => idle }), clipboard: { readText: async () => 'copied', writeText() {} },
+    powerMonitor: Object.assign(new EventEmitter(), { getSystemIdleTime: () => idle, getSystemIdleState: () => lock }), clipboard: { readText: async () => 'copied', writeText() {} },
   };
   const wins = [{ wid: 7, app: 'Editor', title: 'a.txt' }, { wid: 8, app: 'Browser', title: 'Home' }];
   const did = [];
@@ -196,7 +196,47 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   helper.emit('event', 'sys', { who: 'power', level: 41, charging: true });
   await tick();
   assert.deepStrictEqual(await last('computer.battery'), { level: 41, charging: true });
+  assert.deepStrictEqual(await cap('events.now', 'computer.battery'), { level: 41, charging: true }, 'known while it is watched');
   await call('unlisten', { name: 'computer.battery' });
+
+  // How it is now: read once, and nothing stays watched.
+  helper.asked.length = 0;
+  const power = cap('events.now', 'computer.battery');
+  await tick();
+  helper.emit('event', 'sys', { who: 'power', level: 40, charging: false });
+  assert.deepStrictEqual(await power, { level: 40, charging: false });
+  await tick();
+  assert.deepStrictEqual(asked(), ['power true', 'power false']);
+  assert.deepStrictEqual(await cap('events.now', 'app.front'), { device: '', app: 'Browser', title: 'Home' });
+  assert.deepStrictEqual(await cap('events.now', 'computer.locked'), { locked: false });
+  lock = 'locked';
+  assert.deepStrictEqual(await cap('events.now', 'computer.locked'), { locked: true });
+  lock = 'unknown';
+  assert.strictEqual(await cap('events.now', 'computer.locked'), null);
+  assert.deepStrictEqual(await cap('events.now', 'computer.idle'), { seconds: 0 });
+  await assert.rejects(cap('events.now', 'sms'), /Nothing to read/);
+  assert.strictEqual(services.heard.size, 0);
+
+  // Wi-Fi: Windows' helper calls it "net", and is asked for that.
+  let net = 'Home';
+  const request = helper.request;
+  helper.request = async (cmd, a) => { helper.asked.push([cmd, a]); return cmd === 'wfdSsid' ? { ssid: net } : {}; };
+  helper.asked.length = 0;
+  await listen('wifi');
+  await tick();
+  net = 'Office';
+  helper.emit('event', 'sys', { who: 'net' });
+  await tick();
+  assert.deepStrictEqual([asked(), await last('wifi')], [['net true'], { device: '', ssid: 'Office', connected: true }]);
+  assert.deepStrictEqual(await cap('events.now', 'wifi'), { device: '', ssid: 'Office', connected: true });
+  await call('unlisten', { name: 'wifi' });
+  helper.request = request;
+
+  await listen('computer.awake');
+  electron.powerMonitor.emit('resume');
+  assert.deepStrictEqual(await last('computer.awake'), {});
+  await call('unlisten', { name: 'computer.awake' });
+  assert.strictEqual(electron.powerMonitor.listenerCount('resume'), 0);
 
   await listen('device.near');
   discovery.near = [{ id: 'pc9', name: 'Desk', os: 'mac' }];
