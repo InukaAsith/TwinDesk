@@ -329,7 +329,7 @@ class DriveLink {
     req.on('error', () => {});
     req.on('response', (res) => res.resume());
     req.setTimeout(IDLE_MS, () => req.destroy());
-    this._pinnedThen(req, s, () => pipeline(fs.createReadStream(src.abs), req, () => {}));
+    this._pinnedThen(req, s, () => { if (!req.destroyed) pipeline(fs.createReadStream(src.abs), req, () => {}); });
   }
 
   // A request to the host, with the token, held until its certificate is the paired one's.
@@ -365,6 +365,7 @@ class DriveLink {
     const route = u.pathname.slice(PATH.length);
     if (req.method === 'GET' && route === 'f') {
       this.drive.open(u.searchParams.get('p') || '', u.searchParams.get('h') || '').then((src) => {
+        if (res.destroyed) return; // it hung up meanwhile: pipeline would throw, with nobody to catch it
         if (!src) return deny(404);
         res.writeHead(200, { 'content-length': src.size, 'content-type': 'application/octet-stream' });
         pipeline(fs.createReadStream(src.abs), res, () => {});
