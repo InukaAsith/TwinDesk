@@ -110,8 +110,22 @@ function begin(o, getWin) {
     if (!windows) windows = new (require('./plugin-windows.js').PluginWindows)({ host: () => host, mainWin: getWin, language: o.language, accent: () => opened.accent, log });
     return windows;
   }
+  // ctx.control.plugins: the switches of the Plugins window.
+  const theirs = () => ({
+    list: () => Object.entries(cfg.installed).map(([id, p]) => ({ id, name: p.name, version: p.version, source: p.source, on: p.on, running: !!host && host.view(id).running })),
+    set: (id, on) => {
+      const p = Object.hasOwn(cfg.installed, id) ? cfg.installed[id] : null;
+      if (!p) return { ok: false, why: 'No such plugin' };
+      if (on && p.source !== 'store' && !cfg.manual) return { ok: false, why: 'Plugins loaded by hand aren’t allowed' };
+      if (p.on === on) return { ok: true, restart: restart() };
+      p.on = on;
+      save();
+      setImmediate(() => { if (on) run(id); else stop(id); }); // it may be the one that asked
+      return { ok: true, restart: restart() };
+    },
+  });
   function v2(cap, h) {
-    if (!services) services = new (require('./plugin-services.js').PluginServices)({ system: o.system, deps: o.deps || (() => ({})), net: () => host && host.net, windows: theWindows, log });
+    if (!services) services = new (require('./plugin-services.js').PluginServices)({ system: o.system, deps: o.deps || (() => ({})), net: () => host && host.net, windows: theWindows, plugins: theirs, log });
     return services.v2(cap, h);
   }
 
