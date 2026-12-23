@@ -158,6 +158,10 @@ are needed, as Theme (System, Light, Dark) stays the person's.
 - A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
   4.5 on `card`, `accent` and each of `accents` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
 
+A theme may be dark in both, or light in both. What `good`, `warn` and `bad` leave out is chosen to suit `card`. Its picture in
+Style is drawn from its colours. `shared/test/theme-contrast-window.js` measures the contrast of every text on every page: put
+yours in its `THEMES` to try it.
+
 A theme is for TwinDesk's main window; other windows take its accent.
 
 ### Cards and rows
