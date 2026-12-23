@@ -1,0 +1,12 @@
+/* Titles and descriptions shown by iOS. */
+"Send Clipboard to Computer" = "Надіслати буфер обміну на комп’ютер";
+"Sends what you copied on this iPhone to the connected computer." = "Надсилає на підключений комп’ютер дані, скопійовані на цьому iPhone.";
+"Save Files Copied on Computer" = "Зберегти файли, скопійовані на комп’ютері";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Переносить файли, скопійовані на комп’ютері (там ⌃⌥C), до Файлів › TwinDesk.";
+"Connect to Computer" = "Підключитися до комп’ютера";
+"Send Files to Computer" = "Надіслати файли на комп’ютер";
+"Sends files or photos to the connected computer or phone." = "Надсилає файли або фотографії на підключений комп’ютер чи телефон.";
+Files = "Файли";
+"Show Computer’s Screen" = "Показати екран комп’ютера";
+"Play or Pause on Computer" = "Відтворити або призупинити на комп’ютері";
+"Lock Computer" = "Заблокувати комп’ютер";
