@@ -145,7 +145,7 @@ async function run() {
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
   await press('in:demo');
-  assert.ok((await yes()).includes(t('Talk to this plugin on your other computers')), 'it says what it asks for');
+  assert.ok((await yes()).includes(t('Communicate with this plugin on your other computers')), 'it says what it asks for');
   await press('tab:installed');
   await until(() => has('demo:add'), 'it runs');
   await press('demo:add');
@@ -170,7 +170,7 @@ async function run() {
   await until(() => has('up:demo'), 'an update');
   await shot(win, '3-updates');
   await press('up:demo');
-  assert.ok((await yes()).includes(t('Read and change what you copy')), 'what the update asks for besides');
+  assert.ok((await yes()).includes(t('Read and change the clipboard')), 'what the update asks for besides');
   await until(() => fs.readFileSync(path.join(temp, 'plugins', 'demo', 'main.js'), 'utf8').includes("'1.1.0'"), 'updated');
   await until(() => page.isDestroyed(), 'its old page closed');
   await press('tab:installed');

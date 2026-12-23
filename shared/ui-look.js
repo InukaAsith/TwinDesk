@@ -297,7 +297,72 @@
     wrap.reveal = (x) => open(typeof x === 'string' ? cards[titles.indexOf(I18n.t(x))] : cards.find((c) => c.contains(x)));
     wrap.spy = () => {};
     show();
+    pullOn(wrap, wrap.querySelector('.sec-body'), (dir) => {
+      const l = cards.filter((c) => !c.hidden);
+      return l[l.findIndex((c) => !c.classList.contains('sec-off')) + dir];
+    }, open);
     return wrap;
+  }
+
+  // Scrolling on at the end of a section: it holds back a little, then the next one opens (up: the one before, at its
+  // end). near(dir) → that section, if there is one. Listened to only while the sections are on the screen.
+  const PULL = 220; // px of wheel at the end: two or three notches
+  const FLING = 700; // in the same scroll that came to the end, so a trackpad's run-out stops there
+  const PAUSE = 180; // ms without a wheel event: that scroll is over
+  function pullOn(wrap, body, near, open) {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let pull = 0, last = 0, moved = false, hold = 0, timer = null;
+    const lean = (y, ms) => { if (calm.matches) return; body.style.transition = ms ? `transform ${ms}ms ease-out` : 'none'; body.style.transform = y ? `translateY(${y}px)` : ''; };
+    const rest = () => { clearTimeout(timer); timer = null; if (pull) { pull = 0; lean(0, 160); } };
+    const inner = (e, box, dir) => { // a list or field under the pointer that scrolls by itself
+      for (let x = e.target; x && x !== box; x = x.parentElement) {
+        if (x.scrollHeight > x.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(x).overflowY) && (dir > 0 ? x.scrollTop + x.clientHeight < x.scrollHeight - 1 : x.scrollTop > 0)) return true;
+      }
+      return e.target === document.activeElement && e.target.matches('input[type="number"], input[type="range"], select');
+    };
+    function wheel(e) {
+      const box = e.currentTarget;
+      if (e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const now = e.timeStamp, fresh = now - last > PAUSE;
+      last = now;
+      if (hold) { // just opened: what is left of the scroll that opened it doesn't run on
+        if (!fresh && now < hold) { e.preventDefault(); return; }
+        hold = 0;
+        moved = false;
+      }
+      if (fresh) { moved = false; rest(); }
+      const dir = e.deltaY > 0 ? 1 : -1;
+      const end = dir > 0 ? box.scrollTop + box.clientHeight >= box.scrollHeight - 2 : box.scrollTop <= 0;
+      if (!end || inner(e, box, dir)) { moved = true; rest(); return; }
+      const c = near(dir);
+      if (!c) { rest(); return; }
+      if (pull * dir < 0) pull = 0;
+      pull += e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      const most = moved ? FLING : PULL;
+      if (Math.abs(pull) < most) {
+        lean(Math.round(-dir * 26 * (1 - Math.exp((-2 * Math.abs(pull)) / most))), 90);
+        clearTimeout(timer);
+        timer = setTimeout(rest, 260);
+        return;
+      }
+      e.preventDefault();
+      clearTimeout(timer);
+      pull = 0;
+      hold = now + 600;
+      open(c);
+      if (dir < 0) box.scrollTop = box.scrollHeight;
+      lean(dir * 26, 0);
+      body.getBoundingClientRect();
+      lean(0, 180);
+    }
+    let on = null;
+    new IntersectionObserver((l) => {
+      const box = l[l.length - 1].isIntersecting ? document.getElementById('content') : null;
+      if (box === on) return;
+      if (on) { on.removeEventListener('wheel', wheel); rest(); }
+      on = box;
+      if (on) on.addEventListener('wheel', wheel, { passive: false });
+    }).observe(wrap);
   }
 
   UI.sections = (cards, { tabs = false } = {}) => {

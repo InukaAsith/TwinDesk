@@ -108,7 +108,7 @@ async function run() {
   const link = Object.assign(new (require('events').EventEmitter)(), { current: { deviceId: 'phone1', name: 'Pixel', os: 'android' }, send: () => true });
   const plugins = require('../plugins-app.js').start({
     system: mac ? 'mac' : mode.startsWith('linux') ? 'linux' : 'win', link, modules: () => Mods.view(settings.modules, []), language: () => 'en', name: () => 'This PC', id: () => 'local', updates: () => false, log: (x) => { if (process.env.LOG) console.log(x); },
-    deps: () => ({ settings, t: (x) => x, actions: {}, notifs: { history: [] }, phone: { info: {}, apps: [] }, views, hub: () => null }),
+    deps: () => ({ settings, goTab: (tab) => win.webContents.send('go', tab), t: (x) => x, actions: {}, notifs: { history: [] }, phone: { info: {}, apps: [] }, views, hub: () => null }),
   }, () => win);
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const shot = async (name, w = win) => {
@@ -178,6 +178,33 @@ async function run() {
   await shot('4-general-plugin');
   await js("UI.go('files')"); await js("UI.go('general')");
   assert.deepStrictEqual(await shown(), ['Rules'], 'kept while the window is open');
+
+  // ---- scrolling on at a section's end: held back, then the next one ----
+  const wheel = (dy, n = 1) => js(`(async () => { const c = document.getElementById('content'); for (let i = 0; i < ${n}; i++) { c.querySelector('#page-general').dispatchEvent(new WheelEvent('wheel', { deltaY: ${dy}, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 20)); } })()`);
+  const list = await js("[...document.querySelectorAll('#page-general .sec-link')].filter((b) => !b.hidden).map((b) => b.textContent)");
+  const put = (y) => js(`document.getElementById('content').scrollTop = ${y}`);
+  await click('#page-general .sec-link', list[1]);
+  await put(1e6);
+  await delay(300);
+  await wheel(100);
+  assert.deepStrictEqual(await shown(), [list[1]], 'one notch at the end: held back');
+  assert.ok(await js("/translateY\\(-/.test(document.querySelector('#page-general .sec-body').style.transform) || matchMedia('(prefers-reduced-motion: reduce)').matches"), 'and it leans');
+  await delay(500);
+  assert.strictEqual(await js("document.querySelector('#page-general .sec-body').style.transform"), '', 'let go: back');
+  await wheel(100, 3);
+  assert.deepStrictEqual(await shown(), [list[2]], 'scrolled on: the next one');
+  await wheel(100, 8);
+  assert.deepStrictEqual(await shown(), [list[2]], 'only one for one scroll');
+  await delay(900);
+  await put(0);
+  await wheel(-100, 3);
+  assert.deepStrictEqual(await shown(), [list[1]], 'up: the one before');
+  assert.ok(await js("(() => { const c = document.getElementById('content'); return c.scrollTop + c.clientHeight >= c.scrollHeight - 2; })()"), 'at its end');
+  await delay(900);
+  await click('#page-general .sec-link', list[0]);
+  await delay(300);
+  await wheel(-100, 6);
+  assert.deepStrictEqual(await shown(), [list[0]], 'nothing before the first');
   await js("UI.goSection('general', 'Startup')");
   await until('gone to', async () => (await shown())[0] === 'Startup');
   await js("UI.reveal([...document.querySelectorAll('#page-general .row')].find((x) => /Accent/.test(x.textContent)))");
@@ -188,6 +215,25 @@ async function run() {
   await shot('5-general-narrow');
   win.setSize(1100, 850);
   await delay(200);
+
+  // ---- Open in the Plugins window: its page in the sidebar, never a window of its own ----
+  await js("UI.go('files')");
+  await js("UI.api.plugins({ do: 'open' })");
+  const store = await until('the Plugins window', () => BrowserWindow.getAllWindows().find((w) => /plugins-window/.test(w.webContents.getURL())));
+  const inStore = (code) => store.webContents.executeJavaScript(code, true);
+  const openIt = "document.querySelector('[data-key=\"open:full\"]')";
+  await until('Open', () => inStore(`(() => { const b = ${openIt}; if (!b || b.disabled) return false; b.click(); return true; })()`));
+  await until('its page, in the window', () => js("!!document.getElementById('page-p-full-main').offsetParent"));
+  assert.strictEqual(BrowserWindow.getAllWindows().length, 2, 'no window of its own');
+  await inStore("window.plugins.act({ do: 'set', id: 'full', on: false }).then(() => 1)");
+  await load(); // as after a restart, without it
+  await inStore("window.plugins.act({ do: 'set', id: 'full', on: true }).then(() => 1)");
+  await until('Restart needed, and no Open yet', () => inStore(`!${openIt} && /Restart needed/.test(document.getElementById('list').textContent)`));
+  await load();
+  store.webContents.reload(); // a restart opens it anew
+  await until('Open again', () => inStore(`!!${openIt}`));
+  store.close();
+  await until('closed', () => BrowserWindow.getAllWindows().length === 1);
 
   // ---- a page of its own html, over the window's page ----
   await js("UI.go('p-full-sheet')");

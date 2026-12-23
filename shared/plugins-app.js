@@ -116,7 +116,7 @@ function begin(o, getWin) {
     set: (id, on) => {
       const p = Object.hasOwn(cfg.installed, id) ? cfg.installed[id] : null;
       if (!p) return { ok: false, why: 'No such plugin' };
-      if (on && p.source !== 'store' && !cfg.manual) return { ok: false, why: 'Plugins loaded by hand aren’t allowed' };
+      if (on && p.source !== 'store' && !cfg.manual) return { ok: false, why: 'Developer mode is off' };
       if (p.on === on) return { ok: true, restart: restart() };
       p.on = on;
       save();
@@ -146,7 +146,7 @@ function begin(o, getWin) {
         name: o.name, id: o.id, language: o.language,
         notify: (title, body, onClick) => { const { Notification } = require('electron'); const n = new Notification({ title, body }); if (onClick) n.on('click', onClick); n.show(); },
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
-        openPage: (id) => theWindows().openPage(id),
+        openPage,
         v2, stopped: (id) => { if (windows) windows.stop(id); },
         pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
         received: () => { // General › Received files; the Mac's own name for it is files.folder
@@ -284,6 +284,17 @@ function begin(o, getWin) {
 
   // ---- the windows ----
 
+  // A plugin's page: its place in TwinDesk's sidebar (there after a restart). A window of its own only for one without.
+  function openPage(id) {
+    const m = manifestOf(id);
+    const p = m && m.contributes && m.contributes.pages[0];
+    const { goTab } = o.deps ? o.deps() : {};
+    if (!p || !goTab) return theWindows().openPage(id);
+    if (stale(id)) return false;
+    goTab(`p-${id}-${p.id}`);
+    return true;
+  }
+
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
       const v = host ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {} };
@@ -291,7 +302,7 @@ function begin(o, getWin) {
       const u = updateOf(id);
       return {
         id, ...p, ...v, blocked: p.source === 'manual' && !cfg.manual, missing: !m,
-        description: m ? m.description : '', author: m ? m.author : '', homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
+        description: m ? m.description : '', author: m ? m.author : '', homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -346,7 +357,7 @@ function begin(o, getWin) {
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
       case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
-      case 'page': return { ok: !!host && theWindows().openPage(id) };
+      case 'page': return { ok: !!host && openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);
       case 'relaunch': app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); app.quit(); return { ok: true };
       default: return { ok: false };
