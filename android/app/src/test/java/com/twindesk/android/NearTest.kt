@@ -152,6 +152,40 @@ class NearTest {
         assertFalse(NearGate.holds("near.state", "", hold = true, screen = true))
     }
 
+    // Core's own holder (NearSlot), with its settings and what it would make: a session with everything off.
+    @Test fun withEverySwitchOffNoNearIsMade() {
+        val flags = HashMap<String, Boolean>()
+        var adb = ""
+        var made = 0
+        val slot = NearSlot({ NearSlot.leftOn({ flags[it] == true }, adb, listOf("pc", "mac")) }) { made++; Any() }
+        flags["near.level.pc"] = true // not a switch
+        slot.start()
+        repeat(100) { assertFalse("sent, and taken, as before", slot.asks { true }) }
+        slot.lock(false)?.let { throw AssertionError("made") }
+        slot.settle(false)
+        assertEquals(0, made)
+        assertEquals(null, slot.now)
+
+        flags["near.hold.mac"] = true
+        slot.start()
+        assertEquals("a switch left on for one computer", 1, made)
+        assertTrue(slot.asks { true })
+        slot.settle(false)
+        assertTrue("still on", slot.now != null)
+        flags["near.hold.mac"] = false
+        slot.settle(true)
+        assertTrue("the computer still locks by it", slot.now != null)
+        adb = "{}"
+        slot.settle(false)
+        assertTrue("wireless debugging still to put back", slot.now != null)
+        adb = ""
+        slot.settle(false)
+        assertEquals("the last one off: gone", null, slot.now)
+        assertFalse(slot.asks { true })
+        slot.lock(true); slot.lock(true)
+        assertEquals("the computer's lock makes one", 2, made)
+    }
+
     @Test fun doNotDisturbAndCalls() {
         val any = DndRules.Policy(calls = true, senders = 0, repeat = false)
         val nobody = DndRules.Caller(contact = false, starred = false, again = false)

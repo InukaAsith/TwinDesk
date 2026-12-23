@@ -82,9 +82,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val fclip = FileClip(this)
     // When the phone isn't near (Near.kt): what a computer gets and may do then. Made only once one of its
     // switches is on, or the computer locks itself by it; while all is off there's none, and nothing asks it.
-    @Volatile var nearIf: Near? = null; private set
-    fun nearMake(): Near = nearIf ?: synchronized(this) { nearIf ?: Near(this).also { nearIf = it } }
-    fun nearDrop() { nearIf = null }
+    val nearSlot = NearSlot({ NearSlot.leftOn({ store.flag(it, false) }, store.prefsString("near.adb", ""), store.hosts().map { it.id }) }) { Near(this) }
+    val nearIf: Near? get() = nearSlot.now
     val dnd = Dnd(ctx) // Do Not Disturb here, for a computer that follows it
     val info = PhoneInfo(this)
     val apps = Apps(this)
@@ -177,7 +176,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null ||
                 MainActivity.shown
         }
-        if (Near.leftOn(store)) nearMake()
+        nearSlot.start()
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
         // within seconds instead of at the next quiet ping).
         runCatching {
@@ -311,7 +310,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // Away from the computer, what's held stays here (Near.kt). Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
-    fun send(m: JSONObject): Boolean = nearIf?.holds(m) == true || net.holdOut(m) || link.send(m)
+    fun send(m: JSONObject): Boolean = nearSlot.asks { it.holds(m) } || net.holdOut(m) || link.send(m)
 
     fun hosts(): List<Host> = store.hosts()
 
@@ -503,7 +502,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         clip.forgetQueue(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
-        (nearIf ?: if (Near.on(store, id)) nearMake() else null)?.forget(id)
+        nearIf?.forget(id)
         store.setFlag("contacts.backup.$id", false)
         if (link.host?.id == id) link.disconnect()
         store.forgetHost(id)
@@ -573,8 +572,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 screen.onOffer(m, route)
                 return@post
             }
-            if (t == "near.lock" && nearIf == null) { if (m.optBoolean("on")) nearMake().onMessage(t, m); return@post }
-            nearIf?.let { if (it.refuses(t, m) || it.onMessage(t, m)) return@post } // away from the computer (Near.kt)
+            if (t == "near.lock") { nearSlot.lock(m.optBoolean("on"))?.onMessage(t, m); return@post }
+            if (nearSlot.asks { it.refuses(t, m) || it.onMessage(t, m) }) return@post // away from the computer (Near.kt)
             for (f in features) {
                 val mine = try {
                     if (f === clip) clip.onMessage(t, m, route) else f.onMessage(t, m)

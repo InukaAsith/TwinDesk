@@ -13,10 +13,11 @@ until switched on, and off means as before: nothing is scanned, announced, sent,
 
 ## Do Not Disturb
 
-Notifications > Follow the phone's Do Not Disturb (`settings.notifs.followDnd`). The phone sends
-`phone.info` again when Android says the interruption filter changed (its own broadcast; nothing polls),
-marks notifications with `dnd` and a call it keeps silent with `call.state quiet`. While followed, those go in
-Recent only. A phone whose caps lack `dnd` is from before this, and the row says it needs an update.
+Notifications > Follow the phone's Do Not Disturb (`settings.notifs.followDnd`). While it's
+on the computer sends `dnd.follow {on: true}` (and `on: false` when it goes off; the end of the session ends it
+too). Only then does the phone listen for Android's word that the interruption filter changed (nothing polls) and
+send `phone.info` again, mark notifications with `dnd` and a call it keeps silent with `call.state quiet`; those go
+in Recent only. A `phone.info` that goes out anyway always has `dnd`. A phone whose caps lack `dnd` is from before this, and the row says it needs an update.
 
 ## Near or away
 
@@ -24,9 +25,10 @@ Set on the phone for each computer (General > Connections > When this phone isn'
 protects the phone: **Hold notifications while I'm away** and **Screen and control only while I'm near**.
 The phone decides and enforces (`Core.send` and the message handler ask `Near`); the computer only shows it.
 While away with the second one on, wireless debugging goes off too when TwinDesk may switch it, since the
-screen, app windows and camera go through it; it comes back on near.
+screen, app windows and camera go through it; it comes back on near. Browsing the phone's photos and files, and its
+sound, aren't covered, and the switch says so.
 
-While every switch is off there is no `Near` object on the phone (`Core.nearIf` is null) and each place that
+While every switch is off there is no `Near` object on the phone (`NearSlot` holds none) and each place that
 asks takes the path it always took. Switching the last one off drops it again, and what was held goes.
 
 **How near** appears once one is on:

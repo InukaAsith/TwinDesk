@@ -158,6 +158,23 @@ object NearRules {
     }
 }
 
+// Core's one Near, there only while something needs it: a switch on for some computer, wireless debugging
+// still to put back, or the connected computer locking itself by it. All off: none is made, and whoever
+// asks gets the answer of before.
+class NearSlot<T : Any>(private val leftOn: () -> Boolean, private val make: () -> T) {
+    companion object {
+        fun on(flag: (String) -> Boolean, id: String) = flag("near.hold.$id") || flag("near.screen.$id")
+        fun leftOn(flag: (String) -> Boolean, adb: String, hosts: List<String>) = adb.isNotEmpty() || hosts.any { on(flag, it) }
+    }
+
+    @Volatile var now: T? = null; private set
+    fun made(): T = now ?: synchronized(this) { now ?: make().also { now = it } }
+    fun start() { if (leftOn()) made() } // the app started
+    fun lock(on: Boolean): T? = if (on) made() else now // the computer's near.lock
+    fun asks(q: (T) -> Boolean): Boolean = now?.let(q) == true
+    fun settle(lock: Boolean) { if (!lock && !leftOn()) now = null } // a switch went off
+}
+
 // What waits, or is refused, while away. The phone decides it: the computer only shows it.
 object NearGate {
     // From the computer: the phone's screen, camera, typing and mouse, app windows (all these through

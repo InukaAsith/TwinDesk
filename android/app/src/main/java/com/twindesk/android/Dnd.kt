@@ -41,6 +41,8 @@ class Dnd(private val ctx: Context) {
     private val nm get() = ctx.getSystemService(NotificationManager::class.java)
     val filter: Int get() = runCatching { nm.currentInterruptionFilter }.getOrDefault(0)
     val on get() = DndRules.on(filter)
+    // The connected computer follows it (dnd.follow): only then is a change told at once, and what comes marked.
+    @Volatile var followed = false
 
     // The last callers, for "repeat callers" (a second call within 15 minutes) where Android isn't asked.
     private val calls = LinkedHashMap<String, Long>()

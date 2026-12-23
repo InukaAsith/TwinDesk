@@ -18,7 +18,7 @@ All of these are off until you switch them on; until then everything works as it
 
 # Limits
 
-- "Screen and control" doesn't cover browsing the phone's photos and files, or its sound.
+- "Screen and control" says that it doesn't cover browsing the phone's photos and files, or its sound.
 - When Android won't let TwinDesk switch wireless debugging off, the computer could still open the screen through it. The phone's card says so.
 - Texts that came while away show in Messages after it loads again.
 - If the phone's session drops before it was measured as away, only the lock on disconnect applies.
