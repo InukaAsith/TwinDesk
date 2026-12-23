@@ -19,6 +19,7 @@ const SkinLook = (() => {
     for (const k of put) root.style.removeProperty(k);
     put = [];
     root.classList.toggle('skin', !!skin);
+    root.style.colorScheme = '';
     if (!skin) return;
     const c = now(skin);
     const mix = (n, over = 'transparent') => `color-mix(in srgb, ${c.text} ${n}%, ${over})`;
@@ -30,7 +31,11 @@ const SkinLook = (() => {
       '--control': c.control || mix(8, c.card), '--control-line': mix(12), '--track-off': mix(18), '--nav-hover': mix(6), '--shadow': 'none',
       '--skin-r': `${skin.radius}px`,
     };
-    for (const k of ['good', 'warn', 'bad']) if (c[k]) vars[`--${k}`] = c[k];
+    // Dark or light by its card, not by the system: a theme may be dark in Light too.
+    const night = lum(c.card) < 0.18;
+    root.style.colorScheme = night ? 'dark' : 'light'; // the lists, scroll bars and fields the browser draws
+    const usual = night ? { good: '#30d158', warn: '#ff9f0a', bad: '#ff6961' } : { good: '#1a7a34', warn: '#955400', bad: '#c42b26' };
+    for (const k of ['good', 'warn', 'bad']) vars[`--${k}`] = c[k] || usual[k];
     (skin.colors || [accent, accent, accent]).forEach((x, i) => { vars[`--tint-${i}`] = x; vars[`--ink-${i}`] = ink(x); });
     for (const [k, x] of Object.entries(vars)) root.style.setProperty(k, x);
     put = Object.keys(vars);
