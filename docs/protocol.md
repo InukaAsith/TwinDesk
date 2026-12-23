@@ -308,6 +308,10 @@ Both fields are optional: an older app ignores them, so no capability is needed.
 `FILE_MAX_BYTES` is 16 TiB (it was 4 GiB, #143). Offers above an older app's 4 GiB are refused there
 with `too_big`, as before.
 
+## The phone's state
+
+`near.want`, `near.key`, `near.state`, `near.lock` and `contacts.dump`: [phone-state.md](phone-state.md).
+
 ## Compatibility
 
 | This app ↔ other side | Input | Files |
