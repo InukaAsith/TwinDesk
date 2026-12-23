@@ -444,6 +444,8 @@ func handle(_ line: String) {
   case "bleHold":
     BlePeripheral.shared.hold(advertise: (msg["advertise"] as? Bool) ?? false)
     reply(id)
+  case "bleNear": // the near beacon (NearBeacon.swift)
+    NearBeacon.shared.set(on: (msg["on"] as? Bool) ?? false, token: (msg["token"] as? String) ?? "") { reply(id, ["state": $0]) }
   case "bleSend":
     if let dev = msg["dev"] as? String, let b64 = msg["data"] as? String, let data = Data(base64Encoded: b64) {
       BlePeripheral.shared.send(dev: dev, data: data)
