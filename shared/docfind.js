@@ -14,8 +14,8 @@ const os = require('os');
 const path = require('path');
 const { titleShows } = require('./browsertabs.js');
 
-// Direction marks, zero-width spaces and joiners, BOM.
-const clean = (t) => String(t || '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+// Direction marks, zero-width spaces and BOM; joining controls can be part of a file name.
+const clean = (t) => String(t || '').replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
 
 // file:///C:/a%20b.pdf → C:\a b.pdf (Windows), file:///home/me/a.pdf → /home/me/a.pdf. Edge's
 // address bar may also show the path itself ("C:/Users/me/a.pdf"). '' for anything else.
