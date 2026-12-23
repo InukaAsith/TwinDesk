@@ -170,7 +170,7 @@ async function run() {
   const look = () => inMain("(() => { const c = getComputedStyle(document.documentElement), d = matchMedia('(prefers-color-scheme: dark)').matches, r = document.documentElement.classList; return [r.contains('skin'), r.contains('glass'), c.getPropertyValue('--content') === (d ? '#151517' : '#f6f6f4'), c.getPropertyValue('--on-accent') === (d ? '#161618' : '#ffffff')].join(); })()");
   await until(async () => (await look()) === 'true,false,true,true', 'the theme used');
   assert.ok(!Object.keys(require.cache).some((f) => /plugin-host\.js$/.test(f)), 'nothing runs for a theme');
-  assert.deepStrictEqual(await inMain("[...[...document.querySelectorAll('#page-general select')].find((x) => [...x.options].some((o) => o.value === 'simple')).options].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
+  assert.deepStrictEqual(await inMain("[...document.querySelectorAll('#page-general .pick')].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
   assert.strictEqual(settings.ui.style, 'nights/night');
   assert.ok(JSON.parse(manager.query().skins)[0].id === 'nights/night', 'there from the first frame');
   // Accent colour is the theme's: its own, then the others it has; not there with a theme that has none.

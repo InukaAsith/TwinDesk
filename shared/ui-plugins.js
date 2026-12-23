@@ -141,9 +141,29 @@
     return box;
   }
 
+  // A page's own icon, drawn as TwinDesk's are: UI.icon() knows it by the page's id.
+  const drawings = new Map();
+  const plain = UI.icon;
+  UI.icon = (name, ...a) => {
+    const d = drawings.get(name);
+    if (!d) return plain(name, ...a);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '6 6 52 52');
+    svg.style.strokeWidth = '4.6';
+    for (const [k, path] of Object.entries(d)) {
+      const x = document.createElementNS(NS, 'path');
+      x.setAttribute('d', path);
+      if (k === 'fill') { x.style.fill = 'currentColor'; x.style.stroke = 'none'; }
+      svg.append(x);
+    }
+    return svg;
+  };
+
   for (const plugin of list) {
     for (const p of plugin.pages || []) {
       const id = `p-${plugin.id}-${p.id}`;
+      if (typeof p.icon === 'object') { drawings.set(id, p.icon); p.icon = id; }
       FeatureArt.FREE.push(id); // there with nothing connected, and for every kind of device
       UI.TV_PAGES.push(id);
       UI.ALWAYS_PAGES.push(id);
@@ -159,7 +179,7 @@
           const render = build.call(this, body, page);
           try {
             const box = place(plugin, 'card', c.id, c.title);
-            const tabs = c.tab && body.querySelector('.tabbed');
+            const tabs = c.tab && body.querySelector('.tabbed, .sections');
             if (!(tabs && tabs.add && tabs.add(c.tab, box))) body.append(box);
           } catch (e) { console.error(`plugin ${plugin.id}:`, e); }
           return render;

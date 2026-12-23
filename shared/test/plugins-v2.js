@@ -39,6 +39,19 @@ const man = (x) => M.manifest({ ...base, ...x });
   assert.ok(!('accents' in acc([]).m.contributes.themes[0]), 'an empty list is none');
   const peach = { id: 'peach', name: 'Peach', light: '#b0561f', dark: '#ffccab' };
   for (const [why, list] of Object.entries({ 'up to 12': Array(13).fill(peach), 'an id of its own': [peach, peach], 'a name': [{ ...peach, name: '' }], 'a colour like': [{ ...peach, dark: 'red' }], 'can’t be read': [{ ...peach, light: '#ffccab' }] })) assert.ok(!acc(list).ok && acc(list).why.includes(why), `${why}: ${acc(list).why}`);
+  // A page's own icon: path data and nothing else.
+  const ic = (icon) => man({ contributes: { pages: [{ id: 'main', title: 'A', icon }] } }).m.contributes.pages[0].icon;
+  assert.deepStrictEqual([ic({ line: 'M1 1h3z', fill: 'm2 2 1-1', x: 1 }), ic('files'), ic({ line: 'M1"/><script>' }), ic({ line: 'url(x)' }), ic({ fill: 'M' + '1 '.repeat(800) })], [{ line: 'M1 1h3z', fill: 'm2 2 1-1' }, 'files', 'apps', 'apps', 'apps']);
+  // Pictures to pick from: PNG, WebP or SVG in the data itself.
+  const cs = man({ settings: [{ key: 'c', type: 'color', default: 'system', options: [{ value: 'system', label: 'System' }, { value: 'blue', color: '#2f8cff' }, { value: '#FFFFFF', color: 'red' }, { value: 3 }] }] }).m;
+  const inOne = (colors) => man({ settings: [{ key: 'c', type: 'color', options: [{ value: 'multi', colors }] }] }).m.settings[0].options[0].colors;
+  assert.deepStrictEqual([inOne(['#FF0000', '#00ff00']), inOne(['#ff0000']), inOne(['#ff0000', 'url(x)'])], [['#ff0000', '#00ff00'], undefined, undefined]);
+  assert.deepStrictEqual(cs.settings[0].options, [{ value: 'system', label: 'System', color: '' }, { value: 'blue', label: 'blue', color: '#2f8cff' }, { value: '#ffffff', label: '#FFFFFF', color: '#FFFFFF' }]);
+  assert.deepStrictEqual(['blue', '#ABCDEF', 'other', 'red;}', null].map((c) => M.settings(cs, { c }).c), ['blue', '#abcdef', 'system', 'system', 'system']);
+  const pick = (options) => M.one([{ label: 'A', pick: { op: 'go', value: 'b', options } }]).rows[0].pick;
+  const svg = 'data:image/svg+xml;base64,PHN2Zy8+';
+  assert.deepStrictEqual(pick([{ value: 'b', label: 'B', image: svg, x: 1 }, { value: 'c', image: 'https://x.test/a.png' }, { value: 'd', image: 'data:text/html;base64,PGI+' }]), { op: 'go', args: {}, value: 'b', options: [{ value: 'b', label: 'B', image: svg }] });
+  assert.strictEqual(pick([]), undefined);
   // A colour as a setting.
   const cm = man({ settings: [{ key: 'c', type: 'color', default: '#FF0000' }, { key: 'd', type: 'color', default: 'x' }] }).m;
   assert.deepStrictEqual([M.settings(cm, {}), M.settings(cm, { c: '#00FF00', d: 'url(x)' })], [{ c: '#ff0000', d: '#0a84ff' }, { c: '#00ff00', d: '#0a84ff' }]);

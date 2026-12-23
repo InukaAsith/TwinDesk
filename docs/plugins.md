@@ -57,7 +57,8 @@ A folder with `twindesk-plugin.json` and `main.js`. `plugins/ping` in twindesk-p
   *The newer capabilities* needs the TwinDesk that brought them, so say so in `engines.twindesk`. An older one refuses
   an unknown name in `needs`, and leaves out one in `wants`.
 - `needs` are required, `wants` are used if there: check `ctx.can('notify')`, or whether `ctx.notify` exists.
-- `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`), `color` (`#rrggbb`).
+- `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`), `color` (round swatches: up to 12 `options: [{value, label, color}]`, then one for any
+  colour; the value is an option's or `#rrggbb`).
 - `page.html` is optional: without it the plugin's page is the rows of `ctx.page()`, inside the Plugins window.
 - A plugin with a page of its own should have it in the sidebar: `contributes.pages`. *Open* in the Plugins window then
   goes there, and it needs no `page.html`.
@@ -112,12 +113,14 @@ Up to 8 pages, 20 cards and 8 sections; an `id` is 1 to 20 lowercase letters, di
 - **pages**: an entry in the sidebar. Its page id is `p-<plugin>-<id>`, and it takes part in Arrange, groups, search
   and the layout kept per device like any other. It is there with every kind of device and with none. `icon` is one of
   folder, apps, deck, explore, overview, display, phone, multi, link, globe, cursor, keyboard, remote, message, call,
-  bell, photo, camera, audio, files, doc, clipboard, activity, terminal, rezume, pin, general. With `html` the page is
+  bell, photo, camera, audio, files, doc, clipboard, activity, terminal, rezume, pin, general, or your own: `{ "line": "M8 33h11…", "fill": "M…" }`, SVG path data on
+  64 × 64 (one of them is enough), drawn in the sidebar's style and the theme's colours. With `html` the page is
   your own file, in a view of its own (*HTML pages*); without it, the cards of `ctx.ui.page()`.
 - **cards**: a card at the end of one of TwinDesk's pages, or of a tab in it. Pages: home, connection, overview, messages,
   calls, media, papps, mirror, share, receive (Mac), mac-pc and pc-mac (Windows, Linux), apps, cursor, keyboard, remote,
   deck, activity, clipboard, notifications, files, pfiles, mount, audio, camera, rezume, terminal, drop, web, airplay, multi, general,
-  about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files. A page this app or device doesn't have is
+  about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files; `sharing`,
+  `screen`, `feel` and `more` in cursor. A page this app or device doesn't have is
   simply not shown. A page with a plugin's card shows its settings at once, without its introduction. An unknown tab: at the end of the page.
 - **general**: a section of General, in its list.
 - **themes**: a look for TwinDesk's window, up to 8: the person picks it in General › Appearance › Style, or with *Use* in the
@@ -173,13 +176,14 @@ A row: `label`, `hint`, `icon` (a `data:image/png` or `webp` of up to 32 KB), an
 | `menu` | `[{label, op, args, danger, confirm}]`: More, up to 20 |
 | `switch` | `{op, args, value, disabled}` |
 | `select` | `{op, args, value, options: ['a', {value, label}]}`, up to 200 |
+| `pick` | `{op, args, value, options: [{value, label, image}]}`: pictures to pick from, up to 40, 8 to 5. `image` is a `data:` URL of a `png`, `webp` or `svg+xml` in base64, up to 32 KB |
 | `slider` | `{op, args, value, min, max, step}` |
 | `input` | `{op, args, value, placeholder, max, password}`: when the person leaves it or presses Enter |
-| `color` | `{op, args, value}`: `#rrggbb`, sent when the picker closes |
+| `color` | `{op, args, value, options: [{value, label, color}]}`: round swatches, the last one for any `#rrggbb`. An option without a `color` shows the accent; `colors` (2 to 6) shows them all in one |
 | `keys` | `{op, args, value}` records a shortcut as `Control+Shift+K` (Command or Super for that key), '' when cleared. With `any: true`, one key on its own by its code (`KeyW`, `ShiftLeft`, `Space`) or a mouse button (`Mouse1` middle, `Mouse2` right) |
 | `setting` | the key of one of the manifest's settings: its own control |
 
-`op` is one of your `ctx.handle()` names. It gets `args`, and `value` in it for the last seven. What it throws is shown to
+`op` is one of your `ctx.handle()` names. It gets `args`, and `value` in it from `switch` to `keys`. What it throws is shown to
 the person under the card, so throw a sentence. The place is drawn again after each.
 
 ### HTML pages

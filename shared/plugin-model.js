@@ -58,6 +58,15 @@ function satisfies(version, range) {
   });
 }
 
+// Colours to pick from: {value, label, color}. value is an id or #rrggbb, color what's shown (a #rrggbb value itself without
+// it; nothing: the window's accent), or colors: 2 to 6 of them in one. Any other #rrggbb can be picked too.
+function colors(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 12).filter((x) => x && typeof x.value === 'string' && x.value)
+    .map((x) => ({ value: HEX6.test(x.value) ? x.value.toLowerCase() : x.value.slice(0, 40), label: str(x.label, 60) || x.value.slice(0, 40), color: [x.color, x.value].find((c) => typeof c === 'string' && HEX6.test(c)) || '',
+      ...(Array.isArray(x.colors) && x.colors.length > 1 && x.colors.length < 7 && x.colors.every((c) => typeof c === 'string' && HEX6.test(c)) ? { colors: x.colors.map((c) => c.toLowerCase()) } : {}) }));
+}
+const colorOf = (list, v) => (typeof v !== 'string' ? '' : HEX6.test(v) ? v.toLowerCase() : list.some((x) => x.value === v) ? v : '');
+
 function setting(s) {
   if (!s || typeof s !== 'object' || !/^[a-zA-Z]\w{0,39}$/.test(s.key || '')) return null;
   const o = { key: s.key, type: s.type, label: str(s.label, 80) || s.key, hint: str(s.hint, 300) };
@@ -73,8 +82,10 @@ function setting(s) {
       .map((x) => ({ value: x.value.slice(0, 40), label: str(x.label, 60) || x.value }));
     if (!o.options.length) return null;
     o.default = o.options.some((x) => x.value === s.default) ? s.default : o.options[0].value;
-  } else if (s.type === 'color') o.default = typeof s.default === 'string' && HEX6.test(s.default) ? s.default.toLowerCase() : '#0a84ff';
-  else return null;
+  } else if (s.type === 'color') {
+    o.options = colors(s.options);
+    o.default = colorOf(o.options, s.default) || (o.options[0] ? o.options[0].value : '#0a84ff');
+  } else return null;
   return o;
 }
 
@@ -132,6 +143,12 @@ function themes(list) {
   }
   return { ok: true, list: out };
 }
+// An icon of its own for the sidebar: SVG path data on 64 × 64, {line} drawn as lines and {fill} filled, in the sidebar's colours.
+function drawing(v) {
+  const o = {};
+  for (const k of ['line', 'fill']) if (v && typeof v[k] === 'string' && v[k].length <= 1500 && /^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,-]*$/.test(v[k])) o[k] = v[k];
+  return o.line || o.fill ? o : null;
+}
 function contributes(raw, name) {
   const out = { pages: [], cards: [], general: [] };
   if (raw === undefined || raw === null) return { ok: true, c: null };
@@ -152,7 +169,7 @@ function contributes(raw, name) {
       const o = { id: x.id, title: title(x.title, 40) || name };
       if (kind === 'pages') {
         o.desc = title(x.desc, 300);
-        o.icon = ICONS.includes(x.icon) ? x.icon : 'apps';
+        o.icon = ICONS.includes(x.icon) ? x.icon : drawing(x.icon) || 'apps';
         o.color = /^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : '#6e6e73';
         if (x.html !== undefined) {
           if (!insidePath(x.html, /\.html$/)) return { ok: false, why: 'contributes.pages: html is an .html file inside the plugin' };
@@ -223,7 +240,7 @@ function value(d, v) {
   if (d.type === 'bool') return typeof v === 'boolean' ? v : d.default;
   if (d.type === 'text') return typeof v === 'string' ? v.slice(0, d.max) : d.default;
   if (d.type === 'number') return v !== '' && v !== null && Number.isFinite(Number(v)) ? Math.min(d.max, Math.max(d.min, Number(v))) : d.default;
-  if (d.type === 'color') return typeof v === 'string' && HEX6.test(v) ? v.toLowerCase() : d.default;
+  if (d.type === 'color') return colorOf(d.options, v) || d.default;
   return d.options.some((o) => o.value === v) ? v : d.default;
 }
 function settings(m, saved) {
@@ -232,7 +249,7 @@ function settings(m, saved) {
 }
 
 // A page as a plugin describes it: cards of rows, each a label, a hint, an icon and its controls: a value, buttons,
-// a switch, a select, a slider, an input, a colour, a shortcut recorder, a menu, or one of its settings. Every control names
+// a switch, a select, pictures to pick from, a slider, an input, a colour, a shortcut recorder, a menu, or one of its settings. Every control names
 // one of the plugin's ops (ctx.handle). Text only: everything else is dropped.
 const KINDS = ['', 'good', 'warn', 'bad'];
 const ICON_MAX = 32 * 1024;
@@ -243,6 +260,8 @@ const scalar = (v) => (typeof v === 'boolean' || (typeof v === 'number' && Numbe
 // {op, args} of a control, or null when it names no op.
 const run = (x) => (isObj(x) && typeof x.op === 'string' && OP.test(x.op) ? { op: x.op, args: isObj(x.args) ? x.args : {} } : null);
 const icon = (v) => (typeof v === 'string' && v.length <= Math.ceil(ICON_MAX / 3) * 4 + 30 && /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : '');
+// The picture of a choice: also an SVG, which as an <img> runs and loads nothing.
+const picture = (v) => icon(v) || (typeof v === 'string' && v.length <= Math.ceil(ICON_MAX / 3) * 4 + 30 && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : '');
 function button(b) {
   const r = run(b);
   if (!r) return null;
@@ -269,6 +288,12 @@ function row(r) {
   if (x) o.switch = { ...x, value: r.switch.value === true, ...(r.switch.disabled === true ? { disabled: true } : {}) };
   x = run(r.select);
   if (x && options(r.select.options).length) o.select = { ...x, value: scalar(r.select.value), options: options(r.select.options) };
+  x = run(r.pick);
+  if (x) {
+    const list = (Array.isArray(r.pick.options) ? r.pick.options : []).slice(0, 40).filter((y) => isObj(y) && scalar(y.value) !== null && picture(y.image))
+      .map((y) => ({ value: scalar(y.value), label: str(y.label, 40) || String(scalar(y.value)), image: picture(y.image) }));
+    if (list.length) o.pick = { ...x, value: scalar(r.pick.value), options: list };
+  }
   x = run(r.slider);
   if (x) {
     const min = num(r.slider.min, 0), max = num(r.slider.max, 100);
@@ -277,7 +302,7 @@ function row(r) {
   x = run(r.input);
   if (x) o.input = { ...x, value: typeof r.input.value === 'string' || typeof r.input.value === 'number' ? String(r.input.value).slice(0, 4000) : '', placeholder: str(r.input.placeholder, 120), max: Math.round(Math.min(4000, Math.max(1, num(r.input.max, 200)))), ...(r.input.password === true ? { password: true } : {}) };
   x = run(r.color);
-  if (x) o.color = { ...x, value: typeof r.color.value === 'string' && HEX6.test(r.color.value) ? r.color.value.toLowerCase() : '#000000' };
+  if (x) { const list = colors(r.color.options); o.color = { ...x, value: colorOf(list, r.color.value), options: list }; }
   x = run(r.keys);
   if (x) o.keys = { ...x, value: str(r.keys.value, 80), ...(r.keys.any === true ? { any: true } : {}) }; // any: one key on its own, by its code
   return o;

@@ -2672,6 +2672,7 @@
   "Blocked: its messages aren’t shown here": "Bloqueado: as mensagens dele não aparecem aqui",
   "Bring the pointer back to this Mac to change portals.": "Traga o ponteiro de volta a este Mac para alterar os portais.",
   "Today": "Hoje",
+  "Any colour": "Qualquer cor",
   "Clear All": "Limpar Tudo",
   "Click an edge of a display on this Mac.": "Clique em uma borda de uma tela deste Mac.",
   "Windows key": "Tecla Windows",
