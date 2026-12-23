@@ -285,17 +285,24 @@ class Drive extends EventEmitter {
     const seen = new Set();
     const changed = [];
     let unsettled = false;
+    let partial = false; // more files than MAX_FILES: what wasn't looked at isn't deleted
+    const unread = []; // folders that are there but couldn't be read: nor is what's in them
     const files = [];
     const walk = async (dirAbs, relDir, depth) => {
-      if (depth > MAX_DEPTH || files.length >= MAX_FILES) return;
+      if (depth > MAX_DEPTH) return;
+      if (files.length >= MAX_FILES) { partial = true; return; }
       let list;
-      try { list = await fsp.readdir(dirAbs, { withFileTypes: true }); } catch { return; }
+      try { list = await fsp.readdir(dirAbs, { withFileTypes: true }); } catch (e) {
+        if (!relDir) partial = true; // the Drive folder itself: a disk that went, never everything deleted
+        else if (e.code !== 'ENOENT') unread.push(relDir.normalize('NFC') + '/');
+        return;
+      }
       for (const ent of list) {
         if (ignored(ent.name)) continue;
         const abs = path.join(dirAbs, ent.name);
         const relDisk = relDir ? `${relDir}/${ent.name}` : ent.name;
         if (ent.isDirectory()) await walk(abs, relDisk, depth + 1);
-        else if (ent.isFile() && files.length < MAX_FILES) files.push({ abs, relDisk });
+        else if (ent.isFile()) { if (files.length < MAX_FILES) files.push({ abs, relDisk }); else partial = true; }
         // symlinks and everything else: never followed, never synced
       }
     };
@@ -323,7 +330,8 @@ class Drive extends EventEmitter {
       this.index.set(rel, e);
       changed.push(e);
     }
-    for (const [rel, L] of this.index) {
+    for (const [rel, L] of partial ? [] : this.index) {
+      if (unread.length && unread.some((d) => rel.startsWith(d))) continue;
       if (L.d || seen.has(rel) || this.skipped.has(rel) || this.pending.has(rel)) continue;
       const e = { p: rel, s: 0, m: now, h: '', d: true, v: bump(L.v, this.me), by: this.me };
       this.index.set(rel, e);
@@ -548,7 +556,7 @@ class Drive extends EventEmitter {
     let st = null;
     try { st = await fsp.stat(abs); } catch { /* not there */ }
     if (st && pull.expect && (st.size !== pull.expect.s || Math.floor(st.mtimeMs) !== pull.expect.m)) { await drop(); return false; }
-    if (st && !pull.expect && !(L && L.d)) { await drop(); return false; } // a file appeared there meanwhile
+    if (st && !pull.expect) { await drop(); return false; } // a file appeared there meanwhile (also where one was deleted)
     if (await this._caseClash(pull.p)) { await drop(); this.skipped.add(pull.p); return false; }
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     if (st && pull.expect) await this.trashFn(abs).catch(() => {}); // the old version to the Trash, as a deletion would
