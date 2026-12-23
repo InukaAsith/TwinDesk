@@ -50,6 +50,7 @@ Some new text is in English for now in the other languages.
   use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins from
   outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. Plugins is there too, above General; Arrange can hide it. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.
+  Every plugin has a page with its author, pictures, description and permissions.
 - **General scrolls on.** At the end of a section it holds back a little, then opens the next one.
 - **Turn off New badges and update reminders** (General › Appearance, Windows, Mac and Linux). Without reminders,
   About still shows a new version.

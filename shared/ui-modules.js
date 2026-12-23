@@ -22,7 +22,14 @@ UI.openPlugins = () => {
   const M = window.TdModules;
   const known = new Set([...UI.tabs.map((d) => M.ofPage(d.id)).filter(Boolean), ...(M.skipped || [])]);
   for (const id of M.keep || []) known.delete(id);
-  return UI.api.plugins({ do: 'open', known: [...known], accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
+  // The icons of their pages, as the sidebar has them; of one that isn't loaded, its glyph on grey (shared/ui-arrange.js).
+  const icons = {};
+  for (const m of M.LIST) {
+    const d = UI.tabs.find((x) => M.ofPage(x.id) === m.id && x.color);
+    const path = UI.icon(d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id).querySelector('path');
+    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)'];
+  }
+  return UI.api.plugins({ do: 'open', known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
 };
 
 UI.modulesCard = () => {
