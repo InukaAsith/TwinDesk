@@ -325,6 +325,7 @@ class Kvm extends EventEmitter {
         dwellMs: P.KVM_EDGE_DWELL_MS,
         zones: this.map.zones(), // only where the monitors touch (null: anywhere on the side)
         portals: portalsReady && rules ? rules : [],
+        flash: k.crossAnim !== false, // Crossing animation (Flash.swift)
         gestures: k.gestures !== false, // Trackpad gestures go over as k.ge
         takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
         dragFiles: this.fileSend.dragOn && this.fileSend.peerDrag, // drag.policy, both sides
@@ -953,6 +954,20 @@ class Kvm extends EventEmitter {
   }
 
   // Menu bar "Bring Mouse and Keyboard Back".
+  // The keyboard and mouse straight to the other device (ctx.control.kvm.to), as Multi-device's jump.
+  jumpTo(id, to) {
+    if (id === 'self') { this.home(); return true; }
+    const s = this.server.current;
+    if (!s || String(s.deviceId) !== id || this.locked || !this.cfg.mouse) return false;
+    if (this.mode === 'driving') return true;
+    if (!this._canDrive()) return false;
+    const at = to ? this.map.peerPortalVersion === PORTAL_VERSION && Portals.landing(this.map.theirs, to) : { side: P.opposite(this.cfg.pcSide), offset: 0.5 };
+    if (!at) return false;
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
+    this._take({ mouse: true, where: at });
+    return true;
+  }
+
   home() {
     if (this.mode === 'driving') this.goHome('');
     else if (this.mode === 'driven') this._sendHome(undefined, '');

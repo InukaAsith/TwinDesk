@@ -4,8 +4,11 @@
 // 0.7 s) and a ring at the pointer that closes in when leaving (0.4 s) and spreads out when
 // arriving (0.55 s). One click-through, top-most, per-pixel-alpha window around the spot, excluded
 // from screen capture (so Monitor 2 / the PC stream never show it). Skipped when Windows' "Animation
-// effects" are off.
+// effects" are off, or Mouse › Crossing animation is. A plugin's animation (SetAnim, shared/crossanim.js)
+// is drawn in the same window instead: frames of plain shapes, kept here.
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -38,6 +41,11 @@ namespace MacShare
         Color accent = Color.FromArgb(0, 120, 215);
         Bitmap glow;       // the edge glow at full strength, made once per crossing
         Rectangle glowAt;
+        public bool GlowOn = true; // Mouse › Crossing animation
+        Dictionary<string, Clip> anim; // a plugin's: leave, arrive, leaveSpot, arriveSpot
+        Clip clip;                     // the one playing (null: ours)
+
+        class Clip { public double Seconds; public float[][][] Frames; }
 
         public Flash()
         {
@@ -71,7 +79,7 @@ namespace MacShare
         // side: the crossing edge ("left", "right", "top", "bottom") or null (hotkey: ring only).
         public void Play(Point p, string side, bool leaving)
         {
-            if (!Animations()) return;
+            if (!GlowOn || !Animations()) return;
             uint c; bool opaque;
             if (DwmGetColorizationColor(out c, out opaque) == 0) accent = Color.FromArgb((int)((c >> 16) & 0xFF), (int)((c >> 8) & 0xFF), (int)(c & 0xFF));
             scale = Screens.Scale(p.X, p.Y);
@@ -81,7 +89,9 @@ namespace MacShare
             int half = (int)(200 * scale);
             Rectangle mon = Screen.FromPoint(p).Bounds;
             area = Rectangle.Intersect(new Rectangle(p.X - half, p.Y - half, half * 2, half * 2), mon);
-            MakeGlow(at.X - area.X, at.Y - area.Y);
+            clip = null;
+            if (anim != null) anim.TryGetValue((leaving ? "leave" : "arrive") + (side == null ? "Spot" : ""), out clip);
+            if (clip == null) MakeGlow(at.X - area.X, at.Y - area.Y);
             start = DateTime.UtcNow;
             if (!Visible) Show();
             Frame();
@@ -91,7 +101,7 @@ namespace MacShare
         void Frame()
         {
             double t = (DateTime.UtcNow - start).TotalSeconds;
-            if (t > 0.72 || area.Width <= 0 || area.Height <= 0) { timer.Stop(); Hide(); return; }
+            if (t > (clip != null ? clip.Seconds : 0.72) || area.Width <= 0 || area.Height <= 0) { timer.Stop(); Hide(); return; }
             using (Bitmap b = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb))
             {
                 using (Graphics g = Graphics.FromImage(b))
@@ -99,10 +109,105 @@ namespace MacShare
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.Clear(Color.Transparent);
                     float px = at.X - area.X, py = at.Y - area.Y;
-                    if (side != null) Glow(g, t, px, py);
-                    Ring(g, t, px, py);
+                    if (clip != null) DrawClip(g, t, px, py);
+                    else
+                    {
+                        if (side != null) Glow(g, t, px, py);
+                        Ring(g, t, px, py);
+                    }
                 }
                 Push(b);
+            }
+        }
+
+        // {leave: {ms, frames: [[[kind, colour, alpha, width, …], …], …]}, …}; anything odd: ours stays.
+        public void SetAnim(Dictionary<string, object> a)
+        {
+            anim = null;
+            if (a == null) return;
+            Dictionary<string, Clip> next = new Dictionary<string, Clip>();
+            foreach (string name in new string[] { "leave", "arrive", "leaveSpot", "arriveSpot" })
+            {
+                Dictionary<string, object> c = Json.Obj(a, name);
+                object list;
+                if (c == null || !c.TryGetValue("frames", out list) || !(list is ICollection)) continue;
+                List<float[][]> frames = new List<float[][]>();
+                foreach (object f in (ICollection)list)
+                {
+                    List<float[]> shapes = new List<float[]>();
+                    if (f is ICollection) foreach (object s in (ICollection)f)
+                    {
+                        if (!(s is ICollection) || ((ICollection)s).Count < 7 || ((ICollection)s).Count > 300) continue;
+                        List<float> n = new List<float>();
+                        try { foreach (object v in (ICollection)s) n.Add(Convert.ToSingle(v)); } catch (Exception) { continue; }
+                        shapes.Add(n.ToArray());
+                    }
+                    frames.Add(shapes.ToArray());
+                    if (frames.Count >= 100) break;
+                }
+                if (frames.Count == 0) continue;
+                Clip k = new Clip();
+                k.Seconds = Math.Max(0.1, Math.Min(1.5, Json.Num(c, "ms", 600) / 1000));
+                k.Frames = frames.ToArray();
+                next[name] = k;
+            }
+            if (next.Count > 0) anim = next;
+        }
+
+        // x in from the edge, y along it from the pointer; with no edge, right and down of the pointer.
+        PointF Place(float x, float y, float px, float py)
+        {
+            float k = (float)scale;
+            x *= k; y *= k;
+            if (side == "left") return new PointF(x, py + y);
+            if (side == "right") return new PointF(area.Width - x, py + y);
+            if (side == "top") return new PointF(px + y, x);
+            if (side == "bottom") return new PointF(px + y, area.Height - x);
+            return new PointF(px + x, py + y);
+        }
+
+        void DrawClip(Graphics g, double t, float px, float py)
+        {
+            float[][] shapes = clip.Frames[Math.Min(clip.Frames.Length - 1, (int)(t / clip.Seconds * clip.Frames.Length))];
+            foreach (float[] s in shapes)
+            {
+                int kind = (int)s[0], rgb = (int)s[1];
+                Color c = Color.FromArgb((int)(Math.Max(0, Math.Min(1, s[2])) * 255), s[1] < 0 ? accent : Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255));
+                float width = (float)(s[3] * scale);
+                using (GraphicsPath path = new GraphicsPath())
+                {
+                    if (kind == 0 || kind == 3)
+                    {
+                        PointF o = Place(s[4], s[5], px, py);
+                        float r = (float)(s[6] * scale);
+                        if (r < 0.3f) continue;
+                        path.AddEllipse(o.X - r, o.Y - r, r * 2, r * 2);
+                    }
+                    else
+                    {
+                        PointF[] pts = new PointF[(s.Length - 4) / 2];
+                        if (pts.Length < 2) continue;
+                        for (int i = 0; i < pts.Length; i++) pts[i] = Place(s[4 + i * 2], s[5 + i * 2], px, py);
+                        path.AddLines(pts);
+                        if (kind == 1) path.CloseFigure();
+                    }
+                    if (kind == 3)
+                    {
+                        using (PathGradientBrush b = new PathGradientBrush(path))
+                        {
+                            b.CenterColor = c;
+                            b.SurroundColors = new Color[] { Color.FromArgb(0, c) };
+                            g.FillPath(b, path);
+                        }
+                    }
+                    else if (width <= 0 && kind != 2) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, path);
+                    else using (Pen pen = new Pen(c, Math.Max(0.5f, width)))
+                    {
+                        pen.LineJoin = LineJoin.Round;
+                        pen.StartCap = pen.EndCap = LineCap.Round;
+                        g.DrawPath(pen, path);
+                    }
+                }
             }
         }
 

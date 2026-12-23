@@ -980,7 +980,7 @@ class Kvm {
   // The crossing animation (../edgeflash.js, X11 with a compositor): arriving, once the helper placed
   // the pointer.
   _flash(side, leaving) {
-    if (!this.helper.composited) return;
+    if (!this.helper.composited || this.settings.kvm.crossAnim === false) return;
     const go = () => require('../edgeflash').play({ side: side || null, leaving, composited: true });
     if (leaving) go(); else setTimeout(go, 60);
   }
@@ -1223,18 +1223,21 @@ class Kvm {
 
   // Jump shortcuts (kvm.jumps; Mouse › Screen and Keyboard): the pointer straight to device `id`, coming in by
   // its edge that faces this computer (its middle), as if it had crossed; 'self' brings everything home.
-  jumpTo(id) {
+  // to: {display, side, offset}, where the pointer comes out there (a plugin's portal); else as over the edge.
+  jumpTo(id, to) {
     if (id === 'self') { this.home(); return true; }
     if (!id || this.mode === 'driven' || this.locked || !this.cfg.mouse || !this._canDriveTo(id)) return false;
     if (this.mode === 'driving') {
       if (this.partner === id) return true;
       this._release('');
     }
+    const at = to ? Portals.landing(this._theirDisplays(id), to) : null;
+    if (to && !at) return false;
     const before = this.hub.selectedId;
     if (!this.hub.select(id)) return false;
     const side = this._sideOf(id);
     this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
-    this._take({ side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
+    this._take(at || { side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
     return true;
   }
 

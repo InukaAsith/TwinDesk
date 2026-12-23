@@ -147,6 +147,18 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.strictEqual((await cap('phone.notifications.list')).length, 1);
 
   // ---- control: no more than its list, and never a consent ----
+  {
+    const did2 = [];
+    for (const n of ['pauseSend', 'launchApp', 'wakePeer', 'pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'showFileShelf']) acts[n] = (...a) => { did2.push([n, ...a]); return n === 'launchApp' ? { fine: 1, fn() {} } : undefined; };
+    assert.deepStrictEqual(await cap('control.can'), ['pauseSend', 'launchApp', 'wakePeer'], 'only what this app has, of what is allowed');
+    assert.deepStrictEqual(await cap('control.run', 'launchApp', 'x'), { fine: 1 });
+    assert.strictEqual(await cap('control.run', 'wakePeer', 'pc'), null);
+    for (const n of ['pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'constructor', '__proto__', 'getState']) await assert.rejects(cap('control.run', n, {}), /Not something a plugin may do/, n);
+    await assert.rejects(cap('control.run', 'openMonitor'), /Not in this app/);
+    await cap('control.shelf.open', 'recent');
+    assert.deepStrictEqual(did2, [['launchApp', 'x'], ['wakePeer', 'pc'], ['showFileShelf', 'recent']]);
+    for (const n of Object.keys(acts)) if (['pauseSend', 'launchApp', 'wakePeer', 'pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'showFileShelf'].includes(n)) delete acts[n];
+  }
   assert.deepStrictEqual(await cap('control.set', 'kvm.speed', 2), { ok: true, value: 2 });
   assert.strictEqual((await cap('control.set', 'kvm.speed', 3.5)).ok, false, 'Windows keeps no more than 3');
   for (const p of ['clipboard.receive', 'hub.messages']) { assert.match((await cap('control.set', p, true)).why, /Only you/); }
@@ -381,7 +393,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     const load = Module._load, real = Object.getOwnPropertyDescriptor(process, 'platform');
     Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
     const { PluginWindows } = require('../plugin-windows.js');
-    const live = { m: { name: 'Demo' }, dir: tmp };
+    const live = { m: man({}).m, dir: tmp };
     const windows = new PluginWindows({ host: () => ({ live: new Map([['demo', live]]), onState: () => () => {} }), language: () => 'en', accent: () => '' });
     const open = (platform, o) => { Object.defineProperty(process, 'platform', { value: platform }); const h = windows.open('demo', { html: 'a.html', width: 200, height: 100, frame: false, onTop: true, ...o }, (fn, ...a) => fn(...a)); const w = made[made.length - 1]; w.emit('ready-to-show'); return [h, w]; };
     try {
