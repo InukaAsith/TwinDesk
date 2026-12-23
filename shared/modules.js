@@ -60,7 +60,7 @@
     'ui-keyboard.js': ['keyboard'], 'key-presets.js': ['keyboard'], 'ui-key-presets.js': ['keyboard'], 'ui-timeline.js': ['activity'], 'timeline.js': ['activity'], 'ui-clipboard.js': ['clipboard'], 'ui-notifs.js': ['notifications'],
     'ui-mic.js': ['audio'], 'ui-audio.js': ['audio'], 'ui-camera.js': ['camera'], 'ui-pads.js': ['camera'], 'ui-remote.js': ['remote'],
     'ui-terminal.js': ['terminal'], 'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-qrshare.js': ['files'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
-    'ui-mirror.js': ['mirror', 'papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
+    'ui-mirror.js': ['mirror', 'papps'], 'ui-papps.js': ['papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
     'ui-calls.js': ['calls'], 'ui-messages.js': ['messages'], 'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
     'ui-deck.js': ['deck'], 'deck-model.js': ['deck'], 'deck-catalog.js': ['deck'], 'deck-icons.js': ['deck', 'keyboard'],
     'ui-ios-sign.js': ['iossign'],

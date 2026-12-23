@@ -1320,7 +1320,7 @@ function openPhoneAppArg(argv) {
   const arg = (argv || []).find((a) => typeof a === 'string' && a.startsWith('--phone-app='));
   if (!arg) return false;
   const pkg = arg.slice('--phone-app='.length);
-  if (/^[\w.]{1,200}$/.test(pkg)) openPhoneApp(pkg);
+  if (/^[\w.]{1,200}(@\d{1,5})?$/.test(pkg)) openPhoneApp(pkg);
   return true;
 }
 

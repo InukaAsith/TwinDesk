@@ -22,6 +22,8 @@ class Phone extends EventEmitter {
     this.info = null; // phone.info
     this.adb = null; // adb.state
     this.apps = []; // phone.apps
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets = 0; // bumps when the wallpaper or the app list changed (the window fetches them: assetsView)
     this.connecting = null; // {id, name, timer}
     this.message = '';
@@ -69,6 +71,7 @@ class Phone extends EventEmitter {
         id: a.id, name: str(a.name, 100) || a.id,
         icon: typeof a.icon === 'string' && a.icon.startsWith('data:image/png;base64,') && a.icon.length < 60000 ? a.icon : '',
       })).sort((a, b) => a.name.localeCompare(b.name));
+      this.profiles = Array.isArray(m.profiles) && m.profiles.length ? require('../shared/phoneusers.js').cleanProfiles(m.profiles) : []; // its work profile's and cloned apps
       this.assets++;
       this.emit('change');
     });
@@ -149,6 +152,8 @@ class Phone extends EventEmitter {
     this.info = null;
     this.adb = null;
     this.apps = [];
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets++;
     this.emit('change');
   }
