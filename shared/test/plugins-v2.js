@@ -140,6 +140,8 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   await assert.rejects(cap('phone.messages.threads'), /Messages is off in TwinDesk/);
   answers[T.CALL_LOG] = (m) => ({ t: T.CALL_LOG, items: [{ n: m.n }] });
   assert.deepStrictEqual(await cap('phone.calls.log', 'phone1', 5), [{ n: 5 }]);
+  answers[T.MEDIA_LIST] = (m) => ({ t: T.MEDIA_LIST, kind: m.kind, items: [], more: true, next: '17:4' });
+  assert.deepStrictEqual(await cap('phone.photos.list', {}, 'phone1'), { items: [], more: true, next: '17:4' });
   await assert.rejects(cap('phone.files.list', '../etc'), /path/);
   await assert.rejects(cap('phone.calls.log', 'phone9'), /isn’t connected/);
   assert.strictEqual((await cap('phone.notifications.list')).length, 1);

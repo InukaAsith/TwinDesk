@@ -143,8 +143,9 @@ class PluginWindows {
     const { BrowserWindow, screen } = require('electron');
     const width = num(o.width, 120, 4000, 600), height = num(o.height, 60, 3000, 420);
     const at = {};
-    if (o.center !== false) { // on the display the pointer is on
-      const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const a = o.corner === true || o.center !== false ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea : null; // on the display the pointer is on
+    if (o.corner === true) Object.assign(at, { x: Math.round(a.x + Math.max(0, a.width - width - 16)), y: Math.round(a.y + Math.max(0, a.height - height - 16)) });
+    else if (a) {
       Object.assign(at, { x: Math.round(a.x + Math.max(0, a.width - width) / 2), y: Math.round(a.y + Math.max(0, a.height - height) / 2) });
     }
     const w = new BrowserWindow({
@@ -158,7 +159,8 @@ class PluginWindows {
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit });
     let want = true; // hide() before it was ready keeps it hidden
-    w.once('ready-to-show', () => { if (want && !w.isDestroyed()) { w.show(); w.focus(); } });
+    const appear = () => { if (o.focus === false) w.showInactive(); else { w.show(); w.focus(); } }; // focus: false: whoever is typing keeps typing
+    w.once('ready-to-show', () => { if (want && !w.isDestroyed()) appear(); });
     w.on('show', () => emit('shown'));
     w.on('hide', () => emit('hidden'));
     w.on('blur', () => { emit('blur'); if (o.hideOnBlur === true && !w.isDestroyed() && w.isVisible()) w.hide(); });
@@ -172,7 +174,7 @@ class PluginWindows {
         return () => { fns[name] = fns[name].filter((x) => x !== fn); };
       },
       close: () => { if (!w.isDestroyed()) w.destroy(); },
-      show: () => { want = true; if (!w.isDestroyed()) { w.show(); w.focus(); } },
+      show: () => { want = true; if (!w.isDestroyed()) appear(); },
       hide: () => { want = false; if (!w.isDestroyed()) w.hide(); },
       visible: () => !w.isDestroyed() && w.isVisible(),
     };
@@ -182,9 +184,14 @@ class PluginWindows {
 
   confirm(id, name, o) {
     o = o && typeof o === 'object' ? o : {};
-    if (this.asks.length >= MAX_ASKS) return Promise.resolve('deny');
-    return new Promise((resolve) => {
-      this.asks.push({
+    const { signal } = o; // an AbortSignal: what it asked about is off, so the question goes too
+    if (this.asks.length >= MAX_ASKS || (signal && signal.aborted)) return Promise.resolve('deny');
+    return new Promise((done) => {
+      let q = null;
+      const off = () => this._answer(q, 'deny');
+      const resolve = (how) => { if (signal) signal.removeEventListener('abort', off); done(how); };
+      if (signal) signal.addEventListener('abort', off);
+      this.asks.push(q = {
         id, resolve,
         ask: { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false },
         ms: num(o.timeout, 5000, 600000, ASK_MS),
