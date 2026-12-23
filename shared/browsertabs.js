@@ -125,7 +125,7 @@ function firefoxTab(roots, windowTitle) {
 
 // ---- Chromium ----
 
-let crCache = { file: '', at: 0, rows: [] };
+let crCache = { file: '', at: 0, walAt: 0, walSize: 0, rows: [] };
 function chromiumRows(b) {
   const roots = b.roots[plat] || [];
   const files = [];
@@ -135,7 +135,15 @@ function chromiumRows(b) {
   }
   const n = newest(files);
   if (!n) return [];
-  if (crCache.file === n.file && crCache.at === n.at) return crCache.rows;
+  // Chromium commits live history to the WAL without rewriting the main database.
+  let walAt = 0;
+  let walSize = 0;
+  try {
+    const wal = fs.statSync(n.file + '-wal');
+    walAt = wal.mtimeMs;
+    walSize = wal.size;
+  } catch (_) { /* no WAL */ }
+  if (crCache.file === n.file && crCache.at === n.at && crCache.walAt === walAt && crCache.walSize === walSize) return crCache.rows;
   const { DatabaseSync } = require('node:sqlite');
   const tmp = path.join(os.tmpdir(), 'twindesk-history-' + process.pid);
   try {
@@ -145,7 +153,7 @@ function chromiumRows(b) {
     }
     const db = new DatabaseSync(tmp, { readOnly: true });
     try {
-      crCache = { file: n.file, at: n.at, rows: db.prepare('SELECT url, title FROM urls ORDER BY last_visit_time DESC LIMIT 400').all() };
+      crCache = { file: n.file, at: n.at, walAt, walSize, rows: db.prepare('SELECT url, title FROM urls ORDER BY last_visit_time DESC LIMIT 400').all() };
     } finally { db.close(); }
   } finally {
     for (const x of ['', '-wal', '-journal']) { try { fs.unlinkSync(tmp + x); } catch (_) { /* gone */ } }
