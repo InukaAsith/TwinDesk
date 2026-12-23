@@ -444,6 +444,8 @@ class PhoneViews extends EventEmitter {
   }
 
   _open({ kind, app, title, titleKey = '', titleName = '', width, height, opts, hidden = false, sink = '', native = false, net = false, usb = '', relay = null }) {
+    // While away, a phone may keep its screen, app windows and camera closed (shared/phonestate.js; it refuses them itself too).
+    if (this.gate && !relay && !usb && (kind === 'screen' || kind === 'app' || kind === 'camera') && !this.gate()) return;
     if (!this.bridge.serial && kind !== 'netsound' && !net && !native && !usb && !relay) {
       // Through Bluetooth: the phone's hotspot first (main.js), then this window.
       if (kind !== 'mic' && this.onNoAdb && this.onNoAdb({ kind, app, title, titleKey, titleName, width, height, opts, hidden })) return;
