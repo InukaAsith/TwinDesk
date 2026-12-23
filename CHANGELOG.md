@@ -9,9 +9,9 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## 3.5.0
+## 3.4.0
 
-New text is in English for now in the other languages.
+Some new text is in English for now in the other languages.
 
 ### New
 - **Files go on where they stopped.** A file over 8 MB that is cut off, paused or interrupted by closing TwinDesk
@@ -35,16 +35,6 @@ New text is in English for now in the other languages.
 - **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
   shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
 - **General shows one section at a time.** Search and links open the right one.
-
-### Fixed
-- Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
-- Drive: each received file made its sender look through the whole folder again.
-- Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.
-- Mac, one-to-one: Pause, Resume and Remove for files being sent did nothing.
-
-## 3.4.0
-
-### New
 - **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
   opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
@@ -79,6 +69,10 @@ New text is in English for now in the other languages.
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
+- Drive: each received file made its sender look through the whole folder again.
+- Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.
+- Mac, one-to-one: Pause, Resume and Remove for files being sent did nothing.
 - **Windows 11: TwinDesk was in “Show more options” twice.** The older entry goes once the
   Windows 11 one is there; it stays where that one can't be installed.
 - **Windows 10: macshare-calls.exe crashed** (#571): calls on the PC need Windows 11, and TwinDesk
