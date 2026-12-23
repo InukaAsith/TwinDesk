@@ -4150,5 +4150,7 @@
   "Send queue": "傳送佇列",
   "Nothing connected": "未連接裝置",
   "Stop sharing when a device disconnects": "裝置中斷連線時停止分享",
-  "Off, sharing continues when the device reconnects.": "關閉時，裝置重新連線後會繼續分享。"
+  "Off, sharing continues when the device reconnects.": "關閉時，裝置重新連線後會繼續分享。",
+  "Keep the connected device": "保持已連線的裝置",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "手機或平板開啟 TwinDesk 時，不會取代使用中的裝置。請從這裡連線，或先中斷連線。"
 });

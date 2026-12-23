@@ -35,6 +35,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
 - **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
   shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
+- **Keep the connected device** (Connection › Settings, one-to-one), off: a phone or tablet that opens TwinDesk no longer
+  takes over from the device in use. Connecting it from the computer still does.
 - **Turn off the crossing animation** (#569): Mouse › Feel, on every computer. On as before. More animations come as a plugin.
 - **Plugins can do more**: windows that float at an edge or round a Mac's notch, take dropped files and give them out; their own
   crossing animation; the pointer straight to a place on another computer; and cursor portals, File Shelf, transfers,
@@ -100,6 +102,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
 
 ### Fixed
+- **A phone or tablet that took over showed the last one's wallpaper**, and an iPhone or iPad had a Wireless debugging section.
 - **A file could arrive twice** ("photo 2.jpg") when the connection dropped, or TwinDesk closed, just as it finished (#608).
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
 - **Clear All for notifications** (#543) works on the Mac, Linux and in Multi-device; its button did nothing there. On

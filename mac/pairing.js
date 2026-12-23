@@ -16,10 +16,11 @@ const HEX = (n) => new RegExp(`^[0-9a-f]{${n}}$`);
 class Pairing extends EventEmitter {
   // busy() -> true while this Mac is a guest of another Mac (one session at a time);
   // yieldTo() ends that guest session when a phone takes the session over.
-  constructor(server, identity, { busy = () => false, yieldTo = () => {} } = {}) {
+  constructor(server, identity, { busy = () => false, yieldTo = () => {}, keep = () => false } = {}) {
     super();
     this.busy = busy;
     this.yieldTo = yieldTo;
+    this.keep = keep; // Connection › Keep the connected device: a phone doesn't take the session by itself
     this.server = server;
     this.id = identity;
     this.paired = store.read('paired.json', []);
@@ -190,6 +191,7 @@ class Pairing extends EventEmitter {
     this.fails.clear(p.ctx.address);
     this.server.send(p.ctx, { t: P.T.PAIR_OK, token, macId: this.id.macId, macName: this.id.macName, os: P.OS.MAC });
     console.log(`[pairing] paired with ${p.name} (${p.id})`);
+    if (P.isPhoneOs(p.os)) this.expect(p.id); // allowed here just now: its first hello may take the session
     if (p.qr && this.consumeQr) this.consumeQr();
     this._clear();
   }
@@ -213,6 +215,11 @@ class Pairing extends EventEmitter {
     // whoever holds the session is let go. Else a computer waits while another device holds it.
     const takeover = msg.takeover === true || (this.expected && this.expected.id === e.id && Date.now() < this.expected.until);
     const held = this.server.current && this.server.current.authed && this.server.current.deviceId !== e.id ? this.server.current : null;
+    if (phone && !takeover && this.keep()) {
+      const grace = this.server.phoneGrace;
+      if (held || (grace && grace.id !== e.id && Date.now() < grace.until)) return this.server.fail(ctx, P.E.BUSY, `In use by ${(held && held.name) || this._phoneName()}`);
+      if (this.busy()) return this.server.fail(ctx, P.E.BUSY, 'Connected to another device');
+    }
     if (phone || takeover) {
       this.expected = null;
       if (this.busy()) this.yieldTo();

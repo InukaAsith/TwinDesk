@@ -69,7 +69,7 @@ for (const mode of ['mac', 'mac/mesh']) {
   if (mode.endsWith('/mesh')) {
     const phoneStart = source.indexOf("  let phonesKey = '';");
     const phoneEnd = source.indexOf('  // Two kinds of pairing request:', phoneStart);
-    const tileContext = { $, el, tr: t, UI: { via: () => 'Wi-Fi', osIcon: () => el('span') },
+    const tileContext = { $, el, tr: t, api: { phoneAssets: () => new Promise(() => {}) }, UI: { via: () => 'Wi-Fi', osIcon: () => el('span') },
       M: require('../sidebar-model'), current: null, markTiles() {},
       localStorage: { getItem: () => '1', setItem() {} } }; // the list unfolded: offline devices shown
     vm.createContext(tileContext);
