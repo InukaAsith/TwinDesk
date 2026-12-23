@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -221,15 +222,18 @@ fun TilesCard(core: Core) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
             val gap = 10.dp
             val cell = ((maxWidth - gap * 3) / 4).coerceAtMost(120.dp) // four across on a phone
+            // On a phone a small tile's icon and two-line name need more height than a square cell has: 61 dp
+            // and 15 sp a line. Converted per line, as Android scales larger sp values less.
+            val rowHeight = maxOf(cell, 61.dp + with(LocalDensity.current) { 15.sp.toDp() } * 2)
             val placed = Tiles.pack(shown, layout.rows)
             val cols = (placed.maxOfOrNull { it.col + it.w } ?: 0)
             if (placed.isEmpty()) Text(if (editing) tr("Add shortcuts below.") else tr("No shortcuts. Tap Edit to add some."), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
             else Box(Modifier.horizontalScroll(rememberScrollState())) {
-                Box(Modifier.width(cell * cols + gap * (cols - 1)).height(cell * layout.rows + gap * (layout.rows - 1))) {
+                Box(Modifier.width(cell * cols + gap * (cols - 1)).height(rowHeight * layout.rows + gap * (layout.rows - 1))) {
                     for (p in placed) {
                         val d = byId[p.item.id] ?: continue
                         TileView(
-                            d, p, cell, gap, editing = editing, selected = sel == d.id, missing = !d.has(),
+                            d, p, cell, rowHeight, gap, editing = editing, selected = sel == d.id, missing = !d.has(),
                             onTap = { if (editing) sel = if (sel == d.id) null else d.id else d.run() },
                             onRemove = { set(layout.copy(items = layout.items.filter { it.id != d.id })); if (sel == d.id) sel = null },
                         )
@@ -294,16 +298,16 @@ fun TilesCard(core: Core) {
 // One tile: small (the icon over its name), wide (the icon beside its name and line) or large (the
 // icon big at the top, the name and its line at the bottom). On: the accent behind it, in white.
 @Composable
-private fun TileView(d: Def, p: Tiles.Placed, cell: Dp, gap: Dp, editing: Boolean, selected: Boolean, missing: Boolean, onTap: () -> Unit, onRemove: () -> Unit) {
+private fun TileView(d: Def, p: Tiles.Placed, cell: Dp, rowHeight: Dp, gap: Dp, editing: Boolean, selected: Boolean, missing: Boolean, onTap: () -> Unit, onRemove: () -> Unit) {
     val dark = pal.text.luminance() > 0.5f
     val on = d.on()
     val bg = if (on) pal.accent else if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.04f)
     val fg = if (on) Color.White else pal.text
     val sub = if (on) Color.White.copy(alpha = 0.8f) else pal.muted
     val w = cell * p.w + gap * (p.w - 1)
-    val h = cell * p.h + gap * (p.h - 1)
+    val h = rowHeight * p.h + gap * (p.h - 1)
     val state = d.state()
-    Box(Modifier.offset(x = (cell + gap) * p.col, y = (cell + gap) * p.row).size(w, h)) {
+    Box(Modifier.offset(x = (cell + gap) * p.col, y = (rowHeight + gap) * p.row).size(w, h)) {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(bg)
                 .then(if (selected) Modifier.border(2.dp, pal.accent, RoundedCornerShape(22.dp)) else Modifier)
