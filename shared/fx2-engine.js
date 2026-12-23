@@ -47,6 +47,8 @@ const RANGES = 4;
 const ALIGN = 1024 * 1024;
 const READ_BYTES = 1024 * 1024;
 const WRITE_BYTES = 1024 * 1024; // gathered before a write at an offset
+const WRITE_SPARE = 256 * 1024; // … and what may come with the last piece
+const LOG_MS = 500;
 const IDLE_MS = 30000;
 const REAP_MS = 10 * 60 * 1000; // a transfer or a served file nothing moved on for this long is dropped
 const REAP_EVERY_MS = 60000;
@@ -153,7 +155,7 @@ class RangeWriter {
 
   _write() {
     if (this.busy || !this.size || this.err) return;
-    const buf = this.parts.length === 1 ? this.parts[0] : Buffer.concat(this.parts, this.size);
+    const buf = this._gather();
     this.parts = [];
     this.size = 0;
     this.busy = true;
@@ -172,6 +174,17 @@ class RangeWriter {
       else if (!this.busy) for (const w of this.waiters.splice(0)) w();
     });
     go(0);
+  }
+
+  // The parts as one buffer. One write is on its way at a time, so a long range uses the same memory for
+  // each instead of a new MB every time.
+  _gather() {
+    if (this.parts.length === 1) return this.parts[0];
+    if (this.size < WRITE_BYTES || this.size > WRITE_BYTES + WRITE_SPARE) return Buffer.concat(this.parts, this.size);
+    if (!this.mem) this.mem = Buffer.allocUnsafeSlow(WRITE_BYTES + WRITE_SPARE);
+    let at = 0;
+    for (const p of this.parts) at += p.copy(this.mem, at);
+    return this.mem.subarray(0, at);
   }
 
   // Everything written: resolves with the range's hash, none with segments (rejects on a write error or a short range).
@@ -199,9 +212,10 @@ class SegLog {
     try { this.fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_APPEND); } catch (_) { this.fd = null; } // then the file just can't be resumed
   }
 
+  // Twice a second at most: what a kill loses of it comes again.
   add(line) {
     this.lines.push(line);
-    this._go();
+    if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this._go(); }, LOG_MS);
   }
 
   _go() {
@@ -210,11 +224,12 @@ class SegLog {
     const s = this.lines.splice(0).join('');
     fs.write(this.fd, s, null, 'utf8', () => {
       this.busy = false;
-      if (this.closing) this._end(); else this._go();
+      if (this.closing) this._end();
     });
   }
 
   close() {
+    clearTimeout(this.timer);
     this.closing = true;
     if (!this.busy) this._end();
   }

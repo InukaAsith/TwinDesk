@@ -324,8 +324,8 @@ an older app) or with an iPhone, and every drag and paste: there, whole files ar
   of each segment in the file. A segment is noted once its bytes are written. The file gets its name only
   when every hash matched. After a restart both sides read and hash what was there again. A segment that
   doesn't match is the only one that comes again. Another size or change time: it starts over.
-- **Cost:** the record is one short line per segment, added in the background without a disk sync (at most
-  once a second on Android). `partials.json` is written when a part is made or left, never as bytes go.
+- **Cost:** the record is one short line per segment, added in the background without a disk sync, at most
+  twice a second (once a second on Android). `partials.json` is written when a part is made or left, never as bytes go.
 - **Cleaning:** 7 days, or sooner (the oldest first) when the disk is short for a file coming in. A file
   there's no room for is refused, `no_space`. Links and files that aren't ours are never opened or removed.
 - **`file.cancel`** has more to say. `hold: true`: this file stops and is offered again in the same batch.
