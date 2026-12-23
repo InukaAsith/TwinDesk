@@ -155,7 +155,7 @@ async function run() {
 
   // ---- a card inside a tab of another page, one that breaks, one for no page ----
   await js("UI.go('camera')");
-  await click('#page-camera .btn', 'Dismiss'); // its introduction
+  assert.ok(await js("!document.querySelector('#page-camera .feature-art')"), 'no introduction over a plugin’s card');
   await js("document.querySelectorAll('#page-camera .tab-btn')[1].click()");
 
   await until('the card in Controller', () => js("(() => { const c = [...document.querySelectorAll('#page-camera .tab-pane:not([hidden]) .plugin-spot .card-title')]; return c.length === 1 && c[0].textContent === 'Key mapping' && /Space/.test(c[0].parentElement.textContent); })()"));
@@ -235,6 +235,20 @@ async function run() {
   await until('W is a finger', () => input.filter((m) => m.t === 'touch').length === 2);
   assert.deepStrictEqual(input.filter((m) => m.t === 'touch').map((m) => [m.action, m.pointer, m.x, m.y]), [[0, 3, 250, 1000], [1, 3, 250, 1000]]);
   await shot('7-phone', pw);
+  assert.strictEqual(await pw.webContents.executeJavaScript("(() => { const b = document.querySelector('.ctl[title=\"Full\"]'), s = getComputedStyle(b), i = b.querySelector('svg').getBoundingClientRect(); return `${s.borderTopWidth} ${s.backgroundColor} ${i.width}`; })()"), '0px rgba(0, 0, 0, 0) 15', 'its button looks as the window’s own');
+  // A button it kept is let go over the title bar; two buttons at once; a mouse the layer doesn't want stays the window's.
+  const pads = () => op('got').then((r) => (r.value || []).filter((x) => x[0] === 'layer' && x[1].mouse).map((x) => x[1].mouse));
+  const at = await pw.webContents.executeJavaScript("(() => { const s = document.getElementById('status'); s.remove(); const r = document.getElementById('screen').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()");
+  const mouse = (type, button, modifiers, y = at.y) => pw.webContents.sendInputEvent({ type, x: at.x, y, button, modifiers, clickCount: 1 });
+  mouse('mouseMove', 'left', []);
+  mouse('mouseDown', 'middle', ['middleButtonDown']); mouse('mouseDown', 'right', ['middleButtonDown', 'rightButtonDown']);
+  mouse('mouseUp', 'middle', ['rightButtonDown']); mouse('mouseUp', 'right', [], 8);
+  await until('every press and release', async () => (await pads()).length >= 4);
+  assert.deepStrictEqual(await pads(), ['mousedown 1', 'mousedown 2', 'mouseup 1', 'mouseup 2']);
+  // Put there and taken away before it had started: gone, not left behind with the window's keys.
+  await op('layerBrief', { win: 5 });
+  await delay(400);
+  assert.strictEqual(await pw.webContents.executeJavaScript("document.querySelectorAll('.full-dot').length"), 1);
   await op('layerOff');
   await until('gone', () => pw.webContents.executeJavaScript("!document.querySelector('.full-dot')"));
   input.length = 0;

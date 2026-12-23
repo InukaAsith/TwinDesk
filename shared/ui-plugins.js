@@ -65,7 +65,7 @@
       if (c.note && c.note.text) rows.unshift(UI.note({ good: 'ok', warn: 'warn', bad: 'bad' }[c.note.kind] || 'info', c.note.text, { literal: true }));
       if (c.list) rows.push(el('div', { class: 'plugin-list', attrs: { tabindex: '0', role: 'group', 'aria-label': c.title || title } }, c.list.map(row)));
       if (!rows.length) return null;
-      const w = UI.card((c.title || title || '').replace(/[{}]/g, ''), rows);
+      const w = UI.card((c.title || title || '').replace(/[{}]/g, ''), rows, { cls: 'keep-on' }); // its own, not the page's switch
       w.dataset.literal = '';
       return w;
     }
@@ -154,6 +154,7 @@
       if (c.page === 'general') continue;
       for (const def of UI.tabs.filter((d) => !d.web && !d.plugin && (d.id === c.page || UI.baseOf(d) === c.page))) { // a page this app hasn't: nowhere
         const { build } = def;
+        FeatureArt.skip(def.id); // or the card waits behind the page's introduction
         def.build = function (body, page) {
           const render = build.call(this, body, page);
           try {
