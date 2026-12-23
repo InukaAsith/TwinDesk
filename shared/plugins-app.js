@@ -134,7 +134,11 @@ function begin(o, getWin) {
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
         openPage: (id) => theWindows().openPage(id),
         v2, stopped: (id) => { if (windows) windows.stop(id); },
-        pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        received: () => { // General › Received files; the Mac's own name for it is files.folder
+          const s = obj((o.deps ? o.deps() : {}).settings), f = o.system === 'mac' && obj(s.files).folder;
+          return f || require('./received.js').receivedDir(s, app.getPath('downloads'));
+        },
         clipboard: { read: async () => require('electron').clipboard.readText(), write: (t) => require('electron').clipboard.writeText(String(t || '')) },
       },
     });

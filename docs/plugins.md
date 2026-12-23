@@ -172,7 +172,7 @@ Each asked for is shown to the person before installing.
 |---|---|
 | `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
 | `notify` | `notify(title, body, onClick)`, `openPage()` |
-| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()`, `clipboard.read()/write()`, `devices.list()` |
+| `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
 
 ## The newer capabilities
