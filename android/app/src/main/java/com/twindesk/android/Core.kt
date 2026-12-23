@@ -106,6 +106,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val net = Netlink(this)
     val hub = Hub(this) // Calls, Messages and Photos on the computer: nothing runs until one is on
     val share = FolderShare(this) // shared folders with the computer, both ways
+    val phoneDrive = PhoneDrive(this) // TwinDesk Drive and synced folders with the computers (off until turned on)
     val tether = Tether(this) // Internet over USB: the computer's internet through the cable (only when it offers it)
     val phoneNet = PhoneNet(this) // this phone's internet for the computer (only when it asks, #361)
     val sound = PhoneSound(this) // this phone's sound there without wireless debugging
@@ -133,7 +134,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // shown and its features hear nothing from the computer.
     val modulesAtStart: Set<String> = Modules.off(store)
     fun moduleOn(id: String) = id in Modules.FIXED || id !in modulesAtStart
-    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
+    private val features: List<Feature> = listOf(net, sync, clip, notifs, files, fclip, info, apps, wake, adb, pointer, input, drive, pcApps, screen, macSound, shortcuts, kvm, remote, hub, share, phoneDrive, sound, mirror, shots, nowPlaying, rezume, dev, mesh, pcMedia, deck, tether, phoneNet, drop, unlock, debugLog, pcPerf, wakePc)
         .filter { f ->
             when (f) {
                 clip, fclip -> moduleOn("clipboard")
@@ -146,6 +147,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 hub -> listOf("calls", "messages", "photos", "fileaccess").any(::moduleOn)
                 deck -> moduleOn("deck")
                 pcApps -> moduleOn("apps")
+                phoneDrive -> moduleOn("files")
                 else -> true
             }
         }
@@ -210,6 +212,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     // current one.
     fun foreground() {
         bank.opened() // Banking apps: Restore when TwinDesk opens
+        phoneDrive.opened()
         link.wake()
         if (returnHost() != null) { returnAfter = 0L; returnTick(); return }
         val h = resumeLater ?: return
@@ -538,6 +541,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     override fun onChange() {
         screen.doctorLinkChanged()
         runCatching { share.linkChanged() } // the session moved (Bluetooth <-> Wi-Fi): shared folders follow
+        runCatching { phoneDrive.linkChanged() } // … and synced folders
         runCatching { remote.linkChanged() } // … and the Remote page's pace
         runCatching { taskAlerts.linkChanged() }
         changed()
