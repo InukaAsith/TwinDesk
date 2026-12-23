@@ -3387,6 +3387,8 @@
   "{n} hours ago": "vor {n} Std.",
   "yesterday": "gestern",
   "{n} days ago": "vor {n} Tagen",
+  "Away": "Abwesend",
+  "{n} away": "{n} abwesend",
   "Away, {when}": "Abwesend, {when}",
   "{name} nearby": "{name} in der Nähe",
   "{n} nearby": "{n} in der Nähe",

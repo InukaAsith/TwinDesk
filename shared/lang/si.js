@@ -3387,6 +3387,8 @@
   "{n} hours ago": "පැය {n} කට පෙර",
   "yesterday": "ඊයේ",
   "{n} days ago": "දින {n} කට පෙර",
+  "Away": "ඈත",
+  "{n} away": "{n}ක් ඈත",
   "Away, {when}": "ඈත, {when}",
   "{name} nearby": "{name} ආසන්නයේ",
   "{n} nearby": "ආසන්නයේ {n}",

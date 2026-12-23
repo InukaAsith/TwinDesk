@@ -103,7 +103,7 @@ for (const mode of ['mac', 'mac/mesh']) {
     adbCard: () => ({ el: el('div'), update() {} }), adbBle: () => false,
     note: () => Object.assign(el('div'), { set() {} }),
   };
-  const pageContext = { UI, window: { I18n: { t } }, setTimeout() {}, Date, console };
+  const pageContext = { UI, window: { I18n: { t }, SidebarModel: require('../sidebar-model') }, setTimeout() {}, Date, console };
   const adbSource = fs.readFileSync(path.join(root, 'shared/ui-adb.js'), 'utf8');
   // Multi-device's Connection page has the one-to-one app's wireless debugging card (all of shared/ui-adb.js).
   const adbPart = mode.endsWith('/mesh') ? adbSource : adbSource.slice(0, adbSource.indexOf('\nUI.adbCard ='));

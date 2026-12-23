@@ -3389,6 +3389,8 @@
   "{n} hours ago": "{n} hours ago",
   "yesterday": "yesterday",
   "{n} days ago": "{n} days ago",
+  "Away": "Away",
+  "{n} away": "{n} away",
   "Away, {when}": "Away, {when}",
   "{name} nearby": "{name} nearby",
   "{n} nearby": "{n} nearby",

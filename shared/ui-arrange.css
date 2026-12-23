@@ -204,7 +204,10 @@
 .arrange-menu.icons button { width: 32px; height: 32px; padding: 0; justify-content: center; }
 
 /* ---- in the sidebar ---- */
-#nav li.in-page, #nav li.mod-off { display: none; }
+#nav li.in-page, #nav li.mod-off, #nav-pins li.mod-off { display: none; }
+/* Multi-device, Login, Plugins, General and About: under the list, always in sight (Multi-device's window). */
+#nav-pins { list-style: none; flex: none; margin: 0; padding: 0 0 10px; max-height: 55%; overflow-x: hidden; overflow-y: auto; -webkit-app-region: no-drag; scrollbar-width: thin; }
+#nav-pins li.sep { height: 1px; background: var(--line); margin: 0 8px 8px; }
 #nav .nav-item.within { background: var(--nav-hover, rgba(127, 127, 127, 0.15)); font-weight: 600; }
 /* A group goes with its pages (hidden for the device in session, or turned off). */
 #nav .nav-group:not(:has(> .nav-kids > li:not([hidden]):not(.mod-off))) { display: none; }
