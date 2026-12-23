@@ -8,7 +8,7 @@
 // shared/mesh-intro.js draws devices with device().
 //   FeatureArt.FREE                -> tab ids that work without a connected device; on the others (and Overview's
 //                                     feature cards) switches do nothing while body.no-peer (nothing connected)
-//   FeatureArt.has(id)             -> an introduction for that tab
+//   FeatureArt.has(id)             -> an introduction for that tab; skip(id): none on that page from now on
 //   FeatureArt.device(kind, x, y)  -> 'monitor' | 'laptop' | 'phone' as an outline (shared/mesh-intro.js)
 //   FeatureArt.dismissed(id)
 //   FeatureArt.create(id, { color, keep, onDismiss, inline }) -> { el, set(show) }; color: the tab's (a CSS gradient),
@@ -446,6 +446,7 @@
   // its File Shelf and Share by QR code at once (shared/ui-look.js, UI.tabbed); its scene stays (Explore).
   const NO_INTRO = ['files'];
   const has = (id) => base(id) in SCENE && !NO_INTRO.includes(base(id));
+  const skip = (id) => { NO_INTRO.push(base(id)); }; // a plugin's card is on that page (shared/ui-plugins.js): the introduction would hide it
 
   const KEY = 'twindesk.featureArt.dismissed';
   function dismissedList() {
@@ -544,5 +545,5 @@
     return el;
   }
 
-  window.FeatureArt = { FREE, has, device, dismissed, create, picture };
+  window.FeatureArt = { FREE, has, skip, device, dismissed, create, picture };
 })();
