@@ -220,6 +220,20 @@ async function run() {
   for (const type of ['keyDown', 'char', 'keyUp']) box.webContents.sendInputEvent({ type, keyCode: 'Return' });
   assert.deepStrictEqual(await asking, { ok: true, value: 'deny' }, 'Enter never allows');
 
+  // Taken back: the question goes, and it's a no.
+  const back = op('withdraw');
+  await until('the second question', () => BrowserWindow.getAllWindows().find((w) => /plugin-confirm/.test(w.webContents.getURL())));
+  assert.deepStrictEqual(await back, { ok: true, value: 'deny' });
+  await until('no question left', () => !BrowserWindow.getAllWindows().some((w) => /plugin-confirm/.test(w.webContents.getURL())));
+
+  // In the corner, without taking the keyboard.
+  await op('corner');
+  const small = await until('the small window', () => BrowserWindow.getAllWindows().find((w) => /small\.html/.test(w.webContents.getURL()) && w.isVisible()));
+  const area = require('electron').screen.getDisplayMatching(small.getBounds()).workArea, at = small.getBounds();
+  assert.ok(Math.abs(at.x + at.width + 16 - area.x - area.width) <= 2 && Math.abs(at.y + at.height + 16 - area.y - area.height) <= 2, JSON.stringify([at, area]));
+  assert.ok(!small.isFocused(), 'it never takes the keyboard');
+  await op('windowClose');
+
   const pw = new BrowserWindow({ show: false, width: 420, height: 800, webPreferences: { preload: path.join(dir.replace(/[\\/]mesh$/, ''), 'preload-phoneview.js'), contextIsolation: true, nodeIntegration: false, offscreen: true, backgroundThrottling: false } });
   await pw.loadFile(path.join(dir.replace(/[\\/]mesh$/, ''), 'phoneview.html'), { query: { kind: 'screen', title: 'Pixel' } });
   const v = { id: 5, kind: 'screen', app: '', title: 'Pixel', win: pw, size: { width: 1000, height: 2000 } };
