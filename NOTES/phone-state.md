@@ -10,7 +10,7 @@ All of these are off until you switch them on; until then everything works as it
 # Not tested
 
 - Nothing here ran on a real phone, or with a real Bluetooth radio. The levels for "In the same room" and "At the desk", the time it takes to notice, and the battery cost are worked out, not measured.
-- Mac: the helper's NearBeacon.swift was never compiled. Whether macOS lets it announce beside BlePeripheral's own advertising is not known.
+- Mac: the helper's NearBeacon.swift was never compiled here (Swift 5 mode, no API newer than the rest of the helper uses). Whether macOS lets it announce beside BlePeripheral's own advertising is not known.
 - Windows: the helper compiles, both builds; the announcement itself was never sent. The helper has to be rebuilt.
 - Linux: ble.c ran against a pretend BlueZ on a private D-Bus, not a real adapter.
 - The windows and pages were not opened in the app.
