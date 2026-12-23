@@ -45,6 +45,8 @@ exports.activate = (ctx) => {
 
   let win = null;
   ctx.handle('window', () => { win = ctx.window.open({ html: 'ui/small.html', width: 320, height: 180, frame: false }); win.on('message', (m) => got.push(['window', m])); win.on('closed', () => got.push(['window closed'])); });
+  ctx.handle('corner', () => { win = ctx.window.open({ html: 'ui/small.html', width: 300, height: 90, frame: false, corner: true, focus: false }); });
+  ctx.handle('withdraw', async () => { const c = new AbortController(); setTimeout(() => c.abort(), 900); return ctx.confirm({ title: 'Take it back?', signal: c.signal }); });
   ctx.handle('windowSay', ({ text }) => win.send(text));
   ctx.handle('windowClose', () => win.close());
 
