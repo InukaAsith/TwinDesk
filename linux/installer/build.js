@@ -161,9 +161,9 @@ async function main() {
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
         recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(ARCH === 'x64' ? [] : ['adb'])],
-        suggests: ['xdg-desktop-portal-wlr', 'samba'],
         priority: 'optional',
-        fpm: systemFiles,
+        // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
+        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', ...systemFiles],
       },
     },
   });
