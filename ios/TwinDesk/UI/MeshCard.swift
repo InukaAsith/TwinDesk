@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Overview › Computers: every computer of the mesh, connected or not, and a laptop's battery (Core/MeshMgr.swift;
-// android/…/MeshMgr.kt's MeshCard). Read only. Shown only when the mesh has more than one device.
+// android/…/MeshMgr.kt's MeshCard). Read only. Shown only when the mesh has more than one device;
+// Home asks for them while it's on screen (HomeView.swift).
 import SwiftUI
 
 struct MeshCard: View {
@@ -25,7 +26,5 @@ struct MeshCard: View {
                 }
             }
         }
-        .onAppear { core.mesh.look(true) }
-        .onDisappear { core.mesh.look(false) }
     }
 }

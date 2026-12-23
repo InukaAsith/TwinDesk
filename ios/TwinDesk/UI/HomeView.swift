@@ -22,7 +22,11 @@ struct OverviewView: View {
             HomeHead()
             Group {
                 switch state {
-                case "pc": CardDeck(key: "home.deck.pc", cards: pcCards)
+                case "pc":
+                    CardDeck(key: "home.deck.pc", cards: pcCards)
+                        // Asked here, not by the Computers card: it takes no place until there's an answer.
+                        .onAppear { core.mesh.look(true) }
+                        .onDisappear { core.mesh.look(false) }
                 case "idle": CardDeck(key: "home.deck.idle", cards: homeIdleCards(core, ui, wide: Device.isPad))
                 default: CardDeck(key: "home.deck." + state, cards: phoneCards)
                 }
@@ -51,7 +55,7 @@ struct OverviewView: View {
             DeckCard(id: "media", title: tr("Now playing"), group: dev, w: half, present: core.media.now != nil,
                      view: AnyView(Group { if let n = core.media.now { NowPlayingCard(now: n) } })),
             DeckCard(id: "unlock", title: tr("Biometric unlock"), group: dev, w: half, view: AnyView(UnlockCard())),
-            DeckCard(id: "mesh", title: tr("Computers"), group: dev, w: half, view: AnyView(MeshCard())),
+            DeckCard(id: "mesh", title: tr("Computers"), group: dev, w: half, present: core.mesh.devices.count >= 2, view: AnyView(MeshCard())),
             DeckCard(id: "pcclip", title: tr("Clipboard"), group: dev, w: half, view: AnyView(PcClipCard())),
             DeckCard(id: "pcnotifs", title: tr("Notifications"), group: dev, w: half, view: AnyView(PcNotifsCard())),
             DeckCard(id: "expiry", title: tr("App refresh"), group: dev, present: expiring, view: AnyView(ExpiryCard())),
@@ -141,18 +145,26 @@ struct OverviewView: View {
                     Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
                 }
             }
-            HStack(spacing: 10) {
-                if core.dev.can.contains(.lock) { Button { core.dev.act("lock") } label: { Label(tr("Lock"), systemImage: "lock.fill") }.secondaryButton() }
-                if core.dev.can.contains(.sleep) { Button { core.dev.act("sleep") } label: { Label(tr("Sleep"), systemImage: "moon.fill") }.secondaryButton() }
-                if core.dev.can.contains(.dnd) {
-                    Button { core.dev.act("dnd", ["on": !(core.dev.dnd ?? false)]) } label: {
-                        Label(tr("Focus"), systemImage: core.dev.dnd == true ? "moon.circle.fill" : "moon.circle")
-                    }.secondaryButton()
-                }
+            // With their names while those fit, else their icons.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { controlButtons }.lineLimit(1)
+                ButtonRow { controlButtons }.labelStyle(.iconOnly)
             }
             .controlSize(.small)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
+    }
+
+    @ViewBuilder
+    private var controlButtons: some View {
+        if core.dev.can.contains(.lock) { Button { core.dev.act("lock") } label: { Label(tr("Lock"), systemImage: "lock.fill") }.secondaryButton() }
+        if core.dev.can.contains(.sleep) { Button { core.dev.act("sleep") } label: { Label(tr("Sleep"), systemImage: "moon.fill") }.secondaryButton() }
+        if core.dev.can.contains(.dnd) {
+            Button { core.dev.act("dnd", ["on": !(core.dev.dnd ?? false)]) } label: {
+                Label(tr("Focus"), systemImage: core.dev.dnd == true ? "moon.circle.fill" : "moon.circle")
+            }.secondaryButton()
+        }
     }
 
     private func sendPhotos(_ items: [PhotosPickerItem]) {
@@ -189,7 +201,7 @@ struct UnlockCard: View {
             }()
             VStack(alignment: .leading, spacing: 10) {
                 CardHeader(symbol: u.kind == "face" ? "faceid" : "touchid", color: TDColor.accent, title: tr("Biometric unlock"), detail: detail)
-                HStack(spacing: 10) {
+                ButtonRow {
                     // Off on this phone while the computer allows phones: Turn on here.
                     if !u.on, u.supported, let s = s, s.on { Button(tr("Turn on")) { u.on = true }.secondaryButton() }
                     Button(tr("Unlock")) { u.want() }.primaryButton().disabled(!ready).opacity(ready ? 1 : 0.5)
@@ -218,15 +230,18 @@ struct ExpiryCard: View {
         return VStack(alignment: .leading, spacing: 12) {
             CardHeader(symbol: "clock.badge.exclamationmark", color: days < 2 ? TDColor.bad : Page.signing.color, title: title,
                        detail: tr("Until {date}", ["date": date]))
-            if s.running {
-                Button { ui.open(.signing) } label: {
-                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text(tr("Refreshing…")) }.frame(maxWidth: .infinity)
-                }.secondaryButton()
-            } else if ready {
-                Button { s.refresh() } label: { Label(tr("Refresh now"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.primaryButton()
-            } else {
-                Button { ui.open(.signing) } label: { Label(tr("Set up App refresh"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.secondaryButton()
+            Group {
+                if s.running {
+                    Button { ui.open(.signing) } label: {
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text(tr("Refreshing…")) }.frame(maxWidth: .infinity)
+                    }.secondaryButton()
+                } else if ready {
+                    Button { s.refresh() } label: { Label(tr("Refresh now"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.primaryButton()
+                } else {
+                    Button { ui.open(.signing) } label: { Label(tr("Set up App refresh"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }.secondaryButton()
+                }
             }
+            .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
@@ -238,6 +253,7 @@ struct ExpiryCard: View {
 // under it, Disconnect / Connect.
 struct Hero: View {
     @EnvironmentObject var core: Core
+    @Environment(\.homeCompact) private var compact // half: smaller devices, how it's reached in the line under them
 
     var body: some View {
         let h = core.host ?? core.hosts.first
@@ -249,10 +265,10 @@ struct Hero: View {
                 device(Device.isPad ? "ipad.landscape" : "iphone", tr("This {device}", ["device": Device.word]))
                 VStack(spacing: 7) {
                     LinkLine(up: up)
-                    Text(linkText).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                    if !compact { Text(linkText).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, compact ? 0 : 4)
                 Group {
                     if let p = phone { device(p.peerOs == "ios" ? "iphone" : "iphone.gen2", p.peerName) }
                     else { device(osSymbol(h?.os ?? "mac"), h?.name ?? tr("Computer")) }
@@ -261,9 +277,9 @@ struct Hero: View {
                     .animation(.easeInOut(duration: 0.4), value: up)
             }
             Divider().overlay(TDColor.line).padding(.top, 16)
-            Text(phone.map { tr("Connected to {name}", ["name": $0.peerName]) } ?? statusText).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn)
+            Text(phone.map { tr("Connected to {name}", ["name": $0.peerName]) } ?? (compact && up ? linkText : statusText)).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 11)
-            HStack(spacing: 10) {
+            ButtonRow {
                 if let p = phone {
                     Button(tr("Disconnect"), role: .destructive) { p.disconnect() }.secondaryButton()
                 } else if core.connected {
@@ -283,11 +299,11 @@ struct Hero: View {
 
     private func device(_ symbol: String, _ name: String) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(TDColor.text.opacity(0.88))
-                .frame(height: 48)
+            Image(systemName: symbol).font(.system(size: compact ? 26 : 40, weight: .light)).foregroundStyle(TDColor.text.opacity(0.88))
+                .frame(height: compact ? 32 : 48)
             Text(name).font(.footnote.weight(.semibold)).lineLimit(1).truncationMode(.middle)
         }
-        .frame(width: 104)
+        .frame(width: compact ? 50 : 104)
     }
 
     private var linkText: String {
@@ -375,20 +391,40 @@ private func ago(_ d: Date) -> String {
 
 struct NowPlayingCard: View {
     @EnvironmentObject var core: Core
+    @Environment(\.homeCompact) private var compact
     let now: PcMedia.Now
     var body: some View {
-        HStack(spacing: 14) {
-            Artwork(image: core.media.art, size: 44)
+        Group {
+            if compact { // the buttons under the title, sharing its width
+                VStack(alignment: .leading, spacing: 14) {
+                    title
+                    HStack(spacing: 0) { buttons.frame(maxWidth: .infinity) }
+                }
+            } else {
+                HStack(spacing: 14) { title; buttons }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+
+    private var title: some View {
+        HStack(spacing: compact ? 10 : 14) {
+            Artwork(image: core.media.art, size: compact ? 36 : 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(now.title).font(.body.weight(.semibold)).lineLimit(1)
                 Text([now.artist, now.app].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            Spacer()
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var buttons: some View {
+        Group {
             Button { core.media.ctl("prev") } label: { Image(systemName: "backward.fill") }.buttonStyle(.plain)
             Button { core.media.ctl("toggle") } label: { Image(systemName: now.playing ? "pause.fill" : "play.fill").font(.title2) }.buttonStyle(.plain)
             Button { core.media.ctl("next") } label: { Image(systemName: "forward.fill") }.buttonStyle(.plain)
         }
-        .glassCard()
     }
 }
 
