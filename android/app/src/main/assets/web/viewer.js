@@ -33,7 +33,7 @@
   const TD = window.TD;
   const lang = typeof TD.lang === 'function' ? TD.lang() : 'en';
   document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.documentElement.dir = lang === 'he' || lang === 'ar' ? 'rtl' : 'ltr';
   const t = (text, vars = {}) => (typeof TD.tr === 'function' ? TD.tr(text, JSON.stringify(vars))
     : text.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)));
   const send = (m) => TD.send(JSON.stringify(m));

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android itself shows (launcher shortcuts, the share sheet, Quick 설정, Accessibility),
+     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es, values-iw, values-pl and values-pa have the translations. The app's own pages use I18n.kt. -->
+<resources>
+    <string name="sc_adb_short">무선 디버깅</string>
+    <string name="sc_adb_long">무선 디버깅 켜기</string>
+    <string name="sc_screen_short">Mac 화면</string>
+    <string name="sc_screen_long">Mac 화면 표시</string>
+    <string name="input_service">TwinDesk: 컴퓨터 마우스 및 키보드</string>
+    <string name="input_service_desc">Lets the computer you paired in TwinDesk tap, scroll and type on this phone with its mouse and keyboard when wireless debugging isn’t available (for example over 블루투스). TwinDesk only acts on what that computer sends while you share its cursor; it doesn’t read your screen.</string>
+    <string name="label_screen">Mac 화면</string>
+    <string name="label_remote">원격</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">보내기 to computer</string>
+    <string name="label_copy">Copy to computer</string>
+    <string name="label_open">열기 on computer</string>
+    <string name="label_clip_tile">보내기 clipboard</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>

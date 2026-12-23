@@ -1,0 +1,20 @@
+/* Shortcuts: the actions’ titles and descriptions (iOS shows them in the i휴대폰’s language). */
+"보내기 Clipboard to Computer" = "보내기 Clipboard to Computer";
+"보내기s what you copied on this i휴대폰 to the connected computer." = "보내기s what you copied on this i휴대폰 to the connected computer.";
+"저장 Files Copied on Computer" = "저장 Files Copied on Computer";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk.";
+"Connect to Computer" = "Connect to Computer";
+"보내기 Files to Computer" = "보내기 Files to Computer";
+"보내기s files or photos to the connected computer or phone." = "보내기s files or photos to the connected computer or phone.";
+Files = "파일";
+"표시 Computer’s Screen" = "표시 Computer’s Screen";
+"재생 or Pause on Computer" = "재생 or Pause on Computer";
+"Lock Computer" = "Lock Computer";
+"Send Clipboard to Computer" = "Send Clipboard to Computer";
+"Sends what you copied on this iPhone to the connected computer." = "Sends what you copied on this iPhone to the connected computer.";
+"Save Files Copied on Computer" = "Save Files Copied on Computer";
+"Send Files to Computer" = "Send Files to Computer";
+"Sends files or photos to the connected computer or phone." = "Sends files or photos to the connected computer or phone.";
+"Show Computer’s Screen" = "Show Computer’s Screen";
+"Play or Pause on Computer" = "Play or Pause on Computer";
+"Send to Computer" = "Send to Computer";

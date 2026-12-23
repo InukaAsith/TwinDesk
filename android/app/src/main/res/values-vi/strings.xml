@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android itself shows (launcher shortcuts, the share sheet, Quick Settings, Accessibility),
+     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es, values-iw, values-pl and values-pa have the translations. The app's own pages use I18n.kt. -->
+<resources>
+    <string name="sc_adb_short">Gỡ lỗi không dây</string>
+    <string name="sc_adb_long">Bật gỡ lỗi không dây</string>
+    <string name="sc_screen_short">Màn hình Mac</string>
+    <string name="sc_screen_long">Hiển thị màn hình Mac</string>
+    <string name="input_service">TwinDesk: chuột và bàn phím của máy tính</string>
+    <string name="input_service_desc">Cho phép máy tính đã ghép nối trong TwinDesk chạm, cuộn và nhập trên điện thoại này bằng chuột và bàn phím khi không có gỡ lỗi không dây (ví dụ qua Bluetooth). TwinDesk chỉ xử lý những gì máy tính gửi khi bạn chia sẻ con trỏ; ứng dụng không đọc màn hình của bạn.</string>
+    <string name="label_screen">Màn hình Mac</string>
+    <string name="label_remote">Từ xa</string>
+    <string name="label_deck">Bảng điều khiển</string>
+    <string name="label_send">Gửi đến máy tính</string>
+    <string name="label_copy">Sao chép vào máy tính</string>
+    <string name="label_open">Mở trên máy tính</string>
+    <string name="label_clip_tile">Gửi bảng tạm</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>

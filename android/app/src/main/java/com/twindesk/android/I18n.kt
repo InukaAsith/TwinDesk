@@ -15,15 +15,15 @@ import java.util.Locale
 object I18n {
     // What General offers, each in its own language.
     val LANGUAGES = listOf(
-        "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית", "pl" to "Polski", "pa" to "ਪੰਜਾਬੀ", "it" to "Italiano",
+        "en" to "English", "zh-CN" to "简体中文", "zh-TW" to "繁體中文", "ru" to "Русский", "tr" to "Türkçe", "pt-BR" to "Português (Brasil)", "de" to "Deutsch", "es" to "Español", "he" to "עברית", "pl" to "Polski", "pa" to "ਪੰਜਾਬੀ", "it" to "Italiano", "fr" to "Français", "ja" to "日本語", "ko" to "한국어", "ar" to "العربية", "vi" to "Tiếng Việt", "uk" to "Українська", "id" to "Bahasa Indonesia",
     )
     // Shown before each name in the picker.
-    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱", "pl" to "🇵🇱", "pa" to "🇮🇳", "it" to "🇮🇹")
+    val FLAGS = mapOf("en" to "🇬🇧", "zh-CN" to "🇨🇳", "ru" to "🇷🇺", "tr" to "🇹🇷", "pt-BR" to "🇧🇷", "de" to "🇩🇪", "es" to "🇪🇸", "he" to "🇮🇱", "pl" to "🇵🇱", "pa" to "🇮🇳", "it" to "🇮🇹", "fr" to "🇫🇷", "ja" to "🇯🇵", "ko" to "🇰🇷", "ar" to "🇸🇦", "vi" to "🇻🇳", "uk" to "🇺🇦", "id" to "🇮🇩")
     private const val PREF = "language"
 
     // Read by every tr(): Compose redraws what it drew with it when the language changes.
     var lang by mutableStateOf("en"); private set
-    val isRtl: Boolean get() = lang == "he"
+    val isRtl: Boolean get() = lang == "he" || lang == "ar"
     @Volatile private var messages: Map<String, String> = emptyMap()
     private var app: Context? = null
 
@@ -58,6 +58,13 @@ object I18n {
         system.language == "he" || system.language == "iw" -> "he"
         system.language == "pl" -> "pl"
         system.language == "it" -> "it"
+        system.language == "fr" -> "fr"
+        system.language == "ja" -> "ja"
+        system.language == "ko" -> "ko"
+        system.language == "ar" -> "ar"
+        system.language == "vi" -> "vi"
+        system.language == "uk" -> "uk"
+        system.language == "id" || system.language == "in" -> "id"
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
         system.language == "pa" && (system.script == "Guru" || system.script.isEmpty() && system.country != "PK") -> "pa"
         else -> "en"

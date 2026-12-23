@@ -12,13 +12,13 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("fr", "Français", "🇫🇷"), ("ja", "日本語", "🇯🇵"), ("ko", "한국어", "🇰🇷"), ("ar", "العربية", "🇸🇦"), ("vi", "Tiếng Việt", "🇻🇳"), ("uk", "Українська", "🇺🇦"), ("id", "Bahasa Indonesia", "🇮🇩"),
     ]
     private static let key = "language"
 
     // RootView redraws everything with .id(lang) when it changes.
     @Published private(set) var lang = "en"
-    var isRtl: Bool { lang == "he" }
+    var isRtl: Bool { lang == "he" || lang == "ar" }
     // The saved choice; "" follows the iPhone's language.
     private(set) var choice = ""
     private var messages: [String: String] = [:]
@@ -56,6 +56,13 @@ final class I18n: ObservableObject {
         if first.hasPrefix("he") || first.hasPrefix("iw") { return "he" }
         if first.hasPrefix("pl") { return "pl" }
         if first.hasPrefix("it") { return "it" }
+        if first.hasPrefix("fr") { return "fr" }
+        if first.hasPrefix("ja") { return "ja" }
+        if first.hasPrefix("ko") { return "ko" }
+        if first.hasPrefix("ar") { return "ar" }
+        if first.hasPrefix("vi") { return "vi" }
+        if first.hasPrefix("uk") { return "uk" }
+        if first.hasPrefix("id") || first.hasPrefix("in") { return "id" }
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
         let parts = first.split(separator: "-")
         if parts.first == "pa" {

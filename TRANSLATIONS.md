@@ -17,6 +17,13 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Polski (Polish) | `pl` | ✓ | ✓ | ✓ | ✓ | [@brzuchal](https://github.com/brzuchal) |
 | ਪੰਜਾਬੀ (Punjabi) | `pa` | ✓ | ✓ | ✓ | ✓ | [@kaileyventures](https://github.com/kaileyventures), #506 |
 | Italiano (Italian) | `it` | ✓ | ✓ | ✓ | ✓ | [@albanobattistella](https://github.com/albanobattistella) |
+| Français (French) | `fr` | partial | partial | partial | partial | |
+| 日本語 (Japanese) | `ja` | partial | partial | partial | partial | |
+| 한국어 (Korean) | `ko` | partial | partial | partial | partial | |
+| العربية (Arabic) | `ar` | partial | partial | partial | partial | |
+| Tiếng Việt (Vietnamese) | `vi` | partial | partial | partial | partial | |
+| Українська (Ukrainian) | `uk` | partial | partial | partial | partial | |
+| Bahasa Indonesia (Indonesian) | `id` | partial | partial | partial | partial | |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.
@@ -81,3 +88,4 @@ node shared/test/web-i18n.js
 
 `docs/i18n.md` has the full list, including the Electron tests that open the real pages in every
 language, and how the runtime picks a language.
+
