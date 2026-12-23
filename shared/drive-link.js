@@ -50,6 +50,7 @@ const WANT_MS = 60000; // a PUT the guest doesn't start by then: given up (tried
 const IDLE_MS = 30000;
 const RETRY_MS = 30000;
 const PART_GAP_MS = 100; // between the index's parts
+const HELD_MS = 5000; // the numbers of what came from the other side go back once no more came for this long
 const FLAP_MS = 60000; // this many reconnects within this long …
 const FLAP_COUNT = 3;
 const STABLE_MS = 15000; // … and Drive waits this long of a link that stays up
@@ -64,8 +65,8 @@ const same = (a, b) => {
 const plainAddr = (a) => String(a || '').replace(/^::ffff:/, '');
 
 class DriveLink {
-  constructor({ drive, send, session, peerName = () => '', onChange = () => {}, folder = '', memory = {}, partGapMs = PART_GAP_MS, stableMs = STABLE_MS }) {
-    Object.assign(this, { drive, session, peerName, onChange, memory, partGapMs, stableMs });
+  constructor({ drive, send, session, peerName = () => '', onChange = () => {}, folder = '', memory = {}, partGapMs = PART_GAP_MS, stableMs = STABLE_MS, heldMs = HELD_MS }) {
+    Object.assign(this, { drive, session, peerName, onChange, memory, partGapMs, stableMs, heldMs });
     this.q = folder ? '&f=' + encodeURIComponent(folder) : '';
     this.sendFn = folder ? (m) => send({ ...m, f: folder }) : send;
     this.theyHello = false;
@@ -83,7 +84,9 @@ class DriveLink {
     this.agent = null;
     this.retryTimer = null;
     this.moving = 0;
-    this.onChanged = (entries, range) => this._update(entries, range);
+    this.onChanged = (entries, range, echo) => this._update(entries, range, echo);
+    this.held = null; // {e, from, to}: numbers of our index the other side hasn't been told of
+    this.heldTimer = null;
     drive.on('changed', this.onChanged);
   }
 
@@ -137,6 +140,7 @@ class DriveLink {
     this.holding = false;
     clearTimeout(this.holdTimer);
     this.sendGen++;
+    this._letGo();
     this.candidate = null; // what didn't come comes again: the next hello asks from memory.have
     this.broken = false;
     for (const p of this.queue) this.drive.release(p);
@@ -166,7 +170,7 @@ class DriveLink {
       return true;
     } else if (m.t === T.DRIVE_INDEX || m.t === T.DRIVE_UPDATE) {
       if (m.t === T.DRIVE_INDEX) this.broken = false; // an index: it covers what didn't come before
-      this._merge(Array.isArray(m.entries) ? m.entries.slice(0, PART) : [], this._mark(m));
+      this._merge(Array.isArray(m.entries) ? m.entries.slice(0, PART) : [], this._mark(m), m.t === T.DRIVE_UPDATE);
     } else if (m.t === T.DRIVE_WANT) {
       this._put(m);
     } else if (m.t === T.DRIVE_GONE) {
@@ -188,6 +192,7 @@ class DriveLink {
     const since = have && have.e === upto.e && have.n <= upto.n ? have.n : null;
     const all = since === null ? this.drive.entries() : this.drive.entriesSince(since);
     const gen = ++this.sendGen;
+    this._letGo(); // upto says it
     const part = (i) => {
       if (gen !== this.sendGen || !this.ready) return;
       const last = i + PART >= all.length;
@@ -202,12 +207,34 @@ class DriveLink {
     part(0);
   }
 
-  _update(entries, range) {
-    for (let i = 0; i < entries.length; i += PART) {
+  // What came from the other side isn't sent back to it: 5,000 files coming would be 5,000 messages there,
+  // and a look at its folder for each. Their numbers go with the next change here, or alone once everything came (or no more does).
+  _update(entries, range, echo = null) {
+    if (!this.ready || !this.saidHello) return;
+    if (range) this.held = this.held ? { ...this.held, to: range.to } : { ...range };
+    const news = echo && echo.from === this ? entries.filter((e) => !echo.paths.has(e.p)) : entries;
+    clearTimeout(this.heldTimer);
+    if (!news.length) {
+      this.heldTimer = setTimeout(() => this._tell([]), this.heldMs);
+      if (this.heldTimer.unref) this.heldTimer.unref();
+      return;
+    }
+    this._tell(news);
+  }
+
+  _tell(entries) {
+    const r = this.held;
+    this._letGo();
+    for (let i = 0; i === 0 || i < entries.length; i += PART) {
       const m = { t: T.DRIVE_UPDATE, entries: entries.slice(i, i + PART) };
-      if (range && i + PART >= entries.length) m.r = range;
+      if (r && i + PART >= entries.length) m.r = r;
       this._send(m);
     }
+  }
+
+  _letGo() {
+    clearTimeout(this.heldTimer);
+    this.held = null;
   }
 
   // Their message's place in their index, when it's the last part: an index's upto, or an update
@@ -220,12 +247,16 @@ class DriveLink {
     return at && at.e === r.e && at.n === r.from ? { e: r.e, n: r.to } : null;
   }
 
-  async _merge(entries, mark) {
+  async _merge(entries, mark, update = false) {
+    if (update && !entries.length) { // only a place in their index (_update): no look at the folder for it
+      if (mark && !this.broken) this.candidate = mark;
+      return this._settle();
+    }
     this.merging++;
     if (mark && !this.broken) this.candidate = mark;
     let pulls = [];
     try {
-      pulls = await this.drive.merge(entries, this.peerName());
+      pulls = await this.drive.merge(entries, this.peerName(), this);
     } catch {
       pulls = Object.defineProperty([], 'deferred', { value: true });
     }
@@ -253,6 +284,7 @@ class DriveLink {
     if (!this.candidate || this.broken || this.merging || this.queue.length || this.active) return;
     this.memory.have = this.candidate;
     this.candidate = null;
+    if (this.held) this._tell([]);
   }
 
   // ---- downloads ----

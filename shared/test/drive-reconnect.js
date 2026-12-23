@@ -129,6 +129,22 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   await idle(guest);
   assert.strictEqual(indexed('host'), 0, 'an update that followed on moved the guest along');
 
+  // Forty files at once: the guest doesn't say each back to the host (a look at its folder for every one),
+  // only, once, where its index is now.
+  sent.guest = [];
+  for (let i = 0; i < 40; i++) write(H, `many/${i}.txt`, `many ${i}`);
+  await H.scan();
+  assert.ok(await wait(() => Array.from({ length: 40 }, (_, i) => read(G, `many/${i}.txt`)).every(Boolean)));
+  await idle(guest);
+  const back = sent.guest.filter((m) => m.t === P.T.DRIVE_UPDATE);
+  assert.strictEqual(back.reduce((n, m) => n + m.entries.length, 0), 0, 'none of them comes back');
+  assert.ok(back.length >= 1 && back.length <= 3, `${back.length} messages`);
+  drop();
+  connect();
+  await sleep(400);
+  await idle(guest);
+  assert.strictEqual(indexed('guest'), 0, 'and the host knows them as had');
+
   // A download that fails (the wrong certificate): the guest doesn't move on, and it comes next time.
   drop();
   write(H, 'h/9.txt', 'needs a second try', 3000);
@@ -150,7 +166,7 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   oldGuest = true;
   connect();
   await sleep(400);
-  assert.strictEqual(indexed('host'), 31, 'no have: the whole index');
+  assert.strictEqual(indexed('host'), 71, 'no have: the whole index');
   oldGuest = false;
 
   // The host restarted (a new epoch): everything once.
@@ -159,7 +175,7 @@ const indexed = (who) => sent[who].filter((m) => m.t === P.T.DRIVE_INDEX).reduce
   await H.start();
   connect();
   await sleep(400);
-  assert.strictEqual(indexed('host'), 31, 'another epoch: the whole index');
+  assert.strictEqual(indexed('host'), 71, 'another epoch: the whole index');
   drop();
 
   await H.stop();
