@@ -1,0 +1,42 @@
+desktop: Nothing is being sent or received
+desktop: Pause all
+desktop: Resume all
+desktop: Cancel all
+desktop: Clear finished
+desktop: To the top
+desktop: Down
+desktop: Received
+desktop: {done} of {total}
+desktop: {done} of {total} files
+desktop: {count} s left
+desktop: {count} min left
+desktop: {hours} h {minutes} min left
+desktop: From {device}
+desktop: Not enough space there
+desktop: Not enough space here
+desktop: The other device disconnected
+desktop: TwinDesk was closed
+desktop: Not enough space on {name}
+desktop: The file changed while it was sent
+android: Transfers
+android: Pause all
+android: Resume all
+android: Cancel all
+android: Clear finished
+android: Retry
+android: To the top
+android: Stopped
+android: Stopped: {file}
+android: Failed: {error}
+android: Sent
+android: {done} of {total}
+android: {done} of {total} files
+android: {count} s left
+android: {count} min left
+android: {hours} h {minutes} min left
+android: From {device}
+android: To {device}
+android: Not enough space there
+android: Not enough space here
+android: The other device disconnected
+android: TwinDesk was closed
