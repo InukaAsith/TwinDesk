@@ -35,7 +35,7 @@ const refuse = (why) => { throw new Error(why); };
 
 const EVENTS = [
   'device.connected', 'device.disconnected', 'device.near', 'device.away', 'call.ringing', 'call.started', 'call.ended', 'notification', 'sms', 'battery',
-  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm',
+  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'computer.awake', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm',
 ];
 
 // ---- the settings a plugin may change ----
@@ -403,6 +403,44 @@ async function battery(S) { // not Windows: its helper says it with the change
   const l = S.d.devctl && S.d.devctl.local;
   return l && l._readBattery ? l._readBattery() : {};
 }
+// events.now(name): read once, when asked, and nothing watched for it. null: this computer can't tell.
+const NOW_MS = 3000;
+const NOW = {
+  'wifi': async (S) => { const name = await ssid(S); return { device: '', ssid: name, connected: !!name }; },
+  'app.front': async (S) => {
+    if (watch().unavailable(S, 'app.front')) return null;
+    const { windows, front } = await S.deck().sys.wins();
+    const w = windows.find((x) => x.wid === front);
+    return w ? frontOf(w) : null;
+  },
+  'computer.battery': async (S) => {
+    if (S.system !== 'win') { const b = await battery(S); return Number.isFinite(b.battery) && b.battery >= 0 ? { level: Math.round(b.battery), charging: !!b.charging } : null; }
+    if (S.power && S.heard.has('computerBattery')) return S.power;
+    return new Promise((resolve) => { // Windows' helper says it at once when it's asked to watch
+      let off = null, timer = null, over = false;
+      const end = (x) => { if (over) return; over = true; clearTimeout(timer); if (off) off(); resolve(x); };
+      timer = setTimeout(() => end(null), NOW_MS);
+      off = listen(S, 'computer.battery', end);
+      if (over) off();
+    });
+  },
+  'computer.locked': async (S) => { const s = S.el.powerMonitor.getSystemIdleState(60); return s === 'unknown' ? null : { locked: s === 'locked' }; },
+  'computer.idle': async (S) => ({ seconds: S.el.powerMonitor.getSystemIdleTime() }),
+};
+// One more listener of an event's source, which starts with the first and stops with the last → stop.
+function listen(S, name, fn) {
+  const [key, src] = Object.entries(SOURCES).find(([, x]) => x.names.includes(name));
+  const l = { name, fn };
+  let e = S.heard.get(key);
+  if (!e) {
+    e = { fns: new Set(), stop: () => {} };
+    S.heard.set(key, e);
+    try { e.stop = src.start(S, (n, x) => { for (const y of [...e.fns]) if (y.name === n) y.fn(x); }); } catch (err) { S.heard.delete(key); throw err; }
+  }
+  e.fns.add(l);
+  return () => { if (e.fns.delete(l) && !e.fns.size && S.heard.get(key) === e) { S.heard.delete(key); e.stop(); } };
+}
+
 const AWAY_MS = 20000;
 const frontOf = (w) => ({ device: '', app: str(w && w.app, 300), title: str(w && w.title, 300) });
 
@@ -477,10 +515,15 @@ const SOURCES = {
       const k = `${b.battery}/${!!b.charging}`;
       if (!Number.isFinite(b.battery) || b.battery < 0 || k === was) return;
       was = k;
-      emit('computer.battery', { level: Math.round(b.battery), charging: !!b.charging });
+      emit('computer.battery', S.power = { level: Math.round(b.battery), charging: !!b.charging });
     });
   } },
   lock: { names: ['computer.locked', 'computer.unlocked'], start: lockState },
+  awake: { names: ['computer.awake'], start: (S, emit) => {
+    const { powerMonitor } = S.el, up = () => emit('computer.awake', {});
+    powerMonitor.on('resume', up);
+    return () => powerMonitor.removeListener('resume', up);
+  } },
   wifi: { names: ['wifi'], start: (S, emit) => {
     const was = new Map();
     const say = (device, name) => { if (was.get(device) === name) return; const first = !was.has(device); was.set(device, name); if (!first) emit('wifi', { device, ssid: name, connected: !!name }); };
@@ -564,16 +607,7 @@ function events(S, h) {
       const secs = int(o && o.seconds, 10, 86400, 300);
       off = watch().idle(S, secs, (x) => h.safe(fn, x));
     } else {
-      const [key, src] = Object.entries(SOURCES).find(([, x]) => x.names.includes(name));
-      const l = { name, fn: (x) => h.safe(fn, x) };
-      let e = S.heard.get(key);
-      if (!e) {
-        e = { fns: new Set(), stop: () => {} };
-        S.heard.set(key, e);
-        try { e.stop = src.start(S, (n, x) => { for (const y of [...e.fns]) if (y.name === n) y.fn(x); }); } catch (err) { S.heard.delete(key); throw err; }
-      }
-      e.fns.add(l);
-      off = () => { if (e.fns.delete(l) && !e.fns.size && S.heard.get(key) === e) { S.heard.delete(key); e.stop(); } };
+      off = listen(S, name, (x) => h.safe(fn, x));
     }
     let gone = false;
     const once = () => { if (!gone) { gone = true; off(); } };
@@ -582,7 +616,12 @@ function events(S, h) {
   };
   // why(name): '' when this computer tells of it, else a sentence for the person.
   const why = (name) => (EVENTS.includes(name) ? S.t(watch().unavailable(S, name)) : S.t('No such event'));
-  return { names: EVENTS.slice(), on, why };
+  // now(name): how it is at this moment, for the names in NOW → the event's own payload, or null when it can't be told.
+  const now = async (name) => {
+    if (!Object.hasOwn(NOW, name)) refuse(`Nothing to read for "${String(name).slice(0, 40)}"`);
+    try { return await NOW[name](S); } catch (_) { return null; }
+  };
+  return { names: EVENTS.slice(), on, why, now };
 }
 
 // ---- phone ----

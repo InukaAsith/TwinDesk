@@ -220,12 +220,17 @@ listener to its last, once for all plugins.
 | `computer.battery` | `{level, charging}` | Windows; `pmset -g pslog`; UPower |
 | `computer.locked` `computer.unlocked` | `{}` | the system |
 | `computer.idle` | `{idle, seconds}` | `options.seconds` (300 if not given): one timer, see below |
+| `computer.awake` | `{}` | the system: it slept and is back |
 | `wifi` | `{device, ssid, connected}`, device '' for this computer | Windows; `route monitor`; `nmcli monitor`. A phone's when it says |
 | `app.front` | `{device, app, title}`, device '' for this computer | Windows and macOS say; `xprop -spy` on X11. Not on Wayland: only phones' own |
 | `clipboard` | `{device: '', text}`: something copied here | Windows says; macOS and Linux: a look every 2 s |
 | `file.received` | `{device, paths, count, complete}` | TwinDesk |
 | `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
 | `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
+
+`events.now(name)` reads how something is at this moment, once, and watches nothing: a promise of what the event gives, or
+null where this computer can't tell. For `wifi`, `app.front`, `computer.battery` (this computer's), `computer.locked`
+→ `{locked}` (on Linux only where the desktop says) and `computer.idle` → `{seconds}`.
 
 Where a look can't be avoided it's slow and only while you listen: the clipboard on macOS (its change number only) and
 Linux, 2 s; idle, a timer set for when the time can be up at the soonest, and while idle a look every 15 s for the
