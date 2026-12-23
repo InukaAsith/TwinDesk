@@ -357,7 +357,7 @@ class PhoneViews extends EventEmitter {
     // Phone › App size (#437): a lower dpi shows more of the app in the same window, as on a tablet.
     const density = ((this.getSettings().phone || {}).appDensity || 100) / 100;
     const newDisplay = `${dw}x${dh}/${Math.round(160 * scale * density)}`;
-    this._open({ kind: 'app', app: pkg, title: name || pkg, width: w + c.w, height: h + c.h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
+    this._open({ kind: 'app', app: pkg, title: name || (this._app(pkg) || {}).name || pkg, width: w + c.w, height: h + c.h, opts: this.bridge.sessionOpts('app', { newDisplay }) });
   }
 
   // A notification from the phone was clicked: wake it (unlocked: it answers at once), then open
@@ -532,7 +532,7 @@ class PhoneViews extends EventEmitter {
       done = chat.enter({
         on: ph.enterSends !== false,
         all: ph.enterAll === true,
-        pkg: v.app || this.activeApp,
+        pkg: v.app ? v.app.split('@')[0] : this.activeApp, // a profile's app: its package
         shift: v.keys.held.has('ShiftLeft') || v.keys.held.has('ShiftRight'),
         a11y: this.a11y,
         phoneSend: (all) => this.server.sendToClient(all ? { t: T.PHONE_SEND, all: true } : { t: T.PHONE_SEND }),
@@ -650,7 +650,7 @@ class PhoneViews extends EventEmitter {
     // An app window on an asleep phone waited for a picture that never came (#247, #239): the phone
     // wakes first (a phone that's awake ignores it), so its new display draws.
     if (v.app && !v.native) s.tap(ANDROID.WAKEUP);
-    if (v.app) setTimeout(() => live() && require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app, live }), 300); // full screen on HyperOS (#265)
+    if (v.app) setTimeout(() => live() && require('../shared/appstart.js').startApp(s, { adb: this.bridge.adb, serial, maker: ((this.phone && this.phone.info) || {}).maker, app: v.app, live, fail: (key) => this._send(v, 'phoneview:status', { error: key, errorKey: key }) }), 300); // full screen on HyperOS (#265)
     this._send(v, 'phoneview:status', { ready: true, via });
   }
 
@@ -890,7 +890,7 @@ class PhoneViews extends EventEmitter {
   }
 
   _app(pkg) {
-    return (this.phone.apps || []).find((a) => a.id === pkg) || null;
+    return require('../shared/phoneusers.js').find(this.phone, pkg, (x) => this._i18n().t(x));
   }
 
   // The app's icon as an .ico (Start shortcuts and taskbar buttons take only files).

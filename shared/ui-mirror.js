@@ -176,21 +176,26 @@
       const grid = el('div', { class: 'app-grid' });
       const note = UI.note('info', '');
       search.oninput = () => { key = ''; UI.state && render(UI.state); };
-      const menuWord = mac ? 'add it to the Dock' : linux ? '' : 'pin it to Start';
+      // Its other profiles' apps, an app's menu, Manage… and the lists of its states (shared/ui-papps.js).
+      const more = UI.phoneAppsMore && UI.popMenu && api.phoneApps ? UI.phoneAppsMore({ redraw: () => { key = ''; UI.state && render(UI.state); } }) : null;
+      const gridCard = el('div', { class: 'card' }, [grid]);
       // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
       const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
       if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
-      body.append(adb.el, el('div', { class: 'papps-bar' }, installBtn ? [search, count, installBtn] : [search, count]), note, el('div', { class: 'card' }, [grid]));
+      body.append(adb.el, el('div', { class: 'papps-bar' }, [search, more && more.bar, count, installBtn].filter(Boolean)), note, ...(more ? [more.note] : []), gridCard, ...(more ? [more.list, more.card] : []));
 
       let key = '';
       function render(s) {
         adb.update(s);
         const ph = s.phone || {};
         const ready = (ph.bridge || {}).state === 'ready';
-        const apps = (UI.phoneAssets && UI.phoneAssets.apps) || [];
+        const own = (UI.phoneAssets && UI.phoneAssets.apps) || [];
         const term = search.value.trim().toLowerCase();
+        if (more) more.update(s, term);
+        const apps = more ? more.apps(own) : own;
+        gridCard.hidden = !!more && more.view !== 'apps';
         const shown = term ? apps.filter((a) => a.name.toLowerCase().includes(term)) : apps;
-        count.textContent = apps.length ? tr(term ? '{shown} of {total}' : '{total} apps', { shown: shown.length, total: apps.length }) : '';
+        count.textContent = apps.length && !gridCard.hidden ? tr(term ? '{shown} of {total}' : '{total} apps', { shown: shown.length, total: apps.length }) : '';
         const inst = (ph.bridge || {}).appInstall;
         const busy = !!(inst && inst.state === 'installing');
         if (installBtn) {
@@ -199,14 +204,13 @@
           installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
         }
         note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');
-        const k = JSON.stringify([shown.length, term, ph.assets, ready]);
+        const k = JSON.stringify([shown.length, term, ph.assets, ready, more && more.stamp]);
         if (k === key) return;
         key = k;
         grid.replaceChildren(...shown.slice(0, 400).map((a) => {
-          const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr(mac ? 'Open {app} · Right-click to add it to the Dock' : menuWord ? 'Open {app} · Right-click to pin it to Start' : 'Open {app}', { app: a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
-          b.onclick = () => api.phoneOpenApp({ id: a.id, name: a.name });
-          if (api.phoneAppMenu && menuWord) b.oncontextmenu = (e) => { e.preventDefault(); api.phoneAppMenu({ id: a.id, name: a.name }); };
-          return b;
+          const b = el('button', { class: 'app-tile', attrs: { 'data-literal': '' }, title: tr('Open {app}', { app: more ? more.title(a) : a.name }), disabled: !ready }, [UI.appIcon(a.icon), el('span', { text: a.name })]);
+          b.onclick = () => api.phoneOpenApp({ id: a.id, name: more ? more.title(a) : a.name });
+          return more ? more.tile(b, a) : b;
         }));
       }
       return render;

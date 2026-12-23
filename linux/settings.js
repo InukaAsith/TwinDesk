@@ -255,6 +255,7 @@ function normalize(s) {
       // encoder's low-latency profile.
       direct: bool(ph.direct, false),
       lowLatency: bool(ph.lowLatency, false),
+      manageApps: Array.isArray(ph.manageApps) ? ph.manageApps.filter((x) => typeof x === 'string' && x && x.length <= 100).slice(-32) : [], // the phones whose apps may be managed here (shared/phoneapps.js)
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
