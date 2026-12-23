@@ -253,8 +253,8 @@ async function run() {
   assert.strictEqual(await pw.webContents.executeJavaScript("(() => { const b = document.querySelector('.ctl[title=\"Full\"]'), s = getComputedStyle(b), i = b.querySelector('svg').getBoundingClientRect(); return `${s.borderTopWidth} ${s.backgroundColor} ${i.width}`; })()"), '0px rgba(0, 0, 0, 0) 15', 'its button looks as the window’s own');
   // A button it kept is let go over the title bar; two buttons at once; a mouse the layer doesn't want stays the window's.
   const pads = () => op('got').then((r) => (r.value || []).filter((x) => x[0] === 'layer' && x[1].mouse).map((x) => x[1].mouse));
-  const at = await pw.webContents.executeJavaScript("(() => { const s = document.getElementById('status'); s.remove(); const r = document.getElementById('screen').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()");
-  const mouse = (type, button, modifiers, y = at.y) => pw.webContents.sendInputEvent({ type, x: at.x, y, button, modifiers, clickCount: 1 });
+  const spot = await pw.webContents.executeJavaScript("(() => { const s = document.getElementById('status'); s.remove(); const r = document.getElementById('screen').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()");
+  const mouse = (type, button, modifiers, y = spot.y) => pw.webContents.sendInputEvent({ type, x: spot.x, y, button, modifiers, clickCount: 1 });
   mouse('mouseMove', 'left', []);
   mouse('mouseDown', 'middle', ['middleButtonDown']); mouse('mouseDown', 'right', ['middleButtonDown', 'rightButtonDown']);
   mouse('mouseUp', 'middle', ['rightButtonDown']); mouse('mouseUp', 'right', [], 8);
