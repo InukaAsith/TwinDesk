@@ -207,9 +207,29 @@ class Drop extends EventEmitter {
 
   // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
   // without Finder, Recent or a notification, and 'backup' {batch, ok, placed} tells it.
-  expectBackup(batch, dir) {
-    this.expected.set(batch, { dir, app: false, backup: true });
+  // on: the phone window's tray asked (shared/phonetray.js); it is told instead.
+  expectBackup(batch, dir, on = null) {
+    this.expected.set(batch, { dir, app: false, backup: true, on });
     setTimeout(() => { const e = this.expected.get(batch); if (e && e.backup) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // The tray's: how far that one file is, or null; and Stop (a batch not offered yet is refused then).
+  progress(batch) {
+    const b = this.batches.get(batch);
+    if (!b) return null;
+    let got = b.doneBytes;
+    for (const t of this.active.values()) if (t.batch === batch) got += t.got;
+    return { got, total: b.bytes };
+  }
+
+  stopBatch(batch) {
+    this.expected.delete(batch);
+    for (const t of [...this.active.values()]) if (t.batch === batch) this._abort(t.id, 'stopped', true);
+  }
+
+  // What came from this device, newest first (the tray).
+  recentOf(id) {
+    return this.recent.filter((r) => r.ok && r.path && r.from === id);
   }
 
   // Files of the person's own moving now (Photo backup waits for them).
@@ -234,7 +254,7 @@ class Drop extends EventEmitter {
       const was = m.drop === 'send' && typeof m.cont === 'string' ? this.kept.get(m.cont) : null; // the rest of an earlier one
       // A phone's batch for another device of the mesh (shared/files-relay.js): into a folder of its own, passed on.
       const relay = m.drop === 'send' && !was && typeof m.to === 'string' && m.to && this.relayDir ? this.relayDir(m.to.slice(0, 64), m.batch) : '';
-      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
+      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), on: (pasted && pasted.on) || null, count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
         bytes: Number(m.bytes) > 0 ? Number(m.bytes) : 0, doneBytes: 0, at: Date.now(), cont: was ? m.cont : '',
         askedGrant: !this._accepts() && asked ? this.asked.open : null }; // bytes: the batch's total, when the sender says
       this.batches.set(m.batch, b);
@@ -287,7 +307,7 @@ class Drop extends EventEmitter {
     else if (b.cont) this.kept.delete(b.cont);
     const where = b.dir.replace(os.homedir(), '~');
     this.server.sendToClient({ t: P.T.FILES_DONE, batch, ok: b.ok === b.count, where, files: b.ok });
-    if (b.kind === 'backup') { this._changed(); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
+    if (b.kind === 'backup') { this._changed(); if (b.on) return b.on({ batch, ok: b.ok === b.count, placed: b.placed }); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
     this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
     if (b.ok && !b.app && !b.to && (this.cfg.reveal || b.kind === 'paste')) shell.showItemInFolder(b.placed[0]);
@@ -506,8 +526,10 @@ class Drop extends EventEmitter {
   }
 
   _remember(r) {
-    this.recent.unshift({ ...r, at: Date.now() });
+    const from = this.server.current && this.server.current.deviceId; // the device it came from
+    this.recent.unshift({ ...r, at: Date.now(), ...(from ? { from } : {}) });
     this.recent.length = Math.min(this.recent.length, MAX_RECENT);
+    if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
     this._changed();
   }
 

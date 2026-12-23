@@ -1,0 +1,71 @@
+desktop	Clone
+desktop	Secure Folder
+desktop	Private space
+desktop	Work profile
+desktop	Cloned apps
+desktop	Manage this phone’s apps
+desktop	Force stop, clear, turn off or uninstall the phone’s apps from here. Off until you turn it on, for each phone.
+desktop	{profile}: the phone doesn’t let a computer open its apps.
+desktop	{profile}: paused or locked. Turn it on and unlock it on the phone to see its apps.
+desktop	No app is turned off.
+desktop	Nothing found.
+desktop	Manage…
+desktop	App info on the phone
+desktop	Force stop
+desktop	Clear storage
+desktop	Everything {app} keeps on the phone is deleted: its accounts, settings, messages and files. It can’t be undone.
+desktop	{app} stops, and can’t be opened or send notifications until it’s turned on again. Its data stays.
+desktop	{app} goes from the phone. Without its data it starts from nothing when it’s installed again, and what’s only on the phone is lost.
+desktop	{app} came with the phone. It goes from it until you press Restore. Its data stays, and a factory reset brings it back.
+desktop	Its storage is cleared
+desktop	Turned on
+desktop	Uninstalled
+desktop	Restored
+desktop	Keep its data
+desktop	{app} and {data} of data
+desktop	State
+desktop	The phone needs this app, so it can’t be changed from here.
+desktop	The phone didn’t say which apps it needs, so none can be changed from here.
+desktop	Turn on wireless debugging for the phone first
+desktop	The phone didn’t allow it
+desktop	The phone keeps this app: it’s a device admin there, or whoever manages the phone blocks it
+desktop	No phone is connected
+desktop	Another phone is shown now
+desktop	Not a package name
+desktop	The phone doesn’t have this app
+desktop	Turn on “Manage this phone’s apps” first
+desktop	The phone needs this one
+desktop	The phone didn’t say which apps it needs, so nothing was changed
+desktop	It came with the phone: use Remove
+desktop	Its profile is paused or locked. Turn it on and unlock it on the phone.
+desktop	The phone doesn’t let a computer open this profile’s apps.
+desktop	This app couldn’t be opened.
+desktop	This app isn’t in that profile any more.
+desktop	Not removed
+desktop	Not restored
+desktop	Latest photos
+desktop	Sent here
+desktop	Photos is off on this computer.
+desktop	Allow Photos in TwinDesk on the phone.
+desktop	Ask the phone
+desktop	The TwinDesk on this phone can’t share its photos.
+desktop	Update TwinDesk on the phone to drag its photos out.
+desktop	Phone Files is off on this computer.
+desktop	Allow All files access for TwinDesk on the phone.
+desktop	The TwinDesk on this phone can’t share its files.
+desktop	Update TwinDesk on the phone, or set up wireless debugging, to drag its downloads out.
+desktop	The phone didn’t show them. Allow All files access for TwinDesk on the phone.
+desktop	Connect the phone over Wi-Fi to see them.
+desktop	No photos yet.
+desktop	Nothing in Downloads.
+desktop	What the phone sends to this computer appears here.
+desktop	Files from the phone
+desktop	Drag one onto the desktop, a folder or an app.
+desktop	Fetching…
+desktop	Didn’t arrive
+desktop	Ready to drag
+desktop	Files from the phone, to drag out
+desktop	Hide TwinDesk from screen shares
+desktop	Screenshots, recordings and screen shares from this computer leave out every TwinDesk window, phone windows too. TwinDesk’s own Share screen leaves them out as well.
+desktop	On macOS 15 and later some apps can still capture them.
+desktop	Not available on Linux: its desktops have no way to leave a window out of a screen share.

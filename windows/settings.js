@@ -111,7 +111,7 @@ function normalize(s) {
     // hotkey: double-tap = mouse and keyboard home. lockKeys: cursor lock on/off (shared/cursorlock.js)
     keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), typeTheirs: keys.typeTheirs === true, /* the other keyboard's letters even where this PC has that language (shared/keylayout.js, #519) */ hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.win), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap, true), presets: require('../shared/key-presets').clean(keys.presets) }, // emergencyKeys: everything home, sharing off (#178)
     // hud: popup when switching computers. inputProtocol: udp = tdv2 input lane (default), tcp = tdv1
-    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true, menu: require('../shared/menuitems.js').clean(appS.menu) }, // menu: General › Right-click menu (shared/menuitems.js) // keepAwakeAlways: General › Keep the display awake › Always, connected or not (shared/keepawake.js) // lockTogether: General › Lock together (shared/locksync.js) // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
+    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true, hideFromShares: appS.hideFromShares === true, menu: require('../shared/menuitems.js').clean(appS.menu) }, // menu: General › Right-click menu (shared/menuitems.js) // keepAwakeAlways: General › Keep the display awake › Always, connected or not (shared/keepawake.js) // lockTogether: General › Lock together (shared/locksync.js) // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
     // New releases on GitHub (shared/updates.js); notified = the last version announced, skipped = version ignored
     updates: { auto: bool(up.auto, true), notified: typeof up.notified === 'string' ? up.notified.slice(0, 40) : '', skipped: typeof up.skipped === 'string' ? up.skipped.slice(0, 40) : '', install: up.install === true }, // install: install new versions by themselves (shared/selfupdate.js)
     clipboard: {
@@ -285,6 +285,7 @@ function normalize(s) {
       // encoder's low-latency profile.
       direct: bool(ph.direct, false),
       lowLatency: bool(ph.lowLatency, false),
+      manageApps: Array.isArray(ph.manageApps) ? ph.manageApps.filter((x) => typeof x === 'string' && x && x.length <= 100).slice(-32) : [], // the phones whose apps may be managed here (shared/phoneapps.js)
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)

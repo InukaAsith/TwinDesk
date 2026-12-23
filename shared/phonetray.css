@@ -1,0 +1,32 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* The phone window's tray (shared/phonetray-ui.js): over the bottom of the picture, which keeps its size. */
+.td-tray {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; max-height: min(62%, 460px); overflow-y: auto; box-sizing: border-box; padding: 8px 12px 12px;
+  background: var(--bar, #1c1c1e); color: var(--text, #f5f5f7); border-top: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px 12px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4);
+  font-size: 12px; user-select: none; -webkit-app-region: no-drag;
+}
+body.rail .td-tray { right: 44px; }
+body[data-controls="side"] .td-tray { right: 44px; }
+.td-tray header { display: flex; align-items: center; gap: 8px; }
+.td-tray header strong { white-space: nowrap; }
+.td-tray .how { flex: 1; opacity: 0.65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-tray .x { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: inherit; display: grid; place-items: center; padding: 0; }
+.td-tray .x:hover { background: var(--hover, rgba(255, 255, 255, 0.1)); }
+.td-tray svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.td-tray h2 { margin: 10px 0 6px; font-size: 11px; font-weight: 600; opacity: 0.7; }
+.td-tray p { margin: 0; line-height: 1.5; opacity: 0.85; }
+.td-tray .strip { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; }
+.td-tray .file { flex: none; width: 78px; display: flex; flex-direction: column; gap: 3px; border-radius: 8px; padding: 3px; cursor: grab; text-align: center; }
+.td-tray .file:hover, .td-tray .file:focus-visible { background: var(--hover, rgba(255, 255, 255, 0.1)); outline: 0; }
+.td-tray .file:focus-visible, .td-tray button:focus-visible { outline: 2px solid #0a84ff; outline-offset: -1px; }
+.td-tray .pic { height: 72px; border-radius: 6px; background: rgba(127, 127, 127, 0.25); display: grid; place-items: center; font-weight: 600; text-transform: uppercase; overflow: hidden; position: relative; }
+.td-tray .pic canvas { width: 100%; height: 100%; pointer-events: none; }
+.td-tray .pic.video::after { content: "▶"; position: absolute; right: 5px; bottom: 3px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
+.td-tray .ready .pic { box-shadow: 0 0 0 2px #30d158; }
+.td-tray .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-tray .note { font-size: 10px; opacity: 0.65; }
+.td-tray progress { width: 100%; height: 4px; accent-color: #0a84ff; }
+.td-tray .stop, .td-tray .act { border: 0; border-radius: 6px; padding: 3px 9px; background: rgba(127, 127, 127, 0.3); color: inherit; font: inherit; }
+.td-tray .act { background: #0a84ff; color: #fff; margin-left: 6px; }
+.td-tray [hidden] { display: none; }
+body.trayopen .ctl[data-k="tray"] svg { stroke: #0a84ff; }
