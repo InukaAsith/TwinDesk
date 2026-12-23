@@ -5,7 +5,6 @@
     <ImageView android:id="@+id/w_edge" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_edge" android:scaleType="fitXY" android:importantForAccessibility="no" android:visibility="gone" />
     <LinearLayout android:id="@+id/w_body" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="9dp">
         <LinearLayout android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingBottom="4dp" android:visibility="gone">
-            <ImageView android:id="@+id/w_dot" android:layout_width="8dp" android:layout_height="8dp" android:layout_marginEnd="7dp" android:src="@drawable/widget_oval" android:importantForAccessibility="no" />
             <TextView android:id="@+id/w_name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:maxLines="1" android:textSize="13sp" />
             <TextView android:id="@+id/w_side" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textSize="11.5sp" />
         </LinearLayout>

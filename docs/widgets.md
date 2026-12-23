@@ -9,7 +9,7 @@ set up on its own screen as it's placed (Android 12 and later: again from the ho
 | Now playing | Title, artist and cover (where the computer sends one) of the computer's player | previous, play or pause, next |
 | Send to computer | Send files, Send clipboard, Take photo (any of them) | Android's picker or camera, then to the computer |
 | Quick actions | Any of Lock, Sleep, Wake, Ring, Mute, volume, Play, Touchpad, Its screen, Deck, Send clipboard, Send files, Take photo, Do not disturb, and the Deck's tiles | does it |
-| Unlock | Locked, unlocked, or why it isn't available | the fingerprint prompt |
+| Unlock | Whether it was locked, unlocked or not available, why, and when | asks the computer, then the fingerprint prompt if it is locked |
 
 Settings: the computer (when several are paired; otherwise whichever is connected), Solid or Glass, and
 what the widget holds. Glass is see-through with a thin edge: Android gives widgets no way to blur the wallpaper.
@@ -40,10 +40,16 @@ They are a nice extra: they may not cost battery, memory or speed.
 
 - Without a session every widget says so, and a tap connects. A widget set to one computer never acts on
   another: it offers to switch, and each tap carries the computer it was drawn for.
-- The numbers always stand with the day and time they were read, and go when the session does.
-- If Android ends TwinDesk's process, the widgets keep their last picture until TwinDesk runs again
-  (its service comes back by itself, also after a restart or an update). A tap is always checked
-  against the session as it is then. After Exit they say TwinDesk is closed.
+- Android may end TwinDesk's process, and then the last picture stays until TwinDesk runs again (its service
+  comes back by itself, also after a restart or an update). There is no timer or alarm to correct it, so
+  whatever needs a session is said in the past with its date and time: Connected Dec 23, 14:05. Was unlocked,
+  Dec 23, 14:05. Played Dec 23, 14:05. The time is when it became so, or was last drawn. The date is there
+  today too: a picture that stays over midnight couldn't add it.
+- Nothing looks live: no green dot, one picture for locked and unlocked, one button for play and pause,
+  and Quick actions don't show ringing, muted or Do not disturb as on.
+- Not connected and TwinDesk is closed have no time: with TwinDesk not running they are true.
+- A tap is checked against the session as it is then. Without one it connects, and does nothing else;
+  only Unlock goes on once connected.
 
 ## The performance numbers on the wire
 
@@ -71,7 +77,9 @@ for the first reading; the Mac and NVIDIA need a process each) and the network o
 
 ## Unlock
 
-The widget holds nothing and decides nothing. Its tap opens `WidgetUnlockActivity` (not exported), which
+The widget holds nothing and decides nothing, and isn't a lock indicator. Its tap opens
+`WidgetUnlockActivity` (not exported), also when it said unlocked. That connects if there is no session (at
+most 20 seconds, a touch gives up), waits for the computer's `unlock.state`, and only if it is locked
 sends `unlock.want` and shows `Unlock.prompt` for the computer's request, exactly as Overview does. The
 answer is signed with a Keystore key that Android releases only for a fingerprint, per use
 ([full-kvm.md](full-kvm.md)), so there is no way to unlock without the prompt. Leaving the prompt declines.

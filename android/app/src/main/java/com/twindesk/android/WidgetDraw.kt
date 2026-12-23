@@ -18,6 +18,7 @@ import android.graphics.Shader
 import android.appwidget.AppWidgetManager
 import android.os.Build
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -53,7 +54,7 @@ object WidgetDraw {
     private const val ICON_PX = 64
 
     private fun vector(name: String): ImageVector? = if (name.startsWith("deck/")) DeckCatalog.symbol(name.removePrefix("deck/")) else when (name) {
-        "lock" -> Ico.lock; "sleep" -> Ico.sleep; "bell" -> Ico.bell; "play" -> Ico.play; "pause" -> Ico.pause; "prev" -> Ico.prev; "next" -> Ico.next
+        "lock" -> Ico.lock; "sleep" -> Ico.sleep; "bell" -> Ico.bell; "playpause" -> Ico.playPause; "prev" -> Ico.prev; "next" -> Ico.next
         "touchpad" -> Ico.touchpad; "display" -> Ico.display; "deck" -> Ico.deck; "clipboard" -> Ico.clipboard; "send" -> Ico.send; "camera" -> Ico.camera
         "dnd" -> Ico.dnd; "media" -> Ico.media; "link" -> Ico.link; "phone" -> Ico.phone; "shield" -> Ico.shield; "general" -> Ico.general; "files" -> Ico.files
         else -> null
@@ -155,20 +156,23 @@ object WidgetDraw {
         return root
     }
 
-    private fun head(p: Pen, root: RemoteViews, on: Boolean, name: String, side: String = "") {
+    // When it was so (WidgetModel.kt): date and time.
+    fun stamp(ctx: Context): String = DateUtils.formatDateTime(ctx, System.currentTimeMillis(), DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or DateUtils.FORMAT_ABBREV_ALL)
+    private fun Pen.wide() = w >= 270 // room for words beside the name
+
+    private fun head(p: Pen, root: RemoteViews, on: Boolean, name: String, side: String = connectedAt(p.s.at, p.wide())) {
         p.show(root, R.id.w_head, on)
         if (!on) return
-        p.tint(root, R.id.w_dot) { if (p.s.link.on) it.good else it.faint }
         p.text(root, R.id.w_name, name)
         p.text(root, R.id.w_side, side) { it.muted }
     }
 
     // One thing said in the middle. button: its words and what it does.
-    private fun say(p: Pen, root: RemoteViews, icon: String, title: String, line: String, strong: Boolean = false, button: Pair<String, String>? = null): RemoteViews {
+    private fun say(p: Pen, root: RemoteViews, icon: String, title: String, line: String, button: Pair<String, String>? = null): RemoteViews {
         val v = p.view(R.layout.widget_state)
         p.show(v, R.id.s_box, p.w >= 130)
-        p.tint(v, R.id.s_chip) { if (strong) it.accent else soft(it) }
-        p.icon(v, R.id.s_icon, icon) { if (strong) onAccent(it) else it.accent }
+        p.tint(v, R.id.s_chip) { soft(it) }
+        p.icon(v, R.id.s_icon, icon) { it.accent }
         p.text(v, R.id.s_title, title)
         p.text(v, R.id.s_line, line) { it.muted }
         v.setInt(R.id.s_line, "setMaxLines", if (p.h < 64) 1 else if (p.h < 110) 2 else 4)
@@ -182,19 +186,18 @@ object WidgetDraw {
         root.addView(R.id.w_rows, v)
         return v
     }
+    // The same for what was so while connected: when, first.
+    private fun was(p: Pen, root: RemoteViews, icon: String, title: String, line: String, button: Pair<String, String>? = null) {
+        val t = dated(p.s.at, line, p.h < 64)
+        say(p, root, icon, title, t, button = button)
+        root.setContentDescription(android.R.id.background, "${p.s.link.name}. $title. $t")
+    }
 
     // No session with its computer: said plainly, nothing of before is left, and a tap connects.
     private fun away(p: Pen, root: RemoteViews) {
         val l = p.s.link
         val name = l.name.ifEmpty { tr("Your computer") }
-        val (title, line) = when (l.state) {
-            LinkState.NONE -> tr("No computer paired") to tr("Tap to pair one")
-            LinkState.GONE -> tr("Not paired any more") to tr("Tap to choose a computer")
-            LinkState.CONNECTING -> tr("Connecting…") to name
-            LinkState.OTHER -> tr("{name} not connected", "name" to name) to tr("Tap to switch from {other}", "other" to l.other)
-            LinkState.CLOSED -> tr("TwinDesk is closed") to tr("Tap to connect to {name}", "name" to name)
-            else -> tr("{name} not connected", "name" to name) to tr("Tap to connect")
-        }
+        val (title, line) = awayWords(l, name, p.s.at)
         head(p, root, false, "")
         val wake = if (p.s.wake) tr("Wake") to "wake" else null
         say(p, root, "link", title, line, button = wake)
@@ -223,11 +226,11 @@ object WidgetDraw {
     private fun perf(p: Pen, root: RemoteViews) {
         if (!p.s.perf) {
             head(p, root, p.h >= 100, p.s.link.name)
-            say(p, root, "general", tr("Not available"), tr("Update TwinDesk on {name}", "name" to p.s.link.name))
+            was(p, root, "general", tr("Wasn’t available"), tr("Update TwinDesk on {name}", "name" to p.s.link.name))
             return
         }
         val g = grid(p.w, p.h, p.s.metrics.size, 84, 46)
-        head(p, root, g.header, p.s.link.name, p.s.time.ifEmpty { tr("Tap to read") })
+        head(p, root, g.header, p.s.link.name, readAt(p.s.time, p.wide()))
         p.tap(root, android.R.id.background, "read") // the whole card; its name opens TwinDesk
         p.open(root, R.id.w_name, "Overview")
         rows(p, root, g, p.s.metrics.map { m ->
@@ -236,7 +239,7 @@ object WidgetDraw {
             v.setInt(R.id.m_chip, "setImageAlpha", p.chipAlpha)
             val name = metricName(m.id)
             // Without the line above, the first cell says when these were read.
-            p.text(v, R.id.m_label, if (!g.header && m === p.s.metrics.first()) p.s.time.ifEmpty { tr("Tap to read") } else if (m.charging) tr("Charging") else name) { it.muted }
+            p.text(v, R.id.m_label, if (!g.header && m === p.s.metrics.first()) readAt(p.s.time, false) else if (m.charging) tr("Charging") else name) { it.muted }
             METRIC[m.id]?.let { i -> p.icon(v, R.id.m_icon, if (vector(i) == null) "general" else i) { it.muted } }
             p.show(v, R.id.m_icon, g.cellW >= 96)
             p.text(v, R.id.m_value, if (m.id == "net" && g.cellH < 60) m.value.replace("\n", " ") else m.value)
@@ -256,21 +259,21 @@ object WidgetDraw {
         val s = p.s
         val name = s.link.name
         val header = p.h >= 150
-        head(p, root, header, name)
+        head(p, root, header, name, "")
         if (s.why.isNotEmpty()) {
             if (s.why == "notif") say(p, root, "media", tr("Not available"), tr("Turn on Show in the notification shade in Media"))
             else say(p, root, "media", tr("Media is off"), tr("Turn it on in General › Modules"))
             return
         }
         if (s.title.isEmpty()) {
-            say(p, root, "media", tr("Nothing playing"), name, button = tr("Play") to "toggle")
+            was(p, root, "media", tr("Nothing was playing"), if (header) "" else name, button = tr("Play") to "toggle")
             return
         }
         val tall = p.h >= 230 && p.w < p.h * 1.5
         val wide = !tall && p.h >= 104
         val v = p.view(if (tall) R.layout.widget_media_tall else if (wide) R.layout.widget_media else R.layout.widget_media_strip)
         p.text(v, R.id.p_title, s.title)
-        p.text(v, R.id.p_artist, if (header || s.artist.isEmpty()) s.artist else "${s.artist}, $name") { it.muted }
+        p.text(v, R.id.p_artist, playedAt(s.playing, s.at, s.artist)) { it.muted }
         p.tint(v, R.id.p_back) { soft(it) }
         p.icon(v, R.id.p_note, "media") { it.accent }
         val a = s.art
@@ -283,9 +286,9 @@ object WidgetDraw {
         p.show(v, R.id.p_prev, room)
         p.tint(v, R.id.p_chip) { it.accent }
         p.icon(v, R.id.p_prev_icon, "prev") { it.text }
-        p.icon(v, R.id.p_play_icon, if (s.playing) "pause" else "play") { onAccent(it) }
+        p.icon(v, R.id.p_play_icon, "playpause") { onAccent(it) }
         p.icon(v, R.id.p_next_icon, "next") { it.text }
-        v.setContentDescription(R.id.p_prev, tr("Previous")); v.setContentDescription(R.id.p_play, if (s.playing) tr("Pause") else tr("Play")); v.setContentDescription(R.id.p_next, tr("Next"))
+        v.setContentDescription(R.id.p_prev, tr("Previous")); v.setContentDescription(R.id.p_play, tr("Play or pause")); v.setContentDescription(R.id.p_next, tr("Next"))
         p.tap(v, R.id.p_prev, "previous")
         p.tap(v, R.id.p_play, "toggle")
         p.tap(v, R.id.p_next, "next")
@@ -306,8 +309,8 @@ object WidgetDraw {
         head(p, root, g.header, p.s.link.name)
         rows(p, root, g, all.map { a ->
             val v = p.view(R.layout.widget_act)
-            p.tint(v, R.id.a_chip) { if (a.on) it.accent else if (a.ready) soft(it) else it.chip }
-            p.icon(v, R.id.a_icon, a.icon) { if (a.on) onAccent(it) else if (a.ready) it.accent else it.faint }
+            p.tint(v, R.id.a_chip) { if (a.ready) soft(it) else it.chip }
+            p.icon(v, R.id.a_icon, a.icon) { if (a.ready) it.accent else it.faint }
             p.show(v, R.id.a_label, label)
             p.text(v, R.id.a_label, a.label) { if (a.ready) it.text else it.faint }
             v.setContentDescription(R.id.a_cell, if (a.ready) a.label else a.label + ", " + tr("Not available"))
@@ -319,34 +322,25 @@ object WidgetDraw {
     private fun unlock(p: Pen, root: RemoteViews) {
         val name = p.s.link.name
         head(p, root, p.h >= 100, name)
-        val small = p.h < 100
-        val (title, line) = when (p.s.unlock) {
-            UnlockState.LOCKED -> tr("Locked") to tr("Tap to unlock with your fingerprint")
-            UnlockState.UNLOCKED -> tr("Unlocked") to (if (small) name else "")
-            UnlockState.NO_FINGERPRINT -> tr("Not available") to tr("This phone has no fingerprint set up")
-            UnlockState.OFF_HERE -> tr("Not available") to tr("Turn on Biometric unlock in General › Unlock")
-            UnlockState.NOT_PRO -> tr("Not available") to tr("Requires TwinDesk Professional (free)")
-            UnlockState.NOT_ADDED -> tr("Not available") to tr("Computer: Phone unlock › Add a device")
-            UnlockState.KEY_LOST -> tr("Not available") to tr("Key lost. Add this phone again on {name}.", "name" to name)
-            else -> tr("Not available") to tr(p.s.off.ifEmpty { "Not available right now" })
-        }
-        val locked = p.s.unlock == UnlockState.LOCKED
-        say(p, root, if (locked) "lock" else if (p.s.unlock == UnlockState.UNLOCKED) "shield" else "lock", if (small && locked) tr("{name} is locked", "name" to name) else title, line, strong = locked)
-        root.setContentDescription(android.R.id.background, "$name. $title. $line")
-        if (locked) p.tap(root, android.R.id.background, "unlock")
-        else if (p.s.unlock == UnlockState.OFF_HERE) p.open(root, android.R.id.background, "General")
+        val u = p.s.unlock ?: return
+        val reason = unlockReason(u, name, p.s.off)
+        // Never a lock that looks live: the same picture for both, the past, and when.
+        was(p, root, "shield", unlockTitle(u), if (p.h >= 100) reason else dated(name, reason, false).let { if (p.h < 64) it.replace("\n", ", ") else it })
+        // Also "was unlocked": it may be locked by now. The tap finds out (WidgetUnlockActivity).
+        if (u == UnlockState.LOCKED || u == UnlockState.UNLOCKED) p.tap(root, android.R.id.background, "unlock")
+        else if (u == UnlockState.OFF_HERE) p.open(root, android.R.id.background, "General")
     }
 
     // ---- the settings screen's example ----
 
     fun example(ctx: Context, kind: WidgetKind, conf: WidgetConf = WidgetConf(items = WidgetStore.default(kind)), name: String = tr("Your computer")): Shown {
-        val s = Shown(kind, conf, LinkView(LinkState.ON, "", name))
+        val s = Shown(kind, conf, LinkView(LinkState.ON, "", name), at = stamp(ctx))
         return when (kind) {
-            WidgetKind.PERF -> s.copy(time = "12:30", metrics = listOf(
+            WidgetKind.PERF -> s.copy(time = s.at, metrics = listOf(
                 Metric("cpu", percent(0.34f), 0.34f), Metric("ram", percent(0.61f), 0.61f), Metric("disk", percent(0.48f), 0.48f), Metric("battery", "82%", 0.82f)))
             WidgetKind.MEDIA -> s.copy(title = tr("Song title"), artist = tr("Artist"), playing = true)
             WidgetKind.UNLOCK -> s.copy(unlock = UnlockState.LOCKED)
-            else -> s.copy(acts = conf.items.map { val (i, l) = names(ctx, it, false); ActShown(it, l, i, false, true) })
+            else -> s.copy(acts = conf.items.map { val (i, l) = names(ctx, it); ActShown(it, l, i, true) })
         }
     }
 }

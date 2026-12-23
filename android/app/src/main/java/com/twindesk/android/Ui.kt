@@ -197,6 +197,7 @@ object Ico {
     val camera = lineIcon("camera", "M2.5 6h10v8h-10z M12.5 8.5l5-2.5v8l-5-2.5")
     val photo = lineIcon("photo", "M3 4.5h14v11H3z M3 13l4-4 3.5 3.5 2-2L17 14.5 M12.5 7.5h.1")
     val folder = lineIcon("folder", "M2.5 5h5.5l1.5 2h8v9.5h-15z")
+    val playPause = lineIcon("playPause", "M3 5l7 5-7 5z M13 5v10 M17 5v10")
     val media = lineIcon("media", "M7.5 14.5V4.5l9-2v10 M7.5 14.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0z M16.5 12.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0z")
     val play = lineIcon("play", "M6 4l10 6-10 6z")
     val pause = lineIcon("pause", "M7 4.5v11 M13 4.5v11")
