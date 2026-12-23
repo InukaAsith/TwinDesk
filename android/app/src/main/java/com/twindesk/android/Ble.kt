@@ -153,6 +153,13 @@ class Ble(
         found.clear()
     }
 
+    // The signal of the link a session runs on (Near.kt): asked of the radio, nothing is sent, and it isn't
+    // one of the operations below, which wait for each other. false: no such link.
+    @Volatile var onRssi: ((Int) -> Unit)? = null
+    @SuppressLint("MissingPermission")
+    fun readRssi(id: String): Boolean = conns.values.find { it.hostId == id && it.piped }?.gatt?.let { g -> runCatching { g.readRemoteRssi() }.getOrDefault(false) } ?: false
+    fun linkedTo(id: String) = conns.values.any { it.hostId == id && it.piped }
+
     // ---- one computer ----
 
     private inner class Conn(val dev: BluetoothDevice, val keep: Boolean) {
@@ -240,6 +247,8 @@ class Ble(
             }
 
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { opDone("descriptor") }
+
+            override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) { if (status == BluetoothGatt.GATT_SUCCESS) onRssi?.invoke(rssi) }
 
             @Deprecated("API < 33")
             override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {

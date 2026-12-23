@@ -80,6 +80,12 @@ class Core private constructor(val ctx: Context) : Link.Events {
     val history = History(this) // the clipboard's and notifications' history, kept encrypted when asked (History.kt)
     val files = Files(this)
     val fclip = FileClip(this)
+    // When the phone isn't near (Near.kt): what a computer gets and may do then. Made only once one of its
+    // switches is on, or the computer locks itself by it; while all is off there's none, and nothing asks it.
+    @Volatile var nearIf: Near? = null; private set
+    fun nearMake(): Near = nearIf ?: synchronized(this) { nearIf ?: Near(this).also { nearIf = it } }
+    fun nearDrop() { nearIf = null }
+    val dnd = Dnd(ctx) // Do Not Disturb here, for a computer that follows it
     val info = PhoneInfo(this)
     val apps = Apps(this)
     val wake = Wake(this)
@@ -171,11 +177,12 @@ class Core private constructor(val ctx: Context) : Link.Events {
             screen.viewing || adb.viewed || remote.active || files.moving || mirror.wanted || sound.wanted || SoundService.running != null ||
                 MainActivity.shown
         }
+        if (Near.leftOn(store)) nearMake()
         // The screen came on or the phone was unlocked: look at the session now (a dead one is found
         // within seconds instead of at the next quiet ping).
         runCatching {
             ctx.registerReceiver(object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context, i: android.content.Intent) { link.wake() }
+                override fun onReceive(c: Context, i: android.content.Intent) { link.wake(); nearIf?.screenOn() }
             }, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_USER_PRESENT) })
         }
     }
@@ -303,8 +310,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
         main.post { TwinService.refresh(ctx); if (started) bank.checkSoon() }
     }
 
-    // Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
-    fun send(m: JSONObject): Boolean = net.holdOut(m) || link.send(m)
+    // Away from the computer, what's held stays here (Near.kt). Through Bluetooth, files wait for Wi-Fi (Netlink.holdOut).
+    fun send(m: JSONObject): Boolean = nearIf?.holds(m) == true || net.holdOut(m) || link.send(m)
 
     fun hosts(): List<Host> = store.hosts()
 
@@ -320,7 +327,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         resumeUntil = 0
         // The computer's screen, input and sound through ADB need wireless debugging: switch it on as
         // we connect (unless that computer said it doesn't use it: all through Native there).
-        if (adb.canEnable && !adb.wifiDebugging && adb.neededBy(h) && !bank.pending) adb.enable(true)
+        if (adb.canEnable && !adb.wifiDebugging && adb.neededBy(h) && !bank.pending && nearIf?.screen(h.id) != true) adb.enable(true)
         val seen = if (skipNet) null else discovery.found[h.id]
         if (seen != null && (seen.address != h.address || seen.port != h.port)) {
             h.address = seen.address
@@ -496,6 +503,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
         clip.forgetQueue(id)
         if (returnHost()?.id == id) stopReturn()
         taskAlerts.forget(id)
+        (nearIf ?: if (Near.on(store, id)) nearMake() else null)?.forget(id)
+        store.setFlag("contacts.backup.$id", false)
         if (link.host?.id == id) link.disconnect()
         store.forgetHost(id)
         changed()
@@ -547,6 +556,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             host.port = seen.port
             store.putHost(host)
         }
+        runCatching { nearIf?.onWelcome(host) }.onFailure { Log.e("TwinDesk", "near", it) }
         for (f in features) runCatching { f.onWelcome(host) }.onFailure { Log.e("TwinDesk", "welcome", it) }
         changed()
     }
@@ -563,6 +573,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
                 screen.onOffer(m, route)
                 return@post
             }
+            if (t == "near.lock" && nearIf == null) { if (m.optBoolean("on")) nearMake().onMessage(t, m); return@post }
+            nearIf?.let { if (it.refuses(t, m) || it.onMessage(t, m)) return@post } // away from the computer (Near.kt)
             for (f in features) {
                 val mine = try {
                     if (f === clip) clip.onMessage(t, m, route) else f.onMessage(t, m)
@@ -576,6 +588,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         main.post {
             // bad_token forgets the pair in Link before this runs. A drop keeps the while-away queue.
             clip.onSessionEnded(code, host.id)
+            runCatching { nearIf?.onClosed() }
             for (f in features) runCatching { f.onClosed() }
             changed()
         }

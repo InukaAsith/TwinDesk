@@ -2203,6 +2203,8 @@ private fun GeneralPage(core: Core, v: Int) {
         }
     }
     if (tab == "connections") {
+        NearCard(core, v) // Near.kt
+        ContactsBackupCard(core, v) // ContactsDump.kt
         if (core.hosts().isNotEmpty()) MacCard(tr("Paired computers")) {
             @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
             core.hosts().forEachIndexed { i, h ->
