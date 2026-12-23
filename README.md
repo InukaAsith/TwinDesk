@@ -358,7 +358,7 @@ Add what you want in **General › Plugins & Modules › Open › Browse** (Mac,
 Every plugin is open source and read before it's listed.
 
 <p align="center">
-  <a href="https://github.com/InukaAsith/twindesk-plugins"><img src="https://img.shields.io/badge/🧩_Browse_the_plugin_store-twindesk--plugins-4b8bff?style=for-the-badge" height="48" alt="Browse the plugin store: twindesk-plugins"></a><br>
+  <a href="https://github.com/InukaAsith/twindesk-plugins"><img src=".github/assets/buttons/get-plugins.png" width="520" alt="Open the plugin store: twindesk-plugins"></a><br>
   <a href="plugins/README.md"><b>See them with pictures</b></a> · <a href="plugins/README.md#build-your-own"><b>Build your own</b></a>
 </p>
 

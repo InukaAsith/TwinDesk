@@ -3,7 +3,7 @@
 Plugins add pages, tools and themes to TwinDesk on Mac, Windows and Linux. They need TwinDesk 3.4 or later.
 
 <p align="center">
-  <a href="https://github.com/InukaAsith/twindesk-plugins"><img src="https://img.shields.io/badge/🧩_Open_the_plugin_store-twindesk--plugins-4b8bff?style=for-the-badge" height="52" alt="Open the plugin store: twindesk-plugins"></a><br>
+  <a href="https://github.com/InukaAsith/twindesk-plugins"><img src="../.github/assets/buttons/get-plugins.png" width="520" alt="Open the plugin store: twindesk-plugins"></a><br>
   <sub>The plugins' code lives there, not in this folder. It always has the newest list.</sub>
 </p>
 
