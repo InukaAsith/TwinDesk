@@ -269,10 +269,10 @@ const cases = {
       end(h, g);
     }
   },
-  async 'the receiving app is killed: its engine at once, nothing saved on the way out'() {
+  async 'the receiving app is killed: its engine at once, nothing saved on the way out'(mb = 400) {
     const h = device('hkill', { os: 'windows', host: true });
     let g = device('gkill', { os: 'linux', fork: true });
-    const src = source(400);
+    const src = source(mb);
     await join(h, g);
     h.sender.send([src]);
     let went = 0;
@@ -291,6 +291,7 @@ const cases = {
       if (accepts(g).pop().rs.have.length) went++;
     }
     assert.strictEqual(sha(await arrived(g, src)), sha(src));
+    if (!went && mb === 400) { end(h, g); return cases['the receiving app is killed: its engine at once, nothing saved on the way out'](1600); } // a fast disk had it all before the first kill
     assert.ok(went, 'it went on after a kill');
     console.log(`    went on ${went} times after a kill`);
     await until(() => fs.readdirSync(g.dir).length === 1, 'nothing left over');
