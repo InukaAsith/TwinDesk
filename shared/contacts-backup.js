@@ -4,8 +4,9 @@
 // is chosen. Back up now, or once a day while the phone is connected (off at first). The phone must
 // allow it: its own switch for this computer, and Android's Contacts permission.
 //
-// The phone sends them a page at a time as they're asked for (contacts.dump {ref, after}, answered
-// {ref, items, next, total, done} or {ref, error}); each page goes straight into a file beside the
+// The phone sends them a page at a time as they're asked for (contacts.dump {ref, after, stamp}, answered
+// {ref, items, next, total, done, stamp} or {ref, error}; {ref, same} when nothing changed since that stamp:
+// the daily one then ends there, with one message each way); each page goes straight into a file beside the
 // backup, which takes its place only once it's all there. An empty answer never replaces a backup, and
 // one with far fewer contacts than before keeps the older copy beside it, with its date.
 //
@@ -23,10 +24,8 @@ const atomic = require('./atomicfile.js');
 const T = 'contacts.dump';
 const ANSWER_MS = 60000;
 const DAY_MS = 24 * 3600000;
-const LOOK_MS = 3600000; // once a day on: looked at this often while connected
 const MAX_CONTACTS = 100000;
 const FEWER = 0.8; // under this much of the last backup, the older copy is kept
-const RETRY_MS = 6 * 3600000; // a daily one that failed: not again before this
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const safeName = (v) => {
@@ -128,27 +127,29 @@ class ContactsBackup extends EventEmitter {
     }
   }
 
-  // The phone connected, said what it allows, or once a day was switched: due now? Looked at again
-  // every hour while it's on and the phone connected; otherwise there's no timer.
+  // The phone connected, said what it allows, or once a day was switched: due now? Else one timer until
+  // it is, while the phone stays connected. Once a day at most, one that failed too.
   kick() {
     const c = this._cfg();
-    const on = !!(c && c.auto);
-    if (!on) { clearInterval(this.timer); this.timer = null; return; }
-    if (!this.timer) {
-      this.timer = setInterval(() => this.kick(), LOOK_MS);
-      if (this.timer.unref) this.timer.unref();
-    }
-    if (this.running || this._cant()) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    if (!(c && c.auto) || this.running || this._cant()) return;
     const now = this.now();
     const since = (t) => { const d = now - (Number(t) || 0); return d < 0 ? Infinity : d; }; // a clock set back: due
-    if (since(c.last && c.last.at) < DAY_MS || since(c.tried) < RETRY_MS) return;
+    const ago = Math.min(since(c.last && c.last.at), since(c.tried));
+    if (ago < DAY_MS) {
+      this.timer = setTimeout(() => this.kick(), DAY_MS - ago + 1000);
+      if (this.timer.unref) this.timer.unref();
+      return;
+    }
     c.tried = now;
-    this.run();
+    this._save();
+    this.run(true).then(() => this.kick());
   }
 
   // The session ended: what waits for an answer hears it.
   stop() {
-    clearInterval(this.timer);
+    clearTimeout(this.timer);
     this.timer = null;
     if (this._gone) this._gone();
   }
@@ -166,7 +167,8 @@ class ContactsBackup extends EventEmitter {
   }
 
   // → {ok, count, file, kept} | {ok: false, error}. kept: the older, larger copy left beside it.
-  async run() {
+  // daily: nothing is sent or written when no contact changed since the last one.
+  async run(daily = false) {
     if (this.running) return { ok: false, error: 'A backup is already under way' };
     const cant = this._cant();
     if (cant) { this.error = cant; this.emit('change'); return { ok: false, error: cant }; }
@@ -184,14 +186,22 @@ class ContactsBackup extends EventEmitter {
       fd = fs.openSync(part, 'wx', 0o600);
       let count = 0;
       let after = 0;
+      let stamp = '';
+      const known = daily && c.last && c.last.stamp && countOf(file) === c.last.count ? c.last.stamp : undefined;
       for (;;) {
-        const a = await this._ask({ t: T, ref: crypto.randomBytes(8).toString('hex'), after });
+        const a = await this._ask({ t: T, ref: crypto.randomBytes(8).toString('hex'), after, ...(known && !after ? { stamp: known } : {}) });
         if (this._id !== id) throw new Error('The phone went away'); // another phone's answers never join this file
         if (a.error) throw new Error(WHY[a.error] || WHY.read);
+        if (a.same === true && known && !after) {
+          c.last.at = this.now();
+          this._save();
+          return { ok: true, count: c.last.count, file, kept: '', same: true };
+        }
+        if (!after) stamp = str(a.stamp, 60);
         const items = Array.isArray(a.items) ? a.items.filter((x) => x && typeof x === 'object') : [];
         if (items.length) fs.writeSync(fd, items.map((x) => vcard.card(x)).join(''));
         count += items.length;
-        this.running = { done: count, total: Math.max(count, Number(a.total) || 0) };
+        this.running = { done: count, total: Math.max(count, Number(a.total) || 0, this.running.total) };
         this.emit('change');
         if (a.done === true) break;
         const next = Number(a.next) || 0;
@@ -208,7 +218,7 @@ class ContactsBackup extends EventEmitter {
       if (had && count < had * FEWER) kept = this._keep(file, had);
       fs.renameSync(part, file);
       part = '';
-      c.last = { at: this.now(), count, file, kept };
+      c.last = { at: this.now(), count, file, kept, stamp };
       this._save();
       return { ok: true, count, file, kept };
     } catch (e) {
