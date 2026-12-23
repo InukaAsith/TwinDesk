@@ -110,7 +110,7 @@ Up to 8 pages, 20 cards and 8 sections; an `id` is 1 to 20 lowercase letters, di
   calls, media, papps, mirror, share, receive (Mac), mac-pc and pc-mac (Windows, Linux), apps, cursor, keyboard, remote,
   deck, activity, clipboard, notifications, files, pfiles, mount, audio, camera, rezume, terminal, drop, web, airplay, multi, general,
   about. Tabs: `camera` and `controller` in camera; `share`, `shelf`, `drive`, `folders` and `settings` in files. A page this app or device doesn't have is
-  simply not shown, nor is one whose introduction is still up. An unknown tab: at the end of the page.
+  simply not shown. A page with a plugin's card shows its settings at once, without its introduction. An unknown tab: at the end of the page.
 - **general**: a section of General, in its list.
 
 Each is filled by a function, asked only while the place can be seen: when it comes into view, after something in it
@@ -319,8 +319,8 @@ Without a frame and with `onTop` it is a panel on the Mac: it takes the keys whi
 
 `ctx.phoneWindow`: the windows of a phone's screen, its apps and its camera on this computer.
 
-- `on('open' | 'close' | 'app' | 'rotate', fn)`, `list()`: `{id, device, kind: 'screen', 'app' or 'camera', app, title, width, height, focused}`.
-  `width` and `height` are the picture's. `app` is '' for the screen unless the phone tells which app is in front (its Accessibility, in the full app).
+- `on('open' | 'close' | 'app' | 'rotate', fn)`, `list()`: `{id, device, kind: 'screen', 'app' or 'camera', app, title, width, height, focused, fingers}`.
+  `width` and `height` are the picture's. `fingers`: how many it can hold at once, 10 through wireless debugging, 1 otherwise (pointer 0). `app` is '' for the screen unless the phone tells which app is in front (its Accessibility, in the full app).
 - `button(win, {icon, title, op, args})` → `{remove()}`: in its title bar. `icon` is one of the Deck's symbols by name, or the
   `d` of a 24 by 24 path. Your op gets `{win}`.
 - `layer(win, {js, css, data})` → `{send(msg), on('message' | 'closed', fn), remove()}`: a script of yours in that window, in a
@@ -336,7 +336,8 @@ Without a frame and with `onTop` it is a panel on the Mac: it takes the keys whi
 | `send(msg)` `on('message' | 'size' | 'lock' | 'stop', fn)` | |
 
 Events: `{type: 'keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'wheel' or 'blur', code, key, repeat, button, buttons, x, y,
-dx, dy, deltaX, deltaY, pointer, shift, ctrl, alt, meta}`. Let go of your fingers on `blur`; TwinDesk lifts those still down
+dx, dy, deltaX, deltaY, pointer, shift, ctrl, alt, meta}`. A mouse button you kept is told when
+it's let go wherever the pointer is by then. Let go of your fingers on `blur`; TwinDesk lifts those still down
 when the layer goes. Until `capture()` the window's input is untouched, and with no layer it has none of this.
 
 ## By system
