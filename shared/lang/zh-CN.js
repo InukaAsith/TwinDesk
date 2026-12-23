@@ -3106,5 +3106,11 @@
   "The plugin list is older than the last one": "插件列表比上一次的旧",
   "The download is too large": "下载的文件过大",
   "The download doesn’t match the plugin store": "下载的内容与插件商店不符",
-  "The plugin’s file is damaged": "插件文件已损坏"
+  "The plugin’s file is damaged": "插件文件已损坏",
+  "Other computers": "其他电脑",
+  "For an hour": "一小时内",
+  "Allowed until {time}": "允许至 {time}",
+  "No other computer connected": "没有连接其他电脑",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "您的哪些电脑可以在这台电脑上使用 {name}。除非您更改，否则全部可以。",
+  "Always allowed": "始终允许"
 });

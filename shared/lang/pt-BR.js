@@ -3683,5 +3683,11 @@
   "The plugin list is older than the last one": "A lista de plugins é mais antiga que a última",
   "The download is too large": "O download é grande demais",
   "The download doesn’t match the plugin store": "O download não corresponde à loja de plugins",
-  "The plugin’s file is damaged": "O arquivo do plugin está danificado"
+  "The plugin’s file is damaged": "O arquivo do plugin está danificado",
+  "Other computers": "Outros computadores",
+  "For an hour": "Por uma hora",
+  "Allowed until {time}": "Permitido até {time}",
+  "No other computer connected": "Nenhum outro computador conectado",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "Quais dos seus computadores podem usar {name} neste. Todos, a menos que você mude.",
+  "Always allowed": "Sempre permitido"
 });

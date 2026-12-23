@@ -79,10 +79,12 @@ async function run() {
   require(path.join(dir, 'ipc.js'))({ settings, buildState: state, save() {}, push, onLanguage() {}, phone: { assetsView: () => ({ wallpaper: '', apps: [] }) }, link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} }, hub: () => ({ act() {} }), phoneHub: () => ({ act() {} }), sound: {}, audio: {} });
   const errors = [];
   app.on('web-contents-created', (_e, w) => w.on('console-message', (m) => { if (m.level === 'error' || /Uncaught/.test(m.message)) errors.push(m.message); }));
-  const bus = { connectedIds: () => [], on() {}, onPeer() {}, send: () => true };
+  // A Mac and, in Multi-device, a phone too: only computers run plugins.
+  const near = [{ id: 'mac1', name: 'MacBook <i>Air</i>', os: 'mac' }, ...(mesh ? [{ id: 'phone1', name: 'Phone', os: 'android' }] : [])];
+  const bus = { connectedIds: () => near.map((d) => d.id), on() {}, onPeer() {}, send: () => true };
   const manager = require('../plugins-app.js').start({
     system: MODE.startsWith('linux') ? 'linux' : 'win', modules: () => Mods.view(settings.modules, atStart), language: () => LANG, id: () => 'local', name: () => 'This PC', updates: () => true, log: (m) => { if (process.env.TWINDESK_VERBOSE) console.log(m); },
-    ...(mesh ? { hub: { bus, peers: () => [] } } : { link: { current: null, on() {}, send() {} } }),
+    ...(mesh ? { hub: { bus, peers: () => near } } : { link: { current: { deviceId: 'mac1', name: near[0].name, os: 'mac' }, on() {}, send() {} } }),
   }, () => main);
   assert.ok(manager);
   await delay(100);
@@ -156,6 +158,25 @@ async function run() {
   await js("(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo:pace'); s.focus(); s.value = 'fast'; s.dispatchEvent(new Event('change')); })()");
   await until(() => JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).settings.demo.pace === 'fast', 'the choice is saved');
   await until(() => js("(() => { const by = (k) => [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === k); return by('demo:pace').value === 'fast' && document.activeElement === by('demo:pace') && !by('rm:demo').disabled; })()"), 'the choice shown, the rest usable');
+  // Which computers may use it here: all at first; one not allowed, for an hour, and always again.
+  const kept = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).access || {}).demo || {};
+  const choice = (id) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); return s && !s.disabled ? { value: s.value, focused: s === document.activeElement } : null; })()`);
+  const choose = (id, v) => js(`(() => { const s = [...document.querySelectorAll('select')].find((x) => x.dataset.key === 'demo@${id}'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  assert.strictEqual((await until(() => choice('mac1'), 'the Mac in its list')).value, 'always');
+  assert.strictEqual(await choice('phone1'), null, 'a phone isn’t');
+  assert.ok((await text()).includes('MacBook <i>Air</i>'), 'its name is only text');
+  await js("document.querySelector('[data-key=\"demo@mac1\"]').scrollIntoView({ block: 'center' })");
+  await shot(win, '4-computers');
+  await choose('mac1', 'no');
+  await until(() => kept().mac1 && kept().mac1.how === 'no', 'not allowed');
+  await until(async () => { const c = await choice('mac1'); return c && c.value === 'no' && c.focused; }, 'shown, the keyboard still on it');
+  await choose('mac1', 'hour');
+  await until(() => kept().mac1 && kept().mac1.until > Date.now(), 'for an hour');
+  await until(async () => (await text()).includes(t('Allowed until {time}').split('{time}')[0].trim()), 'and until when');
+  await choose('mac1', 'always');
+  await until(() => !kept().mac1, 'always again: nothing kept');
+  await until(async () => ((await choice('mac1')) || {}).value === 'always', 'shown');
+  assert.strictEqual(await js("window.plugins.act({ do: 'allow', id: 'demo', device: 'someone', how: 'no' }).then((r) => r.ok)"), false, 'one that isn’t there');
   await js('document.activeElement.blur()'); // as a real click elsewhere does
   await press('open:demo');
   const page = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main && w !== win), 'its page');

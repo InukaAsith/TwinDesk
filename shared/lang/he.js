@@ -4010,5 +4010,11 @@
   "The plugin list is older than the last one": "רשימת התוספים ישנה מהרשימה האחרונה",
   "The download is too large": "ההורדה גדולה מדי",
   "The download doesn’t match the plugin store": "ההורדה לא תואמת לחנות התוספים",
-  "The plugin’s file is damaged": "קובץ התוסף פגום"
+  "The plugin’s file is damaged": "קובץ התוסף פגום",
+  "Other computers": "מחשבים אחרים",
+  "For an hour": "לשעה",
+  "Allowed until {time}": "מותר עד {time}",
+  "No other computer connected": "אין מחשב אחר מחובר",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "אילו מהמחשבים שלך רשאים להשתמש ב-{name} במחשב הזה. כולם, אלא אם תשנה זאת.",
+  "Always allowed": "מותר תמיד"
 });

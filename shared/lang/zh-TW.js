@@ -3150,5 +3150,11 @@
   "The plugin list is older than the last one": "外掛程式清單比上一次的舊",
   "The download is too large": "下載的檔案過大",
   "The download doesn’t match the plugin store": "下載的內容與外掛程式商店不符",
-  "The plugin’s file is damaged": "外掛程式檔案已損毀"
+  "The plugin’s file is damaged": "外掛程式檔案已損毀",
+  "Other computers": "其他電腦",
+  "For an hour": "一小時",
+  "Allowed until {time}": "允許至 {time}",
+  "No other computer connected": "沒有其他已連線的電腦",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "您的哪些電腦可以在這台電腦上使用 {name}。除非您變更，否則全部可以。",
+  "Always allowed": "一律允許"
 });

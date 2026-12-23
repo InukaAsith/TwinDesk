@@ -172,10 +172,16 @@ Each asked for is shown to the person before installing.
 
 | Asked for | Gives |
 |---|---|
-| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
+| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
 | `notify` | `notify(title, body, onClick)`, `openPage()` |
 | `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
+
+**Which computers may use it here.** Every connected computer may, until the person at this one changes it in the
+plugin's rows in the Plugins window: *Always allowed*, *For an hour* or *Not allowed*, for each computer. From one that
+isn't allowed nothing reaches `peer.on()`, and its `peer.ask()` fails with `not allowed`. A plugin can't change this
+itself. `peer.onRevoke(fn)` is called when a computer is no longer allowed, so the plugin lets go of what it was doing
+for it. A plugin that shows the screen or runs something for others should still ask first (`confirm`).
 
 ## The newer capabilities
 

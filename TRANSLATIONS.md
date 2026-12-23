@@ -32,7 +32,7 @@ and Macao without duplicate regional catalogs.
 
 | App | Catalogs |
 | --- | --- |
-| Computers | `shared/lang/<code>.js` (English: `shared/lang/en.js`); Ukrainian: `shared/lang/uk.js` and its ordered `uk-part*.js` chunks) |
+| Computers | `shared/lang/<code>.js` (English: `shared/lang/en.js`) |
 | Android | `android/app/src/main/assets/i18n/<code>.json`; what Android itself shows in `res/values-<code>/strings.xml` |
 | iPhone and iPad | `ios/TwinDesk/Lang/<code>.json`; what iOS shows in `<code>.lproj` (`Localizable.strings`, `AppShortcuts.strings`, `InfoPlist.strings`) |
 | TwinDesk Web | `web/lang/<code>.js` |

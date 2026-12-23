@@ -3105,5 +3105,11 @@
   "The plugin list is older than the last one": "The plugin list is older than the last one",
   "The download is too large": "The download is too large",
   "The download doesn’t match the plugin store": "The download doesn’t match the plugin store",
-  "The plugin’s file is damaged": "The plugin’s file is damaged"
+  "The plugin’s file is damaged": "The plugin’s file is damaged",
+  "Other computers": "Other computers",
+  "For an hour": "For an hour",
+  "Allowed until {time}": "Allowed until {time}",
+  "No other computer connected": "No other computer connected",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "Which of your computers may use {name} on this one. All of them, unless you change it.",
+  "Always allowed": "Always allowed"
 });

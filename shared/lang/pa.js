@@ -3103,5 +3103,11 @@
   "The plugin list is older than the last one": "ਪਲੱਗਇਨ ਸੂਚੀ ਪਿਛਲੀ ਸੂਚੀ ਤੋਂ ਪੁਰਾਣੀ ਹੈ",
   "The download is too large": "ਡਾਊਨਲੋਡ ਬਹੁਤ ਵੱਡਾ ਹੈ",
   "The download doesn’t match the plugin store": "ਡਾਊਨਲੋਡ ਪਲੱਗਇਨ ਸਟੋਰ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ",
-  "The plugin’s file is damaged": "ਪਲੱਗਇਨ ਦੀ ਫ਼ਾਈਲ ਖਰਾਬ ਹੈ"
+  "The plugin’s file is damaged": "ਪਲੱਗਇਨ ਦੀ ਫ਼ਾਈਲ ਖਰਾਬ ਹੈ",
+  "Other computers": "ਹੋਰ ਕੰਪਿਊਟਰ",
+  "For an hour": "ਇੱਕ ਘੰਟੇ ਲਈ",
+  "Allowed until {time}": "{time} ਤੱਕ ਇਜਾਜ਼ਤ",
+  "No other computer connected": "ਕੋਈ ਹੋਰ ਕੰਪਿਊਟਰ ਜੁੜਿਆ ਨਹੀਂ",
+  "Which of your computers may use {name} on this one. All of them, unless you change it.": "ਤੁਹਾਡੇ ਕਿਹੜੇ ਕੰਪਿਊਟਰ ਇਸ ਉੱਤੇ {name} ਵਰਤ ਸਕਦੇ ਹਨ। ਸਾਰੇ, ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇਸਨੂੰ ਨਹੀਂ ਬਦਲਦੇ।",
+  "Always allowed": "ਹਮੇਸ਼ਾ ਇਜਾਜ਼ਤ"
 });

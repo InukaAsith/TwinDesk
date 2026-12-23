@@ -6,12 +6,15 @@
 //
 //   new PluginHost({system, version, dir, dataDir, services, store, push, log})
 //     dir      <userData>/plugins: one folder per plugin
-//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text)}
+//     store    {settings(id), saveSettings(id, values), secret(id, key), saveSecret(id, key, text),
+//               access(id) → {device id: {how: 'hour' | 'no', until, name}}, saveAccess(id, those)}
 //     services.v2(cap, h)  builds what a newer capability gives (shared/plugin-services.js), only for a plugin that asked:
 //                          h = {id, m, dir, safe(fn, …args), onStop(fn), alive(), call(op, args), net()}
 //     services.stopped(id) it's off
 //     push(id)             something of that plugin (or, with no id, of any) changed
 //   attach({hub} | {link}), run(id) → {ok, error}, stop(id), stopAll(), call(id, op, args), view(id), surface(id, kind, what)
+//   allow(id, device id, 'always' | 'hour' | 'no'): whether the same plugin on that computer gets through to this one.
+//     Every computer does until the person here says otherwise; only what they changed is kept.
 'use strict';
 
 const fs = require('fs');
@@ -21,6 +24,8 @@ const M = require('./plugin-model.js');
 const ASK_MS = 10000;
 const ASK_MAX_MS = 120000;
 const MIN_EVERY_MS = 250;
+const HOUR_MS = 60 * 60 * 1000;
+const COMPUTERS = ['mac', 'win', 'linux'];
 
 const inside = (dir, p) => { const r = path.relative(dir, p); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 // The capabilities services.v2() builds, and their names in ctx.
@@ -106,8 +111,9 @@ class PluginHost {
       const fit = M.fit(r.m, this.system, this.version);
       if (!fit.ok) throw new Error(fit.why);
       const file = path.resolve(dir, r.m.main);
-      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, ui: new Map() };
+      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, ui: new Map(), onRevoke: [], refused: new Set(), ends: null };
       this.live.set(id, live);
+      this._ends(live);
       const mod = require(file);
       if (!mod || typeof mod.activate !== 'function') throw new Error(`${r.m.main} doesn’t export activate(ctx)`);
       const ret = mod.activate(this._ctx(live));
@@ -138,6 +144,7 @@ class PluginHost {
     if (!live) return;
     this.live.delete(id);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
+    clearTimeout(live.ends);
     for (const fn of live.stops.reverse()) this._safe(live, fn);
     for (const [q, a] of this.asks) if (a.plugin === id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('plugin stopped')); }
     if (this.services.stopped) this._safe(live, this.services.stopped, id); // its windows
@@ -248,7 +255,74 @@ class PluginHost {
       }),
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
       onChange: (fn) => live.onPeers.push(fn),
+      // Whether that computer may use it here, and when that ends: let go of what it was doing.
+      allowed: (dev) => this._mayUse(id, dev),
+      onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
+  }
+
+  // ---- which computers may use it here ----
+
+  _talks(l) { return l.m.needs.includes('peer') || l.m.wants.includes('peer'); }
+
+  _access(id) { return (this.store.access && this.store.access(id)) || {}; }
+
+  // An hour that would end later than in an hour (the clock was set back) is over.
+  _mayUse(id, dev) {
+    if (typeof dev !== 'string') return false;
+    const all = this._access(id);
+    if (!Object.hasOwn(all, dev)) return true;
+    const { how, until } = all[dev], now = Date.now();
+    return how === 'hour' && until > now && until <= now + HOUR_MS;
+  }
+
+  allow(id, dev, how) {
+    const live = this.live.get(id);
+    if (!live || !this._talks(live) || typeof dev !== 'string' || !['always', 'hour', 'no'].includes(how)) return false;
+    const all = { ...this._access(id) };
+    const known = Object.hasOwn(all, dev);
+    if (!known && !(this.net && this.net.ids().includes(dev))) return false;
+    const had = this._mayUse(id, dev);
+    if (how === 'always') delete all[dev];
+    else all[dev] = { how, until: how === 'hour' ? Date.now() + HOUR_MS : 0, name: String((this.net && this.net.info(dev).name) || (known && all[dev].name) || '').slice(0, 100) };
+    this.store.saveAccess(id, all);
+    this.log(`[plugins] ${id}: ${dev} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
+    live.refused.delete(dev);
+    if (had && how === 'no') this._revoked(live, dev);
+    this._ends(live);
+    this.push();
+    return true;
+  }
+
+  _revoked(live, dev) { for (const fn of live.onRevoke) this._safe(live, fn, dev); }
+
+  // The next hour to end: the plugin hears it then, not at that computer's next question.
+  _ends(live) {
+    const id = live.m.id;
+    clearTimeout(live.ends);
+    const hours = Object.entries(this._access(id)).filter(([dev, a]) => a.how === 'hour' && this._mayUse(id, dev));
+    if (!hours.length) return;
+    live.ends = setTimeout(() => {
+      if (this.live.get(id) !== live) return;
+      const over = hours.map(([dev]) => dev).filter((dev) => !this._mayUse(id, dev));
+      for (const dev of over) this._revoked(live, dev);
+      this._ends(live);
+      if (over.length) this.push();
+    }, Math.max(50, Math.min(...hours.map(([, a]) => a.until)) - Date.now() + 5));
+    if (live.ends.unref) live.ends.unref();
+  }
+
+  // The window's list: the computers connected now, and those with a choice of their own that aren't.
+  _devices(live) {
+    if (!this._talks(live)) return null;
+    const id = live.m.id, all = this._access(id);
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || COMPUTERS.includes(d.os));
+    const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
+    return [...here, ...away].map((d) => {
+      const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;
+      const how = !a ? 'always' : this._mayUse(id, d.dev) ? 'hour' : 'no';
+      return { id: d.dev, name: d.name || d.dev, away: !!d.away, how, until: how === 'hour' ? a.until : 0 };
+    });
   }
 
   _fits(m) { try { return Buffer.byteLength(JSON.stringify(m)) <= M.MAX_MSG; } catch (_) { return false; } }
@@ -293,7 +367,12 @@ class PluginHost {
     const answer = (x) => { if (m.q !== undefined && this.net) this.net.send(from, { t: M.T.MSG, p: m.p, r: m.q, ...x }); };
     const fn = l && l.peerOps.get(m.op);
     if (!fn) return answer({ e: 'not on there' });
+    if (!this._mayUse(m.p, from)) {
+      if (!l.refused.has(from)) { l.refused.add(from); this.log(`[plugins] ${m.p}: ${from} isn’t allowed to use it here`); }
+      return answer({ e: 'not allowed' });
+    }
     Promise.resolve().then(() => fn(m.d, from)).then((d) => {
+      if (this.live.get(m.p) !== l || !this._mayUse(m.p, from)) return answer({ e: 'not allowed' }); // taken back meanwhile
       const x = { d: d === undefined ? null : d };
       answer(this._fits(x) ? x : { e: 'answer too large' });
     }, (e) => answer({ e: errText(e) }));
@@ -368,6 +447,7 @@ class PluginHost {
       running: !!l, error: this.errors.get(id) || '',
       cards: l && l.page ? M.page(this._safe(l, l.page)) : [],
       settings: l ? l.m.settings : [], values: l ? M.settings(l.m, this.store.settings(id)) : {},
+      devices: l ? this._devices(l) : null,
     };
   }
 }
