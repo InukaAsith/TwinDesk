@@ -63,7 +63,7 @@ assert.deepStrictEqual([['Mod+Shift+KeyK', 'win'], ['ctrl+k', 'win'], ['Meta+Dig
 
 // Every event has its source, and every setting is one a plugin can't use to let a device in.
 assert.deepStrictEqual(Object.values(SOURCES).flatMap((s) => s.names).concat('computer.idle').sort(), EVENTS.slice().sort());
-for (const [p] of SETTINGS) assert.ok(!/key$|token|secret|pass|pair|trust|terminal|ssh|drive|remote|allow/i.test(p.split('.')[1].replace(/driveOther/, '')), p);
+for (const [p] of SETTINGS) assert.ok(!/key$|token|secret|pass|pair|trust|terminal|ssh|drive|remote|allow/i.test(p.split('.')[1].replace(/driveOther|hotkey/, '')), p);
 for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receive', 'audio.micSend', 'notifs.receive', 'hub.calls', 'hub.messages', 'hub.media', 'hub.files']) assert.ok(SETTINGS.find((s) => s[0] === p)[3].offOnly, p);
 
 (async () => {
@@ -82,10 +82,10 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   const ctl = [];
   const discovery = Object.assign(new EventEmitter(), { near: [], list: () => discovery.near });
   const shortcuts = new Map();
-  let idle = 0;
+  let idle = 0, lock = 'active';
   const electron = {
     globalShortcut: { isRegistered: (a) => shortcuts.has(a), register: (a, fn) => { if (a === 'Control+T') return false; shortcuts.set(a, fn); return true; }, unregister: (a) => shortcuts.delete(a) },
-    powerMonitor: Object.assign(new EventEmitter(), { getSystemIdleTime: () => idle }), clipboard: { readText: async () => 'copied', writeText() {} },
+    powerMonitor: Object.assign(new EventEmitter(), { getSystemIdleTime: () => idle, getSystemIdleState: () => lock }), clipboard: { readText: async () => 'copied', writeText() {} },
   };
   const wins = [{ wid: 7, app: 'Editor', title: 'a.txt' }, { wid: 8, app: 'Browser', title: 'Home' }];
   const did = [];
@@ -148,7 +148,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
 
   // ---- control: no more than its list, and never a consent ----
   assert.deepStrictEqual(await cap('control.set', 'kvm.speed', 2), { ok: true, value: 2 });
-  assert.strictEqual((await cap('control.set', 'kvm.speed', 99)).ok, false);
+  assert.strictEqual((await cap('control.set', 'kvm.speed', 3.5)).ok, false, 'Windows keeps no more than 3');
   for (const p of ['clipboard.receive', 'hub.messages']) { assert.match((await cap('control.set', p, true)).why, /Only you/); }
   assert.ok((await cap('control.set', 'hub.calls', false)).ok && settings.hub.calls === false);
   await assert.rejects(cap('control.get', 'ui.token'), /No setting/);
@@ -156,14 +156,49 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.ok((await cap('control.list')).every((x) => x.path && x.type && x.label && x.path !== 'ui.token'));
   assert.match((await cap('control.pairs.set', 'phone1', 'terminal', { out: true })).why, /Only you/);
   assert.match((await cap('control.pairs.set', 'phone1', 'files', { in: true })).why, /Only you/);
-  assert.deepStrictEqual(await cap('control.layout.get'), { side: 'left' });
-  assert.ok((await cap('control.layout.set', { side: 'top' })).ok && settings.kvm.pcSide === 'top');
+  assert.deepStrictEqual(await cap('control.layout.get'), { side: 'right', along: null }, 'where the other computer is: pcSide is this one, seen from it');
+  assert.ok((await cap('control.layout.set', { side: 'top' })).ok && settings.kvm.pcSide === 'bottom');
+  assert.strictEqual((await cap('control.layout.get')).side, 'top');
+
+  // ---- TwinDesk's pages, the paired devices and Recent ----
+  {
+    const went = [];
+    const deps = services.deps;
+    let shown = {
+      paired: { macId: 'pc1', macName: 'Desk', os: 'mac', key: 'secret' }, guests: [{ id: 'pc2', name: 'Lap', os: 'win' }], found: [{ id: 'pc1' }, { id: 'new', name: 'Stranger', os: 'win' }],
+      phone: { nearby: [{ id: 'phone1', name: 'Pixel', connected: true }, { id: 'phone2', name: 'Tab' }] }, clipboard: { history: [{ at: 5, dir: 'in', text: 'x'.repeat(900) }, { at: 4, dir: 'out', image: true }] },
+    };
+    const more = { getState: () => shown, connectAgain: () => went.push('again'), connectGuest: (i) => went.push(i), connectPhone: (i) => went.push(i), pairWith: (i) => went.push(`mac ${i}`), copyHistory: (i) => went.push(`copy ${i}`) };
+    services.deps = () => ({ ...deps(), actions: { ...acts, ...more }, goTab: (id) => went.push(`page ${id}`), views: { openScreen: () => went.push('screen') } });
+    settings.modules = { off: ['deck'] };
+    const pages = await cap('control.pages.list');
+    assert.ok(pages.some((p) => p.id === 'clipboard' && p.title === 'Clipboard' && p.page === '') && pages.some((p) => p.id === 'general') && pages.some((p) => p.page && p.words));
+    assert.ok(!pages.some((p) => p.id === 'deck' || p.id === 'fullkvm'), 'not those of a module that is off');
+    assert.ok(await cap('control.pages.open', 'files'));
+    await assert.rejects(cap('control.pages.open', 'deck'), /No such page/);
+    const devices = await cap('control.devices.list');
+    assert.deepStrictEqual(devices.map((d) => [d.id, d.connected, d.connect]), [['phone1', true, false], ['phone2', false, true], ['pc1', false, true], ['pc2', false, false]]);
+    assert.ok(!JSON.stringify(devices).includes('secret'));
+    for (const id of ['phone2', 'pc1']) await cap('control.devices.connect', id);
+    await assert.rejects(cap('control.devices.connect', 'pc2'), /isn’t near/);
+    await assert.rejects(cap('control.devices.connect', 'new'), /Not paired/);
+    const recent = await cap('control.clipboard.recent');
+    assert.ok(recent.length === 2 && recent[0].text.length === 300 && recent[1].image && recent[1].text === '');
+    await cap('control.clipboard.copy', 4);
+    await assert.rejects(cap('control.clipboard.copy', 99), /gone/);
+    await cap('phone.screen');
+    shown = { paired: [{ id: 'pc3', name: 'Old', os: 'win' }], guest: { hosts: [] }, found: [{ id: 'pc3' }] }; // the Mac's
+    await cap('control.devices.connect', 'pc3');
+    assert.deepStrictEqual(went, ['page files', 'phone2', 'again', 'copy 1', 'screen', 'mac pc3']);
+    services.deps = deps;
+  }
 
   assert.strictEqual(await cap('confirm', { title: 'May I?' }), 'deny');
   assert.deepStrictEqual(did.pop(), ['full', 'Full', 'May I?']);
 
   // ---- shortcuts ----
   const wasType = process.env.XDG_SESSION_TYPE;
+  const ends = [];
   assert.deepStrictEqual(await call('shortcut', { keys: 'Mod+Shift+KeyK' }), { ok: true });
   shortcuts.get('CommandOrControl+Shift+K')();
   assert.ok((await got()).some((x) => x[0] === 'shortcut'));
@@ -171,6 +206,15 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.strictEqual(shortcuts.size, 0, 'the one before is let go');
   services.system = 'linux'; process.env.XDG_SESSION_TYPE = 'wayland';
   assert.match((await call('shortcut', { keys: 'Ctrl+K' })).why, /Wayland/);
+  const keys = services.v2('shortcuts', { id: 'full', safe: (fn) => fn(), onStop: (fn) => ends.push(fn) });
+  let ran = 0;
+  assert.match(keys.command('open', () => { ran++; }), / --plugin=full\/open$/);
+  assert.strictEqual(keys.command('../x', () => {}), '');
+  services.runCommand('full/open');
+  services.runCommand('full/none');
+  for (const fn of ends) fn();
+  services.runCommand('full/open');
+  assert.strictEqual(ran, 1, 'gone with the plugin');
   services.system = 'win'; if (wasType === undefined) delete process.env.XDG_SESSION_TYPE; else process.env.XDG_SESSION_TYPE = wasType;
   await call('shortcut', { keys: 'Ctrl+K' });
 
@@ -198,7 +242,47 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   helper.emit('event', 'sys', { who: 'power', level: 41, charging: true });
   await tick();
   assert.deepStrictEqual(await last('computer.battery'), { level: 41, charging: true });
+  assert.deepStrictEqual(await cap('events.now', 'computer.battery'), { level: 41, charging: true }, 'known while it is watched');
   await call('unlisten', { name: 'computer.battery' });
+
+  // How it is now: read once, and nothing stays watched.
+  helper.asked.length = 0;
+  const power = cap('events.now', 'computer.battery');
+  await tick();
+  helper.emit('event', 'sys', { who: 'power', level: 40, charging: false });
+  assert.deepStrictEqual(await power, { level: 40, charging: false });
+  await tick();
+  assert.deepStrictEqual(asked(), ['power true', 'power false']);
+  assert.deepStrictEqual(await cap('events.now', 'app.front'), { device: '', app: 'Browser', title: 'Home' });
+  assert.deepStrictEqual(await cap('events.now', 'computer.locked'), { locked: false });
+  lock = 'locked';
+  assert.deepStrictEqual(await cap('events.now', 'computer.locked'), { locked: true });
+  lock = 'unknown';
+  assert.strictEqual(await cap('events.now', 'computer.locked'), null);
+  assert.deepStrictEqual(await cap('events.now', 'computer.idle'), { seconds: 0 });
+  await assert.rejects(cap('events.now', 'sms'), /Nothing to read/);
+  assert.strictEqual(services.heard.size, 0);
+
+  // Wi-Fi: Windows' helper calls it "net", and is asked for that.
+  let net = 'Home';
+  const request = helper.request;
+  helper.request = async (cmd, a) => { helper.asked.push([cmd, a]); return cmd === 'wfdSsid' ? { ssid: net } : {}; };
+  helper.asked.length = 0;
+  await listen('wifi');
+  await tick();
+  net = 'Office';
+  helper.emit('event', 'sys', { who: 'net' });
+  await tick();
+  assert.deepStrictEqual([asked(), await last('wifi')], [['net true'], { device: '', ssid: 'Office', connected: true }]);
+  assert.deepStrictEqual(await cap('events.now', 'wifi'), { device: '', ssid: 'Office', connected: true });
+  await call('unlisten', { name: 'wifi' });
+  helper.request = request;
+
+  await listen('computer.awake');
+  electron.powerMonitor.emit('resume');
+  assert.deepStrictEqual(await last('computer.awake'), {});
+  await call('unlisten', { name: 'computer.awake' });
+  assert.strictEqual(electron.powerMonitor.listenerCount('resume'), 0);
 
   await listen('device.near');
   discovery.near = [{ id: 'pc9', name: 'Desk', os: 'mac' }];
@@ -281,6 +365,39 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     assert.strictEqual(n, 3, 'only what is about addresses');
   }
 
+  // ---- its windows: where the pointer is at each show, and the keyboard back to the app before ----
+  {
+    const Module = require('module');
+    const made = [];
+    let area = { x: 0, y: 0, width: 1000, height: 800 };
+    class Win extends EventEmitter {
+      constructor(o) { super(); this.o = o; this.did = []; this.up = false; this.webContents = Object.assign(new EventEmitter(), { id: made.length + 1, setWindowOpenHandler() {}, isDestroyed: () => false, isLoading: () => false, send() {} }); made.push(this); }
+      setMenuBarVisibility() {} setAlwaysOnTop() {} loadFile() {} isDestroyed() { return false; }
+      show() { this.up = true; } focus() { this.has = true; } isVisible() { return this.up; } isFocused() { return !!this.has; }
+      blur() { this.did.push('blur'); this.has = false; this.emit('blur'); } hide() { this.did.push('hide'); this.up = false; } setBounds(b) { this.did.push([b.x, b.y]); }
+    }
+    const fake = { BrowserWindow: Win, ipcMain: { handle() {}, on() {} }, nativeTheme: {}, shell: {}, screen: { getCursorScreenPoint: () => ({}), getDisplayNearestPoint: () => ({ workArea: area }) },
+      session: { fromPartition: () => ({ webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }) } };
+    const load = Module._load, real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
+    const { PluginWindows } = require('../plugin-windows.js');
+    const live = { m: { name: 'Demo' }, dir: tmp };
+    const windows = new PluginWindows({ host: () => ({ live: new Map([['demo', live]]), onState: () => () => {} }), language: () => 'en', accent: () => '' });
+    const open = (platform, o) => { Object.defineProperty(process, 'platform', { value: platform }); const h = windows.open('demo', { html: 'a.html', width: 200, height: 100, frame: false, onTop: true, ...o }, (fn, ...a) => fn(...a)); const w = made[made.length - 1]; w.emit('ready-to-show'); return [h, w]; };
+    try {
+      const [h, w] = open('win32', { center: true });
+      assert.deepStrictEqual([w.o.x, w.o.y, w.o.type], [400, 350, undefined]);
+      h.hide();
+      area = { x: 1000, y: 0, width: 600, height: 400 };
+      h.show();
+      h.show();
+      assert.deepStrictEqual(w.did, ['blur', 'hide', [1200, 150]], 'the other display; not moved while it shows');
+      const [m, mac] = open('darwin');
+      m.hide(); m.show();
+      assert.deepStrictEqual([mac.o.type, mac.did], ['panel', ['hide']]);
+    } finally { Object.defineProperty(process, 'platform', real); Module._load = load; delete require.cache[require.resolve('../plugin-windows.js')]; }
+  }
+
   // ---- nothing of this without a plugin ----
   {
     const Module = require('module');
@@ -302,6 +419,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     const loaded = () => Object.keys(require.cache).filter((f) => /shared[\\/]plugin/.test(f)).map((f) => path.basename(f)).sort();
     const none = start();
     assert.deepStrictEqual(none.query(), {}, 'the window is told nothing');
+    assert.deepStrictEqual([['twindesk', '--plugin=full/open'], ['twindesk', '--hidden'], ['--plugin=../x']].map(none.argv), [true, false, false]);
     assert.deepStrictEqual(loaded(), ['plugins-app.js']);
     assert.deepStrictEqual([timers, sentTo], [[], []], 'no timer, no message');
 

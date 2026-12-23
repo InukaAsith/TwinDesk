@@ -1,0 +1,1 @@
+- Plugins: a plugin that may ask for files can ask for folders too (`ctx.pickFiles({folders: true})`), and knows where TwinDesk puts received files (`ctx.receivedFolder()`). For the LocalSend plugin.

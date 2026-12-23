@@ -120,7 +120,7 @@ private fun WidgetSettings(core: Core, kind: WidgetKind, first: WidgetConf, new:
             if (kind == WidgetKind.PERF) Note(tr("Tap the widget to read the computer’s numbers. It asks for nothing by itself."))
             if (kind == WidgetKind.SEND) MacCard(tr("What to send")) {
                 WidgetActs.SEND.forEachIndexed { i, id ->
-                    SwitchRow(names(ctx, id, false).second, "", id in list, first = i == 0) { on -> set(WidgetActs.SEND.filter { if (it == id) on else it in list }) }
+                    SwitchRow(names(ctx, id).second, "", id in list, first = i == 0) { on -> set(WidgetActs.SEND.filter { if (it == id) on else it in list }) }
                 }
             }
             if (kind == WidgetKind.ACTIONS) Actions(core, list, set)
@@ -148,7 +148,7 @@ private fun Actions(core: Core, list: List<String>, set: (List<String>) -> Unit)
     MacCard(tr("Actions")) {
         if (list.isEmpty()) MacRow(tr("No actions chosen"), "", true)
         list.forEachIndexed { i, id ->
-            MacRow(names(ctx, id, false).second, if (id.startsWith(WidgetActs.TILE)) tr("Deck") else "", i == 0) {
+            MacRow(names(ctx, id).second, if (id.startsWith(WidgetActs.TILE)) tr("Deck") else "", i == 0) {
                 if (i > 0) IconButton(onClick = { set(list.toMutableList().apply { add(i - 1, removeAt(i)) }) }) { Icon(Ico.left, tr("Earlier"), tint = pal.muted, modifier = Modifier.size(18.dp).rotate(90f)) }
                 IconButton(onClick = { set(list - id) }) { Icon(Ico.minus, tr("Remove"), tint = pal.bad, modifier = Modifier.size(18.dp)) }
             }
@@ -164,7 +164,7 @@ private fun Actions(core: Core, list: List<String>, set: (List<String>) -> Unit)
                 id == "mute" -> tr("Volume to 0 and back")
                 else -> ""
             }
-            MacRow(names(ctx, id, false).second, hint, i == 0) {
+            MacRow(names(ctx, id).second, hint, i == 0) {
                 IconButton(onClick = { if (list.size < WidgetActs.MAX) set(list + id) }) { Icon(Ico.plus, tr("Add"), tint = pal.accent, modifier = Modifier.size(18.dp)) }
             }
         }

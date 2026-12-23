@@ -193,6 +193,7 @@ let helper = null;
 let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
 let fileDrop = null;
+let fileQueue = null; // File Sharing › Transfers (shared/transfers.js)
 let localApi = null; // General › Local API (shared/localapi.js), made with fileDrop
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves), made when first opened
 let taskAlerts = null; // Local API › task alerts (shared/task-alerts.js); its server attaches when it is up
@@ -308,7 +309,7 @@ function start() {
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: device.id, name: () => device.name, os: P.OS.WIN, settings: () => settings, save: saveSettings, push: pushState, link }, () => mainWin);
   // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
   plugins = require('../shared/plugins-app.js').start({ system: 'win', modules: () => Mods.view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => device.id, name: () => device.name, updates: () => settings.updates.auto !== false, link,
-    deps: () => ({ settings, t, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phone, views: phoneViews, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub }) }, () => mainWin);
+    deps: () => ({ settings, t, goTab, discovery, notifs, devctl, kvm, helper, actions: ipc.calls, phone, views: phoneViews, fileRecv, files: fileDrop, api: localApi && localApi.actions, hub: loadHub }) }, () => mainWin);
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer, or its controller here. Nothing runs until it's shared or one is offered.
   padShare = new (require('../shared/pad-share.js').PadShare)({
@@ -319,6 +320,7 @@ function start() {
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet the file manager's Share folder opens.
   folders = require('../shared/folders-host.js').foldersHost({
     settings: () => settings, save: saveSettings, push: pushState, getDrive: () => drive, folders: () => folders, loadDrive,
+    on: (t, fn) => link.on(t, (m) => fn(m)),
     phoneShare: () => { const h = hub || (phoneLink ? loadHub() : null); return h && h.share; },
     devices: () => (() => { const v = peerView(); return v && v.id ? [{ id: v.id, name: v.name, os: v.os }] : []; })(),
     pick: async () => { const r = await require('electron').dialog.showOpenDialog(mainWin, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
@@ -378,7 +380,9 @@ function start() {
   });
   loadTerminal(); // only while it's on
   sshd = new Sshd({ link, settings, save: saveSettings, onChange: pushState });
-  fileDrop = new FileDrop({ link, settings, outboxFile: path.join(app.getPath('userData'), 'outbox.json'), peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; }, onProgress: (v) => { screen.sendDropProgress({ ...v, peerName: peerName() }); pushState(); } });
+  // The queue of files, both ways (File Sharing › Transfers, shared/transfers.js).
+  const transfers = require('../shared/transfers.js').setup({ data: app.getPath('userData'), shell, onChange: pushState, shown: () => !!mainWin && !mainWin.isDestroyed() && mainWin.isVisible() && !mainWin.isMinimized() });
+  fileDrop = new FileDrop({ link, settings, tx: transfers.tx, outboxFile: path.join(app.getPath('userData'), 'outbox.json'), peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; }, onProgress: (v) => { screen.sendDropProgress({ ...v, peerName: peerName() }); pushState(); } });
   {
     const { LocalApi } = require('../shared/localapi.js');
     if (!taskAlerts) taskAlerts = new (require('../shared/task-alerts.js').TaskAlerts)();
@@ -416,7 +420,8 @@ function start() {
   });
   screen.helper = helper; // Wi-Fi low-latency mode while a screen is shown (Wlan.cs)
   clip.useHelper(helper); // its "clipboard" event: something was copied
-  fileRecv = new FileRecv({ link, helper, settings, onChange: pushState });
+  fileRecv = new FileRecv({ link, helper, settings, onChange: pushState, tx: transfers.tx, partials: transfers.partials, peer: () => { const v = link.snapshot().session; return v ? { id: v.id || v.name || '', name: v.name || '' } : null; } });
+  fileQueue = transfers.list(fileDrop, () => [fileRecv]);
   const dragRecv = new DragRecv({ link, helper, settings, isDriven: () => kvm && kvm.mode === 'driven', onChange: pushState });
   kvm = new Kvm({ link, helper, clip, fileDrop, fileRecv, dragRecv, settings, save: saveSettings, onChange: onKvmChange });
   kvm.laneReady.then(laneGo);
@@ -576,7 +581,7 @@ function start() {
     deck: () => loadDeck(),
     get fileRecv() { return fileRecv; },
     clearFiles: () => { fileDrop.last = null; if (fileDrop && fileDrop.sent) fileDrop.sent.length = 0; if (fileRecv) { fileRecv.last = null; if (fileRecv.clearRecent) fileRecv.clearRecent(); } if (kvm && kvm.dragRecv) kvm.dragRecv.last = null; pushState(); }, // Files › Recent › Clear: only the list
-    iosSign: () => iosSign, devctl: () => devctl, chats: () => chats, explorer: () => explorer, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
+    fileQueue: () => fileQueue, iosSign: () => iosSign, devctl: () => devctl, chats: () => chats, explorer: () => explorer, qrPair: qrPairView, adbQr: adbQrDo, link, discovery, screen, clip, kvm, sshd, fileDrop, smb, apps, sound, pcScreen, pcApps, peerApps, vdd, notifs, fileClip, wake, updates, settings, save: saveSettings, push: pushState, buildState,
     get rezume() { return rezume; }, loadReZume,
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
@@ -1439,6 +1444,8 @@ function loadDrive() {
       send: (m) => link.send(m),
       session: () => link._fxSession(),
       peerName: () => peerName(),
+      peerId: () => link.current && link.current.deviceId,
+      isComputer: () => !(link.current && P.isPhoneOs(link.current.os)),
       setRequest: (fn) => { link.drive = fn; },
     },
     onChange: pushState,
@@ -1553,7 +1560,7 @@ function buildState() {
     pcApps: pcApps.view(),
     macApps: settings.macApps,
     terminal: { ...settings.terminal, ...(terminal ? terminal.view() : { status: 'off', message: '', command: 'ssh twindesk' }), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
-    files: { ...settings.files, importTo: explorer ? explorer.view : null, ...fileDrop.view(), recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view() },
+    files: { ...settings.files, importTo: explorer ? explorer.view : null, ...fileDrop.view(), transfers: fileQueue ? fileQueue.view : [], recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view() },
     notifs: { ...settings.notifs, ...notifs.view() },
     history: historyKeeper ? historyKeeper.view() : null,
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations

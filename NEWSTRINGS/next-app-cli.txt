@@ -1,0 +1,6 @@
+desktop: How hard to shake
+desktop: Every mouse moves the one pointer
+desktop: Mouse and keyboard over Bluetooth
+desktop: Hold a key to cross
+desktop: Scrolling speed
+desktop: Hotkey

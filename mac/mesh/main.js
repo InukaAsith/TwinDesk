@@ -298,7 +298,7 @@ function publishState() {
       devices: () => hub.peers({ indirect: true }).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected })),
       unit: (pid) => { const u = svc.sshClient.byId.get(pid); return u ? { ready: !!u.status.ready, why: u.status.why || '' } : null; },
     });
-    if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, clip: svc.fileClip.view };
+    if (svc) state.files = { ...settings.files, ...svc.drop.view, ...svc.fileSend.view, transfers: svc.fileQueue.view, clip: svc.fileClip.view };
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null; // the active phone's (shared/perphone.js)
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
@@ -931,7 +931,7 @@ app.whenReady().then(() => {
     send: (to, m) => hub.bus.send(to, m), save: () => store.saveSettings(settings),
   });
   hub.consent = consent; // sound and the pointer read each device's own pair from the hub (shared/sound-mesh.js, kvm.js)
-  svc = startServices({ server: peer, getSettings: () => settings, pushState, onHelperReady: refreshPermissions,
+  svc = startServices({ server: peer, getSettings: () => settings, pushState, shown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()), onHelperReady: refreshPermissions,
     hub, mesh, layoutSync, selfName: () => id.macName, consent });
   consent.on('change', () => { // a device's pair: its policies (and its Terminal key) again
     svc.clipboard.applySettings();
@@ -1011,6 +1011,7 @@ app.whenReady().then(() => {
   // Shared folders (shared/folders-host.js): the File Sharing card, and the sheet Finder's Share folder opens.
   folders = require('../../shared/folders-host.js').foldersHost({
     settings: () => settings, save: () => store.saveSettings(settings), push: pushState, getDrive: () => svc.getDrive(), loadDrive: () => svc.loadDrive(),
+    on: (t, fn) => hub.bus.on(t, fn),
     phoneShare: () => { const h = phoneHub || loadHub(); return h && h.share; },
     devices: () => (hub ? hub.peers() : []).map((d) => ({ id: d.id, name: d.name, os: d.os, connected: d.state === 'connected' })),
     pick: async () => { const r = await require('electron').dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] || ''; },
@@ -1460,7 +1461,7 @@ app.whenReady().then(() => {
     if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
     // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
     plugins = require('../../shared/plugins-app.js').start({ system: 'mac', modules: () => require('../../shared/modules.js').view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, hub,
-      deps: () => ({ settings, t, discovery, actions, notifs: svc.notifs, devctl, kvm: svc.kvm, helper: svc.helper, phones: svc.phone, drop: svc.drop, files: svc.fileSend, api: localApi && localApi.actions, hub: loadHub, phoneCtx: (pid) => svc.phoneDir.ctxOf(pid) }) }, () => win);
+      deps: () => ({ mesh: hub, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl, kvm: svc.kvm, helper: svc.helper, phones: svc.phone, drop: svc.drop, files: svc.fileSend, api: localApi && localApi.actions, hub: loadHub, phoneCtx: (pid) => svc.phoneDir.ctxOf(pid) }) }, () => win);
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.

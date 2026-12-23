@@ -4,7 +4,7 @@
 // there. The runner (plugin-host.js) is loaded once a plugin is on, the store (plugin-store.js) once the window
 // or an update check asks for it, and the window exists only while it's open.
 //
-//   start({system, hub | link, modules(), language(), name(), id(), updates(), deps()}, () => main window) → {open, query()}
+//   start({system, hub | link, modules(), language(), name(), id(), updates(), deps()}, () => main window) → {open, query(), argv(list)}
 //     query()     what the main window's address carries: the pages, cards and General entries of the plugins that are on
 //                 (shared/ui-plugins.js), {} with none. Fixed until the window loads again: a change says Restart needed.
 //     deps()      what the newer capabilities work with (shared/plugin-services.js)
@@ -110,8 +110,22 @@ function begin(o, getWin) {
     if (!windows) windows = new (require('./plugin-windows.js').PluginWindows)({ host: () => host, mainWin: getWin, language: o.language, accent: () => opened.accent, log });
     return windows;
   }
+  // ctx.control.plugins: the switches of the Plugins window.
+  const theirs = () => ({
+    list: () => Object.entries(cfg.installed).map(([id, p]) => ({ id, name: p.name, version: p.version, source: p.source, on: p.on, running: !!host && host.view(id).running })),
+    set: (id, on) => {
+      const p = Object.hasOwn(cfg.installed, id) ? cfg.installed[id] : null;
+      if (!p) return { ok: false, why: 'No such plugin' };
+      if (on && p.source !== 'store' && !cfg.manual) return { ok: false, why: 'Plugins loaded by hand aren’t allowed' };
+      if (p.on === on) return { ok: true, restart: restart() };
+      p.on = on;
+      save();
+      setImmediate(() => { if (on) run(id); else stop(id); }); // it may be the one that asked
+      return { ok: true, restart: restart() };
+    },
+  });
   function v2(cap, h) {
-    if (!services) services = new (require('./plugin-services.js').PluginServices)({ system: o.system, deps: o.deps || (() => ({})), net: () => host && host.net, windows: theWindows, log });
+    if (!services) services = new (require('./plugin-services.js').PluginServices)({ system: o.system, deps: o.deps || (() => ({})), net: () => host && host.net, windows: theWindows, plugins: theirs, log });
     return services.v2(cap, h);
   }
 
@@ -134,7 +148,11 @@ function begin(o, getWin) {
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
         openPage: (id) => theWindows().openPage(id),
         v2, stopped: (id) => { if (windows) windows.stop(id); },
-        pick: async () => { const r = await dialog.showOpenDialog(parent(), { properties: ['openFile', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
+        received: () => { // General › Received files; the Mac's own name for it is files.folder
+          const s = obj((o.deps ? o.deps() : {}).settings), f = o.system === 'mac' && obj(s.files).folder;
+          return f || require('./received.js').receivedDir(s, app.getPath('downloads'));
+        },
         clipboard: { read: async () => require('electron').clipboard.readText(), write: (t) => require('electron').clipboard.writeText(String(t || '')) },
       },
     });
@@ -377,7 +395,13 @@ function begin(o, getWin) {
   arm = () => { if (armed) return; armed = true; keep(setTimeout(check, CHECK_AFTER)); keep(setInterval(check, CHECK_EVERY)); }; // no plugin: no timer
   if (ids.length) arm();
   app.on('before-quit', () => { quitting = true; for (const t of timers) { clearTimeout(t); clearInterval(t); } if (host) host.stopAll(); if (services) services.stop(); });
-  return { open, query };
+  // `twindesk --plugin=<id>/<name>` (ctx.shortcuts.command, Linux): for the TwinDesk that is open. true: it was one.
+  const argv = (list) => {
+    const m = /^--plugin=([a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{0,19})$/.exec((list || []).find((x) => typeof x === 'string' && x.startsWith('--plugin=')) || '');
+    if (m && services) services.runCommand(m[1]);
+    return !!m;
+  };
+  return { open, query, argv };
 }
 
 module.exports = { start, BASIC };

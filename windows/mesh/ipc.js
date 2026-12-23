@@ -299,6 +299,7 @@ function setupIpc(ctx) {
       ctx.batteryAlerts.setting(settings.notifs.batteryAlerts);
       if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
       notifs.applySettings();
+      ctx.phoneState?.apply();
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
@@ -324,6 +325,7 @@ function setupIpc(ctx) {
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));
   handle('forgetSend', (id) => typeof id === 'string' && fileDrop.forget(id));
+  handle('transfer', (m) => { if (m && typeof m.op === 'string' && ctx.fileQueue()) ctx.fileQueue().act(m.op, m.id); });
   // Activity › Show in Explorer: index into the received list, never a path from the page.
   handle('revealDrop', (index) => {
     const recv = ctx.fileRecv;

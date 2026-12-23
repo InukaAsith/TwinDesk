@@ -101,5 +101,49 @@ assert.strictEqual(o.view.length, 1);
 now += 8 * 86400000; // … for a week
 assert.strictEqual(o.view.length, 0);
 
+// The queue (File Sharing › Transfers): what goes stays in it, in its place, and over a crash.
+{
+  hours = 24;
+  const file = path.join(dir, 'queue.json');
+  const mac = { id: 'mac', name: 'Studio' };
+  let n = 0;
+  const open = (up) => {
+    const q = new Outbox({ file, hours: () => hours, now: () => now, peer: () => (up ? mac : null), send: (e) => { const batch = `b${++n}`; q.began(batch, { list: e.list || [{ path: a, rel: 'a.txt', size: 5 }, { path: a, rel: 'b.txt', size: 7 }], cont: e.cont, name: e.name }); return true; } });
+    q.last = mac;
+    return q;
+  };
+  let q = open(false);
+  for (const name of ['one', 'two', 'three']) { q.add([a]); q.all[q.all.length - 1].name = name; }
+  const names = () => q.all.map((e) => e.name).join();
+  assert.ok(q.move(q.all[2].id, 'top'));
+  assert.ok(q.move(q.all[1].id, 'down'));
+  assert.ok(!q.move(q.all[0].id, 'up'));
+  assert.strictEqual(names(), 'three,two,one');
+  q = open(true); // a restart
+  assert.strictEqual(names(), 'three,two,one');
+  const id = q.all[0].id;
+  assert.ok(q.hold(q.all[2].id));
+  q.connected();
+  assert.deepStrictEqual(q.all.map((e) => [e.name, e.state]), [['three', 'active'], ['two', 'active'], ['one', 'paused']]);
+  assert.strictEqual(q.all[0].id, id, 'the same line');
+  const [batch] = q.going.keys();
+  q.arrived(batch, 'a.txt');
+  q.arrivals.flush();
+  q = open(false); // killed while it went: only what hadn't arrived is left of it
+  assert.deepStrictEqual(q.all.map((e) => [e.name, e.state]), [['three', 'waiting'], ['two', 'waiting'], ['one', 'paused']]);
+  assert.deepStrictEqual([q.all[0].list.map((f) => f.rel), q.all[0].doneFiles, q.all[0].doneBytes, q.all[0].cont], [['b.txt'], 1, 5, batch]);
+  // Failed: waits for Retry, not sent by itself.
+  q = open(true);
+  q.connected();
+  const [again] = q.going.keys();
+  q.keep([{ path: a, rel: 'b.txt', size: 7 }], { why: 'failed', cont: batch, batch: again, error: 'no' });
+  assert.deepStrictEqual([q.all[0].state, q.all[0].error], ['failed', 'no']);
+  assert.strictEqual(q.view.some((e) => e.id === q.all[0].id), false);
+  q.connected();
+  assert.strictEqual(q.all[0].state, 'failed');
+  assert.ok(q.resume(q.all[0].id));
+  assert.strictEqual(q.all[0].state, 'active');
+}
+
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('outbox: ok');

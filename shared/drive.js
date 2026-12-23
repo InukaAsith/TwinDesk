@@ -285,17 +285,24 @@ class Drive extends EventEmitter {
     const seen = new Set();
     const changed = [];
     let unsettled = false;
+    let partial = false; // more files than MAX_FILES: what wasn't looked at isn't deleted
+    const unread = []; // folders that are there but couldn't be read: nor is what's in them
     const files = [];
     const walk = async (dirAbs, relDir, depth) => {
-      if (depth > MAX_DEPTH || files.length >= MAX_FILES) return;
+      if (depth > MAX_DEPTH) return;
+      if (files.length >= MAX_FILES) { partial = true; return; }
       let list;
-      try { list = await fsp.readdir(dirAbs, { withFileTypes: true }); } catch { return; }
+      try { list = await fsp.readdir(dirAbs, { withFileTypes: true }); } catch (e) {
+        if (!relDir) partial = true; // the Drive folder itself: a disk that went, never everything deleted
+        else if (e.code !== 'ENOENT') unread.push(relDir.normalize('NFC') + '/');
+        return;
+      }
       for (const ent of list) {
         if (ignored(ent.name)) continue;
         const abs = path.join(dirAbs, ent.name);
         const relDisk = relDir ? `${relDir}/${ent.name}` : ent.name;
         if (ent.isDirectory()) await walk(abs, relDisk, depth + 1);
-        else if (ent.isFile() && files.length < MAX_FILES) files.push({ abs, relDisk });
+        else if (ent.isFile()) { if (files.length < MAX_FILES) files.push({ abs, relDisk }); else partial = true; }
         // symlinks and everything else: never followed, never synced
       }
     };
@@ -323,7 +330,8 @@ class Drive extends EventEmitter {
       this.index.set(rel, e);
       changed.push(e);
     }
-    for (const [rel, L] of this.index) {
+    for (const [rel, L] of partial ? [] : this.index) {
+      if (unread.length && unread.some((d) => rel.startsWith(d))) continue;
       if (L.d || seen.has(rel) || this.skipped.has(rel) || this.pending.has(rel)) continue;
       const e = { p: rel, s: 0, m: now, h: '', d: true, v: bump(L.v, this.me), by: this.me };
       this.index.set(rel, e);
@@ -358,10 +366,11 @@ class Drive extends EventEmitter {
     return this.entries().filter((e) => (this.seqOf.get(e.p) || 0) > n);
   }
 
-  _changed(list) {
+  // echo: {from, paths}: these came from that link just as they are now, so it needn't hear them again.
+  _changed(list, echo = null) {
     const from = this.seq;
     for (const e of list) this.seqOf.set(e.p, ++this.seq);
-    this.emit('changed', list, { e: this.epoch, from, to: this.seq });
+    this.emit('changed', list, { e: this.epoch, from, to: this.seq }, echo);
   }
 
   // ---- merging: what another device has ----
@@ -369,19 +378,22 @@ class Drive extends EventEmitter {
   // needed: [{p, h, s, m, entry}] — get each and hand it to adopt(). Their .deferred is true when
   // an entry was left for later (it changed here meanwhile, or is here but not scanned yet): only
   // the same entry again settles it, so the other side mustn't take this as having it all.
-  merge(remote, peerName = '') {
-    return this._run(() => this._merge(remote, peerName));
+  // from: the link they came by ('changed' then says what it knows already).
+  merge(remote, peerName = '', from = null) {
+    return this._run(() => this._merge(remote, peerName, from));
   }
 
-  async _merge(remote, peerName) {
+  async _merge(remote, peerName, from) {
     if (this.state === 'off') return withDeferred([], true); // nothing merged
     await this._scan(); // what's here first, so a change made a moment ago counts
     const pulls = [];
     const changed = [];
+    const told = new Map(); // path -> the version the other device has
     let deferred = false;
     for (const raw of Array.isArray(remote) ? remote : []) {
       const R = cleanEntry(raw);
       if (!R) continue;
+      told.set(R.p, R.v);
       if (!holdable(R.p, this.platform)) {
         if (!R.d) this.skipped.add(R.p);
         continue;
@@ -434,8 +446,9 @@ class Drive extends EventEmitter {
     }
     if (changed.length) { // every change to the index here is in changed: nothing else to write
       this._save();
-      this._changed(changed);
+      this._changed(changed, { from, paths: new Set(changed.filter((e) => told.has(e.p) && cmp(e.v, told.get(e.p)) === 'eq').map((e) => e.p)) });
     }
+    for (const p of pulls) { p.from = from; p.echo = cmp(p.entry.v, told.get(p.p)) === 'eq'; }
     this.emit('change');
     return withDeferred(pulls, deferred);
   }
@@ -548,7 +561,7 @@ class Drive extends EventEmitter {
     let st = null;
     try { st = await fsp.stat(abs); } catch { /* not there */ }
     if (st && pull.expect && (st.size !== pull.expect.s || Math.floor(st.mtimeMs) !== pull.expect.m)) { await drop(); return false; }
-    if (st && !pull.expect && !(L && L.d)) { await drop(); return false; } // a file appeared there meanwhile
+    if (st && !pull.expect) { await drop(); return false; } // a file appeared there meanwhile (also where one was deleted)
     if (await this._caseClash(pull.p)) { await drop(); this.skipped.add(pull.p); return false; }
     await fsp.mkdir(path.dirname(abs), { recursive: true });
     if (st && pull.expect) await this.trashFn(abs).catch(() => {}); // the old version to the Trash, as a deletion would
@@ -560,7 +573,7 @@ class Drive extends EventEmitter {
     this.index.set(pull.p, e);
     this.lastSync = this.now();
     this._save();
-    this._changed([e]); // passed on: a device that only this one meets gets it from here
+    this._changed([e], pull.echo ? { from: pull.from, paths: new Set([e.p]) } : null); // passed on: a device that only this one meets gets it from here
     this.emit('change');
     return true;
   }

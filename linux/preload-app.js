@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld('macshare', {
   pauseSend: call('pauseSend'),
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
+  transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index

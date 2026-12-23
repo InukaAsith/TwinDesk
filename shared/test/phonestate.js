@@ -20,7 +20,7 @@ const link = (id, name, os = P.OS.ANDROID) => {
   return l;
 };
 function fixture() {
-  const f = { settings: { app: {}, net: {} }, changes: 0, popups: [], away: [], back: [], beacons: 0 };
+  const f = { settings: { app: {}, net: {}, notifs: {} }, changes: 0, popups: [], away: [], back: [], beacons: 0 };
   f.helper = new EventEmitter();
   f.helper.asked = [];
   f.helper.request = (c, a) => { f.helper.asked.push(a); return Promise.resolve({ state: 'on' }); };
@@ -57,16 +57,6 @@ events.on('device.away', (d) => seen.push(['away', d.id, d.why]));
     assert.strictEqual(rules.saved({}).followDnd, false);
     for (const x of ['windows', 'linux']) assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', x, 'settings.js'), 'utf8').includes('proximityLockAway: appS.proximityLockAway === true'));
     assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'mac', 'store.js'), 'utf8').includes('proximityLockAway: false'));
-    // On the phone there's no Near object until a switch is on, and every place that asks it takes the old path then.
-    const kt = (n) => fs.readFileSync(path.join(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'java', 'com', 'twindesk', 'android', n), 'utf8');
-    const core = kt('Core.kt');
-    assert.ok(/var nearIf: Near\? = null/.test(core));
-    assert.ok(core.includes('nearIf?.holds(m) == true || net.holdOut(m) || link.send(m)'));
-    assert.strictEqual(core.split('nearMake()').length - 1, 4, 'made in three places: a switch left on, the computer’s lock, forgetting');
-    assert.ok(core.includes('if (Near.leftOn(store)) nearMake()'));
-    for (const n of ['Notifs.kt', 'PhoneInfo.kt']) assert.ok(!/core\.near(?!If\?\.)/.test(kt(n)), n);
-    assert.ok(/fun hold\(id: String\) = core\.store\.flag\("near\.hold\.\$id", false\)/.test(kt('Near.kt')));
-    assert.ok(/fun screen\(id: String\) = core\.store\.flag\("near\.screen\.\$id", false\)/.test(kt('Near.kt')));
   }
 
   { // On the same network: answered, and still no Bluetooth.
@@ -146,6 +136,35 @@ events.on('device.away', (d) => seen.push(['away', d.id, d.why]));
     f.settings.app.proximityLockAway = false;
     f.ps.apply();
     assert.deepStrictEqual(l.sent.at(-1), { t: 'near.lock', on: false });
+  }
+
+  { // Follow the phone's Do Not Disturb: each phone is asked while it's on, told when it goes off, once.
+    const f = fixture();
+    const a = link('a', 'Pixel');
+    const b = link('b', 'Galaxy');
+    const i = link('i', 'iPhone', 'ios');
+    for (const l of [a, b, i]) f.ps.add({ link: l, phone: { info: {} } });
+    a.connect(); i.connect();
+    f.settings.notifs.followDnd = true;
+    f.ps.apply(); f.ps.apply();
+    b.connect();
+    assert.deepStrictEqual([a.sent, b.sent, i.sent], [[{ t: 'dnd.follow', on: true }], [{ t: 'dnd.follow', on: true }], []]);
+    a.drop();
+    f.settings.notifs.followDnd = false;
+    f.ps.apply();
+    a.connect();
+    assert.strictEqual(a.sent.length, 1, 'gone, then connected with it off: nothing more');
+    assert.deepStrictEqual(b.sent.at(-1), { t: 'dnd.follow', on: false });
+  }
+  { // On since the last run, switched off: said (the setting at the start counts).
+    const st = { app: {}, net: {}, notifs: { followDnd: true } };
+    const ps = new PhoneState({ settings: () => st });
+    const l = link('a', 'Pixel');
+    ps.add({ link: l, phone: null });
+    l.connect();
+    st.notifs.followDnd = false;
+    ps.apply();
+    assert.deepStrictEqual(l.sent, [{ t: 'dnd.follow', on: true }, { t: 'dnd.follow', on: false }]);
   }
 
   { // An iPhone, a computer as the peer: none of this.

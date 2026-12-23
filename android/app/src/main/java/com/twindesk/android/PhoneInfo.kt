@@ -70,10 +70,6 @@ class PhoneInfo(core: Core) : Feature(core) {
                 sendInfo(true)
             }
         }, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED))
-        // Do Not Disturb switched on or off: a computer that follows it hears at once (Dnd.kt).
-        core.ctx.registerReceiver(object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) = sendInfo(false)
-        }, IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
         core.ctx.getSystemService(DisplayManager::class.java).registerDisplayListener(object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(id: Int) {}
             override fun onDisplayRemoved(id: Int) {}
@@ -81,7 +77,25 @@ class PhoneInfo(core: Core) : Feature(core) {
         }, Handler(Looper.getMainLooper()))
     }
 
+    // Do Not Disturb switched on or off: told at once, but only to a computer that asked (dnd.follow, Dnd.kt).
+    private val dndChanged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = sendInfo(false) }
+    private fun followDnd(on: Boolean) {
+        if (on == core.dnd.followed) return
+        core.dnd.followed = on
+        if (on) {
+            core.ctx.registerReceiver(dndChanged, IntentFilter(android.app.NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED))
+            sendInfo(false) // as it is now, if that isn't what it had
+        } else runCatching { core.ctx.unregisterReceiver(dndChanged) }
+    }
+    override fun onClosed() = followDnd(false)
+    override fun onMessage(t: String, m: JSONObject): Boolean {
+        if (t != "dnd.follow") return false
+        followDnd(m.optBoolean("on"))
+        return true
+    }
+
     override fun onWelcome(host: Host) {
+        followDnd(false)
         lastSent = ""
         // The Mac takes a peer that never says otherwise for an older viewer of its screen (and
         // starts sharing): say at once that the phone isn't watching its screen (MacSound tells
@@ -132,7 +146,7 @@ class PhoneInfo(core: Core) : Feature(core) {
                 "release" to Build.VERSION.RELEASE, "sdk" to Build.VERSION.SDK_INT, "battery" to battery, "charging" to charging,
                 "colors" to jsonArray(colors()), "display" to display(), "dnd" to core.dnd.on,
                 // This app's version and what it can do that older ones can't (the computer picks by them).
-                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(CAPS),
+                "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(CAPS + if (PhoneDrive.supported && core.moduleOn("files")) listOf("drive") else emptyList()),
             )
             val key = m.toString()
             if (withWallpaper && !core.link.ble) wallpaperImage()?.let { m.put("wallpaper", it) } // too big for Bluetooth

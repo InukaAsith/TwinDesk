@@ -57,7 +57,7 @@ When this phone isn’t near	android
 Hold notifications while I’m away	android
 They wait on this phone. Back near, what’s still here goes to {name} without pop-ups	android
 Screen and control only while I’m near	android
-This phone’s screen, app windows, camera, typing and mouse, texts and calls from {name}	android
+Covers this phone’s screen, app windows, camera, typing and mouse, and texts and calls from {name}. Its photos, files and sound aren’t covered	android
 How near	android
 Measured where you sit	android
 Close to {name}. Measure where you sit for a better fit	android

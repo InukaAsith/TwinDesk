@@ -34,6 +34,7 @@ old behaviour.
 |---|---|---|---|
 | `fx: 1` / `fx: token` | hello / welcome | Fast files: file bytes over HTTPS on the session's port | `file.chunk` on the session |
 | `fx2: 1` | hello and welcome | fx2: the file engine in its own process, parallel ranges | fx, then `file.chunk` |
+| `rs: {id, m}`, `q: 1` | each `file.offer` | The file can go on where it stopped (answered by `rs` in `file.accept`); the sender takes `files.ctl` | the file starts over; only Cancel for the receiver |
 | `fxPlain: 1` | hello and welcome | Unencrypted file bytes allowed on the local network (Files › Encrypt file transfers off on both) | encrypted fx2 |
 | `il: {…}` | hello and welcome | tdv2: the encrypted UDP input lane, with its port | tdv1 (input on the session) |
 | `rc: 1` | hello / welcome (and the beacon) | A paired phone may return to its session without taking it over (Mac; Windows and Linux too since #266) | plain hello (takes the session) |
@@ -79,6 +80,8 @@ and start only when the other side answers.
 | Message | Feature | An app without it |
 |---|---|---|
 | `drive.hello {v: 1}` | TwinDesk Drive or Shared folders ([drive.md](drive.md)), both sides switched on | ignores it, so Drive never starts |
+| `phone.info` caps `drive` | an Android phone that can keep TwinDesk Drive and Shared folders in sync ([drive.md](drive.md)); computers keep its id in `settings.drive.phones` | the phone gets no Drive message and browses shared folders |
+| `drive.folders {v: 1, list}` | from a phone: it can keep these folders in sync | without `v`, a phone's list is ignored |
 | `drive.folders {list}` (after `drive.hello`) | Shared folders, each with its own devices ([drive.md](drive.md)) | an older app never sends it and is never sent a folder's `f` messages; only the main folder syncs with it |
 | `audio.outs {outs, route, lat}` (receiver to sender, while the sender's sound plays there) | Audio › the mixer: the receiver's speakers, the route it keeps for that sender and the delay heard (`shared/sound-route.js`) | an older receiver never sends it: the sender's mixer shows that computer with no speakers to pick, and its sound plays on its default speaker, as before |
 | `audio.route {outs?, sync?}` (sender to receiver) | Audio › the mixer: the sender's pick of the receiver's speakers, and Keep speakers in sync (ms) | an older receiver ignores it |

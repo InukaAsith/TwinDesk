@@ -9,17 +9,27 @@
 // truncates the file to its size up front and writes each range at its offset. Each side hashes each
 // range (SHA-256) while it streams; file.end carries the sender's, so nothing is read twice.
 //
+// A file that can go on where it stopped (docs/protocol.md "Resuming inside a file"; both apps said so in
+// file.offer and file.accept) is cut into segments of segSize(size) bytes, each hashed on its own. The
+// ranges are then whole segments (&seg= in the request) and only the ones the receiver hasn't got go:
+// a fresh file still goes as 4 long ranges, so nothing is slower. The receiver adds "<segment> <hash>"
+// to the file's log once that segment is written (shared/partials.js reads it back). What was there
+// before is read and hashed again on both sides unless it came in this run, so the hashes at the end
+// are always of the bytes in the file.
+//   rs: {seg, have, key?, log?}   have: [segment] for the sender, [[segment, hash]] for the receiver (hash
+//   null: read it from the file). key: the sender's, for the hashes it knows from before.
+//
 // Messages, main -> engine:
 //   {op:'listen', tls}                                    -> {ev:'port', port} (0: none)
 //   {op:'tokens', list, plain?}                            the fx tokens our server takes (plain: our plain server's)
 //   {op:'plain', on}                                       our plain HTTP server (fxPlain) -> {ev:'plainPort', port}
-//   {op:'serve', id, path, size}                           host: the guest GETs it
-//   {op:'put', id, path, size, to}                         guest: PUT it (to: {host, port, fp, token, plain?})
-//   {op:'pull', id, path, size, to}                        guest: GET it into path
-//   {op:'target', id, path}                                host: answer to 'want' (path null: refused)
+//   {op:'serve', id, path, size, rs?}                      host: the guest GETs it
+//   {op:'put', id, path, size, to, rs?}                    guest: PUT it (to: {host, port, fp, token, plain?})
+//   {op:'pull', id, path, size, to, rs?}                   guest: GET it into path
+//   {op:'target', id, path, rs?}                           host: answer to 'want' (path null: refused)
 //   {op:'cancel', id}, {op:'reset'}
 // engine -> main:
-//   {ev:'want', id, size}                                  host: a PUT came for a file not targeted yet
+//   {ev:'want', id, size, rs}                              host: a PUT came for a file not targeted yet
 //   {ev:'bytes', id, dir, n}                               progress ('send' | 'recv')
 //   {ev:'done', id, dir, hashes}                           every range through; hashes in range order
 //   {ev:'failed', id, dir, early, message}                 early: no byte went (send it another way)
@@ -37,6 +47,8 @@ const RANGES = 4;
 const ALIGN = 1024 * 1024;
 const READ_BYTES = 1024 * 1024;
 const WRITE_BYTES = 1024 * 1024; // gathered before a write at an offset
+const WRITE_SPARE = 256 * 1024; // … and what may come with the last piece
+const LOG_MS = 500;
 const IDLE_MS = 30000;
 const REAP_MS = 10 * 60 * 1000; // a transfer or a served file nothing moved on for this long is dropped
 const REAP_EVERY_MS = 60000;
@@ -50,6 +62,59 @@ function plan(size) {
   const out = [];
   for (let off = 0, i = 0; off < size; off += step, i++) out.push({ i, off, len: Math.min(step, size - off) });
   return out;
+}
+
+// ---- segments (resuming inside a file) ----
+
+const SEG_MIN = 4 * 1024 * 1024;
+const SEG_MAX_COUNT = 2048; // their hashes go in file.end
+const segSize = (size) => Math.max(SEG_MIN, Math.ceil(size / SEG_MAX_COUNT / ALIGN) * ALIGN);
+const segCount = (size) => Math.ceil(size / segSize(size));
+
+// What still has to go, as ranges of whole segments: [{i, off, len}], none longer than a quarter of it.
+// have: a Set of segments.
+function runs(size, have) {
+  const seg = segSize(size), n = segCount(size);
+  const max = Math.max(1, Math.ceil((n - have.size) / RANGES));
+  const out = [];
+  for (let i = 0; i < n;) {
+    if (have.has(i)) { i++; continue; }
+    let e = i;
+    while (e < n && e - i < max && !have.has(e)) e++;
+    out.push({ i, off: i * seg, len: Math.min(size, e * seg) - i * seg });
+    i = e;
+  }
+  return out;
+}
+
+// Hashes a range segment by segment as it streams: on(segment, hash) as each one ends.
+class SegHash {
+  constructor(size, off, on) {
+    this.seg = segSize(size);
+    this.size = size;
+    this.i = off / this.seg;
+    this.on = on;
+    this._start();
+  }
+
+  _start() {
+    this.left = Math.min(this.seg, this.size - this.i * this.seg);
+    this.hash = crypto.createHash('sha256');
+  }
+
+  update(b) {
+    while (b.length) {
+      const n = Math.min(b.length, this.left);
+      this.hash.update(n === b.length ? b : b.subarray(0, n));
+      this.left -= n;
+      if (this.left) return;
+      this.on(this.i, this.hash.digest('hex'));
+      this.i++;
+      this._start();
+      if (n === b.length) return;
+      b = b.subarray(n);
+    }
+  }
 }
 
 const same = (a, b) => {
@@ -69,9 +134,12 @@ function early(message) {
 // Writes into a file at offsets: one fd per file, writes gathered to WRITE_BYTES, the source paused
 // while one is on its way.
 class RangeWriter {
-  constructor(fd, off, len, src) {
-    Object.assign(this, { fd, pos: off, left: len, src, parts: [], size: 0, busy: false, err: null, got: 0 });
-    this.hash = crypto.createHash('sha256');
+  // segs: null, or {size (the file's), on(segment, hash) once that segment is in the file}.
+  constructor(fd, off, len, src, segs = null) {
+    Object.assign(this, { fd, pos: off, left: len, src, parts: [], size: 0, busy: false, err: null, got: 0, off });
+    this.hashed = []; // segments hashed, not all written yet: [{i, hex, end}]
+    this.segs = segs;
+    this.hash = segs ? new SegHash(segs.size, off, (i, hex) => this.hashed.push({ i, hex, end: Math.min(segs.size, (i + 1) * segSize(segs.size)) })) : crypto.createHash('sha256');
     this.waiters = [];
   }
 
@@ -87,7 +155,7 @@ class RangeWriter {
 
   _write() {
     if (this.busy || !this.size || this.err) return;
-    const buf = this.parts.length === 1 ? this.parts[0] : Buffer.concat(this.parts, this.size);
+    const buf = this._gather();
     this.parts = [];
     this.size = 0;
     this.busy = true;
@@ -100,6 +168,7 @@ class RangeWriter {
       this.busy = false;
       if (err) this.err = err;
       this.got += buf.length;
+      while (!err && this.hashed.length && this.hashed[0].end <= this.off + this.got) { const h = this.hashed.shift(); this.segs.on(h.i, h.hex); }
       if (this.src && !this.err) this.src.resume();
       if (this.size >= WRITE_BYTES) this._write();
       else if (!this.busy) for (const w of this.waiters.splice(0)) w();
@@ -107,7 +176,18 @@ class RangeWriter {
     go(0);
   }
 
-  // Everything written: resolves with the range's hash (rejects on a write error or a short range).
+  // The parts as one buffer. One write is on its way at a time, so a long range uses the same memory for
+  // each instead of a new MB every time.
+  _gather() {
+    if (this.parts.length === 1) return this.parts[0];
+    if (this.size < WRITE_BYTES || this.size > WRITE_BYTES + WRITE_SPARE) return Buffer.concat(this.parts, this.size);
+    if (!this.mem) this.mem = Buffer.allocUnsafeSlow(WRITE_BYTES + WRITE_SPARE);
+    let at = 0;
+    for (const p of this.parts) at += p.copy(this.mem, at);
+    return this.mem.subarray(0, at);
+  }
+
+  // Everything written: resolves with the range's hash, none with segments (rejects on a write error or a short range).
   finish() {
     return new Promise((resolve, reject) => {
       const check = () => {
@@ -115,11 +195,50 @@ class RangeWriter {
         if (this.busy) return;
         if (this.err) return reject(this.err);
         if (this.left !== 0) return reject(new Error('size mismatch'));
-        resolve(this.hash.digest('hex'));
+        resolve(this.segs ? null : this.hash.digest('hex'));
       };
       this.waiters.push(check);
       check();
     });
+  }
+}
+
+// A resumable file's log: a line is added once its segment is in the file, so a kill at any moment leaves
+// a log that says no more than what is there (a last line cut short is skipped when it's read).
+class SegLog {
+  constructor(file) {
+    this.lines = [];
+    this.busy = false;
+    try { this.fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_APPEND); } catch (_) { this.fd = null; } // then the file just can't be resumed
+  }
+
+  // Twice a second at most: what a kill loses of it comes again.
+  add(line) {
+    this.lines.push(line);
+    if (!this.timer) this.timer = setTimeout(() => { this.timer = null; this._go(); }, LOG_MS);
+  }
+
+  _go() {
+    if (this.busy || this.fd === null || !this.lines.length) return;
+    this.busy = true;
+    const s = this.lines.splice(0).join('');
+    fs.write(this.fd, s, null, 'utf8', () => {
+      this.busy = false;
+      if (this.closing) this._end();
+    });
+  }
+
+  close() {
+    clearTimeout(this.timer);
+    this.closing = true;
+    if (!this.busy) this._end();
+  }
+
+  _end() {
+    if (this.fd === null) return;
+    try { if (this.lines.length) fs.writeSync(this.fd, this.lines.splice(0).join('')); } catch (_) { /* a full disk */ }
+    try { fs.closeSync(this.fd); } catch (_) { /* closed */ }
+    this.fd = null;
   }
 }
 
@@ -141,6 +260,7 @@ class Engine {
     this.reaper = null; // runs only while something is incoming or served (_arm), so an idle engine never wakes
     this.agent = this._agent();
     this.plainAgent = new http.Agent({ keepAlive: true, maxSockets: 32 });
+    this.known = new Map(); // rs.key -> the hashes of the segments we sent in this run
   }
 
   _agent() {
@@ -159,7 +279,7 @@ class Engine {
         case 'serve': return this._serve(m);
         case 'put': return this._put(m);
         case 'pull': return this._pull(m);
-        case 'target': return this._target(m.id, m.path);
+        case 'target': return this._target(m.id, m.path, m.rs);
         case 'cancel': return this._cancel(m.id, 'Cancelled');
         case 'reset': return this._reset();
       }
@@ -234,8 +354,14 @@ class Engine {
     const q = (k) => Number(url.searchParams.get(k));
     const r = { i: q('i'), off: q('off'), len: q('len'), total: q('total') };
     if (!id || id.length > 100 || !Object.values(r).every(Number.isSafeInteger)) return fail(400);
-    const want = plan(r.total)[r.i];
-    if (!want || want.off !== r.off || want.len !== r.len) return fail(400);
+    if (url.searchParams.has('seg')) {
+      r.seg = q('seg');
+      const end = r.off + r.len;
+      if (r.total <= 0 || r.seg !== segSize(r.total) || r.off < 0 || r.len <= 0 || r.off !== r.i * r.seg || end > r.total || (end % r.seg && end !== r.total)) return fail(400);
+    } else {
+      const want = plan(r.total)[r.i];
+      if (!want || want.off !== r.off || want.len !== r.len) return fail(400);
+    }
     req.setTimeout(IDLE_MS, () => req.destroy());
     if (req.method === 'GET') return this._get(id, r, req, res);
     if (req.method === 'PUT') return this._putIn(id, r, req, res);
@@ -245,15 +371,16 @@ class Engine {
   // GET: a range of a file we serve.
   _get(id, r, req, res) {
     const s = this.serving.get(id);
-    if (!s || s.size !== r.total || s.hashes[r.i] !== undefined || s.busy.has(r.i)) {
+    if (!s || s.size !== r.total || !!s.rs !== !!r.seg || !this._free(s, r)) {
       res.writeHead(404);
       return res.end();
     }
-    s.busy.add(r.i);
+    this._take(s, r);
     s.touched = Date.now();
-    const hash = crypto.createHash('sha256');
+    const hash = s.rs ? this._sentHash(s, r) : crypto.createHash('sha256');
     const rs = r.len ? fs.createReadStream(s.path, { start: r.off, end: r.off + r.len - 1, highWaterMark: READ_BYTES }) : null;
     s.reqs.add(res);
+    s.open = (s.open || 0) + 1;
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': r.len });
     const gone = (e) => {
       if (this.serving.get(id) !== s) return;
@@ -265,12 +392,9 @@ class Engine {
     res.on('finish', () => {
       if (this.serving.get(id) !== s) return;
       s.reqs.delete(res);
-      s.hashes[r.i] = hash.digest('hex');
-      if (--s.left === 0) {
-        this.serving.delete(id);
-        this._flushCount(id, 'send');
-        this.post({ ev: 'done', id, dir: 'send', hashes: s.hashes });
-      }
+      s.open--;
+      if (!s.rs) { s.hashes[r.i] = hash.digest('hex'); s.left--; }
+      this._sent(id, s, this.serving);
     });
     if (!rs) return res.end();
     rs.on('error', gone);
@@ -279,26 +403,132 @@ class Engine {
   }
 
   _serve(m) {
-    const ranges = plan(m.size);
-    this.serving.set(m.id, { path: m.path, size: Number(m.size), hashes: new Array(ranges.length), left: ranges.length, busy: new Set(), reqs: new Set(), sent: 0, touched: Date.now() });
+    const n = m.rs ? segCount(m.size) : plan(m.size).length;
+    const s = { path: m.path, size: Number(m.size), hashes: new Array(n), left: n, busy: new Set(), reqs: new Set(), sent: 0, touched: Date.now(), rs: m.rs || null };
+    this.serving.set(m.id, s);
     this._arm();
+    if (s.rs) this._oldSegs(m.id, s, 'send', this.serving);
+  }
+
+  // ---- segments ----
+
+  // The segments of a range (a range without them: its own number), all still free / taken by it.
+  _parts(r) {
+    if (!r.seg) return [r.i];
+    const out = [];
+    for (let i = r.i; i * r.seg < r.off + r.len; i++) out.push(i);
+    return out;
+  }
+
+  _free(f, r) {
+    return this._parts(r).every((i) => f.hashes[i] === undefined && !f.busy.has(i));
+  }
+
+  _take(f, r) {
+    for (const i of this._parts(r)) f.busy.add(i);
+  }
+
+  // The sender's hash of a range as it goes; kept for a next time in this run (rs.key).
+  _sentHash(f, r) {
+    const keep = this._known(f.rs.key);
+    return new SegHash(f.size, r.off, (i, hex) => { f.hashes[i] = hex; if (keep) keep[i] = hex; f.left--; });
+  }
+
+  _known(key) {
+    if (!key) return null;
+    let k = this.known.get(key);
+    if (k) this.known.delete(key); // the newest last
+    else k = {};
+    this.known.set(key, k);
+    if (this.known.size > 50) this.known.delete(this.known.keys().next().value);
+    return k;
+  }
+
+  // The segments that went before: their hashes, known from this run or read from the file again (while
+  // the rest goes). map: where the file still is while it isn't stopped.
+  _oldSegs(id, f, dir, map) {
+    const keep = dir === 'send' ? this._known(f.rs.key) : null;
+    const read = [];
+    const set = (i, hex) => {
+      if (f.hashes[i] !== undefined) return;
+      f.hashes[i] = hex;
+      if (keep) keep[i] = hex;
+      f.left--;
+    };
+    for (const e of f.rs.have || []) {
+      const [i, hex] = Array.isArray(e) ? e : [e, keep && keep[e]];
+      f.busy.add(i);
+      if (hex) set(i, hex); else read.push(i);
+    }
+    f.reading = true;
+    const seg = segSize(f.size);
+    const alive = () => map.get(id) === f;
+    const go = async () => {
+      if (!read.length) return;
+      const h = await fs.promises.open(f.path, 'r');
+      try {
+        const buf = Buffer.allocUnsafe(READ_BYTES);
+        for (const i of read) {
+          const hash = crypto.createHash('sha256');
+          const end = Math.min(f.size, (i + 1) * seg);
+          for (let pos = i * seg; pos < end;) {
+            const { bytesRead } = await h.read(buf, 0, Math.min(buf.length, end - pos), pos);
+            if (!alive()) return;
+            if (!bytesRead) throw new Error('the file shrank');
+            hash.update(buf.subarray(0, bytesRead));
+            pos += bytesRead;
+            f.touched = Date.now();
+          }
+          set(i, hash.digest('hex'));
+        }
+      } finally {
+        await h.close().catch(() => {});
+      }
+    };
+    go().then(() => {
+      if (!alive()) return;
+      f.reading = false;
+      if (dir === 'send') this._sent(id, f, map); else this._whole(id, f);
+    }, (e) => alive() && this._failed(id, dir, e));
+  }
+
+  // The sender: done once every range (and every segment that went before) has its hash.
+  _sent(id, f, map) {
+    if (f.left > 0 || f.reading || (f.rs && f.open)) return;
+    map.delete(id);
+    this._flushCount(id, 'send');
+    this.post({ ev: 'done', id, dir: 'send', hashes: f.hashes });
+  }
+
+  // The receiver, the same: no request still answering either.
+  _whole(id, f) {
+    if (f.left > 0 || f.reading || (f.rs && f.open)) return;
+    this._received(id, f);
+  }
+
+  // A resumable file being received: every segment that is in the file goes in its log.
+  _gotSeg(f, i, hex) {
+    if (f.hashes[i] !== undefined) return;
+    f.hashes[i] = hex;
+    f.left--;
+    if (f.log) f.log.add(`${i} ${hex}\n`);
   }
 
   // PUT: a range of a file the guest sends us. The first one asks main where it goes ('want').
   _putIn(id, r, req, res) {
     let f = this.incoming.get(id);
     if (!f) {
-      const ranges = plan(r.total);
-      f = { size: r.total, path: undefined, fd: null, hashes: new Array(ranges.length), left: ranges.length, queue: [], reqs: new Set(), busy: new Set(), got: 0, touched: Date.now() };
+      const n = r.seg ? segCount(r.total) : plan(r.total).length;
+      f = { size: r.total, path: undefined, fd: null, hashes: new Array(n), left: n, queue: [], reqs: new Set(), busy: new Set(), got: 0, touched: Date.now(), rs: null, seg: r.seg || 0, open: 0 };
       this.incoming.set(id, f);
       this._arm();
-      this.post({ ev: 'want', id, size: r.total });
+      this.post({ ev: 'want', id, size: r.total, rs: !!r.seg });
     }
-    if (f.size !== r.total || f.hashes[r.i] !== undefined || f.busy.has(r.i)) {
+    if (f.size !== r.total || f.seg !== (r.seg || 0) || !this._free(f, r)) {
       res.writeHead(409);
       return res.end();
     }
-    f.busy.add(r.i);
+    this._take(f, r);
     f.touched = Date.now();
     req.pause();
     f.reqs.add(req);
@@ -312,7 +542,7 @@ class Engine {
     };
     const drop = () => {
       if (taken || this.incoming.get(id) !== f || !f.reqs.delete(req)) return;
-      f.busy.delete(r.i);
+      for (const i of this._parts(r)) f.busy.delete(i);
       const qi = f.queue.indexOf(go);
       if (qi !== -1) f.queue.splice(qi, 1);
       if (!f.reqs.size && !f.busy.size) this._failed(id, 'recv', new Error('the transfer stopped'), f.got === 0);
@@ -323,28 +553,45 @@ class Engine {
     else go();
   }
 
-  _target(id, path) {
+  _target(id, path, rs = null) {
     const f = this.incoming.get(id);
     if (!f || f.path !== undefined) return;
+    if (path && !!rs !== !!f.seg) path = null;
     if (!path) {
       this.incoming.delete(id);
       for (const req of f.reqs) req.destroy();
       return;
     }
     try {
-      f.fd = fs.openSync(path, fs.constants.O_RDWR | fs.constants.O_CREAT, 0o644);
-      fs.ftruncateSync(f.fd, f.size);
+      this._openFile(f, path, rs);
     } catch (e) {
       return this._failed(id, 'recv', e, true);
     }
-    f.path = path;
+    if (rs) this._oldSegs(id, f, 'recv', this.incoming);
     for (const go of f.queue.splice(0)) go();
+  }
+
+  // The file a receiver writes into, at its whole size (rs: made by shared/partials.js already).
+  _openFile(f, path, rs) {
+    f.fd = fs.openSync(path, fs.constants.O_RDWR | (rs ? 0 : fs.constants.O_CREAT), 0o644);
+    try {
+      if (!rs || fs.fstatSync(f.fd).size !== f.size) fs.ftruncateSync(f.fd, f.size);
+    } catch (e) {
+      fs.closeSync(f.fd);
+      f.fd = null;
+      throw e;
+    }
+    f.path = path;
+    f.rs = rs || null;
+    if (rs && rs.log) f.log = new SegLog(rs.log);
   }
 
   // The body of a range (a PUT's or a GET response's) into the file at its offset.
   _takeRange(id, f, r, src, ok, refuse) {
     if (this.incoming.get(id) !== f && this.pulls.get(id) !== f) return refuse && refuse(410);
-    const w = new RangeWriter(f.fd, r.off, r.len, src);
+    const alive = () => this.incoming.get(id) === f || this.pulls.get(id) === f;
+    const w = new RangeWriter(f.fd, r.off, r.len, src, f.rs ? { size: f.size, on: (i, hex) => { if (alive()) this._gotSeg(f, i, hex); } } : null);
+    f.open = (f.open || 0) + 1;
     src.on('data', (b) => {
       if (!w.push(b)) {
         src.destroy();
@@ -361,9 +608,11 @@ class Engine {
       w.finish().then((hex) => {
         if (this.incoming.get(id) !== f && this.pulls.get(id) !== f) return;
         f.reqs.delete(src);
-        f.hashes[r.i] = hex;
+        f.open--;
+        if (!f.rs) { f.hashes[r.i] = hex; f.left--; }
         if (ok) ok();
-        if (--f.left === 0) this._received(id, f);
+        if (f.next) f.next();
+        this._whole(id, f);
       }, (e) => this._failed(id, 'recv', e));
     });
     src.resume();
@@ -372,6 +621,7 @@ class Engine {
   _received(id, f) {
     if (this.incoming.get(id) === f) this.incoming.delete(id);
     if (this.pulls.get(id) === f) this.pulls.delete(id);
+    if (f.log) f.log.close();
     try { fs.closeSync(f.fd); } catch (e) { return this.post({ ev: 'failed', id, dir: 'recv', early: false, message: e.message }); }
     f.fd = null;
     this._flushCount(id, 'recv');
@@ -383,7 +633,7 @@ class Engine {
   _req(to, method, id, r, size) {
     return (to.plain ? http : https).request({
       host: to.host, port: to.port, method, agent: to.plain ? this.plainAgent : this.agent,
-      path: `${PATH}${encodeURIComponent(id)}?i=${r.i}&off=${r.off}&len=${r.len}&total=${size}`,
+      path: `${PATH}${encodeURIComponent(id)}?i=${r.i}&off=${r.off}&len=${r.len}&total=${size}${r.seg ? `&seg=${r.seg}` : ''}`,
       headers: { [HEADER]: to.token, ...(method === 'PUT' ? { 'content-type': 'application/octet-stream', 'content-length': r.len } : {}) },
     });
   }
@@ -404,13 +654,16 @@ class Engine {
   }
 
   _put(m) {
-    const ranges = plan(m.size);
-    const o = { reqs: new Set(), hashes: new Array(ranges.length), left: ranges.length, sent: 0 };
+    const ranges = this._ranges(m);
+    const n = m.rs ? segCount(m.size) : ranges.length;
+    const o = { path: m.path, size: Number(m.size), reqs: new Set(), hashes: new Array(n), busy: new Set(), left: n, sent: 0, open: 0, rs: m.rs || null };
     this.outgoing.set(m.id, o);
-    for (const r of ranges) {
+    if (o.rs) this._oldSegs(m.id, o, 'send', this.outgoing);
+    this._few(ranges, o, (r) => {
       const req = this._req(m.to, 'PUT', m.id, r, m.size);
       o.reqs.add(req);
-      const hash = crypto.createHash('sha256');
+      o.open++;
+      const hash = o.rs ? this._sentHash(o, r) : crypto.createHash('sha256');
       req.setTimeout(IDLE_MS, () => req.destroy(new Error('stalled')));
       req.on('error', (e) => this.outgoing.get(m.id) === o && this._failed(m.id, 'send', o.sent ? e : early(e.message), !o.sent));
       req.on('response', (res) => {
@@ -419,12 +672,10 @@ class Engine {
           if (this.outgoing.get(m.id) !== o) return;
           if (res.statusCode !== 200) return this._failed(m.id, 'send', early(`HTTP ${res.statusCode}`), !o.sent);
           o.reqs.delete(req);
-          o.hashes[r.i] = hash.digest('hex');
-          if (--o.left === 0) {
-            this.outgoing.delete(m.id);
-            this._flushCount(m.id, 'send');
-            this.post({ ev: 'done', id: m.id, dir: 'send', hashes: o.hashes });
-          }
+          o.open--;
+          if (!o.rs) { o.hashes[r.i] = hash.digest('hex'); o.left--; }
+          o.next();
+          this._sent(m.id, o, this.outgoing);
         });
       });
       this._pinned(req, m.to.fp, () => {
@@ -436,21 +687,35 @@ class Engine {
         rs.on('error', (e) => { req.destroy(); this._failed(m.id, 'send', e); });
         rs.pipe(req);
       }, !!m.to.plain);
-    }
+    });
+  }
+
+  // The ranges to ask for or send.
+  _ranges(m) {
+    if (!m.rs) return plan(m.size);
+    const seg = segSize(Number(m.size));
+    return runs(Number(m.size), new Set((m.rs.have || []).map((e) => (Array.isArray(e) ? e[0] : e)))).map((r) => ({ ...r, seg }));
+  }
+
+  // RANGES of them at a time: what is left of a file cut off a few times can be more than that.
+  _few(ranges, o, go) {
+    const rest = ranges.slice();
+    o.next = () => { if (rest.length) go(rest.shift()); };
+    for (let i = 0; i < RANGES; i++) o.next();
   }
 
   _pull(m) {
-    const ranges = plan(m.size);
-    let fd;
+    const ranges = this._ranges(m);
+    const n = m.rs ? segCount(m.size) : ranges.length;
+    const f = { size: Number(m.size), fd: null, hashes: new Array(n), left: n, reqs: new Set(), busy: new Set(), got: 0, open: 0 };
+    this.pulls.set(m.id, f);
     try {
-      fd = fs.openSync(m.path, fs.constants.O_RDWR | fs.constants.O_CREAT, 0o644);
-      fs.ftruncateSync(fd, Number(m.size));
+      this._openFile(f, m.path, m.rs);
     } catch (e) {
       return this._failed(m.id, 'recv', early(e.message), true);
     }
-    const f = { size: Number(m.size), path: m.path, fd, hashes: new Array(ranges.length), left: ranges.length, reqs: new Set(), got: 0 };
-    this.pulls.set(m.id, f);
-    for (const r of ranges) {
+    if (f.rs) this._oldSegs(m.id, f, 'recv', this.pulls);
+    this._few(ranges, f, (r) => {
       const req = this._req(m.to, 'GET', m.id, r, m.size);
       f.reqs.add(req);
       req.setTimeout(IDLE_MS, () => req.destroy(new Error('stalled')));
@@ -465,7 +730,7 @@ class Engine {
         this._takeRange(m.id, f, r, res, null, null);
       });
       this._pinned(req, m.to.fp, () => { if (this.pulls.get(m.id) === f) req.end(); }, !!m.to.plain);
-    }
+    });
   }
 
   // ---- the rest ----
@@ -532,6 +797,7 @@ class Engine {
         if (!f) continue;
         map.delete(id);
         kill(f.reqs);
+        if (f.log) f.log.close();
         if (f.fd !== null && f.fd !== undefined) {
           const fd = f.fd;
           f.fd = null;
@@ -571,4 +837,4 @@ if (require.main === module || process.parentPort) {
   }
 }
 
-module.exports = { Engine, plan, PATH, HEADER };
+module.exports = { Engine, plan, PATH, HEADER, ONE_RANGE_MAX, segSize, segCount, runs, SegHash };

@@ -30,6 +30,7 @@ class TwinService : Service() {
         // Closed (Exit, or for a banking app) and Android started the service again by itself:
         // no "Ready to connect", it stops at once. Opening TwinDesk (Core.wake) clears this.
         if (closed(core)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        core.widgets.changed() // back after Android ended the process: the home screen has a picture of before
     }
 
     private fun closed(core: Core) = core.store.flag("exited", false) || core.bank.pending

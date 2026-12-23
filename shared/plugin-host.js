@@ -197,7 +197,8 @@ class PluginHost {
     if (can('notify') && s.notify) ctx.notify = (title, body, onClick) => s.notify(String(title || m.name).slice(0, 100), String(body || '').slice(0, 300), onClick);
     if (can('notify') && s.openPage) ctx.openPage = () => s.openPage(id);
     if (can('open') && s.open) ctx.open = (target) => s.open(String(target || ''));
-    if (can('files') && s.pick) ctx.pickFiles = () => s.pick();
+    if (can('files') && s.pick) ctx.pickFiles = (o) => s.pick({ folders: !!o && o.folders === true });
+    if (can('files') && s.received) ctx.receivedFolder = () => s.received();
     if (can('clipboard') && s.clipboard) ctx.clipboard = s.clipboard;
     if (can('devices')) ctx.devices = { list: () => (this.net ? this.net.ids().map((d) => ({ id: d, ...this.net.info(d) })) : []) };
     if (can('peer')) ctx.peer = this._peer(live);
