@@ -36,6 +36,7 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     private(set) var host: Computer?
     private(set) var rttMs: Int?
     private(set) var address = "" // where the socket goes now
+    private(set) var port: UInt16 = 0 // … and its port (the host's own is another one while a Bluetooth pipe opened the session)
     var connected: Bool { state == "connected" }
     // Through the USB cable (Usb.swift mirrors the computer's port on 127.0.0.1).
     var wired: Bool { address == "127.0.0.1" && !viaBle }
@@ -63,7 +64,7 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     private let resumeLock = NSLock()
     // The computer said how to resume this session (any thread).
     var resumable: Bool { resumeLock.lock(); defer { resumeLock.unlock() }; return hasKey }
-    private var pending: (task: URLSessionWebSocketTask, address: String, ble: Bool, done: (Bool) -> Void)?
+    private var pending: (task: URLSessionWebSocketTask, address: String, port: UInt16, ble: Bool, done: (Bool) -> Void)?
     private let qLock = NSLock()
 
     // Quiet links (shared/quiet.js, #143): while nothing is live here and the computer says the same
@@ -145,7 +146,7 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
             guard !address.isEmpty, port > 0, let url = URL(string: "wss://\(a):\(port)") else { return DispatchQueue.main.async { done(false) } }
             let t = self.session.webSocketTask(with: url)
             t.maximumMessageSize = Proto.maxPayload
-            self.pending = (t, address, ble, done)
+            self.pending = (t, address, port, ble, done)
             t.resume()
             self.receivePending(t)
             self.q.asyncAfter(deadline: .now() + (ble ? 20 : 8)) {
@@ -183,6 +184,7 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
         let old = ws
         ws = t
         address = p.address
+        port = p.port
         viaBle = p.ble
         lastRx = Date()
         quietSince = nil
@@ -256,6 +258,7 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
         lastCode = nil
         pinFp = fp
         self.address = address
+        self.port = port
         let h = address.contains(":") ? "[\(address)]" : address
         // No address (a computer never seen on a network): nothing to open; URLSession throws on a URL
         // without a host.
@@ -606,10 +609,10 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     // the network, the cable, a Wi-Fi Direct group or a hotspot (this phone's or the computer's) alike,
     // as the computers' fastfile.js usable(); anything wrong before a byte: file.chunk (Files.swift).
     func fxRequest(_ id: String, method: String) -> URLRequest? {
-        guard state == "connected", !viaBle, !fxToken.isEmpty, let h = host else { return nil }
+        guard state == "connected", !viaBle, !fxToken.isEmpty else { return nil }
         let a = address.contains(":") ? "[\(address)]" : address
         let enc = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
-        guard let url = URL(string: "https://\(a):\(h.port)\(Proto.fxPath)\(enc)") else { return nil }
+        guard let url = URL(string: "https://\(a):\(port)\(Proto.fxPath)\(enc)") else { return nil }
         var r = URLRequest(url: url)
         r.httpMethod = method
         r.setValue(fxToken, forHTTPHeaderField: Proto.fxHeader)
@@ -626,12 +629,18 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
 
     // An HTTPS request to the session's computer (its port), e.g. the screen's stream.
     func sessionRequest(_ path: String, method: String) -> URLRequest? {
-        guard state == "connected", let h = host else { return nil }
+        guard state == "connected" else { return nil }
         let a = address.contains(":") ? "[\(address)]" : address
-        guard let url = URL(string: "https://\(a):\(h.port)\(path)") else { return nil }
+        guard let url = URL(string: "https://\(a):\(port)\(path)") else { return nil }
         var r = URLRequest(url: url)
         r.httpMethod = method
         return r
+    }
+
+    // Where a synced folder's files go (SyncHttp.swift), or nil when they can't (no token, Bluetooth).
+    func syncBase() -> (base: String, token: String)? {
+        guard state == "connected", !viaBle, !fxToken.isEmpty, port > 0 else { return nil }
+        return ("https://\(address.contains(":") ? "[\(address)]" : address):\(port)", fxToken)
     }
 
     // The session's URLSession: its certificate check pins the computer for fx too.
