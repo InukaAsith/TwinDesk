@@ -27,6 +27,7 @@ final class Core: ObservableObject, LinkEvents {
     lazy var history = History(self) // the clipboard's and notifications' history, kept encrypted when asked
     lazy var files = Files(self)
     lazy var fclip = FileClip(self)
+    lazy var drive = PhoneDrive(self) // TwinDesk Drive and shared folders, kept in sync with the computers (off until turned on)
     lazy var info = PhoneInfo(self)
     lazy var taskAlerts = TaskAlerts(self) // terminal task alerts from the computer (Notifs.swift)
     lazy var capture = Capture(self) // Camera › Take a photo / Scan document, asked by the computer (Capture.swift)
@@ -93,6 +94,7 @@ final class Core: ObservableObject, LinkEvents {
     }
 
     func setFront(_ on: Bool) {
+        if on != inFront { drive.front(on) }
         inFront = on
         if on { offScreenWork?.cancel(); offScreenWork = nil; unfocused = false; Notifier.shared.cancel("net.need") }
         quietCheck()
@@ -119,7 +121,7 @@ final class Core: ObservableObject, LinkEvents {
         discovery.wantSweep = { [unowned self] in !self.link.connected }
         discovery.onChange = { [unowned self] in self.refresh(); DispatchQueue.main.async { self.offBle(); self.ble.start() } }
         discovery.onInvite = { [unowned self] f in self.onInvite(f) }
-        features = [sync, clip, notifs, signer, files, fclip, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, shareIn, mic, deck, mesh, drop, unlock]
+        features = [sync, clip, notifs, signer, files, fclip, drive, info, capture, taskAlerts, mirror, pcApps, screen, sound, remote, media, dev, smb, hub, camera, usb, ble, shareIn, mic, deck, mesh, drop, unlock]
         link.bleRx = { [unowned self] in self.ble.lastDown }
     }
 
@@ -165,6 +167,7 @@ final class Core: ObservableObject, LinkEvents {
             self.nearby = self.discovery.list()
             self.hosts = self.store.hosts().sorted { $0.lastSeen > $1.lastSeen }
             self.discovery.setSlow(!self.inFront)
+            self.drive.linkChanged() // the session moved (Bluetooth <-> Wi-Fi, the cable): synced folders follow
         }
         if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
     }
@@ -265,7 +268,7 @@ final class Core: ObservableObject, LinkEvents {
     // (Share Screen here, the computer's or a phone's screen watched here), the computer's sound
     // playing here, the camera, files, the microphone.
     private var networkBusy: Bool {
-        mirror.sharing || mirror.starting || screen.viewing || sound.playing || camera.on || files.busy || mic.running || peer.screenOn
+        mirror.sharing || mirror.starting || screen.viewing || sound.playing || camera.on || files.busy || drive.busy || mic.running || peer.screenOn
     }
 
     // Off screen (closed, in the background, locked) or out of focus: onto Bluetooth at once. The

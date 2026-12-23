@@ -13,7 +13,7 @@
 // createMesh({settings, save, me, meName, userData, trash, mesh, onChange}): the same for Multi-device:
 //   one engine, and a link to each connected computer, and to each phone that can keep folders in sync
 //   (phone.info caps 'drive': settings.drive.phones, kept by shared/folders-host.js; or it spoke Drive
-//   itself). An older phone, or an iPhone, gets no Drive message at all.
+//   itself). An older phone gets no Drive message at all.
 //   mesh: the hub's bus, {on(type, fn(msg, fromId)), onPeer('welcome' | 'closed' | 'transport', fn(id)),
 //   send(id, msg), session(id) (that device's fast-files session, as above), peerName(id),
 //   isComputer(id), connectedIds(), setRequest(fn | null) (our server's HTTPS requests)}.
