@@ -34,6 +34,7 @@ old behaviour.
 |---|---|---|---|
 | `fx: 1` / `fx: token` | hello / welcome | Fast files: file bytes over HTTPS on the session's port | `file.chunk` on the session |
 | `fx2: 1` | hello and welcome | fx2: the file engine in its own process, parallel ranges | fx, then `file.chunk` |
+| `rs: {id, m}`, `q: 1` | each `file.offer` | The file can go on where it stopped (answered by `rs` in `file.accept`); the sender takes `files.ctl` | the file starts over; only Cancel for the receiver |
 | `fxPlain: 1` | hello and welcome | Unencrypted file bytes allowed on the local network (Files › Encrypt file transfers off on both) | encrypted fx2 |
 | `il: {…}` | hello and welcome | tdv2: the encrypted UDP input lane, with its port | tdv1 (input on the session) |
 | `rc: 1` | hello / welcome (and the beacon) | A paired phone may return to its session without taking it over (Mac; Windows and Linux too since #266) | plain hello (takes the session) |
