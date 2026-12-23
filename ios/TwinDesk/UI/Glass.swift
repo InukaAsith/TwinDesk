@@ -285,7 +285,7 @@ struct DenseCard<Content: View, Actions: View>: View {
                 HStack {
                     Text(title).font(.headline)
                     Spacer()
-                    actions()
+                    actions().lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 }
                 .padding(.bottom, 6)
             }
@@ -311,6 +311,7 @@ struct DenseRow<Trailing: View>: View {
     var hint: String = ""
     var hintColor: Color = .secondary
     var divider = true
+    var stacked = false // a narrow card: what's on the right (a button) under the words
     @ViewBuilder var trailing: () -> Trailing
     var body: some View {
         VStack(spacing: 0) {
@@ -324,12 +325,62 @@ struct DenseRow<Trailing: View>: View {
                     Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if !hint.isEmpty { Text(hint).font(.caption).foregroundStyle(hintColor).lineLimit(2) }
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: stacked ? 0 : 8)
                 // Buttons keep their size (two capsules beside a long hint were squeezed into circles);
                 // the title and hint give way instead.
-                HStack(spacing: 8) { trailing() }.controlSize(.small).lineLimit(1).fixedSize().layoutPriority(1)
+                if !stacked { HStack(spacing: 8) { trailing() }.controlSize(.small).lineLimit(1).fixedSize().layoutPriority(1) }
             }
-            .padding(.vertical, 9)
+            .padding(.top, 9).padding(.bottom, stacked ? 6 : 9)
+            if stacked {
+                ButtonRow(spacing: 8) { trailing() }.controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 9)
+            }
+        }
+    }
+}
+
+// Buttons side by side while they fit, on further lines when they don't; one wider than the whole
+// place gets its width, its label smaller. So a row of buttons never leaves its card or breaks a word.
+struct ButtonRow<Content: View>: View {
+    var spacing: CGFloat = 10
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        WrapLayout(gap: spacing) { content() }.lineLimit(1).minimumScaleFactor(0.6)
+    }
+}
+
+private struct WrapLayout: Layout {
+    var gap: CGFloat = 10
+    private struct Line { var items: [(Int, CGSize)] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func lines(_ room: CGFloat, _ subviews: Subviews) -> [Line] {
+        var out: [Line] = []
+        for (i, v) in subviews.enumerated() {
+            var size = v.sizeThatFits(.unspecified)
+            if size.width > room { size = CGSize(width: room, height: v.sizeThatFits(ProposedViewSize(width: room, height: nil)).height) }
+            if let last = out.last, last.width + gap + size.width <= room {
+                out[out.count - 1].items.append((i, size))
+                out[out.count - 1].width += gap + size.width
+                out[out.count - 1].height = max(last.height, size.height)
+            } else {
+                out.append(Line(items: [(i, size)], width: size.width, height: size.height))
+            }
+        }
+        return out
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let l = lines(max(0, proposal.width ?? .infinity), subviews)
+        return CGSize(width: l.map(\.width).max() ?? 0, height: l.map(\.height).reduce(0, +) + gap * CGFloat(max(0, l.count - 1)))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = b.minY
+        for line in lines(b.width + 0.5, subviews) { // half a point: rounding must not wrap what was measured to fit
+            var x = b.minX
+            for (i, size) in line.items {
+                subviews[i].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + gap
+            }
+            y += line.height + gap
         }
     }
 }
@@ -401,7 +452,8 @@ struct PageScroll<Content: View>: View {
                     }.pageWidth().rise()
                 }
             }
-            .environment(\.pageWide, g.size.width >= twoColumnsAt)
+            .environment(\.pageWide, g.size.width >= twoColumnsAt && !Orientation.upright)
+            .environment(\.pageSingle, g.size.width < oneColumnBelow || Orientation.upright)
         }
         .background(Backdrop())
         .navigationTitle(branded ? "" : title)
@@ -466,10 +518,20 @@ extension EnvironmentValues {
     }
 }
 
-// Two columns side by side when the page is wide (an iPad sideways, or upright without the
-// sidebar on a big one), one under the other otherwise: an upright iPad beside its sidebar gets
-// one column, its cards at full width, as the computers' narrow windows do.
+// The window upright, or a narrow page: Home's cards are whole unless made half there.
+private struct PageSingleKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var pageSingle: Bool {
+        get { self[PageSingleKey.self] }
+        set { self[PageSingleKey.self] = newValue }
+    }
+}
+
+// Two columns side by side when the page is wide and the window sideways; one under the other
+// otherwise: an upright iPhone or iPad (any size, with its sidebar or not) gets one column, its
+// cards at full width, as the computers' narrow windows do.
 let twoColumnsAt: CGFloat = 900
+let oneColumnBelow: CGFloat = 560
 
 struct Columns<Left: View, Right: View>: View {
     @Environment(\.pageWide) private var wide
