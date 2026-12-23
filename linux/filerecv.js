@@ -188,10 +188,27 @@ class FileRecv {
   // manager window in front, where they appear anyway).
   // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
   // without a window, Recent or a notification, and onBackup({batch, ok, placed}) tells it.
-  expectBackup(batch, dir) {
-    const e = { dir, bytes: 0, backup: true };
+  // on: the phone window's tray asked (shared/phonetray.js); it is told instead.
+  expectBackup(batch, dir, on = null) {
+    const e = { dir, bytes: 0, backup: true, on };
     this.expected.set(batch, e);
     setTimeout(() => { if (this.expected.get(batch) === e) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // The tray's: how far that one file is, or null; and Stop (a batch not offered yet is refused then).
+  progress(batch) {
+    const b = this.batches.get(batch);
+    return b ? { got: b.got, total: b.total } : null;
+  }
+
+  stopBatch(batch) {
+    this.expected.delete(batch);
+    for (const f of [...this.bfiles.values()]) if (f.batch === batch) this._batchFail(f, 'stopped');
+  }
+
+  // What came from this device, newest first (the tray).
+  recentOf(id) {
+    return this.recent.filter((r) => r.ok && r.path && r.from === id);
   }
 
   // Files of the person's own moving now (Photo backup waits for them).
@@ -223,7 +240,7 @@ class FileRecv {
       const was = m.drop === 'send' && typeof m.cont === 'string' ? this.kept.get(m.cont) : null; // the rest of an earlier one
       // A phone's batch for another device of the mesh (shared/files-relay.js): into a folder of its own, passed on.
       const relay = m.drop === 'send' && !was && typeof m.to === 'string' && m.to && this.relayDir ? this.relayDir(m.to.slice(0, 64), m.batch) : '';
-      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : pasted ? pasted.dir : receivedDir(this.settings, app.getPath('downloads'))), reveal: pasted ? pasted.reveal : true, count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [], cont: was ? m.cont : '', total, got: 0, at: Date.now() };
+      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : pasted ? pasted.dir : receivedDir(this.settings, app.getPath('downloads'))), reveal: pasted ? pasted.reveal : true, count, done: 0, ok: 0, on: (pasted && pasted.on) || null, tops: was ? was.tops : new Map(), placed: was ? was.placed : [], cont: was ? m.cont : '', total, got: 0, at: Date.now() };
       this.batches.set(m.batch, b);
       this.expected.delete(m.batch);
     }
@@ -313,7 +330,7 @@ class FileRecv {
     if (b.ok < b.count) this._keep(batch, b);
     else if (b.cont) this.kept.delete(b.cont);
     this.link.send({ t: T.FILES_DONE, batch, ok: b.ok === b.count, where: b.dir, files: b.ok });
-    if (b.kind === 'backup') { if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
+    if (b.kind === 'backup') { if (b.on) b.on({ batch, ok: b.ok === b.count, placed: b.placed }); else if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };
     if (b.ok > 0 && b.placed[0]) this._remember({ name, path: b.placed[0], ok: true, files: b.placed.length });
@@ -331,7 +348,8 @@ class FileRecv {
     const filePath = r.ok !== false && typeof r.path === 'string' ? r.path : '';
     if (!name && !filePath) return;
     const files = typeof r.files === 'number' && r.files > 1 ? Math.round(r.files) : 0;
-    this.recent.unshift({ name, path: filePath, at: Date.now(), ok: r.ok !== false, ...(files > 1 ? { files } : {}) });
+    const from = this.peerId ? this.peerId() : this.link.id; // the device it came from
+    this.recent.unshift({ name, path: filePath, at: Date.now(), ok: r.ok !== false, ...(from ? { from } : {}), ...(files > 1 ? { files } : {}) });
     if (this.recent.length > 30) this.recent.length = 30;
   }
 

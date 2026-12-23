@@ -70,7 +70,10 @@ class FilesSet {
       // A paste or a file we asked the selected device for (fileclip.js, the phone's Save): its batch.
       expectBatch: (...args) => { const u = set.byId.get(set.hub.selectedId); if (u) u.fileRecv.expectBatch(...args); },
       // Photo backup's one file: its batch id is new, so every device's receiver may take it (only the phone's will).
-      expectBackup: (batch, dir) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir); },
+      expectBackup: (batch, dir, on) => { for (const u of set.units) u.fileRecv.expectBackup(batch, dir, on); },
+      progress: (batch) => set.units.map((u) => u.fileRecv.progress(batch)).find(Boolean) || null,
+      stopBatch: (batch) => { for (const u of set.units) u.fileRecv.stopBatch(batch); },
+      recentOf: (id) => { const u = set.byId.get(id); return u ? u.fileRecv.recentOf(id) : []; },
       busy: () => set.units.some((u) => u.fileRecv.busy()),
       set onBackup(fn) { set.cb.onBackup = fn; },
       get last() { return set._newest((u) => u.fileRecv); },

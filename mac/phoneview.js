@@ -90,16 +90,26 @@ class PhoneViews extends EventEmitter {
     ipcMain.on('phoneview:in', (e, m) => {
       const v = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
       if (v && this.saver.handle(v.id, m)) return;
+      if (v && m && m.t === 'tray') return this._tray(v, m);
       if (v && m && typeof m === 'object') this._input(v, m);
     });
     // Files dropped on a phone window go to the phone (its Downloads).
     ipcMain.on('phoneview:drop', (e, paths) => {
       // Only this phone's windows: in Multi-device every phone has a PhoneViews listening here.
-      if (![...this.views.values()].some((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender)) return;
+      const from = [...this.views.values()].find((x) => x.win && !x.win.isDestroyed() && x.win.webContents === e.sender);
+      if (!from) return;
       if (!Array.isArray(paths) || !paths.length || !this.server.current) return;
+      if (from.tray) paths = paths.filter((p) => typeof p === 'string' && !from.tray.owns(p)); // the tray's own, let go over the window
+      if (!paths.length) return;
       const b = this.fileSend.sendBatch(paths.filter((p) => typeof p === 'string' && p.startsWith('/')).slice(0, 1000), 'send');
       if (b) this.bridge.emit('popup', 'away', `Sending ${b.name} to ${this.server.current.name}`);
     });
+  }
+
+  // The tray of files to drag out of the window (shared/phonetray.js), loaded when first opened.
+  _tray(v, m) {
+    if (!v.tray && m.a !== 'open') return;
+    (v.tray ||= require('../shared/phonetray.js').create(this, v)).handle(m);
   }
 
   // The phone's sound on its own (no screen window): an audio-only session in a hidden window.
@@ -490,6 +500,7 @@ class PhoneViews extends EventEmitter {
         try { v.session.setDisplayPower(true); } catch {}
       }
       if (v.session) v.session.stop();
+      if (v.tray) v.tray.close();
       this.saver.closed(id); // a recording keeps what it has
       this.views.delete(id);
       this._stubs();
