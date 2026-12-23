@@ -1,34 +1,43 @@
+Connected {time}	android
+Tap to read	android
+Read {time}	android
+Played {time}	android
+Paused {time}	android
+Was locked	android
+Was unlocked	android
+Wasn’t available	android
+Tap to check and unlock with your fingerprint	android
+Turn on Biometric unlock in General › Unlock	android
+Tap to pair one	android
+Not paired any more	android
+Tap to choose a computer	android
+TwinDesk is closed	android
+Tap to connect to {name}	android
+{name} not connected	android
+Tried to connect {time}	android
+Tap to switch to it	android
+Tap to connect	android
 Wake	android
-Sound on	android
 Mute	android
 Volume down	android
 Volume up	android
+Play or pause	android
 Take photo	android
 Waking {name}…	android
 {name} is unlocked	android
 {name} didn’t answer	android
-Tap to pair one	android
-Not paired any more	android
-Tap to choose a computer	android
-{name} not connected	android
-Tap to switch from {other}	android
-TwinDesk is closed	android
-Tap to connect to {name}	android
-Tap to connect	android
 Disk	android
 Battery	android
-Not available	android
 Update TwinDesk on {name}	android
-Tap to read	android
 Charging	android
 Not known	android
+Not available	android
 Turn on Show in the notification shade in Media	android
 Media is off	android
 Turn it on in General › Modules	android
+Nothing was playing	android
 No actions chosen	android
 Tap to choose	android
-Tap to unlock with your fingerprint	android
-Turn on Biometric unlock in General › Unlock	android
 Song title	android
 Artist	android
 PC performance	android

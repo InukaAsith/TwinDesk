@@ -139,6 +139,45 @@ fun unlockState(supported: Boolean, on: Boolean, said: Boolean, set: Boolean, al
     else -> UnlockState.UNLOCKED
 }
 
+// ---- the words for what can change behind the widget's back ----
+//
+// Android may end TwinDesk at any time, and then the last picture stays, for hours or days, with nothing left
+// to correct it (no timer or alarm for that: docs/widgets.md). So nothing that needs a session is said in
+// the present: it is in the past, with its date and time. Always the date, also today's: a picture that
+// stays over midnight can't add it later. "Not connected" may stand as it is: without TwinDesk running it's true.
+
+// time: "Dec 23, 14:05". The time comes first, so a narrow widget never cuts it off.
+fun dated(time: String, text: String, oneLine: Boolean) = listOf(time, text).filter { it.isNotEmpty() }.joinToString(if (oneLine) ", " else "\n")
+fun connectedAt(time: String, wide: Boolean) = if (wide) tr("Connected {time}", "time" to time) else time
+fun readAt(time: String, wide: Boolean) = if (time.isEmpty()) tr("Tap to read") else if (wide) tr("Read {time}", "time" to time) else time
+fun playedAt(playing: Boolean, time: String, artist: String) = dated(if (playing) tr("Played {time}", "time" to time) else tr("Paused {time}", "time" to time), artist, true)
+
+fun unlockTitle(s: UnlockState) = when (s) {
+    UnlockState.LOCKED -> tr("Was locked")
+    UnlockState.UNLOCKED -> tr("Was unlocked")
+    else -> tr("Wasn’t available")
+}
+// off: the computer's own reason (OFF_THERE).
+fun unlockReason(s: UnlockState, name: String, off: String) = when (s) {
+    UnlockState.LOCKED, UnlockState.UNLOCKED -> tr("Tap to check and unlock with your fingerprint")
+    UnlockState.NO_FINGERPRINT -> tr("This phone has no fingerprint set up")
+    UnlockState.OFF_HERE -> tr("Turn on Biometric unlock in General › Unlock")
+    UnlockState.NOT_PRO -> tr("Requires TwinDesk Professional (free)")
+    UnlockState.NOT_ADDED -> tr("Computer: Phone unlock › Add a device")
+    UnlockState.KEY_LOST -> tr("Key lost. Add this phone again on {name}.", "name" to name)
+    UnlockState.OFF_THERE -> tr(off.ifEmpty { "Not available right now" })
+}
+
+// Without its session: a title and a line.
+fun awayWords(l: LinkView, name: String, time: String): Pair<String, String> = when (l.state) {
+    LinkState.NONE -> tr("No computer paired") to tr("Tap to pair one")
+    LinkState.GONE -> tr("Not paired any more") to tr("Tap to choose a computer")
+    LinkState.CLOSED -> tr("TwinDesk is closed") to tr("Tap to connect to {name}", "name" to name)
+    LinkState.CONNECTING -> tr("{name} not connected", "name" to name) to tr("Tried to connect {time}", "time" to time)
+    LinkState.OTHER -> tr("{name} not connected", "name" to name) to tr("Tap to switch to it")
+    else -> tr("{name} not connected", "name" to name) to tr("Tap to connect")
+}
+
 // ---- Quick actions ----
 
 object WidgetActs {

@@ -82,7 +82,35 @@ class WidgetModelTest {
         }
     }
 
-    // ---- Now playing ----
+    // ---- a picture that stays after Android ended TwinDesk ----
+    private val at = "Dec 23, 14:05"
+
+    @Test fun whatWasSoSaysWhen() {
+        assertEquals("Connected Dec 23, 14:05", connectedAt(at, true)); assertEquals(at, connectedAt(at, false))
+        assertEquals("Read Dec 23, 14:05", readAt(at, true)); assertEquals(at, readAt(at, false)); assertEquals("Tap to read", readAt("", true))
+        assertEquals("Played Dec 23, 14:05, Artist", playedAt(true, at, "Artist"))
+        assertEquals("Paused Dec 23, 14:05", playedAt(false, at, ""))
+        assertEquals("$at\nDesk", dated(at, "Desk", false)); assertEquals("$at, Desk", dated(at, "Desk", true)); assertEquals(at, dated(at, "", true))
+    }
+
+    @Test fun unlockNeverLooksLive() {
+        assertEquals("Was locked", unlockTitle(UnlockState.LOCKED)); assertEquals("Was unlocked", unlockTitle(UnlockState.UNLOCKED))
+        for (s in UnlockState.entries) {
+            assertTrue("$s", unlockTitle(s).startsWith("Was"))
+            assertTrue("$s", unlockReason(s, "Desk", "").isNotEmpty())
+        }
+        assertEquals("the tap finds out, whichever it was", unlockReason(UnlockState.LOCKED, "Desk", ""), unlockReason(UnlockState.UNLOCKED, "Desk", ""))
+        assertEquals("Paused here", unlockReason(UnlockState.OFF_THERE, "Desk", "Paused here"))
+    }
+
+    // Only what stays true with TwinDesk not running is said without a time.
+    @Test fun withoutASession() {
+        fun w(s: LinkState) = awayWords(LinkView(s, "a", "Desk", "Laptop"), "Desk", at)
+        assertEquals("Desk not connected" to "Tap to connect", w(LinkState.AWAY))
+        assertEquals("Desk not connected" to "Tried to connect Dec 23, 14:05", w(LinkState.CONNECTING))
+        assertEquals("not that the other one is connected", "Desk not connected" to "Tap to switch to it", w(LinkState.OTHER))
+        assertEquals("TwinDesk is closed" to "Tap to connect to Desk", w(LinkState.CLOSED))
+    }
 
     // ---- Unlock ----
     @Test fun unlockIsOfferedOnlyWhenItCanWork() {

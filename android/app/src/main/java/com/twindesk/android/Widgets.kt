@@ -93,7 +93,7 @@ object WidgetStore {
 
 // ---- what is drawn: equal means the same picture ----
 
-data class ActShown(val id: String, val label: String, val icon: String, val on: Boolean, val ready: Boolean)
+data class ActShown(val id: String, val label: String, val icon: String, val ready: Boolean)
 data class Shown(
     val kind: WidgetKind, val conf: WidgetConf, val link: LinkView,
     val metrics: List<Metric> = emptyList(), val time: String = "",
@@ -101,6 +101,7 @@ data class Shown(
     val unlock: UnlockState? = null, val off: String = "",
     val acts: List<ActShown> = emptyList(), val wake: Boolean = false,
     val perf: Boolean = true, // the computer can say how busy it is
+    val at: String = "", // when this was so: set as it's drawn, no reason to draw again
     val lang: String = "", val look: Int = 0, // the language and the colours it was drawn in
 )
 
@@ -180,7 +181,7 @@ class Widgets(private val core: Core) {
         for ((id, kind) in all) runCatching {
             val s = shown(kind, conf(id, kind)).copy(look = look)
             if (drawn[id] == s) return@runCatching
-            m.updateAppWidget(id, WidgetDraw.widget(ctx, id, s, m.getAppWidgetOptions(id)))
+            m.updateAppWidget(id, WidgetDraw.widget(ctx, id, s.copy(at = WidgetDraw.stamp(ctx)), m.getAppWidgetOptions(id)))
             drawn[id] = s
         }.onFailure { Log.e("TwinDesk", "widget $id", it) }
     }
@@ -198,8 +199,7 @@ class Widgets(private val core: Core) {
         if (!any) return
         main.post {
             sample = PerfSample.parse(SystemClock.elapsedRealtime(), { m.opt(it) }, { o, k -> m.optJSONObject(o)?.opt(k) })
-            // With the day: it stays until the next tap.
-            sampleTime = android.text.format.DateUtils.formatDateTime(ctx, System.currentTimeMillis(), android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_ALL)
+            sampleTime = WidgetDraw.stamp(ctx)
             drawAll()
         }
     }
@@ -242,15 +242,9 @@ class Widgets(private val core: Core) {
             tile = core.moduleOn("deck") && core.deck.offered && t.optJSONObject("action")?.let { core.deck.runs(it) } == true
         }
         val ready = WidgetActs.ready(id, l, can, WakePc.knows(core, l.id), core.deck.offered && core.moduleOn("deck"), tile)
-        val on = when (id) {
-            "ring" -> c?.optBoolean("ringing") == true
-            "dnd" -> c?.optBoolean("dnd") == true
-            "mute" -> vol != null && vol <= 0.001
-            "media" -> l.on && core.pcMedia.now?.playing == true
-            else -> false
-        }
-        val (icon, label) = names(ctx, id, on)
-        return ActShown(id, label, icon, on, ready && !((id == "volup" || id == "voldown" || id == "mute") && vol == null))
+        // No "on" for ringing, muted or Do not disturb: it could be over by now. A tap looks first (below).
+        val (icon, label) = names(ctx, id)
+        return ActShown(id, label, icon, ready && !((id == "volup" || id == "voldown" || id == "mute") && vol == null))
     }
 
     // ---- a tap on something the computer does (WidgetReceiver) ----
@@ -262,8 +256,9 @@ class Widgets(private val core: Core) {
         when (id) {
             "read" -> return read()
             "lock", "sleep" -> core.dev.ask(id)
-            "ring" -> core.dev.ask(if (c?.optBoolean("ringing") == true) "ringStop" else "ring")
-            "dnd" -> core.dev.ask("dnd", "on" to (c?.optBoolean("dnd") != true))
+            // Its real state first: none known yet, nothing is switched.
+            "ring" -> core.dev.ask(if ((c ?: return).optBoolean("ringing")) "ringStop" else "ring")
+            "dnd" -> core.dev.ask("dnd", "on" to !(c ?: return).optBoolean("dnd"))
             "mute", "volup", "voldown" -> {
                 val now = c?.optDouble("volume", Double.NaN)?.takeIf { !it.isNaN() }?.toFloat() ?: return
                 val key = "widget.volume.$host"
@@ -296,15 +291,15 @@ class Widgets(private val core: Core) {
 }
 
 // An action's symbol (Ico's, or the Deck's as "deck/<name>") and its words.
-fun names(ctx: Context, id: String, on: Boolean): Pair<String, String> = when (id) {
+fun names(ctx: Context, id: String): Pair<String, String> = when (id) {
     "lock" -> "lock" to tr("Lock")
     "sleep" -> "sleep" to tr("Sleep")
     "wake" -> "deck/sun" to tr("Wake")
-    "ring" -> "bell" to (if (on) tr("Stop ringing") else tr("Ring"))
-    "mute" -> "deck/mute" to (if (on) tr("Sound on") else tr("Mute"))
+    "ring" -> "bell" to tr("Ring")
+    "mute" -> "deck/mute" to tr("Mute")
     "voldown" -> "deck/volumeDown" to tr("Volume down")
     "volup" -> "deck/volume" to tr("Volume up")
-    "media" -> (if (on) "pause" else "play") to (if (on) tr("Pause") else tr("Play"))
+    "media" -> "playpause" to tr("Play or pause")
     "touchpad" -> "touchpad" to tr("Touchpad")
     "screen" -> "display" to tr("Its screen")
     "deck" -> "deck" to tr("Deck")
@@ -407,9 +402,11 @@ class WidgetActivity : Activity() {
     }
 }
 
-// The Unlock widget's tap: asks the computer for its request (unlock.want) and shows the fingerprint
-// prompt for it (Unlock.prompt). The answer is signed by a key that Android only lets this phone use right
-// after a fingerprint, so nothing here, or anywhere else, can unlock without it. Left: declined. Not exported.
+// The Unlock widget's tap. What the widget says may be old, so the computer is asked first: connected to if
+// TwinDesk wasn't running, its state (unlock.state), and only if it is locked its request (unlock.want) with
+// the fingerprint prompt for it (Unlock.prompt). The answer is signed by a key that Android only lets this
+// phone use right after a fingerprint, so nothing here, or anywhere else, can unlock without it.
+// Left, or the screen touched meanwhile: given up. Not exported.
 class WidgetUnlockActivity : ComponentActivity() {
     private var prompted: Unlock.Pending? = null
 
@@ -419,21 +416,31 @@ class WidgetUnlockActivity : ComponentActivity() {
         val u = core.unlock
         val host = intent.getStringExtra("host") ?: ""
         if (savedInstanceState != null) return finish()
-        if (core.host?.id != host) { core.widgets.connect(this, host); return finish() }
-        val s = u.state
-        if (!u.on || s == null || !s.set || !s.on) return finish()
-        if (!s.locked) return say(tr("{name} is unlocked", "name" to (core.host?.name ?: "")))
-        if (u.pending == null) u.want()
+        val name = core.hosts().find { it.id == host }?.name ?: return finish()
         lifecycleScope.launch {
             // Each step comes with a change in TwinDesk (core.version): nothing looks in between.
+            if (core.host?.id != host) {
+                core.widgets.connect(this@WidgetUnlockActivity, host)
+                withTimeoutOrNull(20_000) { core.version.first { core.host?.id == host } } ?: return@launch say(tr("{name} not connected", "name" to name))
+            }
+            if (u.state == null) withTimeoutOrNull(5000) { core.version.first { u.state != null } }
+            if (core.host?.id != host) return@launch say(tr("{name} not connected", "name" to name))
+            val s = u.state
+            val now = unlockState(u.supported(), u.on, s != null, s?.set == true, s?.on == true, s?.locked == true, u.keyHere())
+            if (now == UnlockState.UNLOCKED) return@launch say(tr("{name} is unlocked", "name" to name))
+            if (now != UnlockState.LOCKED) return@launch say(unlockReason(now, name, s?.off ?: ""))
+            if (u.pending == null) u.want()
             val asked = withTimeoutOrNull(8000) { core.version.first { u.pending.let { p -> p != null && !p.enroll && p.host == host } }; u.pending }
-                ?: return@launch say(tr("{name} didn’t answer", "name" to (core.host?.name ?: tr("The computer"))))
+                ?: return@launch say(tr("{name} didn’t answer", "name" to name))
             prompted = asked
             u.prompt(this@WidgetUnlockActivity)
             core.version.first { u.pending !== asked } // answered, declined or taken back
             finish()
         }
     }
+
+    // Nothing is seen of this one: it mustn't hold the home screen while it waits.
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean { if (prompted == null) finish(); return true }
 
     private fun say(t: String) { Toast.makeText(applicationContext, t, Toast.LENGTH_SHORT).show(); finish() }
 
