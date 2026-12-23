@@ -69,6 +69,18 @@ function zip(list) { // [{name, data, mode?, lie?}]
   assert.strictEqual((await Store.fetchIndex({ fetch, base: 'https://s.test/', key })).serial, 5);
   assert.deepStrictEqual(await Store.download({ fetch, entry: list[0] }), pkg);
   await assert.rejects(Store.download({ fetch, entry: { ...list[0], sha256: '0'.repeat(64) } }), /match/, 'a swapped download');
+  // What its page shows: only a plain icon, pictures of the store's own media folder, each as the list has it.
+  const show = (x) => Store.pick({ plugins: [{ ...index.plugins.find((p) => p.id === 'demo'), ...x }] }, 'win', 'x64', '3.3.5')[0];
+  assert.deepStrictEqual([show({}).icon, show({}).about, show({}).pictures], ['', '', []], 'a list from before pages');
+  assert.strictEqual(show({ icon: 'data:image/svg+xml;base64,PHN2Zy8+' }).icon, 'data:image/svg+xml;base64,PHN2Zy8+');
+  for (const icon of ['https://x.test/a.svg', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,"x', 5]) assert.strictEqual(show({ icon }).icon, '', String(icon));
+  const pic = Buffer.from('a picture');
+  const shot = { file: 'media/demo/a-1.png', sha256: crypto.createHash('sha256').update(pic).digest('hex'), text: 'A' };
+  assert.deepStrictEqual(show({ pictures: [shot, { ...shot, file: '../a.png' }, { ...shot, file: 'https://x.test/a.png' }, { ...shot, sha256: 'x' }, null] }).pictures, [shot]);
+  answers['https://s.test/media/demo/a-1.png'] = pic;
+  assert.strictEqual(await Store.picture({ fetch, base: 'https://s.test/', picture: shot }), 'data:image/png;base64,' + pic.toString('base64'));
+  await assert.rejects(Store.picture({ fetch, base: 'https://s.test/', picture: { ...shot, sha256: '0'.repeat(64) } }), /match/, 'a changed picture');
+  assert.strictEqual(M.about('# Demo\n\n**Short.**\n\n## What you get\n\nText\n\n![a](media/demo/a.png)\n*caption*\n\n## Install\n\nsteps\n\n## Limits\n\nnone\n'), '## What you get\n\nText\n\n## Limits\n\nnone');
   assert.strictEqual(Store.publicKey(Store.KEY).asymmetricKeyType, 'ed25519', 'the app has a real store key');
 
   // ---- unpacking ----

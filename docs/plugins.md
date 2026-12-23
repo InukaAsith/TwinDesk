@@ -2,9 +2,14 @@
 
 General › Plugins & Modules › Open, or a right click on the sidebar, on Windows, Mac and Linux, one-to-one and in Multi-device:
 
+- **Browse**: the store, and the features you uninstalled.
 - **Installed**: the features that come with TwinDesk and the plugins you added, each with a switch and Uninstall.
 - **Updates**: newer versions of your plugins. Nothing updates by itself.
-- **Browse**: the store, and the features you uninstalled.
+
+A press on a plugin opens its page: who made it, pictures, its README, when it was last updated, its permissions and its source.
+In the store these come from the plugin's `README.md` (with its pictures) and `media/<id>/icon.svg`, in the signed list; a picture is
+loaded when the page is open, and has to match its SHA-256 there. A plugin you load yourself shows the `README.md` and the
+`icon.svg` or `icon.png` in its folder.
 
 **The features that come with TwinDesk** are all installed at first. Uninstalling one switches its module off (the
 same as its switch) and takes it out of the lists after a restart. Its files and settings stay, and

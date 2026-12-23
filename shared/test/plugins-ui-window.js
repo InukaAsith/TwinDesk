@@ -265,6 +265,8 @@ async function run() {
   await js("UI.api.plugins({ do: 'open' })");
   const store = await until('the Plugins window', () => BrowserWindow.getAllWindows().find((w) => /plugins-window/.test(w.webContents.getURL())));
   const inStore = (code) => store.webContents.executeJavaScript(code, true);
+  const toInstalled = (w) => until('Installed', () => w.webContents.executeJavaScript("(() => { const b = document.querySelector('[data-key=\"tab:installed\"]'); if (!b) return false; b.click(); return true; })()", true)); // it opens on Browse
+  await toInstalled(store);
   const openIt = "document.querySelector('[data-key=\"open:full\"]')";
   await until('Open', () => inStore(`(() => { const b = ${openIt}; if (!b || b.disabled) return false; b.click(); return true; })()`));
   await until('its page, in the window', () => js("!!document.getElementById('page-p-full-main').offsetParent"));
@@ -275,7 +277,7 @@ async function run() {
   await until('Restart needed, and no Open yet', () => inStore(`!${openIt} && /Restart needed/.test(document.getElementById('list').textContent)`));
   await load();
   store.webContents.reload(); // a restart opens it anew
-  await until('Open again', () => inStore(`!!${openIt}`));
+  await until('Open again', () => inStore(`(() => { const b = document.querySelector('[data-key="tab:installed"][aria-selected="false"]'); if (b) b.click(); return !!${openIt}; })()`));
   store.close();
   await until('closed', () => BrowserWindow.getAllWindows().length === 1);
 
@@ -365,6 +367,7 @@ async function run() {
   await js("UI.api.plugins({ do: 'open', known: [] })");
   const pl = await until('the Plugins window', () => BrowserWindow.getAllWindows().find((w) => /plugins-window/.test(w.webContents.getURL())));
   const pjs = (c) => pl.webContents.executeJavaScript(c);
+  await toInstalled(pl);
   await until('the plugin', () => pjs("!!document.querySelector('[data-key=\"on:full\"]')"));
   assert.ok(await pjs("document.getElementById('bar').hidden"));
   await pjs("document.querySelector('[data-key=\"on:full\"]').click()");

@@ -51,9 +51,17 @@ process.env.TWINDESK_PLUGIN_STORE = 'https://store.test/';
 process.env.TWINDESK_PLUGIN_KEY = Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
 const web = {};
 let asked = 0;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const SVG = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#f60"/></svg>').toString('base64');
+const PAGE = { // what the store says of Demo: one picture is as listed, one was changed since
+  icon: SVG, about: '**In short**\n\n## What you get\n\n- `One` <img src=x onerror=alert(1)>\n  and more\n- [Two](https://example.test/two) [bad](javascript:alert(1))\n\n| | |\n|---|---|\n| a | b |',
+  pictures: [{ file: 'media/demo/one.png', text: 'The first', sha256: crypto.createHash('sha256').update(PNG).digest('hex') }, { file: 'media/demo/two.png', text: 'Changed', sha256: '0'.repeat(64) }, { file: '../../secret.png', text: 'Outside', sha256: '0'.repeat(64) }],
+};
+web['https://store.test/media/demo/one.png'] = PNG;
+web['https://store.test/media/demo/two.png'] = PNG;
 function publish(list) {
-  const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
-  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [{ id: 'demo', name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', date: '2026-12-20', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
+  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [{ id: 'demo', name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
@@ -114,6 +122,12 @@ async function run() {
   const yes = async () => { const l = await until(() => js("(() => { const d = document.querySelector('dialog[open]'); return d && d.innerText; })()"), 'a question'); await js("document.querySelector('dialog .primary').click()"); return l; };
   const has = (key) => js(`[...document.querySelectorAll('[data-key]')].some((x) => x.dataset.key === ${JSON.stringify(key)})`);
 
+  // Browse is first, then Installed, then Updates; every feature has its icon.
+  assert.deepStrictEqual(await js("[...document.querySelectorAll('#tabs [data-key]')].map((b) => [b.dataset.key, b.getAttribute('aria-selected')].join())"), ['tab:browse,true', 'tab:installed,false', 'tab:updates,false']);
+  await press('tab:installed');
+  await until(() => js("document.querySelectorAll('.app-icon.tile svg').length > 20"), 'the features’ icons');
+  assert.deepStrictEqual(await js("[...document.querySelectorAll('.row')].filter((r) => r.querySelector('[data-key^=\"on:\"]') && !r.querySelector('.app-icon svg path[d*=\"M\"]')).map((r) => r.innerText)"), [], 'none without one');
+
   // The features that come with TwinDesk: basic ones aren't there to uninstall, the Professional page is.
   await shot(win, '1-installed');
   for (const id of ['cursor', 'keyboard', 'home', 'multi']) assert.ok(!(await has('rm:' + id)), `${id} can’t be uninstalled`);
@@ -146,8 +160,27 @@ async function run() {
   await shot(win, '2-browse');
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
+  // Its page: icon, author, the picture that is what the store signed, the README as text and elements, and back.
+  assert.ok((await text()).includes(t('By {name}', { name: 'Someone' })), 'who made it');
+  await press('about:demo');
+  await until(() => js("[...document.querySelectorAll('.shot')].filter((b) => !b.hidden && b.querySelector('img')).length === 1 && document.querySelectorAll('.shot[hidden]').length === 1"), 'its picture, not the changed one');
+  await until(() => js("!!document.querySelector('.readme h3')"), 'its README');
+  assert.deepStrictEqual(await js("[document.querySelector('.hero h1').textContent, document.querySelectorAll('.shot').length, document.querySelector('.hero img').src.startsWith('data:image/svg+xml'), document.querySelectorAll('.readme img, .readme script').length, [...document.querySelectorAll('.readme a')].map((a) => a.href).join(), document.querySelectorAll('.readme td').length, document.querySelector('#find').hidden]"), ['Demo', 2, true, 0, 'https://example.test/two', 2, true]);
+  assert.ok((await text()).includes('<img src=x onerror=alert(1)> and more'), 'HTML in it is only text');
+  assert.ok((await text()).includes('Someone') && /2026/.test(await text()), 'author and date');
+  await shot(win, '2b-page');
+  await press('shot:0');
+  await until(() => js("!!document.querySelector('dialog.look img').naturalWidth"), 'large');
+  await js("document.querySelector('dialog.look').close()");
+  await until(() => js("!document.querySelector('dialog')"), 'closed');
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
+  assert.strictEqual(await until(() => js("document.activeElement.dataset.key"), 'back in the list'), 'about:demo');
+  await press('about:demo');
   await press('in:demo');
   assert.ok((await yes()).includes(t('Communicate with this plugin on your other computers')), 'it says what it asks for');
+  await until(() => js("!!document.querySelector('.hero .badge')"), 'its page says Installed');
+  await press('back');
+  assert.ok(await js("!!document.querySelector('.row .badge')") && !(await has('in:demo')), 'Installed in Browse too');
   await press('tab:installed');
   await until(() => has('demo:add'), 'it runs');
   await press('demo:add');

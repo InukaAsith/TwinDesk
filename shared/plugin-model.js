@@ -234,4 +234,20 @@ const page = (model) => (Array.isArray(model) ? model : []).slice(0, 20).map(car
 // What ctx.ui.card and ctx.ui.general return: rows, or one card {note, rows, list}.
 const one = (model) => card(Array.isArray(model) ? { rows: model } : isObj(model) ? model : {});
 
-module.exports = { API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, manifest, fit, settings, value, page, one, tabId, insidePath };
+// A plugin's README as its page in the Plugins window shows it: without its title and the bold line under it (the page has the
+// description), the pictures (they're shown above it)
+// and what only makes sense on GitHub.
+function about(md) {
+  const out = [];
+  let skip = false;
+  let picture = false;
+  for (const l of String(md || '').replace(/\r/g, '').replace(/^\s*# .*\n+(\*\*[^*\n]+\*\*\n)?/, '').split('\n')) {
+    if (/^## /.test(l)) skip = /^## (Install|Pictures|Tests)\s*$/.test(l);
+    const caption = picture && /^\*[^*].*\*$/.test(l);
+    picture = /^!\[.*\]\(.*\)\s*$/.test(l);
+    if (!skip && !picture && !caption) out.push(l);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+}
+
+module.exports = { API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, manifest, fit, settings, value, page, one, tabId, insidePath, about };

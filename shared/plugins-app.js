@@ -63,7 +63,7 @@ function begin(o, getWin) {
 
   let host = null;
   let win = null;
-  let opened = { known: [], accent: '' };
+  let opened = { known: [], accent: '', icons: {} };
   let list = null; // the store's plugins that fit here, once asked
   let listError = '';
   let working = ''; // the id being installed
@@ -183,9 +183,48 @@ function begin(o, getWin) {
         if (!dev.base && index.serial !== cfg.serial) { cfg.serial = index.serial; save(); }
         list = Store.pick(index, o.system, process.arch, app.getVersion());
         listError = '';
+        keepIcons();
       } catch (e) { listError = errText(e); log('[plugins] store: ' + listError); }
     })().finally(() => { asking = null; push(); });
     return asking;
+  }
+  // The installed plugins' icons, for when the store can't be reached. Only the Plugins window reads them.
+  const iconFile = path.join(root, 'plugin-icons.json');
+  let kept = null;
+  const keptIcons = () => { if (!kept) { try { kept = obj(JSON.parse(fs.readFileSync(iconFile, 'utf8'))); } catch (_) { kept = {}; } } return kept; };
+  function keepIcons() {
+    const now = Object.fromEntries((list || []).filter((e) => cfg.installed[e.id] && e.icon).map((e) => [e.id, e.icon]));
+    if (JSON.stringify(now) === JSON.stringify(keptIcons())) return;
+    kept = now;
+    fs.writeFile(iconFile, JSON.stringify(now), () => {});
+  }
+  // An icon.svg or icon.png in a plugin's folder: one loaded in developer mode.
+  function ownIcon(id) {
+    for (const [f, type] of [['icon.svg', 'svg+xml'], ['icon.png', 'png']]) {
+      try { const b = fs.readFileSync(path.join(dir, id, f)); if (b.length <= 64 * 1024) return `data:image/${type};base64,${b.toString('base64')}`; } catch (_) { /* none */ }
+    }
+    return '';
+  }
+  function icons() {
+    const out = {};
+    for (const e of list || []) if (e.icon) out[e.id] = e.icon;
+    for (const id of Object.keys(cfg.installed)) out[id] = (cfg.installed[id].source === 'store' && (out[id] || keptIcons()[id])) || ownIcon(id);
+    return out;
+  }
+  // What a plugin's page shows besides the lists: its README and which pictures it has.
+  function about(id) {
+    const e = (list || []).find((x) => x.id === id);
+    const p = cfg.installed[id];
+    if (e && !(p && p.source === 'manual')) return { text: e.about, pictures: e.pictures.map((x) => x.text) };
+    let text = '';
+    if (p) try { text = require('./plugin-model.js').about(fs.readFileSync(path.join(dir, id, 'README.md'), 'utf8')); } catch (_) { /* none */ }
+    return { text, pictures: [] };
+  }
+  async function picture(id, n) {
+    const e = (list || []).find((x) => x.id === id);
+    const p = e && e.pictures[n];
+    if (!p) return '';
+    return require('./plugin-store.js').picture({ fetch: (u, x) => net.fetch(u, x), picture: p, ...(dev.base ? { base: dev.base } : {}) });
   }
   const updateOf = (id) => {
     const p = cfg.installed[id];
@@ -313,12 +352,12 @@ function begin(o, getWin) {
       const u = updateOf(id);
       return {
         id, ...p, ...v, blocked: p.source === 'manual' && !cfg.manual, missing: !m,
-        description: m ? m.description : '', author: m ? m.author : '', homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
+        description: m ? m.description : '', author: m ? m.author : '', license: m ? m.license : '', needs: m ? [...m.needs, ...m.wants] : [], systems: m ? m.platforms : [], homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
     const caps = Object.fromEntries(Object.entries(require('./plugin-model.js').CAPS).map(([k, c]) => [k, c.label]));
-    return { features: features(), plugins, store: list && list.map((e) => ({ ...e, url: undefined, sha256: undefined, installed: !!cfg.installed[e.id] })), storeError: listError, manual: cfg.manual, working, caps, system: o.system, restart: restart() };
+    return { features: features(), plugins, store: list && list.map((e) => ({ ...e, url: undefined, sha256: undefined, icon: undefined, about: undefined, pictures: undefined, installed: !!cfg.installed[e.id] })), storeError: listError, manual: cfg.manual, working, caps, system: o.system, restart: restart() };
   }
 
   const lock = (w) => {
@@ -327,11 +366,14 @@ function begin(o, getWin) {
     w.webContents.on('will-navigate', (e) => e.preventDefault());
   };
 
+  // The main window's own icons for the features: {id: [an SVG path, the tile's colour]}.
+  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1])));
+
   function open(a) {
-    if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '' };
+    if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '', icons: featureIcons(a.icons) };
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     win = new BrowserWindow({
-      width: 780, height: 640, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
+      width: 840, height: 680, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
       backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
       webPreferences: { preload: path.join(__dirname, 'plugins-preload.js'), contextIsolation: true, sandbox: true },
     });
@@ -347,6 +389,9 @@ function begin(o, getWin) {
     const p = cfg.installed[id];
     switch (a.do) {
       case 'get': return { ok: true };
+      case 'icons': return { ok: true, plugins: icons(), features: opened.icons };
+      case 'about': return { ok: true, ...about(id) };
+      case 'picture': return { ok: true, src: await picture(id, Number(a.n)) };
       case 'refresh': await refresh(); return { ok: true };
       case 'install': case 'update': case 'manual': {
         if (working) return { ok: false, error: '' };
@@ -397,6 +442,7 @@ function begin(o, getWin) {
     if (main && !main.isDestroyed() && e.sender === main.webContents) { try { return await fromMain(a); } catch (x) { return { ok: false, error: errText(x) }; } }
     if (!win || e.sender !== win.webContents) return null;
     let r;
+    if (['icons', 'about', 'picture'].includes(a.do)) { try { return await act(a); } catch (x) { return { ok: false, error: errText(x) }; } }
     try { r = await act(a); } catch (x) { r = { ok: false, error: errText(x) }; }
     return { ...r, view: view() };
   });
