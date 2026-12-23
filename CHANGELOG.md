@@ -129,6 +129,9 @@ Some new text is in English for now in the other languages.
   a bracket in their name are shown** (#593). **Skip this version stops an update already waiting to install** (#595). **Media
   paused for a call resumes only for that call** (#596). **Documents whose name has joining characters are found** (#597).
   All reported by [@rudycelekli](https://github.com/rudycelekli).
+- **Share by QR code: a folder that can't be read, or only in part, says so** (#599, #605) instead of giving a ZIP with files missing.
+  **ReZume finds the page just opened in Chrome, Edge and the like** (#600, #606). **On Windows too, a video at its very start
+  opens there** (#607). All by [@rudycelekli](https://github.com/rudycelekli).
 - **Phones: a feature switched on from the computer asks the phone for its permission** (#540), and
   fixes for Android's notification access and app download, phone sessions, Linux windows, logs and
   packages (#534, #535, #536, #541, #553, #554, #555, #556), all by [@sandikodev](https://github.com/sandikodev).
