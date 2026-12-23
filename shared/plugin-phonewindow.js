@@ -3,8 +3,8 @@
 // Linux and the Mac (*/phoneview.js). Loaded by shared/plugin-services.js for the first plugin that asked for it.
 //   api(h) → {on('open' | 'close' | 'app' | 'rotate', fn), list(), button(win, {icon, title, op}), layer(win, {js, css, data})}
 // A layer is a file of the plugin running in that window's page, in a JavaScript world of its own: it sees the page but not
-// its code, and gets `layer` (LAYER below). Until one is put there the window has nothing of this but one idle message
-// handler in its preload, and until it calls capture() not one listener: the window's own input path is as it was.
+// its code, and gets `layer` (LAYER below). Until one is put there the window has nothing of this but a function in its
+// preload that nobody calls, and until it calls capture() not one listener: the window's own input path is as it was.
 'use strict';
 
 const fs = require('fs');
@@ -12,6 +12,7 @@ const path = require('path');
 const P = require('./protocol.js');
 
 const CH = 'phoneview:layer';
+const PRELOAD_WORLD = 999; // Electron's context isolation
 const HIDDEN = ['sound', 'netsound', 'mic']; // they only play the phone's sound
 const NAMES = ['open', 'close', 'app', 'rotate'];
 const ACT = { down: 0, up: 1, move: 2, cancel: 3 };
@@ -190,6 +191,7 @@ class PhoneWindows {
     const x = { key, win: f.v.id, wc, world: 1200 + this.seq, down: new Map(), ready: false, queue: [], onMessage, onClose, h };
     x.post = (m) => { if (!x.ready) x.queue.push(m); else if (!wc.isDestroyed()) wc.send(CH, { key, m }); };
     x.start = async () => {
+      await wc.executeJavaScriptInIsolatedWorld(PRELOAD_WORLD, [{ code: `twindeskLayers(${JSON.stringify(key)}, ${x.world}, ${JSON.stringify(h.m.name)})` }]);
       if (css) x.css = await wc.insertCSS(css);
       const code = `(${LAYER})(globalThis.twindeskLayer, ${JSON.stringify(data === undefined ? null : data)}, function (layer) {\n${body}\n})`;
       await wc.executeJavaScriptInIsolatedWorld(x.world, [{ code, ...(url ? { url } : {}) }]);
@@ -198,13 +200,12 @@ class PhoneWindows {
     };
     this.layers.set(key, x);
     this._start();
-    const go = () => { if (!wc.isDestroyed() && this.layers.has(key)) wc.send(CH, { key, world: x.world, name: h.m.name }); };
+    const go = () => { if (!wc.isDestroyed() && this.layers.has(key)) x.start().catch((e) => { this.S.log(`[plugins] ${h.id}: phone window: ${e.message}`); this._drop(x); }); };
     if (wc.isLoading()) wc.once('did-finish-load', go); else go();
     h.onStop(() => this._drop(x));
     return x;
   }
   _from(x, m) {
-    if (m.ready) return void x.start().catch((e) => { this.S.log(`[plugins] ${x.h.id}: phone window: ${e.message}`); this._drop(x); });
     const d = m.m || {};
     const f = this._find(x.win);
     if (d.t === 'msg') return x.onMessage(d.msg);

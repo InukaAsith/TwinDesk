@@ -57,6 +57,7 @@
       i.value = x.value;
       const n = el('output', { textContent: i.value });
       i.onpointerdown = () => { i.dataset.busy = '1'; };
+      i.onpointerup = i.onpointercancel = () => { delete i.dataset.busy; };
       i.oninput = () => { n.textContent = i.value; };
       i.onchange = () => { delete i.dataset.busy; put(x, Number(i.value)); };
       out.push(el('span', { className: 'slider' }, [i, n]));
@@ -86,9 +87,9 @@
     controls,
     icon: (r) => (r.icon ? el('img', { className: 'plugin-icon', src: r.icon, alt: '' }) : null),
     busy: (box) => {
-      if (box.querySelector('[data-busy]')) return true;
       const f = document.activeElement;
-      return !!f && box.contains(f) && f.matches('select, input:not([type="checkbox"])');
+      if ([...box.querySelectorAll('[data-busy]')].some((x) => x === f || x.type === 'range')) return true;
+      return !!f && box.contains(f) && f.matches('select, input:not([type="checkbox"]):not([type="range"])');
     },
   };
 })();

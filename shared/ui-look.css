@@ -249,10 +249,13 @@
 /* What plugins add (shared/ui-plugins.js) */
 .plugin-spot { min-height: 1px; }
 .plugin-spot > .card-wrap + .card-wrap { margin-top: 18px; }
-.plugin-icon { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; flex: none; margin-inline-end: 10px; }
+.plugin-icon { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; flex: none; }
 .plugin-list { max-height: 420px; overflow-y: auto; outline: none; }
 .plugin-list > .row { content-visibility: auto; contain-intrinsic-size: auto 46px; }
 .plugin-spot .value.good { color: var(--ok, #248a3d); }
 .plugin-spot .value.bad { color: var(--bad); }
-.plugin-spot .plugin-menu { width: 74px; }
+.plugin-spot .plugin-menu { width: 88px; }
+.plugin-spot input[type="password"] { height: 26px; padding: 0 8px; border: 1px solid var(--control-line, var(--line)); border-radius: 6px; background: var(--control, transparent); color: inherit; font: inherit; }
 .plugin-sheet { height: 420px; }
+.tab-pane.tab-off > .plugin-spot { opacity: 1; } /* its own, not the tab's switch */
+.plugin-spot .card > .note { margin: 10px 0 4px; }

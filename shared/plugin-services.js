@@ -492,13 +492,15 @@ const SOURCES = {
   front: { names: ['app.front'], start: (S, emit) => {
     let was = '', wid = null;
     const say = (x) => { const k = `${x.device}/${x.app}/${x.title}`; if (k !== was && x.app) { was = k; emit('app.front', x); } };
+    const phones = S.hear(T.PHONE_ACTIVE_APP, (m, device) => m.pkg && emit('app.front', { device, app: str(m.pkg, 200), title: '' }));
+    if (watch().unavailable(S, 'app.front')) return phones; // phones still say theirs
     const sys = S.deck().sys;
     const look = watch().follow(S, 'front', async (m) => {
       if (S.system === 'win') { const f = m && m.wid ? m : await S.d.helper.request('deckWinFront', {}, 4000); if (f.wid === wid) return; wid = f.wid; }
       const { windows, front } = await sys.wins();
       say(frontOf(windows.find((w) => w.wid === front)));
     });
-    return both(look, S.hear(T.PHONE_ACTIVE_APP, (m, device) => m.pkg && emit('app.front', { device, app: str(m.pkg, 200), title: '' })));
+    return both(look, phones);
   } },
   clipboard: { names: ['clipboard'], start: (S, emit) => {
     const { clipboard } = S;
@@ -578,7 +580,9 @@ function events(S, h) {
     h.onStop(once);
     return once;
   };
-  return { names: EVENTS.slice(), on };
+  // why(name): '' when this computer tells of it, else a sentence for the person.
+  const why = (name) => (EVENTS.includes(name) ? S.t(watch().unavailable(S, name)) : S.t('No such event'));
+  return { names: EVENTS.slice(), on, why };
 }
 
 // ---- phone ----

@@ -40,11 +40,13 @@
     bad.hidden = true;
     let failed = ''; // what the last press came back with
     let asking = false, again = false, waiting = false;
+    let mine = false; // something here was just used: drawn again even while it has the focus, which stays there
 
     async function run(op, args, confirm) {
       if (confirm && !window.confirm(confirm)) return;
       const r = await ask({ do: 'call', id: plugin.id, op, args });
       failed = r && r.ok ? '' : (r && r.error) || t('That didn’t work');
+      mine = true;
       look();
     }
     const kit = {
@@ -69,19 +71,28 @@
     }
     const said = (text) => UI.card(heading || '', [UI.row(text, '', [], { literal: true })]);
     function draw(r) {
-      if (PluginRows.busy(box)) { // being written in: when that's done
-        if (!waiting) { waiting = true; const go = () => setTimeout(() => { waiting = false; look(); }, 50); box.addEventListener('focusout', go, { once: true }); }
+      if (PluginRows.busy(box) && (!mine || (document.activeElement.dataset || {}).busy)) { // being written in: when that's done
+        if (!waiting) {
+          waiting = true;
+          const ENDS = ['focusout', 'pointerup', 'change'];
+          const go = () => { for (const e of ENDS) box.removeEventListener(e, go); setTimeout(() => { waiting = false; look(); }, 50); };
+          for (const e of ENDS) box.addEventListener(e, go);
+        }
         return;
       }
+      mine = false;
+      const all = () => [...box.querySelectorAll('button, input, select')];
+      const at = all().indexOf(document.activeElement);
       const tops = [...box.querySelectorAll('.plugin-list')].map((x) => x.scrollTop);
       let cards = [];
       const error = failed || (r && r.error) || '';
-      if (r && r.on === false) cards = heading ? [said(t('Off. Switch {name} on in Plugins & Modules.', { name: plugin.name }))] : [];
+      if (r && r.on === false) cards = kind !== 'card' ? [said(t('Off. Switch {name} on in Plugins & Modules.', { name: plugin.name }))] : [];
       else if (!r || (!r.running && !error)) cards = [said(t('Starting…'))];
       else cards = (r.cards || []).map((c) => card(c, heading)).filter(Boolean);
       if (!cards.length && heading && kind === 'general') cards = [said(t('Nothing here yet'))];
-      bad.set(error ? `${plugin.name}: ${error}` : '');
+      bad.set(error ? `${plugin.name}: ${t(error)}` : ''); // TwinDesk's own refusals are in the catalogs
       box.replaceChildren(...cards, bad);
+      if (at >= 0 && all()[at]) all()[at].focus({ preventScroll: true });
       box.querySelectorAll('.plugin-list').forEach((x, i) => { x.scrollTop = tops[i] || 0; });
     }
     async function look() {
@@ -125,7 +136,7 @@
     s.see = (on) => { s.seen = on; soon(); };
     new ResizeObserver(soon).observe(box);
     new MutationObserver(soon).observe(document.body, { childList: true, subtree: false, attributes: true });
-    for (const ev of ['resize', 'scroll', 'click', 'keyup', 'close', 'toggle', 'transitionend']) window.addEventListener(ev, soon, { capture: true, passive: true });
+    for (const ev of ['resize', 'scroll', 'click', 'keyup', 'close', 'toggle', 'transitionend', 'animationend', 'animationcancel']) window.addEventListener(ev, soon, { capture: true, passive: true });
     document.addEventListener('visibilitychange', soon);
     return box;
   }

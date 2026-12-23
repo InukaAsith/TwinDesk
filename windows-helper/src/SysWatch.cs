@@ -103,6 +103,7 @@ namespace MacShare
                     reg = RegisterPowerSettingNotification(sink.Handle, ref g, 0);
                 }
                 up.Set();
+                if (power) Power(); // as it is now
                 Application.Run(ctx);
                 if (hook != IntPtr.Zero) UnhookWinEvent(hook);
                 if (reg != IntPtr.Zero) UnregisterPowerSettingNotification(reg);

@@ -89,7 +89,9 @@ function begin(o, getWin) {
   function contributions() {
     const out = [];
     for (const id of Object.keys(cfg.installed).filter(may)) {
-      const m = manifestOf(id);
+      let adds = false; // most add nothing here: known without loading what checks a manifest
+      try { adds = !!JSON.parse(fs.readFileSync(path.join(dir, id, 'twindesk-plugin.json'), 'utf8')).contributes; } catch (_) { /* gone from the disk */ }
+      const m = adds && manifestOf(id);
       if (m && m.id === id && m.contributes && require('./plugin-model.js').fit(m, o.system, app.getVersion()).ok) out.push({ id, name: m.name, v: m.version, ...m.contributes });
     }
     return out;
@@ -325,7 +327,7 @@ function begin(o, getWin) {
         for (const [k, x] of Object.entries(cfg.installed)) if (x.source === 'manual') { if (may(k)) run(k); else stop(k); }
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
-      case 'call': return host ? host.call(id, String(a.op), a.args) : { ok: false, error: 'off' };
+      case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'page': return { ok: !!host && theWindows().openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);
       case 'relaunch': app.relaunch({ args: process.argv.slice(1).filter((x) => x !== '--hidden') }); app.quit(); return { ok: true };
@@ -342,7 +344,7 @@ function begin(o, getWin) {
     if (/^#[0-9a-f]{6}$/i.test(a.accent || '')) opened.accent = a.accent;
     switch (a.do) {
       case 'surface': return { on: may(id), ...(host ? host.surface(id, String(a.kind), String(a.what)) : { running: false, error: '', cards: [] }) };
-      case 'call': return host ? host.call(id, String(a.op), a.args) : { ok: false, error: 'off' };
+      case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'view': return { ok: !!host && (a.rect || windows ? theWindows().view(id, String(a.what), a.rect && typeof a.rect === 'object' ? a.rect : null) : false) };
       default: return null;
     }

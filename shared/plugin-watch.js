@@ -77,6 +77,13 @@ function follow(S, what, look) {
   };
 }
 
+// Why this computer can't tell of an event, or ''. Then nothing is watched, and nothing polled in its place.
+function unavailable(S, name) {
+  if (name !== 'app.front') return '';
+  if (S.system === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || process.env.WAYLAND_DISPLAY)) return 'Wayland doesn’t tell which app is in front';
+  return '';
+}
+
 function idle(S, secs, fn) {
   let is = false, timer = null;
   const look = () => {
@@ -114,4 +121,4 @@ function clipboard(S, look) {
   return () => clearInterval(t);
 }
 
-module.exports = { follow, idle, clipboard, SLOW_MS, BACK_MS, CLIP_MS };
+module.exports = { follow, unavailable, idle, clipboard, SLOW_MS, BACK_MS, CLIP_MS };
