@@ -157,11 +157,45 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.deepStrictEqual(await cap('control.layout.get'), { side: 'left' });
   assert.ok((await cap('control.layout.set', { side: 'top' })).ok && settings.kvm.pcSide === 'top');
 
+  // ---- TwinDesk's pages, the paired devices and Recent ----
+  {
+    const went = [];
+    const deps = services.deps;
+    let shown = {
+      paired: { macId: 'pc1', macName: 'Desk', os: 'mac', key: 'secret' }, guests: [{ id: 'pc2', name: 'Lap', os: 'win' }], found: [{ id: 'pc1' }, { id: 'new', name: 'Stranger', os: 'win' }],
+      phone: { nearby: [{ id: 'phone1', name: 'Pixel', connected: true }, { id: 'phone2', name: 'Tab' }] }, clipboard: { history: [{ at: 5, dir: 'in', text: 'x'.repeat(900) }, { at: 4, dir: 'out', image: true }] },
+    };
+    const more = { getState: () => shown, connectAgain: () => went.push('again'), connectGuest: (i) => went.push(i), connectPhone: (i) => went.push(i), pairWith: (i) => went.push(`mac ${i}`), copyHistory: (i) => went.push(`copy ${i}`) };
+    services.deps = () => ({ ...deps(), actions: { ...acts, ...more }, goTab: (id) => went.push(`page ${id}`), views: { openScreen: () => went.push('screen') } });
+    settings.modules = { off: ['deck'] };
+    const pages = await cap('control.pages.list');
+    assert.ok(pages.some((p) => p.id === 'clipboard' && p.title === 'Clipboard' && p.page === '') && pages.some((p) => p.id === 'general') && pages.some((p) => p.page && p.words));
+    assert.ok(!pages.some((p) => p.id === 'deck' || p.id === 'fullkvm'), 'not those of a module that is off');
+    assert.ok(await cap('control.pages.open', 'files'));
+    await assert.rejects(cap('control.pages.open', 'deck'), /No such page/);
+    const devices = await cap('control.devices.list');
+    assert.deepStrictEqual(devices.map((d) => [d.id, d.connected, d.connect]), [['phone1', true, false], ['phone2', false, true], ['pc1', false, true], ['pc2', false, false]]);
+    assert.ok(!JSON.stringify(devices).includes('secret'));
+    for (const id of ['phone2', 'pc1']) await cap('control.devices.connect', id);
+    await assert.rejects(cap('control.devices.connect', 'pc2'), /isn’t near/);
+    await assert.rejects(cap('control.devices.connect', 'new'), /Not paired/);
+    const recent = await cap('control.clipboard.recent');
+    assert.ok(recent.length === 2 && recent[0].text.length === 300 && recent[1].image && recent[1].text === '');
+    await cap('control.clipboard.copy', 4);
+    await assert.rejects(cap('control.clipboard.copy', 99), /gone/);
+    await cap('phone.screen');
+    shown = { paired: [{ id: 'pc3', name: 'Old', os: 'win' }], guest: { hosts: [] }, found: [{ id: 'pc3' }] }; // the Mac's
+    await cap('control.devices.connect', 'pc3');
+    assert.deepStrictEqual(went, ['page files', 'phone2', 'again', 'copy 1', 'screen', 'mac pc3']);
+    services.deps = deps;
+  }
+
   assert.strictEqual(await cap('confirm', { title: 'May I?' }), 'deny');
   assert.deepStrictEqual(did.pop(), ['full', 'Full', 'May I?']);
 
   // ---- shortcuts ----
   const wasType = process.env.XDG_SESSION_TYPE;
+  const ends = [];
   assert.deepStrictEqual(await call('shortcut', { keys: 'Mod+Shift+KeyK' }), { ok: true });
   shortcuts.get('CommandOrControl+Shift+K')();
   assert.ok((await got()).some((x) => x[0] === 'shortcut'));
@@ -169,6 +203,15 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.strictEqual(shortcuts.size, 0, 'the one before is let go');
   services.system = 'linux'; process.env.XDG_SESSION_TYPE = 'wayland';
   assert.match((await call('shortcut', { keys: 'Ctrl+K' })).why, /Wayland/);
+  const keys = services.v2('shortcuts', { id: 'full', safe: (fn) => fn(), onStop: (fn) => ends.push(fn) });
+  let ran = 0;
+  assert.match(keys.command('open', () => { ran++; }), / --plugin=full\/open$/);
+  assert.strictEqual(keys.command('../x', () => {}), '');
+  services.runCommand('full/open');
+  services.runCommand('full/none');
+  for (const fn of ends) fn();
+  services.runCommand('full/open');
+  assert.strictEqual(ran, 1, 'gone with the plugin');
   services.system = 'win'; if (wasType === undefined) delete process.env.XDG_SESSION_TYPE; else process.env.XDG_SESSION_TYPE = wasType;
   await call('shortcut', { keys: 'Ctrl+K' });
 
@@ -319,6 +362,39 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     assert.strictEqual(n, 3, 'only what is about addresses');
   }
 
+  // ---- its windows: where the pointer is at each show, and the keyboard back to the app before ----
+  {
+    const Module = require('module');
+    const made = [];
+    let area = { x: 0, y: 0, width: 1000, height: 800 };
+    class Win extends EventEmitter {
+      constructor(o) { super(); this.o = o; this.did = []; this.up = false; this.webContents = Object.assign(new EventEmitter(), { id: made.length + 1, setWindowOpenHandler() {}, isDestroyed: () => false, isLoading: () => false, send() {} }); made.push(this); }
+      setMenuBarVisibility() {} setAlwaysOnTop() {} loadFile() {} isDestroyed() { return false; }
+      show() { this.up = true; } focus() { this.has = true; } isVisible() { return this.up; } isFocused() { return !!this.has; }
+      blur() { this.did.push('blur'); this.has = false; this.emit('blur'); } hide() { this.did.push('hide'); this.up = false; } setBounds(b) { this.did.push([b.x, b.y]); }
+    }
+    const fake = { BrowserWindow: Win, ipcMain: { handle() {}, on() {} }, nativeTheme: {}, shell: {}, screen: { getCursorScreenPoint: () => ({}), getDisplayNearestPoint: () => ({ workArea: area }) },
+      session: { fromPartition: () => ({ webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} }) } };
+    const load = Module._load, real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
+    const { PluginWindows } = require('../plugin-windows.js');
+    const live = { m: { name: 'Demo' }, dir: tmp };
+    const windows = new PluginWindows({ host: () => ({ live: new Map([['demo', live]]), onState: () => () => {} }), language: () => 'en', accent: () => '' });
+    const open = (platform, o) => { Object.defineProperty(process, 'platform', { value: platform }); const h = windows.open('demo', { html: 'a.html', width: 200, height: 100, frame: false, onTop: true, ...o }, (fn, ...a) => fn(...a)); const w = made[made.length - 1]; w.emit('ready-to-show'); return [h, w]; };
+    try {
+      const [h, w] = open('win32', { center: true });
+      assert.deepStrictEqual([w.o.x, w.o.y, w.o.type], [400, 350, undefined]);
+      h.hide();
+      area = { x: 1000, y: 0, width: 600, height: 400 };
+      h.show();
+      h.show();
+      assert.deepStrictEqual(w.did, ['blur', 'hide', [1200, 150]], 'the other display; not moved while it shows');
+      const [m, mac] = open('darwin');
+      m.hide(); m.show();
+      assert.deepStrictEqual([mac.o.type, mac.did], ['panel', ['hide']]);
+    } finally { Object.defineProperty(process, 'platform', real); Module._load = load; delete require.cache[require.resolve('../plugin-windows.js')]; }
+  }
+
   // ---- nothing of this without a plugin ----
   {
     const Module = require('module');
@@ -340,6 +416,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     const loaded = () => Object.keys(require.cache).filter((f) => /shared[\\/]plugin/.test(f)).map((f) => path.basename(f)).sort();
     const none = start();
     assert.deepStrictEqual(none.query(), {}, 'the window is told nothing');
+    assert.deepStrictEqual([['twindesk', '--plugin=full/open'], ['twindesk', '--hidden'], ['--plugin=../x']].map(none.argv), [true, false, false]);
     assert.deepStrictEqual(loaded(), ['plugins-app.js']);
     assert.deepStrictEqual([timers, sentTo], [[], []], 'no timer, no message');
 

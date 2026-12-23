@@ -256,6 +256,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
 | `toggles.get(id)` `.set(name, value, id)` | wifi, bluetooth, data, hotspot, torch, dnd, rotate, saver: true or false; volume 0–1; ringer normal, vibrate, silent. What the phone can't change it refuses |
 | `ring(on, id)` `lock(id)` | |
+| `screen(id)` | the phone's screen in a window here, as from its page |
 
 An iPhone has only what TwinDesk has there: no calls, messages or notifications of its own.
 
@@ -272,6 +273,11 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
 - `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
 - `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only).
 - `control.send(paths, id)` sends files. `control.clipboard.get()`, `.set(text)`, `.send(id, text)` (what's copied, without text).
+  `.recent()` → `[{at, dir: 'in' or 'out', image, text}]`, Clipboard's Recent with the start of each text; `.copy(at)` puts one back.
+- `control.pages.list()` → `[{id, title, page, words}]`: TwinDesk's pages (`page` is '') and what is on them, as its own search
+  has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
+- `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
+  `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
 
 ### confirm
 
@@ -289,11 +295,17 @@ once; more are denied.
 Electron's words; '' removes it. It needs Ctrl, Alt or Command (F1 to F24 and media keys don't). `why` says when TwinDesk or
 another app has it. Not on Wayland, which lets no app have them.
 
+`shortcuts.command(id, fn)` → a command that runs `fn` in the TwinDesk that is open, to show to the person for a shortcut of
+the system's own (`twindesk --plugin=<plugin>/<id>`). Linux only, '' elsewhere. `id` is 1 to 20 lowercase letters, digits
+and dashes. With TwinDesk not open it opens TwinDesk.
+
 ### window
 
 `window.open({html, width, height, frame, onTop, center, hideOnBlur})` → `{send(msg), on(name, fn), show(), hide(), close(), visible}`.
 `on`: message, closed, blur, shown, hidden. `html` is a file of the plugin. With `hideOnBlur` it hides when the person
 clicks elsewhere: `show()` brings it back at once, so keep one that opens often. Up to 6. On Wayland the system places it.
+It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
+Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 
 ### phonewindow
 

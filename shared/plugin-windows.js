@@ -143,12 +143,15 @@ class PluginWindows {
     const { BrowserWindow, screen } = require('electron');
     const width = num(o.width, 120, 4000, 600), height = num(o.height, 60, 3000, 420);
     const at = {};
-    if (o.center !== false) { // on the display the pointer is on
+    const middle = () => { // of the display the pointer is on
       const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-      Object.assign(at, { x: Math.round(a.x + Math.max(0, a.width - width) / 2), y: Math.round(a.y + Math.max(0, a.height - height) / 2) });
-    }
+      return { x: Math.round(a.x + Math.max(0, a.width - width) / 2), y: Math.round(a.y + Math.max(0, a.height - height) / 2) };
+    };
+    if (o.center !== false) Object.assign(at, middle());
+    // A frameless window on top is a panel on the Mac: it takes the keys while the app in front stays in front.
+    const panel = process.platform === 'darwin' && o.frame === false && o.onTop === true;
     const w = new BrowserWindow({
-      width, height, ...at, title: live.m.name, frame: o.frame !== false, autoHideMenuBar: true, show: false,
+      width, height, ...at, title: live.m.name, frame: o.frame !== false, autoHideMenuBar: true, show: false, ...(panel ? { type: 'panel' } : {}),
       ...(o.frame === false ? { resizable: false, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false } : {}),
       backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5', webPreferences: this._prefs(id, live.dir),
     });
@@ -157,6 +160,8 @@ class PluginWindows {
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [] };
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit });
+    // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
+    const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };
     let want = true; // hide() before it was ready keeps it hidden
     w.once('ready-to-show', () => { if (want && !w.isDestroyed()) { w.show(); w.focus(); } });
     w.on('show', () => emit('shown'));
@@ -172,8 +177,8 @@ class PluginWindows {
         return () => { fns[name] = fns[name].filter((x) => x !== fn); };
       },
       close: () => { if (!w.isDestroyed()) w.destroy(); },
-      show: () => { want = true; if (!w.isDestroyed()) { w.show(); w.focus(); } },
-      hide: () => { want = false; if (!w.isDestroyed()) w.hide(); },
+      show: () => { want = true; if (w.isDestroyed()) return; if (o.center === true && !w.isVisible()) w.setBounds({ ...middle(), width, height }); w.show(); w.focus(); },
+      hide: () => { want = false; if (!w.isDestroyed()) hide(); },
       visible: () => !w.isDestroyed() && w.isVisible(),
     };
   }

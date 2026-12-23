@@ -11,6 +11,8 @@
 //       phones                     {unit(id) → {phone, views}, all}: each phone's stack (*/phones.js); one-to-one: phone, views
 //       discovery                  list() → the devices seen around, connected or not
 //       notifs, devctl, kvm, helper, fileRecv | drop, files (the sender; unit(id) in Multi-device), api (the Local API's calls)
+//       goTab(page)                TwinDesk's window on one of its pages
+//       state()                    what its window is told, where actions.getState isn't there (the Mac)
 //       hub() → PhoneHub, phoneCtx(id), clipboard() where Electron's isn't the one (Wayland), t
 //     net()     plugin-host.js transportOf()
 //     windows() shared/plugin-windows.js
@@ -147,6 +149,7 @@ class PluginServices {
     this.borrowed = new Map(); // phone id → timer: asked past the phone the pages are on
     this.holds = 0; // events that keep every phone's calls and messages coming
     this.keys = new Map(); // accelerator → the plugin that has it
+    this.commands = new Map(); // 'plugin/name' → what `twindesk --plugin=…` runs (Linux)
     this.made = {};
   }
 
@@ -229,6 +232,8 @@ class PluginServices {
   // The device's Overview controls (shared/devctl.js): one for it in Multi-device.
   ctl(id) { const c = this.d.devctl; return c ? (c.byId ? c.byId.get(id) || null : c) : null; }
   tell(id, cmd) { const c = this.ctl(id); return c ? c.do(cmd) : refuse('Not on that phone'); }
+  // What TwinDesk's window shows, asked for once: only a few lists of it are ever handed on.
+  view() { const { state, actions: a } = this.d; const v = state ? state() : a && a.getState ? a.getState() : null; return isObj(v) ? v : {}; }
   stateOf(id) { const c = this.ctl(id); return (c && c.remote) || null; }
   units() { const { phones, phone, views } = this.d; return phones ? phones.all || [] : phone ? [{ phone, views }] : []; }
   unit(id) { const { phones } = this.d; return (phones ? phones.unit(id) : this.units()[0]) || {}; }
@@ -267,6 +272,7 @@ class PluginServices {
   }
 
   get clipboard() { return this.made.clipboard ||= this.d.clipboard ? this.d.clipboard() : this.el.clipboard; }
+  runCommand(k) { const fn = this.commands.get(k); if (fn) fn(); }
   async clipText() { return String((await this.clipboard.readText()) || ''); }
 
   stop() {
@@ -728,12 +734,50 @@ function phone(S) {
         return S.tell(id, { do: 'qs', id: k, on: v === true });
       },
     },
+    // The phone's screen in a window here, as from its page.
+    screen: (dev) => { const { views } = S.unit(S.phone(dev)); if (!views || !views.openScreen) refuse('Not on this phone'); views.openScreen(); return true; },
     ring: (on, dev) => S.tell(S.phone(dev), { do: on === false ? 'ringStop' : 'ring' }),
     lock: (dev) => S.tell(S.phone(dev), { do: 'lock' }),
   };
 }
 
 // ---- control ----
+
+// The devices this computer is paired with: connected, or near and ready to be connected. Never a new pairing.
+function known(S) {
+  const v = S.view(), out = new Map();
+  const list = (x) => (Array.isArray(x) ? x : isObj(x) ? [x] : []);
+  const near = new Set([...list(v.found), ...(S.d.discovery && S.d.discovery.list ? S.d.discovery.list() : [])].map((d) => d && d.id));
+  const put = (id, name, os, connected, go) => {
+    if (typeof id !== 'string' || !id || out.has(id)) return;
+    out.set(id, { id, name: str(name, 100), os: str(os, 20), phone: P.isPhoneOs(os), connected, near: connected || near.has(id), go });
+  };
+  for (const id of S.net().ids()) { const i = S.net().info(id); put(id, i.name, i.os, true, null); }
+  for (const d of list(isObj(v.phone) && v.phone.nearby)) { near.add(d.id); put(d.id, d.name, d.os || 'android', d.connected === true, ['connectPhone', d.id]); }
+  // The Mac's paired list and the computers it is a guest of; elsewhere the one it is a guest of, and its own guests.
+  if (Array.isArray(v.paired)) for (const d of [...v.paired, ...list(isObj(v.guest) && v.guest.hosts)]) put(d && d.id, d && d.name, d && d.os, false, ['pairWith', d && d.id]);
+  else if (isObj(v.paired)) put(v.paired.macId, v.paired.macName, v.paired.os, false, ['connectAgain']);
+  for (const d of list(v.guests)) put(d && d.id, d && d.name, d && d.os, false, ['connectGuest', d && d.id]);
+  return out;
+}
+
+// TwinDesk's pages and what is on them, as its own search has it (shared/search-index.js).
+function places(S) {
+  const { LIST, ofPage, isOn } = require('./modules.js');
+  const { PAGES, forApp } = require('./search-index.js');
+  const mac = S.system === 'mac', out = [], names = {};
+  const label = { overview: 'Overview', connection: 'Connection', general: 'General', about: 'About', cursor: 'Mouse', files: 'File Sharing', camera: 'Camera & Controller' }; // as the sidebar has them
+  for (const p of Object.values(PAGES)) {
+    const id = (mac ? p.mac : p.win) || p.desk;
+    if (!id || names[id] || id === 'fullkvm') continue; // Professional's own
+    const m = LIST.find((x) => x.id === ofPage(id));
+    if (m ? !isOn(S.d.settings.modules, m.id) : !label[id]) continue;
+    names[id] = S.t(label[id] || m.label);
+    out.push({ id, title: names[id], page: '', words: '' });
+  }
+  for (const e of forApp(mac ? 'mac' : 'windows')) if (names[e.id]) out.push({ id: e.id, title: S.t(e.t), page: names[e.id], words: str(e.k, 500) });
+  return out;
+}
 
 function control(S) {
   const here = (p) => { const [g, k] = p.split('.'); const s = S.d.settings; return s && isObj(s[g]) && s[g][k] !== undefined ? s[g][k] : undefined; };
@@ -767,6 +811,21 @@ function control(S) {
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
   const SIDES = ['left', 'right', 'top', 'bottom'];
   return {
+    pages: {
+      list: () => places(S),
+      open: (id) => { if (!places(S).some((x) => x.id === id)) refuse('No such page'); return typeof S.d.goTab === 'function' ? (S.d.goTab(id), true) : refuse('Not in this app'); },
+    },
+    devices: {
+      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near })),
+      connect: async (id) => {
+        const d = known(S).get(id);
+        if (!d) refuse('Not paired with this computer');
+        if (d.connected) return true;
+        if (!d.near) refuse('That device isn’t near');
+        await S.call(...d.go);
+        return true;
+      },
+    },
     get: (p) => { find(p); return here(p); },
     set,
     list: () => SETTINGS.filter((e) => here(e[0]) !== undefined && can(e)).map(([p, label, type, x = {}]) => ({ path: p, type, label: S.t(label), value: here(p), ...x })),
@@ -809,6 +868,9 @@ function control(S) {
     clipboard: {
       get: () => S.clipText(),
       set: (text) => { S.clipboard.writeText(String(text || '').slice(0, 1e6)); return true; },
+      // Recent, newest first: the start of each text. copy(at) puts one back on the clipboard.
+      recent: () => { const l = (S.view().clipboard || {}).history; return (Array.isArray(l) ? l : []).slice(0, 100).map((h) => ({ at: Number(h.at) || 0, dir: h.dir === 'in' ? 'in' : 'out', image: !!h.image, text: h.image ? '' : str(h.text, 300) })); },
+      copy: async (at) => { const l = (S.view().clipboard || {}).history, i = Array.isArray(l) ? l.findIndex((h) => Number(h.at) === at) : -1; if (i < 0) refuse('That copy is gone'); await S.call('copyHistory', i); return true; },
       send: (dev, text) => { const id = dev || S.net().ids()[0] || refuse('No device is connected'); return sendClip(S, id, text === undefined ? S.clipText() : String(text)); },
     },
   };
@@ -820,9 +882,19 @@ function shortcuts(S, h) {
   const { globalShortcut } = S.el;
   const mine = new Map(); // id → accelerator
   const drop = (id) => { const a = mine.get(id); if (!a) return; mine.delete(id); S.keys.delete(a); try { globalShortcut.unregister(a); } catch (_) { /* the app is quitting */ } };
-  h.onStop(() => { for (const id of [...mine.keys()]) drop(id); });
+  h.onStop(() => { for (const id of [...mine.keys()]) drop(id); for (const k of [...S.commands.keys()]) if (k.startsWith(`${h.id}/`)) S.commands.delete(k); });
   const wayland = () => S.system === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY);
   return {
+    // A command that runs fn in the TwinDesk that is open, for a shortcut of the system's own: Linux, where Wayland
+    // lets no app have one. '' elsewhere.
+    command: (id, fn) => {
+      if (S.system !== 'linux' || typeof fn !== 'function' || !/^[a-z][a-z0-9-]{0,19}$/.test(id)) return '';
+      S.commands.set(`${h.id}/${id}`, () => h.safe(fn));
+      const q = (s) => (/^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, "'\\''")}'`);
+      const { app } = S.el;
+      const own = process.env.APPIMAGE || process.execPath;
+      return [own, ...(app && app.isPackaged === false ? [path.resolve(process.argv[1] || '.')] : [])].map(q).join(' ') + ` --plugin=${h.id}/${id}`;
+    },
     set: (id, accelerator, fn) => {
       id = String(id);
       drop(id);
