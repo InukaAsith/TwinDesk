@@ -252,7 +252,7 @@ class Clip {
   // The other side takes queued copies (its clip.policy says queue): they go now, into its Recent.
   _flushQueue() {
     const c = this.cfg;
-    if (!c.enabled || !c.send || !this.queue.size || !this.link.status.state === 'connected') return;
+    if (!c.enabled || !c.send || !this.queue.size || this.link.status.state !== 'connected') return;
     const m = this.queue.take();
     if (!this.link.send(m)) { for (const x of m.items) this.queue.add(x.text, c.maxKB); return; }
     for (const x of m.items) this._remember('out', x.text, x.at);
