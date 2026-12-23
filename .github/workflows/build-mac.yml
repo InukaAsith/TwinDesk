@@ -131,7 +131,7 @@ jobs:
             want=$arch; name=$arch; [ $arch = arm64 ] || { want=x86_64; name=x64_Intel; }
             wrong=$(find dist/TwinDesk.app -type f | while IFS= read -r f; do
               archs=$(lipo -archs "$f" 2>/dev/null) || continue
-              case " $archs " in *" $want "*) ;; *) echo "$archs: $f" ;; esac
+              echo " $archs " | grep -q " $want " || echo "$archs: $f"
             done)
             [ -z "$wrong" ] || { echo "$wrong"; echo "::error::Not for $want"; exit 1; }
             for h in twindesk-ios-signer twindesk-ios-control; do
