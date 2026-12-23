@@ -160,6 +160,8 @@ class PluginWindows {
     const fns = { message: [], closed: [], blur: [], shown: [], hidden: [] };
     const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
     this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit });
+    // Windows leaves the keyboard with a window that was hidden while it had it: handed to the app before it first.
+    const hide = () => { if (process.platform === 'win32' && w.isFocused()) w.blur(); if (w.isVisible()) w.hide(); };
     let want = true; // hide() before it was ready keeps it hidden
     w.once('ready-to-show', () => { if (want && !w.isDestroyed()) { w.show(); w.focus(); } });
     w.on('show', () => emit('shown'));
@@ -176,7 +178,7 @@ class PluginWindows {
       },
       close: () => { if (!w.isDestroyed()) w.destroy(); },
       show: () => { want = true; if (w.isDestroyed()) return; if (o.center === true && !w.isVisible()) w.setBounds({ ...middle(), width, height }); w.show(); w.focus(); },
-      hide: () => { want = false; if (!w.isDestroyed()) w.hide(); },
+      hide: () => { want = false; if (!w.isDestroyed()) hide(); },
       visible: () => !w.isDestroyed() && w.isVisible(),
     };
   }
