@@ -58,9 +58,9 @@ async function pair(kindA, kindB, tag) {
 
 const moved = (d) => [...d.receiver.tx.live.keys()].map((k) => d.receiver.tx.progress(k).moved)[0] || 0;
 
-async function randomCuts(kindA, kindB, hostSends, rounds) {
+async function randomCuts(kindA, kindB, hostSends, rounds, mb = 64) {
   let [h, g] = await pair(kindA, kindB, `cut${++n}`);
-  const src = source(64);
+  const src = source(mb);
   const want = sha(src);
   const size = fs.statSync(src).size;
   const name = path.basename(src);
@@ -89,7 +89,8 @@ async function randomCuts(kindA, kindB, hostSends, rounds) {
   assert.strictEqual(sha(final()), want);
   assert.deepStrictEqual(fs.readdirSync(to().dir), [name], 'no part, no second copy');
   h.close(); g.close();
-  return [cuts, kept];
+  // A fast disk can have it all before the first cut: again with a bigger one.
+  return cuts || mb >= 1024 ? [cuts, kept] : randomCuts(kindA, kindB, hostSends, rounds, mb * 4);
 }
 
 const { TransferQueue } = require('../transfers.js');
