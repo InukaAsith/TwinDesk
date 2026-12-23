@@ -1006,6 +1006,7 @@ app.whenReady().then(() => {
       get current() { return peer.current; },
     },
     local: new DevLocal(),
+    perf: { helper: () => svc && svc.helper },
     version: app.getVersion(),
     adb: () => {
       const br = svc.phone && svc.phone.bridge;

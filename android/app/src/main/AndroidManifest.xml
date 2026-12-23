@@ -412,6 +412,67 @@
             </intent-filter>
         </receiver>
 
+        <!-- The home screen widgets (Widgets.kt, docs/widgets.md). The five are exported as Android wants
+             widgets to be, and only draw themselves again; what a tap does goes to the unexported ones. -->
+        <receiver android:name=".PerfWidget" android:exported="true" android:label="@string/widget_perf">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_perf" />
+        </receiver>
+        <receiver android:name=".MediaWidget" android:exported="true" android:label="@string/widget_media">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_media" />
+        </receiver>
+        <receiver android:name=".SendWidget" android:exported="true" android:label="@string/widget_send">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_send" />
+        </receiver>
+        <receiver android:name=".ActionsWidget" android:exported="true" android:label="@string/widget_actions">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_actions" />
+        </receiver>
+        <receiver android:name=".UnlockWidget" android:exported="true" android:label="@string/widget_unlock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_unlock" />
+        </receiver>
+        <receiver android:name=".WidgetReceiver" android:exported="false" />
+        <activity
+            android:name=".WidgetActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TwinDesk.Invisible"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
+        <activity
+            android:name=".WidgetUnlockActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TwinDesk.Invisible"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.twindesk.android.unlock" />
+        <!-- A widget's settings. Home screens open it as a widget is placed: it takes only the id of one of ours. -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.TwinDesk"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

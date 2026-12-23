@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         shown = false
         Core.get(this).background()
+        Core.get(this).widgets.changed() // a theme or accent chosen here; nothing without a widget
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

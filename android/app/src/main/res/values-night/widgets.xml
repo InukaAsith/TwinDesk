@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wp_card">#24262B</color>
+    <color name="wp_chip">#32353B</color>
+    <color name="wp_text">#F5F5F7</color>
+    <color name="wp_muted">#98989D</color>
+    <color name="wp_accent">#0A84FF</color>
+    <color name="wp_soft">#1F3A57</color>
+</resources>

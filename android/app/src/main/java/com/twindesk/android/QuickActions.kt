@@ -75,13 +75,16 @@ class PickActivity : Activity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return
         val core = Core.get(this)
-        if (core.host == null) {
+        if (core.host == null || !forHost(core)) {
             Toast.makeText(applicationContext, tr("Not connected to your computer"), Toast.LENGTH_SHORT).show()
             return finish()
         }
         val i = Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         runCatching { startActivityForResult(i, 1) }.onFailure { finish() }
     }
+
+    // From a widget: only to the computer it was tapped for (Widgets.kt), also after the picker was open a while.
+    private fun forHost(core: Core) = intent.getStringExtra("host").let { it == null || it == core.host?.id }
 
     @Deprecated("Activity result API: a see-through activity with no Compose")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -92,6 +95,7 @@ class PickActivity : Activity() {
         }
         if (resultCode == RESULT_OK && uris.isNotEmpty()) {
             val core = Core.get(this)
+            if (!forHost(core)) { Toast.makeText(applicationContext, tr("Not connected to your computer"), Toast.LENGTH_SHORT).show(); return finish() }
             core.files.send(core.files.describe(uris), "send")
             Toast.makeText(applicationContext, tr("Sending to {name}", "name" to (core.host?.name ?: tr("your computer"))), Toast.LENGTH_SHORT).show()
         }
