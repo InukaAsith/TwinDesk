@@ -340,6 +340,7 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
 .focus-more { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 6px 6px 12px; border-radius: 10px;
   font-size: 12px; color: var(--muted); background: rgba(127,127,127,.07); }
 .focus-more[hidden] { display: none; }
+#phones > .phones-away { margin: 0; }
 .focus-more-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .focus-go { flex: none; border: 0; border-radius: 7px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600;
   color: var(--accent); background: rgba(127,127,127,.12); cursor: pointer; }

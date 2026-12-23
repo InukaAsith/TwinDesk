@@ -72,35 +72,6 @@ UI.tab({
       el('div', { class: 'hero-actions' }, [wifiBtn, hotspotBtn]),
     ]);
 
-    // ---- feature switches ----
-    const sw = (label, tab, get, set, { phone = true } = {}) => {
-      const c = UI.switch(set, { label });
-      const row = UI.row(label, '', [c, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
-      return { c, row, get, phone }; // phone: false = hidden while a phone is the peer
-    };
-    const notPhone = { phone: false };
-    const m2w = [
-      sw(tr('Screen'), 'share', (s) => s.sharing && s.sharing.on, (v) => api.setSharing(v)),
-      sw(tr('Sound'), 'audio', (s) => s.audio && s.audio.send, (v) => api.setAudio({ send: v })),
-      sw(tr('Mouse and keyboard'), 'cursor', (s) => s.kvm && s.kvm.driveOther, (v) => api.setKvm({ driveOther: v })),
-      sw(tr('Clipboard'), 'clipboard', (s) => s.clipboard && s.clipboard.send, (v) => api.setClipboard({ send: v })),
-      sw(tr('Notifications'), 'notifications', (s) => s.notifs && s.notifs.send, (v) => api.setNotifs({ send: v })),
-      sw(tr('Shared folder'), 'files', (s) => s.smb && s.smb.sharing, (v) => api.setShareMac(v)),
-      sw(tr('Terminal'), 'terminal', (s) => s.terminal && s.terminal.connectPc, (v) => api.setTerminal({ connectPc: v }), notPhone),
-      sw(tr('Apps'), 'apps', (s) => s.apps && s.apps.offer, (v) => api.setApps({ offer: v }), notPhone),
-    ];
-    const w2m = [
-      sw(tr('Screen'), 'receive', (s) => s.receive && s.receive.open, (v) => (v ? api.showPcView() : api.closePcView()), notPhone),
-      sw(tr('Sound'), 'audio', (s) => s.audio && s.audio.receive, (v) => api.setAudio({ receive: v })),
-      sw(tr('Mouse and keyboard'), 'cursor', (s) => s.kvm && s.kvm.beDriven, (v) => api.setKvm({ beDriven: v })),
-      sw(tr('Clipboard'), 'clipboard', (s) => s.clipboard && s.clipboard.receive, (v) => api.setClipboard({ receive: v })),
-      sw(tr('Notifications'), 'notifications', (s) => s.notifs && s.notifs.receive, (v) => api.setNotifs({ receive: v })),
-      sw(tr('Shared folder'), 'files', (s) => s.smb && s.smb.connectPc, (v) => api.setSmb({ connectPc: v })),
-      sw(tr('Terminal'), 'terminal', (s) => s.terminal && s.terminal.allowPc, (v) => api.setTerminal({ allowPc: v }), notPhone),
-      sw(tr('Apps'), 'apps', (s) => s.papps && s.papps.on, (v) => api.setPcApps({ on: v }), notPhone),
-    ];
-    const quick = [...m2w, ...w2m];
-
     // ---- permissions missing after Setup (it shows only once): a row here, the switches in General ----
     const PERMS = [['screen', 'Screen Recording', (p) => p.screen !== 'granted'], ['accessibility', 'mac.accessibility', (p) => !p.accessibility], ['inputMonitoring', 'Input Monitoring', (p) => p.inputMonitoring === false]];
     const permRow = UI.row('', '', [UI.button(tr('Open General'), () => UI.goSection('general', 'Permissions'), 'small primary')], { literal: true });
@@ -128,7 +99,6 @@ UI.tab({
           hero,
       ] },
       { id: 'paired', title: tr('Paired'), cards: [
-          UI.pair(UI.dir('m2w', m2w.map((x) => x.row), { route: true }), UI.dir('w2m', w2m.map((x) => x.row), { route: true })),
           UI.card(tr('Devices'), [devicesList]),
           UI.card(tr('Paired'), [pairedList]),
           ...(webCard ? [webCard.el] : []),
@@ -157,7 +127,8 @@ UI.tab({
       const g = s.guest || { status: {}, hosts: [] };
 
       // devices of the mesh
-      const devKey = JSON.stringify(s.peers || []);
+      const seenNow = window.SidebarModel.nearOf(s);
+      const devKey = JSON.stringify([s.peers || [], seenNow && [...seenNow]]);
       if (devKey !== devicesKey) {
         devicesKey = devKey;
         const devs = s.peers || [];
@@ -165,7 +136,7 @@ UI.tab({
           ? devs.map((dv) => {
             const direct = Array.isArray(dv.direct) ? dv.direct.length : 0;
             const state = dv.state === 'via' ? tr('via {name}', { name: (dv.via || []).join(', ') || tr('another device') }) : dv.connected ? (dv.rtt != null ? `${dv.rtt} ms` : tr('Connected'))
-              : dv.state === 'waiting' ? tr('Waiting for it to connect') : dv.state === 'connecting' || dv.state === 'reconnecting' ? tr('Connecting…') : tr('Not connected');
+              : seenNow && !seenNow.has(dv.id) && dv.state !== 'identity_changed' ? tr('Away') : dv.state === 'waiting' ? tr('Waiting for it to connect') : dv.state === 'connecting' || dv.state === 'reconnecting' ? tr('Connecting…') : tr('Not connected');
             const hint = [state, dv.connected && direct ? tr(direct === 1 ? '{count} direct link' : '{count} direct links', { count: direct }) : ''].filter(Boolean).join(', ');
             const r = UI.row(dv.name || tr('Device'), hint, [
               dv.selected ? el('span', { class: 'pill good', text: tr('In use') }) : null,
@@ -228,7 +199,7 @@ UI.tab({
       if (UI.phoneWall && p.phone) peerDev.style.setProperty('--phone-wall', UI.phoneWall);
       else peerDev.style.removeProperty('--phone-wall');
       linkLine.className = `hero-link ${c ? 'up' : ''}`;
-      const connecting = ['connecting', 'reconnecting'].includes(g.status.state);
+      const connecting = ['connecting', 'reconnecting'].includes(g.status.state) && window.SidebarModel.trying(s);
       linkText.textContent = c ? `${c.rttMs != null ? `${c.rttMs} ms, ` : ''}${UI.via(s)}`
         : s.pairing || gp ? tr('Pairing…') : connecting ? tr('Connecting…') : tr('Not connected');
       const inp = s.input || { where: 'home' };
@@ -258,11 +229,6 @@ UI.tab({
 
       if (phoneNet) phoneNet.update(s);
       if (qrPair) qrPair.update(s);
-
-      for (const x of quick) {
-        x.c.set(x.get(s));
-        x.row.hidden = !!(x.phone === false && p.phone);
-      }
 
       // paired: guests (they connect to us) and hosts (we connect to them)
       const wk = (s.wake && s.wake.peers) || {};

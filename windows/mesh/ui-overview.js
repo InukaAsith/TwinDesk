@@ -62,44 +62,6 @@ UI.tab({
       el('div', { class: 'hero-actions' }, [wifiBtn, hotspotBtn]),
     ]);
 
-    // One switch per feature and direction, labels only; the row opens the tab.
-    // macOnly: 'linux' = off only with a Linux peer (nothing uses it now: Linux has every row).
-    // phone: false = hidden while a phone is the peer.
-    const row = (label, tab, get, set, macOnly, { phone = true } = {}) => {
-      const sw = UI.switch(set || (() => {}), { label, disabled: !set });
-      const r = UI.row(label, '', [sw, el('span', { class: 'chev', text: '›' })], { onClick: () => UI.go(tab) });
-      r.update = (s) => {
-        const limited = !macOnly || !s.peer ? '' : macOnly === 'linux' ? (s.peer.os === 'linux' ? t('Not on Linux yet') : '') : UI.peer(s).limited;
-        sw.set(!limited && get(s));
-        sw.disable(!set || !!limited);
-        r.setHint(limited);
-        r.hidden = !phone && UI.isPhone(s);
-      };
-      return r;
-    };
-    const notPhone = { phone: false };
-    const m2p = [
-      row(t('Screen'), 'mac-pc', (s) => s.stream.state === 'on', null, undefined, notPhone),
-      row(t('Sound'), 'audio', (s) => s.audio.receive, (v) => api.setAudio({ receive: v })),
-      row(t('Mouse and keyboard'), 'cursor', (s) => s.kvm.beDriven, (v) => api.setKvm({ beDriven: v })),
-      row(t('Clipboard'), 'clipboard', (s) => s.clipboard.receive, (v) => api.setClipboard({ receive: v })),
-      row(t('Notifications'), 'notifications', (s) => s.notifs.receive, (v) => api.setNotifs({ receive: v })),
-      row(t('Shared folder'), 'files', (s) => s.files.mountMac, (v) => api.setFiles({ mountMac: v })),
-      row(t('Terminal'), 'terminal', (s) => s.terminal.allowMac, (v) => api.setTerminal({ allowMac: v }), undefined, notPhone),
-      row(t('Apps'), 'apps', (s) => s.apps.open > 0, null, undefined, notPhone),
-    ];
-    const p2m = [
-      row(t('Screen'), 'pc-mac', (s) => s.pcScreen.mode !== 'off', (v) => api.setPcScreenMode(v ? 'last' : 'off')),
-      row(t('Sound'), 'audio', (s) => s.audio.send, (v) => api.setAudio({ send: v })),
-      row(t('Mouse and keyboard'), 'cursor', (s) => s.kvm.driveOther, (v) => api.setKvm({ driveOther: v })),
-      row(t('Clipboard'), 'clipboard', (s) => s.clipboard.send, (v) => api.setClipboard({ send: v })),
-      row(t('Notifications'), 'notifications', (s) => s.notifs.send, (v) => api.setNotifs({ send: v })),
-      row(t('Shared folder'), 'files', (s) => s.files.shareOn, (v) => api.setShareOn(v)),
-      row(t('Terminal'), 'terminal', (s) => s.terminal.enabled, (v) => api.setTerminal({ enabled: v }), undefined, notPhone),
-      row(t('Apps'), 'apps', (s) => s.pcApps.allow, (v) => api.setPcApps({ allow: v }), undefined, notPhone),
-    ];
-    const pair = UI.dirCards({ rows: m2p }, { rows: p2m }, { route: true });
-
     // ---- this PC + connect by address (always visible) ----
     const addrVal = el('span', { class: 'value addr', attrs: { 'data-literal': '' } });
     const copyBtn = UI.button(t('Copy'), () => UI.state && api.copyText(UI.state.addresses[0] || ''), 'small');
@@ -170,7 +132,6 @@ UI.tab({
           hero,
       ] },
       { id: 'paired', title: t('Paired'), cards: [
-          pair.el,
           UI.card(t('Paired'), [pairedList]),
           ...(webCard ? [webCard.el] : []),
       ] },
@@ -244,8 +205,6 @@ UI.tab({
       wifiBtn.textContent = wifiOn ? t('Back to Bluetooth') : t('Connect with Wi-Fi Direct');
       wifiBtn.hidden = !connected || !netCancel.hidden || !(wifiOn || ble);
       hotspotBtn.hidden = !connected || !netCancel.hidden || wifiOn || !ble || !UI.isPhone(s);
-
-      for (const r of m2p.concat(p2m)) r.update(s);
 
       adb.update(s);
 
@@ -335,7 +294,8 @@ UI.tab({
 
       // devices: the connected ones first, the selected one at the top
       const linkedMap = (s.kvm && s.kvm.linkedBy) || {};
-      const dk = JSON.stringify([peers, s.mesh && s.mesh.selectedId, linkedMap, s.kvm && s.kvm.linked]);
+      const around = window.SidebarModel.nearOf(s);
+      const dk = JSON.stringify([peers, around && [...around], s.mesh && s.mesh.selectedId, linkedMap, s.kvm && s.kvm.linked]);
       if (dk !== devicesKey) {
         devicesKey = dk;
         const sorted = peers.slice().sort((a, b) => (b.selected - a.selected) || (b.connected - a.connected));
@@ -343,6 +303,7 @@ UI.tab({
           const hint = d.state === 'via' ? t('Via {names} · not linked to this PC', { names: (d.via || []).join(', ') })
             : d.connected
             ? (Array.isArray(d.direct) && d.direct.length ? t('{status} · linked to {count}', { status: d.rtt != null ? d.rtt + ' ms' : t('Connected'), count: d.direct.length }) : d.rtt != null ? d.rtt + ' ms' : t('Connected'))
+            : around && !around.has(d.id) && d.state !== 'identity_changed' ? t('Away')
             : d.state === 'waiting' ? t('Waiting for it to connect')
               : d.state === 'identity_changed' ? t('Looks different now. Forget it and pair again.')
                 : d.state === 'connecting' || d.state === 'reconnecting' ? t('Connecting…') : t('Not connected');

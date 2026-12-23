@@ -3387,6 +3387,8 @@
   "{n} hours ago": "{n} saat önce",
   "yesterday": "dün",
   "{n} days ago": "{n} gün önce",
+  "Away": "Uzakta",
+  "{n} away": "{n} uzakta",
   "Away, {when}": "Uzakta, {when}",
   "{name} nearby": "Yakında: {name}",
   "{n} nearby": "Yakında {n}",

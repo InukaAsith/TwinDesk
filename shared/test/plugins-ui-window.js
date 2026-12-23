@@ -128,7 +128,7 @@ async function run() {
   // ---- before it runs, then its page ----
   await load();
   push();
-  assert.ok(await js("[...document.querySelectorAll('#nav .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
+  assert.ok(await js("[...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
   assert.ok(await js("!!UI.tabs.find((d) => d.id === 'p-full-sheet')"));
   await js("UI.go('p-full-main')");
   await until('Starting', () => js("/Starting/.test(document.getElementById('page-p-full-main').textContent)"));
@@ -136,8 +136,16 @@ async function run() {
   assert.strictEqual(await js("document.querySelector('#page-p-full-main .plugin-icon').naturalWidth"), 1, 'its icon');
   await shot('1-page');
   const page = '#page-p-full-main';
-  await click(page + ' .switch');
-  await until('switched, and drawn again', async () => (await got()).some((x) => x[0] === 'on' && x[1] === true) && js(`document.querySelector('${page} .switch').checked`));
+  await click(page + ' .card .switch');
+  await until('switched, and drawn again', async () => (await got()).some((x) => x[0] === 'on' && x[1] === true) && js(`document.querySelector('${page} .card .switch').checked`));
+  // Off and on again, in the page's header.
+  const power = `${page} .page-head .plugin-power`;
+  await click(power);
+  await until('off', () => js(`!document.querySelector('${power}').checked && document.querySelectorAll('${page} .card .row').length === 1`));
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(USER, 'plugins.json'), 'utf8')).installed.full.on, false, 'kept');
+  await shot('1b-off');
+  await click(power);
+  await until('on again', () => js(`document.querySelector('${power}').checked && document.querySelectorAll('${page} .card .row').length > 100`));
   await js(`(() => { const s = document.querySelector('${page} select'); s.value = '0'; s.dispatchEvent(new Event('change')); const i = document.querySelector('${page} input.plugin-input'); i.value = 'new'; i.dispatchEvent(new Event('change')); })()`);
   await click(page + ' .btn', 'Go');
   await until('select, input, button', async () => { const g = JSON.stringify(await got()); return g.includes('["mode","a"]') && g.includes('["name","new"]') && g.includes('["go",1]'); });
@@ -190,7 +198,7 @@ async function run() {
   await until('kept', () => settings.updates.remind === false);
 
   // ---- Plugins in the sidebar, right above General; Arrange's switch hides it ----
-  const nav = () => js("[...document.querySelectorAll('#nav > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
+  const nav = () => js("[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
   const above = async () => { const l = await nav(); const i = l.indexOf('General'); return [l[i - 1], l[i]]; };
   assert.deepStrictEqual(await above(), ['Plugins', 'General']);
   await js('UI.arrangeOpen()');
@@ -418,7 +426,7 @@ async function run() {
   await js("UI.goSection('general', 'Plugins & Modules')");
   await until('General says it too', () => js("(() => { const c = [...document.querySelectorAll('#page-general .sec-body > *')].find((x) => x.offsetParent); return /Restart/.test(c.textContent) && [...c.querySelectorAll('.btn')].some((b) => b.offsetParent && b.textContent === 'Restart'); })()"));
   await js("UI.go('p-full-main')");
-  await until('off', () => js("/Switch Full on/.test(document.getElementById('page-p-full-main').textContent)"));
+  await until('off', () => js("!document.querySelector('#page-p-full-main .plugin-power').checked && /Off/.test(document.querySelector('#page-p-full-main .card').textContent)"));
 
   // ---- loaded again with it off: nothing of it ----
   await load();

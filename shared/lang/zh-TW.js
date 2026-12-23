@@ -3418,6 +3418,8 @@
   "{n} hours ago": "{n} 小時前",
   "yesterday": "昨天",
   "{n} days ago": "{n} 天前",
+  "Away": "離開",
+  "{n} away": "{n} 台離開",
   "Away, {when}": "離開，{when}",
   "{name} nearby": "附近的 {name}",
   "{n} nearby": "附近有 {n} 台",

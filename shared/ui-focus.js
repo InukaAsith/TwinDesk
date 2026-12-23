@@ -5,7 +5,8 @@
 //              those that need it there hidden (UI.AWAY_HIDE); its × lets it go until it connects again;
 //   none       never paired, or let go: Home, Connection, Explore and what works alone (shared/ui-kinds.js).
 // The top of the sidebar holds one device; the others nearby fold into one line under it (one: its name
-// and Connect; more: "2 nearby", a short list).
+// and Connect; more: "2 nearby", a short list). Multi-device lists them all itself (its tiles say near or not:
+// data-near), so nothing folds here, and one that isn't near is never taken for one that is.
 //   UI.focus.get(s) -> { id, name, kind, os, at, state: 'connected' | 'nearby' | 'away' } | null
 //   UI.focus.away(s) -> that device while nothing is connected, else null
 //   UI.focusSidebar(s): after the shell's own tiles are drawn (#phones, #pcs)
@@ -43,6 +44,7 @@
 
   // Its tile among the shell's (#phones, #pcs): by name (the tiles carry no id).
   const tiles = () => [...document.querySelectorAll('#phones .phone-tile, #pcs .phone-tile')].filter((b) => !b.classList.contains('web-tile') && !b.classList.contains('tour-demo'));
+  const isNear = (b) => b.dataset.near !== ''; // the one-to-one app's tiles don't say: only near ones are there
   const nameOf = (b) => ((b.querySelector('.phone-name') || {}).textContent || '').trim();
 
   const focus = {
@@ -52,7 +54,7 @@
       if (UI.preview) return null;
       const last = get(LAST);
       if (!last || get(OFF) === last.id) return null;
-      const near = tiles().some((b) => nameOf(b) === last.name);
+      const near = tiles().some((b) => isNear(b) && nameOf(b) === last.name);
       return { ...last, state: near ? 'nearby' : 'away' };
     },
     away(s) { const f = focus.get(s); return f && f.state !== 'connected' ? f : null; },
@@ -133,7 +135,8 @@
     // No device to be about: the tiles as they are (nearby ones), nothing added.
     if (!f) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
     const mine = all.find((b) => (f.state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));
-    const others = all.filter((b) => b !== mine && !b.classList.contains('connected'));
+    const others = all.filter((b) => b !== mine && !b.classList.contains('connected') && b.dataset.near === undefined);
+    if (f.state === 'away' && mine) mine.hidden = true; // the tile above is the same device
     for (const b of others) b.hidden = true;
     // Away: a tile of its own, in the shell's style, with the time it was last seen and its ×.
     if (f.state === 'away') {

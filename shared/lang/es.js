@@ -3388,6 +3388,8 @@
   "{n} hours ago": "hace {n} horas",
   "yesterday": "ayer",
   "{n} days ago": "hace {n} días",
+  "Away": "Ausente",
+  "{n} away": "{n} ausentes",
   "Away, {when}": "Ausente, {when}",
   "{name} nearby": "{name} cerca",
   "{n} nearby": "{n} cerca",
