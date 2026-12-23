@@ -171,7 +171,7 @@
     if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
     if (UI.webDev && !UI.webDevOf(s)) UI.webDev = null; // forgotten meanwhile
     renderPhones(s);
-    if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
+    if (UI.focusSidebar) UI.focusSidebar(s, { all: true }); // every available device keeps its tile; the last one while away (shared/ui-focus.js)
     UI.webTiles($('webdevs'), s, (devId) => {
       UI.webDev = devId;
       show(devId ? (current && current.def.web ? current.def.id : 'wd-overview') : 'web', true);

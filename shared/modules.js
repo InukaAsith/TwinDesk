@@ -38,7 +38,7 @@
     { id: 'messages', label: 'Messages', pages: ['messages'] },
     { id: 'media', label: 'Media', pages: ['media'] },
     { id: 'pfiles', label: 'Phone files', pages: ['pfiles'] },
-    { id: 'papps', label: 'Phone apps', pages: ['papps'] },
+    { id: 'papps', label: 'Phone apps', pages: ['papps', 'ios-papps'] },
     { id: 'mirror', label: 'Phone screen', pages: ['mirror', 'ios-mirror'] },
     { id: 'deck', label: 'Deck', pages: ['deck'] },
     { id: 'drop', label: 'Drop', pages: ['drop'] }, // off: no conversation with other devices (shared/drop-host.js isn't started)
@@ -60,7 +60,7 @@
     'ui-keyboard.js': ['keyboard'], 'key-presets.js': ['keyboard'], 'ui-key-presets.js': ['keyboard'], 'ui-timeline.js': ['activity'], 'timeline.js': ['activity'], 'ui-clipboard.js': ['clipboard'], 'ui-notifs.js': ['notifications'],
     'ui-mic.js': ['audio'], 'ui-audio.js': ['audio'], 'ui-camera.js': ['camera'], 'ui-pads.js': ['camera'], 'ui-remote.js': ['remote'],
     'ui-terminal.js': ['terminal'], 'ui-files.js': ['files'], 'ui-drive.js': ['files'], 'ui-qrshare.js': ['files'], 'ui-mount.js': ['mount'], 'ui-apps.js': ['apps'],
-    'ui-mirror.js': ['mirror', 'papps'], 'ui-papps.js': ['papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
+    'ui-mirror.js': ['mirror', 'papps'], 'ui-papps.js': ['papps'], 'ui-apps-share.js': ['papps'], 'ui-ios-screen.js': ['mirror'], 'ui-multi.js': ['multi'],
     'ui-calls.js': ['calls'], 'ui-messages.js': ['messages'], 'ui-media.js': ['media'], 'ui-pfiles.js': ['pfiles'],
     'ui-deck.js': ['deck'], 'deck-model.js': ['deck'], 'deck-catalog.js': ['deck'], 'deck-icons.js': ['deck', 'keyboard'],
     'ui-ios-sign.js': ['iossign'],

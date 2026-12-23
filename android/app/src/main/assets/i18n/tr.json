@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "Bu bilgisayar artık bu telefonla eşli değil.",
   "Your home screen doesn’t take shortcuts.": "Ana ekranınız kısayolları desteklemiyor.",
   "{app} on {name}": "{name} üzerinde {app}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uzaktan Kumanda › Uygulamaları paylaş’ı açın.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} uygulamalarını paylaşmıyor. {name} üzerindeki TwinDesk’te Uygulamalar › Uygulamaları paylaş’ı açın.",
   "1 send waiting": "1 gönderim bekliyor",
   "2 min after {name} disconnects, if TwinDesk turned it on": "{name} bağlantıyı kestikten 2 dk sonra, TwinDesk açtıysa",
   "A folder on {name} in the Files app": "Dosyalar uygulamasında {name} üzerindeki bir klasör",

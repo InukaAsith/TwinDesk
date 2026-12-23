@@ -18,6 +18,7 @@ const path = require('path');
 const { BrowserWindow, ipcMain, screen, desktopCapturer } = require('electron');
 const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
+const { offer } = require('../shared/apps-offer.js');
 const ScreenCodec = require('../shared/screencodec.js');
 
 const T = P.T;
@@ -46,12 +47,15 @@ class AppSend extends EventEmitter {
     this.queue = [];
     this.timer = null;
 
+    this.offer = offer({ hidden: () => getSettings().apps.hidden, allowed: () => this.allowed, connected: () => this.server.current != null, list: () => this._list() });
     server.on('client', () => {
+      this.offer.reset();
       this.accepts = false;
       this.sentKey = '';
     });
     server.on('closed', () => {
       if (server.current) return;
+      this.offer.reset();
       this.accepts = false;
       for (const id of [...this.launched.keys()]) this._forget(id);
       this.bringBack();
@@ -122,6 +126,13 @@ class AppSend extends EventEmitter {
       if (this.launched.size) this._poll();
       else this._sync([]);
     }
+    this.offer.changed();
+  }
+
+  // This Mac's apps for Apps › Apps it can open, the hidden ones too.
+  async ownApps() {
+    const r = await this.helper.request('appsList').catch(() => ({ apps: [] }));
+    return (r.apps || []).map((a) => ({ id: a.id, name: a.name, icon: a.icon || '' }));
   }
 
   // The helper grabs a window with the move key and a click (Grab.swift); "" = off.
@@ -183,14 +194,15 @@ class AppSend extends EventEmitter {
   }
 
   async _list() {
+    this.offer.asked();
     if (!this.allowed) return this.server.sendToClient({ t: T.PAPPS_RESULT, apps: [] });
-    const r = await this.helper.request('appsList').catch(() => ({ apps: [] }));
-    this.server.sendToClient({ t: T.PAPPS_RESULT, apps: (r.apps || []).map((a) => ({ id: a.id, name: a.name, icon: a.icon || '' })) });
+    this.server.sendToClient({ t: T.PAPPS_RESULT, apps: this.offer.shown(await this.ownApps()) });
   }
 
   async _launch(id) {
     const reply = (ok, why) => this.server.sendToClient(why ? { t: T.PAPP_LAUNCHED, id, ok, why } : { t: T.PAPP_LAUNCHED, id, ok });
     if (!this.allowed) return reply(false, 'This Mac doesn’t let you open its apps (its Apps tab)');
+    if (!this.offer.has(id)) return reply(false, 'No such app on this Mac');
     const open = this.windows.find((w) => w.id === id && !w.popup);
     if (open) {
       this.helper.request('appFocus', { wid: open.wid }).catch(() => {});
@@ -394,6 +406,7 @@ class AppSend extends EventEmitter {
   }
 
   shutdown() {
+    this.offer.reset();
     for (const id of [...this.launched.keys()]) this._forget(id);
     this.bringBack(); // quitting: every moved window back here
     if (this.holding && this.displays) this.displays.hold('apps', false).catch(() => {});

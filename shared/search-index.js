@@ -62,6 +62,7 @@ const ENTRIES = [
   // Screens
   { t: 'See the phone’s screen on the computer', page: 'mirror', dir: 'p2c', k: 'mirror phone, phone screen on pc, cast phone, share phone screen, scrcpy, control phone' },
   { t: 'Open phone apps on the computer', page: 'phoneapps', dir: 'p2c', k: 'phone apps on pc, android apps, run app, window' },
+  { t: 'Open the computer’s apps on the phone', page: 'phoneapps', on: 'desk', k: 'share apps, computer apps on phone, pc apps on ipad, windows apps, hide apps, choose apps' },
   { t: 'See the computer’s screen on the phone', page: 'viewpc', dir: 'c2p', k: 'view pc, remote desktop, computer screen on phone, control computer, vnc, share screen' },
   { t: 'Use this computer as a second screen', page: 'sharescreen', on: 'desk', k: 'share screen, extend display, second monitor, extra display, see my screen on other computer' },
   { t: 'See the other computer’s screen here', page: 'receivescreen', on: 'desk', k: 'receive screen, view other computer, remote desktop, window' },

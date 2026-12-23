@@ -1126,7 +1126,7 @@
   "That computer isn’t paired with this phone any more.": "המחשב הזה כבר לא מותאם לטלפון הזה.",
   "Your home screen doesn’t take shortcuts.": "מסך הבית שלך לא תומך בקיצורי דרך.",
   "{app} on {name}": "{app} ב-{name}",
-  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Remote › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל שלט › שיתוף אפליקציות.",
+  "{name} doesn’t share its apps. In TwinDesk on {name}, turn on Apps › Share apps.": "{name} לא משתף את האפליקציות שלו. ב-TwinDesk ב-{name}, יש להפעיל אפליקציות › שיתוף אפליקציות.",
   "1 send waiting": "שליחה אחת ממתינה",
   "2 min after {name} disconnects, if TwinDesk turned it on": "2 דקות אחרי ש-{name} מתנתק, אם TwinDesk הפעיל את זה",
   "A folder on {name} in the Files app": "תיקייה ב-{name} באפליקציית הקבצים",
