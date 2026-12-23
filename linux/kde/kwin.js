@@ -90,6 +90,16 @@ function position(w, size) {
   w.frameGeometry = { x, y, width, height };
 }
 
+function routeInput(uuid, input) {
+  const args = ['org.kde.KWin', '/TwinDeskInput', 'org.twindesk.Input', 'Send', uuid, JSON.stringify(input)];
+  if (input.t === 'prepare' || input.t === 'in.md') {
+    args.push(ok => {
+      if (!ok && tracked.has(uuid)) emit(input.t === 'prepare' ? 'unsupported' : 'blocked', { uuid });
+    });
+  }
+  callDBus(...args);
+}
+
 function execute(m) {
   if (m.cmd === 'stop') {
     for (const item of tracked.values()) place(item);
@@ -114,21 +124,18 @@ function execute(m) {
     case 'park':
       w.minimized = true;
       position(w, m);
+      routeInput(m.uuid, { t: 'prepare' });
       break;
-    case 'focus':
-      // Only an explicit button press during an outgoing KVM session can get here.
-      if (w.minimized) {
-        w.minimized = false;
-        if (!w.active) workspace.activeWindow = w;
-      }
-      break;
+    case 'input':
+      if (w.minimized) routeInput(m.uuid, m.input);
+      return;
     case 'resize': position(w, m); break;
     case 'return':
       tracked.delete(m.uuid);
       place(item);
       return;
   }
-  emit('status', Object.assign(info(w), { cmd: m.cmd, request: m.request }));
+  emit('status', Object.assign(info(w), { cmd: m.cmd }));
 }
 
 function next() {

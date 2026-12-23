@@ -9,7 +9,7 @@ const Module = require('node:module');
 const { T } = require('../protocol');
 const { Frames } = require('../../linux/kde/frames');
 const { target, fit, describe } = require('../../linux/kde/geometry');
-const { Moves, destination, point } = require('../../linux/kde/moves');
+const { Moves, destination } = require('../../linux/kde/moves');
 
 const load = Module._load;
 Module._load = function (name) {
@@ -29,7 +29,7 @@ function model(t) {
   Object.assign(link, { status: { state: 'connected' }, current: { transport: 'lan' }, send: m => sent.push(m) });
   Object.assign(helper, { running: true, send: (cmd, args) => commands.push({ cmd, ...args }) });
   Object.assign(sender, { start: s => streams.push(s), stop: s => stopped.push(s), inset() {} });
-  const kvm = { mode: 'home', cfg: { mouse: true }, map: { zones: () => '0.1000-0.7000' }, crossingSide: 'right',
+  const kvm = { mode: 'home', cfg: { mouse: true, keyboard: true }, map: { zones: () => '0.1000-0.7000' }, crossingSide: 'right',
     _canDrive: () => true, blockEdge: () => false, _onHelper: () => { kvm.mode = 'driving'; } };
   const moves = new Moves({ kvm, settings, helper, onChange, apps: () => pc });
   moves.command = (w, cmd, args) => commands.push({ cmd, uuid: w.uuid, ...args });
@@ -53,10 +53,17 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
     'frameGeometryChanged', 'captionChanged', 'activeChanged', 'minimizedChanged']) w[key] = signal();
   const workspace = { clientArea: () => output.geometry, screens: [output], stackingOrder: [w], windowAdded: signal(), windowRemoved: signal(),
     cursorPos: { x: 70, y: 80 }, virtualScreenGeometry: { x: -500, y: 0, width: 1700, height: 900 } };
-  const events = [];
+  const events = [], routed = [];
   let next;
   vm.runInNewContext(fs.readFileSync(require.resolve('../../linux/kde/kwin.js'), 'utf8'), {
-    workspace, KWin: { MaximizeArea: 1 }, callDBus(bus, path, iface, method, arg) {
+    workspace, KWin: { MaximizeArea: 1 }, callDBus(bus, path, iface, method, arg, payload, callback) {
+      if (method === 'Send') {
+        assert.equal(bus, 'org.kde.KWin');
+        assert.equal(arg, 'one');
+        routed.push(JSON.parse(payload));
+        callback?.(true);
+        return;
+      }
       if (method === 'Next') next = arg;
       else events.push(JSON.parse(arg));
     },
@@ -77,6 +84,10 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   const cmd = cmd => next(JSON.stringify({ uuid: 'one', cmd, width: 512, height: 312 }));
   cmd('claim');
   cmd('park');
+  assert.equal(w.minimized, true);
+  const input = { t: T.IN_DOWN, b: 0, x: .3, y: .7 };
+  next(JSON.stringify({ uuid: 'one', cmd: 'input', input }));
+  assert.deepEqual(routed, [{ t: 'prepare' }, input]);
   assert.equal(w.minimized, true);
   next(JSON.stringify({ uuid: 'one', cmd: 'resize', width: 408, height: 220 }));
   assert.equal(w.frameGeometry.width, 408);
@@ -139,7 +150,7 @@ test('only the claimed UUID streams, only after connection is it parked, and pol
   assert.equal(sent.at(-1).windows.length, 0);
 });
 
-test('minimized window must regain focus before click, ignores other IDs and revoked input', t => {
+test('only authorized minimized windows get direct plugin input without a local focus or cursor command', t => {
   const { start, moves, sender, link, commands, settings } = model(t);
   start();
   sender.emit('state', 1, { status: 'live' });
@@ -151,12 +162,12 @@ test('minimized window must regain focus before click, ignores other IDs and rev
   assert.equal(commands.at(-1).cmd, 'park');
   settings.pcScreen.input = true;
   link.emit(msg.t, msg);
-  assert.equal(commands.at(-1).cmd, 'focus');
-  moves.event({ ...drag, event: 'status', cmd: 'focus', active: true, minimized: false, request: commands.at(-1).request });
-  assert.deepEqual(commands.at(-2), { cmd: 'moveTo', ...point(drag, .2, .7) });
-  assert.equal(commands.at(-1).cmd, 'inject');
+  assert.deepEqual(commands.at(-1), { cmd: 'input', uuid: drag.uuid, input: { t: T.IN_DOWN, b: 0, x: .2, y: .7 } });
+  link.emit(T.IN_KEY_DOWN, { t: T.IN_KEY_DOWN, wid: 1, code: 'KeyS' });
+  assert.equal(commands.at(-1).input.code, 'KeyS');
   link.emit('closed');
-  assert.ok(commands.some(c => c.cmd === 'releaseAll'));
+  assert.ok(commands.some(c => c.input?.t === 'release'));
+  assert.ok(!commands.some(c => ['moveTo', 'inject', 'focus'].includes(c.cmd)));
   assert.equal(moves.windows.size, 0);
 });
 
@@ -187,25 +198,43 @@ test('I420 framing handles odd dimensions, split headers, backpressure and inval
   assert.throws(() => frames.push(Buffer.alloc(8, 255)), /dimensions/);
 });
 
-test('home transition invalidates in-flight focus and ignores all returned viewer input', t => {
+test('returning home releases the plugin and ignores late viewer input', t => {
   const { moves, kvm, start, sender, commands, link } = model(t);
   start();
   sender.emit('state', 1, { status: 'live' });
-  const virtual = { ...drag, event: 'status' };
-  moves.event({ ...virtual, cmd: 'park', minimized: true });
+  moves.event({ ...drag, event: 'status', cmd: 'park', minimized: true });
   link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: .3, y: .5, b: 0 });
-  assert.equal(commands.at(-1).cmd, 'focus');
+  assert.equal(commands.at(-1).cmd, 'input');
   kvm.mode = 'home';
   moves.modeChanged();
-  assert.equal(commands.at(-1).cmd, 'park');
+  assert.equal(commands.at(-1).input.t, 'release');
   const before = commands.length;
-  moves.event({ ...virtual, cmd: 'focus', active: true, minimized: false });
   for (const type of [T.IN_DOWN, T.IN_MOVE, T.IN_UP, T.IN_KEY_DOWN, T.IN_WHEEL]) {
     link.emit(type, { t: type, wid: 1, x: .1, y: .1, code: 'KeyA', b: 0 });
   }
-  moves.event({ ...virtual, cmd: 'park', active: false, minimized: true });
   assert.equal(commands.length, before);
-  assert.equal(moves.windows.get(drag.uuid).focused, false);
+  assert.equal(moves.receiver, null);
+});
+
+test('plugin rejects malformed, unselected and locked input and allows a fresh click after release', t => {
+  const { moves, kvm, start, sender, commands, link } = model(t);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  moves.event({ ...drag, event: 'status', cmd: 'park', minimized: true });
+  const down = { t: T.IN_DOWN, wid: 1, x: .4, y: .5, b: 0 };
+  link.emit(T.IN_DOWN, { ...down, x: NaN });
+  link.emit(T.IN_DOWN, { ...down, b: -1 });
+  kvm.locked = true;
+  link.emit(T.IN_DOWN, down);
+  kvm.locked = false;
+  assert.equal(commands.at(-1).cmd, 'park');
+  link.emit(T.IN_DOWN, down);
+  moves.event({ event: 'blocked', uuid: drag.uuid });
+  link.emit(T.IN_KEY_DOWN, { t: T.IN_KEY_DOWN, wid: 1, code: 'KeyA' });
+  assert.equal(commands.at(-1).input.t, 'release');
+  link.emit(T.IN_DOWN, down);
+  link.emit(T.IN_KEY_DOWN, { t: T.IN_KEY_DOWN, wid: 1, code: 'X'.repeat(1024) });
+  assert.equal(commands.at(-1).input.t, T.IN_DOWN);
 });
 
 test('hover, wheel, typing and a locally restored window never initiate focus', t => {

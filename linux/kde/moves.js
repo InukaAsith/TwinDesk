@@ -13,7 +13,6 @@ const { target, fit, describe } = require('./geometry');
 const RESIZE_GUARD_MS = 1600;
 
 const START_MS = 15000;
-const INPUT_QUEUE = 64;
 const MAX_WINDOWS = 6;
 
 function eligible(env = process.env) {
@@ -41,11 +40,6 @@ function destination(kvm, pcApps, { side, offset }) {
   return pcApps;
 }
 
-function point(w, x, y) {
-  const at = (lo, size, fraction) => Math.round(lo) + Math.round((Math.round(size) - 1) * fraction);
-  return { x: at(w.x, w.width, x), y: at(w.y, w.height, y) };
-}
-
 function allows(pc) {
   return pc && pc.macAccepts && pc.settings.pcApps.moveWindows && pc.link.status.state === 'connected' &&
     pc.link.current?.transport !== 'ble';
@@ -56,13 +50,14 @@ class Moves {
     Object.assign(this, { kvm, helper, settings, apps, peers, onChange });
     this.windows = new Map();
     this.counter = 0;
-    this.request = 0;
+    this.receiver = null;
     this.error = '';
     this.apply();
   }
 
   apply() {
     if (!this.settings.pcApps.moveWindows) return this.shutdown();
+    if (!this.settings.pcScreen.input && this.receiver) this.cancel(this.receiver);
     if (this.proc) return;
     this.error = '';
     const proc = this.proc = spawn('/usr/bin/python3', ['-u', path.join(__dirname, 'bridge.py')]);
@@ -113,6 +108,8 @@ class Moves {
     if (!w) return;
     const pc = w.pc;
     if (m.event === 'gone' || !allows(pc)) return this.back(pc, w.wid);
+    if (m.event === 'unsupported') return this.lost(w, 'KWin could not attach input to this window');
+    if (m.event === 'blocked') return this.cancel(w);
     const old = w.info;
     w.info = m;
     if (m.cmd === 'claim') {
@@ -122,21 +119,7 @@ class Moves {
     }
     if (w.claimed && old.title !== m.title) this.sync(pc);
     if (w.live && (m.cmd === 'resize' || old.width !== m.width || old.height !== m.height)) this.settle(w);
-    if (m.cmd === 'focus' && w.pending && m.request === w.request) {
-      clearTimeout(w.focusTimer);
-      const queued = w.pending;
-      w.pending = null;
-      if (!this.canDrive(w) || !this.settings.pcScreen.input || !m.active || m.minimized) {
-        if (!m.minimized) this.park(w);
-        return;
-      }
-      w.focused = true;
-      for (const msg of queued) this.input(pc, msg);
-    } else if (w.focused && (!m.active || m.minimized)) {
-      pc.input.release();
-      this.cancel(w);
-      if (!m.minimized) this.command(w, 'park');
-    }
+    if (!m.minimized && old.minimized && w.live) this.back(pc, w.wid);
   }
 
   drag(m) {
@@ -214,7 +197,7 @@ class Moves {
         this.onChange();
       } else if (s.status === 'disconnected') {
         w.live = false;
-        this.park(w);
+        this.cancel(w);
         clearTimeout(w.timer);
         w.timer = setTimeout(() => this.lost(w, 'Window connection lost'), 4000);
       } else if (['failed', 'ended', 'closed'].includes(s.status)) {
@@ -225,28 +208,21 @@ class Moves {
   }
 
   canDrive(w) {
-    return w.live && this.windows.get(w.uuid) === w && allows(w.pc) &&
+    return w.live && !this.kvm.locked && this.windows.get(w.uuid) === w && allows(w.pc) &&
       this.kvm.mode === 'driving' && !this.kvm.keyboardOnly &&
       (!this.kvm.partner || this.kvm.partner === w.pc.link.current?.deviceId);
   }
 
   modeChanged() {
     for (const w of this.windows.values()) {
-      if (!this.canDrive(w) && (w.focused || w.pending)) this.park(w);
+      if (!this.canDrive(w)) this.cancel(w);
     }
   }
 
   cancel(w) {
-    clearTimeout(w.focusTimer);
-    w.pending = null;
-    w.pointer = null;
-    w.focused = false;
-  }
-
-  park(w) {
-    this.cancel(w);
-    w.pc.input.release();
-    this.command(w, 'park');
+    if (this.receiver !== w) return;
+    this.receiver = null;
+    this.command(w, 'input', { input: { t: 'release' } });
   }
 
   settle(w) {
@@ -277,28 +253,22 @@ class Moves {
 
   input(pc, msg) {
     const w = pc.moved.get(msg.wid);
-    if (!w || !this.canDrive(w) || !this.settings.pcScreen.input) return;
-    if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(msg.t) &&
-        (!Number.isFinite(msg.x) || !Number.isFinite(msg.y))) return;
-    if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(msg.t)) w.pointer = { x: msg.x, y: msg.y };
-    if (!w.focused || !w.info.active || w.info.minimized || w.pending) {
-      if (!w.pending) {
-        if (msg.t !== T.IN_DOWN || !Number.isInteger(msg.b) || !w.info.minimized) return;
-        w.pending = [];
-        w.request = ++this.request;
-        w.focusTimer = setTimeout(() => this.park(w), 1500);
-        this.command(w, 'focus', { request: w.request });
-      }
-      if (msg.t === T.IN_MOVE && w.pending.at(-1)?.t === T.IN_MOVE) w.pending.pop();
-      if (w.pending.length < INPUT_QUEUE) w.pending.push(msg);
-      else this.park(w);
-      return;
+    if (!w || !w.info.minimized || !this.canDrive(w) || !this.settings.pcScreen.input) return;
+    const { t, x, y, b, code, dx, dy } = msg;
+    if (![T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t)) return;
+    if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(t) &&
+        (!Number.isFinite(x) || x < 0 || x > 1 || !Number.isFinite(y) || y < 0 || y > 1)) return;
+    if ([T.IN_DOWN, T.IN_UP].includes(t) && (!Number.isInteger(b) || b < 0 || b > 4)) return;
+    if ([T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t) && (!this.kvm.cfg.keyboard || typeof code !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(code))) return;
+    if (t === T.IN_WHEEL && (!Number.isFinite(dx) || !Number.isFinite(dy))) return;
+    if (t === T.IN_DOWN && this.receiver !== w) {
+      if (this.receiver) this.cancel(this.receiver);
+      this.receiver = w;
     }
-    if (msg.t === T.IN_WHEEL) {
-      const p = w.pointer || { x: 0.5, y: 0.5 };
-      this.helper.send('moveTo', point(w.info, Math.max(0, Math.min(1, p.x)), Math.max(0, Math.min(1, p.y))));
-    }
-    pc.input.handle(msg, (x, y) => this.helper.send('moveTo', point(w.info, x, y)), null, undefined, true);
+    if (this.receiver !== w) return;
+    const input = t === T.IN_WHEEL ? { t, dx, dy } :
+      [T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t) ? { t, code } : { t, x, y, b: t === T.IN_MOVE ? undefined : b };
+    this.command(w, 'input', { input });
   }
 }
 
@@ -310,4 +280,4 @@ function create(opts) {
   for (const ev of ['unlock-screen', 'resume']) powerMonitor.on(ev, () => moves.apply());
   return moves;
 }
-module.exports = { create, eligible, Moves, destination, point };
+module.exports = { create, eligible, Moves, destination };
