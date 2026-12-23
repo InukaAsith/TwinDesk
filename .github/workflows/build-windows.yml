@@ -65,6 +65,7 @@ jobs:
         working-directory: windows
         run: npm run dist -- x64 arm64
         env:
+          TWINDESK_EDITION: full-kvm
           # Optional Authenticode certificate. Store a base64-encoded PFX and its password
           # as repository secrets; the build fails if signing is configured but cannot complete.
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
@@ -114,7 +115,7 @@ jobs:
           if [ "${{ inputs.signing }}" != "none" ]; then
             cp windows/signed/TwinDesk-Setup-*.exe windows/out/
           else
-            cp windows/dist/TwinDesk-Setup-*.exe windows/out/
+            cp windows/dist/TwinDesk-FullKVM-Setup-*.exe windows/out/
           fi
           ls -l windows/out
 
