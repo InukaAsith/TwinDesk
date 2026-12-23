@@ -1752,7 +1752,7 @@ private fun FilesPage(core: Core, v: Int) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) core.files.send(core.files.describe(uris), "send") }
     val pickCopy = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) core.fclip.copy(core.files.describe(uris)) }
     PageHead(tr("Files"), tr("Send, copy and drag files."))
-    if (host == null) { NotConnected(core, v); WaitingToSend(core, v); return }
+    if (host == null) { NotConnected(core, v); WaitingToSend(core, v); DriveCards(core, v); return }
 
     core.fclip.incoming?.let { o ->
         MacCard(tr("Copied on {name}", "name" to name)) {
@@ -1820,6 +1820,7 @@ private fun FilesPage(core: Core, v: Int) {
         }
     }
     WaitingToSend(core, v)
+    DriveCards(core, v)
     if (core.files.recent.isNotEmpty()) MacCard(tr("Recent")) {
         core.files.recent.take(10).forEachIndexed { i, r -> MacRow(r, "", first = i == 0) }
         MacRow(tr("Clear this list"), tr("List only. Files are kept.")) { Secondary(tr("Clear")) { core.files.clearRecent() } }

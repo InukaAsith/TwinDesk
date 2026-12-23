@@ -1,0 +1,60 @@
+# desktop (Windows, Mac, Linux)
+Browse only
+Synced once added on it
+# android
+The folder is missing
+Not enough storage
+Too many files
+Couldn’t sync: {error}
+Waiting for a computer
+Waiting for Wi-Fi or USB
+Waiting for Wi-Fi
+Waiting for the charger
+Waiting: Battery Saver is on
+Update TwinDesk on the computer
+{count} left
+Checking files…
+Synced
+Last sync {when}
+TwinDesk Drive
+Requires Android 11
+One folder, the same on this phone and your computers
+Default
+Synced folders
+Shared by {name}
+Decline
+Sync a folder
+Such as the camera’s or Documents, with the computers you pick
+When to sync
+Syncing can’t read or write files without it
+Only on Wi-Fi
+Never on mobile data. USB works too.
+Only while charging
+Otherwise files arrive while the screen is on
+Sync now
+Checks every folder for changes
+Start again
+Left out
+{count} names this phone can’t store
+Conflicts
+Changed in two places at once. Both versions are kept: delete the one you don’t need.
+Trash
+The trash is empty
+Files computers replaced or deleted, kept 30 days
+Empty
+Restore
+Empty the trash
+Deletes these files for good
+Sync this folder
+With {name}
+Phone to computer only
+Computer to phone only
+Also remove deleted files
+Off: files deleted on the phone stay on the computer
+Off: files deleted on the computer stay on the phone
+Leave out
+One pattern per line, as in .gitignore. Such as *.mp4 or /Private/
+Stop syncing
+The files stay on both devices
+Choose a folder inside the storage
+Overlaps {folder}
