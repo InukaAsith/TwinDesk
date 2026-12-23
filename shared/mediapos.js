@@ -32,7 +32,11 @@ function run(argv) {
 
 async function position(app) {
   let out = '';
-  if (process.platform === 'win32') out = await require('./web/pcmedia.js').PcMedia.ask('deckMedia').then((r) => String((r && r.playing && r.playing.position) || ''), () => '');
+  if (process.platform === 'win32') {
+    // An app that tells Windows no time shows 0 of 0: not known. 0 of a length is the start.
+    const p = await require('./web/pcmedia.js').PcMedia.ask('deckMedia').then((r) => (r && r.playing) || {}, () => ({}));
+    out = p.position > 0 || (p.position === 0 && p.duration > 0) ? String(p.position) : '';
+  }
   else if (process.platform === 'linux') {
     const p = await require('./mpris.js').now(/chrom|firefox|brave|vivaldi|opera|edge|librewolf|zen/i); // a browser's first
     out = p === undefined ? await run('playerctl', ['--player=chromium,chrome,firefox,brave,%any', 'position']) : p && p.position !== null ? String(p.position) : '';
