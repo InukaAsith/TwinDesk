@@ -152,6 +152,7 @@
 @keyframes hm-in { from { opacity: 0; } }
 .hm-me-t { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; flex: 1; }
 .hm-me-kind { color: var(--muted); font-size: 12px; }
+.hm-me-ip { user-select: text; cursor: text; }
 .hm-me-name { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .hm-disc { display: flex; align-items: center; gap: 10px; padding: 4px 10px; line-height: 1.25; margin-right: 4px; border-radius: 10px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; flex: none; }
 .hm-disc:hover { background: rgba(127,127,127,.08); }

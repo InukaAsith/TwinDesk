@@ -2,8 +2,8 @@
 // Arrange: the pages in the order the person likes, and how many of them sit in the bottom bar
 // (the rest under More; the tablet's sidebar in the same order). General and About stay last.
 // Opened from General › Bottom bar, or by holding the bar. As the computers' Arrange
-// (shared/ui-arrange.js): one layout per kind of device connected, picked at the top. They stay on
-// this device; nothing is synced with a computer.
+// (shared/ui-arrange.js): one layout per kind of device connected, and one for nothing connected,
+// picked at the top. They stay on this device; nothing is synced with a computer.
 package com.twindesk.android
 
 import androidx.compose.foundation.background
@@ -53,7 +53,9 @@ import org.json.JSONObject
 object NavOrder {
     // "nav.order.<kind>"; "nav.order" alone is the one there was for every kind, used until a kind has its own.
     private const val KEY = "nav.order"
-    // What is connected (nothing: computer), and its name in the picker.
+    // Nothing connected, no device away either: its own layout, the computer's until it has one.
+    const val NONE = "none"
+    // What is connected, and its name in the picker.
     val KINDS = listOf("computer" to "Mac/PC", "android" to "Android", "ios" to "iPhone", "tv" to "TV")
     const val MIN_BAR = 2
     const val MAX_BAR = 5
@@ -63,7 +65,8 @@ object NavOrder {
     data class Saved(val order: List<String>, val bar: Int)
 
     fun load(store: Store, kind: String): Saved? = runCatching {
-        val o = JSONObject(store.prefsString("$KEY.$kind", "").ifEmpty { store.prefsString(KEY, "") })
+        val own = store.prefsString("$KEY.$kind", "").ifEmpty { if (kind == NONE) store.prefsString("$KEY.computer", "") else "" }
+        val o = JSONObject(own.ifEmpty { store.prefsString(KEY, "") })
         val a = o.getJSONArray("order")
         Saved((0 until a.length()).map { a.getString(it) }.distinct(), o.optInt("bar", 4).coerceIn(MIN_BAR, MAX_BAR))
     }.getOrNull()?.takeIf { it.order.isNotEmpty() }
@@ -140,12 +143,12 @@ fun ArrangeDialog(store: Store, now: String, start: (kind: String, default: Bool
         title = { Text(tr("Arrange the pages"), color = pal.text) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(50)).background(pal.chip).padding(3.dp)) {
+                    for ((k, name) in NavOrder.KINDS) KindTab(tr(name), k == kind, Modifier.weight(1f)) { kind = k }
+                }
+                // Under them: its name is too long for a fifth beside them.
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(50)).background(pal.chip).padding(3.dp)) {
-                    for ((k, name) in NavOrder.KINDS) Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (k == kind) pal.accent else Color.Transparent)
-                            .selectable(selected = k == kind, role = Role.Tab) { kind = k }.padding(vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(tr(name), color = if (k == kind) Color.White else pal.text, fontSize = 13.sp, maxLines = 1) }
+                    KindTab(tr("Nothing connected"), kind == NavOrder.NONE, Modifier.weight(1f)) { kind = NavOrder.NONE }
                 }
                 Text(tr("Each kind of device has its own order, used while one is connected."), color = pal.muted, fontSize = 13.sp)
                 Text(tr("The first ones are in the bottom bar, the rest under More."), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
@@ -183,6 +186,15 @@ fun ArrangeDialog(store: Store, now: String, start: (kind: String, default: Bool
             }
         },
     )
+}
+
+@Composable
+private fun KindTab(name: String, on: Boolean, modifier: Modifier, pick: () -> Unit) {
+    Box(
+        modifier.clip(RoundedCornerShape(50)).background(if (on) pal.accent else Color.Transparent)
+            .selectable(selected = on, role = Role.Tab, onClick = pick).padding(vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(name, color = if (on) Color.White else pal.text, fontSize = 13.sp, maxLines = 1) }
 }
 
 @Composable

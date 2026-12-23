@@ -193,13 +193,13 @@ private fun peerHas(t: Tab, mine: Set<String>, can: (String) -> Boolean): Boolea
     }
 }
 
-// What is connected, for the pages' layout (Arrange.kt): each kind has its own. Nothing: the computer's.
-private fun navKind(core: Core) = when { !peerMode(core) -> "computer"; core.peer.isTv -> "tv"; core.peer.peerOs == "ios" -> "ios"; else -> "android" }
+// What is connected, for the pages' layout (Arrange.kt): each kind has its own, and nothing connected (a device that is away: the computer's).
+private fun navKind(core: Core) = when { core.host != null -> "computer"; !core.peer.connected -> if (Focus.away(core) == null) NavOrder.NONE else "computer"; core.peer.isTv -> "tv"; core.peer.peerOs == "ios" -> "ios"; else -> "android" }
 // A kind's layout for Arrange: the pages it can have (as connected now, else as such a device usually is), those
 // in the bar by default first when there is none yet.
 private fun arrangeStart(core: Core, kind: String, default: Boolean): ArrangeStart {
     val caps = if (kind == "tv") setOf("tv", "trackpad") else core.peer.defaultCaps(kind)
-    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
+    val has = { t: Tab -> core.moduleOn(t.name.lowercase()) && (kind == "computer" || (if (kind == NavOrder.NONE) t != Tab.Deck else if (kind == navKind(core)) peerShown(core, t) else peerHas(t, core.peer.myCaps()) { it in caps })) }
     val saved = if (default) null else NavOrder.load(core.store, kind)
     val first = defaultBar(kind).filter(has).take(4)
     val tabs = (if (saved != null) ordered(core, kind) else first + (Tab.entries - first.toSet())).filter { it.group != "bottom" && has(it) }
@@ -214,7 +214,7 @@ private fun ordered(core: Core, kind: String = navKind(core)): List<Tab> =
 // Arranged: the first pages shown, as many as chosen.
 private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
     ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4)
-private fun defaultBar(kind: String) = if (kind == "computer") listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
+private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
     else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)

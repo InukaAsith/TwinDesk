@@ -1536,5 +1536,6 @@
   "{what} requires Wi-Fi or Wi-Fi Direct.": "{what} richiede Wi-Fi o Wi-Fi Direct.",
   "“Pair device with pairing code”, then enter it in TwinDesk’s notification.": "“Accoppia dispositivo con codice di accoppiamento”, poi inseriscilo nella notifica di TwinDesk.",
   "“{name}” in Files and file pickers": "“{name}” in File e nelle finestre di selezione dei file",
+  "Nothing connected": "Niente connesso",
   "Each kind of device has its own order, used while one is connected.": "Ogni tipo di dispositivo ha il suo ordine, usato mentre ne è connesso uno."
 }

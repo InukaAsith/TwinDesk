@@ -3026,6 +3026,7 @@
   "Couldn’t save: {error}": "No se pudo guardar: {error}",
   "Done and restart": "Listo y reiniciar",
   "Drag pages here": "Arrastra páginas aquí",
+  "Nothing connected": "Nada conectado",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Cada tipo de dispositivo tiene su propio orden, que se usa mientras hay uno conectado. Arrastra las páginas; suelta una sobre otra para hacer con ellas un grupo o una página. General y Acerca de se quedan abajo.",
   "Mac/PC": "Mac/PC",
   "Grid": "Cuadrícula",

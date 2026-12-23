@@ -18,9 +18,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   a page off; those turned off are at the bottom.
 - **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,
   Android TV or Web. The computer's sidebar has that arrangement while such a device is connected
-  (in Multi-device, picked), and changes with it.
+  (in Multi-device, picked), and changes with it. **Nothing connected**, the short
+  sidebar with no device at the top, has its own too; a device that's away keeps its kind's.
 - **Android and iPhone: a layout for each kind of device.** Arrange has the same picker (Mac/PC,
-  Android, iPhone, TV): the bottom bar and the order follow what is connected. Each phone keeps its
+  Android, iPhone, TV, Nothing connected): the bottom bar and the order follow what is connected. Each phone keeps its
   own; nothing is synced with the computer.
 - **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
   window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
@@ -31,7 +32,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.
 - **Home is the first page**, on the computers, Android and iPhone: cards you arrange, for what is
-  connected, away or not there yet. A setup window on the computers' first start connects a device.
+  connected, away or not there yet. This computer's card shows its IP address. A setup window on the computers' first start connects a device.
 - **Computer apps on the phone**: an Apps page on Android and iPhone opens the computer's apps there;
   Remote › Share apps on the computer allows it.
 - **Share by QR code**: files, a folder or a text to a phone or computer without TwinDesk.

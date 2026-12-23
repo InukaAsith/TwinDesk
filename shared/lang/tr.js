@@ -3028,6 +3028,7 @@
   "Couldn’t save: {error}": "Kaydedilemedi: {error}",
   "Done and restart": "Bitti ve yeniden başlat",
   "Drag pages here": "Sayfaları buraya sürükle",
+  "Nothing connected": "Bağlı cihaz yok",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Her cihaz türünün kendi sırası vardır ve böyle bir cihaz bağlıyken kullanılır. Sayfaları sürükle; ikisinden bir grup veya sayfa yapmak için birini diğerinin üstüne bırak. Genel ve Hakkında altta kalır.",
   "Mac/PC": "Mac/PC",
   "Grid": "Izgara",

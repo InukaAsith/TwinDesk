@@ -3026,6 +3026,7 @@
   "Couldn’t save: {error}": "ਸੰਭਾਲਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ: {error}",
   "Done and restart": "ਹੋ ਗਿਆ ਅਤੇ ਮੁੜ ਚਾਲੂ ਕਰੋ",
   "Drag pages here": "ਪੰਨੇ ਇੱਥੇ ਖਿੱਚੋ",
+  "Nothing connected": "ਕੁਝ ਵੀ ਕਨੈਕਟ ਨਹੀਂ",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "ਹਰ ਕਿਸਮ ਦੇ ਡਿਵਾਈਸ ਦਾ ਆਪਣਾ ਕ੍ਰਮ ਹੈ, ਜੋ ਉਸਦੇ ਕਨੈਕਟ ਹੋਣ ਵੇਲੇ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ। ਪੰਨੇ ਖਿੱਚੋ; ਦੋਵਾਂ ਦਾ ਗਰੁੱਪ ਜਾਂ ਪੰਨਾ ਬਣਾਉਣ ਲਈ ਇੱਕ ਨੂੰ ਦੂਜੇ ਉੱਤੇ ਛੱਡੋ। ਆਮ ਅਤੇ ਇਸ ਬਾਰੇ ਹੇਠਾਂ ਰਹਿੰਦੇ ਹਨ।",
   "Mac/PC": "Mac/PC",
   "Grid": "ਗਰਿੱਡ",

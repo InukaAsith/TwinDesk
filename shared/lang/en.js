@@ -3028,6 +3028,7 @@
   "Couldn’t save: {error}": "Couldn’t save: {error}",
   "Done and restart": "Done and restart",
   "Drag pages here": "Drag pages here",
+  "Nothing connected": "Nothing connected",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.",
   "Mac/PC": "Mac/PC",
   "Grid": "Grid",

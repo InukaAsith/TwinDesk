@@ -162,6 +162,7 @@
       const pic = el('div', { class: 'hm-wall' }, [icon('laptop', 28)]);
       const name = el('b', { class: 'hm-me-name' });
       const kind = el('small', { class: 'hm-me-kind', text: tr(/^Mac/.test(navigator.platform) ? 'Mac' : /Win/.test(navigator.platform) ? 'Windows PC' : 'Linux PC') });
+      const ip = el('small', { class: 'hm-me-kind hm-me-ip', attrs: { 'data-literal': '' } }); // the address others reach it at, as on Connection
       // On the right, as a figure: Discoverable, On this network; a click opens Network and Bluetooth.
       const disc = el('button', { class: 'hm-disc' }, [el('span', { class: 'hm-tile' }, [icon('link')]),
         el('span', { class: 'hm-t' }, [el('small', { text: tr('Discoverable') }), el('b', { class: 'hm-disc-v' }), el('small', { class: 'hm-disc-s' })]), icon('next', 14)]);
@@ -189,8 +190,8 @@
           pic.replaceChildren(img);
         }, () => {});
       };
-      return { el: el('section', { class: 'card hm-card hm-me' }, [pic, el('div', { class: 'hm-me-t' }, [name, kind]), disc]),
-        paint: (s) => { name.textContent = me(s); where(s); wall(); } };
+      return { el: el('section', { class: 'card hm-card hm-me' }, [pic, el('div', { class: 'hm-me-t' }, [name, kind, ip]), disc]),
+        paint: (s) => { name.textContent = me(s); ip.textContent = (s && s.addresses && s.addresses[0]) || tr('No network'); where(s); wall(); } };
     } },
     nearby: { name: 'Nearby devices', group: 'Connect', make() {
       const list = deviceList('all', 'Looking for devices…');

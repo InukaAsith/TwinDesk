@@ -3026,6 +3026,7 @@
   "Couldn’t save: {error}": "Konnte nicht gesichert werden: {error}",
   "Done and restart": "Fertig und neu starten",
   "Drag pages here": "Seiten hierher ziehen",
+  "Nothing connected": "Nichts verbunden",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "Jede Geräteart hat ihre eigene Reihenfolge, die gilt, solange ein solches Gerät verbunden ist. Ziehe die Seiten; lege eine auf eine andere, um daraus eine Gruppe oder Seite zu machen. Allgemein und Info bleiben unten.",
   "Mac/PC": "Mac/PC",
   "Grid": "Raster",

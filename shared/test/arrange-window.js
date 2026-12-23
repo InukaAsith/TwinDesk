@@ -26,19 +26,20 @@ async function run() {
   const model = require(path.join(dir, 'settings.js'));
   const Mods = require('../modules.js');
   const settings = model.normalize({ ui: { tab: 'connection', language: 'en' }, setup: { done: true } });
+  let on = true; // something connected
   let peer = { id: 'pc2', name: 'Other PC', os: 'win' };
   let caps = null; // a phone connected: its caps
   let webDevs = [];
   const state = () => ({
-    ...settings, device: { id: 'local', name: 'This PC' }, peer, peers: [{ ...peer, connected: true, selected: true, state: 'connected' }],
-    link: { state: 'connected', macName: peer.name, rtt: 3 }, session: { ...peer, role: 'guest' }, peerSession: { ...peer, role: 'guest' }, paired: null, guests: [], found: [], addresses: ['192.0.2.10'],
+    ...settings, device: { id: 'local', name: 'This PC' }, peer: on ? peer : null, peers: on ? [{ ...peer, connected: true, selected: true, state: 'connected' }] : [],
+    link: on ? { state: 'connected', macName: peer.name, rtt: 3 } : { state: 'idle' }, session: on ? { ...peer, role: 'guest' } : null, peerSession: on ? { ...peer, role: 'guest' } : null, paired: null, guests: [], found: [], addresses: ['192.0.2.10'],
     discovery: { on: true }, stream: {}, wake: { peers: {} }, input: 'home', kvmState: { helper: '' },
     clipboard: { ...settings.clipboard, enabled: true, history: [] }, camera: { on: false }, vcam: {},
     pcScreen: { ...settings.pcScreen, mode: 'off', monitors: [], extendPx: [1920, 1080], mac: { accept: false }, vdd: { checked: true, installed: true } }, pcApps: {}, apps: { list: [] },
     terminal: { ...settings.terminal, server: {} }, files: { ...settings.files, received: '/tmp', smb: {}, incoming: [], drag: {}, clip: {} },
-    notifs: { ...settings.notifs, history: [], apps: [] }, phone: { nearby: [], assets: 0, settings: settings.phone, ...(caps ? { connected: { id: peer.id, name: peer.name, os: peer.os }, info: { caps } } : {}) },
+    notifs: { ...settings.notifs, history: [], apps: [] }, phone: { nearby: [], assets: 0, settings: settings.phone, ...(on && caps ? { connected: { id: peer.id, name: peer.name, os: peer.os }, info: { caps } } : {}) },
     setup: { missing: [], show: false }, net: { ...settings.net, radio: 'on' }, web: { running: webDevs.length > 0, cfg: { ...settings.web }, devices: webDevs },
-    hub: { ...settings.hub, connected: false }, about: { app: { name: 'TwinDesk', version: '4.0.0' }, pc: {} }, updates: {}, mesh: { selectedId: peer.id },
+    hub: { ...settings.hub, connected: false }, about: { app: { name: 'TwinDesk', version: '4.0.0' }, pc: {} }, updates: {}, mesh: { selectedId: on ? peer.id : '' },
     modules: Mods.view(settings.modules, []), ui: settings.ui,
   });
   const win = new BrowserWindow({ show: false, width: 1100, height: 850, webPreferences: {
@@ -150,7 +151,7 @@ async function run() {
   await shot('3-off');
 
   // ---- the sidebar while an Android device is connected
-  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-kinds button')].map((b) => b.textContent)`), ['Android', 'iPhone', 'Mac/PC', 'Android TV', 'Web']);
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-kinds button')].map((b) => b.textContent)`), ['Android', 'iPhone', 'Mac/PC', 'Android TV', 'Web', 'Nothing connected']);
   assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Mac/PC', 'the kind connected first');
   await click('.arrange-kinds button', 'Android');
   assert.ok(await js(`!!document.querySelector('${row('calls')}') && !document.querySelector('${row(group)}')`), 'its pages, without the other kind’s groups');
@@ -236,6 +237,45 @@ async function run() {
   assert.strictEqual(await js('window.same'), 1, 'no reload');
   // No gap first, last or twice.
   assert.ok(!(await js(`[...document.querySelectorAll('#nav > li')].filter((li) => li.offsetHeight > 0).some((li, i, a) => li.matches('.gap') && (!i || a[i - 1].matches('.gap') || !a[i + 1] || a[i + 1].matches('.sep')))`)));
+
+  // ---- nothing connected: its own; a device that's away keeps its kind's
+  const link = async (v) => { on = v; push(); await delay(250); };
+  await link(false);
+  const away = await top();
+  assert.ok(away.includes('Group 1'), 'away: the device’s ' + away.join());
+  await js('UI.arrangeOpen()');
+  assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Mac/PC', 'away: its kind');
+  await click('.arrange-actions button', 'Cancel');
+  await js('UI.focus.letGo()');
+  await delay(150);
+  await js('UI.arrangeOpen()');
+  assert.strictEqual(await js(`document.querySelector('.arrange-kinds .on').textContent`), 'Nothing connected');
+  assert.ok(await js(`[...document.querySelectorAll('.arrange-kinds button')].every((b) => b.scrollWidth <= b.clientWidth)`), 'every kind’s name fits');
+  assert.ok(await js(`!!document.querySelector('${row('home')}') && !document.querySelector('${row('overview')}') && !document.querySelector('${row('clipboard')}')`), 'only the short sidebar’s pages');
+  const mineAlone = await add('Group', 'On my own');
+  await drag(row('files'), `${row(mineAlone)} .arrange-head`, 0.8);
+  await drag(row(mineAlone), row('home'), 0.1);
+  await shot('12-none');
+  const none = new Promise((r) => win.webContents.once('did-finish-load', r));
+  await click('.arrange-actions button', 'Done');
+  await none;
+  await ready();
+  push();
+  await delay(250);
+  assert.strictEqual((await top())[0], 'On my own', (await top()).join());
+  await shot('13-with-none');
+  await link(true);
+  assert.deepStrictEqual(await top(), pc, 'the device’s own again');
+  assert.deepStrictEqual((await saved()).computer.map((x) => x.id || x), all.computer.map((x) => x.id || x), 'untouched');
+  await link(false);
+  assert.deepStrictEqual(await top(), away, 'away: still the device’s');
+  await js('UI.focus.letGo()');
+  await delay(150);
+  assert.strictEqual((await top())[0], 'On my own', 'let go: nothing connected’s');
+  assert.strictEqual(await js(`document.querySelector('.hm-me-ip').textContent`), '192.0.2.10', 'Home says this computer’s address');
+  await js(`UI.go('home')`);
+  await shot('14-home');
+  await link(true);
 
   // ---- the Keyboard page: one card for the two directions, none in another
   if (await js(`!!document.querySelector('${nav('keyboard')}')`)) {

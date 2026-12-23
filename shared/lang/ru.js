@@ -3028,6 +3028,7 @@
   "Couldn’t save: {error}": "Не удалось сохранить: {error}",
   "Done and restart": "Готово и перезапустить",
   "Drag pages here": "Перетащите страницы сюда",
+  "Nothing connected": "Ничего не подключено",
   "Each kind of device has its own order, used while one is connected. Drag the pages; drop one on another to make a group or a page of them. General and About stay at the bottom.": "У каждого типа устройств свой порядок: он действует, пока такое устройство подключено. Перетаскивайте страницы; бросьте одну на другую, чтобы сделать из них группу или страницу. «Основные» и «О программе» остаются внизу.",
   "Mac/PC": "Mac/PC",
   "Grid": "Сетка",
