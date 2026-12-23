@@ -234,6 +234,7 @@
       mainView.hidden = on;
     }
     settingsView.open = () => show(true); // search: a setting found in here (shared/ui-search.js)
+    UI.onShown(body.parentElement, (shown) => { if (!shown) show(false); }); // left: back to the feed (#484)
 
     // The feed fills the window below the top, as Drop's does.
     const fit = () => {
