@@ -15,4 +15,14 @@
     <string name="label_open">Auf Computer öffnen</string>
     <string name="label_clip_tile">Zwischenablage senden</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">PC-Leistung</string>
+    <string name="widget_perf_desc">Wie ausgelastet dein Computer ist</string>
+    <string name="widget_media">Aktuelle Wiedergabe</string>
+    <string name="widget_media_desc">Was auf deinem Computer läuft</string>
+    <string name="widget_send">An Computer senden</string>
+    <string name="widget_send_desc">Dateien, Zwischenablage oder ein Foto an deinen Computer</string>
+    <string name="widget_actions">Schnellaktionen</string>
+    <string name="widget_actions_desc">Sperren, klingeln, Lautstärke und mehr mit einem Tippen</string>
+    <string name="widget_unlock">Entsperren</string>
+    <string name="widget_unlock_desc">Entsperre deinen Computer mit deinem Fingerabdruck</string>
 </resources>

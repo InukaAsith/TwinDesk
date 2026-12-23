@@ -15,4 +15,14 @@
     <string name="label_open">ਕੰਪਿਊਟਰ ’ਤੇ ਖੋਲ੍ਹੋ</string>
     <string name="label_clip_tile">ਕਲਿੱਪਬੋਰਡ ਭੇਜੋ</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">PC ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ</string>
+    <string name="widget_perf_desc">ਤੁਹਾਡਾ ਕੰਪਿਊਟਰ ਕਿੰਨਾ ਰੁੱਝਿਆ ਹੈ</string>
+    <string name="widget_media">ਹੁਣ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="widget_media_desc">ਤੁਹਾਡੇ ਕੰਪਿਊਟਰ ਉੱਤੇ ਕੀ ਚੱਲ ਰਿਹਾ ਹੈ</string>
+    <string name="widget_send">ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜੋ</string>
+    <string name="widget_send_desc">ਤੁਹਾਡੇ ਕੰਪਿਊਟਰ ਨੂੰ ਫ਼ਾਈਲਾਂ, ਕਲਿੱਪਬੋਰਡ ਜਾਂ ਫ਼ੋਟੋ</string>
+    <string name="widget_actions">ਤੇਜ਼ ਕਾਰਵਾਈਆਂ</string>
+    <string name="widget_actions_desc">ਇੱਕ ਟੈਪ ਵਿੱਚ ਲੌਕ, ਰਿੰਗ, ਆਵਾਜ਼ ਤੇ ਹੋਰ</string>
+    <string name="widget_unlock">ਅਨਲੌਕ ਕਰੋ</string>
+    <string name="widget_unlock_desc">ਆਪਣੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਨਾਲ ਕੰਪਿਊਟਰ ਅਨਲੌਕ ਕਰੋ</string>
 </resources>
