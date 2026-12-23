@@ -7,6 +7,7 @@
 <p align="center">
   <b>Your Mac, PC, Linux box, Android phone and iPhone, working as one desk.</b><br>
   One mouse and keyboard for every computer. Screens, files, clipboard, notifications, cameras, calls and texts, shared.<br>
+  <b>New: a <a href="#plugins">plugin store</a></b> with AI agents, a command palette, phone games on your keyboard, automations and themes.<br>
   Free and open source. No account, no cloud, and on iPhone not even an app to install.<br>
   <sub>An open-source alternative to Microsoft Phone Link, KDE Connect, Intel Unison and Synergy, in one app.</sub>
 </p>
@@ -75,6 +76,11 @@ another device and **ReZume** brings the tab, the video or the document you were
 It's one app on every computer, so a Mac and a PC pair exactly like two Macs. Phones are full peers,
 not notification mirrors. And an iPhone, an iPad or any device with a browser joins by typing
 **`twindesk.local`**.
+
+**And it's yours to shape.** The [plugin store](#plugins) adds whole features: AI agents that use your phone as far as
+you allow, a command palette that finds anything, eight animations for your pointer's crossing, phone games on your
+keyboard, automations, LocalSend and themes. Arrange Home, the sidebar and the pages your way, or
+[build a plugin of your own](plugins/README.md#build-your-own).
 
 **Looking for a Phone Link alternative?** TwinDesk does what Microsoft Phone Link does (texts, calls,
 notifications, photos and your phone's screen and apps on the computer), and it also works on a Mac
