@@ -6,7 +6,7 @@ changed since they last met.
 
 It's in **File Sharing › TwinDesk Drive** on the Mac, Windows and Linux, in one-to-one mode and in
 Multi-device. The folder is `~/TwinDesk Drive` unless you choose another one. On Android it's on the
-**Files** page ([Android](#android)).
+**Files** page ([Android](#android)), and so it is on the iPhone and iPad ([iPhone and iPad](#iphone-and-ipad)).
 
 ## Shared folders, each with its own devices
 
@@ -21,7 +21,7 @@ A separate feature (File Sharing › Shared folders) on the same engine. Up to 1
   folder's id) and the HTTPS requests `&f=`; an older app never gets either.
 - Phones that can keep a folder in sync (`phone.info` caps `drive`, kept in `settings.drive.phones`) are
   offered it as a computer is, and add it on their Files page. They browse it as well, as below.
-- Other phones (older apps, iPhones) browse only: `shared/foldershare.js` serves the folders shared with the phone (`forDevice`) as a top
+- Phones with an older app browse only: `shared/foldershare.js` serves the folders shared with the phone (`forDevice`) as a top
   level of folders by name, beside this computer's own folder while Phone Files shares it. The top
   level can be listed only, nothing made, renamed or removed there. No phone change.
 - The engine runs while Drive is on or any shared folder exists; Drive's own folder only while Drive
@@ -217,6 +217,29 @@ engine against the same file. `SyncJsTest` runs the Kotlin engine and link over 
 the real `drive.js` and `drive-link.js` in Node (`android/app/src/test/js/drive-peer.js`). `SyncEngineTest`
 covers what must never lose a file. Change a rule in `drive.js`, and these say what to change in Kotlin.
 
+## iPhone and iPad
+
+The same feature on the **Files** page, with the same engine, rules, directions, patterns and trash as
+[Android](#android), in Swift (`ios/TwinDesk/Core/Sync*.swift`). It is all inside the app: no app extension. What differs:
+
+- **When.** iOS suspends an app that isn't open. Files sync while TwinDesk is open, and what is on its way is
+  finished in the time iOS gives after that (a background task). A file cut off comes again from its start.
+- **Where.** `On My iPhone › TwinDesk › TwinDesk Drive` and `… › TwinDesk Folders/<name>`, or a folder picked in Files,
+  kept as a security-scoped bookmark. Not a folder in iCloud Drive or another cloud, nor on a server. The photo
+  library isn't a folder, so it isn't synced.
+- **iCloud placeholders** (`.name.icloud`) and files whose data isn't on the device never count as deleted.
+- **An app that has the file open** is told before it's replaced (`NSFileCoordinator`). If it saves then, its version
+  is kept and looked at again; if it doesn't answer in 10 s, the file waits.
+- **App updates move the app's folder.** The index knows its folder by its place in the app, not its full path.
+- **Changes** come from `NSFilePresenter` and from system events on the first 48 folders, only while TwinDesk is on
+  screen. A scan when it's back on screen finds the rest.
+- **Waiting:** never over Bluetooth, nor in Low Power Mode. Only on Wi-Fi (on), Only while charging (off).
+- **Case:** the device's storage tells `a.txt` from `A.txt`, so both are kept there.
+- The trash is left out of the device's backup.
+
+`sh ios/tests/drive/run.sh` runs the engine and the link on a Mac or Linux: on their own, against
+`drive-vectors.json`, and over HTTPS against the real `drive.js` and `drive-link.js`.
+
 ## Files
 
 | File | What |
@@ -225,6 +248,9 @@ covers what must never lose a file. Change a rule in `drive.js`, and these say w
 | `shared/drive-link.js` | One session: messages, GET and PUT, the host's request handler |
 | `shared/drive-host.js` | The app's side: the switch, the folder, the adapter to the app's session (`create`), or to every computer in Multi-device (`createMesh`, `hubAdapter`) |
 | `shared/ui-drive.js` | The card on File Sharing |
+| `ios/TwinDesk/Core/PhoneDrive.swift` | iPhone and iPad: the switches, the folders, when it may run |
+| `ios/TwinDesk/Core/Sync*.swift` | … the engine, the link, the transfers and the watcher |
+| `ios/TwinDesk/UI/DriveCards.swift` | … the cards on Files |
 | `shared/test/drive.js` | 2 and 3 devices: edits, deletes, conflicts, relay, tampering, Windows names |
 | `shared/test/drive-link.js` | Over real HTTPS: GET, PUT, a 3 MB file, a bad token, a wrong certificate |
 | `shared/test/drive-mesh.js` | Multi-device: two computers and a phone, a change passed on, requests by token |
@@ -235,16 +261,5 @@ index there. The old folder's files stay where they are.
 
 ## Not yet
 
-- **iPhone and iPad.** What it would need:
-  - The engine in Swift (`SyncIndex`, `SyncEngine`, `SyncLink` port one to one), checked with
-    `drive-vectors.json`, and `drive` in its `phone.info` caps. The computers need no change.
-  - A folder: the app's Documents (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`, so it shows
-    in Files), or one picked in the document picker, kept as a security-scoped bookmark and read and
-    written through `NSFileCoordinator`. The photo library is PhotoKit, not a folder, so the camera
-    would be a source of its own that only sends.
-  - Changes: `NSFilePresenter` or a dispatch source while the app runs, and a scan when a session starts.
-    iOS suspends the app, so it syncs while TwinDesk is open and for short background tasks only. A file
-    provider extension would be the way to more.
-  - The session's pinned `URLSession` for GET and PUT.
-- **Choices per device on computers:** send only and receive only are on Android only.
+- **Choices per device on computers:** send only and receive only are on the phones only.
 - **Two phones** don't sync with each other.
