@@ -4136,5 +4136,7 @@
   "Send queue": "发送队列",
   "Nothing connected": "未连接设备",
   "Stop sharing when a device disconnects": "设备断开连接时停止共享",
-  "Off, sharing continues when the device reconnects.": "关闭时，设备重新连接后会继续共享。"
+  "Off, sharing continues when the device reconnects.": "关闭时，设备重新连接后会继续共享。",
+  "Keep the connected device": "保持已连接的设备",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "手机或平板打开 TwinDesk 时，不会取代正在使用的设备。请从这里连接它，或先断开连接。"
 });

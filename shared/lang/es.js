@@ -4133,5 +4133,7 @@
   "Send queue": "Cola de envío",
   "Nothing connected": "Nada conectado",
   "Stop sharing when a device disconnects": "Dejar de compartir cuando un dispositivo se desconecta",
-  "Off, sharing continues when the device reconnects.": "Si está desactivado, se sigue compartiendo cuando el dispositivo vuelve a conectarse."
+  "Off, sharing continues when the device reconnects.": "Si está desactivado, se sigue compartiendo cuando el dispositivo vuelve a conectarse.",
+  "Keep the connected device": "Mantener el dispositivo conectado",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "Un teléfono o tableta que abre TwinDesk no reemplaza al dispositivo en uso. Conéctalo desde aquí o desconecta primero."
 });

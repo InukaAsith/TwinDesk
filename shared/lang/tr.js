@@ -4135,5 +4135,7 @@
   "Send queue": "Gönderme kuyruğu",
   "Nothing connected": "Bağlı cihaz yok",
   "Stop sharing when a device disconnects": "Bir cihazın bağlantısı kesilince paylaşımı durdur",
-  "Off, sharing continues when the device reconnects.": "Kapalıyken, cihaz yeniden bağlandığında paylaşım devam eder."
+  "Off, sharing continues when the device reconnects.": "Kapalıyken, cihaz yeniden bağlandığında paylaşım devam eder.",
+  "Keep the connected device": "Bağlı cihazı koru",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "TwinDesk’i açan bir telefon veya tablet, kullanılan cihazın yerini almaz. Onu buradan bağlayın veya önce bağlantıyı kesin."
 });

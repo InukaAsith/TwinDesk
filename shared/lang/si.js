@@ -4133,5 +4133,7 @@
   "Send queue": "යැවීමේ පෝලිමය",
   "Nothing connected": "කිසිවක් සම්බන්ධ නැත",
   "Stop sharing when a device disconnects": "උපාංගයක් විසන්ධි වූ විට බෙදාගැනීම නවත්වන්න",
-  "Off, sharing continues when the device reconnects.": "ක්‍රියාවිරහිතයි, උපාංගය නැවත සම්බන්ධ වූ විට බෙදාගැනීම දිගටම පවතී."
+  "Off, sharing continues when the device reconnects.": "ක්‍රියාවිරහිතයි, උපාංගය නැවත සම්බන්ධ වූ විට බෙදාගැනීම දිගටම පවතී.",
+  "Keep the connected device": "සම්බන්ධිත උපාංගය තබා ගන්න",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "TwinDesk විවෘත කරන දුරකථනයක් හෝ ටැබ්ලටයක් භාවිතයේ ඇති උපාංගය ඉවත් නොකරයි. එය මෙතැනින් සම්බන්ධ කරන්න, නැතහොත් පළමුව විසන්ධි කරන්න."
 });

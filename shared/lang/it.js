@@ -4135,5 +4135,7 @@
   "Send queue": "Coda di invio",
   "Nothing connected": "Niente connesso",
   "Stop sharing when a device disconnects": "Interrompi la condivisione quando un dispositivo si disconnette",
-  "Off, sharing continues when the device reconnects.": "Se disattivato, la condivisione continua quando il dispositivo si riconnette."
+  "Off, sharing continues when the device reconnects.": "Se disattivato, la condivisione continua quando il dispositivo si riconnette.",
+  "Keep the connected device": "Mantieni il dispositivo connesso",
+  "A phone or tablet that opens TwinDesk doesn’t take over from the device in use. Connect it from here, or disconnect first.": "Un telefono o tablet che apre TwinDesk non sostituisce il dispositivo in uso. Connettilo da qui, o disconnetti prima."
 });
