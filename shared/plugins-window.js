@@ -116,6 +116,7 @@
       rows.push(row(d.label, '', [{ text: d.hint }], [settingControl(p, d)]));
     };
     for (const c of p.cards) {
+      if (p.tab) { for (const r of c.rows) if (r.setting) used.add(r.setting); continue; } // on its own page, in the sidebar
       if (c.note && c.note.text) rows.push(row(c.title, '', [{ text: c.note.text, bad: c.note.kind === 'bad' }], []));
       for (const r of c.rows) {
         if (r.setting) settingRow(r.setting);
@@ -132,7 +133,7 @@
   const matches = (...texts) => { const f = $('find').value.trim().toLowerCase(); return !f || texts.some((x) => String(x || '').toLowerCase().includes(f)); };
 
   async function getUpdate(p) {
-    if (p.update.needs.length && !(await ask(t('Update {name}?', { name: p.name }), t('The new version also asks to:'), caps(p.update.needs), t('Update')))) return;
+    if (p.update.needs.length && !(await ask(t('Update {name}?', { name: p.name }), t('This version requires additional permissions:'), caps(p.update.needs), t('Update')))) return;
     act({ do: 'update', id: p.id });
   }
   const updateButton = (p) => button(v.working === p.id ? t('Updating…') : t('Update'), () => getUpdate(p), { primary: true, disabled: !!v.working, key: 'up:' + p.id, label: `${t('Update')} ${p.name}` });
@@ -143,14 +144,14 @@
     for (const p of v.plugins.filter((x) => matches(x.name, x.description))) {
       own.push(row(p.name, p.version, [
         { text: p.description },
-        p.source === 'manual' ? { text: t('Loaded by hand: not checked by TwinDesk') } : null,
+        p.source === 'manual' ? { text: t('Developer plugin, not verified by TwinDesk') } : null,
         p.error ? { text: p.error, bad: true } : null,
         p.restart ? { text: t('Restart needed') } : null,
-        p.missing ? { text: t('Its files are gone. Uninstall it, then install it again.'), bad: true } : null,
+        p.missing ? { text: t('Plugin files are missing. Uninstall the plugin, then install it again.'), bad: true } : null,
       ], [
         p.update ? updateButton(p) : null,
-        p.html && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null,
-        button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer go too.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` }),
+        (p.tab ? !p.restart : p.html) && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null,
+        button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer will also be deleted.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` }),
         toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing),
       ].filter(Boolean)));
       const d = details(p);
@@ -160,18 +161,18 @@
     out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => !f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [
       f.pro ? { text: t('Only in TwinDesk Professional (free)') } : null, f.restart ? { text: t('Restart needed') } : null,
     ], [
-      f.fixed ? null : button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It stops and leaves the app after a restart. Its settings are kept, and Browse brings it back.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
+      f.fixed ? null : button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: t(f.label) }), t('It will be removed after a restart. Its settings are kept, and you can reinstall it from Browse.'), [], t('Uninstall'))) act({ do: 'feature', id: f.id, on: false, gone: true }); }, { key: 'rm:' + f.id, label: `${t('Uninstall')} ${t(f.label)}` }),
       toggle(t(f.label), f.on, (on) => act({ do: 'feature', id: f.id, on, gone: false }), 'on:' + f.id),
     ].filter(Boolean)))));
     if (!$('find').value.trim()) {
       out.push(...section(t('Advanced'), [
-        row(t('Allow plugins loaded by hand'), '', [{ text: t('For people who make plugins. TwinDesk hasn’t checked these, and they can do anything you can on this computer.') }], [
-          toggle(t('Allow plugins loaded by hand'), v.manual, async (on) => {
-            if (on && !(await ask(t('Allow plugins loaded by hand?'), t('A plugin loaded by hand can read your files and what you type. Only load ones you made or trust.'), [], t('Allow')))) return draw();
+        row(t('Developer mode'), '', [{ text: t('Load and test plugins from outside the store. TwinDesk has not verified them, and they have the same access to this computer as you.') }], [
+          toggle(t('Developer mode'), v.manual, async (on) => {
+            if (on && !(await ask(t('Turn on developer mode?'), t('Unverified plugins can read your files and what you type. Only load plugins from developers you trust.'), [], t('Turn on')))) return draw();
             act({ do: 'allowManual', on });
           }, 'manual'),
         ]),
-        v.manual ? row(t('Load a plugin'), '', [{ text: t('A .tdplugin file, or the twindesk-plugin.json in a plugin’s folder') }], [button(t('Choose…'), () => act({ do: 'manual' }), { disabled: !!v.working, key: 'load' })]) : null,
+        v.manual ? row(t('Load plugin'), '', [{ text: t('Select a .tdplugin file, or the twindesk-plugin.json file in a plugin’s folder') }], [button(t('Choose…'), () => act({ do: 'manual' }), { disabled: !!v.working, key: 'load' })]) : null,
       ].filter(Boolean)));
     }
     return out.length ? out : [empty(t('Nothing found'))];
@@ -179,7 +180,7 @@
 
   function updates() {
     const list = v.plugins.filter((p) => p.update && matches(p.name));
-    if (!list.length) return [empty(t('Every plugin is up to date. The features that come with TwinDesk update with it.'))];
+    if (!list.length) return [empty(t('All plugins are up to date. Built-in features are updated with TwinDesk.'))];
     return section('', list.map((p) => row(p.name, `${p.version} → ${p.update.version}`, [{ text: p.update.notes }], [updateButton(p)])));
   }
 
@@ -191,16 +192,16 @@
     const list = (v.store || []).filter((e) => !e.installed && matches(e.name, e.description, e.author));
     out.push(...section(t('Plugin store'), list.map((e) => row(e.name, e.version, [
       { text: e.description }, { text: [e.author, e.license].filter(Boolean).join(' · ') },
-      e.version ? null : { text: e.why === 'newer' ? t('Needs a newer TwinDesk') : t('Not available for this computer') },
+      e.version ? null : { text: e.why === 'newer' ? t('Requires a newer version of TwinDesk') : t('Not available for this computer') },
     ], [
       e.homepage ? button(t('Details'), () => window.open(e.homepage), { key: 'web:' + e.id, label: `${t('Details')} ${e.name}` }) : null,
       e.version ? button(v.working === e.id ? t('Installing…') : t('Install'), async () => {
-        if (await ask(t('Install {name}?', { name: e.name }), e.needs.length ? t('It asks to:') : '', caps(e.needs), t('Install'))) act({ do: 'install', id: e.id });
+        if (await ask(t('Install {name}?', { name: e.name }), e.needs.length ? t('This plugin requires permission to:') : '', caps(e.needs), t('Install'))) act({ do: 'install', id: e.id });
       }, { primary: true, disabled: !!v.working, key: 'in:' + e.id, label: `${t('Install')} ${e.name}` }) : null,
     ].filter(Boolean)))));
-    if (v.storeError && !v.store) out.push(empty(t('The plugin store can’t be reached right now.')), el('div', { className: 'empty' }, [button(t('Try again'), () => act({ do: 'refresh' }), { key: 'again' })]));
+    if (v.storeError && !v.store) out.push(empty(t('The plugin store is currently unavailable.')), el('div', { className: 'empty' }, [button(t('Try again'), () => act({ do: 'refresh' }), { key: 'again' })]));
     else if (!v.store) out.push(empty(t('Loading…')));
-    else if (!out.length) out.push(empty($('find').value.trim() ? t('Nothing found') : t('Everything in the store is installed.')));
+    else if (!out.length) out.push(empty($('find').value.trim() ? t('Nothing found') : t('All available plugins are installed.')));
     return out;
   }
 

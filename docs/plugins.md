@@ -15,12 +15,12 @@ unlock can, except in Professional, where they're built in.
 and are listed once accepted. The list is signed with a key only that repo's publishing has (Ed25519), and each
 download has to match its SHA-256 in it. An older list than the last one seen is refused.
 
-**By hand**: switch on *Allow plugins loaded by hand* at the bottom of Installed, then *Load a plugin*. Off at
+**Developer mode**: switch it on at the bottom of Installed, then *Load plugin*. Off at
 first; switching it off stops those plugins.
 
 **What a plugin can do.** It runs inside TwinDesk, not in a sandbox. What it asks for is shown before it's installed,
 and TwinDesk's own functions are given to it only for that, but its code could do more. That's why the store's
-are read first, and why loading by hand is off.
+are read first, and why developer mode is off at first.
 
 **With no plugin on**, TwinDesk loads one small file at start and nothing else: no timer, no message, no network, and
 nothing in its window. The Plugins window exists only while it's open.
@@ -54,6 +54,8 @@ A folder with `twindesk-plugin.json` and `main.js`. `plugins/ping` in twindesk-p
 - `needs` are required, `wants` are used if there: check `ctx.can('notify')`, or whether `ctx.notify` exists.
 - `settings` types: `bool`, `text` (`max`), `number` (`min`, `max`), `choice` (`options: [{value, label}]`).
 - `page.html` is optional: without it the plugin's page is the rows of `ctx.page()`, inside the Plugins window.
+- A plugin with a page of its own should have it in the sidebar: `contributes.pages`. *Open* in the Plugins window then
+  goes there, and it needs no `page.html`.
 
 ```js
 exports.activate = (ctx) => {
@@ -276,7 +278,7 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
 - `control.monitors()` → `[{device, id, name, x, y, width, height, scale, primary}]`; device '' is this computer, and one-to-one has the other's too.
 - `control.share.get()` → `{on, mode, status, error, targets}`; `.start({mode: 'mirror' or 'extend', monitor, device})`, `.stop(device)`: this
   computer's screen on the other device, as Share Screen.
-- `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. What was loaded by hand goes on only while that is allowed.
+- `control.plugins.list()` and `.set(id, on)`: the switches of the Plugins window. A developer plugin goes on only in developer mode.
 - `control.pairs.get()` and `.set(id, feature, {out, in})`, Multi-device's per-device switches. `in: true` and `terminal` are refused.
 - `control.audio.get()` and `.set({send, …})`, as `/v1/audio` in docs/local-api.md; receiving and microphones can't be switched on.
 - `control.kvm.get()` → `{mode, device}`; `.home()`; `.to(id)` (Multi-device only); `.locked()` and `.lock(on)`, the pointer kept where it is.

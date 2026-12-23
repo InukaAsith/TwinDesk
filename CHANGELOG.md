@@ -47,9 +47,10 @@ Some new text is in English for now in the other languages.
   own; nothing is synced with the computer.
 - **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
   window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
-  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins loaded by hand
-  are off unless you allow them. The format comes from [@icariantk](https://github.com/icariantk)'s
+  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins from
+  outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. The format comes from [@icariantk](https://github.com/icariantk)'s
   work (#497). With no plugins, nothing runs.
+- **General scrolls on.** At the end of a section it holds back a little, then opens the next one.
 - **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
   TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
   folder and the Send to menu.

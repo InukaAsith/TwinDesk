@@ -9,22 +9,22 @@ const API = 1; // engines.api: a change old plugins can't ignore raises it
 // What a plugin may ask for. listed: shown to the person, but not something the host can hold back (a plugin
 // runs in TwinDesk's own process, which is why only reviewed ones are in the store).
 const CAPS = {
-  peer: { label: 'Talk to this plugin on your other computers' },
+  peer: { label: 'Communicate with this plugin on your other computers' },
   notify: { label: 'Show notifications' },
   open: { label: 'Open links and files' },
-  files: { label: 'Ask you to pick files' },
-  clipboard: { label: 'Read and change what you copy' },
-  devices: { label: 'See your connected devices' },
-  actions: { label: 'Run actions on this computer and your phones: apps, files, scripts, keys, sound, windows' },
-  events: { label: 'Know what happens here: devices, calls, notifications, messages, battery, the app in front, what you copy' },
-  phone: { label: 'Use your phones: notifications, messages, calls, photos, files, media and apps, where you turned those on' },
-  control: { label: 'Read and change TwinDesk’s settings, and send files and the clipboard' },
-  confirm: { label: 'Ask you before it does something' },
-  shortcuts: { label: 'Keyboard shortcuts that work in every app' },
-  window: { label: 'Open windows of its own' },
-  phonewindow: { label: 'See and press keys, the mouse and touches in your phone’s windows here' },
-  net: { label: 'Use the internet', listed: true },
-  exec: { label: 'Run its own program on this computer', listed: true },
+  files: { label: 'Access files you select' },
+  clipboard: { label: 'Read and change the clipboard' },
+  devices: { label: 'View your connected devices' },
+  actions: { label: 'Perform actions on this computer and your phones: apps, files, scripts, key presses, sound and windows' },
+  events: { label: 'Receive events: devices, calls, notifications, messages, battery, the active app and clipboard changes' },
+  phone: { label: 'Access your phones: notifications, messages, calls, photos, files, media and apps, where enabled' },
+  control: { label: 'View and change TwinDesk’s settings, and send files and the clipboard' },
+  confirm: { label: 'Ask for your confirmation' },
+  shortcuts: { label: 'Register keyboard shortcuts that work in every app' },
+  window: { label: 'Open its own windows' },
+  phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
+  net: { label: 'Access the local network or the internet', listed: true },
+  exec: { label: 'Run programs on this computer', listed: true },
 };
 const PLATFORMS = ['mac', 'win', 'linux'];
 const T = { HI: 'plugin.hi', MSG: 'plugin' };
