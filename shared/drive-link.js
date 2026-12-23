@@ -77,6 +77,7 @@ class DriveLink {
     this.sendGen = 0; // an index on its way stops when this moves on
     this.candidate = null; // where we'll be in theirs once everything on its way is here
     this.broken = false; // something didn't come: no candidate until their next index
+    this.inIndex = false; // receiving parts of a multi-part index
     this.merging = 0;
     this.queue = []; // downloads to do
     this.active = 0;
@@ -143,6 +144,7 @@ class DriveLink {
     this._letGo();
     this.candidate = null; // what didn't come comes again: the next hello asks from memory.have
     this.broken = false;
+    this.inIndex = false;
     for (const p of this.queue) this.drive.release(p);
     this.queue = [];
     for (const [id, w] of this.wants) this._wantDone(id, w, false);
@@ -169,7 +171,10 @@ class DriveLink {
     } else if (!this.theyHello) {
       return true;
     } else if (m.t === T.DRIVE_INDEX || m.t === T.DRIVE_UPDATE) {
-      if (m.t === T.DRIVE_INDEX) this.broken = false; // an index: it covers what didn't come before
+      if (m.t === T.DRIVE_INDEX) {
+        if (!this.inIndex) this.broken = false; // a new index: it covers what didn't come before
+        this.inIndex = m.last === false;
+      }
       this._merge(Array.isArray(m.entries) ? m.entries.slice(0, PART) : [], this._mark(m), m.t === T.DRIVE_UPDATE);
     } else if (m.t === T.DRIVE_WANT) {
       this._put(m);
