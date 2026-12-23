@@ -59,6 +59,7 @@ h2:first-child { margin-top: 0; }
 /* a plugin's own controls (shared/plugin-rows.js) */
 .btn.danger { color: var(--bad); }
 .btn.recording { border-color: var(--accent); color: var(--accent); }
+.more input[type="color"] { width: 44px; height: 26px; padding: 2px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--control); }
 .slider { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .plugin-icon { width: 24px; height: 24px; border-radius: 5px; object-fit: contain; flex: none; }
 .plugin-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line); }

@@ -438,6 +438,7 @@ class PluginHost {
     r.hint ||= d.hint || '';
     if (d.type === 'bool') r.switch = x;
     else if (d.type === 'choice') r.select = { ...x, options: d.options };
+    else if (d.type === 'color') r.color = x;
     else r.input = { ...x, value: String(x.value), placeholder: '', max: d.max && d.type === 'text' ? d.max : 40 };
   }
 

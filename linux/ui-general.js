@@ -102,7 +102,7 @@ UI.tab({
     // Theme and accent colour (shared/look.js, shared/ui-look.js).
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
-    const accentRow = UI.accentRow((v) => api.setLook({ accent: v }));
+    const accentRow = UI.accentRow((v) => api.setLook(v));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.

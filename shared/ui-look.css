@@ -20,6 +20,8 @@
   .sections.tabs .sec-nav { display: flex; flex-flow: row wrap; position: static; width: auto; padding-top: 0; }
 }
 
+/* A colour of a plugin's (shared/plugin-rows.js) */
+input[type="color"] { width: 44px; height: 26px; padding: 2px; border: 1px solid var(--control-line); border-radius: 7px; background: var(--control); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;

@@ -46,7 +46,7 @@ const demo = (version, needs) => zip({
   'ui/index.html': '<!doctype html><meta charset="utf-8"><title>x</title><p id="s"></p><script src="page.js"></script>',
   'ui/page.js': "TwinDesk.onState((s) => { document.getElementById('s').textContent = s.v + ':' + s.n; });",
 });
-const NIGHT = { id: 'night', name: 'Night', radius: 14, colors: ['#b5ead7', '#ffcdb2', '#cdb4f6'], light: { background: '#f6f6f4', card: '#ffffff', text: '#1d1d1f', accent: '#1f7a55' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7' } };
+const NIGHT = { id: 'night', name: 'Night', radius: 14, accents: [{ id: 'peach', name: 'Peach', light: '#b0561f', dark: '#ffccab' }], colors: ['#b5ead7', '#ffcdb2', '#cdb4f6'], light: { background: '#f6f6f4', card: '#ffffff', text: '#1d1d1f', accent: '#1f7a55' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7' } };
 const theme = zip({ 'twindesk-plugin.json': JSON.stringify({ id: 'nights', name: 'Nights', version: '1.0.0', description: 'A made-up theme.', author: 'Someone', contributes: { themes: [NIGHT] } }) });
 const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
 process.env.TWINDESK_PLUGIN_STORE = 'https://store.test/';
@@ -173,10 +173,25 @@ async function run() {
   assert.deepStrictEqual(await inMain("[...[...document.querySelectorAll('#page-general select')].find((x) => [...x.options].some((o) => o.value === 'simple')).options].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
   assert.strictEqual(settings.ui.style, 'nights/night');
   assert.ok(JSON.parse(manager.query().skins)[0].id === 'nights/night', 'there from the first frame');
+  // Accent colour is the theme's: its own, then the others it has; not there with a theme that has none.
+  const swatches = () => inMain("(() => { const r = document.querySelector('#page-general .swatches').closest('.row'); return r.hidden ? 'none' : [...r.querySelectorAll('.swatch')].map((b) => b.title + (b.classList.contains('on') ? '*' : '')).join(); })()");
+  const accentIs = () => inMain("getComputedStyle(document.documentElement).getPropertyValue('--accent') === (matchMedia('(prefers-color-scheme: dark)').matches ? '#ffccab' : '#b0561f')");
+  assert.strictEqual(await swatches(), `${t('Default')}*,Peach`);
+  await inMain("document.querySelector('#page-general .swatch[title=\"Peach\"]').click()");
+  await until(async () => (await swatches()) === `${t('Default')},Peach*`, 'Peach picked');
+  assert.deepStrictEqual([await accentIs(), settings.ui.themeAccent, settings.ui.accent, manager.query().themeAccent], [true, 'peach', '', 'peach']);
   await shot(main, '1b-theme'); await shot(win, '1c-themes');
+  const { accents } = NIGHT;
+  const Look = require('../look.js');
+  const bare = JSON.parse(manager.query().skins).map(({ accents: _, ...x }) => x);
+  Look.setSkins(bare); push();
+  await until(async () => (await swatches()) === 'none', 'a theme without accents: no such setting');
+  Look.setSkins(bare.map((x) => ({ ...x, accents }))); push();
+  await until(async () => (await swatches()).includes('Peach*'), 'and back');
   await inMain("document.querySelector('#nav [data-base=\"cursor\"]').click()"); await shot(main, '1d-theme-mouse'); await inMain("document.querySelector('#nav [data-base=\"general\"]').click()");
   await press('tab:installed'); await press('on:nights');
   await until(async () => (await look()).startsWith('false,true'), 'off: Glass');
+  assert.ok((await swatches()).startsWith(`${t('System')}*,#`), 'Glass: the usual colours');
   await press('on:nights');
   await until(async () => (await look()).startsWith('true,false'), 'on: the theme');
   await press('rm:nights'); await yes();
