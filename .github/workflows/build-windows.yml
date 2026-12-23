@@ -16,6 +16,12 @@ on:
           - test-signing
           - release-signing
           - none
+      edition:
+        description: "normal, or full-kvm: the Full KVM installers (docs/full-kvm.md, TwinDesk-FullKVM-Setup-*), always unsigned"
+        type: choice
+        required: false
+        default: normal
+        options: [normal, full-kvm]
 
 # Write: as before; the installers end up in the run's artifacts.
 # actions: read lets SignPath fetch the unsigned workflow artifact and check the run.
@@ -65,6 +71,7 @@ jobs:
         working-directory: windows
         run: npm run dist -- x64 arm64
         env:
+          TWINDESK_EDITION: ${{ inputs.edition == 'full-kvm' && 'full-kvm' || '' }}
           # Optional Authenticode certificate. Store a base64-encoded PFX and its password
           # as repository secrets; the build fails if signing is configured but cannot complete.
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
@@ -77,13 +84,13 @@ jobs:
       # The app's version: SignPath checks that the installers' product version matches it.
       - name: Version
         id: version
-        if: inputs.signing != 'none'
+        if: inputs.signing != 'none' && inputs.edition != 'full-kvm'
         shell: bash
         run: echo "version=$(node -p "require('./windows/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Upload the unsigned installers for signing
         id: upload-unsigned
-        if: inputs.signing != 'none'
+        if: inputs.signing != 'none' && inputs.edition != 'full-kvm'
         uses: actions/upload-artifact@v4
         with:
           name: twindesk-windows-unsigned
@@ -91,7 +98,7 @@ jobs:
           if-no-files-found: error
 
       - name: Sign the installers (SignPath)
-        if: inputs.signing != 'none'
+        if: inputs.signing != 'none' && inputs.edition != 'full-kvm'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -111,7 +118,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p windows/out
-          if [ "${{ inputs.signing }}" != "none" ]; then
+          if [ "${{ inputs.edition }}" = full-kvm ]; then
+            cp windows/dist/TwinDesk-FullKVM-Setup-*.exe windows/out/
+          elif [ "${{ inputs.signing }}" != "none" ]; then
             cp windows/signed/TwinDesk-Setup-*.exe windows/out/
           else
             cp windows/dist/TwinDesk-Setup-*.exe windows/out/
