@@ -4,7 +4,8 @@
 // picture as in.* (normalized 0–1, semantics). Keys are sent by main.
 // Pacing 'smooth' (≈ one frame of buffer, even motion) or 'fast' (shown the moment it
 // is decoded); optional frame generation (shared/framegen.js) on a canvas over the video; a
-// toolbar at the top edge to switch the other computer's Extend/Mirror, frame generation, full
+// toolbar at the top edge (or the side chosen: Receive screen › Toolbar) to switch the other
+// computer’s Extend/Mirror, frame generation, full
 // screen, and stop.
 'use strict';
 
@@ -102,13 +103,15 @@ btn('b-full').onclick = () => api.ctl({ fullScreen: true });
 btn('b-pin').onclick = () => api.ctl({ pin: true });
 showRemote(null); // until the other computer says what it can do
 let barTimer = null;
-function pokeBar(y) {
-  if (y > 48 && !bar.matches(':hover')) return;
+const barSide = (v) => { bar.dataset.side = v || 'top'; };
+function pokeBar(e) { // e: the pointer, in the window; none: it left the bar
+  const px = e && { top: e.clientY, bottom: innerHeight - e.clientY, left: e.clientX, right: innerWidth - e.clientX }[bar.dataset.side || 'top'];
+  if (e && !(px <= 48) && !bar.matches(':hover')) return;
   bar.classList.add('show');
   clearTimeout(barTimer);
   barTimer = setTimeout(() => !bar.matches(':hover') && bar.classList.remove('show'), 2000);
 }
-bar.addEventListener('mouseleave', () => pokeBar(0));
+bar.addEventListener('mouseleave', () => pokeBar());
 // Clicks on the toolbar stay here (never sent to the other computer).
 for (const ev of ['mousedown', 'mouseup', 'wheel']) bar.addEventListener(ev, (e) => e.stopPropagation());
 
@@ -137,6 +140,7 @@ async function onOffer(m) {
   pacing = paceOf(m.pacing);
   receivers = [];
   setFrameGen(!!m.framegen);
+  barSide(m.bar);
   document.body.classList.toggle('input-off', !inputOn);
   video.muted = !m.audio;
   video.volume = Math.max(0, Math.min(1, Number(m.volume)));
@@ -250,7 +254,7 @@ const send = (m) => inputOn && session !== null && api.send(m);
 
 // pointerrawupdate fires as soon as the OS delivers the move (not aligned to frames): lowest latency.
 function onMove(e) {
-  pokeBar(e.clientY);
+  pokeBar(e);
   if (e.target && bar.contains(e.target)) return;
   if (!inputOn || e.pointerType === 'pen' || window.TDViewerPen.recent()) return; // a pen's mouse: viewer-pen.js sent it
   const p = norm(e, heldButtons.size > 0);
@@ -327,6 +331,7 @@ api.on((m) => {
       pacing = paceOf(m.pacing);
       applyPacing();
       setFrameGen(!!m.framegen);
+      barSide(m.bar);
       break;
     case 'remote': showRemote(m); break;
     case 'pinned':
