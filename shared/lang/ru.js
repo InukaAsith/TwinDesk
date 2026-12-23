@@ -2678,6 +2678,8 @@
   "Block": "Заблокировать",
   "Blocked: its messages aren’t shown here": "Заблокировано: его сообщения здесь не показываются",
   "Bring the pointer back to this Mac to change portals.": "Верните указатель на этот Mac, чтобы изменить порталы.",
+  "Today": "Сегодня",
+  "Copied here": "Скопировано здесь",
   "Clear All": "Очистить всё",
   "Click an edge of a display on this Mac.": "Нажмите на край дисплея этого Mac.",
   "Windows key": "Клавиша Windows",

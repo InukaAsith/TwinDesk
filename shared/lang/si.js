@@ -2677,6 +2677,8 @@
   "Block": "අවහිර කරන්න",
   "Blocked: its messages aren’t shown here": "අවහිර කර ඇත: එහි පණිවිඩ මෙහි පෙන්වන්නේ නැත",
   "Bring the pointer back to this Mac to change portals.": "Portals වෙනස් කිරීමට pointer මෙම Mac වෙත ආපසු ගෙන එන්න.",
+  "Today": "අද",
+  "Copied here": "මෙහි copy කළා",
   "Clear All": "සියල්ල හිස් කරන්න",
   "Click an edge of a display on this Mac.": "මෙම Mac හි display එකක දාරයක් ක්ලික් කරන්න.",
   "Windows key": "Windows යතුර",

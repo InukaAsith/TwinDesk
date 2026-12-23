@@ -2679,6 +2679,8 @@
   "Block": "屏蔽",
   "Blocked: its messages aren’t shown here": "已屏蔽：此处不显示它的消息",
   "Bring the pointer back to this Mac to change portals.": "把指针移回这台 Mac 后再更改传送门。",
+  "Today": "今天",
+  "Copied here": "在此复制",
   "Clear All": "全部清除",
   "Click an edge of a display on this Mac.": "点按这台 Mac 上某个显示器的一条边。",
   "Windows key": "Windows 键",

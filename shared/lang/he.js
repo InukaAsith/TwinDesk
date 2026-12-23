@@ -2662,6 +2662,7 @@
   "Block": "חסום",
   "Blocked: its messages aren’t shown here": "חסום: ההודעות ממנו אינן מוצגות כאן",
   "Bring the pointer back to this Mac to change portals.": "החזר את הסמן ל-Mac זה כדי לשנות שערים.",
+  "Today": "היום",
   "Clear All": "נקה הכול",
   "Click an edge of a display on this Mac.": "לחץ על קצה של תצוגה ב-Mac זה.",
   "Windows key": "מקש Windows",

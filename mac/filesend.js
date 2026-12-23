@@ -227,7 +227,7 @@ class FileSend extends EventEmitter {
     if (b.kind === 'send') {
       o.q = 1; // we take files.ctl
       const fx = this.server.fx;
-      if (big(f.size) && fx && fx.resumable && fx.resumable()) {
+      if (!big(f.size) || (fx && fx.resumable && fx.resumable())) { // a small one: only to hear that it came
         f.mtime = mtimeOf(f.path);
         if (f.mtime !== null) { f.tid = fileId(b.cont || f.batch, f.rel); o.rs = { id: f.tid, m: f.mtime }; }
       }

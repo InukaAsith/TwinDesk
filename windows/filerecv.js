@@ -78,6 +78,7 @@ class FileRecv {
       this._batchFail(f, null, !m.pause);
     });
     link.on('closed', () => {
+      this.session = (this.session || 0) + 1;
       for (const [batch, b] of this.batches) { this._keep(batch, b); this.rb.stopped(batch); }
       for (const id of [...this.files.keys()]) this._drop(id);
       for (const f of [...this.bfiles.values()]) this._batchFail(f, null);
@@ -286,6 +287,11 @@ class FileRecv {
     if (!Number.isSafeInteger(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
     const rel = safeRel(m.rel || m.name);
     if (!rel) return refuse('bad_message');
+    const moving = m.drop === 'send' && this.partials.moving(this.rb.from(), m.rs);
+    if (moving) { // it came whole and is going to its place: then we know
+      const session = this.session;
+      return void moving.then(() => { if (this.session === session) this._offerBatch(m, refuse); });
+    }
     let b = this.batches.get(m.batch);
     if (!b) {
       const pasted = this.expected.get(m.batch);
@@ -339,7 +345,7 @@ class FileRecv {
       return this._batchStep(m.batch, false);
     }
     // The Mac offers a whole folder at once: the file is opened with its first chunk.
-    this.bfiles.set(m.id, { id: m.id, batch: m.batch, name: segs[segs.length - 1], size, final, tmp, got: 0, seq: 0, hash: crypto.createHash('sha256'), out: null, done: false, rs });
+    this.bfiles.set(m.id, { id: m.id, batch: m.batch, name: segs[segs.length - 1], size, final, tmp, got: 0, seq: 0, hash: crypto.createHash('sha256'), out: null, done: false, rs, src: b.kind === 'send' && !b.to ? m.rs : null });
     if (!rs || !rs.held) this.rb.file(b, this.bfiles.get(m.id));
     this.link.send({ t: T.FILE_ACCEPT, id: m.id, ...(rs ? { rs: rs.accept } : {}) });
     this.onChange();
@@ -362,22 +368,27 @@ class FileRecv {
   // A file that's here whole and checked goes to its place.
   async _save(f) {
     this.placements.add(f.final.toLowerCase());
+    const from = this.rb.from();
+    const moved = this.partials.move(from, f.src);
+    if (f.rs) f.rs.placing = true;
     try {
       await placeFile(f.tmp, f.final);
+      if (f.rs) f.rs.done(f.final); else this.partials.arrived(from, f.src, f.size, f.final);
       if (this.bfiles.get(f.id) !== f) {
-        if (f.rs) return f.rs.done(f.final); // the session ended meanwhile: it's here, and the sender hears so next time
+        if (f.rs || (f.src && !f.dropped)) return; // the session ended meanwhile: it's here, and the sender hears so next time
         await fs.promises.unlink(f.final).catch(() => {});
         return;
       }
     } catch (e) {
+      if (f.rs) { f.rs.placing = false; if (this.bfiles.get(f.id) !== f) f.rs.keep(); }
       return this._batchFail(f, e.message);
     } finally {
+      moved();
       if (f.removed && !f.rs) await fs.promises.unlink(f.tmp).catch(() => {});
       this.placements.delete(f.final.toLowerCase());
     }
     this.bfiles.delete(f.id);
     f.removed = true;
-    if (f.rs) f.rs.done(f.final);
     this.link.send({ t: T.FILE_DONE, id: f.id, ok: true, path: f.final });
     this.rb.fileEnd(f, true);
     this._batchStep(f.batch, true);
@@ -444,6 +455,7 @@ class FileRecv {
     if (this.bfiles.get(f.id) !== f) return;
     this.bfiles.delete(f.id);
     f.removed = true;
+    f.dropped = drop; // cancelled
     if (f.out) f.out.destroy();
     if (!f.rs) removeTemp(f); else if (drop) f.rs.discard(); else f.rs.keep();
     this.rb.fileEnd(f, false);
@@ -470,6 +482,7 @@ class FileRecv {
     this.batches.delete(batch);
     this.rb.ended(batch, b);
     this.link.send({ t: T.FILES_DONE, batch, ok: b.ok === b.count, where: b.dir, files: b.ok });
+    if (this.rb.quiet(b)) return this.onChange();
     if (b.kind === 'backup') { if (b.on) b.on({ batch, ok: b.ok === b.count, placed: b.placed }); else if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };

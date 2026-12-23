@@ -863,6 +863,9 @@ function setupIpc(ctx) {
     clearHistory() {
       ctx.clipboard.clearHistory();
     },
+    clearNotifHistory() {
+      ctx.notifs.clearHistory();
+    },
     // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
     hub(r) {
       ctx.phoneHub().act(r);
