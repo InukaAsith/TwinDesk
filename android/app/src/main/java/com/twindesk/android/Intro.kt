@@ -87,7 +87,7 @@ object Intro {
             tr("Customize Home") to tr("Hold a card. Drag to move, drag the right edge to resize, Add card for any page’s settings."),
             tr("Last connected") to tr("While away, the last device leads Home: last seen, Connect, what’s queued for it."),
             tr("Explore") to tr("What a computer, a phone, an iPhone or a TV does with this phone."),
-            tr("Send queue") to tr("Files sent while offline go once the device is back."),
+            tr("Transfers") to tr("Files sent while offline go once the device is back."),
         ), listOf(
             tr("Text") to tr("Shorter labels and hints across every page."),
             tr("Open TwinDesk to") to tr("Home or Connection, in General › Startup."),
