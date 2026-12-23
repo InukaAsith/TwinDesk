@@ -602,7 +602,8 @@ Need a shell? `ssh twindesk` opens one on the other computer, no passwords neede
 **TwinDesk Drive** (new in 3.2, in File Sharing) keeps **one folder the same on all your
 computers**, with no cloud. Each keeps its own copy and works offline; they swap what changed when
 they connect. A file changed on two at once keeps both, and deleted files go to the Trash or
-Recycle Bin. [How it works](docs/drive.md).
+Recycle Bin. New in 3.4, **Android, iPhone and iPad** keep it and shared folders in sync too, on their
+Files page; an iPhone does while TwinDesk is open. [How it works](docs/drive.md).
 
 ## 📋 Shared clipboard
 
@@ -1074,6 +1075,7 @@ them. The iPhone and iPad app and TwinDesk Web came in 3.0.
 | Clipboard, text and pictures | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Send files both ways | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Drag files across the screen edge | ✅ | ✅ | ◐ out of Linux on Xorg | ✅ | ✗ | ✗ |
+| TwinDesk Drive and synced folders | ✅ | ✅ | ✅ | ✅ Android 11+ | ✅ while open | ✗ |
 | Shared folder | ✅ | ✅ | ✅ | ✅ both ways | ◐ the computer's, in Files | ◐ the computer's |
 | Its photos and files on the computer | — | — | — | ✅ | ◐ photos, the app's files | ✗ |
 | Drop: messages and files, like a chat | — | — | — | ✗ | ✗ | ✅ |

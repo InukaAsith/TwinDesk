@@ -11,8 +11,6 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## 3.4.0
 
-Some new text is in English for now in the other languages.
-
 ### New
 - **Files go on where they stopped.** A file over 8 MB that is cut off, paused or interrupted by closing TwinDesk
   continues from what had arrived, between computers and with Android. Every part is checked first.
@@ -20,6 +18,9 @@ Some new text is in English for now in the other languages.
   change the order, also in the middle of a file. The list is kept over a restart.
 - **TwinDesk Drive and synced folders on Android** (Android 11 or later). Both ways or one way, with patterns for
   what to leave out and a 30-day trash. Off until you turn it on; it never uses Bluetooth and waits in Battery Saver.
+- **TwinDesk Drive and synced folders on iPhone and iPad**, on the Files page, with the same choices. Files sync while
+  TwinDesk is open and for a moment after you leave it. In a folder of TwinDesk's own, or one you pick in Files (not in
+  iCloud). Off until you turn it on; it never uses Bluetooth and waits in Low Power Mode.
 - **Home screen widgets on Android**: PC performance, Now playing, Send to computer, Quick actions and Unlock. They
   use no timers: they change when TwinDesk had something to do anyway, or when tapped. Unlock always asks for your fingerprint.
 - **Manage a phone's apps.** Right-click an app on Phone apps for Open, App info, Manage… and Force stop. Manage clears
