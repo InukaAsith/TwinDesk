@@ -4117,5 +4117,7 @@
   "Browser": "Браузер",
   "Receiving {files}": "Получение: {files}",
   "Send queue": "Очередь отправки",
-  "Nothing connected": "Ничего не подключено"
+  "Nothing connected": "Ничего не подключено",
+  "Stop sharing when a device disconnects": "Прекращать показ экрана при отключении устройства",
+  "Off, sharing continues when the device reconnects.": "Если выключено, показ продолжится, когда устройство снова подключится."
 });

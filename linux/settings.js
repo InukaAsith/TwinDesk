@@ -225,6 +225,7 @@ function normalize(s) {
       multitouch: pcs.multitouch === true, // a viewer's fingers stay real touch with several screens, where the desktop may put them on the wrong one (#573)
       codec: pcs.codec === 'h265' ? 'h265' : 'h264', // Encoder (shared/screencodec.js)
       remote: bool(pcs.remote, true), // The viewer may start/stop and switch it (screen.ctl)
+      stopOnDrop: bool(pcs.stopOnDrop, false), // Multi-device: a device that disconnects is no longer shared to; off, it goes on when it's back
     },
     pairSync: pairSync(s.pairSync), // {deviceId: {feature: {out, in}}} (pairsync.js)
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)

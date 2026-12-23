@@ -4117,5 +4117,7 @@
   "Windows": "Windows",
   "Receiving {files}": "Receiving {files}",
   "Send queue": "Send queue",
-  "Nothing connected": "Nothing connected"
+  "Nothing connected": "Nothing connected",
+  "Stop sharing when a device disconnects": "Stop sharing when a device disconnects",
+  "Off, sharing continues when the device reconnects.": "Off, sharing continues when the device reconnects."
 });

@@ -245,6 +245,7 @@ function normalize(s) {
       // 'auto' our helper, Desktop Duplication on Windows 10 and WGC on 11; or one of those two.
       capture: ['auto', 'chromium', 'dda', 'wgc'].includes(pcs.capture) ? pcs.capture : 'chromium',
       remote: bool(pcs.remote, true), // The viewer may start/stop and switch it (screen.ctl)
+      stopOnDrop: bool(pcs.stopOnDrop, false), // Multi-device: a device that disconnects is no longer shared to; off, it goes on when it's back
       // Multi-device › Share screen › Add virtual display: more monitors of the display driver (vdd.js).
       virtuals: (Array.isArray(pcs.virtuals) ? pcs.virtuals : [])
         .filter((v) => v && Number.isInteger(v.slot) && v.slot >= 1 && v.slot <= 10 && Number.isInteger(v.width) && Number.isInteger(v.height)

@@ -627,7 +627,7 @@ function start() {
   let senders = 0;
   const MeshSender = require('./sender');
   pcScreen = new (require('../../shared/pcscreen-set.js').PcScreenSet)({
-    hub, model: PcScreen.displayModel, onChange: pushState,
+    hub, model: PcScreen.displayModel, onChange: pushState, stopOnDrop: () => settings.pcScreen.stopOnDrop,
     make: (scoped, extendFree) => {
       const pc = new PcScreen({ link: scoped, helper, sender: new MeshSender(scoped, 1000000 * ++senders), vdd, settings, popup: (kind, text) => hud.show(kind, text), inputAllowed: () => kvm.mode === 'home', onChange: pushState, needDriver: () => goTab('pc-mac') });
       pc.extendFree = extendFree;

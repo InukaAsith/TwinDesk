@@ -4115,5 +4115,7 @@
   "Browser": "ਬਰਾਊਜ਼ਰ",
   "Receiving {files}": "{files} ਪ੍ਰਾਪਤ ਹੋ ਰਹੀਆਂ ਹਨ",
   "Send queue": "ਭੇਜਣ ਦੀ ਕਤਾਰ",
-  "Nothing connected": "ਕੁਝ ਵੀ ਕਨੈਕਟ ਨਹੀਂ"
+  "Nothing connected": "ਕੁਝ ਵੀ ਕਨੈਕਟ ਨਹੀਂ",
+  "Stop sharing when a device disconnects": "ਡਿਵਾਈਸ ਡਿਸਕਨੈਕਟ ਹੋਣ ’ਤੇ ਸਾਂਝਾ ਕਰਨਾ ਬੰਦ ਕਰੋ",
+  "Off, sharing continues when the device reconnects.": "ਬੰਦ ਹੋਣ ’ਤੇ, ਡਿਵਾਈਸ ਦੇ ਦੁਬਾਰਾ ਕਨੈਕਟ ਹੋਣ ’ਤੇ ਸਾਂਝਾ ਕਰਨਾ ਜਾਰੀ ਰਹਿੰਦਾ ਹੈ।"
 });

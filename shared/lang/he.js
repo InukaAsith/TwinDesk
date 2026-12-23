@@ -4223,5 +4223,7 @@
   "Always: the login screen too": "תמיד: גם מסך הכניסה",
   "Receiving {files}": "מקבל את {files}",
   "Send queue": "תור שליחה",
-  "Nothing connected": "שום דבר לא מחובר"
+  "Nothing connected": "שום דבר לא מחובר",
+  "Stop sharing when a device disconnects": "הפסקת השיתוף כשמכשיר מתנתק",
+  "Off, sharing continues when the device reconnects.": "כשהאפשרות כבויה, השיתוף ממשיך כשהמכשיר מתחבר מחדש."
 });

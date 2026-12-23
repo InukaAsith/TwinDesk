@@ -4117,5 +4117,7 @@
   "AirPlay & SMB": "AirPlay e SMB",
   "Receiving {files}": "Ricezione di {files}",
   "Send queue": "Coda di invio",
-  "Nothing connected": "Niente connesso"
+  "Nothing connected": "Niente connesso",
+  "Stop sharing when a device disconnects": "Interrompi la condivisione quando un dispositivo si disconnette",
+  "Off, sharing continues when the device reconnects.": "Se disattivato, la condivisione continua quando il dispositivo si riconnette."
 });

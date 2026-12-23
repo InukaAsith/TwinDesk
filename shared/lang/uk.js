@@ -4115,5 +4115,7 @@
   "Text": "Текст",
   "AirPlay & SMB": "AirPlay і SMB",
   "Browser": "Браузер",
-  "Nothing connected": "Нічого не підключено"
+  "Nothing connected": "Нічого не підключено",
+  "Stop sharing when a device disconnects": "Припиняти показ екрана, коли пристрій від’єднується",
+  "Off, sharing continues when the device reconnects.": "Якщо вимкнено, показ продовжиться, коли пристрій знову під’єднається."
 });

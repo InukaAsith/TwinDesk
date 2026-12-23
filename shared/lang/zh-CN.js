@@ -4118,5 +4118,7 @@
   "Browser": "浏览器",
   "Receiving {files}": "正在接收 {files}",
   "Send queue": "发送队列",
-  "Nothing connected": "未连接设备"
+  "Nothing connected": "未连接设备",
+  "Stop sharing when a device disconnects": "设备断开连接时停止共享",
+  "Off, sharing continues when the device reconnects.": "关闭时，设备重新连接后会继续共享。"
 });

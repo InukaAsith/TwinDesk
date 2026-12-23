@@ -4117,5 +4117,7 @@
   "Browser": "Tarayıcı",
   "Receiving {files}": "{files} alınıyor",
   "Send queue": "Gönderme kuyruğu",
-  "Nothing connected": "Bağlı cihaz yok"
+  "Nothing connected": "Bağlı cihaz yok",
+  "Stop sharing when a device disconnects": "Bir cihazın bağlantısı kesilince paylaşımı durdur",
+  "Off, sharing continues when the device reconnects.": "Kapalıyken, cihaz yeniden bağlandığında paylaşım devam eder."
 });
