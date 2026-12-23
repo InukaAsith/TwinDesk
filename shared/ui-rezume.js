@@ -193,9 +193,14 @@
       const fileList = allowList('files', 'newFiles', 'Documents from these apps', 'No apps yet. An app is added here the first time one of its documents is offered.');
 
       const sendRow = UI.row(tr('Send from this device'), '', [sw.send.el]);
+      // Send what's in front with a shortcut (#430): 2 to 4 keys, from any app.
+      const keyOk = (acc) => { const n = acc.split('+').length; return n >= 2 && n <= 4; };
+      const keyRec = UI.keyRecorder ? UI.keyRecorder((acc) => api.setReZume({ hotkey: acc }), { valid: keyOk }) : null;
+      const keyClear = UI.button(tr('Clear'), () => api.setReZume({ hotkey: '' }), 'small');
+      const keyRow = keyRec ? UI.row(tr('Shortcut to send what’s in front'), '', [keyRec.el, keyClear]) : null;
       const recvRow = UI.row(tr('Receive from {name}'), '', [sw.receive.el]);
       const pushRow = UI.row(tr('Open received items automatically'), '', [sw.push.el]);
-      const ways = UI.card(tr('Sharing'), [sendRow, recvRow, pushRow]);
+      const ways = UI.card(tr('Sharing'), [sendRow, keyRow, recvRow, pushRow].filter(Boolean));
 
       const notifyRow = UI.row(tr('Notification'), '', [sw.notify.el]);
       const barRow = UI.row(mac ? tr('Dock') : linux ? tr('Taskbar or dock') : tr('Taskbar'), '', [sw.taskbar.el]);
@@ -233,6 +238,12 @@
         winList.update(Array.isArray(h.windowApps) ? h.windowApps : [], !!h.on);
         fileList.update(Array.isArray(h.fileApps) ? h.fileApps : [], !!(h.on && h.docs));
         offer.update(s, true);
+        if (keyRow) {
+          keyRec.set(h.hotkey || '');
+          keyClear.disabled = !h.hotkey;
+          keyRow.setHint(linux && s.session && s.session.type === 'wayland' ? tr('Wayland gives apps no shortcuts of their own.')
+            : h.hotkeyError ? tr('Another app uses this shortcut') : tr('The page, document or app in use here opens on the other device.'));
+        }
         const phone = !!h.phone;
         appRow.hidden = mirrorRow.hidden = !phone;
         liveRow.hidden = winRow.hidden = phone;

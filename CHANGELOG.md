@@ -53,6 +53,13 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   a page off; those turned off are at the bottom.
 - **Connect to a paired phone when it’s nearby** (#517): General › Startup, off at first. A phone in another session is left alone, and one you
   disconnect stays disconnected.
+- **Sound buffer** (#501): Audio › Low latency, Balanced or Steady, for Wi-Fi where the sound stutters.
+- **Installing on an iPhone**: another sign-in server can be entered when Apple refuses the usual one (-29004), and the log says why a
+  sign-in failed (#572).
+- **Full KVM on Linux**: the AppImage’s service is unpacked once instead of at every start, and its program is labelled for SELinux (#524).
+  Turn Full KVM off and on once to get it.
+- **A shortcut to send what’s in front** (#430): ReZume › Sharing. The page, document or app in use opens on the other device, without the
+  tray menu.
 - **The screen window’s toolbar on the side you like** (#527): Receive screen › Toolbar: Top, Bottom, Left, Right or None.
 - **Cards on your own pages.** Customize, under the page’s grid or list, adds settings cards from any page, as on Home:
   move them, resize them, and pick which settings each one shows.

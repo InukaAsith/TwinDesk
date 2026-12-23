@@ -176,6 +176,7 @@ function normalize(s) {
       send: bool(audio.send, false), // send this PC's sound to the Mac (dir w2m)
       muteLocal: bool(audio.muteLocal, false), // silence this PC while sending
       routes: normRoutes(audio.routes), // the mixer: each sender's sound on which of our speakers, how loud (shared/sound-route.js)
+      buffer: require('../shared/sound-route.js').normBuffer(audio.buffer), // Sound buffer, ms: 0 (lowest delay), 100 or 250
       sync: bool(audio.sync, false), // Keep speakers in sync: our sound held to one delay on every receiver
       // This computer's own sound (Audio › the mixer, This device): 'system' plays on Windows' default output only,
       // as always; 'custom' also on the speakers picked (ownOuts [{id, vol, delay}], windows/own-sound.js)

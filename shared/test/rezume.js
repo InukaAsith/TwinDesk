@@ -448,6 +448,39 @@ const start = (p, a, b) => {
     assert.strictEqual(p.sent.a.filter((m, i) => i >= before && m.t === 'rz.policy').length, 0, 'no back and forth');
   }
 
+  // ---- the shortcut that sends what's in front (#430) ----
+  {
+    assert.deepStrictEqual(['Alt+X', 'X', 'Alt+X+Y', 5].map((hotkey) => normalize({ hotkey }).hotkey), ['Alt+X', '', '', '']);
+    const p = pair();
+    const reg = new Map();
+    let free = true;
+    const a = side(p.link.a, { shortcuts: () => ({ register: (k, fn) => free && !!reg.set(k, fn), unregister: (k) => reg.delete(k) }) });
+    const b = side(p.link.b);
+    a.c.hotkey = 'Alt+X';
+    a.apply();
+    assert.strictEqual(reg.size, 0, 'nothing connected: not held');
+    start(p, a, b);
+    assert.deepStrictEqual([...reg.keys()], ['Alt+X']);
+    a.now = { kind: 'web', url: 'https://example.com/front', title: 'Front', app: 'chrome.exe', appName: 'Chrome' };
+    assert.strictEqual(await a.sendFront(), true);
+    assert.ok(p.sent.a.some((m) => m.t === 'rz.offer' && m.push && m.url === 'https://example.com/front'), 'sent at once');
+    const n = p.sent.a.length;
+    a.now = null;
+    now += 1000;
+    assert.strictEqual(await a.sendFront(), false, 'nothing in front: not the last page again');
+    assert.strictEqual(p.sent.a.length, n);
+    a.c.hotkey = 'Alt+Z';
+    free = false;
+    a.apply();
+    assert.ok(reg.size === 0 && a.view.hotkeyError === 'taken');
+    free = true;
+    a.apply();
+    assert.ok(reg.has('Alt+Z') && !a.view.hotkeyError);
+    p.bus.up = false;
+    p.bus.a.emit('closed');
+    assert.strictEqual(reg.size, 0, 'the session ended: let go');
+  }
+
   console.log('rezume ok');
   process.exit(0); // the sides' 10-minute timers
 })().catch((e) => { console.error(e); process.exit(1); });

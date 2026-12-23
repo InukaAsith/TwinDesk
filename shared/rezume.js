@@ -58,7 +58,9 @@ const ICON_MAX = 120000;
 // on a computer, which every tab switch on the other one would bring up.
 const mediapos = require('./mediapos.js');
 
-const DEFAULTS = { on: false, send: true, receive: true, web: true, docs: true, apps: true, mirror: true, push: true, notify: false, taskbar: true, tray: true, tab: true, video: true, windows: false, newWindows: true, newFiles: true, live: false };
+const { valid: validKeys } = require('./jumpkeys.js');
+
+const DEFAULTS = { on: false, hotkey: '', send: true, receive: true, web: true, docs: true, apps: true, mirror: true, push: true, notify: false, taskbar: true, tray: true, tab: true, video: true, windows: false, newWindows: true, newFiles: true, live: false };
 // video: a video goes on at the same second (shared/mediapos.js); live: documents are shared, not copied
 // windows: an app's window between two computers; newWindows / newFiles: an app found for the first
 // time is on its list switched on (else off until it's let through there)
@@ -101,6 +103,7 @@ function normalize(h) {
   const out = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (h && typeof h[k] === 'boolean') out[k] = h[k];
   for (const k of Object.values(LISTS)) out[k] = records(h && h[k]);
+  out.hotkey = h && validKeys(h.hotkey) ? h.hotkey : ''; // Send what’s in front (#430)
   // Multi-device: the device ReZume is with ({id, at}: when it was picked; shared/rezume-solo.js), or null.
   const w = h && h.with;
   out.with = w && typeof w.id === 'string' && w.id && w.id.length <= 64 ? { id: w.id, at: Number.isFinite(w.at) ? w.at : 0 } : null;
@@ -110,7 +113,7 @@ function normalize(h) {
 class ReZume extends EventEmitter {
   constructor(opts) {
     super();
-    Object.assign(this, { adb: () => null, phoneApps: () => [], appIcon: async () => '', expectFile() {}, sendFile: () => false, save() {}, window: null, live: null, cacheDir: '', pick: async (o, ways) => ways[0] }, opts);
+    Object.assign(this, { shortcuts: () => require('electron').globalShortcut, adb: () => null, phoneApps: () => [], appIcon: async () => '', expectFile() {}, sendFile: () => false, save() {}, window: null, live: null, cacheDir: '', pick: async (o, ways) => ways[0] }, opts);
     if (this.cacheDir) clearCache(this.cacheDir); // what an earlier run left
     this.peerPolicy = null; // {on, web, docs, apps, push, detect}
     this.out = null; // what we offer: {id, kind, title, url, path, name, size, app, appName, icon, at, key}
@@ -131,6 +134,8 @@ class ReZume extends EventEmitter {
     this.pokeAt = 0;
     this.lastTick = 0;
     this.adbTimer = null;
+    this.held = ''; // the shortcut registered now (Send what's in front)
+    this.hotkeyError = '';
     this.icons = new Map();
     this.iconAsks = new Set();
     const { link } = this;
@@ -281,9 +286,37 @@ class ReZume extends EventEmitter {
     this.emit('change');
   }
 
+  // The shortcut that sends what's in front, held only while there is a device to send to.
+  _hotkey(want) {
+    if (want === this.held && !this.hotkeyError) return;
+    const gs = this.held || want ? this.shortcuts() : null;
+    if (this.held) { try { gs.unregister(this.held); } catch (_) { /* gone */ } }
+    this.held = '';
+    this.hotkeyError = '';
+    if (!want) return;
+    let ok = false;
+    try { ok = !!gs && gs.register(want, () => this.sendFront().catch((e) => console.error('[rezume] shortcut: ' + e.message))) !== false; } catch (_) { /* not one here */ }
+    if (ok) this.held = want;
+    else this.hotkeyError = 'taken';
+  }
+
+  // The shortcut was pressed: what is in front this moment, never something older (as the tray's item may).
+  async sendFront() {
+    const at = Date.now();
+    for (let i = 0; this.busy && i < 20; i++) await new Promise((r) => setTimeout(r, 50));
+    await this._tick();
+    if (!this.last || this.last.seenAt < at) {
+      this.message = 'There is nothing to send in front here';
+      this.emit('change');
+      return false;
+    }
+    return this.push();
+  }
+
   _timers() {
     const c = this.cfg();
     const peer = this.link.peer();
+    this._hotkey(peer && c.on && c.send ? c.hotkey || '' : '');
     // Looking here: to offer (the other side takes them) or for the tray's Send to (push).
     const look = !!(peer && c.on && c.send && ((this.peerPolicy && this.peerPolicy.on) || c.tray));
     const tick = () => this._tickNow();
@@ -743,6 +776,7 @@ class ReZume extends EventEmitter {
       fileApps: this._rows('files'),
       windowsHere: !!this.window && this._win('canSend') !== false, // this computer can send its windows
       peerWindows: !!(pp && pp.windows),
+      hotkeyError: this.hotkeyError,
       connected: !!peer,
       phone: !!(peer && peer.os === P.OS.ANDROID),
       peerOn: !!(pp && pp.on),
@@ -778,6 +812,7 @@ class ReZume extends EventEmitter {
   }
 
   shutdown() {
+    this._hotkey('');
     this._live('shutdown');
     if (this.cacheDir) clearCache(this.cacheDir);
     if (this.saveTimer) { // a change to the lists not saved yet

@@ -87,6 +87,19 @@ function cleanApps(saved) {
   return out;
 }
 
+// An error's words without what names the person: addresses, long tokens and ids.
+const plain = (v) => String(v).replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, '<address>').replace(/[A-Za-z0-9+/=_-]{24,}/g, '<id>').replace(/\s+/g, ' ').trim().slice(0, 300);
+
+// The person's own anisette server: '' (the helper's), its https address, or null (not one).
+function serverUrl(v) {
+  const s = v.trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.hostname && !u.username && !u.password && s.length <= 200 ? u.href.replace(/\/$/, '') : null;
+  } catch { return null; }
+}
+
 function cleanState(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   const out = {};
@@ -301,7 +314,7 @@ class IosSign extends EventEmitter {
     const r = this.run;
     return {
       // available: this build has the helper (known without running it); ready: it answered.
-      on: c.on === true, available: !!this.bin, ready: !!this.info, anyIpa: !!(this.info && this.info.anyIpa), anisette: this.info ? this.info.anisette : '',
+      on: c.on === true, available: !!this.bin, ready: !!this.info, anyIpa: !!(this.info && this.info.anyIpa), anisette: this._anisette(), server: c.server || '',
       auto: c.auto !== false, days: c.days || 3, how: c.how === 'ask' ? 'ask' : 'self', which: c.which === 'twindesk' ? 'twindesk' : 'all',
       retry: RETRY_HOURS.includes(c.retry) ? c.retry : 6, retries: RETRY_HOURS,
       keep: c.keep !== false && (c.on === true ? this._vaultOk() : !!this.vault), canKeep: c.on === true ? this._vaultOk() : !!this.vault, cache: c.cache !== false,
@@ -537,9 +550,13 @@ class IosSign extends EventEmitter {
     if (p && p.stdin.writable) p.stdin.write(`${JSON.stringify(obj)}\n`);
   }
 
+  // The anisette server a sign-in uses: the person's own (Sign-in server), else the helper's.
+  _anisette() { return this.cfg().server || (this.info ? this.info.anisette : ''); }
+
   // A signing run: the request's first line in, its events out to onEvent until it ends.
   _start(run, req) {
     this.last = null;
+    if (this._anisette()) req.anisette = this._anisette(); // a session kept goes on with the server it was made with (the helper)
     this.run = { step: 'start', percent: 0, need: null, seen: [], ipa: req.ipa || '', ...run };
     if (req.refresh_all) {
       const names = new Map((this.apps[run.udid] || []).map((a) => [a.bundleId, a]));
@@ -651,6 +668,8 @@ class IosSign extends EventEmitter {
       const cur = this.link.current;
       if (r.from === 'phone' && cur && cur.id && this._ios() && r.udid) this.setCfg({ device: { ...(this.cfg().device || {}), [cur.id]: r.udid } });
     }
+    // Why it failed, for the log: no Apple ID, address or token in it.
+    if (failed && failed.kind !== 'stopped') console.log(`[iossign] ${r.from}, step ${r.step}: ${str(failed.kind, 30)}${failed.code ? ` ${Number(failed.code) || ''}` : ''}: ${plain(`${failed.message || ''} ${failed.detail || ''}`)}`);
     this.last = failed ? { error: failed, from: r.from } : { done: done || {}, from: r.from, at: Date.now() };
     if (r.items) this.last.items = r.items; // Refresh all: how each app went
     if (failed && r.from === 'phone' && failed.kind === 'gone') this.last = null;
@@ -1015,6 +1034,7 @@ class IosSign extends EventEmitter {
       else if (this.run) this._end({ kind: 'stopped', message: 'Stopped' });
       if (!o.on) { this._kept = {}; this._saveKept(); this.pending = null; this.queued = null; } // off: nothing of it stays here (the Keep a copy setting does)
     }
+    if (typeof o.server === 'string' && !fromPhone) { const u = serverUrl(o.server); if (u !== null) patch.server = u; }
     if (typeof o.auto === 'boolean') patch.auto = o.auto;
     if (typeof o.update === 'boolean') patch.update = o.update;
     if (Number.isInteger(o.days) && o.days >= 1 && o.days <= 6) patch.days = o.days;
