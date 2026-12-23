@@ -42,6 +42,7 @@ const api = {
 };
 api.plugins = (o) => ipcRenderer.invoke('plugins', o); // General › Plugins: its window (shared/plugins-app.js)
 api.onPluginsFeature = (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)); // a feature switched there
+api.onPluginsUi = (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)); // what plugins add here changed (shared/ui-plugins.js)
 for (const name of ACTIONS) api[name] = (arg) => ipcRenderer.send(name, arg);
 api.qrPair = () => ipcRenderer.invoke('qrPair');
 api.wallpaper = () => ipcRenderer.invoke('wallpaper'); // Home: this computer's desktop picture (shared/wallpaper.js)

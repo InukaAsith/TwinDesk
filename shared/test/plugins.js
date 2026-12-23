@@ -184,7 +184,7 @@ function zip(list) { // [{name, data, mode?, lie?}]
     const s = fs.readFileSync(path.join(__dirname, '../..', f, 'main.js'), 'utf8');
     assert.strictEqual(s.split('plugins-app.js').length - 1, 2, `${f}: wired once`);
     assert.ok(!/plugin-(host|store|model)/.test(s), `${f}: loads nothing more itself`);
-    assert.ok(new RegExp(`plugins-app\\.js'\\)\\.start\\(\\{.*${f.includes('/') ? ', hub }' : 'link'}`).test(s), `${f}: its own connection`);
+    assert.ok(new RegExp(`plugins-app\\.js'\\)\\.start\\(\\{.*${f.includes('/') ? ', hub,' : 'link'}`).test(s), `${f}: its own connection`);
   }
   const top = fs.readFileSync(path.join(__dirname, '../plugins-app.js'), 'utf8').split('function start(')[0];
   assert.deepStrictEqual([...top.matchAll(/require\('([^']+)'\)/g)].map((x) => x[1]), ['fs', 'path']);

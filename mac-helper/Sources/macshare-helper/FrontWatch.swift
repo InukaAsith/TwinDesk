@@ -4,7 +4,7 @@
 // (a browser's tab, a document) (Accessibility). shared/rezume.js looks on each, at most every 1.5 s,
 // and every 15 s anyway.
 //
-// Command: frontWatch {on} -> {ax} (ax false: no Accessibility, only app switches are told: main
+// Command: frontWatch {on, who?} -> {ax} (ax false: no Accessibility, only app switches are told: main
 // keeps polling then). Events: {"event":"front"}, at most one every 300 ms.
 import AppKit
 import ApplicationServices
@@ -20,8 +20,12 @@ final class FrontWatch {
   private var window: AXUIElement?
   private var pending = false
 
+  private var who = Set<String>() // ReZume, plugins: watching until the last one stops
+
   // Main thread.
-  func set(on: Bool) -> Bool {
+  func set(on want: Bool, who name: String) -> Bool {
+    if want { who.insert(name) } else { who.remove(name) }
+    let on = !who.isEmpty
     if on == self.on { return AXIsProcessTrusted() }
     self.on = on
     if !on {

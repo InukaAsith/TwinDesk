@@ -35,7 +35,11 @@ UI.modulesCard = () => {
       note, btn, UI.button(t('Open'), () => UI.openPlugins(), 'small'),
     ]),
   ]);
-  return { card, update(s) { note.hidden = btn.hidden = !(s && s.modules && s.modules.restart); } };
+  let mods = false, plug = false; // a module switched; a plugin that adds to this window installed, updated, switched or gone
+  const show = () => { note.hidden = btn.hidden = !mods && !plug; };
+  if (UI.api && UI.api.onPluginsUi) UI.api.onPluginsUi((o) => { plug = !!(o && o.restart); show(); });
+  if (UI.api && UI.api.plugins) Promise.resolve(UI.api.plugins({ do: 'restart' })).then((o) => { plug = !!(o && o.restart); show(); }, () => {}); // General is built when it's first opened
+  return { card, update(s) { mods = !!(s && s.modules && s.modules.restart); show(); } };
 };
 
 // The Plugins window switched a feature that comes with TwinDesk: done here, where its page's own switch is.

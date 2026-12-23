@@ -910,7 +910,7 @@ function setupIpc(ctx) {
       if (ctx.onLanguage) ctx.onLanguage();
     },
     setTab(tab) {
-      if (!TABS.includes(tab)) return;
+      if (!TABS.includes(tab) && !/^p-[a-z0-9-]{1,62}$/.test(tab)) return; // or a plugin's page
       settings.ui.tab = tab;
       store.saveSettings(settings); // no state push needed; the window already shows it
     },
