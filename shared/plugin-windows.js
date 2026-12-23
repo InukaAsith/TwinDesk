@@ -113,7 +113,8 @@ class PluginWindows {
       this.views.set(key, v);
       win.contentView.addChildView(view);
       this._own(id, view.webContents, { close: () => this._dropView(key) });
-      win.once('closed', () => { if (this.views.get(key) === v) this.views.delete(key); if (!view.webContents.isDestroyed()) view.webContents.close(); });
+      const wc = view.webContents; // the view lets go of it as the window closes
+      win.once('closed', () => { if (this.views.get(key) === v) this.views.delete(key); if (!wc.isDestroyed()) wc.close(); });
       view.webContents.loadFile(path.join(live.dir, ...p.html.split('/')), this._query());
     }
     const z = win.webContents.getZoomFactor() || 1;
