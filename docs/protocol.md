@@ -314,7 +314,8 @@ an older app) or with an iPhone, and every drag and paste: there, whole files ar
   the rest of that Send goes (SHA-256 of the first batch's id, a zero byte and `rel`); `m` is when the
   source was changed (ms). The answer is `file.accept {id, rs: {have: [[first, last]…]}}`: the segments
   that are there. `rs: {done: 1}`: it came whole already, nothing goes. An accept without `rs` (an older
-  app) means the file goes as before; an older receiver ignores `rs`. No change to hello or welcome.
+  app) means the file goes as before; an older receiver ignores `rs`. A small file's offer has it too, only
+  for that `done` (between computers, remembered while the app runs). No change to hello or welcome.
 - **Segments:** 4 MB each, more for a file over 8 GB (at most 2048 of them, a whole number of MB). The
   requests carry `&seg=<size>`; `off` is a segment's start, `i` its number, `len` whole segments. A new
   file still goes as 4 long ranges, so it's as fast as before. Each segment has its own SHA-256, and

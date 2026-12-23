@@ -2677,6 +2677,8 @@
   "Block": "Заблокувати",
   "Blocked: its messages aren’t shown here": "Заблоковано: його повідомлення тут не відображаються",
   "Bring the pointer back to this Mac to change portals.": "Наведіть курсор на цей Mac, щоб змінити портал.",
+  "Today": "Сьогодні",
+  "Copied here": "Скопійовано тут",
   "Clear All": "Очистити все",
   "Click an edge of a display on this Mac.": "Натисніть на край екрана цього Mac.",
   "Windows key": "Клавіша Windows",

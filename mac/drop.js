@@ -320,7 +320,7 @@ class Drop extends EventEmitter {
       this._batchStep(m.batch, false);
       return refuse('not_allowed');
     }
-    const t = { id: m.id, name: segs[segs.length - 1], size, tmp, final, fd, batch: m.batch, got: 0, seq: 0, hash: crypto.createHash('sha256'), at: Date.now(), ...writes(), rs };
+    const t = { id: m.id, name: segs[segs.length - 1], size, tmp, final, fd, batch: m.batch, got: 0, seq: 0, hash: crypto.createHash('sha256'), at: Date.now(), ...writes(), rs, src: b.kind === 'send' && !b.to ? m.rs : null };
     this.active.set(m.id, t);
     if (!rs || !rs.held) this.rb.file(b, t);
     this.server.sendToClient({ t: P.T.FILE_ACCEPT, id: m.id, ...(rs ? { rs: rs.accept } : {}) });
@@ -381,6 +381,7 @@ class Drop extends EventEmitter {
     this.rb.ended(batch, b);
     const where = b.dir.replace(os.homedir(), '~');
     this.server.sendToClient({ t: P.T.FILES_DONE, batch, ok: b.ok === b.count, where, files: b.ok });
+    if (this.rb.quiet(b)) return this._changed();
     if (b.kind === 'backup') { this._changed(); if (b.on) return b.on({ batch, ok: b.ok === b.count, placed: b.placed }); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
     this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
@@ -477,7 +478,7 @@ class Drop extends EventEmitter {
       const b = this.batches.get(t.batch);
       if (b) b.doneBytes += t.size;
       try {
-        if (t.rs) { Received.placeFile(t.tmp, t.final); t.rs.done(t.final); } else fs.renameSync(t.tmp, t.final);
+        if (t.rs) { Received.placeFile(t.tmp, t.final); t.rs.done(t.final); } else { fs.renameSync(t.tmp, t.final); this.partials.arrived(this.rb.from(), t.src, t.size, t.final); }
         this.rb.fileEnd(t, true);
         this.server.sendToClient({ t: P.T.FILE_DONE, id: t.id, ok: true, path: t.final.replace(os.homedir(), '~') });
       } catch (e) {

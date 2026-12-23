@@ -202,6 +202,11 @@
 .nf-time { margin-left: auto; padding-left: 8px; white-space: nowrap; flex-shrink: 0; }
 .nf-title { font-weight: 600; overflow-wrap: anywhere; }
 .nf-body { color: var(--muted, #888); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-ico-dir { display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.16); color: var(--accent); }
+.nf-ico-dir svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nf-copied { color: inherit; white-space: pre-line; }
+.nf-pic { align-self: flex-start; max-width: 220px; max-height: 120px; border-radius: 8px; margin: 2px 0; }
+.nf-row.pinned .nf-acts { opacity: 1; }
 .nf-acts { display: flex; align-items: center; gap: 2px; align-self: center; opacity: 0; transition: opacity .15s; }
 .nf-row:hover .nf-acts, .nf-row:focus-within .nf-acts { opacity: 1; }
 
@@ -220,6 +225,9 @@
 /* The settings gear at the end of a page's top card (UI.gearButton / UI.gearView) */
 .gear-btn { flex: none; margin-left: auto; width: 44px; height: 44px; padding: 9px; border-radius: 12px; border: 0; background: rgba(127,127,127,.12); color: inherit; cursor: pointer; }
 .gear-btn:hover { background: rgba(127,127,127,.22); }
+.gear-btn.feed-clear { width: 32px; height: 32px; padding: 5px; border-radius: 9px; }
+.gear-btn.feed-clear svg { width: 22px; height: 22px; stroke-width: 1.7; stroke-linecap: round; }
+.gear-btn:disabled { opacity: .4; cursor: default; }
 .gear-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
 .gear-top { display: flex; align-items: center; gap: 12px; padding-right: 14px; }
 .gear-rows { flex: 1; min-width: 0; }

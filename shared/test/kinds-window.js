@@ -71,7 +71,9 @@ async function testMode(mode) {
   });
   win.webContents.on('preload-error', (_e, _p, error) => errors.push(String(error)));
   const push = () => win.webContents.send('state', { ...state, ui: settings.ui });
+  const cleared = [];
   const ctx = {
+    notifs: { clearHistory: () => cleared.push('notifs') }, clip: { clearHistory: () => cleared.push('clip') },
     settings, buildState: () => ({ ...state, ui: settings.ui }), save() {}, push, onLanguage() {}, sound: { setSpeakers() {}, apply() {} },
     phone: { assetsView: () => ({ wallpaper: '', apps: [] }) },
     link: { peerOs: 'win' }, peerApps: { refresh() {} }, apps: { refresh() {} },
@@ -168,6 +170,15 @@ async function testMode(mode) {
       assert.strictEqual(await seen(id, label), true, `${mode}: ${label} is in its settings`);
     }
     state = session('android'); push(); await delay(120);
+
+    // Clear All on Notifications and Clipboard reaches the app (#543).
+    await as('computer');
+    for (const id of ['notifications', 'clipboard']) {
+      await go(id);
+      assert.strictEqual(await read(`(() => { const b = document.querySelector('#page-${id} .feed-clear'); b.click(); return b.title; })()`), 'Clear All');
+      await delay(80);
+    }
+    assert.deepStrictEqual(cleared, ['notifs', 'clip'], `${mode}: Clear All`);
 
     // The page that's open follows the device: Android's Mirroring, then an iPad: the iPad's.
     await as('android'); await go('mirror');

@@ -170,6 +170,11 @@ class Notifs extends EventEmitter {
   send(m) { if (this.server.current) this.server.sendToClient(m); }
   changed() { this.emit('change'); }
 
+  clearHistory() {
+    this.history = [];
+    this.changed();
+  }
+
   get view() {
     return {
       access: this.access,
