@@ -103,6 +103,7 @@ class Files(core: Core) : Feature(core) {
         @Volatile var error = ""
         var more: Array<Pair<String, Any?>> = emptyArray() // cont, to: in each file.offer
         val meter = SpeedMeter()
+        var refused = 0 // of its files, by the computer
         var shown = false // big enough for one (the progress bar while it goes)
         var lastNote = 0L
     }
@@ -420,7 +421,9 @@ class Files(core: Core) : Feature(core) {
             }
             Proto.T.FILE_REFUSE -> {
                 if (m.optString("why") == "no_space") offered[m.optString("id")]?.let { outBatches[it.first]?.error = "Not enough space there" }
+                val b = outgoing.find { it.id == m.optString("id") }?.let { outBatches[it.batch] }
                 cancelOut(m.optString("id"))
+                if (b != null) refusedOut(b, m.optString("why"))
             }
             Proto.T.FILE_DONE -> {
                 val id = m.optString("id")
@@ -1319,6 +1322,16 @@ class Files(core: Core) : Feature(core) {
         outgoing.removeIf { it.id == id }
     }
 
+    // The computer takes none of a batch (Accept files is off there): it never says files.done for it, so the
+    // batch ends here, with why, and waits for Retry (#496). Some of its files refused: files.done comes.
+    private fun refusedOut(b: OutBatch, why: String) {
+        if (why !in setOf("not_allowed", "too_big", "bad_message") || ++b.refused < b.files) return
+        if (why == "not_allowed" && b.kind == "send") b.error = "It doesn’t accept files from this device"
+        Log.w("TwinDesk", "send: all ${b.files} refused ($why)")
+        if (b.kind == "send") b.shown = true // said also for a small one
+        outDone(msg(Proto.T.FILES_DONE, "batch" to b.id, "ok" to false))
+    }
+
     private fun outDone(m: JSONObject) {
         val b = outBatches[m.optString("batch")] ?: return
         // What didn't arrive waits for Retry.
@@ -1329,7 +1342,7 @@ class Files(core: Core) : Feature(core) {
         forgetOut(b.id)
         val to = core.host?.name ?: tr("your computer")
         if (b.kind == "backup") { core.changed(); return } // Photo backup's: no line, no notification
-        if (b.shown) Notify.files(core.ctx, b.key, if (m.optBoolean("ok")) tr("Sent {file}", "file" to b.name) else tr("Some files weren’t delivered"), tr("On {name}", "name" to to), null, null, up = true)
+        if (b.shown) Notify.files(core.ctx, b.key, if (m.optBoolean("ok")) tr("Sent {file}", "file" to b.name) else tr("Some files weren’t delivered"), if (b.refused >= b.files && b.error.isNotEmpty()) to + ": " + tr("It doesn’t accept files from this device") else tr("On {name}", "name" to to), null, null, up = true)
         logLine(if (m.optBoolean("ok")) tr("Sent {file} to {name}", "file" to b.name, "name" to to) else tr("{file} didn’t all arrive on {name}", "file" to b.name, "name" to to))
         core.changed()
     }

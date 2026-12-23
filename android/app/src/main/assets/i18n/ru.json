@@ -710,6 +710,7 @@
   "Snap windows from the phone": "Раскладывать окна с телефона",
   "Software update": "Обновление ПО",
   "Some files didn’t arrive from {from}": "Некоторые файлы с {from} не пришли",
+  "It doesn’t accept files from this device": "Оно не принимает файлы с этого устройства",
   "Some files weren’t delivered": "Некоторые файлы не доставлены",
   "Some of {what} from {from}": "Часть {what} с {from}",
   "Some {title} features need more permissions.": "Некоторым функциям «{title}» нужны дополнительные разрешения.",
