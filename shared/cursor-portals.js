@@ -294,7 +294,17 @@ function helperList(rules) {
   }).join(';');
 }
 
-const api = { LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, withNames, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList, exportRules, importRules };
+// Straight to a place on the other computer's edges (ctx.control.kvm.to): {display, side, offset 0–1} → kvm.take's where,
+// as a portal there; null when it has no such place.
+function landing(theirs, to) {
+  if (!to || typeof to !== 'object') return null;
+  const target = endpoint({ display: String(to.display || ''), side: to.side, from: 0, to: 1 });
+  const offset = Number.isFinite(to.offset) ? Math.max(0, Math.min(1, to.offset)) : 0.5;
+  if (!target || !usableTarget(theirs, target)) return null;
+  const along = desktopOffset(theirs, target, offset);
+  return { portal: { target, offset }, side: target.side, offset: along === null ? 0.5 : along };
+}
+const api = { landing, LOCAL_PEER, overlaps, normalize, endpoint, resolveEnd, resolve, named, withNames, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, center, helperEnd, helperRules, helperList, exportRules, importRules };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.CursorPortals = api;
 })(typeof self !== 'undefined' ? self : this);

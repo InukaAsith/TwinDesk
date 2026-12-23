@@ -32,6 +32,8 @@ UI.tab({
     const syncRow = UI.row(t('Sync touchpads'), t('On: every computer’s mouse and trackpad move the one pointer, wherever it is. Off: using a computer’s own trackpad takes its pointer back. The same on both'), [syncPads]);
     const shake = UI.switch((v) => set({ shakeHome: v }), { label: t('Shake to bring the pointer back') });
     const shakeRow = UI.row(t('Shake to bring the pointer back'), t('While you use another computer, shake this computer’s mouse or trackpad left and right: the pointer comes back here'), [shake]);
+    const crossAnim = UI.switch((v) => set({ crossAnim: v }), { label: t('Crossing animation') }); // #569
+    const crossAnimRow = UI.row(t('Crossing animation'), t('A short glow where the pointer leaves or arrives. For this computer only'), [crossAnim]);
     const ble = UI.switch((v) => set({ ble: v }), { label: t('Over Bluetooth') });
     const bleRow = UI.row(t('Over Bluetooth'), t('When {name} isn’t on this network and you’re connected through Bluetooth (slower). Off: nothing crosses until you’re on Wi-Fi again. The same on both'), [ble]);
     // #158: the pointer and keys over Bluetooth while the rest stays on Wi-Fi (shared/bleinput.js), for
@@ -100,7 +102,7 @@ UI.tab({
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
           crossing.card,
-          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow]),
+          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, crossAnimRow]),
         ] },
         { id: 'more', title: t('More'), cards: [
           UI.card(t('Not on the same network'), [bleRow]),
@@ -125,6 +127,8 @@ UI.tab({
       gestures.set(k.gestures !== false);
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
+      crossAnim.set(k.crossAnim !== false);
+      crossAnimRow.hidden = !!(s.session && s.session.type === 'wayland'); // Wayland: no app may draw there
       resistance.set(k.resistancePx);
       crossCooldown.set(k.crossCooldownMs);
       arrivalGuard.set(k.arrivalGuardMs);

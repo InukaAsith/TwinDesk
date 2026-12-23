@@ -23,6 +23,7 @@ const CAPS = {
   shortcuts: { label: 'Register keyboard shortcuts that work in every app' },
   window: { label: 'Open its own windows' },
   phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
+  crossing: { label: 'Change the animation shown when the pointer crosses to another computer' },
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };
@@ -78,17 +79,52 @@ function setting(s) {
 
 const insidePath = (v, ext) => typeof v === 'string' && v.length <= 200 && ext.test(v) && /^[\w][\w./-]*$/.test(v) && !v.split('/').some((x) => !x || x === '.' || x === '..');
 
-// ---- what a plugin adds to TwinDesk's window: contributes {pages, cards, general} ----
+// ---- what a plugin adds to TwinDesk's window: contributes {pages, cards, general, themes} ----
 
 const CONTRIB_ID = /^[a-z][a-z0-9-]{0,19}$/;
 const PAGE = /^[a-z][a-z0-9-]{0,39}$/;
 // A name in the window: {me} and {name} would be filled in as TwinDesk's own names are.
 const title = (v, max) => str(typeof v === 'string' ? v.replace(/[{}]/g, '') : '', max);
 const tabId = (plugin, id) => `p-${plugin}-${id}`;
+// A theme: colours, and nothing that runs. Refused when it couldn't be read: its text on its background and cards
+// needs the contrast WCAG asks for (4.5), its accent 3 on a card.
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const SHADES = ['background', 'card', 'text', 'accent', 'sidebar', 'control', 'muted', 'good', 'warn', 'bad']; // the first four: needed
+function themes(list) {
+  const bad = (why) => ({ ok: false, why: `contributes.themes: ${why}` });
+  if (!Array.isArray(list) || list.length > 8) return bad('a list of up to 8');
+  const out = [];
+  for (const x of list) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !CONTRIB_ID.test(x.id) || out.some((o) => o.id === x.id)) return bad('each needs an id of its own, 1–20 lowercase letters, digits and dashes');
+    const o = { id: x.id, name: title(x.name, 40), radius: Number.isFinite(x.radius) ? Math.min(24, Math.max(0, Math.round(x.radius))) : 10 };
+    if (!o.name) return bad(`${x.id}: name`);
+    for (const k of ['light', 'dark']) {
+      const c = x[k] && typeof x[k] === 'object' ? x[k] : {};
+      for (const [i, s] of SHADES.entries()) if (c[s] === undefined ? i < 4 : typeof c[s] !== 'string' || !HEX6.test(c[s])) return bad(`${x.id}.${k}.${s}: a colour like #1e1e1f`);
+      o[k] = Object.fromEntries(SHADES.filter((s) => c[s]).map((s) => [s, c[s].toLowerCase()]));
+      for (const [a, b, least] of [['text', 'background', 4.5], ['text', 'card', 4.5], ['text', 'sidebar', 4.5], ['text', 'control', 4.5], ['muted', 'card', 4.5], ['accent', 'card', 3]]) {
+        if (c[a] && c[b] && contrast(c[a], c[b]) < least) return bad(`${x.id}.${k}: ${a} can’t be read on ${b} (contrast ${contrast(c[a], c[b]).toFixed(1)}, at least ${least})`);
+      }
+    }
+    if (x.colors !== undefined) {
+      if (!Array.isArray(x.colors) || x.colors.length !== 3 || !x.colors.every((c) => typeof c === 'string' && HEX6.test(c))) return bad(`${x.id}.colors: three colours`);
+      o.colors = x.colors.map((c) => c.toLowerCase());
+    }
+    out.push(o);
+  }
+  return { ok: true, list: out };
+}
 function contributes(raw, name) {
   const out = { pages: [], cards: [], general: [] };
   if (raw === undefined || raw === null) return { ok: true, c: null };
-  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, why: 'contributes: an object of pages, cards and general' };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, why: 'contributes: an object of pages, cards, general and themes' };
+  if (raw.themes !== undefined) {
+    const r = themes(raw.themes);
+    if (!r.ok) return r;
+    if (r.list.length) out.themes = r.list;
+  }
   const { ICONS } = require('./navlayout.js');
   for (const [kind, max] of [['pages', 8], ['cards', 20], ['general', 8]]) {
     if (raw[kind] === undefined) continue;
@@ -114,8 +150,11 @@ function contributes(raw, name) {
       out[kind].push(o);
     }
   }
-  return { ok: true, c: out.pages.length || out.cards.length || out.general.length ? out : null };
+  return { ok: true, c: out.pages.length || out.cards.length || out.general.length || out.themes ? out : null };
 }
+
+// Themes and nothing else: the Plugins window has them in a tab of their own.
+const onlyThemes = (m) => !m.main && !!(m.contributes && m.contributes.themes);
 
 // A twindesk-plugin.json, checked and cleaned → {ok, m, why}
 function manifest(raw) {
@@ -125,8 +164,10 @@ function manifest(raw) {
   if (typeof raw.version !== 'string' || !SEMVER.test(raw.version)) return bad('version: like 1.0.0');
   const name = str(raw.name, 60);
   if (!name) return bad('name');
-  const main = raw.main || 'main.js';
-  if (!insidePath(main, /\.js$/)) return bad('main: a .js file inside the plugin');
+  const con = contributes(raw.contributes, name.replace(/[{}]/g, ''));
+  if (!con.ok) return bad(con.why);
+  const main = raw.main || (con.c && con.c.themes && !raw.page ? '' : 'main.js'); // only themes: no code at all
+  if (main && !insidePath(main, /\.js$/)) return bad('main: a .js file inside the plugin');
   const eng = raw.engines && typeof raw.engines === 'object' ? raw.engines : {};
   if (eng.api !== undefined && eng.api !== API) return bad(`engines.api: this TwinDesk has plugin API ${API}`);
   const platforms = Array.isArray(raw.platforms) ? raw.platforms.filter((p) => PLATFORMS.includes(p)) : PLATFORMS.slice();
@@ -142,8 +183,6 @@ function manifest(raw) {
       page.html = raw.page.html;
     }
   }
-  const con = contributes(raw.contributes, name.replace(/[{}]/g, ''));
-  if (!con.ok) return bad(con.why);
   const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 40).map(setting).filter(Boolean);
   if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
   return {
@@ -250,4 +289,4 @@ function about(md) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
 }
 
-module.exports = { API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, manifest, fit, settings, value, page, one, tabId, insidePath, about };
+module.exports = { onlyThemes, API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, manifest, fit, settings, value, page, one, tabId, insidePath, about };

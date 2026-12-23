@@ -20,6 +20,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-plugins2-'));
 const tick = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const base = { id: 'demo', name: 'Demo', version: '1.0.0' };
 const man = (x) => M.manifest({ ...base, ...x });
+// Themes: colours only, and none that can't be read.
+{
+  const night = { id: 'night', name: 'Night {me}', light: { background: '#F6F6F4', card: '#ffffff', text: '#1d1d1f', accent: '#1f7a55' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7', evil: 'url(x)' } };
+  const look = (x) => man({ main: undefined, needs: [], page: undefined, contributes: { themes: [{ ...night, ...x }] } });
+  const r = look({ radius: 99 });
+  assert.ok(r.ok, r.why);
+  assert.deepStrictEqual([r.m.main, M.onlyThemes(r.m)], ['', true], 'nothing to run');
+  assert.deepStrictEqual(r.m.contributes.themes, [{ id: 'night', name: 'Night me', radius: 24, light: { ...night.light, background: '#f6f6f4' }, dark: { background: '#151517', card: '#202023', text: '#f4f4f5', accent: '#b5ead7' } }]);
+  assert.strictEqual(M.onlyThemes(man({ contributes: { themes: [night] }, main: 'main.js' }).m), false, 'one with code too');
+  for (const [why, x] of Object.entries({ 'light.card': { light: { ...night.light, card: undefined } }, 'a colour like': { dark: { ...night.dark, sidebar: 'red;}' } }, 'can’t be read': { dark: { ...night.dark, text: '#444444' } }, 'accent can’t': { light: { ...night.light, accent: '#b5ead7' } }, 'three colours': { colors: ['#ffffff'] }, name: { name: '' }, 'an id': { id: 'A/b' } })) {
+    const bad = look(x);
+    assert.ok(!bad.ok && bad.why.includes(why), `${why}: ${bad.why}`);
+  }
+  const Look = require('../look.js');
+  assert.strictEqual(Look.style('nights/night'), 'nights/night', 'kept while it’s away');
+  assert.deepStrictEqual(['../x', 'a/b/c', 'x/<b>', {}].map(Look.style), ['glass', 'glass', 'glass', 'glass']);
+  assert.deepStrictEqual([Look.view({ style: 'nights/night' }).style, Look.view({ style: 'nights/night' }).skin], ['glass', null]);
+}
 
 // ---- what the manifest may add ----
 {
@@ -147,6 +165,18 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   assert.strictEqual((await cap('phone.notifications.list')).length, 1);
 
   // ---- control: no more than its list, and never a consent ----
+  {
+    const did2 = [];
+    for (const n of ['pauseSend', 'launchApp', 'wakePeer', 'pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'showFileShelf']) acts[n] = (...a) => { did2.push([n, ...a]); return n === 'launchApp' ? { fine: 1, fn() {} } : undefined; };
+    assert.deepStrictEqual(await cap('control.can'), ['pauseSend', 'launchApp', 'wakePeer'], 'only what this app has, of what is allowed');
+    assert.deepStrictEqual(await cap('control.run', 'launchApp', 'x'), { fine: 1 });
+    assert.strictEqual(await cap('control.run', 'wakePeer', 'pc'), null);
+    for (const n of ['pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'constructor', '__proto__', 'getState']) await assert.rejects(cap('control.run', n, {}), /Not something a plugin may do/, n);
+    await assert.rejects(cap('control.run', 'openMonitor'), /Not in this app/);
+    await cap('control.shelf.open', 'recent');
+    assert.deepStrictEqual(did2, [['launchApp', 'x'], ['wakePeer', 'pc'], ['showFileShelf', 'recent']]);
+    for (const n of Object.keys(acts)) if (['pauseSend', 'launchApp', 'wakePeer', 'pair', 'respondPair', 'setConsent', 'setDebug', 'setTerminal', 'setMount', 'addShare', 'chooseShareFolder', 'camera', 'setChats', 'installVdd', 'showFileShelf'].includes(n)) delete acts[n];
+  }
   assert.deepStrictEqual(await cap('control.set', 'kvm.speed', 2), { ok: true, value: 2 });
   assert.strictEqual((await cap('control.set', 'kvm.speed', 3.5)).ok, false, 'Windows keeps no more than 3');
   for (const p of ['clipboard.receive', 'hub.messages']) { assert.match((await cap('control.set', p, true)).why, /Only you/); }
@@ -381,7 +411,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     const load = Module._load, real = Object.getOwnPropertyDescriptor(process, 'platform');
     Module._load = function (r, ...a) { return r === 'electron' ? fake : load.call(this, r, ...a); };
     const { PluginWindows } = require('../plugin-windows.js');
-    const live = { m: { name: 'Demo' }, dir: tmp };
+    const live = { m: man({}).m, dir: tmp };
     const windows = new PluginWindows({ host: () => ({ live: new Map([['demo', live]]), onState: () => () => {} }), language: () => 'en', accent: () => '' });
     const open = (platform, o) => { Object.defineProperty(process, 'platform', { value: platform }); const h = windows.open('demo', { html: 'a.html', width: 200, height: 100, frame: false, onTop: true, ...o }, (fn, ...a) => fn(...a)); const w = made[made.length - 1]; w.emit('ready-to-show'); return [h, w]; };
     try {

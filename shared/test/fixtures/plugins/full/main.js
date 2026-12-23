@@ -47,6 +47,10 @@ exports.activate = (ctx) => {
   ctx.handle('window', () => { win = ctx.window.open({ html: 'ui/small.html', width: 320, height: 180, frame: false }); win.on('message', (m) => got.push(['window', m])); win.on('closed', () => got.push(['window closed'])); });
   ctx.handle('corner', () => { win = ctx.window.open({ html: 'ui/small.html', width: 300, height: 90, frame: false, corner: true, focus: false }); });
   ctx.handle('withdraw', async () => { const c = new AbortController(); setTimeout(() => c.abort(), 900); return ctx.confirm({ title: 'Take it back?', signal: c.signal }); });
+  let bar = null;
+  ctx.handle('float', (o) => { bar = ctx.window.open({ html: 'ui/small.html', focus: false, focusable: false, ...o }); bar.on('drop', (p) => got.push(['drop', p])); });
+  ctx.handle('floatDo', ({ what, arg }) => bar[what](arg));
+  ctx.handle('displays', () => ctx.window.displays());
   ctx.handle('windowSay', ({ text }) => win.send(text));
   ctx.handle('windowClose', () => win.close());
 

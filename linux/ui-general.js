@@ -189,7 +189,7 @@ UI.tab({
         protoSel.set(proto);
         protoRestart.hidden = proto === protoStart;
       }
-      styleRow.render(s.look && s.look.style);
+      styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
       sections.spy();

@@ -2,10 +2,47 @@
 // In the control window's <head>, before it paints: Glass or Simple (General › Appearance › Style)
 // from the window's ?look= query (the main process passes settings.ui.style), so the first frame is
 // already the right one. Glass unless it says simple; UI.look keeps it in step afterwards.
+// A plugin's theme (contributes.themes) is colours only: SkinLook.set(theme, the person's accent) puts them into the
+// window's own CSS variables, light or dark as the window is (shared/ui-skin.css has the rest).
 'use strict';
+const SkinLook = (() => {
+  const root = document.documentElement;
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  let skin = null, own = '', last = '', put = [];
+  const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ink = (hex) => (lum(hex) > 0.35 ? '#161618' : '#ffffff'); // what is read on that colour
+  const now = (s) => (dark.matches ? s.dark : s.light);
+  function draw() {
+    const key = skin ? JSON.stringify([skin, own, dark.matches]) : '';
+    if (key === last) return;
+    last = key;
+    for (const k of put) root.style.removeProperty(k);
+    put = [];
+    root.classList.toggle('skin', !!skin);
+    if (!skin) return;
+    const c = now(skin);
+    const mix = (n, over = 'transparent') => `color-mix(in srgb, ${c.text} ${n}%, ${over})`;
+    const accent = own || c.accent;
+    const vars = {
+      '--accent': accent, '--on-accent': ink(accent), '--content': c.background, '--sidebar': c.sidebar || c.background, '--card': c.card, '--text': c.text,
+      '--muted': c.muted || mix(68, c.card), '--faint': mix(48, c.card), '--idle': mix(48, c.card), '--line': mix(9), '--row-line': mix(8),
+      '--control': c.control || mix(8, c.card), '--control-line': mix(12), '--track-off': mix(18), '--nav-hover': mix(6), '--shadow': 'none',
+      '--skin-r': `${skin.radius}px`,
+    };
+    for (const k of ['good', 'warn', 'bad']) if (c[k]) vars[`--${k}`] = c[k];
+    (skin.colors || [accent, accent, accent]).forEach((x, i) => { vars[`--tint-${i}`] = x; vars[`--ink-${i}`] = ink(x); });
+    for (const [k, x] of Object.entries(vars)) root.style.setProperty(k, x);
+    put = Object.keys(vars);
+  }
+  dark.addEventListener('change', draw);
+  return { set(s, accent) { skin = s || null; own = accent || ''; draw(); }, accent: (s) => now(s).accent };
+})();
 try {
-  const s = new URLSearchParams(location.search).get('look');
-  document.documentElement.classList.toggle('glass', s !== 'simple');
+  const q = new URLSearchParams(location.search);
+  const s = q.get('look');
+  const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
+  document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
+  if (skin) SkinLook.set(skin);
 } catch {
   document.documentElement.classList.add('glass');
 }

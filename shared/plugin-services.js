@@ -13,6 +13,8 @@
 //       notifs, devctl, kvm, helper, fileRecv | drop, files (the sender; unit(id) in Multi-device), api (the Local API's calls)
 //       goTab(page)                TwinDesk's window on one of its pages
 //       state()                    what its window is told, where actions.getState isn't there (the Mac)
+//       shelf({view, add})         File Shelf, with files put on it (showFileShelf)
+//       flash()                    Linux: what draws the crossing animation (linux/edgeflash.js); elsewhere the helper does
 //       hub() → PhoneHub, phoneCtx(id), clipboard() where Electron's isn't the one (Wayland), t
 //       state() → what the window draws, where actions has no getState (Mac); mesh: Multi-device's hub (its links and sessions)
 //     net()     plugin-host.js transportOf()
@@ -55,6 +57,7 @@ const SETTINGS = [
   ['kvm.stayFullscreen', 'Stay here while an app is full screen', 'switch'],
   ['kvm.reverseScroll', 'Reverse scrolling', 'switch'],
   ['kvm.gestures', 'Trackpad gestures', 'switch'],
+  ['kvm.crossAnim', 'Crossing animation', 'switch'],
   ['kvm.shakeHome', 'Shake to bring the pointer home', 'switch'],
   ['kvm.hotkeySwitch', 'Double-tap the hotkey to switch the keyboard', 'switch'],
   ['kvm.shakeLevel', 'How hard to shake', 'select', opts('gentle', 'normal', 'firm')],
@@ -795,6 +798,7 @@ function control(S) {
   const valid = ([p, , type, x = {}], v) => {
     if (type === 'switch') return typeof v === 'boolean' && !(x.offOnly && v);
     if (type === 'number') return Number.isFinite(v) && v >= x.min && v <= most(p, x);
+    if (p === 'ui.style') return require('./look.js').styles().includes(v); // a plugin's theme too
     if (type === 'select') return x.options.includes(v);
     return v === '' || /^#[0-9a-f]{6}$/i.test(v);
   };
@@ -871,11 +875,20 @@ function control(S) {
     kvm: {
       get: () => { const k = api('kvm').get(); return { mode: k.mode, device: k.partner === PEER ? only() : k.partner || '' }; },
       home: () => { S.d.kvm.home(); return true; },
-      // The keyboard and mouse straight to a computer, as its jump shortcut does (Multi-device).
-      to: (id) => (typeof S.d.kvm.jumpTo === 'function' ? !!S.d.kvm.jumpTo(String(id)) : refuse('Only in Multi-device')),
+      // The keyboard and mouse straight to a computer, as its jump shortcut does. to: {display, side, offset}, where the
+      // pointer comes out there (control.kvm.displays); without it, where it would over the edge.
+      to: (id, to) => (typeof S.d.kvm.jumpTo === 'function' ? !!S.d.kvm.jumpTo(String(id), isObj(to) ? to : undefined) : refuse('Not in this app')),
+      // Another computer's displays: [{id, name, x, y, w, h}].
+      displays: (id) => { const k = S.d.kvm; const l = typeof k._theirDisplays === 'function' ? k._theirDisplays(String(id)) : String(id) === only() && k.map ? k.map.theirs : []; return (l || []).map((d) => ({ id: d.id, name: d.name || '', x: d.x, y: d.y, w: d.w, h: d.h })); },
       locked: more.lock.get,
       lock: more.lock.set,
     },
+    portals: more.portals,
+    shelf: more.shelf,
+    transfers: more.transfers,
+    apps: more.apps,
+    can: more.can,
+    run: more.run,
     connect: more.connect,
     disconnect: more.disconnect,
     monitors: more.monitors,
@@ -952,7 +965,12 @@ function accel(v, system) {
 const CAPS = {
   actions, events, phone, control, shortcuts,
   confirm: (S, h) => (o) => S.windows().confirm(h.id, h.m.name, o),
-  window: (S, h) => ({ open: (o) => S.windows().open(h.id, o, h.safe) }),
+  window: (S, h) => ({
+    open: (o) => S.windows().open(h.id, o, h.safe),
+    displays: () => S.windows().displays(S.system === 'mac' ? S.d.helper : null),
+    pointer: () => { const p = S.el.screen.getCursorScreenPoint(); return { x: p.x, y: p.y }; },
+  }),
+  crossing: (S, h) => (S.made.crossing ||= new (require('./crossanim.js').CrossAnim)(S)).api(h),
   phonewindow: (S, h) => (S.made.pw ||= new (require('./plugin-phonewindow.js').PhoneWindows)(S)).api(h),
 };
 

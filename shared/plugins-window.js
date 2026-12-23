@@ -11,7 +11,12 @@
   document.documentElement.lang = i18n.locale;
   document.documentElement.dir = i18n.dir;
   document.title = t('Plugins & Modules');
-  if (/^#[0-9a-f]{6}$/i.test(q.get('accent') || '')) document.documentElement.style.setProperty('--accent', q.get('accent'));
+  if (/^#[0-9a-f]{6}$/i.test(q.get('accent') || '')) {
+    const c = q.get('accent');
+    document.documentElement.style.setProperty('--accent', c);
+    // On a light accent (a theme's) the words are dark.
+    if ([0.3, 0.59, 0.11].reduce((n, w, i) => n + w * parseInt(c.slice(1 + i * 2, 3 + i * 2), 16), 0) > 165) document.documentElement.style.setProperty('--on-accent', '#161618');
+  }
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, kids = []) => {
@@ -217,6 +222,8 @@
   const openButton = (p) => ((p.tab ? !p.restart : p.html) && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null);
   const removeButton = (p) => button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer will also be deleted.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` });
   const onSwitch = (p) => toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing);
+  // A theme: Use, and what the window has now.
+  const useButtons = (p) => (p.on && !p.blocked ? (p.themes || []).map((x) => button(p.themes.length > 1 ? x.name : t('Use'), () => act({ do: 'theme', theme: x.id }), { disabled: x.using, key: 'use:' + x.id, label: `${t('Use')} ${x.name}` })) : []);
   const trouble = (p) => [
     p.source === 'manual' ? { text: t('Developer plugin, not verified by TwinDesk') } : null,
     p.error ? { text: p.error, bad: true } : null,
@@ -263,13 +270,16 @@
     return section('', list.map((p) => row(p.name, `${p.version} → ${p.update.version}`, [by(p), { text: p.update.notes }], [updateButton(p)], opens(p))));
   }
 
-  function browse() {
+  // Browse, and Themes: the store's list in the store's order (what's featured, then the most downloaded).
+  function browse(themes) {
     const out = [];
-    const list = (v.store || []).filter((e) => matches(e.name, e.description, e.author));
-    out.push(...section(t('Plugin store'), list.map((e) => row(e.name, e.version, [
+    const list = (v.store || []).filter((e) => !!e.theme === !!themes && matches(e.name, e.description, e.author));
+    const mine = themes ? new Map(v.plugins.map((p) => [p.id, p])) : null;
+    if (themes) for (const p of v.plugins) if (p.theme && !list.some((e) => e.id === p.id) && matches(p.name, p.description, p.author)) list.push({ ...p, installed: true });
+    out.push(...section(themes ? '' : t('Plugin store'), list.map((e) => row(e.name, e.version, [
       { text: e.description }, by(e), e.version || e.installed ? null : { text: whyNot(e) },
-    ], [e.installed ? badge() : e.version ? installButton(e) : null].filter(Boolean), opens(e)))));
-    out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [f.restart ? { text: t('Restart needed') } : null], [
+    ], [e.featured ? el('span', { className: 'badge featured', text: t('Featured') }) : null, ...(e.installed ? (themes && useButtons(mine.get(e.id)).length ? useButtons(mine.get(e.id)) : [badge()]) : [e.version ? installButton(e) : null])].filter(Boolean), opens(e)))));
+    if (!themes) out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [f.restart ? { text: t('Restart needed') } : null], [
       button(t('Install'), () => act({ do: 'feature', id: f.id, on: true, gone: false }), { primary: true, key: 'in:' + f.id, label: `${t('Install')} ${t(f.label)}` }),
     ], { icon: icon(f.id, t(f.label), true) }))));
     if (v.storeError && !v.store) out.push(empty(t('The plugin store is currently unavailable.')), el('div', { className: 'empty' }, [button(t('Try again'), () => act({ do: 'refresh' }), { key: 'again' })]));
@@ -336,7 +346,7 @@
           el('div', { className: 'sub', text: x.author ? t('By {name}', { name: x.author }) : '' }),
           ...subs.map((s) => el('div', { className: `sub${s.bad ? ' bad' : ''}`, text: s.text })),
         ]),
-        el('div', { className: 'controls' }, p ? [p.on ? badge() : null, p.update ? updateButton(p) : null, openButton(p), removeButton(p), onSwitch(p)].filter(Boolean) : e.version ? [installButton(e)] : []),
+        el('div', { className: 'controls' }, p ? [p.on ? badge() : null, p.update ? updateButton(p) : null, openButton(p), ...useButtons(p), removeButton(p), onSwitch(p)].filter(Boolean) : e.version ? [installButton(e)] : []),
       ]),
       more.pictures.length ? gallery(x.id, more.pictures) : null,
       el('div', { className: 'columns' }, [
@@ -365,7 +375,7 @@
       const b = el('button', { type: 'button', className: 'back', text: t('Back'), onclick: () => go('') });
       b.dataset.key = 'back';
       $('tabs').replaceChildren(b);
-    } else $('tabs').replaceChildren(...[['browse', t('Browse')], ['installed', t('Installed')], ['updates', t('Updates')]].map(([id, name]) => {
+    } else $('tabs').replaceChildren(...[['browse', t('Browse')], ['themes', t('Themes')], ['installed', t('Installed')], ['updates', t('Updates')]].map(([id, name]) => {
       const b = el('button', { type: 'button', text: name, onclick: () => { tab = id; draw(); $('list').scrollTop = 0; } }, [id === 'updates' && ups ? el('span', { className: 'count', text: String(ups) }) : null]);
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(tab === id));
@@ -381,7 +391,7 @@
     const f = document.activeElement;
     const key = f && f.dataset ? f.dataset.key : '';
     if (now !== true && !busy && ((f && list.contains(f) && f.matches('input:not(.switch), select')) || PluginRows.busy(list))) return; // being written in
-    list.replaceChildren(...(body || { installed, updates, browse }[tab]()).filter(Boolean));
+    list.replaceChildren(...(body || { installed, updates, browse, themes: () => browse(true) }[tab]()).filter(Boolean));
     list.scrollTop = at;
     if (key && f !== $('find')) { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key); if (b) b.focus({ preventScroll: true }); }
   }

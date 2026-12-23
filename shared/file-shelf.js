@@ -358,12 +358,14 @@ class FileShelves {
     this.closed = false;
   }
 
-  show({ view, at } = {}) {
+  // add: paths put on it (a plugin's, ctx.control.shelf).
+  show({ view, at, add } = {}) {
     if (this.closed) return;
     const last = this.open[this.open.length - 1];
-    if (last && !at) return last.show({ view });
+    if (last && !at) { if (add) last._add(add); return last.show({ view }); }
     const shelf = new FileShelf({ ...this.opts, onClosed: () => { this.open = this.open.filter((x) => x !== shelf); } });
     this.open.push(shelf);
+    if (add) shelf._add(add);
     shelf.show({ view, at, nth: this.open.length - 1 });
   }
 
