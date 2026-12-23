@@ -223,13 +223,12 @@ async function testMode(mode) {
     }
     if ((await read('UI.tabs.map((d) => d.id)')).includes('remote')) assert.ok(!(await text('remote')).includes('apps on'), `${mode}: not on Remote any more`);
 
-    // Another phone nearby: one-to-one folds it into a line; Multi-device lists it as a tile of its own.
+    // Other phones nearby: folded into a line under the device in use, in both modes.
     state = session('ipad');
     state.phone.nearby = [...state.phone.nearby, { id: 'n1', name: 'Near One', os: 'android' }, { id: 'n2', name: 'Near Two', os: 'android' }];
     push(); await delay(120);
     const near = await read(`(() => { const on = (e) => !!e && e.getClientRects().length > 0; return { tiles: [...document.querySelectorAll('#phones .phone-tile')].filter(on).map((b) => b.querySelector('.phone-name').textContent), line: on(document.getElementById('focus-more')) }; })()`);
-    if (mode.endsWith('mesh')) assert.deepStrictEqual([near.tiles.sort(), near.line], [['My iPad', 'Near One', 'Near Two'], false], `${mode}: every available device listed`);
-    else assert.deepStrictEqual([near.tiles, near.line], [['My iPad'], true], `${mode}: the others in a line`);
+    assert.deepStrictEqual([near.tiles, near.line], [['My iPad'], true], `${mode}: the others in a line`);
 
     // Camera: an iPhone shares its own (camshare.js, as a computer does); an Android phone's goes
     // through wireless debugging. The PC and Linux used to send an iPhone's through ADB.
