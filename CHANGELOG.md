@@ -84,6 +84,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Fixed
 - **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
+- **Clear All for notifications** (#543) works on the Mac, Linux and in Multi-device; its button did nothing there. On
+  Notifications and Clipboard it is an icon now, above the list. Pinned clipboard items stay.
+- **Clipboard's list** has rows of one width in quiet colours, the newest first, as Notifications has.
 - **Login & UAC** is out of the sidebar while a phone, tablet or TV is connected; Phone unlock opens it.
 - **Back up texts and calls** is in Messages' settings (its gear), no longer under the conversations.
 - **Style (Glass or Simple) is kept in Multi-device** on Windows and Linux; a change there did nothing.

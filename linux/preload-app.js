@@ -63,6 +63,7 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  clearNotifHistory: call('clearNotifHistory'),
   pinHistory: call('pinHistory'),
   history: call('history'),
   setTab: call('setTab'),
