@@ -25,6 +25,11 @@
 
   // Glass (the default: the iPad app's look), Simple (flat, as before), or a theme of a plugin: each as a small window in
   // its colours, light or dark as this one is.
+  // The screen window's toolbar (Extend, Mirror, Frame generation…): the side it comes in from, or none.
+  // Receive screen, on every computer.
+  UI.barSides = () => [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right'], ['none', 'None']].map(([value, l]) => ({ value, label: I18n.t(l) }));
+  UI.barRow = (pick) => UI.row(I18n.t('Toolbar'), I18n.t('The side of the screen window it comes in from when the pointer gets there'), [pick]);
+
   UI.styleRow = (onChange) => {
     const box = UI.el('div', { class: 'picks', attrs: { role: 'radiogroup', 'aria-label': t('Style') } });
     const row = UI.row(t('Style'), '', [box]);

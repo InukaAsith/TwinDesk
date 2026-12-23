@@ -15,7 +15,7 @@
     #fg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; }
     body.fg #fg { display: block; }
     body.fg #video { opacity: 0; }
-    /* Toolbar: top centre, shows when the pointer reaches the top edge. */
+    /* Toolbar: top centre, or another side; shows when the pointer reaches that edge. */
     #bar { position: fixed; top: 8px; left: 50%; transform: translate(-50%, -64px); transition: transform .18s ease;
       display: flex; gap: 4px; align-items: center; padding: 4px; border-radius: 12px;
       background: rgba(40, 40, 44, .82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -27,6 +27,14 @@
     #bar button.on { background: rgba(10, 132, 255, .9); }
     #bar button[disabled] { opacity: .4; }
     #bar .sep { width: 1px; height: 16px; background: rgba(255, 255, 255, .18); margin: 0 2px; }
+    /* Its side, as chosen (Receive screen › Toolbar): the bar's data-side. */
+    #bar[data-side="bottom"] { top: auto; bottom: 8px; transform: translate(-50%, 64px); }
+    #bar[data-side="left"], #bar[data-side="right"] { top: 50%; left: 8px; flex-direction: column; align-items: stretch; text-align: center; transform: translate(calc(-100% - 40px), -50%); }
+    #bar[data-side="right"] { left: auto; right: 8px; transform: translate(calc(100% + 40px), -50%); }
+    #bar[data-side="bottom"].show { transform: translate(-50%, 0); }
+    #bar[data-side="left"].show, #bar[data-side="right"].show { transform: translate(0, -50%); }
+    #bar[data-side="left"] .sep, #bar[data-side="right"] .sep { width: auto; height: 1px; margin: 2px 0; }
+    #bar[data-side="none"] { display: none; }
     #bar [hidden] { display: none; } /* all: unset would show them */
     #bar.hidden { display: none; }
   </style>

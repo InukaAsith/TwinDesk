@@ -51,6 +51,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
   opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
   a page off; those turned off are at the bottom.
+- **The screen window’s toolbar on the side you like** (#527): Receive screen › Toolbar: Top, Bottom, Left, Right or None.
 - **Cards on your own pages.** Customize, under the page’s grid or list, adds settings cards from any page, as on Home:
   move them, resize them, and pick which settings each one shows.
 - **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,

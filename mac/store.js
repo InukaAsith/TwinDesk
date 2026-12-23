@@ -127,8 +127,8 @@ const DEFAULT_SETTINGS = {
   // (netlink.js). hotspots: {deviceId: {ssid, pass (safeStorage)}}, a phone's hotspot as typed once.
   net: { ble: true, blePc: false, bleWifiOff: true, hotspots: {}, tailscale: true, bleInput: false, fallback: false }, // fallback: General › Network fallback (shared/netlink.js), off by default // ble: with phones, blePc: with computers; bleWifiOff: none on the same Wi-Fi (blepolicy.js wifiQuiet); tailscale: shared/tailnet.js; bleInput: mouse and keyboard over Bluetooth beside Wi-Fi (shared/bleinput.js)
 
-  // The other computer's screen in a window here; framegen: shared/framegen.js.
-  receive: { on: false, fullScreen: false, input: true, framegen: false },
+  // The other computer's screen in a window here; framegen: shared/framegen.js; bar: the side its toolbar comes in from.
+  receive: { on: false, fullScreen: false, input: true, framegen: false, bar: 'top' },
   wake: { peers: {} }, // {deviceId: {name, macs, address, at}} from wol.info, for Wake
   pairSync: {}, // {deviceId: {feature: {out, in}}} two-way switches per pair (pairsync.js)
   smb: { connectPc: false, sharing: false, folder: '', secret: '' }, // secret = safeStorage
