@@ -316,6 +316,13 @@ class PluginHost {
     try { return { ok: true, value: await fn(args && typeof args === 'object' ? args : {}) }; } catch (e) { return { ok: false, error: errText(e) }; }
   }
 
+  // For a window: what can't be sent there (a function, a window's object) is left out, never an error.
+  async callFrom(id, op, args) {
+    const r = await this.call(id, op, args);
+    if (r.ok) try { structuredClone(r.value); } catch (_) { return { ok: true }; }
+    return r;
+  }
+
   stateOf(id) {
     const l = this.live.get(id);
     return l && l.state ? this._safe(l, l.state) : null;

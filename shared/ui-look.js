@@ -184,7 +184,7 @@
     for (const tb of tabs) for (const c of tb.cards) new MutationObserver(() => show(at)).observe(c, { attributes: true, attributeFilter: ['hidden'] });
     show(at);
     wrap.show = show;
-    wrap.add = (id, card) => { const tb = tabs.find((x) => x.id === id); if (tb) tb.box.append(card); return !!tb; }; // a plugin's (shared/ui-plugins.js)
+    wrap.add = (id, card) => { const tb = tabs.find((x) => x.id === id); if (tb) { tb.box.append(card); tb.cards.push(card); show(at); } return !!tb; }; // a plugin's (shared/ui-plugins.js)
     const follow = () => { const now = bare(); if (now !== wasBare) { wasBare = now; show(at); } }; // a device came or went
     wrap.spy = follow;
     wrap.update = (s) => {

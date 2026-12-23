@@ -44,7 +44,7 @@ class PluginWindows {
     const x = this._of(e);
     const host = this.host();
     if (!x || !host) return null;
-    return a && a.op ? host.call(x.id, String(a.op), a.args) : { ok: true, value: host.stateOf(x.id) };
+    return a && a.op ? host.callFrom(x.id, String(a.op), a.args) : { ok: true, value: host.stateOf(x.id) };
   }
 
   // The sandbox: webPreferences for a plugin's page.

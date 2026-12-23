@@ -34,7 +34,7 @@
     try { r = await window.plugins.act(a); } finally { busy = false; }
     if (r && r.view) v = r.view;
     if (r && !r.ok && r.error) error = t(r.error);
-    draw();
+    draw(true);
     return r;
   }
 
@@ -204,7 +204,7 @@
     return out;
   }
 
-  function draw() {
+  function draw(now) { // now === true: something here was just used
     if (!v) return;
     const ups = v.plugins.filter((p) => p.update).length;
     $('tabs').replaceChildren(...[['installed', t('Installed')], ['browse', t('Browse')], ['updates', t('Updates')]].map(([id, name]) => {
@@ -222,7 +222,7 @@
     const at = list.scrollTop;
     const f = document.activeElement;
     const key = f && f.dataset ? f.dataset.key : '';
-    if ((f && list.contains(f) && f.matches('input:not(.switch), select') && !busy) || PluginRows.busy(list)) return; // being written in
+    if (now !== true && !busy && ((f && list.contains(f) && f.matches('input:not(.switch), select')) || PluginRows.busy(list))) return; // being written in
     list.replaceChildren(...{ installed, updates, browse }[tab]().filter(Boolean));
     list.scrollTop = at;
     if (key && f !== $('find')) { const b = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key); if (b) b.focus({ preventScroll: true }); }
