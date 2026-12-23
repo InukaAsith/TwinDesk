@@ -16,8 +16,7 @@ final class NearBeacon: NSObject, CBPeripheralManagerDelegate {
   func set(on: Bool, token: String, done: @escaping (String) -> Void) {
     queue.async {
       self.answer("cant") // one still waiting: replaced
-      let bytes = Self.hex(token)
-      guard on, let bytes = bytes else {
+      guard on, let bytes = NearBeacon.hex(token) else {
         self.uuid = nil
         self.pm?.stopAdvertising()
         self.pm = nil
@@ -26,8 +25,11 @@ final class NearBeacon: NSObject, CBPeripheralManagerDelegate {
       let id = CBUUID(data: bytes)
       self.uuid = id
       self.waiting = done
-      if self.pm == nil { self.pm = CBPeripheralManager(delegate: self, queue: self.queue) } // its state comes to the delegate
-      else { self.advertise() }
+      if self.pm == nil {
+        self.pm = CBPeripheralManager(delegate: self, queue: self.queue) // its state comes to the delegate
+      } else {
+        self.advertise()
+      }
       self.queue.asyncAfter(deadline: .now() + 4) { if self.uuid == id { self.answer("cant") } }
     }
   }
@@ -37,7 +39,7 @@ final class NearBeacon: NSObject, CBPeripheralManagerDelegate {
     var out = Data()
     var i = s.startIndex
     while i < s.endIndex {
-      let j = s.index(i, offsetBy: 2)
+      guard let j = s.index(i, offsetBy: 2, limitedBy: s.endIndex) else { return nil }
       guard let b = UInt8(s[i..<j], radix: 16) else { return nil }
       out.append(b)
       i = j
