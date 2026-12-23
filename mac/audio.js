@@ -66,7 +66,7 @@ class Audio extends EventEmitter {
     ipcMain.on('audio:out', (e, m) => {
       if (!this._fromWin(e)) return;
       const ours = m.dir === 'm2w' ? this.sending : this.receiving;
-      if (ours && m.session === ours.session) this.server.sendToClient(m);
+      if (ours && m.session === ours.session) this.server.sendToClient(m.t === P.T.AUDIO_OFFER && this.cfg.buffer ? { ...m, buffer: this.cfg.buffer } : m); // buffer: a phone plays with ours
     });
     ipcMain.on('audio:state', (e, s) => {
       if (!this._fromWin(e) || !s) return;

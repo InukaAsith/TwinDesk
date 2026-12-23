@@ -140,11 +140,13 @@ UI.tab({
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
     const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
       ...(portable.card ? [portable.card] : []),
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
       UI.card(t('Startup'), [
         UI.row(t('Start with Windows'), t('TwinDesk waits in the tray'), [startup]),
+        ...(autoRow ? [autoRow] : []),
         ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
         recvRow,
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
@@ -190,6 +192,7 @@ UI.tab({
       debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
       engines.update(s);
       modules.update(s);
+      if (autoRow) autoRow.update(s);
       portable.update(s);
       if (s.app) {
         const proto = s.app.inputProtocol === 'tcp' ? 'tcp' : 'udp';

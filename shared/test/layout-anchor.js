@@ -109,4 +109,28 @@ for (const os of ['mac', 'windows', 'linux']) {
   assert.deepStrictEqual(mon(after, base, PC, 'L'), mon(before, withVdd, PC, 'L'), `${os}: the left monitor stays`);
 }
 
+// 5. A drag while a neighbour's monitor is off (#472): the others were only settled for now, and are back once it's on.
+{
+  const both = { a: [{ id: '1', x: 0, y: 0, w: 1000, h: 1000 }, { id: '2', x: 1000, y: 0, w: 1000, h: 1000 }], b: [{ id: '1', x: 0, y: 0, w: 800, h: 800 }], c: [{ id: '1', x: 0, y: 0, w: 500, h: 500 }] };
+  const off = { ...both, a: [both.a[0]] };
+  const all = ['a', 'b', 'c'];
+  const see = (w, d) => W.settle(W.complete(W.anchor(w, d), {}, d, all), d, all);
+  const set = W.pin({ a: { x: 0, y: 0 }, b: { x: 2000, y: 0 }, c: { x: 0, y: 1000 } }, both);
+  const drag = (stored, d) => {
+    const w = see(stored, d);
+    const at = W.drop(w, d, all, 'c', 0, -500, 60);
+    return [w, W.settle({ ...w, c: at }, d, all, undefined, 'c')];
+  };
+  const [w, after] = drag(set, off);
+  assert.strictEqual(w.b.x, 1000, 'the monitor is off: b moves up to the other one');
+  const old = see(W.pin(after, off), both), kept = W.keep(set, after, 'c', off, all);
+  assert.notDeepStrictEqual(old.b, { x: 2000, y: 0 }, 'saved as it was settled: b didn’t come back to its place (the bug)');
+  assert.deepStrictEqual(see(kept, off), see(W.pin(after, off), off), 'now: the map as it was dropped');
+  assert.deepStrictEqual(see(kept, both).b, { x: 2000, y: 0 }, 'the monitor on again: b where the person had it');
+  assert.deepStrictEqual(see(kept, both).c, { x: 0, y: -500 }, 'and c where it was dropped');
+  // With every monitor on, an edit is stored as it is.
+  const [, plain] = drag(set, both);
+  assert.deepStrictEqual(W.keep(set, plain, 'c', both, all), W.pin(plain, both));
+}
+
 console.log('layout-anchor: ok');

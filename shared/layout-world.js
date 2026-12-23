@@ -543,7 +543,28 @@
     return out;
   }
 
-  const api = { SIDES, OPPOSITE, MIN_TOUCH, normalize, anchor, pin, bounds, screensOf, placed, fromCells, complete, stretches, spanOf, zonesText, sidesOf, cross, land, drop, settle, groupsOf, leaf };
+  // What a person's edit stores (#472): `world` as it is now, but where settle() only moved a device for now
+  // (a monitor of its neighbour is off), the place stored before, so everything is back once the monitor is. Only
+  // where the map looks the same with it now; `id`, the device that was moved, is always as it is now.
+  function keep(stored, world, id, displays, ids, phone = () => false) {
+    const live = (w) => settle(complete(anchor(w, displays), {}, displays, ids, phone), displays, ids, phone);
+    const out = pin(world, displays);
+    const was = normalize(stored);
+    const moved = Object.keys(out).filter((k) => k !== id && was[k] && was[k].ox !== undefined && ['x', 'y', 'ox', 'oy'].some((f) => was[k][f] !== out[k][f]));
+    if (!moved.length) return out;
+    const now = live(out);
+    const same = (w) => { const l = live(w); return ids.every((k) => !now[k] || (l[k] && Math.abs(l[k].x - now[k].x) < 1 && Math.abs(l[k].y - now[k].y) < 1)); };
+    const all = { ...out };
+    for (const k of moved) all[k] = was[k];
+    if (same(all)) return all;
+    for (const k of moved) {
+      const one = { ...out, [k]: was[k] };
+      if (same(one)) out[k] = was[k];
+    }
+    return out;
+  }
+
+  const api = { SIDES, OPPOSITE, MIN_TOUCH, normalize, anchor, pin, bounds, screensOf, placed, fromCells, complete, stretches, spanOf, zonesText, sidesOf, cross, land, drop, settle, keep, groupsOf, leaf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LayoutWorld = api;
 })(typeof self !== 'undefined' ? self : this);

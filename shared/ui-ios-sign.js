@@ -246,7 +246,17 @@
       const idsBtn = UI.button(tr('View app IDs'), () => act({ a: 'appids' }), 'small');
       const idsRow = UI.row(tr('App IDs'), '', [idsBtn], { literalHint: true });
       const idsList = el('div');
-      const keepCard = UI.card(tr('Apple developer account'), [keepRow, idsRow, idsList]);
+      // Apple's sign-in needs an anisette server: another one when Apple refuses the usual (#572).
+      const server = el('input', { type: 'url', attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-label': tr('Sign-in server'), placeholder: 'https://' } });
+      server.onchange = () => {
+        const v = server.value.trim();
+        const ok = !v || /^https:\/\/[^\s/@]+/.test(v);
+        serverRow.setHint(ok ? serverHint : tr('An address that starts with https://'));
+        if (ok) act({ a: 'set', server: v });
+      };
+      const serverHint = tr('Apple’s sign-in goes through an anisette server. If Apple refuses it (-29004), enter another one you trust; empty uses the usual one. Applies at the next sign-in with a password.');
+      const serverRow = UI.row(tr('Sign-in server'), serverHint, [server]);
+      const keepCard = UI.card(tr('Apple developer account'), [keepRow, idsRow, idsList, serverRow]);
 
       // ---- how this works ----
       const anisette = el('p');
@@ -281,6 +291,7 @@
         const on = !!(v.available && v.on);
         warn.hidden = hero.hidden = webNote.hidden = on;
         for (const c of [expCard, installCard, devCard, progCard, refreshCard, autoCard, keepCard]) c.hidden = !on;
+        if (document.activeElement !== server) server.value = v.server || '';
         anisette.textContent = tr('Your Apple ID and password are sent only to Apple. Apple’s sign-in also requires an anisette server ({server}). It never receives your credentials, but it does hold the device identity Apple trusts after two-factor verification.', { server: v.anisette || 'ani.iloader.app' });
         if (!on) return;
 
