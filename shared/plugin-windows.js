@@ -1,0 +1,247 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The windows plugins have (docs/plugins.md), all in one sandbox: only files of the plugin's own folder load, nothing
+// from the network, no permissions, a session of its own, and only plugin-page-preload.js between it and its plugin.
+//   openPage(id)               manifest page.html, in a window of its own
+//   view(id, page, rect)       a contributed page's html inside the main window's page, at rect (null: hidden)
+//   open(id, o)                ctx.window.open() → {send, on, close, show, hide}
+//   confirm(name, o)           ctx.confirm(): TwinDesk's own question, one at a time, → 'once' | 'always' | 'deny'
+//   stop(id)                   the plugin stopped: everything of it closed
+// Required by shared/plugins-app.js once one of them is wanted.
+'use strict';
+
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { insidePath } = require('./plugin-model.js');
+
+const MAX_WINDOWS = 6; // per plugin
+const ASK_MS = 60000;
+const MAX_ASKS = 5; // waiting at once: more are denied
+const dark = () => require('electron').nativeTheme.shouldUseDarkColors;
+const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : d);
+const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+
+class PluginWindows {
+  // host(): the running PluginHost; mainWin(); language(); accent(); log
+  constructor(o) {
+    Object.assign(this, o);
+    this.all = new Map(); // webContents id → {id: plugin, wc, close, on?}
+    this.pages = new Map(); // plugin id → its page's window
+    this.views = new Map(); // 'plugin/page' → {view, win, shown}
+    this.asks = [];
+    const { ipcMain } = require('electron');
+    ipcMain.handle('plugin-page', (e, a) => this._call(e, a));
+    ipcMain.on('plugin-page', (e, m) => { // TwinDesk.send(), TwinDesk.close()
+      const x = this._of(e);
+      if (!x || !m || typeof m !== 'object') return;
+      if (m.close === true && x.closable) return x.close();
+      if ('msg' in m && x.on) x.on('message', m.msg);
+    });
+  }
+
+  _of(e) { const x = this.all.get(e.sender.id); return x && x.wc === e.sender && e.senderFrame === e.sender.mainFrame ? x : null; }
+
+  async _call(e, a) {
+    const x = this._of(e);
+    const host = this.host();
+    if (!x || !host) return null;
+    return a && a.op ? host.callFrom(x.id, String(a.op), a.args) : { ok: true, value: host.stateOf(x.id) };
+  }
+
+  // The sandbox: webPreferences for a plugin's page.
+  _prefs(id, dir) {
+    const { session } = require('electron');
+    const ses = session.fromPartition(`plugin-${id}`); // in memory
+    const own = pathToFileURL(dir + path.sep).href;
+    ses.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !(d.url.startsWith(own) || d.url.startsWith('data:') || d.url.startsWith('blob:') || d.url.startsWith('devtools:')) }));
+    ses.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+    ses.setPermissionCheckHandler(() => false);
+    return { session: ses, preload: path.join(__dirname, 'plugin-page-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false };
+  }
+
+  // Its page can't open windows, leave its file, or outlive the plugin.
+  _own(id, wc, extra = {}) {
+    const { shell } = require('electron');
+    wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    wc.on('will-navigate', (e) => e.preventDefault());
+    const key = wc.id;
+    const x = { id, wc, ...extra };
+    this.all.set(key, x);
+    const host = this.host();
+    const off = host.onState(id, (s) => { if (!wc.isDestroyed()) wc.send('plugin-state', s); });
+    wc.once('destroyed', () => { off(); this.all.delete(key); });
+    return x;
+  }
+
+  _query() { return { query: { language: this.language(), accent: this.accent() } }; }
+  _live(id) { const h = this.host(); return h && h.live.get(id); }
+
+  openPage(id) {
+    const had = this.pages.get(id);
+    if (had && !had.isDestroyed()) { had.show(); had.focus(); return true; }
+    const live = this._live(id);
+    if (!live || !live.m.page || !live.m.page.html) return false;
+    const { BrowserWindow } = require('electron');
+    const w = new BrowserWindow({
+      width: 940, height: 680, minWidth: 420, minHeight: 360, title: live.m.page.title, autoHideMenuBar: true,
+      backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5', webPreferences: this._prefs(id, live.dir),
+    });
+    w.setMenuBarVisibility(false);
+    this._own(id, w.webContents, { close: () => w.destroy(), closable: true });
+    this.pages.set(id, w);
+    w.on('closed', () => { if (this.pages.get(id) === w) this.pages.delete(id); });
+    w.loadFile(path.join(live.dir, ...live.m.page.html.split('/')), this._query());
+    return true;
+  }
+
+  // ---- a contributed page's html, over the main window's page ----
+
+  // rect: {x, y, w, h} in the window's CSS pixels, null: not showing now. → is it there
+  view(id, page, rect) {
+    const key = `${id}/${page}`;
+    let v = this.views.get(key);
+    const win = this.mainWin();
+    if (v && (v.win !== win || v.win.isDestroyed())) { this._dropView(key); v = null; }
+    if (!rect) { if (v && v.shown) { v.shown = false; v.view.setVisible(false); } return !!v; }
+    const live = this._live(id);
+    const p = live && live.m.contributes && live.m.contributes.pages.find((x) => x.id === page && x.html);
+    if (!p || !win || win.isDestroyed()) return false;
+    if (!v) {
+      const { WebContentsView } = require('electron');
+      const view = new WebContentsView({ webPreferences: this._prefs(id, live.dir) });
+      view.setBackgroundColor(dark() ? '#1e1e1f' : '#f2f2f5');
+      v = { view, win, shown: false, id };
+      this.views.set(key, v);
+      win.contentView.addChildView(view);
+      this._own(id, view.webContents, { close: () => this._dropView(key) });
+      win.once('closed', () => { if (this.views.get(key) === v) this.views.delete(key); if (!view.webContents.isDestroyed()) view.webContents.close(); });
+      view.webContents.loadFile(path.join(live.dir, ...p.html.split('/')), this._query());
+    }
+    const z = win.webContents.getZoomFactor() || 1;
+    const n = (x) => num(Number(x) * z, 0, 20000, 0);
+    v.view.setBounds({ x: n(rect.x), y: n(rect.y), width: n(rect.w), height: n(rect.h) });
+    if (!v.shown) { v.shown = true; v.view.setVisible(true); }
+    return true;
+  }
+
+  _dropView(key) {
+    const v = this.views.get(key);
+    if (!v) return;
+    this.views.delete(key);
+    try { if (!v.win.isDestroyed()) v.win.contentView.removeChildView(v.view); } catch (_) { /* the window went first */ }
+    if (!v.view.webContents.isDestroyed()) v.view.webContents.close();
+  }
+
+  // ---- ctx.window ----
+
+  // safe(fn, ...args): how the plugin's own functions are called.
+  open(id, o, safe) {
+    const live = this._live(id);
+    if (!live) throw new Error('off');
+    o = o && typeof o === 'object' ? o : {};
+    if (!insidePath(o.html, /\.html$/)) throw new Error('html: an .html file inside the plugin');
+    if ([...this.all.values()].filter((x) => x.id === id && x.extra).length >= MAX_WINDOWS) throw new Error('Too many windows open');
+    const { BrowserWindow, screen } = require('electron');
+    const width = num(o.width, 120, 4000, 600), height = num(o.height, 60, 3000, 420);
+    const at = {};
+    if (o.center !== false) { // on the display the pointer is on
+      const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+      Object.assign(at, { x: Math.round(a.x + Math.max(0, a.width - width) / 2), y: Math.round(a.y + Math.max(0, a.height - height) / 2) });
+    }
+    const w = new BrowserWindow({
+      width, height, ...at, title: live.m.name, frame: o.frame !== false, autoHideMenuBar: true, show: false,
+      ...(o.frame === false ? { resizable: false, skipTaskbar: true, minimizable: false, maximizable: false, fullscreenable: false } : {}),
+      backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5', webPreferences: this._prefs(id, live.dir),
+    });
+    w.setMenuBarVisibility(false);
+    if (o.onTop === true) w.setAlwaysOnTop(true, 'floating');
+    const fns = { message: [], closed: [], blur: [], shown: [], hidden: [] };
+    const emit = (name, ...a) => { for (const fn of fns[name].slice()) safe(fn, ...a); };
+    this._own(id, w.webContents, { extra: true, close: () => w.destroy(), closable: true, on: emit });
+    let want = true; // hide() before it was ready keeps it hidden
+    w.once('ready-to-show', () => { if (want && !w.isDestroyed()) { w.show(); w.focus(); } });
+    w.on('show', () => emit('shown'));
+    w.on('hide', () => emit('hidden'));
+    w.on('blur', () => { emit('blur'); if (o.hideOnBlur === true && !w.isDestroyed() && w.isVisible()) w.hide(); });
+    w.on('closed', () => emit('closed'));
+    w.loadFile(path.join(live.dir, ...o.html.split('/')), this._query());
+    return {
+      send: (msg) => { if (w.isDestroyed()) return false; const go = () => { if (!w.isDestroyed()) w.webContents.send('plugin-msg', msg); }; if (w.webContents.isLoading()) w.webContents.once('did-finish-load', go); else go(); return true; },
+      on: (name, fn) => {
+        if (!Object.hasOwn(fns, name) || typeof fn !== 'function') throw new Error(`on: ${Object.keys(fns).join(', ')}`);
+        fns[name].push(fn);
+        return () => { fns[name] = fns[name].filter((x) => x !== fn); };
+      },
+      close: () => { if (!w.isDestroyed()) w.destroy(); },
+      show: () => { want = true; if (!w.isDestroyed()) { w.show(); w.focus(); } },
+      hide: () => { want = false; if (!w.isDestroyed()) w.hide(); },
+      visible: () => !w.isDestroyed() && w.isVisible(),
+    };
+  }
+
+  // ---- ctx.confirm ----
+
+  confirm(id, name, o) {
+    o = o && typeof o === 'object' ? o : {};
+    if (this.asks.length >= MAX_ASKS) return Promise.resolve('deny');
+    return new Promise((resolve) => {
+      this.asks.push({
+        id, resolve,
+        ask: { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false },
+        ms: num(o.timeout, 5000, 600000, ASK_MS),
+      });
+      this._ask();
+    });
+  }
+
+  _ask() {
+    const q = this.asks[0];
+    if (!q || q.win) return;
+    const { BrowserWindow, ipcMain, screen } = require('electron');
+    if (!this.wired) {
+      this.wired = true;
+      ipcMain.handle('plugin-confirm', (e) => { const x = this.asks[0]; return x && x.win && e.sender === x.win.webContents ? { ...x.ask, ms: x.ms } : null; });
+      ipcMain.on('plugin-confirm', (e, a) => {
+        const x = this.asks[0];
+        if (!x || !x.win || e.sender !== x.win.webContents) return;
+        // A yes in the first moment was meant for whatever was there before.
+        const yes = (a === 'once' || (a === 'always' && x.ask.always)) && x.at && Date.now() - x.at > 500;
+        if (yes || a === 'deny') this._answer(x, yes ? a : 'deny');
+      });
+    }
+    const width = 460, height = q.ask.detail ? 380 : 260;
+    const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const w = new BrowserWindow({
+      width, height, x: Math.round(a.x + (a.width - width) / 2), y: Math.round(a.y + (a.height - height) / 2),
+      show: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, alwaysOnTop: true, title: 'TwinDesk', autoHideMenuBar: true,
+      backgroundColor: dark() ? '#1e1e1f' : '#f2f2f5',
+      webPreferences: { preload: path.join(__dirname, 'plugin-confirm-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    q.win = w;
+    w.setMenuBarVisibility(false);
+    w.setAlwaysOnTop(true, 'pop-up-menu');
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    w.webContents.on('will-navigate', (e) => e.preventDefault());
+    w.once('ready-to-show', () => { if (!w.isDestroyed()) { w.show(); w.focus(); q.at = Date.now(); } });
+    w.on('closed', () => this._answer(q, 'deny'));
+    q.timer = setTimeout(() => this._answer(q, 'deny'), q.ms);
+    w.loadFile(path.join(__dirname, 'plugin-confirm.html'), this._query());
+  }
+
+  _answer(q, how) {
+    if (!this.asks.includes(q)) return;
+    this.asks = this.asks.filter((x) => x !== q);
+    clearTimeout(q.timer);
+    if (q.win && !q.win.isDestroyed()) q.win.destroy();
+    q.resolve(how);
+    this._ask();
+  }
+
+  stop(id) {
+    for (const q of this.asks.filter((x) => x.id === id)) this._answer(q, 'deny');
+    for (const x of [...this.all.values()].filter((y) => y.id === id)) x.close();
+    for (const [key, v] of [...this.views]) if (v.id === id) this._dropView(key);
+    this.pages.delete(id);
+  }
+}
+
+module.exports = { PluginWindows };

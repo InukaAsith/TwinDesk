@@ -1,0 +1,19 @@
+{
+  "id": "ping",
+  "name": "Ping",
+  "version": "1.0.0",
+  "description": "How long a message takes to reach each of your computers and come back. Also the example to start a plugin from.",
+  "author": "icariantk",
+  "license": "GPL-3.0",
+  "homepage": "https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ping",
+  "engines": { "api": 1 },
+  "platforms": ["mac", "win", "linux"],
+  "main": "main.js",
+  "needs": ["peer"],
+  "wants": ["notify"],
+  "page": { "title": "Ping" },
+  "settings": [
+    { "key": "every", "type": "number", "label": "Ping every (seconds)", "hint": "0: only when you press Ping now", "default": 0, "min": 0, "max": 3600 },
+    { "key": "alert", "type": "bool", "label": "Tell me when a computer stops answering", "default": false }
+  ]
+}

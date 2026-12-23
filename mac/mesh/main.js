@@ -120,6 +120,7 @@ function applyLocalApi() {
 }
 let folders = null; // File Sharing › Shared folders and the Share folder sheet (shared/folders-host.js)
 let drop = null; // Drop: one conversation with every device (shared/drop-host.js)
+let plugins = null; // the plugins: {open, query()}
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is not used: the mesh's hub is `hub`
 let consent = null; // each device's own two-way switches (shared/consent.js)
 let termNames = null; // Terminal nicknames, the mesh's (shared/term-names.js)
@@ -631,7 +632,7 @@ function createWindow() {
   win.webContents.on('console-message', (e) => {
     if (e.level === 'warning' || e.level === 'error') console.log(`[window] ${e.level}: ${e.message}`);
   });
-  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(',') } });
+  win.loadFile(path.join(__dirname, 'control.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: modulesAtStart.join(','), ...(plugins && plugins.query()) } });
   win.once('ready-to-show', () => {
     if (startHidden) startHidden = false; // started at login: stay in the menu bar
     else showWindow();
@@ -1448,7 +1449,8 @@ app.whenReady().then(() => {
     // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
     if (!modulesAtStart.includes('drop')) drop = require('../../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, hub }, () => win);
     // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
-    require('../../shared/plugins-app.js').start({ system: 'mac', modules: () => require('../../shared/modules.js').view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, hub }, () => win);
+    plugins = require('../../shared/plugins-app.js').start({ system: 'mac', modules: () => require('../../shared/modules.js').view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, hub,
+      deps: () => ({ settings, t, discovery, actions, notifs: svc.notifs, devctl, kvm: svc.kvm, helper: svc.helper, phones: svc.phone, drop: svc.drop, files: svc.fileSend, api: localApi && localApi.actions, hub: loadHub, phoneCtx: (pid) => svc.phoneDir.ctxOf(pid) }) }, () => win);
     // The mesh's computers for a phone, read only (shared/mesh-view.js): names, connected, a laptop's battery.
     meshView = require('../../shared/mesh-view.js').onHub({ hub, mesh, selfId: id.macId, name: () => id.macName, os: P.OS.MAC, devLocal: devctl.local, onChange: pushState });
     // Controller sharing (Camera & Controller, shared/pad-share.js): this computer's controller on another, or theirs here.

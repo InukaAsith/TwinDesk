@@ -1,0 +1,98 @@
+# desktop (Windows, Mac, Linux; both modes)
+Off. Switch {name} on in Plugins & Modules.
+Nothing here yet
+{name}, a plugin, asks:
+Allow this?
+Allow once
+Always allow
+No such event
+Wayland lets no app have shortcuts that work everywhere
+Not a shortcut: at least Ctrl, Alt or Command and a key
+Another part of TwinDesk uses it
+Another app uses it
+Share the mouse
+Share the keyboard
+Control the other computer from here
+Stay here while an app is full screen
+Shake to bring the pointer home
+Double-tap the hotkey to switch the keyboard
+Swap Control and Command
+Switching popup
+Keep awake while connected
+Keep awake always
+Clipboard sharing
+Send what you copy here
+Receive what is copied there
+Pictures too
+When the clipboard is sent
+Copies kept in Recent
+Play this computer’s sound on the other device
+Play the other device’s sound here
+Mute this computer meanwhile
+Volume of the other device’s sound
+Microphone to the other device
+Volume of the shared screen
+Mute the shared screen
+Playback of shared screens
+Show the other device’s notifications
+Hide what they say
+Battery alerts
+File shelf
+Show received files
+The phone’s sound with its screen
+Picture quality of the phone’s screen
+Largest picture of the phone’s screen
+The phone’s wallpaper
+Files on the phone
+Network fallback
+Level
+Step
+Press Enter after it
+Steps
+Spotify link
+Website
+File or folder
+Script
+Do Not Disturb on the phone
+Volume of the phone
+Send files to the phone
+Send the clipboard to the phone
+Show a notification on the phone
+No files
+Not in this app
+That phone isn’t connected
+No phone is connected
+Not on that phone
+TwinDesk’s helper isn’t running
+Unknown action
+No steps inside steps
+Nothing is copied
+Too much text
+That device isn’t connected
+Notifications is off in TwinDesk
+That notification is gone
+Media controls is off in TwinDesk
+That app isn’t on the phone
+Not on this phone
+The phone hasn’t said yet
+Only in Multi-device
+No device is connected
+TwinDesk didn’t take it
+Only you can switch this on, in TwinDesk
+The phone couldn’t
+Too many windows open
+That window is closed
+Run actions on this computer and your phones: apps, files, scripts, keys, sound, windows
+Know what happens here: devices, calls, notifications, messages, battery, the app in front, what you copy
+Use your phones: notifications, messages, calls, photos, files, media and apps, where you turned those on
+Read and change TwinDesk’s settings, and send files and the clipboard
+Ask you before it does something
+Keyboard shortcuts that work in every app
+Open windows of its own
+See and press keys, the mouse and touches in your phone’s windows here
+Calls is off in TwinDesk
+Messages is off in TwinDesk
+Photos is off in TwinDesk
+Files is off in TwinDesk
+Wayland doesn’t tell which app is in front
+No such event

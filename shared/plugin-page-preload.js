@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// A plugin's own page (docs/plugins.md, page.html): TwinDesk.call(op, args) runs one of its plugin's ctx.handle()
-// ops, TwinDesk.onState(fn) gets its ctx.state() now and at each ctx.refresh(). Nothing else is reachable.
+// A plugin's own page (docs/plugins.md: page.html, a contributed page's html, ctx.window.open). TwinDesk.call(op, args)
+// runs one of its plugin's ctx.handle() ops, TwinDesk.onState(fn) gets its ctx.state() now and at each ctx.refresh().
+// In a ctx.window window also send(msg) to the plugin, onMessage(fn) from it, and close(). Nothing else is reachable.
 'use strict';
 
 const { contextBridge, ipcRenderer } = require('electron');
@@ -15,4 +16,7 @@ contextBridge.exposeInMainWorld('TwinDesk', {
     ipcRenderer.on('plugin-state', (_e, s) => fn(s));
     ipcRenderer.invoke('plugin-page', {}).then((r) => { if (r && r.ok) fn(r.value); });
   },
+  send: (msg) => ipcRenderer.send('plugin-page', { msg }),
+  onMessage: (fn) => { ipcRenderer.on('plugin-msg', (_e, m) => fn(m)); },
+  close: () => ipcRenderer.send('plugin-page', { close: true }),
 });

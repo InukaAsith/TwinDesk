@@ -54,7 +54,17 @@ h2:first-child { margin-top: 0; }
 .switch:checked { background: var(--accent); }
 .switch:checked::after { inset-inline-start: 17px; }
 .switch:disabled { opacity: 0.5; }
-.more input[type="text"], .more input[type="number"], select { padding: 4px 8px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--control); max-width: 180px; }
+.more input[type="text"], .more input[type="password"], .more input[type="number"], select { padding: 4px 8px; border: 1px solid var(--control-line); border-radius: 6px; background: var(--control); max-width: 180px; }
+
+/* a plugin's own controls (shared/plugin-rows.js) */
+.btn.danger { color: var(--bad); }
+.btn.recording { border-color: var(--accent); color: var(--accent); }
+.slider { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.plugin-icon { width: 24px; height: 24px; border-radius: 5px; object-fit: contain; flex: none; }
+.plugin-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line); }
+.plugin-list > .row { content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.plugin-menu { width: 74px; }
+.more .controls { flex-wrap: wrap; justify-content: flex-end; }
 
 dialog { width: min(440px, 90vw); padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); }
 dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
