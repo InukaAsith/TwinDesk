@@ -34,10 +34,13 @@
     for (const [id, pageTitle] of Object.entries(names)) {
       const page = UI.pageEl ? UI.pageEl(id) : document.getElementById('page-' + id); // a page not built yet is built now (UI.lazyView)
       if (!page) continue;
+      // Drawn first, as its closed settings view's rows are listed: drawing hides those that don't apply.
+      if (UI.renderOf && page.querySelector('.feed-settings')) UI.renderOf(id);
       for (const row of page.querySelectorAll('.row')) {
         if (row.dataset.literal !== undefined) continue;
         let hidden = false;
-        for (let n = row; n && n !== page; n = n.parentElement) if (n.hidden) { hidden = true; break; }
+        // A closed settings view (.feed-settings) doesn't count: picking the row opens it.
+        for (let n = row; n && n !== page; n = n.parentElement) if (n.hidden && !n.classList.contains('feed-settings')) { hidden = true; break; }
         if (hidden) continue;
         const l = row.querySelector(':scope > .text > .label');
         const label = l && l.textContent.trim();
