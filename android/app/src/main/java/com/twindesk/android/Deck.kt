@@ -206,7 +206,11 @@ class Deck(core: Core) : Feature(core) {
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         when (t) {
-            Proto.T.DECK_OFFER -> main.post { offered = true; core.send(msg(Proto.T.DECK_HELLO)); core.changed() }
+            Proto.T.DECK_OFFER -> main.post {
+                if (m.optBoolean("off")) reset() // turned off on the computer's Deck page
+                else { offered = true; core.send(msg(Proto.T.DECK_HELLO)) }
+                core.changed()
+            }
             Proto.T.DECK_LAYOUT -> main.post {
                 val c = m.optJSONArray("can") ?: JSONArray()
                 layout = m.optJSONObject("layout")
