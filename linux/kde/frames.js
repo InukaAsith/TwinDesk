@@ -7,7 +7,8 @@ const binary = path.join(__dirname, 'kde-capture');
 // Incoming pipe reads can split any header or payload. Bound memory to a single
 // assembling frame and the latest completed one. The renderer pulls at its own pace.
 class Frames {
-  constructor() {
+  constructor(onSize) {
+    this.onSize = onSize;
     this.buf = Buffer.alloc(8);
     this.used = 0;
   }
@@ -29,7 +30,10 @@ class Frames {
         this.buf = Buffer.allocUnsafeSlow(w * h + 2 * Math.ceil(w / 2) * Math.ceil(h / 2));
       } else {
         this.latest = { data: this.buf, width: this.width, height: this.height };
-        this.size = { width: this.width, height: this.height };
+        if (this.width !== this.size?.width || this.height !== this.size?.height) {
+          this.size = { width: this.width, height: this.height };
+          this.onSize?.();
+        }
         this.width = 0;
         this.buf = Buffer.alloc(8);
         this.flush();
@@ -79,17 +83,25 @@ function openCapture(uuid, fps, fail, frames) {
 // resize. Reopen just that source once per settled change, preserving the
 // renderer's outstanding pull and the existing WebRTC track.
 function capture(uuid, fps, fail, open = openCapture) {
-  let frames = new Frames(), timer;
+  let frames = new Frames(check), timer, expected;
   let close = open(uuid, fps, fail, frames);
-  function geometry({ width, height, scale }) {
+  function geometry(info) {
+    const { width, height } = info.capture || info;
+    expected = { width: width * info.scale, height: height * info.scale };
+    check();
+  }
+  // An old popup buffer can arrive even after its close event. Watch both
+  // sides of the size change and never keep retrying an unchanged request.
+  function check() {
     clearTimeout(timer);
+    const size = frames.size;
+    if (!size || !expected || !expected.width || !expected.height ||
+        (Math.abs(size.width - expected.width) <= 2 && Math.abs(size.height - expected.height) <= 2)) return;
     timer = setTimeout(() => {
-      const size = frames.size;
-      if (!size || !scale || (Math.abs(size.width - width * scale) <= 2 &&
-          Math.abs(size.height - height * scale) <= 2)) return;
+      expected = null;
       close();
       const send = frames.send;
-      frames = new Frames();
+      frames = new Frames(check);
       if (send) frames.pull(send);
       close = open(uuid, fps, fail, frames);
     }, 350);
@@ -97,7 +109,7 @@ function capture(uuid, fps, fail, open = openCapture) {
   return {
     pull: send => frames.pull(send),
     geometry,
-    stop() { clearTimeout(timer); close(); },
+    stop() { expected = null; clearTimeout(timer); close(); },
   };
 }
 module.exports = { binary, capture, Frames };

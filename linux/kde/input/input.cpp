@@ -20,6 +20,7 @@
 #include <QSet>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <linux/input-event-codes.h>
 
@@ -36,10 +37,23 @@ public:
         connect(waylandServer(), &WaylandServer::lockStateChanged, this, &TwinDeskInput::reset);
         connect(waylandServer()->seat(), &SeatInterface::focusedKeyboardSurfaceAboutToChange, this,
                 [this](SurfaceInterface *next) {
-                    if (surface && next && next->client() == surface->client()) reset();
+                    if (!surface || !next || next->client() != surface->client()) return;
+                    if (ownsPopup(waylandServer()->findWindow(next))) keyboardOnPopup = true;
+                    else reset();
                 });
+        connect(workspace(), &Workspace::windowAdded, this, [this](Window *w) {
+            if (!ownsPopup(w)) return;
+            fitPopup(w);
+            connect(w, &Window::frameGeometryChanged, this, [this, w] {
+                if (ownsPopup(w)) fitPopup(w);
+            });
+        });
         connect(workspace(), &Workspace::windowRemoved, this, [this](Window *w) {
             if (w == target) reset();
+            else if (w == pointed) {
+                leavePointer();
+                buttons.clear();
+            }
         });
         QDBusConnection::sessionBus().registerObject(QStringLiteral("/TwinDeskInput"), this,
                                                     QDBusConnection::ExportScriptableSlots);
@@ -71,12 +85,15 @@ public Q_SLOTS:
         // compete with a local focus in another window of the same client.
         auto *seat = waylandServer()->seat();
         const auto local = [root](SurfaceInterface *s) { return s && s->client() == root->client(); };
-        if (local(seat->focusedPointerSurface()) || local(seat->focusedKeyboardSurface())
+        auto *keyboard = seat->focusedKeyboardSurface();
+        const bool menuFocus = target == w && local(keyboard) && ownsPopup(waylandServer()->findWindow(keyboard));
+        if (local(seat->focusedPointerSurface()) || (local(keyboard) && !menuFocus)
             || !root->isMapped() || (w == target && root != surface)
             || waylandServer()->display()->seats().size() != 1) {
             reset();
             return false;
         }
+        if (target == w && keyboardOnPopup && !menuFocus) enterKeyboard();
         if (type == "in.kd" || type == "in.ku") {
             const auto code = key_evdev(event.value("code").toString().toLatin1().constData());
             if (w != target || code <= 0) return false;
@@ -91,10 +108,18 @@ public Q_SLOTS:
         if (type != "in.md" && type != "in.mu" && type != "in.mm") return false;
         const double x = event.value("x").toDouble(-1), y = event.value("y").toDouble(-1);
         if (x < 0 || x > 1 || y < 0 || y > 1) return false;
-        const auto pos = w->mapToLocal({w->x() + x * (w->width() - 1), w->y() + y * (w->height() - 1)});
-        if (buttons.empty() && root->inputSurfaceAt(pos) != root) return false;
-        if (type == "in.md" && target != w && !attach(w, pos)) return false;
+        const auto bounds = captureBounds(w);
+        const QPointF global(bounds.x() + x * (bounds.width() - 1), bounds.y() + y * (bounds.height() - 1));
+        if (type == "in.md" && target != w) {
+            if (root->inputSurfaceAt(w->mapToLocal(global)) != root || !attach(w)) return false;
+        }
         if (w != target) return false;
+        Window *recipient = buttons.empty() ? hitTest(global, type == "in.md") : pointed.data();
+        if (!recipient) return true;
+        if (recipient->isDeleted() || !recipient->surface() || recipient->surface()->tearingDown()) return false;
+        const auto pos = recipient->mapToLocal(global);
+        if (buttons.empty() && recipient->surface()->inputSurfaceAt(pos) != recipient->surface()) return false;
+        if (recipient != pointed) enterPointer(recipient, pos);
         const auto time = now();
         pointers([&](auto *p) { wl_pointer_send_motion(p, time, coord(pos.x()), coord(pos.y())); });
         if (type == "in.md" || type == "in.mu") {
@@ -115,9 +140,89 @@ private:
     static quint32 serial() { return waylandServer()->display()->nextSerial(); }
     static wl_fixed_t coord(double v) { return wl_fixed_from_double(v); }
 
-    // Address only this native Wayland client's existing resources. Some
-    // clients ignore additional seats. KWin's real seat never changes focus.
-    bool attach(Window *w, const QPointF &pos)
+    // KWin includes popup descendants in the same screencast. A sibling
+    // window of the same process must never receive this window's input.
+    bool ownsPopup(Window *w) const
+    {
+        if (!target || target->isDeleted() || !surface || !target->isMinimized() || !w || w == target) return false;
+        while (w && w != target) {
+            if (w->isDeleted() || !w->isPopupWindow() || !w->surface() || w->surface()->client() != surface->client()) return false;
+            w = w->transientFor();
+        }
+        return w == target;
+    }
+
+    RectF captureBounds(Window *w) const
+    {
+        auto bounds = w->frameGeometry();
+        if (target == w && !w->transients().empty()) {
+            for (auto *item : workspace()->stackingOrder()) {
+                if (ownsPopup(item) && item->surface()->isMapped()) bounds = bounds.united(item->frameGeometry());
+            }
+        }
+        return bounds;
+    }
+
+    void fitPopup(Window *w)
+    {
+        const auto frame = target->frameGeometry();
+        const auto rect = w->frameGeometry();
+        if (frame.contains(rect)) return;
+        auto x = std::clamp(rect.x(), frame.x(), std::max(frame.x(), frame.right() - rect.width()));
+        // Flip a submenu beside its parent rather than covering its trigger.
+        const auto *parent = w->transientFor();
+        if (parent && parent != target) {
+            const auto menu = parent->frameGeometry();
+            if (rect.right() > frame.right() && menu.left() - rect.width() >= frame.left()) x = menu.left() - rect.width();
+            else if (rect.left() < frame.left() && menu.right() + rect.width() <= frame.right()) x = menu.right();
+        }
+        const auto y = std::clamp(rect.y(), frame.y(), std::max(frame.y(), frame.bottom() - rect.height()));
+        // Moving emits frameGeometryChanged synchronously. Allow pixel rounding.
+        if (std::abs(x - rect.x()) > 0.5 || std::abs(y - rect.y()) > 0.5) w->move({x, y});
+    }
+
+    Window *hitTest(const QPointF &global, bool down)
+    {
+        if (target->transients().empty()) return target;
+        const auto &order = workspace()->stackingOrder();
+        bool grabbed = false;
+        for (auto it = order.crbegin(); it != order.crend(); ++it) {
+            Window *popup = *it;
+            if (!ownsPopup(popup) || !popup->surface()->isMapped()) continue;
+            if (popup->frameGeometry().contains(global)) return popup;
+            if (popup->hasPopupGrab()) grabbed = true;
+        }
+        if (!grabbed) return target;
+        if (down) dismissMenus();
+        return nullptr;
+    }
+
+    void dismissMenus()
+    {
+        const auto order = workspace()->stackingOrder();
+        for (auto it = order.crbegin(); it != order.crend(); ++it) {
+            if (ownsPopup(*it) && (*it)->hasPopupGrab()) (*it)->popupDone();
+        }
+    }
+
+    void leavePointer()
+    {
+        if (pointed && !pointed->isDeleted() && pointed->surface() && !pointed->surface()->tearingDown() && surface) {
+            const auto leave = serial();
+            pointers([&](auto *p) { wl_pointer_send_leave(p, leave, pointed->surface()->resource()); });
+        }
+        pointed.clear();
+    }
+
+    void enterPointer(Window *w, const QPointF &pos)
+    {
+        leavePointer();
+        pointed = w;
+        const auto enter = serial();
+        pointers([&](auto *p) { wl_pointer_send_enter(p, enter, w->surface()->resource(), coord(pos.x()), coord(pos.y())); });
+    }
+
+    bool attach(Window *w)
     {
         reset();
         auto *layout = input()->keyboard()->xkb();
@@ -143,14 +248,17 @@ private:
             surface.clear();
             reset();
         });
+        enterKeyboard();
+        return true;
+    }
+
+    void enterKeyboard()
+    {
+        keyboardOnPopup = false;
         const auto enter = serial();
-        pointers([&](auto *p) {
-            wl_pointer_send_enter(p, enter, surface->resource(), coord(pos.x()), coord(pos.y()));
-        });
         wl_array held{};
         keyboards([&](auto *k) { wl_keyboard_send_enter(k, enter, surface->resource(), &held); });
         modifiers();
-        return true;
     }
 
     wl_client *client() const { return wl_resource_get_client(surface->resource()); }
@@ -229,9 +337,12 @@ private:
             for (auto code : buttons.values()) button(code, false);
             for (auto code : keys.values()) key(code, false);
             const auto leave = serial();
-            pointers([&](auto *p) { wl_pointer_send_leave(p, leave, surface->resource()); });
+            leavePointer();
+            dismissMenus();
             keyboards([&](auto *k) { wl_keyboard_send_leave(k, leave, surface->resource()); });
         }
+        keyboardOnPopup = false;
+        pointed.clear();
         target.clear();
         surface.clear();
         keys.clear();
@@ -241,8 +352,9 @@ private:
         state.reset();
     }
 
+    bool keyboardOnPopup = false;
     QMetaObject::Connection dying;
-    QPointer<Window> target;
+    QPointer<Window> target, pointed;
     QPointer<SurfaceInterface> surface;
     std::unique_ptr<xkb_state, decltype(&xkb_state_unref)> state{nullptr, xkb_state_unref};
     QSet<quint32> keys, buttons;
