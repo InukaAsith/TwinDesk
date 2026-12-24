@@ -112,7 +112,7 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   assert.equal(w.frameGeometry.width, 408);
   assert.equal(w.minimized, true);
   const popup = (id, owner, dx, dy) => ({
-    internalId: id, transientFor: owner, popupWindow: true, frameGeometryChanged: signal(),
+    internalId: id, transientFor: owner, popupWindow: true, hidden: true, hiddenChanged: signal(), frameGeometryChanged: signal(),
     frameGeometry: { x: w.frameGeometry.x + dx, y: w.frameGeometry.y + dy, width: 160, height: 250 },
   });
   const menu = popup('menu', w, 200, 0);
@@ -120,6 +120,7 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   workspace.windowAdded.fire(menu);
   workspace.windowAdded.fire(child);
   assert.deepEqual(events.at(-1).capture, { width: 458, height: 250 });
+  assert.deepEqual(events.at(-1).menus.map(m => [m.uuid, m.x]), [['menu', 200], ['child', -50]]);
   assert.equal(events.at(-1).width, 408);
   child.frameGeometry.x += 50;
   child.frameGeometryChanged.fire();
@@ -287,6 +288,163 @@ test('popup capture bounds never resize the proxy or end the WebRTC session', t 
   assert.equal(sent.length, count);
   assert.equal(streams.length, 1);
   assert.deepEqual(stopped, []);
+});
+
+test('KDE announces independent owned menus and routes only their live pointer packets', t => {
+  const { start, pc, moves, sender, link, streams, stopped, commands, sent, kvm } = model(t);
+  kvm.map.theirs = [{ primary: true, w: 1536, h: 864, scale: 1.25 }];
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  const change = menus => moves.event({ ...drag, event: 'change', minimized: true, menus });
+  change([]);
+  const click = { t: T.IN_DOWN, x: .25, y: .4, b: 1, wid: 1 };
+  link.emit(click.t, click);
+  const menu = { uuid: 'first-menu', x: -80, y: 100, width: 240, height: 500 };
+  const child = { uuid: 'child-menu', x: 160, y: 110, width: 120, height: 100 };
+  change([menu, child]);
+  const list = sent.at(-1).windows;
+  assert.deepEqual(list.map(w => w.wid), [1, 2, 3]);
+  assert.deepEqual(list[1], { wid: 2, owner: 1, popup: true, id: 'moved', x: -100, y: 125, w: 300, h: 625, scale: 1.25 });
+  assert.equal(list[2].owner, 1);
+  assert.ok(!JSON.stringify(list).includes(menu.uuid));
+  assert.equal(streams[2].kdeParent, 1);
+  assert.equal(streams[2].kdeWindow, child.uuid);
+  assert.equal(pc.moved.size, 1);
+  link.emit(click.t, { ...click, wid: 3, popup: 'untrusted' });
+  assert.deepEqual(commands.at(-1), { cmd: 'input', uuid: drag.uuid,
+    input: { t: click.t, x: .25, y: .4, b: 1, popup: child.uuid } });
+  const count = commands.length;
+  change([{ ...menu, x: 24 }]);
+  assert.deepEqual(stopped, [3]);
+  assert.equal(sent.at(-1).windows[1].wid, 2);
+  link.emit(click.t, { ...click, wid: 3 });
+  link.emit(T.PAPP_SIZE, { wid: 2, w: 200, h: 300 });
+  link.emit(T.PAPP_CLOSE, { wid: 2 });
+  assert.equal(commands.length, count);
+  sender.emit('state', 2, { status: 'failed' });
+  assert.deepEqual(stopped, [3, 2]);
+  assert.equal(pc.streams.get(1), 1);
+  assert.equal(pc.moved.get(1).live, true);
+});
+
+test('KWin union is split into live I420 layers even when video arrives before geometry', () => {
+  const { Layers } = require('../../linux/kde/layers');
+  const layers = new Layers();
+  const frame = (w, h, n) => ({ width: w, height: h, data: Buffer.alloc(w * h + 2 * Math.ceil(w / 2) * Math.ceil(h / 2), n) });
+  const root = { width: 5, height: 3, scale: 1, capture: { width: 5, height: 3 } };
+  const menu = { uuid: 'menu', x: -3, y: -2, width: 5, height: 7 };
+  const read = layer => { let data; layer.pull(f => { data = f; }); return data; };
+  layers.geometry(root);
+  layers.push(frame(5, 3, 11));
+  assert.equal(read(layers.main).data.length, 27);
+  const popup = layers.popup(menu.uuid);
+  layers.push(frame(8, 7, 42));
+  assert.equal(layers.main.pending, false);
+  layers.geometry({ ...root, capture: { width: 8, height: 7 }, menus: [menu] });
+  const main = read(layers.main), first = read(popup);
+  assert.deepEqual([...main.data.subarray(0, 5)], [11, 11, 42, 42, 42]);
+  assert.equal(main.data[15], 11);
+  assert.equal(main.data[21], 11);
+  assert.deepEqual(first, frame(5, 7, 42));
+  const sub = layers.popup('nested');
+  layers.geometry({ ...root, capture: { width: 8, height: 7 }, menus: [menu,
+    { uuid: 'nested', x: -3, y: -2, width: 3, height: 3 }] });
+  layers.push(frame(8, 7, 73));
+  assert.deepEqual(read(sub), frame(3, 3, 73));
+  assert.deepEqual([...read(popup).data.subarray(0, 5)], [42, 42, 42, 73, 73]);
+  assert.deepEqual([...read(layers.main).data.subarray(0, 5)], [11, 11, 73, 73, 73]);
+  sub.stop();
+  popup.stop();
+  layers.geometry(root);
+  layers.push(frame(8, 7, 88));
+  assert.equal(layers.main.pending, false);
+  layers.push(frame(5, 3, 90));
+  assert.deepEqual(read(layers.main), frame(5, 3, 90));
+});
+
+function popupCapture(t, y) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const sources = [];
+  const feed = capture('owner', 30, assert.fail, (id, fps, fail, frames) => {
+    sources.push(frames);
+    return () => {};
+  });
+  t.after(() => feed.stop());
+  const root = { width: 4, height: 4, scale: 1, capture: { width: 4, height: 4 }, menus: [] };
+  function packet(height, value) {
+    const data = Buffer.alloc(8 + 6 * height, value);
+    data.writeUInt32LE(4, 0);
+    data.writeUInt32LE(height, 4);
+    return data;
+  }
+  feed.geometry(root);
+  sources[0].push(packet(4, 11));
+  feed.pull(f => assert.equal(f.data[0], 11));
+  const popup = feed.popup('menu', assert.fail);
+  const menu = { uuid: 'menu', x: 0, y, width: 4, height: 2 };
+  feed.geometry({ ...root, menus: [menu], capture: { width: 4, height: 4 - y } });
+  sources[0].push(packet(4 - y, 11));
+  return { feed, popup, root, packet, sources };
+}
+
+test('closing a menu above the owner keeps delivering the owner even if the new node keeps union bounds', t => {
+  const { feed, popup, root, packet, sources } = popupCapture(t, -6);
+  popup.stop();
+  feed.geometry(root);
+  const received = [];
+  const pull = () => feed.pull(f => received.push([f.width, f.height, f.data[0], f.data[16], f.data[20]]));
+  pull();
+  sources[0].push(packet(10, 15));
+  t.mock.timers.tick(250);
+  assert.equal(sources.length, 2);
+  sources[0].push(packet(4, 17));
+  assert.equal(received.length, 0);
+  const stale = packet(10, 21);
+  stale.fill(22, 8 + 6 * 4, 8 + 40);
+  stale.fill(23, 8 + 40 + 3 * 2, 8 + 50);
+  stale.fill(24, 8 + 50 + 3 * 2);
+  sources[1].push(stale);
+  pull();
+  sources[1].push(packet(10, 31));
+  t.mock.timers.tick(1000);
+  assert.equal(sources.length, 2);
+  pull();
+  sources[1].push(packet(4, 41));
+  assert.deepEqual(received, [[4, 4, 22, 23, 24], [4, 4, 31, 31, 31], [4, 4, 41, 41, 41]]);
+});
+
+test('a static popup resends on connect and a silent same-size dismissal resumes the pending owner pull', t => {
+  const { feed, popup, root, packet, sources } = popupCapture(t, 0);
+  const received = [];
+  popup.pull(f => received.push(f.data[0]));
+  popup.pull(f => received.push(f.data[0]));
+  assert.deepEqual(received, [11]);
+  popup.refresh();
+  assert.deepEqual(received, [11, 11]);
+  popup.stop();
+  feed.geometry(root);
+  feed.pull(f => received.push(f.data[0]));
+  t.mock.timers.tick(250);
+  assert.equal(sources.length, 2);
+  sources[1].push(packet(4, 33));
+  assert.deepEqual(received, [11, 11, 33]);
+  t.mock.timers.tick(3000);
+  assert.equal(sources.length, 2);
+});
+
+test('a fresh owner frame cancels recovery and only an unpainted active popup times out', t => {
+  const { feed, popup, root, packet, sources } = popupCapture(t, 0);
+  popup.stop();
+  feed.geometry(root);
+  sources[0].push(packet(4, 29));
+  const errors = [];
+  feed.popup('closed', assert.fail).stop();
+  feed.popup('missing', error => errors.push(error));
+  t.mock.timers.tick(3000);
+  assert.equal(sources.length, 1);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /popup frame/);
+  feed.pull(f => assert.equal(f.data[0], 29));
 });
 
 test('a delayed popup frame after dismissal triggers only one capture recovery', async t => {

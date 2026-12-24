@@ -42,7 +42,9 @@ class Sender extends EventEmitter {
       if (m.t === T.RTC2_OFFER || m.t === T.RTC2_ICE) this.link.send(this.windows.has(m.session) ? { ...m, win: 'send' } : m);
     });
     ipcMain.on('sender-state', (e, s) => {
-      if (this._fromWin(e) && s && this.live.has(s.session)) this.emit('state', s.session, { status: String(s.status || ''), error: String(s.error || '') });
+      if (!this._fromWin(e) || !s || !this.live.has(s.session)) return;
+      if (s.status === 'live') this.kdeFeeds.get(s.session)?.refresh?.();
+      this.emit('state', s.session, { status: String(s.status || ''), error: String(s.error || '') });
     });
     ipcMain.on('sender-stats', (e, s) => {
       if (this._fromWin(e) && s && this.live.has(s.session)) this.emit('stats', s.session, s);
@@ -69,9 +71,14 @@ class Sender extends EventEmitter {
     if (opts.offer && opts.offer.kind === 'window') this.windows.add(session);
     // codec: Share screen › Encoder (settings.pcScreen.codec, shared/screencodec.js), for every session.
     if (opts.kdeWindow) {
-      const feed = require('./kde/frames').capture(opts.kdeWindow, opts.fps, (error) => {
-        if (this.live.has(session)) this.emit('state', session, { status: 'failed', error });
-      });
+      const failed = (error) => {
+        if (!this.live.has(session)) return;
+        console.warn('[KDE windows] capture failed', session, error);
+        this.emit('state', session, { status: 'failed', error });
+      };
+      const feed = opts.kdeParent
+        ? this.kdeFeeds.get(opts.kdeParent).popup(opts.kdeWindow, failed)
+        : require('./kde/frames').capture(opts.kdeWindow, opts.fps, failed);
       this.kdeFeeds.set(session, feed);
     }
     this._toWin({ ...opts, detailSource: owner ? opts.detailSource : null, codec: ScreenCodec.mode(this.codec ? this.codec() : undefined), ice: this._ice(), t: 'start', session });

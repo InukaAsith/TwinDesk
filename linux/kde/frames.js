@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 const path = require('path');
+const { Layers, matches } = require('./layers');
 const { spawn } = require('child_process');
 const binary = path.join(__dirname, 'kde-capture');
 
@@ -73,43 +74,100 @@ function openCapture(uuid, fps, fail, frames) {
   child.on('close', () => abort(error || 'KWin ended the window stream'));
   child.stdout.on('data', (chunk) => {
     if (stopped) return;
-    clearTimeout(timeout);
-    try { frames.push(chunk); } catch (e) { abort(e.message); }
+    try {
+      frames.push(chunk);
+      if (frames.size) clearTimeout(timeout);
+    } catch (e) { abort(e.message); }
   });
   return stop;
 }
 
-// A KWin stream may keep its old buffer size after the application commits a
-// resize. Reopen just that source once per settled change, preserving the
-// renderer's outstanding pull and the existing WebRTC track.
+// Normal resize events arrive in bursts. A popup needs a frame promptly,
+// even if it fits entirely inside its owner and the buffer size never changes.
+const RESIZE_WAIT = 350;
+const MENU_WAIT = 85;
+const MENU_REFRESH = 180;
+
 function capture(uuid, fps, fail, open = openCapture) {
-  let frames = new Frames(check), timer, expected;
-  let close = open(uuid, fps, fail, frames);
-  function geometry(info) {
-    const { width, height } = info.capture || info;
-    expected = { width: width * info.scale, height: height * info.scale };
-    check();
+  const layers = new Layers();
+  let frames, info, timer, reopened = false, stopped = false;
+  let close = start();
+
+  function start() {
+    const source = frames = new Frames();
+    function distribute(frame) {
+      if (stopped || source !== frames) return;
+      const accepted = layers.push(frame, reopened);
+      if (!info || matches(frame, info)) {
+        if (accepted) clearWatch();
+        reopened = false;
+      } else {
+        watch(info.menus?.length ? MENU_WAIT : RESIZE_WAIT);
+      }
+      source.pull(distribute);
+    }
+    source.pull(distribute);
+    return open(uuid, fps, fail, source);
   }
-  // An old popup buffer can arrive even after its close event. Watch both
-  // sides of the size change and never keep retrying an unchanged request.
-  function check() {
+
+  function clearWatch() {
     clearTimeout(timer);
-    const size = frames.size;
-    if (!size || !expected || !expected.width || !expected.height ||
-        (Math.abs(size.width - expected.width) <= 2 && Math.abs(size.height - expected.height) <= 2)) return;
-    timer = setTimeout(() => {
-      expected = null;
-      close();
-      const send = frames.send;
-      frames = new Frames(check);
-      if (send) frames.pull(send);
-      close = open(uuid, fps, fail, frames);
-    }, 350);
+    timer = null;
   }
+
+  // At most one restart per unsettled transition. Keep the WebRTC sessions
+  // and their pending pulls. Discard buffered data from the previous node.
+  function watch(delay) {
+    if (timer || reopened || stopped) return;
+    timer = setTimeout(() => {
+      timer = null;
+      reopened = true;
+      const size = frames.size;
+      const target = info.capture || info;
+      console.warn('[KDE windows] refreshing capture', {
+        actual: size && [size.width, size.height],
+        expected: [Math.round(target.width * info.scale), Math.round(target.height * info.scale)],
+        menus: info.menus?.length || 0,
+      });
+      close();
+      layers.waiting = null;
+      close = start();
+    }, delay);
+  }
+
+  function geometry(next) {
+    if (stopped) return;
+    const prev = info, before = prev?.menus || [], after = next.menus || [];
+    const transition = before.length !== after.length || before.some((m, i) => m.uuid !== after[i].uuid);
+    const old = prev?.capture || prev, target = next.capture || next;
+    const changed = transition || prev?.scale !== next.scale ||
+      old?.width !== target.width || old?.height !== target.height;
+    if (changed) {
+      clearWatch();
+      reopened = false;
+    }
+    info = next;
+    if (layers.geometry(next)) {
+      clearWatch();
+      return;
+    }
+    if (frames.size && !matches(frames.size, next)) {
+      watch(transition || after.length ? MENU_WAIT : RESIZE_WAIT);
+    } else if (transition) {
+      watch(MENU_REFRESH);
+    }
+  }
+
   return {
-    pull: send => frames.pull(send),
+    pull: send => layers.main.pull(send),
+    popup: (uuid, onError) => layers.popup(uuid, onError),
     geometry,
-    stop() { expected = null; clearTimeout(timer); close(); },
+    stop() {
+      stopped = true;
+      clearWatch();
+      for (const layer of layers.menus.values()) layer.stop();
+      close();
+    },
   };
 }
 module.exports = { binary, capture, Frames };
