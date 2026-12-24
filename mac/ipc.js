@@ -848,6 +848,9 @@ function setupIpc(ctx) {
       require('./multi').set(on === true); // Multi-device: TwinDesk restarts
     },
     // The Deck page (shared/ui-deck.js): the layout, and Try (runs a button here).
+    deckOn(v) { // the page's switch
+      if (ctx.deck) ctx.deck.turn(v === true);
+    },
     deckSave(layout) {
       if (ctx.deck && layout && typeof layout === 'object') ctx.deck.save(layout);
     },
