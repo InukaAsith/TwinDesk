@@ -42,7 +42,7 @@ function describe(w) {
   const scale = w.target.scale;
   const px = value => Math.round(value * scale);
   return { wid: w.wid, id: 'moved', moved: true, title: g.title,
-    w: px(w.size.width), h: px(w.size.height), scale, maxW: w.target.width, maxH: w.target.height };
+    w: px(w.size.width), h: px(w.size.height), scale };
 }
 
 module.exports = { target, fit, describe };

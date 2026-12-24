@@ -119,7 +119,8 @@ class Moves {
     }
     if (w.claimed && old.title !== m.title) this.sync(pc);
     if (w.live && (m.cmd === 'resize' || old.width !== m.width || old.height !== m.height)) this.settle(w);
-    if (!m.minimized && old.minimized && w.live) this.back(pc, w.wid);
+    // A taskbar restore gives local input priority without ending the viewer.
+    if (!m.minimized && old.minimized) this.cancel(w);
   }
 
   drag(m) {
@@ -207,16 +208,18 @@ class Moves {
     }
   }
 
-  canDrive(w) {
-    return w.live && !this.kvm.locked && this.windows.get(w.uuid) === w && allows(w.pc) &&
-      this.kvm.mode === 'driving' && !this.kvm.keyboardOnly &&
+  canControl(w) {
+    if (!w.live || this.kvm.locked || this.windows.get(w.uuid) !== w || !allows(w.pc) ||
+        !this.settings.pcScreen.input) return false;
+    // The peer may be using a mouse of its own (including RDP).
+    if (this.kvm.mode === 'home') return true;
+    return this.kvm.mode === 'driving' && !this.kvm.keyboardOnly &&
       (!this.kvm.partner || this.kvm.partner === w.pc.link.current?.deviceId);
   }
 
   modeChanged() {
-    for (const w of this.windows.values()) {
-      if (!this.canDrive(w)) this.cancel(w);
-    }
+    // End the previous gesture. Only a new button press can start another.
+    if (this.receiver) this.cancel(this.receiver);
   }
 
   cancel(w) {
@@ -226,6 +229,7 @@ class Moves {
   }
 
   settle(w) {
+    w.pc.sender.windowGeometry(w.pc.streams.get(w.wid), w.info);
     clearTimeout(w.settled);
     const delay = Math.max(200, (w.resizeUntil || 0) - Date.now());
     w.settled = setTimeout(() => {
@@ -241,8 +245,11 @@ class Moves {
   resize(w, width, height) {
     if (!w) return;
     const { scale } = w.target;
-    w.size = { width: Math.round(Math.min(width, w.target.width) / scale),
-      height: Math.round(Math.min(height, w.target.height) / scale) };
+    // A large viewer can cover more logical pixels than the source screen.
+    // Keep the viewer aspect ratio so contain-fit video fills its content.
+    const ratio = Math.min(1, w.target.width / width, w.target.height / height);
+    w.size = { width: Math.max(1, Math.round(width * ratio / scale)),
+      height: Math.max(1, Math.round(height * ratio / scale)) };
     w.resizeUntil = Date.now() + RESIZE_GUARD_MS;
     this.sync(w.pc);
     if (w.live) {
@@ -253,7 +260,7 @@ class Moves {
 
   input(pc, msg) {
     const w = pc.moved.get(msg.wid);
-    if (!w || !w.info.minimized || !this.canDrive(w) || !this.settings.pcScreen.input) return;
+    if (!w || !this.canControl(w)) return;
     const { t, x, y, b, code, dx, dy } = msg;
     if (![T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t)) return;
     if ([T.IN_MOVE, T.IN_DOWN, T.IN_UP].includes(t) &&
