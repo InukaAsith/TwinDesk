@@ -9,6 +9,8 @@ package com.twindesk.tv
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -40,6 +42,44 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     @Volatile private var pointerAt = 0L
     private var retryUntil = 0L
     private var autoTried = false
+
+    private val connectivity = ctx.getSystemService(ConnectivityManager::class.java)
+    private val pcInputRoute = PcInputRoute()
+    val pcUsesAdb get() = pcInputRoute.usesAdb
+    val pcInputLabel get() = pcInputRoute.label
+    val inputReport = linkedMapOf<String, String>()
+    var scrollPage: ((Float, Float, Int, Int, Boolean) -> Boolean)? = null
+    private val publishInputReport = Runnable { for (w in watchers.toList()) w() }
+
+    fun reportInput(kind: String, result: String) {
+        if (inputReport.put(kind, result) == result) return
+        main.removeCallbacks(publishInputReport)
+        main.post(publishInputReport)
+    }
+
+    fun resetInputReport() { inputReport.clear(); changed() }
+
+    private fun updateInputRoute(update: PcInputRoute.() -> Unit) {
+        val prior = pcUsesAdb
+        val priorLabel = pcInputLabel
+        pcInputRoute.update()
+        if (pcUsesAdb != prior) {
+            if (pcUsesAdb) InputService.running?.useAdbPointer()
+            resetInputReport()
+        } else if (pcInputLabel != priorLabel) changed()
+    }
+
+    val networkLabel: String
+        get() {
+            val active = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            return when {
+                active == null -> "Offline"
+                active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+                else -> "Connected"
+            }
+        }
 
     init {
         link.busyHere = { screen.viewing || sound.playing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
@@ -150,12 +190,12 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv")), "platform" to "tv")
     }
 
-    // phone.input {on, via: phone}: the computer's mouse and keyboard come through InputService.
+    // Report service availability without replacing the PC's saved input route on reconnect.
     private var told: String? = null
     fun inputChanged(force: Boolean = false) {
         val on = InputService.running != null
         if (on) inputAsked = false
-        if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to "phone")) }
+        if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on)) }
         if (phones.connected) phones.inputState()
         changed()
     }
@@ -166,23 +206,31 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             if (screen.onMessage(t, m) || sound.onMessage(t, m) || files.onMessage(t, m)) return@post
             when (t) {
                 Proto.T.PAIR_SYNC -> onSync(m)
+                Proto.T.ADB_BRIDGE -> updateInputRoute { bridgeState(m.optString("state")) }
                 Proto.T.PHONE_IN -> {
+                    updateInputRoute { accessibilityInput() }
+                    if (pcUsesAdb) return@post
                     val s = InputService.running ?: return@post
                     pointerAt = System.currentTimeMillis()
                     val x = m.optDouble("x", 0.0).toFloat()
                     val y = m.optDouble("y", 0.0).toFloat()
                     when (val a = m.optString("a")) {
-                        "d", "m", "u" -> s.touch(a, x, y)
-                        "s" -> s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0))
-                        "k" -> s.key(m.optInt("d") == 1, m.optInt("k"), m.optInt("m"))
+                        "d", "m", "u" -> { if (a == "u") reportInput("Click", "Received"); s.touch(a, x, y) }
+                        "s" -> { reportInput("Wheel", "Received"); s.scroll(x, y, m.optDouble("h", 0.0), m.optDouble("v", 0.0)) }
+                        "k" -> {
+                            val down = m.optInt("d") == 1
+                            if (down) reportInput("Keyboard", "Received")
+                            s.key(down, m.optInt("k"), m.optInt("m"))
+                        }
                     }
                 }
                 Proto.T.PHONE_POINTER -> {
                     pointerAt = System.currentTimeMillis()
-                    InputService.running?.pointer(m.optBoolean("on", true), m.optInt("x"), m.optInt("y"))
+                    if (!pcUsesAdb && m.optBoolean("on", true)) reportInput("Pointer", "Received")
+                    InputService.running?.pointer(m.optBoolean("on", true), m.optInt("x"), m.optInt("y"), highlight = !pcUsesAdb)
                 }
                 Proto.T.PHONE_INPUT_ASK -> if (InputService.running == null) { inputAsked = true; changed() } else inputChanged(force = true)
-                Proto.T.PHONE_INPUT_VIA -> if (m.optString("via") != "phone") inputChanged(force = true) // only Accessibility here
+                Proto.T.PHONE_INPUT_VIA -> updateInputRoute { select(m.optString("via")) }
             }
         }
     }
@@ -190,6 +238,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     override fun onClosed(host: Host, code: String?) {
         main.post {
             told = null
+            updateInputRoute { reset() }
             screen.onClosed()
             sound.stop()
             files.onClosed()

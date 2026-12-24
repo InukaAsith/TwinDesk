@@ -17,6 +17,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,16 +32,26 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var body: LinearLayout
     private lateinit var scroller: ScrollView
+    private lateinit var railScroller: ScrollView
+    private var inputCarousel: HorizontalScrollView? = null
+    private val scrollOrigin = IntArray(2)
+    private val pageWheel: (Float, Float, Int, Int, Boolean) -> Boolean = ::scrollPage
     private val rail = LinkedHashMap<String, Button>()
     private var tab = "overview"
+    private var controlsSection = "pointer"
     private var drawn = ""
+    private var rebuildingPage = false
+    private var inputStatusView: TextView? = null
     private val redraw: () -> Unit = { render() }
     private var pendingShare: List<Uri> = emptyList()
     private val dp get() = resources.displayMetrics.density
+    private val appName by lazy { applicationInfo.loadLabel(packageManager).toString() }
 
-    private val tabs = listOf("overview" to "Overview", "connection" to "Connection", "screen" to "Screen", "sound" to "Sound", "files" to "Files", "general" to "General", "about" to "About")
+    private val tabs = listOf("overview" to "Overview", "connection" to "Connection", "screen" to "Screen", "sound" to "Sound", "files" to "Files",
+        "controls" to "Controls", "general" to "General", "input" to "Input test", "about" to "About")
     private val icons = mapOf("overview" to R.drawable.ic_overview, "connection" to R.drawable.ic_connection, "screen" to R.drawable.ic_screen, "sound" to R.drawable.ic_sound,
-        "files" to R.drawable.ic_files, "general" to R.drawable.ic_general, "about" to R.drawable.ic_about)
+        "files" to R.drawable.ic_files, "controls" to R.drawable.ic_general, "general" to R.drawable.ic_general,
+        "input" to R.drawable.ic_connection, "about" to R.drawable.ic_about)
     private lateinit var dot: View
     private lateinit var linkLine: TextView
 
@@ -56,7 +69,7 @@ class MainActivity : Activity() {
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         brand.addView(ImageView(this).apply { setImageResource(R.drawable.twindesk_logo) }, LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
-        brand.addView(TextView(this).apply { text = "TwinDesk TV"; textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD; setPadding((12 * d).toInt(), 0, 0, 0) })
+        brand.addView(TextView(this).apply { text = appName; textSize = 22f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD; setPadding((12 * d).toInt(), 0, 0, 0) })
         side.addView(brand)
         // Under the title: a dot (green while connected), the computer and the ping.
         val state = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((4 * d).toInt(), (10 * d).toInt(), 0, (24 * d).toInt()) }
@@ -72,11 +85,12 @@ class MainActivity : Activity() {
             b.setCompoundDrawablesRelativeWithIntrinsicBounds(icons.getValue(id), 0, 0, 0)
             b.compoundDrawablePadding = (16 * d).toInt()
             b.compoundDrawableTintList = resources.getColorStateList(R.color.button_text, theme)
-            b.setOnFocusChangeListener { _, has -> if (has && tab != id) { tab = id; render() } }
+            b.setOnFocusChangeListener { _, has -> if (has && !rebuildingPage && tab != id) { tab = id; render() } }
             rail[id] = b
             side.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, (4 * d).toInt(), 0, (4 * d).toInt()) })
         }
-        root.addView(ScrollView(this).apply { addView(side); isFillViewport = true; setBackgroundColor(0xFF0A0A0D.toInt()) }, LinearLayout.LayoutParams((280 * d).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
+        railScroller = ScrollView(this).apply { addView(side); isFillViewport = true; setBackgroundColor(0xFF0A0A0D.toInt()) }
+        root.addView(railScroller, LinearLayout.LayoutParams((280 * d).toInt(), ViewGroup.LayoutParams.MATCH_PARENT))
 
         // The page.
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((48 * d).toInt(), (32 * d).toInt(), (48 * d).toInt(), (24 * d).toInt()) }
@@ -86,7 +100,16 @@ class MainActivity : Activity() {
         page.addView(status)
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // Not focusable itself, so a page without buttons (About) doesn't take the focus and scroll away.
-        scroller = ScrollView(this).apply { addView(body); isFillViewport = true; isFocusable = false; descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS }
+        scroller = ScrollView(this).apply {
+            addView(body)
+            isFillViewport = true
+            isFocusable = false
+            isScrollbarFadingEnabled = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            setOnScrollChangeListener { _, _, y, _, oldY ->
+                if (tab == "input" && y != oldY) tv.reportInput("Wheel", if (y > oldY) "Test page moved down" else "Test page moved up")
+            }
+        }
         page.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(page, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         setContentView(root)
@@ -131,6 +154,43 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    override fun onResume() { super.onResume(); tv.scrollPage = pageWheel }
+
+    override fun onPause() {
+        if (tv.scrollPage === pageWheel) tv.scrollPage = null
+        super.onPause()
+    }
+
+    private fun containsPointer(pane: View, x: Float, y: Float): Boolean {
+        if (!pane.isShown) return false
+        pane.getLocationOnScreen(scrollOrigin)
+        val left = scrollOrigin[0]
+        val top = scrollOrigin[1]
+        return x >= left && x < left + pane.width && y >= top && y < top + pane.height
+    }
+
+    private fun scrollPage(x: Float, y: Float, dx: Int, dy: Int, wheel: Boolean): Boolean {
+        val kind = if (wheel) "Wheel" else "Drag"
+        val carousel = inputCarousel
+        if (carousel != null && containsPointer(scroller, x, y) && containsPointer(carousel, x, y) &&
+            (wheel || kotlin.math.abs(dx) >= kotlin.math.abs(dy))) {
+            val delta = if (wheel && kotlin.math.abs(dy) > kotlin.math.abs(dx)) dy else dx
+            val previous = carousel.scrollX
+            carousel.scrollBy(delta.coerceIn(-carousel.width, carousel.width), 0)
+            if (carousel.scrollX != previous) tv.reportInput(kind, "Test row moved sideways")
+            return true
+        }
+        if (dy == 0 || kotlin.math.abs(dx) > kotlin.math.abs(dy)) return false
+        for (pane in arrayOf(scroller, railScroller)) {
+            if (!containsPointer(pane, x, y)) continue
+            val previous = pane.scrollY
+            pane.scrollBy(0, dy.coerceIn(-pane.height, pane.height))
+            if (pane.scrollY != previous && (!wheel || tab != "input" || pane !== scroller)) tv.reportInput(kind, "App pane scrolled")
+            return true
+        }
+        return false
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -148,7 +208,7 @@ class MainActivity : Activity() {
     private fun pickFiles() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         val ok = runCatching { startActivityForResult(i, 1) }.isSuccess
-        if (!ok) Toast.makeText(this, "This TV has no file picker. Use Share in another app and pick TwinDesk TV.", Toast.LENGTH_LONG).show()
+        if (!ok) Toast.makeText(this, "This TV has no file picker. Use Share in another app and pick $appName.", Toast.LENGTH_LONG).show()
     }
 
     private fun showScreen() = startActivity(Intent(this, ViewerActivity::class.java))
@@ -156,6 +216,7 @@ class MainActivity : Activity() {
     // ---- what's shown ----
 
     private fun render() {
+        if (rebuildingPage) return
         val link = tv.link
         val p = link.pair
         val h = link.host
@@ -182,31 +243,51 @@ class MainActivity : Activity() {
             else -> "Not connected"
         }
         // Rebuilt only when something on it changed, so the focus stays where it was.
-        val key = listOf(tab, link.state, p?.phase, p?.code, p?.error, h?.id, h?.name, tv.files.line, tv.files.recent.joinToString(), InputService.running != null, tv.inputAsked,
-            s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.autoShow, storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
+        val pageKey = if (tab == "controls") "$tab:$controlsSection" else tab
+        val key = listOf(pageKey, link.state, p?.phase, p?.code, p?.error, h?.id, h?.name, tv.files.line, tv.files.recent.joinToString(), InputService.running != null, tv.inputAsked,
+            s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.autoShow, s.hoverOutline,
+            s.focusFollowsPointer, s.wheelSpeed, s.reverseWheel, s.outlineColor, s.outlineWidth, (1..8).map { s.shortcut(it) }, tv.networkLabel, tv.pcInputLabel,
+            storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
             tv.discovery.list().joinToString { it.id + it.name + it.invited }, s.hosts().joinToString { it.id + it.name },
             ph.connected, ph.name, pp?.name, pp?.code, pp?.allowed, ph.paired().joinToString()).joinToString("|")
-        if (key == drawn) return
+        if (key == drawn) { updateInputStatus(); return }
         drawn = key
-        val focus = currentFocus?.takeIf { isInBody(it) }?.tag
-        if (title.tag != tab) scroller.scrollTo(0, 0)
-        title.tag = tab
-        body.removeAllViews()
-        title.text = if (p != null || pp != null) "Pairing" else tabs.first { it.first == tab }.second
-        when {
-            p != null -> pairing(p)
-            pp != null -> phonePairing(pp)
-            tab == "connection" -> connection()
-            tab == "screen" -> screen()
-            tab == "sound" -> sound()
-            tab == "files" -> files()
-            tab == "general" -> general()
-            tab == "about" -> about()
-            else -> overview()
+        val focusedView = currentFocus?.takeIf { isInBody(it) }
+        val focus = focusedView?.tag
+        val scrollY = if (title.tag == pageKey) scroller.scrollY else 0
+        rebuildingPage = true
+        try {
+            // Park focus on this page's rail button before detaching a focused control. Otherwise
+            // Android can focus the first rail button, which is normally a navigation action.
+            if (focusedView != null) rail.getValue(tab).requestFocus()
+            if (title.tag != pageKey) scroller.scrollTo(0, 0)
+            title.tag = pageKey
+            inputStatusView = null
+            inputCarousel = null
+            body.removeAllViews()
+            title.text = if (p != null || pp != null) "Pairing" else tabs.first { it.first == tab }.second
+            when {
+                p != null -> pairing(p)
+                pp != null -> phonePairing(pp)
+                tab == "connection" -> connection()
+                tab == "screen" -> screen()
+                tab == "sound" -> sound()
+                tab == "files" -> files()
+                tab == "controls" -> controls()
+                tab == "general" -> general()
+                tab == "input" -> inputTest()
+                tab == "about" -> about()
+                else -> overview()
+            }
+            // Restore the matching control if it is still present on the rebuilt page.
+            if (focusedView != null || p?.phase == "code" || pp?.code?.isNotEmpty() == true) {
+                (all().firstOrNull { focus != null && it.tag == focus } ?: firstInBody())?.requestFocus()
+            }
+        } finally {
+            rebuildingPage = false
         }
         if (link.connected && pendingShare.isNotEmpty()) { tv.files.send(pendingShare); pendingShare = emptyList() }
-        // Back on the same button after a rebuild when the focus was on the page (a pairing code takes it).
-        if (focus != null || p?.phase == "code" || pp?.code?.isNotEmpty() == true) (all().firstOrNull { focus != null && it.tag == focus } ?: firstInBody())?.requestFocus()
+        if (scrollY != 0) scroller.post { if (drawn == key) scroller.scrollTo(0, scrollY) }
     }
 
     private fun all(): List<View> {
@@ -234,7 +315,7 @@ class MainActivity : Activity() {
     private fun overview() {
         val h = tv.link.host
         if (!tv.link.connected || h == null) {
-            text("TwinDesk TV shows a computer’s screen and plays its sound, sends files both ways and takes its mouse and keyboard.", 18f)
+            text("$appName shows a computer’s screen and plays its sound, sends files both ways and takes its mouse and keyboard.", 18f)
             val paired = tv.store.hosts()
             if (paired.isNotEmpty()) {
                 heading("Your computers")
@@ -273,7 +354,7 @@ class MainActivity : Activity() {
             val who = listOfNotNull(h?.takeIf { tv.link.connected }?.let { "${it.name}’s mouse and keyboard" }, tv.phones.takeIf { it.connected }?.let { "${it.name}’s trackpad" }).joinToString(" and ")
             if (InputService.running != null) text(if (tv.link.connected && h != null) "On. Move the pointer past the edge of ${h.name}’s screen towards this TV, as you place it on ${h.name}." else "On. ${tv.phones.name}’s trackpad moves the pointer here.", 16f)
             else {
-                text((if (tv.inputAsked && h != null) "${h.name}’s cursor came over. " else "") + "To use $who here, switch on TwinDesk TV in Accessibility.", 16f)
+                text((if (tv.inputAsked && h != null) "${h.name}’s cursor came over. " else "") + "To use $who here, switch on $appName in Accessibility.", 16f)
                 row(button("Open Accessibility settings", "a11y") { tv.openInputSettings() })
             }
         }
@@ -309,6 +390,7 @@ class MainActivity : Activity() {
         text("Connects to the computer this TV used last.", 15f)
         choices("Open the screen when a computer shares", listOf("on" to "On", "off" to "Off"), if (tv.store.autoShow) "on" else "off") { tv.store.autoShow = it == "on"; tv.changed() }
         text("When a computer picks this TV in Share screen, its screen opens here. With Off, open it from Screen.", 15f)
+        row(button("Pointer, wheel and shortcuts", "gocontrols") { rail.getValue("controls").requestFocus() })
         heading("This TV’s name")
         text("Computers see this TV as ${tv.store.deviceName}. Change it in the TV’s Settings, under Device Preferences › About › Device name.", 16f)
         if (Build.VERSION.SDK_INT < 29) {
@@ -321,12 +403,127 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun controls() {
+        if (tv.pcUsesAdb) text("The PC has selected ADB. These controls apply in Accessibility mode.", 15f)
+        row(*listOf("pointer" to "Pointer", "wheel" to "Wheel", "shortcuts" to "Shortcuts").map { (id, label) ->
+            button(label, "controls:$id") { controlsSection = id; render() }.apply { isActivated = id == controlsSection }
+        }.toTypedArray())
+        when (controlsSection) {
+            "wheel" -> wheelControls()
+            "shortcuts" -> shortcutControls()
+            else -> pointerControls()
+        }
+    }
+
+    private fun pointerControls() {
+        choices("Hover outline", listOf("on" to "On", "off" to "Off"), if (tv.store.hoverOutline) "on" else "off") {
+            tv.store.hoverOutline = it == "on"
+            InputService.running?.refreshHoverOutline()
+            tv.changed()
+        }
+        text("Outlines the item under the computer’s cursor when it can be clicked through Accessibility.", 15f)
+        choices("Focus follows pointer", listOf("on" to "On", "off" to "Off"), if (tv.store.focusFollowsPointer) "on" else "off") {
+            tv.store.focusFollowsPointer = it == "on"
+            tv.changed()
+        }
+        text("Moves keyboard focus to supported items outside scrollable panes. In lists and carousels, Hover outline shows the item without moving focus.", 15f)
+        choices("Outline color", listOf("blue" to "Blue", "white" to "White", "yellow" to "Yellow"), tv.store.outlineColor) {
+            tv.store.outlineColor = it
+            InputService.running?.refreshHoverOutline()
+            tv.changed()
+        }
+        choices("Outline thickness", listOf("normal" to "Normal", "thick" to "Thick"), tv.store.outlineWidth) {
+            tv.store.outlineWidth = it
+            InputService.running?.refreshHoverOutline()
+            tv.changed()
+        }
+    }
+
+    private fun wheelControls() {
+        choices("Wheel speed", listOf("slow" to "Slow", "normal" to "Normal", "fast" to "Fast"), tv.store.wheelSpeed) {
+            tv.store.wheelSpeed = it
+            tv.changed()
+        }
+        choices("Reverse wheel direction", listOf("on" to "On", "off" to "Off"), if (tv.store.reverseWheel) "on" else "off") {
+            tv.store.reverseWheel = it == "on"
+            tv.changed()
+        }
+    }
+
+    private fun shortcutControls() {
+        heading("PC keyboard shortcuts")
+        text("Select a function key to cycle its TV action. To return the pointer to the PC, use the cursor-sharing hotkey shown on the PC’s Mouse page.", 15f)
+        for (start in listOf(1, 3, 5, 7)) row(*(start..start + 1).map { index ->
+            val options = InputService.SHORTCUTS
+            val selected = options.indexOfFirst { it.first == tv.store.shortcut(index) }.coerceAtLeast(0)
+            button("F$index · ${options[selected].second}", "shortcut:$index") {
+                tv.store.setShortcut(index, options[(selected + 1) % options.size].first)
+                tv.changed()
+            }
+        }.toTypedArray())
+    }
+
+    private fun inputTest() {
+        fact("TV network", tv.networkLabel)
+        fact("PC connection", if (tv.link.connected) "Connected" else "Disconnected")
+        fact("PC input", tv.pcInputLabel)
+        fact("Accessibility", if (InputService.running == null) "Off" else "Running")
+        if (InputService.running == null) row(button("Open Accessibility settings", "input:a11y") { tv.openInputSettings() })
+        inputStatusView = TextView(this).apply {
+            textSize = 17f
+            setTextColor(0xFFFFFFFF.toInt())
+        }.also { body.addView(it) }
+        updateInputStatus()
+        heading("Try PC input")
+        row(button("Click this target", "input:click") {
+            tv.reportInput("Click", "Test button activated")
+        }.apply {
+            setOnLongClickListener { tv.reportInput("Click", "Test button long-pressed"); true }
+        }, button("Reset results", "input:reset") { tv.resetInputReport() })
+        body.addView(EditText(this).apply {
+            tag = "input:edit"
+            hint = "Type here with the PC keyboard"
+            isSingleLine = true
+        })
+        heading("Overlapping click test")
+        text("Click either exposed end to activate its button. Over the shared middle, the outline should disappear and the click should be skipped.", 15f)
+        val overlap = FrameLayout(this)
+        for ((index, label) in listOf("Left target", "Right target").withIndex()) {
+            val target = button(label, "input:overlap:$index") { tv.reportInput("Click", "$label activated") }
+            overlap.addView(target, FrameLayout.LayoutParams((192 * dp).toInt(), (60 * dp).toInt()).apply {
+                marginStart = (128 * dp * index).toInt()
+                topMargin = (12 * dp * index).toInt()
+            })
+        }
+        body.addView(overlap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (76 * dp).toInt()))
+        heading("Horizontal scroll test")
+        text("Roll the wheel over the row to scroll sideways, or drag it left and right.", 15f)
+        val carousel = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (index in 1..8) carousel.addView(button("Tile $index", "input:tile:$index") {
+            tv.reportInput("Click", "Tile $index activated")
+        }, LinearLayout.LayoutParams((140 * dp).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
+        inputCarousel = HorizontalScrollView(this).apply {
+            addView(carousel)
+            isScrollbarFadingEnabled = false
+        }.also { body.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+        text("Roll the wheel or drag up and down to reveal more items. Hold the test button to check long press.", 15f)
+        for (index in 1..8) row(button("Scroll test item $index", "input:scroll:$index") {
+            tv.reportInput("Click", "List item $index activated")
+        })
+    }
+
+    private fun updateInputStatus() {
+        inputStatusView?.text = listOf("Pointer", "Focus", "Click", "Drag", "Wheel", "Keyboard").joinToString("\n") {
+            "$it · ${tv.inputReport[it] ?: "Waiting for input"}"
+        }
+    }
+
     private fun about() {
         val version = runCatching { @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, (12 * dp).toInt()) }
         r.addView(ImageView(this).apply { setImageResource(R.drawable.twindesk_logo) }, LinearLayout.LayoutParams((88 * dp).toInt(), (88 * dp).toInt()))
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), 0, 0, 0) }
-        words.addView(TextView(this).apply { text = "TwinDesk TV"; textSize = 26f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
+        words.addView(TextView(this).apply { text = appName; textSize = 26f; setTextColor(0xFFFFFFFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
         words.addView(TextView(this).apply { text = "Version $version"; textSize = 16f; setTextColor(0xFFB0B0B8.toInt()) })
         r.addView(words)
         body.addView(r)
@@ -346,7 +543,7 @@ class MainActivity : Activity() {
         if (needsComputer("see its screen here")) return
         val h = tv.link.host ?: return
         if (!tv.webViewOk) {
-            text("This TV’s Android System WebView (version ${tv.webView}) is too old for ${h.name}’s screen and sound. Update Android System WebView in the Play Store, then open TwinDesk TV again. Files and the cursor work now.", 16f)
+            text("This TV’s Android System WebView (version ${tv.webView}) is too old for ${h.name}’s screen and sound. Update Android System WebView in the Play Store, then open $appName again. Files and the cursor work now.", 16f)
             row(button("Open the Play Store", "webview") { openWebViewStore() })
             return
         }
@@ -379,7 +576,7 @@ class MainActivity : Activity() {
         if (needsComputer("send and receive files")) return
         val h = tv.link.host ?: return
         row(button("Send files to ${h.name}", "send") { pickFiles() })
-        text("Files from ${h.name} go to Downloads › TwinDesk. You can also use Share in another app and pick TwinDesk TV.", 15f)
+        text("Files from ${h.name} go to Downloads › TwinDesk. You can also use Share in another app and pick $appName.", 15f)
         heading("Recent")
         val recent = tv.files.recent.toList()
         if (recent.isEmpty()) text(tv.files.line.ifEmpty { "Nothing yet." }, 16f)
