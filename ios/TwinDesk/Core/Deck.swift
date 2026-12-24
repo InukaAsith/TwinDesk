@@ -42,7 +42,11 @@ final class Deck: Feature {
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
         switch t {
         case "deck.offer":
-            DispatchQueue.main.async { self.offered = true; _ = self.core.send(msg("deck.hello")); self.core.changed() }
+            DispatchQueue.main.async {
+                if m.bool("off") { self.reset() } // turned off on the computer's Deck page
+                else { self.offered = true; _ = self.core.send(msg("deck.hello")) }
+                self.core.changed()
+            }
         case "deck.layout":
             DispatchQueue.main.async {
                 self.layout = m.obj("layout")

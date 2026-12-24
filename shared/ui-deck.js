@@ -6,7 +6,7 @@
 //   move it (or onto a page's name), drag its corner to resize it, click an empty cell to add one.
 //   Beside it, the selected tile: its look, its action (chosen in the action picker) and the
 //   action's options. The window space: its layouts, each a set of zones drawn on a 12 × 12 grid.
-// Shown only while a device with a Deck is connected (state.deck.surface). Loaded only while the
+// Shown only while a device with a Deck is connected (state.deck.near), on or off by the switch at its top. Loaded only while the
 // Deck module is on (shared/modules.js), its stylesheet with it.
 'use strict';
 
@@ -39,8 +39,9 @@
     icon: 'deck',
     color: 'linear-gradient(#bf5af2, #5e5ce6)',
     desc: 'Tiles on your phone that run shortcuts, media, sound, windows and more on this computer.',
-    hidden: (s) => !(s.deck && s.deck.surface && s.deck.surface.length),
-    badge: (s) => (s.deck && s.deck.surface && s.deck.surface.length ? 'on' : ''),
+    hidden: (s) => !(s.deck && s.deck.near),
+    master: { get: (s) => !!(s.deck && s.deck.on), set: (v) => UI.api.deckOn(v) },
+    badge: (s) => (s.deck && s.deck.on && s.deck.surface && s.deck.surface.length ? 'on' : ''),
     build(body) {
       const api = UI.api;
       const mac = /Mac/.test(navigator.platform);
@@ -1081,7 +1082,7 @@
         can = d.can || [];
         caps = d.caps || {};
         if (d.platform) platform = d.platform;
-        where.textContent = d.surface && d.surface.length ? t('On {names}. Changes show there at once.', { names: d.surface.join(', ') }) : '';
+        where.textContent = !d.on ? '' : d.surface && d.surface.length ? t('On {names}. Changes show there at once.', { names: d.surface.join(', ') }) : '';
         const incoming = JSON.stringify(d.layout);
         const editing = body.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
         if (!L || (incoming !== sent && incoming !== JSON.stringify(L) && !editing && !saveTimer)) {
