@@ -33,7 +33,7 @@ test('a TV keeps its ADB preference while input falls back to Accessibility', ()
   assert.equal(messages.at(-1), 'phone');
 });
 
-test('TV ADB reconnect uses the paired TV address and skips pairing services', async () => {
+async function reconnect(ports, lastPort) {
   const address = '192.0.2.10';
   const attempts = [];
   let connected = false;
@@ -42,26 +42,37 @@ test('TV ADB reconnect uses the paired TV address and skips pairing services', a
     phone: { info: { caps: ['tv'] } },
     server: { current: { os: 'android' } },
     adbAddress: () => address,
-    lastPort: new Map(),
+    lastPort: new Map([[address, lastPort]]),
     _findDevice: async () => connected ? address + ':43210' : null,
+    _set: () => {},
     _startControl: async () => { assert.equal(bridge.serial, address + ':43210'); },
     adb: {
       available: true,
       mdns: async () => [
         { type: 'connect', address: '192.0.2.11', port: 43211 },
         { type: 'pairing', address, port: 43212 },
-        { type: 'connect', address, port: 43210 },
+        ...ports.map((port) => ({ type: 'connect', address, port })),
       ],
       connect: async (host, port) => {
         attempts.push([host, port]);
-        connected = true;
-        return { ok: true };
+        connected = port === 43210;
+        return { ok: connected };
       },
     },
   });
 
   await bridge._step();
-  assert.deepEqual(attempts, [[address, 43210]]);
+  assert.ok(attempts.length <= 3);
+  assert.ok(attempts.every(([host, port]) => host === address && ports.includes(port)));
   assert.equal(bridge.lastPort.get(address), 43210);
   assert.equal(bridge.serial, address + ':43210');
+  return attempts;
+}
+
+test('TV ADB reconnect uses the paired TV address and skips pairing services', async () => {
+  assert.deepEqual(await reconnect([43210]), [['192.0.2.10', 43210]]);
+});
+
+test('a fresh TV port remains reachable when the mDNS cache contains stale ports', async () => {
+  await reconnect([43210, 43213, 43214, 43215], 43213);
 });
