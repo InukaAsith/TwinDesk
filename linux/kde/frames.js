@@ -29,6 +29,7 @@ class Frames {
         this.buf = Buffer.allocUnsafeSlow(w * h + 2 * Math.ceil(w / 2) * Math.ceil(h / 2));
       } else {
         this.latest = { data: this.buf, width: this.width, height: this.height };
+        this.size = { width: this.width, height: this.height };
         this.width = 0;
         this.buf = Buffer.alloc(8);
         this.flush();
@@ -49,8 +50,7 @@ class Frames {
   }
 }
 
-function capture(uuid, fps, fail) {
-  const frames = new Frames();
+function openCapture(uuid, fps, fail, frames) {
   const child = spawn(binary, [uuid, String(Math.round(Math.min(60, fps || 30)))], { stdio: ['ignore', 'pipe', 'pipe'] });
   let stopped = false, error = '';
   const stop = () => {
@@ -72,6 +72,32 @@ function capture(uuid, fps, fail) {
     clearTimeout(timeout);
     try { frames.push(chunk); } catch (e) { abort(e.message); }
   });
-  return { pull: (send) => frames.pull(send), stop };
+  return stop;
+}
+
+// A KWin stream may keep its old buffer size after the application commits a
+// resize. Reopen just that source once per settled change, preserving the
+// renderer's outstanding pull and the existing WebRTC track.
+function capture(uuid, fps, fail, open = openCapture) {
+  let frames = new Frames(), timer;
+  let close = open(uuid, fps, fail, frames);
+  function geometry({ width, height, scale }) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const size = frames.size;
+      if (!size || !scale || (Math.abs(size.width - width * scale) <= 2 &&
+          Math.abs(size.height - height * scale) <= 2)) return;
+      close();
+      const send = frames.send;
+      frames = new Frames();
+      if (send) frames.pull(send);
+      close = open(uuid, fps, fail, frames);
+    }, 350);
+  }
+  return {
+    pull: send => frames.pull(send),
+    geometry,
+    stop() { clearTimeout(timer); close(); },
+  };
 }
 module.exports = { binary, capture, Frames };

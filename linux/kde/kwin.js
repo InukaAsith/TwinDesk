@@ -127,7 +127,10 @@ function execute(m) {
       routeInput(m.uuid, { t: 'prepare' });
       break;
     case 'input':
-      if (w.minimized) routeInput(m.uuid, m.input);
+      // An explicit click hands control back to the viewer. Never park a
+      // restored window for a hover, a key, a resize or a stale button-up.
+      if (!w.minimized && m.input.t === 'in.md') w.minimized = true;
+      if (w.minimized || m.input.t === 'release') routeInput(m.uuid, m.input);
       return;
     case 'resize': position(w, m); break;
     case 'return':

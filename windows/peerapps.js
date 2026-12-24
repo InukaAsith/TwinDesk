@@ -14,7 +14,8 @@ const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
-const WINDOW_RESIZE_MS = 100;
+const WINDOW_RESIZE_MS = 80;
+const followsLinux = (link, info) => info.moved && link.peerOs === P.OS.LINUX;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
 class PeerApps {
@@ -300,7 +301,7 @@ class PeerApps {
 
   _watchSize(w) {
     const { win } = w;
-    const follow = w.info.moved && this.link.peerOs === P.OS.LINUX;
+    const follow = followsLinux(this.link, w.info);
     let timer;
     const sendSize = () => {
       clearTimeout(timer);
@@ -309,8 +310,14 @@ class PeerApps {
       const [cw, ch] = win.getContentSize();
       const { wid, scale } = w.info;
       // Compare in DIPs. Fractional DPI makes rounding the same size twice lossy.
-      if (follow && cw === Math.round(w.info.w / scale) && ch === Math.round(w.info.h / scale)) return;
       if (cw <= 0 || ch <= 0) return;
+      if (follow) {
+        const width = Math.round(w.info.w / scale), height = Math.round(w.info.h / scale);
+        // A snap/restore can return to the old size before the last reply arrives.
+        const last = w.viewerSize || { width, height };
+        if (cw === last.width && ch === last.height) return;
+        w.viewerSize = { width: cw, height: ch };
+      }
       w.sizedAt = Date.now();
       this.link.send({ t: T.PAPP_SIZE, wid, w: Math.round(cw * scale), h: Math.round(ch * scale) });
     };
@@ -321,7 +328,7 @@ class PeerApps {
       if (!timer) timer = setTimeout(sendSize, WINDOW_RESIZE_MS);
     };
     win.once('ready-to-show', schedule);
-    win.on('resize', schedule);
+    for (const event of ['resize', 'maximize', 'unmaximize', 'restore', 'show']) win.on(event, schedule);
     win.once('closed', () => clearTimeout(timer));
   }
 
@@ -335,6 +342,8 @@ class PeerApps {
 
   // Never bigger than the other PC's work area (1:1 pixels, nothing upscaled) nor this monitor's.
   _limit(w) {
+    // A mapped Linux window can be displayed larger than its source display.
+    if (followsLinux(this.link, w.info)) return;
     const wa = displays.getDisplayMatching(w.win.getBounds()).workArea;
     const s = w.info.scale;
     const mw = Math.min(wa.width, w.info.maxW ? Math.floor(w.info.maxW / s) : wa.width);
@@ -356,7 +365,9 @@ class PeerApps {
     if (old.id !== info.id) this._dress(w);
     if (old.maxW !== info.maxW || old.maxH !== info.maxH || old.scale !== info.scale) this._limit(w);
     // Resized over there (not by us a moment ago): follow it.
+    if (followsLinux(this.link, info) && w.win.isMaximized()) return;
     if ((old.w !== info.w || old.h !== info.h) && Date.now() - w.sizedAt > 1500) {
+      w.viewerSize = null;
       w.win.setContentSize(Math.round(info.w / info.scale), Math.round(info.h / info.scale));
     }
   }

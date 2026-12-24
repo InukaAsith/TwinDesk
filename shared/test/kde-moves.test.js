@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const Module = require('node:module');
 const { T } = require('../protocol');
-const { Frames } = require('../../linux/kde/frames');
+const { Frames, capture } = require('../../linux/kde/frames');
 const { target, fit, describe } = require('../../linux/kde/geometry');
 const { Moves, destination } = require('../../linux/kde/moves');
 
@@ -28,7 +28,7 @@ function model(t) {
   const onChange = () => {};
   Object.assign(link, { status: { state: 'connected' }, current: { transport: 'lan' }, send: m => sent.push(m) });
   Object.assign(helper, { running: true, send: (cmd, args) => commands.push({ cmd, ...args }) });
-  Object.assign(sender, { start: s => streams.push(s), stop: s => stopped.push(s), inset() {} });
+  Object.assign(sender, { start: s => streams.push(s), stop: s => stopped.push(s), inset() {}, windowGeometry() {} });
   const kvm = { mode: 'home', cfg: { mouse: true, keyboard: true }, map: { zones: () => '0.1000-0.7000' }, crossingSide: 'right',
     _canDrive: () => true, blockEdge: () => false, _onHelper: () => { kvm.mode = 'driving'; } };
   const moves = new Moves({ kvm, settings, helper, onChange, apps: () => pc });
@@ -93,6 +93,17 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   assert.equal(w.frameGeometry.width, 408);
   assert.equal(w.minimized, true);
   assert.equal(workspace.activeWindow, undefined);
+  w.minimized = false;
+  w.minimizedChanged.fire();
+  for (const t of [T.IN_MOVE, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, 'release']) {
+    next(JSON.stringify({ uuid: 'one', cmd: 'input', input: { t } }));
+  }
+  cmd('resize');
+  assert.equal(w.minimized, false);
+  assert.deepEqual(routed.slice(2), [{ t: 'release' }]);
+  next(JSON.stringify({ uuid: 'one', cmd: 'input', input }));
+  assert.equal(w.minimized, true);
+  assert.deepEqual(routed.at(-1), input);
   w.frameGeometry.x = 999;
   cmd('stop');
   assert.equal(w.minimized, false);
@@ -198,7 +209,36 @@ test('I420 framing handles odd dimensions, split headers, backpressure and inval
   assert.throws(() => frames.push(Buffer.alloc(8, 255)), /dimensions/);
 });
 
-test('returning home releases the plugin and ignores late viewer input', t => {
+test('only a persistent capture size mismatch reopens the source and keeps the pending pull', async t => {
+  const sources = [];
+  let closed = 0;
+  const feed = capture('test-window', 30, assert.fail, (id, fps, fail, frames) => {
+    sources.push(frames);
+    return () => { closed++; };
+  });
+  t.after(() => feed.stop());
+  const wait = () => new Promise(resolve => setTimeout(resolve, 430));
+  const frame = Buffer.alloc(8 + 24);
+  frame.writeUInt32LE(4, 0);
+  frame.writeUInt32LE(4, 4);
+  sources[0].push(frame);
+  const received = [];
+  const pull = () => feed.pull(f => received.push(f.width));
+  pull();
+  pull();
+  feed.geometry({ width: 800, height: 600, scale: 1 });
+  feed.geometry({ width: 2, height: 2, scale: 2 });
+  await wait();
+  assert.equal(sources.length, 1);
+  feed.geometry({ width: 800, height: 600, scale: 1 });
+  await wait();
+  assert.equal(closed, 1);
+  assert.equal(sources.length, 2);
+  sources[1].push(frame);
+  assert.deepEqual(received, [4, 4]);
+});
+
+test('returning home releases the plugin and requires a fresh click from the viewer', t => {
   const { moves, kvm, start, sender, commands, link } = model(t);
   start();
   sender.emit('state', 1, { status: 'live' });
@@ -209,11 +249,22 @@ test('returning home releases the plugin and ignores late viewer input', t => {
   moves.modeChanged();
   assert.equal(commands.at(-1).input.t, 'release');
   const before = commands.length;
-  for (const type of [T.IN_DOWN, T.IN_MOVE, T.IN_UP, T.IN_KEY_DOWN, T.IN_WHEEL]) {
+  for (const type of [T.IN_MOVE, T.IN_UP, T.IN_KEY_DOWN, T.IN_WHEEL]) {
     link.emit(type, { t: type, wid: 1, x: .1, y: .1, code: 'KeyA', b: 0 });
   }
   assert.equal(commands.length, before);
   assert.equal(moves.receiver, null);
+  const click = () => link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: .1, y: .1, b: 0 });
+  kvm.mode = 'driven';
+  click();
+  kvm.mode = 'driving';
+  kvm.partner = 'another-pc';
+  click();
+  assert.equal(commands.length, before);
+  kvm.mode = 'home';
+  click();
+  link.emit(T.IN_UP, { t: T.IN_UP, wid: 1, x: .1, y: .1, b: 0 });
+  assert.deepEqual(commands.slice(before).map(c => c.input.t), [T.IN_DOWN, T.IN_UP]);
 });
 
 test('plugin rejects malformed, unselected and locked input and allows a fresh click after release', t => {
@@ -245,8 +296,17 @@ test('hover, wheel, typing and a locally restored window never initiate focus', 
   for (const type of [T.IN_MOVE, T.IN_KEY_DOWN, T.IN_WHEEL, T.IN_UP]) {
     link.emit(type, { t: type, wid: 1, x: .1, y: .1, code: 'KeyA', b: 0 });
   }
+  assert.equal(commands.at(-1).cmd, 'park');
+  const w = moves.windows.get(drag.uuid);
+  const session = w.pc.streams.get(1);
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: .3, y: .4, b: 0 });
   moves.event({ ...drag, event: 'change', active: true, minimized: false });
+  assert.equal(commands.at(-1).input.t, 'release');
+  assert.equal(w.pc.moved.get(1), w);
+  assert.ok(session);
+  assert.equal(w.pc.streams.get(1), session);
   link.emit(T.IN_DOWN, { t: T.IN_DOWN, wid: 1, x: 0, y: 0, b: 0 });
+  assert.equal(commands.at(-1).input.t, T.IN_DOWN);
   assert.ok(!commands.some(c => ['inject', 'moveTo', 'focus'].includes(c.cmd)));
 });
 
@@ -259,6 +319,9 @@ test('Windows sizes round trip in DIP at fractional scales, including a resize b
   link.emit(T.PAPP_SIZE, { wid: 1, w: 556, h: 268 });
   const w = pc.moved.get(1);
   assert.deepEqual(w.size, { width: 445, height: 214 });
+  link.emit(T.PAPP_SIZE, { wid: 1, w: 2500, h: 1250 });
+  assert.deepEqual(w.size, { width: 1536, height: 768 });
+  link.emit(T.PAPP_SIZE, { wid: 1, w: 556, h: 268 });
   for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
     w.target.scale = scale;
     const wire = describe(w);
@@ -304,6 +367,16 @@ test('Windows follows intermediate sizes, flushes the final size and suppresses 
   Object.assign(info, { w: 675, h: 413 });
   win.emit('resized');
   assert.equal(sent.length, 2);
+  bounds = [1536, 824];
+  win.emit('maximize');
+  await new Promise(resolve => setTimeout(resolve, 140));
+  assert.deepEqual(sent.at(-1), { t: T.PAPP_SIZE, wid: 1, w: 1920, h: 1030 });
+  bounds = [540, 330];
+  win.emit('unmaximize');
+  win.emit('restore');
+  await new Promise(resolve => setTimeout(resolve, 140));
+  assert.deepEqual(sent.at(-1), { t: T.PAPP_SIZE, wid: 1, w: 675, h: 413 });
+  assert.equal(sent.length, 4);
   win.emit('closed');
 });
 

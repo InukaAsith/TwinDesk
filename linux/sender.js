@@ -78,6 +78,10 @@ class Sender extends EventEmitter {
     return session;
   }
 
+  windowGeometry(session, info) {
+    this.kdeFeeds.get(session)?.geometry(info);
+  }
+
   // A window's picture cut by [left, right, top, bottom] px from now on (none: whole).
   inset(session, inset) {
     if (this.live.has(session)) this._toWin({ t: 'inset', session, inset: inset || null });
