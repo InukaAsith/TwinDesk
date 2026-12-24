@@ -387,6 +387,7 @@ function setupIpc(ctx) {
   handle('iosSign', (o) => require('../../shared/iossign-host.js').act(ctx.iosSign && ctx.iosSign(), require('electron').dialog, o));
   handle('iosSignIpa', () => require('../../shared/iossign-host.js').pickIpa(ctx.iosSign && ctx.iosSign(), require('electron').dialog));
   // The Deck page (shared/ui-deck.js): the layout, Try (runs a button here), the app picker.
+  handle('deckOn', (v) => { const d = ctx.deck && ctx.deck(); if (d) d.turn(v === true); }); // the page's switch
   handle('deckSave', (layout) => { const d = ctx.deck && ctx.deck(); if (d && layout && typeof layout === 'object') d.save(layout); });
   handle('deckTry', (action) => { const d = ctx.deck && ctx.deck(); if (d && action && typeof action === 'object') d.exec(action).catch(() => {}); });
   handle('deckApps', () => { const d = ctx.deck && ctx.deck(); return d ? d.apps().catch(() => []) : []; });

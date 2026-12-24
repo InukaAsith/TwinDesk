@@ -12,6 +12,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## 3.4.1
 
 ### Fixed
+- **The Deck has a switch at the top of its page**, like the other features (Windows, Mac and Linux, one-to-one and
+  Multi-device). It works at once, with no restart: off, phones and tablets hide their Deck and nothing they send to it
+  runs. The layout stays.
 - **Linux: TwinDesk opens again** (#645, #649, #646 by [@icariantk](https://github.com/icariantk)). 3.4.0 stopped while starting, on
   every distribution and in both modes, and no window came. An installed 3.4.0 can't update itself: download 3.4.1 and
   install it over it. Thanks to [@mehmedyusufo](https://github.com/mehmedyusufo), who found the cause,

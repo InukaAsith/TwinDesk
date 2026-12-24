@@ -188,6 +188,41 @@ const fakeSys = {
   second.emit('closed');
   assert.deepStrictEqual(d.view().surface, ['Pixel']);
 
+  // The page's switch: the phone is told, nothing runs, the page stays to turn it on again.
+  second.current = null;
+  d.turn(false);
+  assert.strictEqual(settings.deckOff, true);
+  assert.deepStrictEqual(server.last(T.DECK_OFFER), { t: T.DECK_OFFER, v: 2, off: true });
+  assert.ok(!d.view().on && d.view().near, 'off, its page still there');
+  calls.length = 0;
+  const firstTile = lay.layout.spaces[0].pages[0].tiles[0].id;
+  server.emit(`t:${T.DECK_RUN}`, { id: firstTile });
+  assert.strictEqual(server.last(T.DECK_DONE).ok, false);
+  assert.strictEqual(calls.length, 0, 'nothing ran');
+  // A phone that connects while it's off isn't offered it.
+  second.current = { os: 'ios', name: 'iPhone' };
+  const offers = () => second.sent.filter((m) => m.t === T.DECK_OFFER).length;
+  const had = offers();
+  second.emit('client', second.current);
+  assert.strictEqual(offers(), had);
+  d.turn(true);
+  assert.deepStrictEqual(server.last(T.DECK_OFFER), { t: T.DECK_OFFER, v: 2 });
+  assert.strictEqual(offers(), had + 1, 'offered to the one that came meanwhile too');
+  assert.ok(d.view().on && d.view().near);
+  second.emit('closed');
+  second.current = null;
+  // TwinDesk Web hears deck.layout {off}, also when it says hello while it's off.
+  const webBus = new FakeServer();
+  const webDeck = d.web(webBus);
+  d.turn(false);
+  webBus.current = { os: 'web', name: 'Tablet' };
+  webBus.emit(`t:${T.DECK_HELLO}`, {});
+  assert.strictEqual(webBus.last(T.DECK_LAYOUT).off, true);
+  d.turn(true);
+  assert.ok(webBus.last(T.DECK_LAYOUT).layout, 'on again: its layout, with no hello');
+  webDeck.shutdown();
+  server.emit(`t:${T.DECK_HELLO}`, {});
+
   // A device's save keeps the paths.
   const edit = JSON.parse(JSON.stringify(lay.layout));
   M.find(edit, 'sc').label = 'Nightly';
