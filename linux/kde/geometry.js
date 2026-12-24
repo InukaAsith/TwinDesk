@@ -45,4 +45,13 @@ function describe(w) {
     w: px(w.size.width), h: px(w.size.height), scale };
 }
 
-module.exports = { target, fit, describe };
+// Windows positions every menu (including nested menus) relative to the
+// root content area. Negative offsets and overflow are intentional.
+function describePopup(w, menu) {
+  const scale = w.target.scale;
+  const px = value => Math.round(value * scale);
+  return { wid: menu.wid, id: 'moved', popup: true, owner: w.wid,
+    x: px(menu.x), y: px(menu.y), w: px(menu.width), h: px(menu.height), scale };
+}
+
+module.exports = { target, fit, describe, describePopup };

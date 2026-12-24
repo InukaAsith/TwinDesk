@@ -69,7 +69,11 @@ class PcApps {
     link.on(T.PAPP_LAUNCH, (m) => typeof m.id === 'string' && this._launch(m.id));
     link.on(T.PAPP_FOCUS, (m) => this._mine(m.wid) && !this._popup(m.wid) && this._raise(m.wid));
     // Closing a moved window's copy over there brings it back here (it isn't closed); one ReZume sent stays open here.
-    link.on(T.PAPP_CLOSE, (m) => this._mine(m.wid) && (this.moved.has(m.wid) ? this.bringBack(m.wid) : this._unfollow(m.wid) || this.helper.send('winClose', { wid: m.wid })));
+    link.on(T.PAPP_CLOSE, ({ wid }) => {
+      if (!this._mine(wid) || (this.kdeMoves && this._popup(wid))) return;
+      if (this.moved.has(wid)) this.bringBack(wid);
+      else if (!this._unfollow(wid)) this.helper.send('winClose', { wid });
+    });
     link.on(T.PAPP_RETURN, (m) => this.moved.has(m.wid) && this.bringBack(m.wid, true));
     link.on(T.PAPP_SIZE, (m) => {
       const ok = (v) => Number.isInteger(v) && v >= 50 && v <= 16384;
@@ -380,7 +384,9 @@ class PcApps {
     this.sentKey = key;
     this.windows = list;
     for (const wid of this.failed) if (!list.some((w) => w.wid === wid)) this.failed.delete(wid);
-    const offered = this.kdeMoves ? list.filter(w => w.moved && this.moved.has(w.wid)) : list;
+    const offered = this.kdeMoves ? list.filter(w => w.popup
+      ? this.kdeMoves.popup(this, w.wid) && this.moved.has(w.owner)
+      : w.moved && this.moved.has(w.wid)) : list;
     const want = this.macAccepts && (this.kdeMoves || this.allowed || this.rezumes) ? new Set(offered.map(w => w.wid)) : new Set();
     for (const [wid, session] of this.streams) {
       if (!want.has(wid)) {
@@ -394,14 +400,18 @@ class PcApps {
     if (start.length) {
       const sources = this.kdeMoves ? [] : await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
       for (const wid of start) {
-        if (this.streams.has(wid) || !this.windows.some((w) => w.wid === wid)) continue;
+        const info = this.windows.find(w => w.wid === wid);
+        if (this.streams.has(wid) || !info) continue;
         const src = sources.find((s) => s.id.startsWith('window:' + wid + ':'));
+        const menu = this.kdeMoves?.popup(this, wid);
+        const parent = menu && this.streams.get(info.owner);
+        if (menu && !parent) continue;
         const session = this.sender.start({
-          ...(this.kdeMoves ? { kdeWindow: this.moved.get(wid).uuid } : { sourceId: src ? src.id : 'window:' + wid + ':0' }),
+          ...(this.kdeMoves ? { kdeWindow: (menu || this.moved.get(wid)).uuid, kdeParent: parent } : { sourceId: src ? src.id : 'window:' + wid + ':0' }),
           width: MAX_W, height: MAX_H, follow: true,
           mbps: this.settings.pcScreen.mbps, fps: PcScreen.fps(displays.getPrimaryDisplay(), this.settings.pcScreen.fps),
           steady: !!(this.settings.monitor && this.settings.monitor.pacing === 'steady'), // Playback › Steady
-          inset: (this.windows.find((w) => w.wid === wid) || {}).inset, offer: { kind: 'window', wid },
+          inset: info.inset, offer: { kind: 'window', wid },
         });
         this.streams.set(wid, session);
       }

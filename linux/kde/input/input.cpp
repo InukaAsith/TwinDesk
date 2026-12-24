@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <plugin.h>
+#include <scene/windowitem.h>
+#include <scene/shadowitem.h>
 #include <input.h>
+#include <pointer_input.h>
 #include <keyboard_input.h>
 #include <wayland/display.h>
 #include <wayland-server-protocol.h>
@@ -20,7 +23,7 @@
 #include <QSet>
 #include <algorithm>
 #include <chrono>
-#include <cmath>
+#include <utility>
 #include <cstring>
 #include <linux/input-event-codes.h>
 
@@ -43,12 +46,30 @@ public:
                 });
         connect(workspace(), &Workspace::windowAdded, this, [this](Window *w) {
             if (!ownsPopup(w)) return;
-            fitPopup(w);
-            connect(w, &Window::frameGeometryChanged, this, [this, w] {
-                if (ownsPopup(w)) fitPopup(w);
-            });
+            // Offscreen window capture still draws the popup. Keep it off the local desktop.
+            if (!w->isHidden()) {
+                hiddenMenus.append(w);
+                // The receiver draws its own shadow. A source shadow would
+                // spill beyond the crop into the main window's picture.
+                auto *item = w->windowItem();
+                auto *shadow = item ? item->shadowItem() : nullptr;
+                if (shadow && shadow->explicitVisible()) {
+                    hiddenShadows.insert(w, shadow);
+                    shadow->setVisible(false);
+                }
+                w->setHidden(true);
+                // KWin may already have entered the popup under the local
+                // cursor before windowAdded reached us. Re-test in place.
+                auto *pointer = input()->pointer();
+                if (pointer->focus() == w || pointer->hover() == w) {
+                    pointerNeedsEnter = true;
+                    pointer->update();
+                }
+            }
         });
         connect(workspace(), &Workspace::windowRemoved, this, [this](Window *w) {
+            hiddenMenus.removeAll(w);
+            hiddenShadows.remove(w);
             if (w == target) reset();
             else if (w == pointed) {
                 leavePointer();
@@ -108,18 +129,31 @@ public Q_SLOTS:
         if (type != "in.md" && type != "in.mu" && type != "in.mm") return false;
         const double x = event.value("x").toDouble(-1), y = event.value("y").toDouble(-1);
         if (x < 0 || x > 1 || y < 0 || y > 1) return false;
-        const auto bounds = captureBounds(w);
+        Window *menu = nullptr;
+        if (event.contains("popup")) {
+            menu = workspace()->findWindow(QUuid(event.value("popup").toString()));
+            // A late packet from a destroyed menu must not click the parent.
+            if (target != w || !ownsPopup(menu) || !menu->surface()->isMapped() || !hiddenMenus.contains(menu)) return false;
+        }
+        const auto bounds = (menu ? menu : w)->frameGeometry();
         const QPointF global(bounds.x() + x * (bounds.width() - 1), bounds.y() + y * (bounds.height() - 1));
         if (type == "in.md" && target != w) {
             if (root->inputSurfaceAt(w->mapToLocal(global)) != root || !attach(w)) return false;
         }
         if (w != target) return false;
-        Window *recipient = buttons.empty() ? hitTest(global, type == "in.md") : pointed.data();
+        Window *recipient = buttons.empty() ? menu : pointed.data();
+        if (!recipient && buttons.empty()) {
+            if (hasGrab()) {
+                if (type == "in.md") dismissMenus();
+                return true;
+            }
+            recipient = w;
+        }
         if (!recipient) return true;
         if (recipient->isDeleted() || !recipient->surface() || recipient->surface()->tearingDown()) return false;
         const auto pos = recipient->mapToLocal(global);
         if (buttons.empty() && recipient->surface()->inputSurfaceAt(pos) != recipient->surface()) return false;
-        if (recipient != pointed) enterPointer(recipient, pos);
+        if (pointerNeedsEnter || recipient != pointed) enterPointer(recipient, pos);
         const auto time = now();
         pointers([&](auto *p) { wl_pointer_send_motion(p, time, coord(pos.x()), coord(pos.y())); });
         if (type == "in.md" || type == "in.mu") {
@@ -152,66 +186,29 @@ private:
         return w == target;
     }
 
-    RectF captureBounds(Window *w) const
+    bool hasGrab() const
     {
-        auto bounds = w->frameGeometry();
-        if (target == w && !w->transients().empty()) {
-            for (auto *item : workspace()->stackingOrder()) {
-                if (ownsPopup(item) && item->surface()->isMapped()) bounds = bounds.united(item->frameGeometry());
-            }
-        }
-        return bounds;
-    }
-
-    void fitPopup(Window *w)
-    {
-        const auto frame = target->frameGeometry();
-        const auto rect = w->frameGeometry();
-        if (frame.contains(rect)) return;
-        auto x = std::clamp(rect.x(), frame.x(), std::max(frame.x(), frame.right() - rect.width()));
-        // Flip a submenu beside its parent rather than covering its trigger.
-        const auto *parent = w->transientFor();
-        if (parent && parent != target) {
-            const auto menu = parent->frameGeometry();
-            if (rect.right() > frame.right() && menu.left() - rect.width() >= frame.left()) x = menu.left() - rect.width();
-            else if (rect.left() < frame.left() && menu.right() + rect.width() <= frame.right()) x = menu.right();
-        }
-        const auto y = std::clamp(rect.y(), frame.y(), std::max(frame.y(), frame.bottom() - rect.height()));
-        // Moving emits frameGeometryChanged synchronously. Allow pixel rounding.
-        if (std::abs(x - rect.x()) > 0.5 || std::abs(y - rect.y()) > 0.5) w->move({x, y});
-    }
-
-    Window *hitTest(const QPointF &global, bool down)
-    {
-        if (target->transients().empty()) return target;
-        const auto &order = workspace()->stackingOrder();
-        bool grabbed = false;
-        for (auto it = order.crbegin(); it != order.crend(); ++it) {
-            Window *popup = *it;
-            if (!ownsPopup(popup) || !popup->surface()->isMapped()) continue;
-            if (popup->frameGeometry().contains(global)) return popup;
-            if (popup->hasPopupGrab()) grabbed = true;
-        }
-        if (!grabbed) return target;
-        if (down) dismissMenus();
-        return nullptr;
+        return std::any_of(hiddenMenus.cbegin(), hiddenMenus.cend(), [this](const auto &popup) {
+            return ownsPopup(popup) && popup->surface()->isMapped() && popup->hasPopupGrab();
+        });
     }
 
     void dismissMenus()
     {
-        const auto order = workspace()->stackingOrder();
-        for (auto it = order.crbegin(); it != order.crend(); ++it) {
-            if (ownsPopup(*it) && (*it)->hasPopupGrab()) (*it)->popupDone();
+        const auto menus = hiddenMenus;
+        for (auto it = menus.crbegin(); it != menus.crend(); ++it) {
+            if (*it && !(*it)->isDeleted() && (*it)->hasPopupGrab()) (*it)->popupDone();
         }
     }
 
     void leavePointer()
     {
-        if (pointed && !pointed->isDeleted() && pointed->surface() && !pointed->surface()->tearingDown() && surface) {
+        if (!pointerNeedsEnter && pointed && !pointed->isDeleted() && pointed->surface() && !pointed->surface()->tearingDown() && surface) {
             const auto leave = serial();
             pointers([&](auto *p) { wl_pointer_send_leave(p, leave, pointed->surface()->resource()); });
         }
         pointed.clear();
+        pointerNeedsEnter = false;
     }
 
     void enterPointer(Window *w, const QPointF &pos)
@@ -341,6 +338,12 @@ private:
             dismissMenus();
             keyboards([&](auto *k) { wl_keyboard_send_leave(k, leave, surface->resource()); });
         }
+        const auto menus = std::exchange(hiddenMenus, {});
+        for (const auto &menu : menus) {
+            if (!menu || menu->isDeleted()) continue;
+            if (auto shadow = hiddenShadows.take(menu)) shadow->setVisible(true);
+            menu->setHidden(false);
+        }
         keyboardOnPopup = false;
         pointed.clear();
         target.clear();
@@ -353,8 +356,11 @@ private:
     }
 
     bool keyboardOnPopup = false;
+    bool pointerNeedsEnter = false;
     QMetaObject::Connection dying;
     QPointer<Window> target, pointed;
+    QList<QPointer<Window>> hiddenMenus;
+    QHash<Window *, QPointer<ShadowItem>> hiddenShadows;
     QPointer<SurfaceInterface> surface;
     std::unique_ptr<xkb_state, decltype(&xkb_state_unref)> state{nullptr, xkb_state_unref};
     QSet<quint32> keys, buttons;

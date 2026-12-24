@@ -8,13 +8,14 @@ const { binary } = require('./frames');
 const { T } = require('../../shared/protocol');
 const { zones } = require('../../shared/kvm-geom');
 
-const { target, fit, describe } = require('./geometry');
+const { target, fit, describe, describePopup } = require('./geometry');
 
 // Stock Windows ignores remote size changes for 1500 ms after a local resize.
 const RESIZE_GUARD_MS = 1600;
 
 const START_MS = 15000;
 const MAX_WINDOWS = 6;
+const MAX_POPUPS = 6; // Same per-owner stream budget as PcApps.
 
 function eligible(env = process.env) {
   return env.XDG_SESSION_TYPE === 'wayland' && /^KDE$/i.test(env.XDG_CURRENT_DESKTOP || '') &&
@@ -116,9 +117,22 @@ class Moves {
       this.sync(pc);
       return;
     }
-    if (w.claimed && old.title !== m.title) this.sync(pc);
+    const menusChanged = old.menus?.length || m.menus?.length;
+    if (menusChanged) {
+      const next = new Map();
+      if (w.live && m.minimized && w === this.receiver) {
+        for (const menu of m.menus || []) {
+          if (next.size === MAX_POPUPS) break;
+          if (!(menu.width > 0 && menu.height > 0)) continue;
+          const wid = w.menus.get(menu.uuid)?.wid ?? ++this.counter;
+          next.set(menu.uuid, { ...menu, wid });
+        }
+      }
+      w.menus = next;
+    }
+    if (w.claimed && (menusChanged || old.title !== m.title)) this.sync(pc);
     if (w.live && (m.cmd === 'resize' || old.width !== m.width || old.height !== m.height)) this.settle(w);
-    else if (w.live && (old.capture?.width !== m.capture?.width || old.capture?.height !== m.capture?.height ||
+    else if (w.live && (menusChanged || old.capture?.width !== m.capture?.width || old.capture?.height !== m.capture?.height ||
              old.scale !== m.scale)) pc.sender.windowGeometry(pc.streams.get(w.wid), m);
     // A taskbar restore gives local input priority without ending the viewer.
     if (!m.minimized && old.minimized) this.cancel(w);
@@ -138,7 +152,7 @@ class Moves {
       const wid = ++this.counter;
       const display = target(this.kvm, pc, m);
       const home = m.home || m;
-      const w = { pc, wid, uuid: m.uuid, info: m, target: display, size: fit(home.width, home.height, display) };
+      const w = { pc, wid, uuid: m.uuid, info: m, menus: new Map(), target: display, size: fit(home.width, home.height, display) };
       this.windows.set(m.uuid, w);
       pc.moved.set(wid, w);
       w.timer = setTimeout(() => this.lost(w, 'No connection to the window viewer'), START_MS);
@@ -157,8 +171,17 @@ class Moves {
     for (const w of pc.moved.values()) {
       if (!w.claimed) continue;
       list.push(describe(w));
+      for (const menu of w.menus.values()) list.push(describePopup(w, menu));
     }
     pc._sync(list);
+  }
+
+  popup(pc, wid) {
+    const w = this.receiver;
+    if (!w || w.pc !== pc || !w.live || pc.moved.get(w.wid) !== w) return;
+    for (const menu of w.menus.values()) {
+      if (menu.wid === wid) return menu;
+    }
   }
 
   back(pc, wid) {
@@ -188,7 +211,12 @@ class Moves {
     for (const [wid, id] of pc.streams) {
       if (id !== session) continue;
       const w = pc.moved.get(wid);
-      if (!w) return;
+      if (!w) {
+        if (this.popup(pc, wid) && ['failed', 'ended', 'closed', 'disconnected'].includes(s.status)) {
+          this.cancel(this.receiver);
+        }
+        return;
+      }
       if (s.status === 'live') {
         clearTimeout(w.timer);
         if (w.live) return;
@@ -227,6 +255,10 @@ class Moves {
     if (this.receiver !== w) return;
     this.receiver = null;
     this.command(w, 'input', { input: { t: 'release' } });
+    if (w.menus.size) {
+      w.menus.clear();
+      this.sync(w.pc);
+    }
   }
 
   settle(w) {
@@ -260,7 +292,8 @@ class Moves {
   }
 
   input(pc, msg) {
-    const w = pc.moved.get(msg.wid);
+    const menu = this.popup(pc, msg.wid);
+    const w = menu ? this.receiver : pc.moved.get(msg.wid);
     if (!w || !this.canControl(w)) return;
     const { t, x, y, b, code, dx, dy } = msg;
     if (![T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t)) return;
@@ -276,6 +309,10 @@ class Moves {
     if (this.receiver !== w) return;
     const input = t === T.IN_WHEEL ? { t, dx, dy } :
       [T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t) ? { t, code } : { t, x, y, b: t === T.IN_MOVE ? undefined : b };
+    if (menu) {
+      if (t === T.IN_KEY_DOWN || t === T.IN_KEY_UP) return;
+      input.popup = menu.uuid;
+    }
     this.command(w, 'input', { input });
   }
 }

@@ -24,11 +24,15 @@ function screenInfo(output) {
 
 // KWin captures the union of a window and its transient popup chain.
 // Keep those bounds separate from the application's resize target.
-function captureSize(w, g) {
+function captureSize(w, g, menus) {
   let left = g.x, top = g.y, right = left + g.width, bottom = top + g.height;
   for (const { owner, popup } of popups.values()) {
     if (owner !== w || !popup || popup.deleted) continue;
     const r = popup.frameGeometry;
+    if (w.minimized && popup.hidden && popup.pid === w.pid && r.width > 0 && r.height > 0) {
+      menus.push({ uuid: String(popup.internalId), x: r.x - g.x, y: r.y - g.y,
+        width: r.width, height: r.height });
+    }
     left = Math.min(left, r.x);
     top = Math.min(top, r.y);
     right = Math.max(right, r.x + r.width);
@@ -47,15 +51,16 @@ function observePopup(popup) {
   if (!owner || !tracked.has(String(owner.internalId))) return;
   popups.set(String(popup.internalId), { owner, popup });
   popup.frameGeometryChanged.connect(() => popupChanged(owner));
+  popup.hiddenChanged.connect(() => popupChanged(owner));
   popupChanged(owner);
 }
 
 function info(w) {
   const out = screenInfo(w.output);
-  const g = rect(w);
+  const g = rect(w), menus = [];
   const area = workspace.clientArea(KWin.MaximizeArea, w);
   return Object.assign(g, { uuid: String(w.internalId), pid: w.pid, title: String(w.caption),
-    capture: captureSize(w, g), scale: out.scale, screenWidth: area.width, screenHeight: area.height,
+    capture: captureSize(w, g, menus), menus, scale: out.scale, screenWidth: area.width, screenHeight: area.height,
     active: !!w.active, minimized: !!w.minimized });
 }
 
@@ -122,7 +127,7 @@ function position(w, size) {
 
 function routeInput(uuid, input) {
   const args = ['org.kde.KWin', '/TwinDeskInput', 'org.twindesk.Input', 'Send', uuid, JSON.stringify(input)];
-  if (input.t === 'prepare' || input.t === 'in.md') {
+  if (input.t === 'prepare' || (input.t === 'in.md' && !input.popup)) {
     args.push(ok => {
       if (!ok && tracked.has(uuid)) emit(input.t === 'prepare' ? 'unsupported' : 'blocked', { uuid });
     });
