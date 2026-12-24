@@ -10,8 +10,8 @@ android {
         applicationId = "com.twindesk.android"
         minSdk = 29 // Android 10: wireless debugging needs 11, everything else works from 10
         targetSdk = 36
-        versionCode = 30305
-        versionName = "3.3.5"
+        versionCode = 30401
+        versionName = "3.4.1"
     }
     // Two builds of the same app (same id and signature, so one installs over the other):
     //   standard — what people download: no notification access, SMS or Accessibility service, which
@@ -57,6 +57,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // The synced folders' tests (SyncJsTest) run OkHttp, whose log calls then do nothing.
+    testOptions { unitTests.isReturnDefaultValues = true }
     lint {
         checkReleaseBuilds = false
     }
@@ -72,6 +74,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's own, for tests on the PC (SyncIndex.kt)
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")

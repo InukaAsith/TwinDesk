@@ -423,3 +423,67 @@ test('Linux watches the session only while the switch is on', () => {
     service.shutdown();
   }
 });
+
+// Lock when the phone moves away (phonestate.js says when): its own switch, the same prompt.
+function awayFixture(options = {}) {
+  const f = fixture(options);
+  f.awayOn = true;
+  f.others = true;
+  f.lock.awayEnabled = () => f.awayOn;
+  f.lock.canLockAway = () => f.others;
+  return f;
+}
+
+test('moving away does nothing while its switch is off', () => {
+  const f = fixture();
+  f.lock.movedAway(fresh(f));
+  f.advance(60000);
+  assert.deepEqual([f.opens, f.locks], [0, []]);
+});
+
+test('a phone that moved away gives the prompt 15 seconds, though it is still connected', () => {
+  const f = awayFixture();
+  f.enabled = false; // the lock on disconnect is another switch
+  const ctx = fresh(f);
+  f.lock.movedAway(ctx);
+  assert.equal(f.opens, 1);
+  assert.equal(f.prompt.away, true);
+  f.advance(14999);
+  assert.deepEqual(f.locks, []);
+  f.advance(1);
+  assert.equal(f.locks.length, 1);
+});
+
+test('coming back, or Cancel, stops it, and it asks once for each time away', () => {
+  const f = awayFixture();
+  const ctx = fresh(f);
+  f.lock.movedAway(ctx);
+  f.advance(5000);
+  f.lock.cameBack(ctx.deviceId);
+  f.advance(60000);
+  assert.deepEqual(f.locks, []);
+  f.lock.movedAway(ctx);
+  f.prompt.cancel();
+  f.advance(60000);
+  assert.deepEqual([f.opens, f.locks], [2, []]);
+});
+
+test('its Wi-Fi going next does not stop it; another phone here does', () => {
+  const f = awayFixture();
+  f.enabled = false;
+  const ctx = fresh(f);
+  f.lock.movedAway(ctx);
+  f.lock.disconnected(ctx, true);
+  f.advance(15000);
+  assert.equal(f.locks.length, 1);
+  const g = awayFixture();
+  g.others = false;
+  g.lock.movedAway(fresh(g));
+  assert.equal(g.opens, 0);
+});
+
+test('a disconnect prompt is told apart from moving away', () => {
+  const f = fixture();
+  drop(f);
+  assert.equal(f.prompt.away, false);
+});

@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 
 const WAYLAND = process.env.XDG_SESSION_TYPE === 'wayland';
 
@@ -215,7 +216,7 @@ except Exception as e:
 // An X error's own line (BadMatch, BadName…) says more than xrandr's last line (the serial number).
 function run(cmd, args, timeout = 10000) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout }, (err, stdout, stderr) => {
+    execFile(...Pkexec.command(cmd, args), { timeout }, (err, stdout, stderr) => {
       if (!err) return resolve(String(stdout));
       const lines = String(stderr || err.message).trim().split('\n');
       const e = new Error((lines.find((l) => /^X Error/.test(l)) || lines.pop()).trim());
@@ -226,6 +227,22 @@ function run(cmd, args, timeout = 10000) {
 }
 
 const markFile = () => path.join(require('electron').app.getPath('userData'), 'extend-output.json');
+const swayMarkFile = () => path.join(require('electron').app.getPath('userData'), 'extend-sway.json');
+
+// Sway's outputs (swaymsg -t get_outputs -r), in the same shape as the X11 list.
+async function swayOutputs() {
+  const text = await run('swaymsg', ['-t', 'get_outputs', '-r']);
+  let list;
+  try { list = JSON.parse(text); } catch (_) { throw new Error('swaymsg didn’t answer'); }
+  return (Array.isArray(list) ? list : []).map((o) => {
+    const r = o.rect || {};
+    const m = o.current_mode || {};
+    return {
+      name: o.name, active: !!o.active, x: r.x || 0, y: r.y || 0, width: r.width || 0, height: r.height || 0,
+      modeWidth: m.width || r.width || 0, modeHeight: m.height || r.height || 0,
+    };
+  });
+}
 
 // The helper's files are there (and the same as this version's).
 function helperReady() {
@@ -422,6 +439,22 @@ class Vdd {
   async check() {
     try {
       if (WAYLAND) {
+        // Sway can add a headless output at runtime (create_output); its screen is then picked through
+        // the portal like any other. No Python/GStreamer needed for the monitor itself.
+        if (process.env.SWAYSOCK) {
+          let swayOk = false;
+          try {
+            await run('swaymsg', ['-t', 'get_version']);
+            swayOk = true;
+          } catch (e) {
+            console.warn('[vdd] swaymsg probe failed:', e.message);
+          }
+          if (swayOk) {
+            if (!this.state.on) await this._swayLeftover();
+            this._set({ checked: true, kind: 'sway', hint: '', installed: true, message: '' });
+            return;
+          }
+        }
         const r = JSON.parse(await run('python3', ['-c', CHECK]));
         this._set({ checked: true, kind: 'mutter', hint: '', installed: !!(r.mutter && r.pipewiresrc),
           message: !r.mutter ? 'Extend on Wayland needs GNOME (its virtual monitors)' : !r.pipewiresrc ? 'Extend needs GStreamer’s PipeWire plugin (gstreamer1.0-pipewire)' : '' });
@@ -475,6 +508,7 @@ class Vdd {
     const changed = this.size[0] !== width || this.size[1] !== height;
     this.size = [width, height];
     // Mutter reads an output's modes as it comes on: on GNOME a new size means off and on again.
+    // Sway resizes headless outputs in place via `output <name> mode --custom` in setMode().
     return changed && this.state.on && (this.state.kind === 'mutter' || this.gnome);
   }
 
@@ -529,11 +563,12 @@ class Vdd {
     if (!this.state.installed) return false;
     try {
       if (on) {
-        const mon = this.state.kind === 'mutter' ? await this._mutterOn() : this.state.kind === 'nvidia' ? await this._nvOn() : await this._xOn();
+        const mon = this.state.kind === 'mutter' ? await this._mutterOn() : this.state.kind === 'sway' ? await this._swayOn() : this.state.kind === 'nvidia' ? await this._nvOn() : await this._xOn();
         this._set({ on: true, message: '' });
         return mon;
       }
       if (this.state.kind === 'mutter') this._mutterOff();
+      else if (this.state.kind === 'sway') await this._swayOff();
       else if (this.state.kind === 'nvidia') await run('xrandr', ['--output', this.output, '--off']).catch(() => {});
       else await this._xOff();
       this.mon = null;
@@ -593,6 +628,60 @@ class Vdd {
     const p = this.proc;
     this.proc = null;
     if (p) { p.stdin.end(); setTimeout(() => p.kill(), 3000).unref(); }
+  }
+
+  // Sway: a headless output at the wanted size, right of the others; removed when Extend is off.
+  async _swayOn() {
+    await this._swayOff();
+    const listBefore = await swayOutputs();
+    const before = new Set(listBefore.map((o) => o.name));
+    const right = listBefore.reduce((max, o) => (o.active ? Math.max(max, o.x + o.width) : max), 0);
+    await run('swaymsg', ['create_output']);
+    const name = await waitFor(async () => (await swayOutputs()).map((o) => o.name).find((n) => !before.has(n) && /^HEADLESS-[A-Za-z0-9-]+$/.test(n)), 5000);
+    if (!name) throw new Error('the virtual monitor didn’t appear');
+    this.output = name;
+    try {
+      try { fs.writeFileSync(swayMarkFile(), JSON.stringify({ output: name, swaySock: process.env.SWAYSOCK || '' })); } catch (_) { /* next start can't clean up */ }
+      const [w, h] = this.size;
+      await run('swaymsg', [`output ${name} mode --custom ${w}x${h}`]);
+      await run('swaymsg', [`output ${name} pos ${right} 0`]).catch(() => {});
+      const mon = await waitFor(() => this.find(), 5000);
+      if (!mon) throw new Error('the virtual monitor didn’t appear');
+      return mon;
+    } catch (e) {
+      await this._swayOff().catch(() => {});
+      throw e;
+    }
+  }
+
+  async _swayOff() {
+    const out = this.output;
+    let cleared = !out;
+    if (out) {
+      try {
+        await run('swaymsg', [`output ${out} unplug`]);
+        cleared = true;
+      } catch (e) {
+        // Only clear the mark file if the output is genuinely gone; otherwise keep it for next start.
+        try { cleared = !(await swayOutputs()).some((o) => o.name === out); } catch (_) { cleared = false; }
+        if (!cleared) console.warn('[vdd] sway unplug', e.message);
+      }
+    }
+    this.output = '';
+    if (cleared) try { fs.unlinkSync(swayMarkFile()); } catch (_) { /* none */ }
+  }
+
+  // A headless output an earlier crash left on (only the one marked by us in this Sway session).
+  async _swayLeftover() {
+    let m;
+    try { m = JSON.parse(fs.readFileSync(swayMarkFile(), 'utf8')); } catch (_) { return; }
+    if (typeof m.output !== 'string' || !/^HEADLESS-[A-Za-z0-9-]+$/.test(m.output)) return;
+    if (m.swaySock && process.env.SWAYSOCK && m.swaySock !== process.env.SWAYSOCK) {
+      try { fs.unlinkSync(swayMarkFile()); } catch (_) { /* stale mark from a previous session */ }
+      return;
+    }
+    this.output = m.output;
+    await this._swayOff();
   }
 
   // X11: a spare output given our mode, forced connected and placed right of the others.
@@ -733,6 +822,13 @@ EndSection
   // The virtual monitor on the desktop: {name, x, y, width, height} in the helper's pixels, or null.
   async find() {
     if (this.state.kind === 'mutter') return this.proc ? this.mon : null;
+    if (this.state.kind === 'sway') {
+      if (!this.output) return (this.mon = null);
+      const o = (await swayOutputs()).find((x) => x.name === this.output && x.active);
+      this.mon = o ? { name: o.name, x: o.x, y: o.y, width: o.width, height: o.height } : null;
+      if (!o && this.state.on && !this.state.message) this._set({ message: 'Something on this computer switched the extra screen off' });
+      return this.mon;
+    }
     if (!this.output) return (this.mon = null);
     const o = (await outputs()).find((x) => x.name === this.output && x.active);
     this.mon = o ? { name: o.name, x: o.x, y: o.y, width: o.width, height: o.height } : null;
@@ -742,6 +838,21 @@ EndSection
 
   // Once on, set the size (X11 off GNOME; Mutter's monitors are made again at the new size, addMode).
   async setMode(mon, width, height) {
+    if (this.state.kind === 'sway' && this.state.on && this.output) {
+      const o = (await swayOutputs()).find((x) => x.name === this.output);
+      if (o && (o.modeWidth !== width || o.modeHeight !== height)) {
+        try {
+          await run('swaymsg', [`output ${this.output} mode --custom ${width}x${height}`]);
+        } catch (e) {
+          this._set({ message: 'Couldn’t resize the virtual monitor: ' + e.message });
+        }
+        await waitFor(async () => {
+          const cur = (await swayOutputs()).find((x) => x.name === this.output && x.active);
+          return cur && cur.modeWidth === width && cur.modeHeight === height;
+        }, 3000);
+      }
+      return this.find();
+    }
     if (this.state.kind === 'xrandr' && !this.gnome && this.state.on && this.output && this.mode !== modeName(width, height)) {
       const old = this.mode;
       try {

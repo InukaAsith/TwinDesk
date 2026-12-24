@@ -153,14 +153,17 @@ async function main() {
       deb: {
         // Electron's own needs plus what TwinDesk calls: openssl (host certificate), pactl (sound),
         // dbus-monitor (notifications), pkexec (firewall / input access fixes), GIO (the helper's
-        // Bluetooth through BlueZ). Bluetooth and the Wi-Fi it moves to (NetworkManager) are for
-        // devices not on this network: recommended, not needed.
+        // Bluetooth and the Wi-Fi it moves to (NetworkManager) are for devices not on this network:
+        // recommended, not needed. wl-clipboard serves the clipboard on Wayland compositors (GNOME
+        // has its own path): also recommended, not needed. Compositor-specific portals and the SMB
+        // server are suggested so apt doesn't pull a daemon or wrong portal onto every desktop.
         depends: ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
-        recommends: ['bluez', 'network-manager', ...(ARCH === 'x64' ? [] : ['adb'])],
+        recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
-        fpm: systemFiles,
+        // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
+        fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', ...systemFiles],
       },
     },
   });

@@ -84,6 +84,7 @@ class Kvm {
     });
     const im = inputMethods.wrap((cmd, args) => this.helper.request(cmd, args), (cmd, args) => this.helper.send(cmd, args)); // Fcitx 5 / IBus
     this.keys = new KeyLayout(im.request, im.send); // shortcuts, alphabets and input methods across layouts
+    this.presetInput = new (require('../../shared/preset-input.js').PresetInput)('linux', (ev) => this._injectEv(ev), () => this.keys.refresh()); // Keyboard › Key presets, for whichever computer drives this one
     this.locked = false; // cursor lock (shared/cursorlock.js): the pointer stays on the device it is on
     this.selBack = null; // the device selected before a crossing selected the partner, until it accepts (#245)
     this.lockAt = 0;
@@ -129,7 +130,7 @@ class Kvm {
     bus.on(T.K_GESTURE, (m, from) => this._onWire(m, from)); // Trackpad gestures
     // Caps Lock follows the input (shared/capsync.js, #131): after the handlers above.
     this.caps = new CapsSync({ helper: this.helper, platform: 'linux' });
-    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.expect(); });
+    bus.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.taken(); });
     bus.on(T.KVM_HOME, () => { if (this.mode === 'home') this.caps.expect(); });
     bus.on(T.KVM_CAPS, (m, from) => { if (this.mode === 'home' || from === this.partner) this.caps.onPeer(m); });
     bus.on(T.KVM_LOCK, (m, from) => {
@@ -426,7 +427,9 @@ class Kvm {
       takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
       deadmanMs: P.HELPER_DEADMAN_MS,
       doubleTapMs: P.DOUBLE_TAP_MS,
-      cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+      cooldownMs: k.crossCooldownMs,
+      arrivalGuardMs: k.arrivalGuardMs,
+      arrivalGuardPx: k.arrivalGuardPx,
       dwellMs: P.KVM_EDGE_DWELL_MS,
       // the same sides for linux-helper, whose JSON reader skips arrays: its -multi build reads this one
       sideList: sides.join(','),
@@ -501,6 +504,19 @@ class Kvm {
     return (byPeer[id] !== undefined && Portals.normalize(byPeer[id])) || [];
   }
 
+  // Saved rules with their displays found again by name, in case the ids changed (cursor-portals.js resolve).
+  resolvedFor(id) {
+    const mine = this._myDisplays(), theirs = id === Portals.LOCAL_PEER ? mine : this._theirDisplays(id);
+    let rules = this.rulesFor(id);
+    const named = Portals.withNames(mine, theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: named };
+      if (this.save) this.save();
+      rules = named;
+    }
+    return Portals.resolve(mine, theirs, rules);
+  }
+
   // What the helper watches: every usable rule towards a computer we may drive now. A rule whose source range
   // overlaps one already taken (another computer's on the same edge) is left out.
   _portalList() {
@@ -512,7 +528,7 @@ class Kvm {
     for (const id of this._portalPeers()) {
       if (!this._canDriveTo(id)) continue;
       const theirs = this._theirDisplays(id);
-      for (const r of this.rulesFor(id)) {
+      for (const r of this.resolvedFor(id)) {
         if (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) continue;
         if (out.some((o) => o.source.display === r.source.display && o.source.side === r.source.side &&
           Math.max(o.source.from, r.source.from) < Math.min(o.source.to, r.source.to))) continue;
@@ -533,7 +549,7 @@ class Kvm {
       mine: this._myDisplays(),
       peers: this._portalPeers().map((id) => {
         const sess = this._session(id);
-        return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.rulesFor(id) };
+        return { id, name: (sess && sess.displayName && sess.displayName()) || id, os: this._peerOs(id), displays: this._theirDisplays(id), rules: this.resolvedFor(id) };
       }),
     };
   }
@@ -546,7 +562,7 @@ class Kvm {
     const previous = this.rulesFor(id);
     if (rules.some((r) => (!Portals.usableSource(mine, r) || !Portals.usableTarget(theirs, r.target)) &&
       !previous.some((q) => JSON.stringify(q) === JSON.stringify(r)))) return false;
-    this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: rules };
+    this.cfg.portalsByPeer = { ...(this.cfg.portalsByPeer || {}), [id]: Portals.named(mine, theirs, rules) };
     if (this.save) this.save();
     this.applyConfig();
     if (this.onChange) this.onChange();
@@ -916,6 +932,10 @@ class Kvm {
         return;
       }
       if (route <= this.peerRoute) return;
+      this.helper.send('releaseAll'); // a new crossing: nothing held or mapped from the last one
+      this.presetInput.reset();
+      this.lockKey.reset();
+      this.keys.reset();
       this.peerRoute = route;
       this._send(from, { t: T.KVM_ACCEPT, route });
       this.lanes.take(from, route); // the lane's totals start again (a move that came ahead goes now)
@@ -960,7 +980,7 @@ class Kvm {
   // The crossing animation (../edgeflash.js, X11 with a compositor): arriving, once the helper placed
   // the pointer.
   _flash(side, leaving) {
-    if (!this.helper.composited) return;
+    if (!this.helper.composited || this.settings.kvm.crossAnim === false) return;
     const go = () => require('../edgeflash').play({ side: side || null, leaving, composited: true });
     if (leaving) go(); else setTimeout(go, 60);
   }
@@ -1023,19 +1043,23 @@ class Kvm {
     if (this.mode !== 'driven' || from !== this.partner) return;
     const k = this.cfg;
     const ev = { ...m };
-    if ((ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) && typeof ev.code === 'string') {
-      const swap = this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC);
-      if (this._lockKeyHere({ t: ev.t, code: swap ? P.mapKeyFromOtherPlatform(ev.code) : ev.code })) return;
-    }
+    const isKey = ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP;
+    if (isKey && typeof ev.code !== 'string') return;
+    const swap = isKey && this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC);
+    if (ev.t === T.K_DOWN) this.presetInput.interrupt(); // a click with a modifier held: not a tap of it
     if (this.sub) { // the input goes on to the phone, in this computer's key codes (the bridge swaps for the phone)
-      if ((ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) && typeof ev.code === 'string' && this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
+      if (swap) ev.code = P.mapKeyFromOtherPlatform(ev.code); // presets are for this computer's own apps
+      if (isKey && this._lockKeyHere(ev)) return;
       this.local.handle(ev, this.sub.to);
       return;
     }
-    if (ev.t === T.K_KEY_DOWN || ev.t === T.K_KEY_UP) {
-      if (typeof ev.code !== 'string') return;
-      if (this.settings.keys.swapCtrlCmd && P.keySwapNeeded(P.OS.LINUX, this._peerOs(from) || P.OS.MAC)) ev.code = P.mapKeyFromOtherPlatform(ev.code);
-      ev.code = this.keys.code(ev.t === T.K_KEY_DOWN, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
+    if (isKey) {
+      const down = ev.t === T.K_KEY_DOWN;
+      const key = this.presetInput.key(down, ev.code, this.settings.keys, swap, P.isPhoneOs(this._peerOs(from)));
+      if (!key) return; // a preset's shortcut or action took it
+      ev.code = key.output;
+      if (this._lockKeyHere(ev)) return;
+      ev.code = key.mapped ? this.keys.code(down, ev.code) : this.keys.code(down, ev.code, ev.ch, ev.tx, ev.im); // a shortcut's letter: our key for it
       if (!ev.code) return; // another alphabet's letter: typed as it is
       delete ev.ch;
       delete ev.tx;
@@ -1065,6 +1089,7 @@ class Kvm {
   _relayTo(to, side, offset, viaTake = false) {
     this.subRoute++;
     this.sub = { to, side, route: this.subRoute, viaTake };
+    this.presetInput.reset();
     console.log('[kvm] relay to ' + to + ' side ' + side + ' (driven by ' + this.partner + ')');
     this.helper.send('armReturn', { on: false });
     this.local.handle({ t: T.KVM_TAKE, route: this.subRoute, side: P.opposite(side), offset, mouse: true, keyboard: true }, to);
@@ -1075,6 +1100,7 @@ class Kvm {
     const sub = this.sub;
     if (!sub) return;
     this.sub = null;
+    this.presetInput.reset();
     console.log('[kvm] relay back from ' + sub.to);
     if (this.mode !== 'driven') return;
     if (sub.viaTake) { // the driver asked for this phone: the pointer goes straight back to it
@@ -1143,7 +1169,7 @@ class Kvm {
     const to = this.partner;
     const out = this._dragHome(msg, drag, to);
     this._send(to, msg);
-    this.caps.handOver((c) => this._send(to, c)); // our Caps Lock, home
+    this.caps.handOver((c) => this._send(to, c), true); // our Caps Lock, home
     if (out) this.fileDrop.beginDrag(out); // after kvm.home: drag.start, then the files
     this._drivenHome(message, true);
   }
@@ -1197,18 +1223,21 @@ class Kvm {
 
   // Jump shortcuts (kvm.jumps; Mouse › Screen and Keyboard): the pointer straight to device `id`, coming in by
   // its edge that faces this computer (its middle), as if it had crossed; 'self' brings everything home.
-  jumpTo(id) {
+  // to: {display, side, offset}, where the pointer comes out there (a plugin's portal); else as over the edge.
+  jumpTo(id, to) {
     if (id === 'self') { this.home(); return true; }
     if (!id || this.mode === 'driven' || this.locked || !this.cfg.mouse || !this._canDriveTo(id)) return false;
     if (this.mode === 'driving') {
       if (this.partner === id) return true;
       this._release('');
     }
+    const at = to ? Portals.landing(this._theirDisplays(id), to) : null;
+    if (to && !at) return false;
     const before = this.hub.selectedId;
     if (!this.hub.select(id)) return false;
     const side = this._sideOf(id);
     this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
-    this._take({ side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
+    this._take(at || { side: side ? P.opposite(side) : 'left', offset: 0.5 }, id, before);
     return true;
   }
 
@@ -1232,6 +1261,7 @@ class Kvm {
     const was = this.mode;
     this.mode = mode;
     if (was === 'driving' && mode !== 'driving') this.lanes.drive.idle(); // the helper's lane: no more moves from the tap
+    if (was === 'driven' && mode !== 'driven') this.caps.release(); // our own Num Lock back
     this.lanes.active(mode !== 'home'); // the partner's lane pinged more often
     // The partner link is busy while input is shared; idle at home.
     this._markBusy(mode === 'home' ? null : this.partner);
@@ -1242,6 +1272,7 @@ class Kvm {
     if (was !== mode) this.lockKey.reset();
     if (was !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' }); // the emergency shortcut works while a session is on
     if (was !== mode) { // crossing either way: what our keys type (the layout may have changed)
+      this.presetInput.reset(mode === 'driven');
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }

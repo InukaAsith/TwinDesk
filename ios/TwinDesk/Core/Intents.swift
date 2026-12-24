@@ -61,7 +61,7 @@ private func ready() async -> Bool {
 
 struct SendFilesIntent: AppIntent {
     static var title: LocalizedStringResource = "Send Files to Computer"
-    static var description = IntentDescription("Sends files or photos to the connected computer (its Downloads).")
+    static var description = IntentDescription("Sends files or photos to the connected computer or phone.")
     static var openAppWhenRun = false
 
     @Parameter(title: "Files", supportedTypeIdentifiers: ["public.item"])
@@ -69,8 +69,10 @@ struct SendFilesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard await ready() else { return .result(dialog: "\(tr("Not connected to a computer."))") }
         let core = Core.shared
+        // No computer, but a phone in session: it gets them.
+        let toPhone = !core.connected && core.peer.connected
+        if !toPhone { guard await ready() else { return .result(dialog: "\(tr("Not connected."))") } }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("shortcut-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var urls: [URL] = []
@@ -80,8 +82,9 @@ struct SendFilesIntent: AppIntent {
             if let u = f.fileURL, (try? FileManager.default.copyItem(at: u, to: to)) != nil { urls.append(to) }
             else if (try? f.data.write(to: to)) != nil { urls.append(to) }
         }
-        guard !urls.isEmpty, core.files.send(urls) else { return .result(dialog: "\(tr("Nothing to send."))") }
-        return .result(dialog: "\(tr("Sending {items} to {name}.", ["items": urls.count == 1 ? urls[0].lastPathComponent : trCount(urls.count, "file"), "name": core.link.host?.name ?? tr("the computer")]))")
+        guard !urls.isEmpty, toPhone ? core.peer.sendFiles(urls) : core.files.send(urls) else { return .result(dialog: "\(tr("Nothing to send."))") }
+        let to = toPhone ? core.peer.peerName : core.link.host?.name ?? tr("the computer")
+        return .result(dialog: "\(tr("Sending {items} to {name}.", ["items": urls.count == 1 ? urls[0].lastPathComponent : trCount(urls.count, "file"), "name": to]))")
     }
 }
 

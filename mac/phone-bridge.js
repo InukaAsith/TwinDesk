@@ -97,6 +97,7 @@ class PhoneBridge extends EventEmitter {
     server.on(`t:${T.PHONE_INPUT}`, (m, ctx) => {
       if (!this._currentPhone(ctx)) return;
       this.phoneInput = m.on === true;
+      this.kbViaPhone = m.on === true && m.kbHide === true; // Hide the on-screen keyboard: typing goes through Accessibility, not a hardware keyboard
       // The phone's choice of input (changed there, or on connecting): the same setting here.
       const ph = this.getSettings().phone;
       if ((m.via === 'adb' || m.via === 'phone') && ph && (ph.input !== m.via || !ph.inputPicked)) { // 'auto' there: as it is here
@@ -872,7 +873,7 @@ class PhoneBridge extends EventEmitter {
   _pointer(on) {
     const k = this.kvm;
     const now = Date.now();
-    const gap = this.ctl === this.input ? 40 : 8; // through the session (maybe Bluetooth): fewer
+    const gap = this.ctl === this.input ? 40 : 16; // through the session (maybe Bluetooth): fewer
     if (on && now - (this.lastPointer || 0) < gap) {
       clearTimeout(this.pointerTimer);
       this.pointerTimer = setTimeout(() => this._pointer(true), gap);
@@ -971,6 +972,16 @@ class PhoneBridge extends EventEmitter {
     let code = swap ? P.mapKeyFromOtherPlatform(m.code) : m.code;
     const down = m.t === T.K_KEY_DOWN;
 
+    // A dead key (' on US International) types nothing by itself: the next key's text carries it (kvm.js, KeyLayout.press).
+    // Text that goes as it is (é, ç) is typed whole where keys can't make it, and its release goes with it.
+    const held = this.swallowed || (this.swallowed = new Set());
+    if (m.dead) { held.add(m.code); return; }
+    if (!down && held.delete(m.code)) return;
+    if (down && m.tc && /[^\x00-\x7f]/.test(m.tc) && this.ctl !== this.input && !(this.kbViaPhone) && typeof this.ctl.text === 'function') {
+      held.add(m.code);
+      return this.ctl.text(m.tc);
+    }
+
     // Enter in a chat app sends (shared/phonechat.js; the setting is the phone windows' one). Its
     // release goes with it. Through the phone's own input (Accessibility) there's no text to type:
     // Shift+Enter is a key there, which it makes a new line itself.
@@ -1001,15 +1012,28 @@ class PhoneBridge extends EventEmitter {
     // Else letters by what they type here (an AZERTY Ctrl+A is Ctrl+A there, shared/phonetype.js, #260).
     if (!uhid) code = (this.keyType || (this.keyType = new (require('../shared/phonetype.js').PhoneType)())).fromHelper(code, down, m.ch).code || code;
     const e = this.keys.event(code, down);
-    if (uhidKey(this.ctl, uhid, code, down)) return;
-    if (e) this.ctl.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta);
+    // With the phone's on-screen keyboard hidden, Android would hand a hardware keyboard's keys to that keyboard
+    // (and show it): the text goes through the phone's Accessibility instead, whatever the mouse goes through.
+    const kb = this.kbViaPhone && !uhid ? this.input : this.ctl;
+    if (kb === this.ctl && uhidKey(this.ctl, uhid, code, down)) return;
+    if (e) kb.key(down ? ACTION.DOWN : ACTION.UP, e.keycode, e.meta, !uhid && kb === this.input && !chat.isEnter(code) ? m.tc : '');
   }
 
   _gesture(m) {
     // A pinch: two fingers on the phone (shared/pinch.js, #222).
     if (m.g === 'zoom') return void (this.pinch || (this.pinch = new (require('../shared/pinch.js').Pinch)())).feed(this.ctl, m, this.kvm, this._display());
-    if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
-    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[m.g];
+    // The Mac's 3 and 4-finger swipes arrive as 'dock' and say what they meant when they end.
+    let g = m.g;
+    if (g === 'dock') {
+      if (m.phase !== 'end' || typeof m.mean !== 'string') return;
+      g = m.mean;
+    } else if (!this.ctl || m.phase === 'begin' || m.phase === 'change') return;
+    if (!this.ctl) return;
+    // What each Mac gesture does on the phone (phone.in, through Accessibility): swipe up = recent apps,
+    // down = notifications, sideways = the app before, spread = home, pinch in = home; two fingers sideways = Back.
+    const system = { back: 'back', overview: 'recents', appWindows: 'notifications', spaceLeft: 'prevApp', spaceRight: 'prevApp', desktop: 'home', launcher: 'home' }[g];
+    if (system && this.ctl === this.input && typeof this.input.system === 'function') return this.input.system(system);
+    const key = { back: ANDROID.BACK, overview: ANDROID.APP_SWITCH, appWindows: ANDROID.APP_SWITCH, desktop: ANDROID.HOME, launcher: ANDROID.ALL_APPS }[g];
     if (key) this.ctl.tap(key);
   }
 

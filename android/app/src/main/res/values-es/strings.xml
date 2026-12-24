@@ -15,4 +15,14 @@
     <string name="label_open">Abrir en el equipo</string>
     <string name="label_clip_tile">Enviar portapapeles</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Rendimiento del PC</string>
+    <string name="widget_perf_desc">Lo ocupado que está tu ordenador</string>
+    <string name="widget_media">En reproducción</string>
+    <string name="widget_media_desc">Lo que suena en tu ordenador</string>
+    <string name="widget_send">Enviar al ordenador</string>
+    <string name="widget_send_desc">Archivos, el portapapeles o una foto a tu ordenador</string>
+    <string name="widget_actions">Acciones rápidas</string>
+    <string name="widget_actions_desc">Bloquear, hacer sonar, volumen y más con un toque</string>
+    <string name="widget_unlock">Desbloquear</string>
+    <string name="widget_unlock_desc">Desbloquea tu ordenador con tu huella</string>
 </resources>

@@ -10,7 +10,7 @@ UI.tab({
   color: 'linear-gradient(#64d2ff, #0a84ff)',
   desc: '',
   bottom: true,
-  badge: (s) => (s.updates && s.updates.available ? '1' : ''),
+  badge: (s) => (s.updates && s.updates.available && s.updates.remind !== false ? '1' : ''),
   build(body) {
     const { el, api } = UI;
     const link = (label, key) => UI.button(label, () => api.openLink(key), 'small');

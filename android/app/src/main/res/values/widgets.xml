@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">22dp</dimen>
+    <!-- The picker's preview pictures; the widgets take the app's own colours (WidgetDraw.kt) -->
+    <color name="wp_card">#FFFFFF</color>
+    <color name="wp_chip">#F2F3F7</color>
+    <color name="wp_text">#1D1D1F</color>
+    <color name="wp_muted">#8E8E93</color>
+    <color name="wp_accent">#0A84FF</color>
+    <color name="wp_soft">#D9EBFF</color>
+</resources>

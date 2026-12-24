@@ -152,7 +152,7 @@ fun SearchScreen(pages: List<Pair<String, String>>, go: (String) -> Unit) {
         }
         if (found.isEmpty()) {
             Text(
-                if (q.isBlank()) tr("Try “share pc audio to phone”, “dark mode” or “send a file”") else tr("Nothing found"),
+                if (q.isBlank()) tr("Settings, pages, actions") else tr("Nothing found"),
                 color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
             )
         }

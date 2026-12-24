@@ -61,6 +61,14 @@ function hold(key, on) {
   if (had !== !!on) changed();
 }
 
+// How long a phone's session socket may be silent, `ms` as usual: longer while files move here. They fill
+// the Wi-Fi, its pings wait behind them, and closing the session cut the transfer, over and over (#496, #327).
+// Phones only: a computer whose mouse and keyboard are shared must still be found gone at once.
+const FILES_MS = 30000;
+function silence(ms, phone) {
+  return phone && holds.has('files') ? Math.max(ms, FILES_MS) : ms;
+}
+
 function wake() {
   wokeAt = Date.now();
   changed();
@@ -170,7 +178,7 @@ function watchPower() {
 
 module.exports = {
   ACTIVE_MS, QUIET_PING_MS, QUIET_TIMEOUT_MS, PROBE_MS, T_IDLE,
-  setKeep, keep: keeping, use, hold, wake, onChange, seen, sent, tick, watchPower,
+  setKeep, keep: keeping, use, hold, wake, silence, onChange, seen, sent, tick, watchPower,
   // Debug › status (shared/meshdebug.js): what holds the links busy here, keep pinging, the last wake.
   state: () => ({ holds: [...holds], keep: keeping(), wokeAt }),
   _reset() { holds.clear(); listeners.clear(); keep = false; keepFn = null; wokeAt = 0; },

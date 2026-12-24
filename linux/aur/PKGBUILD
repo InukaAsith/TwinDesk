@@ -12,7 +12,10 @@ depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 
          'alsa-lib' 'mesa')
 optdepends=('bluez: devices not on this network over Bluetooth'
             'networkmanager: Wi-Fi Direct to devices not on this network'
-            'v4l2loopback-dkms: Camera › Virtual camera')
+            'v4l2loopback-dkms: Camera › Virtual camera'
+            'wl-clipboard: clipboard on Wayland'
+            'xdg-desktop-portal-wlr: screen capture on wlroots Wayland'
+            'samba: shared folders')
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip' '!debug')

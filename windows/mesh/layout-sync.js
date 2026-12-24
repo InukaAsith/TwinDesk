@@ -163,7 +163,7 @@ class LayoutSync {
     // In one piece, no gaps, phones as leaves (#225); worked out again only when something changed.
     const key = JSON.stringify([v.world || null, v.cells, displays, ids.filter(phone)]);
     if (!this._worldMemo || this._worldMemo.key !== key) {
-      this._worldMemo = { key, world: W.settle(W.complete(v.world, v.cells, displays, ids, phone), displays, ids, phone) };
+      this._worldMemo = { key, world: W.settle(W.complete(W.anchor(v.world, displays), v.cells, displays, ids, phone), displays, ids, phone) };
     }
     const out = {};
     for (const id of Object.keys(this._worldMemo.world)) out[id] = { ...this._worldMemo.world[id] }; // a copy: move() edits it
@@ -212,7 +212,7 @@ class LayoutSync {
     const ids = Object.keys(world);
     const at = W.drop(world, this.allDisplays(), ids, id, x, y, Number.isFinite(snap) ? snap : 60, (k) => this._isPhone(k));
     Object.assign(world, W.settle({ ...world, [id]: at }, this.allDisplays(), ids, (k) => this._isPhone(k), id)); // the rest close up around it
-    const r = L.arrange(this.view(), world, this.selfId);
+    const r = L.arrange(this.view(), W.keep(this.view().world, world, id, this.allDisplays(), ids, (k) => this._isPhone(k)), this.selfId); // with each device's origin: its other monitors stay when one comes or goes
     if (!r.ok) return null;
     this._commit(L.keepUnknown(r.layout, this.layout, this._known()));
     return at;

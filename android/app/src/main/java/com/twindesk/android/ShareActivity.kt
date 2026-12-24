@@ -43,12 +43,12 @@ class ShareActivity : Activity() {
             if (last != null && uris.isNotEmpty()) {
                 for (u in uris) runCatching { grantUriPermission(packageName, u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 core.bg.execute { core.files.send(core.files.describe(uris), "send") }
-                toast(tr("{items} wait for {name}: they go when it connects", "items" to trCount(uris.size, "item"), "name" to last.name))
+                toast(tr("{items} queued for {name}", "items" to trCount(uris.size, "item"), "name" to last.name))
                 return finish()
             }
         }
         if (host == null) {
-            toast(tr("Not connected. Open TwinDesk to connect to your computer."))
+            toast(tr("Not connected."))
             return finish()
         }
         // ReZume's "Open on computer": the link opens there now.
@@ -137,7 +137,7 @@ class ClipActivity : Activity() {
         val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this)?.toString() else null
         val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         val msg = when {
-            core.host == null -> tr("Not connected to your computer")
+            core.host == null || (intent.getStringExtra("host") ?: core.host?.id) != core.host?.id -> tr("Not connected to your computer")
             uri != null -> {
                 val items = core.files.describe((0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri })
                 if (core.fclip.copy(items)) tr("Copied for {name}. Paste on it with ⌃⌥V", "name" to name) else tr("Couldn’t copy that")

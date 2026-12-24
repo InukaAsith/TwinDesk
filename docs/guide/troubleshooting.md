@@ -61,14 +61,34 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
   screen › Picture) and try again (#133). Codec **H.264** works everywhere, H.265 needs both sides
   to support it.
 - **Extend isn't offered.** Windows needs the virtual display driver (Share screen installs it).
-  Windows on ARM can't load it (#14). On Linux, GNOME on Wayland uses Mutter's virtual monitor, KDE
-  Plasma on Wayland uses krfb-virtualmonitor, and X11 needs a spare output (not on NVIDIA's driver).
+  Windows on ARM can't load it (#14). On Linux, GNOME on Wayland uses Mutter's virtual monitor, Sway
+  adds a headless output, KDE Plasma on Wayland uses krfb-virtualmonitor, and X11 needs a spare output
+  (not on NVIDIA's driver).
 - **Linux: the screen picker keeps opening.** Pick the screen, or "Virtual remote monitor" for
   Extend, and press Share.
+- **Black bars around the picture on Linux.** A tiling window manager (sway, Hyprland, i3) tiles
+  the phone window across the workspace and ignores the size TwinDesk asks for, so a portrait phone
+  sits in a wide window with black bars either side. Float the window by rule and give it the
+  phone's shape instead. On sway, for example — replace `MyPhone` with the name in the window's
+  title and the size with your phone's (`adb shell wm size` gives it; the picture area takes the
+  phone's ratio, and TwinDesk's own toolbar adds 32 px on top — so a 1080×2400 phone fits in
+  `346×800`, giving a `346×768` picture):
+
+  ```sway
+  for_window [app_id="twindesk" title="MyPhone"] floating enable, border pixel 0, resize set 346 800, move position center
+  ```
+
+  If the rule doesn't match (for example when running from source instead of a packaged install),
+  check the actual `app_id` and `title` with `swaymsg -t get_tree`.
 - **The share stopped after locking the computer.** It comes back on unlock. Update if it doesn't.
 
 ## Files and clipboard
 
+- **Files from the phone aren't taken, or stay at 0 %.** Turn on **Files › Accept files from** the
+  phone on the computer (in Multi-device: **Receive files from**). It starts off. Then press Retry on
+  the phone's Files page. If it's on, turn off any VPN or proxy app on the phone, or let it leave the
+  local network alone: it can keep new connections from reaching the computer while TwinDesk still
+  says connected (#496).
 - **Slow files.** Engines in use should say **fx2**. Over Bluetooth, TwinDesk moves big transfers to
   Wi-Fi Direct by itself. For the most speed on a network you trust, turn off **Files › Encrypt file
   transfers** on both sides.

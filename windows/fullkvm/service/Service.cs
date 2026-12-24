@@ -126,9 +126,10 @@ namespace TwinDesk.FullKvm
             "ping", "keepalive", "kvmConfig", "screens", "capture", "place", "armReturn", "inject", "pen", "touch", "releaseAll", "watchRelease", "moveTo", "info",
             "dragCross", "dragHold", // a file drag the user's helper caught on its strip (windows-helper/src/DragRelay.cs)
             "unswallow", // …and one that came home with the button held: its release goes through (route.js)
+            "crossAnim", // a plugin's crossing animation (shared/crossanim.js): shapes to draw, checked by the agent (Flash.cs)
             "caps" }); // Caps Lock and Num Lock as the other computer's (shared/capsync.js): the agent is on the input desktop, the lock and login screens too
         // Kept and given again to an agent started on another desktop, in this order.
-        static readonly string[] Replayed = new string[] { "kvmConfig", "armReturn", "capture" };
+        static readonly string[] Replayed = new string[] { "kvmConfig", "crossAnim", "armReturn", "capture" };
 
         readonly object gate = new object();
         Config cfg;

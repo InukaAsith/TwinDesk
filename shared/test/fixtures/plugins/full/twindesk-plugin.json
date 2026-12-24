@@ -1,0 +1,25 @@
+{
+  "id": "full",
+  "name": "Full",
+  "version": "1.0.0",
+  "description": "Uses every place and every capability of the plugin API. For TwinDesk's own tests.",
+  "author": "TwinDesk",
+  "license": "GPL-3.0",
+  "engines": { "api": 1 },
+  "main": "main.js",
+  "needs": ["actions", "events", "phone", "control", "confirm", "shortcuts", "window", "phonewindow", "files"],
+  "wants": ["peer", "notify"],
+  "contributes": {
+    "pages": [
+      { "id": "main", "title": "Full", "desc": "Every kind of row", "icon": "deck", "color": "#5e5ce6" },
+      { "id": "sheet", "title": "Full sheet", "icon": "doc", "color": "#30b0c7", "html": "ui/sheet.html" }
+    ],
+    "cards": [
+      { "id": "keys", "page": "camera", "tab": "controller", "title": "Key mapping" },
+      { "id": "clip", "page": "clipboard", "title": "From a plugin" },
+      { "id": "nowhere", "page": "no-such-page", "title": "Never shown" }
+    ],
+    "general": [{ "id": "main", "title": "Rules" }]
+  },
+  "settings": [{ "key": "loud", "type": "bool", "label": "Loud", "default": false }]
+}

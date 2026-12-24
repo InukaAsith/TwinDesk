@@ -276,7 +276,9 @@
     desc: 'This computer’s shared folder in the Files app on an iPhone or iPad, and AirPlay.',
     color: 'linear-gradient(#ffd60a, #ff9f0a)',
     badge: (s) => ((W(s).share && W(s).share.on) || (W(s).airplay && W(s).airplay.on) ? 'on' : ''),
-    build(body) {
+    build(body, page) {
+      // Opened from TwinDesk iPhone: shown until another page is (UI.tourPeek keeps a hidden page showing).
+      if (page) new MutationObserver(() => { if (page.hidden && UI.tourPeek === 'airplay') UI.tourPeek = null; }).observe(page, { attributes: true, attributeFilter: ['hidden'] });
       const shareSw = UI.switch((v) => api().webShareSet(v));
       const shareRow = UI.row(tr('Share a folder'), '', [shareSw], { literalHint: true });
       const folderRow = UI.row(tr('Folder'), '', [UI.button(tr('Choose…'), () => api().webShareFolder(), 'small')], { literalHint: true });
@@ -1015,14 +1017,7 @@
   // SMB after its pages (above General and About); back where they were after. Their items are moved,
   // not copied: the shell keeps them.
   const MOVED = ['connection', 'web', 'airplay'];
-  let arranged = false;
-  let order = null;
-  const arrange = (on) => {
-    const nav = document.getElementById('nav');
-    if (!nav || on === arranged) return;
-    arranged = on;
-    if (!order) order = [...nav.children];
-    if (!on) return nav.replaceChildren(...order);
+  UI.webOrder = (order) => {
     const idOf = (li) => { const b = li.querySelector('[aria-controls]'); return b ? b.getAttribute('aria-controls').replace(/^page-/, '') : ''; };
     const moved = order.filter((li) => MOVED.includes(idOf(li)));
     const conn = moved.find((li) => idOf(li) === 'connection');
@@ -1032,12 +1027,12 @@
     rest.splice(at < 0 ? rest.length : at, 0, gap, ...moved.filter((li) => li !== conn));
     const ov = rest.findIndex((li) => idOf(li) === 'wd-overview');
     if (conn) rest.splice(ov < 0 ? 0 : ov + 1, 0, conn);
-    nav.replaceChildren(...rest);
+    return rest;
   };
   // After the shell's own pass (it shows and hides gaps by group): no gap first, none twice.
   const tidyGaps = () => {
     const nav = document.getElementById('nav');
-    if (!nav || !UI.webDev) return;
+    if (!nav || !UI.webDev || UI.arranged()) return; // Arrange has its own (shared/ui-arrange.js)
     let prevGap = true;
     for (const li of nav.children) {
       if (li.hidden) continue;
@@ -1056,7 +1051,7 @@
     return { text, dot: d.online ? 'good' : '' };
   };
   UI.webTiles = (box, s, pick) => {
-    arrange(!!UI.webDev);
+    UI.arrangeFollow(s); // the order for the kind of device in session
     queueMicrotask(tidyGaps);
     if (!box) return;
     const w = W(s);

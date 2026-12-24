@@ -120,17 +120,18 @@ UI.tab({
     const list = el('div', { class: 'hub-threads' });
     const newBtn = UI.button(tr('New message'), () => openNew(), 'small');
     // Back up texts and calls (shared/textbackup.js): where to save is asked, then it all goes there.
-    const backupNote = el('div', { class: 'hint hub-backup-note', attrs: { 'data-literal': '' } });
-    const backupBtn = UI.button(tr('Back up texts and calls…'), async () => {
+    const backupBtn = UI.button(tr('Save…'), async () => {
       if (!UI.api.textBackup) return;
       backupBtn.disabled = true;
-      backupNote.textContent = tr('Backing up…');
+      backupRow.setHint(tr('Backing up…'));
       const r = await UI.api.textBackup().catch((e) => ({ ok: false, error: String(e && e.message) }));
       backupBtn.disabled = false;
-      backupNote.textContent = r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
-        : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish'));
+      backupRow.setHint(r && r.ok ? tr('Saved {messages} messages from {threads} conversations and {calls} calls', { messages: r.messages, threads: r.threads, calls: r.calls })
+        : r && r.canceled ? '' : tr(String((r && r.error) || 'The backup didn’t finish')));
     }, 'small');
-    backupBtn.hidden = !UI.api.textBackup;
+    const backupRow = UI.row(tr('Back up texts and calls'), '', [backupBtn], { literalHint: true });
+    const backupCard = UI.card('', [backupRow]);
+    backupCard.hidden = !UI.api.textBackup;
     const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const scroll = el('div', { class: 'hub-conv-scroll' });
     const more = UI.button(tr('Earlier messages'), () => loadThread(openId, true), 'small');
@@ -160,7 +161,7 @@ UI.tab({
       renderConv();
     }, 'small');
     delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
-    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list, el('div', { class: 'hub-side-foot' }, [backupBtn, backupNote])]), conv, empty]);
+    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list]), conv, empty]);
     // ---- chat apps in one inbox (the switch here, settings.ui.chats): pills on top ----
     // Texts are the phone's SMS and MMS (above); the chat apps are their conversations as the phone
     // sends them (s.chats: shared/chats.js), kept here, or with an older phone their notifications
@@ -347,10 +348,10 @@ UI.tab({
     const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
     const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
     const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
-    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard]);
+    const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard, backupCard]);
     body.append(top.el, main, settingsView);
     if (gear) settingsView.prepend(UI.el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]));
-    else main.append(chatsCard, shownCard);
+    else main.append(chatsCard, shownCard, backupCard);
     chatLayout.hidden = true;
 
     let threads = [];

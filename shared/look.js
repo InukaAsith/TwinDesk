@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The window's look (General › Appearance), in the main process of each app: the style (Glass, the
 // default, or Simple; shared/ui-glass.css), the theme (System, Light, Dark) and the accent colour.
-// settings.ui.style, settings.ui.theme and settings.ui.accent; an empty accent
+// settings.ui.style, settings.ui.theme and settings.ui.accent (Glass and Simple); an empty accent
 // follows the system's accent colour (macOS and Windows; Linux has none to read: blue).
 // A local preference, never synchronized to another device.
 'use strict';
@@ -12,10 +12,20 @@ const STYLES = ['glass', 'simple'];
 const ACCENTS = ['#0a84ff', '#5e5ce6', '#bf5af2', '#d6409f', '#ff375f', '#ff453a', '#ff7a59', '#ff9f0a', '#30d158', '#00c7be', '#32ade6', '#ac8e68', '#8e8e93'];
 const FALLBACK = '#0a84ff';
 const HEX = /^#[0-9a-f]{6}$/;
+// A theme of a plugin (contributes.themes): '<plugin>/<theme>'. The choice is kept while the plugin is away; until it's
+// back, the window has Glass. The themes there are come from plugins-app.js.
+const SKIN = /^[a-z][a-z0-9-]{1,39}\/[a-z][a-z0-9-]{0,19}$/;
+let skins = [];
+// settings.ui.themeAccent: which of a theme's own accents (its id); '' or one it hasn't got is the theme's own colour.
+const setSkins = (list) => { skins = list; };
+const skinOf = (v) => skins.find((s) => s.id === v) || null;
+const styles = () => [...STYLES, ...skins.map((s) => s.id)];
 
-const style = (v) => (STYLES.includes(v) ? v : 'glass');
+const style = (v) => (STYLES.includes(v) || (typeof v === 'string' && SKIN.test(v)) ? v : 'glass');
 const theme = (v) => (THEMES.includes(v) ? v : 'system');
 const accent = (v) => (typeof v === 'string' && HEX.test(v.toLowerCase()) ? v.toLowerCase() : '');
+
+const themeAccent = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,19}$/.test(v) ? v : '');
 
 // systemPreferences.getAccentColor(): "rrggbbaa" on macOS and Windows; missing or throwing elsewhere.
 function osAccent(systemPreferences) {
@@ -30,7 +40,9 @@ function osAccent(systemPreferences) {
 function view(ui, systemPreferences) {
   const os = osAccent(systemPreferences);
   const a = accent(ui && ui.accent);
-  return { style: style(ui && ui.style), theme: theme(ui && ui.theme), accent: a, os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
+  const skin = skinOf(ui && ui.style);
+  const s = style(ui && ui.style);
+  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors }) => ({ id, name, light, dark, colors })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
 }
 
 // nativeTheme.themeSource for a theme choice. On Linux, "system" is left to linux/theme.js.
@@ -39,4 +51,4 @@ function applyTheme(nativeTheme, t) {
   if (nativeTheme && nativeTheme.themeSource !== want) nativeTheme.themeSource = want;
 }
 
-module.exports = { THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, osAccent, view, applyTheme };
+module.exports = { setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, osAccent, view, applyTheme };

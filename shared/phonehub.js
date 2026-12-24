@@ -71,8 +71,10 @@ class PhoneHub extends EventEmitter {
     super();
     this.backupOpts = backup && backup.file ? backup : null;
     this.backup = null; // Photo backup (shared/photo-backup.js), loaded only when needed
+    this.contacts = null; // Contacts backup (shared/contacts-backup.js), the same
     Object.assign(this, { server, getSettings, save, makeAudio: audio || null, audioLimit: audioLimit || '', audioStore: !!audioStore, btSettings: btSettings || null, sendFiles: send || null, choose: choose || null, shareSheet: shareSheet || null });
     this.pairTimer = null; // looking for the phone's pairing (watchPair)
+    this.taps = new Set(); // the phone windows' trays (shared/phonetray.js): fn(m) → true: the answer was theirs
     this.share = null;
     if (share) {
       this.share = new (require('./foldershare.js').FolderShare)(this, share);
@@ -120,15 +122,18 @@ class PhoneHub extends EventEmitter {
           mms: !!(m.messages && m.messages.mms), // sends pictures and group texts
         },
         media: { perm: perm(m.media), remove: !!(m.media && m.media.remove), backup: !!(m.media && m.media.backup) }, // remove: takes media.delete; backup: media.index, media.has, media.backup
-        files: { perm: perm(m.files) },
+        files: { perm: perm(m.files), one: !!(m.files && m.files.one) }, // one: fs.save takes a batch (one file, quietly)
         bt: {
           allowed: bt.allowed !== false, radio: bt.radio !== false, name: str(bt.name, 100), bonded: bt.bonded === true ? true : bt.bonded === false ? false : null,
           le: !!bt.le, bonding: !!bt.bonding, forget: !!bt.forget, // le: paired over Bluetooth LE only (no calls' sound through it)
         },
         opens: !!m.opens,
+        contacts: m.contacts && typeof m.contacts === 'object' ? { on: !!m.contacts.on, perm: perm(m.contacts) } : null, // Contacts backup, allowed there (null: an app from before it)
       };
       if (this.audio) this.audio.phone(this.state.bt.name);
       if (this.backup) this.backup.kick(true); // the phone says what it can: a pass, if backup is on
+      if (this.contacts) this.contacts.kick();
+      this._askMissing(); // only now do we know which enabled features still say 'ask'
       this.emit('change');
     });
     // Switched on or off on the phone: this computer keeps the setting.
@@ -146,7 +151,7 @@ class PhoneHub extends EventEmitter {
     on(T.SHARE_SET, (m) => this.share && this.share.act('serve', { on: !!m.serve })); // switched on the phone
     for (const t of Object.keys(ANSWERS)) on(t, (m) => this.onAnswer(m));
     // Photo backup's answers: for it only, never the window's.
-    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => this.backup && this.settings.media && this.backup.onAnswer(m));
+    for (const t of [T.MEDIA_INDEX, T.MEDIA_HAS, T.MEDIA_BACKUP, T.MEDIA_CHANGED]) on(t, (m) => { if (!this._tapped(m) && this.backup && this.settings.media) this.backup.onAnswer(m); });
   }
 
   // Photo backup, made now if `load` or it's on for a phone (one small file read, at a connection).
@@ -164,6 +169,27 @@ class PhoneHub extends EventEmitter {
     return this.backup;
   }
 
+  // Contacts backup, made now if `load` or once a day is on for a phone (contacts-backup.json, beside
+  // photo-backup.json).
+  loadContacts(load) {
+    if (this.contacts || !this.backupOpts) return this.contacts;
+    const path = require('path');
+    const file = this.backupOpts.contactsFile || path.join(path.dirname(this.backupOpts.file), 'contacts-backup.json');
+    if (!load) {
+      let text = '';
+      try { text = require('fs').readFileSync(file, 'utf8'); } catch (_) { return null; }
+      if (!/"auto":true/.test(text)) return null;
+    }
+    const { ContactsBackup } = require('./contacts-backup.js');
+    this.contacts = new ContactsBackup(this, {
+      file, chooseFolder: this.backupOpts.chooseFolder,
+      documents: this.backupOpts.documents || require('electron').app.getPath('documents'),
+      reveal: (f) => require('electron').shell.showItemInFolder(f),
+    });
+    this.contacts.on('change', () => this.emit('change'));
+    return this.contacts;
+  }
+
   get settings() {
     return this.getSettings().hub;
   }
@@ -179,7 +205,9 @@ class PhoneHub extends EventEmitter {
     this.state = null;
     this.call = null;
     this.unread = 0;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.loadBackup(false);
+    this.loadContacts(false);
     this.policy();
     this.applyAudio();
     if (this.share) this.share.started();
@@ -194,9 +222,11 @@ class PhoneHub extends EventEmitter {
     if (this.tether) this.tether.stopped();
     if (this.phoneNet) this.phoneNet.stopped();
     if (this.backup) this.backup.stop();
+    if (this.contacts) this.contacts.stop();
     const had = this.call;
     this.state = null;
     this.call = null;
+    this.asked = new Set(); // a new session may ask again (see _askMissing)
     this.applyAudio();
     if (had) this.emit('call', null, had);
     this.emit('change');
@@ -205,6 +235,22 @@ class PhoneHub extends EventEmitter {
   policy() {
     const s = this.settings;
     this.server.sendToClient({ t: T.HUB_POLICY, calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, backup: !!(s.media && this.backup && this.backup.wanted), bt: !!(this.makeAudio && s.calls && s.callAudio) }); // bt: be this computer's hands-free (none on a Mac)
+    this._askMissing();
+  }
+
+  // A feature switched on here (or already on when the phone connects) whose permission was
+  // never granted used to stay silently off on the phone: the policy arrived, nothing asked.
+  // Ask once per feature per session, only after hub.state says perm === 'ask', so already-
+  // granted, unavailable ('none'), partial and older phones (no hub.state) are never prompted.
+  _askMissing() {
+    if (!this.state) return;
+    if (!this.asked) this.asked = new Set();
+    for (const what of WHAT) {
+      if (!this.settings[what] || this.asked.has(what)) continue;
+      if (!this.state[what] || this.state[what].perm !== 'ask') continue;
+      this.asked.add(what);
+      this.server.sendToClient({ t: T.HUB_ASK, what });
+    }
   }
 
   // ---- from the window ----
@@ -262,6 +308,12 @@ class PhoneHub extends EventEmitter {
         return this.openImage(r.data, r.name, r.with === true);
       case 'backup': { // Photos › settings › Photo backup: {a: 'load'} when they open, then photo-backup.js's act
         const b = this.loadBackup(true);
+        if (!b) return;
+        if (r.a === 'load') return this.emit('change');
+        return b.act(r);
+      }
+      case 'contacts': { // Calls › settings › Back up contacts: {a: 'load'} when its panel opens, then contacts-backup.js's act
+        const b = this.loadContacts(true);
         if (!b) return;
         if (r.a === 'load') return this.emit('change');
         return b.act(r);
@@ -493,6 +545,7 @@ class PhoneHub extends EventEmitter {
         since: same ? was.since : Date.now(), // this computer's clock: the timer counts from here
         held: !!m.held,
         silenced: !!m.silenced,
+        quiet: m.quiet === true, // the phone is in Do Not Disturb and doesn't let this call ring
         can: Array.isArray(m.can) ? m.can.filter((x) => ['hold', 'dtmf', 'silence'].includes(x)) : [], // an older phone app: none
         app: str(m.app, 60), // a call in an app (WhatsApp, Instagram…): its name; '' for the phone line
       };
@@ -512,6 +565,13 @@ class PhoneHub extends EventEmitter {
     this.emit('change');
   }
 
+  // A call the phone's Do Not Disturb keeps silent, while this computer follows it: no pop-up and
+  // nothing paused for it. Answered, it's a call as any other.
+  get quietCall() {
+    const n = this.getSettings().notifs;
+    return !!(this.call && this.call.quiet && this.call.state === 'ringing' && n && n.followDnd === true);
+  }
+
   onAnswer(m) {
     if (!this.settings[ANSWERS[m.t]]) return;
     if ('data' in m) m = { ...m, data: picture(m.data, 12e6) }; // pictures only (thumbnails, previews, MMS)
@@ -519,7 +579,13 @@ class PhoneHub extends EventEmitter {
       this.unread++;
       this.emit('change');
     }
-    this.emit('data', m);
+    if (!this._tapped(m)) this.emit('data', m);
+  }
+
+  _tapped(m) {
+    let own = false;
+    for (const fn of this.taps) own = fn(m) || own;
+    return own;
   }
 
   // ---- call sound over Bluetooth ----
@@ -623,6 +689,7 @@ class PhoneHub extends EventEmitter {
       shareSheet: !!this.shareSheet, // Photos' Share (none on Linux)
       // Photo backup: null on a computer without it; {loaded: false} until its settings are opened or it's on.
       backup: !this.backupOpts ? null : this.backup ? this.backup.view : { loaded: false },
+      contacts: !this.backupOpts ? null : this.contacts ? this.contacts.view : { loaded: false }, // Contacts backup, as Photo backup
     };
   }
 }

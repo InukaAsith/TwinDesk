@@ -14,7 +14,9 @@
 // typed as it is (the helper's type) instead of the key: a Russian PC types Russian on an English Mac.
 // Where the other side's key types the same (Russian there too), the key goes as it is (its own layout
 // types it). On such a layout its punctuation goes the same way (. in the ' place on Sinhala), digits
-// too where the other side's differ. Not with Ctrl, Cmd or Alt held (shortcuts), and not where the helper can't type (an older
+// too where the other side's differ. Unless this side has that alphabet among its own keyboard layouts
+// (the Windows helper's `letters`): then the person chooses here, with this computer's language switch, and
+// keys go as they are (#519: Greek typed on a PC switched to English), unless Keyboard's option says always. Not with Ctrl, Cmd or Alt held (shortcuts), and not where the helper can't type (an older
 // one, Wayland).
 // Input methods (Japanese, Pinyin, Korean…): their keys type a–z here and the input method composes
 // them, which ours never sees while the keys go over. So each typing key also says its language (`im`,
@@ -48,16 +50,32 @@ function clean(layout) {
   return out;
 }
 
+// The helper's dead keys: {"Quote": {"Shift+KeyE": "É", …}} → the same, text only.
+function cleanDead(dead) {
+  const out = {};
+  if (!dead || typeof dead !== 'object') return out;
+  for (const [key, table] of Object.entries(dead)) {
+    if (typeof key !== 'string' || key.length > 40 || !table || typeof table !== 'object') continue;
+    out[key] = {};
+    for (const [k2, text] of Object.entries(table)) if (typeof k2 === 'string' && k2.length <= 40 && PRINTABLE(text)) out[key][k2] = text;
+  }
+  return out;
+}
+
 class KeyLayout {
   // request(cmd, args) -> Promise of the helper's reply; send(cmd, args): to the helper, no reply.
-  constructor(request, send = () => {}) {
+  // always() -> true: the other side's letters are typed even where this side has that alphabet too (keys.typeTheirs).
+  constructor(request, send = () => {}, always = () => false) {
     this.request = request;
+    this.always = always;
     this.send = send;
     this.map = {}; // code -> what it types alone
     this.shiftMap = {}; // code -> what it types with Shift (empty from an older helper)
     this.foreign = false; // our letter keys type another alphabet (Russian, Sinhala…)
     this.byChar = new Map(); // a–z -> our code for it
     this.canType = false; // the helper types text (its keyLayout says type: true)
+    this.letters = new Set(); // the letters of other alphabets our installed layouts type (the helper's `letters`)
+    this.ours = false; // the other side's alphabet is one of them: our own layout decides
     this.im = null; // the language of the input method typed with here (sending), or null
     this.canSelect = false; // the helper selects input methods (its keyLayout says selectInput: true)
     this.imHere = null; // the language we switched to for the other side's keys (receiving)
@@ -77,15 +95,18 @@ class KeyLayout {
       .then(() => this.request('keyLayout', {}))
       .then((r) => {
         if (generation !== this.generation) return;
-        this.set(r && r.layout, r && r.shift);
+        this.set(r && r.layout, r && r.shift, r && r.dead);
         this.canType = !!(r && r.type === true);
+        this.letters = new Set(r && typeof r.letters === 'string' ? r.letters.slice(0, 4000) : '');
         this.canSelect = !!(r && r.selectInput === true);
         this.im = r && typeof r.im === 'string' && IM_LANG.test(r.im) ? r.im : null;
       })
       .catch(() => {}); // an older helper: no letters, keys as they are
   }
 
-  set(layout, shift) {
+  set(layout, shift, dead) {
+    this.dead = cleanDead(dead);
+    this.pending = null;
     this.map = clean(layout);
     this.shiftMap = clean(shift);
     this.foreign = Object.keys(this.map).some((code) => code.startsWith('Key') && ALPHA.test(this.map[code]));
@@ -112,6 +133,37 @@ class KeyLayout {
       if (PRINTABLE(tx)) return { ...ev, tx };
     }
     return ev;
+  }
+
+  // The text a key types here now (its layout, Shift held), none with Ctrl, Cmd or Alt held: a phone types it as it is.
+  typed(code) {
+    if (this.outMods.size) return '';
+    const c = this.shift.size ? this._shifted(code) : this.map[code];
+    return PRINTABLE(c) && [...c].length === 1 ? c : '';
+  }
+
+  // A key pressed while driving a phone: the text it types ({text}), with this layout's dead keys composed (' then e is é, not
+  // ' and e), or {swallow: true} for a dead key itself, whose text comes with the next key. Shift and the other modifiers
+  // between them keep it waiting; any key that types nothing ends it.
+  press(code) {
+    const shift = this.shift.size > 0;
+    const sig = (shift ? 'Shift+' : '') + code;
+    if (/^(Shift|Control|Meta|Alt)(Left|Right)$|^CapsLock$/.test(code)) return { text: '' };
+    if (this.outMods.size) { this.pending = null; return { text: '' }; }
+    if (this.pending) {
+      const { table, alone } = this.pending;
+      this.pending = null;
+      if (code === 'Space') return { text: alone };
+      if (table[sig]) return { text: table[sig] };
+      const text = this.typed(code);
+      if (text) return { text: alone + text }; // no such combination: both, as macOS types them
+      return { text: '' };
+    }
+    if (this.dead[sig]) {
+      this.pending = { table: this.dead[sig], alone: (shift ? this._shifted(code) : this.map[code]) || '' };
+      return { swallow: true };
+    }
+    return { text: this.typed(code) };
   }
 
   // What a key types here with Shift: the helper's shift map, else its capital (an older helper).
@@ -142,7 +194,8 @@ class KeyLayout {
       if (was === null) this._type(tx);
       return was;
     }
-    if (!this.mods.size && this._typeable(tx) && this._here(code) !== tx) { // our key types something else there
+    if (this._typeable(tx) && ALPHA.test(tx)) this.ours = [...tx.toLowerCase()].every((c) => this.letters.has(c)); // its punctuation goes the same way
+    if (!this.mods.size && this._typeable(tx) && !(this.ours && !this.always()) && this._here(code) !== tx) { // our key types something else there
       this.held.set(code, null);
       this._type(tx);
       return null;

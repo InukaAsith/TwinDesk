@@ -40,7 +40,7 @@ UI.tab({
       pair.el,
       UI.card(t('Right now'), [status], { cls: 'keep-on' }),
     );
-    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Key presets (shared/ui-key-presets.js)
     if (modMap) body.append(modMap.el);
     if (jump) body.append(jump.el);
 

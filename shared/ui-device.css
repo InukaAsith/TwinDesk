@@ -71,6 +71,27 @@
 .papps-bar input[type=search] { flex: 1; max-width: 360px; }
 .papps-bar .btn { margin-left: auto; white-space: nowrap; } /* + Install Apps */
 #page-papps .app-grid { max-height: none; }
+/* shared/ui-papps.js: badges, the lists of states, Manage… */
+.papps-bar .seg button.on { font-weight: 400; } /* no other weight on this page: loading one made it open 20 ms later */
+.app-badge { position: absolute; top: 4px; inset-inline-end: 6px; padding: 1px 6px; border-radius: 8px; background: var(--accent, #0a84ff); color: #fff; font-size: 10px; line-height: 14px; }
+.app-tile span.app-badge { font-size: 10px; line-height: 14px; }
+.app-badge.inline { position: static; margin-inline-start: 8px; font-weight: 500; vertical-align: 2px; }
+#page-papps .note { white-space: pre-line; }
+.apps-share-bar { margin: 0; padding: 4px 14px 10px; }
+.papps-list { max-height: 60vh; overflow-y: auto; }
+.papps-list .row > img { width: 28px; height: 28px; margin-inline-end: 10px; }
+.papps-listnote { padding: 10px 14px; }
+.papps-listnote:empty { display: none; }
+.arrange-pop.papps-pop { height: auto; max-height: calc(100vh - 48px); overflow-y: auto; }
+.papps-head { display: flex; align-items: center; gap: 12px; }
+.papps-head img { width: 44px; height: 44px; }
+.papps-head > div { min-width: 0; overflow-wrap: anywhere; user-select: text; }
+.papps-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+.papps-facts:empty, .papps-say:empty, .papps-body:empty { display: none; }
+.papps-say.bad { color: var(--bad, #e5373a); }
+.papps-body p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; }
+.papps-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.papps-keep { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
 
 /* QR pairing (shared/ui-qrpair.js) and wireless debugging's QR (shared/ui-adbqr.js) */
 .qr-box { display: flex; gap: 20px; align-items: center; padding: 14px 16px; }

@@ -650,7 +650,8 @@ async fn sign_and_install(
 
     // The anisette identity belongs to the server it was made with: another server, another identity.
     let https = |u: &String| u.starts_with("https://");
-    let url = match (anisette.filter(https), mem.get(KEY_ANISETTE_URL).filter(https)) {
+    // A session kept goes on with its own; the one asked for is taken at the next sign-in.
+    let url = match (anisette.filter(https).filter(|_| kept.is_none() || mem.get(KEY_ANISETTE_URL).is_none()), mem.get(KEY_ANISETTE_URL).filter(https)) {
         (Some(want), Some(have)) if want != have => {
             mem.delete(KEY_ANISETTE_STATE)?;
             want

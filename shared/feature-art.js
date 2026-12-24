@@ -2,19 +2,21 @@
 // An introduction to a feature, on its page in place of the settings: a picture of its own, animated, in
 // the colours of its sidebar icon, its name, what it does, and Dismiss, which shows the settings. On a page
 // with a switch at the top it's there while that's off, and Dismiss holds until TwinDesk starts again; on
-// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Every desktop app;
+// one without (Files, Terminal, Mount) it's there until dismissed, which is remembered. Messages, Calls and
+// Photos (inline): their page has nothing to show while off, so the picture fills the room under its top
+// (the search box, the settings button), every time it's off, without Dismiss. Every desktop app;
 // shared/mesh-intro.js draws devices with device().
 //   FeatureArt.FREE                -> tab ids that work without a connected device; on the others (and Overview's
 //                                     feature cards) switches do nothing while body.no-peer (nothing connected)
-//   FeatureArt.has(id)             -> an introduction for that tab
+//   FeatureArt.has(id)             -> an introduction for that tab; skip(id): none on that page from now on
 //   FeatureArt.device(kind, x, y)  -> 'monitor' | 'laptop' | 'phone' as an outline (shared/mesh-intro.js)
 //   FeatureArt.dismissed(id)
-//   FeatureArt.create(id, { color, keep, onDismiss }) -> { el, set(show) }; color: the tab's (a CSS gradient),
-//     keep: Dismiss is remembered
+//   FeatureArt.create(id, { color, keep, onDismiss, inline }) -> { el, set(show) }; color: the tab's (a CSS gradient),
+//     keep: Dismiss is remembered; inline: the page's off state, under the page's own top
 //   FeatureArt.picture(scene, { color }) -> a scene alone, part of a page (Full KVM's, shared/ui-fullkvm.js)
 (function () {
   const t = (text) => window.I18n ? window.I18n.t(text) : text;
-  const FREE = ['overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'activity', 'general', 'about', 'phone', 'calls', 'messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
+  const FREE = ['home', 'explore', 'files', 'fullkvm', 'overview', 'android-overview', 'ios-overview', 'multi', 'debug', 'activity', 'general', 'about', 'phone', 'calls', 'messages', 'media', 'pfiles', 'web', 'airplay', 'iossign', 'wd-overview', 'wd-share', 'wd-receive', 'wd-remote', 'wd-clipboard', 'wd-notifications', 'wd-files', 'wd-drop', 'wd-audio', 'wd-camera']; // web, airplay, wd-*: TwinDesk Web (shared/ui-web.js), its own server; iossign: TwinDesk iPhone, on its own
 
   // Nothing connected: a switch of a feature can't be turned on or off (it shows dimmed, styled from
   // .no-peer). Held here, before the page's own handler, so each page keeps setting its switches as it does.
@@ -217,6 +219,24 @@
       + `<circle class="fa-c2" cx="222" cy="102" r="0" opacity="0.8"><animate attributeName="r" dur="4.5s" ${rep} values="0;0;14;14" keyTimes="0;0.3;0.42;1"/>${fade(4.5, '0;0;0.8;0;0', '0;0.3;0.31;0.42;1')}</circle>`
       + `<g>${along(4.5, '160,134;222,102;222,102;180,120;160,134', '0;0.3;0.5;0.8;1')}<path class="fa-ptr" d="${POINTER}"/></g>`
       + person(76, 252, 1.15, { back: true, hair: 'hr2', shirt: 'fa-c2' }),
+    // Home with nothing connected (shared/ui-home.js): this computer, and in turn a phone, a tablet and another
+    // computer coming up beside it; the dotted line between them, a link going across, a tick when it's there.
+    connect: (id) => {
+      const R = 9; // seconds a round: three devices, 3 s each
+      const turn = (i, svg) => `<g opacity="0">${fade(R, '0;0;1;1;0;0', `0;${(i / 3).toFixed(3)};${(i / 3 + 0.04).toFixed(3)};${((i + 1) / 3 - 0.04).toFixed(3)};${((i + 1) / 3).toFixed(3)};1`)}`
+        + `${shift(R, `0 8;0 8;0 0;0 0;0 -4;0 -4`, `0;${(i / 3).toFixed(3)};${(i / 3 + 0.05).toFixed(3)};${((i + 1) / 3 - 0.04).toFixed(3)};${((i + 1) / 3).toFixed(3)};1`)}${svg}</g>`;
+      const tick = (i) => `<g opacity="0" transform="translate(300 54)">${fade(R, '0;0;1;1;0;0', `0;${(i / 3 + 0.17).toFixed(3)};${(i / 3 + 0.19).toFixed(3)};${((i + 1) / 3 - 0.04).toFixed(3)};${((i + 1) / 3).toFixed(3)};1`)}`
+        + `<circle fill="url(#fa-g-${id})" r="11"/><path class="fa-band thin" d="M-5 0l3.5 3.5L5-4"/></g>`;
+      return '<ellipse class="fa-bg" cx="200" cy="128" rx="180" ry="98"/>'
+        + laptop(46, 82, 132, 84) + win(62, 96, 100, 58) + '<path class="fa-lines" d="M72 120h60M72 132h44"/>'
+        + '<path class="fa-dash" d="M190 112Q240 70 284 108"/>'
+        + `<g opacity="0"><rect fill="url(#fa-g-${id})" x="-7" y="-7" width="14" height="14" rx="4"/>${along(3, '190,112;238,86;284,108;284,108', '0;0.35;0.7;1')}${fade(3, '0;1;1;0;0', '0;0.05;0.66;0.7;1')}</g>`
+        + turn(0, phone(286, 62, 50, 100) + '<rect class="fa-c1" x="296" y="80" width="30" height="20" rx="4"/><path class="fa-lines" d="M297 112h28M297 122h20"/>')
+        + turn(1, phone(272, 66, 84, 110).replace(/rx="16.8"/, 'rx="10"') + [0, 1, 2, 3, 4, 5].map((k) => `<rect class="${k % 2 ? 'fa-c2' : 'fa-c1'}" x="${284 + (k % 3) * 22}" y="${86 + Math.floor(k / 3) * 22}" width="14" height="14" rx="4"/>`).join(''))
+        + turn(2, monitor(262, 66, 104, 70) + '<rect class="fa-c2" x="274" y="78" width="40" height="26" rx="3"/><rect class="fa-c1" x="320" y="88" width="34" height="34" rx="3"/>')
+        + tick(0) + tick(1) + tick(2)
+        + person(112, 250, 0.9, { back: true, hair: 'hr2', shirt: 'fa-c2' });
+    },
     // Two folders, the screen's edge between them: pages dragged over from one to the other.
     files: (id) => {
       const folder = (x, open) => `<g transform="translate(${x} 150)"><path class="fa-c2" d="M-52-36h34l9-10h61v84h-104z"/>`
@@ -422,7 +442,11 @@
     const def = window.UI && UI.tabs ? UI.tabs.find((d) => d.id === id) : null;
     return (def && def.variantOf) || id;
   };
-  const has = (id) => base(id) in SCENE;
+  // A page's introduction in place of its settings. Not File Sharing's: with nothing connected it shows
+  // its File Shelf and Share by QR code at once (shared/ui-look.js, UI.tabbed); its scene stays (Explore).
+  const NO_INTRO = ['files'];
+  const has = (id) => base(id) in SCENE && !NO_INTRO.includes(base(id));
+  const skip = (id) => { NO_INTRO.push(base(id)); }; // a plugin's card is on that page (shared/ui-plugins.js): the introduction would hide it
 
   const KEY = 'twindesk.featureArt.dismissed';
   function dismissedList() {
@@ -443,10 +467,10 @@
   // Every page with a switch: its introduction closes once the switch is on, and stays closed for good after
   // (the feature has been used: turning it off again shows the settings, not the introduction).
 
-  function create(tabId, { color, keep = false, onDismiss }) {
+  function create(tabId, { color, keep = false, onDismiss, inline = false }) {
     const id = base(tabId); // the scene, words and dismissal; tabId: this page's own (the SVG's ids are unique per page)
     const el = document.createElement('div');
-    el.className = 'feature-art';
+    el.className = inline ? 'feature-art fa-off' : 'feature-art';
     el.hidden = true;
     const [c1, c2] = String(color || '').match(/#[0-9a-f]{3,8}\b/gi) || [];
     if (c1) el.style.setProperty('--fa1', c1); // CSSOM: the CSP allows it, style attributes it doesn't
@@ -482,19 +506,20 @@
         el.hidden = true;
         onDismiss();
       };
-      hero.append(pic, h, p, ok);
+      hero.append(pic, h, p, ...(inline ? [] : [ok]));
       el.append(hero);
     }
     return {
       el,
+      inline, // the page's off state, under its own top (Messages, Calls, Photos)
       // The page's switch is on: its introduction never shows again.
       seen() {
-        if (gone) return;
+        if (gone || inline) return;
         gone = true;
         dismiss(id);
       },
       set(show) {
-        show = !!show && !gone;
+        show = !!show && (inline || !gone);
         if (show && !built) build();
         el.hidden = !show;
       },
@@ -520,5 +545,5 @@
     return el;
   }
 
-  window.FeatureArt = { FREE, has, device, dismissed, create, picture };
+  window.FeatureArt = { FREE, has, skip, device, dismissed, create, picture };
 })();

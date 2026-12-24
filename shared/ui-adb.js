@@ -2,7 +2,7 @@
 // The connected phone's wireless debugging (Mac, PC and Linux), on the Connection page: its state,
 // the steps to turn it on, pairing with the phone's code (typed here or in TwinDesk's notification
 // there) or its QR code, and the full app over the standard one. Was on the Phone page.
-// UI.adbCard() → {el, update(state)}; the card hides itself without a connected phone.
+// UI.adbCard() → {el, update(state)}; the card hides itself without a connected Android phone.
 'use strict';
 
 // Translate only application-owned wrappers; native details and device names stay literal.
@@ -96,8 +96,8 @@ UI.adbCard = () => {
   function update(s) {
     const ph = s.phone || {};
     const c = ph.connected;
-    card.hidden = !c;
-    if (!c) return;
+    card.hidden = !c || c.os === 'ios'; // an iPhone or iPad has no wireless debugging
+    if (card.hidden) return;
     const br = ph.bridge || { state: 'off' };
     const ready = br.state === 'ready';
     const off = br.state === 'waitingWifi';

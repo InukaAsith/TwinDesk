@@ -30,12 +30,16 @@ class TwinService : Service() {
         // Closed (Exit, or for a banking app) and Android started the service again by itself:
         // no "Ready to connect", it stops at once. Opening TwinDesk (Core.wake) clears this.
         if (closed(core)) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        core.widgets.changed() // back after Android ended the process: the home screen has a picture of before
     }
 
     private fun closed(core: Core) = core.store.flag("exited", false) || core.bank.pending
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
         if (closed(Core.get(this))) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); START_NOT_STICKY } else START_STICKY
+
+    // The phone's dark theme: the home screen widgets on Android 10 and 11 (Widgets.kt; nothing without one).
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) = Core.get(this).widgets.changed()
 
     // Swiped away from Recents with General › Run in the background off: TwinDesk stops, as Exit does.
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -80,6 +84,7 @@ class NotifListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (running === this) running = null
+        runCatching { Core.get(this).changed() }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -94,6 +99,7 @@ class NotifListener : NotificationListenerService() {
     override fun onListenerConnected() {
         running = this
         runCatching { Core.get(this).nowPlaying.retry() }
+        runCatching { Core.get(this).changed() }
     }
 }
 

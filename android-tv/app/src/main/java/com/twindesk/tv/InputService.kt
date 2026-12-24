@@ -16,6 +16,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -83,10 +84,11 @@ class InputService : AccessibilityService() {
 
     private val path = ArrayList<FloatArray>()
     private var downAt = 0L
+    private var gestureSequence = 0L
 
     fun touch(a: String, x: Float, y: Float) {
         when (a) {
-            "d" -> { path.clear(); path.add(floatArrayOf(x, y)); downAt = System.currentTimeMillis() }
+            "d" -> { gestureSequence++; path.clear(); path.add(floatArrayOf(x, y)); downAt = System.currentTimeMillis() }
             "m" -> if (path.isNotEmpty()) path.add(floatArrayOf(x, y))
             "u" -> {
                 if (path.isEmpty()) return
@@ -102,7 +104,15 @@ class InputService : AccessibilityService() {
                 }
                 val dur = if (far) held.coerceIn(80, 3000) else if (held > 450) held.coerceAtMost(3000) else 40L
                 path.clear()
-                gesture(p, dur)
+                if (far || held > 450) {
+                    gesture(p, dur)
+                } else {
+                    val windowId = rootInActiveWindow?.windowId
+                    gesture(p, dur) {
+                        val root = rootInActiveWindow
+                        if (root != null && root.windowId == windowId) clickAt(root, first[0].toInt(), first[1].toInt())
+                    }
+                }
             }
         }
     }
@@ -116,8 +126,34 @@ class InputService : AccessibilityService() {
         gesture(Path().apply { moveTo(x, y); lineTo(toX, toY) }, 120)
     }
 
-    private fun gesture(p: Path, ms: Long) {
-        runCatching { dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null) }
+    private fun gesture(p: Path, ms: Long, onRejected: (() -> Unit)? = null) {
+        val sequence = ++gestureSequence
+        val callback = onRejected?.let { fallback ->
+            object : GestureResultCallback() {
+                override fun onCancelled(gestureDescription: GestureDescription) {
+                    if (running === this@InputService && sequence == gestureSequence) fallback()
+                }
+            }
+        }
+        val dispatched = runCatching {
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p, 0, ms)).build(), callback, null)
+        }.getOrDefault(false)
+        if (!dispatched) onRejected?.invoke()
+    }
+
+    private fun clickAt(root: AccessibilityNodeInfo, x: Int, y: Int) {
+        val bounds = Rect()
+        val target = findUnambiguousClickTarget(
+            root,
+            containsPoint = { node ->
+                node.getBoundsInScreen(bounds)
+                node.isVisibleToUser && bounds.contains(x, y)
+            },
+            children = { node -> (0 until node.childCount).asSequence().mapNotNull { node.getChild(it) } },
+            isClickable = { it.isClickable },
+            isEnabled = { it.isEnabled },
+        )
+        target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     // ---- keys ----

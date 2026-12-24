@@ -182,7 +182,7 @@
     // TwinDesk Web's own pages (def.web) are a browser's, not this device's; one page per family
     // (variantOf), in the sidebar's order, each with the sidebar's icon.
     pageTiles(s) {
-      const order = [...document.querySelectorAll('#nav .nav-item[data-base]')].map((b) => b.dataset.base);
+      const order = [...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item[data-base]')].map((b) => b.dataset.base);
       const rank = (d) => { const i = order.indexOf(UI.baseOf(d)); return i < 0 ? 999 : i; };
       const seen = new Set();
       return UI.tabs.filter((d) => UI.baseOf(d) !== 'overview' && !d.navHidden && !d.web && !(d.hidden && d.hidden(s)))

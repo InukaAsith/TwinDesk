@@ -15,6 +15,8 @@ const { digestOf } = require('./selfupdate.js');
 
 const REPO = 'InukaAsith/TwinDesk';
 const NAME = (version) => `TwinDesk-${version}-full.apk`;
+const inflight = new Map(); // one download per file at a time
+let partSeq = 0;
 
 // A copy that's already here: vendor/ (in the app) or the Android build's dist/ (a checkout).
 function localApk(vendor, dist) {
@@ -29,12 +31,30 @@ function localApk(vendor, dist) {
 
 // The APK's path: the local copy, the kept download, or a new download (onProgress(fraction)).
 // Throws with a message to show when it can't be had.
-async function fullApk({ vendor, dist, version, cacheDir, fetch = globalThis.fetch, onProgress } = {}) {
+function fullApk(opts = {}) {
+  const { vendor, dist, version, cacheDir } = opts;
   const here = localApk(vendor, dist);
-  if (here) return here;
-  if (!version || !cacheDir) throw new Error('this build of TwinDesk doesn’t know its version');
+  if (here) return Promise.resolve(here);
+  if (!version || !cacheDir) return Promise.reject(new Error('this build of TwinDesk doesn’t know its version'));
+  const key = path.resolve(cacheDir, NAME(version));
+  const running = inflight.get(key);
+  if (running) {
+    if (typeof opts.onProgress === 'function') running.listeners.add(opts.onProgress);
+    return running.promise; // a second Install click joins the one already running
+  }
+  const listeners = new Set();
+  if (typeof opts.onProgress === 'function') listeners.add(opts.onProgress);
+  const fanOut = (f) => { for (const fn of listeners) { try { fn(f); } catch {} } };
+  const p = downloadApk({ ...opts, onProgress: fanOut }, key);
+  const entry = { promise: p, listeners };
+  inflight.set(key, entry);
+  const done = () => { if (inflight.get(key) === entry) inflight.delete(key); };
+  p.then(done, done);
+  return p;
+}
+
+async function downloadApk({ cacheDir, version, fetch = globalThis.fetch, onProgress } = {}, file) {
   const name = NAME(version);
-  const file = path.join(cacheDir, name);
   if (fs.existsSync(file)) return file; // checked when it was downloaded (renamed into place only then)
   const head = { 'User-Agent': 'TwinDesk', Accept: 'application/vnd.github+json' };
   const rel = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/v${version}`, { headers: head });
@@ -46,9 +66,16 @@ async function fullApk({ vendor, dist, version, cacheDir, fetch = globalThis.fet
   const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'TwinDesk' }, redirect: 'follow' });
   if (!res.ok || !res.body) throw new Error(`the download failed (${res.status})`);
   fs.mkdirSync(cacheDir, { recursive: true });
-  // Older versions' copies go: one at a time.
-  for (const f of fs.readdirSync(cacheDir)) if (/-full\.apk(\.part)?$/.test(f)) { try { fs.rmSync(path.join(cacheDir, f), { force: true }); } catch {} }
-  const part = `${file}.part`;
+  // Older versions' copies go: one at a time. A .part still being written by another process is
+  // left alone; only a very old one (a crashed download) is cleared.
+  for (const f of fs.readdirSync(cacheDir)) {
+    const p = path.join(cacheDir, f);
+    try {
+      if (/-full\.apk$/.test(f)) fs.rmSync(p, { force: true });
+      else if (/-full\.apk(\..+)?\.part$/.test(f) && Date.now() - fs.statSync(p).mtimeMs > 3600000) fs.rmSync(p, { force: true });
+    } catch (_) { /* next */ }
+  }
+  const part = `${file}.${process.pid}.${++partSeq}.part`;
   const total = Number(res.headers.get('content-length')) || asset.size || 0;
   const out = fs.createWriteStream(part);
   const hash = crypto.createHash('sha256');

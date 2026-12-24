@@ -72,7 +72,8 @@
         allRow.querySelector('input').checked = !Array.isArray(sel);
         if (Array.isArray(sel)) {
           for (const d of devs) {
-            const side2 = d.connected === false ? t('Not connected, syncs later') : (OSNAME[d.os] || '');
+            // A phone keeps its own synced copy once it's added there; an older one browses it.
+            const side2 = d.syncs === false ? t('Browse only') : d.connected === false ? t('Not connected, syncs later') : d.syncs ? t('Synced once added on it') : (OSNAME[d.os] || '');
             listBox.append(UI.el('label', { class: 'sf-dev' }, [
               box2(sel.includes(d.id), (v) => { sel = v ? [...new Set([...sel, d.id])] : sel.filter((x) => x !== d.id); draw(); }, d.name),
               UI.el('span', { class: 'sf-dev-name', text: d.name }),

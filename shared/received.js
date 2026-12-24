@@ -84,13 +84,15 @@ function batchPath(dir, segs, seen, fold = process.platform !== 'linux') {
 // written to for a day. By when each was last written, not made: a long transfer cut off a minute ago
 // is still being resumed. Plain files only, never what a link points to. → how many went.
 const DAY = 24 * 3600 * 1000;
-function sweepParts(dir, { plainPart = false, olderMs = DAY, now = Date.now() } = {}) {
+// keep: a Set of paths to leave (the files that can go on, shared/partials.js, which cleans its own).
+function sweepParts(dir, { plainPart = false, olderMs = DAY, now = Date.now(), keep = null } = {}) {
   let n = 0;
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return 0; }
   for (const name of names) {
     if (!/\.macshare-part$/.test(name) && !(plainPart && /\.part$/.test(name))) continue;
     const p = path.join(dir, name);
+    if (keep && keep.has(p)) continue;
     try {
       const st = fs.lstatSync(p);
       if (!st.isFile() || now - st.mtimeMs < olderMs) continue;
@@ -102,9 +104,11 @@ function sweepParts(dir, { plainPart = false, olderMs = DAY, now = Date.now() } 
 }
 
 // At start, a little later (nothing waits on it): the app's incoming folder and the received folder.
-function sweepLater(incoming, received) {
+function sweepLater(incoming, received, partials = null) {
   const t = setTimeout(() => {
-    const n = (incoming ? sweepParts(incoming, { plainPart: true }) : 0) + (received ? sweepParts(received) : 0);
+    if (partials) partials.prune();
+    const keep = partials ? partials.paths : null;
+    const n = (incoming ? sweepParts(incoming, { plainPart: true }) : 0) + (received ? sweepParts(received, { keep }) : 0);
     if (n) console.log(`[files] removed ${n} half-received file${n === 1 ? '' : 's'} left from before`);
   }, 30000);
   if (t.unref) t.unref();

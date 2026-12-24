@@ -99,7 +99,7 @@ function setupWeb(c) {
         if (!d) return;
         const r = rectOf(d);
         ri.handle(m, (x, y) => helper.send('moveTo', at(r, x, y)), null, (x, y, pen) => helper.send('pen', { ...at(r, x, y), pen }),
-          false, (list) => helper.send('touch', RemoteInput.touchCmd(list, (x, y) => at(r, x, y))));
+          false, (list) => helper.send('touch', RemoteInput.touchCmd(list, (x, y) => at(r, x, y), (settings().pcScreen || {}).multitouch)));
       });
       bus.on('closed', () => ri.release());
       return ri;

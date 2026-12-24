@@ -130,6 +130,20 @@ const u = new Updates({
   assert.strictEqual(u.view.skippedVersion, '');
   assert.strictEqual(u.status.releaseNotes, notes);
 
+  // Update reminders off: found and shown in About, not announced; on again, the next check announces it.
+  savedSettings.updates.notified = ''; savedSettings.updates.remind = false; notificationCalled = 0;
+  await u.check(false);
+  assert.strictEqual(u.status.available, true);
+  assert.strictEqual(u.status.promptUpdate, false);
+  assert.strictEqual(u.view.remind, false);
+  assert.strictEqual(notificationCalled, 0);
+  await u.check(true); // asked for: shown
+  assert.strictEqual(u.status.promptUpdate, true);
+  savedSettings.updates.notified = ''; savedSettings.updates.remind = true; notificationCalled = 0;
+  await u.check(false);
+  assert.strictEqual(u.status.promptUpdate, true);
+  assert.strictEqual(notificationCalled, 1);
+
   // Skip version 2.4.0
   u.skip('2.4.0');
   assert.strictEqual(savedSettings.updates.skipped, '2.4.0');
@@ -149,6 +163,27 @@ const u = new Updates({
   u.unskip();
   assert.strictEqual(savedSettings.updates.skipped, '');
   assert.strictEqual(u.status.skipped, false);
+
+  // Skipped while its download runs, or while it waits for an idle computer: not installed (#595).
+  for (const when of ['downloading', 'ready']) {
+    const cfg = { updates: { auto: true, notified: '9.0.0', skipped: '', install: true } };
+    let done, busy = true;
+    const installed = [];
+    const a = new Updates({
+      current: '2.4.0', platform: 'linux', getSettings: () => cfg, isBusy: () => busy, idle: () => 1e6,
+      selfUpdate: { kind: 'exe', fits: () => true, download: () => new Promise((r) => { done = r; }), install: async (f) => { installed.push(f); } },
+    });
+    Object.assign(a.status, { latest: '9.0.0', available: true, download: { url: 'x' } });
+    const run = a._autoInstall();
+    if (when === 'downloading') { busy = false; a.skip('9.0.0'); done('file'); await run; } else { done('file'); await run; a.skip('9.0.0'); busy = false; }
+    assert.strictEqual(a.status.stage, 'ready');
+    a._whenIdle();
+    assert.deepStrictEqual(installed, [], when);
+    a.unskip(); // back to installing when idle
+    await new Promise((r) => setImmediate(r));
+    assert.deepStrictEqual(installed, ['file'], when);
+    clearInterval(a.idleTimer);
+  }
 
   const stalled = new Updates({
     current: '2.4.0', platform: 'win', getSettings: () => savedSettings, timeoutMs: 10,

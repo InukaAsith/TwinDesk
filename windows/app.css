@@ -59,6 +59,7 @@ button, input, select { font: inherit; color: inherit; }
 
 #phones { display: flex; flex-direction: column; gap: 6px; margin: -8px 0 12px; }
 #phones:empty { display: none; }
+#focus-slot { margin-top: -8px; } /* the away device, where the tile is (shared/ui-focus.js) */
 .phone-tile {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 9px;
   background: var(--nav-hover); text-align: left; cursor: default; outline: none;

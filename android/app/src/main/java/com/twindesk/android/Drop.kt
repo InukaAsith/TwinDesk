@@ -319,7 +319,7 @@ class Drop(core: Core) : Feature(core) {
                 }
                 send(it, bytes)
             }
-            note = if (big.isEmpty()) "" else tr("Too large for Drop (5 MB at most): {names}. Send it from Files instead.", "names" to big.joinToString(", "))
+            note = if (big.isEmpty()) "" else tr("Over the 5 MB Drop limit: {names}. Use Files.", "names" to big.joinToString(", "))
             core.changed()
         }
     }

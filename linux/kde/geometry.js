@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use strict';
+const { span } = require('../../shared/kvm-geom');
 const SCALE_STEPS = 120;
 const scaleOf = v => Number.isFinite(v) && v >= 1 && v <= 4 ? v : 1;
 
@@ -8,9 +9,8 @@ function entryDisplay(displays, side, offset) {
   if (displays.length < 2 || !Number.isFinite(offset)) return primary;
   const vertical = side === 'left' || side === 'right';
   const along = vertical ? 'y' : 'x', size = vertical ? 'h' : 'w';
-  const min = Math.min(...displays.map(d => d[along]));
-  const max = Math.max(...displays.map(d => d[along] + d[size]));
-  const at = min + offset * (max - min - 1);
+  const { start, len } = span(displays, side);
+  const at = start + Math.min(len - 1, offset * len);
   const distance = d => ({ right: d.x, left: -d.x - d.w, bottom: d.y, top: -d.y - d.h })[side];
   return displays.filter(d => at >= d[along] && at < d[along] + d[size])
     .sort((a, b) => distance(a) - distance(b))[0] || primary;

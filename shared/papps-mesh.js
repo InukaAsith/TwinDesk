@@ -69,6 +69,7 @@ function pcAppsSet({ hub, make, empty }) {
   Object.defineProperty(set, 'moved', { get: () => ({ size: set.units.reduce((n, u) => n + u.moved.size, 0) }) });
   set.bringBack = () => { for (const u of set.units) u.bringBack(); };
   set.input = { release: () => { for (const u of set.units) u.input.release(); } };
+  set.ownApps = async () => { const u = set.selected || set.units[0]; return u ? u.ownApps() : []; }; // this computer's: any unit knows them
   set.unit = (id) => (id && set.byId.get(id)) || null;
   eachDevice(hub, (id, link) => set.ensure(id, () => make(link, id)));
   return set;

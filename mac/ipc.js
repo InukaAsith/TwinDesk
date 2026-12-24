@@ -9,6 +9,7 @@ const emergencyShortcut = require('./emergency-shortcut');
 const Portals = require('../shared/cursor-portals.js');
 const { LINKS } = require('../shared/about.js');
 const store = require('./store');
+const { dialPhone, parseTarget } = require('../shared/dialphone.js');
 const { planConnect, settleConnect, sessionIsUp } = require('./connect-plan');
 
 const SETTINGS_URLS = {
@@ -39,18 +40,18 @@ const SCHEMA = {
   virtual: { enabled: bool, width: (v) => Math.round(clamp(640, 3840, 1920)(v)), height: (v) => Math.round(clamp(480, 2160, 1080)(v)), hiDPI: bool, hz: oneOf([30, 60], 60) },
   kvm: {
     pcSide: oneOf(P.SIDES, 'right'), mouse: bool, keyboard: bool, driveOther: bool, beDriven: bool,
-    resistancePx: (v) => Math.round(clamp(0, 400, 120)(v)), crossingModifier: oneOf(['', 'Command', 'Control', 'Alt', 'Shift'], ''), stayFullscreen: bool, speed: clamp(0.25, 4, 1), scrollSpeed: clamp(0.25, 4, 1), reverseScroll: bool, hotkeySwitch: bool, linked: bool, gestures: bool, ble: bool, syncPads: bool, shakeHome: bool, portalsOn: bool,
+    resistancePx: (v) => Math.round(clamp(0, 400, 120)(v)), crossingModifier: oneOf(['', 'Command', 'Control', 'Alt', 'Shift'], ''), stayFullscreen: bool, crossAnim: bool, speed: clamp(0.25, 4, 1), scrollSpeed: clamp(0.25, 4, 1), reverseScroll: bool, hotkeySwitch: bool, linked: bool, gestures: bool, ble: bool, syncPads: bool, shakeHome: bool, portalsOn: bool,
   },
-  keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: emergencyShortcut.valid, modMap: require('../shared/modmap.js').clean },
-  app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool },
-  updates: { auto: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
-  audio: { send: bool, receive: bool, muteLocal: bool, engine: oneOf(['helper', 'system'], 'helper'), volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, routes: (v) => require('../shared/sound-route.js').normRoutes(v), sync: bool }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
+  keys: { swapCtrlCmd: bool, hotkey: oneOf(P.HOTKEYS, 'AltRight'), lockKeys: (v) => CL.validKeys(v, CL.DEFAULT_KEYS.mac), emergencyKeys: emergencyShortcut.valid, modMap: v => require('../shared/modmap.js').clean(v, true), presets: require('../shared/key-presets').clean },
+  app: { openAtLogin: bool, keepAwake: bool, keepAwakeAlways: bool, hud: bool, inputProtocol: oneOf(['udp', 'tcp'], 'udp'), keepPinging: bool, localApi: bool, lockTogether: bool, hideFromShares: bool },
+  updates: { auto: bool, remind: bool, skipped: (v) => (typeof v === 'string' ? v.slice(0, 40) : ''), install: bool },
+  audio: { send: bool, receive: bool, muteLocal: bool, engine: oneOf(['helper', 'system'], 'helper'), volume: clamp(0, 1, 1), phoneMedia: bool, micSend: bool, micReceive: bool, micDevice: devId, micOut: devId, routes: (v) => require('../shared/sound-route.js').normRoutes(v), sync: bool, buffer: (v) => require('../shared/sound-route.js').normBuffer(v) }, // mic*: shared/mic.js; routes, sync: the mixer (shared/sound-route.js)
   terminal: { allowPc: bool, connectPc: bool },
   files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, plain: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool, batteryAlerts: bool, disconnectAlerts: bool },
   smb: { connectPc: bool },
-  apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight') }, // moveWindows: Apps › Move windows (movewin.js)
-  receive: { on: bool, fullScreen: bool, input: bool, framegen: bool },
+  apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight'), hidden: require('../shared/apps-offer.js').normHidden }, // moveWindows: Apps › Move windows (movewin.js)
+  receive: { on: bool, fullScreen: bool, input: bool, framegen: bool, bar: oneOf(['top', 'bottom', 'left', 'right', 'none'], 'top') },
   sharing: { remote: bool, pace: oneOf(['fast', 'smooth', 'steady'], 'fast'), codec: oneOf(['h264', 'h265'], 'h264'), fps: oneOf([0, 30, 60], 0) },
   papps: { on: bool },
   phone: { sound: bool, bitrateMbps: (v) => Math.round(clamp(2, 40, 8)(v)), maxSize: oneOf([0, 1920, 1600, 1280, 1024], 0), wallpaper: bool, input: oneOf(['adb', 'phone'], 'adb'), inputPicked: bool, mirror: oneOf(['auto', 'adb', 'native'], 'auto'), soundVia: oneOf(['auto', 'adb', 'native'], 'auto'), enterSends: bool, enterAll: bool, arrowSwipe: bool, hover: bool, uhid: bool, direct: bool, lowLatency: bool, keepPanelOff: bool },
@@ -62,6 +63,7 @@ const SCHEMA = {
 };
 
 function setupIpc(ctx) {
+  require('../shared/preset-input').registerRecorder(ipcMain, ctx.kvm);
   const { settings, pushState } = ctx;
   const t = ctx.t || ((text) => text);
 
@@ -131,6 +133,19 @@ function setupIpc(ctx) {
     link.startPairing({ address: plan.address, port: plan.port || P.PORT, name: plan.name });
   }
 
+  // The phone listens, this Mac dials it and the connection goes to its own session server (shared/dialphone.js).
+  async function dialPhoneAt(address, port, name = address) {
+    if (ctx.server.current || ctx.server.phoneHolds?.()) return report('Disconnect first: this Mac has a session.', true);
+    Object.assign(connect, { busy: true, message: `Connecting to ${name}…`, error: false, messageKey: 'Connecting to {name}…', messageVars: { name } });
+    pushState();
+    try {
+      await dialPhone({ server: ctx.server.server, address, port, id: ctx.state.macId });
+    } catch (e) {
+      return report(`${name}: ${e.message}`, true);
+    }
+    report(connect.message, false, null, connect.messageKey, connect.messageVars);
+  }
+
   const actions = {
     // Biometric unlock from this Mac (shared/unlock-client.js): Unlock other computers, and Unlock.
     unlocker(o) {
@@ -141,13 +156,37 @@ function setupIpc(ctx) {
       else if (op === 'unlock') u.want(String(arg));
     },
     async connectAddress(text) {
-      const address = String(text || '').trim();
+      const typed = String(text || '').trim();
+      // "ip:port" is a phone that lets computers connect: this Mac dials it (shared/dialphone.js).
+      if (/:\d+$/.test(typed)) {
+        const t = parseTarget(typed);
+        return t ? dialPhoneAt(t.address, t.port) : report('Type an address like 192.168.1.20 or 192.168.1.20:47807.', true);
+      }
+      const address = typed;
       if (!/^(\d{1,3})(\.\d{1,3}){3}$/.test(address)) return report('Type an address like 192.168.1.20.', true);
       if (ctx.state.addresses.includes(address)) return report('That’s this Mac.', true);
       Object.assign(connect, { busy: true, message: `Looking at ${address}…`, error: false, messageKey: 'Looking at {address}…', messageVars: { address } });
       pushState();
       const dev = await ctx.discovery.ask(address);
+      if (dev && dev.dialPort) return dialPhoneAt(address, dev.dialPort, dev.name);
       connectTo(dev, address); // no answer: try the WSS port directly (a Mac host answers there)
+    },
+    // Connect through Bluetooth: Find looks for tablets for a while; Connect opens a pipe to one and dials it.
+    bleFind() {
+      if (ctx.bleAndroid) ctx.bleAndroid.scan(20000);
+    },
+    async connectBle(deviceId) {
+      const tablet = ctx.bleAndroid && ctx.bleAndroid.list().find((d) => d.id === String(deviceId || ''));
+      if (!tablet) return report('That tablet isn’t near over Bluetooth. Press Find again.', true);
+      let port;
+      try {
+        port = await ctx.bleAndroid.open(tablet.id);
+      } catch (e) {
+        return report(`${tablet.name}: ${e.message}`, true);
+      }
+      ctx.bleAndroid.stopScan();
+      // The pipe's far end is the tablet's Let computers connect listener: dialed as over Wi-Fi.
+      await dialPhoneAt('127.0.0.1', port, tablet.name);
     },
     connectPhone(deviceId) {
       ctx.proximityLock?.cancel();
@@ -207,7 +246,7 @@ function setupIpc(ctx) {
     },
     // Right-click on a phone app: open it, or keep it in the Dock (phoneview.js).
     phoneAppMenu(arg) {
-      if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}$/.test(arg.id)) return;
+      if (!arg || typeof arg.id !== 'string' || !/^[\w.]{1,200}(@\d{1,5})?$/.test(arg.id)) return;
       const name = String(arg.name || arg.id).slice(0, 100);
       Menu.buildFromTemplate([
         { label: t('Open in a Window'), click: () => ctx.phoneViews.openApp(arg.id, name) },
@@ -369,7 +408,7 @@ function setupIpc(ctx) {
       // Keep an unchanged missing-display rule while removing another; never add or edit an invalid one.
       if (rules.some((r) => (!Portals.usableSource(ctx.kvm.map.mine, r) || !Portals.usableTarget(ctx.kvm.map.theirs, r.target)) &&
         !previous.some((p) => JSON.stringify(p) === JSON.stringify(r)))) return;
-      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: rules };
+      settings.kvm.portalsByPeer = { ...(settings.kvm.portalsByPeer || {}), [peer.deviceId]: Portals.named(ctx.kvm.map.mine, ctx.kvm.map.theirs, rules) };
       save();
       ctx.kvm.config();
     },
@@ -431,6 +470,7 @@ function setupIpc(ctx) {
     pauseSend(batch) { if (typeof batch === 'string') ctx.fileSend.pause(batch); },
     resumeSend(id) { if (typeof id === 'string') ctx.fileSend.resume(id); },
     forgetSend(id) { if (typeof id === 'string') ctx.fileSend.forget(id); },
+    transfer(m) { if (m && typeof m.op === 'string') ctx.fileQueue.act(m.op, m.id); }, // File Sharing › Transfers
     async chooseSendFiles() {
       const r = await dialog.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'], buttonLabel: t('Send') });
       if (!r.canceled) actions.sendFiles(r.filePaths);
@@ -440,6 +480,7 @@ function setupIpc(ctx) {
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps
       save();
       ctx.notifs.applySettings();
+      ctx.phoneState?.apply();
       if (ctx.batteryAlerts) ctx.batteryAlerts.setting(!!settings.notifs.batteryAlerts);
       if (ctx.disconnectAlerts && !settings.notifs.disconnectAlerts) ctx.disconnectAlerts.reset();
     },
@@ -535,11 +576,14 @@ function setupIpc(ctx) {
       if (typeof partial.ble === 'boolean') settings.net.ble = partial.ble;
       if (typeof partial.blePc === 'boolean') settings.net.blePc = partial.blePc;
       if (typeof partial.bleWifiOff === 'boolean') settings.net.bleWifiOff = partial.bleWifiOff; // blepolicy.js wifiQuiet
+      if (typeof partial.autoPhone === 'boolean') { settings.net.autoPhone = partial.autoPhone; if (partial.autoPhone) setImmediate(() => require('../shared/autophone.js').kick()); }
       if (typeof partial.tailscale === 'boolean') settings.net.tailscale = partial.tailscale; // shared/tailnet.js
       if (typeof partial.bleInput === 'boolean') settings.net.bleInput = partial.bleInput; // shared/bleinput.js
+      if (typeof partial.keepDevice === 'boolean') settings.net.keepDevice = partial.keepDevice; // Connection › Keep the connected device
       if (typeof partial.fallback === 'boolean') settings.net.fallback = partial.fallback; // Network fallback (shared/netlink.js)
       if (partial.relay !== undefined) settings.net.relay = require('../shared/relay.js').clean(partial.relay); // your own relay
       save();
+      ctx.phoneState?.apply();
       if (partial.relay !== undefined && ctx.applyRelay) ctx.applyRelay();
       ctx.ble.apply();
       if (partial.blePc === false && ctx.bleLook) ctx.bleLook.look(false); // computers off: stop looking now, not at the next tick
@@ -649,9 +693,17 @@ function setupIpc(ctx) {
       setGroup('app', partial);
       ctx.login.apply(settings.app.openAtLogin);
       ctx.updateAwake();
+      if (partial && 'hideFromShares' in partial) require('../shared/hideshare.js').apply(require('electron'), settings.app.hideFromShares === true); // General › Privacy
       if (ctx.applyLocalApi) ctx.applyLocalApi();
     },
     setProximityLock(on) {
+      if (on && typeof on === 'object' && typeof on.away === 'boolean') { // Lock when the phone moves away: {away}
+        settings.app.proximityLockAway = on.away;
+        if (!on.away) ctx.proximityLock?.cancel();
+        save();
+        ctx.phoneState?.apply();
+        return;
+      }
       if (typeof on !== 'boolean') return;
       settings.app.proximityLock = on;
       if (!on) ctx.proximityLock?.cancel();
@@ -701,6 +753,9 @@ function setupIpc(ctx) {
     clearHistory() {
       ctx.clipboard.clearHistory();
     },
+    clearNotifHistory() {
+      ctx.notifs.clearHistory();
+    },
     // Keep history: {do: 'set', save, days} | {do: 'unlock', what} | {do: 'clear'} (shared/histkeeper.js).
     history(r) {
       if (ctx.history && r && typeof r === 'object') ctx.history.act(r);
@@ -748,13 +803,14 @@ function setupIpc(ctx) {
     adbQr(on) {
       if (ctx.adbQr) ctx.adbQr(on === true);
     },
-    // General › Appearance: { style }, { theme } and/or { accent } ('' follows the system); local only.
+    // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own); local only.
     setLook(o) {
       if (!o || typeof o !== 'object') return;
       const Look = require('../shared/look.js');
       if (typeof o.style === 'string') settings.ui.style = Look.style(o.style);
       if (typeof o.theme === 'string') settings.ui.theme = Look.theme(o.theme);
       if (typeof o.accent === 'string') settings.ui.accent = Look.accent(o.accent);
+      if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();
@@ -766,7 +822,7 @@ function setupIpc(ctx) {
       if (ctx.onLanguage) ctx.onLanguage();
     },
     setTab(tab) {
-      if (!TABS.includes(tab)) return;
+      if (!TABS.includes(tab) && !/^p-[a-z0-9-]{1,62}$/.test(tab)) return; // or a plugin's page
       settings.ui.tab = tab;
       store.saveSettings(settings); // no state push needed; the window already shows it
     },
@@ -802,7 +858,7 @@ function setupIpc(ctx) {
     setModules(m) {
       if (!m || typeof m !== 'object') return;
       const Mods = require('../shared/modules.js');
-      settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true);
+      settings.modules = typeof m.restored === 'string' ? Mods.restored(settings.modules, m.restored) : Mods.set(settings.modules, String(m.id), m.on === true, m.wasOn === true, m.gone === true);
       save();
     },
   };
@@ -831,6 +887,13 @@ function setupIpc(ctx) {
   ipcMain.handle('deckSetObs', (_e, v) => (ctx.deck && v && typeof v === 'object' ? ctx.deck.setObs(v) : { on: false })); // → OBS's state with them
   ipcMain.handle('phoneAssets', () => ctx.phone.assetsView());
   ipcMain.handle('textBackup', () => ctx.hub().textBackup()); // Messages › Back up texts and calls (shared/textbackup.js)
+  // Phone apps: the work profile's and cloned apps, and Manage (shared/phoneapps.js, loaded when first asked).
+  let phoneApps = null;
+  ipcMain.handle('ownApps', () => ctx.appSend.ownApps()); // Apps › Apps it can open (shared/ui-apps-share.js)
+  ipcMain.handle('phoneApps', (_e, o) => (phoneApps ||= require('../shared/phoneapps.js').forBridge({
+    bridge: () => ctx.phone && ctx.phone.bridge, views: () => ctx.phoneViews, settings: () => settings.phone,
+    save: (partial) => { Object.assign(settings.phone, partial); save(); },
+  })).act(o));
   // Connection › the phone's preinstalled apps (shared/sysapps.js): list, Remove, Restore, over wireless debugging.
   let sysApps = null;
   ipcMain.handle('sysApps', async (_e, o) => {

@@ -5,7 +5,7 @@
 "Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "מביא את הקבצים שהועתקו במחשב (⌃⌥C שם) אל קבצים › TwinDesk.";
 "Connect to Computer" = "התחבר למחשב";
 "Send Files to Computer" = "שלח קבצים למחשב";
-"Sends files or photos to the connected computer (its Downloads)." = "שולח קבצים או תמונות אל המחשב המחובר (לתיקיית ההורדות שלו).";
+"Sends files or photos to the connected computer or phone." = "שולח קבצים או תמונות למחשב או לטלפון המחובר.";
 Files = "קבצים";
 "Show Computer’s Screen" = "הצג את מסך המחשב";
 "Play or Pause on Computer" = "נגן או השהה במחשב";

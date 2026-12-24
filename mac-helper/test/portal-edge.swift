@@ -60,8 +60,8 @@ struct PortalEdgeTest {
     let guardAt = PortalArrivalGuard(side: "right", at: 10.0, inward: 0.0)
     precondition(portalShouldSuppress(now: 10.05, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "right", guardWindow: 0.5),
                  "suppressed during cooldown on destination edge")
-    precondition(portalShouldSuppress(now: 10.05, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "left", guardWindow: 0.5),
-                 "suppressed during cooldown on any edge")
+    precondition(!portalShouldSuppress(now: 10.05, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "left", guardWindow: 0.5),
+                 "other edges allowed during arrival-edge cooldown")
     precondition(portalShouldSuppress(now: 10.30, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "right", guardWindow: 0.5),
                  "still suppressed on arrival side within guard window before moving inward")
     precondition(!portalShouldSuppress(now: 10.30, lastCross: 10.0, cooldown: 0.25, arrival: guardAt, side: "left", guardWindow: 0.5),
@@ -87,8 +87,8 @@ struct PortalEdgeTest {
                  "brief settle floor still suppresses same-frame events")
     precondition(!portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "left", guardWindow: 0.5),
                  "immediate reversal back through arrival edge succeeds without felt cooldown")
-    precondition(portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "right", guardWindow: 0.5),
-                 "other edges still respect cooldown")
+    precondition(!portalShouldSuppress(now: 20.08, lastCross: 20.0, cooldown: 0.25, arrival: localArr, side: "right", guardWindow: 0.5),
+                 "other edges are not blocked by arrival cooldown")
     precondition(portalAdvanceArrival(localArr, now: 20.6, dx: 0, dy: 0, guardWindow: 0.5) == nil,
                  "arrival guard clears after guardWindow")
     print("shared-edge portal geometry: ok")

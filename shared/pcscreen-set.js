@@ -21,10 +21,11 @@ const { channel, MAX: MAX_CH } = require('./screen-ch.js');
 const UI_MODE = { off: 'none', mirror: 'mirror', extend: 'virtual' };
 
 class PcScreenSet extends EventEmitter {
-  // hub: hub.js; make(scopedLink, extendFree) -> PcScreen; model() -> raw displays of this computer.
-  constructor({ hub, make, model, onChange = () => {} }) {
+  // hub: hub.js; make(scopedLink, extendFree) -> PcScreen; model() -> raw displays of this computer;
+  // stopOnDrop() -> Share screen › Stop sharing when a device disconnects (off by default).
+  constructor({ hub, make, model, onChange = () => {}, stopOnDrop = () => false }) {
     super();
-    Object.assign(this, { hub, make, model, onChange });
+    Object.assign(this, { hub, make, model, onChange, stopOnDrop });
     this.byId = new Map(); // device id -> PcScreen
     this.all = [];
     this.table = {}; // { [deviceId]: choice } of shared/screen-mesh.js
@@ -52,14 +53,29 @@ class PcScreenSet extends EventEmitter {
     this.onChange();
   }
 
+  // Its main stream keeps its mode, so a short drop goes on where it was, unless the user wants it to stop.
   _gone(id) {
     delete this.table[id];
     for (const pc of (this.extras.get(id) || new Map()).values()) if (pc.mode !== 'off') pc.setMode('off');
+    if (this.stopOnDrop()) setTimeout(() => this._stopGone(id), 0); // a new socket (hub.js _down) is up again by then
     this.onChange();
   }
 
+  _stopGone(id) {
+    const pc = this.byId.get(id);
+    if (!pc || pc.mode === 'off' || this.hub.sessions.get(id)?.connected) return;
+    if (pc.busy) setTimeout(() => this._stopGone(id), 1000); // Extend still coming on: setMode does nothing until it is
+    else pc.setMode('off');
+  }
+
+  // May pc go on Extend? A device that left gives the virtual display up here, when another one asks for
+  // it (#585). The display itself stays on: pc takes it over (its setMode sizes it).
   _extendFree(pc) {
-    return !this.all.some((x) => x !== pc && x.mode === 'extend');
+    const holder = this.all.find((x) => x !== pc && x.mode === 'extend');
+    if (!holder) return true;
+    if (holder.busy || this.hub.sessions.get(holder.link.id)?.connected) return false;
+    holder.mode = 'off';
+    return true;
   }
 
   get active() {

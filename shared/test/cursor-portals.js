@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { LOCAL_PEER, normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal } = require('../cursor-portals.js');
+const { LOCAL_PEER, normalize, mapOffset, desktopOffset, route, entryPoint, exposed, usableSource, usableTarget, usableLocal, exportRules, importRules } = require('../cursor-portals.js');
 const { KvmMap } = require('../kvm-map.js');
 
 const laptop = { id: 'laptop', source: { display: '1', side: 'top', from: 0, to: 0.5 },
@@ -107,4 +107,69 @@ assert.equal(route(localRules, { display: 'left', side: 'left', offset: 0.4 }, {
 const routedLocal = route(localRules, { display: 'left', side: 'left', offset: 0.4 }, { modifiers: ['Command'], keys: [] });
 assert.deepEqual(routedLocal, { id: 'wrap-lr', display: 'right', side: 'right', offset: 0.4 });
 assert.deepEqual(entryPoint(desk, routedLocal, routedLocal.offset), { x: 3430, y: 432 });
+
+// Export/import bundles name displays instead of machine ids, and resolve them on the other machine.
+const named = (arr) => arr.map((d, i) => ({ ...d, id: String(i + 1), name: d.id === 'left' ? 'LeftMon' : d.id === 'right' ? 'RightMon' : 'MacBook' }));
+const deskA = named(desk);
+const wrapA = localRules.map((r) => ({ ...r, source: { ...r.source, display: r.source.display === 'left' ? '1' : '2' }, target: { ...r.target, display: r.target.display === 'left' ? '1' : '3' } }));
+const bundle = exportRules(wrapA, { mine: deskA, local: true });
+assert.ok(bundle && bundle.kind === 'twindesk-cursor-portals' && bundle.version === 1 && bundle.local === true, 'bundle header');
+assert.equal(bundle.rules[0].source.displayName, 'LeftMon');
+assert.equal(bundle.rules[0].target.displayName, 'RightMon');
+assert.ok(!JSON.stringify(bundle).includes('"display":'), 'bundle carries no display ids');
+const deskB = deskA.map((d) => ({ ...d, id: 'x' + d.id }));
+const back = importRules(JSON.stringify(bundle), { mine: deskB, local: true });
+assert.deepEqual(back, wrapA.map((r) => ({ ...r, source: { ...r.source, display: 'x' + r.source.display }, target: { ...r.target, display: 'x' + r.target.display } })),
+  'round trip lands on the same named edges with this machine ids');
+assert.equal(importRules(bundle, { mine: deskB.slice(0, 2), local: true }), null, 'a named display missing here refuses the whole import');
+assert.equal(importRules(bundle, { mine: deskB, local: false, theirs: deskB }), null, 'local bundle will not import as remote');
+assert.equal(importRules('not json', { mine: deskB, local: true }), null, 'garbage refuses');
+assert.equal(exportRules(wrapA, { mine: deskA.map((d) => ({ ...d, name: 'Same' })), local: true }), null, 'two displays sharing a name cannot be exported');
+const dupDesk = deskB.map((d) => ({ ...d, name: d.name === 'RightMon' ? 'LeftMon' : d.name }));
+assert.equal(importRules(bundle, { mine: dupDesk, local: true }), null, 'ambiguous name refuses the import');
+// Remote bundles are tied to the peer they were made for.
+const mineR = [{ id: 'a', name: 'Laptop', x: 0, y: 0, w: 100, h: 100 }];
+const theirsR = [{ id: 'b', name: 'ARZOPA', x: 0, y: 0, w: 100, h: 100 }];
+const remoteRule = [{ id: 'r1', source: { display: 'a', side: 'right', from: 0, to: 0.5 }, target: { display: 'b', side: 'bottom', from: 0, to: 1 }, modifiers: ['Command'], key: '' }];
+const remoteBundle = exportRules(remoteRule, { mine: mineR, theirs: theirsR, peerName: 'Office PC' });
+assert.equal(remoteBundle.peerName, 'Office PC');
+assert.ok(importRules(remoteBundle, { mine: mineR, theirs: theirsR, peerName: 'Office PC' }), 'same peer imports');
+assert.equal(importRules(remoteBundle, { mine: mineR, theirs: theirsR, peerName: 'Other PC' }), null, 'a bundle for another peer refuses');
+assert.equal(importRules(remoteBundle, { mine: mineR, theirs: [], peerName: 'Office PC' }), null, 'peer displays not connected refuses');
 console.log('cursor portal geometry and validation passed');
+
+// Displays renumbered by the OS (two monitors swapped ids): saved names find them again.
+{
+  const { resolve, resolveEnd, named } = require('../cursor-portals.js');
+  const before = [{ id: '2', name: 'Modern', x: -3440, y: 0, w: 3440, h: 1440 }, { id: '3', name: 'Optix', x: 1512, y: 0, w: 2560, h: 1440 }];
+  const after = [{ id: '3', name: 'Modern', x: -3440, y: 0, w: 3440, h: 1440 }, { id: '2', name: 'Optix', x: 1512, y: 0, w: 2560, h: 1440 }];
+  const wrap = { id: 'wrap', source: { display: '3', side: 'right', from: 0, to: 1 }, target: { display: '2', side: 'left', from: 0, to: 1 }, modifiers: ['Command'], key: '' };
+  const saved = named(before, before, [wrap]);
+  assert.deepEqual(saved[0].source, { ...wrap.source, name: 'Optix' });
+  assert.deepEqual(saved[0].target, { ...wrap.target, name: 'Modern' });
+  assert.deepEqual(normalize(saved), saved, 'names survive normalize');
+  assert.equal(normalize([{ ...wrap, source: { ...wrap.source, name: 5 } }]), null);
+  assert.deepEqual(resolve(before, before, saved), saved, 'unchanged ids stay');
+  const moved = resolve(after, after, saved)[0];
+  assert.equal(moved.source.display, '2');
+  assert.equal(moved.target.display, '3');
+  assert.equal(usableLocal(after, moved), true);
+  assert.equal(route([moved], { display: '2', side: 'right', offset: 0.5 }, { modifiers: ['Command'], keys: [] }).display, '3');
+  assert.equal(route([moved], { display: '3', side: 'right', offset: 0.5 }, { modifiers: ['Command'], keys: [] }), null, 'nothing left on the old id');
+  // Name gone or on two displays: unmatched, unusable, never another monitor.
+  const twins = [{ id: '2', name: 'Optix', x: 0, y: 0, w: 100, h: 100 }, { id: '3', name: 'Optix', x: 100, y: 0, w: 100, h: 100 }];
+  assert.equal(resolveEnd(twins, { display: '4', side: 'left', from: 0, to: 1, name: 'Optix' }).unmatched, true);
+  const gone = resolve([{ id: '3', name: 'Other', x: 0, y: 0, w: 100, h: 100 }, { id: '2', name: 'Modern', x: 100, y: 0, w: 100, h: 100 }], after, saved)[0];
+  assert.equal(gone.source.unmatched, true);
+  assert.equal(usableSource(after, gone), false);
+  assert.equal(entryPoint(after, gone.source, 0.5), null);
+  assert.deepEqual(normalize([gone])[0].source, saved[0].source, 'the unmatched mark is not saved');
+  // Rules saved without names keep going by id; a saved name is never overwritten.
+  assert.deepEqual(resolve(after, after, [wrap]), [wrap]);
+  assert.equal(named(after, after, saved)[0].source.name, 'Optix');
+  // Saved before names existed: named once from where they point now, then nothing more to save.
+  const { withNames } = require('../cursor-portals.js');
+  assert.deepEqual(withNames(before, before, [wrap]), saved);
+  assert.equal(withNames(before, before, saved), null, 'already named');
+  assert.equal(withNames([], [], [wrap]), null, 'displays not known yet: nothing saved');
+}

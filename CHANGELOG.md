@@ -9,6 +9,193 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.4.1
+
+### Fixed
+- **Linux: TwinDesk opens again** (#645, #649, #646 by [@icariantk](https://github.com/icariantk)). 3.4.0 stopped while starting, on
+  every distribution and in both modes, and no window came. An installed 3.4.0 can't update itself: download 3.4.1 and
+  install it over it. Thanks to [@mehmedyusufo](https://github.com/mehmedyusufo), who found the cause,
+  [@WAABoy](https://github.com/WAABoy), [@rad14-dev](https://github.com/rad14-dev) and [@nanikore-araiwa](https://github.com/nanikore-araiwa).
+- **TwinDesk TV: a left-click in Accessibility mode** (#641, #642 by [@vaibhav011286](https://github.com/vaibhav011286)): when the TV
+  refuses the tap, the item under the pointer is pressed instead.
+- **Android: the names under Home's shortcuts are no longer cut off on phones** (#640 by [@bercedev](https://github.com/bercedev)).
+- **Clipboard and Notifications open on their list again**, not on the settings left open there before (#484, #643 by
+  [@bercedev](https://github.com/bercedev)). Search still finds those settings.
+- **Mac: Now Playing no longer crashes** on a stream without a length (#627 by [@bercedev](https://github.com/bercedev)).
+- **The other device's volume is kept** when its sound is connected before anything plays (#637), **ReZume finds the page in
+  older Chrome and Edge profiles** (#635), and **a plugin that stopped listening no longer keeps checking** (#634), all by
+  [@rudycelekli](https://github.com/rudycelekli).
+
+## 3.4.0
+
+### New
+- **Files go on where they stopped.** A file over 8 MB that is cut off, paused or interrupted by closing TwinDesk
+  continues from what had arrived, between computers and with Android. Every part is checked first.
+- **Transfers.** Everything sent and received in one list, with percent, speed and time left. Pause, stop, retry and
+  change the order, also in the middle of a file. The list is kept over a restart.
+- **TwinDesk Drive and synced folders on Android** (Android 11 or later). Both ways or one way, with patterns for
+  what to leave out and a 30-day trash. Off until you turn it on; it never uses Bluetooth and waits in Battery Saver.
+- **TwinDesk Drive and synced folders on iPhone and iPad**, on the Files page, with the same choices. Files sync while
+  TwinDesk is open and for a moment after you leave it. In a folder of TwinDesk's own, or one you pick in Files (not in
+  iCloud). Off until you turn it on; it never uses Bluetooth and waits in Low Power Mode.
+- **Home screen widgets on Android**: PC performance, Now playing, Send to computer, Quick actions and Unlock. They
+  use no timers: they change when TwinDesk had something to do anyway, or when tapped. Unlock always asks for your fingerprint.
+- **Manage a phone's apps.** Right-click an app on Phone apps for Open, App info, Manage… and Force stop. Manage clears
+  its storage, turns it off or uninstalls it. Off until you turn it on, for each phone.
+- **Work profile and cloned apps** in Phone apps, with a badge, in windows of their own.
+- **Drag files out of a phone's window**: a tray with the latest photos, downloads and what the phone just sent.
+- **Follow the phone's Do Not Disturb** (Notifications), off.
+- **When this phone isn't near** (Android, General › Connections), off: hold notifications, or allow the screen and
+  control only while near. By the same network, or by Bluetooth, which uses a little battery.
+  **Lock when the phone moves away** (General › Security), off.
+- **Back up contacts** (Calls, behind its gear) into one vCard file, now or once a day.
+- **Hide TwinDesk from screen shares** (General › Privacy, Windows and Mac), off.
+- **Plugins can add pages, cards and General sections**, and ask for more: actions, events, your phones, settings,
+  shortcuts and windows. Each is shown before you install one. TwinDesk says when it needs a restart for that.
+- **Keep the connected device** (Connection › Settings, one-to-one), off: a phone or tablet that opens TwinDesk no longer
+  takes over from the device in use. Connecting it from the computer still does.
+- **Turn off the crossing animation** (#569): Mouse › Feel, on every computer. On as before. More animations come as a plugin.
+- **Plugins can do more**: windows that float at an edge or round a Mac's notch, take dropped files and give them out; their own
+  crossing animation; the pointer straight to a place on another computer; and cursor portals, File Shelf, transfers,
+  the other computer's apps, waking and virtual displays ([docs/plugins.md](docs/plugins.md)).
+- **Themes as plugins.** General › Appearance › Style shows Glass, Simple and the themes you installed as pictures; a click uses one.
+  A theme is only colours and corners, light and dark; nothing of it runs. **Pastels** is the first.
+  A theme can bring accent colours of its own; with one that has none, General has no Accent colour.
+- **Plugins window: a Themes tab**, and Browse shows what's featured first, then the most downloaded.
+- **Plugins draw like TwinDesk:** their own icon in the sidebar, pictures to pick from, and round colour swatches with one for
+  any colour.
+- **iPhone apps: Choose an IPA… in TwinDesk Professional (Full KVM) for Windows**, as on the Mac and Linux.
+- **General shows one section at a time.** Search and links open the right one.
+- **Arrange the sidebar your way: groups and pages of your own.** Right-click the sidebar for
+  Arrange sidebar and Plugins & Modules. In Arrange, drop one page on another to make a group that
+  opens and closes, or a page that opens them as a grid or a list, each with a name and an icon. The ⋯ menu turns
+  a page off; those turned off are at the bottom.
+- **Connect to a paired phone when it’s nearby** (#517): General › Startup, off at first. A phone in another session is left alone, and one you
+  disconnect stays disconnected.
+- **Sound buffer** (#501): Audio › Low latency, Balanced or Steady, for Wi-Fi where the sound stutters.
+- **Installing on an iPhone**: another sign-in server can be entered when Apple refuses the usual one (-29004), and the log says why a
+  sign-in failed (#572).
+- **Full KVM on Linux**: the AppImage’s service is unpacked once instead of at every start, and its program is labelled for SELinux (#524).
+  Turn Full KVM off and on once to get it.
+- **A shortcut to send what’s in front** (#430): ReZume › Sharing. The page, document or app in use opens on the other device, without the
+  tray menu.
+- **Windows PC with no mouse plugged in**: the pointer shows when another computer’s mouse is on it (#476).
+- **Multi-device map**: moving a device while another’s monitor is off no longer saves the other devices’ temporary places (#472).
+- **The screen window’s toolbar on the side you like** (#527): Receive screen › Toolbar: Top, Bottom, Left, Right or None.
+- **Cards on your own pages.** Customize, under the page’s grid or list, adds settings cards from any page, as on Home:
+  move them, resize them, and pick which settings each one shows.
+- **A sidebar for each kind of device.** At the top of Arrange, pick Android, iPhone, Mac/PC,
+  Android TV or Web. The computer's sidebar has that arrangement while such a device is connected
+  (in Multi-device, picked), and changes with it. **Nothing connected**, the short
+  sidebar with no device at the top, has its own too; a device that's away keeps its kind's.
+- **Android and iPhone: a layout for each kind of device.** Arrange has the same picker (Mac/PC,
+  Android, iPhone, TV, Nothing connected): the bottom bar and the order follow what is connected. Each phone keeps its
+  own; nothing is synced with the computer.
+- **Plugins & Modules** (Windows, Mac, Linux), in General and the sidebar's right-click menu: one
+  window with a switch for every feature, what's installed, updates, and the plugin store, where every plugin is read before it's listed and signed. Features you don't
+  use can be uninstalled there, or from Arrange's ⋯ menu, and installed again. Plugins from
+  outside the store need Developer mode, which is off at first. A plugin's page is in the sidebar. Plugins is there too, above General; Arrange can hide it. The format comes from [@icariantk](https://github.com/icariantk)'s
+  work (#497). With no plugins, nothing runs.
+  Every plugin has a page with its author, pictures, description and permissions.
+- **General scrolls on.** At the end of a section it holds back a little, then opens the next one.
+- **Turn off New badges and update reminders** (General › Appearance, Windows, Mac and Linux). Without reminders,
+  About still shows a new version.
+- **Windows: choose what the right-click menu shows.** Settings › Right-click menu turns off all of
+  TwinDesk's entries, or only some: Send to a device, Share by QR code, Import, Capture, Share
+  folder and the Send to menu.
+- **Home is the first page**, on the computers, Android and iPhone: cards you arrange, for what is
+  connected, away or not there yet. This computer's card shows its IP address. A setup window on the computers' first start connects a device.
+- **Computer apps on the phone**: an Apps page on Android and iPhone opens the computer's apps there;
+  Apps on the computer allows it (with an iPhone or iPad too, and in Multi-device), says what’s open there, and picks
+  which apps can be opened. The phone’s list follows by itself.
+- **Share by QR code**: files, a folder or a text to a phone or computer without TwinDesk.
+- **Keyboard › Key presets**, one-to-one (#514 by [@polang233](https://github.com/polang233)) and in Multi-device.
+- **Mac: connect to a phone that lets computers connect**, also over Bluetooth, and trackpad gestures
+  act on the phone (#525 by [@lbonini94](https://github.com/lbonini94)).
+- **Multi-device: a live microphone can follow the computer in use** (#520 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+  Off at first.
+- **Linux, Sway: Extend** adds a screen sized to the phone (#557 by [@sandikodev](https://github.com/sandikodev)).
+- **Cursor portals: export and import a computer's portals** by display name (#532 by [@pengusto](https://github.com/pengusto)).
+- **Polish** (#533 by [@brzuchal](https://github.com/brzuchal)), **Punjabi** (#513 by [@kaileyventures](https://github.com/kaileyventures)) and **Italian**
+  (#531, #570 by [@albanobattistella](https://github.com/albanobattistella)).
+
+### Fixed
+- **Multi-device: devices that are away say so.** Paired devices that aren't around fold into one line ("5 away") instead of
+  staying at Connecting…; the ones nearby each have a tile. Away ones still connect by themselves when they are back.
+- **Multi-device: Multi-device, Login & UAC, Plugins, General and About stay at the bottom of the sidebar.** Connection › Paired
+  has just the paired devices, as in one-to-one; each feature's switches are on its own page.
+- **A plugin's page has its on/off switch** at the top.
+- **Multi-device, Windows and Linux: flags in the language list** showed as letters.
+- **Receiver volume stays** when you choose devices before anything plays (#636), handoff finds pages in older Chromium
+  profiles (#633), and plugins no longer leave a poll running after they stop listening (#632). Thanks to
+  [@rudycelekli](https://github.com/rudycelekli).
+- **A phone or tablet that took over showed the last one's wallpaper**, and an iPhone or iPad had a Wireless debugging section.
+- **iPhone and iPad: held upright, every page is one column.** Home's cards are full width there until you make one half;
+  sideways keeps its own widths. Buttons no longer get squeezed or cut off in a narrow card: they wrap, or show their icon. The pages' icons have their colours again.
+- **iPhone and iPad: Home had an empty Computers card** with a single computer. It shows only with two or more in Multi-device.
+- **A file could arrive twice** ("photo 2.jpg") when the connection dropped, or TwinDesk closed, just as it finished (#608).
+- **A slow click on a sidebar page no longer opens Arrange.** Right-click the sidebar for it, or General › Sidebar order.
+- **Clear All for notifications** (#543) works on the Mac, Linux and in Multi-device; its button did nothing there. On
+  Notifications and Clipboard it is an icon now, above the list. Pinned clipboard items stay.
+- **Clipboard's list** has rows of one width in quiet colours, the newest first, as Notifications has.
+- **Login & UAC** is out of the sidebar while a phone, tablet or TV is connected; Phone unlock opens it.
+- **Back up texts and calls** is in Messages' settings (its gear), no longer under the conversations.
+- **Style (Glass or Simple) is kept in Multi-device** on Windows and Linux; a change there did nothing.
+- **Less memory in the tray** (Windows and Mac, Multi-device): closing the window frees it, as one-to-one does.
+  Started in the tray, it isn't made until you open it.
+- **Less memory with no sound shared**: the speakers are listed only once a device is connected with audio sharing on,
+  or when Audio opens.
+- **Italian** is used in the app's windows; they stayed in English.
+- Opening a new version's details from the tray while the window was closed showed only the window.
+- Drive: a folder that couldn't be read, or was over the file limit, could be taken for deleted files.
+- Drive: each received file made its sender look through the whole folder again.
+- Windows and Linux: with several phone windows open, a file dropped on one was handled by the others too.
+- Mac, one-to-one: Pause, Resume and Remove for files being sent did nothing.
+- **Windows 11: TwinDesk was in “Show more options” twice.** The older entry goes once the
+  Windows 11 one is there; it stays where that one can't be installed.
+- **Windows 10: macshare-calls.exe crashed** (#571): calls on the PC need Windows 11, and TwinDesk
+  says so now. Thanks to [@ABDO-TECK](https://github.com/ABDO-TECK).
+- **Windows: Hangul, Hanja and Kana keys reach the other PC** (#565). Thanks to
+  [@purnyee](https://github.com/purnyee).
+- **Windows: the PC's own language switch counts again** (#519): letters of an alphabet that is
+  installed on the PC follow the layout picked there. Keyboard › Always type the other keyboard's
+  letters brings the old way back. Thanks to [@vppoulis](https://github.com/vppoulis).
+- **Windows: a removed screen could stay behind Extend**, and the pointer went into it (#528).
+  Thanks to [@caliban511](https://github.com/caliban511).
+- **Microphone: “Live into CABLE Input” while it played on the speakers** (#492): the output is
+  tried again, and the page says when it can't be used. Thanks to [@RicardoMiles](https://github.com/RicardoMiles).
+- **Verification codes in Chinese and Japanese texts are found** (#516), also right after a colon.
+  Thanks to [@Gallatnt](https://github.com/Gallatnt).
+- **Android: a big file transfer no longer closes its own connection** (#496, #327): while files
+  move, both ends wait 30 seconds for an answer, not 8. Thanks to [@SUZQC](https://github.com/SUZQC)
+  and [@nxbeeeel](https://github.com/nxbeeeel).
+- **Android: files the computer doesn't accept no longer stay at “Sending… 0%”** (#496): the phone says
+  why, and they wait for Retry on the Files page. Thanks to [@SUZQC](https://github.com/SUZQC).
+- **Linux: Extend and every Fix work when the desktop starts TwinDesk without the right to ask for
+  a password** (#515, Deepin). Thanks to [@edulagsys](https://github.com/edulagsys).
+- **Linux: touch on a phone or tablet used as a second screen landed on the main one** (#573) on
+  Wayland and GNOME: with several screens, one finger is the mouse there. Share
+  screen › Multitouch with several displays keeps real touch. Thanks to
+  [@fish-out-water](https://github.com/fish-out-water).
+- **macOS 27: trackpad swipes from the other Mac open Mission Control again** (#529, #530 by [@pengusto](https://github.com/pengusto)).
+- **Cursor portals find their display again when the system renumbers displays** (#548, #549 by [@pengusto](https://github.com/pengusto)).
+- **Multi-device map: a device's monitors stay put when one comes or goes** (#521, #522 by [@icariantk](https://github.com/icariantk)).
+- **Crossing on through a middle computer no longer waits** (#518 by [@hughesyadaddy](https://github.com/hughesyadaddy)).
+- **App and phone windows: no black bars after resizing** (#563 by [@atharva9167j](https://github.com/atharva9167j)).
+- **Windows: the pointer stays while a file drop is pending** (#564 by [@tirtadhi](https://github.com/tirtadhi)).
+- **Num Lock goes back to what it was** when a computer isn't driven any more (#568 by [@Velesey](https://github.com/Velesey)).
+- **A received file's acknowledgement is kept when the disk is slow** (#592, #598 by [@rudycelekli](https://github.com/rudycelekli)).
+- **ReZume: a video handed on in its first seconds starts there** (#594), not at an older time in its address. **Linux: artists with
+  a bracket in their name are shown** (#593). **Skip this version stops an update already waiting to install** (#595). **Media
+  paused for a call resumes only for that call** (#596). **Documents whose name has joining characters are found** (#597).
+  All reported by [@rudycelekli](https://github.com/rudycelekli).
+- **Share by QR code: a folder that can't be read, or only in part, says so** (#599, #605) instead of giving a ZIP with files missing.
+  **ReZume finds the page just opened in Chrome, Edge and the like** (#600, #606). **On Windows too, a video at its very start
+  opens there** (#607). All by [@rudycelekli](https://github.com/rudycelekli).
+- **Phones: a feature switched on from the computer asks the phone for its permission** (#540), and
+  fixes for Android's notification access and app download, phone sessions, Linux windows, logs and
+  packages (#534, #535, #536, #541, #553, #554, #555, #556), all by [@sandikodev](https://github.com/sandikodev).
+
 ## 3.3.5
 
 ### New

@@ -1,0 +1,40 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+/* A plugin's theme (General › Appearance › Style; contributes.themes in docs/plugins.md): html.skin. The colours are
+   the window's own variables, set by SkinLook (shared/look-early.js); this is what those don't reach: dark words on a
+   light accent, the corners, and the theme's three colours going round the icons and the tiles that are on. */
+.skin body { background: var(--sidebar); }
+.skin #content { background: var(--content); }
+.skin .card, .skin .dir-card { border-radius: var(--skin-r); }
+.skin .nav-item, .skin .phone-tile, .skin .btn:not(.link) { border-radius: min(var(--skin-r), 10px); }
+
+.skin :is(.nav-item.active, .btn.primary:not(.danger), .tl-chips button.on, .hub-thread.active, .hub-bubble.out, .cp-btn.on,
+  .npop-btn.primary, .cp-chip.on, .deck-chip.on, .deck-sheet-group.on, .dv-qs-tile.on, .msg-pill.on, .dv-tile.on, .app-badge, .sm-badge),
+.skin .kp-host button.td-primary { color: var(--on-accent); }
+.skin :is(.nav-item.active .state, .hub-thread.active .hub-sub, .dv-qs-tile.on .dv-qs-sub) { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
+.skin .nav-item.active .state.on::before { background: var(--on-accent); }
+.skin .app-pin svg, .skin .hist-dir.out svg { stroke: var(--on-accent); }
+
+/* The icons in the sidebar: one colour after the other. */
+.skin :is(#nav, #nav-pins) .tile { background: var(--tint-0) !important; box-shadow: none; }
+.skin :is(#nav, #nav-pins) .tile svg { stroke: var(--ink-0); color: var(--ink-0); }
+.skin :is(#nav, #nav-pins) > li:nth-child(3n + 2) .tile { background: var(--tint-1) !important; }
+.skin :is(#nav, #nav-pins) > li:nth-child(3n + 2) .tile svg { stroke: var(--ink-1); color: var(--ink-1); }
+.skin :is(#nav, #nav-pins) > li:nth-child(3n) .tile { background: var(--tint-2) !important; }
+.skin :is(#nav, #nav-pins) > li:nth-child(3n) .tile svg { stroke: var(--ink-2); color: var(--ink-2); }
+.skin .dv-tile-ico { background: var(--tint-0) !important; color: var(--ink-0); box-shadow: none; }
+.skin .dv-tile:nth-child(3n + 2) .dv-tile-ico { background: var(--tint-1) !important; color: var(--ink-1); }
+.skin .dv-tile:nth-child(3n) .dv-tile-ico { background: var(--tint-2) !important; color: var(--ink-2); }
+.skin .new-pill, .skin .nav-item.active .new-pill { background: var(--tint-2); color: var(--ink-2); }
+.skin .switch:checked::after { background: var(--on-accent); }
+.skin .dv-tiles .dv-tile.on .dv-tile-ico { background: color-mix(in srgb, currentColor 14%, transparent) !important; color: inherit; }
+.skin :is(.dv-qs-tile, .dv-tile).on { background: var(--tint-0); border-color: transparent; color: var(--ink-0); }
+.skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n + 2) { background: var(--tint-1); color: var(--ink-1); }
+.skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n) { background: var(--tint-2); color: var(--ink-2); }
+
+/* What else has colours of its own for the system's light or dark: a theme can be dark in Light, and light in Dark. */
+.skin .sec-link.active { color: var(--text); }
+.skin :is(select option, select optgroup) { background-color: var(--card); color: var(--text); }
+.skin .btn:not(.primary):not(.link):not(.danger):hover { background: color-mix(in srgb, var(--text) 12%, var(--card)); }
+.skin .sf-sheet { background: var(--card); color: var(--text); }
+.skin .tour { --tour-bg: var(--card); }
+.skin :is(.deck-sheet, .deck-menu) { --deck-solid: var(--card); --deck-solid-2: var(--content); }

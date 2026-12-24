@@ -127,7 +127,7 @@ function hidden(n, m, origin) {
 function present(n, item, m, { from, code, icon } = {}) {
   const r = rules();
   const mode = r.modeOf(n.cfg, m, undefined, item && item.origin);
-  if (code && n.cfg.otpCopy && mode !== 'hide') { try { require('./otp.js').quietCopy(code); } catch (_) { /* no clipboard (tests) */ } }
+  if (code && n.cfg.otpCopy && mode !== 'hide' && !(m && m.held === true)) { try { require('./otp.js').quietCopy(code); } catch (_) { /* no clipboard (tests) */ } }
   if (mode !== 'show') return 'none';
   const pop = require('./notifpop.js');
   let electron = null;

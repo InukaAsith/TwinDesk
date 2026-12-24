@@ -11,9 +11,28 @@ const { Frames, capture } = require('../../linux/kde/frames');
 const { target, fit, describe } = require('../../linux/kde/geometry');
 const { Moves, destination } = require('../../linux/kde/moves');
 
+const display = { displayFrequency: 60, workArea: { x: 0, y: 0, width: 1536, height: 864 } };
+class TestWindow extends EventEmitter {
+  constructor({ width, height }) {
+    super();
+    this.bounds = [width, height];
+    this.webContents = new EventEmitter();
+  }
+  getContentSize() { return this.bounds; }
+  getSize() { return this.bounds; }
+  getBounds() { return display.workArea; }
+  isDestroyed() { return false; }
+  setMenu() {}
+  setMaximumSize() {}
+  loadFile() {}
+}
 const load = Module._load;
 Module._load = function (name) {
-  if (name === 'electron') return { screen: { getPrimaryDisplay: () => ({ displayFrequency: 60 }) } };
+  if (name === 'electron') return {
+    BrowserWindow: TestWindow, app: { getLocale: () => 'en' },
+    screen: { getPrimaryDisplay: () => display, getDisplayMatching: () => display,
+      getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({ x: 5, y: 20 }) },
+  };
   return load.apply(this, arguments);
 };
 const PcApps = require('../../linux/pcapps');
@@ -29,7 +48,7 @@ function model(t) {
   Object.assign(link, { status: { state: 'connected' }, current: { transport: 'lan' }, send: m => sent.push(m) });
   Object.assign(helper, { running: true, send: (cmd, args) => commands.push({ cmd, ...args }) });
   Object.assign(sender, { start: s => streams.push(s), stop: s => stopped.push(s), inset() {}, windowGeometry() {} });
-  const kvm = { mode: 'home', cfg: { mouse: true, keyboard: true }, map: { zones: () => '0.1000-0.7000' }, crossingSide: 'right',
+  const kvm = { mode: 'home', cfg: { mouse: true, keyboard: true }, map: { mine: [], theirs: [] }, crossingSide: 'right',
     _canDrive: () => true, blockEdge: () => false, _onHelper: () => { kvm.mode = 'driving'; } };
   const moves = new Moves({ kvm, settings, helper, onChange, apps: () => pc });
   moves.command = (w, cmd, args) => commands.push({ cmd, uuid: w.uuid, ...args });
@@ -112,6 +131,12 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
 
 test('disabled, unpaired, out of zone, locked, Bluetooth and declined gestures stay local', t => {
   const { moves, kvm, pc, link, settings, commands } = model(t);
+  Object.assign(kvm.map, {
+    mine: [{ id: 1, x: 0, y: 0, w: 1600, h: 1000 }],
+    theirs: [{ id: 2, x: 0, y: 0, w: 800, h: 600 }],
+    arrange: { side: 'right', along: 100 },
+  });
+  assert.equal(destination(kvm, pc, drag), pc);
   moves.drag({ ...drag, offset: .8 });
   moves.drag({ ...drag, side: 'left' });
   kvm.locked = true;
@@ -180,6 +205,25 @@ test('only authorized minimized windows get direct plugin input without a local 
   assert.ok(commands.some(c => c.input?.t === 'release'));
   assert.ok(!commands.some(c => ['moveTo', 'inject', 'focus'].includes(c.cmd)));
   assert.equal(moves.windows.size, 0);
+});
+
+test('app visibility changes and helper events preserve a KWin move, disabling moves returns it', t => {
+  const { pc, moves, settings, start, streams, stopped } = model(t);
+  start();
+  moves.apply = () => {};
+  let changed = 0;
+  pc.offer.changed = () => changed++;
+  settings.pcApps.hidden = ['org.kde.dolphin'];
+  pc.apply();
+  assert.equal(changed, 1);
+  assert.deepEqual(pc.view().hidden, settings.pcApps.hidden);
+  pc.helper.emit('event', 'winShown');
+  assert.equal(pc.timer, null);
+  assert.equal(streams.length, 1);
+  assert.deepEqual(stopped, []);
+  settings.pcApps.moveWindows = false;
+  pc.apply();
+  assert.deepEqual(stopped, [1]);
 });
 
 test('capture failure and late claims do not retain or restart a session', t => {
@@ -342,41 +386,36 @@ test('uses DPI of the arrival display and fits an oversized window proportionall
   assert.ok(fitted.width < 1440 && fitted.height < 960);
 });
 
-test('Windows follows intermediate sizes, flushes the final size and suppresses echoes', async () => {
-  const peer = Object.create(PeerApps.prototype);
-  const sent = [];
-  peer.link = { peerOs: 'linux', status: { state: 'connected' }, send: msg => sent.push(msg) };
-  let bounds = [420, 320];
-  const win = Object.assign(new EventEmitter(), {
-    getContentSize: () => bounds, isDestroyed: () => false, isMinimized: () => false,
+test('stock Windows receiver sends drag, maximize and restore sizes to the same KWin session', async t => {
+  const { start, kvm, pc, link, sent, streams, stopped } = model(t);
+  kvm.map.theirs = [{ w: 1536, h: 864, primary: true, scale: 1.25 }];
+  start();
+  const peer = Object.assign(Object.create(PeerApps.prototype), {
+    settings: {}, wins: new Map(), list: [], peerName: () => 'Linux', onChange() {},
+    link: { peerOs: 'linux', status: link.status, send: m => link.emit(m.t, m) },
   });
-  const info = { moved: true, scale: 1.25, wid: 1, w: 525, h: 400 };
-  peer._watchSize({ win, info });
-  win.emit('resized');
-  assert.equal(sent.length, 0);
-  bounds = [444, 215];
+  const received = [];
+  link.on(T.PAPP_SIZE, m => received.push(m));
+  peer._sync(sent.at(-1).windows);
+  const { win } = peer.wins.get(1);
+  assert.deepEqual(win.getContentSize(), [420, 320]);
+  const resize = async (width, height) => {
+    win.bounds = [width, height];
+    win.emit('resize');
+    await new Promise(resolve => setTimeout(resolve, 145));
+  };
+  await resize(420, 320);
+  assert.equal(received.length, 0);
+  await resize(445, 214);
+  assert.deepEqual(received[0], { t: T.PAPP_SIZE, wid: 1, w: 556, h: 268 });
+  await resize(1536, 824);
+  assert.deepEqual(pc.moved.get(1).size, { width: 1536, height: 824 });
+  win.bounds = [540, 330];
   win.emit('resize');
-  bounds = [445, 214];
-  win.emit('resize');
-  await new Promise(resolve => setTimeout(resolve, 160));
-  assert.deepEqual(sent, [{ t: T.PAPP_SIZE, wid: 1, w: 556, h: 268 }]);
-  bounds = [540, 330];
-  win.emit('resize');
   win.emit('resized');
-  assert.equal(sent.length, 2);
-  Object.assign(info, { w: 675, h: 413 });
-  win.emit('resized');
-  assert.equal(sent.length, 2);
-  bounds = [1536, 824];
-  win.emit('maximize');
-  await new Promise(resolve => setTimeout(resolve, 140));
-  assert.deepEqual(sent.at(-1), { t: T.PAPP_SIZE, wid: 1, w: 1920, h: 1030 });
-  bounds = [540, 330];
-  win.emit('unmaximize');
-  win.emit('restore');
-  await new Promise(resolve => setTimeout(resolve, 140));
-  assert.deepEqual(sent.at(-1), { t: T.PAPP_SIZE, wid: 1, w: 675, h: 413 });
-  assert.equal(sent.length, 4);
+  assert.deepEqual(pc.moved.get(1).size, { width: 540, height: 330 });
+  assert.equal(streams.length, 1);
+  assert.deepEqual(stopped, []);
   win.emit('closed');
 });
 

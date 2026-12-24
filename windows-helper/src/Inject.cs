@@ -380,6 +380,8 @@ namespace MacShare
                 }
             }
             else if (down) modsOnly = false;
+            int ime = Keys.ImeVk(code);
+            if (ime != 0) { ImeKey(ime, down); return; }
             int scan = Keys.Scan(code);
             if (scan < 0) return;
             if (down) heldScans.Add(scan); else heldScans.Remove(scan);
@@ -451,6 +453,21 @@ namespace MacShare
         {
             IntPtr w = Native.GetForegroundWindow();
             if (w != IntPtr.Zero) Native.PostMessage(w, Native.WM_INPUTLANGCHANGEREQUEST, new IntPtr(Native.INPUTLANGCHANGE_FORWARD), new IntPtr(Native.HKL_NEXT));
+        }
+
+        // An input method key (Keys.ImeVk), pressed and let go at once: these switch something on the press,
+        // and some keyboards never say they came up, so none is left held. Held down over there, its
+        // repeats (each soon after the last, no release between) don't switch it again.
+        int imeVk, imeAt;
+        void ImeKey(int vk, bool down)
+        {
+            int now = Environment.TickCount;
+            bool repeat = down && vk == imeVk && unchecked((uint)(now - imeAt)) < 600;
+            imeVk = down ? vk : 0;
+            imeAt = now;
+            if (!down || repeat) return;
+            SendVk((ushort)vk, true);
+            SendVk((ushort)vk, false);
         }
 
         static void SendVk(ushort vk, bool down)

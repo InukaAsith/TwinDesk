@@ -12,6 +12,7 @@
 const { app, safeStorage, shell } = require('electron');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -25,7 +26,7 @@ const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'"; // POSIX shell qu
 
 function run(cmd, args, opts = {}) {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout: opts.timeout || 45000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(...Pkexec.command(cmd, args), { timeout: opts.timeout || 45000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (!err) return resolve(String(stdout));
       const e = new Error(String(stderr || stdout || err.message).split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(-2).join(' ') || err.message);
       e.code = err.code;

@@ -14,7 +14,7 @@
   // Overview is the selected device's own page (shared/ui-device-*.js); Connection is everyone's.
   const GLOBAL = ['connection', 'general', 'about', 'activity', 'clipboard', 'notifications', 'setup', 'debug'];
   // Where a device's own sections begin (the first one the app has).
-  const FIRST = { phone: ['overview', 'phone', 'calls'], computer: ['overview', 'mac-pc', 'receive', 'pc-mac', 'share', 'cursor', 'files'], none: ['connection', 'overview'] };
+  const FIRST = { phone: ['overview', 'phone', 'calls'], computer: ['overview', 'mac-pc', 'receive', 'pc-mac', 'share', 'cursor', 'files'], none: ['home', 'connection', 'overview'] }; // nothing connected: Home (shared/ui-home.js)
 
   const kindOf = (os) => (os === 'android' || os === 'ios' ? 'phone' : 'computer'); // an iPhone or iPad is a phone
 
@@ -52,8 +52,10 @@
   // peers: hub.peers() (id, name, os, state, rtt, selected, connected, via).
   // phones: phones nearby/connected, already prepared by the app: [{id, name, connected, connecting, sub}].
   // transport: how the selected device is reached ('Wi-Fi', 'Bluetooth', ...), shown on its tile.
+  // near: the ids seen around right now (nearOf); a paired device that isn't, and isn't connected, is away:
+  // offline, with away: true, whatever its link keeps trying behind it. One that is near always shows. Left out: not known.
   // Returns tiles: { id, kind, os, name, state: connected|connecting|nearby|offline|via, connected, selected,
-  //   action: 'select'|'connect'|'none', sub, via: [names] }.
+  //   action: 'select'|'connect'|'none', sub, via: [names], away }.
   // The same physical device can reach the list under different ids (a beacon, a session and an old
   // pairing, a reinstalled app): name + OS, lower-cased and trimmed, is the fallback key between them.
   const nameKey = (name, os) => String(name || '').normalize('NFC').toLocaleLowerCase().replace(/\s+/g, ' ').trim() + '|' + (os || '');
@@ -65,7 +67,7 @@
   // state.iosScreens: an iPhone on a USB cable, an Android phone connected there; os 'ios' when left out):
   // the tile that stands for one, not connected here, gets cable (its id: a click opens that screen); one
   // with no tile gets its own.
-  function buildTiles({ peers = [], phones = [], transport = '', cables = [] } = {}) {
+  function buildTiles({ peers = [], phones = [], transport = '', cables = [], near = null } = {}) {
     const sel = selectedOf(peers);
     const selId = sel ? sel.id : null;
     const phoneT = (d) => {
@@ -81,19 +83,22 @@
     const peerT = (p) => {
       const via = p.state === 'via';
       const connected = !via && !!p.connected;
-      const connecting = !via && !connected && (p.state === 'connecting' || p.state === 'reconnecting');
+      const here = !!near && near.has(p.id);
+      const away = !!near && !here && !via && !connected && p.state !== 'identity_changed';
+      const connecting = !via && !connected && !away && (p.state === 'connecting' || p.state === 'reconnecting');
       const selected = connected && !!p.selected;
       let sub;
       if (via) sub = 'via ' + ((p.via || []).join(', ') || 'another device');
       else if (connected) sub = (p.rtt != null ? p.rtt + ' ms' : 'Connected') + (selected && transport && transport !== 'Wi-Fi' ? ' · ' + transport : '');
       else if (connecting) sub = 'Connecting…';
+      else if (away) sub = 'Away';
       else if (p.state === 'waiting') sub = 'Waiting for it to connect';
       else if (p.state === 'identity_changed') sub = 'Identity changed';
       else sub = 'Not connected';
-      const state = via ? 'via' : connected ? 'connected' : connecting ? 'connecting' : 'offline';
+      const state = via ? 'via' : connected ? 'connected' : connecting ? 'connecting' : here ? 'nearby' : 'offline';
       return {
         id: p.id, kind: kindOf(p.os), os: p.os || 'win', name: p.name || 'Device', connected, selected, via: via ? (p.via || []) : [],
-        state, action: connected ? 'select' : 'none', sub, forget: state === 'offline' ? [p.id] : [],
+        state, action: connected ? 'select' : 'none', sub, forget: state === 'offline' || (state === 'nearby' && !connecting) ? [p.id] : [], away,
       };
     };
     const all = [
@@ -134,6 +139,18 @@
     return out.map((t, i) => [t, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
   }
 
+  // What discovery sees now (the network, and Bluetooth when that's on), or null when it can't look: then nothing is called away.
+  function nearOf(s) {
+    const d = (s && s.discovery) || {};
+    return !s || !Array.isArray(s.found) || d.on === false || d.localNetwork === false ? null : new Set(s.found.map((x) => x.id));
+  }
+
+  // Is a paired computer that is around being connected to? One that is away is tried too, quietly.
+  function trying(s) {
+    const near = nearOf(s);
+    return ((s && s.peers) || []).some((p) => p && !p.connected && (p.state === 'connecting' || p.state === 'reconnecting') && (!near || near.has(p.id)));
+  }
+
   // Linux has no hub: its one peer (the app's `peer` {id, name, os} and link state) as a peers list.
   function singlePeer(peer, linkState, rtt) {
     if (!peer || !peer.id) return [];
@@ -143,14 +160,14 @@
 
   // A long list folds: devices that aren't here (offline, waiting) show only when the list is expanded;
   // connected, connecting, nearby, reached through another device and the selected one always show. With
-  // nothing here at all, the RECENT most recently connected (seen: id → when it was last connected) stay.
+  // nothing here at all, and no telling who is away (no near), the RECENT most recently connected (seen: id → when it was last connected) stay.
   // Returns { shown: tiles, hidden: how many are folded away (0: no Show more button) }.
   const RECENT = 3;
   function fold(tiles, open, seen = {}) {
     if (open) return { shown: tiles, hidden: tiles.filter((t) => t.state === 'offline' && !t.selected).length };
     const always = (t) => t.state !== 'offline' || t.selected;
     let keep = new Set(tiles.filter(always));
-    if (!keep.size) {
+    if (!keep.size && !tiles.some((t) => t.away)) { // known to be away: none of them, only how many
       const when = (t) => Math.max(0, ...[t.id, ...(t.forget || [])].map((id) => Number(seen[id]) || 0));
       const recent = tiles.map((t, i) => [t, i]).sort((a, b) => when(b[0]) - when(a[0]) || a[1] - b[1]).slice(0, RECENT).map((x) => x[0]);
       keep = new Set(recent);
@@ -159,7 +176,7 @@
     return { shown, hidden: tiles.length - shown.length };
   }
 
-  const api = { fold, PHONE_ONLY, COMPUTER_ONLY, GLOBAL, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
+  const api = { fold, nearOf, trying, PHONE_ONLY, COMPUTER_ONLY, GLOBAL, kindOf, sectionVisible, isScoped, firstSection, targetSection, selectedOf, selectedKind, buildTiles, singlePeer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SidebarModel = api;
 })(typeof self !== 'undefined' ? self : this);

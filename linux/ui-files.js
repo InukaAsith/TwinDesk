@@ -9,7 +9,7 @@ UI.tab({
   id: 'files',
   order: 50,
   title: I18n.t('File Sharing'),
-  icon: 'globe',
+  icon: 'files',
   heading: I18n.t('File Sharing'),
   color: 'linear-gradient(#64d2ff, #0a84ff)',
   desc: I18n.t('Send files and folders between your devices, or share a folder.'),
@@ -36,15 +36,12 @@ UI.tab({
     const chooseBtn = UI.button(I18n.t('Choose…'), () => api.chooseShareFolder(), 'small');
     const sharePill = el('span', { class: 'pill' });
     const pcShare = UI.row(I18n.t('Share a folder with {name}'), '', [sharePill, chooseBtn, share]);
-    const pair = UI.dirCards(
-      { on: { get: (s) => s.files.acceptFromMac, set: (v) => api.setFiles({ acceptFromMac: v }) }, label: I18n.t('Take files from {name} on {me}'), rows: [
-        macDrive,
-        drivesBox,
-      ] },
-      { on: { get: (s) => s.files.dropToMac, set: (v) => api.setFiles({ dropToMac: v }) }, label: I18n.t('Send files from {me} to {name}'), rows: [
-        pcShare,
-      ] },
-    );
+    // Send & receive: this computer's two switches for files, each in its card (were the Network folders'
+    // direction cards); the network share's rows are under Shared folders › Open over the network.
+    const sendOn = sw(I18n.t('Send files from {me} to {name}'), (v) => api.setFiles({ dropToMac: v }));
+    const sendOnRow = UI.row(I18n.t('Send files to {name}'), '', [sendOn]);
+    const acceptOn = sw(I18n.t('Accept files from {name}'), (v) => api.setFiles({ acceptFromMac: v }));
+    const acceptRow = UI.row(I18n.t('Accept files from {name}'), I18n.t('Saved where received files go'), [acceptOn]);
     // Send files: drop zone + Choose…
     const zoneText = el('div', { class: 'big', text: I18n.t('Drop files or folders here') });
     const zoneHint = el('div', { class: 'hint', text: '' });
@@ -125,23 +122,28 @@ UI.tab({
       return Array.isArray(sendSel) ? sendSel : undefined;
     }
     let lastFiles = null;
-    const meshFolders = UI.card(I18n.t('Across devices'), [recvPick && recvPick.el, foldersPick && foldersPick.el].filter(Boolean), { cls: 'keep-on' });
-    const netFolders = UI.titled(I18n.t('Network folders'), pair.el);
+    // Shared folders › Open over the network: the network share (SMB), live and with no copy, beside the
+    // synced shared folders above it. Multi-device: whose folders connect here, each with its Open.
+    const netFolders = UI.card(I18n.t('Open over the network (no copy)'), [pcShare, macDrive, foldersPick && foldersPick.el, drivesBox].filter(Boolean), { cls: 'keep-on' });
     const shelf = UI.shelfTab ? UI.shelfTab(api) : null; // File Sharing › File Shelf
+    const qrShare = UI.qrShareCard ? UI.qrShareCard(api) : null; // Share by QR code (shared/ui-qrshare.js)
+    const qrAlone = UI.qrShareCard ? UI.qrShareCard(api) : null; // its own copy, for the tab with nothing connected
     const sections = UI.tabbed('files', [ // tabs: a bar at the top, one part at a time
+      // Nothing connected: only this and File Shelf (UI.tabbed); after, Share by QR code is in Send & receive.
+      { id: 'qr', title: I18n.t('Share by QR code'), alone: true, only: 'none', cards: [qrAlone ? qrAlone.card : null] },
       { id: 'share', title: I18n.t('Send & receive'), cards: [
-        UI.card(I18n.t('Send'), [...(sendPick ? [sendPick.el] : []), sendRow, zone], { cls: 'keep-on' }),
-        netFolders,
-        meshFolders,
+        UI.card(I18n.t('Send'), [sendOnRow, ...(sendPick ? [sendPick.el] : []), sendRow, zone], { cls: 'keep-on' }),
+        UI.card(I18n.t('Receive'), [acceptRow, recvPick && recvPick.el].filter(Boolean), { cls: 'keep-on' }),
+        qrShare ? qrShare.card : null,
         outbox ? outbox.card : null,
         UI.card(I18n.t('Recent'), [outRow, inRow], { actions: [
           (UI.withNew || ((b) => b))(UI.button(I18n.t('File Shelf'), () => api.showFileShelf(), 'small'), 'file-shelf'), // the last files received, to drag into another app (shared/file-shelf.js)
           UI.button(I18n.t('Clear'), () => api.clearFiles(), 'small'),
         ] }),
       ] },
-      { id: 'shelf', title: I18n.t('File Shelf'), cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
+      { id: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
       { id: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
-      { id: 'folders', title: I18n.t('Shared folders'), cards: drive ? [drive.folders, drive.invites] : [] },
+      { id: 'folders', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
       { id: 'settings', title: I18n.t('Settings'), cards: [
         UI.card(I18n.t('Shortcuts'), [keysRow, copyRow, pasteRow], { cls: 'keep-on' }),
         UI.card(I18n.t('Transfers'), [edgeRow, encryptRow, clipRow]),
@@ -154,12 +156,12 @@ UI.tab({
       const f = s.files;
       const m = f.smb;
       const p = UI.peer(s);
-      pair.update(s);
+      sendOn.set(!!f.dropToMac);
+      acceptOn.set(!!f.acceptFromMac);
       sections.spy();
       lastFiles = s;
       const inMesh = !!(UI.inMesh && UI.inMesh());
-      netFolders.hidden = inMesh; // Multi-device: Across devices says it per device
-      meshFolders.hidden = !inMesh;
+      pcShare.hidden = macDrive.hidden = acceptRow.hidden = sendOnRow.hidden = inMesh; // Multi-device: Send to, Receive files from and Show shared folders from, per device
       for (const r of [recvPick, foldersPick, sendPick]) if (r) r.render(s);
       if (drive) drive.update(s);
       if (shelf) shelf.update(s);

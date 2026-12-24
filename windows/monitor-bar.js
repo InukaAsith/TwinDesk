@@ -1,5 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Monitor 2 toolbar, as on the Mac's viewer: top centre, in when the pointer reaches the top edge.
+// Monitor 2 toolbar, as on the Mac's viewer: in the middle of a side (the top, or the one
+// chosen: Receive screen › Toolbar, or none), in when the pointer reaches that edge.
 // The other computer's Extend/Mirror and Stop (its screen.state: usable when it lets us), frame
 // generation and full screen here. The pointer on it stays here: never sent to the other computer.
 (function () {
@@ -24,7 +25,10 @@
     btn('b-stop').hidden = btn('sep-stop').hidden = !(r && r.on);
     btn('b-stop').disabled = !can;
   });
-  api.onPacing((p) => btn('b-fg').classList.toggle('on', !!(p && p.framegen)));
+  api.onPacing((p) => {
+    btn('b-fg').classList.toggle('on', !!(p && p.framegen));
+    bar.dataset.side = (p && p.bar) || 'top';
+  });
 
   btn('b-extend').onclick = () => api.ctl({ mode: 'extend' });
   btn('b-mirror').onclick = () => api.ctl({ mode: 'mirror' });
@@ -40,9 +44,10 @@
     clearTimeout(timer);
     timer = setTimeout(() => !bar.matches(':hover') && bar.classList.remove('show'), HIDE_MS);
   }
-  // Not while a button is held (a drag over there that reaches the top).
+  // Not while a button is held (a drag over there that reaches the edge).
+  const away = (e) => ({ top: e.clientY, bottom: innerHeight - e.clientY, left: e.clientX, right: innerWidth - e.clientX })[bar.dataset.side || 'top']; // px from its edge; none: undefined
   window.addEventListener('mousemove', (e) => {
-    if (e.buttons || e.clientY > EDGE_PX) return;
+    if (e.buttons || !(away(e) <= EDGE_PX)) return;
     bar.classList.add('show');
     later();
   });

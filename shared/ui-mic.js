@@ -18,7 +18,13 @@
     const inRow = UI.row(t('Microphone'), '', [input]);
     const recvRow = UI.row(t('Use {name}’s microphone on {me}'), '', [recvSw]);
     const outRow = UI.row(t('Plays into'), '', [output]);
-    const el = UI.card(t('Microphone'), [sendRow, inRow, recvRow, outRow]);
+    // Multi-device: a live microphone follows the computer in use (hub setInputPeer), after a wait
+    const followSw = UI.switch((v) => api.setAudio({ micFollow: v }), { label: t('Follow the computer in use') });
+    const waits = () => [{ value: '0', label: t('Right away') }, ...[1, 2, 3, 5].map((n) => ({ value: String(n * 1000), label: t('After {seconds} s', { seconds: n }) }))];
+    const wait = UI.select(waits(), (v) => api.setAudio({ micFollowMs: Number(v) }));
+    const followRow = UI.row(t('Follow the computer in use'), '', [followSw]);
+    const waitRow = UI.row(t('Wait before moving'), '', [wait]);
+    const el = UI.card(t('Microphone'), [sendRow, inRow, recvRow, outRow, followRow, waitRow]);
 
     function update(s) {
       const a = s.audio || {};
@@ -34,6 +40,12 @@
       output.options([{ value: '', label: t('Found by itself') }, ...(m.outputs || []).filter((d) => d.id && d.id !== 'default').map((d) => ({ value: d.id, label: d.label }))]);
       input.set(a.micDevice || '');
       output.set(a.micOut || '');
+      followRow.hidden = !s.mesh || phone || !(a.micSend || a.micReceive);
+      waitRow.hidden = followRow.hidden || !a.micFollow;
+      followSw.set(!!a.micFollow);
+      followRow.setHint(a.micFollow ? t('A live microphone moves to the computer you’re using') : t('A live microphone stays on its computer until it stops'));
+      wait.options(waits());
+      wait.set(String(a.micFollowMs != null ? a.micFollowMs : 2000));
       const device = UI.peer(s).name;
       sendRow.setHint(!a.micSend ? t('Calls and recordings on {name} hear this microphone')
         : m.error && /microphone/i.test(m.error) && !m.sending ? m.error
@@ -55,6 +67,7 @@
         return;
       }
       recvRow.setHint(!a.micReceive ? (m.linux || a.micReceive === undefined ? t('Apps here pick it as “TwinDesk Microphone”') : t('Apps here pick it through a virtual audio cable'))
+        : m.outError ? m.outError // the output picked couldn't be used (#492)
         : m.linux ? (m.receiving ? t('Live: apps pick “TwinDesk Microphone”') : t('Apps pick “TwinDesk Microphone”. Waiting for {device}', { device }))
           : m.into ? (m.receiving ? t('Live into {output}: apps pick its other end as the microphone', { output: m.into }) : t('Into {output}. Waiting for {device}', { output: m.into, device }))
             : t('No virtual audio cable found: it plays on the speakers. Install VB-CABLE (Windows) or BlackHole (macOS) and apps can pick it as a microphone'));

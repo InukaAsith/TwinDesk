@@ -30,6 +30,7 @@ let folder = '';
 let fd = null; // TwinDesk.log, written in order with crash()'s lines (a stream's end() is too late to rename on Windows)
 let size = 0;
 let started = false;
+let stopping = false; // the app is quitting: its children going is no crash
 let terminal = console.error.bind(console); // the console before start(): the terminal only
 let consoleDead = false; // its pipe is gone (no terminal when launched from the menu): nothing more goes out to it
 const crashes = new Map(); // kind + the first line of the stack -> how often it came back, and when it started
@@ -194,13 +195,16 @@ function start(app, opts = {}) {
   // Handled here, the app goes on (as Electron's own dialog let it), and it's in the log.
   process.on('uncaughtException', (e) => crash('uncaughtException', e));
   process.on('unhandledRejection', (e) => crash('unhandledRejection', e));
+  const quitReason = (r) => r === 'clean-exit' || r === 'killed';
+  app.on('before-quit', () => { stopping = true; });
   app.on('render-process-gone', (_e, wc, d) => {
+    if (stopping && quitReason(d && d.reason)) return; // expected teardown as the app quits
     let url = '';
     try { url = wc.getURL(); } catch (_) { /* gone */ }
     crash('render-process-gone', `${d.reason} (exit ${d.exitCode}) ${url}`);
   });
   app.on('child-process-gone', (_e, d) => {
-    if (d.reason === 'clean-exit') return;
+    if ((d && d.reason === 'clean-exit') || (stopping && quitReason(d && d.reason))) return;
     crash('child-process-gone', `${d.type}${d.name ? ' ' + d.name : ''}: ${d.reason} (exit ${d.exitCode})`);
   });
 }

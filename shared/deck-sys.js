@@ -333,4 +333,4 @@ function sys(platform, { helper, press }) {
   return api;
 }
 
-module.exports = { sys, KEYS };
+module.exports = { sys, KEYS, linuxTemp };

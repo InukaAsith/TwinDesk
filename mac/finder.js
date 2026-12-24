@@ -16,6 +16,9 @@ const NAME = 'Share folder (TwinDesk)';
 // Send with TwinDesk: any files and folders, to the devices TwinDesk then asks for (macshare://send-files?h=…).
 const SEND_NAME = 'Send with TwinDesk';
 const SEND_DIR = path.join(os.homedir(), 'Library', 'Services', `${SEND_NAME}.workflow`, 'Contents');
+// Share by QR code (TwinDesk): the picked files, or a folder as a ZIP, for a device without TwinDesk (shared/qrshare-host.js).
+const QR_NAME = 'Share by QR code (TwinDesk)';
+const QR_DIR = path.join(os.homedir(), 'Library', 'Services', `${QR_NAME}.workflow`, 'Contents');
 const OLD_NAMES = ['Share with phone (TwinDesk)']; // its name before shared folders: removed
 const DIR = path.join(os.homedir(), 'Library', 'Services', `${NAME}.workflow`, 'Contents');
 const UUIDS = ['8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A01', '8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A02', '8C1F0B9E-2D4A-4F3B-9A61-3E5D7C2B1A03'];
@@ -25,13 +28,13 @@ const HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-/
 
 // What the Quick Action runs, each chosen item as an argument (inputMethod 1). cmd: the opener (tests swap it).
 function script(cmd = '/usr/bin/open -g', kind = 'share') {
-  const send = kind === 'send';
-  return `for f in "$@"; do\n  ${send ? '[ -e "$f" ]' : '[ -d "$f" ]'} || continue\n  ${cmd} "macshare://${send ? 'send-files' : 'share-folder'}?h=$(/usr/bin/printf %s "$f" | /usr/bin/xxd -p | /usr/bin/tr -d '\\n')"\ndone\n`;
+  const send = kind === 'send' || kind === 'qr';
+  return `for f in "$@"; do\n  ${send ? '[ -e "$f" ]' : '[ -d "$f" ]'} || continue\n  ${cmd} "macshare://${kind === 'qr' ? 'qr-share' : send ? 'send-files' : 'share-folder'}?h=$(/usr/bin/printf %s "$f" | /usr/bin/xxd -p | /usr/bin/tr -d '\\n')"\ndone\n`;
 }
 
 function infoPlist(kind = 'share') {
-  const name = kind === 'send' ? SEND_NAME : NAME;
-  const types = kind === 'send' ? '<string>public.item</string><string>public.folder</string>' : '<string>public.folder</string>';
+  const name = kind === 'qr' ? QR_NAME : kind === 'send' ? SEND_NAME : NAME;
+  const types = kind !== 'share' ? '<string>public.item</string><string>public.folder</string>' : '<string>public.folder</string>';
   return `${HEAD}<dict>
 \t<key>NSServices</key>
 \t<array>
@@ -51,7 +54,7 @@ function infoPlist(kind = 'share') {
 
 function workflow(cmd, kind = 'share') {
   const [action, input, output] = UUIDS;
-  const inType = kind === 'send' ? 'com.apple.Automator.fileSystemObject' : 'com.apple.Automator.fileSystemObject.folder';
+  const inType = kind !== 'share' ? 'com.apple.Automator.fileSystemObject' : 'com.apple.Automator.fileSystemObject.folder';
   return `${HEAD}<dict>
 \t<key>AMApplicationBuild</key><string>523</string>
 \t<key>AMApplicationVersion</key><string>2.10</string>
@@ -122,6 +125,7 @@ function install({ dir = DIR, cmd, kind = 'share' } = {}) {
   if (dir === DIR) {
     for (const n of OLD_NAMES) { try { fs.rmSync(path.join(os.homedir(), 'Library', 'Services', `${n}.workflow`), { recursive: true, force: true }); } catch {} }
     install({ dir: SEND_DIR, cmd, kind: 'send' }); // and Send with TwinDesk
+    install({ dir: QR_DIR, cmd, kind: 'qr' }); // and Share by QR code
   }
   const files = { 'Info.plist': infoPlist(kind), 'document.wflow': workflow(cmd, kind) };
   let wrote = false;
@@ -139,4 +143,4 @@ function install({ dir = DIR, cmd, kind = 'share' } = {}) {
   return wrote;
 }
 
-module.exports = { install, script, NAME, SEND_NAME };
+module.exports = { install, script, NAME, SEND_NAME, QR_NAME };

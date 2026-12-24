@@ -220,7 +220,9 @@ namespace MacShare
             taken = true;
             pending = paths;
             pendingBack = stripBack;
-            if (pendingBack) edge.Hold(true); // the input goes home with the drag, at the drop
+            // Hold crossing (both outgoing and returning) until OnDrop or the 600 ms fallback clears it,
+            // so the injected left-up below doesn't open OnRawMove's crossing gate before OnDrop runs.
+            edge.Hold(true);
             Native.POINT p;
             Native.GetCursorPos(out p);
             pendingAt = new Point(p.x, p.y);

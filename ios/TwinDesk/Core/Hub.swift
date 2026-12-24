@@ -93,6 +93,7 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
             core.changed()
         case "hub.ask":
             if m.str("what") == "media" {
+                guard PhotoAccess.now != .ok else { return true }
                 if PhotoAccess.now == .ask && UIApplication.shared.applicationState == .active { askPhotos() }
                 else { Notifier.shared.note("hub.ask", tr("Allow Photos for TwinDesk"), tr("Open TwinDesk › Photos to allow {name} to view your photos.", ["name": core.host?.name ?? tr("the computer")]), sound: true) }
             }

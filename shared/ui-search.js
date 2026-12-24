@@ -16,7 +16,7 @@
     const app = mac ? 'mac' : 'windows';
     const names = {};
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages
-    for (const b of document.querySelectorAll('#nav .nav-item[data-base]')) {
+    for (const b of document.querySelectorAll(':is(#nav, #nav-pins) .nav-item[data-base]')) {
       const l = b.querySelector('.label');
       if (l && !names[b.dataset.base] && !web.has(b.dataset.base)) names[b.dataset.base] = l.textContent;
     }
@@ -34,10 +34,13 @@
     for (const [id, pageTitle] of Object.entries(names)) {
       const page = UI.pageEl ? UI.pageEl(id) : document.getElementById('page-' + id); // a page not built yet is built now (UI.lazyView)
       if (!page) continue;
+      // Drawn first, as its closed settings view's rows are listed: drawing hides those that don't apply.
+      if (UI.renderOf && page.querySelector('.feed-settings')) UI.renderOf(id);
       for (const row of page.querySelectorAll('.row')) {
         if (row.dataset.literal !== undefined) continue;
         let hidden = false;
-        for (let n = row; n && n !== page; n = n.parentElement) if (n.hidden) { hidden = true; break; }
+        // A closed settings view (.feed-settings) doesn't count: picking the row opens it.
+        for (let n = row; n && n !== page; n = n.parentElement) if (n.hidden && !n.classList.contains('feed-settings')) { hidden = true; break; }
         if (hidden) continue;
         const l = row.querySelector(':scope > .text > .label');
         const label = l && l.textContent.trim();
@@ -62,12 +65,14 @@
     let at = 0;
     const pick = (e) => {
       close();
-      UI.go(e.id);
+      UI.peek(e.id); // a page hidden for now opens anyway (shared/ui-kinds.js), its switches greyed as before
+      if (e.sec && UI.goSection) UI.goSection(e.id, e.sec); else UI.go(e.id);
       // A setting: scrolled to and lit up for a moment.
       if (e.row) setTimeout(() => {
         // In a page's settings (the gear, shared/ui-feed.js): opened first, else there's nothing to see.
         const settings = e.row.closest && e.row.closest('.feed-settings');
         if (settings && settings.hidden && settings.open) settings.open();
+        if (UI.reveal) UI.reveal(e.row); // General shows one section at a time
         e.row.scrollIntoView({ block: 'center', behavior: 'smooth' });
         e.row.classList.add('search-hit');
         setTimeout(() => e.row.classList.remove('search-hit'), 1600);
@@ -120,6 +125,7 @@
   // ⌘K / Ctrl+K anywhere in the window.
   window.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) {
+      if (e.target.closest?.('[data-recording]')) return;
       e.preventDefault();
       if (open) close(); else show();
     }
@@ -142,7 +148,8 @@
   // A device's Overview hides its header (ui-device.css), its card first: the pill on a row of its
   // own at the top of the page.
   function above(hero) {
-    const body = hero.closest('.device-page') && hero.parentElement;
+    const deck = hero.closest('.hg'); // a device's Home as cards (shared/ui-carddeck.js): above them
+    const body = hero.closest('.device-page') && (deck ? deck.parentElement : hero.parentElement);
     if (!body || body.querySelector(':scope > .search-row')) return;
     body.prepend(UI.el('div', { class: 'search-row' }, [pill()]));
   }

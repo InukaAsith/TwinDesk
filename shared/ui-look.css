@@ -12,7 +12,41 @@
 .sec-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sec-link:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
 @media (max-width: 760px) { .sec-nav { display: none; } }
+/* General: one section at a time (UI.sections' tabs); in a narrow window their list is above it */
+.sec-off { display: none !important; }
+.sections.tabs .card-wrap { margin-top: 0; }
+@media (max-width: 760px) {
+  .sections.tabs { flex-direction: column; align-items: stretch; gap: 12px; }
+  .sections.tabs .sec-nav { display: flex; flex-flow: row wrap; position: static; width: auto; padding-top: 0; }
+}
 
+/* What a plugin's own icon has filled is in the colour of its lines (shared/ui-plugins.js) */
+.tile svg { color: #fff; }
+/* Pictures to pick from: a plugin's (shared/plugin-rows.js) and General › Appearance › Style */
+.row:has(.picks) { flex-wrap: wrap; row-gap: 8px; }
+.row:has(.picks) > .controls { flex: 1 0 100%; max-width: none; }
+/* light-dark() here is the system's, whatever the theme used now is */
+.picks, .swatches { color-scheme: light dark; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; width: 100%; }
+.pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-align: center; cursor: default; outline: none; }
+.pick > :first-child { display: block; width: 100%; aspect-ratio: 8 / 5; border-radius: 10px; overflow: hidden; object-fit: cover; box-shadow: 0 0 0 1px var(--control-line); }
+.pick > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick:hover > :first-child { box-shadow: 0 0 0 1px var(--muted); }
+.pick.on > :first-child { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.pick.on > span { font-weight: 600; }
+.pick:focus-visible > :first-child { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* A style as a small window: --m0 behind, --m1 the sidebar, --m2 a card, --m3 the accent, --t0..2 its icons */
+.mini { position: relative; background: linear-gradient(90deg, var(--m1) 30%, var(--m0) 30%); }
+.mini i { position: absolute; border-radius: 3px; background: var(--m2); }
+.mini i:nth-child(-n + 3) { left: 9%; width: 12%; height: 13%; }
+.mini i:nth-child(1) { top: 16%; background: var(--t0); }
+.mini i:nth-child(2) { top: 40%; background: var(--t1); }
+.mini i:nth-child(3) { top: 64%; background: var(--t2); }
+.mini i:nth-child(4), .mini i:nth-child(5) { left: 39%; right: 8%; height: 31%; border-radius: 5px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .18); }
+.mini i:nth-child(4) { top: 14%; }
+.mini i:nth-child(5) { top: 54%; }
+.mini i:nth-child(6) { right: 13%; top: 64%; width: 15%; height: 11%; border-radius: 9px; background: var(--m3); }
+.mini.glassy { background: linear-gradient(90deg, rgba(127, 127, 127, .16) 30%, transparent 30%), radial-gradient(circle at 85% 10%, color-mix(in srgb, var(--m3) 55%, transparent), transparent 60%), radial-gradient(circle at 20% 100%, color-mix(in srgb, var(--m3) 35%, transparent), transparent 60%), var(--m0); }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 400px; }
 .swatch {
   width: 20px; height: 20px; border-radius: 50%; border: 0; padding: 0; background: var(--sw); cursor: default; outline: none;
@@ -22,6 +56,13 @@
 .swatch.sys { background: conic-gradient(var(--sw) 0 50%, color-mix(in srgb, var(--sw) 45%, #fff) 50% 100%); }
 .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft); }
+/* The last of a plugin's colours: any (shared/plugin-rows.js) */
+.swatch.any { display: block; overflow: hidden; }
+.swatch.any.none { background: conic-gradient(#ff453a, #ffd60a, #30d158, #32ade6, #5e5ce6, #d6409f, #ff453a); }
+.swatch.any.none::after { content: '+'; position: absolute; inset: 0; color: #fff; font: 600 15px/19px system-ui, sans-serif; text-align: center; text-shadow: 0 0 3px rgba(0, 0, 0, .55); pointer-events: none; }
+.swatch.any input { width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; }
+.swatch.any:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft, var(--accent)); }
+.swatch.any.on:focus-within { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 
 /* UI.renderPcs: paired computers nearby in the sidebar, as the phones above them */
 #pcs { display: flex; flex-direction: column; gap: 6px; margin: -6px 0 12px; }
@@ -195,6 +236,11 @@
 .nf-time { margin-left: auto; padding-left: 8px; white-space: nowrap; flex-shrink: 0; }
 .nf-title { font-weight: 600; overflow-wrap: anywhere; }
 .nf-body { color: var(--muted, #888); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nf-ico-dir { display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.16); color: var(--accent); }
+.nf-ico-dir svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nf-copied { color: inherit; white-space: pre-line; }
+.nf-pic { align-self: flex-start; max-width: 220px; max-height: 120px; border-radius: 8px; margin: 2px 0; }
+.nf-row.pinned .nf-acts { opacity: 1; }
 .nf-acts { display: flex; align-items: center; gap: 2px; align-self: center; opacity: 0; transition: opacity .15s; }
 .nf-row:hover .nf-acts, .nf-row:focus-within .nf-acts { opacity: 1; }
 
@@ -213,6 +259,9 @@
 /* The settings gear at the end of a page's top card (UI.gearButton / UI.gearView) */
 .gear-btn { flex: none; margin-left: auto; width: 44px; height: 44px; padding: 9px; border-radius: 12px; border: 0; background: rgba(127,127,127,.12); color: inherit; cursor: pointer; }
 .gear-btn:hover { background: rgba(127,127,127,.22); }
+.gear-btn.feed-clear { width: 32px; height: 32px; padding: 5px; border-radius: 9px; }
+.gear-btn.feed-clear svg { width: 22px; height: 22px; stroke-width: 1.7; stroke-linecap: round; }
+.gear-btn:disabled { opacity: .4; cursor: default; }
 .gear-btn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
 .gear-top { display: flex; align-items: center; gap: 12px; padding-right: 14px; }
 .gear-rows { flex: 1; min-width: 0; }
@@ -238,3 +287,17 @@
 .tab-toggle { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); margin-left: auto; } /* the tab shown's switch, at the right edge */
 .tab-pane.tab-off > * { opacity: 0.5; }
 .pad-empty { padding: 10px 16px 14px; color: var(--muted); }
+
+/* What plugins add (shared/ui-plugins.js) */
+.plugin-spot { min-height: 1px; }
+.plugin-spot > .card-wrap + .card-wrap { margin-top: 18px; }
+.plugin-icon { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; flex: none; }
+.plugin-list { max-height: 420px; overflow-y: auto; outline: none; }
+.plugin-list > .row { content-visibility: auto; contain-intrinsic-size: auto 46px; }
+.plugin-spot .value.good { color: var(--ok, #248a3d); }
+.plugin-spot .value.bad { color: var(--bad); }
+.plugin-spot .plugin-menu { width: 88px; }
+.plugin-spot input[type="password"] { height: 26px; padding: 0 8px; border: 1px solid var(--control-line, var(--line)); border-radius: 6px; background: var(--control, transparent); color: inherit; font: inherit; }
+.plugin-sheet { height: 420px; }
+.tab-pane.tab-off > .plugin-spot { opacity: 1; } /* its own, not the tab's switch */
+.plugin-spot .card > .note { margin: 10px 0 4px; }

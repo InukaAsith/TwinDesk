@@ -166,6 +166,10 @@
           : tr('Some of {feature} needs more on {phone}: {permissions}.', { feature: tr(LABEL[what]), phone, permissions: (st.missing || []).map((m) => NEEDS[what][m]).filter(Boolean).map(v => tr(v)).join(', ') });
         canAllow = true;
       }
+      // Texts and calls from here wait while the phone is away, if it was told so (shared/ui-near.js).
+      const near = (what === 'messages' || what === 'calls') && h.connected && UI.nearOf ? UI.nearOf(s) : null;
+      const waits = !!(near && near.near && near.near.screen && !near.near.near);
+      if (waits) { msg = tr('Texts and calls from here wait while {phone} is away', { phone }); kind = 'info'; canAllow = canInstall = false; }
       box.hidden = !msg;
       box.className = `note hub-top ${kind}`;
       text.textContent = msg;

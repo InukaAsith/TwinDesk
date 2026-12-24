@@ -127,7 +127,7 @@ class Discovery extends EventEmitter {
   // On the network first; Bluetooth adds the ones it alone sees (ble: true, address 'ble:…').
   list() {
     const out = [...this.found.values()]
-      .map(({ id, name, os: o, address, port, fp, invited, routes }) => ({ id, name, os: o, address, port, fp, invited: !!invited, routes: this._routes(routes) }));
+      .map(({ id, name, os: o, address, port, fp, invited, free, routes }) => ({ id, name, os: o, address, port, fp, invited: !!invited, free, routes: this._routes(routes) }));
     for (const x of this.extras) for (const d of x.list()) if (d.id !== this.self.id && !out.some((o) => o.id === d.id)) out.push({ ...d, invited: !!d.invited });
     return out.sort((a, b) => (b.invited - a.invited) || a.name.localeCompare(b.name));
   }
@@ -170,7 +170,8 @@ class Discovery extends EventEmitter {
   }
 
   // Ask a phone at address to connect to us (the phone tile; a phone has no server to pair with).
-  invite(address) {
+  // auto: not asked by a person (shared/autophone.js); a phone in a session ignores it.
+  invite(address, auto = false) {
     if (String(address).startsWith('ble:')) {
       for (const x of this.extras) {
         const d = x.invite && x.list().find((e) => e.address === address);
@@ -179,7 +180,7 @@ class Discovery extends EventEmitter {
       return;
     }
     const { id, name, os: o, port, fp } = this.self;
-    this._send({ t: P.T.INVITE, v: P.PROTOCOL_VERSION, id, name, os: o, port, fp }, address);
+    this._send({ t: P.T.INVITE, v: P.PROTOCOL_VERSION, id, name, os: o, port, fp, ...(auto ? { auto: 1 } : {}) }, address);
   }
 
   // Refresh: what was found is forgotten (an invite stays), and whoever is there answers again.
@@ -296,6 +297,7 @@ class Discovery extends EventEmitter {
       fp: P.normFingerprint(m.fp),
       lastSeen: now,
       invited: (old && old.invited) || m.t === P.T.INVITE,
+      free: m.free === 1, // a phone that is in no session now (shared/autophone.js)
       tv: m.tv === 1, // TwinDesk TV (android-tv/): a phone for the protocol, a TV in the lists (UI.osOf)
       routes,
     };

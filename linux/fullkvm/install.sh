@@ -16,7 +16,8 @@
 # screen's auth (gdm-password, lightdm, sddm); the last one removed takes both out again.
 #
 #   runtime     the Electron binary that runs service.js as Node (ELECTRON_RUN_AS_NODE=1), or the
-#               AppImage (copied to /usr/local/lib/twindesk: the one in Downloads may move)
+#               AppImage (unpacked once into /usr/local/lib/twindesk/runtime: the one in Downloads may
+#               move, and unpacking it at every start filled /run; copied whole where it can't be)
 #   app         the folder with linux/fullkvm/service.js, or @APPDIR (inside the AppImage)
 #   config dir  System-wide: the person's TwinDesk settings folder (~/.config/MacShare), whose
 #               certificate, device id and pairings the machine node takes (the same device to
@@ -43,6 +44,17 @@ grep -q '"declarative": *true' "$CONF_DIR/fullkvm.json" 2>/dev/null && declared=
 if [ "$declared" = 1 ] || [ -e /etc/NIXOS ]; then
   [ "$declared" = 1 ] && [ "${1:-}" = sync ] || die "Full KVM is set in the NixOS configuration (programs.twindesk.fullKvm and fullKvmMode), not here"
 fi
+
+# SELinux (Fedora): a program systemd starts stays in init_t, which may not open /dev/uinput nor reserve
+# V8's code memory, unless its file is labelled as a program (bin_t): then it runs as any other
+# service (unconfined_service_t). semanage keeps the label over a relabel, where it's installed.
+selinux_label() {
+  command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled || return 0
+  if command -v semanage >/dev/null 2>&1; then
+    semanage fcontext -a -t bin_t "$1" >/dev/null 2>&1 || semanage fcontext -m -t bin_t "$1" >/dev/null 2>&1 || true
+  fi
+  chcon -t bin_t "$1" 2>/dev/null || true
+}
 
 mode_ok() { case "$1" in simple|system) ;; *) die "mode is simple or system" ;; esac; }
 
@@ -137,9 +149,23 @@ case "${1:-}" in
     if [ -n "$appimage" ]; then
       cp -f "$runtime" "$LIB/TwinDesk-FullKVM.AppImage"
       chmod 755 "$LIB/TwinDesk-FullKVM.AppImage"
-      runtime="$LIB/TwinDesk-FullKVM.AppImage"
-      extra="Environment=APPIMAGE_EXTRACT_AND_RUN=1"
-      app=@APPDIR
+      rm -rf "$LIB/squashfs-root"
+      (cd "$LIB" && ./TwinDesk-FullKVM.AppImage --appimage-extract >/dev/null 2>&1) || true
+      if [ -x "$LIB/squashfs-root/twindesk" ] && [ -f "$LIB/squashfs-root/resources/app/linux/fullkvm/service.js" ]; then
+        systemctl stop twindesk-fullkvm.service >/dev/null 2>&1 || true
+        rm -rf "$LIB/runtime"
+        mv "$LIB/squashfs-root" "$LIB/runtime"
+        chown -R 0:0 "$LIB/runtime" 2>/dev/null || true
+        chmod -R u+rwX,go+rX,go-w "$LIB/runtime"
+        rm -f "$LIB/TwinDesk-FullKVM.AppImage"
+        runtime="$LIB/runtime/twindesk"
+        app="$LIB/runtime/resources/app"
+      else
+        rm -rf "$LIB/squashfs-root"
+        runtime="$LIB/TwinDesk-FullKVM.AppImage"
+        extra="Environment=APPIMAGE_EXTRACT_AND_RUN=1"
+        app=@APPDIR
+      fi
     fi
     if [ "$app" = @APPDIR ]; then
       root='process.env.APPDIR + "/resources/app"'
@@ -152,6 +178,7 @@ case "${1:-}" in
 // Written by install.sh: starts the Full KVM service from the TwinDesk app.
 require(${root} + '/linux/fullkvm/service.js').main();
 EOF
+    selinux_label "$runtime"
     write_conf "$mode"
     if [ "$mode" = system ]; then copy_state "$cfg"; fi
     cat > "$UNIT" <<EOF
@@ -236,6 +263,7 @@ EOF
     pam_off
     systemctl disable --now twindesk-fullkvm.service >/dev/null 2>&1 || true
     rm -f "$UNIT" "$LIB/fullkvm-boot.js" "$LIB/TwinDesk-FullKVM.AppImage" "$CONF_DIR/fullkvm.json"
+    rm -rf "${LIB:?}/runtime" "$LIB/squashfs-root"
     rmdir "$LIB" "$CONF_DIR" 2>/dev/null || true
     systemctl daemon-reload
     rm -rf "${MACHINE:?}"

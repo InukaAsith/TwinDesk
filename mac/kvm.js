@@ -17,6 +17,7 @@ const { LaneDrive, LaneDriven } = require('../shared/inputlane.js');
 const { KeyLayout } = require('../shared/keylayout.js');
 const CL = require('../shared/cursorlock.js');
 const store = require('./store');
+const GM = require('./gesture-mode.js');
 const { KvmMap } = require('../shared/kvm-map.js');
 const Portals = require('../shared/cursor-portals.js');
 const PORTAL_VERSION = 3;
@@ -31,7 +32,7 @@ class Kvm extends EventEmitter {
   constructor({ server, helper, getSettings, clipboard, input, drop, fileSend }) {
     super();
     Object.assign(this, { server, helper, getSettings, clipboard, input, drop, fileSend });
-    this.modMap = new (require('../shared/modmap.js').Mapper)(() => getSettings().keys.modMap); // Keyboard › Modifier keys; a key comes up as it went down
+    this.presetInput = new (require('../shared/preset-input').PresetInput)('mac', ev => this._injectEv(ev), () => this.keys.refresh());
     this.dragOut = null; // id of our file drag while it is on the PC and not yet dropped
     this.dragOutPaths = null; // …and its files, for when it comes back home still held (kvm.home drag.back)
     this.heldMove = null; // moves while a drag from the PC is starting here (dragin.js arming)
@@ -236,7 +237,13 @@ class Kvm extends EventEmitter {
     const id = cur && cur.deviceId;
     if (!this.cfg.portalsOn || !cur || P.isPhoneOs(cur.os)) return []; // off, or a phone: no portals
     const byPeer = this.cfg.portalsByPeer || {};
-    return id && byPeer[id] !== undefined ? Portals.normalize(byPeer[id]) : [];
+    const rules = id && byPeer[id] !== undefined ? Portals.normalize(byPeer[id]) : [];
+    const named = rules && Portals.withNames(this.map.mine, this.map.theirs, rules);
+    if (named) {
+      this.cfg.portalsByPeer = { ...byPeer, [id]: named };
+      store.saveSettings(this.getSettings());
+    }
+    return rules && Portals.resolve(this.map.mine, this.map.theirs, named || rules);
   }
 
   get portalsReady() {
@@ -263,7 +270,7 @@ class Kvm extends EventEmitter {
     const peer = cur && cur.deviceId && !P.isPhoneOs(cur.os) ? cur : null;
     return { supported: this.helperPortalVersion === PORTAL_VERSION && this.map.peerPortalVersion === PORTAL_VERSION, on: !!this.cfg.portalsOn,
       mine: this.map.mine, rules: this.portalRules,
-      peers: peer ? [{ id: peer.deviceId, name: peer.name, os: peer.os, displays: this.map.theirs, rules: (byPeer[peer.deviceId] !== undefined && Portals.normalize(byPeer[peer.deviceId])) || [] }] : [] };
+      peers: peer ? [{ id: peer.deviceId, name: peer.name, os: peer.os, displays: this.map.theirs, rules: Portals.resolve(this.map.mine, this.map.theirs, (byPeer[peer.deviceId] !== undefined && Portals.normalize(byPeer[peer.deviceId])) || []) }] : [] };
   }
 
   // Cursor lock: at home the edge doesn't cross, driven the way back isn't watched, driving the
@@ -312,10 +319,13 @@ class Kvm extends EventEmitter {
         driveOther: !!(portalsReady && this.linked && k.driveOther && k.mouse && this.server.current && this.server.current.os !== P.OS.IOS && !this.paused && !(this.locked && this.mode === 'home')),
         hotkey: this.getSettings().keys.hotkey || P.HOTKEY_MAC,
         emergencyKeys: require('./emergency-shortcut').valid(this.getSettings().keys.emergencyKeys),
-        cooldownMs: P.KVM_CROSS_COOLDOWN_MS,
+        cooldownMs: k.crossCooldownMs,
+        arrivalGuardMs: k.arrivalGuardMs,
+        arrivalGuardPx: k.arrivalGuardPx,
         dwellMs: P.KVM_EDGE_DWELL_MS,
         zones: this.map.zones(), // only where the monitors touch (null: anywhere on the side)
         portals: portalsReady && rules ? rules : [],
+        flash: k.crossAnim !== false, // Crossing animation (Flash.swift)
         gestures: k.gestures !== false, // Trackpad gestures go over as k.ge
         takeBack: !k.syncPads, // off with Sync touchpads: our own trackpad never takes the computer back (the 'local' watch)
         dragFiles: this.fileSend.dragOn && this.fileSend.peerDrag, // drag.policy, both sides
@@ -454,7 +464,7 @@ class Kvm extends EventEmitter {
     if (prev !== mode) this.lockKey.reset();
     if (prev !== mode) this.helper.send('emergencyActive', { on: mode !== 'home' });
     if (prev !== mode) { // crossing either way: what our keys type (the layout may have changed)
-      this.modMap.reset();
+      this.presetInput.reset(mode === 'driven');
       this.keys.reset();
       if (mode !== 'home') this.keys.refresh();
     }
@@ -597,8 +607,14 @@ class Kvm extends EventEmitter {
 
   // Input while driving goes to the other computer, or to the phone bridge when a phone is the peer.
   _drive(msg) {
-    if (this.local && this.local.drives()) this.local.handle(msg);
-    else this.server.sendToClient(msg);
+    if (this.local && this.local.drives()) {
+      let m = msg;
+      if (msg.t === P.T.K_KEY_DOWN && msg.code) {
+        const k = this.keys.press(msg.code); // the text it types, dead keys composed (shared/keylayout.js)
+        m = k.swallow ? { ...msg, dead: true } : { ...msg, tc: k.text };
+      }
+      this.local.handle(m);
+    } else this.server.sendToClient(msg);
   }
 
   _onHelper(name, ev) {
@@ -722,6 +738,12 @@ class Kvm extends EventEmitter {
     if (this.mode === 'driven' && !(m.route > this.peerRoute)) return;
     if (m.portal && !portalAccepted) return this._onPortalTake(m, refuse);
     const first = this.mode !== 'driven';
+    if (!first) {
+      this.helper.send('releaseAll');
+      this.presetInput.reset();
+      this.lockKey.reset();
+      this.keys.reset();
+    }
     this.peerRoute = m.route;
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
@@ -788,6 +810,7 @@ class Kvm extends EventEmitter {
         break;
       case P.T.K_DOWN:
       case P.T.K_UP:
+        if (m.t === P.T.K_DOWN) this.presetInput.interrupt();
         ev = { t: m.t, b: Math.max(0, Math.min(4, num(m.b) | 0)) };
         if (m.t === P.T.K_UP && ev.b === 0) this.drop.release(); // a drag from the PC ends here
         break;
@@ -807,9 +830,16 @@ class Kvm extends EventEmitter {
           if (m.t === P.T.K_KEY_DOWN) this.drop.dragIn.cancel();
           return;
         }
-        { const swap = this.server.keySwap(this.getSettings()); ev = { t: m.t, code: this.modMap.map(m.t === P.T.K_KEY_DOWN, m.code, (c) => (swap ? P.mapKeyFromOtherPlatform(c) : c)) }; }
-        if (this._lockKeyHere(ev)) return;
-        ev.code = this.keys.code(m.t === P.T.K_KEY_DOWN, ev.code, m.ch, m.tx, m.im); // a shortcut's letter: our key for it
+        {
+          const settings = this.getSettings();
+          const down = m.t === P.T.K_KEY_DOWN;
+          const key = this.presetInput.key(down, m.code, settings.keys, this.server.keySwap(settings), P.isPhoneOs(this.server.current?.os));
+          if (!key) return;
+          ev = { t: m.t, code: key.output };
+          if (key.managed) ev.preset = true;
+          if (this._lockKeyHere(ev)) return;
+          ev.code = key.mapped ? this.keys.code(down, ev.code) : this.keys.code(down, ev.code, m.ch, m.tx, m.im);
+        }
         if (!ev.code) return; // another alphabet's letter: typed as it is
     }
     this._injectEv(ev);
@@ -819,12 +849,13 @@ class Kvm extends EventEmitter {
   // system swipes become real macOS gesture events (Gesture.swift), so macOS itself zooms and
   // moves Spaces / Mission Control with the fingers. One-off gestures (from a PC), and everything
   // when MACSHARE_GESTURE_KEYS=1, use Mac keys (no Ctrl/Cmd swap) and Mission Control's own app.
+  // macOS 27 ignores the synthetic system swipes, so there they go the keys way too (#529).
   _onGesture(m) {
     if (this.mode !== 'driven' || this.cfg.gestures === false || typeof m.g !== 'string') return;
     const native = !process.env.MACSHARE_GESTURE_KEYS;
     const num = (v) => (Number.isFinite(v) ? v : 0);
     const PH = ['begin', 'change', 'end', 'cancel'];
-    if (native && m.g === 'dock') {
+    if (native && m.g === 'dock' && GM.nativeDockSwipes()) {
       const motion = [1, 2, 3, 4].includes(m.motion) ? (m.motion === 4 ? 3 : m.motion) : 0;
       if (!motion) return;
       this.helper.send('gesture', { kind: 'dock', motion, v: num(m.v), exit: num(m.exit), phase: PH.includes(m.phase) ? m.phase : 'change' });
@@ -854,7 +885,7 @@ class Kvm extends EventEmitter {
       for (const code of codes) this.helper.send('inject', { ev: { t: P.T.K_KEY_DOWN, code } });
       for (const code of codes.slice().reverse()) this.helper.send('inject', { ev: { t: P.T.K_KEY_UP, code } });
     };
-    const mc = (arg) => require('child_process').execFile('/System/Applications/Mission Control.app/Contents/MacOS/Mission Control', arg ? [arg] : [], () => {});
+    const mc = (arg) => GM.missionControl(arg);
     switch (m.g) {
       case 'zoom': { // pinch: ⌘+ / ⌘− for every 0.15 of magnification
         if (m.phase === 'begin') this.zoomAcc = 0;
@@ -894,7 +925,7 @@ class Kvm extends EventEmitter {
       if (plan) msg.drag = { count: plan.items.length };
     }
     this.server.sendToClient(msg);
-    this.caps.handOver((c) => this.server.sendToClient(c)); // our Caps Lock, home
+    this.caps.handOver((c) => this.server.sendToClient(c), true); // our Caps Lock, home
     if (plan) { // after kvm.home: drag.start, then the files
       const id = this.fileSend.startDrag(plan);
       console.log(`[drag] back ${id}: ${plan.items.length} item(s), ${plan.files} file(s), ${plan.bytes} bytes`);
@@ -923,6 +954,20 @@ class Kvm extends EventEmitter {
   }
 
   // Menu bar "Bring Mouse and Keyboard Back".
+  // The keyboard and mouse straight to the other device (ctx.control.kvm.to), as Multi-device's jump.
+  jumpTo(id, to) {
+    if (id === 'self') { this.home(); return true; }
+    const s = this.server.current;
+    if (!s || String(s.deviceId) !== id || this.locked || !this.cfg.mouse) return false;
+    if (this.mode === 'driving') return true;
+    if (!this._canDrive()) return false;
+    const at = to ? this.map.peerPortalVersion === PORTAL_VERSION && Portals.landing(this.map.theirs, to) : { side: P.opposite(this.cfg.pcSide), offset: 0.5 };
+    if (!at) return false;
+    this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.cfg.keyboard });
+    this._take({ mouse: true, where: at });
+    return true;
+  }
+
   home() {
     if (this.mode === 'driving') this.goHome('');
     else if (this.mode === 'driven') this._sendHome(undefined, '');

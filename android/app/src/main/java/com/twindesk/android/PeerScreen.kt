@@ -460,7 +460,7 @@ class PeerCaptureService : Service() {
             else -> tr("Sharing sound with {name}", "name" to peer.peerName)
         }
         val text = when {
-            codec != null -> tr("Only to look at: {name} can’t control this phone.", "name" to peer.peerName)
+            codec != null -> tr("View only.", "name" to peer.peerName)
             else -> tr("Audio is playing on {name}.", "name" to peer.peerName)
         }
         val stop = PendingIntent.getService(this, 20, Intent(this, PeerCaptureService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
@@ -850,7 +850,15 @@ class PeerViewActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                if (r - l != or - ol || b - t != ob - ot) {
+                    val (w, h) = size
+                    if (w > 0 && h > 0) post { fit(w, h) }
+                }
+            }
+        }
         view = SurfaceView(this)
         label = TextView(this).apply { setTextColor(Color.WHITE); textSize = 16f; gravity = Gravity.CENTER; setPadding(48, 48, 48, 48) }
         frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))

@@ -183,4 +183,27 @@ assert.strictEqual(M.selectedKind([{ id: 'i', os: 'ios', connected: true, select
   assert.strictEqual(g.hidden, 2);
 }
 
+// near: a paired device that isn't around is away, however long its link keeps trying; one that is always shows
+{
+  const list = [
+    { id: 'a', name: 'A', os: 'mac', state: 'reconnecting' }, { id: 'b', name: 'B', os: 'mac', state: 'connecting' },
+    { id: 'c', name: 'C', os: 'win', state: 'waiting' }, { id: 'd', name: 'D', os: 'win', state: 'waiting' },
+    { id: 'e', name: 'E', os: 'mac', state: 'identity_changed' }, { id: 'f', name: 'F', os: 'win', state: 'connected', connected: true },
+    { id: 'g', name: 'G', os: 'win', state: 'via', via: ['F'] },
+  ];
+  const s = { peers: list, found: [{ id: 'b' }, { id: 'd' }], discovery: { on: true } };
+  const by = (o) => Object.fromEntries(M.buildTiles(o).map((x) => [x.id, x]));
+  const t = by({ peers: list, near: M.nearOf(s) });
+  assert.deepStrictEqual(Object.values(t).map((x) => [x.id, x.state, x.away]).sort(), [['a', 'offline', true], ['b', 'connecting', false], ['c', 'offline', true], ['d', 'nearby', false],
+    ['e', 'offline', false], ['f', 'connected', false], ['g', 'via', false]]);
+  assert.deepStrictEqual([t.a.sub, t.a.forget, t.b.forget, t.d.forget, t.d.action], ['Away', ['a'], [], ['d'], 'none']);
+  assert.deepStrictEqual(M.fold(Object.values(t), false).shown.map((x) => x.id).sort(), ['b', 'd', 'f', 'g']);
+  assert.strictEqual(M.trying(s), true);
+  assert.strictEqual(M.trying({ ...s, found: [] }), false, 'away: tried without saying so');
+  // can't look (the port is taken, no Local Network permission): nothing is called away
+  for (const discovery of [{ on: false }, { on: true, localNetwork: false }]) assert.strictEqual(M.nearOf({ ...s, discovery }), null);
+  assert.strictEqual(M.trying({ ...s, found: [], discovery: { on: false } }), true);
+  assert.strictEqual(by({ peers: list }).a.state, 'connecting', 'left out: as before');
+}
+
 console.log('sidebar-model: all passed');

@@ -27,6 +27,7 @@ private const val QUIET_IDLE = "idle"
 private const val QUIET_ACTIVE_MS = 15000L
 private const val QUIET_PING_MS = 5 * 60 * 1000L
 private const val QUIET_TIMEOUT_MS = 11 * 60 * 1000L
+private const val MOVING_TIMEOUT_MS = 30000L // as a transfer's own requests (FxHttp)
 
 data class PairState(
     val phase: String, // connecting | starting | code | waiting | failed
@@ -117,6 +118,7 @@ class Link(
     // computer saying busy or wake() do. A computer that never says idle (an older app) keeps today's
     // pings. Not through Bluetooth.
     @Volatile var busyHere: () -> Boolean = { false }
+    @Volatile var moving: () -> Boolean = { false } // files going either way now (Core)
     @Volatile var keepPinging = false
     @Volatile private var peerIdle = false
     @Volatile private var saidIdle = false
@@ -562,7 +564,7 @@ class Link(
         val p = pair ?: return
         val nonce = m.optString("nonce")
         if (mode != "pair" || nw.isEmpty() || !Regex("^[0-9a-f]{32,128}$").matches(nonce) || nonce.length % 2 != 0) {
-            return pairFailed(tr("The computer sent an invalid pairing response."))
+            return pairFailed(tr("Invalid pairing response."))
         }
         raw(msg(Proto.T.PAIR_REVEAL, "nonce" to nw))
         pair = p.copy(phase = "code", code = Proto.sasCode(seenFp, nw, nonce))
@@ -578,11 +580,11 @@ class Link(
         if (mode != "pair" || p.phase != "waiting") return
         val token = m.optString("token")
         val id = m.optString("macId")
-        if (token.isEmpty() || id.isEmpty()) return pairFailed(tr("The computer sent an invalid pairing response."))
+        if (token.isEmpty() || id.isEmpty()) return pairFailed(tr("Invalid pairing response."))
         // Through the cable the address is this phone's own end of adb reverse: the computer's
         // network address comes from discovery when it's seen (Core.connect), else the cable again.
         // Through Bluetooth likewise: no network address yet (Core keeps the pipe for it).
-        val h = if (p.wired || p.ble) Host(id, m.optString("macName").take(64).ifEmpty { p.name }, m.optString("os", "mac"), "127.0.0.1", Proto.PORT, seenFp, token, System.currentTimeMillis())
+        val h = if (p.wired || p.ble || (p.address == "127.0.0.1" && p.port in Relay.ports)) Host(id, m.optString("macName").take(64).ifEmpty { p.name }, m.optString("os", "mac"), "127.0.0.1", Proto.PORT, seenFp, token, System.currentTimeMillis())
             else Host(id, m.optString("macName").take(64).ifEmpty { p.name }, m.optString("os", "mac"), p.address, p.port, seenFp, token, System.currentTimeMillis())
         store.putHost(h, hostsKey)
         pair = null
@@ -627,7 +629,7 @@ class Link(
         // pairing is kept (BAD_TOKEN is what forgets it).
         if (reclaimHello && m.optString("macId") != h.id) {
             lastCode = "reclaim"
-            message = tr("{name} didn’t confirm this pairing. Use Connect to try again.", "name" to h.name)
+            message = tr("Pairing not confirmed on {name}.", "name" to h.name)
             reclaimHello = false
             ws?.cancel()
             return
@@ -679,7 +681,9 @@ class Link(
         run {
             for (w in listOfNotNull(ws, alt)) {
                 val onBle = if (w === ws) ble else altBle
-                val limit = if (onBle) Proto.BLE_TIMEOUT_MS else Proto.TIMEOUT_MS
+                // Files on their way fill the Wi-Fi: pongs then wait behind them, and 8 s of silence cut the
+                // session, and the transfer with it, again and again on a slower network (#496, #327).
+                val limit = if (onBle) Proto.BLE_TIMEOUT_MS else if (runCatching { moving() }.getOrDefault(false)) maxOf(MOVING_TIMEOUT_MS, Proto.TIMEOUT_MS) else Proto.TIMEOUT_MS
                 val rx = maxOf(lastRxOf[w] ?: lastRx, if (onBle) bleRx() else 0L, if (onBle) 0L else quietEnd)
                 if (!onBle && quietNow) {
                     if (w === ws && probeAt != 0L) { // something went out while quiet: is anyone there?
@@ -715,7 +719,7 @@ class Link(
         Proto.E.PAIR_REFUSED to tr("Pairing was refused."),
         Proto.E.PAIR_TIMEOUT to tr("Pairing timed out."),
         Proto.E.BUSY to tr("That computer is busy pairing with another device."),
-        Proto.E.VERSION_MISMATCH to tr("That computer runs a different version of TwinDesk. Update both devices."),
+        Proto.E.VERSION_MISMATCH to tr("Version mismatch. Update TwinDesk on both."),
     )
 
     private fun onError(m: JSONObject) {
@@ -774,7 +778,7 @@ class Link(
         val was = state
         host?.let { connectionObservations.closed(it.id, it.fp, lastCode, failure == "identity", System.currentTimeMillis()) }
         if (failure == "identity" && !wasReclaim) {
-            setState("failed", tr("{name} looks different now. Forget it and pair again.", "name" to (host?.name ?: tr("The computer"))))
+            setState("failed", tr("{name}’s identity changed. Forget and pair again.", "name" to (host?.name ?: tr("The computer"))))
         } else if (failure == "identity") {
             // Discovery is unauthenticated. An unrelated computer at a candidate address must
             // not erase the saved pairing or its return intent; another candidate may be genuine.

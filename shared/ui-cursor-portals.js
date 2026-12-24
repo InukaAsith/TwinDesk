@@ -158,9 +158,19 @@ const CursorPortalsUI = {
     undoBtn.hidden = true;
     const listStatusBar = el('div', { class: 'cp-list-bar', hidden: true }, [listStatus, undoBtn]);
     const list = el('div', { class: 'cp-list' });
+    // Save a computer's portals as text (display names, no machine ids) and bring them back later:
+    // the same box shows the export to copy or save as a file, and takes a paste to import.
+    const exportBtn = UI.button(t('Export portals'), () => showExport(), 'cp-export-portals');
+    const importBtn = UI.button(t('Import portals'), () => showImport(), 'cp-import-portals');
+    const transferRow = el('div', { class: 'cp-transfer' }, [exportBtn, importBtn]);
+    const transferBox = el('textarea', { class: 'cp-transfer-text', value: '', attrs: { rows: 6, 'aria-label': t('Portal export') } });
+    const applyImportBtn = UI.button(t('Apply import'), () => applyImport(), 'cp-apply-import');
+    const cancelTransferBtn = UI.button(t('Cancel'), () => hideTransfer(), 'cp-cancel-transfer');
+    const transferActions = el('div', { class: 'cp-transfer-actions' }, [applyImportBtn, cancelTransferBtn]);
+    const transferBoxRow = el('div', { class: 'cp-transfer-box', hidden: true }, [transferBox, transferActions]);
     const menuId = 'cp-portal-menu';
     const menu = el('div', { class: 'cp-menu', hidden: true, attrs: { id: menuId, role: 'menu', 'aria-label': t('Portal actions') } });
-    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysGroup, wayRow, addRow, warnRow, listStatusBar, list, menu]);
+    const editor = el('div', { class: 'cp-editor' }, [peerSeg, stage, stageHint, keysGroup, wayRow, addRow, warnRow, listStatusBar, list, transferRow, transferBoxRow, menu]);
 
     const wrap = UI.card(t('Cursor portals'), [intro, note, editor]);
     wrap.classList.add('cp-card');
@@ -196,6 +206,8 @@ const CursorPortalsUI = {
         /^(?:integriert\w*|eingebaut\w*|intern\w*)\s+.*(?:display|bildschirm)/i.test(named) ||
         named === t('Built-in display') || named === t('Built-in screen');
     };
+    // A saved end whose display wasn't found again by name (cursor-portals.js resolve) reads as unavailable.
+    const endId = (e) => (e.unmatched ? '' : e.display);
     const dispName = (displays, id) => {
       const ds = Array.isArray(displays) ? displays : [];
       const d = ds.find((x) => x.id === id);
@@ -298,10 +310,10 @@ const CursorPortalsUI = {
       const mine = (state && state.mine) || [];
       const theirs = (p && p.displays) || [];
       return {
-        srcKind: dispIconKind(mine.find((x) => x.id === rule.source.display)),
-        dstKind: dispIconKind(theirs.find((x) => x.id === rule.target.display)),
-        srcEnd: [shortDispName(mine, rule.source.display, OS), SIDE_NAMES[rule.source.side], rangeLabel(rule.source)].filter(Boolean).join(' '),
-        dstEnd: [shortDispName(theirs, rule.target.display, peerOs(p)), SIDE_NAMES[rule.target.side], rangeLabel(rule.target)].filter(Boolean).join(' '),
+        srcKind: dispIconKind(mine.find((x) => x.id === endId(rule.source))),
+        dstKind: dispIconKind(theirs.find((x) => x.id === endId(rule.target))),
+        srcEnd: [shortDispName(mine, endId(rule.source), OS), SIDE_NAMES[rule.source.side], rangeLabel(rule.source)].filter(Boolean).join(' '),
+        dstEnd: [shortDispName(theirs, endId(rule.target), peerOs(p)), SIDE_NAMES[rule.target.side], rangeLabel(rule.target)].filter(Boolean).join(' '),
         arrow: !p || !p.local || !!localPairOf(rule, list, p) ? '↔' : '→',
       };
     };
@@ -312,8 +324,8 @@ const CursorPortalsUI = {
     const fullRuleLabel = (rule, p = peer()) => {
       const mine = (state && state.mine) || [];
       const theirs = (p && p.displays) || [];
-      const srcText = `${HERE} ${dispName(mine, rule.source.display)} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
-      const dstText = `${p ? peerName(p) : ''} ${dispName(theirs, rule.target.display)} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
+      const srcText = `${HERE} ${dispName(mine, endId(rule.source))} ${SIDE_NAMES[rule.source.side]} ${pct(rule.source)}`;
+      const dstText = `${p ? peerName(p) : ''} ${dispName(theirs, endId(rule.target))} ${SIDE_NAMES[rule.target.side]} ${pct(rule.target)}`;
       return t('Source: {source} → Destination: {destination}', { source: srcText, destination: dstText });
     };
     const ruleSummary = (rule, p = peer()) => compactRuleLabel(rule, p);
@@ -442,6 +454,70 @@ const CursorPortalsUI = {
       }
       drawKey = '';
       api.setPortals({ rules: next, peer: peerId });
+    }
+
+    let transferMode = ''; // '' | 'export' | 'import'
+    function syncTransfer() {
+      const p = peer();
+      exportBtn.disabled = !p || where !== 'home' || !rules().length;
+      importBtn.disabled = !p || where !== 'home';
+      if (where !== 'home') hideTransfer();
+    }
+    function hideTransfer() {
+      transferMode = '';
+      transferBoxRow.hidden = true;
+    }
+    function showExport() {
+      const p = peer();
+      if (!p || where !== 'home') return;
+      const bundle = CursorPortals.exportRules(rules(), {
+        mine: (state && state.mine) || [], theirs: p.displays || [],
+        local: !!p.local, peerName: p.local ? null : peerName(p),
+      });
+      if (!bundle) {
+        setListStatus(t('These portals cannot be exported because a display has no name or two displays share one.'), { warn: true });
+        return;
+      }
+      transferMode = 'export';
+      transferBox.value = JSON.stringify(bundle, null, 2);
+      transferBox.readOnly = true;
+      transferBox.setAttribute('aria-label', t('Portal export'));
+      applyImportBtn.hidden = true;
+      transferBoxRow.hidden = false;
+      setListStatus(t('Portal export ready. Copy it or save it as a .json file.'), { undo: false });
+      if (transferBox.focus) transferBox.focus();
+    }
+    function showImport() {
+      if (!peer() || where !== 'home') return;
+      transferMode = 'import';
+      transferBox.value = '';
+      transferBox.readOnly = false;
+      transferBox.setAttribute('aria-label', t('Portal export to import'));
+      applyImportBtn.hidden = false;
+      transferBoxRow.hidden = false;
+      if (transferBox.focus) transferBox.focus();
+    }
+    function applyImport() {
+      const p = peer();
+      if (!p || where !== 'home' || transferMode !== 'import') return;
+      const refuse = () => setListStatus(
+        t('Import refused: a display named in it is not here (or is not unique), or a portal would overlap another one.'), { warn: true });
+      const imported = CursorPortals.importRules(transferBox.value, {
+        mine: (state && state.mine) || [], theirs: p.displays || [],
+        local: !!p.local, peerName: p.local ? null : peerName(p),
+      });
+      if (!imported) return refuse();
+      const reserved = ((state && state.peers) || []).filter((x) => x.id !== peerId)
+        .flatMap((x) => (x.rules || []).map((r) => r.source));
+      if (imported.some((r) => reserved.some((s) => CursorPortals.overlaps(s, r.source)))) return refuse();
+      hideTransfer();
+      editingId = '';
+      retargetMode = false;
+      pick.src = null;
+      pick.dst = null;
+      commitRules(imported);
+      redraw();
+      setListStatus(t('Imported {count} portals.', { count: imported.length }), { undo: true });
     }
 
     function startEdit(rule, { retarget = false } = {}) {
@@ -747,7 +823,7 @@ const CursorPortalsUI = {
       for (const rule of otherRules) {
         if (hiddenEditIds.has(rule.id)) continue;
         const e = mine ? rule.source : rule.target;
-        const d = displays.find((x) => x.id === e.display);
+        const d = !e.unmatched && displays.find((x) => x.id === e.display);
         if (!d) continue;
         const r = g.rect(d);
         const L = edgeLine(r, e.side);
@@ -768,7 +844,7 @@ const CursorPortalsUI = {
         const entry = ensurePortalEntry(rule.id, color);
         if (hiddenEditIds.has(rule.id)) return; // drawn below as the active editable range with handles
         const e = mine ? rule.source : rule.target;
-        const d = displays.find((x) => x.id === e.display);
+        const d = !e.unmatched && displays.find((x) => x.id === e.display);
         if (!d) return;
         const info = insets.get(rule.id) || { inset: 0, coincident: false };
         const L = offsetLine(edgeLine(g.rect(d), e.side), info.inset);
@@ -1834,6 +1910,7 @@ const CursorPortalsUI = {
       play();
       drawList();
       check();
+      syncTransfer();
       restoreFocus(savedFocus);
     }
 

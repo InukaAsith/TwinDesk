@@ -51,11 +51,12 @@ You pair once. After that, devices connect by themselves whenever they can reach
 ## 4. Turn on what you want
 
 Every feature starts off and isn't loaded until you switch it on. Each two-way feature has a switch
-per direction, named after your devices. General › Modules hides pages you never use.
+per direction, named after your devices. General › Plugins & Modules hides pages you never use.
 
 ## Android: wireless debugging, once
 
-Files, the clipboard, notifications, calls, texts and photos work right away. The phone's **screen**,
+Files, the clipboard, notifications, calls, texts and photos only need their switches on. To send files
+from the phone, that's **Files › Accept files from** the phone, on the computer. The phone's **screen**,
 its **apps in windows**, **touch**, your **mouse and keyboard on the phone**, its **camera** and its
 **sound** go through wireless debugging:
 

@@ -31,6 +31,12 @@ const cases = [
   ['Delivery to zip code 94043 is scheduled.', ''],
   ['Login failed with error code 4040.', ''],
   ['Use promo code 5521 for 10% off', ''],
+  // Chinese and Japanese: no space around the digits (#516).
+  ['【某某】验证码:482913，5分钟内有效', '482913'],
+  ['您的校验码：663201，请勿泄露', '663201'],
+  ['動態密碼 903412', '903412'],
+  ['認証番号：551203', '551203'],
+  ['会议时间 12:3045', ''],
   // Codes next to those words still count.
   ['Your code is 4821. Card ending 9911 was used.', '4821'],
   ['Error code 12 — your verification code is 663201', '663201'],

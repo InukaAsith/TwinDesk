@@ -58,7 +58,18 @@ class MeshShadow {
       if (id && !sessions.some((s) => s.id === id)) this.peer.forget(id);
     }
     if (kvm) this.peer.note(kvm.mode, kvm.partner, this.now());
-    if (hub.setInputPeer) hub.setInputPeer(this.peer.id); // step 3: the microphone follows it (hub _pickAudioRoute)
+    const audio = ((this.settings && this.settings()) || {}).audio || {};
+    if (audio.micFollow === true) { // a live microphone follows too, after its own wait (audio.micFollowMs)
+      const mic = this._micPeer(audio.micFollowMs);
+      for (const id of [mic.id, mic.pending && mic.pending.id]) {
+        if (id && !sessions.some((s) => s.id === id)) mic.forget(id);
+      }
+      if (kvm) mic.note(kvm.mode, kvm.partner, this.now());
+      if (hub.setInputPeer) hub.setInputPeer(mic.id, true);
+    } else {
+      this.micPeer = null;
+      if (hub.setInputPeer) hub.setInputPeer(this.peer.id); // step 3: the microphone follows it (hub _pickAudioRoute)
+    }
     this._line('input peer', this.peer.id ? `${name(this.peer.id)} (${this.peer.why})` : 'nobody yet');
 
     const settings = this.settings();
@@ -82,6 +93,18 @@ class MeshShadow {
   }
 
   // Today's switches, read the way the features read them (Sound._on, Mic).
+  // The microphone's own input peer while follow is on: its wait is the microphone's alone, so the name
+  // line and every other service keep theirs. It starts where the input peer already is.
+  _micPeer(ms) {
+    const dwellMs = Number.isFinite(ms) ? Math.min(10000, Math.max(0, ms)) : 2000;
+    if (!this.micPeer) {
+      this.micPeer = new InputPeer({ dwellMs });
+      this.micPeer.take(this.peer.id, this.peer.why);
+    }
+    this.micPeer.dwellMs = dwellMs;
+    return this.micPeer;
+  }
+
   _allowed(svc, from, to, settings) {
     const a = settings.audio || {};
     if (svc === 'sound') return (this.hub.consent ? this.hub.consent.get(to, 'audio', 'out') : !!a.send) ? true : 'Send is off for it';

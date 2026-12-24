@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. macOS owns the surrounding permission dialog. */
+"NSLocalNetworkUsageDescription" = "TwinDesk wyszukuje twój komputer PC w sieci lokalnej i łączy się z nim.";
+"NSMicrophoneUsageDescription" = "TwinDesk przesyła dźwięk między twoim Makiem a komputerem PC.";
+"NSAudioCaptureUsageDescription" = "TwinDesk przesyła dźwięk z twojego Maca do komputera PC.";
+"NSCameraUsageDescription" = "TwinDesk pokazuje obraz z kamery tego Maca na twoim drugim komputerze, gdy ją tam udostępnisz.";
+"NSAppleEventsUsageDescription" = "TwinDesk pyta Findera, który folder jest na wierzchu, aby kopiować do niego i wklejać w nim pliki.";
+"NSBluetoothAlwaysUsageDescription" = "TwinDesk łączy się z twoim telefonem i komputerami przez Bluetooth, gdy nie są w twojej sieci.";
+"NSLocationUsageDescription" = "macOS pokazuje sieci Wi-Fi tylko aplikacjom z dostępem do lokalizacji. TwinDesk dołącza do sieci Wi-Fi twojego telefonu lub komputera PC, aby wysyłać pliki, gdy nie są w twojej sieci.";
+"NSLocationWhenInUseUsageDescription" = "macOS pokazuje sieci Wi-Fi tylko aplikacjom z dostępem do lokalizacji. TwinDesk dołącza do sieci Wi-Fi twojego telefonu lub komputera PC, aby wysyłać pliki, gdy nie są w twojej sieci.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS pokazuje sieci Wi-Fi tylko aplikacjom z dostępem do lokalizacji. TwinDesk dołącza do sieci Wi-Fi twojego telefonu lub komputera PC, aby wysyłać pliki, gdy nie są w twojej sieci.";

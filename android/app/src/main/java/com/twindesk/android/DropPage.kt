@@ -87,13 +87,13 @@ fun ColumnScope.DropPage(core: Core, v: Int) {
     var picking by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) drop.postFiles(to, uris) }
     DisposableEffect(Unit) { drop.ask(); onDispose { } }
-    PageHead(tr("Drop"), tr("One conversation with all your devices: messages, links, pictures and files."), drop.on) { drop.setOn(it) }
-    if (!drop.on) { Note(tr("Drop is off. Turn it on to send and receive messages with your other devices.")); return }
+    PageHead(tr("Drop"), tr("Messages, links, pictures and files across all devices."), drop.on) { drop.setOn(it) }
+    if (!drop.on) { Note(tr("Off.")); return }
     val items = drop.view()
     if (drop.unread() > 0 && MainActivity.shown) LaunchedEffect(items.size) { drop.read() }
     val members = drop.members
     if (to != "*" && members.none { it.id == to && it.online }) to = "*"
-    if (core.host == null) Note(tr("Not connected. What you send waits here and goes when TwinDesk connects to a computer."))
+    if (core.host == null) Note(tr("Not connected. Messages are queued until a computer connects."))
     Note(drop.note)
 
     Column(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(18.dp))) {
@@ -120,13 +120,7 @@ fun ColumnScope.DropPage(core: Core, v: Int) {
         if (settings) DropSettings(core, drop) else DropThread(core, drop, items, Modifier.weight(1f))
         if (!settings) {
             Box(Modifier.fillMaxWidth().background(pal.line).padding(top = 1.dp))
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Ico.plus, tr("Attach files"), pal.accent) { pick.launch("*/*") }
-                BasicTextField(text, { text = it }, textStyle = TextStyle(color = pal.text, fontSize = 15.sp), cursorBrush = SolidColor(pal.accent), maxLines = 5,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp).clip(RoundedCornerShape(18.dp)).background(pal.trackOff.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 9.dp),
-                    decorationBox = { inner -> Box { if (text.isEmpty()) Text(tr("Message"), color = pal.faint, fontSize = 15.sp); inner() } })
-                IconBtn(DropIco.send, tr("Send"), if (text.isBlank()) pal.faint else pal.accent) { if (text.isNotBlank()) { drop.post(to, text); text = "" } }
-            }
+            MessageBox(text, { text = it }, tr("Message"), onSend = { if (text.isNotBlank()) { drop.post(to, text); text = "" } }, onAttach = { pick.launch("*/*") })
         }
     }
 }
@@ -138,7 +132,7 @@ private fun DropThread(core: Core, drop: Drop, items: List<Drop.Item>, modifier:
     var open by remember { mutableStateOf<String?>(null) }
     if (items.isEmpty()) {
         Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(tr("No messages yet. What you send here reaches every device, or the one you pick."), color = pal.muted, fontSize = 14.sp)
+            Text(tr("No messages. Sent to every device, or the one picked."), color = pal.muted, fontSize = 14.sp)
         }
         return
     }
@@ -208,8 +202,8 @@ private fun ColumnScope.DropSettings(core: Core, drop: Drop) {
             }
             first = false
         }
-        if (first) MacRow(tr("No other devices yet"), if (core.host == null) tr("Connect to a computer: it brings in the other devices.") else tr("Phones and computers connected to this one join the conversation."), first = true)
-        MacRow(tr("Clear All"), tr("Removes every message from this phone only. The other devices keep theirs.")) {
+        if (first) MacRow(tr("No other devices yet"), if (core.host == null) tr("Connect a computer to reach the other devices.") else tr("Connected phones and computers join here."), first = true)
+        MacRow(tr("Clear All"), tr("This phone only. Other devices keep theirs.")) {
             Text(tr("Clear All"), color = pal.bad, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { drop.clear() }.padding(8.dp))
         }
     }

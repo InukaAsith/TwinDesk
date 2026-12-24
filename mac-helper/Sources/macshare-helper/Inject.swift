@@ -182,7 +182,12 @@ final class Injector {
     post(e)
   }
 
-  func key(_ code: String, down: Bool) {
+  func nextInputSource() {
+    modsOnly = false
+    InputSources.next()
+  }
+
+  func key(_ code: String, down: Bool, preset: Bool = false) {
     if let kt = KeyCodes.system[code] { return systemKey(kt, down: down) }
     if code == "Space" {
       let held = Set(heldMods.map(Injector.kind))
@@ -201,7 +206,7 @@ final class Injector {
         tapMods.insert(code)
       } else if tapDown.remove(code) != nil && tapDown.isEmpty {
         let kinds = Set(tapMods.map(Injector.kind))
-        if modsOnly && (kinds == ["Fn"] || kinds == ["Alt", "Shift"] || kinds == ["Meta", "Shift"]) { InputSources.next() }
+        if !preset && modsOnly && (kinds == ["Fn"] || kinds == ["Alt", "Shift"] || kinds == ["Meta", "Shift"]) { InputSources.next() }
         modsOnly = false
       }
       if code == "Fn" { return } // only its tap means something (above)
@@ -408,6 +413,54 @@ enum KeyLayout {
         guard st == noErr && len > 0 else { continue }
         let s = String(utf16CodeUnits: chars, count: len)
         out[code] = shift ? s : s.lowercased()
+      }
+    }
+    return out
+  }
+
+  /// The layout's dead keys (US International's ' ` ~ ^ ", Option+E on a US layout…) and what each makes with the key
+  /// pressed after it: ["Quote": ["KeyE": "é", "Shift+KeyE": "É", "Space": "'"], "Shift+Quote": […]]. A key is dead
+  /// when it types nothing and leaves a state for the next one (UCKeyTranslate). shared/keylayout.js composes with it,
+  /// so a phone gets é, not ' and e.
+  static func dead(sourceID: String? = nil) -> [String: [String: String]] {
+    var picked: TISInputSource?
+    if let sourceID {
+      let props = [kTISPropertyInputSourceID as String: sourceID] as CFDictionary
+      picked = (TISCreateInputSourceList(props, true)?.takeRetainedValue() as? [TISInputSource])?.first
+    } else {
+      picked = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue()
+    }
+    guard let src = picked,
+          let ptr = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) else { return [:] }
+    let data = Unmanaged<CFData>.fromOpaque(ptr).takeUnretainedValue() as Data
+    var out: [String: [String: String]] = [:]
+    let keys = Array(typing) + ["Space"]
+    data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+      guard let layout = raw.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
+      func translate(_ vk: UInt16, _ shift: Bool, _ state: inout UInt32) -> String? {
+        var len = 0
+        var chars = [UniChar](repeating: 0, count: 16)
+        let mods = shift ? UInt32(shiftKey >> 8) & 0xFF : 0
+        let st = UCKeyTranslate(layout, vk, UInt16(kUCKeyActionDown), mods, UInt32(LMGetKbdType()), 0, &state, chars.count, &len, &chars)
+        guard st == noErr else { return nil }
+        return len > 0 ? String(utf16CodeUnits: chars, count: len) : ""
+      }
+      for shift in [false, true] {
+        for code in keys {
+          guard let vk = KeyCodes.vk(code) else { continue }
+          var state: UInt32 = 0
+          guard let first = translate(vk, shift, &state), first.isEmpty, state != 0 else { continue }
+          let dead = state
+          var table: [String: String] = [:]
+          for shift2 in [false, true] {
+            for code2 in keys {
+              guard let vk2 = KeyCodes.vk(code2) else { continue }
+              var again = dead
+              if let s = translate(vk2, shift2, &again), !s.isEmpty { table[(shift2 ? "Shift+" : "") + code2] = s }
+            }
+          }
+          out[(shift ? "Shift+" : "") + code] = table
+        }
       }
     }
     return out

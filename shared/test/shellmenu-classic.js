@@ -18,7 +18,7 @@ const WIN = path.join(ROOT, 'windows');
 const FILE = path.join(WIN, 'shellmenu.js');
 const CODE = fs.readFileSync(FILE, 'utf8');
 
-function loadShellMenu({ classic, scriptOut, mark }) {
+function loadShellMenu({ classic, scriptOut, mark, items }) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-shellmenu-'));
   const markFile = path.join(tmp, 'shellmenu.json');
   if (mark !== undefined) fs.writeFileSync(markFile, JSON.stringify(mark));
@@ -55,9 +55,10 @@ function loadShellMenu({ classic, scriptOut, mark }) {
     require: fakeRequire, module: mod, exports: mod.exports, console,
     process: fakeProcess, __dirname: WIN, __filename: FILE,
   }, { filename: FILE });
-  const menu = new mod.exports.ShellMenu({ t: (s) => s, markFile });
+  const shown = []; // onClassic: whether the classic entry is the one to show
+  const menu = new mod.exports.ShellMenu({ t: (s) => s, markFile, items, onClassic: (on) => shown.push(on) });
   assert.strictEqual(menu.on, true, 'the test rig is Windows 11 with the shell package present');
-  return { menu, markFile, calls, execCalls, tmp };
+  return { menu, markFile, calls, execCalls, tmp, shown };
 }
 
 function readMark(markFile) {
@@ -117,7 +118,72 @@ async function waitFor(fn, label) {
     assert.strictEqual(mark.version, '1.0.0.0');
     assert.strictEqual(mark.root, ROOT, 'the mark notes where the package points');
     assert.strictEqual(mark.arch, 'x64');
+    assert.deepStrictEqual(s.shown, [false], 'the package is there: the classic entry goes, or Show more options has two');
   }
 
-  console.log('shellmenu classic-menu removal: ok, failed removal leaves no mark, already-removed skips, register path unchanged');
+  // 5. The package can't be added: the classic entry is the one.
+  {
+    const s = loadShellMenu({ classic: false, scriptOut: '{"error":"0x80073CF0"}', mark: {} });
+    await s.menu.start();
+    assert.deepStrictEqual(s.shown, [true], 'no package: the classic entry shows');
+  }
+
+  // 6. The old full menu: the classic entry, also while the package is being taken away.
+  {
+    const s = loadShellMenu({ classic: true, scriptOut: '{"ok":true}', mark: {} });
+    await s.menu.start();
+    assert.deepStrictEqual(s.shown, [true]);
+  }
+
+  // 7. General › Right-click menu: what is switched off isn't written for the DLL.
+  {
+    const MenuItems = require('../menuitems.js');
+    let m = MenuItems.clean();
+    const s = loadShellMenu({ classic: false, scriptOut: '{"ok":true}', mark: {}, items: () => m });
+    const last = (name) => s.execCalls.filter((a) => a[0] !== 'query' && a[a.indexOf('/v') + 1] === name).pop();
+    const data = (name) => { const a = last(name); return a[0] === 'delete' ? null : a[a.indexOf('/d') + 1]; };
+    s.menu.labels();
+    s.menu.devices([{ id: 'mac1', name: 'Mac' }, { id: 'ph1', name: 'Pixel' }]);
+    assert.strictEqual(data('Items'), 'import capture share');
+    assert.strictEqual(data('Devices'), 'mac1\tMac\\0ph1\tPixel\\0qr\tShare by QR code');
+    m = MenuItems.clean({ send: false, import: false });
+    s.menu.apply();
+    assert.strictEqual(data('Items'), 'capture share');
+    assert.strictEqual(data('Devices'), 'qr\tShare by QR code');
+    m = MenuItems.clean({ on: false });
+    s.menu.apply();
+    assert.strictEqual(data('Items'), '', 'off: nothing (the DLL hides TwinDesk)');
+    assert.strictEqual(data('Devices'), null, 'off: no devices');
+    assert.deepStrictEqual(MenuItems.names({ share: 'no', bogus: false }), MenuItems.ITEMS, 'only false switches an entry off');
+  }
+
+  // 8. The classic menu's keys (windows/explorer.js): only what is on, and all gone with it off.
+  {
+    const FILE2 = path.join(WIN, 'explorer.js');
+    const regs = [];
+    const local = createRequire(FILE2);
+    const mod = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(FILE2, 'utf8'), {
+      module: mod, exports: mod.exports, console, Buffer,
+      process: { platform: 'win32', pid: 1, argv: ['x'], execPath: 'C:\\TwinDesk\\TwinDesk.exe' },
+      require: (n) => (n === 'electron' ? { app: { isPackaged: true } }
+        : n === 'child_process' ? { execFile: (_f, a, _o, cb) => { regs.push(fs.readFileSync(a[1], 'utf16le')); cb(null); } }
+          : n === './storepkg' ? { launcher: () => 'C:\\TwinDesk\\TwinDesk.exe' } : local(n)),
+    }, { filename: FILE2 });
+    let m = {};
+    const e = new mod.exports.Explorer({ on() {}, items: () => m });
+    const keys = (r) => r.split('\r\n').filter((l) => l.startsWith('[')).map((l) => l.replace(/HKEY_CURRENT_USER\\Software\\Classes\\/, ''));
+    e.install(); await e.writing;
+    assert.ok(keys(regs[0]).includes('[Directory\\shell\\TwinDesk\\shell\\2import\\command]'));
+    m = { import: false, send: false };
+    e.apply(); await e.writing;
+    assert.ok(keys(regs[1]).includes('[-Directory\\shell\\TwinDesk]') && !regs[1].includes('2import'), 'the old keys go first');
+    assert.ok(!keys(regs[1]).includes('[*\\shell\\TwinDesk]'), 'nothing left for files: no empty TwinDesk');
+    e.install(false); await e.writing;
+    assert.deepStrictEqual(keys(regs[2]), ['[-*\\shell\\TwinDesk]', '[-Directory\\shell\\TwinDesk]', '[-Directory\\Background\\shell\\TwinDesk]']);
+    e.apply(); await e.writing;
+    assert.strictEqual(regs.length, 3, 'a switch writes nothing while Windows 11’s menu has it');
+  }
+
+  console.log('shellmenu classic-menu removal: ok, failed removal leaves no mark, already-removed skips, register path unchanged; one entry only, and only what General has on');
 })();

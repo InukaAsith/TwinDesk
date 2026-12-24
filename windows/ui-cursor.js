@@ -36,6 +36,8 @@ UI.tab({
       { value: 'gentle', label: t('Gentle') }, { value: 'normal', label: t('Normal') }, { value: 'firm', label: t('Firm') },
     ], (v) => set({ shakeLevel: v }));
     const shakeLevelRow = UI.row(t('Shake strength'), t('Gentle: a short, light shake is enough. Firm: only a long, hard one, so it never happens by chance'), [shakeLevel]);
+    const crossAnim = UI.switch((v) => set({ crossAnim: v }), { label: t('Crossing animation') }); // #569
+    const crossAnimRow = UI.row(t('Crossing animation'), t('A short glow where the pointer leaves or arrives. For this computer only'), [crossAnim]);
     const ble = UI.switch((v) => set({ ble: v }), { label: t('Over Bluetooth') });
     const bleRow = UI.row(t('Over Bluetooth'), t('When {name} isn’t on this network and you’re connected through Bluetooth (slower). Off: nothing crosses until you’re on Wi-Fi again. The same on both'), [ble]);
     // #158: the pointer and keys over Bluetooth while the rest stays on Wi-Fi (shared/bleinput.js), for
@@ -56,6 +58,8 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask); // Multi-device: not there
     const crossing = UI.crossingOptions(false); // hold a key to cross, the emergency return
     const resistance = UI.slider({ min: 0, max: 400, step: 10, format: (v) => (v ? v + ' px' : t('None')) }, (v) => set({ resistancePx: v }));
+    const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
+    const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
     const via = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'phone', label: t('Limited (Accessibility)') }],
       (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
@@ -70,6 +74,8 @@ UI.tab({
       ] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => set({ driveOther: v }) }, label: t('Use {me}’s mouse and keyboard on {name}'), hint: t('Push the pointer past the edge'), rows: [
         UI.row(t('Edge resistance'), t('Push a little further to cross'), [resistance]),
+        UI.row(t('Crossing cooldown'), t('After you arrive, wait this long before crossing back out the same edge (0 = off)'), [crossCooldown]),
+        UI.row(t('Arrival guard'), t('Ignore accidental flicks off the edge you just came through (0 = off)'), [arrivalGuard]),
         crossing.modRow,
         crossing.stayRow,
       ] },
@@ -100,7 +106,7 @@ UI.tab({
         { id: 'feel', title: t('Look and feel'), cards: [
           lock.el,
           crossing.card,
-          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, shakeLevelRow]),
+          UI.card(t('Feel'), [gestureRow, syncRow, shakeRow, shakeLevelRow, crossAnimRow]),
         ] },
         { id: 'more', title: t('More'), cards: [
           UI.card(t('Not on the same network'), [bleRow]),
@@ -136,10 +142,13 @@ UI.tab({
       gestures.set(k.gestures !== false);
       syncPads.set(k.syncPads === true);
       shake.set(k.shakeHome !== false);
+      crossAnim.set(k.crossAnim !== false);
       shakeLevel.set(k.shakeLevel || 'normal');
       shakeLevelRow.hidden = k.shakeHome === false;
       ble.set(k.ble !== false);
       resistance.set(k.resistancePx);
+      crossCooldown.set(k.crossCooldownMs);
+      arrivalGuard.set(k.arrivalGuardMs);
       // kvm.layout says where this computer is seen from the other one; the other one is opposite.
       const p = UI.peer(s);
       const m = (s.kvmState && s.kvmState.map) || { mine: [], theirs: [], along: null };

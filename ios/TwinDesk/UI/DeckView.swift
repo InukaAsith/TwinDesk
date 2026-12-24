@@ -119,7 +119,7 @@ struct DeckView: View {
                               on: Binding(get: { d.swipePages }, set: { v in d.edit { l in var w = l.obj("swipe") ?? [:]; w["pages"] = v; l["swipe"] = w } }))
                     ToggleRow(title: tr("Three-finger swipes"), detail: tr("Along the screen’s long side for the next space, across it for the next page; past the last, back to the first"),
                               on: Binding(get: { d.swipeSpaces }, set: { v in d.edit { l in var w = l.obj("swipe") ?? [:]; w["spaces"] = v; l["swipe"] = w } }))
-                    ToggleRow(title: tr("Open Deck on the Overview"), detail: tr("A shortcut among the Overview’s tiles"),
+                    ToggleRow(title: tr("Open Deck on Home"), detail: tr("A shortcut on Home"),
                               on: Binding(get: { TileLayout.has(core.store, "deck") }, set: { TileLayout.set(core.store, "deck", $0); core.changed() }))
                 }.glassCard()
                 Text(tr("The Deck opens full screen and keeps the screen on. Swipe with three fingers to change page or space; tap × in its corner to close it."))
@@ -1786,7 +1786,7 @@ struct DeckTileEditor: View {
                 } header: { Text(tr("Size")) }
 
                 Section {
-                    ToggleRow(title: tr("In the Overview’s quick actions"), detail: tr("Runs from the Overview too"), on: $pinned)
+                    ToggleRow(title: tr("In Home’s quick actions"), detail: tr("Runs from Home too"), on: $pinned)
                 }
 
                 Section {

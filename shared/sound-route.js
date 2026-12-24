@@ -21,6 +21,8 @@ const MAX_OUTS = 8;
 const MAX_LIST = 16;
 const MAX_ROUTES = 32;
 const SYNC_MS = 200;
+const BUFFERS = [0, 100, 250]; // settings.audio.buffer, ms of the received sound held back: Low latency, Balanced, Steady (#501)
+const normBuffer = (v) => (BUFFERS.includes(v) ? v : 0);
 
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const vol = (v) => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100) / 100;
@@ -87,13 +89,14 @@ class Routes {
   playing() {
     const r = this.route();
     if (r) return r;
-    const def = this.local.outs.find((o) => o.def) || this.local.outs[0];
+    const list = this.speakers();
+    const def = list.find((o) => o.def) || list[0];
     return def ? [{ id: def.id, vol: Math.round((Number(this.cfg().volume) || 0) * 100) / 100 }] : [];
   }
 
   // The window: where and when to play the peer's sound.
   push() {
-    this.toWin({ t: 'route', outs: this.route(), sync: this.sync, volume: this.cfg().volume });
+    this.toWin({ t: 'route', outs: this.route(), sync: this.sync, buffer: normBuffer(this.cfg().buffer), volume: this.cfg().volume });
   }
 
   // audio.route from the sender: its pick of our speakers, and/or its sync.
@@ -175,8 +178,8 @@ class Routes {
   tell(force) {
     const list = this.speakers();
     if (!list.length) return;
-    const route = this.route() || this.playing();
-    const m = { t: T.AUDIO_OUTS, outs: list, route: route.length ? route : (list.find((o) => o.def) ? [{ id: list.find((o) => o.def).id, vol: 1 }] : []), lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
+    const route = this.playing();
+    const m = { t: T.AUDIO_OUTS, outs: list, route, lat: this.receiving() ? this.local.lat : 0, custom: !!this.route() };
     const key = JSON.stringify(m);
     if (!force && key === this.told) return;
     this.told = key;
@@ -227,4 +230,4 @@ class Routes {
   }
 }
 
-module.exports = { Routes, normOuts, normList, normRoutes, normSync, SYNC_MS, MAX_OUTS };
+module.exports = { Routes, normOuts, normList, normRoutes, normSync, normBuffer, SYNC_MS, MAX_OUTS };

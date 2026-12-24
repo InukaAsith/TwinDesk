@@ -14,8 +14,6 @@ const P = require('../shared/protocol.js');
 const I18n = require('../shared/i18n.js');
 
 const T = P.T;
-const WINDOW_RESIZE_MS = 80;
-const followsLinux = (link, info) => info.moved && link.peerOs === P.OS.LINUX;
 const POINTER = new Set([T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL]);
 
 class PeerApps {
@@ -142,6 +140,13 @@ class PeerApps {
 
   launch(id) {
     if (!this.appsHere || !this.takes || typeof id !== 'string') return;
+    const open = [...this.wins.values()].find((w) => w.info.id === id && !w.info.popup && !w.win.isDestroyed());
+    if (open) {
+      if (open.win.isMinimized()) open.win.restore();
+      open.win.show();
+      open.win.focus();
+      return;
+    }
     const a = this.list.find((x) => x.id === id);
     this.message = '';
     this.popup('away', { key: 'Opening {app} on {name}…', vars: { app: a ? a.name : { key: 'the app' }, name: this.peerName() } });
@@ -283,7 +288,25 @@ class PeerApps {
       w.keys.release();
       this._toWin(w, { t: 'blur' });
     });
-    this._watchSize(w);
+    // Resized here: resize the window over there to match (its capture follows).
+    // Throttled during drag so the remote window keeps up smoothly without waiting for drag end.
+    const sendSize = (force) => {
+      if (win.isDestroyed() || !this.active) return;
+      const [cw, ch] = win.getContentSize();
+      const pw = Math.round(cw * w.info.scale), ph = Math.round(ch * w.info.scale);
+      if (!force && Math.abs(pw - w.info.w) <= 2 && Math.abs(ph - w.info.h) <= 2) return;
+      w.sizedAt = Date.now();
+      this.link.send({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
+    };
+    win.on('resize', () => {
+      clearTimeout(w.sizeTimer);
+      const wait = Math.max(0, 100 - (Date.now() - w.sizedAt));
+      w.sizeTimer = setTimeout(() => sendSize(false), wait);
+    });
+    win.on('resized', () => {
+      clearTimeout(w.sizeTimer);
+      sendSize(true);
+    });
     // The close button closes the window over there; this one goes when its list drops it.
     win.on('close', (e) => {
       if (w.closing || !this.active) return;
@@ -291,45 +314,13 @@ class PeerApps {
       this.link.send({ t: T.PAPP_CLOSE, wid: w.info.wid });
     });
     win.on('closed', () => {
+      clearTimeout(w.sizeTimer);
       w.keys.release();
       if (this.wins.get(w.info.wid) === w) this.wins.delete(w.info.wid);
       this.onChange();
     });
     this.wins.set(info.wid, w);
     win.loadFile(path.join(__dirname, 'appview.html'), { query: { language: this._i18n().locale, ...this._playerTitle(info) } });
-  }
-
-  _watchSize(w) {
-    const { win } = w;
-    const follow = followsLinux(this.link, w.info);
-    let timer;
-    const sendSize = () => {
-      clearTimeout(timer);
-      timer = null;
-      if (!this.active || win.isDestroyed() || win.isMinimized()) return;
-      const [cw, ch] = win.getContentSize();
-      const { wid, scale } = w.info;
-      // Compare in DIPs. Fractional DPI makes rounding the same size twice lossy.
-      if (cw <= 0 || ch <= 0) return;
-      if (follow) {
-        const width = Math.round(w.info.w / scale), height = Math.round(w.info.h / scale);
-        // A snap/restore can return to the old size before the last reply arrives.
-        const last = w.viewerSize || { width, height };
-        if (cw === last.width && ch === last.height) return;
-        w.viewerSize = { width: cw, height: ch };
-      }
-      w.sizedAt = Date.now();
-      this.link.send({ t: T.PAPP_SIZE, wid, w: Math.round(cw * scale), h: Math.round(ch * scale) });
-    };
-    win.on('resized', sendSize);
-    if (!follow) return;
-    // The native frame, taskbar or snap layout can constrain even the first size.
-    const schedule = () => {
-      if (!timer) timer = setTimeout(sendSize, WINDOW_RESIZE_MS);
-    };
-    win.once('ready-to-show', schedule);
-    for (const event of ['resize', 'maximize', 'unmaximize', 'restore', 'show']) win.on(event, schedule);
-    win.once('closed', () => clearTimeout(timer));
   }
 
   // Its own taskbar button per app (AppUserModelID per app id) with the app's icon.
@@ -342,8 +333,6 @@ class PeerApps {
 
   // Never bigger than the other PC's work area (1:1 pixels, nothing upscaled) nor this monitor's.
   _limit(w) {
-    // A mapped Linux window can be displayed larger than its source display.
-    if (followsLinux(this.link, w.info)) return;
     const wa = displays.getDisplayMatching(w.win.getBounds()).workArea;
     const s = w.info.scale;
     const mw = Math.min(wa.width, w.info.maxW ? Math.floor(w.info.maxW / s) : wa.width);
@@ -365,9 +354,7 @@ class PeerApps {
     if (old.id !== info.id) this._dress(w);
     if (old.maxW !== info.maxW || old.maxH !== info.maxH || old.scale !== info.scale) this._limit(w);
     // Resized over there (not by us a moment ago): follow it.
-    if (followsLinux(this.link, info) && w.win.isMaximized()) return;
     if ((old.w !== info.w || old.h !== info.h) && Date.now() - w.sizedAt > 1500) {
-      w.viewerSize = null;
       w.win.setContentSize(Math.round(info.w / info.scale), Math.round(info.h / info.scale));
     }
   }

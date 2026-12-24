@@ -38,22 +38,21 @@ func portalAdvanceArrival(_ arrival: PortalArrivalGuard?, now t: Double, dx: Dou
   return a
 }
 
-/// True while a recent crossing or local warp still suppresses re-triggering on `side`.
-/// Once the pointer has moved at least `minInward` pt away from `arrival.side`, returning through
-/// that edge is allowed after a brief settle floor (`min(cooldown, 0.04)` s) instead of waiting
-/// out the full cooldown, eliminating felt lag while still preventing ping-pong loops.
+/// True while the arrival edge still suppresses an outbound crossing through `side`.
+/// Other edges are never suppressed. Once the pointer has moved at least `minInward` pt inward on
+/// the arrival edge, returning there is allowed after a brief settle floor (`min(cooldown, 0.04)` s)
+/// instead of the full cooldown when `cooldown` > 0.
 func portalShouldSuppress(now t: Double, lastCross: Double, cooldown: Double,
                           arrival: PortalArrivalGuard?, side: String, guardWindow: Double,
                           minInward: Double = 8) -> Bool {
+  guard let a = arrival, a.side == side else { return false }
   let elapsed = t - lastCross
-  if let a = arrival, a.side == side {
-    if a.inward >= minInward {
-      return elapsed < min(cooldown, 0.04)
-    }
-    if elapsed < cooldown || t - a.at < guardWindow { return true }
-    return false
+  if minInward > 0 && a.inward >= minInward {
+    return cooldown > 0 && elapsed < min(cooldown, 0.04)
   }
-  return elapsed < cooldown
+  if cooldown > 0 && elapsed < cooldown { return true }
+  if guardWindow > 0 && t - a.at < guardWindow { return true }
+  return false
 }
 
 /// Maps a display-local offset from `source` range onto `target` range (matches shared/cursor-portals.js mapOffset).

@@ -41,11 +41,11 @@
       ['The monitor map', 'In Multi-device, every device’s monitors in one picture: drag them into place and the pointer crosses where they touch.'],
       ['Air mouse and Presentation', 'Point the phone to move the pointer, or run your slides from it, with a laser pointer.'],
       ['Search everywhere', 'Find any setting, shortcut or feature by what it does: the search button beside each page’s title, or {key}.'],
-      ['Arrange the sidebar', 'Put the pages in your own order, in General or by holding the sidebar.'],
+      ['Arrange the sidebar', 'Put the pages in your own order, in General or with a right-click on the sidebar.'],
       ['History that stays', 'The clipboard’s and notifications’ history kept across restarts, encrypted, for a day up to a year. Off until you turn it on.'],
       ['Touchpads and pinch', 'A Linux touchpad drives the other device with taps, scrolling and pinch, and pinching reaches Android phones from a Mac or Linux.'],
       ['Updates install in place', 'Install now updates TwinDesk without a trip to the download page.'],
-      ['Modules', 'Switch off the pages you don’t use in General › Modules. They aren’t even loaded.'],
+      ['Plugins & Modules', 'Switch off the pages you don’t use in General › Plugins & Modules. They aren’t even loaded.'],
       ['TwinDesk iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
       ['A tour of TwinDesk', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial, in Multi-device too.'],
       ['Hold a key to cross', 'Pick a key on the Mouse page: the pointer leaves this computer at the edge only while you hold it. On every computer, in Multi-device too.'],
@@ -69,7 +69,7 @@
       ['Arrange the sidebar', 'Put the pages in your own order.'],
       ['History that stays', 'The clipboard’s and notifications’ history kept across restarts, encrypted, for a day up to a year. Off until you turn it on.'],
       ['Updates install in place', 'Install now updates TwinDesk without a trip to the download page.'],
-      ['Modules', 'Switch off the pages you don’t use in General › Modules. They aren’t even loaded.'],
+      ['Plugins & Modules', 'Switch off the pages you don’t use in General › Plugins & Modules. They aren’t even loaded.'],
       ['TwinDesk iPhone', 'Install the iPhone app with your own Apple ID from this computer, and keep it refreshed. Opt in.'],
       ['A tour of TwinDesk', 'For someone new: how to install it on the other device, connect, and what each page does. In General › Tutorial.'],
     ] },
@@ -561,10 +561,16 @@
     }
     // After the Mac's permissions screen, a pairing or an update popup: however long that takes.
     // Marked as seen when it opens (a restart from the permissions screen brings it back).
-    const wait = (fn) => setTimeout(() => (ready() ? fn() : wait(fn)), 1500);
+    const wait = (fn) => (ready() ? fn() : setTimeout(() => wait(fn), 1000)); // ready now (the usual first start): at once, before the window is seen
+    // The setup in this window (shared/ui-welcome.js): on a first start only, its intro first; its Show me
+    // around starts this tour. TwinDesk restarted half way through it (a language, Multi-device): it goes on.
+    const setup = !!window.TwinWelcome;
+    if (setup && TwinWelcome.resume()) return;
     if (!seen.tour) {
-      wait(() => { save({ tour: true, news: version }); start(); }); // once, even if it's skipped or the app quits half way
-    } else if (newsFor(version) && seen.news !== version) {
+      wait(() => { save({ tour: true, news: version }); if (setup) TwinWelcome.start(); else start(); }); // once, even if it's skipped or the app quits half way
+      return;
+    }
+    if (newsFor(version) && seen.news !== version) {
       wait(() => { save({ news: version }); news(version); });
     }
   }

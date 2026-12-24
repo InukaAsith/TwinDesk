@@ -42,7 +42,7 @@ internal fun ActivityPage(core: Core, v: Int) {
     var on by rememberSaveable { mutableStateOf(core.store.flag("activity.on", true)) }
     PageHead(tr("Activity"), tr("Clipboard, notifications and files, newest first."), master = on) { on = it; core.store.setFlag("activity.on", it); core.changed() }
     if (!on) {
-        MacCard { MacRow(tr("Activity is off: nothing is read or listed. Turn it on with the switch at the top."), "", first = true) }
+        MacCard { MacRow(tr("Off. Nothing is read or listed."), "", first = true) }
         return
     }
     val clips = core.history.clip().map { Act(it.at, "clip", if (it.dir == "in") tr("Copied on {name}", "name" to name) else tr("Copied here"), it.text, it.dir) }
@@ -59,7 +59,7 @@ internal fun ActivityPage(core: Core, v: Int) {
     }
     val list = (if (kind == "all") all else all.filter { it.kind == kind }).take(200)
     MacCard {
-        if (list.isEmpty()) MacRow(tr("Nothing yet"), tr("Turn on Keep history on the Clipboard or Notifications page to keep it after TwinDesk closes"), first = true)
+        if (list.isEmpty()) MacRow(tr("Nothing yet"), tr("Keep history on Clipboard or Notifications to keep it after TwinDesk closes"), first = true)
         val fmt = DateFormat.getTimeInstance(DateFormat.SHORT)
         list.forEachIndexed { i, e ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(pal.line))

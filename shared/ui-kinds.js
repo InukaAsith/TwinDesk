@@ -33,18 +33,57 @@
   };
   // A device's os for its icon and label: 'tv' for a TwinDesk TV (its beacon's tv, or one seen here), else its own.
   UI.osOf = (d) => (d && (d.tv || (d.id && tvIds.has(d.id)) || (d.deviceId && tvIds.has(d.deviceId))) ? 'tv' : d ? d.os : '');
-  UI.deviceKind = (s) => (UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer');
-  const TV_PAGES = ['connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
+  // Anything connected: the other computer or a phone (one-to-one), a device of Multi-device.
+  UI.anyConnected = (s) => !!(s && (s.client || (s.phone && s.phone.connected) || (s.link && s.link.state === 'connected')
+    || (Array.isArray(s.peers) && s.peers.some((p) => p && p.connected && p.state !== 'via'))));
+  // Explore's preview (shared/ui-explore.js): with nothing connected, a kind's pages as they are when one is.
+  UI.preview = null;
+  const previewing = (s) => !!UI.preview && !UI.anyConnected(s);
+  // Away (shared/ui-focus.js): nothing connected, the last device kept at the top: its kind's pages.
+  const awayOf = (s) => (!UI.anyConnected(s) && UI.focus ? UI.focus.away(s) : null);
+  UI.deviceKind = (s) => {
+    if (previewing(s) && UI.preview !== 'web') return UI.preview;
+    const a = awayOf(s);
+    if (a) return a.kind;
+    return UI.isIphone && UI.isIphone(s) ? 'ios' : UI.isTv(s) ? 'tv' : UI.isPhone && UI.isPhone(s) ? 'android' : 'computer';
+  };
+  // Away: the pages that are only the device itself (its screen, its apps, its photos, its terminal…) go;
+  // the rest stay, with what's kept here (history, queues, settings).
+  const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
+  UI.AWAY_HIDE = AWAY_HIDE;
+  // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
+  // (File Sharing's shelf and Send, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
+  // The rest come with a device, or with Explore's preview.
+  const ALWAYS = ['home', 'connection', 'explore', 'files', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
+  UI.ALWAYS_PAGES = ALWAYS;
+  const bare = (def, s) => !def.web && !ALWAYS.includes(UI.baseOf(def)) && !previewing(s) && !UI.anyConnected(s)
+    && (!awayOf(s) || AWAY_HIDE.includes(UI.baseOf(def)))
+    || (UI.baseOf(def) === 'explore' && !!awayOf(s)); // a device kept at the top: Explore is for before any
+  const TV_PAGES = ['home', 'explore', 'connection', 'phone', 'share', 'pc-mac', 'audio', 'files', 'cursor', 'keyboard', 'general', 'about', 'multi', 'debug', 'fullkvm'];
   UI.TV_PAGES = TV_PAGES;
   UI.baseOf = (def) => (def ? def.variantOf || def.id : '');
 
+  // Opens a page hidden for now anyway, until another is shown (UI.tourPeek lets a hidden page show).
+  UI.peek = (id) => {
+    const want = UI.pick(id); // the version of the page shown for the device kind
+    const def = UI.tabs.find((d) => d.id === want) || UI.tabs.find((d) => UI.baseOf(d) === id);
+    if (!def || !def.hidden || !UI.state || !def.hidden(UI.state)) return;
+    UI.tourPeek = def.id;
+    const page = UI.pageEl ? UI.pageEl(def.id) : document.getElementById('page-' + def.id);
+    if (!page) return;
+    const mo = new MutationObserver(() => { if (page.hidden) { mo.disconnect(); if (UI.tourPeek === def.id) UI.tourPeek = null; } });
+    setTimeout(() => mo.observe(page, { attributes: true, attributeFilter: ['hidden'] }), 0);
+  };
+
   const register = UI.tab;
   UI.tab = function (def) {
-    const own = def.hidden;
+    const mine = def.hidden;
+    // In Explore's preview a device page shows as it would with the device (its own rule waits for one).
+    const own = mine && ((s) => (previewing(s) && !ALWAYS.includes(UI.baseOf(def)) ? false : mine(s)));
     if (Array.isArray(def.for)) {
-      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || !!(own && own(s));
-    } else if (!def.web) {
-      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || !!(own && own(s));
+      def.hidden = (s) => !def.for.includes(UI.deviceKind(s)) || bare(def, s) || !!(own && own(s));
+    } else if (!def.web && !def.plugin) { // a plugin's page (shared/ui-plugins.js) is there whatever is connected
+      def.hidden = (s) => (UI.deviceKind(s) === 'tv' && !TV_PAGES.includes(def.id)) || bare(def, s) || !!(own && own(s));
     }
     return register.call(UI, def);
   };

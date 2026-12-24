@@ -123,7 +123,7 @@ class PhoneSet extends EventEmitter {
     }
     for (const d of this.discovery.list()) {
       if (!P.isPhoneOs(d.os) || !paired.has(d.id) || out.some((x) => x.id === d.id)) continue;
-      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, connected: false });
+      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, free: d.free, connected: false });
     }
     return out;
   }

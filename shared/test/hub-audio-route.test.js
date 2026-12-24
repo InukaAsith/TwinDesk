@@ -77,6 +77,36 @@ async function main() {
     A.hub.setInputPeer(null);
     assert.strictEqual(route.targetId, B.id, 'no input peer: the selection');
     console.log('passed: the microphone follows the input peer');
+
+    // Follow (audio.micFollow): a live microphone moves with the input peer; the device it leaves
+    // hears 'mic-leave' first, while the route still goes there, then the route moves once.
+    const order = [];
+    const onLeave = (id) => order.push('leave ' + (id === B.id ? 'B' : id) + ' at ' + (route.targetId === B.id ? 'B' : route.targetId));
+    const onClosed = () => order.push('closed');
+    A.hub.on('mic-leave', onLeave);
+    route.on('closed', onClosed);
+    A.hub.setInputPeer(B.id);
+    A.hub.setAudioSticky('mic', B.id);
+    A.hub.setInputPeer(C.id, true);
+    assert.strictEqual(route.targetId, C.id, 'follow: the live microphone goes with the input peer');
+    assert.deepStrictEqual(order, ['leave B at B', 'closed']);
+    A.hub.setAudioSticky('mic', C.id);
+    order.length = 0;
+    A.hub.setInputPeer(C.id, true);
+    assert.deepStrictEqual(order, [], 'same input peer: nothing happens');
+    A.hub.setInputPeer(null, true);
+    assert.strictEqual(route.targetId, C.id, 'follow, but no input peer: a live microphone stays');
+    assert.deepStrictEqual(order, []);
+    A.hub.setInputPeer(B.id, false);
+    assert.strictEqual(route.targetId, C.id, 'follow off: a live microphone stays');
+    assert.deepStrictEqual(order, []);
+    A.hub.setInputPeer(B.id, true);
+    assert.strictEqual(route.targetId, B.id, 'turned on while live: it moves now');
+    assert.deepStrictEqual(order, ['leave ' + C.id + ' at ' + C.id, 'closed']);
+    A.hub.off('mic-leave', onLeave);
+    route.off('closed', onClosed);
+    A.hub.setAudioSticky('mic', null);
+    console.log('passed: a live microphone follows the input peer when follow is on');
   } finally {
     close(A, B, C);
   }

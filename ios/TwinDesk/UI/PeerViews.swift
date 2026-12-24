@@ -12,17 +12,18 @@ extension Core {
 }
 
 // Which pages show while a phone holds the session.
-func peerShows(_ p: Page, _ peer: Peer) -> Bool {
+func peerShows(_ p: Page, _ peer: Peer) -> Bool { peerHas(p, mine: peer.myCaps, can: peer.can) }
+func peerHas(_ p: Page, mine: Set<String>, can: (String) -> Bool) -> Bool {
     switch p {
     case .overview, .connection, .general, .about: return true
-    case .receive: return peer.can("screen")
+    case .receive: return can("screen")
     case .share: return true // it views this screen (Share Screen first)
-    case .clipboard: return peer.can("clip")
-    case .notifications: return peer.can("notifs")
-    case .files: return peer.can("files")
-    case .photos: return peer.can("photos") || peer.myCaps.contains("photos")
-    case .messages: return peer.can("messages")
-    case .activity: return peer.can("clip") || peer.can("notifs") || peer.can("files")
+    case .clipboard: return can("clip")
+    case .notifications: return can("notifs")
+    case .files: return can("files")
+    case .photos: return can("photos") || mine.contains("photos")
+    case .messages: return can("messages")
+    case .activity: return can("clip") || can("notifs") || can("files")
     default: return false // Remote, Audio, Camera, Media, AirPlay & SMB, Shortcuts: a computer's
     }
 }
@@ -125,16 +126,16 @@ struct PhonesSection: View {
                      hint: [peer.peerModel.isEmpty ? nil : peer.peerModel, peer.role == "host" ? tr("It connected to this {device}", ["device": Device.word]) : tr("This {device} connected to it", ["device": Device.word])].compactMap { $0 }.joined(separator: " · "),
                      divider: false) { LiveDot(size: 9) }
             DenseRow(symbol: "square.grid.2x2", title: tr("Its pages"),
-                     hint: tr("Overview, screens, files and the rest now work with {name}. Pages it can’t do are hidden until it disconnects.", ["name": peer.peerName])) { EmptyView() }
+                     hint: tr("Pages now apply to {name}. Unsupported ones are hidden.", ["name": peer.peerName])) { EmptyView() }
         }
     }
 
     // One card: the switch, then the phones found (nearby first, then paired ones that aren't).
     private var phonesCard: some View {
-        DenseCard(title: tr("Phones and tablets")) {
+        DenseCard(title: tr("Phones, tablets and TVs")) {
             if peer.on { Button { core.discovery.refresh() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).accessibilityLabel(tr("Look again")) }
         } content: {
-            ToggleRow(title: tr("Connect with phones"), detail: peer.on ? tr("Android phones and iPhones nearby with TwinDesk see this one, and it sees them") : tr("Off: other phones don’t see this one"), on: bind("peer.on"))
+            ToggleRow(title: tr("Connect with other phones and TVs"), detail: peer.on ? tr("Discoverable by nearby phones, tablets and TVs") : tr("Off: hidden from other devices"), on: bind("peer.on"))
                 .padding(.vertical, 6)
             if peer.on {
                 if !peer.message.isEmpty || !peer.waitingFor.isEmpty {
@@ -171,7 +172,7 @@ struct PhonesSection: View {
     }
 
     private func bind(_ k: String) -> Binding<Bool> {
-        Binding(get: { _ = core.tick; return core.store.flag(k, true) }, set: { peer.set(k, $0) })
+        Binding(get: { _ = core.tick; return core.store.flag(k, k != "peer.on") }, set: { peer.set(k, $0) })
     }
 }
 
@@ -198,6 +199,7 @@ struct PeerPageView: View {
     @EnvironmentObject var ui: AppUI
     let page: Page
     @State private var picking = false
+    @State private var photoSettings = false
     private var peer: Peer { core.peer }
 
     var body: some View {
@@ -214,6 +216,7 @@ struct PeerPageView: View {
                 case .files: files
                 case .photos: photos
                 case .messages: PeerThreadsView()
+                case .activity: ActivityView()
                 default: overview
                 }
             }
@@ -232,9 +235,9 @@ struct PeerPageView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                     if peer.can("screen") { tile(tr("Its screen"), "rectangle.on.rectangle", Page.receive.color) { peer.startScreen(); ui.cover = .peerScreen } }
                     if peer.can("files") { tile(tr("Send files"), "paperplane.fill", Page.files.color) { picking = true } }
-                    if peer.can("clip") { tile(tr("Clipboard"), "doc.on.clipboard", Page.clipboard.color) { if let t = UIPasteboard.general.string { peer.clipOut(t) } } }
-                    if peer.can("photos") { tile(tr("Its photos"), "photo.on.rectangle", Page.photos.color) { ui.open(.photos) } }
-                    if peer.can("messages") { tile(tr("Its messages"), "message.fill", Page.messages.color) { ui.open(.messages) } }
+                    if peer.can("clip") { tile(tr("Clipboard"), "doc.on.clipboard", Page.clipboard.color) { ui.open(.clipboard) } }
+                    if peer.can("photos") { tile(tr("Photos"), "photo.on.rectangle", Page.photos.color) { ui.open(.photos) } }
+                    if peer.can("messages") { tile(tr("Messages"), "message.fill", Page.messages.color) { ui.open(.messages) } }
                 }
             } right: {
                 if !peer.batches.isEmpty { PeerTransfers() }
@@ -311,22 +314,34 @@ struct PeerPageView: View {
     @ViewBuilder
     private var photos: some View {
         if peer.can("photos") {
+            // The photos fill the page; the setting opens from the gear (as the computers' Photos page).
             PeerPhotosView()
-                .safeAreaInset(edge: .bottom) {
-                    ToggleRow(title: tr("Photos here on {name}", ["name": peer.peerName]), detail: tr("It can see and save this {device}’s photos", ["device": Device.word]), on: bind("peer.photos"))
-                        .glassCard().padding(.horizontal, 16)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { photoSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel(tr("Settings"))
+                    }
+                }
+                .sheet(isPresented: $photoSettings) {
+                    NavigationStack {
+                        Form {
+                            ToggleRow(title: tr("Share this {device}’s photos with {name}", ["device": Device.word, "name": peer.peerName]), on: bind("peer.photos"))
+                        }
+                        .navigationTitle(tr("Photos settings")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { photoSettings = false } } }
+                    }
+                    .presentationDetents([.medium])
                 }
         } else {
             PageScroll(title: tr("Photos")) {
                 DenseCard(title: tr("With {name}", ["name": peer.peerName])) {
-                    ToggleRow(title: tr("Photos here on {name}", ["name": peer.peerName]), detail: tr("It can see and save this {device}’s photos", ["device": Device.word]), on: bind("peer.photos")).padding(.vertical, 6)
+                    ToggleRow(title: tr("Share this {device}’s photos with {name}", ["device": Device.word, "name": peer.peerName]), on: bind("peer.photos")).padding(.vertical, 6)
                 }
             }
         }
     }
 
     private func bind(_ k: String) -> Binding<Bool> {
-        Binding(get: { _ = core.tick; return core.store.flag(k, true) }, set: { peer.set(k, $0) })
+        Binding(get: { _ = core.tick; return core.store.flag(k, k != "peer.on") }, set: { peer.set(k, $0) })
     }
 }
 
@@ -373,7 +388,7 @@ struct PeerPhotosView: View {
             if loading { ProgressView().padding() }
         }
         .background(Backdrop())
-        .navigationTitle(tr("Its photos"))
+        .navigationTitle(tr("Photos"))
         .toolbar {
             if !picked.isEmpty {
                 Button(tr("Save {count}", ["count": picked.count])) {
@@ -407,7 +422,7 @@ struct PeerPhotosView: View {
             loading = false
             if let e = r["error"] as? String {
                 perm = (r["perm"] as? String) ?? ""
-                error = e == "perm" ? tr("Photos aren’t allowed for TwinDesk on the phone.") : e
+                error = e == "perm" ? tr("Photos aren’t allowed for TwinDesk on the phone.") : e == "off" ? tr("Turned off on {name}.", ["name": core.peer.peerName]) : e
                 return
             }
             error = ""
@@ -473,7 +488,7 @@ struct PeerThreadsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Backdrop())
-        .navigationTitle(tr("Its messages"))
+        .navigationTitle(tr("Messages"))
         .refreshable { load() }
         .onAppear { load() }
     }
@@ -482,7 +497,7 @@ struct PeerThreadsView: View {
         core.peer.ask("sms.threads", ["n": 80]) { r in
             if let e = r["error"] as? String {
                 perm = (r["perm"] as? String) ?? ""
-                error = e == "perm" ? tr("Messages aren’t allowed for TwinDesk on the phone.") : e
+                error = e == "perm" ? tr("Messages aren’t allowed for TwinDesk on the phone.") : e == "off" ? tr("Turned off on {name}.", ["name": core.peer.peerName]) : e
                 return
             }
             error = ""
@@ -530,11 +545,21 @@ struct PeerThreadView: View {
                 .padding()
             }
             if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-            HStack {
-                TextField(tr("Message"), text: $text, axis: .vertical).textFieldStyle(.roundedBorder)
-                Button { send() } label: { Image(systemName: "arrow.up.circle.fill").font(.title2) }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || to.isEmpty)
+            // As Messages has it: the field a pill, the send button round in the accent once there's text.
+            let ready = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !to.isEmpty
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(tr("Message"), text: $text, axis: .vertical)
+                    .lineLimit(1...6)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(TDColor.control.opacity(0.8), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(TDColor.line))
+                Button { send() } label: {
+                    Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 36, height: 36).background(ready ? TDColor.accent : TDColor.muted.opacity(0.4), in: Circle())
+                }
+                .disabled(!ready).animation(.easeInOut(duration: 0.15), value: ready)
             }
-            .padding()
+            .padding(.horizontal, 10).padding(.vertical, 8)
         }
         .background(Backdrop())
         .navigationTitle(name)

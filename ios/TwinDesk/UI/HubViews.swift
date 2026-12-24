@@ -70,7 +70,7 @@ struct CameraView: View {
                                detail: tr("Shown on the computer’s Camera tab. With Virtual camera on, it’s available in Zoom, Teams, FaceTime and browsers"))
                     ToggleRow(title: tr("Allow {name} to use this camera", ["name": core.host?.name ?? tr("the computer")]), detail: permission,
                               on: Binding(get: { _ = core.tick; return core.camera.share }, set: { core.camera.setShare($0) }))
-                    HStack {
+                    ButtonRow {
                         Button { core.camera.flip() } label: { Label(core.camera.front ? tr("Front camera") : tr("Back camera"), systemImage: "arrow.triangle.2.circlepath.camera") }
                             .secondaryButton()
                         if core.camera.on { Button(tr("Stop")) { core.camera.stop(tell: true) }.secondaryButton() }
