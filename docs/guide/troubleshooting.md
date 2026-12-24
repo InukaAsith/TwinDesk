@@ -44,6 +44,10 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
 - **Quick flicks cross to the other computer.** Turn on **Edge resistance** on the Cursor page.
 - **The pointer crosses at the wrong place.** Arrange the monitors on the Cursor page's map (in
   Multi-device, on the Multi-device page) to match your desk.
+- **Two Macs: some crossings show no crossing animation, or skip TwinDesk.** macOS's own **Universal
+  Control** may be taking the pointer at the same edge. To use only TwinDesk there, turn off **Allow
+  your pointer and keyboard to move between any nearby Mac or iPad** in System Settings › Displays ›
+  Advanced on one of the Macs. That Mac then stops sharing its pointer with an iPad this way too.
 - **Stuck on the other computer.** Double-tap **Right Alt** (Right Option on a Mac), the hotkey, to
   bring everything home.
 - **Wrong keys or symbols.** Each side types in its own keyboard layout. If a layout still comes out
