@@ -86,4 +86,8 @@ class Store(private val ctx: Context) {
     var autoConnect: Boolean
         get() = prefs.getBoolean("autoConnect", true)
         set(v) = prefs.edit().putBoolean("autoConnect", v).apply()
+
+    var connectAfterBoot: Boolean
+        get() = prefs.getBoolean("connectAfterBoot", true)
+        set(v) = prefs.edit().putBoolean("connectAfterBoot", v).apply()
 }

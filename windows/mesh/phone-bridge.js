@@ -93,6 +93,7 @@ class PhoneBridge extends EventEmitter {
       this.phoneInput = m.on === true;
       // The phone's choice of input (changed there, or on connecting): the same setting here.
       const ph = this.getSettings().phone;
+      if (this.tvAdb) return this.emit('change');
       if ((m.via === 'adb' || m.via === 'phone') && ph && (ph.input !== m.via || !ph.inputPicked)) { // 'auto' there: as it is here
         ph.input = m.via;
         ph.inputPicked = true;
@@ -197,6 +198,7 @@ class PhoneBridge extends EventEmitter {
   // camera: its camera here, for its Camera page ({on, facing, error, virtual}: phoneview.js cameraState).
   _tellPhone() {
     if (!isPhone(this.server.current)) return;
+    if (this.tvAdb) this.tellVia();
     const viewed = !!(this.views && this.views.list().length);
     const camera = this.views ? this.views.cameraState() : null;
     this.server.sendToClient({ t: T.ADB_BRIDGE, state: this.state, message: this.message, canPair: this.canPair, inputBlocked: this.inputBlocked, viewed, camera, need: this.need });
@@ -293,6 +295,31 @@ class PhoneBridge extends EventEmitter {
 
   async _step() {
     if (!this.adb.available) return this._set('missing', 'adb or the scrcpy server is missing from this build.');
+    // Use an already authorized TV connection without waiting for the phone setup flow.
+    if (this.tvAdb) {
+      const peer = this.server.current;
+      const address = this.adbAddress();
+      let serial = await this._findDevice(address);
+      if (!serial && address && this.server.current === peer && this.tvAdb) {
+        const services = await this.adb.mdns();
+        const advertised = services.filter((s) => s.type === 'connect' && s.address === address).map((s) => s.port);
+        const ports = [...new Set([this.lastPort.get(address), ...advertised.reverse()])]
+          .filter((port) => Number.isInteger(port) && port > 0 && port < 65536).slice(0, 3);
+        for (const port of ports) {
+          if (this.server.current !== peer || !this.tvAdb) return;
+          if (!(await this.adb.connect(address, port)).ok) continue;
+          serial = await this._findDevice(address);
+          if (serial) {
+            this.lastPort.set(address, port);
+            break;
+          }
+        }
+      }
+      if (this.server.current !== peer || !this.tvAdb) return;
+      if (!serial) return this._set('connecting', 'Waiting for an authorized ADB connection to the TV…');
+      this.serial = serial;
+      return this._startControl();
+    }
     const a = this.phone.adb;
     if (!a) return this._set('connecting', 'Waiting for the phone…');
     // Nothing uses wireless debugging: don't switch it on, look for it or ask for a code. Already on
@@ -517,11 +544,19 @@ class PhoneBridge extends EventEmitter {
     s.on('closed', (why) => {
       if (this.control !== s) return;
       this.control = null;
+      if (this.tvAdb && this.phoneInput) {
+        console.log('[phone] Using Accessibility for TV input while ADB reconnects.');
+        if (this.kvm) this.kvm.buttons = 0;
+      }
       if (this.kvm) { // keep driving through a short gap: the connection is retried in 2 s; after 8 s the pointer goes home
         const route = this.kvm.route;
-        setTimeout(() => { if (this.kvm && this.kvm.route === route && (!this.control || this.control.closed)) this._goHome(); }, 8000);
+        setTimeout(() => {
+          if (this.kvm && this.kvm.route === route && (!this.control || this.control.closed)
+            && !(this.tvAdb && this.phoneInput)) this._goHome();
+        }, 8000);
       }
       this._set('error', `The phone connection stopped (${why}).`);
+      if (this.tvAdb && this.phoneInput && this.kvm) this._hover();
       setTimeout(() => this._kick(), 2000);
     });
     await s.start();
@@ -531,6 +566,10 @@ class PhoneBridge extends EventEmitter {
       s.stop();
       if (this.phone) setTimeout(() => this._kick(), 2000);
       return;
+    }
+    if (this.tvAdb) {
+      this.input.stop();
+      if (this.kvm) this.kvm.buttons = 0;
     }
     this.control = s;
     if (!this.clipWatch) this.clipWatch = require('../../shared/clippoll.js').clipWatch(this); // copies a missing listener doesn't report (#257)
@@ -644,6 +683,10 @@ class PhoneBridge extends EventEmitter {
     return (onNet ? c.address.replace(/^::ffff:/, '') : '') || a.address || (c && c.address) || '';
   }
 
+  get tvAdb() {
+    return this.inputMode === 'adb' && (this.phone.info?.caps || []).includes('tv');
+  }
+
   // settings.phone.input 'phone': always the phone itself (its Accessibility service), on Wi-Fi too.
   get ctl() {
     if (!this.viaPhone && this.control && !this.control.closed) return this.control;
@@ -652,7 +695,10 @@ class PhoneBridge extends EventEmitter {
 
   // The input choice changed here: to the phone, so its toggle shows the same.
   tellVia() {
-    if (isPhone(this.server.current)) this.server.sendToClient({ t: T.PHONE_INPUT_VIA, via: this.inputMode });
+    if (!isPhone(this.server.current)) return;
+    // Keep the saved ADB preference while reporting the live TV route.
+    const via = this.tvAdb && (!this.control || this.control.closed) ? 'phone' : this.inputMode;
+    this.server.sendToClient({ t: T.PHONE_INPUT_VIA, via });
   }
 
   get viaPhone() {
@@ -747,7 +793,7 @@ class PhoneBridge extends EventEmitter {
     if (!d || (pending && !['connecting', 'error', 'ready'].includes(this.state))) {
       console.log(`[phone] take refused (state ${this.state}, input ${pending ? 'down' : 'up'}, display ${d ? 'known' : 'unknown'})`);
       setImmediate(() => this.server.inject({ t: T.KVM_REFUSE, route: m.route, why: P.REFUSE.NOT_ALLOWED }));
-      if (d && (this.viaPhone || (this.state !== 'ready' && this.inputMode !== 'adb'))) { // no wireless debugging (Bluetooth), or chosen: the phone does it itself, once allowed
+      if (d && (this.tvAdb || this.viaPhone || (this.state !== 'ready' && this.inputMode !== 'adb'))) { // no wireless debugging (Bluetooth), or chosen: the phone does it itself, once allowed
         this.server.sendToClient({ t: T.PHONE_INPUT_ASK });
         this.emit('popup', 'home', { key: 'On the phone, allow TwinDesk to control it (the notification there)' });
       } else {
@@ -760,7 +806,8 @@ class PhoneBridge extends EventEmitter {
       this._kick();
       const route = m.route;
       setTimeout(() => { // gave up: hand the pointer back
-        if (this.kvm && this.kvm.route === route && (!this.control || this.control.closed)) this._goHome();
+        if (this.kvm && this.kvm.route === route && (!this.control || this.control.closed)
+          && !(this.tvAdb && this.phoneInput)) this._goHome();
       }, 8000);
     }
     const off = Math.max(0, Math.min(1, Number(m.offset) || 0.5));
