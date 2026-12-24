@@ -118,6 +118,8 @@ class Moves {
     }
     if (w.claimed && old.title !== m.title) this.sync(pc);
     if (w.live && (m.cmd === 'resize' || old.width !== m.width || old.height !== m.height)) this.settle(w);
+    else if (w.live && (old.capture?.width !== m.capture?.width || old.capture?.height !== m.capture?.height ||
+             old.scale !== m.scale)) pc.sender.windowGeometry(pc.streams.get(w.wid), m);
     // A taskbar restore gives local input priority without ending the viewer.
     if (!m.minimized && old.minimized) this.cancel(w);
   }

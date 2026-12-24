@@ -4,6 +4,7 @@
 const bus = '@BUS@';
 const iface = 'org.twindesk.Moves';
 const tracked = new Map();
+const popups = new Map();
 let candidate = null;
 
 function emit(event, data = {}) {
@@ -21,12 +22,40 @@ function screenInfo(output) {
     scale: Number(output.devicePixelRatio) || 1 };
 }
 
+// KWin captures the union of a window and its transient popup chain.
+// Keep those bounds separate from the application's resize target.
+function captureSize(w, g) {
+  let left = g.x, top = g.y, right = left + g.width, bottom = top + g.height;
+  for (const { owner, popup } of popups.values()) {
+    if (owner !== w || !popup || popup.deleted) continue;
+    const r = popup.frameGeometry;
+    left = Math.min(left, r.x);
+    top = Math.min(top, r.y);
+    right = Math.max(right, r.x + r.width);
+    bottom = Math.max(bottom, r.y + r.height);
+  }
+  return { width: right - left, height: bottom - top };
+}
+
+function popupChanged(owner) {
+  if (owner && !owner.deleted && tracked.has(String(owner.internalId))) emit('change', info(owner));
+}
+
+function observePopup(popup) {
+  let owner = popup.transientFor;
+  while (owner && owner.popupWindow) owner = owner.transientFor;
+  if (!owner || !tracked.has(String(owner.internalId))) return;
+  popups.set(String(popup.internalId), { owner, popup });
+  popup.frameGeometryChanged.connect(() => popupChanged(owner));
+  popupChanged(owner);
+}
+
 function info(w) {
   const out = screenInfo(w.output);
   const g = rect(w);
   const area = workspace.clientArea(KWin.MaximizeArea, w);
   return Object.assign(g, { uuid: String(w.internalId), pid: w.pid, title: String(w.caption),
-    scale: out.scale, screenWidth: area.width, screenHeight: area.height,
+    capture: captureSize(w, g), scale: out.scale, screenWidth: area.width, screenHeight: area.height,
     active: !!w.active, minimized: !!w.minimized });
 }
 
@@ -41,6 +70,7 @@ function edge() {
 }
 
 function observe(w) {
+  if (w.popupWindow) return observePopup(w);
   if (!w.normalWindow || !w.moveable || !w.minimizable || w.specialWindow) return;
   const id = String(w.internalId);
   let origin;
@@ -154,6 +184,12 @@ workspace.stackingOrder.forEach(observe);
 workspace.windowAdded.connect(observe);
 workspace.windowRemoved.connect((w) => {
   const uuid = String(w.internalId);
+  const popup = popups.get(uuid);
+  if (popup) {
+    popups.delete(uuid);
+    popupChanged(popup.owner);
+    return;
+  }
   if (candidate && candidate.w === w) candidate = null;
   if (tracked.delete(uuid)) emit('gone', { uuid });
 });

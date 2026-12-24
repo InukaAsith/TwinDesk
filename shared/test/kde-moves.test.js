@@ -111,6 +111,25 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   next(JSON.stringify({ uuid: 'one', cmd: 'resize', width: 408, height: 220 }));
   assert.equal(w.frameGeometry.width, 408);
   assert.equal(w.minimized, true);
+  const popup = (id, owner, dx, dy) => ({
+    internalId: id, transientFor: owner, popupWindow: true, frameGeometryChanged: signal(),
+    frameGeometry: { x: w.frameGeometry.x + dx, y: w.frameGeometry.y + dy, width: 160, height: 250 },
+  });
+  const menu = popup('menu', w, 200, 0);
+  const child = popup('child', menu, -50, 0);
+  workspace.windowAdded.fire(menu);
+  workspace.windowAdded.fire(child);
+  assert.deepEqual(events.at(-1).capture, { width: 458, height: 250 });
+  assert.equal(events.at(-1).width, 408);
+  child.frameGeometry.x += 50;
+  child.frameGeometryChanged.fire();
+  assert.deepEqual(events.at(-1).capture, { width: 408, height: 250 });
+  const count = events.length;
+  workspace.windowAdded.fire(popup('foreign', { internalId: 'other' }, 500, 500));
+  assert.equal(events.length, count);
+  workspace.windowRemoved.fire(child);
+  workspace.windowRemoved.fire(menu);
+  assert.deepEqual(events.at(-1).capture, { width: 408, height: 220 });
   assert.equal(workspace.activeWindow, undefined);
   w.minimized = false;
   w.minimizedChanged.fire();
@@ -251,6 +270,51 @@ test('I420 framing handles odd dimensions, split headers, backpressure and inval
   frames.pull(f => received.push(f.data[0]));
   assert.deepEqual(received, [1, 3]);
   assert.throws(() => frames.push(Buffer.alloc(8, 255)), /dimensions/);
+});
+
+test('popup capture bounds never resize the proxy or end the WebRTC session', t => {
+  const { pc, moves, start, sender, stopped, sent, streams } = model(t);
+  const sizes = [];
+  sender.windowGeometry = (session, info) => sizes.push([session, info.capture]);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  const count = sent.length;
+  const size = pc.moved.get(1).size;
+  const large = { width: 420, height: 680 }, normal = { width: 420, height: 320 };
+  for (const capture of [large, normal]) moves.event({ ...drag, event: 'change', minimized: true, capture });
+  assert.deepEqual(sizes.slice(-2), [[1, large], [1, normal]]);
+  assert.equal(pc.moved.get(1).size, size);
+  assert.equal(sent.length, count);
+  assert.equal(streams.length, 1);
+  assert.deepEqual(stopped, []);
+});
+
+test('a delayed popup frame after dismissal triggers only one capture recovery', async t => {
+  const sources = [];
+  const feed = capture('test-window', 30, assert.fail, (id, fps, fail, frames) => {
+    sources.push(frames);
+    return () => {};
+  });
+  t.after(() => feed.stop());
+  function packet(height) {
+    const data = Buffer.alloc(8 + 6 * height);
+    data.writeUInt32LE(4, 0);
+    data.writeUInt32LE(height, 4);
+    return data;
+  }
+  sources[0].push(packet(4));
+  feed.geometry({ width: 4, height: 4, scale: 1, capture: { width: 4, height: 10 } });
+  sources[0].push(packet(10));
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.equal(sources.length, 1);
+  sources[0].push(packet(4));
+  feed.geometry({ width: 4, height: 4, scale: 1 });
+  sources[0].push(packet(10));
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.equal(sources.length, 2);
+  sources[1].push(packet(10));
+  await new Promise(resolve => setTimeout(resolve, 450));
+  assert.equal(sources.length, 2);
 });
 
 test('only a persistent capture size mismatch reopens the source and keeps the pending pull', async t => {
