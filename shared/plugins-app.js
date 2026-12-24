@@ -53,7 +53,13 @@ function begin(o, getWin) {
       // One that can't be read stays not allowed: a damaged file never lets anyone in.
       access[id] = Object.fromEntries(ok.map(([dev, a]) => [dev, { how: a.how === 'hour' && Number.isSafeInteger(a.until) ? 'hour' : 'no', until: Number.isSafeInteger(a.until) ? a.until : 0, name: String(a.name || '').slice(0, 100) }]));
     }
-    return { installed, access, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
+    // What the person said of the capabilities a plugin has to ask for: {plugin id: {capability: {how, until}}}. What can't be read asks again.
+    const grants = {};
+    for (const [id, caps] of Object.entries(obj(v.grants))) {
+      if (!installed[id]) continue;
+      grants[id] = Object.fromEntries(Object.entries(obj(caps)).filter(([, a]) => a && (['always', 'no'].includes(a.how) || (a.how === 'hour' && Number.isSafeInteger(a.until)))).map(([cap, a]) => [cap, { how: a.how, until: a.how === 'hour' ? a.until : 0 }]));
+    }
+    return { installed, access, grants, settings: obj(v.settings), secrets: obj(v.secrets), manual: v.manual === true, serial: Number.isSafeInteger(v.serial) ? v.serial : 0 };
   })();
   const save = () => {
     const tmp = file + '.tmp';
@@ -175,6 +181,8 @@ function begin(o, getWin) {
         saveSettings: (id, v) => { cfg.settings[id] = v; save(); },
         access: (id) => cfg.access[id],
         saveAccess: (id, devs) => { if (Object.keys(devs).length) cfg.access[id] = devs; else delete cfg.access[id]; save(); },
+        grants: (id) => cfg.grants[id],
+        saveGrants: (id, caps) => { if (Object.keys(caps).length) cfg.grants[id] = caps; else delete cfg.grants[id]; save(); },
         secret: (id, key) => Seal.unseal(obj(cfg.secrets[id])[key]),
         saveSecret: (id, key, text) => { cfg.secrets[id] = { ...obj(cfg.secrets[id]), [key]: Seal.seal(text) }; if (!text) delete cfg.secrets[id][key]; save(); },
       },
@@ -183,6 +191,7 @@ function begin(o, getWin) {
         notify: (title, body, onClick) => { const { Notification } = require('electron'); const n = new Notification({ title, body }); if (onClick) n.on('click', onClick); n.show(); },
         open: (t) => (/^https?:\/\//i.test(t) ? shell.openExternal(t) : path.isAbsolute(t) ? shell.openPath(t) : Promise.resolve('')),
         openPage,
+        ask: (id, name, cap, q) => theWindows().allow(id, name, cap, q),
         v2, stopped: (id) => { if (windows) windows.stop(id); },
         pick: async ({ folders = false } = {}) => { const r = await dialog.showOpenDialog(parent(), { properties: [...(folders ? ['openDirectory', 'createDirectory'] : ['openFile']), 'multiSelections'] }); return r.canceled ? [] : r.filePaths; },
         received: () => { // General › Received files; the Mac's own name for it is files.folder
@@ -324,6 +333,7 @@ function begin(o, getWin) {
     setLooks(id);
     delete cfg.settings[id];
     delete cfg.access[id];
+    delete cfg.grants[id];
     delete cfg.secrets[id];
     save();
     log(`[plugins] ${id} uninstalled`);
@@ -374,7 +384,7 @@ function begin(o, getWin) {
 
   function view() {
     const plugins = Object.entries(cfg.installed).map(([id, p]) => {
-      const v = host && !codeless.has(id) ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null };
+      const v = host && !codeless.has(id) ? host.view(id) : { running: false, error: '', cards: [], settings: [], values: {}, devices: null, grants: [] };
       const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
@@ -444,6 +454,7 @@ function begin(o, getWin) {
         return { ok: true };
       case 'setting': return { ok: !!host && host.setSettings(id, { [String(a.key)]: a.value }) };
       case 'allow': return { ok: !!host && host.allow(id, String(a.device), String(a.how)) };
+      case 'grant': return { ok: !!host && host.grant(id, String(a.cap), String(a.how)) };
       case 'call': return host ? host.callFrom(id, String(a.op), a.args) : { ok: false, error: 'off' };
       case 'page': return { ok: !!host && openPage(id) };
       case 'feature': return feature(id, a.on === true, a.gone === true);
