@@ -161,6 +161,21 @@ class CursorRestoreTest
             Check(HideCursor.Reloads == reloads, "visible cursors are never reloaded");
             HideCursor.TestSystem[32512] = ReplaceWithBlank(HideCursor.TestSystem[32512]); HideCursor.Recover();
             Check(HideCursor.Reloads == reloads + 1 && !HideCursor.Pending && Pixels(HideCursor.TestSystem[32512]) == color, "orphaned blank cursors trigger one crash recovery");
+            // The Full KVM agent as SYSTEM (#662): coming back puts the user's cursors back itself and
+            // never reloads SYSTEM's default scheme over a custom one.
+            HideCursor.AsSystem = true;
+            reloads = HideCursor.Reloads;
+            HideCursor.Hide(); Shape(32512, 64, 64, 0, 0, true);
+            HideCursor.Show();
+            Check(HideCursor.Reloads == reloads, "agent restore must not reload the SYSTEM scheme");
+            Shape(32512, 64, 64, 7, 11, false); Shape(32513, 96, 96, 13, 17, false);
+            Check(Pixels(HideCursor.TestSystem[32512]) == color && Pixels(HideCursor.TestSystem[32513]) == mono, "agent restore keeps the custom cursors");
+            for (uint step = 0; step < frames.Length; step++)
+                Check(Pixels(HideCursor.TestSystem[32514], step) == frames[step], "agent restore animated frame " + step);
+            // An orphaned blank with nothing saved: the default roles reload, the user's files over them.
+            HideCursor.TestSystem[32512] = ReplaceWithBlank(HideCursor.TestSystem[32512]); HideCursor.Recover();
+            Check(HideCursor.Reloads == reloads + 1 && Pixels(HideCursor.TestSystem[32512]) == color, "agent recovery reloads defaults, then the user's scheme");
+            HideCursor.AsSystem = false;
             Console.WriteLine("Cursor restore: up to 256px, alpha pixels, hotspots, animation frames, padded masks, user changes and failed restore retries passed. No system cursors were modified.");
         }
         finally { foreach (IntPtr cursor in HideCursor.TestSystem.Values) CursorImages.DestroyCursor(cursor); }
