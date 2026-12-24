@@ -535,6 +535,8 @@
   "Crossing animation": "Анимация перехода",
   "A short glow where the pointer leaves or arrives. For this computer only": "Короткая вспышка там, где указатель уходит или появляется. Только для этого компьютера",
   "Crossing animation is off on the Mouse page": "Анимация перехода выключена на странице «Мышь»",
+  "Universal Control is on": "Universal Control is on",
+  "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.": "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.",
   "Wayland doesn’t let an app draw at the edge of the screen": "Wayland не позволяет приложению рисовать у края экрана",
   "Change the animation shown when the pointer crosses to another computer": "Менять анимацию, которая показывается при переходе указателя на другой компьютер",
   "Crossing cooldown": "Задержка переключения",

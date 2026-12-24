@@ -535,6 +535,8 @@
   "Crossing animation": "穿越動畫",
   "A short glow where the pointer leaves or arrives. For this computer only": "指標離開或到達處的短暫光暈。僅用於這台電腦",
   "Crossing animation is off on the Mouse page": "穿越動畫已在「滑鼠」頁面關閉",
+  "Universal Control is on": "Universal Control is on",
+  "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.": "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.",
   "Wayland doesn’t let an app draw at the edge of the screen": "Wayland 不允許應用程式在螢幕邊緣繪製",
   "Change the animation shown when the pointer crosses to another computer": "更改指標移到另一台電腦時顯示的動畫",
   "Crossing cooldown": "穿越冷卻",
