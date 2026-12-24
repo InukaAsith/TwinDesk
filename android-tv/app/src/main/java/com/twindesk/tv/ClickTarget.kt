@@ -9,6 +9,7 @@ internal fun <T : Any> findUnambiguousClickTarget(
     children: (T) -> Sequence<T>,
     isClickable: (T) -> Boolean,
     isEnabled: (T) -> Boolean,
+    onAmbiguous: () -> Unit = {},
 ): T? {
     var target: T? = null
     var ambiguous = false
@@ -27,5 +28,6 @@ internal fun <T : Any> findUnambiguousClickTarget(
     }
 
     visit(root)
+    if (ambiguous) onAmbiguous()
     return if (ambiguous) null else target?.takeIf(isEnabled)
 }

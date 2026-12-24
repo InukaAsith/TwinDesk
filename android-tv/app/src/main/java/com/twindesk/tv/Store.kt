@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// What the TV remembers: its identity, the computers it paired with and its two settings.
+// What the TV remembers: its identity, the computers it paired with and its settings.
 package com.twindesk.tv
 
 import android.content.Context
@@ -86,4 +86,31 @@ class Store(private val ctx: Context) {
     var autoConnect: Boolean
         get() = prefs.getBoolean("autoConnect", true)
         set(v) = prefs.edit().putBoolean("autoConnect", v).apply()
+
+    var hoverOutline: Boolean
+        get() = prefs.getBoolean("hoverOutline", true)
+        set(v) = prefs.edit().putBoolean("hoverOutline", v).apply()
+
+    var focusFollowsPointer: Boolean
+        get() = prefs.getBoolean("focusFollowsPointer", false)
+        set(v) = prefs.edit().putBoolean("focusFollowsPointer", v).apply()
+
+    var reverseWheel: Boolean
+        get() = prefs.getBoolean("reverseWheel", false)
+        set(v) = prefs.edit().putBoolean("reverseWheel", v).apply()
+
+    var wheelSpeed: String
+        get() = value("wheelSpeed", "normal")
+        set(v) = setValue("wheelSpeed", v)
+
+    var outlineColor: String
+        get() = value("outlineColor", "blue")
+        set(v) = setValue("outlineColor", v)
+
+    var outlineWidth: String
+        get() = value("outlineWidth", "normal")
+        set(v) = setValue("outlineWidth", v)
+
+    fun shortcut(index: Int): String = value("shortcut.$index", "")
+    fun setShortcut(index: Int, action: String) = setValue("shortcut.$index", action)
 }
