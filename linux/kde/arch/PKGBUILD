@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Local binary package. Stage the KDE AppImage, built input module and LICENSE
+# beside this file. Bump pkgrel and refresh checksums on each rebuild.
+pkgname=twindesk-kde-window
+pkgver=3.4.1
+pkgrel=3
+pkgdesc="TwinDesk Full KVM with single-window input for KWin 6.8.4 on Wayland"
+arch=('x86_64')
+license=('GPL-3.0-only')
+depends=('kwin' 'qt6-base' 'wayland' 'libxkbcommon' 'python-gobject' 'gst-plugin-pipewire' 'gst-plugins-base' 'fuse2' 'twindesk-fullkvm-bin')
+options=('!strip' '!debug' '!lto')
+source=('twindesk-kde.AppImage' 'twindeskinput.so' 'twindesk-kde.desktop' 'LICENSE')
+noextract=('twindesk-kde.AppImage')
+package() {
+  install -Dm755 twindesk-kde.AppImage "$pkgdir/opt/twindesk-kde/twindesk-kde.AppImage"
+  # Qt keeps the old library mapped after KWin unloads the plugin instance.
+  # Preserve KWin's plugin ID but give each release a distinct canonical path.
+  local module="$pkgdir/usr/lib/$pkgname/$pkgver-$pkgrel/twindeskinput.so"
+  local plugins="$pkgdir/usr/lib/qt6/plugins/kwin/plugins"
+  install -Dm755 twindeskinput.so "$module"
+  install -d "$plugins"
+  ln -sr "$module" "$plugins/twindeskinput.so"
+  install -Dm644 twindesk-kde.desktop "$pkgdir/usr/share/applications/twindesk-kde.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+sha256sums=('d93223df2e6c53bec276e192943949ec595ed660ee86648a09da15cc1189fcef'
+            '96dc45ae245ce9f5f1864ba74583c5bcb9c6395f94d1543e23e11e54c9b8ace4'
+            '295d5b572b4ca49b4031245b7f9f5a7a4c168c8f9f11bccf0c8182175c93b26d'
+            '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986')

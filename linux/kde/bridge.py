@@ -74,11 +74,17 @@ class Bridge:
     def load_input(self):
         def call(iface, method, args):
             return self.bus.call_sync(self.owner, '/Plugins', iface, method, args,
-                                      None, 0, 2000, None).unpack()[0]
+                                      None, 0, 2000, None).unpack()
         iface = 'org.kde.KWin.Plugins'
         plugin = 'twindeskinput'
-        loaded = call('org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (iface, 'LoadedPlugins')))
-        if plugin not in loaded and not call(iface, 'LoadPlugin', GLib.Variant('(s)', (plugin,))):
+        loaded, = call('org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (iface, 'LoadedPlugins')))
+        # KWin outlives TwinDesk. Resolve the versioned plugin link again before
+        # the new bridge claims any windows, including on the first upgrade.
+        args = GLib.Variant('(s)', (plugin,))
+        if plugin in loaded:
+            call(iface, 'UnloadPlugin', args)
+        ok, = call(iface, 'LoadPlugin', args)
+        if not ok:
             raise RuntimeError('Install the TwinDesk input plugin built for your running KWin version')
 
     def run(self):
