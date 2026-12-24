@@ -9,6 +9,23 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.4.1
+
+### Fixed
+- **Linux: TwinDesk opens again** (#645, #649, #646 by [@icariantk](https://github.com/icariantk)). 3.4.0 stopped while starting, on
+  every distribution and in both modes, and no window came. An installed 3.4.0 can't update itself: download 3.4.1 and
+  install it over it. Thanks to [@mehmedyusufo](https://github.com/mehmedyusufo), who found the cause,
+  [@WAABoy](https://github.com/WAABoy), [@rad14-dev](https://github.com/rad14-dev) and [@nanikore-araiwa](https://github.com/nanikore-araiwa).
+- **TwinDesk TV: a left-click in Accessibility mode** (#641, #642 by [@vaibhav011286](https://github.com/vaibhav011286)): when the TV
+  refuses the tap, the item under the pointer is pressed instead.
+- **Android: the names under Home's shortcuts are no longer cut off on phones** (#640 by [@bercedev](https://github.com/bercedev)).
+- **Clipboard and Notifications open on their list again**, not on the settings left open there before (#484, #643 by
+  [@bercedev](https://github.com/bercedev)). Search still finds those settings.
+- **Mac: Now Playing no longer crashes** on a stream without a length (#627 by [@bercedev](https://github.com/bercedev)).
+- **The other device's volume is kept** when its sound is connected before anything plays (#637), **ReZume finds the page in
+  older Chrome and Edge profiles** (#635), and **a plugin that stopped listening no longer keeps checking** (#634), all by
+  [@rudycelekli](https://github.com/rudycelekli).
+
 ## 3.4.0
 
 ### New
