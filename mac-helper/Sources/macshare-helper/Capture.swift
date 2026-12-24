@@ -155,11 +155,11 @@ final class Capture {
   var portals: [Portal] = [] { didSet { portalPush.removeAll(); lastPortalPoint = nil } }
   private var portalPush: [String: (push: Double, at: Double, since: Double)] = [:]
   private var lastPortalPoint: (point: CGPoint, at: Double)?
-  // No new crossing within `cooldown` of the last one, either way (kvmConfig `cooldownMs`,
-  // KVM_CROSS_COOLDOWN_MS). After arriving, the edge it came through only counts once the pointer
-  // moved 8 pt inward or `guardWindow` passed, so the end of a flick doesn't bounce straight back.
+  // On the edge the pointer arrived through: outbound crossing waits `cooldown` (kvmConfig
+  // `cooldownMs`). Inward motion or another edge is unaffected.
   private var cooldown = 0.25
-  private let guardWindow = 0.5
+  var guardWindow = 0.5 // kvmConfig `arrivalGuardMs`
+  var guardInwardPx = 8.0 // kvmConfig `arrivalGuardPx`
   // A push crosses once it went `resistance` outward and lasted `dwell` (kvmConfig `dwellMs`,
   // KVM_EDGE_DWELL_MS; none with no resistance): the end of a quick flick that reaches the edge
   // is over by then, a push meant to cross goes on.
@@ -579,7 +579,7 @@ final class Capture {
     let t = now()
     if t - st.at > 0.3 { st.push = 0 }
     if portalShouldSuppress(now: t, lastCross: lastCross, cooldown: cooldown,
-                            arrival: arrival, side: side, guardWindow: guardWindow) {
+                            arrival: arrival, side: side, guardWindow: guardWindow, minInward: guardInwardPx) {
       st.push = 0
       return nil
     }
@@ -629,7 +629,7 @@ final class Capture {
       if let previous = previous, (portal.flags.rawValue != 0 || portal.key != nil),
          event.flags.contains(portal.flags), portal.key.map({ localDown.contains($0) }) ?? true,
          !portalShouldSuppress(now: now(), lastCross: lastCross, cooldown: cooldown,
-                               arrival: arrival, side: portal.side, guardWindow: guardWindow),
+                               arrival: arrival, side: portal.side, guardWindow: guardWindow, minInward: guardInwardPx),
          let hit = portalSharedEdgeHit(from: previous, to: p, display: rect, side: portal.side,
                                        range: portal.from...portal.to, displays: Screens.displays()) {
         portalPush.removeValue(forKey: portal.id)
@@ -783,6 +783,8 @@ final class Capture {
   // and pinches: Mission Control, Spaces, App Exposé, Launchpad, Show Desktop), 31 swipe, 32 smart zoom.
   static let gestureTypes: Set<UInt32> = [18, 19, 20, 29, 30, 31, 32]
   static let systemDefined: UInt32 = 14 // NX_SYSDEFINED
+  // On macOS 27 a three-finger swipe up ends with a positive progress (#529).
+  static let upIsPositive = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
   // Private gesture fields (as WindowServer fills them for dock swipes).
   private static let fHidType = CGEventField(rawValue: 110)!, fMotion = CGEventField(rawValue: 123)!,
     fProgress = CGEventField(rawValue: 124)!, fPhase = CGEventField(rawValue: 132)!, fExit = CGEventField(rawValue: 129)!
@@ -809,7 +811,7 @@ final class Capture {
         if ProcessInfo.processInfo.environment["MACSHARE_DEBUG_GESTURES"] != nil { log("dock swipe motion \(m) progress \(p)") }
         if abs(p) > 0.1 {
           out["mean"] = m == 1 ? (p < 0 ? "spaceLeft" : "spaceRight") // sign swapped: the PC went the wrong way
-            : m == 2 ? (p < 0 ? "overview" : "appWindows") // up: Mission Control; down: App Exposé
+            : m == 2 ? ((p < 0) != Capture.upIsPositive ? "overview" : "appWindows") // up: Mission Control; down: App Exposé
             : (p < 0 ? "launcher" : "desktop") // pinch in: Launchpad; spread: desktop
         }
         dock = nil

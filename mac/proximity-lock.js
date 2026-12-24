@@ -30,17 +30,26 @@ function installProximityLock({ server, pairing, settings, i18n, getHelper, occu
   const replacing = (ctx) => [...server.sockets].some((candidate) =>
     !candidate.authed && candidate.pendingId === ctx.deviceId && !candidate.released && !candidate.expectedClose &&
     candidate.ws.readyState === candidate.ws.OPEN);
+  // Every other phone connected is away too.
+  const allAway = (ctx, away) => [...(server.clients ? server.clients.values() : [server.current])]
+    .every((c) => !isAuthenticatedPhone(c) || c.deviceId === ctx.deviceId || away.has(c.deviceId));
+  const unlockedNow = () => {
+    if (!awake || screenLocked || !activeSession || !getHelper()?.running) return false;
+    try {
+      const state = powerMonitor.getSystemIdleState(1);
+      return state === 'active' || state === 'idle';
+    } catch {
+      return false;
+    }
+  };
   const controller = new ProximityLock({
     enabled: () => settings.app.proximityLock === true,
     canLock: (ctx) => {
-      if (!awake || screenLocked || !activeSession || !getHelper()?.running || occupied(ctx) || replacing(ctx) || !paired(ctx)) return false;
-      try {
-        const state = powerMonitor.getSystemIdleState(1);
-        return state === 'active' || state === 'idle';
-      } catch {
-        return false;
-      }
+      if (occupied(ctx) || replacing(ctx) || !paired(ctx)) return false;
+      return unlockedNow();
     },
+    awayEnabled: () => settings.app.proximityLockAway === true,
+    canLockAway: (ctx, away) => allAway(ctx, away) && paired(ctx) && unlockedNow(),
     prompt: countdownPrompt({ i18n, messageKey: 'Mac locks in {seconds} s', isUnlocked: consoleUnlocked }),
     lock: () => {
       if (consoleUnlocked()) devLocal.do({ do: 'lock' }).catch((err) => console.error(`[proximity lock] ${err.message}`));
@@ -70,6 +79,8 @@ function installProximityLock({ server, pairing, settings, i18n, getHelper, occu
   for (const [name, listener] of powerListeners) powerMonitor.on(name, listener);
   return {
     cancel: () => controller.cancel(),
+    movedAway: (ctx) => controller.movedAway(ctx), // Lock when the phone moves away (phonestate.js)
+    cameBack: (id) => controller.cameBack(id),
     forget: (id) => controller.forget(id),
     reset: () => controller.reset(),
     shutdown() {

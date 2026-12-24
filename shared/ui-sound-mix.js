@@ -87,9 +87,25 @@
     if (UI.api && UI.api.soundSpeakers) UI.api.soundSpeakers(mine);
     for (const fn of listeners) fn();
   }
-  if (navigator.mediaDevices) {
+  // Listing them starts the browser's camera and sound services (about 40 MB), so not until they're needed: a
+  // device connected with sound on, or the mixer opened.
+  let listing = false;
+  function startList() {
+    if (listing || !navigator.mediaDevices) return;
+    listing = true;
     navigator.mediaDevices.addEventListener('devicechange', relistMine);
-    setTimeout(relistMine, 0);
+    relistMine();
+  }
+  const soundOn = (s) => {
+    const a = s && s.audio;
+    if (!a) return false;
+    if (Array.isArray(a.edges)) return a.edges.some((e) => e.connected !== false && (e.sendOn || e.recvOn));
+    return !!(a.send || a.receive) && UI.anyConnected(s);
+  };
+  const look = (s) => { if (!listing && soundOn(s)) startList(); };
+  if (UI.api && UI.api.onState) {
+    UI.api.onState(look);
+    if (UI.api.getState) Promise.resolve(UI.api.getState()).then(look, () => {});
   }
 
   // The devices the mixer shows, the same shape in Multi-device and one-to-one.
@@ -131,6 +147,7 @@
   };
 
   UI.soundMixer = function () {
+    startList();
     const api = UI.api;
     let tab = 'out';
     let s = null;
@@ -146,10 +163,14 @@
     const empty = UI.el('div', { class: 'smx-empty hint' });
     const syncSw = UI.switch((v) => api.setAudio({ sync: v }), { label: t('Keep speakers in sync') });
     const syncRow = UI.row(t('Keep speakers in sync'), t('Every computer plays 0.2 s late, so speakers in one room play together.'), [syncSw]);
+    // Sound buffer (#501): what's received here, and on a phone, held back a little for a Wi-Fi that stutters.
+    const bufSeg = UI.segmented([{ value: '0', label: t('Low latency') }, { value: '100', label: t('Balanced') }, { value: '250', label: t('Steady') }], (v) => api.setAudio({ buffer: Number(v) }));
+    const bufRow = UI.row(t('Sound buffer'), '', [bufSeg.el]);
     const head = UI.el('div', { class: 'card-title smx-head' }, [title, UI.el('span', { class: 'actions' }, [seg.el])]);
     // A section per device: this one first (From), then each connected computer with its speakers.
     const syncCard = UI.el('div', { class: 'card smx-card' }, [syncRow]);
-    const el = UI.el('div', { class: 'card-wrap' }, [head, list, empty, syncCard]);
+    const bufCard = UI.el('div', { class: 'card smx-card' }, [bufRow]);
+    const el = UI.el('div', { class: 'card-wrap' }, [head, list, empty, syncCard, bufCard]);
     const section = (name, sub, child) => UI.el('div', { class: 'card smx-card smx-section' }, [
       UI.el('div', { class: 'smx-sec-head' }, [UI.el('b', { text: name }), sub ? UI.el('span', { class: 'smx-sub', text: sub }) : null]), child]);
 
@@ -389,6 +410,8 @@
       empty.textContent = tab === 'out' ? t('No other computer is connected: its speakers show here once it is.') : t('No computer is connected.');
       syncCard.hidden = tab !== 'out' || !devs.length;
       syncSw.set(!!a.sync);
+      bufSeg.set(String(a.buffer || 0));
+      bufRow.setHint(t('For Wi-Fi where the sound stutters: other devices’ sound plays here, and {me}’s sound on a phone, up to a quarter of a second later. Keep speakers in sync uses its own delay.'));
       syncRow.setHint(a.sync && !a.muteLocal ? t('Every computer plays 0.2 s late, so speakers in one room play together. {me}’s own speakers play without the delay.') : t('Every computer plays 0.2 s late, so speakers in one room play together.'));
     }
 

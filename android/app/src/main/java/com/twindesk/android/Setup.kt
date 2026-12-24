@@ -49,15 +49,15 @@ object SetupCheck {
         val c = { a: Long, b: Long -> listOf(Color(a), Color(b)) }
         val list = mutableListOf<Item>()
         if (Build.VERSION.SDK_INT >= 33) list += Item(
-            "notify", tr("Notifications"), tr("Incoming files, clipboard and notifications from your computer"),
+            "notify", tr("Notifications"), tr("Files, clipboard, notifications"),
             Ico.bell, c(0xFFFF6961, 0xFFFF3B30), true,
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
         )
-        if (core.notifs.supported) list += Item("listener", tr("Notification access"), tr("Show this device’s notifications on your computer"), Ico.bell, c(0xFFFFB340, 0xFFFF9500), true, core.notifs.hasAccess)
-        list += Item("battery", tr("Run in the background"), tr("Lets your computer connect to this device at any time"), Ico.general, c(0xFFAEAEB2, 0xFF636366), true, pm.isIgnoringBatteryOptimizations(ctx.packageName))
+        if (core.notifs.supported) list += Item("listener", tr("Notification access"), if (core.notifs.allowedButUnbound) tr("Allowed, but not listening. Turn it off and on in Settings.") else tr("Notifications on the computer"), Ico.bell, c(0xFFFFB340, 0xFFFF9500), true, core.notifs.hasAccess)
+        list += Item("battery", tr("Run in the background"), tr("Background connection"), Ico.general, c(0xFFAEAEB2, 0xFF636366), true, pm.isIgnoringBatteryOptimizations(ctx.packageName))
         list += Item("overlay", tr("Show the pointer"), tr("Shows your computer’s pointer over other apps"), Ico.cursor, c(0xFFFFB340, 0xFFFF9500), true, core.pointer.allowed)
-        list += Item("adb", tr("Wireless debugging"), tr("Show this screen on your computer and control it with a mouse and keyboard. Pairing is required only once."), Ico.display, c(0xFF5AC8FA, 0xFF0A84FF), false, core.adb.wifiDebugging)
-        if (Build.VERSION.SDK_INT >= 30) list += Item("wallpaper", tr("Wallpaper on your computer"), tr("Optional. Android requires All files access to share the wallpaper."), Ico.files, c(0xFF64D2FF, 0xFF0A84FF), false, android.os.Environment.isExternalStorageManager())
+        list += Item("adb", tr("Wireless debugging"), tr("Screen and input. Pair once."), Ico.display, c(0xFF5AC8FA, 0xFF0A84FF), false, core.adb.wifiDebugging)
+        if (Build.VERSION.SDK_INT >= 30) list += Item("wallpaper", tr("Wallpaper on your computer"), tr("Optional. For the wallpaper."), Ico.files, c(0xFF64D2FF, 0xFF0A84FF), false, android.os.Environment.isExternalStorageManager())
         return list
     }
 
@@ -101,7 +101,7 @@ fun SetupScreen(core: Core, ctx: Context, v: Int, done: () -> Unit) {
             Logo(84)
             Text(tr("Set up TwinDesk"), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 12.dp))
             Text(
-                tr("Allow these permissions so this device and your computer work together. You can change them at any time in General."),
+                tr("Permissions. Change them in General."),
                 color = pal.muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 22.dp),
             )
             MacCard {
@@ -129,7 +129,7 @@ fun SetupScreen(core: Core, ctx: Context, v: Int, done: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
             ) { Text(if (ready) tr("Continue") else tr("Skip for now"), modifier = Modifier.padding(vertical = 4.dp)) }
-            if (!ready) Text(tr("These are optional. Without them, some features are unavailable."), color = pal.faint, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
+            if (!ready) Text(tr("Optional."), color = pal.faint, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

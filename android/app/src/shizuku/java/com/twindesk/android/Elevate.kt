@@ -58,7 +58,7 @@ object Elevate {
             State.Missing, State.Stopped -> return
             State.Ask -> {
                 if (runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)) {
-                    last = tr("Shizuku said no before: allow TwinDesk in Shizuku’s app list"); core.changed(); return
+                    last = tr("Denied by Shizuku. Allow TwinDesk in its app list"); core.changed(); return
                 }
                 val l = object : Shizuku.OnRequestPermissionResultListener {
                     override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
@@ -81,7 +81,7 @@ object Elevate {
         core.changed()
         Thread {
             val failed = commands(ctx.packageName).count { !exec(it) }
-            last = if (failed == 0) tr("Granted") else tr("Granted, except {count} this Android doesn’t have", "count" to failed)
+            last = if (failed == 0) tr("Granted") else tr("Granted, except {count} not on this Android", "count" to failed)
             busy = false
             core.changed()
         }.apply { isDaemon = true }.start()

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One number and its bar -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/m_cell" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:padding="3dp">
+    <ImageView android:id="@+id/m_chip" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_chip" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="3dp" android:paddingBottom="3dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/m_icon" android:layout_width="13dp" android:layout_height="13dp" android:layout_marginEnd="4dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/m_label" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:ellipsize="end" android:includeFontPadding="false" android:maxLines="1" android:textSize="11sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/m_value" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="2" android:paddingTop="2dp" android:textSize="17sp" />
+        <FrameLayout android:id="@+id/m_bar" android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="5dp">
+            <ImageView android:id="@+id/m_track" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/m_fill" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

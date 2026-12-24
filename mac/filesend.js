@@ -21,8 +21,11 @@ const { EventEmitter } = require('events');
 const P = require('../shared/protocol.js');
 const awake = require('../shared/awake.js');
 const { Outbox } = require('../shared/outbox.js');
+const { Transfers, CTL } = require('../shared/transfers.js');
+const { fileId, unpack, big, segBytes } = require('../shared/partials.js');
 
 const HIGH_WATER = 1024 * 1024; // pause reading while the socket has more than this queued
+const TRIES = 4; // a file that can go on, cut off without the session ending: offered again this often without getting further
 const MAX_FILES = 10000;
 const MAX_DEPTH = 32;
 
@@ -67,11 +70,17 @@ function planDrag(paths) {
   return { items, dirs, list, files: list.length, bytes: list.reduce((s, f) => s + f.size, 0) };
 }
 
+// When a file was changed (ms), null when it can't be read.
+function mtimeOf(p) {
+  try { return Math.round(fs.statSync(p).mtimeMs); } catch { return null; }
+}
+
 class FileSend extends EventEmitter {
   // outboxFile: where Send files keeps what waits for the other device (shared/outbox.js).
   // outbox: given in Multi-device, each device's FileSend a view of one list (mac/mesh/sendset.js).
-  constructor(server, getSettings, { outboxFile = null, outbox = null } = {}) {
+  constructor(server, getSettings, { outboxFile = null, outbox = null, tx = null } = {}) {
     super();
+    this.tx = tx || new Transfers(); // how far each batch is, for the Files page (shared/transfers.js); one for every device
     this.server = server;
     this.getSettings = getSettings;
     this.outbox = outbox || new Outbox({
@@ -103,24 +112,34 @@ class FileSend extends EventEmitter {
       const f = this.outgoing.get(m.id);
       if (f && f.state === 'offered') {
         f.state = 'accepted';
-        this.ready.push(f.id);
+        this._accepted(f, m);
       }
       this._next();
     });
+    server.on(`t:${CTL}`, (m) => this._ctl(m));
     server.on(`t:${P.T.DRAG_END}`, (m) => this._dragEnd(m));
     server.on(`t:${P.T.FILES_DONE}`, (m) => this._batchDone(m));
-    server.on(`t:${P.T.FILE_REFUSE}`, (m) => this._finish(m.id, false, `refused (${m.why || 'no reason'})`));
+    server.on(`t:${P.T.FILE_REFUSE}`, (m) => {
+      const f = this.outgoing.get(m.id);
+      const b = f && f.batch && this.batches.get(f.batch);
+      if (b) b.error = m.why === 'no_space' ? 'Not enough space there' : `refused (${m.why || 'no reason'})`;
+      this._finish(m.id, false, `refused (${m.why || 'no reason'})`);
+    });
     server.on(`t:${P.T.FILE_DONE}`, (m) => {
       const f = this.outgoing.get(m.id);
       const b = f && f.batch && this.batches.get(f.batch);
-      if (b && m.ok) b.arrived.add(f.rel);
+      if (b && m.ok) this._arrived(f, b);
+      else if (b && m.again && f.rs) { // what's still going of it stops; it goes again
+        if (this.server.fx) this.server.fx.cancel(f.id);
+        return void this._again(f, m.error || 'the transfer stopped', false);
+      } else if (b && m.error) b.error = String(m.error).slice(0, 300);
       this._finish(m.id, !!m.ok, m.ok ? m.path : m.error);
     });
     server.on(`t:${P.T.FILE_CANCEL}`, (m) => this._finish(m.id, false, `cancelled on ${this.server.current ? this.server.current.name : 'the other computer'}`));
     server.on('closed', () => {
       if (!server.current) {
         // Send files cut off: what hadn't arrived goes again when the device is back (shared/outbox.js).
-        for (const [batch, b] of [...this.batches]) if (b.kind === 'send' && this._keepRest(batch, 'cut')) this._forgetBatch(batch);
+        for (const [batch, b] of [...this.batches]) if (b.kind === 'send' && this._keepRest(batch, 'cut')) { this._forgetBatch(batch); this.tx.stop(batch); }
         for (const id of [...this.outgoing.keys()]) this._finish(id, false, 'the other computer disconnected');
         for (const drag of [...this.drags.keys()]) this._dragEnd({ drag, result: 'failed' });
         for (const batch of [...this.batches.keys()]) this._batchDone({ batch, ok: false });
@@ -184,12 +203,11 @@ class FileSend extends EventEmitter {
   _offerAll(list, kind, batch, { name, items, cont }) {
     const bytes = list.reduce((s, f) => s + f.size, 0);
     this.batches.set(batch, { kind, name, items, files: list.length, bytes, at: Date.now(), list, arrived: new Set(), cont });
-    list.forEach((f, index) => {
-      const id = crypto.randomUUID();
-      const fname = f.rel.slice(f.rel.lastIndexOf('/') + 1);
-      this.outgoing.set(id, { id, name: fname, size: f.size, path: f.path, rel: f.rel, sent: 0, state: 'offered', batch });
-      this.server.sendToClient({ t: P.T.FILE_OFFER, id, name: fname, size: f.size, drop: kind, batch, rel: f.rel, index, count: list.length, bytes, ...(cont ? { cont } : {}) }); // bytes: batch total, for the receiver's progress
-    });
+    const c = this.server.current;
+    const to = { id: (c && (c.deviceId || c.name)) || '', name: (c && c.name) || '' };
+    const e = kind === 'send' && this.outbox.began ? this.outbox.began(batch, { list, cont, name, peer: to.id ? to : null }) : null;
+    this.tx.start(batch, { dir: 'out', kind, peer: to.id, peerName: to.name, name, root: cont || batch, files: e ? e.files : list.length, bytes: e ? e.bytes : bytes, filesDone: e ? e.doneFiles : 0, bytesDone: e ? e.doneBytes : 0 });
+    list.forEach((f, index) => this._offerFile({ name: f.rel.slice(f.rel.lastIndexOf('/') + 1), size: f.size, path: f.path, rel: f.rel, batch, index }));
     this._changed();
     return { batch, files: list.length, bytes, name };
   }
@@ -199,31 +217,164 @@ class FileSend extends EventEmitter {
     return this.outbox.add(paths);
   }
 
-  // Files › Pause on a batch on its way: the files on their way stop (the receiver keeps what
-  // arrived), the rest waits in the outbox for Resume.
-  pause(batch) {
+  // One file of a batch, offered (again: the same f under a new id, going on where it was).
+  _offerFile(f) {
+    const b = this.batches.get(f.batch);
+    const id = crypto.randomUUID();
+    Object.assign(f, { id, sent: 0, state: 'offered', rs: null, sending: false });
+    this.outgoing.set(id, f);
+    const o = { t: P.T.FILE_OFFER, id, name: f.name, size: f.size, drop: b.kind, batch: f.batch, rel: f.rel, index: f.index, count: b.files, bytes: b.bytes, ...(b.cont ? { cont: b.cont } : {}) }; // bytes: batch total, for the receiver's progress
+    if (b.kind === 'send') {
+      o.q = 1; // we take files.ctl
+      const fx = this.server.fx;
+      if (!big(f.size) || (fx && fx.resumable && fx.resumable())) { // a small one: only to hear that it came
+        f.mtime = mtimeOf(f.path);
+        if (f.mtime !== null) { f.tid = fileId(b.cont || f.batch, f.rel); o.rs = { id: f.tid, m: f.mtime }; }
+      }
+    }
+    this.server.sendToClient(o);
+  }
+
+  // The other side takes it; with rs it says what it has of it already.
+  _accepted(f, m) {
+    const b = f.batch && this.batches.get(f.batch);
+    if (b && f.tid && m.rs) {
+      this.tx.file(f.batch, f.id, f.name, f.size);
+      if (m.rs.done) { // it came whole before we were cut off
+        this._arrived(f, b);
+        return this._finish(f.id, true, '');
+      }
+      f.rs = { key: `${f.tid}:${f.mtime}`, have: unpack(m.rs.have, f.size) };
+      f.sent = f.rs.have.reduce((n, i) => n + segBytes(f.size, i), 0);
+      if (f.sent) this.tx.file(f.batch, f.id, f.name, f.size, f.sent);
+    }
+    const last = this.outgoing.get(this.ready[this.ready.length - 1]);
+    this.ready.push(f.id);
+    if (last && last.batch !== f.batch) this._sortReady();
+  }
+
+  _arrived(f, b) {
+    b.arrived.add(f.rel);
+    if (this.outbox.arrived) this.outbox.arrived(f.batch, f.rel);
+    this.tx.fileEnd(f.batch, f.id, true, f.size);
+  }
+
+  _rank(f) { return f && f.batch && this.outbox.rank ? this.outbox.rank(f.batch) : 0; }
+
+  // Batches in the queue's order; the sort keeps each one's own.
+  _sortReady() {
+    const rank = new Map(this.ready.map((id) => [id, this._rank(this.outgoing.get(id))]));
+    this.ready.sort((a, b) => rank.get(a) - rank.get(b));
+  }
+
+  // The queue's order changed (shared/outbox.js move): so does ours, and when every place is taken by files
+  // that come later now, the last of them that can go on later lets the first one through.
+  reorder() {
+    this._sortReady();
+    this._next();
+    const first = this.outgoing.get(this.ready[0]);
+    if (!first) return;
+    const last = [...this.outgoing.values()].filter((f) => f.rs && f.sending && this._rank(f) > this._rank(first)).sort((a, b) => this._rank(b) - this._rank(a))[0];
+    if (!last) return;
+    if (this.server.fx) this.server.fx.cancel(last.id);
+    this.server.sendToClient({ t: P.T.FILE_CANCEL, id: last.id, hold: true });
+    this.outgoing.delete(last.id);
+    this.tx.fileEnd(last.batch, last.id, false);
+    this._offerFile(last);
+  }
+
+  // A file that can go on didn't get there, the session is still up: it's offered again. tell: the other
+  // side keeps what it has (it said so itself when it asked).
+  _again(f, why, tell) {
+    if (this.outgoing.get(f.id) !== f) return;
+    this.outgoing.delete(f.id);
+    this.tx.fileEnd(f.batch, f.id, false);
+    if (tell) this.server.sendToClient({ t: P.T.FILE_CANCEL, id: f.id, hold: true });
+    if (f.best === undefined || f.sent > f.best) f.tries = 0; // it got further: not the same failure again
+    f.best = Math.max(f.best || 0, f.sent);
+    f.tries = (f.tries || 0) + 1;
+    console.log(`[files] ${f.name}: ${why}: ${f.tries < TRIES ? 'going on with it' : 'given up'}`);
+    const b = this.batches.get(f.batch);
+    if (!b) return;
+    if (f.tries >= TRIES) {
+      b.error = why;
+      this.server.sendToClient({ t: P.T.FILE_CANCEL, id: f.id, batch: f.batch, skip: true }); // it isn't coming: the batch can end
+      return;
+    }
+    setTimeout(() => {
+      if (this.batches.get(f.batch) !== b) return;
+      try { const { size } = fs.statSync(f.path); b.bytes += size - f.size; f.size = size; } catch { /* gone: sending it says so */ }
+      this._offerFile(f);
+    }, 250 * 2 ** f.tries);
+  }
+
+  // Files › Pause or Stop on a batch on its way: the files on their way stop, where they are when the
+  // other side can go on with them, and the rest waits in the outbox for Resume. why: 'paused' | 'stopped'.
+  pause(batch, why = 'paused') {
     const b = this.batches.get(batch);
     if (!b || b.kind !== 'send') return false;
-    this._keepRest(batch, 'paused');
-    for (const f of [...this.outgoing.values()]) {
-      if (f.batch !== batch) continue;
-      if (this.server.fx) this.server.fx.cancel(f.id);
-      this.server.sendToClient({ t: P.T.FILE_CANCEL, id: f.id, pause: true });
+    this._keepRest(batch, why);
+    this._endBatch(batch, { pause: true, ...(why === 'stopped' ? { stop: true } : {}) });
+    this.tx.stop(batch);
+    return true;
+  }
+
+  // Cancel on a batch: nothing more of it goes, and what's there of a file goes too.
+  cancelBatch(batch) {
+    const b = this.batches.get(batch);
+    if (!b) return false;
+    const files = b.files;
+    this._endBatch(batch, { end: true });
+    this.batches.set(batch, b); // for its line in Recent
+    this._batchDone({ batch, ok: false, cancelled: true });
+    return files > 0;
+  }
+
+  // Every file of it that was offered is cancelled (how: file.cancel's fields), or the batch when none is.
+  _endBatch(batch, how) {
+    const b = this.batches.get(batch);
+    const root = b.cont || batch;
+    const ids = [...this.outgoing.values()].filter((f) => f.batch === batch).map((f) => f.id);
+    for (const id of ids.length ? ids : [crypto.randomUUID()]) {
+      if (this.server.fx) this.server.fx.cancel(id);
+      this.server.sendToClient({ t: P.T.FILE_CANCEL, id, batch, root, ...how });
     }
     this._forgetBatch(batch);
-    return true;
+  }
+
+  // A batch waiting here was removed: what's there of it goes over there too.
+  abandon(peer, root) {
+    if (this.server.current) this.server.sendToClient({ t: P.T.FILE_CANCEL, id: crypto.randomUUID(), batch: root, root, end: true });
+  }
+
+  // The other side's buttons on what we send it (files.ctl).
+  _ctl(m) {
+    if (!m || typeof m.root !== 'string') return;
+    const going = [...this.batches].find(([id, b]) => b.kind === 'send' && (b.cont || id) === m.root);
+    if (going) {
+      if (m.op === 'pause') this.pause(going[0]);
+      if (m.op === 'stop') this.pause(going[0], 'stopped');
+      if (m.op === 'cancel') this.cancelBatch(going[0]);
+      return;
+    }
+    const c = this.server.current;
+    const me = c ? c.deviceId || c.name || '' : '';
+    const e = this.outbox.all && this.outbox.all.find((x) => x.cont === m.root && (!me || x.peer === me));
+    if (!e) return;
+    if (m.op === 'resume') this.outbox.resume(e.id);
+    if (m.op === 'cancel') this.outbox.remove(e.id);
   }
 
   resume(id) { return this.outbox.resume(id); }
   forget(id) { this.outbox.remove(id); }
 
   // What of a batch hadn't arrived, into the outbox.
-  _keepRest(batch, why) {
+  _keepRest(batch, why, error) {
     const b = this.batches.get(batch);
     if (!b || !b.list) return null;
     const rest = b.list.filter((f) => !b.arrived.has(f.rel));
     const c = this.server.current;
-    return this.outbox.keep(rest, { why, cont: b.cont || batch, name: b.name, peer: c ? { id: c.deviceId || c.name || '', name: c.name || '' } : null });
+    return this.outbox.keep(rest, { why, cont: b.cont || batch, name: b.name, peer: c ? { id: c.deviceId || c.name || '', name: c.name || '' } : null, batch, error });
   }
 
   // A batch gone quietly (paused, or kept for later): not listed as failed.
@@ -236,18 +387,25 @@ class FileSend extends EventEmitter {
   // Files › Send files › Cancel: every file on its way that isn't a drag (a drag ends with its
   // own drag.cancel): the other side is told (file.cancel), and each batch is listed as cancelled.
   cancelSending() {
+    for (const batch of [...this.batches.keys()]) this.cancelBatch(batch);
     for (const f of [...this.outgoing.values()]) {
       if (f.drag) continue;
       if (this.server.fx) this.server.fx.cancel(f.id);
       this.server.sendToClient({ t: P.T.FILE_CANCEL, id: f.id });
       this._finish(f.id, false, 'cancelled');
     }
-    for (const batch of [...this.batches.keys()]) this._batchDone({ batch, ok: false, cancelled: true });
   }
 
   _batchDone(m) {
     const b = this.batches.get(m.batch);
     if (!b) return;
+    // In the queue: over, or (Send files) what didn't arrive waits for Retry.
+    const error = b.error || 'Not everything arrived';
+    if (!m.ok && !m.cancelled && b.kind === 'send' && b.list.some((f) => !b.arrived.has(f.rel)) && this._keepRest(m.batch, 'failed', error)) this.tx.stop(m.batch);
+    else {
+      if (this.outbox.ended) this.outbox.ended(m.batch);
+      if (m.cancelled) this.tx.stop(m.batch); else this.tx.finish(m.batch, m.ok ? 'done' : 'failed', { error: m.ok ? '' : error });
+    }
     this.batches.delete(m.batch);
     for (const f of [...this.outgoing.values()]) if (f.batch === m.batch) this.outgoing.delete(f.id);
     const where = typeof m.where === 'string' ? m.where.slice(0, 300) : '';
@@ -317,22 +475,30 @@ class FileSend extends EventEmitter {
     const fx = this.server.fx;
     if (!fx || !fx.usable()) return false;
     const id = f.id;
-    let shown = 0;
+    let shown = f.sent;
+    if (f.rs && mtimeOf(f.path) !== f.mtime) { this._again(f, 'the file changed', true); return true; }
+    f.sending = true;
     try {
       const sha256 = await fx.send(id, f.path, f.size, (n) => {
         f.sent += n;
+        if (f.batch) this.tx.add(f.batch, id, n);
         if (f.sent - shown >= 4 * 1024 * 1024) {
           shown = f.sent;
           this._changed();
         }
-      });
-      if (this.outgoing.has(id)) this.server.sendToClient({ t: P.T.FILE_END, id, sha256, ...fx.endFields(id) }); // fx2: the ranges' hashes
+      }, f.rs);
+      if (this.outgoing.get(id) !== f) return true;
+      // Changed while it was sent: what's over there is a mix of both, so it goes again, from its start.
+      if (f.rs && mtimeOf(f.path) !== f.mtime) this._again(f, 'the file changed while it was sent', true);
+      else this.server.sendToClient({ t: P.T.FILE_END, id, sha256, ...fx.endFields(id) }); // fx2: the ranges' hashes
     } catch (e) {
       if (!this.outgoing.has(id)) return true; // cancelled
       if (e.early) {
         console.log(`[files] fast files didn’t work (${e.message}): sending the usual way`);
+        f.rs = null; // from its start then
         return false;
       }
+      if (f.rs) { this._again(f, e.message, true); return true; }
       this.server.sendToClient({ t: P.T.FILE_CANCEL, id });
       this._finish(id, false, e.message);
     }
@@ -343,6 +509,7 @@ class FileSend extends EventEmitter {
     const f = this.outgoing.get(id);
     if (!f || f.state !== 'accepted') return;
     f.state = 'sending';
+    if (f.batch && !f.rs) this.tx.file(f.batch, id, f.name, f.size);
     if (await this._fast(f)) return;
     const ws = this.server.current && this.server.current.ws;
     const hash = crypto.createHash('sha256');
@@ -356,6 +523,7 @@ class FileSend extends EventEmitter {
         this.server.sendToClient({ t: P.T.FILE_CHUNK, id, seq: seq++, data: chunk.toString('base64') });
         awake.touch(); // stay awake while the bytes go (shared/awake.js)
         f.sent += chunk.length;
+        if (f.batch) this.tx.add(f.batch, id, chunk.length);
         if (seq % 64 === 0) this._changed();
       }
       if (this.outgoing.has(id)) this.server.sendToClient({ t: P.T.FILE_END, id, sha256: hash.digest('hex') });
@@ -369,6 +537,7 @@ class FileSend extends EventEmitter {
     const f = this.outgoing.get(id);
     if (!f) return;
     this.outgoing.delete(id);
+    if (f.batch && !ok) this.tx.fileEnd(f.batch, id, false);
     if (f.drag || f.batch) return this._changed(); // listed once, on drag.end / files.done
     this.recent.unshift({ name: f.name, size: f.size, at: Date.now(), ok, ...(ok ? { where: info } : { error: info }) });
     this.recent.length = Math.min(this.recent.length, 20);

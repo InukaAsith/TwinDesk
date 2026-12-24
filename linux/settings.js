@@ -18,6 +18,7 @@ const MOVE_KEYS = ['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'Al
 
 const TABS = ['phone', 'overview', 'connection', 'mirror', 'papps', 'calls', 'messages', 'media', 'pfiles', 'mac-pc', 'pc-mac', 'cursor', 'keyboard', 'activity', 'clipboard', 'notifications', 'files', 'mount', 'terminal', 'audio', 'camera', 'remote', 'deck', 'apps', 'rezume', 'multi', 'debug', 'web', 'airplay', 'iossign', 'general', 'about'];
 
+const PLUGIN_TAB = /^p-[a-z0-9-]{1,62}$/; // a plugin's page (shared/ui-plugins.js)
 const OLD_TABS = { display: 'mac-pc', receive: 'mac-pc', share: 'pc-mac' }; // older names
 
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -72,6 +73,7 @@ function normalize(s) {
       driveOther: bool(kvm.driveOther, true),
       beDriven: bool(kvm.beDriven, true),
       resistancePx: Math.round(num(kvm.resistancePx, P.RESISTANCE_PX, 0, 400)),
+      ...require('../shared/kvm-cross-timing.js').normalizeCrossTiming(kvm),
       crossingModifier: Crossing.modifier(kvm.crossingModifier), // held to leave this computer at an edge ('' none, #230)
       stayFullscreen: bool(kvm.stayFullscreen, false), // #373: no leaving at an edge while an app is fullscreen
       portalsOn: bool(kvm.portalsOn, false), // Cursor portals (Mouse › Cursor portals): off by default; on, Hold key to switch steps aside
@@ -86,16 +88,17 @@ function normalize(s) {
         ? Object.fromEntries(Object.entries(kvm.linkedBy).filter(([, v]) => typeof v === 'boolean').slice(0, 50)) : {},
       gestures: bool(kvm.gestures, true), // Trackpad gestures work on the other computer (pair.sync 'gestures')
       shakeHome: bool(kvm.shakeHome, false), // shake this computer's mouse while driving: the pointer comes home (the helper's shake)
+      crossAnim: bool(kvm.crossAnim, true), // the animation where the pointer leaves or arrives (#569)
       syncPads: bool(kvm.syncPads, false), // every mouse and trackpad moves the one pointer; off: this PC's own takes it back (pair.sync 'syncPads')
       hotkeySwitch: bool(kvm.hotkeySwitch, false), // keyboard only (Cursor off): double-tap moves the keyboard over and back
       ble: bool(kvm.ble, true), // cursor sharing while the session runs through Bluetooth (pair.sync 'ble')
     },
     // hotkey: double-tap = mouse and keyboard home. lockKeys: cursor lock on/off (shared/cursorlock.js)
-    keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.linux), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap) }, // emergencyKeys: everything home, sharing off (#178)
+    keys: { swapCtrlCmd: bool(keys.swapCtrlCmd, true), hotkey: P.HOTKEYS.includes(keys.hotkey) ? keys.hotkey : P.HOTKEY_WIN, lockKeys: CL.validKeys(keys.lockKeys, CL.DEFAULT_KEYS.linux), emergencyKeys: Crossing.emergency(keys.emergencyKeys), modMap: require('../shared/modmap.js').clean(keys.modMap, true), presets: require('../shared/key-presets').clean(keys.presets) }, // emergencyKeys: everything home, sharing off (#178)
     // hud: popup when switching computers. inputProtocol: udp = tdv2 input lane (default), tcp = tdv1
-    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true }, // keepAwakeAlways: General › Keep the display awake › Always, connected or not (shared/keepawake.js) // lockTogether: General › Lock together (shared/locksync.js) // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
+    app: { hud: bool(appS.hud, true), keepAwake: bool(appS.keepAwake, true), keepAwakeAlways: appS.keepAwakeAlways === true, inputProtocol: appS.inputProtocol === 'tcp' ? 'tcp' : 'udp', keepPinging: appS.keepPinging === true, proximityLock: appS.proximityLock === true, localApi: appS.localApi === true, lockTogether: appS.lockTogether === true, hideFromShares: appS.hideFromShares === true, proximityLockAway: appS.proximityLockAway === true }, // keepAwakeAlways: General › Keep the display awake › Always, connected or not (shared/keepawake.js) // lockTogether: General › Lock together (shared/locksync.js) // localApi: General › Local API (shared/localapi.js) // keepPinging: General › Advanced (shared/quiet.js)
     // New releases on GitHub (shared/updates.js); notified = the last version announced, skipped = version ignored
-    updates: { auto: bool(up.auto, true), notified: typeof up.notified === 'string' ? up.notified.slice(0, 40) : '', skipped: typeof up.skipped === 'string' ? up.skipped.slice(0, 40) : '', install: up.install === true }, // install: install new versions by themselves (shared/selfupdate.js)
+    updates: { auto: bool(up.auto, true), remind: bool(up.remind, true), notified: typeof up.notified === 'string' ? up.notified.slice(0, 40) : '', skipped: typeof up.skipped === 'string' ? up.skipped.slice(0, 40) : '', install: up.install === true }, // install: install new versions by themselves (shared/selfupdate.js)
     clipboard: {
       enabled: bool(c.enabled, false),
       send: bool(c.send, true),
@@ -120,6 +123,7 @@ function normalize(s) {
       // 'steady' (no zero playout delay on the stream: WebRTC paces it itself, as a web browser plays it)
       pacing: ['smooth', 'steady'].includes(mon.pacing) && (s.rev || 0) >= 8 ? mon.pacing : 'fast', // rev 8: back to Fastest once
       framegen: bool(mon.framegen, false), // in-between frames on the GPU (shared/framegen.js), off by default
+      bar: ['top', 'bottom', 'left', 'right', 'none'].includes(mon.bar) ? mon.bar : 'top', // the side the screen window's toolbar comes in from (monitor-bar.js)
     },
     // Remote tab (shared/phone-remote.js): the phone's Remote page moves the pointer and types here
     // Real gamepad (pad): its sticks and buttons as a controller here, off until turned on
@@ -154,6 +158,7 @@ function normalize(s) {
       send: bool(audio.send, false), // send this PC's sound to the Mac (dir w2m)
       muteLocal: bool(audio.muteLocal, false), // silence this PC while sending
       routes: normRoutes(audio.routes), // the mixer: each sender's sound on which of our speakers, how loud (shared/sound-route.js)
+      buffer: require('../shared/sound-route.js').normBuffer(audio.buffer), // Sound buffer, ms: 0 (lowest delay), 100 or 250
       sync: bool(audio.sync, false), // Keep speakers in sync: our sound held to one delay on every receiver
       // This computer's own sound (Audio › the mixer, This device): 'system' plays on the default output only, as
       // always; 'custom' also on the speakers picked (ownOuts [{id, vol, delay}], shared/own-sound.js)
@@ -171,6 +176,9 @@ function normalize(s) {
       micReceive: bool(audio.micReceive, false),
       micDevice: typeof audio.micDevice === 'string' ? audio.micDevice.slice(0, 200) : '',
       micOut: typeof audio.micOut === 'string' ? audio.micOut.slice(0, 200) : '',
+      // Multi-device: a live microphone follows the computer in use (micFollow), after micFollowMs there
+      micFollow: bool(audio.micFollow, false),
+      micFollowMs: Math.round(num(audio.micFollowMs, 2000, 0, 10000)),
       phoneBtDevice: typeof audio.phoneBtDevice === 'string' ? audio.phoneBtDevice.slice(0, 400) : '',
     },
     terminal: {
@@ -217,8 +225,10 @@ function normalize(s) {
       extendSize: ['mac', '1920x1080', '2560x1440', '3840x2160'].includes(pcs.extendSize) ? pcs.extendSize : 'mac', // the virtual monitor
       sound: bool(pcs.sound, false), // the screen's sound in the same session
       input: bool(pcs.input, true), // the Mac's mouse and keyboard drive this PC
+      multitouch: pcs.multitouch === true, // a viewer's fingers stay real touch with several screens, where the desktop may put them on the wrong one (#573)
       codec: pcs.codec === 'h265' ? 'h265' : 'h264', // Encoder (shared/screencodec.js)
       remote: bool(pcs.remote, true), // The viewer may start/stop and switch it (screen.ctl)
+      stopOnDrop: bool(pcs.stopOnDrop, false), // Multi-device: a device that disconnects is no longer shared to; off, it goes on when it's back
     },
     pairSync: pairSync(s.pairSync), // {deviceId: {feature: {out, in}}} (pairsync.js)
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
@@ -226,7 +236,7 @@ function normalize(s) {
     wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
     // moveWindows: the move key held, a window clicked and dragged past the shared edge goes to the
     // other computer (shared/movewin.js), off until switched on; moveKey: which key.
-    pcApps: { allow: bool(pca.allow, false), moveWindows: bool(pca.moveWindows, false), moveKey: MOVE_KEYS.includes(pca.moveKey) ? pca.moveKey : 'ControlRight' },
+    pcApps: { allow: bool(pca.allow, false), moveWindows: bool(pca.moveWindows, false), moveKey: MOVE_KEYS.includes(pca.moveKey) ? pca.moveKey : 'ControlRight', hidden: require('../shared/apps-offer.js').normHidden(pca.hidden) },
     // A phone as the peer: its screen window, apps and setup
     phone: {
       sound: bool(ph.sound, false),
@@ -250,10 +260,11 @@ function normalize(s) {
       // encoder's low-latency profile.
       direct: bool(ph.direct, false),
       lowLatency: bool(ph.lowLatency, false),
+      manageApps: Array.isArray(ph.manageApps) ? ph.manageApps.filter((x) => typeof x === 'string' && x && x.length <= 100).slice(-32) : [], // the phones whose apps may be managed here (shared/phoneapps.js)
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
-    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
+    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), keepWifi: bool(nt.keepWifi, true), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), iface: typeof nt.iface === 'string' ? nt.iface.replace(/[^\w.:@-]/g, '').slice(0, 32) : '', relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
     mount: { on: bool(mt.on, false) }, // the phone as a drive (phonedrive.js), only when Mount is clicked
     drive: { on: bool(dr.on, false), folder: typeof dr.folder === 'string' ? dr.folder.slice(0, 1024) : '', ...require('../shared/drive-folders.js').clean(dr) }, // File Sharing › TwinDesk Shared folders (shared/drive-host.js); '' = ~/TwinDesk Drive; devices and the shared folders (shared/drive-folders.js)
     // Calls, Messages, Photos and Files from a phone (shared/phonehub.js), each off until switched on.
@@ -274,8 +285,8 @@ function normalize(s) {
     // that restarts, a phone connecting don't bring the screen back).
     setup: { skipped: Array.isArray(setup.skipped) ? setup.skipped.filter((x) => typeof x === 'string').slice(0, 10) : [], done: bool(setup.done, Array.isArray(setup.skipped) && setup.skipped.length > 0) },
     // overview: what Overview shows (General › Overview); chats: Messages' chat apps; language: the UI's ('' = the system's).
-    ui: { tab: OLD_TABS[ui.tab] || (TABS.includes(ui.tab) ? ui.tab : 'overview'), overview: overviewParts(ui.overview), chats: bool(ui.chats, false), language: savedLanguage(ui.language),
-      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent) }, // General › Appearance (shared/look.js)
+    ui: { tab: OLD_TABS[ui.tab] || (TABS.includes(ui.tab) || PLUGIN_TAB.test(ui.tab) ? ui.tab : 'overview'), overview: overviewParts(ui.overview), chats: bool(ui.chats, false), language: savedLanguage(ui.language),
+      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent), themeAccent: Look.themeAccent(ui.themeAccent) }, // General › Appearance (shared/look.js)
     windows: s.windows && typeof s.windows === 'object' ? s.windows : {},
     modules: require('../shared/modules.js').normalize(s.modules), // General › Modules
     deck: s.deck && typeof s.deck === 'object' && JSON.stringify(s.deck).length < 400000 ? s.deck : null, // the Deck's layout (shared/deck-model.js normalizes it when read)

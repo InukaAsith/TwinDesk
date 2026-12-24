@@ -13,7 +13,7 @@
 //
 // JSON lines. In:  {"cmd": "info"} | {"cmd": "connect", "id"} | {"cmd": "unpair", "name"} (then info)
 //                  {"cmd": "audio", "here"} (where calls' sound goes, this one and the next) | {"cmd": "mute", "on"}
-// Out: {"ev": "info", "identity", "address", "power", "devices": [{id, name}], "error"?}
+// Out: {"ev": "info", "identity", "calls" (false: no PhoneCall in this Windows), "address", "power", "devices": [{id, name}], "error"?}
 //      {"ev": "state", "state": "connecting"|"connected"|"disconnected", "access"?, "error"?}
 //      (error "unregistered": Windows didn't let this app have the phone's line)
 //      {"ev": "call", "status": "incoming"|"dialing"|"talking"|"held"|"ended"|"lost", "here", "muted"}
@@ -41,8 +41,9 @@ namespace MacShare
         static PhoneLineTransportDevice line; // the phone connected to, this app registered for it
         static PhoneLineWatcher watcher; // Windows' phone lines: the one through `line` carries its calls
         static readonly Dictionary<Guid, PhoneLine> lines = new Dictionary<Guid, PhoneLine>();
-        static readonly Dictionary<string, PhoneCall> calls = new Dictionary<string, PhoneCall>(); // under way, by id
-        static readonly HashSet<string> placed = new HashSet<string>(); // calls already moved where asked
+        // Windows 10 has no PhoneCall (it came with build 20348, #571): the calls themselves are in Live, a
+        // class of its own, never touched there. Named here, it kept this whole helper from starting.
+        static readonly bool hasCalls = Windows.Foundation.Metadata.ApiInformation.IsTypePresent("Windows.ApplicationModel.Calls.PhoneCall");
         static volatile bool wantHere = true;
         static volatile bool wantMuted;
         static System.Threading.Timer poll; // looks for calls each second too, in case CallStateChanged doesn't come
@@ -67,8 +68,8 @@ namespace MacShare
                     if (cmd == "info") Info().Wait();
                     else if (cmd == "connect") Connect(Json.Str(m, "id", "")).Wait();
                     else if (cmd == "unpair") { Unpair(Json.Str(m, "name", "")).Wait(); Info().Wait(); }
-                    else if (cmd == "audio") { wantHere = Json.Bool(m, "here", true); ApplyAll(); }
-                    else if (cmd == "mute") { wantMuted = Json.Bool(m, "on", false); ApplyAll(); }
+                    else if (cmd == "audio") { wantHere = Json.Bool(m, "here", true); if (hasCalls) Live.ApplyAll(); }
+                    else if (cmd == "mute") { wantMuted = Json.Bool(m, "on", false); if (hasCalls) Live.ApplyAll(); }
                 }
                 catch (Exception e) { Console.Error.WriteLine(cmd + ": " + e.Message); }
             }
@@ -117,6 +118,7 @@ namespace MacShare
             Dictionary<string, object> o = new Dictionary<string, object>();
             o["ev"] = "info";
             o["identity"] = HasIdentity();
+            o["calls"] = hasCalls; // false: Windows can't move a call's sound here
             o["address"] = "";
             o["power"] = false;
             List<object> devices = new List<object>();
@@ -195,6 +197,7 @@ namespace MacShare
 
         static async Task Watch()
         {
+            if (!hasCalls) return;
             if (watcher != null) { lock (gate) lines.Clear(); watcher.Stop(); watcher = null; } // another phone: its lines again
             try
             {
@@ -209,12 +212,12 @@ namespace MacShare
             catch (Exception e) { Console.Error.WriteLine("lines: " + e.Message); return; }
             PhoneCallManager.CallStateChanged -= OnCallState;
             PhoneCallManager.CallStateChanged += OnCallState;
-            if (poll == null) poll = new System.Threading.Timer(o => Refresh(), null, 1000, 1000);
+            if (poll == null) poll = new System.Threading.Timer(o => Live.Refresh(), null, 1000, 1000);
         }
 
         static void OnCallState(object s, object e)
         {
-            Refresh();
+            Live.Refresh();
         }
 
         // Its Bluetooth address, from either kind of id ("...&384A8081BFCF_C00000000#..."), to match a line to it.
@@ -234,91 +237,98 @@ namespace MacShare
                     && (string.Equals(l.TransportDeviceId, d.DeviceId, StringComparison.OrdinalIgnoreCase)
                         || (Addr(l.TransportDeviceId).Length > 0 && Addr(l.TransportDeviceId) == Addr(d.DeviceId)));
                 lock (gate) { if (ours) lines[id] = l; else lines.Remove(id); }
-                if (ours) Refresh(); // a call already under way
+                if (ours) Live.Refresh(); // a call already under way
             }
             catch (Exception e) { Console.Error.WriteLine("line: " + e.Message); }
         }
 
-        static async void Refresh()
+        // The calls themselves, only where Windows has PhoneCall (hasCalls).
+        static class Live
         {
-            try
+            static readonly Dictionary<string, PhoneCall> calls = new Dictionary<string, PhoneCall>(); // under way, by id
+            static readonly HashSet<string> placed = new HashSet<string>(); // calls already moved where asked
+
+            public static async void Refresh()
             {
-                List<PhoneLine> mine;
-                lock (gate) mine = new List<PhoneLine>(lines.Values);
-                foreach (PhoneLine l in mine)
+                try
                 {
-                    PhoneCallsResult r = await l.GetAllActivePhoneCallsAsync();
-                    if (r.OperationStatus != PhoneLineOperationStatus.Succeeded) continue;
-                    foreach (PhoneCall c in r.AllActivePhoneCalls)
-                        if (c.Status != PhoneCallStatus.Ended && c.Status != PhoneCallStatus.Lost) Track(c); // Windows lists the last one a while after
+                    List<PhoneLine> mine;
+                    lock (gate) mine = new List<PhoneLine>(lines.Values);
+                    foreach (PhoneLine l in mine)
+                    {
+                        PhoneCallsResult r = await l.GetAllActivePhoneCallsAsync();
+                        if (r.OperationStatus != PhoneLineOperationStatus.Succeeded) continue;
+                        foreach (PhoneCall c in r.AllActivePhoneCalls)
+                            if (c.Status != PhoneCallStatus.Ended && c.Status != PhoneCallStatus.Lost) Track(c); // Windows lists the last one a while after
+                    }
                 }
+                catch (Exception e) { Console.Error.WriteLine("calls: " + e.Message); }
             }
-            catch (Exception e) { Console.Error.WriteLine("calls: " + e.Message); }
-        }
 
-        static void Track(PhoneCall c)
-        {
-            lock (gate)
+            static void Track(PhoneCall c)
             {
-                if (calls.ContainsKey(c.CallId)) return;
-                calls[c.CallId] = c;
-            }
-            c.StatusChanged += (s, o) => Changed(s);
-            c.AudioDeviceChanged += (s, o) => Changed(s);
-            c.IsMutedChanged += (s, o) => Changed(s);
-            Changed(c);
-        }
-
-        // Moved where asked once, as it starts (the phone's own switch is the person's after that).
-        static void Changed(PhoneCall c)
-        {
-            try
-            {
-                PhoneCallStatus st = c.Status;
-                bool live = st != PhoneCallStatus.Ended && st != PhoneCallStatus.Lost;
-                bool first = false;
                 lock (gate)
                 {
-                    if (!live) { calls.Remove(c.CallId); placed.Remove(c.CallId); }
-                    else if ((st == PhoneCallStatus.Dialing || st == PhoneCallStatus.Talking) && placed.Add(c.CallId)) first = true;
+                    if (calls.ContainsKey(c.CallId)) return;
+                    calls[c.CallId] = c;
                 }
-                if (first) Apply(c);
-                Dictionary<string, object> o = new Dictionary<string, object>();
-                o["ev"] = "call";
-                o["status"] = st.ToString().ToLowerInvariant();
-                o["here"] = live && c.AudioDevice == PhoneCallAudioDevice.LocalDevice;
-                o["muted"] = live && c.IsMuted;
-                Emit(o);
+                c.StatusChanged += (s, o) => Changed(s);
+                c.AudioDeviceChanged += (s, o) => Changed(s);
+                c.IsMutedChanged += (s, o) => Changed(s);
+                Changed(c);
             }
-            catch (Exception e) { Console.Error.WriteLine("call: " + e.Message); }
-        }
 
-        static void ApplyAll()
-        {
-            List<PhoneCall> now;
-            lock (gate) now = new List<PhoneCall>(calls.Values);
-            foreach (PhoneCall c in now) Apply(c);
-        }
-
-        static void Apply(PhoneCall c)
-        {
-            try
+            // Moved where asked once, as it starts (the phone's own switch is the person's after that).
+            static void Changed(PhoneCall c)
             {
-                PhoneCallStatus st = c.Status;
-                if (st != PhoneCallStatus.Dialing && st != PhoneCallStatus.Talking && st != PhoneCallStatus.Held) return;
-                PhoneCallAudioDevice want = wantHere ? PhoneCallAudioDevice.LocalDevice : PhoneCallAudioDevice.RemoteDevice;
-                if (c.AudioDevice != want)
+                try
                 {
-                    PhoneCallOperationStatus r = c.ChangeAudioDevice(want);
-                    if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("audio " + want + ": " + r);
+                    PhoneCallStatus st = c.Status;
+                    bool live = st != PhoneCallStatus.Ended && st != PhoneCallStatus.Lost;
+                    bool first = false;
+                    lock (gate)
+                    {
+                        if (!live) { calls.Remove(c.CallId); placed.Remove(c.CallId); }
+                        else if ((st == PhoneCallStatus.Dialing || st == PhoneCallStatus.Talking) && placed.Add(c.CallId)) first = true;
+                    }
+                    if (first) Apply(c);
+                    Dictionary<string, object> o = new Dictionary<string, object>();
+                    o["ev"] = "call";
+                    o["status"] = st.ToString().ToLowerInvariant();
+                    o["here"] = live && c.AudioDevice == PhoneCallAudioDevice.LocalDevice;
+                    o["muted"] = live && c.IsMuted;
+                    Emit(o);
                 }
-                if (c.IsMuted != wantMuted)
-                {
-                    PhoneCallOperationStatus r = wantMuted ? c.Mute() : c.Unmute();
-                    if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("mute: " + r);
-                }
+                catch (Exception e) { Console.Error.WriteLine("call: " + e.Message); }
             }
-            catch (Exception e) { Console.Error.WriteLine("apply: " + e.Message); }
+
+            public static void ApplyAll()
+            {
+                List<PhoneCall> now;
+                lock (gate) now = new List<PhoneCall>(calls.Values);
+                foreach (PhoneCall c in now) Apply(c);
+            }
+
+            static void Apply(PhoneCall c)
+            {
+                try
+                {
+                    PhoneCallStatus st = c.Status;
+                    if (st != PhoneCallStatus.Dialing && st != PhoneCallStatus.Talking && st != PhoneCallStatus.Held) return;
+                    PhoneCallAudioDevice want = wantHere ? PhoneCallAudioDevice.LocalDevice : PhoneCallAudioDevice.RemoteDevice;
+                    if (c.AudioDevice != want)
+                    {
+                        PhoneCallOperationStatus r = c.ChangeAudioDevice(want);
+                        if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("audio " + want + ": " + r);
+                    }
+                    if (c.IsMuted != wantMuted)
+                    {
+                        PhoneCallOperationStatus r = wantMuted ? c.Mute() : c.Unmute();
+                        if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("mute: " + r);
+                    }
+                }
+                catch (Exception e) { Console.Error.WriteLine("apply: " + e.Message); }
+            }
         }
 
         // The phone forgotten here: every paired Bluetooth device with its name, classic and LE (a

@@ -328,6 +328,8 @@ namespace MacShare
 #endif
                         capture.ResistancePx = Json.Num(c, "resistancePx", 120);
                         capture.CooldownMs = (int)Json.Num(c, "cooldownMs", 250);
+                        capture.ArrivalGuardMs = (int)Json.Num(c, "arrivalGuardMs", 500);
+                        capture.ArrivalGuardPx = (int)Json.Num(c, "arrivalGuardPx", 8);
                         capture.DwellMs = (int)Json.Num(c, "dwellMs", 150);
                         capture.EdgeZones = Capture.ParseZones(Json.Str(c, "zones", null));
                         capture.HotkeyVks = HotkeyVks(Json.Str(c, "hotkey", "AltRight"));
@@ -338,11 +340,14 @@ namespace MacShare
                         capture.DeadmanMs = (int)Json.Num(c, "deadmanMs", 1500);
                         capture.DoubleTapMs = (int)Json.Num(c, "doubleTapMs", 400);
                         capture.Gestures = Json.Bool(c, "gestures", true);
+                        capture.Flash.GlowOn = Json.Bool(c, "flash", true); // Mouse › Crossing animation
                         Shake.Home.SetLevel(Json.Str(c, "shake", "normal")); // Mouse › Shake strength (Shake.cs)
                         capture.CrossingModifier = Json.Str(c, "crossingModifier", "");
                         capture.StayFullscreen = Json.Bool(c, "stayFullscreen", false); // #373 (FullscreenGuard.cs)
                         capture.Emergency = new EmergencyShortcut(Json.Str(c, "emergencyKeys", EmergencyShortcut.Fallback));
                         break;
+                    case "crossAnim": capture.Flash.SetAnim(Json.Obj(c, "anim")); break; // a plugin's (shared/crossanim.js), null: ours
+                    case "crossAnimPlay": capture.Flash.Play(new Point((int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0)), Json.Str(c, "side", null), Json.Bool(c, "leaving", true)); break; // its preview
                     case "crossingWatch": capture.WatchCrossingFlags(); break; // hold-to-cross (Crossing.cs)
                     case "dragStrip": if (dragRelay != null) dragRelay.Update(c); break; // Full KVM: the service's capture (DragRelay.cs)
                     case "dragHold": capture.HoldReturn = Json.Bool(c, "on", false); break; // Full KVM: a drag on the way back, caught by the user's helper
@@ -429,9 +434,12 @@ namespace MacShare
                     case "wifiLowLatency": c["applied"] = Wlan.Set(Json.Bool(c, "on", false)); break; // Wlan.cs: media streaming mode, no background scans
                     case "displayExtend": c["changed"] = Display.ExtendIfDuplicated(Json.Str(c, "monitor", "")); break;
                     // PC apps on the Mac
-                    case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(); }); return;
+                    case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(Json.Bool(c, "iconic", false)); }); return;
                     // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
                     case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
+                    case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
+                        SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
+                        break;
                     case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":
                     case "deckState": case "deckApps": case "deckAppOpen": case "deckMix": case "deckMixSet": case "deckMedia": case "deckMediaCtl":
                         {
@@ -601,6 +609,7 @@ namespace MacShare
                         c["layout"] = Keys.Layout();
                         c["shift"] = Keys.Layout(true);
                         c["type"] = true;
+                        c["letters"] = Keys.Letters();
                         c["im"] = InputMethods.Current(); // typing with an input method: its language
                         break;
                     case "selectInput": // an input method of the other computer's language ({lang}), or back to ours ({restore}); in line: keys after it go to it
@@ -647,7 +656,7 @@ namespace MacShare
             if (cmd == "folderAt") { reply["path"] = c["path"]; reply["desktop"] = c["desktop"]; }
             if (cmd == "keyLayout")
             {
-                reply["layout"] = c["layout"]; reply["shift"] = c["shift"]; reply["type"] = c["type"]; reply["selectInput"] = true;
+                reply["layout"] = c["layout"]; reply["shift"] = c["shift"]; reply["type"] = c["type"]; reply["letters"] = c["letters"]; reply["selectInput"] = true;
                 if (c["im"] != null) reply["im"] = c["im"];
             }
             if (cmd == "selectInput" && c.ContainsKey("found")) reply["found"] = c["found"];

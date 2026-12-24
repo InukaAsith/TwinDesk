@@ -26,10 +26,12 @@ UI.tab({
     const swap = UI.switch((v) => api.setKeys({ swapCtrlCmd: v }), { label: t('Swap Ctrl and Command') });
     const otherHotkey = UI.row('', '', [], { literal: true });
     const swapRow = UI.row(t('⌘ works as Ctrl'), t('So ⌘C copies here'), [swap]);
+    const theirs = UI.switch((v) => api.setKeys({ typeTheirs: v }), { label: t('Always type the other keyboard’s letters') });
+    const theirsRow = UI.row(t('Always type the other keyboard’s letters'), t('Off: when this PC has that language too, its own language switch decides'), [theirs]);
     const shortcutsRow = UI.row(t('Shortcuts on {name}'), t('Ctrl works as ⌘, so Ctrl+C copies there'));
     const status = UI.inputStatus();
     const pair = UI.dirCards(
-      { on: { get: (s) => s.kvm.beDriven, set: (v) => api.setKvm({ beDriven: v }) }, label: t('Type on {me} with {name}’s keyboard'), rows: [otherHotkey, swapRow] },
+      { on: { get: (s) => s.kvm.beDriven, set: (v) => api.setKvm({ beDriven: v }) }, label: t('Type on {me} with {name}’s keyboard'), rows: [otherHotkey, swapRow, theirsRow] },
       { on: { get: (s) => s.kvm.driveOther, set: (v) => api.setKvm({ driveOther: v }) }, label: t('Type on {name} with {me}’s keyboard'), rows: [shortcutsRow] },
     );
 
@@ -40,7 +42,7 @@ UI.tab({
       pair.el,
       UI.card(t('Right now'), [status], { cls: 'keep-on' }),
     );
-    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Modifier keys (shared/ui-modmap.js)
+    const modMap = UI.modMapCard ? UI.modMapCard() : null; // Key presets (shared/ui-key-presets.js)
     if (modMap) body.append(modMap.el);
     if (jump) body.append(jump.el);
 
@@ -67,6 +69,7 @@ UI.tab({
       swapRow.hidden = p.os !== 'mac';
       shortcutsRow.hidden = p.os !== 'mac';
       swap.set(s.keys.swapCtrlCmd);
+      theirs.set(s.keys.typeTheirs === true);
     };
   },
 });

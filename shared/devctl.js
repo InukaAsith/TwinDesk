@@ -12,6 +12,8 @@
 // says asks reads its own volume, Bluetooth… (processes: PowerShell on Windows) only while asked
 // within ASKED_MS, instead of every POLL_MS for the whole session. A peer without asks (an older
 // TwinDesk, a phone): every POLL_MS as before.
+// perf: 1 in our dev.state: a phone may ask how busy this computer is (perf.ask, shared/perf.js, loaded
+// with the first ask), whatever modules are on. Nothing is read or sent for it otherwise.
 // link: on(type | 'welcome' | 'closed', fn), send(msg), current? (the session's ctx: os)
 // local: DevLocal (shared/devlocal.js); adb() → {adb, serial} while a phone's wireless debugging is
 // ready (what an app can't switch on the phone goes that way: shared/devadb.js), else null.
@@ -67,9 +69,10 @@ class DevCtl extends EventEmitter {
   // watching(): this side's window is on screen (so it asks the other side); null: never asks.
   // sharedLocal: one DevLocal for every device's DevCtl (devctl-mesh.js): a device going stops only a
   // ring it started, and DevCtlSet hears the ring stopping by itself.
-  constructor({ link, local, adb, version = '', peerName = null, watching = null, sharedLocal = false }) {
+  // perf: {helper()?} for shared/perf.js (the Mac's helper); null: this side never offers it.
+  constructor({ link, local, adb, version = '', peerName = null, watching = null, sharedLocal = false, perf = {} }) {
     super();
-    Object.assign(this, { link, local, adb: adb || (() => null), version, peerName, watching, sharedLocal });
+    Object.assign(this, { link, local, adb: adb || (() => null), version, peerName, watching, sharedLocal, perf });
     this.rang = false; // this device started a ring here
     this.askedAt = 0; // the other side's last ask
     this.told = new Set(); // device|version already told about this run
@@ -100,6 +103,7 @@ class DevCtl extends EventEmitter {
       if (first) this._checkApp();
     });
     link.on(T.DO, (m) => this._asked(m || {}));
+    if (perf) link.on('perf.ask', () => this._perfAsked());
     if (local && !sharedLocal) local.onStop = () => this._sendState(true); // ringing stopped by itself
     this.timer = setInterval(() => {
       if (!this.sessionUp) return;
@@ -176,10 +180,21 @@ class DevCtl extends EventEmitter {
     setTimeout(() => this._sendState(true), m.do === 'bluetooth' ? 1500 : 300); // the radio takes a moment
   }
 
+  // A tap on a phone's PC performance widget: one answer to each ask.
+  async _perfAsked() {
+    const cur = this.link.current;
+    if (!this.sessionUp || !cur || (cur.os !== 'android' && cur.os !== 'ios')) return;
+    const { shared, T: PT } = require('./perf.js');
+    try {
+      const v = await shared({ helper: this.perf.helper, battery: () => (this.local && this.local.batteryKnown ? this.local.batteryKnown() : {}) }).get();
+      if (this.sessionUp) this.link.send({ t: PT.PERF, ...v });
+    } catch (e) { console.log('[perf] ' + e.message); }
+  }
+
   async _sendState(force) {
     if (!this.local || !this.sessionUp) return;
     const st = await this.local.state();
-    const msg = { t: T.STATE, can: this.local.can(), ...st, ...(this.version ? { app: { v: this.version, f: AppInfo.mine() } } : {}), ...(this.watching ? { asks: 1 } : {}) };
+    const msg = { t: T.STATE, can: this.local.can(), ...st, ...(this.version ? { app: { v: this.version, f: AppInfo.mine() } } : {}), ...(this.watching ? { asks: 1 } : {}), ...(this.perf ? { perf: 1 } : {}) };
     const k = JSON.stringify(msg);
     if (!force && k === this.mine) return;
     this.mine = k;

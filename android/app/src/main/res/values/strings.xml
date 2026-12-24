@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android itself shows (launcher shortcuts, the share sheet, Quick Settings, Accessibility),
-     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es and values-iw have the translations. The app's own pages use I18n.kt. -->
+     in the phone's language: values-zh-rCN, values-b+zh+Hant, values-ru, values-tr, values-pt-rBR, values-de, values-es, values-iw, values-pl, values-pa and values-uk have the translations. The app's own pages use I18n.kt. -->
 <resources>
     <string name="sc_adb_short">Wireless debugging</string>
     <string name="sc_adb_long">Turn on wireless debugging</string>
@@ -16,4 +16,15 @@
     <string name="label_open">Open on computer</string>
     <string name="label_clip_tile">Send clipboard</string>
     <string name="label_power_tile">TwinDesk</string>
+    <!-- The home screen widgets, in the widget picker (Widgets.kt) -->
+    <string name="widget_perf">PC performance</string>
+    <string name="widget_perf_desc">How busy your computer is</string>
+    <string name="widget_media">Now playing</string>
+    <string name="widget_media_desc">What plays on your computer</string>
+    <string name="widget_send">Send to computer</string>
+    <string name="widget_send_desc">Files, the clipboard or a photo to your computer</string>
+    <string name="widget_actions">Quick actions</string>
+    <string name="widget_actions_desc">Lock, ring, volume and more in one tap</string>
+    <string name="widget_unlock">Unlock</string>
+    <string name="widget_unlock_desc">Unlock your computer with your fingerprint</string>
 </resources>

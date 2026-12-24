@@ -24,6 +24,8 @@ const HOME = os.homedir();
 const DATA = process.env.XDG_DATA_HOME || path.join(HOME, '.local', 'share');
 const CONFIG = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
 const UCA_ID = 'twindesk-send-files';
+const QR = 'qr'; // --send-to=qr: Share by QR code's window, sharing them
+const QR_LABEL = 'Share by QR code (TwinDesk)';
 const SHARE = '--td share';
 const SHARE_LABEL = 'Share folder (TwinDesk)';
 const OLD_SHARE_LABELS = ['Share with phone (TwinDesk)']; // its name before shared folders: its scripts go
@@ -105,6 +107,8 @@ class SendTo {
       ...p, label: 'Send to ' + p.name + ' (TwinDesk)', n: i,
       exec: launcher().map(desk).join(' ') + ' ' + ARG + (p.id ? ' ' + TO + p.id : '') + ' %F',
     }));
+    // And Share by QR code, paired or not: for a device without TwinDesk (shared/qrshare-host.js).
+    entries.push({ id: QR, name: 'a device without TwinDesk', label: QR_LABEL, n: entries.length, exec: launcher().map(desk).join(' ') + ' ' + ARG + ' ' + TO + QR + ' %F' });
     try {
       // Scripts menus: the file name is the label.
       for (const [dir, cmd] of [[path.join(DATA, 'nautilus', 'scripts'), 'nautilus'], [path.join(CONFIG, 'caja', 'scripts'), 'caja']]) {
@@ -210,6 +214,7 @@ class SendTo {
       && !skip.has(path.resolve(a)) && fs.existsSync(a)).slice(0, 1000);
     if (!paths.length) return true;
     const toArg = list.find((a) => typeof a === 'string' && a.startsWith(TO));
+    if (toArg === TO + QR) { require('../shared/qrshare-host.js').queue(paths); return true; }
     const to = toArg && this.bus ? toArg.slice(TO.length) : null;
     if (!(to ? this.bus.connectedIds().includes(to) : this.link.status.state === 'connected')) {
       this.pending = { paths, until: Date.now() + 30000, to }; // sent once the link is up

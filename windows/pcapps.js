@@ -12,6 +12,7 @@ const path = require('path');
 const P = require('../shared/protocol.js');
 const { script } = require('./ps');
 const RemoteInput = require('./remote-input');
+const { offer } = require('../shared/apps-offer.js');
 const PcScreen = require('./pcscreen'); // fps()
 
 const T = P.T;
@@ -58,10 +59,11 @@ class PcApps {
     this.sentKey = '';
     this.message = '';
     this.input = new RemoteInput(opts);
+    this.offer = offer({ hidden: () => this.settings.pcApps.hidden, allowed: () => this.allowed, connected: () => this.link.status.state === 'connected', list: () => this._list() });
 
     const link = this.link;
-    link.on('welcome', () => { this.generation++; this.macAccepts = false; this.sentKey = ''; });
-    link.on('closed', () => { this.generation++; clearTimeout(this.timer); this.timer = null; this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
+    link.on('welcome', () => { this.offer.reset(); this.generation++; this.macAccepts = false; this.sentKey = ''; });
+    link.on('closed', () => { this.offer.reset(); this.generation++; clearTimeout(this.timer); this.timer = null; this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
     link.on(T.PAPP_POLICY, (m) => {
       this.macAccepts = m.accept === true;
       if (this.macAccepts && this.allowed) this._build().catch(() => {}); // icons ready before the Mac asks
@@ -116,7 +118,13 @@ class PcApps {
       if (this.launched.size) this._poll(true);
       else this._sync([]);
     }
+    this.offer.changed();
     this.onChange();
+  }
+
+  // This computer's apps for Apps › Apps it can open, the hidden ones too.
+  ownApps() {
+    return this._build();
   }
 
   // ReZume: the windows of an app that's open here (its exe), streamed to the other computer.
@@ -223,10 +231,11 @@ class PcApps {
   }
 
   async _list() {
+    this.offer.asked();
     const generation = this.generation;
     if (!this.allowed) return this.link.send({ t: T.PAPPS_RESULT, apps: [] });
     try {
-      const apps = await this._build();
+      const apps = this.offer.shown(await this._build());
       if (!this._current(generation)) return;
       this.message = '';
       this.link.send({ t: T.PAPPS_RESULT, apps });
@@ -250,18 +259,38 @@ class PcApps {
   }
 
   async _launchOne(id, generation) {
+    const hid = !this.offer.has(id); // hidden here: as if it weren't installed
     const reply = (ok, why) => this.link.send(why ? { t: T.PAPP_LAUNCHED, id, ok, why } : { t: T.PAPP_LAUNCHED, id, ok });
     if (!this.allowed) return reply(false, 'This computer doesn’t let you open its apps (its Apps tab)');
     const app = (await this._apps().catch(() => [])).find((a) => a.id === id);
     if (!this._current(generation)) return;
-    if (!app) return reply(false, 'No such app on this PC');
+    if (!app || hid) return reply(false, 'No such app on this PC');
     const open = this.windows.find((w) => w.id === id);
     if (open) {
       this._raise(open.wid);
       return reply(true);
     }
-    const now = await this.helper.request('windows').catch(() => ({ windows: [] }));
+    const [now, min] = await Promise.all([
+      this.helper.request('windows').catch(() => ({ windows: [] })),
+      this.helper.request('deckMinWins').catch(() => ({ windows: [] })),
+    ]);
     if (!this._current(generation)) return;
+    const prev = this.launched.get(id);
+    const lowId = id.toLowerCase();
+    const minWin = (min.windows || []).find((w) => (w.aumid && w.aumid.toLowerCase() === lowId)
+      || (app.exe && String(w.exe || '').toLowerCase() === app.exe)
+      || (prev && (prev.pids.has(w.pid) || prev.pids.has(w.ppid))));
+    if (minWin) {
+      const pids = new Set(prev ? prev.pids : []);
+      if (minWin.pid) pids.add(minWin.pid);
+      this.launched.set(id, {
+        id, exe: app.exe || String(minWin.exe || '').toLowerCase(), pids, since: Date.now(), had: true, lastSeen: Date.now(),
+        before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
+      });
+      this._raise(minWin.wid);
+      this._poll(true);
+      return reply(true);
+    }
     this.launched.set(id, {
       id, exe: app.exe, pids: new Set(), since: Date.now(), had: false, lastSeen: 0,
       before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
@@ -402,6 +431,7 @@ class PcApps {
 
   // Quit: stop the window streams (the apps keep running on the PC).
   shutdown() {
+    this.offer.reset();
     this.stopped = true;
     this.generation++;
     this.syncGeneration++;
@@ -416,7 +446,7 @@ class PcApps {
   }
 
   view() {
-    return { allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, message: this.message };
+    return { allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, hidden: this.settings.pcApps.hidden || [], message: this.message };
   }
 }
 

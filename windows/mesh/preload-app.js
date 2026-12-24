@@ -6,6 +6,7 @@ const call = (name) => (...args) => ipcRenderer.invoke(name, ...args);
 
 contextBridge.exposeInMainWorld('macshare', {
   getState: call('getState'),
+  setMenu: call('setMenu'), // the right-click menu's entries
   setLanguage: call('setLanguage'),
   setLook: call('setLook'), // General › Appearance: theme and accent colour
   onState: (fn) => ipcRenderer.on('state', (_e, s) => fn(s)),
@@ -23,6 +24,8 @@ contextBridge.exposeInMainWorld('macshare', {
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
+  wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
+  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off)
   notifReply: call('notifReply'), // answer a phone chat's notification
   importCancel: call('importCancel'), // Explorer's Import / Capture from phone: stop
@@ -54,6 +57,7 @@ contextBridge.exposeInMainWorld('macshare', {
   removeFromLayout: call('removeFromLayout'),
   devHelperEvent: call('devHelperEvent'), // dev only: the main process has no handler without MACSHARE_DEV_PORT
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),
@@ -67,10 +71,14 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  clearNotifHistory: call('clearNotifHistory'),
   pinHistory: call('pinHistory'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
+  plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
+  onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
   relaunch: call('relaunch'),
   setEncoder: call('setEncoder'),
   setAudio: call('setAudio'),
@@ -99,6 +107,7 @@ contextBridge.exposeInMainWorld('macshare', {
   pauseSend: call('pauseSend'),
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
+  transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
@@ -137,8 +146,10 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneInstallApps: call('phoneInstallApps'),
   phoneAssets: call('phoneAssets'),
   sysApps: call('sysApps'), // shared/sysapps.js
+  phoneApps: call('phoneApps'), // shared/phoneapps.js
   textBackup: call('textBackup'), // shared/textbackup.js
   setPcApps: call('setPcApps'),
+  ownApps: call('ownApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
   addVirtual: call('addVirtual'),

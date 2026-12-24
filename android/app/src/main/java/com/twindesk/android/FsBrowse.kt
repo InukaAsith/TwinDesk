@@ -86,6 +86,14 @@ class FsBrowse(private val core: Core) {
     }
 
     // To the computer's Downloads, folders with what's in them (their paths kept).
+    // One file for the phone window's tray there (fs.save with a batch): quietly, as Photo backup's.
+    fun one(path: String, batch: String) {
+        val f = if (allowed()) at(path)?.takeIf { it.isFile } else null
+        if (f == null || !core.files.send(listOf(Files.Item(Uri.fromFile(f), f.name, f.length(), f.name)), "backup", batch)) {
+            core.send(msg(Proto.T.FS_DONE, "ref" to batch, "ok" to false))
+        }
+    }
+
     fun save(paths: JSONArray?) {
         if (!allowed()) return
         val items = ArrayList<Files.Item>()

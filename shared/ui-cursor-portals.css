@@ -56,6 +56,11 @@
 .cp-list-bar[hidden], .cp-list-status[hidden] { display: none; }
 .cp-list { display: flex; flex-direction: column; gap: 6px; }
 .cp-list:empty { display: none; }
+.cp-transfer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
+.cp-transfer-box { display: flex; flex-direction: column; gap: 8px; }
+.cp-transfer-box[hidden] { display: none; }
+.cp-transfer-text { width: 100%; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--control-line, rgba(127,127,127,.35)); background: var(--control, rgba(127,127,127,.08)); color: var(--text); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px; resize: vertical; }
+.cp-transfer-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .cp-rule { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--control, rgba(127,127,127,.08)); font-size: 12.5px; cursor: pointer; border: 1px solid transparent; transition: border-color .12s ease, background .12s ease; }
 .cp-rule:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-soft, rgba(10,132,255,.35)); }
 .cp-rule-open { box-shadow: inset 0 0 0 1px var(--accent, #0a84ff); }

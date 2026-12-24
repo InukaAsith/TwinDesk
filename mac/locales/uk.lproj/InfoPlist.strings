@@ -1,0 +1,10 @@
+/* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
+"NSLocalNetworkUsageDescription" = "TwinDesk потрібно знаходити інші ваші комп’ютери в локальній мережі та підключатися до них.";
+"NSMicrophoneUsageDescription" = "TwinDesk потрібно передавати звук між Mac та іншими комп’ютерами.";
+"NSAudioCaptureUsageDescription" = "TwinDesk потрібно передавати звук із цього Mac на інші комп’ютери.";
+"NSCameraUsageDescription" = "Під час спільного доступу до камери TwinDesk показує зображення з камери цього Mac на інших комп’ютерах.";
+"NSAppleEventsUsageDescription" = "TwinDesk потрібно отримувати від Finder шлях до поточної папки, щоб копіювати й вставляти в неї файли.";
+"NSBluetoothAlwaysUsageDescription" = "TwinDesk потрібно підключатися до телефонів і комп’ютерів через Bluetooth, коли вони перебувають у різних мережах.";
+"NSLocationUsageDescription" = "macOS показує мережі Wi-Fi лише програмам із доступом до геолокації. TwinDesk потрібен цей доступ, щоб підключатися до Wi-Fi телефона або комп’ютера в іншій мережі та передавати файли.";
+"NSLocationWhenInUseUsageDescription" = "macOS показує мережі Wi-Fi лише програмам із доступом до геолокації. TwinDesk потрібен цей доступ, щоб підключатися до Wi-Fi телефона або комп’ютера в іншій мережі та передавати файли.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "macOS показує мережі Wi-Fi лише програмам із доступом до геолокації. TwinDesk потрібен цей доступ, щоб підключатися до Wi-Fi телефона або комп’ютера в іншій мережі та передавати файли.";

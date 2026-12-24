@@ -79,7 +79,9 @@ class Rezume(core: Core) : Feature(core) {
         )
     }
 
-    override fun onWelcome(host: Host) {
+    override fun onWelcome(host: Host) = sessionStarted()
+
+    fun sessionStarted() {
         incoming = null
         outId = ""; outKey = ""; seenKey = ""
         detectSaid = null
@@ -186,7 +188,7 @@ class Rezume(core: Core) : Feature(core) {
     }.getOrDefault("")
 
     private fun icon(pkg: String): String = icons.getOrPut(pkg) {
-        if (core.link.ble) return "" // slow there: the computer has the phone's app list
+        if (core.link.connected && core.link.ble) return "" // slow there: the computer has the phone's app list
         runCatching {
             val d = core.ctx.packageManager.getApplicationIcon(pkg)
             val size = 64
@@ -224,7 +226,7 @@ class Rezume(core: Core) : Feature(core) {
         val url = URL_IN.find(text)?.value ?: return tr("That has no link to open")
         val p = peer
         val name = core.host?.name ?: tr("your computer")
-        if (p == null) return tr("{name} has no ReZume yet: update TwinDesk there", "name" to name)
+        if (p == null) return tr("No ReZume on {name}. Update TwinDesk.", "name" to name)
         if (!p.optBoolean("on") || !p.optBoolean("web", true)) return tr("ReZume is off on {name}", "name" to name)
         send(JSONObject().put("kind", "web").put("url", url).put("title", Uri.parse(url).host?.removePrefix("www.") ?: url).put("app", "").put("appName", ""), true)
         return null

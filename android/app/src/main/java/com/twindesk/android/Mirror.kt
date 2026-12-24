@@ -74,6 +74,9 @@ class PhoneMirror(core: Core) : Feature(core) {
         core.changed()
     }
 
+    // Near.kt: this phone went away from the computer: its screen stops there.
+    fun off() = want(false, "")
+
     fun failed(why: String) {
         error = why
         tell()

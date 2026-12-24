@@ -5,6 +5,7 @@
 // /dev/uinput, and the uinput module loads now and at every start. linux-helper/bin/twindesk-pad
 // makes the gamepad and feeds it the pad states on its stdin. Loaded only when Real gamepad is on.
 const { execFile, spawn } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const fs = require('fs');
 const path = require('path');
 
@@ -36,7 +37,7 @@ const driver = {
 
   async install() {
     const r = await new Promise((resolve) => {
-      execFile('pkexec', ['sh', '-c', INSTALL], { timeout: 120000 }, (err, _out, stderr) => resolve({ err, stderr: String(stderr || '').trim() }));
+      execFile(...Pkexec.command('pkexec', ['sh', '-c', INSTALL]), { timeout: 120000 }, (err, _out, stderr) => resolve({ err, stderr: String(stderr || '').trim() }));
     });
     if (r.err) throw new Error(r.err.code === 126 ? 'The password prompt was closed' : (r.stderr.split('\n').pop() || 'pkexec failed'));
     for (let i = 0; i < 30 && !writable(); i++) await new Promise((res) => setTimeout(res, 100));

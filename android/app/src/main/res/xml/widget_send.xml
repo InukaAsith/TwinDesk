@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="40dp"
+    android:minResizeWidth="40dp" android:minResizeHeight="40dp"
+    android:targetCellWidth="2" android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:configure="com.twindesk.android.WidgetConfigActivity"
+    android:description="@string/widget_send_desc"
+    android:previewImage="@drawable/widget_preview_send"
+    android:initialLayout="@layout/widget_root"
+    android:updatePeriodMillis="0" />

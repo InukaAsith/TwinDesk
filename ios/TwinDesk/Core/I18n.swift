@@ -12,7 +12,7 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"),
     ]
     private static let key = "language"
 
@@ -54,6 +54,16 @@ final class I18n: ObservableObject {
         if first.hasPrefix("de") { return "de" }
         if first.hasPrefix("es") { return "es" }
         if first.hasPrefix("he") || first.hasPrefix("iw") { return "he" }
+        if first.hasPrefix("pl") { return "pl" }
+        if first.hasPrefix("it") { return "it" }
+        if first.hasPrefix("uk") { return "uk" }
+        if first.hasPrefix("si") { return "si" }
+        // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
+        let parts = first.split(separator: "-")
+        if parts.first == "pa" {
+            let script = parts.count > 1 && parts[1].count == 4 ? parts[1] : nil
+            if script == "guru" || (script == nil && !parts.contains("pk")) { return "pa" }
+        }
         return "en"
     }
 

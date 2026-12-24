@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sinhala for what Android itself shows. -->
+<resources>
+    <string name="sc_adb_short">Wireless debugging</string>
+    <string name="sc_adb_long">Wireless debugging සක්‍රිය කරන්න</string>
+    <string name="sc_screen_short">Mac තිරය</string>
+    <string name="sc_screen_long">Mac හි තිරය පෙන්වන්න</string>
+    <string name="input_service">TwinDesk: ඔබේ පරිගණකයේ mouse සහ keyboard</string>
+    <string name="input_service_desc">TwinDesk හි pair කළ පරිගණකයට, wireless debugging නොමැති විට (උදාහරණයක් ලෙස Bluetooth හරහා), එහි mouse සහ keyboard සමඟ මෙම දුරකථනයේ tap, scroll සහ type කිරීමට ඉඩ දෙයි. ඔබ එහි cursor බෙදාගන්නා අතරේ එම පරිගණකය එවන දේට පමණක් TwinDesk ක්‍රියා කරයි; එය ඔබේ තිරය කියවන්නේ නැත.</string>
+    <string name="label_screen">Mac තිරය</string>
+    <string name="label_remote">Remote</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">පරිගණකයට යවන්න</string>
+    <string name="label_copy">පරිගණකයට පිටපත් කරන්න</string>
+    <string name="label_open">පරිගණකයේ විවෘත කරන්න</string>
+    <string name="label_clip_tile">Clipboard යවන්න</string>
+    <string name="label_power_tile">TwinDesk</string>
+    <!-- The home screen widgets, in the widget picker (Widgets.kt) -->
+    <string name="widget_perf">PC කාර්ය සාධනය</string>
+    <string name="widget_perf_desc">ඔබේ පරිගණකය කොතරම් කාර්යබහුලද</string>
+    <string name="widget_media">දැන් වාදනය වෙමින්</string>
+    <string name="widget_media_desc">ඔබේ පරිගණකයේ වාදනය වන දේ</string>
+    <string name="widget_send">පරිගණකයට යවන්න</string>
+    <string name="widget_send_desc">ගොනු, clipboard හෝ ඡායාරූපයක් ඔබේ පරිගණකයට</string>
+    <string name="widget_actions">ක්ෂණික ක්‍රියා</string>
+    <string name="widget_actions_desc">Lock, ring, volume සහ තවත් දේ එක් තට්ටුවකින්</string>
+    <string name="widget_unlock">අගුළු ඇරීම</string>
+    <string name="widget_unlock_desc">ඔබේ fingerprint සමඟ ඔබේ පරිගණකය අගුළු ඇරින්න</string>
+</resources>

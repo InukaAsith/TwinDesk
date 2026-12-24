@@ -25,7 +25,7 @@ gives it `window.tdFullKvm` and the choice works. The normal build has no preloa
 helper of Full KVM (`shared/fullkvm/` and the platform's `fullkvm/` aren't in it): the tab shows the
 same choice, unusable, under a card saying it's only in the Full KVM builds, with a link to them.
 
-It's a module (Settings › General › Modules › Login & UAC, both pages). Off, the page isn't loaded and the app doesn't
+It's a module (Settings › General › Plugins & Modules › Login & UAC, both pages). Off, the page isn't loaded and the app doesn't
 connect to the service (`shared/edition.js` `moduleOff`, read before the helper is made). A service that
 is installed stays installed: Off / Signed in / Always is changed on the tab, before switching it off.
 

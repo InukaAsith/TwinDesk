@@ -44,19 +44,21 @@ try {
 
   s.sync([{ id: 'r9', name: 'Ryzen9' }, { id: 'mb', name: 'MacBook' }]);
   const scripts = fs.readdirSync(data('nautilus', 'scripts')).sort();
-  assert.deepStrictEqual(scripts, ['Send to MacBook (TwinDesk)', 'Send to Ryzen9 (TwinDesk)', 'Share folder (TwinDesk)']);
+  assert.deepStrictEqual(scripts, ['Send to MacBook (TwinDesk)', 'Send to Ryzen9 (TwinDesk)', 'Share by QR code (TwinDesk)', 'Share folder (TwinDesk)']);
+  assert.match(read(data('nautilus', 'scripts', 'Share by QR code (TwinDesk)')), /--send-files '--send-to=qr' "\$@"/);
   // Share folder on folders, in each file manager (shared/foldermenu.js: --td share <folder>)
   assert.match(read(data('nautilus', 'scripts', 'Share folder (TwinDesk)')), /exec '[^']+' --td share "\$f"/);
   assert.match(read(data('nemo', 'actions', 'twindesk-share.nemo_action')), /Exec=\S+ --td share %f\nIcon-Name=folder-remote\nSelection=s\nExtensions=dir;/);
   assert.match(read(data('kio', 'servicemenus', 'twindesk-share.desktop')), /MimeType=inode\/directory;[\s\S]*Exec=\S+ --td share %f/);
   assert.match(read(config('Thunar', 'uca.xml')), /<unique-id>twindesk-share-folder<\/unique-id>\n\t<command>\S+ --td share %f<\/command>[\s\S]*<directories\/>\n<\/action>/);
   assert.match(read(data('nautilus', 'scripts', 'Send to Ryzen9 (TwinDesk)')), /--send-files '--send-to=r9' "\$@"/);
-  assert.deepStrictEqual(fs.readdirSync(data('nemo', 'actions')).sort(), ['twindesk-send-1.nemo_action', 'twindesk-send.nemo_action', 'twindesk-share.nemo_action']);
+  assert.deepStrictEqual(fs.readdirSync(data('nemo', 'actions')).sort(), ['twindesk-send-1.nemo_action', 'twindesk-send-2.nemo_action', 'twindesk-send.nemo_action', 'twindesk-share.nemo_action']);
   const dolphin = read(data('kio', 'servicemenus', 'twindesk-send.desktop'));
-  assert.match(dolphin, /Actions=twindeskSend0;twindeskSend1;/);
+  assert.match(dolphin, /Actions=twindeskSend0;twindeskSend1;twindeskSend2;/);
+  assert.match(dolphin, /Name=Share by QR code \(TwinDesk\)\nIcon=document-send\nExec=\S+ --send-files --send-to=qr %F/);
   assert.match(dolphin, /Name=Send to MacBook \(TwinDesk\)\nIcon=document-send\nExec=\S+ --send-files --send-to=mb %F/);
   const uca = read(config('Thunar', 'uca.xml'));
-  assert.strictEqual((uca.match(/<unique-id>twindesk-send-files(-1)?<\/unique-id>/g) || []).length, 2);
+  assert.strictEqual((uca.match(/<unique-id>twindesk-send-files(-[12])?<\/unique-id>/g) || []).length, 3);
 
   // Called with every state push: unchanged, nothing is rewritten.
   const at = fs.statSync(data('nemo', 'actions', 'twindesk-send.nemo_action')).mtimeMs;
@@ -67,9 +69,9 @@ try {
 
   // The MacBook unpaired: its entries go, Ryzen9's stay, Thunar keeps one action.
   s.sync([{ id: 'r9', name: 'Ryzen9' }]);
-  assert.deepStrictEqual(fs.readdirSync(data('nautilus', 'scripts')).sort(), ['Send to Ryzen9 (TwinDesk)', 'Share folder (TwinDesk)']);
-  assert.deepStrictEqual(fs.readdirSync(data('nemo', 'actions')).sort(), ['twindesk-send.nemo_action', 'twindesk-share.nemo_action']);
-  assert.strictEqual((read(config('Thunar', 'uca.xml')).match(/<unique-id>twindesk-send/g) || []).length, 1);
+  assert.deepStrictEqual(fs.readdirSync(data('nautilus', 'scripts')).sort(), ['Send to Ryzen9 (TwinDesk)', 'Share by QR code (TwinDesk)', 'Share folder (TwinDesk)']);
+  assert.deepStrictEqual(fs.readdirSync(data('nemo', 'actions')).sort(), ['twindesk-send-1.nemo_action', 'twindesk-send.nemo_action', 'twindesk-share.nemo_action']);
+  assert.strictEqual((read(config('Thunar', 'uca.xml')).match(/<unique-id>twindesk-send/g) || []).length, 2);
   assert.strictEqual((read(config('Thunar', 'uca.xml')).match(/<unique-id>twindesk-share-folder/g) || []).length, 1, 'Share folder kept once');
 
   // A Send to Ryzen9 goes to Ryzen9's FileDrop, whichever device is selected.
@@ -86,12 +88,22 @@ try {
   for (const fn of welcome) fn('mb');
   assert.deepStrictEqual(sentTo.pop(), ['mb', [file]]);
 
-  // Nothing paired: every Send to goes; Share folder stays (phones can get folders too).
+  // Share by QR code: to its window, whatever is connected (shared/qrshare-host.js queue).
+  const host = require('../../../shared/qrshare-host.js');
+  const queued = [];
+  const realQueue = host.queue;
+  host.queue = (p) => queued.push(...p);
+  assert.strictEqual(s.handle(['/opt/app/twindesk', '--send-files', '--send-to=qr', file]), true);
+  host.queue = realQueue;
+  assert.deepStrictEqual(queued, [file]);
+  assert.strictEqual(sentTo.length, 0, 'not sent to a device');
+
+  // Nothing paired: every Send to goes; Share folder and Share by QR code stay (no pairing needed).
   s.sync([]);
-  assert.deepStrictEqual(fs.readdirSync(data('nautilus', 'scripts')), ['Share folder (TwinDesk)']);
-  assert.ok(!fs.existsSync(data('kio', 'servicemenus', 'twindesk-send.desktop')));
+  assert.deepStrictEqual(fs.readdirSync(data('nautilus', 'scripts')).sort(), ['Share by QR code (TwinDesk)', 'Share folder (TwinDesk)']);
+  assert.match(read(data('kio', 'servicemenus', 'twindesk-send.desktop')), /Actions=twindeskSend0;\n/);
   assert.ok(fs.existsSync(data('kio', 'servicemenus', 'twindesk-share.desktop')));
-  assert.ok(!/<unique-id>twindesk-send/.test(read(config('Thunar', 'uca.xml'))));
+  assert.strictEqual((read(config('Thunar', 'uca.xml')).match(/<unique-id>twindesk-send/g) || []).length, 1);
   console.log('sendto-mesh: ok');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

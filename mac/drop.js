@@ -24,6 +24,9 @@ const P = require('../shared/protocol.js');
 const { receiverHook } = require('../shared/fastfile.js');
 const { AskedSends } = require('../shared/asked-send.js');
 const Received = require('../shared/received.js');
+const { Partials, big, whyFailed } = require('../shared/partials.js');
+const { Transfers } = require('../shared/transfers.js');
+const { RecvBatches } = require('../shared/recv-batches.js');
 const { DragIn } = require('./dragin');
 
 const DESKTOP = path.join(os.homedir(), 'Desktop');
@@ -84,29 +87,39 @@ function finderWindows() {
 class Drop extends EventEmitter {
   // accepts(): Receive files from this device, its pair's switch (shared/consent.js); else the settings'
   // relayDir(to, batch): Multi-device, a phone's batch for another device (shared/files-relay.js), else none.
-  constructor({ server, helper, displays, getSettings, accepts = null, relayDir = null }) {
+  constructor({ server, helper, displays, getSettings, accepts = null, relayDir = null, partials = null, tx = null }) {
     super();
     Object.assign(this, { server, helper, displays, getSettings, accepts, relayDir });
+    // What goes on later (shared/partials.js) and how far everything is (shared/transfers.js): one of each
+    // for every device in Multi-device.
+    this.partials = partials || new Partials();
+    this.tx = tx || new Transfers();
     this.active = new Map(); // id -> transfer
     this.recent = []; // newest first: {name, size, path, at, ok, error}
     this.drag = null; // { dest: null|dir, waiting: [transfer] } while files are dragged in (drop:'release')
     this.batches = new Map(); // Batch -> { kind, dir, count, done, ok, tops: Map, placed: [] }
     // Send files batches that didn't finish (paused, cut off): their folders, so the rest (file.offer
-    // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2".
-    this.kept = new Map(); // first batch id -> {dir, tops, placed, at}
-    try { Received.sweepLater('', require('electron').app.getPath('downloads')); } catch (_) { /* tests: no app */ }
+    // cont: the first batch's id, shared/outbox.js) goes into them, not into "Photos 2" (shared/partials.js).
+    this.rb = new RecvBatches(this);
+    try { if (!Drop.cleaned) Received.sweepLater('', this.cfg.folder || require('electron').app.getPath('downloads'), this.partials); } catch (_) { /* tests: no app */ }
+    Drop.cleaned = true;
     if (server.fx) server.fx.pressure((id) => this.pressure(id)); // fast files wait for our disk
     // Fast files v2 (shared/fx2.js): the files engine writes the file into its tmp; we finish it.
     if (server.fx && server.fx.receiver) {
       server.fx.receiver(receiverHook({
         find: (id) => { const t = this.active.get(id); return t && !t.ending ? t : null; },
-        progress: (t) => {
+        held: (t) => { // what was here from before
+          const b = this.batches.get(t.batch);
+          if (b) this.rb.file(b, t);
+        },
+        progress: (t, n) => {
+          if (t.batch) this.rb.add(t, n);
           if (t.got - (t.shown || 0) < 4 * 1024 * 1024) return;
           t.shown = t.got;
           this._changed();
         },
         end: (t) => this._end({ id: t.id, sha256: '' }),
-        fail: (t, why) => this._abort(t.id, why, true),
+        fail: (t, why) => (t.rs ? this._rsFail(t, why) : this._abort(t.id, why, true)),
       }));
     }
     this.expected = new Map(); // batch (fclip id) -> dir chosen when this Mac pasted
@@ -122,11 +135,18 @@ class Drop extends EventEmitter {
     on(P.T.FILE_OFFER, (m, ctx, ws) => this._offer(m, ctx, ws));
     on(P.T.FILE_CHUNK, (m) => this._chunk(m));
     on(P.T.FILE_END, (m) => this._end(m));
-    on(P.T.FILE_CANCEL, (m) => (m.pause ? this._paused(m.id) : this._abort(m.id, 'cancelled', false)));
+    on(P.T.FILE_CANCEL, (m) => {
+      const t = this.active.get(m.id);
+      if (!t) return void this.rb.about(m); // the batch: paused, over, or one file of it that isn't coming
+      if (m.hold && t.batch) return this._hold(t); // it goes on later, in this batch
+      if (m.pause && t.batch) this._paused(t.batch, !!m.stop); // the sender paused it: the batch ends here quietly
+      if (m.end && t.batch) this.rb.over(t.batch);
+      this._abort(m.id, m.pause ? 'paused' : 'cancelled', false, !m.pause);
+    });
     server.on('closed', (ctx) => {
       this.asked.release(ctx); // Stop / Forget / the session replaced: this Save is over
       if (!server.current) {
-        for (const [batch, b] of this.batches) this._keep(batch, b);
+        for (const [batch, b] of this.batches) { this._keep(batch, b); this.rb.stopped(batch); }
         for (const id of [...this.active.keys()]) this._abort(id, 'disconnected', false);
         this.batches.clear();
       }
@@ -207,9 +227,29 @@ class Drop extends EventEmitter {
 
   // Photo backup asked the phone for one file (shared/photo-backup.js): it goes straight into `dir`,
   // without Finder, Recent or a notification, and 'backup' {batch, ok, placed} tells it.
-  expectBackup(batch, dir) {
-    this.expected.set(batch, { dir, app: false, backup: true });
+  // on: the phone window's tray asked (shared/phonetray.js); it is told instead.
+  expectBackup(batch, dir, on = null) {
+    this.expected.set(batch, { dir, app: false, backup: true, on });
     setTimeout(() => { const e = this.expected.get(batch); if (e && e.backup) this.expected.delete(batch); }, 10 * 60 * 1000).unref();
+  }
+
+  // The tray's: how far that one file is, or null; and Stop (a batch not offered yet is refused then).
+  progress(batch) {
+    const b = this.batches.get(batch);
+    if (!b) return null;
+    let got = b.doneBytes;
+    for (const t of this.active.values()) if (t.batch === batch) got += t.got;
+    return { got, total: b.bytes };
+  }
+
+  stopBatch(batch) {
+    this.expected.delete(batch);
+    for (const t of [...this.active.values()]) if (t.batch === batch) this._abort(t.id, 'stopped', true);
+  }
+
+  // What came from this device, newest first (the tray).
+  recentOf(id) {
+    return this.recent.filter((r) => r.ok && r.path && r.from === id);
   }
 
   // Files of the person's own moving now (Photo backup waits for them).
@@ -221,6 +261,7 @@ class Drop extends EventEmitter {
   _offerBatch(m, refuse, ctx, ws) {
     const size = Number(m.size);
     const count = Number(m.count);
+    if (this.rb.refused.has(m.batch)) return refuse('cancelled'); // cancelled here: the rest of it too
     if (typeof m.batch !== 'string' || !m.batch || !Number.isInteger(count) || count < 1) return refuse('bad_message');
     if (!Number.isFinite(size) || size < 0 || size > P.FILE_MAX_BYTES) return refuse('too_big');
     let b = this.batches.get(m.batch);
@@ -231,17 +272,19 @@ class Drop extends EventEmitter {
       if (m.drop !== 'backup' && pasted && pasted.backup) return refuse('not_allowed');
       const asked = m.drop === 'send' && this.asked.allow(ctx, m, ws);
       if (m.drop === 'send' && !this._accepts() && !asked) return refuse('not_allowed');
-      const was = m.drop === 'send' && typeof m.cont === 'string' ? this.kept.get(m.cont) : null; // the rest of an earlier one
+      const was = m.drop === 'send' && typeof m.cont === 'string' ? this.rb.kept(m.cont) : null; // the rest of an earlier one
       // A phone's batch for another device of the mesh (shared/files-relay.js): into a folder of its own, passed on.
       const relay = m.drop === 'send' && !was && typeof m.to === 'string' && m.to && this.relayDir ? this.relayDir(m.to.slice(0, 64), m.batch) : '';
-      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
-        bytes: Number(m.bytes) > 0 ? Number(m.bytes) : 0, doneBytes: 0, at: Date.now(), cont: was ? m.cont : '',
+      b = { kind: m.drop, to: relay ? m.to.slice(0, 64) : '', dir: relay || (was ? was.dir : (pasted && pasted.dir) || this.cfg.folder || DOWNLOADS), app: !!(pasted && pasted.app), on: (pasted && pasted.on) || null, count, done: 0, ok: 0, tops: was ? was.tops : new Map(), placed: was ? was.placed : [],
+        bytes: Number(m.bytes) > 0 ? Number(m.bytes) : 0, doneBytes: 0, at: Date.now(), cont: was ? m.cont : '', root: m.drop === 'send' && typeof m.cont === 'string' && m.cont ? m.cont.slice(0, 128) : m.batch, ctl: m.q === 1,
         askedGrant: !this._accepts() && asked ? this.asked.open : null }; // bytes: the batch's total, when the sender says
       this.batches.set(m.batch, b);
       this.expected.delete(m.batch);
       if (asked) this.asked.take(m.batch);
+      this.rb.started(m.batch, b, m, String(m.rel || m.name || 'file').split('/').filter(Boolean).map(cleanName).join('/') || 'file');
     }
     if (b.askedGrant && (this.asked.open !== b.askedGrant || !this.asked.allow(ctx, m, ws))) return refuse('not_allowed');
+    if (this.rb.whole(m, b, size)) return;
     const segs = String(m.rel || m.name).split('/').filter(Boolean).map(cleanName);
     if (!segs.length) segs.push(cleanName(m.name));
     // The rest of a paused or cut-off batch resends only files that never arrived, so a file of its
@@ -259,18 +302,70 @@ class Drop extends EventEmitter {
     }
     b.seen = b.seen || new Set();
     const final = segs.length > 1 ? Received.batchPath(path.join(b.dir, b.tops.get(segs[0])), segs.slice(1), b.seen, true) : path.join(b.dir, b.tops.get(segs[0]));
-    const tmp = `${final}.macshare-part`;
-    let fd;
+    const rs = b.kind === 'send' && !b.to ? this.partials.offer(this.rb.from(), m.rs, size, { final, name: segs[segs.length - 1], root: b.root }) : null;
+    const tmp = rs ? rs.tmp : `${final}.macshare-part`;
+    let fd = null;
     try {
       fs.mkdirSync(path.dirname(tmp), { recursive: true });
-      fd = fs.openSync(tmp, 'w', 0o644);
+      if (big(size) && !this.partials.fits(path.dirname(tmp), rs ? rs.need : size, rs && rs.key)) {
+        if (rs) rs.keep();
+        b.error = 'Not enough space here';
+        refuse('no_space');
+        return this._batchStep(m.batch, false);
+      }
+      if (!rs) fd = fs.openSync(tmp, 'w', 0o644); // the other kind is made when its bytes come
     } catch (e) {
       console.error(`[drop] ${tmp}: ${e.message}`);
+      if (rs) rs.keep();
       this._batchStep(m.batch, false);
       return refuse('not_allowed');
     }
-    this.active.set(m.id, { id: m.id, name: segs[segs.length - 1], size, tmp, final, fd, batch: m.batch, got: 0, seq: 0, hash: crypto.createHash('sha256'), at: Date.now(), ...writes() });
-    this.server.sendToClient({ t: P.T.FILE_ACCEPT, id: m.id });
+    const t = { id: m.id, name: segs[segs.length - 1], size, tmp, final, fd, batch: m.batch, got: 0, seq: 0, hash: crypto.createHash('sha256'), at: Date.now(), ...writes(), rs, src: b.kind === 'send' && !b.to ? m.rs : null };
+    this.active.set(m.id, t);
+    if (!rs || !rs.held) this.rb.file(b, t);
+    this.server.sendToClient({ t: P.T.FILE_ACCEPT, id: m.id, ...(rs ? { rs: rs.accept } : {}) });
+    this._changed();
+  }
+
+  // For shared/recv-batches.js and the Files page's list (shared/transfers.js).
+  peer() { const c = this.server.current; return c ? { id: c.deviceId || c.name || '', name: c.name || '' } : null; }
+  send(m) { return this.server.sendToClient(m); }
+  from() { return this.rb.from(); }
+  ctl(root, op) { return this.rb.ctl(root, op); }
+  cancelIn(root) { return this.rb.cancel(root); }
+  filesOf(batch) { return [...this.active.values()].filter((t) => t.batch === batch); }
+  connected() { return !!this.server.current; }
+  _batchFail(t, error, drop) { this._abort(t.id, error, true, drop); }
+
+  // A file with a part that can go on, whose bytes come the old way after all: a temp file of its own.
+  _plain(t) {
+    if (!t.rs) return true;
+    t.rs.keep();
+    t.rs = null;
+    t.tmp = `${t.final}.macshare-part`;
+    try { t.fd = fs.openSync(t.tmp, 'w', 0o644); } catch (e) { this._abort(t.id, e.message, true); return false; }
+    return true;
+  }
+
+  // A file that can go on stopped. The connection, or segments that didn't match: the sender offers it
+  // again in this batch (file.done again). This disk: it failed, and with a full one its part goes.
+  _rsFail(t, why) {
+    if (this.active.get(t.id) !== t) return;
+    const how = whyFailed(why);
+    if (how) return this._abort(t.id, how === 'full' ? 'Not enough space here' : why, true, how === 'full');
+    this.server.sendToClient({ t: P.T.FILE_DONE, id: t.id, ok: false, again: true, error: why });
+    this._hold(t);
+  }
+
+  // … it isn't one of the batch's until it's offered again.
+  _hold(t) {
+    if (this.active.get(t.id) !== t) return;
+    if (!t.rs) return this._abort(t.id, 'cancelled', false);
+    this.active.delete(t.id);
+    t.rs.keep();
+    this.rb.fileEnd(t, false);
+    const b = this.batches.get(t.batch);
+    if (b && b.seen) { b.seen.delete(t.final); b.seen.delete(t.final.toLowerCase()); }
     this._changed();
   }
 
@@ -283,11 +378,11 @@ class Drop extends EventEmitter {
     if (b.done < b.count) return this._changed();
     this.batches.delete(batch);
     if (b.ok === b.count) this.asked.finish(batch, b.cont); // the asked-for transfer is in: the exception ends
-    if (b.ok < b.count) this._keep(batch, b);
-    else if (b.cont) this.kept.delete(b.cont);
+    this.rb.ended(batch, b);
     const where = b.dir.replace(os.homedir(), '~');
     this.server.sendToClient({ t: P.T.FILES_DONE, batch, ok: b.ok === b.count, where, files: b.ok });
-    if (b.kind === 'backup') { this._changed(); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
+    if (this.rb.quiet(b)) return this._changed();
+    if (b.kind === 'backup') { this._changed(); if (b.on) return b.on({ batch, ok: b.ok === b.count, placed: b.placed }); return this.emit('backup', { batch, ok: b.ok === b.count, placed: b.placed }); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`;
     this._remember({ name, size: 0, path: b.placed[0] || null, ok: b.ok > 0, ...(b.ok === b.count ? {} : { error: `${b.count - b.ok} of ${b.count} failed` }) });
     if (b.ok && !b.app && !b.to && (this.cfg.reveal || b.kind === 'paste')) shell.showItemInFolder(b.placed[0]);
@@ -322,10 +417,12 @@ class Drop extends EventEmitter {
     if (m.seq !== t.seq || (typeof m.data !== 'string' && !Buffer.isBuffer(m.data))) return this._abort(m.id, 'chunks out of order', true);
     const buf = (typeof m.data === 'string' ? Buffer.from(m.data, 'base64') : m.data); // a Buffer from fast files (shared/fastfile.js)
     if (t.got + buf.length > t.size) return this._abort(m.id, 'more data than offered', true);
+    if (!this._plain(t)) return;
     this._write(t, buf);
     t.hash.update(buf);
     t.got += buf.length;
     t.seq++;
+    if (t.batch) this.rb.add(t, buf.length);
     if (t.got - (t.shown || 0) >= 4 * 1024 * 1024) { // progress, every 4 MB
       t.shown = t.got;
       this._changed();
@@ -362,6 +459,7 @@ class Drop extends EventEmitter {
   _end(m) {
     const t = this.active.get(m.id);
     if (!t || t.ending) return;
+    if (t.rs && !t.verified) return this._rsFail(t, 'the transfer stopped'); // its bytes didn't come
     t.ending = true;
     t.q.then(() => this._ended(t, m));
   }
@@ -369,7 +467,7 @@ class Drop extends EventEmitter {
   _ended(t, m) {
     if (this.active.get(t.id) !== t) return; // aborted meanwhile
     const digest = t.hash.digest('hex');
-    try { fs.closeSync(t.fd); } catch (e) { t.err = t.err || e; }
+    if (t.fd !== null) try { fs.closeSync(t.fd); } catch (e) { t.err = t.err || e; }
     t.fd = null;
     if (t.err) return this._abort(t.id, t.err.message, true);
     if (t.got !== t.size || (!t.verified && String(m.sha256).toLowerCase() !== digest)) {
@@ -380,10 +478,13 @@ class Drop extends EventEmitter {
       const b = this.batches.get(t.batch);
       if (b) b.doneBytes += t.size;
       try {
-        fs.renameSync(t.tmp, t.final);
+        if (t.rs) { Received.placeFile(t.tmp, t.final); t.rs.done(t.final); } else { fs.renameSync(t.tmp, t.final); this.partials.arrived(this.rb.from(), t.src, t.size, t.final); }
+        this.rb.fileEnd(t, true);
         this.server.sendToClient({ t: P.T.FILE_DONE, id: t.id, ok: true, path: t.final.replace(os.homedir(), '~') });
       } catch (e) {
-        fs.rmSync(t.tmp, { force: true });
+        if (t.rs) t.rs.keep(); else fs.rmSync(t.tmp, { force: true });
+        this.rb.fileEnd(t, false);
+        if (b) b.error = e.message;
         this.server.sendToClient({ t: P.T.FILE_DONE, id: t.id, ok: false, error: e.message });
         return this._batchStep(t.batch, false);
       }
@@ -455,26 +556,24 @@ class Drop extends EventEmitter {
   }
 
   // A Send files batch not finished: its folders, for the rest.
-  _keep(batch, b) {
-    if (b.kind !== 'send') return;
-    this.kept.set(b.cont || batch, { dir: b.dir, tops: b.tops, placed: b.placed, at: Date.now() });
-    for (const [k, v] of this.kept) if (this.kept.size > 20 || Date.now() - v.at > 7 * 86400000) this.kept.delete(k);
+  _keep(batch, b, state) {
+    if (b.kind === 'send') this.rb.keep(b, state);
   }
 
-  // file.cancel {pause}: the sender paused its batch (shared/outbox.js): this file stops, and the
-  // batch ends here quietly, its folders kept for the rest.
-  _paused(id) {
-    const t = this.active.get(id);
-    const b = t && t.batch && this.batches.get(t.batch);
-    if (b) {
-      this.batches.delete(t.batch);
-      this._keep(t.batch, b);
-      if (b.ok) this._remember({ name: b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`, size: 0, path: b.placed[0] || null, ok: true });
-    }
-    this._abort(id, 'paused', false);
+  // file.cancel {pause}: the sender paused its batch (shared/outbox.js): the batch ends here quietly, its
+  // folders kept for the rest; the files on their way are dropped by the caller.
+  _paused(batch, stop = false) {
+    const b = this.batches.get(batch);
+    if (!b) return;
+    this.batches.delete(batch);
+    this._keep(batch, b, stop ? 'stopped' : 'paused');
+    this.rb.stopped(batch);
+    if (b.ok) this._remember({ name: b.placed.length === 1 ? path.basename(b.placed[0]) : `${b.placed.length} items`, size: 0, path: b.placed[0] || null, ok: true });
+    this._changed();
   }
 
-  _abort(id, error, tell) {
+  // drop: a part that could go on goes too (cancelled, a full disk).
+  _abort(id, error, tell, drop = false) {
     const t = this.active.get(id);
     if (!t) return;
     this.active.delete(id);
@@ -483,10 +582,16 @@ class Drop extends EventEmitter {
     t.q.then(() => {
       if (t.fd !== null) try { fs.closeSync(t.fd); } catch { /* already closed */ }
       t.fd = null;
-      fs.rmSync(t.tmp, { force: true });
+      if (!t.rs) fs.rmSync(t.tmp, { force: true });
     });
+    if (t.rs) { if (drop) t.rs.discard(); else t.rs.keep(); }
     if (tell) this.server.sendToClient({ t: P.T.FILE_DONE, id, ok: false, error });
-    if (t.batch) return this._batchStep(t.batch, false);
+    if (t.batch) {
+      this.rb.fileEnd(t, false);
+      const b = this.batches.get(t.batch);
+      if (b && tell) b.error = error;
+      return this._batchStep(t.batch, false);
+    }
     if (t.drag) {
       this.dragIn.arrived(t, false);
       return this._changed();
@@ -506,8 +611,10 @@ class Drop extends EventEmitter {
   }
 
   _remember(r) {
-    this.recent.unshift({ ...r, at: Date.now() });
+    const from = this.server.current && this.server.current.deviceId; // the device it came from
+    this.recent.unshift({ ...r, at: Date.now(), ...(from ? { from } : {}) });
     this.recent.length = Math.min(this.recent.length, MAX_RECENT);
+    if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
     this._changed();
   }
 

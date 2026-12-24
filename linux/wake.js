@@ -14,6 +14,7 @@ const P = require('../shared/protocol.js');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const { interfaces } = require('./discovery');
 
 const T = P.T;
@@ -54,7 +55,7 @@ function adapters() {
 }
 
 const pkexec = (script) => new Promise((resolve, reject) => {
-  execFile('pkexec', ['sh', '-c', script], { timeout: 120000 }, (err, _o, stderr) => (err ? reject(new Error(err.code === 126 || err.code === 127 ? 'cancelled' : String(stderr || err.message).trim())) : resolve()));
+  execFile(...Pkexec.command('pkexec', ['sh', '-c', script]), { timeout: 120000 }, (err, _o, stderr) => (err ? reject(new Error(err.code === 126 || err.code === 127 ? 'cancelled' : String(stderr || err.message).trim())) : resolve()));
 });
 
 class Wake {

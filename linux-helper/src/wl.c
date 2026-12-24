@@ -52,7 +52,7 @@ typedef struct {
 
 static In ins[MAX_IN];
 static int nin;
-static int uabs = -1, urel = -1;
+static int uabsfd = -1, urel = -1;
 static double lastScan;
 
 // config (kvmConfig), as capture.c
@@ -104,9 +104,8 @@ static int parse_side_list(const char *list, int fallback, int *out) {
 // over by then, a push meant to cross goes on.
 static double dwellMs = 150;
 static int dwelt(double resistance, double since, double now) { return resistance <= 0 || now - since >= dwellMs; }
-// Cooldown and arrival guard, as in capture.c.
-#define GUARD_MS 500
-static double cooldownMs = 250, lastCross;
+// Arrival-edge cooldown and guard, as in capture.c.
+static double cooldownMs = 250, guardMs = 500, guardPx = 8, lastCross;
 static int arrivalSide = SIDE_NONE;
 static double arrivalAt, arrivalInward;
 static double edgeZ[MAX_ZONES][3], retZ[MAX_ZONES][3]; // zones, as in capture.c
@@ -283,9 +282,9 @@ static void grab_all(int on) {
 static void abs_in(double x, double y, int bx, int by, int bw, int bh) {
   int ax = (int)lround((x - bx) * ABS_MAXV / (bw > 1 ? bw - 1 : 1));
   int ay = (int)lround((y - by) * ABS_MAXV / (bh > 1 ? bh - 1 : 1));
-  uemit(uabs, EV_ABS, ABS_X, ax < 0 ? 0 : ax > ABS_MAXV ? ABS_MAXV : ax);
-  uemit(uabs, EV_ABS, ABS_Y, ay < 0 ? 0 : ay > ABS_MAXV ? ABS_MAXV : ay);
-  usyn(uabs);
+  uemit(uabsfd, EV_ABS, ABS_X, ax < 0 ? 0 : ax > ABS_MAXV ? ABS_MAXV : ax);
+  uemit(uabsfd, EV_ABS, ABS_Y, ay < 0 ? 0 : ay > ABS_MAXV ? ABS_MAXV : ay);
+  usyn(uabsfd);
 }
 
 // Where an absolute pointer's 0..65535 lands. Most compositors spread it over all the monitors (the
@@ -355,12 +354,20 @@ void wl_arrived(int s) {
 // 0 while a crossing through `s` has to wait (cooldown, arrival guard).
 static int may_cross(int s, double outward) {
   double now = now_ms();
-  if (now - lastCross < cooldownMs) return 0;
-  if (arrivalSide != SIDE_NONE && arrivalSide == s) {
-    if (outward < 0) arrivalInward -= outward;
-    if (now - arrivalAt < GUARD_MS && arrivalInward < 8) return 0;
-    arrivalSide = SIDE_NONE;
+  if (arrivalSide == SIDE_NONE) return 1;
+  if (arrivalSide != s) {
+    if (outward > 0) { arrivalSide = SIDE_NONE; arrivalInward = 0; }
+    return 1;
   }
+  if (outward < 0) arrivalInward -= outward;
+  if (outward > 0) {
+    if (cooldownMs > 0 && now - arrivalAt < cooldownMs) return 0;
+    if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
+    arrivalSide = SIDE_NONE;
+    arrivalInward = 0;
+    return 1;
+  }
+  if (guardMs > 0 && arrivalInward < guardPx && now - arrivalAt < guardMs) return 0;
   return 1;
 }
 
@@ -545,6 +552,8 @@ void wl_config(const JObj *c) {
   nEdgeSides = parse_side_list(jstr(c, "sideList", NULL), side, edgeSides);
   resistancePx = jnum(c, "resistancePx", 120);
   cooldownMs = jnum(c, "cooldownMs", 250);
+  guardMs = jnum(c, "arrivalGuardMs", 500);
+  guardPx = jnum(c, "arrivalGuardPx", 8);
   dwellMs = jnum(c, "dwellMs", 150);
   nEdgeZ = zones_parse(jstr(c, "zones", NULL), edgeZ, MAX_ZONES);
   const char *hk = jstr(c, "hotkey", "AltRight");
@@ -984,9 +993,9 @@ static void read_in(int i) {
 // ---- loop ----
 
 int wl_init(void) {
-  uabs = make_device(1);
+  uabsfd = make_device(1);
   urel = make_device(0);
-  if (uabs < 0 || urel < 0) {
+  if (uabsfd < 0 || urel < 0) {
     fprintf(stderr, "no access to /dev/uinput (%s)\n", strerror(errno));
     return 0;
   }
@@ -1154,7 +1163,7 @@ void wl_shutdown(void) {
   if (capturing) wl_capture_stop(SIDE_NONE, 0, 0);
   wl_release_all();
   grab_all(0);
-  if (uabs >= 0) { ioctl(uabs, UI_DEV_DESTROY); close(uabs); uabs = -1; }
+  if (uabsfd >= 0) { ioctl(uabsfd, UI_DEV_DESTROY); close(uabsfd); uabsfd = -1; }
   if (urel >= 0) { ioctl(urel, UI_DEV_DESTROY); close(urel); urel = -1; }
 }
 

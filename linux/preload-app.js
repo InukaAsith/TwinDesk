@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('macshare', {
   setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
+  wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
+  qrShare: call('qrShare'), // File Sharing: Share by QR code (shared/ui-qrshare.js)
   adbQr: call('adbQr'), // wireless debugging: pair with a QR code (on / off)
   notifReply: call('notifReply'), // answer a phone chat's notification
   skipSetup: call('skipSetup'),
@@ -47,6 +49,7 @@ contextBridge.exposeInMainWorld('macshare', {
   moveKvm: call('moveKvm'),
   identifyDisplays: call('identifyDisplays'),
   setKeys: call('setKeys'),
+  recordPresetKey: call('recordPresetKey'),
   setApp: call('setApp'),
   setProximityLock: call('setProximityLock'),
   setUpdates: call('setUpdates'),
@@ -60,11 +63,15 @@ contextBridge.exposeInMainWorld('macshare', {
   copyHistory: call('copyHistory'),
   openClip: call('openClip'),
   clearHistory: call('clearHistory'),
+  clearNotifHistory: call('clearNotifHistory'),
   pinHistory: call('pinHistory'),
   history: call('history'),
   setTab: call('setTab'),
   setMulti: call('setMulti'),
   setModules: call('setModules'), // General › Modules
+  plugins: call('plugins'), // General › Plugins: its window (shared/plugins-app.js)
+  onPluginsFeature: (fn) => ipcRenderer.on('plugins-feature', (_e, o) => fn(o)), // a feature switched there
+  onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
   drop: call('drop'), // Drop (shared/drop-host.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
   deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
@@ -91,6 +98,7 @@ contextBridge.exposeInMainWorld('macshare', {
   pauseSend: call('pauseSend'),
   resumeSend: call('resumeSend'),
   forgetSend: call('forgetSend'),
+  transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
@@ -124,8 +132,10 @@ contextBridge.exposeInMainWorld('macshare', {
   phoneRetry: call('phoneRetry'),
   phoneAssets: call('phoneAssets'),
   sysApps: call('sysApps'), // shared/sysapps.js
+  phoneApps: call('phoneApps'), // shared/phoneapps.js
   textBackup: call('textBackup'), // shared/textbackup.js
   setPcApps: call('setPcApps'),
+  ownApps: call('ownApps'),
   setMacApps: call('setMacApps'),
   installVdd: call('installVdd'),
   removeVdd: call('removeVdd'),

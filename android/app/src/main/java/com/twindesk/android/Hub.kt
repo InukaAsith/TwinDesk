@@ -105,6 +105,7 @@ class Hub(core: Core) : Feature(core) {
             Proto.T.CALL_DO -> calls?.act(m) ?: core.send(msg(Proto.T.CALL_DONE, "a" to m.str("a", 20), "ok" to false, "error" to "off"))
             Proto.T.CALL_LOG -> calls?.let { c -> run { core.send(msg(Proto.T.CALL_LOG, "items" to c.log(m.optInt("n", 100)))) } }
             Proto.T.CONTACTS -> calls?.let { c -> val q = m.str("q", 80); run { core.send(msg(Proto.T.CONTACTS, "q" to q, "items" to c.contacts(q))) } }
+            ContactsDump.T -> contactsDump(m)
             Proto.T.SMS_THREADS -> messages?.let { s -> run { core.send(msg(Proto.T.SMS_THREADS, "items" to s.threads(m.optInt("n", 60)))) } }
             Proto.T.SMS_THREAD -> messages?.let { s -> run { core.send(s.thread(m)) } }
             Proto.T.SMS_PART -> messages?.let { s -> val id = m.str("id", 40); run { core.send(msg(Proto.T.SMS_PART, "id" to id, "data" to s.part(id))) } }
@@ -122,11 +123,35 @@ class Hub(core: Core) : Feature(core) {
             Proto.T.MEDIA_BACKUP -> if (mediaOn && !core.link.ble) media().let { md -> val id = m.str("id", 40); val batch = m.str("batch", 64); run { md.backup(id, batch) } }
             Proto.T.FS_LIST -> if (filesOn) fs().let { f -> run { core.send(f.list(m)) } }
             Proto.T.FS_DO -> if (filesOn) fs().let { f -> run { core.send(f.act(m)) } }
-            Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); run { f.save(paths) } }
+            Proto.T.FS_SAVE -> if (filesOn) fs().let { f -> val paths = m.optJSONArray("paths"); val batch = m.str("batch", 64); run { if (batch.isEmpty()) f.save(paths) else f.one(paths?.optString(0) ?: "", batch) } }
             Proto.T.FS_EXPECT -> if (filesOn) fs().expect(m.str("batch", 64), m.str("path", 1000))
             else -> return false
         }
         return true
+    }
+
+    // Contacts backup on the computer (shared/contacts-backup.js): only with this phone's own switch for
+    // that computer on (off at first), and contacts allowed. A page at a time, as the computer asks.
+    fun contactsOn(id: String = core.host?.id ?: "") = id.isNotEmpty() && core.store.flag("contacts.backup.$id", false)
+    fun setContacts(id: String, on: Boolean) { core.store.setFlag("contacts.backup.$id", on); sendState(); core.changed() }
+    private fun contactsDump(m: JSONObject) {
+        val ref = m.str("ref", 40)
+        val why = when {
+            !contactsOn() -> "off"
+            !granted(Manifest.permission.READ_CONTACTS) -> "permission"
+            core.link.ble -> "bluetooth" // photos: too much for it
+            else -> ""
+        }
+        if (why.isNotEmpty()) { core.send(msg(ContactsDump.T, "ref" to ref, "error" to why)); return }
+        val after = m.optLong("after", 0)
+        run {
+            val page = runCatching { ContactsDump(core.ctx).run {
+                val stamp = if (after == 0L) stamp() else ""
+                if (stamp.isNotEmpty() && stamp == m.str("stamp", 60)) JSONObject().put("same", true)
+                else page(after).also { if (stamp.isNotEmpty()) it.put("stamp", stamp) }
+            } }.getOrElse { Log.w("TwinDesk", "contacts: ${it.message}"); JSONObject().put("error", "read") }
+            core.send(page.put("t", ContactsDump.T).put("ref", ref))
+        }
     }
 
     private fun media(): Media = media ?: Media(this, core).also { media = it }
@@ -192,8 +217,9 @@ class Hub(core: Core) : Feature(core) {
             "messages" to JSONObject().put("perm", perm("messages")).put("missing", jsonArray(missing("messages"))).put("sims", messages?.sims() ?: JSONArray())
                 .put("mms", true), // pictures and group texts (sms.send image, addrs)
             "media" to JSONObject().put("perm", perm("media")).put("remove", true).put("backup", true), // media.delete; backup: media.index, media.has, media.backup
-            "files" to JSONObject().put("perm", perm("files")),
+            "files" to JSONObject().put("perm", perm("files")).put("one", true), // one: fs.save takes a batch
             "bt" to if (callsOn) bt() else JSONObject(),
+            "contacts" to JSONObject().put("on", contactsOn()).put("perm", perm("contacts")), // Contacts backup there (ContactsDump.kt)
             "opens" to Settings.canDrawOverlays(core.ctx), // Allow on the computer opens the prompt here (else a notification)
         )
         val key = st.toString()
@@ -245,6 +271,8 @@ class Hub(core: Core) : Feature(core) {
     // Android lets us (display over other apps, or TwinDesk on screen), else a notification.
     private fun ask(what: String) {
         if (what !in listOf("calls", "messages", "media", "files", "bt")) return
+        val p = perm(what)
+        if (p == "ok" || p == "none") return // already granted or unavailable in this build: no prompt or notification
         val i = Intent(core.ctx, PermActivity::class.java).putExtra("what", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Settings.canDrawOverlays(core.ctx) || MainActivity.shown) runCatching { core.ctx.startActivity(i) }
         else Notify.hubAsk(core.ctx, what, core.host?.name ?: tr("Your computer"))
@@ -348,6 +376,7 @@ class Hub(core: Core) : Feature(core) {
             "calls" -> listOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.CALL_PHONE,
                 Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CONTACTS)
             "messages" -> listOf(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
+            "contacts" -> listOf(Manifest.permission.READ_CONTACTS)
             "bt" -> if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_CONNECT) else emptyList()
             "media" -> if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
                 else listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -365,7 +394,7 @@ class Hub(core: Core) : Feature(core) {
             else -> wanted(what).first()
         }
 
-        fun label(what: String) = when (what) { "calls" -> tr("Calls"); "messages" -> tr("Messages"); "files" -> tr("Files"); "bt" -> tr("Calls on the computer"); else -> tr("Photos and videos") }
+        fun label(what: String) = when (what) { "calls" -> tr("Calls"); "messages" -> tr("Messages"); "files" -> tr("Files"); "contacts" -> tr("Contacts"); "bt" -> tr("Calls on the computer"); else -> tr("Photos and videos") }
     }
 }
 
@@ -378,7 +407,7 @@ class PermActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         what = intent.getStringExtra("what") ?: ""
-        Notify.cancelHubAsk(this)
+        Notify.cancelHubAsk(this, what)
         val core = Core.get(this)
         // Files: All files access is a page in Settings, not a prompt (back: MainActivity.onResume).
         if (what == "files") {

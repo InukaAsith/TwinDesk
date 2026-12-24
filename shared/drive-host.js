@@ -11,7 +11,9 @@
 //   setRequest(fn | null) (the host's HTTPS requests: fn(req, res) -> handled)}.
 //
 // createMesh({settings, save, me, meName, userData, trash, mesh, onChange}): the same for Multi-device:
-//   one engine, and a link to each connected computer (phones never say drive.hello, so they get none).
+//   one engine, and a link to each connected computer, and to each phone that can keep folders in sync
+//   (phone.info caps 'drive': settings.drive.phones, kept by shared/folders-host.js; or it spoke Drive
+//   itself). An older phone gets no Drive message at all.
 //   mesh: the hub's bus, {on(type, fn(msg, fromId)), onPeer('welcome' | 'closed' | 'transport', fn(id)),
 //   send(id, msg), session(id) (that device's fast-files session, as above), peerName(id),
 //   isComputer(id), connectedIds(), setRequest(fn | null) (our server's HTTPS requests)}.
@@ -31,17 +33,23 @@ function create({ settings, save, me, meName, userData, trash, adapter, onChange
 // One to one: the session as a mesh of one device, so the main folder and the shared folders run on the
 // same code as in Multi-device. The main folder speaks as before; an older TwinDesk never lists a shared
 // folder, so it never gets one's messages. adapter.peerId() (optional): the other device's id, for the
-// folders shared with some devices only; adapter.isComputer() (optional, else true).
+// folders shared with some devices only; adapter.isComputer() (optional, else true): false for a phone.
 function soloMesh(adapter) {
   let up = !!adapter.session();
-  const id = () => (adapter.peerId && adapter.peerId()) || 'peer';
+  let last = 'peer'; // the device of the session: as it closes, the app may not know it any more
+  const id = () => (last = (adapter.peerId && adapter.peerId()) || last);
   const fns = { welcome: [], closed: [], transport: [] };
   let wired = false;
   const wire = () => {
     if (wired) return;
     wired = true;
-    adapter.onUp(() => { up = true; for (const fn of fns.welcome) fn(id()); });
-    adapter.onDown(() => { up = false; for (const fn of fns.closed) fn(id()); });
+    adapter.onUp(() => {
+      const was = last, now = id();
+      if (up && was !== now) for (const fn of fns.closed) fn(was); // another device took the session over
+      up = true;
+      for (const fn of fns.welcome) fn(now);
+    });
+    adapter.onDown(() => { up = false; const was = last; for (const fn of fns.closed) fn(was); });
     adapter.onMoved(() => { for (const fn of fns.transport) fn(id()); });
   };
   return {
@@ -63,9 +71,9 @@ function soloMesh(adapter) {
 // settings.drive = {on, folder, devices?, folders: [{id, name, path, devices}]}
 //   devices: 'all' (or missing) = every computer of the mesh, else the ids it's shared with. The main
 //   folder speaks as before (no f); an extra folder's messages carry f = its id.
-// drive.folders {list: [{f, name}]}: what this computer shares with that one, said on every session and
+// drive.folders {list: [{f, name}], v?}: what this computer shares with that one, said on every session and
 // change. A computer that hasn't the folder sees it as offered (Add); an extra folder's link opens only
-// once the other side listed it too, so an older TwinDesk never gets an f it would take as the main one.
+// once the other side listed it too (a phone says v: 1: it can keep them in sync), so an older TwinDesk never gets an f it would take as the main one.
 const FOLDERS = 'drive.folders';
 const DF = require('./drive-folders.js');
 const MAX_FOLDERS = DF.MAX;
@@ -89,8 +97,11 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
     const d = def(f);
     return d ? DF.pathOf(d) : DF.defaultPath('');
   };
+  // Phones that can keep a folder in sync: known from before (settings), or heard speaking Drive now.
+  const phones = new Set();
+  const syncs = (id) => !!id && (mesh.isComputer(id) || phones.has(id) || (Array.isArray(cfg().phones) && cfg().phones.includes(id)));
   const allows = (f, id) => { const d = def(f); return !!d && (!Array.isArray(d.devices) || d.devices.includes(id)); };
-  const canLink = (f, id) => !!id && mesh.isComputer(id) && allows(f, id) && (!f || !!(theirs.get(id) && theirs.get(id).has(f)));
+  const canLink = (f, id) => syncs(id) && allows(f, id) && (!f || !!(theirs.get(id) && theirs.get(id).has(f)));
 
   const open = (f, id) => {
     const u = units.get(f);
@@ -118,7 +129,7 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
     onChange();
   };
   const tell = (id) => {
-    if (!running || !mesh.isComputer(id)) return;
+    if (!running || !syncs(id)) return;
     mesh.send(id, { t: FOLDERS, list: cfg().folders.filter((d) => allows(d.id, id)).map((d) => ({ f: d.id, name: d.name })) });
   };
   const tellAll = () => { for (const id of mesh.connectedIds()) tell(id); };
@@ -132,6 +143,7 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
         const f = m && typeof m.f === 'string' ? m.f.slice(0, 40) : '';
         const u = units.get(f);
         if (!u) return;
+        if (t === P.T.DRIVE_HELLO && m.v === 1) phones.add(from); // it speaks Drive: a phone that can
         const l = u.links.get(from) || (t === P.T.DRIVE_HELLO ? open(f, from) : null);
         if (l) l.onMessage(m);
       });
@@ -217,7 +229,11 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
   // shows, and Add starts the engine.
   function heard(m, from) {
     if (from === undefined) from = mesh.connectedIds()[0];
-    if (from === undefined || !mesh.isComputer(from)) return;
+    if (from === undefined) return;
+    if (!syncs(from)) {
+      if (!m || m.v !== 1) return; // not a computer, and not a phone that says it can
+      phones.add(from);
+    }
     const list = new Map();
     for (const x of Array.isArray(m && m.list) ? m.list.slice(0, MAX_FOLDERS) : []) {
       if (x && typeof x.f === 'string' && /^[0-9a-f]{8,40}$/.test(x.f)) list.set(x.f, safeName(x.name));
@@ -229,6 +245,12 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
 
   const host = {
     heard,
+    // A phone said it can keep folders in sync (settings.drive.phones changed, shared/folders-host.js).
+    phoneReady(id) {
+      if (!running || !syncs(id) || !mesh.connectedIds().includes(id)) return;
+      tell(id);
+      settle();
+    },
     // TwinDesk Drive's own folder. The engine also runs for the shared folders, a separate feature.
     async setOn(on) {
       cfg().on = !!on;
@@ -303,7 +325,7 @@ function createMesh({ settings, save, me, meName, userData, trash, mesh, onChang
         };
       };
       const c = cfg();
-      const computers = mesh.connectedIds().filter((id) => mesh.isComputer(id)).map((id) => ({ id, name: mesh.peerName(id) }));
+      const computers = mesh.connectedIds().filter((id) => syncs(id)).map((id) => ({ id, name: mesh.peerName(id) }));
       const have = new Set(c.folders.map((d) => d.id));
       const offers = new Map();
       for (const [id, l] of theirs) for (const [f, name] of l) if (!have.has(f)) { const o = offers.get(f) || { f, name, from: [] }; o.from.push(mesh.peerName(id)); offers.set(f, o); }

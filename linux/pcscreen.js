@@ -158,7 +158,7 @@ class PcScreen {
       const size = this._extendSize();
       try {
         const [w, h] = size;
-        this.vdd.addMode(w, h);
+        if (this.vdd.addMode(w, h)) await this.vdd.setOn(false); // still on, at another size, from a device that left (pcscreen-set.js)
         const mon = await this.vdd.setOn(true);
         if (mon && mon.name) await this.vdd.setMode(mon, w, h);
         if (!mon) this.mode = 'off';
@@ -265,7 +265,9 @@ class PcScreen {
     const key = [d.id, rect.x, rect.y, rect.width, rect.height, width, this.cfg.mbps, this.cfg.sound, fps, transport, steady].join(',');
     if (this.sending && this.sending.key === key) return;
     // Wayland: the portal's picker lists the virtual monitor with the others.
-    if (WAYLAND && this.mode === 'extend' && this.popup) this.popup('away', 'Choose “Virtual remote monitor” to extend onto {name}');
+    if (WAYLAND && this.mode === 'extend' && this.popup) {
+      this.popup('away', this.vdd.state.kind === 'sway' ? 'Choose the new extra screen to extend onto {name}' : 'Choose “Virtual remote monitor” to extend onto {name}');
+    }
     let sources;
     try {
       sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } });
@@ -383,7 +385,7 @@ class PcScreen {
     const r = this.sending.rect;
     const at = (x, y) => ({ x: Math.round(r.x + x * (r.width - 1)), y: Math.round(r.y + y * (r.height - 1)) });
     this.input.handle(m, (x, y) => this.helper.send('moveTo', at(x, y)), null, (x, y, pen) => this.helper.send('pen', { ...at(x, y), pen }),
-      false, (list) => this.helper.send('touch', RemoteInput.touchCmd(list, at)));
+      false, (list) => this.helper.send('touch', RemoteInput.touchCmd(list, at, this.settings.pcScreen.multitouch)));
   }
 
   applyInput() {

@@ -2,8 +2,12 @@
 // Windows 11's first-level right-click menu: "TwinDesk" with
 //   Send to <device>   files and folders, one per paired device (the same as Send to's shortcuts,
 //                      windows/sendto.js): TwinDesk --send-files [--send-to=<id>] <paths>
-//   Share folder       one folder, or a folder's background: TwinDesk --td share <folder>
-//                      (shared/foldermenu.js)
+//   Share by QR code   the device "qr", paired or not, titled by its name: --send-files --send-to=qr
+//   Import from phone, Capture from phone, Share folder
+//                      one folder, or a folder's background: TwinDesk --td import|capture|share <folder>
+//                      (windows/explorer.js, shared/foldermenu.js)
+// It takes the classic menu's place wherever it is registered: Windows lists it under Show more options
+// too, where both would show.
 // An IExplorerCommand, as Windows 11 wants for that menu, in TwinDesk's sparse package
 // (AppxManifest.xml: windows.fileExplorerContextMenus + a surrogate COM server). It keeps nothing and
 // knows nothing of its own: what to start, the labels (in the app's language) and the devices are
@@ -28,7 +32,7 @@
 // {6F3B2A1E-8D4C-4B7A-9E21-5C3D7A1042B1}: as AppxManifest.xml
 static const CLSID CLSID_TwinDeskMenu = { 0x6f3b2a1e, 0x8d4c, 0x4b7a, { 0x9e, 0x21, 0x5c, 0x3d, 0x7a, 0x10, 0x42, 0xb1 } };
 static const wchar_t KEY[] = L"Software\\TwinDesk\\ShellMenu";
-static const size_t MAX_DEVICES = 10; // as the mesh (MAX_DEVICES)
+static const size_t MAX_DEVICES = 16; // the mesh's 10 and Share by QR code, with room
 static const size_t MAX_ITEMS = 1000; // as Send to takes them
 static const size_t MAX_CMD = 32000; // CreateProcess' limit is 32767
 static LONG g_objects = 0;
@@ -152,14 +156,29 @@ class Command : public IExplorerCommand {
   ULONG refs_ = 1;
 };
 
-// One entry: Send to a device, or Share folder.
+// The entries besides the devices': Items, "import capture share" (Settings › General). Not written
+// (an app from before it): Share folder alone, as it was.
+enum class Kind { Device, Import, Capture, Share };
+
+static bool shows(const wchar_t* item) {
+  DWORD size = 0;
+  if (RegGetValueW(HKEY_CURRENT_USER, KEY, L"Items", RRF_RT_REG_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS) return !wcscmp(item, L"share");
+  return (L" " + regStr(L"Items") + L" ").find(L" " + std::wstring(item) + L" ") != std::wstring::npos;
+}
+
+static bool showsFolderItem() { return shows(L"import") || shows(L"capture") || shows(L"share"); }
+
+// One entry: Send to a device, or one of a folder's.
 class Leaf : public Command {
  public:
-  Leaf(bool share, Device d) : share_(share), dev_(std::move(d)) {}
+  Leaf(Kind kind, Device d) : kind_(kind), dev_(std::move(d)) {}
 
   IFACEMETHODIMP GetTitle(IShellItemArray*, LPWSTR* name) override {
     std::wstring t;
-    if (share_) t = label(L"ShareLabel", L"Share folder");
+    if (kind_ == Kind::Share) t = label(L"ShareLabel", L"Share folder");
+    else if (kind_ == Kind::Import) t = label(L"ImportLabel", L"Import from phone");
+    else if (kind_ == Kind::Capture) t = label(L"CaptureLabel", L"Capture from phone");
+    else if (dev_.id == L"qr") t = dev_.name; // Share by QR code (windows/shellmenu.js): its own words, not "Send to"
     else {
       t = label(L"SendLabel", L"Send to {name}");
       size_t at = t.find(L"{name}");
@@ -170,12 +189,14 @@ class Leaf : public Command {
 
   IFACEMETHODIMP GetIcon(IShellItemArray* items, LPWSTR* icon) override {
     *icon = nullptr;
-    return SHStrDupW(share_ ? L"imageres.dll,-1023" : L"shell32.dll,-16761", icon);
+    const wchar_t* from = kind_ == Kind::Share ? L"imageres.dll,-1023" : kind_ == Kind::Import ? L"shell32.dll,-16752"
+      : kind_ == Kind::Capture ? L"imageres.dll,-5359" : L"shell32.dll,-16761"; // as the classic menu's
+    return SHStrDupW(from, icon);
   }
 
   IFACEMETHODIMP GetState(IShellItemArray* items, BOOL slowOk, EXPCMDSTATE* state) override {
     *state = ECS_HIDDEN;
-    if (!share_) {
+    if (!folder()) {
       if (!paths(items).empty()) *state = ECS_ENABLED;
       return S_OK;
     }
@@ -189,8 +210,9 @@ class Leaf : public Command {
   IFACEMETHODIMP Invoke(IShellItemArray* items, IBindCtx*) override {
     std::vector<std::wstring> p = paths(items);
     if (p.empty()) return S_OK;
-    if (share_) {
-      if (p.size() == 1 && isDir(p[0])) launch(L"--td share " + quote(p[0]));
+    if (folder()) {
+      const wchar_t* what = kind_ == Kind::Import ? L"--td import " : kind_ == Kind::Capture ? L"--td capture " : L"--td share ";
+      if (p.size() == 1 && isDir(p[0])) launch(what + quote(p[0]));
       return S_OK;
     }
     std::wstring args = L"--send-files";
@@ -201,7 +223,8 @@ class Leaf : public Command {
   }
 
  private:
-  bool share_;
+  bool folder() const { return kind_ == Kind::Import || kind_ == Kind::Capture || kind_ == Kind::Share; }
+  Kind kind_;
   Device dev_;
 };
 
@@ -257,7 +280,7 @@ class Root : public Command {
     std::vector<std::wstring> p = paths(items);
     if (p.empty()) return S_OK;
     if (!devices().empty()) { *state = ECS_ENABLED; return S_OK; }
-    if (p.size() != 1) return S_OK;
+    if (p.size() != 1 || !showsFolderItem()) return S_OK;
     if (!slowOk) return E_PENDING;
     if (isDir(p[0])) *state = ECS_ENABLED;
     return S_OK;
@@ -267,11 +290,16 @@ class Root : public Command {
     *e = nullptr;
     std::vector<IExplorerCommand*> list;
     for (auto& d : devices()) {
-      auto* c = new (std::nothrow) Leaf(false, d);
+      auto* c = new (std::nothrow) Leaf(Kind::Device, d);
       if (c) list.push_back(c);
     }
-    auto* s = new (std::nothrow) Leaf(true, Device{});
-    if (s) list.push_back(s);
+    static const struct { const wchar_t* item; Kind kind; } more[] = {
+      { L"import", Kind::Import }, { L"capture", Kind::Capture }, { L"share", Kind::Share } };
+    for (const auto& m : more) {
+      if (!shows(m.item)) continue;
+      auto* c = new (std::nothrow) Leaf(m.kind, Device{});
+      if (c) list.push_back(c);
+    }
     auto* en = new (std::nothrow) Enum(std::move(list));
     if (!en) return E_OUTOFMEMORY;
     *e = en;

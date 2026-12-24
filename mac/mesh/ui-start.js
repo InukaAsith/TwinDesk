@@ -19,19 +19,16 @@
   const orderOf = (d) => ORDER[UI.baseOf(d)] ?? d.order ?? 50; // a kind's own version of a page (variantOf): the page's place
   let lastGroup = null;
   let gap = null; // the gap before the current group (hidden with the group: renderSidebar)
-  const custom = UI.navCustom(); // Arrange (shared/ui-arrange.js)
-  for (const def of UI.arrangeSort(UI.tabs.slice().sort((a, b) => orderOf(a) - orderOf(b)))) {
-    if (custom) def.group = 0;
-    else if (UI.baseOf(def) in GROUP) def.group = GROUP[UI.baseOf(def)];
+  for (const def of UI.arrangeOwn(UI.tabs.slice().sort((a, b) => orderOf(a) - orderOf(b)))) {
+    if (UI.baseOf(def) in GROUP) def.group = GROUP[UI.baseOf(def)];
     if (def.navHidden) { // reached another way (the phone tile)
       views.set(def.id, UI.lazyView(def, buildPage, { navBtn: el('button'), stateEl: el('span') }));
       continue;
     }
     if (def.bottom && !nav.querySelector('.sep')) nav.append(el('li', { class: 'sep', attrs: { role: 'presentation' } })); // one line above General and About
     // Groups (System Settings style): a small gap before each, no heading, icons in one column.
-    // Custom order (Arrange): its own spaces and separators; else a space between the default groups.
-    const split = custom ? UI.arrangeGapBefore(UI.baseOf(def)) : def.group !== lastGroup;
-    if (split && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: split === 'rule' ? 'gap rule' : 'gap', attrs: { role: 'presentation' } })); // a space; a line only where Arrange put one
+    const split = def.group !== lastGroup;
+    if (split && !def.bottom && nav.children.length) nav.append(gap = el('li', { class: 'gap', attrs: { role: 'presentation' } })); // a space
     lastGroup = def.group;
     const stateEl = el('span', { class: 'state' });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
@@ -49,7 +46,7 @@
     nav.append(el('li', {}, [navBtn]));
     views.set(def.id, UI.lazyView(def, buildPage, { navBtn, stateEl, gap }));
   }
-  UI.arrangeHold(nav);
+  UI.arrangeHold(nav); // the person's own order, for the kind of device in session (shared/ui-arrange.js)
 
   function buildPage(def) {
     const page = el('section', { class: 'page', id: `page-${def.id}`, hidden: true, attrs: { role: 'tabpanel' } });
@@ -77,11 +74,13 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
+      inline: ['messages', 'calls', 'media'].includes(def.id), // empty while off: the picture under the page's own top
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
-    if (art) page.append(art.el);
+    if (art && !art.inline) page.append(art.el);
     const body = el('div', { class: 'page-body' });
     page.append(body);
+    if (art && art.inline) page.append(art.el);
     pages.append(page);
     let render = () => {};
     try {
@@ -126,6 +125,9 @@
     if (UI.state) renderPage(v, UI.state);
   }
 
+  // Another page's settings shown elsewhere (Home's settings cards, shared/ui-home.js) follow the state too.
+  UI.rerender = () => { if (UI.state) render(UI.state); };
+  UI.renderOf = (id) => { const v = views.get(id); if (v && UI.state) renderPage(v, UI.state); };
   function renderPage(v, s) {
     if (v.wifiNote) {
       const off = onBle(s);
@@ -146,7 +148,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
-      v.body.hidden = !v.art.el.hidden;
+      v.body.hidden = !v.art.inline && !v.art.el.hidden;
     }
     if (v.devTag) { // the selected device's name on the sections that show its settings and data
       const n = M.isScoped(v.def.id) && s.client ? s.client.name : '';
@@ -165,9 +167,11 @@
     $('peer-dot').className = `dot ${c ? 'good' : s.pairing ? 'warn' : ''}`;
     const gs = s.guest && s.guest.status && s.guest.status.state;
     $('peer-text').textContent = c ? `${c.name}${UI.via(s) !== 'Wi-Fi' ? `, ${UI.via(s)}` : ''}${c.rttMs != null ? `, ${c.rttMs} ms` : ''}`
-      : s.pairing || (s.guest && s.guest.pairing) ? tr('Pairing…') : gs === 'connecting' || gs === 'reconnecting' ? tr('Connecting…') : tr('Not connected');
+      : s.pairing || (s.guest && s.guest.pairing) ? tr('Pairing…') : (gs === 'connecting' || gs === 'reconnecting') && M.trying(s) ? tr('Connecting…') : tr('Not connected');
+    if (UI.steadyPeer) UI.steadyPeer($('peer-dot'), $('peer-text')); // Connecting… holds a moment, no flicker (shared/ui-focus.js)
     if (UI.webDev && !UI.webDevOf(s)) UI.webDev = null; // forgotten meanwhile
     renderPhones(s);
+    if (UI.focusSidebar) UI.focusSidebar(s); // one device at the top, the others nearby in a line (shared/ui-focus.js)
     UI.webTiles($('webdevs'), s, (devId) => {
       UI.webDev = devId;
       show(devId ? (current && current.def.web ? current.def.id : 'wd-overview') : 'web', true);
@@ -205,7 +209,7 @@
   // The kind of the selected device: its sections follow it (shared/sidebar-model.js).
   const kindOfState = (s) => (UI.isPhone(s) ? 'phone' : M.selectedKind(s.peers) === 'none' ? 'none' : 'computer');
   // Sections that exist for a kind of device.
-  const availableFor = (kind) => [...views.keys()].filter((id) => M.sectionVisible(id, kind));
+  const availableFor = (kind) => [...views.keys()].filter((id) => M.sectionVisible(id, kind) && !(UI.state && views.get(id).def.hidden && views.get(id).def.hidden(UI.state))); // a hidden page (Home with a device connected) is no place to go
 
   // Tiles of the selected device's sections: lit while one of its own sections is open.
   function markTiles() {
@@ -241,7 +245,7 @@
   // A phone clicked to connect becomes the selected device once it's connected (#317), as a second
   // click did: { id, until }, given up after a minute.
   let connectWant = null;
-  let assetsSeen = -1;
+  let assetsSeen = '';
   // Offline devices fold away behind Show more (shared/sidebar-model.js fold), remembered in this window.
   let foldOpen = false;
   let lastPhones = null;
@@ -255,22 +259,25 @@
     for (const x of tiles) if (x.connected && now - (seen[x.id] || 0) > 60000) { seen[x.id] = now; changed = true; }
     if (changed) try { localStorage.setItem('td.sidebar.seen', JSON.stringify(seen)); } catch (_) { /* no storage */ }
   }
-  function foldButton(hidden) {
-    const b = el('button', { class: 'phones-more', text: foldOpen ? tr('Show fewer') : tr('Show {count} more', { count: hidden }) });
+  const awaySub = (tile) => { const at = Math.max(0, ...[tile.id, ...tile.forget].map((id) => seen[id] || 0)); return at && UI.focus ? tr('Away, {when}', { when: UI.focus.ago(at) }) : tr('Away'); };
+  function foldButton(hidden, away) {
+    const b = el('button', away ? { class: 'focus-go', text: foldOpen ? tr('Hide') : tr('Show') } : { class: 'phones-more', text: foldOpen ? tr('Show fewer') : tr('Show {count} more', { count: hidden }) });
     b.setAttribute('aria-expanded', foldOpen ? 'true' : 'false');
     b.onclick = () => {
       foldOpen = !foldOpen;
       try { localStorage.setItem('td.sidebar.more', foldOpen ? '1' : '0'); } catch (_) { /* no storage */ }
       if (lastPhones) renderPhones(lastPhones);
     };
-    return b;
+    // The ones that are away: one line, as the one-to-one window's others nearby (shared/ui-focus.js).
+    return away ? el('div', { class: 'focus-more phones-away' }, [el('span', { class: 'focus-more-t', text: tr('{n} away', { n: hidden }) }), b]) : b;
   }
 
   function renderPhones(s) {
     lastPhones = s;
     const ph = s.phone || { nearby: [] };
-    if (ph.assets !== assetsSeen) {
-      assetsSeen = ph.assets;
+    const assetsKey = (ph.activeId || '') + ':' + ph.assets; // the counter is per phone: two phones can show the same number
+    if (assetsKey !== assetsSeen) {
+      assetsSeen = assetsKey;
       api.phoneAssets().then((a) => {
         UI.phoneAssets = a;
         UI.phoneWall = a.wallpaper ? 'url("' + a.wallpaper + '")' : '';
@@ -291,12 +298,12 @@
       return (rtt != null ? rtt + ' ms' : tr('Connected')) + (bat != null ? ', ' + bat + '%' + (chg ? ' ⚡' : '') : '');
     };
     const phones = ph.nearby.map((d) => ({ id: d.id, name: d.name, os: d.os, connected: !!d.connected, connecting: !!(ph.connecting && ph.connecting.id === d.id), sub: subOf(d) }));
-    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [] }).map((tile) => {
+    const tiles = M.buildTiles({ peers: s.peers || [], phones, transport: UI.via(s), cables: s.iosScreens || [], near: M.nearOf(s) }).map((tile) => {
       if (phones.some((d) => d.id === tile.id)) return tile; // the phone's own ping and battery line is already localized
       const peer = (s.peers || []).find((d) => d.id === tile.id) || {};
       const sub = tile.state === 'via' ? tr('via {name}', { name: tile.via.join(', ') || tr('another device') })
         : tile.connected ? (peer.rtt != null ? peer.rtt + ' ms' : tr('Connected')) + (tile.selected && UI.via(s) !== 'Wi-Fi' ? ', ' + UI.via(s) : '')
-          : tile.state === 'connecting' ? tr('Connecting…') : peer.state === 'waiting' ? tr('Waiting for it to connect')
+          : tile.state === 'connecting' ? tr('Connecting…') : tile.away ? awaySub(tile) : peer.state === 'waiting' ? tr('Waiting for it to connect')
             : peer.state === 'identity_changed' ? tr('Identity changed') : tr('Not connected');
       return { ...tile, sub };
     });
@@ -340,6 +347,7 @@
         t.connected ? el('span', { class: 'dot good' }) : t.state === 'connecting' ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : t.state === 'via' ? el('span', { class: 'pill muted', text: tr('via {name}', { name: t.via[0] || '…' }) }) : null,
       ]);
       b.dataset.id = t.id;
+      b.dataset.near = t.state === 'offline' || t.state === 'via' ? '' : '1'; // shared/ui-focus.js
       b.dataset.connected = t.connected ? '1' : '';
       b.dataset.selected = t.selected ? '1' : '';
       if (t.action === 'none' && !t.cable) b.setAttribute('aria-disabled', 'true');
@@ -350,7 +358,7 @@
         b.oncontextmenu = (e) => { e.preventDefault(); forget(); };
       }
       return b;
-    }), ...(folded.hidden ? [foldButton(folded.hidden)] : []));
+    }), ...(folded.hidden ? [foldButton(folded.hidden, tiles.some((x) => x.away))] : []));
     markTiles();
   }
 
@@ -480,7 +488,7 @@
   if (api.onGo) api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
 
   // ↑/↓ move between tabs while the sidebar has focus.
-  nav.addEventListener('keydown', (e) => {
+  for (const list of [nav, $('nav-pins')]) list.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const ids = [...views.keys()];

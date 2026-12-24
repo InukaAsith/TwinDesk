@@ -21,6 +21,7 @@
 'use strict';
 
 const { execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -39,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function run(file, args, timeout = 20000) {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { timeout }, (err, out, errOut) => {
+    execFile(...Pkexec.command(file, args), { timeout }, (err, out, errOut) => {
       if (err) reject(Object.assign(new Error(String(errOut || err.message).trim().split('\n').pop()), { code: err.code }));
       else resolve(String(out).trim());
     });

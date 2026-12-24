@@ -227,6 +227,7 @@ class Server extends EventEmitter {
 
     if (msg.t === P.T.PING) return this.send(ctx, { t: P.T.PONG, ts: msg.ts });
     if (msg.t === P.T.BYE) { // Disconnect there: nothing to wait for
+      if (!ctx.released) this.emit('parted', ctx);
       ctx.released = true;
       if (ctx.alt) { // the whole session goes, its fallback path too
         const alt = ctx.alt;
@@ -274,7 +275,7 @@ class Server extends EventEmitter {
             }
             rx = q.rx;
           }
-          const timeout = busy ? (ble ? P.BLE_TIMEOUT_MS : P.TIMEOUT_MS) : (ble ? P.BLE_TIMEOUT_MS : P.IDLE_TIMEOUT_MS);
+          const timeout = busy ? (ble ? P.BLE_TIMEOUT_MS : Quiet.silence(P.TIMEOUT_MS, P.isPhoneOs(ctx.os))) : (ble ? P.BLE_TIMEOUT_MS : Quiet.silence(P.IDLE_TIMEOUT_MS, P.isPhoneOs(ctx.os)));
           const every = busy ? P.PING_MS : P.IDLE_PING_MS;
           const tx = primary ? ctx.lastTx || 0 : ws.lastTx || 0;
           if (now - rx > timeout) {
@@ -382,6 +383,7 @@ class Server extends EventEmitter {
   release(ctx = this.current) {
     if (ctx) {
       ctx.released = true;
+      this.emit('parted', ctx);
       this.fail(ctx, P.E.RELEASED, 'The PC disconnected');
       setTimeout(() => ctx.ws.terminate(), 1000); // an older app never answers the close
     }

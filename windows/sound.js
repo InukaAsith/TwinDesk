@@ -62,7 +62,7 @@ class Sound {
 
     ipcMain.on('sound-out', (e, m) => {
       if (!this.win || e.sender !== this.win.webContents || !m) return;
-      if ([T.AUDIO_OFFER, T.AUDIO_ANSWER, T.AUDIO_ICE].includes(m.t)) this.link.send(m);
+      if ([T.AUDIO_OFFER, T.AUDIO_ANSWER, T.AUDIO_ICE].includes(m.t)) this.link.send(m.t === T.AUDIO_OFFER && this.cfg.buffer ? { ...m, buffer: this.cfg.buffer } : m); // buffer: a phone plays with ours
     });
     ipcMain.on('sound-state', (e, s) => {
       if (!this.win || e.sender !== this.win.webContents || !s) return;

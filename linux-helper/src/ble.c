@@ -1298,6 +1298,117 @@ static void host_hold(int ads) {
   adv_set(!any || ads);
 }
 
+// ---- the near beacon (shared/near.js, docs/phone-state.md) ----
+// A second advertisement, beside the host's and apart from it: a service UUID that changes every few
+// minutes, for the phone to measure. Nobody can connect to it (Type broadcast). A new one is registered
+// before the old one goes, at the other of two paths.
+//   bleNear {on, token (32 hex digits)} -> {state: on | btoff | cant}; event ble.near {state} when that changes
+
+static const char NEAR_XML[] =
+  "<node><interface name='org.bluez.LEAdvertisement1'>"
+  "<method name='Release'/>"
+  "<property name='Type' type='s' access='read'/><property name='ServiceUUIDs' type='as' access='read'/>"
+  "<property name='MinInterval' type='u' access='read'/><property name='MaxInterval' type='u' access='read'/>"
+  "</interface></node>";
+static const char *const NEAR_PATH[2] = { APP "/near0", APP "/near1" };
+static struct { guint obj; int up; char uuid[37]; } near_ad[2];
+static int near_at;  // the one in use
+static int near_gen; // bumped by each bleNear: an answer to an older one is stale
+static double near_id;
+
+static void near_answer(double id, const char *state) {
+  if (id <= 0) return;
+  char s[96];
+  snprintf(s, sizeof s, "{\"id\":%.0f,\"ok\":true,\"state\":\"%s\"}", id, state);
+  emit(s);
+}
+
+static void near_drop(int i) {
+  if (near_ad[i].up)
+    g_dbus_connection_call(bus, "org.bluez", adapter, "org.bluez.LEAdvertisingManager1", "UnregisterAdvertisement",
+                           g_variant_new("(o)", NEAR_PATH[i]), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, NULL, NULL);
+  if (near_ad[i].obj) g_dbus_connection_unregister_object(bus, near_ad[i].obj);
+  near_ad[i].up = 0;
+  near_ad[i].obj = 0;
+}
+
+static void near_method(GDBusConnection *c, const char *sender, const char *path, const char *iface, const char *name,
+                        GVariant *params, GDBusMethodInvocation *inv, gpointer data) {
+  (void)c; (void)sender; (void)path; (void)iface; (void)name; (void)params;
+  int i = GPOINTER_TO_INT(data); // Release: BlueZ dropped it
+  near_ad[i].up = 0;
+  g_dbus_method_invocation_return_value(inv, NULL);
+  if (i == near_at && near_ad[i].obj) event("ble.near", NULL, "state", powered() ? "cant" : "btoff", 0);
+}
+
+static GVariant *near_prop(GDBusConnection *c, const char *sender, const char *path, const char *iface, const char *name,
+                           GError **err, gpointer data) {
+  (void)c; (void)sender; (void)path; (void)iface;
+  if (!strcmp(name, "Type")) return g_variant_new_string("broadcast");
+  if (!strcmp(name, "MinInterval")) return g_variant_new_uint32(200); // ms, on BlueZ that takes them
+  if (!strcmp(name, "MaxInterval")) return g_variant_new_uint32(300);
+  if (!strcmp(name, "ServiceUUIDs")) {
+    const char *u[] = { near_ad[GPOINTER_TO_INT(data)].uuid };
+    return g_variant_new_strv(u, 1);
+  }
+  g_set_error(err, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY, "no property %s", name);
+  return NULL;
+}
+
+static const GDBusInterfaceVTable near_vtable = { near_method, near_prop, NULL, { 0 } };
+
+static void near_done(GObject *src, GAsyncResult *res, gpointer gen) {
+  GError *e = NULL;
+  GVariant *r = g_dbus_connection_call_finish(G_DBUS_CONNECTION(src), res, &e);
+  if (r) g_variant_unref(r);
+  if (GPOINTER_TO_INT(gen) != near_gen) { if (e) g_error_free(e); return; }
+  double id = near_id;
+  int ok = !e;
+  near_id = 0;
+  if (e) {
+    fprintf(stderr, "[ble] near: %s\n", e->message);
+    g_error_free(e);
+    near_ad[near_at].up = 0;
+    near_drop(near_at);
+  }
+  near_drop(!near_at); // the one before it
+  near_answer(id, ok ? "on" : powered() ? "cant" : "btoff");
+}
+
+static void near_set(int on, const char *token, double id) {
+  near_gen++;
+  near_answer(near_id, "cant"); // one still waiting: replaced
+  near_id = 0;
+  if (!on) {
+    near_drop(0);
+    near_drop(1);
+    near_answer(id, "off");
+    return;
+  }
+  const char *why = no_radio();
+  if (strlen(token) != 32 || strspn(token, "0123456789abcdef") != 32) why = "bad";
+  if (why) {
+    near_drop(0);
+    near_drop(1);
+    near_answer(id, !strcmp(why, "off") ? "btoff" : "cant");
+    return;
+  }
+  static GDBusNodeInfo *info_near;
+  if (!info_near) info_near = g_dbus_node_info_new_for_xml(NEAR_XML, NULL);
+  int i = near_at = !near_at;
+  near_drop(i);
+  snprintf(near_ad[i].uuid, sizeof near_ad[i].uuid, "%.8s-%.4s-%.4s-%.4s-%.12s", token, token + 8, token + 12, token + 16, token + 20);
+  near_ad[i].obj = g_dbus_connection_register_object(bus, NEAR_PATH[i], info_near->interfaces[0], &near_vtable, GINT_TO_POINTER(i), NULL, NULL);
+  if (!near_ad[i].obj) { near_drop(!i); near_answer(id, "cant"); return; }
+  near_ad[i].up = 1; // asked: let go of even while BlueZ still registers it
+  near_id = id;
+  GVariantBuilder b;
+  g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
+  g_dbus_connection_call(bus, "org.bluez", adapter, "org.bluez.LEAdvertisingManager1", "RegisterAdvertisement",
+                         g_variant_new("(o@a{sv})", NEAR_PATH[i], g_variant_builder_end(&b)), NULL, G_DBUS_CALL_FLAGS_NONE,
+                         CALL_MS, NULL, near_done, GINT_TO_POINTER(near_gen));
+}
+
 // ---- signals ----
 
 static void gone(const char *dev) {
@@ -1335,6 +1446,7 @@ static void on_props(GDBusConnection *c, const char *sender, const char *path, c
     gboolean on;
     if (g_variant_lookup(changed, "Powered", "b", &on)) {
       if (!on) {
+        if (near_ad[near_at].up) { near_drop(0); near_drop(1); event("ble.near", NULL, "state", "btoff", 0); }
         if (registered) host_stop();
         host_state_set("off");
         discovering = FALSE;
@@ -1370,7 +1482,12 @@ static void command(char *line) {
   const char *error = NULL;
   if (!bus) error = "no system bus";
   else if (strlen(dev) > 12) error = "bad device";
-  else if (!strcmp(cmd, "bleSend") || !strcmp(cmd, "blpSend")) {
+  else if (!strcmp(cmd, "bleNear")) {
+    if (!adapter[0]) find_adapter();
+    near_set(jbool(c, "on", 0), jstr(c, "token", ""), id); // answers by itself
+    json_free(c);
+    return;
+  } else if (!strcmp(cmd, "bleSend") || !strcmp(cmd, "blpSend")) {
     gsize n;
     guchar *d = g_base64_decode(jstr(c, "data", ""), &n);
     GBytes *b = g_bytes_new_take(d, n);

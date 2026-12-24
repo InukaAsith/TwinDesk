@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { binary } = require('./frames');
 const { T } = require('../../shared/protocol');
+const { zones } = require('../../shared/kvm-geom');
 
 const { target, fit, describe } = require('./geometry');
 
@@ -32,11 +33,9 @@ function destination(kvm, pcApps, { side, offset }) {
     return;
   }
   if (side !== kvm.crossingSide || !kvm._canDrive()) return;
-  const zones = kvm.map.zones();
-  if (zones && !zones.split(',').some((z) => {
-    const [a, b] = z.split('-').map(Number);
-    return offset >= a && offset <= b;
-  })) return;
+  const { mine, theirs, arrange } = kvm.map;
+  if (arrange && mine.length && theirs.length &&
+      !zones(mine, theirs, arrange).some(([lo, hi]) => offset >= lo && offset <= hi)) return;
   return pcApps;
 }
 

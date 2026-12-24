@@ -17,7 +17,7 @@ UI.tab({
     const { el, api } = UI;
     const t = (...args) => I18n.t(...args);
     const language = UI.select([
-      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' },
+      { value: 'en', label: '🇬🇧 English' }, { value: 'zh-CN', label: '🇨🇳 简体中文' }, { value: 'zh-TW', label: '繁體中文' }, { value: 'ru', label: '🇷🇺 Русский' }, { value: 'tr', label: '🇹🇷 Türkçe' }, { value: 'pt-BR', label: '🇧🇷 Português (Brasil)' }, { value: 'de', label: '🇩🇪 Deutsch' }, { value: 'es', label: '🇪🇸 Español' }, { value: 'he', label: '🇮🇱 עברית' }, { value: 'pl', label: '🇵🇱 Polski' }, { value: 'pa', label: '🇮🇳 ਪੰਜਾਬੀ' }, { value: 'it', label: '🇮🇹 Italiano' }, { value: 'uk', label: '🇺🇦 Українська' }, { value: 'si', label: '🇱🇰 සිංහල' },
     ], (v) => api.setLanguage(v));
     language.set(I18n.locale);
     const startup = UI.switch((v) => api.setStartup(v), { label: t('Start with Windows') });
@@ -26,6 +26,7 @@ UI.tab({
     const recvReset = UI.button(t('Downloads'), () => api.resetReceivedFolder(), 'small');
     const recvOpen = UI.button(t('Open'), () => api.openReceivedFolder(), 'small');
     const recvRow = UI.row(t('Received files'), '', [recvOpen, recvReset, recvChange], { literal: true });
+    const notices = UI.noticeRows ? UI.noticeRows() : null;
     const hudSw = UI.switch((v) => api.setApp({ hud: v }), { label: t('Show a popup when switching') });
     // Off, While connected, or Always: connected or not, for a computer on its own (settings.app.keepAwake, keepAwakeAlways)
     const awakeSeg = UI.segmented([
@@ -35,6 +36,8 @@ UI.tab({
     const proximitySw = UI.switch((v) => api.setProximityLock(v), { label: proximityLabel, disabled: true });
     const proximityHint = t('If the last paired phone disconnects unexpectedly, you have 15 seconds to cancel.');
     const proximityRow = UI.row(proximityLabel, proximityHint, [proximitySw]);
+    const hideSw = UI.switch((v) => api.setApp({ hideFromShares: v }), { label: t('Hide TwinDesk from screen shares') }); // shared/hideshare.js
+    const lockAway = UI.lockAwayRow ? UI.lockAwayRow() : null; // shared/ui-near.js
     const lockSw = UI.switch((v) => api.setApp({ lockTogether: v }), { label: t('Lock together') }); // #322, shared/locksync.js
     const fwPill = el('span', { class: 'pill' });
     const fwCheck = UI.button(t('Check again'), () => api.checkFirewall(), 'small');
@@ -43,7 +46,18 @@ UI.tab({
     // (as the Mac): wake is a switch; Send to sends files from Explorer.
     const wakeSw = UI.switch((v) => api.setWake(v), { label: t('Wake from the network') });
     const wakeRow = UI.row(t('Let the other computer wake {me}'), '', [wakeSw]);
-    const sendToRow = UI.row(t('TwinDesk in Send to'), '', [], { literal: true });
+    // Right-click menu (shared/menuitems.js): TwinDesk's entries in File Explorer, all or one by one.
+    const menuSw = {};
+    const menuRow = (k, label, hint) => { menuSw[k] = UI.switch((v) => api.setMenu({ [k]: v }), { label }); return UI.row(label, hint, [menuSw[k]]); };
+    const menuAll = menuRow('on', t('TwinDesk in the right-click menu'), t('On files and folders in File Explorer. Choose what it has:'));
+    const menuRows = [
+      menuRow('send', t('Send files to a device'), ''),
+      menuRow('qr', t('Share by QR code'), t('In Windows 11’s menu')),
+      menuRow('import', t('Import from phone'), t('On folders')),
+      menuRow('capture', t('Capture from phone'), t('On folders')),
+      menuRow('share', t('Share folder'), t('On folders')),
+      menuRow('sendto', t('TwinDesk in Send to'), ''),
+    ];
     const helperPill = el('span', { class: 'pill' });
     const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill]);
     const vddPill = el('span', { class: 'pill' });
@@ -90,8 +104,8 @@ UI.tab({
     // Theme and accent colour (shared/look.js, shared/ui-look.js).
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
-    const accentRow = UI.accentRow((v) => api.setLook({ accent: v }));
-    // One page that scrolls, its sections listed beside it; Permissions first.
+    const accentRow = UI.accentRow((v) => api.setLook(v));
+    // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
     let protoStart = null; // the protocol this run started with
@@ -118,7 +132,7 @@ UI.tab({
     const notifyRow = UI.row(t('Task alerts'), '', [UI.button(t('Copy'), () => notifyCmd && api.copyText(notifyCmd), 'small')], { literalHint: true });
     notifyRow.hidden = true;
     const engines = UI.enginesRows(); // Engines in use, while connected (shared/ui-engines.js)
-    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Modules (shared/ui-modules.js; not in Multi-device)
+    const modules = UI.modulesCard ? UI.modulesCard() : { card: null, update() {} }; // General › Plugins & Modules (shared/ui-modules.js)
     const portable = UI.portableCard ? UI.portableCard() : { card: null, update() {} }; // TwinDesk Portable (shared/ui-portable.js)
     // Debug (shared/ui-debug.js, Multi-device): its page opens from here instead of the sidebar.
     const debugBtn = UI.button(t('Open'), () => UI.go('debug'), 'small');
@@ -126,22 +140,29 @@ UI.tab({
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
-    const sections = UI.sections([
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
+    const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
       ...(portable.card ? [portable.card] : []),
       UI.card(t('Permissions'), [fwRow, btRow, locRow]),
       UI.card(t('Startup'), [
         UI.row(t('Start with Windows'), t('TwinDesk waits in the tray'), [startup]),
+        ...(autoRow ? [autoRow] : []),
+        ...(UI.startRow ? [UI.startRow()] : []), // Open TwinDesk to: Home or Connection (shared/ui-home.js)
         recvRow,
         UI.row(t('Keep the display awake'), '', [awakeSeg.el]),
         UI.row(t('Lock together'), t('This computer locks when another connected computer locks, and the other way round. On each computer'), [lockSw]),
       ]),
-      UI.card(t('Security'), [proximityRow]),
+      UI.card(t('Security'), [proximityRow, lockAway && lockAway.el].filter(Boolean)),
+      UI.card(t('Privacy'), [
+        UI.row(t('Hide TwinDesk from screen shares'), t('Screenshots, recordings and screen shares from this computer leave out every TwinDesk window, phone windows too. TwinDesk’s own Share screen leaves them out as well.'), [hideSw]),
+      ]),
       UI.card(t('Appearance'), [
         styleRow,
         themeRow,
         accentRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
+        ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
         wallRow,
         media.el,
       ]),
@@ -153,7 +174,8 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Overview'), partRows),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, sendToRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow]),
+      UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
@@ -161,7 +183,8 @@ UI.tab({
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
       debugCard,
-    ]);
+      ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
+    ], { tabs: true });
     body.append(sections);
 
     return (s) => {
@@ -169,6 +192,7 @@ UI.tab({
       debugPill.hidden = !(s.debug && s.debug.debuggedBy && s.debug.debuggedBy.length); // someone debugging this computer now
       engines.update(s);
       modules.update(s);
+      if (autoRow) autoRow.update(s);
       portable.update(s);
       if (s.app) {
         const proto = s.app.inputProtocol === 'tcp' ? 'tcp' : 'udp';
@@ -183,7 +207,7 @@ UI.tab({
         else if (s.encoder.auto) encRow.setHint(t('Turned off by itself: the hardware encoder stopped sending. Restart to use the software encoder (OpenH264)'));
         else encRow.setHint(t('Shares the screen and app windows with the graphics card. Off: in software (OpenH264), for a picture that stalls or goes black. Applies after a restart'));
       }
-      styleRow.render(s.look && s.look.style);
+      styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
       sections.spy();
@@ -193,12 +217,15 @@ UI.tab({
       for (const k of Object.keys(partSw)) partSw[k].set(ov[k] !== false);
       startup.set(s.startup);
       hudSw.set(s.app.hud);
+      if (notices) notices.set(s);
       awakeSeg.set(s.app.keepAwake === false ? 'off' : s.app.keepAwakeAlways === true ? 'always' : 'connected');
       const canLock = s.proximityLockSupported === true;
       proximitySw.disable(!canLock);
+      if (lockAway) lockAway.update(s, canLock);
       proximitySw.set(canLock && s.app.proximityLock === true);
       proximityRow.setHint(canLock ? proximityHint : t('Automatic screen locking is unavailable on this desktop.'));
       lockSw.set(s.app.lockTogether === true);
+      hideSw.set(s.app.hideFromShares === true);
       pingSw.set(s.app.keepPinging === true);
       apiRow.hidden = !s.localApi;
       notifyCmd = s.localApi && s.localApi.on && s.localApi.notify ? (/\s/.test(s.localApi.notify) ? `"${s.localApi.notify}"` : s.localApi.notify) : '';
@@ -226,7 +253,10 @@ UI.tab({
       wakeRow.setHint(w.error ? t(w.error) : w.busy ? t('Changing…') : !w.checked ? t('Checking…')
         : w.on == null ? t('No network adapter here can wake {me}')
           : t('Its network adapter wakes {me} on a magic packet. Asks for administrator rights to change it'));
-      sendToRow.setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
+      const menu = (s.app && s.app.menu) || {};
+      for (const k of Object.keys(menuSw)) menuSw[k].set(menu[k] !== false);
+      for (const r of menuRows) r.hidden = menu.on === false;
+      menuRows[menuRows.length - 1].setHint(s.peer ? t('Right-click files › Send to › {device} (TwinDesk)', { device: s.peer.name }) : t('Shows up once a computer is paired'));
       const h = s.kvmState.helper;
       helperPill.textContent = h ? (h === 'starting' ? t('Starting…') : t('Not running')) : t('Running');
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');

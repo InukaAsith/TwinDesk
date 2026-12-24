@@ -56,7 +56,7 @@ B.sent.length = 0;
 B.r.onRoute(pick);
 assert.deepStrictEqual(B.cfg.routes.A, [{ id: 'hdmi', vol: 0.7 }, { id: 'usb', vol: 0.35 }], 'kept by the receiver');
 assert.strictEqual(B.saves(), 1, 'saved');
-assert.deepStrictEqual(B.win.pop(), { t: 'route', outs: [{ id: 'hdmi', vol: 0.7 }, { id: 'usb', vol: 0.35 }], sync: 0, volume: 0.8 }, 'played');
+assert.deepStrictEqual(B.win.pop(), { t: 'route', outs: [{ id: 'hdmi', vol: 0.7 }, { id: 'usb', vol: 0.35 }], sync: 0, buffer: 0, volume: 0.8 }, 'played');
 assert.strictEqual(B.sent.length, 1, 'told once');
 assert.deepStrictEqual(B.sent[0].route, B.cfg.routes.A);
 
@@ -132,5 +132,9 @@ const pids = new Set([42]);
 const where = list.map((i) => lb.whereTo(i, mods, pids, 'alsa_output.speakers'));
 assert.deepStrictEqual(where, [lb.CAP, 'alsa_output.speakers', null, null, null],
   'other apps into our sink, TwinDesk to the speakers, loopbacks and pid-less streams left alone');
+
+// Sound buffer (#501): one of the three, said to the window that plays.
+const { normBuffer } = require('../sound-route.js');
+assert.deepStrictEqual([0, 100, 250, 99, '100', undefined].map(normBuffer), [0, 100, 250, 0, 0, 0]);
 
 console.log('sound-route: all passed');

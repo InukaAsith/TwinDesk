@@ -248,11 +248,11 @@ class BankGuard(private val core: Core) {
         nm.createNotificationChannel(NotificationChannel(CH, tr("Banking apps"), NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = tr("TwinDesk closed so a banking app could open")
         })
-        val text = if (switched) if (devOff) tr("For {app}: debugging and Developer options are off. Open TwinDesk to turn them back on.", "app" to label)
-            else tr("For {app}: debugging is off. Open TwinDesk to turn it back on.", "app" to label)
-        else tr("Turn off USB and wireless debugging in Developer options if {app} still refuses to open.", "app" to label)
+        val text = if (switched) if (devOff) tr("{app}: debugging and Developer options off. Open TwinDesk to restore.", "app" to label)
+            else tr("{app}: debugging off. Open TwinDesk to restore.", "app" to label)
+        else tr("Still blocked: turn off USB and wireless debugging in Developer options.", "app" to label)
         // A bank's app looks at the phone as it starts, before its window is up: the first time it may have seen it all still on.
-        val again = tr("If {app} already showed a warning, close it and open it again.", "app" to label)
+        val again = tr("If {app} already warned, reopen it.", "app" to label)
         val body = "$text $again"
         nm.notify(
             ID,

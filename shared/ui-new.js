@@ -9,6 +9,7 @@
   if (typeof UI === 'undefined') return;
   const tr = (text) => (window.I18n ? window.I18n.t(text) : text);
   const KEY = 'td.new.seen';
+  const OFF = 'td.new.off'; // General › Appearance › New badges, off
   // This version's: feature id → its sidebar page. Next version: a new list (old ids are just ignored).
   const FEATURES = {
     'photo-backup': 'media', // Photos › settings › Photo backup
@@ -20,11 +21,13 @@
   };
   let seen;
   try { seen = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (_) { seen = new Set(); }
+  let off = false;
+  try { off = localStorage.getItem(OFF) === '1'; } catch (_) { /* on */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...seen])); } catch (_) { /* kept for this window */ } };
   const pill = () => UI.el('span', { class: 'new-pill', text: tr('New') });
 
   // A page's pill shows while any of its features is unseen; showing the page sees the page itself.
-  const pageNew = (page) => !seen.has(`page:${page}`) && Object.entries(FEATURES).some(([id, p]) => p === page && !seen.has(id));
+  const pageNew = (page) => !off && !seen.has(`page:${page}`) && Object.entries(FEATURES).some(([id, p]) => p === page && !seen.has(id));
 
   function paintNav() {
     for (const b of document.querySelectorAll('.nav-item[data-base]')) {
@@ -35,7 +38,7 @@
     }
   }
 
-  UI.newPill = (id) => (FEATURES[id] && !seen.has(id) ? pill() : null);
+  UI.newPill = (id) => (!off && FEATURES[id] && !seen.has(id) ? pill() : null);
   // A button with the pill, seen once it's clicked.
   UI.withNew = (button, id) => {
     const p = UI.newPill(id);
@@ -49,6 +52,27 @@
     seen.add(id);
     save();
     paintNav();
+  };
+
+  // General › Appearance: New badges and Update reminders on or off. {rows, set(state)}
+  UI.noticeRows = () => {
+    const badges = UI.switch((v) => {
+      off = !v;
+      try { if (off) localStorage.setItem(OFF, '1'); else localStorage.removeItem(OFF); } catch (_) { /* this window only */ }
+      if (off) for (const p of document.querySelectorAll('.new-pill')) p.remove();
+      paintNav();
+    }, { label: tr('New badges') });
+    badges.set(!off);
+    const remind = UI.switch((v) => UI.api.setUpdates({ remind: v }), { label: tr('Update reminders') });
+    const row = UI.row(tr('Update reminders'), tr('Notifications, pop-ups and badges for new versions. You can always check in About'), [remind]);
+    return {
+      rows: [UI.row(tr('New badges'), tr('Mark new features in the sidebar and on pages'), [badges]), row],
+      set(s) {
+        const u = s && s.updates;
+        row.hidden = !u || !!u.store; // the Microsoft Store's copy: the Store updates it
+        if (u) remind.set(u.remind !== false);
+      },
+    };
   };
 
   // A page shown (a click, search, the tray, a pop-up): its sidebar pill goes.

@@ -23,9 +23,9 @@ const { ScopedPhonePeer: ScopedPeer } = require('./phones.js');
 class SendSet extends EventEmitter {
   // hub: hub.js; server: the Server; FileSend: ../filesend.js's; getSettings; outboxFile; partner() → the
   // device the pointer is with while driving, or null.
-  constructor({ hub, server, FileSend, getSettings, outboxFile = null, partner = () => null }) {
+  constructor({ hub, server, FileSend, getSettings, outboxFile = null, partner = () => null, tx = null }) {
     super();
-    Object.assign(this, { hub, server, FileSend, getSettings, partner });
+    Object.assign(this, { hub, server, FileSend, getSettings, partner, tx });
     this.byId = new Map(); // device id -> FileSend
     this.recent = []; // Recent (sent): every device's, newest first (each FileSend adds to this one list)
     this.box = new MeshOutbox({ hub, file: outboxFile, hours: () => (getSettings().files || {}).outboxHours, senderOf: (id) => this.byId.get(id) || null });
@@ -40,7 +40,7 @@ class SendSet extends EventEmitter {
   _ensure(id) {
     if (!id || this.byId.has(id)) return;
     const peer = new ScopedPeer(this.hub, this.server, null);
-    const f = new this.FileSend(peer, this.getSettings, { outbox: this.box.viewFor(id) });
+    const f = new this.FileSend(peer, this.getSettings, { outbox: this.box.viewFor(id), tx: this.tx });
     f.recent = this.recent;
     for (const e of ['change', 'dragEnd']) f.on(e, (...a) => this.emit(e, ...a));
     let was = f.peerDrag;
@@ -101,6 +101,11 @@ class SendSet extends EventEmitter {
   pause(batch) { return this.units.some((f) => f.batches.has(batch) && f.pause(batch)); }
   resume(id) { return this.box.resume(id); }
   forget(id) { this.outbox.remove(id); }
+
+  // The queue (shared/transfers.js): the FileSend that sends that batch, or to that device.
+  cancelBatch(batch) { return this.units.some((f) => f.batches.has(batch) && f.cancelBatch(batch)); }
+  reorder() { for (const f of this.units) f.reorder(); }
+  abandon(peer, root) { const f = this.byId.get(peer); if (f) f.abandon(peer, root); }
   cancelSending() { for (const f of this.units) f.cancelSending(); }
 
   clearRecent() {

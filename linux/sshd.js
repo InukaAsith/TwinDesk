@@ -5,6 +5,7 @@
 // `macshare:<peer id>` (no agent or X11 forwarding), and we answer `ssh.info` with this computer's
 // user, port and host keys. Set up installs and starts the server (pkexec, once).
 const { execFile } = require('child_process');
+const Pkexec = require('../shared/pkexec.js'); // pkexec where the app may not gain rights (#515)
 const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
@@ -20,7 +21,7 @@ const clean = (id) => String(id || '').replace(/[^A-Za-z0-9._-]/g, '');
 
 function run(cmd, args, timeout = 10000) {
   return new Promise((resolve) => {
-    execFile(cmd, args, { timeout }, (err, out, stderr) => resolve({ ok: !err, code: err && typeof err.code === 'number' ? err.code : 0, out: String(out || '').trim(), err: String(stderr || '').trim() }));
+    execFile(...Pkexec.command(cmd, args), { timeout }, (err, out, stderr) => resolve({ ok: !err, code: err && typeof err.code === 'number' ? err.code : 0, out: String(out || '').trim(), err: String(stderr || '').trim() }));
   });
 }
 

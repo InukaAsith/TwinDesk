@@ -71,6 +71,13 @@ object Relay {
             return null
         }
         up.soTimeout = 0
+        return pipe(up)
+    }
+
+    // A socket already connected to the computer (the relay's, or the computer's own when it dialed
+    // this device, DialIn.kt) behind a 127.0.0.1 port: the session connects to the port as to any
+    // computer, and the bytes go both ways. Closed together.
+    fun pipe(up: Socket): Int {
         val local = ServerSocket(0, 1, InetAddress.getLoopbackAddress())
         val port = local.localPort
         ports.add(port)

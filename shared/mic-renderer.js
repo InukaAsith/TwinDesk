@@ -14,10 +14,11 @@ let send = null; // {pc, session, stream, pending, connected}
 let error = '';
 let want = { input: '', output: '', virtual: '' }; // devices picked (ids), the Linux microphone's name
 let into = '';
+let outError = ''; // the output picked couldn't be used: said until it can
 let devices = { inputs: [], outputs: [] };
 
 function report() {
-  api.state({ sending: !!(send && send.connected), receiving: !!(recv && recv.playing), error, into, ...devices });
+  api.state({ sending: !!(send && send.connected), receiving: !!(recv && recv.playing), error: error || outError, outError, into, ...devices });
 }
 
 async function listDevices() {
@@ -31,13 +32,23 @@ async function listDevices() {
 
 // Where the other computer's microphone plays: the output picked, else the TwinDesk Microphone's
 // sink (Linux), else a virtual cable, else the default output.
+let routing = 0; // the last routeOutput
 async function routeOutput() {
   const { outputs } = await listDevices();
   let d = want.output && outputs.find((o) => o.id === want.output);
   if (!d && want.virtual) d = outputs.find((o) => /TwinDesk.Microphone.output/i.test(o.label));
   if (!d) d = outputs.find((o) => CABLE.test(o.label));
-  into = d ? d.label : '';
-  if (typeof player.setSinkId === 'function') await player.setSinkId(d ? d.id : '').catch((e) => { error = 'Output: ' + e.message; });
+  const turn = ++routing;
+  // Said to play there only once it does: a refused output left it on the default one, under the cable's name (#492).
+  let failed = '';
+  for (let go = 0; go < 3 && typeof player.setSinkId === 'function'; go++) {
+    failed = await player.setSinkId(d ? d.id : '').then(() => '', (e) => e.message || e.name || 'refused');
+    if (!failed || turn !== routing) break;
+    await new Promise((r) => setTimeout(r, 300)); // a device just back, or busy
+  }
+  if (turn !== routing) return; // picked again meanwhile
+  into = d && !failed ? d.label : '';
+  outError = d && failed ? `Output ${d.label}: ${failed}` : '';
   report();
 }
 

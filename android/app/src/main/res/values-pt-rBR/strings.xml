@@ -15,4 +15,14 @@
     <string name="label_open">Abrir no computador</string>
     <string name="label_clip_tile">Enviar área de transferência</string>
     <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Desempenho do PC</string>
+    <string name="widget_perf_desc">O quanto seu computador está ocupado</string>
+    <string name="widget_media">Tocando agora</string>
+    <string name="widget_media_desc">O que está tocando no seu computador</string>
+    <string name="widget_send">Enviar ao computador</string>
+    <string name="widget_send_desc">Arquivos, a área de transferência ou uma foto para o seu computador</string>
+    <string name="widget_actions">Ações rápidas</string>
+    <string name="widget_actions_desc">Bloquear, fazer tocar, volume e mais com um toque</string>
+    <string name="widget_unlock">Desbloquear</string>
+    <string name="widget_unlock_desc">Desbloqueie seu computador com sua digital</string>
 </resources>

@@ -14,6 +14,7 @@ const path = require('path');
 const P = require('../shared/protocol.js');
 const desktopApps = require('./desktopapps');
 const RemoteInput = require('./remote-input');
+const { offer } = require('../shared/apps-offer.js');
 const PcScreen = require('./pcscreen'); // fps()
 
 const T = P.T;
@@ -52,10 +53,11 @@ class PcApps {
     this.sentKey = '';
     this.message = '';
     this.input = new RemoteInput(opts);
+    this.offer = offer({ hidden: () => this.settings.pcApps.hidden, allowed: () => this.allowed, connected: () => this.link.status.state === 'connected', list: () => this._list() });
 
     const link = this.link;
-    link.on('welcome', () => { this.macAccepts = false; this.sentKey = ''; });
-    link.on('closed', () => { this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
+    link.on('welcome', () => { this.offer.reset(); this.macAccepts = false; this.sentKey = ''; });
+    link.on('closed', () => { this.offer.reset(); this.macAccepts = false; this.launched.clear(); this.bringBack(); this._sync([]); });
     link.on(T.PAPP_POLICY, (m) => {
       this.macAccepts = m.accept === true;
       if (!this.macAccepts && this.kdeMoves) this.bringBack();
@@ -108,17 +110,19 @@ class PcApps {
   apply() {
     if (!this.settings.pcApps.moveWindows) this.bringBack(); // moving is its own switch, apart from letting the other open apps
     this._moveKey();
-    if (this.kdeMoves) {
-      this.kdeMoves.apply();
-      this.onChange();
-      return;
-    }
-    if (!this.allowed) {
+    if (this.kdeMoves) this.kdeMoves.apply();
+    else if (!this.allowed) {
       for (const [id, a] of this.launched) if (!a.rz) this.launched.delete(id);
       if (this.launched.size) this._poll(true);
       else this._sync([]);
     }
+    this.offer.changed();
     this.onChange();
+  }
+
+  // This computer's apps for Apps › Apps it can open, the hidden ones too.
+  ownApps() {
+    return this._build();
   }
 
   // The helper grabs a window with the move key and a click (wins.c, X11); "" = off.
@@ -222,13 +226,14 @@ class PcApps {
   }
 
   async _list() {
+    this.offer.asked();
     if (!this.allowed || WAYLAND) {
       if (WAYLAND) this.message = 'Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows';
       this.onChange();
       return this.link.send({ t: T.PAPPS_RESULT, apps: [] });
     }
     try {
-      const apps = await this._build();
+      const apps = this.offer.shown(await this._build());
       this.message = '';
       this.link.send({ t: T.PAPPS_RESULT, apps });
     } catch (e) {
@@ -239,24 +244,50 @@ class PcApps {
   }
 
   async _launch(id) {
+    const hid = !this.offer.has(id); // hidden here: as if it weren't installed
     const reply = (ok, why) => this.link.send(why ? { t: T.PAPP_LAUNCHED, id, ok, why } : { t: T.PAPP_LAUNCHED, id, ok });
     if (!this.allowed) return reply(false, 'This computer doesn’t let you open its apps (its Apps tab)');
     if (WAYLAND) return reply(false, 'Needs an Xorg session on this computer');
     const app = (await this._apps().catch(() => [])).find((a) => a.id === id);
-    if (!app) return reply(false, 'No such app on this computer');
+    if (!app || hid) return reply(false, 'No such app on this computer');
     const open = this.windows.find((w) => w.id === id);
     if (open) {
       this._raise(open.wid);
       return reply(true);
     }
-    const now = await this.helper.request('windows').catch(() => ({ windows: [] }));
+    const [now, min] = await Promise.all([
+      this.helper.request('windows').catch(() => ({ windows: [] })),
+      this.helper.request('windows', { minimized: true }).catch(() => ({ windows: [] })),
+    ]);
+    const cls = String(app.wmClass || app.id.replace(/\.desktop$/, '')).toLowerCase();
+    const prev = this.launched.get(id);
+    const appExe = String(app.exec || '').trim().split(/\s+/)[0].replace(/^.*\//, '').toLowerCase();
+    const minWin = (min.windows || []).find((w) => {
+      const pi = w.pid ? procInfo(w.pid) : { ppid: 0, exe: '' };
+      const c = [w.cls, w.inst].map((x) => String(x || '').toLowerCase());
+      return (cls && c.includes(cls))
+        || (appExe && pi.exe === appExe)
+        || (prev && ((prev.exe && pi.exe === prev.exe) || prev.pids.has(w.pid) || prev.pids.has(pi.ppid)));
+    });
+    if (minWin) {
+      const pi = minWin.pid ? procInfo(minWin.pid) : { ppid: 0, exe: '' };
+      const pids = new Set(prev ? prev.pids : []);
+      if (minWin.pid) pids.add(minWin.pid);
+      this.launched.set(id, {
+        id, exe: (prev && prev.exe) || pi.exe || appExe, cls, pids, since: Date.now(), had: true, lastSeen: Date.now(),
+        before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
+      });
+      this._raise(minWin.wid);
+      reply(true);
+      this._poll(true);
+      return;
+    }
     let started;
     try {
       started = desktopApps.launch(app);
     } catch (e) {
       return reply(false, e.message);
     }
-    const cls = String(app.wmClass || app.id.replace(/\.desktop$/, '')).toLowerCase();
     this.launched.set(id, {
       id, exe: started.exe.toLowerCase(), cls, pids: new Set(started.pid ? [started.pid] : []), since: Date.now(), had: false, lastSeen: 0,
       before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
@@ -267,6 +298,7 @@ class PcApps {
 
   // now: look right away (a window was shown/hidden); a look already running looks once more after.
   _poll(now) {
+    if (this.kdeMoves) return; // Only KWin can enumerate the shared Wayland windows.
     if (this.ticking) { if (now) this.again = true; return; }
     if (this.timer && !now) return;
     clearTimeout(this.timer);
@@ -348,8 +380,8 @@ class PcApps {
     this.sentKey = key;
     this.windows = list;
     for (const wid of this.failed) if (!list.some((w) => w.wid === wid)) this.failed.delete(wid);
-    const want = new Set(list.filter((w) => this.macAccepts && (this.allowed || this.rezumes ||
-      (this.kdeMoves && w.moved && this.moved.has(w.wid)))).map((w) => w.wid));
+    const offered = this.kdeMoves ? list.filter(w => w.moved && this.moved.has(w.wid)) : list;
+    const want = this.macAccepts && (this.kdeMoves || this.allowed || this.rezumes) ? new Set(offered.map(w => w.wid)) : new Set();
     for (const [wid, session] of this.streams) {
       if (!want.has(wid)) {
         this.streams.delete(wid);
@@ -393,6 +425,7 @@ class PcApps {
 
   // Quit: stop the window streams (the apps keep running on the PC).
   shutdown() {
+    this.offer.reset();
     this.launched.clear();
     this.bringBack(); // quitting: every moved window back here
     for (const session of this.streams.values()) this.sender.stop(session);
@@ -400,7 +433,7 @@ class PcApps {
   }
 
   view() {
-    return { wayland: WAYLAND, allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, message: this.message };
+    return { wayland: WAYLAND, allow: this.allowed, macAccepts: this.macAccepts, open: this.windows.length, streaming: this.streams.size, moved: this.moved.size, moveWindows: this.settings.pcApps.moveWindows, moveKey: this.settings.pcApps.moveKey, hidden: this.settings.pcApps.hidden || [], message: this.message };
   }
 }
 

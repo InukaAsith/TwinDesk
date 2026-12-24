@@ -16,8 +16,8 @@ function fixture(kind = 'app') {
     width: 100, height: 200, style: {}, focus() {}, addEventListener() {},
     getContext: () => ({ drawImage: (frame) => painted.push(frame.id) }),
   };
-  const element = () => ({ hidden: true, style: {}, classList: { add() {}, toggle() {} },
-    setAttribute() {}, addEventListener() {} });
+  const element = () => ({ hidden: true, style: {}, classList: { add() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, addEventListener() {}, appendChild() {}, focus() {} });
   const nodes = { screen: canvas, stage: { clientWidth: 400, clientHeight: 800 }, status: element(), title: element() };
   let recording = false;
   class Decoder {
@@ -46,7 +46,7 @@ function fixture(kind = 'app') {
     MirrorRail: () => rail,
   };
   vm.runInNewContext(code, {
-    window, document: { body: element(), getElementById: key => nodes[key] || null, querySelector: () => element(), addEventListener() {} },
+    window, document: { body: element(), activeElement: null, createElement: element, getElementById: key => nodes[key] || null, querySelector: () => element(), addEventListener() {} },
     location: { search: '?kind=' + kind }, URLSearchParams, devicePixelRatio: 2, VideoDecoder: Decoder,
     EncodedVideoChunk: class { constructor(data) { Object.assign(this, data); } },
     ResizeObserver: class { observe() {} }, performance: { now: () => 5000 }, console,

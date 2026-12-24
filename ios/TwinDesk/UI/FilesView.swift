@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Files: send from Files or Photos, what's going and what came, and the Received folder in the
-// Files app (On My \(Device.word) › TwinDesk › Received).
+// Files app (On My \(Device.word) › TwinDesk › Received). TwinDesk Drive and shared folders: DriveCards.swift.
 import SwiftUI
 import PhotosUI
 import UIKit
@@ -47,6 +47,8 @@ struct FilesView: View {
                             }
                         }
                         .buttonStyle(.plain).glassCard().hoverLift()
+
+                        DriveCards()
 
                         if core.connected {
                             Label(Device.isPad ? tr("Or drag files here from Files, Photos or Safari") : tr("Or drag files onto TwinDesk from another app"),

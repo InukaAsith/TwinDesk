@@ -92,6 +92,56 @@ namespace MacShare
             return map;
         }
 
+        // Input method keys with no scan code of the table above (#565): Hangul and Hanja on a Korean 103/106
+        // keyboard, IME on/off, a Japanese keyboard's from its driver. They go by virtual key: Lang1 and
+        // Lang2 as the DOM (and Linux) call the Korean two, the rest "ImeVk<hex>", which only Windows takes.
+        // Another computer, or an older app, doesn't know the name and leaves the key alone, as before.
+        static string ImeCode(uint vk)
+        {
+            if (vk == 0x15) return "Lang1"; // VK_HANGUL / VK_KANA
+            if (vk == 0x19) return "Lang2"; // VK_HANJA / VK_KANJI
+            return (vk >= 0x16 && vk <= 0x1F && vk != 0x1B) || (vk >= 0xF0 && vk <= 0xF5) ? "ImeVk" + vk.ToString("X2") : null; // 0x1B: Escape
+        }
+
+        // … and back: the virtual key for such a name, or 0.
+        public static int ImeVk(string code)
+        {
+            if (code == "Lang1") return 0x15;
+            if (code == "Lang2") return 0x19;
+            int vk;
+            if (code == null || code.Length != 7 || !code.StartsWith("ImeVk", StringComparison.Ordinal)
+                || !int.TryParse(code.Substring(5), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out vk)) return 0;
+            return ImeCode((uint)vk) == code ? vk : 0;
+        }
+
+        [DllImport("user32.dll")] static extern int GetKeyboardLayoutList(int n, [Out] IntPtr[] list);
+
+        // Every letter the keyboard layouts this person has installed type alone (not the active one only):
+        // whether they have the other computer's alphabet here to switch to (shared/keylayout.js, #519).
+        public static string Letters()
+        {
+            HashSet<char> seen = new HashSet<char>();
+            IntPtr[] list = new IntPtr[32];
+            int n = GetKeyboardLayoutList(list.Length, list);
+            byte[] state = new byte[256];
+            StringBuilder buf = new StringBuilder(16);
+            for (int i = 0; i < n && i < list.Length; i++)
+            {
+                foreach (KeyValuePair<string, int> kv in ToScan)
+                {
+                    if (!kv.Key.StartsWith("Key") && Array.IndexOf(Punct, kv.Key) < 0) continue;
+                    uint vk = MapVirtualKeyEx((uint)kv.Value, 1, list[i]);
+                    if (vk == 0) continue;
+                    buf.Length = 0;
+                    int c = ToUnicodeEx(vk, (uint)kv.Value, state, buf, buf.Capacity, 4, list[i]);
+                    for (int j = 0; j < c && j < buf.Length; j++) if (char.IsLetter(buf[j]) && buf[j] > 0x7F) seen.Add(char.ToLowerInvariant(buf[j]));
+                }
+            }
+            char[] all = new char[seen.Count];
+            seen.CopyTo(all);
+            return new string(all);
+        }
+
         // DOM code → scan (0xE0xx extended), or -1.
         public static int Scan(string code)
         {
@@ -101,6 +151,11 @@ namespace MacShare
 
         // Hook data → DOM code, or null. Scan codes above 0xFF are synthetic (AltGr's fake Ctrl).
         public static string Code(uint vk, uint scan, bool extended)
+        {
+            return ByScan(vk, scan, extended) ?? ImeCode(vk);
+        }
+
+        static string ByScan(uint vk, uint scan, bool extended)
         {
             if (scan == 0) scan = Native.MapVirtualKey(vk, 4) & 0xFF; // MAPVK_VK_TO_VSC_EX
             if (scan == 0 || scan > 0xFF) return null;

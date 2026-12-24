@@ -21,6 +21,8 @@ import org.json.JSONObject
 
 class WebHost(ctx: Context, page: String, private val core: Core, private val onEvent: (String, JSONObject?) -> Unit = { _, _ -> }) {
     private val main = Handler(Looper.getMainLooper())
+    // Set: what the page sends goes here instead of to the computer (an app window, PcApps.kt, adds its wid).
+    @Volatile var outbound: ((JSONObject) -> Unit)? = null
     private var ready = false
     private val queue = mutableListOf<JSONObject>()
     private val videoDecoders by lazy {
@@ -61,13 +63,15 @@ class WebHost(ctx: Context, page: String, private val core: Core, private val on
         }
 
         @JavascriptInterface fun send(json: String) {
-            runCatching { core.send(JSONObject(json)) }
+            runCatching { JSONObject(json).let { m -> outbound?.invoke(m) ?: core.send(m) } }
         }
         // A pointer move or a wheel step (remote.js, viewer.js), many a second: written straight to the
         // socket (Link.sendMove), with no JSON string from the page and no JSONObject to parse and
         // write out again for each one. kind: 0 remote.mm {dx: a, dy: b, smooth}, 1 remote.wh {dx, dy},
         // 2 in.mm {x: a, y: b}.
         @JavascriptInterface fun move(kind: Int, a: Double, b: Double, smooth: Boolean) {
+            val out = outbound
+            if (out != null) { if (kind == 2) out(msg("in.mm", "x" to a, "y" to b)); return }
             core.link.sendMove(kind, a, b, smooth)
         }
         @JavascriptInterface fun ready() = main.post {
@@ -695,8 +699,8 @@ class Screen(core: Core) : Feature(core) {
             "already" -> tr("Already on this desktop")
             "switching" -> tr("Switching to {name}", "name" to shown)
             "showing" -> tr("Showing {name}", "name" to shown)
-            "gone" -> tr("Showing {name}. That desktop isn’t on this screen anymore.", "name" to shown)
-            "wait" -> tr("The picture hasn’t caught up with this screen yet")
+            "gone" -> tr("Showing {name}. Desktop moved.", "name" to shown)
+            "wait" -> tr("Waiting for the picture")
             "timeout" -> tr("The screen didn’t change")
             "late" -> tr("Showing {name}. The desktop was not changed.", "name" to shown)
             "display" -> tr("That screen is no longer the one being shown")
@@ -739,16 +743,16 @@ class Screen(core: Core) : Feature(core) {
     }
 
     private fun spaceWhy(why: String, edge: String): String = when {
-        why == "accessibility" -> tr("Mission Control’s accessibility status can’t be read, so remote control stays paused until it can. Touches are not sent.")
-        why == "overview" -> tr("Remote control stays paused while Mission Control is open, so touches are not sent into it.")
+        why == "accessibility" -> tr("Mission Control state unknown. Control paused.")
+        why == "overview" -> tr("Control paused during Mission Control.")
         why == "input" -> tr("The Mac isn’t taking input right now")
         why == "unauthorized" || why == "stale" -> tr("The Mac didn’t accept that desktop change")
         why == "display" -> tr("That screen is no longer the one being shown")
-        why == "spans" -> tr("macOS keeps these displays on the same desktops, so this screen can’t change desktop by itself")
-        why == "composed" -> tr("macOS is still showing windows from another desktop, so this screen can’t change desktop yet")
+        why == "spans" -> tr("Displays share Spaces. Can’t switch alone.")
+        why == "composed" -> tr("Desktop switch pending")
         why == "edge" && edge == "first" -> tr("Already on the first desktop")
         why == "edge" && edge == "last" -> tr("Already on the last desktop")
-        why == "unavailable" || why == "target" -> tr("This Mac can’t change the desktop on the screen being shown")
+        why == "unavailable" || why == "target" -> tr("Desktop switching not available on this screen")
         else -> tr("Couldn’t change the desktop")
     }
 

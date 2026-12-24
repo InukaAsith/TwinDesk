@@ -139,6 +139,13 @@ class PeerApps {
 
   launch(id) {
     if (!this.appsHere || !this.takes || typeof id !== 'string') return;
+    const open = [...this.wins.values()].find((w) => w.info.id === id && !w.info.popup && !w.win.isDestroyed());
+    if (open) {
+      if (open.win.isMinimized()) open.win.restore();
+      open.win.show();
+      open.win.focus();
+      return;
+    }
     const a = this.list.find((x) => x.id === id);
     this.message = '';
     this.popup('away', { key: 'Opening {app} on {name}…', vars: { app: a ? a.name : { key: 'the app' }, name: this.peerName() } });
@@ -292,10 +299,11 @@ class PeerApps {
       this._toWin(w, { t: 'blur' });
     });
     // Resized here: resize the window over there to match (its capture follows). Electron has no
-    // 'resized' on Linux: 'resize', once it has been still for a moment; a size the window already
-    // has over there (our own setContentSize below) isn't sent back.
+    // 'resized' on Linux: throttle 'resize' during drag; a size the window already has over there
+    // (our own setContentSize below) isn't sent back.
     win.on('resize', () => {
       clearTimeout(w.sizeTimer);
+      const wait = Math.max(0, 100 - (Date.now() - w.sizedAt));
       w.sizeTimer = setTimeout(() => {
         if (win.isDestroyed()) return;
         const [cw, ch] = win.getContentSize();
@@ -303,7 +311,7 @@ class PeerApps {
         if (Math.abs(pw - w.info.w) <= 2 && Math.abs(ph - w.info.h) <= 2) return;
         w.sizedAt = Date.now();
         if (this.active) this.link.send({ t: T.PAPP_SIZE, wid: w.info.wid, w: pw, h: ph });
-      }, 300);
+      }, wait);
     });
     // The close button closes the window over there; this one goes when its list drops it.
     win.on('close', (e) => {

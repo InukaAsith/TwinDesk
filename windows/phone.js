@@ -23,6 +23,8 @@ class Phone extends EventEmitter {
     this.info = null; // phone.info
     this.adb = null; // adb.state
     this.apps = []; // phone.apps
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets = 0; // bumps when the wallpaper or the app list changed (the window fetches them: assetsView)
     this.connecting = null; // {id, name, timer}
     this.message = '';
@@ -31,6 +33,9 @@ class Phone extends EventEmitter {
 
     server.on('client', (ctx) => {
       if (!isPhone(ctx)) return this._reset();
+      // Another phone took over from one still connected: its wallpaper, battery, adb and apps aren't this one's.
+      if (this.infoOf !== ctx.deviceId) this._reset();
+      this.infoOf = ctx.deviceId;
       this._doneConnecting('');
       if (ctx.os === P.OS.ANDROID) this.server.sendToClient({ t: T.PHONE_APPS_LIST });
       this.emit('change');
@@ -50,6 +55,8 @@ class Phone extends EventEmitter {
         model: str(m.model, 80), maker: str(m.maker, 40), release: str(m.release, 20), sdk: m.sdk | 0,
         battery: Number.isFinite(m.battery) ? Math.max(0, Math.min(100, Math.round(m.battery))) : null,
         charging: !!m.charging, colors, wallpaper, display, platform: str(m.platform, 10),
+        // In Do Not Disturb now (null: an app that doesn't say; Notifications › Follow the phone's Do Not Disturb).
+        dnd: typeof m.dnd === 'boolean' ? m.dnd : null,
         // This app's version and what it can do without wireless debugging (shared/phonemodes.js caps): an older app sends neither.
         app: str(m.app, 40), caps: Array.isArray(m.caps) ? m.caps.filter((c) => typeof c === 'string').slice(0, 50).map((c) => c.slice(0, 40)) : [],
       };
@@ -65,6 +72,10 @@ class Phone extends EventEmitter {
       this.emit('change');
     });
     on(T.PHONE_APPS, (m) => {
+      if (Array.isArray(m.profiles)) { // asked for by the Phone apps page (shared/phoneapps.js)
+        this.profiles = require('../shared/phoneusers.js').cleanProfiles(m.profiles);
+        this.emit('profiles');
+      }
       if (!Array.isArray(m.apps)) return;
       this.apps = m.apps.slice(0, 2000).filter((a) => a && typeof a.id === 'string' && /^[\w.]{1,200}$/.test(a.id)).map((a) => ({
         id: a.id, name: str(a.name, 100) || a.id,
@@ -91,13 +102,14 @@ class Phone extends EventEmitter {
     }
     for (const d of this.discovery.list()) {
       if (!P.isPhoneOs(d.os) || !paired.has(d.id) || out.some((x) => x.id === d.id)) continue;
-      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, connected: false, tv: !!d.tv });
+      out.push({ id: d.id, name: d.name || paired.get(d.id).name, os: d.os, address: d.address, free: d.free, connected: false, tv: !!d.tv });
     }
     return out;
   }
 
   // The tile was clicked: ask the phone to connect. Its hello takes the session from the computer.
   connect(id) {
+    if (this.pairing.expect) this.pairing.expect(String(id)); // asked for here: Keep the connected device lets it in
     if (this.wired && !this.connected && this.wired.connect(String(id))) {
       const p = this.pairing.list().find((x) => x.id === String(id));
       clearTimeout(this.connecting && this.connecting.timer);
@@ -148,6 +160,8 @@ class Phone extends EventEmitter {
     this.info = null;
     this.adb = null;
     this.apps = [];
+    this.profiles = []; // apps of its work profile and cloned ones (shared/phoneusers.js)
+    this.users = [];
     this.assets++;
     this.emit('change');
   }

@@ -38,7 +38,7 @@ class Fx2 extends EventEmitter {
     this.plainPort = 0; // our plain HTTP server's (fxPlain), while it's on
     this.plainOn = false;
     this.jobs = new Map(); // `${dir}:${id}` -> {resolve, reject, onBytes}
-    this.want = null; // (id, size) -> Promise<path|null>: where an incoming file goes (fastfile.js)
+    this.want = null; // (id, size, rs) -> Promise<path|{path, rs}|null>: where an incoming file goes (fastfile.js)
     this.failedRecv = null; // (id, early, message) for a file we receive that we didn't ask the engine for
     this.doneRecv = null; // (id, hashes)
     this.bytesRecv = null; // (id, n)
@@ -263,22 +263,23 @@ class Fx2 extends EventEmitter {
   }
 
   // Host: the guest GETs it. Guest: PUT it to `to` {host, port, fp, token}. Resolves with the hashes.
-  serve(id, file, size, onBytes) {
+  // rs: a file that can go on where it stopped (fx2-engine.js); the hashes are then its segments'.
+  serve(id, file, size, onBytes, rs) {
     const p = this._job('send', id, onBytes);
-    this.post({ op: 'serve', id, path: file, size });
+    this.post({ op: 'serve', id, path: file, size, ...(rs ? { rs } : {}) });
     return p;
   }
 
-  put(id, file, size, to, onBytes) {
+  put(id, file, size, to, onBytes, rs) {
     const p = this._job('send', id, onBytes);
-    this.post({ op: 'put', id, path: file, size, to });
+    this.post({ op: 'put', id, path: file, size, to, ...(rs ? { rs } : {}) });
     return p;
   }
 
   // Guest: GET it from `to` into `file`. Resolves with the hashes.
-  pull(id, file, size, to, onBytes) {
+  pull(id, file, size, to, onBytes, rs) {
     const p = this._job('recv', id, onBytes);
-    this.post({ op: 'pull', id, path: file, size, to });
+    this.post({ op: 'pull', id, path: file, size, to, ...(rs ? { rs } : {}) });
     return p;
   }
 
@@ -326,8 +327,8 @@ class Fx2 extends EventEmitter {
         if (this.port || !this.tls) this._settleWaiters();
         return;
       case 'want':
-        Promise.resolve(this.want ? this.want(m.id, m.size) : null).catch(() => null)
-          .then((file) => this.post({ op: 'target', id: m.id, path: file || null }));
+        Promise.resolve(this.want ? this.want(m.id, m.size, !!m.rs) : null).catch(() => null)
+          .then((to) => this.post({ op: 'target', id: m.id, ...(to && typeof to === 'object' ? to : { path: to || null }) }));
         return;
       case 'bytes':
         if (j && j.onBytes) j.onBytes(m.n);

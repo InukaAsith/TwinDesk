@@ -1,0 +1,10 @@
+/* What iOS asks before TwinDesk uses something. */
+NSLocalNetworkUsageDescription = "TwinDesk ਇਸ ਨੈੱਟਵਰਕ ਤੇ ਤੁਹਾਡੇ ਕੰਪਿਊਟਰ ਲੱਭਦਾ ਹੈ ਅਤੇ ਉਨ੍ਹਾਂ ਨਾਲ ਜੁੜਦਾ ਹੈ।";
+NSLocationWhenInUseUsageDescription = "TwinDesk ਤੁਹਾਡੀ ਮੋਟੀ ਜਿਹੀ ਥਾਂ (GPS ਨਹੀਂ) ਸਿਰਫ਼ ਕੰਪਿਊਟਰ ਨਾਲ ਜੁੜਿਆ ਰਹਿਣ ਲਈ ਵਰਤਦਾ ਹੈ ਜਦੋਂ ਇਹ ਸਕਰੀਨ ਤੇ ਨਾ ਹੋਵੇ। ਇਹ ਕਦੇ ਨਹੀਂ ਰੱਖਦਾ ਜਾਂ ਭੇਜਦਾ ਕਿ ਤੁਸੀਂ ਕਿੱਥੇ ਹੋ।";
+NSPhotoLibraryUsageDescription = "ਫ਼ੋਟੋਆਂ ਅਤੇ ਵੀਡੀਓ ਆਪਣੇ ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜੋ, ਅਤੇ ਉਸਨੂੰ ਉਹ ਦਿਖਾਉਣ ਅਤੇ ਸੇਵ ਕਰਨ ਦਿਓ (ਕੰਪਿਊਟਰ ਤੇ Photos, ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਚਾਲੂ ਰੱਖੋ)।";
+NSCameraUsageDescription = "ਇਹ ਕੈਮਰਾ ਆਪਣੇ ਕੰਪਿਊਟਰ ਤੇ ਵਰਤੋ (ਉਸਦਾ Camera ਟੈਬ ਅਤੇ ਵਰਚੁਅਲ ਕੈਮਰਾ), ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇਜਾਜ਼ਤ ਦਿਓ।";
+NSMicrophoneUsageDescription = "ਇਸ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਦੀ ਆਵਾਜ਼ ਆਪਣੇ ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜੋ, ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇਜਾਜ਼ਤ ਦਿਓ।";
+NSBluetoothAlwaysUsageDescription = "TwinDesk ਤੁਹਾਡੇ ਕੰਪਿਊਟਰ ਨਾਲ Bluetooth ਜੋੜ ਰੱਖਦਾ ਹੈ, ਤਾਂ ਜੋ ਉਸਦੀਆਂ ਸੂਚਨਾਵਾਂ ਪਿਛੋਕੜ ਵਿੱਚ ਤੁਹਾਡੇ ਤੱਕ ਪਹੁੰਚਣ ਅਤੇ Wi-Fi ਤੋਂ ਦੂਰ ਵੀ ਸੈਸ਼ਨ ਚੱਲਦਾ ਰਹੇ।";
+NSLocationAlwaysAndWhenInUseUsageDescription = "TwinDesk ਤੁਹਾਡੀ ਮੋਟੀ ਜਿਹੀ ਥਾਂ (GPS ਨਹੀਂ) ਸਿਰਫ਼ ਕੰਪਿਊਟਰ ਨਾਲ ਜੁੜਿਆ ਰਹਿਣ ਲਈ ਵਰਤਦਾ ਹੈ ਜਦੋਂ ਇਹ ਸਕਰੀਨ ਤੇ ਨਾ ਹੋਵੇ। ਇਹ ਕਦੇ ਨਹੀਂ ਰੱਖਦਾ ਜਾਂ ਭੇਜਦਾ ਕਿ ਤੁਸੀਂ ਕਿੱਥੇ ਹੋ।";
+"NSPhotoLibraryAddUsageDescription" = "ਕੰਪਿਊਟਰ ਦੀ ਸਕਰੀਨ ਦੇ ਸਕਰੀਨਸ਼ਾਟ ਸੇਵ ਕਰਨ ਲਈ।";
+"NSFaceIDUsageDescription" = "ਆਪਣੇ ਮੈਸ਼ ਦੇ ਕੰਪਿਊਟਰ ਨੂੰ ਮੁੜ ਚਾਲੂ, ਬੰਦ ਜਾਂ ਅਨਲੌਕ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ, ਜਾਂ ਜੋੜਨ ਦਾ ਜਵਾਬ ਦੇਣ ਤੋਂ ਪਹਿਲਾਂ ਪੱਕਾ ਕਰੋ ਕਿ ਇਹ ਤੁਸੀਂ ਹੀ ਹੋ।";

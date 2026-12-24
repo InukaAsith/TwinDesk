@@ -7,16 +7,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .overview: return tr("Overview")
+        case .overview: return tr("Home")
         case .connection: return tr("Connection")
         case .receive: return tr("Receive screen")
         case .share: return tr("Share screen")
         case .remote: return tr("Remote")
+        case .apps: return tr("Apps")
         case .deck: return tr("Deck")
         case .clipboard: return tr("Clipboard")
         case .notifications: return tr("Notifications")
@@ -44,6 +45,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .receive: return "display"
         case .share: return "rectangle.on.rectangle"
         case .remote: return "gamecontroller.fill"
+        case .apps: return "macwindow.on.rectangle"
         case .deck: return "square.grid.3x3.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .notifications: return "bell.fill"
@@ -64,12 +66,14 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    // Each page's icon in its own colour, wherever it's drawn (the sidebar, More, Home, the cards).
     var color: Color {
         switch self {
         case .overview: return Color(white: 0.45)
         case .connection, .receive, .share, .files, .about: return TDColor.accent
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
+        case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
         case .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
         case .notifications: return TDColor.bad
@@ -92,17 +96,18 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static var groups: [[Page]] { NavOrder.load() == nil ? defaultGroups : [NavOrder.ordered(), NavOrder.fixed] }
     static let defaultGroups: [[Page]] = [
         [.overview, .connection],
-        [.receive, .share, .remote, .deck],
+        [.receive, .share, .remote, .apps, .deck],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
         [.general, .about],
     ]
 
+    static let defaultBottom: [Page] = [.overview, .connection, .receive, .files]
     // iPhone's tab bar: these as tabs, everything else under More.
     // Arranged: the first pages shown, as many as chosen.
     static var bottom: [Page] {
-        guard let s = NavOrder.load() else { return [.overview, .connection, .receive, .files] }
+        guard let s = NavOrder.load() else { return defaultBottom }
         return Array(NavOrder.ordered().filter { $0.shown(Core.shared) }.prefix(s.bar))
     }
     var tabTitle: String {
@@ -130,8 +135,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
 // What's over the pages now (full screen).
 enum Cover: Identifiable, Equatable {
-    case viewer, remote(String), peerScreen, deck
-    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .remote(let m): return "remote." + m } }
+    case viewer, remote(String), peerScreen, deck, pcApp
+    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .remote(let m): return "remote." + m } }
 }
 
 // iPhone's tabs: a page of its own, or More (the rest, as a list).
@@ -148,6 +153,8 @@ final class AppUI: ObservableObject {
     @Published var searching = false  // Search as a sheet (More's field, the iPad, ⌘K)
     @Published var arranging = false  // the Arrange sheet
     @Published var history: String?   // a history's own view: "clip" or "notifs" (HistoryView.swift)
+    @Published var intro = false      // the intro (Intro.swift), over everything
+    @Published var news = false       // What's new
 
     // Open a page: iPad, in the sidebar. iPhone: a tab's own page, that tab (at its root); any
     // other, over the tab that's open, so Back returns to where it was opened from.
@@ -192,6 +199,14 @@ struct RootView: View {
                 NavigationStack { SearchView(sheet: true) }.environmentObject(core).environmentObject(ui)
             }
             .sheet(isPresented: $ui.arranging) { ArrangeSheet() }
+            // The device Home leads with once it's away (Home.swift).
+            .onChange(of: core.tick) { _ in HomeFocus.record(core) }
+            // The intro (Intro.swift): a first start, or once after an update; then What's new for someone updating.
+            .fullScreenCover(isPresented: Binding(get: { ui.intro }, set: { ui.intro = $0 })) {
+                IntroView { ui.intro = false; if Intro.done(core) { ui.news = true } }
+            }
+            .sheet(isPresented: $ui.news) { WhatsNewSheet() }
+            .onAppear { if Intro.due(core) { ui.intro = true } }
             .sheet(isPresented: Binding(get: { ui.history != nil }, set: { if !$0 { ui.history = nil } })) {
                 NavigationStack { HistoryView(what: ui.history ?? "clip") }.environmentObject(core).environmentObject(ui)
             }
@@ -322,6 +337,7 @@ private struct Covers: ViewModifier {
             // is presented from here, outside RootView's .environmentObject(ui).
             .fullScreenCover(item: $ui.cover) { c in cover(c).environmentObject(core).environmentObject(ui) }
             .onChange(of: core.tick) { _ in
+                if core.pcApps.wantCover && ui.cover == nil && core.connected { ui.cover = .pcApp } // an app window of the computer (PcApps.swift)
                 guard core.screen.autoOpen else { return }
                 core.screen.autoOpen = false
                 if ui.cover == nil && core.connected { ui.cover = .viewer }
@@ -335,6 +351,7 @@ private struct Covers: ViewModifier {
         case .remote(let mode): RemoteScreen(mode: mode)
         case .peerScreen: PeerScreenView()
         case .deck: DeckScreen()
+        case .pcApp: PcWindowScreen()
         }
     }
 }
@@ -615,6 +632,7 @@ struct PageView: View {
         case .share: ShareScreenView()
         case .remote: RemoteView()
         case .deck: DeckView()
+        case .apps: PcAppsView()
         case .clipboard: ClipboardView()
         case .notifications: NotificationsView()
         case .files: FilesView()
@@ -648,7 +666,7 @@ struct PairSheet: View {
             case "code":
                 Text(tr("Check that {name} shows this code", ["name": p?.name ?? tr("the computer")])).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Text(spaced(p?.code ?? "")).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                HStack(spacing: 14) {
+                ButtonRow(spacing: 14) {
                     Button(tr("Cancel"), role: .cancel) { core.cancelPairing() }.secondaryButton()
                     Button(tr("They Match")) { core.confirmCode() }.primaryButton()
                 }

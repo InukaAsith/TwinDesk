@@ -10,6 +10,7 @@
     PROTOCOL_VERSION: 1,
     PORT: 47800, // WSS control channel; the host listens
     DISCOVERY_PORT: 47801, // UDP beacons, probes and invites; every app sends and listens
+    QR_SHARE_PORT: 47802, // TCP, plain HTTP: Share by QR code's page for a browser (shared/qrshare.js); another port when it's taken
     BEACON_MS: 2000,
     PROBE_MS: 10000, // broadcast probe while not connected
     PROBE_REPLY_MS: 1500, // a unicast probe without a reply by then = nobody there
@@ -49,7 +50,9 @@
     KVM_BLE_BACKLOG: 512, // … and held (still summed) while this many bytes wait for the radio
     KVM_IP_BACKLOG: 64 * 1024, // on the network: moves held (still summed) while this many bytes wait on the socket
     KVM_MOVE_MAX_WAIT_MS: 16, // … but one goes at least this often (behind a big message the pointer still moves)
-    KVM_CROSS_COOLDOWN_MS: 250, // no new crossing this soon after the last one, either way (the helpers' edges)
+    KVM_CROSS_COOLDOWN_MS: 250, // arrival-edge cooldown after the pointer lands (kvm.crossCooldownMs; 0 = off)
+    KVM_ARRIVAL_GUARD_MS: 500, // the edge arrived through: no crossing back until inward or this long (kvm.arrivalGuardMs)
+    KVM_ARRIVAL_GUARD_PX: 8, // … or this many px/pt inward (kvm.arrivalGuardPx)
     KVM_EDGE_DWELL_MS: 150, // an edge push crosses only once it lasted this long (with Edge resistance): the end of a quick flick doesn't
     HELPER_KEEPALIVE_MS: 500, // main -> helper keepalive while capturing
     HELPER_DEADMAN_MS: 1500, // helper stops capturing by itself after this much keepalive silence
@@ -252,7 +255,7 @@
       PAPP_RETURN: 'papp.return', // M->W {wid}: a window moved here (papp.windows moved: true) goes back, dragged past the edge home
       // A phone (os 'android') as the peer
       PHONE_INFO: 'phone.info', // phone->Mac {model, maker, sdk, release, battery?, charging?, colors: ['#rrggbb'], wallpaper?: data URL (small JPEG), app? (versionName), caps?: ['mirror.native', …] (what it can do without wireless debugging; an older app sends none)}
-      PHONE_APPS_LIST: 'phone.apps.list', // Mac->phone
+      PHONE_APPS_LIST: 'phone.apps.list', // Mac->phone; {profiles: true} (caps 'profiles'): phone.apps with only profiles: [{user, quiet, apps}], its work profile's and cloned apps
       PHONE_APPS: 'phone.apps', // phone->Mac {apps: [{id (package), name, icon (data URL PNG)}]}
       PHONE_POINTER: 'phone.pointer', // Mac->phone {on, x?, y?}: where the Mac's pointer is while it drives the phone (the app draws it)
       // Driving the phone without wireless debugging (shared/phoneinput.js): the phone applies the input itself
@@ -312,6 +315,8 @@
       REMOTE_KEY_UP: 'remote.ku', // {code}
       REMOTE_TEXT: 'remote.text', // {text}: characters no key here types (Cyrillic, accents…), typed as they are; only while remote.state says text
       // The Deck (shared/deck.js): a phone's or web device's buttons that this computer runs.
+      PERF_ASK: 'perf.ask', // phone->computer {}: how busy it is, once (its dev.state said perf: 1; shared/perf.js)
+      PERF: 'perf', // computer->phone {cpu?, ram?, memTotal, temp?, disk?, net?, battery?, charging?}
       DECK_OFFER: 'deck.offer', // computer->phone {v}: this computer has the Deck on (none: no Deck page anywhere)
       DECK_HELLO: 'deck.hello', // device->computer {}: it has a Deck
       DECK_LAYOUT: 'deck.layout', // computer->device {layout (no paths), can: [action kinds], caps, mac} | {off: true} (TwinDesk Web, module off)
@@ -402,7 +407,7 @@
       FS_LIST: 'fs.list', // computer->phone {path, hidden?} | phone->computer {path, items: [{name, dir, size, at, n? (a folder's items)}], free, total, error?}
       FS_DO: 'fs.do', // computer->phone {a: 'mkdir'|'rename'|'delete', path, name? (mkdir, rename: the new name), paths? (delete), ref}
       FS_DONE: 'fs.done', // phone->computer {ref, ok, error?, path (the folder that changed)}
-      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send')
+      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send'); {paths: [one], batch}: that one file as drop 'backup' of this batch (phones whose hub.state files says one), or fs.done {ref: batch, ok: false}
       FS_EXPECT: 'fs.expect', // computer->phone {batch, path}: the files of this batch (file.offer, drop 'send') go into that folder
       // Shared folders (shared/foldershare.js, FolderShare.kt), on USB, Wi-Fi or Wi-Fi Direct only.
       SHARE_OFFER: 'share.offer', // phone->computer {on, port, secret, name}: its folder over WebDAV at its address, http://<it>:<port>/<secret>/<name>/; sent again when the session moves

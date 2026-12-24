@@ -115,7 +115,7 @@ fun AndroidSection(core: Core, v: Int) {
         MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
             MacRow(tr("Connected"), listOfNotNull(peer.peerModel.ifEmpty { null }, if (peer.role == "host") tr("Incoming connection") else tr("Outgoing connection")).joinToString(" · "), true)
             peer.busyLine?.let { MacRow(it, "") }
-            MacRow(tr("Pages"), tr("Overview, Screen, Files and other pages now apply to {name}. Pages it doesn’t support are hidden while connected.", "name" to name))
+            MacRow(tr("Pages"), tr("Pages now apply to {name}. Unsupported ones are hidden.", "name" to name))
         }
     }
 
@@ -131,7 +131,7 @@ fun AndroidSection(core: Core, v: Int) {
         }
     }) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Connect with Android"), if (peer.on) tr("Discoverable by nearby phones and tablets with TwinDesk") else tr("Off: hidden from other phones"), peer.on, first = true) { peer.setOn(it) }
+        SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true) { peer.setOn(it) }
         if (peer.on) for (f in near) {
             val isPaired = peer.isPaired(f.id)
             val here = peer.connected && peer.peerId == f.id
@@ -150,24 +150,24 @@ fun AndroidSection(core: Core, v: Int) {
         if (peer.on) for (h in paired.filter { h -> near.none { it.id == h.id } }) {
             MacRow(h.name, tr("Paired · Not nearby")) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
         }
-        if (peer.on && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on the same Wi-Fi network or hotspot."))
+        if (peer.on && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on this network."))
     }
 }
 
 // ---- the pages while a phone holds the session (MainActivity's tabs by name) ----
 
 @Composable
-fun PeerPage(core: Core, v: Int, tab: String) {
+fun PeerPage(core: Core, v: Int, tab: String, head: Boolean = true) {
     @Suppress("UNUSED_EXPRESSION") v
     val peer = core.peer
     val name = peer.peerName.ifEmpty { tr("Phone") }
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) peer.sendUris(uris) }
     val mine = peer.myCaps()
-    if (peer.isTv) return TvPage(core, v, tab, name)
+    if (peer.isTv) return TvPage(core, v, tab, name, head)
     when (tab) {
         "Overview" -> {
-            PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(" · "))
+            if (head) PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(" · "))
             peer.busyLine?.let { Note(it) }
             MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
                 var first = true
@@ -185,21 +185,21 @@ fun PeerPage(core: Core, v: Int, tab: String) {
                 @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
                 var first = true
                 if (peer.can("clip")) { SwitchRow(tr("Clipboard"), tr("Copy on one phone, paste on the other"), peer.clipOn, first = true) { peer.setClipOn(it) }; first = false }
-                if (peer.can("notifs")) { SwitchRow(tr("Notifications"), tr("Show each phone’s notifications on the other"), peer.notifsOn, first = first) { peer.setNotifsOn(it) }; first = false }
+                if (peer.can("notifs")) { SwitchRow(tr("Notifications"), tr("Notifications both ways"), peer.notifsOn, first = first) { peer.setNotifsOn(it) }; first = false }
                 if (peer.can("sound")) SwitchRow(tr("Sound"), tr("Play audio from one device on the other."), peer.shareSound, first = first) { peer.setShareSound(it) }
             }
         }
         "Screen" -> {
             PageHead(tr("Screen"), tr("View {name}’s screen on this phone.", "name" to name))
             MacCard {
-                MacRow(tr("{name}’s screen", "name" to name), if (peer.peerOs == "ios") tr("{name} starts Share Screen in TwinDesk, then you tap View.", "name" to name) else tr("{name} is asked to start sharing when you tap View.", "name" to name), true) { PButton(tr("View"), true) { PeerScreen.view(peer, ctx) } }
-                MacRow(tr("This screen on {name}", "name" to name), tr("Android asks for confirmation before sharing this screen with {name}.", "name" to name))
+                MacRow(tr("{name}’s screen", "name" to name), if (peer.peerOs == "ios") tr("Start Share Screen on {name}, then View.", "name" to name) else tr("{name} is asked to share.", "name" to name), true) { PButton(tr("View"), true) { PeerScreen.view(peer, ctx) } }
+                MacRow(tr("This screen on {name}", "name" to name), tr("Requires confirmation each time.", "name" to name))
             }
             if (peer.can("sound")) MacCard(tr("Playback")) {
                 SwitchRow(tr("{name}’s sound with the screen", "name" to name), if (peer.isPlayingAudio) tr("Playing") else tr("Play audio while viewing {name}’s screen", "name" to name), peer.screenSound, first = true) { peer.setScreenSound(it) }
             }
             if (peer.can("sound")) MacCard(tr("Audio sharing")) {
-                SwitchRow(tr("Share sound with this screen"), tr("Allow {name} to hear audio from this device during screen share", "name" to name), peer.shareSound, first = true) { peer.setShareSound(it) }
+                SwitchRow(tr("Share sound with this screen"), tr("Include audio in screen sharing", "name" to name), peer.shareSound, first = true) { peer.setShareSound(it) }
             }
         }
         "Sound" -> {
@@ -231,32 +231,33 @@ fun PeerPage(core: Core, v: Int, tab: String) {
                     else PeerScreen.stopStandaloneSound(peer)
                 }
             }
-            Note(tr("Android requires screen capture permission to capture audio playback. Audio also plays on this phone."))
+            Note(tr("Requires screen capture permission. Also plays here."))
         }
         "Clipboard" -> {
             PageHead(tr("Clipboard"), tr("Copy on one phone and paste on the other."), peer.clipOn) { peer.setClipOn(it) }
-            Note(if (peer.clipOn) tr("On. Android allows clipboard access only while TwinDesk is open: copy, then open TwinDesk, or share the text to TwinDesk.") else tr("Off. The clipboard isn’t shared with {name}.", "name" to name))
+            Note(if (peer.clipOn) tr("On. Android reads the clipboard only while TwinDesk is open.") else tr("Off. The clipboard isn’t shared with {name}.", "name" to name))
         }
         "Notifications" -> {
             PageHead(tr("Notifications"), tr("See each phone’s notifications on the other."), peer.notifsOn) { peer.setNotifsOn(it) }
             Note(when {
                 !peer.notifsOn -> "Off."
-                core.notifs.hasAccess -> tr("On. Each phone’s notifications appear on the other.")
-                else -> tr("{name}’s notifications show here. Yours go there with notification access for TwinDesk (the full version).", "name" to name)
+                core.notifs.hasAccess -> tr("On.")
+                core.notifs.allowedButUnbound -> tr("Allowed, but not listening. Turn it off and on in Settings.")
+                else -> tr("Theirs here. Yours require Notification access (full version).", "name" to name)
             })
         }
         "Files" -> {
             PageHead(tr("Files"), tr("Send files between this phone and {name}.", "name" to name))
             peer.busyLine?.let { Note(it) }
             MacCard {
-                MacRow(tr("Send files"), tr("Saved in Downloads › TwinDesk on {name}. Or share from any app to TwinDesk.", "name" to name), true) { PButton(tr("Choose…"), true) { pick.launch("*/*") } }
-                MacRow(tr("Received"), tr("Files from {name} are saved to Downloads › TwinDesk on this phone.", "name" to name))
-                if (peer.can("fs")) MacRow(tr("Files on {name}", "name" to name), tr("Browse its storage and save files to this phone.")) { PButton(tr("Open")) { PeerActivity.open(ctx, "files") } }
+                MacRow(tr("Send files"), tr("Saved to Downloads › TwinDesk on {name}.", "name" to name), true) { PButton(tr("Choose…"), true) { pick.launch("*/*") } }
+                MacRow(tr("Received"), tr("Saved to Downloads › TwinDesk.", "name" to name))
+                if (peer.can("fs")) MacRow(tr("Files on {name}", "name" to name), tr("Its storage.")) { PButton(tr("Open")) { PeerActivity.open(ctx, "files") } }
             }
         }
-        tr("Messages") -> HubBoth(core, peer, name, "messages", tr("Messages"), tr("Read and reply to text messages on {name}.", "name" to name), tr("Allows {name} to read and send this phone’s text messages.", "name" to name), "messages" in mine)
-        tr("Photos") -> HubBoth(core, peer, name, "photos", tr("Photos"), tr("View and save photos and videos from {name}.", "name" to name), tr("Allows {name} to view this phone’s photos and videos.", "name" to name), "photos" in mine)
-        "FileAccess" -> HubBoth(core, peer, name, "fs", tr("File access"), tr("Browse {name}’s storage and save files to this phone.", "name" to name), tr("Allows {name} to browse this phone’s storage.", "name" to name), "fs" in mine)
+        "Messages" -> HubBoth(core, peer, name, "messages", tr("Messages"), tr("Read and reply to text messages on {name}.", "name" to name), tr("Read and send this phone’s SMS.", "name" to name), "messages" in mine)
+        "Photos" -> HubBoth(core, peer, name, "photos", tr("Photos"), tr("View and save photos and videos from {name}.", "name" to name), tr("This phone’s photos and videos.", "name" to name), "photos" in mine)
+        "FileAccess" -> HubBoth(core, peer, name, "fs", tr("File access"), tr("{name}’s storage.", "name" to name), tr("Allows {name} to browse this phone’s storage.", "name" to name), "fs" in mine)
         else -> Note(tr("{name} can’t do this.", "name" to name), "warn")
     }
 }
@@ -274,9 +275,12 @@ private fun HubBoth(core: Core, peer: Peer, name: String, cap: String, title: St
         var first = true
         if (peer.can(cap)) { MacRow(tr("On {name}", "name" to name), theirs, true) { PButton(tr("Open"), true) { PeerActivity.open(ctx, open) } }; first = false }
         if (weCan) {
+            // Shared with {name} (a switch, as on the computers), and Android's permission for it.
             val p = core.hub.perm(what)
-            MacRow(tr("On this phone"), when (p) { "ok" -> tr("Allowed. {ours}", "ours" to ours); "partial" -> tr("Partially allowed. {ours}", "ours" to ours); else -> tr("Not allowed. {ours}", "ours" to ours) }, first) {
-                if (p != "ok") PButton(if (p == "partial") tr("Allow more") else tr("Allow")) { core.hub.askHere(what) }
+            val on = peer.shares(what)
+            SwitchRow(tr("Share with {name}", "name" to name), ours, on, first = first) { peer.setShares(what, it) }
+            if (on && p != "ok") MacRow(if (p == "partial") tr("Partially allowed") else tr("Not allowed"), tr("Android permission")) {
+                PButton(if (p == "partial") tr("Allow more") else tr("Allow")) { core.hub.askHere(what) }
             }
         }
     }
@@ -291,7 +295,7 @@ fun PeerDialogs(core: Core, v: Int) {
         AlertDialog(
             onDismissRequest = {}, containerColor = pal.card,
             title = { Text(tr("{name} wants to connect", "name" to f.name), color = pal.text) },
-            text = { Text(tr("Allow {name} to pair with this phone. Both devices will show a code to confirm.", "name" to f.name), color = pal.muted) },
+            text = { Text(tr("Both devices show a code to confirm.", "name" to f.name), color = pal.muted) },
             confirmButton = { TextButton(onClick = { peer.answerAsk(true) }) { Text(tr("Allow"), color = pal.accent) } },
             dismissButton = { TextButton(onClick = { peer.answerAsk(false) }) { Text(tr("Not now"), color = pal.muted) } },
         )
@@ -353,7 +357,7 @@ private fun PeerBrowse(core: Core, what: String, close: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             if (!peer.connected) {
                 PageHead(peer.peerName.ifEmpty { tr("Phone") }, "")
-                Note(tr("Not connected. Connect from Connect › Connect with Android."), "warn")
+                Note(tr("Not connected."), "warn")
                 PButton(tr("Close")) { close() }
                 return@Column
             }
@@ -373,7 +377,7 @@ private fun Problem(peer: Peer, r: JSONObject?, what: String, again: () -> Unit)
     if (e.isEmpty()) return
     if (e == "perm") {
         val none = r?.optString("perm") == "none"
-        Note(if (none) tr("{name}’s TwinDesk can’t do this (its build doesn’t have it).", "name" to peer.peerName) else tr("{name} hasn’t allowed TwinDesk this yet.", "name" to peer.peerName), "warn")
+        Note(if (none) tr("Not supported by {name}’s build.", "name" to peer.peerName) else tr("{name} hasn’t allowed TwinDesk this yet.", "name" to peer.peerName), "warn")
         if (!none) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Ask on {name}", "name" to peer.peerName), true) { peer.ask("ask", JSONObject().put("what", what)) {} }
             PButton(tr("Try again")) { again() }
@@ -444,20 +448,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.Conversation(peer: Pe
         }
     }
     Note(sending, if (sendFailed) "bad" else "info")
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        OutlinedTextField(text, { text = it }, placeholder = { Text(tr("Message via {name}", "name" to peer.peerName), color = pal.faint) }, modifier = Modifier.weight(1f),
-            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(20.dp))
-        PButton(tr("Send"), true) {
+    MessageBox(text, { text = it }, tr("Message via {name}", "name" to peer.peerName), onSend = {
             val body = text.trim()
             val to = t.optJSONArray("addrs")?.optString(0).orEmpty()
-            if (body.isEmpty() || to.isEmpty()) return@PButton
+            if (body.isEmpty() || to.isEmpty()) return@MessageBox
             sending = tr("Sending…"); sendFailed = false
             peer.ask("sms.send", JSONObject().put("to", to).put("body", body)) { res ->
                 if (res.optBoolean("ok")) { text = ""; sending = ""; items.add(0, JSONObject().put("out", true).put("body", body)) }
                 else { sendFailed = true; sending = tr("Not sent: {error}", "error" to (res.optString("error").let { if (it == "perm") tr("Messages access is required on {name}", "name" to peer.peerName) else it })) }
             }
-        }
-    }
+    })
 }
 
 @Composable
@@ -561,16 +561,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.FilesBrowse(peer: Pee
 // The pages while a TV holds the session: Overview (the TV and Disconnect, then the trackpad) and
 // Remote (the trackpad). The TV draws the pointer; this phone only sends its finger's steps.
 @Composable
-private fun TvPage(core: Core, v: Int, tab: String, name: String) {
+private fun TvPage(core: Core, v: Int, tab: String, name: String, head: Boolean = true) {
     @Suppress("UNUSED_EXPRESSION") v
     val peer = core.peer
     if (tab == "Overview") {
-        PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(", "))
+        if (head) PageHead(name, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(", "))
         MacCard(name, action = { TextButton(onClick = { peer.disconnect() }) { Text(tr("Disconnect"), color = pal.bad, fontSize = 14.sp) } }) {
             MacRow(tr("Trackpad"), tr("Move a pointer on {name} and tap to click.", "name" to name), true)
         }
     } else PageHead(tr("Remote"), tr("Move a pointer on {name} and tap to click.", "name" to name))
-    if (!peer.tvInput) Note(tr("On {name}, open TwinDesk TV and switch it on in Accessibility (Connection › Open Accessibility settings) to move the pointer.", "name" to name), "warn")
+    if (!peer.tvInput) Note(tr("Pointer requires TwinDesk TV’s Accessibility service on {name}.", "name" to name), "warn")
     TvPad(peer)
 }
 

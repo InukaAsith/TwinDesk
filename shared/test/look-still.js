@@ -26,6 +26,7 @@ let focused = false;
 let hidden = false;
 const ctx = {
   location: { search: '?look=glass' },
+  matchMedia: () => ({ matches: true, addEventListener() {} }),
   URLSearchParams,
   addEventListener: (ev, fn) => { win[ev] = fn; },
   document: {
