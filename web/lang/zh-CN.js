@@ -3,7 +3,7 @@ window.TwinDeskWeb = { lang: 'zh-CN', messages: {
   "App": "应用",
   "Browser tab": "浏览器标签页",
   "Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰": "在斯里兰卡用 ☕ 和 ❤️ 打造 🇱🇰",
-  "Designed and built TwinDesk · inukaasith.vercel.app": "设计并开发了 TwinDesk · inukaasith.vercel.app",
+  "Designed and built TwinDesk · inukaasith.com": "设计并开发了 TwinDesk · inukaasith.com",
   "Downloads for macOS, Windows, Linux, Android and iPhone": "适用于 macOS、Windows、Linux、Android 和 iPhone 的下载",
   "Free and open source. Copyright © 2026 inukaasith": "免费开源。版权所有 © 2026 inukaasith",
   "GNU General Public License v3": "GNU 通用公共许可证第 3 版",

@@ -5,7 +5,7 @@
   "description": "The official TwinDesk source. TwinDesk connects an iPhone or iPad to a Mac, Windows or Linux computer: its screen, files, clipboard, notifications, sound, camera and remote control, over Wi-Fi, USB or Bluetooth. Free and open source, no account.",
   "iconURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/ios/TwinDesk/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
   "headerURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v30-banner.jpg",
-  "website": "https://twin-desk.vercel.app",
+  "website": "https://twindesk.org",
   "tintColor": "#5E5CE6",
   "featuredApps": [
     "com.twindesk.ios"

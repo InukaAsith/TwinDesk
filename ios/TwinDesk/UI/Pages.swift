@@ -760,7 +760,7 @@ struct AboutView: View {
     @Environment(\.openURL) private var openURL
     @State private var copied = false
 
-    private static let portfolio = URL(string: "https://inukaasith.vercel.app")!
+    private static let portfolio = URL(string: "https://inukaasith.com")!
     private static let github = URL(string: "https://github.com/InukaAsith/TwinDesk")!
     private static let releases = URL(string: "https://github.com/InukaAsith/TwinDesk/releases")!
     private static let issues = URL(string: "https://github.com/InukaAsith/TwinDesk/issues")!
@@ -780,7 +780,7 @@ struct AboutView: View {
                     DenseRow(symbol: "play.circle", title: tr("Intro")) { Button(tr("Play")) { ui.intro = true }.secondaryButton() }
                 }
                 DenseCard(title: tr("Made by")) {
-                    DenseRow(symbol: "person.crop.circle", title: "Inuka Asith", hint: tr("Designed and built TwinDesk · inukaasith.vercel.app"), divider: false) {
+                    DenseRow(symbol: "person.crop.circle", title: "Inuka Asith", hint: tr("Designed and built TwinDesk · inukaasith.com"), divider: false) {
                         Button(tr("Portfolio")) { openURL(Self.portfolio) }.secondaryButton()
                     }
                     DenseRow(symbol: "chevron.left.forwardslash.chevron.right", title: tr("Source code"), hint: "github.com/InukaAsith/TwinDesk") {

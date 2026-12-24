@@ -3,7 +3,7 @@ window.TwinDeskWeb = { lang: 'de', messages: {
   "App": "App",
   "Browser tab": "Browser-Tab",
   "Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰": "Mit ☕ und ❤️ in Sri Lanka gemacht 🇱🇰",
-  "Designed and built TwinDesk · inukaasith.vercel.app": "Hat TwinDesk entworfen und gebaut · inukaasith.vercel.app",
+  "Designed and built TwinDesk · inukaasith.com": "Hat TwinDesk entworfen und gebaut · inukaasith.com",
   "Downloads for macOS, Windows, Linux, Android and iPhone": "Downloads für macOS, Windows, Linux, Android und iPhone",
   "Free and open source. Copyright © 2026 inukaasith": "Kostenlos und Open Source. Copyright © 2026 inukaasith",
   "GNU General Public License v3": "GNU General Public License v3",

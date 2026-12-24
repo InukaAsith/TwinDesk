@@ -67,7 +67,7 @@ UI.tab({
         instRow,
       ], { cls: 'keep-on' }),
       UI.card(I18n.t('Made by'), [
-        UI.row('Inuka Asith', 'inukaasith.vercel.app', [link(I18n.t('Portfolio'), 'portfolio')]),
+        UI.row('Inuka Asith', 'inukaasith.com', [link(I18n.t('Portfolio'), 'portfolio')]),
         UI.row(I18n.t('Source code'), 'github.com/InukaAsith/TwinDesk', [link('GitHub', 'github')]),
         UI.row(I18n.t('All releases'), I18n.t('Downloads for macOS, Windows and Linux'), [link(I18n.t('Releases'), 'releases')]),
         UI.row(I18n.t('Log files'), I18n.t('What TwinDesk did and any crash, to attach to a bug report'), [link(I18n.t('Open log folder'), 'logs')]),

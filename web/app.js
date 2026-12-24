@@ -2263,7 +2263,7 @@
         el('p', { class: 'about-by', text: tr('by Inuka Asith') }),
       ]),
       card(tr('Made by'), [
-        row('Inuka Asith', tr('Designed and built TwinDesk · inukaasith.vercel.app'), [chev()], go('https://inukaasith.vercel.app')),
+        row('Inuka Asith', tr('Designed and built TwinDesk · inukaasith.com'), [chev()], go('https://inukaasith.com')),
         row(tr('Source code'), 'github.com/InukaAsith/TwinDesk', [chev()], go('https://github.com/InukaAsith/TwinDesk')),
         row(tr('All releases'), tr('Downloads for macOS, Windows, Linux, Android and iPhone'), [chev()], go('https://github.com/InukaAsith/TwinDesk/releases')),
         row(tr('Report a problem'), tr('Issues on GitHub'), [chev()], go('https://github.com/InukaAsith/TwinDesk/issues')),
