@@ -95,7 +95,6 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         if (link.state != "idle" || link.pair != null) return false
         val host = store.hosts().firstOrNull() ?: return false
         startDiscovery()
-        autoTried = true
         recoverHostId = host.id
         retryHost = host
         retryUntil = SystemClock.elapsedRealtime() + BOOT_RECONNECT_MS
@@ -130,7 +129,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     // The last computer, when the app opens: at its last address at once (discovery corrects it later).
     private fun autoConnect() {
-        if (autoTried || !store.autoConnect || link.state != "idle" || link.pair != null) return
+        if (autoTried || reconnecting || !store.autoConnect || link.state != "idle" || link.pair != null) return
         val h = store.hosts().firstOrNull() ?: return
         autoTried = true
         connect(h)
@@ -191,6 +190,8 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     override fun onWelcome(host: Host) {
         main.post {
             clearRetry()
+            // A successful session satisfies auto-connect. A boot timeout leaves the first launch free to try.
+            autoTried = true
             recoverHostId = host.id
             discovery.clearInvite(host.id)
             send(info())

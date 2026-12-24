@@ -303,7 +303,8 @@ class PhoneBridge extends EventEmitter {
       if (!serial && address && this.server.current === peer && this.tvAdb) {
         const services = await this.adb.mdns();
         const advertised = services.filter((s) => s.type === 'connect' && s.address === address).map((s) => s.port);
-        const ports = [...new Set([this.lastPort.get(address), ...advertised.reverse()])]
+        // mdns() lists current adb results before cached announcements. Keep that order under the retry limit.
+        const ports = [...new Set([this.lastPort.get(address), ...advertised])]
           .filter((port) => Number.isInteger(port) && port > 0 && port < 65536).slice(0, 3);
         for (const port of ports) {
           if (this.server.current !== peer || !this.tvAdb) return;
