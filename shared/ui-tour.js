@@ -282,7 +282,7 @@
 
   // ---- the tour -----------------------------------------------------------------------------------
 
-  const LINK = { iphone: 'https://twin-desk.vercel.app/#iphone', android: 'https://twin-desk.vercel.app/#android', download: 'https://twin-desk.vercel.app/#download' };
+  const LINK = { iphone: 'https://twindesk.org/#iphone', android: 'https://twindesk.org/#android', download: 'https://twindesk.org/#download' };
   const NAMES = { iphone: 'iPhone', android: 'Android', mac: 'Mac', win: 'Windows PC', linux: 'Linux computer' };
 
   // The pages shown with the demo device: the first id of each that this app has.
@@ -404,7 +404,7 @@
           title: t('TwinDesk on the Android phone'),
           text: t('Download TwinDesk from our Android page on the phone and install it. Android asks once to allow installs from the browser.'),
           art: installArt('phone', [
-            t('Scan the code, or open twin-desk.vercel.app'),
+            t('Scan the code, or open twindesk.org'),
             t('Download TwinDesk and install it'),
             t('Open it and allow what it asks'),
           ]),
@@ -418,7 +418,7 @@
         }[os];
         s = {
           title: t('TwinDesk on the {device}', { device: t(NAMES[os]) }),
-          text: t('On that computer, open twin-desk.vercel.app and download TwinDesk. It’s the same app as this one.'),
+          text: t('On that computer, open twindesk.org and download TwinDesk. It’s the same app as this one.'),
           art: installArt('laptop', how),
           extra: extraRow(link(t('Open the download page'), 'siteDownload')),
         };

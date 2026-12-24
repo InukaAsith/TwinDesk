@@ -2395,7 +2395,7 @@ private fun AboutPage(core: Core, v: Int) {
         MacRow(tr("Intro")) { Secondary(tr("Play")) { Intro.play.value = true } }
     }
     MacCard(tr("Made by")) {
-        MacRow("Inuka Asith", "inukaasith.vercel.app", first = true) { Secondary(tr("Portfolio")) { open("https://inukaasith.vercel.app") } }
+        MacRow("Inuka Asith", "inukaasith.com", first = true) { Secondary(tr("Portfolio")) { open("https://inukaasith.com") } }
         MacRow(tr("Source code"), "github.com/InukaAsith/TwinDesk") { Secondary("GitHub") { open("https://github.com/InukaAsith/TwinDesk") } }
         MacRow(tr("Releases"), tr("New versions for every platform")) { Secondary(tr("Open")) { open("https://github.com/InukaAsith/TwinDesk/releases") } }
     }

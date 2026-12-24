@@ -9,13 +9,13 @@ const os = require('os');
 const fs = require('fs');
 
 const LINKS = {
-  portfolio: 'https://inukaasith.vercel.app',
+  portfolio: 'https://inukaasith.com',
   github: 'https://github.com/InukaAsith/TwinDesk',
   releases: 'https://github.com/InukaAsith/TwinDesk/releases',
   licence: 'https://github.com/InukaAsith/TwinDesk/blob/main/LICENSE',
-  siteDownload: 'https://twin-desk.vercel.app/#download', // the tour (shared/ui-tour.js): installing on the other device
-  siteIphone: 'https://twin-desk.vercel.app/#iphone',
-  siteAndroid: 'https://twin-desk.vercel.app/#android',
+  siteDownload: 'https://twindesk.org/#download', // the tour (shared/ui-tour.js): installing on the other device
+  siteIphone: 'https://twindesk.org/#iphone',
+  siteAndroid: 'https://twindesk.org/#android',
 };
 
 const NAME = { darwin: 'TwinDesk for macOS', win32: 'TwinDesk for Windows', linux: 'TwinDesk for Linux' };
