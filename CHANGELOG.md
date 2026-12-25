@@ -35,7 +35,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **The Deck shows your virtual desktops**, at the top right of its window space (Windows, and to switch on a Mac): tap one to go
   there, drop a window on it to move it (Windows), or fold them away. A window can be dragged from the picture of the screen too.
 - **The phone's controller can be a DualShock 4**, with its gyro.
-- **The phone's Remote page shows what the phone can be**, and Drop and Remote show it moving while they are off.
+- **The Remote page shows what the phone can be**: touchpad, keyboard, air mouse, presentation remote or gamepad.
+- **Phone Files, Drop and Phone unlock show an animation while they are off** instead of an empty page.
 - **Home has a Wireless debugging card** only while it is off.
 - **Linux, KDE Plasma on Wayland: Move windows**, with an optional KWin plugin (#674 by [@wwlWang](https://github.com/wwlWang)).
 - **Control TVs through ADB**: the TV's Accessibility takes over while wireless debugging is away, and **Connect after TV restart**
