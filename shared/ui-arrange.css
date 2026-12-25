@@ -208,10 +208,13 @@
 .arrange-menu.icons button { width: 32px; height: 32px; padding: 0; justify-content: center; }
 
 /* ---- in the sidebar ---- */
-#nav li.in-page, #nav li.mod-off, #nav-pins li.mod-off { display: none; }
-/* Multi-device, Login, Plugins, General and About: under the list, always in sight (Multi-device's window). */
-#nav-pins { list-style: none; flex: none; margin: 0; padding: 0 0 10px; max-height: 55%; overflow-x: hidden; overflow-y: auto; -webkit-app-region: no-drag; scrollbar-width: thin; }
-#nav-pins li.sep { height: 1px; background: var(--line); margin: 0 8px 8px; }
+#nav li.in-page, #nav li.mod-off { display: none; }
+/* Multi-device's window: Multi-device, Login, Plugins, General and About end the list and scroll with it, or sit at
+   the window's bottom while the list is short (one-to-one: shared/ui-home.css). */
+#side-scroll { display: flex; flex-direction: column; }
+#side-scroll > * { flex-shrink: 0; }
+#side-scroll > #nav { flex: 1 0 auto; display: flex; flex-direction: column; }
+#side-scroll > #nav > li.sep { box-sizing: border-box; height: 9px; padding-top: 8px; background-clip: content-box; margin-top: auto; } /* the padding: the space above the line when the list is long */
 #nav .nav-item.within { background: var(--nav-hover, rgba(127, 127, 127, 0.15)); font-weight: 600; }
 /* A group goes with its pages (hidden for the device in session, or turned off). */
 #nav .nav-group:not(:has(> .nav-kids > li:not([hidden]):not(.mod-off))) { display: none; }

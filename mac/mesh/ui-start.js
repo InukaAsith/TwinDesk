@@ -488,7 +488,7 @@
   if (api.onGo) api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
 
   // ↑/↓ move between tabs while the sidebar has focus.
-  for (const list of [nav, $('nav-pins')]) list.addEventListener('keydown', (e) => {
+  nav.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const ids = [...views.keys()];

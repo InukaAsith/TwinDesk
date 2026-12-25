@@ -19,7 +19,7 @@
     const app = mac ? 'mac' : 'windows';
     const names = {};
     const web = new Set(UI.tabs.filter((d) => d.web).map((d) => UI.baseOf(d))); // a web device's own pages
-    for (const b of document.querySelectorAll(':is(#nav, #nav-pins) .nav-item[data-base]')) {
+    for (const b of document.querySelectorAll('#nav .nav-item[data-base]')) {
       const l = b.querySelector('.label');
       if (l && !names[b.dataset.base] && !web.has(b.dataset.base)) names[b.dataset.base] = l.textContent;
     }
