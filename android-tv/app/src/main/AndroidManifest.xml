@@ -46,7 +46,8 @@
 
         <service android:name=".TvService" android:exported="false" android:foregroundServiceType="connectedDevice" />
 
-        <receiver android:name=".BootReceiver" android:exported="false">
+        <!-- General › Connect after TV restart switches it on (Store.kt) -->
+        <receiver android:name=".BootReceiver" android:enabled="false" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
