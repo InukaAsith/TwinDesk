@@ -90,9 +90,9 @@ namespace MacShare
 #endif
             if (!agent) UsbWatch.Init(Emit); // USB plug/unplug events for adb phones (UsbWatch.cs)
             HideCursor.PrepareRecovery();
+            if (agent) { HideCursor.Unguarded = true; HideCursor.AsSystem = true; } // no guard for the agent, as before; as SYSTEM it restores the user's cursor scheme itself (#662)
             HideCursor.RecoverIfAlone();
-            if (agent) HideCursor.Unguarded = true; // no guard process for the agent, as before
-            else StartCursorGuard();
+            if (!agent) StartCursorGuard();
             HideCursor.WaitForGuard();
             capture.Start();
             capture.Flash = new Flash();

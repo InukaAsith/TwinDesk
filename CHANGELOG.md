@@ -9,6 +9,21 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+### New
+- **Search does things too** (⌘K, Ctrl+K in TwinDesk's window): ring, lock or disconnect the device, send files, share the screen,
+  connect another paired device, change the theme. Settings still come first. Ctrl+Enter (⌘Enter) switches a setting from the
+  list, or type “turn off …”.
+- **Home: cards that come and go by themselves** (Windows, Mac and Linux, one-to-one and Multi-device). A call, a missed call,
+  the webcam, a camera or microphone in use, a screen or apps open, a controller, new texts, something new in Drop, what waits to
+  send, transfers, photo backup, a low battery and connected browsers each show at the top of the device's Home while there is
+  something, with their buttons. They are on from the start; Customize lists them all, to move, resize or hide.
+
+### Fixed
+- **Multi-device: Multi-device, Login & UAC, Plugins, General and About are the end of the sidebar's list again**, as in
+  one-to-one: they scroll with it, and sit at the bottom of the window when the list is short.
+
 ## 3.4.1
 
 ### Fixed

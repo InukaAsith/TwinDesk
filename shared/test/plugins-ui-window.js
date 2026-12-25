@@ -128,7 +128,7 @@ async function run() {
   // ---- before it runs, then its page ----
   await load();
   push();
-  assert.ok(await js("[...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
+  assert.ok(await js("[...document.querySelectorAll('#nav .nav-item .label')].some((x) => x.textContent === 'Full')"), 'in the sidebar');
   assert.ok(await js("!!UI.tabs.find((d) => d.id === 'p-full-sheet')"));
   await js("UI.go('p-full-main')");
   await until('Starting', () => js("/Starting/.test(document.getElementById('page-p-full-main').textContent)"));
@@ -198,7 +198,7 @@ async function run() {
   await until('kept', () => settings.updates.remind === false);
 
   // ---- Plugins in the sidebar, right above General; Arrange's switch hides it ----
-  const nav = () => js("[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
+  const nav = () => js("[...document.querySelectorAll('#nav > li')].filter((l) => !l.hidden).map((l) => l.classList.contains('sep') ? '-' : l.textContent.trim())");
   const above = async () => { const l = await nav(); const i = l.indexOf('General'); return [l[i - 1], l[i]]; };
   assert.deepStrictEqual(await above(), ['Plugins', 'General']);
   await js('UI.arrangeOpen()');

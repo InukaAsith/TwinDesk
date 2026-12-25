@@ -43,6 +43,7 @@ const UI = {
   el, go, peek() {}, icon: () => el('svg'), gearButton: (onclick) => el('button', { class: 'gear-btn', onclick }),
   button: (text, onclick) => el('button', { text, onclick }), switch: () => el('switch'),
   row: (label) => Object.assign(row(label), { setHint() {} }), card: (title, children) => el('div', { class: 'card' }, children),
+  deviceKind: () => 'computer', peer: () => ({}), api: {}, state: {},
   tabs: [{ id: 'clipboard' }, { id: 'other' }], baseOf: (d) => d.id, pageEl: (id) => pages[id],
 };
 const context = {

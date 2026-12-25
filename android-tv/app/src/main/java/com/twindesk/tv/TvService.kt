@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Keeps the session (and the computer's sound) going while another app is on the TV: a foreground service,
-// only while connected (Tv.onWelcome starts it, the session's end stops it).
+// while connected or reconnecting to the last paired computer after boot.
 package com.twindesk.tv
 
 import android.app.Notification
@@ -16,7 +16,13 @@ import android.os.IBinder
 
 class TvService : Service() {
     companion object {
-        fun start(c: Context) { runCatching { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(Intent(c, TvService::class.java)) else c.startService(Intent(c, TvService::class.java)) } }
+        private const val AFTER_BOOT = "com.twindesk.tv.CONNECT_AFTER_BOOT"
+
+        fun start(c: Context, afterBoot: Boolean = false) {
+            val intent = Intent(c, TvService::class.java)
+            if (afterBoot) intent.action = AFTER_BOOT
+            runCatching { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(intent) else c.startService(intent) }
+        }
         fun stop(c: Context) { runCatching { c.stopService(Intent(c, TvService::class.java)) } }
     }
 
@@ -30,12 +36,13 @@ class TvService : Service() {
         @Suppress("DEPRECATION")
         val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "session") else Notification.Builder(this).setPriority(Notification.PRIORITY_MIN))
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Connected to ${tv.link.host?.name ?: "your computer"}")
+            .setContentTitle(if (tv.link.connected) "Connected to ${tv.link.host?.name ?: "your computer"}" else "Connecting to your computer")
             .setContentIntent(open)
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(1, n)
-        if (!tv.link.connected && tv.link.state != "connecting") stopSelf()
+        val startingAfterBoot = intent?.action == AFTER_BOOT && tv.connectAfterBoot()
+        if (!startingAfterBoot && !tv.link.connected && tv.link.state != "connecting" && !tv.reconnecting) stopSelf()
         return START_NOT_STICKY
     }
 }

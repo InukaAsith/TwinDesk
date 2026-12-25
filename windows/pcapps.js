@@ -39,6 +39,38 @@ function exeOf(appId) {
   return /\.exe$/i.test(p) ? p.toLowerCase() : '';
 }
 
+// Explorer hosts unrelated folders and starts arbitrary desktop processes. Keep
+// a shell launch tied to one HWND, even if navigation changes its AppUserModelID.
+const FOLDER_IDS = new Set(['microsoft.windows.computer', 'microsoft.windows.explorer']);
+const explorer = w => /(?:^|[\\/])explorer\.exe$/i.test(w.exe);
+function matchesApp(w, id, exe, prev) {
+  if (prev?.folder) return w.wid === prev.folder.wid && w.pid === prev.folder.pid && explorer(w);
+  if (w.aumid?.toLowerCase() === id || (exe && String(w.exe).toLowerCase() === exe)) return true;
+  return prev && (prev.pids.has(w.pid) || prev.pids.has(w.ppid)) && !explorer(w);
+}
+
+function folderWindows(a, available, id, all) {
+  if (!a.folder) {
+    if (a.snapshotFailed) return [];
+    const fresh = available.filter(w => !w.popup && !w.owner && !a.before.has(w.wid) && explorer(w));
+    const exact = fresh.filter(w => w.aumid?.toLowerCase() === id);
+    if (fresh.length !== 1 && exact.length !== 1) return [];
+    const target = exact[0] || fresh[0];
+    a.folder = { wid: target.wid, pid: target.pid };
+  }
+  const root = available.find(w => w.wid === a.folder.wid && w.pid === a.folder.pid && !w.popup && explorer(w));
+  if (!root) return [];
+  // AppWindows reports GA_ROOTOWNER for dialogs and menus. For an ownerless
+  // menu, use the first Explorer window at its origin in EnumWindows order.
+  return available.filter(w => {
+    if (w.pid !== root.pid) return false;
+    if (w === root || w.owner === root.wid) return true;
+    if (!w.popup || w.owner) return false;
+    return all.find(m => !m.popup && m.pid === root.pid && w.x >= m.x && w.y >= m.y &&
+      w.x < m.x + m.w && w.y < m.y + m.h) === root;
+  });
+}
+
 class PcApps {
   // opts: link, helper, sender, settings (shared), inputAllowed(), onChange()
   constructor(opts) {
@@ -271,19 +303,18 @@ class PcApps {
       return reply(true);
     }
     const [now, min] = await Promise.all([
-      this.helper.request('windows').catch(() => ({ windows: [] })),
+      this.helper.request('windows').catch(() => ({})),
       this.helper.request('deckMinWins').catch(() => ({ windows: [] })),
     ]);
     if (!this._current(generation)) return;
     const prev = this.launched.get(id);
     const lowId = id.toLowerCase();
-    const minWin = (min.windows || []).find((w) => (w.aumid && w.aumid.toLowerCase() === lowId)
-      || (app.exe && String(w.exe || '').toLowerCase() === app.exe)
-      || (prev && (prev.pids.has(w.pid) || prev.pids.has(w.ppid))));
+    const minWin = (min.windows || []).find(w => matchesApp(w, lowId, app.exe, prev));
     if (minWin) {
       const pids = new Set(prev ? prev.pids : []);
-      if (minWin.pid) pids.add(minWin.pid);
+      if (minWin.pid && !explorer(minWin)) pids.add(minWin.pid);
       this.launched.set(id, {
+        folder: explorer(minWin) ? { wid: minWin.wid, pid: minWin.pid } : undefined,
         id, exe: app.exe || String(minWin.exe || '').toLowerCase(), pids, since: Date.now(), had: true, lastSeen: Date.now(),
         before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
       });
@@ -293,7 +324,9 @@ class PcApps {
     }
     this.launched.set(id, {
       id, exe: app.exe, pids: new Set(), since: Date.now(), had: false, lastSeen: 0,
-      before: new Set((now.windows || []).map((w) => w.wid)), beforePids: new Set((now.windows || []).map((w) => w.pid)),
+      snapshotFailed: !Array.isArray(now.windows),
+      before: new Set([...(now.windows || []), ...(min.windows || []).filter(explorer)].map(w => w.wid)),
+      beforePids: new Set((now.windows || []).map(w => w.pid)),
     });
     try {
       await new Promise((resolve, reject) => {
@@ -347,16 +380,20 @@ class PcApps {
     if (this.moved.size) require('../shared/movewin.js').list(this, all, taken, out, pops); // moved windows (Move windows)
     for (const a of this.launched.values()) {
       const id = a.id.toLowerCase();
-      const mine = all.filter((w) => !taken.has(w.wid) && !(a.skip && a.skip.has(w.wid)) && ((w.aumid && w.aumid.toLowerCase() === id)
-        || (a.exe && String(w.exe).toLowerCase() === a.exe) || a.pids.has(w.pid) || a.pids.has(w.ppid)));
-      let main = mine.filter((w) => !w.popup);
-      if (!main.length && !a.exe && now - a.since > 1500 && now - a.since < 20000) {
-        const fresh = all.find((w) => !w.popup && !a.before.has(w.wid) && !a.beforePids.has(w.pid) && !taken.has(w.wid));
-        if (fresh) { a.exe = String(fresh.exe).toLowerCase(); main = [fresh]; }
+      const available = all.filter(w => !taken.has(w.wid) && !a.skip?.has(w.wid));
+      let mine = available.filter(w => matchesApp(w, id, a.exe, a));
+      if (!a.folder && !FOLDER_IDS.has(id) && !a.exe && !mine.some(w => !w.popup)
+          && now - a.since > 1500 && now - a.since < 20000) {
+        const fresh = available.find(w => !w.popup && !a.before.has(w.wid) && !a.beforePids.has(w.pid));
+        if (fresh) { a.exe = String(fresh.exe).toLowerCase(); mine.push(fresh); }
       }
+      if (!a.rz && (a.folder || FOLDER_IDS.has(id) || explorer(a) || mine.some(w => !w.popup && explorer(w)))) {
+        mine = folderWindows(a, available, id, all);
+      }
+      const main = mine.filter(w => !w.popup);
       for (const w of main) {
         taken.add(w.wid);
-        a.pids.add(w.pid);
+        if (!explorer(w)) a.pids.add(w.pid);
         out.push({ wid: w.wid, id: a.id, title: w.title, w: w.w, h: w.h, scale: w.scale, ...workArea(w) });
       }
       // Pop-ups: over their owner if it's one of these windows; menus have no owner, so the window

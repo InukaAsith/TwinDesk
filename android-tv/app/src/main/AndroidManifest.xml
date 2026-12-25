@@ -9,6 +9,7 @@
     <!-- No ACCESS_LOCAL_NETWORK while targetSdk is 36 (see the phone app's manifest, #403) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" /> <!-- the picture opens when the computer starts sharing -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" /> <!-- received files on Android 8 and 9 -->
 
@@ -44,6 +45,13 @@
             android:screenOrientation="landscape" android:configChanges="keyboard|keyboardHidden|navigation|screenSize|screenLayout|orientation" />
 
         <service android:name=".TvService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+
+        <!-- General › Connect after TV restart switches it on (Store.kt) -->
+        <receiver android:name=".BootReceiver" android:enabled="false" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <service android:name=".InputService" android:exported="false" android:label="@string/input_service"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
