@@ -217,6 +217,11 @@ class Core private constructor(val ctx: Context) : Link.Events {
     var tailscale: Boolean
         get() = store.flag("tailscale", true)
         set(on) { store.setFlag("tailscale", on); changed() }
+    // General › Connections › Reconnect over Bluetooth (off): a dropped session is also taken up again
+    // when only Bluetooth sees the computer (lateResume).
+    var bleResume: Boolean
+        get() = store.flag("bleResume", false)
+        set(on) { store.setFlag("bleResume", on); changed() }
     var reconnectBg: Boolean
         get() = store.flag("reconnectBg", true)
         set(on) { store.setFlag("reconnectBg", on); changed() }
@@ -267,7 +272,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (!bleOn && serve.found.isNotEmpty()) serve.stop()
         val h = link.host
         if (link.connected && !link.ble) screen.onWifi()
-        if (!link.connected) lateResume() // a computer only Bluetooth sees sends no beacon
+        if (bleResume && !link.connected) lateResume() // a computer only Bluetooth sees sends no beacon
         if (h == null || !link.connected || !link.ble || link.resuming) return
         val now = System.currentTimeMillis()
         val f = discovery.found[h.id]
@@ -712,8 +717,8 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // A drop the grace window didn't mend (the phone dozing: its Wi-Fi asleep, the computer not
-    // answering yet): taken up again as soon as that computer is near again (on the network or over
-    // Bluetooth), at most every LATE_RESUME_MS, instead of waiting for Connect (#439). Not after
+    // answering yet): taken up again as soon as that computer is near again (on the network, or over
+    // Bluetooth with bleResume), at most every LATE_RESUME_MS, instead of waiting for Connect (#439). Not after
     // Disconnect, Forget, or once the phone heard the computer let go or take another device. A
     // takeover while the phone is disconnected isn't heard of.
     @Volatile private var lateTried = 0L
@@ -721,7 +726,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val h = resumeHost ?: return
         val now = System.currentTimeMillis()
         val busy = link.connected || link.state == "connecting" || link.pair != null || peer.connected
-        if (!lateResumeDue(now, resumeUntil, lateTried, busy, isNear(h.id))) return
+        if (!lateResumeDue(now, resumeUntil, lateTried, busy, if (bleResume) isNear(h.id) else discovery.found[h.id] != null)) return
         lateTried = now
         Log.i("TwinDesk", "${h.name} is near again: reconnecting")
         val onNet = discovery.found[h.id] != null

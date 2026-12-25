@@ -40,7 +40,9 @@ function procInfo(pid) {
 class PcApps {
   // opts: link, helper, sender, settings (shared), inputAllowed(), onChange()
   constructor(opts) {
-    Object.assign(this, opts);
+    const { kdeMoves, ...rest } = opts;
+    this.kde = kdeMoves || null; // linux/kde (built apart)
+    Object.assign(this, rest);
     this.macAccepts = false; // papp.policy
     this.apps = null; // desktopapps.list() (cached)
     this.icons = new Map(); // id → data URL
@@ -109,13 +111,18 @@ class PcApps {
     return false;
   }
 
+  // KDE's own window moving, only while Move windows is on: off, this computer's apps open as anywhere else.
+  get kdeMoves() {
+    return this.settings.pcApps.moveWindows ? this.kde : null;
+  }
+
   // The switch changed. Off: nothing is followed or streamed any more (the apps keep running),
   // except what ReZume sent.
   apply() {
+    if (this.kde) this.kde.apply(); // off: its windows come back first
     if (!this.settings.pcApps.moveWindows) this.bringBack(); // moving is its own switch, apart from letting the other open apps
     this._moveKey();
-    if (this.kdeMoves) this.kdeMoves.apply();
-    else if (!this.allowed) {
+    if (!this.kdeMoves && !this.allowed) {
       for (const [id, a] of this.launched) if (!a.rz) this.launched.delete(id);
       if (this.launched.size) this._poll(true);
       else this._sync([]);

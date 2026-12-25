@@ -68,6 +68,15 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   assert.strictEqual(sender.started.length, 2);
   assert.strictEqual(sender.started[1].sourceId, 'screen:1:0:s');
 
+  // Stopped and started again by the person: the picker, so another screen can be picked.
+  await pc.setMode('off');
+  await pc.setMode('mirror');
+  while (pc.applying) await tick();
+  assert.strictEqual(picks, 2, 'after a stop the picker opens again');
+  picks = 1;
+  sender.started.pop();
+  sender.emit('state', pc.sending.session, { status: 'live' });
+
   // A setting changes (Quality): a new session, still no picker.
   settings.pcScreen.mbps = 40;
   await pc.apply();

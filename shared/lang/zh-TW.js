@@ -2344,6 +2344,8 @@
   "4. Share it": "4. 共用它",
   "Choose Mirror above. When your desktop asks which screen to share, pick the new one.": "在上方選擇「鏡像」。當桌面詢問要共用哪個螢幕時，選擇新螢幕。",
   "Type as a hardware keyboard": "作為實體鍵盤輸入",
+  "Control TVs through ADB": "透過 ADB 控制電視",
+  "The TV’s Accessibility takes over while wireless debugging is away, and ADB again once it’s back. For Android TVs, with ADB picked above": "無線偵錯無法使用時由電視的無障礙功能接手，恢復後再使用 ADB。適用於 Android TV，且上方已選擇 ADB",
   "Keys reach the phone as from a USB keyboard, in the layout set on the phone (Settings › System › Keyboard › Physical keyboard), so every symbol and accented letter comes out as it does there. Needs wireless debugging. Off: keys go as Android key codes in the US layout": "按鍵像來自 USB 鍵盤一樣到達手機，並使用手機上設定的配置（設定 › 系統 › 鍵盤 › 實體鍵盤），因此每個符號和帶重音的字母都與手機上一致。需要無線偵錯。關閉時：按鍵以美式配置的 Android 鍵碼傳送",
   "Mouse and keyboard over Bluetooth?": "透過藍牙傳輸滑鼠和鍵盤？",
   "Mouse and keyboard over Bluetooth": "透過藍牙傳輸滑鼠和鍵盤",

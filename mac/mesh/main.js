@@ -548,8 +548,9 @@ function displayMode() {
   return t.primary && !settings.virtual.enabled ? 'mirror' : 'custom';
 }
 
-// Read at start and each time the window comes to the front (back from System Settings).
+// Read as the window comes to the front (back from System Settings), only while another Mac is connected.
 function refreshUniversalControl() {
+  if (!hub || !hub.sessions.list().some((s) => s.connected && s.peerOs === P.OS.MAC)) return;
   UniversalControl.read((on) => {
     if (state.universalControl === on) return;
     state.universalControl = on;
@@ -877,6 +878,7 @@ app.whenReady().then(() => {
     const x = hub.sessions.get(pid);
     if (x) console.log(`[peer] session with ${x.displayName()} (${x.peerOs}, ${x.role === 'host' ? 'we are its guest' : 'it is our guest'})`);
     if (previewShots && pid === previewPid) previewShots.cancel('session'); // a new session: its old stills go
+    refreshUniversalControl();
     pushState();
   });
   // Whether this Mac takes input from its stream: to every device (each may watch it), not only the selected one.

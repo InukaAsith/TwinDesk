@@ -578,6 +578,8 @@
   "Receiving {file} · {pct}%": "Отримання {file} · {pct}%",
   "Recent": "Останні",
   "Reconnect in the background": "Повторне підключення у фоновому режимі",
+  "Reconnect over Bluetooth": "Перепідключатися через Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "Після розриву, коли комп’ютер у зоні Bluetooth. Витрачає трохи більше заряду",
   "Reconnecting…": "Відновлюємо з’єднання…",
   "Refresh": "Оновити",
   "Releases": "Випуски",

@@ -2,7 +2,7 @@
 // Share screen (copy of windows/pcscreen.js): this computer's
 // screen in a window on the other one. Mirror = one existing monitor; Extend = the virtual monitor
 // (vdd.js). On X11 each monitor is a desktopCapturer source; on Wayland the desktop's portal asks
-// which screen to share (PipeWire), once per screen for the app's run (picked, below). The screen's sound comes from loopback.js. Sharing starts off every
+// which screen to share (PipeWire), once until sharing is stopped (picked, below). The screen's sound comes from loopback.js. Sharing starts off every
 // time the app starts. We offer an `rtc2` session (kind `screen` / `screen+audio`) while sharing is
 // on and the Mac's `screen.policy` accepts (sender.js); `in.*` without `wid` from the Mac are
 // injected by the helper (remote-input.js).
@@ -30,7 +30,7 @@ function screenRect(d) {
 }
 
 // Wayland: the source the portal gave for each screen we share ('mirror:<display id>', 'extend:<id>'),
-// kept while the app runs. Chromium asks the portal to remember a source it captured (persist_mode,
+// kept until sharing is stopped. Chromium asks the portal to remember a source it captured (persist_mode,
 // a restore token kept in memory for that source id), so capturing the same source id again starts
 // without the picker. getSources() opens a new portal session and so a new picker: calling it on
 // every start showed the picker each time a viewer opened, a setting changed or a locked screen came back.
@@ -159,6 +159,8 @@ class PcScreen {
       return this.onChange();
     }
     const was = this.mode;
+    // Stopped by a person: the next start asks again, so another screen can be picked.
+    if (mode === 'off' && this.pickKey) { picked.delete(this.pickKey); this.pickKey = ''; }
     if (mode !== 'off') this.lastMode = mode;
     this.mode = mode;
     this.status.error = '';
@@ -280,7 +282,9 @@ class PcScreen {
     const reused = !!src;
     if (!src) src = await this._pick(d);
     if (!src) return;
+    if (pickKey && this.mode === 'off') return; // stopped while the picker was open
     if (pickKey && !reused) picked.set(pickKey, { id: src.id, name: src.name });
+    this.pickKey = pickKey;
     let audio = '';
     if (this.cfg.sound) audio = await loopback.acquire().catch((e) => { this.status.error = 'Sound: ' + e.message; return ''; });
     if (!this.mode || this.mode === 'off' || !this.mac.accept) { if (audio) loopback.release(); return; }

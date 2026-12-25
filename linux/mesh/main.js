@@ -644,7 +644,7 @@ function start() {
   // Apps from this computer and Move windows: a PcApps per device, each on its own link and sender
   // (shared/papps-mesh.js pcAppsSet), so windows go to several devices at once and each lists and opens this
   // computer's apps itself (#313).
-  if (process.env.XDG_SESSION_TYPE === 'wayland') {
+  if (process.env.XDG_SESSION_TYPE === 'wayland' && require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('../kde/moves').create({
       kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });

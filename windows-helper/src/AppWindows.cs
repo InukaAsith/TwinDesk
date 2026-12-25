@@ -94,9 +94,25 @@ namespace MacShare
             return GetGUIThreadInfo(0, ref g) && ((g.flags & GUI_INMOVESIZE) != 0 || g.hwndMoveSize != IntPtr.Zero);
         }
 
-        public static bool HasShellDrag()
+        // The button is held for something else than a drag and drop (selecting, a slider, drawing): a window on
+        // screen holds the mouse. In a drag its picture is on screen, or OLE's own hidden window holds the mouse,
+        // or nothing does: when it can't be told, it counts as a drag.
+        public static bool MouseHeldByApp(int x, int y)
         {
-            return FindWindowW("SysDragImage", null) != IntPtr.Zero;
+            IntPtr image = FindWindowW("SysDragImage", null);
+            if (image != IntPtr.Zero && IsWindowVisible(image)) return false;
+            uint pid;
+            IntPtr from = WindowFromPoint(new Native.POINT(x, y));
+            IntPtr holder = CaptureOf(0); // the app in front, else the one pressed on
+            if (holder == IntPtr.Zero && from != IntPtr.Zero) holder = CaptureOf(GetWindowThreadProcessId(from, out pid));
+            return holder != IntPtr.Zero && IsWindowVisible(holder);
+        }
+
+        static IntPtr CaptureOf(uint thread)
+        {
+            GUITHREADINFO g = new GUITHREADINFO();
+            g.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            return GetGUIThreadInfo(thread, ref g) ? g.hwndCapture : IntPtr.Zero;
         }
 
         // Is a menu of this window's thread open (menu bar, context or system menu)?

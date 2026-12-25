@@ -480,8 +480,9 @@ function displayMode() {
   return t.primary && !settings.virtual.enabled ? 'mirror' : 'custom';
 }
 
-// Read at start and each time the window comes to the front (back from System Settings).
+// Read as the window comes to the front (back from System Settings), only while another Mac is connected.
 function refreshUniversalControl() {
+  if (!(peer && peer.current && peer.current.os === P.OS.MAC)) return;
   UniversalControl.read((on) => {
     if (state.universalControl === on) return;
     state.universalControl = on;
@@ -768,6 +769,7 @@ app.whenReady().then(() => {
     pushState();
   });
   server.on('client', (ctx) => {
+    refreshUniversalControl();
     console.log(`[server] ${ctx.name} connected from ${ctx.address}`);
   });
   server.on('closed', (ctx) => {
@@ -793,7 +795,7 @@ app.whenReady().then(() => {
     resolve: (hostId) => { const d = discovery.get(hostId); return d && !d.ble ? d : null; }, // a Mac host: on the network only
   });
   link.on('change', pushState);
-  link.on('welcome', () => { proximityLock.cancel(); pairing.clearReturn(); });
+  link.on('welcome', () => { proximityLock.cancel(); pairing.clearReturn(); refreshUniversalControl(); });
   link.on('request', showWindow);
   // Take over on a Mac we're a guest of: back to it, taking the session over (a device connected
   // to us goes first, as Take over here does).

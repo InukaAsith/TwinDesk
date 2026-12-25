@@ -312,7 +312,7 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             val now = SystemClock.elapsedRealtime()
             val retryable = link.state == "idle" && recoverHostId == host.id &&
                 code !in setOf("local", Proto.E.BAD_TOKEN, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.ASLEEP)
-            if (retryable && retryUntil == 0L) retryUntil = now + RECONNECT_MS
+            if (retryable && retryUntil == 0L) retryUntil = now + if (store.connectAfterBoot) RECONNECT_MS else Proto.PHONE_GRACE_MS
             if (retryable && now < retryUntil) {
                 retryHost = host
                 main.removeCallbacks(retry)
