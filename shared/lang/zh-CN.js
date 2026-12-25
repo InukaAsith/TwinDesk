@@ -2157,6 +2157,7 @@
   "TCP (tdv1)": "TCP (tdv1)",
   "UDP moves the pointer faster. TCP works on networks that block UDP. Applies after a restart": "UDP 让指针移动更快。TCP 适用于屏蔽 UDP 的网络。重启后生效",
   "Move windows": "移动窗口",
+  "Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.": "按住 Ctrl，拖动标题栏到两台电脑相邻的屏幕边缘，先松鼠标再松 Ctrl。关闭对端的副本即可取回窗口。",
   "Move windows to {name}": "将窗口移到 {name}",
   "Key to hold": "按住的键",
   "Hold it, then click anywhere in a window and drag": "按住它，然后在窗口任意位置点按并拖动",

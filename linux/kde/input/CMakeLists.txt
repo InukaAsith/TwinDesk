@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+cmake_minimum_required(VERSION 3.22)
+project(TwinDeskInput LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(Qt6 REQUIRED COMPONENTS Widgets DBus)
+find_package(KWin REQUIRED)
+add_library(twindeskinput MODULE input.cpp ../../../linux-helper/src/keys.c)
+set_target_properties(twindeskinput PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+target_compile_options(twindeskinput PRIVATE -Wall -Wextra -ffunction-sections)
+target_link_options(twindeskinput PRIVATE -Wl,--gc-sections -Wl,-z,defs)
+target_link_libraries(twindeskinput PRIVATE KWin::kwin xkbcommon)
+install(TARGETS twindeskinput DESTINATION lib/qt6/plugins/kwin/plugins)

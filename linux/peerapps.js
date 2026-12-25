@@ -186,6 +186,17 @@ class PeerApps {
 
   // A window grabbed with the move key crossed back (kvm.js, the helper's `moving`): if it's the
   // copy of a window moved here, that window goes home (shared/movewin.js); the pointer goes there too.
+  returnFocused() {
+    if (!this.active) return false;
+    for (const { info, win } of this.wins.values()) {
+      if (info.moved && !win.isDestroyed() && win.isFocused()) {
+        this.link.send({ t: T.PAPP_RETURN, wid: info.wid });
+        return true;
+      }
+    }
+    return false;
+  }
+
   returnWindow(xid) {
     if (!this.active || !xid) return false;
     for (const w of this.wins.values()) {
