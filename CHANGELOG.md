@@ -52,7 +52,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Also new
 - **French** (#696, @vv7r), on every app: Français, in General › Language.
-- **Lighter:** an open window that has nothing to show does no work at all (a small dot kept it drawing 60 times a second at first), and
+- **Lighter:** an open window that has nothing new to show does next to no work (a small dot kept it drawing 60 times a second at first), and
   the icons are ready-made pictures on every system, on Android read once for the whole app.
 - **Hear phone calls here without Bluetooth.** A call's sound can come over TwinDesk's own connection, and you talk through this computer's
   microphone, on Windows, Linux and now on the Mac. Calls › Call sound through: Automatic (Bluetooth while it's connected, else TwinDesk's
