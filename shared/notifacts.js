@@ -137,6 +137,7 @@ function present(n, item, m, { from, code, icon } = {}) {
       n.pop = new pop.NotifPop({
         corner: process.platform === 'win32' ? 'bottom' : 'top',
         look: () => (n.cfg && n.cfg.look === 'capsule' ? 'capsule' : 'card'), // #355
+        at: () => (n.cfg && n.cfg.at) || '', // #692
         getLanguage: () => languageOf(n),
         act: (id, i) => n.act(id, i),
         reply: (id, text) => n.reply(id, text),

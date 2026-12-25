@@ -73,7 +73,7 @@ if (process.argv.includes('--keys')) {
 const wanted = keys();
 assert.ok(wanted.length > 500, 'the app wraps its text in tr()');
 const placeholders = (s) => (s.match(/\{\w+\}/g) || []).sort();
-const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si'];
+const LANGS = ['zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si', 'id'];
 for (const lang of LANGS) {
   const catalog = JSON.parse(fs.readFileSync(path.join(LANG, `${lang}.json`), 'utf8'));
   assert.deepStrictEqual(wanted.filter((k) => !(k in catalog)), [], `every text has ${lang}`);
@@ -87,7 +87,7 @@ for (const lang of LANGS) {
 
 // The picker (with flags), the iPhone's language first, and the extensions get the catalogs too.
 const i18n = fs.readFileSync(path.join(IOS, 'TwinDesk/Core/I18n.swift'), 'utf8');
-for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰']]) {
+for (const [code, name, flag] of [['en', 'English', '🇬🇧'], ['zh-CN', '简体中文', '🇨🇳'], ['zh-TW', '繁體中文', ''], ['ru', 'Русский', '🇷🇺'], ['tr', 'Türkçe', '🇹🇷'], ['pt-BR', 'Português (Brasil)', '🇧🇷'], ['de', 'Deutsch', '🇩🇪'], ['es', 'Español', '🇪🇸'], ['he', 'עברית', '🇮🇱'], ['pl', 'Polski', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', '🇮🇳'], ['it', 'Italiano', '🇮🇹'], ['uk', 'Українська', '🇺🇦'], ['si', 'සිංහල', '🇱🇰'], ['id', 'Bahasa Indonesia', '🇮🇩']]) {
   assert.ok(i18n.includes(`("${code}", "${name}", "${flag}")`), `General offers ${name} with its flag`);
 }
 const project = fs.readFileSync(path.join(IOS, 'project.yml'), 'utf8');

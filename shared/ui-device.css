@@ -25,6 +25,8 @@
 .dv-ring-note { color: var(--bad); margin-top: 4px; }
 .dv-facts { margin: 0; display: grid; grid-template-columns: auto auto; gap: 6px 18px; align-self: stretch; align-content: center;
   padding-left: 22px; border-left: 1px solid var(--row-line); font-size: 12px; min-width: 200px; }
+.dv-fact { display: contents; }
+.dv-share, .dv-fact-ic { display: none; }
 .dv-facts dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .dv-facts dt .line-ic { width: 15px; height: 15px; flex: none; }
 .dv-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

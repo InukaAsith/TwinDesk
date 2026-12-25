@@ -490,8 +490,10 @@ function start() {
   vdd.check(); // Extend: can this desktop add a virtual monitor? (and one left on by a crash goes)
   apps = new Apps({ link, allowed: () => settings.macApps.on, getLanguage: () => i18n.locale, getMonitor: () => screen.win, popup: (kind, text) => hud.show(kind, text), peerName, onChange: pushState, onWatch: () => screen.policy() });
   screen.apps = apps;
-  if (process.env.XDG_SESSION_TYPE === 'wayland' && require('fs').existsSync(path.join(__dirname, './kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
+  if (require('../shared/edition.js').fullKvm() && process.env.XDG_SESSION_TYPE === 'wayland' &&
+      require('fs').existsSync(path.join(__dirname, './kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('./kde/moves').create({
+      window: () => mainWin,
       kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });
   }
@@ -1543,7 +1545,8 @@ function buildState() {
     files: { ...settings.files, ...fileDrop.view(), transfers: fileQueue ? fileQueue.view : [], recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view(), session: session.type },
     terminal: { ...settings.terminal, ...(terminal ? terminal.view() : { status: 'off', message: '', command: 'ssh twindesk' }), installedKey: undefined, installedKeys: undefined, server: sshd.view() },
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
-    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves, kdeError: kdeMoves?.error || '' },
+    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves?.component.ready,
+      kwin: kdeMoves?.component.view(), kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
     history: historyKeeper ? historyKeeper.view() : null,

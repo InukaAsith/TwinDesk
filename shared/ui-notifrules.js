@@ -21,6 +21,10 @@ UI.notifShowCard = () => {
   const look = UI.pictures([{ value: 'card', label: t('Card'), pic: 'look-card' }, { value: 'capsule', label: t('Capsule'), pic: 'look-capsule' }], (v) => set({ look: v }), t('Look'));
   const lookRow = UI.row(t('Look'), '', [look.el]);
 
+  // Where along the top the capsule is (#692): out of the way of something else at the centre (Notchie, a notch).
+  const at = UI.segmented([{ value: 'left', label: t('Left') }, { value: '', label: t('Center') }, { value: 'right', label: t('Right') }], (v) => set({ at: v }));
+  const atRow = UI.row(t('Position'), '', [at.el]);
+
   const otp = UI.switch((v) => set({ otpCopy: v }), { label: t('Copy codes by themselves') });
   const otpRow = UI.row(t('Copy codes by themselves'), t('A one-time code goes straight on the clipboard: never to other devices or the clipboard history, and off it after 2 minutes'), [otp]);
 
@@ -45,7 +49,7 @@ UI.notifShowCard = () => {
   const appsHead = el('div', { class: 'notif-apps-head hint', text: t('Each app') });
   const MODES = [{ value: 'show', icon: 'show', label: t('Show') }, { value: 'quiet', icon: 'quiet', label: t('No pop-ups') }, { value: 'hide', icon: 'hide', label: t('Hide') }];
 
-  const card = UI.card(t('Showing here'), [away && away.el, styleRow, lookRow, otpRow, dnd && dnd.el, quietRow, hoursRow, appsHead, appsBox].filter(Boolean));
+  const card = UI.card(t('Showing here'), [away && away.el, styleRow, lookRow, atRow, otpRow, dnd && dnd.el, quietRow, hoursRow, appsHead, appsBox].filter(Boolean));
   let key = '';
 
   return {
@@ -62,6 +66,8 @@ UI.notifShowCard = () => {
       lookRow.hidden = st !== 'twindesk';
       look.set(n.look === 'capsule' ? 'capsule' : 'card');
       lookRow.setHint(n.look === 'capsule' ? t('A capsule at the top of the screen; point at it to see all of it') : t('A card in the corner the system’s notifications use'));
+      atRow.hidden = st !== 'twindesk' || n.look !== 'capsule';
+      at.set(n.at === 'left' || n.at === 'right' ? n.at : '');
       otp.set(!!n.otpCopy);
       const q = n.quiet || { on: false, from: '22:00', to: '07:00' };
       quiet.set(!!q.on);

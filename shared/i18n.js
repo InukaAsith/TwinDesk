@@ -4,7 +4,7 @@
   if (typeof module === 'object' && module.exports) {
     // Only the language in use is read (each catalog is about 200 KB); English is the fallback.
     const cache = {};
-    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', 'zh-TW': './lang/zh-TW.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js', de: './lang/de.js', es: './lang/es.js', he: './lang/he.js', pl: './lang/pl.js', pa: './lang/pa.js', it: './lang/it.js', uk: './lang/uk.js', si: './lang/si.js' };
+    const FILES = { en: './lang/en.js', 'zh-CN': './lang/zh-CN.js', 'zh-TW': './lang/zh-TW.js', ru: './lang/ru.js', tr: './lang/tr.js', 'pt-BR': './lang/pt-BR.js', de: './lang/de.js', es: './lang/es.js', he: './lang/he.js', pl: './lang/pl.js', pa: './lang/pa.js', it: './lang/it.js', uk: './lang/uk.js', si: './lang/si.js', id: './lang/id.js' };
     module.exports = factory((locale) => cache[locale] || (FILES[locale] ? (cache[locale] = require(FILES[locale])) : null));
   } else {
     // A window loads English and the chosen language only (shared/lang/pick.js).
@@ -12,7 +12,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (load) {
   'use strict';
-  const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si'];
+  const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'si', 'id'];
   const RTL = new Set(['he']);
   const isRtl = (value) => RTL.has(value);
   const own = (obj, key) => obj && Object.prototype.hasOwnProperty.call(obj, key);
@@ -34,6 +34,7 @@
     if (/^it(-|$)/.test(system)) return 'it';
     if (/^uk(-|$)/.test(system)) return 'uk';
     if (/^si(-|$)/.test(system)) return 'si';
+    if (/^(?:id|in)(-|$)/.test(system)) return 'id';
     // Every Portuguese locale (pt-BR, pt-PT, pt-AO…) reads Brazilian Portuguese better than English.
     if (/^pt(-|$)/.test(system)) return 'pt-BR';
     return 'en';

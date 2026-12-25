@@ -101,9 +101,10 @@
 .search-list { list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto; scrollbar-width: thin; }
 .search-list:empty { display: none; }
 .search-item { display: flex; align-items: center; gap: 12px; min-height: 40px; box-sizing: border-box; padding: 5px 11px; border-radius: 10px; }
-.search-item > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.search-ic { display: contents; }
+.search-ic > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
 .search-item.on { background: color-mix(in srgb, var(--text) 11%, transparent); }
-.search-item.on > svg { opacity: 1; }
+.search-item.on .search-ic > svg { opacity: 1; }
 .search-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-where { flex: none; font-size: 12px; color: var(--muted, #888); }
 .search-empty { margin: 0; padding: 26px 20px; text-align: center; }

@@ -86,6 +86,22 @@
     return byWords.get(words) || '';
   };
   UI.iconFor = iconFor; // the search's commands too
+  // One fact of a device's card: its icon, what it is, its value (or the dd for it), and how full (0 to 1) as a bar.
+  const FACT = { disk: ['drive', '#ffc46b', '#f0803c'], cursor: ['cursor', '#c79bff', '#7a4dff'], link: ['link', '#5ac8fa', '#0a84ff'], wifi: ['bars', '#63e6c8', '#1f9dd8'],
+    globe: ['globe', '#6ff0c0', '#1f8bff'], devices: ['multi', '#7fb2ff', '#6a4dff'], system: ['display', '#7fb2ff', '#6a4dff'] };
+  UI.fact = (k, v, share) => {
+    const icon = iconFor(k);
+    const [name, a, b] = FACT[icon] || ['about', '#aeaeb2', '#7c7c84'];
+    const pic = el('span', { class: 'dv-fact-ic', 'aria-hidden': 'true' });
+    if (UI.glassIcon) UI.glassIcon(pic, `linear-gradient(${a}, ${b})`, name);
+    const dd = v instanceof Node ? v : el('dd', { text: v });
+    if (share > 0) {
+      const fill = el('i');
+      fill.style.width = Math.min(100, share * 100) + '%';
+      dd.append(el('span', { class: 'dv-share' + (share > 0.9 ? ' full' : '') }, [fill]));
+    }
+    return el('div', { class: 'dv-fact' }, [el('dt', {}, [pic, UI.lineIcon(icon), k]), dd]);
+  };
 
   // ---- buttons ----
   const words = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');

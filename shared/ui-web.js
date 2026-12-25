@@ -468,7 +468,7 @@
       ]);
       const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music this device plays here (AirPlay)
       body.append(hero, ...(airplay ? [airplay.el] : []), shortcuts.el, lower, pairCard);
-      const fact = (k, v) => (v ? [el('dt', {}, [UI.lineIcon(UI.iconFor(k)), k]), el('dd', { text: v })] : []);
+      const fact = (k, v) => (v ? [UI.fact(k, v)] : []);
       const tablet = (d) => /ipad|tablet|tab\b|pad/i.test(`${d.model || ''} ${d.os || ''}`);
       let dropKey = '';
       return (s) => {

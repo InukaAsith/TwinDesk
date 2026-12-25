@@ -207,6 +207,23 @@
       p.devices.length ? null : row(t('No other computer connected'), '', [], []),
     ].filter(Boolean);
   }
+  // What it has to ask for (its screen): the person's answer, to change or take back.
+  function grants(p) {
+    const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
+    return (p.grants || []).map((g) => {
+      const label = caps([g.cap])[0];
+      const c = el('select', { disabled: busy }, [['ask', t('Ask each time')], ['hour', t('For an hour')], ['always', t('Always allowed')], ['no', t('Not allowed')]].map(([value, text]) => el('option', { value, text })));
+      c.value = g.how;
+      c.setAttribute('aria-label', label);
+      c.dataset.key = `${p.id}!${g.cap}`;
+      c.onchange = async () => {
+        await act({ do: 'grant', id: p.id, cap: g.cap, how: c.value });
+        const now = [...document.querySelectorAll('[data-key]')].find((x) => x.dataset.key === c.dataset.key);
+        if (now) now.focus({ preventScroll: true }); // it was drawn anew
+      };
+      return row(label, '', [g.until ? { text: t('Allowed until {time}', { time: time(g.until) }) } : null, g.used ? { text: t('Last used at {time}', { time: time(g.used) }) } : null], [c]);
+    });
+  }
   function details(p) {
     if (!p.running) return null;
     const used = new Set();
@@ -228,7 +245,7 @@
       if (c.list && c.list.length) rows.push(el('div', { className: 'plugin-list' }, c.list.map(own)));
     }
     for (const d of p.settings) settingRow(d.key);
-    rows.push(...devices(p));
+    rows.push(...grants(p), ...devices(p));
     return rows.length ? el('div', { className: 'more' }, rows) : null;
   }
 
