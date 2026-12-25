@@ -19,7 +19,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### Plugins
 - **Plugins can use more of this computer**, each only after you allow it: sound, media, brightness, Bluetooth, windows, virtual
-  desktops, apps, Share and full screen, and a connected device's battery, volume and ring
+  desktops, apps, Share and full screen, a window being dragged (Windows and Mac), and a connected device's battery, volume and ring
   ([docs/plugins.md](docs/plugins.md)).
 - **A plugin that needs a newer TwinDesk says so** and can't be installed.
 - **Download counts** in the plugin store.

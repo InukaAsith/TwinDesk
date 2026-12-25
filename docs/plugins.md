@@ -275,7 +275,7 @@ listener to its last, once for all plugins.
 | `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
 | `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
 | `computer.fullscreen` (3.4.2) | `{on}`: an app covers the whole screen, or no longer | Windows says. Not on macOS and Linux: `why` says so |
-| `computer.windowDrag` (3.4.2) | `{at, id, x, y}`: a window held by its title bar: `at` is `start`, `move` or `end` | Windows says, on a Mac TwinDesk's helper (3.4.3), and only while a plugin listens |
+| `computer.windowDrag` (3.4.2) | `{at, id, x, y}`: a window held by its title bar: `at` is `start`, `move` or `end` | Windows says, on a Mac TwinDesk's helper, and only while a plugin listens |
 | `transfers` (3.4.2) | `{moving}`: a transfer of File Sharing started or ended; how many are going | How far each is: `control.transfers()`, asked while one moves |
 | `rezume` (3.4.2) | `{offer}`: what the other device offers to go on with, as `control.rezume.offer()`, or null | TwinDesk (ReZume on) |
 
