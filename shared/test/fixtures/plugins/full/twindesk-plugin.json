@@ -7,7 +7,7 @@
   "license": "GPL-3.0",
   "engines": { "api": 1 },
   "main": "main.js",
-  "needs": ["actions", "events", "phone", "control", "confirm", "shortcuts", "window", "phonewindow", "files"],
+  "needs": ["actions", "events", "phone", "control", "confirm", "shortcuts", "window", "phonewindow", "screen", "files"],
   "wants": ["peer", "notify", "computer"],
   "contributes": {
     "pages": [
