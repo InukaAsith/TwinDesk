@@ -9,6 +9,13 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+### New
+- **Search does things too** (⌘K, Ctrl+K in TwinDesk's window): ring, lock or disconnect the device, send files, share the screen,
+  connect another paired device, change the theme. Settings still come first. Ctrl+Enter (⌘Enter) switches a setting from the
+  list, or type “turn off …”.
+
 ## 3.4.1
 
 ### Fixed
