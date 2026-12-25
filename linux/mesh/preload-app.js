@@ -150,6 +150,7 @@ contextBridge.exposeInMainWorld('macshare', {
   removeVdd: call('removeVdd'),
   checkFirewall: call('checkFirewall'),
   fixFirewall: call('fixFirewall'),
+  kwinComponent: call('kwinComponent'),
   fixInput: call('fixInput'),
   leaveInputGroup: call('leaveInputGroup'),
   removeInput: call('removeInput'),
