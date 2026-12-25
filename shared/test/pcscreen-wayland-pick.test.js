@@ -77,6 +77,26 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   sender.started.pop();
   sender.emit('state', pc.sending.session, { status: 'live' });
 
+  // The phone viewer's Close stops sharing, and the viewer starts it again: the same source, no picker.
+  // Only this computer's picker can choose another screen, so the viewer's stop keeps it.
+  settings.pcScreen.remote = true;
+  await pc._onCtl({ share: false, close: true });
+  assert.strictEqual(pc.mode, 'off');
+  await pc._onCtl({ share: true });
+  while (pc.applying) await tick();
+  assert.strictEqual(pc.mode, 'mirror');
+  assert.strictEqual(picks, 1, 'the viewer closing and starting again must not open the picker');
+  assert.strictEqual(sender.started.length, 3);
+  assert.strictEqual(sender.started[2].sourceId, 'screen:1:0:s');
+  // The viewer's Share switch off and on: no picker either.
+  await pc._onCtl({ share: false });
+  await pc._onCtl({ share: true });
+  while (pc.applying) await tick();
+  assert.strictEqual(picks, 1, "the viewer's Share switch must not open the picker");
+  settings.pcScreen.remote = false;
+  sender.started.splice(2);
+  sender.emit('state', pc.sending.session, { status: 'live' });
+
   // A setting changes (Quality): a new session, still no picker.
   settings.pcScreen.mbps = 40;
   await pc.apply();
