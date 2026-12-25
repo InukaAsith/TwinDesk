@@ -59,7 +59,7 @@ async function testMode(mode) {
     const key = (k, o = {}) => read(`did.length = 0; document.querySelector('.search-input').dispatchEvent(new KeyboardEvent('keydown', ${JSON.stringify({ key: k, bubbles: true, cancelable: true, ...o })})); 0`);
     const isOpen = () => read('!!document.querySelector(".search-overlay")');
     const type = async (q) => { if (!(await isOpen())) await read('UI.search()'); await read(`{ const i = document.querySelector('.search-input'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); } 0`); };
-    const rows = () => read('[...document.querySelectorAll(".search-item")].map((l) => [...l.children].filter((c) => c.localName !== "svg").map((c) => c.textContent).join("|"))');
+    const rows = () => read('[...document.querySelectorAll(".search-item")].map((l) => [...l.children].filter((c) => !c.matches("svg, .search-ic")).map((c) => c.textContent).join("|"))');
     const foot = () => read('document.querySelector(".search-foot").textContent');
     const did = async () => { const d = await read('did.splice(0)'); return d; };
     // To the first command (they are under the settings), and run it.

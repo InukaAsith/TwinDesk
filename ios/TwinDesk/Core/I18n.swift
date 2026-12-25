@@ -12,7 +12,7 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"), ("id", "Bahasa Indonesia", "🇮🇩"),
     ]
     private static let key = "language"
 
@@ -58,6 +58,7 @@ final class I18n: ObservableObject {
         if first.hasPrefix("it") { return "it" }
         if first.hasPrefix("uk") { return "uk" }
         if first.hasPrefix("si") { return "si" }
+        if first.hasPrefix("id") || first.hasPrefix("in") { return "id" }
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
         let parts = first.split(separator: "-")
         if parts.first == "pa" {

@@ -114,7 +114,8 @@
         const control = br.input === 'phone' ? t('Accessibility')
           : br.state === 'ready' ? t('ADB · ready') : br.state === 'connecting' ? t('ADB · connecting') : br.state === 'needsPair' ? t('ADB · not paired') : br.state === 'waitingWifi' ? t('ADB · off') : t('Not set up');
         hero.setFacts([
-          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : ''],
+          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : '',
+            pi.storageTotal ? pi.storageUsed / pi.storageTotal : info.storage ? info.storage.used / info.storage.total : 0],
           [t('Network'), [pi.wifi, pi.cell].filter(Boolean).join(', ')],
           [t('Control'), control],
           [t('Signal'), pi.signal],

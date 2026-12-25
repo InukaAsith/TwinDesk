@@ -3,7 +3,7 @@
 const path = require('path');
 const { Layers, matches } = require('./layers');
 const { spawn } = require('child_process');
-const binary = path.join(__dirname, 'kde-capture');
+let binary = path.join(__dirname, 'kde-capture');
 
 // Incoming pipe reads can split any header or payload. Bound memory to a single
 // assembling frame and the latest completed one. The renderer pulls at its own pace.
@@ -171,4 +171,4 @@ function capture(uuid, fps, fail, open = openCapture) {
     },
   };
 }
-module.exports = { binary, capture, Frames };
+module.exports = { get binary() { return binary; }, setBinary(file) { binary = file; }, capture, Frames };

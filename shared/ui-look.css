@@ -167,6 +167,36 @@
 .dr-text .hint { overflow-wrap: anywhere; font-size: 12.5px; color: var(--muted, #888); }
 .dr-sign { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--good); }
 .dr-sign .line-ic { width: 14px; height: 14px; stroke-width: 2.4; }
+/* A device's facts: the pages' kind of icon, the value, and what it is over it; storage with how full it is. */
+html:not(.skin) .dv-facts { grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 190px; border-left: 0; padding-left: 26px; }
+html:not(.skin) .dv-fact { display: grid; grid-template-columns: 42px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+html:not(.skin) .dv-fact dt { display: contents; font-size: 11.5px; }
+html:not(.skin) .dv-fact dt .line-ic { display: none; }
+html:not(.skin) .dv-fact-ic.gi.gi.gi { display: block; grid-row: 1 / 3; width: 42px; height: 42px; border-radius: 14px;
+  background: var(--gi) center / 27px 27px no-repeat, linear-gradient(light-dark(#ffffff, rgba(255, 255, 255, 0.13)), light-dark(#f1f2f5, rgba(255, 255, 255, 0.05))) !important;
+  box-shadow: 0 1px 2px light-dark(rgba(20, 24, 40, 0.12), rgba(0, 0, 0, 0.28)), 0 0 0 0.5px light-dark(rgba(20, 24, 40, 0.08), transparent); }
+html:not(.skin) .dv-fact dd { grid-column: 2; text-align: left; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+html:not(.skin) .dv-share { display: block; height: 4px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
+html:not(.skin) .dv-share i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #f0803c, #ffc46b); }
+html:not(.skin) .dv-share.full i { background: var(--bad); }
+/* Search: a sheet of the window's own backdrop, the pages' icons, and what is chosen in the accent's tint, as the sidebar */
+html:not(.skin) .search-pop { border: 0; border-radius: 24px; background: var(--backdrop, var(--content)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 24px 70px rgba(0, 0, 0, 0.42); }
+html:not(.skin) .search-overlay { background: light-dark(rgba(30, 34, 50, 0.28), rgba(0, 0, 0, 0.5)); }
+html:not(.skin) .search-bar { min-height: 62px; padding: 10px 22px; border-bottom-color: color-mix(in srgb, var(--text) 7%, transparent); }
+html:not(.skin) .search-list { padding: 8px 10px; scrollbar-width: auto; }
+html:not(.skin) .search-list::-webkit-scrollbar { width: 10px; }
+html:not(.skin) .search-list::-webkit-scrollbar-button { display: none; }
+html:not(.skin) .search-list::-webkit-scrollbar-track { background: none; }
+html:not(.skin) .search-list::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--text) 25%, transparent) content-box; }
+html:not(.skin) .search-item { min-height: 44px; padding: 6px 14px; border-radius: 14px; gap: 14px; }
+html:not(.skin) .search-item.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+html:not(.skin) .search-first::before { inset-inline: 14px; }
+html:not(.skin) .search-ic { display: block; flex: none; width: 26px; height: 26px; }
+html:not(.skin) .search-ic:not(.gi) { display: grid; place-items: center; background: none !important; }
+html:not(.skin) .search-bottom { min-height: 48px; padding: 8px 20px 8px 14px; border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
+html:not(.skin) .search-kinds button { padding: 4px 11px 4px 5px; border-radius: 999px; }
+html:not(.skin) .search-kinds button.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+html:not(.skin) .search-kinds kbd { border: 0; border-radius: 999px; box-shadow: none; }
 /* A state in a word (On, Ready): a calm colour that can be read on its tint */
 html:not(.skin) .pill:is(.good, .on) { color: light-dark(oklch(0.45 0.1 152), oklch(0.83 0.09 152)); background: light-dark(oklch(0.62 0.12 152 / 0.18), oklch(0.8 0.1 152 / 0.15)); }
 html:not(.skin) .pill.warn { color: light-dark(oklch(0.48 0.1 70), oklch(0.85 0.09 80)); background: light-dark(oklch(0.7 0.13 75 / 0.2), oklch(0.84 0.1 80 / 0.15)); }

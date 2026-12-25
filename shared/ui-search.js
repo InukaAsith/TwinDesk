@@ -23,7 +23,10 @@
       const l = b.querySelector('.label');
       if (l && !names[b.dataset.base] && !web.has(b.dataset.base)) names[b.dataset.base] = l.textContent;
     }
-    const pages = Object.entries(names).map(([id, name]) => ({ t: name, k: id, id, isPage: true }));
+    // Two pages of one name (Home, with a device and without): the one that's in the sidebar now.
+    const shown = (id) => [...document.querySelectorAll(`#nav .nav-item[data-base="${id}"]`)].some((b) => b.offsetParent);
+    const twin = (id, name) => Object.entries(names).some(([o, n]) => o !== id && n === name && shown(o));
+    const pages = Object.entries(names).filter(([id, name]) => shown(id) || !twin(id, name)).map(([id, name]) => ({ t: name, k: id, id, isPage: true }));
     const feats = S.forApp(app).filter((e) => ids.has(e.id)).map((e) => ({ ...e, pageTitle: names[e.id] || '' }));
     return pages.concat(commands(UI.state || {}, ids), feats, settings(names));
   }
@@ -130,10 +133,23 @@
     return null;
   }
   // Its icon: the page's own, or what the command says it does.
+  // Both in the pages' glass (ui-icons.js), with what has no drawing there as its sign on a glass square.
+  const BLUE = ['#64d2ff', '#0a84ff'], GREY = ['#aeaeb2', '#6e6e76'], GREEN = ['#6be585', '#28a745'], AMBER = ['#ffc46b', '#f0803c'], RED = ['#ff8a80', '#ff3b30'], VIOLET = ['#c79bff', '#7a4dff'];
+  const GLASS = { phone: ['phone', BLUE], system: ['display', BLUE], ring: ['bell', RED], lock: ['lock', GREY], sleep: ['moon', VIOLET], quiet: ['moon', VIOLET], send: ['files', BLUE], folder: ['folder', BLUE], shelf: ['folder', AMBER],
+    link: ['link', BLUE], unlink: ['link', GREY], camera: ['camera', GREEN], doc: ['doc', AMBER], apps: ['apps', VIOLET], all: ['multi', BLUE], wifi: ['', BLUE], bluetooth: ['', BLUE], data: ['bars', GREEN], torch: ['', AMBER], sun: ['', AMBER], battery: ['battery6', GREEN] };
   const iconOf = (e) => {
-    if (e.isCommand) return UI.lineIcon(UI.iconFor(e.t) || (e.where === t('Theme') ? 'sun' : /mode theme/.test(e.k) ? 'sun' : 'all'));
+    const box = UI.el('span', { class: 'search-ic', attrs: { 'aria-hidden': 'true' } });
+    if (e.isCommand) {
+      const line = UI.iconFor(e.t) || (e.where === t('Theme') || /mode theme/.test(e.k) ? 'sun' : 'all');
+      const [name, [a, b]] = GLASS[line] || ['', GREY];
+      box.append(UI.lineIcon(line));
+      UI.glassIcon(box, `linear-gradient(${a}, ${b})`, name);
+      return box;
+    }
     const d = UI.tabs.find((x) => x.id === e.id) || UI.tabs.find((x) => UI.baseOf(x) === e.id);
-    return d ? UI.icon(d.icon || d.id, 'line-ic') : UI.lineIcon('');
+    box.append(d ? UI.icon(d.icon || d.id, 'line-ic') : UI.lineIcon(''));
+    if (d) UI.glassIcon(box, d.color || `linear-gradient(${GREY})`, d.icon || d.id);
+    return box;
   };
   // A first character that keeps one kind only.
   const ONLY = {

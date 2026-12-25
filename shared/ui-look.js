@@ -162,7 +162,7 @@
     return e;
   };
   // The languages: the app's own list, each in its own words, in English, and its flag (Traditional Chinese has none).
-  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰']];
+  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰'], ['id', 'Bahasa Indonesia', 'Indonesian', '🇮🇩']];
   UI.btnIcon = (b, name, text) => {
     if (b.dataset.ic !== name) {
       b.dataset.ic = name;

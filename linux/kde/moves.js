@@ -4,7 +4,7 @@ const { spawn, execFile } = require('child_process');
 const { createInterface } = require('readline');
 const fs = require('fs');
 const path = require('path');
-const { binary } = require('./frames');
+const frames = require('./frames');
 const { T } = require('../../shared/protocol');
 const { zones } = require('../../shared/kvm-geom');
 
@@ -19,7 +19,7 @@ const MAX_POPUPS = 6; // Same per-owner stream budget as PcApps.
 
 function eligible(env = process.env) {
   return env.XDG_SESSION_TYPE === 'wayland' && /^KDE$/i.test(env.XDG_CURRENT_DESKTOP || '') &&
-    fs.existsSync(binary);
+    fs.existsSync(frames.binary);
 }
 
 // A real KWin move finishes with the pointer on the edge. The native helper
@@ -46,17 +46,19 @@ function allows(pc) {
 }
 
 class Moves {
-  constructor({ kvm, helper, settings, apps, peers, onChange }) {
+  constructor({ kvm, helper, settings, apps, peers, onChange, component }) {
     Object.assign(this, { kvm, helper, settings, apps, peers, onChange });
     this.windows = new Map();
     this.counter = 0;
     this.receiver = null;
     this.error = '';
+    this.component = component ? new component(this) : null;
     this.apply();
   }
 
   apply() {
-    if (!this.settings.pcApps.moveWindows) return this.shutdown();
+    if (this.suspended || this.closed || !this.settings.pcApps.moveWindows ||
+        (this.component && !this.component.ready)) return this.shutdown();
     if (!this.settings.pcScreen.input && this.receiver) this.cancel(this.receiver);
     if (this.proc) return;
     this.error = '';
@@ -94,10 +96,11 @@ class Moves {
   }
 
   event(m) {
+    if (m.event === 'backend') return frames.setBinary(m.binary);
     if (m.event === 'ready') { clearTimeout(this.startup); return; }
     if (m.event === 'drag') {
       const proc = this.proc;
-      execFile(binary, ['--check'], { timeout: 1000 }, (e, out) => {
+      execFile(frames.binary, ['--check'], { timeout: 1000 }, (e, out) => {
         if (this.proc !== proc) return;
         if (e) return this.fail(e.message);
         if (out.trim() === 'held') this.drag(m);
@@ -140,7 +143,7 @@ class Moves {
   }
 
   drag(m) {
-    if (!this.settings.pcApps.moveWindows || this.windows.has(m.uuid)) return;
+    if (!this.settings.pcApps.moveWindows || this.component?.busy || this.windows.has(m.uuid)) return;
     const pc = destination(this.kvm, this.apps(), m);
     if (!pc || !this.helper.running) return;
     if (m.pid === process.pid) {
@@ -402,10 +405,27 @@ class Moves {
 
 function create(opts) {
   if (!eligible()) return null;
-  const moves = new Moves(opts);
-  const { powerMonitor } = require('electron');
-  for (const ev of ['lock-screen', 'suspend']) powerMonitor.on(ev, () => moves.shutdown());
-  for (const ev of ['unlock-screen', 'resume']) powerMonitor.on(ev, () => moves.apply());
+  const { Component } = require('./component');
+  const moves = new Moves({ ...opts, component: Component });
+  const { powerMonitor, ipcMain, app } = require('electron');
+  // Only the settings window can request an install. Never expose it to plugin IPC.
+  ipcMain.handle('kwinComponent', (event, action) => {
+    const win = opts.window();
+    if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+        event.senderFrame !== win.webContents.mainFrame) return;
+    return moves.component.act(action);
+  });
+  for (const ev of ['lock-screen', 'suspend']) powerMonitor.on(ev, () => {
+    moves.suspended = true;
+    moves.shutdown();
+  });
+  for (const ev of ['unlock-screen', 'resume']) powerMonitor.on(ev, () => {
+    moves.suspended = false;
+    moves.apply();
+  });
+  app.once('before-quit', () => { moves.closed = true; });
+  // Off: nothing runs at start; the pages ask for the check when they show it (UI.kwinCheck).
+  if (opts.settings.pcApps.moveWindows) setImmediate(() => moves.component.act('check'));
   return moves;
 }
 module.exports = { create, eligible, Moves, destination };

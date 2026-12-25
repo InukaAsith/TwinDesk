@@ -135,6 +135,7 @@ class Notifs(core: Core) : Feature(core) {
         peerAccepts = false
         peerRich = false
         chatsWanted = false
+        requestRebind() // allowed, but Android let go of the listener since (#675): asked for again, nothing if it listens
         sendPolicy()
     }
 

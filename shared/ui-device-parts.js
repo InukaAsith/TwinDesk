@@ -129,12 +129,12 @@
           batt.classList.toggle('chg', !!charging);
           battText.textContent = t('{level}%{charging}', { level, charging: charging ? ', ' + t('Charging') : '' });
         },
-        // [[label, value]…]: the ones with a value; dd: an element in place of a value.
+        // [[label, value, share]…]: the ones with a value; dd: an element in place of a value; share: 0 to 1, a bar under it.
         setFacts(list) {
           const out = [];
-          for (const [k, v] of list) {
+          for (const [k, v, share] of list) {
             if (!v) continue;
-            out.push(el('dt', {}, [UI.lineIcon(UI.iconFor(k)), k]), v instanceof Node ? v : el('dd', { text: v }));
+            out.push(UI.fact(k, v, share));
           }
           facts.replaceChildren(...out);
           facts.hidden = !facts.childElementCount;

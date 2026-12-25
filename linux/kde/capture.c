@@ -12,7 +12,10 @@
 
 static struct zkde_screencast_unstable_v1 *cast;
 static struct org_kde_kwin_keystate *keys;
+uint64_t node_serial(uint32_t node);
 static uint64_t serial;
+static uint32_t node_id;
+static int ready;
 static int done, control;
 
 static void key(void *p, struct org_kde_kwin_keystate *k, uint32_t which, uint32_t state) {
@@ -24,8 +27,9 @@ static const struct org_kde_kwin_keystate_listener key_events = {key};
 
 static void added(void *p, struct wl_registry *reg, uint32_t id, const char *iface, uint32_t v) {
     (void)p;
-    if (!strcmp(iface, zkde_screencast_unstable_v1_interface.name) && v >= 6)
-        cast = wl_registry_bind(reg, id, &zkde_screencast_unstable_v1_interface, 6);
+    if (!strcmp(iface, zkde_screencast_unstable_v1_interface.name) && v >= 5)
+        cast = wl_registry_bind(reg, id, &zkde_screencast_unstable_v1_interface,
+                                MIN(v, (uint32_t)zkde_screencast_unstable_v1_interface.version));
     if (!strcmp(iface, org_kde_kwin_keystate_interface.name) && v >= 5) {
         keys = wl_registry_bind(reg, id, &org_kde_kwin_keystate_interface, 5);
         org_kde_kwin_keystate_add_listener(keys, &key_events, NULL);
@@ -38,12 +42,21 @@ static const struct wl_registry_listener registry_events = {added, removed};
 typedef struct zkde_screencast_stream_unstable_v1 Stream;
 static void closed(void *p, Stream *s) { (void)p; (void)s; done = 1; }
 static void failed(void *p, Stream *s, const char *msg) { fprintf(stderr, "KWin: %s\n", msg); closed(p,s); }
-static void created(void *p, Stream *s, uint32_t node) { (void)p; (void)s; (void)node; }
+static void created(void *p, Stream *s, uint32_t node) {
+    (void)p; (void)s;
+    node_id = node;
+    ready = 1;
+}
+#ifdef ZKDE_SCREENCAST_STREAM_UNSTABLE_V1_SERIAL_SINCE_VERSION
 static void on_serial(void *p, Stream *s, uint32_t hi, uint32_t lo) {
     (void)p; (void)s;
     serial = ((uint64_t)hi << 32) | lo;
+    ready = 1;
 }
 static const struct zkde_screencast_stream_unstable_v1_listener events = {closed,created,failed,on_serial};
+#else
+static const struct zkde_screencast_stream_unstable_v1_listener events = {closed,created,failed};
+#endif
 
 // Tightly packed I420 with a little-endian (width,height) header. Gst may pad each row.
 static int frame(GstSample *sample) {
@@ -95,6 +108,10 @@ static int pump(struct wl_display *d, int fps) {
         }
         GstSample *sample = gst_app_sink_try_pull_sample(out, 100 * GST_MSECOND);
         if (!sample) continue;
+        if (poll(&fd, 1, 0) > 0 && (wl_display_dispatch(d) < 0 || done)) {
+            gst_sample_unref(sample);
+            break;
+        }
         int ok = frame(sample);
         gst_sample_unref(sample);
         if (!ok) { result = 1; break; }
@@ -115,7 +132,7 @@ int main(int argc, char **argv) {
     struct wl_registry *reg = wl_display_get_registry(d);
     wl_registry_add_listener(reg, &registry_events, NULL);
     if (wl_display_roundtrip(d) < 0 || wl_display_roundtrip(d) < 0 || !cast || !keys) {
-        fprintf(stderr, "Requires Plasma screencast v6 and key state v5\n");
+        fprintf(stderr, "Requires KDE window capture permission, screencast v5+ and key state v5\n");
         return 1;
     }
     if (argc == 2 && !strcmp(argv[1], "--check")) { puts(control ? "held" : "up"); return 0; }
@@ -124,7 +141,13 @@ int main(int argc, char **argv) {
     if (fps < 1 || fps > 120) return 2;
     Stream *s = zkde_screencast_unstable_v1_stream_window(cast, argv[1], ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_HIDDEN);
     zkde_screencast_stream_unstable_v1_add_listener(s, &events, NULL);
-    while (!serial && !done && wl_display_dispatch(d) >= 0) {}
+    while (!ready && !done && wl_display_dispatch(d) >= 0) {}
+    if (ready && !done && !serial && wl_proxy_get_version((struct wl_proxy *)cast) == 5) {
+        serial = node_serial(node_id);
+        // Flush any close during discovery before attaching to the node.
+        if (wl_display_roundtrip(d) < 0) done = 1;
+        if (!serial) fprintf(stderr, "KWin PipeWire node %u unavailable\n", node_id);
+    }
     int rc = serial && !done ? pump(d, fps) : 1;
     zkde_screencast_stream_unstable_v1_close(s);
     wl_display_flush(d);

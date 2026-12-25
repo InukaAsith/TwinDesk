@@ -84,6 +84,7 @@ class NotifListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         if (running === this) running = null
+        runCatching { Core.get(this).notifs.requestRebind() } // still allowed: Android let go of it by itself (#675)
         runCatching { Core.get(this).changed() }
     }
 

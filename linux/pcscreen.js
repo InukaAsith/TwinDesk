@@ -82,10 +82,14 @@ class PcScreen {
       if (s.status === 'ended' || s.status === 'failed') {
         const live = this.live; // a start that never reached 'live' failed the capture itself
         const { pickKey, reused } = this.sending;
+        // The capture itself failed (sender-renderer.js: 'Capturing: …', or the captured screen went
+        // away), not the connection to the viewer (WebRTC's 'failed', no error): only then is the
+        // remembered source no good any more.
+        const capture = s.status === 'ended' || /^Capturing:/.test(s.error || '');
         this._stopSend(true);
-        if (!live && pickKey) picked.delete(pickKey); // that source doesn't capture any more: ask again
+        if (!live && pickKey && capture) picked.delete(pickKey); // that source doesn't capture any more: ask again
         if (live) this._retryLater();
-        else if (reused) this.apply(); // a remembered source that failed: the picker once more, not an error
+        else if (reused && capture) this.apply(); // a remembered source that failed: the picker once more, not an error
         else this._failedBeforeLive('The screen couldn’t be captured. Start sharing again.');
       }
       if (s.status === 'live') { this.live = true; this.retries = 0; if (this.retryTimer) clearTimeout(this.retryTimer); }
@@ -159,8 +163,10 @@ class PcScreen {
       return this.onChange();
     }
     const was = this.mode;
-    // Stopped by a person: the next start asks again, so another screen can be picked.
-    if (mode === 'off' && this.pickKey) { picked.delete(this.pickKey); this.pickKey = ''; }
+    // Stopped by the person here: the next start asks again, so another screen can be picked. Not when
+    // the viewer stops it (its Close, its Share switch: _onCtl): only this computer's picker can choose
+    // another screen, so asking again there would only bring the same picker back on every reopen.
+    if (mode === 'off' && this.pickKey && !this.viewerStop) { picked.delete(this.pickKey); this.pickKey = ''; }
     if (mode !== 'off') this.lastMode = mode;
     this.mode = mode;
     this.status.error = '';
@@ -366,16 +372,23 @@ class PcScreen {
     this.link.send(msg);
   }
 
+  // Off, asked by the viewer: the picked screen is kept (setMode), so its next start goes without the
+  // picker. setMode reads viewerStop before its first await (main.js wraps it, passing the mode only).
+  _viewerOff() {
+    this.viewerStop = true;
+    try { return this.setMode('off'); } finally { this.viewerStop = false; }
+  }
+
   // The viewer starts/stops our sharing or switches Extend/Mirror, if we let it.
   _onCtl(m) {
     // The phone viewer's Close stops sharing even when the viewer may not start and switch it.
-    if (m.share === false && m.close === true) return this.setMode('off');
+    if (m.share === false && m.close === true) return this._viewerOff();
     if (!this.cfg.remote) {
       this.stateKey = ''; // re-send: remote false
       return this.onChange();
     }
     const mode = m.mode === 'extend' || m.mode === 'mirror' ? m.mode : null;
-    if (m.share === false) return this.setMode('off');
+    if (m.share === false) return this._viewerOff();
     // Multi-device: Mirror asked from the viewer is the main card's screen (Share screen's Mirror), not a
     // monitor the map gave it before; only this device changes.
     if (mode === 'mirror' && this.link && this.link.ch === 0) { this.monitorId = ''; this.place = ''; this.stateKey = ''; }

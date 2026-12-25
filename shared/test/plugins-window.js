@@ -73,7 +73,7 @@ function publish(list) {
 
 async function run() {
   protocol.handle('https', (r) => { asked += 1; const b = web[r.url]; return new Response(b || '', { status: b ? 200 : 404 }); });
-  publish([['1.0.0', ['peer']]]);
+  publish([['1.0.0', ['peer', 'screen']]]);
   const mesh = MODE.endsWith('/mesh');
   const dir = path.join(ROOT, MODE);
   const Mods = require('../modules.js');
@@ -260,6 +260,18 @@ async function run() {
   await until(() => !kept().mac1, 'always again: nothing kept');
   await until(async () => ((await choice('mac1')) || {}).value === 'always', 'shown');
   assert.strictEqual(await js("window.plugins.act({ do: 'allow', id: 'demo', device: 'someone', how: 'no' }).then((r) => r.ok)"), false, 'one that isn’t there');
+  // What it has to ask for: asked each time until the person says more here.
+  const said = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).grants || {}).demo || {};
+  const answer = () => js("(() => { const s = document.querySelector('[data-key=\"demo!screen\"]'); return s && !s.disabled ? { value: s.value, options: s.options.length, focused: s === document.activeElement } : null; })()");
+  const say = (v) => js(`(() => { const s = document.querySelector('[data-key="demo!screen"]'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  assert.deepStrictEqual(await until(answer, 'its screen in its rows'), { value: 'ask', options: 4, focused: false });
+  await say('always');
+  await until(() => said().screen && said().screen.how === 'always', 'always');
+  await until(async () => { const a = await answer(); return a && a.value === 'always' && a.focused; }, 'shown, the keyboard still on it');
+  await shot(win, '4-screen');
+  await say('ask');
+  await until(() => !said().screen, 'asks again: nothing kept');
+  assert.strictEqual(await js("window.plugins.act({ do: 'grant', id: 'demo', cap: 'peer', how: 'always' }).then((r) => r.ok)"), false, 'only what it has to ask for');
   await js('document.activeElement.blur()'); // as a real click elsewhere does
   await press('open:demo');
   const page = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main && w !== win), 'its page');
@@ -273,7 +285,7 @@ async function run() {
   assert.strictEqual(await inPage("window.plugins === undefined && window.macshare === undefined"), true);
   errors.length = 0; // those refusals
 
-  publish([['1.0.0', ['peer']], ['1.1.0', ['peer', 'clipboard']]]);
+  publish([['1.0.0', ['peer', 'screen']], ['1.1.0', ['peer', 'screen', 'clipboard']]]);
   await js("window.plugins.act({ do: 'refresh' })");
   await press('tab:updates');
   await until(() => has('up:demo'), 'an update');
