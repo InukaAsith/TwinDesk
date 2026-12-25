@@ -3,13 +3,15 @@
 // way, waiting, paused, stopped, failed or just finished, with how far it is and its buttons; and how
 // long files are kept for a device that's away (shared/outbox.js).
 //   const box = UI.outboxCard(api); body.append(box.card); box.update(s.files);
+// UI.outboxCard(api, { title, only(x) }): just the rows `only` picks, no card without any (a device's Home,
+// shared/ui-live-cards.js).
 // api: setFiles({outboxHours}), transfer({op, id}). files.transfers: [{id, dir: 'in'|'out', name, files,
 // filesDone, bytes, moved, speed, left, now: [{name, size, moved}], peerName, state, error, at, can: [op]}].
 // Rows are kept and only what changed in them is written: it's called twice a second while files move.
 'use strict';
 
 (function () {
-  UI.outboxCard = (api) => {
+  UI.outboxCard = (api, { title = '', only = null } = {}) => {
     const t = (k, v) => I18n.t(k, v);
     const { el } = UI;
     const act = (op, id) => api.transfer({ op, id });
@@ -25,7 +27,8 @@
       cancelAll: UI.button(t('Cancel all'), () => act('cancelAll'), 'small'),
       clear: UI.button(t('Clear finished'), () => act('clear'), 'small'),
     };
-    const card = UI.card(t('Transfers'), [list, none, keepRow], { cls: 'keep-on', actions: Object.values(all) });
+    const card = only ? UI.card(t(title), [list], { cls: 'keep-on', actions: [UI.button(t('See all'), () => UI.go('files'), 'small link')] })
+      : UI.card(t('Transfers'), [list, none, keepRow], { cls: 'keep-on', actions: Object.values(all) });
     const rows = new Map(); // id -> row
     let order = '';
 
@@ -83,7 +86,8 @@
     const update = (f) => {
       if (!f) return;
       keep.set(f.outboxHours === undefined ? 24 : f.outboxHours);
-      const items = Array.isArray(f.transfers) ? f.transfers : [];
+      const items = (Array.isArray(f.transfers) ? f.transfers : []).filter((x) => !only || only(x));
+      if (only) card.hidden = !items.length;
       none.hidden = !!items.length;
       list.hidden = !items.length;
       for (const [op, b] of Object.entries(all)) b.hidden = op === 'clear' ? !items.some((x) => x.id.startsWith('f:')) : items.filter((x) => x.can.includes(op.replace('All', ''))).length < 2;

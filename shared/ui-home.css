@@ -12,6 +12,15 @@
 .hg-auto .hg-ry{display:none !important}
 .hg-auto .hg-card>.hg-body{flex:none;overflow:visible}
 .hg-card.hg-gone{display:none}
+/* A card that comes and goes by itself (shared/ui-live-cards.js): in Customize, while there's nothing in it, a line. */
+.hg-when{display:none;align-items:baseline;gap:8px;min-height:44px;box-sizing:border-box;padding:13px 44px 13px 14px;font-size:13px}
+.hg-when b{font-weight:600;opacity:.6;flex:none}
+.hg-when span{color:var(--accent);font-size:12px;min-width:0}
+html[dir="rtl"] .hg-when{padding:13px 14px 13px 44px}
+.hg-edit .hg-live.hg-gone{display:flex}
+.hg-edit .hg-live.hg-gone>.hg-when{display:flex}
+.hg-edit .hg-live.hg-gone>.hg-body{display:none}
+.hg-live>.hg-tools{top:9px}
 .hg-card>.hg-body{flex:1;min-height:0;overflow:auto;border-radius:inherit}
 .hg-card>.hg-body>.card-wrap,.hg-card>.hg-body>.card{height:100%;margin:0;box-sizing:border-box}
 @container (max-width:720px){.hg-card{grid-column:span 12 !important}}

@@ -131,6 +131,11 @@ async function testMode(mode) {
       for (const id of v) { await go(id); assert.deepStrictEqual(await open(), [id], `${mode} ${kind}: ${id} opens`); }
     }
 
+    // Home's live cards (shared/ui-live-cards.js) from the Mac's own state.
+    const liveOn = (more) => read(`(() => { const s = { ...UI.state, ...${JSON.stringify(more)} }; return UI.liveCards('computer').filter((c) => { c.paint(s); return !c.el.hidden; }).map((c) => c.id.slice(5)); })()`);
+    assert.deepStrictEqual(await liveOn({}), []);
+    assert.deepStrictEqual(await liveOn({ receive: { status: 'live' }, sharing: { on: true }, stream: { status: 'live' }, papps: { windows: [{ wid: 1 }] } }), ['receive', 'share', 'apps']);
+
     // What each Overview shows.
     await as('computer'); await go('overview');
     assert.deepStrictEqual(await shownBtns('overview'), ['Ring', 'Lock', 'Sleep', 'Disconnect'], `${mode}: a computer's actions`);

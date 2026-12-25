@@ -6,6 +6,8 @@
 // they resize it. Add card brings a hidden one back; Reset, the layout each kind of device starts with.
 // A narrow window shows every card at full width, in the same order.
 //   const g = UI.homeGrid({ cards: [{id, title, el, w, h}], layout, save(layout) });
+//   A card with live: true comes and goes by itself (hg-gone); in Customize, while gone, a line says its title and
+//   note (when it shows). New ones go before a saved layout, not after.
 //   Optional: menuExtra(id) -> more … menu items ({label, run, checked, keep}); onAdd(hidden ids, show(ids)) in
 //   place of the Add card list; quiet: the toolbar only while customizing; onEdit(on).
 //   body.append(g.toolbar, g.el); g.edit(true|false)
@@ -42,8 +44,9 @@
         seen.add(x.id);
         out.push({ id: x.id, w: clampW(x.w), h: clampH(x.h), hidden: !!x.hidden });
       }
-      for (const d of start) if (!seen.has(d.id)) out.push({ ...d });
-      return out;
+      const rest = start.filter((d) => !seen.has(d.id)).map((d) => ({ ...d }));
+      const first = (d) => !!byId.get(d.id).live;
+      return [...rest.filter(first), ...out, ...rest.filter((d) => !first(d))];
     }
     let lay = normal(layout && layout.length ? layout : start);
     let editing = false;
@@ -66,7 +69,8 @@
       const rx = el('div', { class: 'hg-rx', title: t('Drag to make it wider or narrower') });
       const ry = el('div', { class: 'hg-ry', title: t('Drag to make it taller or shorter') });
       const size = el('div', { class: 'hg-size' });
-      const f = el('div', { class: 'hg-card', attrs: { role: 'listitem', 'aria-label': c.title } }, [grip, el('div', { class: 'hg-tools' }, [more]), body, rx, ry, size]);
+      const when = c.live ? el('div', { class: 'hg-when' }, [el('b', { text: c.title }), el('span', { text: c.note || '' })]) : null;
+      const f = el('div', { class: 'hg-card' + (c.live ? ' hg-live' : ''), attrs: { role: 'listitem', 'aria-label': c.title } }, [grip, el('div', { class: 'hg-tools' }, [more]), when, body, rx, ry, size]);
       f.dataset.id = c.id;
       more.onclick = (e) => { e.stopPropagation(); menu(c.id, more); };
       grip.addEventListener('pointerdown', (e) => drag(e, c.id, f));
