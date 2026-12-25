@@ -248,6 +248,30 @@ class Clip {
     return (f && f.name) || from;
   }
 
+  // Put text on the clipboard and say what is actually there afterwards. On GNOME Wayland a
+  // background app's Electron write can silently not land (#462): seen then follows the
+  // clipboard, not the text we meant to put there, so the instant poll never publishes the old
+  // text back to the pool. A different text appearing in between is a fresh local copy: seen
+  // stays on the intended text so it still goes out.
+  async _putText(text) {
+    let before = null;
+    try { before = await this._readText(); } catch (_) { /* write it anyway */ }
+    if (before !== text) try { this.clipboard.writeText(text); } catch (_) { /* busy */ }
+    let now = null;
+    try { now = await this._readText(); } catch (_) { /* can't tell: trust the write */ }
+    if (now === null || now === text) { this.seen = text; return text; }
+    if (before === null || now === before) {
+      this.seen = now;
+      if (!this._writeWarned) {
+        this._writeWarned = true;
+        console.log('[clip] a clipboard update did not land (background write refused?): keeping the current clipboard, not sending it back');
+      }
+      return now;
+    }
+    this.seen = text;
+    return text;
+  }
+
   async _onClip(m, from) {
     const c = this.cfg;
     if (!c.enabled || !this._takes(from) || !m || !P.clipAllowed(m.text)) return;
@@ -259,12 +283,12 @@ class Clip {
     const name = this._nameOf(r.msg.o, m.on, from);
     if (!this.latest.accept(r.msg, 'text')) return void console.log(`[clip] text from ${name} (${m.text.length} characters, by ${this._name(from)}) is older than the newest copy here: not applied`);
     const text = m.text;
-    console.log(`[clip] text from ${name} (${text.length} characters, by ${this._name(from)}): on the clipboard`);
     this.images.text(); // a picture still on its way either way is out of date
     this.lastSync.received = text;
-    this.seen = text; // so instant mode doesn't publish it back
-    if ((await this._readText()) !== text) this.clipboard.writeText(text);
+    const landed = await this._putText(text);
+    if (landed === text) console.log(`[clip] text from ${name} (${text.length} characters, by ${this._name(from)}): on the clipboard`);
     this._remember('in', text, name);
+    if (landed !== text) this.lastSync.sent = landed; // the old text still there is not a new copy
     this.onChange();
   }
 
@@ -330,9 +354,8 @@ class Clip {
     const h = this.history[index];
     if (!h) return;
     if (h.image) return void this.images.copy(h, h.dir).catch((e) => console.error('[clip] picture not copied:', e.message));
-    this.clipboard.writeText(h.text);
-    this.seen = h.text;
     if (h.dir === 'out') this.lastSync.sent = null;
+    this._putText(h.text).then((landed) => { if (landed !== h.text) this.lastSync.sent = landed; });
   }
 
   clearHistory() {
