@@ -40,7 +40,7 @@ exports.activate = (ctx) => {
   ctx.handle('unlisten', ({ name }) => { offs.get(name)(); offs.delete(name); });
   // Any capability by its path: cap('phone.messages.send', [...])
   ctx.handle('cap', ({ path, args }) => { let at = ctx, fn = ctx; for (const p of path.split('.')) { at = fn; fn = fn[p]; } return fn.apply(at, args || []); });
-  ctx.handle('caps', () => ['actions', 'events', 'phone', 'control', 'confirm', 'shortcuts', 'window', 'phoneWindow', 'peer', 'notify'].filter((k) => ctx[k]));
+  ctx.handle('caps', () => ['actions', 'events', 'phone', 'control', 'confirm', 'shortcuts', 'window', 'phoneWindow', 'peer', 'notify', 'computer'].filter((k) => ctx[k]));
   ctx.handle('shortcut', ({ keys }) => ctx.shortcuts.set('one', keys, () => got.push(['shortcut'])));
 
   let win = null;

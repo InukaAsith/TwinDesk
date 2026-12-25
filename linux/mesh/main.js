@@ -377,6 +377,7 @@ function start() {
     hub, FileDrop, settings, outboxFile: path.join(app.getPath('userData'), 'outbox.json'),
     make: (scoped, id, outbox) => new FileDrop({ link: scoped, settings, outbox, tx: transfers.tx, sends: () => consent.get(id, 'files', 'out'), onProgress: () => { screen.sendDropProgress(fillAll(fileDrop.view())); pushState(); } }),
   });
+  fileDrop.tx = transfers.tx; // for plugins: the transfers event
   screen.fileDrop = fileDrop;
   // Monitor 2 open and showing nothing follows a device that starts sharing (#256: a PC driving this one
   // shared its Extend screen while another device was selected, and nothing came).

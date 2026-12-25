@@ -269,11 +269,25 @@
   font-weight: 500;
 }
 
+.updater-notes .updater-heading { font-size: 13px; }
+.updater-notes h3.updater-heading, .updater-notes h4.updater-heading { font-size: 15px; margin-top: 14px; }
+.updater-notes .updater-list li.sub { margin-inline-start: 16px; }
+.updater-notes .updater-list li.on { list-style: none; }
+.updater-notes blockquote { margin: 6px 0 10px; padding: 6px 10px; border-inline-start: 3px solid var(--accent); border-radius: 4px; background: var(--card); }
+.updater-notes hr { border: 0; border-top: 1px solid var(--row-line); margin: 10px 0; }
+.updater-notes pre { overflow-x: auto; font-size: 11.5px; }
+.updater-notes .updater-more { margin: 6px 0 10px; }
+.updater-notes .updater-more > summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
+.updater-notes .updater-table { overflow-x: auto; margin: 6px 0 10px; }
+.updater-notes table { border-collapse: collapse; width: 100%; }
+.updater-notes th, .updater-notes td { text-align: start; vertical-align: top; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--row-line); }
+
 /* ---------- Footer Actions ---------- */
 .updater-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding-top: 4px;
 }
@@ -284,6 +298,8 @@
   align-items: center;
   gap: 8px;
 }
+
+.updater-actions-right { margin-inline-start: auto; }
 
 .btn.updater-btn-skip {
   font-size: 12px;

@@ -4186,5 +4186,15 @@
   "Shows while photos are copied here": "Видно, поки фото копіюються сюди",
   "Shows while a browser is connected": "Видно, поки підключено браузер",
   "{count} new": "Нових: {count}",
-  "{count} open there": "Відкрито там: {count}"
+  "{count} open there": "Відкрито там: {count}",
+  "Requires TwinDesk {version} or later": "Потрібен TwinDesk {version} або новіший",
+  "Not made for this version of TwinDesk": "Не для цієї версії TwinDesk",
+  "1 download": "1 завантаження",
+  "{n} downloads": "Завантажень: {n}",
+  "What the phone can be": "Чим може бути телефон",
+  "Wireless debugging is off": "Бездротове налагодження вимкнено",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Для застосунків телефона у вікнах, усього екрана тут і камери. Телефон запитає один раз.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Одна розмова з усіма вашими пристроями: надішліть повідомлення, посилання, зображення чи файл, і вони з’являться на кожному. Увімкніть її перемикачем угорі.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Перегляд і зміна звуку, відтворення, яскравості, Bluetooth, вікон і застосунків цього комп’ютера",
+  "Only Windows tells of apps in full screen": "Лише Windows повідомляє про застосунки на весь екран"
 });

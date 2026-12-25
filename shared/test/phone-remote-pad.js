@@ -99,6 +99,44 @@ assert.ok(padBytes({ lx: 'x' }).equals(Buffer.alloc(12)));
   assert.strictEqual(r.view.pad.message, 'The administrator prompt was declined');
   assert.strictEqual(r.padProc, null);
 
+  // A DualShock with its gyro: 28 bytes, only from a driver that has it; the phone may choose the other controller.
+  const { motionBytes } = require('../phone-remote.js');
+  const m = motionBytes({ b: 0xc001, lx: 1, g: [10, -20, 1e9], a: [0, 0.5, -1], tp: [0, 1] });
+  assert.deepStrictEqual([m.length, m.readUInt16LE(0), m.readInt16LE(2)], [28, 0xc001, 32767]);
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map((i) => m.readInt16LE(12 + 2 * i)), [160, -320, 32767, 0, 4096, -8192]);
+  assert.deepStrictEqual([m.readUInt16LE(24), m.readUInt16LE(26)], [0, 942]);
+  const zero = motionBytes({});
+  assert.deepStrictEqual([zero.readUInt16LE(24), zero.readInt16LE(20)], [0xffff, 8192], 'no finger, held level');
+  assert.ok(motionBytes({ tp: ['x', 0], g: 'x' }).equals(zero));
+  installed = true; driver.install = async () => {}; driver.motion = true;
+  const given = [];
+  const feed = driver.feed;
+  driver.feed = (onExit, kind, o) => { given.push([kind, o.motion]); return feed(onExit, kind); };
+  r.setPad(true);
+  await tick(); await tick(); await tick();
+  const st = sent.filter((x) => x.pad).pop();
+  assert.deepStrictEqual([st.padKind, st.padKinds, st.gyro], ['ds4', ['xbox', 'ds4'], true]);
+  written.length = 0;
+  server.emit('t:remote.pad', { b: 1, g: [5, 0, 0] });
+  assert.deepStrictEqual([written.length, written[0].length, written[0].readInt16LE(12)], [1, 28, 80]);
+  await new Promise((res) => setTimeout(res, 200));
+  assert.deepStrictEqual([written.length, written[1].readInt16LE(12), written[1].readUInt16LE(0)], [2, 0, 1], 'nothing more heard: it stopped turning, the button is still held');
+  server.emit('t:remote.release', {});
+  assert.ok(written.pop().equals(zero));
+  server.emit('t:remote.padKind', { kind: 'ds4' });
+  server.emit('t:remote.padKind', { kind: 'nes' });
+  assert.strictEqual(settings.remote.padKind, 'ds4');
+  server.emit('t:remote.padKind', { kind: 'xbox' });
+  await new Promise((res) => setTimeout(res, 350)); await tick(); await tick(); await tick();
+  assert.deepStrictEqual(given, [['ds4', true], ['xbox', false]]);
+  assert.strictEqual(sent.filter((x) => x.pad).pop().gyro, false);
+  written.length = 0;
+  server.emit('t:remote.pad', { b: 0xffff });
+  assert.deepStrictEqual([written[0].length, written[0].readUInt16LE(0)], [12, 0x3fff], 'an Xbox one as before');
+  r.setPad(false);
+  server.emit('t:remote.padKind', { kind: 'ds4' });
+  assert.strictEqual(settings.remote.padKind, 'xbox', 'not while it isn’t a real one here');
+
   // The Mac: none, and why.
   const mac = new PhoneRemote({ server, helper: { send: () => {} }, getSettings: () => ({}), atHome: () => true, padNote: 'not on a Mac' });
   assert.deepStrictEqual([mac.view.pad.supported, mac.view.pad.message], [false, 'not on a Mac']);

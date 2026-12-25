@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} 沒有回應",
   "{name} is unlocked": "{name} 已解鎖",
   "{name} locks when this phone moves away": "這支手機離開時 {name} 會鎖定",
-  "{name} not connected": "{name} 未連線"
+  "{name} not connected": "{name} 未連線",
+  "Gyro": "陀螺儀",
+  "Controller": "手把",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} 將其識別為 PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手把的陀螺儀就是此裝置自己的。請允許 TwinDesk 讀取它的動作。",
+  "Desktops": "桌面",
+  "New desktop": "新增桌面"
 }

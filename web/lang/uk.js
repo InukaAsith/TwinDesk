@@ -621,5 +621,11 @@ window.TwinDeskWeb = { lang: 'uk', messages: {
   "Turn the phone to move the pointer · tap to click": "Поверніть телефон, щоб перемістити курсор · натисніть, щоб зробити клік",
   "Use this {device} as a trackpad, keyboard, air mouse, presentation remote or gamepad for {name}.": "Використовуйте цей пристрій {device} як трекпад, клавіатуру, повітряну мишу, пульт для презентацій або геймпад для {name}.",
   "Laser": "Лазер",
-  "Hold to point the laser": "Утримуйте, щоб навести лазер"
+  "Hold to point the laser": "Утримуйте, щоб навести лазер",
+  "Gyro": "Гіроскоп",
+  "Controller": "Контролер",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} бачить його як PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гіроскоп контролера — це гіроскоп цього пристрою. Дозвольте TwinDesk зчитувати його рух.",
 } };

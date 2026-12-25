@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} non ha risposto",
   "{name} is unlocked": "{name} è sbloccato",
   "{name} locks when this phone moves away": "{name} si blocca quando questo telefono si allontana",
-  "{name} not connected": "{name} non connesso"
+  "{name} not connected": "{name} non connesso",
+  "Gyro": "Giroscopio",
+  "Controller": "Controller",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} lo vede come un DualShock 4 PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Il giroscopio del controller è quello di questo dispositivo. Consenti a TwinDesk di leggerne il movimento.",
+  "Desktops": "Scrivanie",
+  "New desktop": "Nuova scrivania"
 }

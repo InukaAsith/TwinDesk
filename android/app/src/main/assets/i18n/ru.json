@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} не отвечает",
   "{name} is unlocked": "{name} разблокирован",
   "{name} locks when this phone moves away": "{name} блокируется, когда этот телефон удаляется",
-  "{name} not connected": "{name}: не подключено"
+  "{name} not connected": "{name}: не подключено",
+  "Gyro": "Гироскоп",
+  "Controller": "Контроллер",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} видит его как PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гироскоп контроллера — это гироскоп этого устройства. Разрешите TwinDesk считывать его движение.",
+  "Desktops": "Рабочие столы",
+  "New desktop": "Новый рабочий стол"
 }

@@ -622,4 +622,10 @@ window.TwinDeskWeb = { lang: 'pa', messages: {
   "Use this {device} as a trackpad, keyboard, air mouse, presentation remote or gamepad for {name}.": "ਇਸ {device} ਨੂੰ {name} ਲਈ ਟ੍ਰੈਕਪੈਡ, ਕੀਬੋਰਡ, ਏਅਰ ਮਾਊਸ, ਪੇਸ਼ਕਾਰੀ ਰਿਮੋਟ ਜਾਂ ਗੇਮਪੈਡ ਵਾਂਗ ਵਰਤੋ।",
   "Laser": "ਲੇਜ਼ਰ",
   "Hold to point the laser": "ਲੇਜ਼ਰ ਦੇ ਇਸ਼ਾਰੇ ਲਈ ਫੜੋ",
+  "Gyro": "ਜਾਇਰੋ",
+  "Controller": "ਕੰਟਰੋਲਰ",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} ਇਸਨੂੰ PlayStation DualShock 4 ਵਜੋਂ ਦੇਖਦਾ ਹੈ",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "ਕੰਟਰੋਲਰ ਦਾ ਜਾਇਰੋ ਇਸੇ ਡਿਵਾਈਸ ਦਾ ਹੈ। TwinDesk ਨੂੰ ਇਸਦੀ ਹਿਲਜੁਲ ਪੜ੍ਹਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ।",
 } };
