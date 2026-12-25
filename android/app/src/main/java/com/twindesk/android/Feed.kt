@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +59,7 @@ internal fun FeedPage(
     receive: Pair<String, String>, receiveOn: Boolean, setReceive: (Boolean) -> Unit,
     items: List<FeedItem>,
     empty: String,
+    emptyIcon: ImageVector,
     onClear: (() -> Unit)?,
     onAll: (() -> Unit)?,
     notes: @Composable ColumnScope.() -> Unit = {},
@@ -69,13 +71,7 @@ internal fun FeedPage(
     AnimatedContent(open, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "feed") { inSettings ->
         Column {
             if (inSettings) {
-                Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = false }.padding(end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Ico.left, null, tint = pal.accent, modifier = Modifier.size(20.dp))
-                        Text(tr("Back"), color = pal.accent, fontSize = 15.sp)
-                    }
-                    Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-                }
+                BackHead(title) { open = false }
                 settings()
             } else {
                 PageHead(title, desc)
@@ -99,7 +95,7 @@ internal fun FeedPage(
                         if (onClear != null && items.isNotEmpty()) Text(tr("Clear"), color = pal.accent, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onClear))
                     }
                 }) {
-                    if (items.isEmpty()) Text(empty, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+                    if (items.isEmpty()) Empty(listOf(emptyIcon), "", empty)
                     else Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (it in items.take(40)) Bubble(it)
                     }

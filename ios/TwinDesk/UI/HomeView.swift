@@ -18,7 +18,7 @@ struct OverviewView: View {
         let _ = core.tick
         // One deck per state (Home.swift): a computer's, a phone's, or nothing connected (away too).
         let state = core.connected ? "pc" : core.peer.connected ? (core.peer.can("tv") ? "tv" : "phone") : "idle"
-        PageScroll(title: tr("Home")) {
+        PageScroll(title: tr("Home"), wide: true) {
             if state == "idle" { HomeHead() }
             Group {
                 switch state {
@@ -48,23 +48,24 @@ struct OverviewView: View {
         let half = Device.isPad ? 6 : 12
         let controlsOn = !core.dev.can.isDisjoint(with: [.volume, .lock, .sleep, .dnd])
         let expiring = core.signer.homeCard && core.signer.mine && Signer.expires > 0 && Signer.expires - Date().timeIntervalSince1970 < 7 * 86400
-        return [
+        return homeLiveCards(core, ui) + [
             DeckCard(id: "hero", title: tr("Connection"), group: dev, view: AnyView(Hero())),
-            DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, present: controlsOn, view: AnyView(controls)),
+            DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, present: controlsOn, view: AnyView(ControlsCard())),
             DeckCard(id: "actions", title: tr("Quick actions"), group: dev, view: AnyView(actions)),
+            // Two by two; one left alone in its line fills it (CardDeck).
+            DeckCard(id: "pcclip", title: tr("Clipboard"), group: dev, w: half, view: AnyView(PcClipCard())),
+            DeckCard(id: "pcnotifs", title: tr("Notifications"), group: dev, w: half, view: AnyView(PcNotifsCard())),
             DeckCard(id: "media", title: tr("Now playing"), group: dev, w: half, present: core.media.now != nil,
                      view: AnyView(Group { if let n = core.media.now { NowPlayingCard(now: n) } })),
             DeckCard(id: "unlock", title: tr("Biometric unlock"), group: dev, w: half, view: AnyView(UnlockCard())),
             DeckCard(id: "mesh", title: tr("Computers"), group: dev, w: half, present: core.mesh.devices.count >= 2, view: AnyView(MeshCard())),
-            DeckCard(id: "pcclip", title: tr("Clipboard"), group: dev, w: half, view: AnyView(PcClipCard())),
-            DeckCard(id: "pcnotifs", title: tr("Notifications"), group: dev, w: half, view: AnyView(PcNotifsCard())),
             DeckCard(id: "expiry", title: tr("App refresh"), group: dev, present: expiring, view: AnyView(ExpiryCard())),
         ] + homeSettingsCards(core) + homePageCards(core, ui, wide: Device.isPad)
     }
 
     // Another phone (or a TV) holds the session: the link, and its pages.
     private var phoneCards: [DeckCard] {
-        [DeckCard(id: "hero", title: tr("Connection"), group: tr("This device"), view: AnyView(Hero()))] + homePageCards(core, ui, wide: Device.isPad)
+        homeLiveCards(core, ui) + [DeckCard(id: "hero", title: tr("Connection"), group: tr("This device"), view: AnyView(Hero()))] + homePageCards(core, ui, wide: Device.isPad)
     }
 
     // Quick actions (Tiles.swift): what to do with the computer in a tap, edited in place.
@@ -130,26 +131,6 @@ struct OverviewView: View {
         return TilesCard(defs: defs)
     }
 
-    // The computer's own controls (shared/devctl.js there): on the page itself, no card around them.
-    private var controls: some View {
-        let name = core.host?.name ?? tr("Computer")
-        let can = core.dev.can
-        let dnd = core.dev.dnd == true
-        return VStack(alignment: .leading, spacing: 12) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 12)], spacing: 12) {
-                if can.contains(.dnd) {
-                    RoundControl(symbol: dnd ? "moon.fill" : "moon", title: tr("Focus"), state: dnd ? tr("On") : tr("Off"), on: dnd) { core.dev.act("dnd", ["on": !dnd]) }
-                }
-                if can.contains(.lock) { RoundControl(symbol: "lock.fill", title: tr("Lock"), state: name) { core.dev.act("lock") } }
-                if can.contains(.sleep) { RoundControl(symbol: "moon.zzz.fill", title: tr("Sleep"), state: name) { core.dev.act("sleep") } }
-                if can.contains(.ring) { RoundControl(symbol: "bell.and.waves.left.and.right.fill", title: tr("Ring"), state: name) { core.dev.act("ring") } }
-            }
-            if can.contains(.volume) {
-                LevelBar(symbol: "speaker.wave.2.fill", label: tr("Volume"), value: core.dev.volume ?? 0.5) { core.dev.setVolume($0) }
-            }
-        }
-    }
-
     private func sendPhotos(_ items: [PhotosPickerItem]) {
         guard !items.isEmpty else { return }
         photos = []
@@ -159,6 +140,45 @@ struct OverviewView: View {
             }
             await MainActor.run { core.files.flushShares() }
         }
+    }
+}
+
+// The computer's own controls (shared/devctl.js there): on the page itself, no card around them. In lines that fill the
+// width: all beside each other on an iPad, two by two on an iPhone.
+struct ControlsCard: View {
+    @EnvironmentObject var core: Core
+    @Environment(\.homeCompact) private var compact
+    @Environment(\.horizontalSizeClass) private var size
+    private struct Item: Identifiable { let id: String; let symbol: String; let title: String; let state: String; var on = false; let go: () -> Void }
+
+    var body: some View {
+        let _ = core.tick
+        let list = items
+        let across = size == .regular && !compact ? max(1, list.count) : 2
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(stride(from: 0, to: list.count, by: across)), id: \.self) { i in
+                HStack(spacing: 12) {
+                    ForEach(Array(list[i..<min(i + across, list.count)])) { c in
+                        RoundControl(symbol: c.symbol, title: c.title, state: c.state, on: c.on, go: c.go)
+                    }
+                }
+            }
+            if core.dev.can.contains(.volume) {
+                LevelBar(symbol: "speaker.wave.2.fill", label: tr("Volume"), value: core.dev.volume ?? 0.5) { core.dev.setVolume($0) }
+            }
+        }
+    }
+
+    private var items: [Item] {
+        let name = core.host?.name ?? tr("Computer")
+        let can = core.dev.can
+        let dnd = core.dev.dnd == true
+        var out: [Item] = []
+        if can.contains(.dnd) { out.append(Item(id: "dnd", symbol: dnd ? "moon.fill" : "moon", title: tr("Focus"), state: dnd ? tr("On") : tr("Off"), on: dnd) { core.dev.act("dnd", ["on": !dnd]) }) }
+        if can.contains(.lock) { out.append(Item(id: "lock", symbol: "lock.fill", title: tr("Lock"), state: name) { core.dev.act("lock") }) }
+        if can.contains(.sleep) { out.append(Item(id: "sleep", symbol: "moon.zzz.fill", title: tr("Sleep"), state: name) { core.dev.act("sleep") }) }
+        if can.contains(.ring) { out.append(Item(id: "ring", symbol: "bell.and.waves.left.and.right.fill", title: tr("Ring"), state: name) { core.dev.act("ring") }) }
+        return out
     }
 }
 
@@ -191,7 +211,7 @@ struct UnlockCard: View {
                 }
                 if !u.note.isEmpty { Text(u.note).font(.footnote).foregroundStyle(.secondary) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fillsRow()
             .glassCard()
         }
     }
@@ -236,7 +256,9 @@ struct Hero: View {
     @EnvironmentObject var core: Core
     @EnvironmentObject var ui: AppUI
     @Environment(\.homeCompact) private var compact // half: smaller, the button under the name
-    @Environment(\.pageWide) private var wide
+    @Environment(\.horizontalSizeClass) private var size
+    // The button beside the name where there's room for both, else under them.
+    private var wide: Bool { size == .regular }
 
     var body: some View {
         let h = core.host ?? core.hosts.first
@@ -245,13 +267,13 @@ struct Hero: View {
         let name = phone?.peerName ?? h?.name ?? tr("Computer")
         VStack(spacing: 14) {
             HStack(spacing: compact ? 12 : 18) {
-                picture(phone: phone != nil, up: up)
+                DevicePicture(phone: phone != nil, up: up, width: phone != nil ? (compact ? 32 : 50) : (compact ? 64 : 116))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(name).font(compact ? .headline : .title2.weight(.bold)).foregroundStyle(TDColor.text).lineLimit(2).minimumScaleFactor(0.8)
                     Text(line(h, up: up, phone: phone != nil)).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn).monospacedDigit()
                 }
                 Spacer(minLength: 0)
-                if wide && !compact { action(up: up, fill: false) }
+                if wide && !compact { action(up: up, fill: false).fixedSize() }
                 if up {
                     Button { if let p = phone { p.disconnect() } else { core.disconnect() } } label: {
                         Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
@@ -279,18 +301,6 @@ struct Hero: View {
                     .primaryButton().controlSize(.large)
             }
         }
-    }
-
-    // The device, drawn, with something on its screen while it's connected.
-    private func picture(phone: Bool, up: Bool) -> some View {
-        let w: CGFloat = phone ? (compact ? 32 : 50) : (compact ? 64 : 116), h: CGFloat = phone ? (compact ? 56 : 86) : (compact ? 42 : 75)
-        let r: CGFloat = compact ? 9 : 14
-        return RoundedRectangle(cornerRadius: r, style: .continuous)
-            .fill(up ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.23, green: 0.31, blue: 0.56), Color(red: 0.56, green: 0.37, blue: 0.69), Color(red: 0.85, green: 0.54, blue: 0.53)],
-                                                    startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)))
-            .frame(width: w, height: h)
-            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(.black.opacity(0.8), lineWidth: compact ? 2 : 4))
-            .accessibilityHidden(true)
     }
 
     private func line(_ h: Computer?, up: Bool, phone: Bool) -> String {
@@ -387,7 +397,7 @@ struct NowPlayingCard: View {
                 HStack(spacing: 14) { title; buttons }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .fillsRow()
         .glassCard()
     }
 

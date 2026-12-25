@@ -50,6 +50,7 @@ try {
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
+  document.documentElement.classList.toggle('solid', !skin && s !== 'simple' && q.get('backdrop') === 'solid');
   if (skin) SkinLook.set(skin, q.get('themeAccent'));
 } catch {
   document.documentElement.classList.add('glass');

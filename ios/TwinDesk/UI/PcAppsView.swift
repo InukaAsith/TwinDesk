@@ -14,7 +14,16 @@ struct PcAppsView: View {
         let name = core.host?.name ?? tr("the computer")
         PageScroll(title: tr("Apps")) {
             if !core.connected { NeedsComputer(what: tr("its apps")) }
-            else {
+            else if pa.asked && !pa.loading && pa.apps.isEmpty && pa.windows.isEmpty {
+                VStack(spacing: 14) {
+                    ArtPicture(scene: "apps", height: 180)
+                    Text(tr("{name} isn’t sharing apps", ["name": name])).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    Text(tr("In TwinDesk on {name}, turn on Apps › Share apps.", ["name": name])).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Button { pa.refresh() } label: { Label(tr("Refresh"), systemImage: "arrow.clockwise") }.secondaryButton()
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                .glassCard()
+            } else {
                 if !pa.message.isEmpty {
                     Text(pa.message).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).glassCard()
                 }

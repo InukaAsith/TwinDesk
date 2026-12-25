@@ -406,20 +406,6 @@ private struct TabBarGlass: ViewModifier {
     }
 }
 
-// iPad: TwinDesk's mark, name and state in the sidebar's bar (beside its button), no glass pill
-// around them on iOS 26.
-private struct BrandBar: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View {
-        if !on { content }
-        else if #available(iOS 26.0, *) {
-            content.toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandHeader(compact: true) }.sharedBackgroundVisibility(.hidden) }
-        } else {
-            content.toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandHeader(compact: true) } }
-        }
-    }
-}
-
 // iPad: the system's sidebar (on iOS 26 a pane of glass floating over the page). iPhone's More: grouped cards on the backdrop.
 private struct SidebarLook: ViewModifier {
     let pad: Bool
@@ -443,11 +429,9 @@ struct Sidebar: View {
         // selection's type, and a mismatch leaves every row dead. Plain buttons always answer.
         List { content }
         .modifier(SidebarLook(pad: selection != nil))
-        // iPhone's More: a large title. iPad: TwinDesk's own header (the mark, the name, the state)
-        // in the bar, beside the sidebar's button.
+        // iPhone's More: a large title. iPad: TwinDesk's own header (the mark, the name, the state), over the device's card.
         .navigationTitle(selection == nil ? tr("More") : "")
         .navigationBarTitleDisplayMode(selection == nil ? .large : .inline)
-        .modifier(BrandBar(on: selection != nil)) // iPad: the mark and name in the bar, level with the sidebar button
         .refreshable { core.discovery.refresh() }
         // iPhone's More: Edit arranges the pages (which are tabs, and their order).
         .toolbar { if selection == nil { ToolbarItem(placement: .navigationBarTrailing) { Button(tr("Edit")) { ui.arranging = true } } } }
@@ -459,9 +443,12 @@ struct Sidebar: View {
         // grouped section clips its rows to its own (large, on iOS 26) corners, which cut the card's.
         Section {
         } header: {
-            deviceRow
+            VStack(alignment: .leading, spacing: 14) {
+                if selection != nil { BrandHeader(compact: true).padding(.leading, 6) }
+                deviceRow
+            }
             .textCase(nil)
-            .padding(.top, selection == nil ? 4 : 8)
+            .padding(.top, 4)
             .padding(.bottom, 4)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         }
@@ -520,19 +507,18 @@ struct Sidebar: View {
         // Overview (it shows the link, Disconnect or Connect); Connection only while nothing is paired yet.
         return Button { ui.open(core.hosts.isEmpty && !live ? .connection : .overview) } label: {
             HStack(spacing: 14) {
-                FeatureIcon(symbol: phone == nil ? "display" : "rectangle.on.rectangle", color: TDColor.accent, size: 38).opacity(live ? 1 : 0.6)
+                DevicePicture(phone: phone != nil, up: live, width: phone == nil ? 72 : 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(phone?.peerName ?? core.host?.name ?? core.hosts.first?.name ?? tr("No computer")).font(.headline).foregroundStyle(TDColor.text)
-                    Text(phone != nil ? tr("Phone · Connected") : statusLine).font(.subheadline).foregroundStyle(.secondary)
+                    Text(phone?.peerName ?? core.host?.name ?? core.hosts.first?.name ?? tr("No computer")).font(.title3.weight(.semibold)).foregroundStyle(TDColor.text).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(phone != nil ? tr("Phone · Connected") : statusLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if live { LiveDot(size: 9) }
                 else { Circle().fill(core.state == "connecting" ? TDColor.warn : Color.secondary.opacity(0.4)).frame(width: 9, height: 9) }
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
+            .padding(16)
             .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(TDColor.card)
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(TDColor.card)
             }
             .contentShape(Rectangle())
         }

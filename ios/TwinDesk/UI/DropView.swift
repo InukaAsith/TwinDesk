@@ -38,10 +38,18 @@ struct DropView: View {
     private var off: some View {
         ScrollView {
             VStack(spacing: 16) {
+                ArtPicture(scene: "drop", height: 190).padding(.vertical, 6).glassCard()
                 VStack(alignment: .leading, spacing: 12) {
-                    ToggleRow(title: tr("Drop"), detail: tr("One conversation with all your devices: messages, links, pictures and files."),
+                    ToggleRow(symbol: Page.drop.icon, color: Page.drop.color, title: tr("Drop"), detail: tr("One conversation with all your devices: messages, links, pictures and files."),
                               on: Binding(get: { core.drop.on }, set: { core.drop.setOn($0) }))
                     Text(tr("Drop is off. Turn it on to send and receive messages with your other devices.")).font(.caption).foregroundStyle(.secondary)
+                }
+                .glassCard()
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(tr("How it works")).font(.headline)
+                    StepRow(n: 1, text: tr("Turn on Drop on each of your devices."))
+                    StepRow(n: 2, text: tr("Send a message, link, picture or file."))
+                    StepRow(n: 3, text: tr("It shows up on all of them, or only on the one you pick."))
                 }
                 .glassCard()
             }

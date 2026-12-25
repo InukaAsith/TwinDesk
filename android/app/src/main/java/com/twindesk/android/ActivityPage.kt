@@ -68,7 +68,7 @@ internal fun ActivityPage(core: Core, v: Int) {
     val list = remember(all, kind) { folded(if (kind == "all") all else all.filter { it.kind == kind }).take(200) }
     Choice(opts, kind, Modifier.padding(bottom = 6.dp)) { kind = it }
     if (list.isEmpty()) {
-        MacCard(modifier = Modifier.padding(top = 10.dp)) { MacRow(tr("Nothing yet"), tr("Keep history on Clipboard or Notifications to keep it after TwinDesk closes"), first = true) }
+        MacCard(modifier = Modifier.padding(top = 10.dp)) { Empty(listOf(Ico.clipboard, Ico.activity, Ico.files), tr("Nothing yet"), tr("Keep history on Clipboard or Notifications to keep it after TwinDesk closes")) }
         return
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {

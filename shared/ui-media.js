@@ -464,15 +464,15 @@ UI.tab({
       e.preventDefault();
       closeMenu();
       const items = [
-        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY)],
+        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY), false, zoom > 1 ? 'zoomOut' : 'zoomIn'],
         null,
-        ...[[bigCopy, tr('Copy')], [bigOpen, tr('Open')], [bigOpenWith, tr('Open with…')], [bigShare, tr('Share')], [bigSave, bigSave.getAttribute('aria-label') || tr('Save')]]
-          .filter(([b]) => !b.hidden).map(([b, label]) => [label, () => b.click(), b.disabled]),
-        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }]]),
+        ...[[bigCopy, tr('Copy'), 'copy'], [bigOpen, tr('Open'), 'open'], [bigOpenWith, tr('Open with…'), 'apps'], [bigShare, tr('Share'), 'share'], [bigSave, bigSave.getAttribute('aria-label') || tr('Save'), 'save']]
+          .filter(([b]) => !b.hidden).map(([b, label, icon]) => [label, () => b.click(), b.disabled, icon]),
+        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }, false, 'trash']]),
       ];
       menu = el('div', { class: 'hub-menu', attrs: { role: 'menu' } }, items.map((x) => {
         if (!x) return el('div', { class: 'hub-menu-sep' });
-        const b = el('button', { class: 'hub-menu-item', text: x[0], attrs: { role: 'menuitem' } });
+        const b = el('button', { class: x[3] === 'trash' ? 'hub-menu-item bad' : 'hub-menu-item', attrs: { role: 'menuitem' } }, [UI.lineIcon(x[3]), el('span', { text: x[0] })]);
         b.disabled = !!x[2];
         b.onclick = () => { closeMenu(); x[1](); };
         return b;

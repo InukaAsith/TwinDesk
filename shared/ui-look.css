@@ -86,6 +86,13 @@
 .swatch.sys { background: conic-gradient(var(--sw) 0 50%, color-mix(in srgb, var(--sw) 45%, #fff) 50% 100%); }
 .swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
 .swatch:focus-visible { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-soft); }
+/* Aether: its gradients, and under them the same colours on solid surfaces, each drawn as a plate with the colour in it */
+.swatches.two { display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 14px; max-width: none; }
+.sw-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw-name { font-size: 12px; text-align: end; }
+.swatch.solid { background: radial-gradient(circle closest-side, var(--sw) 44%, transparent 52%), light-dark(color-mix(in srgb, #fff 82%, var(--sw)), color-mix(in srgb, #0c0c0e 88%, var(--sw))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); }
+.swatch.solid.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sw); }
+
 /* The last of a plugin's colours: any (shared/plugin-rows.js) */
 .swatch.any { display: block; overflow: hidden; }
 .swatch.any.none { background: conic-gradient(#ff453a, #ffd60a, #30d158, #32ade6, #5e5ce6, #d6409f, #ff453a); }
@@ -143,6 +150,33 @@
 .sf-editor input[type=checkbox]:not(.switch) { width: 18px; height: 18px; accent-color: var(--accent, #0a84ff); margin: 0; flex: none; }
 .sf-foot { display: flex; gap: 8px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(127, 127, 127, 0.2); }
 .sf-grow { flex: 1; }
+/* The Connection troubleshooter's sheet (shared/ui-connection-doctor.js) */
+.dr-dialog[open] { width: min(560px, calc(100vw - 32px)); }
+.dr-sheet { padding: 24px; border-radius: 20px; background: var(--backdrop, var(--content, #ffffff)); color: var(--text); box-shadow: inset 0 0 0 1px var(--line, rgba(127, 127, 127, 0.2)), 0 20px 60px rgba(0, 0, 0, 0.4); } /* the window's own backdrop: Aether's tint, Simple's plain one, a store theme's */
+.dr-head h2 { margin: 0; font-size: 20px; }
+.dr-verdict { margin: 4px 0 16px; font-size: 13px; color: var(--muted, #888); }
+.dr-verdict[data-level=ok] { color: var(--good); }
+.dr-verdict[data-level=bad] { color: var(--bad); }
+.dr-list, .dr-test { border-radius: 16px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.dr-row { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 9px 14px; }
+.dr-list .dr-row + .dr-row { border-top: 1px solid rgba(127, 127, 127, 0.14); }
+.dr-test { margin-top: 12px; }
+.dr-ic { flex: none; display: flex; }
+.dr-ic .line-ic { width: 20px; height: 20px; opacity: 0.75; }
+.dr-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dr-text .hint { overflow-wrap: anywhere; font-size: 12.5px; color: var(--muted, #888); }
+.dr-sign { flex: none; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--good); }
+.dr-sign .line-ic { width: 14px; height: 14px; stroke-width: 2.4; }
+/* A state in a word (On, Ready): a calm colour that can be read on its tint */
+html:not(.skin) .pill:is(.good, .on) { color: light-dark(oklch(0.45 0.1 152), oklch(0.83 0.09 152)); background: light-dark(oklch(0.62 0.12 152 / 0.18), oklch(0.8 0.1 152 / 0.15)); }
+html:not(.skin) .pill.warn { color: light-dark(oklch(0.48 0.1 70), oklch(0.85 0.09 80)); background: light-dark(oklch(0.7 0.13 75 / 0.2), oklch(0.84 0.1 80 / 0.15)); }
+html:not(.skin) .pill.bad { color: light-dark(oklch(0.5 0.16 25), oklch(0.8 0.1 25)); background: light-dark(oklch(0.6 0.18 25 / 0.15), oklch(0.75 0.13 25 / 0.17)); }
+html:not(.skin) .dr-sign { background: oklch(0.8 0.1 152); color: #101114; }
+.dr-row[data-level=warn] .dr-sign { background: var(--warn); }
+.dr-row[data-level=bad] .dr-sign { background: var(--bad); }
+html:not(.skin) .dr-row[data-level=warn] .dr-sign { background: oklch(0.84 0.1 80); }
+html:not(.skin) .dr-row[data-level=bad] .dr-sign { background: oklch(0.75 0.13 25); }
+.dr-row.dr-row[data-level=off] .dr-sign { background: rgba(127, 127, 127, 0.25); color: var(--muted, #888); }
 
 /* Share screen › the sharing map (shared/ui-sharemap.js) */
 .sm { display: flex; flex-direction: column; gap: 14px; margin-bottom: 18px; }
@@ -437,10 +471,10 @@ html[dir="rtl"]:not(.skin) select { padding: 5px 13px 5px 30px; background-posit
 html:not(.skin) .sec-link { border-radius: 999px; }
 html:not(.skin) .sec-link.active { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--acc-text); }
 .card-title .actions { display: inline-flex; align-items: center; gap: 8px; }
-html:not(.skin) .focus-go { border-radius: 999px; padding: 4px 12px; background: var(--fill); color: var(--text); }
+html:not(.skin) .focus-go { border-radius: 999px; padding: 4px 10px; background: var(--fill); color: var(--text); }
 html:not(.skin) .focus-go:hover { background: var(--fill-on); }
-html:not(.skin) .focus-go.main, html:not(.skin) .focus-go.main:hover { background: var(--acc); color: var(--on-acc); }
-html:not(.skin) .focus-go.main:hover { filter: brightness(1.06); }
+html:not(.skin) .focus-go.main { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--acc-text); } /* a quiet tint: it is always in sight */
+html:not(.skin) .focus-go.main:hover { background: color-mix(in srgb, var(--accent) 34%, transparent); }
 
 /* The sidebar's names on one line; New in quiet words, there and everywhere */
 .nav-item .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -497,7 +531,8 @@ html:not(.skin) .device:is(.phone, .pc, .mac, .tv) {
    patch between them and no edge where one ends; and in the dark they are the light itself, not seen through a grey veil.
    Painted once. */
 :root.glass:not(.skin) {
-  --glow-hue: hsl(from var(--accent) calc(h + var(--hue-b)) s l);
+  /* The neighbour of a warm accent (red, orange, yellow, pink) is the one before it: red goes into plum, not into olive. */
+  --glow-hue: hsl(from var(--accent) calc(h + clamp(-1 * var(--hue-b), min(h - 90, 300 - h) * 100, var(--hue-b))) s l);
   --backdrop: radial-gradient(130% 95% at 0% 0%, rgb(from var(--accent) r g b / 0.2) 0%, rgb(from var(--accent) r g b / 0.176) 15%, rgb(from var(--accent) r g b / 0.132) 31%, rgb(from var(--accent) r g b / 0.08) 46%, rgb(from var(--accent) r g b / 0.036) 61%, rgb(from var(--accent) r g b / 0.01) 74%, rgb(from var(--accent) r g b / 0) 85%),
     radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.14) 0%, rgb(from var(--glow-hue) r g b / 0.123) 16%, rgb(from var(--glow-hue) r g b / 0.092) 32%, rgb(from var(--glow-hue) r g b / 0.056) 48%, rgb(from var(--glow-hue) r g b / 0.025) 63%, rgb(from var(--glow-hue) r g b / 0.007) 77%, rgb(from var(--glow-hue) r g b / 0) 88%), var(--base);
 }
@@ -508,7 +543,42 @@ html:not(.skin) .device:is(.phone, .pc, .mac, .tv) {
       radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.088) 0%, rgb(from var(--glow-hue) r g b / 0.078) 17%, rgb(from var(--glow-hue) r g b / 0.058) 33%, rgb(from var(--glow-hue) r g b / 0.035) 50%, rgb(from var(--glow-hue) r g b / 0.016) 66%, rgb(from var(--glow-hue) r g b / 0.004) 80%, rgb(from var(--glow-hue) r g b / 0.000) 92%), var(--base);
   }
 }
-html:not(.skin) .nav-item { border-radius: 10px; }
+/* Solid: no gradient; plain near-black (or near-white) surfaces with a touch of the accent, the page one plate beside the
+   sidebar, its cards a step lighter, as the Android app has them (Ui.kt, paletteOf). */
+:root.solid:not(.skin) {
+  --tone: color-mix(in srgb, var(--accent) 65%, #808080);
+  --base: color-mix(in srgb, var(--tone) 11%, #ffffff); --backdrop: var(--base); --frost: transparent; --sheen: transparent;
+  --sheet: color-mix(in srgb, var(--tone) 2.5%, #ffffff);
+  --plate: color-mix(in srgb, var(--tone) 10%, #ffffff); --plate-2: color-mix(in srgb, var(--tone) 19%, #ffffff);
+}
+@media (prefers-color-scheme: dark) {
+  :root.solid:not(.skin) {
+    --tone: color-mix(in srgb, var(--accent) 80%, #808080);
+    --base: color-mix(in srgb, var(--tone) 4.5%, #0c0c0e); --backdrop: var(--base);
+    --sheet: color-mix(in srgb, #ffffff 3.5%, var(--base));
+    --plate: color-mix(in srgb, #ffffff 4.5%, color-mix(in srgb, var(--tone) 3%, var(--sheet))); --plate-2: color-mix(in srgb, #ffffff 6%, var(--plate));
+  }
+}
+html.solid:not(.skin) { --acc-fill: linear-gradient(var(--acc), var(--acc)); --acc-edge: none; }
+html.solid:not(.skin) #sidebar { background: transparent; border-color: transparent; box-shadow: none; }
+html.solid:not(.skin) #content { margin: 10px 10px 10px 0; border-radius: 26px; background: var(--sheet); }
+html[dir="rtl"].solid:not(.skin) #content { margin: 10px 0 10px 10px; }
+html.solid.glass:not(.skin) :is(.card, .dir-card, .hg-when) { background: var(--plate); box-shadow: none; }
+html.solid.glass:not(.skin) .dv-tile:not(.on, .editing *) { background: var(--plate-2); box-shadow: none; }
+html.solid.glass:not(.skin) .page:has(.sections) .page-head { background: var(--sheet); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.solid.glass:not(.skin) .dr-sheet { background: var(--sheet); }
+html.solid.glass:not(.skin) :is(.dr-list, .dr-test) { background: var(--plate); }
+/* The sidebar: what is chosen is a soft tint of the accent, no lit rim; the connected device a plate of its own with its
+   screen on, and the nearby line under it one of the same kind. */
+html:not(.skin) :is(.nav-item.active, .phone-tile.active) { background: color-mix(in srgb, var(--accent) 20%, transparent); box-shadow: none; color: var(--text); }
+html:not(.skin) .phone-tile { gap: 13px; padding: 10px 14px 10px 12px; border: 0; border-radius: 20px; background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: none; }
+html:not(.skin) .phone-tile:hover:not(.active) { background: color-mix(in srgb, var(--text) 9%, transparent); }
+html:not(.skin) .phone-tile .phone-name { font-size: 14px; }
+html:not(.skin) .phone-tile .phone-sub { margin-top: 1px; font-size: 11.5px; color: var(--muted); }
+html:not(.skin) .phone-tile .phone-wall { width: 27px; height: 50px; border-radius: 8px; border: 2px solid color-mix(in srgb, var(--text) 26%, #1c1c20); box-shadow: none; }
+html:not(.skin) .phone-tile.connected .phone-wall:not([style*="url"]):not(:has(img)) { background: radial-gradient(90% 50% at 20% 8%, #7fc9ee, transparent 75%), radial-gradient(90% 60% at 100% 55%, #9478d8, transparent 75%), radial-gradient(90% 50% at 20% 100%, #e08aa6, transparent 75%), #4c66bd; background-origin: border-box; }
+html:not(.skin) .focus-more { gap: 6px; padding: 5px 5px 5px 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: none; }
+html:not(.skin) .nav-item { border-radius: 14px; }
 /* Light: the backdrop's colour comes through the cards; what's on them is clearer glass, not grey */
 @media (prefers-color-scheme: light) {
   html.glass:not(.skin) { --pane: rgba(255, 255, 255, 0.5); --edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
@@ -521,7 +591,7 @@ html:not(.skin) .nav-item { border-radius: 10px; }
   html.glass:not(.skin) .btn:not(.link, .primary):hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.8); }
 }
 @media (prefers-color-scheme: dark) {
-  html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { background: rgba(200, 212, 255, 0.062); }
+  html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { background: rgb(from color-mix(in srgb, #ffffff 80%, var(--accent)) r g b / 0.062); }
 }
 
 /* Sliders: a thick round bar, filled as far as it's set, a white dot in the end of the fill. The fill is the thumb's own
