@@ -183,6 +183,7 @@ namespace MacShare
             int dx = m.pt.x - shelfX, dy = m.pt.y - shelfY;
             shelfX = m.pt.x; shelfY = m.pt.y;
             if (!Shake.Shelf.Step(dx, dy)) return;
+            if (AppWindows.InMoveSize() || !AppWindows.HasShellDrag()) return;
             Dictionary<string, object> e = new Dictionary<string, object>();
             e["event"] = "shelfShake"; e["x"] = m.pt.x; e["y"] = m.pt.y;
             emit(e);
