@@ -293,7 +293,7 @@ struct Hero: View {
             .accessibilityHidden(true)
     }
 
-    private func line(_ h: Host?, up: Bool, phone: Bool) -> String {
+    private func line(_ h: Computer?, up: Bool, phone: Bool) -> String {
         if phone { return tr("Connected") }
         switch core.state {
         case "connected":

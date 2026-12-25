@@ -143,7 +143,7 @@ struct ActivityView: View {
             Button { core.clip.write(body) } label: { Label(tr("Copy"), systemImage: "doc.on.doc").frame(maxWidth: .infinity) }.primaryButton()
             HStack(spacing: 8) {
                 ShareLink(item: body) { Text(tr("Share")).frame(maxWidth: .infinity) }.secondaryButton()
-                if let u = e.link { Link(destination: u) { Text(tr("Open")).frame(maxWidth: .infinity) }.secondaryButton() }
+                if let u = e.link { SwiftUI.Link(destination: u) { Text(tr("Open")).frame(maxWidth: .infinity) }.secondaryButton() }
             }
         }
         .controlSize(.large)
