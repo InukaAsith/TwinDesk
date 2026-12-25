@@ -1225,5 +1225,14 @@
   "One pattern per line, as in .gitignore. Such as *.mp4 or /Private/": "One pattern per line, as in .gitignore. Such as *.mp4 or /Private/",
   "Stop syncing": "Stop syncing",
   "The files stay on both devices": "The files stay on both devices",
-  "Overlaps {folder}": "Overlaps {folder}"
+  "Overlaps {folder}": "Overlaps {folder}",
+  "Gyro": "Giroskop",
+  "Controller": "Pengontrol",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} melihatnya sebagai PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Giroskop pengontrol adalah milik perangkat ini. Izinkan TwinDesk membaca gerakannya.",
+  "Desktops": "Desktop",
+  "Desktop {n}": "Desktop {n}",
+  "New desktop": "Desktop baru"
 }
