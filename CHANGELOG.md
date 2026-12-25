@@ -13,9 +13,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ### A new look
 
-- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar, with a card for
-  this computer's own speakers and headphones, each with its own volume and delay. It works over Bluetooth too, and with the
-  page's switch off. Nothing runs until a speaker is ticked.
+- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar with one switch, for
+  this computer's own speakers and headphones, each with its own volume and delay. Over Bluetooth, where the other device can't get
+  sound, they work once the page's switch is on. Nothing runs until a speaker is ticked.
 - **Settings as pictures:** screen mode, playback, the screen window's toolbar, pop-ups, theme, the page TwinDesk opens to, keep
   awake, clipboard sync, sound buffer, controller type, login & admin, phone unlock, the phone window's
   controls, and the Deck's style and way up. Smaller choices have an icon beside each word.

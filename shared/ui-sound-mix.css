@@ -54,6 +54,9 @@
 /* This device: System default or Choose devices */
 .smx-mode { display: flex; justify-content: flex-end; padding-bottom: 4px; }
 .smx-mode[hidden] { display: none; }
-/* Several speakers at once: this computer's own, a card apart */
-.smx-own > .smx-self { border-top: 1px solid var(--row-line, rgba(127, 127, 127, 0.12)); }
-.smx-own > .smx-self[hidden] { display: none; }
+/* Nothing connected: this computer's own speakers, all the page has (and an iPhone's music playing here) */
+.smx-own > div:last-child[hidden] { display: none; }
+.smx-own .smx-self { border-top: 1px solid var(--row-line, rgba(127, 127, 127, 0.12)); }
+.page.own-only > :not(.page-head, .smx-own, .page-body), .page.own-only > .page-body > :not(.np) { display: none !important; }
+/* Over Bluetooth: what needs Wi-Fi */
+.smx-held { opacity: 0.5; }
