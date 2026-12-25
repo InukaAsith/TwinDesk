@@ -4,7 +4,7 @@
 //   dev.do    {do, on?, level?, mode?, id?, stream?}  ask the other side (ring, ringStop, lock, sleep,
 //             bluetooth, dnd, volume; a phone also qs {id, on} and ringer {mode})
 //   dev.state {can: {ring, lock, …}, ringing, bluetooth?, dnd?, volume?, battery?, charging?, qs?: {wifi, bluetooth, …,
-//             detail: {id: text}, panel: {id: true}, volume, ringer}, top?: [package]}
+//             detail: {id: text}, panel: {id: true}, volume, vols?: {ring, notification, alarm}, ringer}, top?: [package]}
 // Sent at the start of every session and whenever something changed. A side that doesn't know them
 // (an older TwinDesk) never answers: Overview then leaves the controls out.
 // Looking (asks: 1 in our dev.state): this side's window shows the other side's controls only while
@@ -26,7 +26,8 @@ const AppInfo = require('./appinfo.js');
 
 const T = { DO: 'dev.do', STATE: 'dev.state' };
 const DOS = ['ring', 'ringStop', 'lock', 'sleep', 'bluetooth', 'dnd', 'volume', 'qs', 'ringer', 'mediaHere'];
-const QS = ['wifi', 'bluetooth', 'data', 'hotspot', 'torch', 'dnd', 'rotate', 'saver'];
+const QS = ['wifi', 'bluetooth', 'data', 'hotspot', 'torch', 'dnd', 'rotate', 'autobright', 'saver'];
+const VOLS = ['ring', 'notification', 'alarm']; // a phone's other volumes (qs.vols; not from one before 3.4.3)
 const POLL_MS = 60000;
 const ASKED_MS = 150000; // a peer that asks: our state stays fresh this long after its last ask
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
@@ -47,6 +48,7 @@ function clean(m) {
       if (m.qs.panel && m.qs.panel[k] === true) q.panel[k] = true;
     }
     q.volume = level(m.qs.volume);
+    if (m.qs.vols && typeof m.qs.vols === 'object') q.vols = Object.fromEntries(VOLS.filter((k) => typeof m.qs.vols[k] === 'number').map((k) => [k, level(m.qs.vols[k])]));
     q.ringer = ['ring', 'vibrate', 'silent'].includes(m.qs.ringer) ? m.qs.ringer : undefined;
     out.qs = q;
   }
@@ -148,7 +150,9 @@ class DevCtl extends EventEmitter {
     if (c.level != null) msg.level = level(c.level);
     if (typeof c.id === 'string') msg.id = str(c.id, 20);
     if (typeof c.mode === 'string') msg.mode = str(c.mode, 10);
-    if (typeof c.stream === 'string') msg.stream = str(c.stream, 10);
+    if (typeof c.stream === 'string') msg.stream = str(c.stream, 12);
+    // A phone that knows only its media volume would change that one instead.
+    if (VOLS.includes(msg.stream) && !(this.remote && this.remote.qs && this.remote.qs.vols)) return;
     // A phone: what only opens a panel there (or Lock without its Accessibility) over ADB, when ready.
     const r0 = this.remote;
     const a = this.adb();
@@ -161,6 +165,7 @@ class DevCtl extends EventEmitter {
     else if (c.do === 'ringStop') r.ringing = false;
     else if (c.do === 'qs' && r.qs && msg.id in r.qs && !r.qs.panel[msg.id]) r.qs[msg.id] = !!msg.on;
     else if (c.do === 'ringer' && r.qs) r.qs.ringer = msg.mode;
+    else if (c.do === 'volume' && VOLS.includes(msg.stream)) r.qs.vols[msg.stream] = msg.level;
     else if (c.do === 'volume') { if (r.qs && msg.stream === 'media') r.qs.volume = msg.level; else r.volume = msg.level; }
     else if (c.do === 'bluetooth' || c.do === 'dnd') r[c.do] = msg.on;
     this.emit('change');

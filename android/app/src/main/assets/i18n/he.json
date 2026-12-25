@@ -1723,5 +1723,16 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} מזהה אותו כ-DualShock 4 של PlayStation",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "הג׳ירוסקופ של הבקר הוא זה של המכשיר הזה. אפשר ל-TwinDesk לקרוא את התנועה שלו.",
   "Desktops": "שולחנות עבודה",
-  "New desktop": "שולחן עבודה חדש"
+  "New desktop": "שולחן עבודה חדש",
+  "Add a task": "הוספת משימה",
+  "Bright": "בהיר",
+  "Desk clock": "שעון שולחני",
+  "Desk clock tasks": "משימות השעון השולחני",
+  "Dim": "עמעום",
+  "In 1 hour": "בעוד שעה",
+  "In 10 minutes": "בעוד 10 דקות",
+  "No reminder": "ללא תזכורת",
+  "Pick a time…": "בחירת שעה…",
+  "A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps": "מרחב עם השעה, הסוללה והמשימות שלך. תזכורות עשויות להתעכב בכמה דקות כשהטלפון במצב שינה",
+  "{n}%, charging": "{n}%, בטעינה"
 }

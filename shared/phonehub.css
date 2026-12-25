@@ -390,3 +390,15 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 /* Attach: a paperclip */
 .hub-attach-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; align-self: flex-end; }
 .hub-attach-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Calls: the sound's setup, with its pictures (ui-calls.js), and the one-time prompt for it. */
+.call-pic { width: 112px; height: 49px; flex: none; margin-inline-end: 14px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.call-pic .a { stroke: var(--accent); }
+.call-pic .f { fill: var(--accent); stroke: none; }
+.call-pic .k { fill: #fff; stroke: none; }
+dialog.call-ask { width: min(400px, 90vw); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); text-align: center; }
+dialog.call-ask::backdrop { background: rgba(0, 0, 0, 0.4); }
+dialog.call-ask .call-pic { width: 224px; height: 98px; margin: 0 auto 8px; }
+dialog.call-ask h2 { margin: 0 0 8px; font-size: 18px; }
+dialog.call-ask p { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.call-ask-do { display: flex; justify-content: center; gap: 10px; }

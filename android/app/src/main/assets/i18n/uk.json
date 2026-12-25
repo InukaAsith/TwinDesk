@@ -1723,5 +1723,16 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} бачить його як PlayStation DualShock 4",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гіроскоп контролера — це гіроскоп цього пристрою. Дозвольте TwinDesk зчитувати його рух.",
   "Desktops": "Робочі столи",
-  "New desktop": "Новий робочий стіл"
+  "New desktop": "Новий робочий стіл",
+  "Add a task": "Додати завдання",
+  "Bright": "Яскравіше",
+  "Desk clock": "Настільний годинник",
+  "Desk clock tasks": "Завдання настільного годинника",
+  "Dim": "Притемнити",
+  "In 1 hour": "Через 1 годину",
+  "In 10 minutes": "Через 10 хвилин",
+  "No reminder": "Без нагадування",
+  "Pick a time…": "Вибрати час…",
+  "A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps": "Простір із часом, зарядом і вашими завданнями. Поки телефон спить, нагадування можуть запізнитися на кілька хвилин",
+  "{n}%, charging": "{n}%, заряджається"
 }

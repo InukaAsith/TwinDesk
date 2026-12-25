@@ -31,6 +31,35 @@
       default: return tr(a.message || '');
     }
   };
+  // Little pictures for the calls' sound setup, drawn from a few shapes so they follow the theme.
+  const P = {
+    phone: (x) => `<rect x="${x}" y="8" width="30" height="54" rx="6"/><path d="M${x + 12} 57h6"/>`,
+    pc: (x) => `<rect x="${x}" y="14" width="58" height="38" rx="4"/><path d="M${x - 6} 58h70"/>`,
+    bt: (x, y) => `<path class="a" d="M${x - 6} ${y - 6}l12 12-6 6v-24l6 6-12 12"/>`,
+    toggle: (x, y) => `<rect class="f" x="${x}" y="${y}" width="18" height="10" rx="5"/><circle class="k" cx="${x + 13}" cy="${y + 5}" r="3"/>`,
+    code: (x, y) => [0, 5, 10].map((d) => `<circle class="f" cx="${x + d}" cy="${y}" r="1.7"/>`).join(''),
+    speaker: (x, y) => `<path class="a" d="M${x} ${y - 3}h4l5-5v16l-5-5h-4z M${x + 13} ${y - 5}q4 5 0 10"/>`,
+    mic: (x, y) => `<path class="a" d="M${x} ${y - 7}a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0v-4a3 3 0 0 1 3-3z M${x - 6} ${y}a6 6 0 0 0 12 0 M${x} ${y + 6}v3"/>`,
+  };
+  const PICTURES = {
+    bt: P.phone(14) + P.bt(66, 35) + P.pc(92),
+    link: P.phone(14) + '<path class="a" d="M52 28h28m-5-5l5 5-5 5 M80 42H52m5-5l-5 5 5 5"/>' + P.pc(92),
+    btPhone: P.phone(65) + P.bt(74, 28) + P.toggle(71, 42),
+    btPc: P.pc(51) + P.bt(66, 33) + '<path class="a" d="M88 27v12 M82 33h12"/>',
+    btCode: P.phone(14) + P.code(24, 34) + '<path class="a" d="M58 35l6 6 12-13"/>' + P.pc(92) + P.code(116, 33),
+    linkOn: P.phone(20) + '<path class="a" d="M31 25l-5 5 5 5 M39 25l5 5-5 5"/>' + P.toggle(26, 42) + '<path d="M50 35h20" stroke-dasharray="3 4"/><path class="a" d="M76 29h14v12h-14z M90 32h6 M90 38h6"/>',
+    linkCall: P.pc(51) + P.speaker(60, 33) + P.mic(95, 32),
+  };
+  const picture = (name) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 160 70');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'call-pic');
+    s.innerHTML = PICTURES[name]; // our own shapes above
+    return s;
+  };
+  const pictured = (name, row) => { row.prepend(picture(name)); return row; };
+
   const audioPairHow = (a) => window.I18n && window.I18n.locale !== 'en' && a && a.ui
     ? tr('In Settings › Bluetooth & devices: Add device › Bluetooth, then pick {phone} (the one with a phone icon)', { phone: a.ui.phoneName || tr('the phone') })
     : tr((a && a.pairHow) || '');
@@ -81,6 +110,8 @@ const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'],
 // The call going on, with its buttons: on this page, and on the phone's Home (shared/ui-live-cards.js).
 UI.callNow = () => {
   const { el, api } = UI;
+  // Where the call's sound is: over TwinDesk's connection (h.link) or Bluetooth (h.audio).
+  const here = (h) => !!(h && ((h.link && h.link.state === 'on') || (h.audio && h.audio.state === 'ready' && h.audio.here)));
   const avatarSlot = el('span');
   const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
   const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
@@ -88,7 +119,7 @@ UI.callNow = () => {
   const answer = UI.button(tr('Answer'), () => act('answer'), 'primary');
   const decline = UI.button(tr('Decline'), () => act('end'), 'danger');
   const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
-  const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: UI.state.hub.audio && UI.state.hub.audio.here ? 'phone' : 'here' }));
+  const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: here(UI.state.hub) ? 'phone' : 'here' }));
   const end = UI.button(tr('End'), () => act('end'), 'danger');
   // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
   // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
@@ -102,7 +133,8 @@ UI.callNow = () => {
     return b;
   }))]);
   const nowRow = el('div', { class: 'row hub-call' }, [avatarSlot, el('div', { class: 'text' }, [who, sub]), el('div', { class: 'controls' }, [silence, mute, hold, tonesBtn, where, decline, end, answer])]);
-  const nowCard = UI.card(tr('Now'), [nowRow, tones]);
+  const note = el('div', { class: 'hint', hidden: true, attrs: { 'data-literal': '' } });
+  const nowCard = UI.card(tr('Now'), [nowRow, note, tones]);
   return {
     el: nowCard,
     update(h) {
@@ -111,18 +143,23 @@ UI.callNow = () => {
       if (c) {
         avatarSlot.replaceChildren(UI.avatar(c.name || c.number, c.photo));
         who.textContent = c.name || c.number || tr('Unknown number');
-        const bt = h.audio && h.audio.state === 'ready';
+        const l = h.link;
+        const via = !!(l && (l.via || ['on', 'starting'].includes(l.state)) && h.callAudio);
+        const bt = via || (h.audio && h.audio.state === 'ready');
+        note.hidden = !(via && c.state !== 'ringing' && l.state === 'failed');
+        if (!note.hidden) note.textContent = tr('{reason}. The call’s sound is on {phone}', { reason: tr(l.error), phone: h.name || tr('your phone') });
         sub.textContent = c.app ? (c.state === 'ringing' ? tr('Incoming {app} call', { app: c.app }) : tr('{app} call · {time}', { app: c.app, time: UI.duration((Date.now() - c.since) / 1000) }))
           : c.state === 'ringing' ? c.name && c.number ? tr('Incoming call · {number}', { number: c.number }) : tr('Incoming call')
-          : tr(bt ? (h.audio.here ? '{state} · {duration} · Sound here' : '{state} · {duration} · Sound on the phone') : '{state} · {duration}', { state: tr(c.dir === 'out' ? 'Calling' : 'On a call'), duration: UI.duration((Date.now() - c.since) / 1000) });
+          : tr(bt ? (here(h) ? '{state} · {duration} · Sound here' : '{state} · {duration} · Sound on the phone') : '{state} · {duration}', { state: tr(c.dir === 'out' ? 'Calling' : 'On a call'), duration: UI.duration((Date.now() - c.since) / 1000) });
         const ringing = c.state === 'ringing';
         answer.hidden = !ringing;
         decline.hidden = !ringing;
         end.hidden = ringing;
         mute.hidden = ringing;
         mute.textContent = h.muted ? tr('Unmute') : tr('Mute');
-        where.hidden = ringing || !bt || h.audio.canMove === false;
-        where.textContent = bt && h.audio.here ? tr('Sound on the phone') : tr('Sound here');
+        where.hidden = ringing || !bt || (!via && h.audio.canMove === false);
+        where.disabled = via && l.state === 'starting';
+        where.textContent = where.disabled ? tr('Starting…') : here(h) ? tr('Sound on the phone') : tr('Sound here');
         const can = c.can || [];
         silence.hidden = !ringing || !can.includes('silence');
         silence.disabled = !!c.silenced;
@@ -274,15 +311,44 @@ UI.tab({
     // What plays here: paused while a call rings or is under way, played again after (shared/callpause.js).
     const pauseSw = UI.switch((v) => api.hub({ do: 'opt', callPause: v }), { label: tr('Pause what plays here during calls') });
     const pauseRow = UI.row(tr('Pause what plays here during calls'), tr('Music and videos on {me} pause when a call comes in and play again when it ends'), [pauseSw]);
-    const soundCard = UI.card(tr('Sound'), [audioRow, statusRow, pauseRow]);
+    // Which way the sound comes: Bluetooth while it's connected and TwinDesk's connection otherwise, or the
+    // one picked. A Mac in one-to-one has only the connection.
+    const viaSel = UI.select([], (v) => api.hub({ do: 'opt', callVia: v }));
+    viaSel.el.setAttribute('aria-label', tr('Call sound through'));
+    const viaRow = UI.row(tr('Call sound through'), '', [viaSel.el]);
+    const soundCard = UI.card(tr('Sound'), [audioRow, viaRow, pauseRow]);
+
+    // A game's or a chat app's voice chat: the phone tells of no call then, so it's looked for by a click.
+    const findBtn = UI.button(tr('Find voice chats'), () => api.hub({ do: 'chat', a: 'find' }), 'small');
+    const chatList = el('div', { class: 'hub-list' });
+    const chatRow = UI.row(tr('Voice chats in apps and games'), '', [findBtn], { literalHint: true });
+    const chatCard = UI.card(tr('Voice chats'), [chatRow, chatList]);
+    let chatKey = '';
+    const showChats = (h) => {
+      const l = h.link;
+      chatCard.hidden = !h.calls || !l;
+      if (chatCard.hidden) return;
+      const c = l.chats;
+      findBtn.disabled = !l.can || !!(c && c.busy);
+      const on = l.app && ['on', 'starting'].includes(l.state) ? l.app : '';
+      chatRow.setHint(!l.can ? tr('Needs wireless debugging or a USB cable (Connection)') : c && c.busy ? tr('Looking…') : c && c.error ? tr(c.error)
+        : c && !c.items.length && !on ? tr('No app is in a voice chat now') : tr('Hear one here and talk through this computer’s microphone. Android 13 or later'));
+      const items = (c && c.items) || [];
+      const k = JSON.stringify([items, on, l.state, l.error, l.app]);
+      if (k === chatKey) return;
+      chatKey = k;
+      const rows = on && !items.some((x) => x.pkg === on) ? [{ pkg: on, name: on }, ...items] : items;
+      chatList.replaceChildren(...rows.map((x) => UI.row(x.name, l.app === x.pkg && l.state === 'failed' ? tr(l.error) : on === x.pkg && l.state === 'on' ? tr('Sound here') : '',
+        [UI.button(on === x.pkg ? l.state === 'starting' ? tr('Starting…') : tr('Back to the phone') : tr('Sound here'), () => api.hub({ do: 'chat', a: on === x.pkg ? 'phone' : 'here', pkg: x.pkg }), 'small')], { literal: true })));
+    };
 
     // Setting it up: the person pairs the two in the systems' own Bluetooth settings, over classic
     // Bluetooth (what a call goes through); TwinDesk doesn't pair them itself, only says how, and
     // connects once they are. Forget at the bottom: both forget each other, classic and LE.
     const settingsBtn = UI.button(tr('Open Bluetooth settings'), () => api.hub({ do: 'audio', a: 'settings' }), 'small primary');
-    const step1 = UI.row('', '', [], { literal: true });
-    const step2 = UI.row('', '', [settingsBtn], { literal: true });
-    const step3 = UI.row(tr('3. Confirm the code on both'), '', [], { literal: true });
+    const step1 = pictured('btPhone', UI.row('', '', [], { literal: true }));
+    const step2 = pictured('btPc', UI.row('', '', [settingsBtn], { literal: true }));
+    const step3 = pictured('btCode', UI.row(tr('3. Confirm the code on both'), '', [], { literal: true }));
     const pairedRow = UI.row('', '', [], { literal: true });
     const forgetBtn = UI.button(tr('Forget'), () => {
       if (forgetBtn.dataset.sure !== '1') { forgetBtn.dataset.sure = '1'; forgetBtn.textContent = tr('Forget?'); forgetBtn.classList.add('danger'); return; }
@@ -291,7 +357,29 @@ UI.tab({
     }, 'small');
     const unsure = () => { forgetBtn.dataset.sure = ''; forgetBtn.textContent = tr('Forget'); forgetBtn.classList.remove('danger'); };
     const forgetRow = UI.row(tr('Forget'), '', [forgetBtn], { literal: true });
-    const setupCard = UI.card(tr('Bluetooth setup'), [step1, step2, step3, pairedRow, forgetRow]);
+    const btHead = pictured('bt', UI.row(tr('Recommended'), tr('For every call, once the two are paired'), []));
+    const setupCard = UI.card(tr('Bluetooth'), [btHead, statusRow, step1, step2, step3, pairedRow, forgetRow]);
+    // The other way: TwinDesk's own connection.
+    const linkHead = pictured('link', UI.row(tr('Without Bluetooth'), tr('Android 13 or later, over wireless debugging or a USB cable. Some phones keep the phone line’s sound to themselves'), []));
+    const link1 = pictured('linkOn', UI.row(tr('1. Turn on wireless debugging, or connect a USB cable'), '', [UI.button(tr('Open Connection'), () => UI.go('connection'), 'small')]));
+    const link2 = pictured('linkCall', UI.row(tr('2. Answer or call from {me}'), tr('The sound comes here by itself. Sound here and Sound on the phone move it'), []));
+    const linkCard = UI.card(tr('TwinDesk’s connection'), [linkHead, link1, link2]);
+    // Once, while calls have no way here yet: says so, and goes to the settings above.
+    const ASKED = 'td.calls.soundAsked';
+    const askSound = (s, h) => {
+      try { if (localStorage.getItem(ASKED)) return; localStorage.setItem(ASKED, '1'); } catch (_) { return; }
+      const d = el('dialog', { class: 'call-ask', attrs: { 'aria-labelledby': 'call-ask-title' } });
+      const go = UI.button(tr('Set up sound'), () => { d.close(); showSettings(true); const to = h.canAudio ? setupCard : linkCard; (to.el || to).scrollIntoView({ block: 'start' }); }, 'primary');
+      d.append(picture(h.canAudio ? 'bt' : 'link'), el('h2', { id: 'call-ask-title', text: tr('Enable sound on {me}', { me: UI.fill('{me}') }) }),
+        el('p', { attrs: { 'data-literal': '' }, text: h.canAudio ? tr('Hear calls here and talk through this computer’s microphone. Bluetooth is the usual way: pair {phone} once. TwinDesk’s connection works without it.', { phone: UI.phoneName(s) })
+          : tr('Hear calls here and talk through this computer’s microphone, over TwinDesk’s connection.') }),
+        el('div', { class: 'call-ask-do' }, [UI.button(tr('Not now'), () => d.close()), go]));
+      d.addEventListener('close', () => d.remove());
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+      document.body.append(d);
+      d.showModal();
+      go.focus();
+    };
     // The Microsoft Store's build has no calls' sound here (windows/storepkg.js): it says so instead.
     const storeRow = UI.row(tr('Not in the Microsoft Store version'), '', [], { literal: true });
     const storeCard = UI.card(tr('Sound'), [storeRow]);
@@ -321,14 +409,14 @@ UI.tab({
     // the gear at the top right; Back returns.
     const backup = contactsBackupCard();
     const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, recentCard, contactsCard]);
-    const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard, backup.el]);
+    const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, linkCard, chatCard, storeCard, backup.el]);
     let gearBar = null; // the gear's row: hidden while the settings are open (Back is there)
     const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; if (gearBar) gearBar.hidden = on; };
     if (UI.gearButton) {
       gearBar = el('div', { class: 'msg-bar' }, [UI.gearButton(() => showSettings(true))]);
       body.append(top.el, gearBar, callsMain, callsSettings);
       callsSettings.prepend(el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => showSettings(false), 'small')]));
-    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, storeCard, backup.el);
+    } else body.append(top.el, nowCard, dialCard, recentCard, contactsCard, soundCard, setupCard, linkCard, chatCard, storeCard, backup.el);
 
     let loaded = false;
     let hadCall = false;
@@ -385,10 +473,24 @@ UI.tab({
       // Sound
       // The calls' sound over Bluetooth where this computer can carry it; Pause what plays here
       // everywhere (the Mac has no Bluetooth calls' sound, #293).
-      const btSound = !!h.calls && !!h.canAudio;
+      const link = h.link;
+      const via = h.callVia || 'auto';
+      const btSound = !!h.calls && !!h.canAudio && via !== 'link';
+      const anySound = !!h.calls && (!!h.canAudio || !!link);
       soundCard.hidden = false; // off too: greyed, so what it holds is seen
       // Not available here (no Bluetooth calls' sound, off): shown greyed, not hidden.
-      for (const r of [audioRow, statusRow]) r.classList.toggle('td-na', !btSound);
+      audioRow.classList.toggle('td-na', !anySound);
+      statusRow.classList.toggle('td-na', !btSound);
+      viaRow.hidden = !link || !anySound;
+      if (!viaRow.hidden) {
+        viaSel.options(h.canAudio ? [{ value: 'auto', label: tr('Automatic') }, { value: 'bt', label: tr('Bluetooth') }, { value: 'link', label: tr('TwinDesk’s connection') }]
+          : [{ value: 'auto', label: tr('TwinDesk’s connection') }, { value: 'bt', label: tr('The phone') }]);
+        viaSel.set(!h.canAudio && via === 'link' ? 'auto' : via);
+        viaRow.setHint(via === 'bt' ? '' : !link.can ? tr('TwinDesk’s connection needs wireless debugging or a USB cable, and Android 13 or later')
+          : h.canAudio && via === 'auto' ? tr('Bluetooth while it’s connected, else TwinDesk’s connection')
+          : tr('Some phones keep the phone line’s sound to themselves. Calls in apps work on more of them'));
+      }
+      showChats(h);
       storeCard.hidden = !h.audioStore;
       if (!storeCard.hidden) storeRow.setHint(tr('Talking and listening on {me} over Bluetooth needs the TwinDesk installer from GitHub. Calls sound on {phone}', { phone: UI.phoneName(s), me: UI.fill('{me}') }));
       audioSw.set(!!h.callAudio);
@@ -421,12 +523,18 @@ UI.tab({
       }
 
       // Setup: the steps until they're paired, Forget always at the bottom.
-      setupCard.hidden = !btSound || !h.callAudio || !h.connected || !a || ['off', 'starting', 'unavailable'].includes(a.state);
+      setupCard.hidden = !h.canAudio;
+      btHead.classList.toggle('td-na', !btSound);
+      const steps = btSound && h.callAudio && h.connected && a && !['off', 'starting', 'unavailable'].includes(a.state);
+      forgetRow.hidden = !steps;
+      linkCard.hidden = !link;
+      linkCard.classList.toggle('td-na', via === 'bt');
+      link1.hidden = !!(link && link.can);
+      if (ready && !c && !page.hidden && h.callAudio && via !== 'bt' && !document.querySelector('dialog[open], .ti, .tw, [aria-modal="true"]:not([hidden])')
+        && (h.canAudio ? a && ['needs-pair', 'choose', 'failed', 'off', 'unavailable'].includes(a.state) : link && link.state === 'off')) askSound(s, h);
       const paired = !needsPair && !!(a && a.device);
-      step1.hidden = paired;
-      step2.hidden = paired;
-      step3.hidden = paired;
-      pairedRow.hidden = !paired;
+      for (const r of [step1, step2, step3]) r.hidden = !steps || paired;
+      pairedRow.hidden = !steps || !paired;
       if (paired) {
         pairedRow.label.textContent = tr('Paired with {phone}', { phone, me: UI.fill('{me}') });
         pairedRow.setHint(tr('Over classic Bluetooth, which carries the calls’ sound'));
@@ -441,7 +549,7 @@ UI.tab({
             : tr('TwinDesk connects as soon as they’re paired'));
       }
       forgetRow.setHint(tr('{phone} and {me} forget each other, over classic Bluetooth and LE, then pair again from the start', { phone, me: UI.fill('{me}') }));
-      if (setupCard.hidden) unsure();
+      if (!steps) unsure();
     };
   },
 });

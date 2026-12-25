@@ -1723,5 +1723,16 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} lo vede come un DualShock 4 PlayStation",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Il giroscopio del controller è quello di questo dispositivo. Consenti a TwinDesk di leggerne il movimento.",
   "Desktops": "Scrivanie",
-  "New desktop": "Nuova scrivania"
+  "New desktop": "Nuova scrivania",
+  "Add a task": "Aggiungi un’attività",
+  "Bright": "Luminoso",
+  "Desk clock": "Orologio da tavolo",
+  "Desk clock tasks": "Attività dell’orologio da tavolo",
+  "Dim": "Attenua",
+  "In 1 hour": "Tra 1 ora",
+  "In 10 minutes": "Tra 10 minuti",
+  "No reminder": "Nessun promemoria",
+  "Pick a time…": "Scegli un’ora…",
+  "A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps": "Uno spazio con ora, batteria e le tue attività. I promemoria possono arrivare qualche minuto in ritardo mentre il telefono è in standby",
+  "{n}%, charging": "{n}%, in carica"
 }
