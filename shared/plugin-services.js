@@ -871,6 +871,20 @@ function control(S) {
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
   const { SIDES } = P;
   const more = require('./plugin-control.js').extras(S, refuse);
+  // Overview's controls of that very device (shared/devctl.js): one-to-one has one DevCtl, whichever it is with.
+  const side = (id) => {
+    const c = S.d.devctl;
+    if (!c || !S.net().ids().includes(id)) return null;
+    if (c.byId) return c.byId.get(id) || null;
+    const on = (c.link && c.link.current) || {};
+    return on.deviceId ? (on.deviceId === id ? c : null) : S.net().ids().length === 1 ? c : null;
+  };
+  const DEVICE_DO = ['ring', 'ringStop', 'lock', 'sleep', 'bluetooth', 'dnd', 'volume'];
+  const power = (id) => {
+    const r = (side(id) || {}).remote || {}, i = P.isPhoneOs((S.net().info(id) || {}).os) ? (S.unit(id).phone || {}).info || {} : {};
+    const b = Number.isFinite(i.battery) ? i.battery : r.battery;
+    return { battery: Number.isFinite(b) && b >= 0 ? b : null, charging: !!(i.charging || r.charging) };
+  };
   return {
     pages: {
       list: () => places(S),
@@ -878,7 +892,25 @@ function control(S) {
     },
     // devices() the whole list (plugin-control.js); .list and .connect what the palette shows.
     devices: Object.assign(() => more.devices(), {
-      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near })),
+      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near, ...(d.connected ? power(d.id) : { battery: null, charging: false }) })),
+      // What that phone or computer says of itself, and what it can be asked to do; null before it has said.
+      state: (id) => {
+        const c = side(id), r = c && c.remote;
+        if (!r) return null;
+        if (typeof c.peek === 'function') c.peek();
+        const v = r.qs && r.qs.volume !== undefined ? r.qs.volume : r.volume, off = (x) => (x === undefined ? null : x);
+        return { can: DEVICE_DO.filter((k) => r.can && r.can[k] === true), volume: off(v), bluetooth: off(r.bluetooth), dnd: off(r.dnd), ringing: !!r.ringing, ...power(id) };
+      },
+      do: async (id, what, value) => {
+        const c = side(id), r = c && c.remote;
+        if (!DEVICE_DO.includes(what)) refuse(DEVICE_DO.join(', '));
+        if (!r) refuse('That device isn’t connected');
+        const media = what === 'volume' && r.qs && r.qs.volume !== undefined;
+        if (!media && !(r.can && r.can[what])) refuse('That device can’t');
+        if (what === 'volume' && !Number.isFinite(value)) refuse('volume: 0 to 1');
+        await c.do({ do: what, ...(what === 'volume' ? { level: Math.max(0, Math.min(1, value)), ...(media ? { stream: 'media' } : {}) } : ['bluetooth', 'dnd'].includes(what) ? { on: value === true } : {}) });
+        return true;
+      },
       connect: async (id) => {
         const d = known(S).get(id);
         if (!d) refuse('Not paired with this computer');

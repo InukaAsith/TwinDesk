@@ -218,7 +218,7 @@ function manifest(raw) {
       page.html = raw.page.html;
     }
   }
-  const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 60).map(setting).filter(Boolean);
+  const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 80).map(setting).filter(Boolean);
   if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
   return {
     ok: true, why: '',
