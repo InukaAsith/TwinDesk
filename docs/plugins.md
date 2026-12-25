@@ -394,7 +394,7 @@ has no frame and may be of any size.
 | `focusable: false` | it never takes the keyboard |
 
 - `win.place({at, display, width, height})`: another size or place, growing from its edge. `win.clickThrough(on)`.
-- `win.shape({x, y, width, height})` (3.4.2): only this part of it is there, and what is under the rest gets the clicks; `null`: all of it.
+- `win.shape({x, y, width, height})` (3.4.2): only this part of it is there, and what is under the rest gets the clicks; `null`: all of it. `win.keyboard(on)` (3.4.2): one with `focusable: false` takes the keyboard while something is typed in it, and gives it back.
   Nothing moves or is sized, so an animation inside doesn't jump. On a Mac it returns false: `place` it.
 - Files dropped on it (`files` capability): in the page `TwinDesk.drop([...event.dataTransfer.files])`, and `win.on('drop', paths)`
   in the plugin gets their paths. The page never does.
