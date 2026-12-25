@@ -112,7 +112,7 @@ struct TilesCard: View {
         let shown = auto + layout.items.filter { byId[$0.id].map { editing || $0.has } ?? false }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(tr("Quick actions")).font(.headline)
+                Text(tr("Quick actions")).font(.headline).padding(.leading, 6)
                 Spacer()
                 Button(editing ? tr("Done") : tr("Edit")) { withAnimation(Self.anim) { editing.toggle(); sel = nil } }
                     .font(.subheadline.weight(editing ? .semibold : .regular))
@@ -143,9 +143,8 @@ struct TilesCard: View {
             .background(GeometryReader { g in
                 Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { w in width = w }
             })
-            if editing { editor }
+            if editing { editor.glassCard() }
         }
-        .glassCard()
         .onAppear { if !loaded { layout = TileLayout.load(core.store); loaded = true } }
     }
 
@@ -192,8 +191,8 @@ struct TilesCard: View {
             .foregroundStyle(d.on ? Color.white : Color.primary)
             .opacity(dim)
             .frame(width: w, height: h)
-            .background(d.on ? TDColor.accent : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(TDColor.accent, lineWidth: sel == d.id ? 2 : 0))
+            .background(d.on ? TDColor.accent : TDColor.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(TDColor.accent, lineWidth: sel == d.id ? 2 : 0))
         }
         .buttonStyle(.plain)
         .hoverLift()
@@ -230,7 +229,6 @@ struct TilesCard: View {
     // Rows; the selected tile's place and size; the rest, to add; Reset.
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Divider()
             HStack {
                 Text(tr("Rows"))
                 Spacer()

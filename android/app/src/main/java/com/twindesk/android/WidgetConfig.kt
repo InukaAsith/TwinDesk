@@ -128,7 +128,7 @@ private fun WidgetSettings(core: Core, kind: WidgetKind, first: WidgetConf, new:
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = cancel) { Text(tr("Cancel"), color = pal.accent) }
             Button(onClick = { save(conf) }, enabled = list.isNotEmpty() || (kind != WidgetKind.ACTIONS && kind != WidgetKind.SEND), shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White)) { Text(if (new) tr("Add widget") else tr("Save"), fontWeight = FontWeight.SemiBold) }
+                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent)) { Text(if (new) tr("Add widget") else tr("Save"), fontWeight = FontWeight.SemiBold) }
         }
     }
 }

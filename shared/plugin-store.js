@@ -7,6 +7,7 @@
 //   parseIndex(text, sig, key, minSerial) → index       throws when it isn't the store's, or is older than one seen
 //   pick(index, system, arch, version) → [{id, …, version, url, sha256, size}]   the newest that fits here
 //   fetchIndex({fetch, key, minSerial}), download({fetch, entry}) → Buffer
+//   counts({fetch}) → {id: downloads}                   as they are now
 //   picture({fetch, picture}) → 'data:…'                 one of a plugin's pictures, as the index has it
 //   unzip(buf, dir)                                      a .tdplugin (a zip) into an empty folder
 'use strict';
@@ -18,6 +19,7 @@ const zlib = require('zlib');
 const M = require('./plugin-model.js');
 
 const BASE = 'https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/';
+const RELEASES = 'https://api.github.com/repos/InukaAsith/twindesk-plugins/releases';
 // The store's public key (raw Ed25519, base64). Its private half signs the index in the store's own CI.
 const KEY = 'KfZaWujx4+kQqRJvdWPVo6jbJOq1UCfZtaI1QNyfMGk=';
 
@@ -94,6 +96,22 @@ async function fetchIndex({ fetch, base = BASE, key = KEY, minSerial = 0 }) {
   return parseIndex(text.toString('utf8'), sig.toString('utf8'), key, minSerial);
 }
 
+// How often each plugin was downloaded, now: the index has the numbers of the day it was made (the same sum:
+// the store's tools/build.js). {id: count}; only shown, never trusted for anything.
+async function counts({ fetch, url = RELEASES }) {
+  const out = {};
+  for (let page = 1; page <= 5; page++) {
+    const got = JSON.parse((await get(fetch, `${url}?per_page=100&page=${page}`, MAX_INDEX, 15000)).toString('utf8'));
+    if (!Array.isArray(got)) break;
+    for (const r of got) {
+      const m = /^([a-z][a-z0-9-]{1,39})-\d+\.\d+\.\d+/.exec((r && r.tag_name) || '');
+      if (m) for (const a of Array.isArray(r.assets) ? r.assets : []) if (Number.isSafeInteger(a.download_count) && a.download_count > 0) out[m[1]] = (Object.hasOwn(out, m[1]) ? out[m[1]] : 0) + a.download_count;
+    }
+    if (got.length < 100) break;
+  }
+  return out;
+}
+
 async function download({ fetch, entry }) {
   const buf = await get(fetch, entry.url, MAX_PACKAGE, 10 * 60 * 1000);
   if (crypto.createHash('sha256').update(buf).digest('hex') !== entry.sha256) throw new Error('The download doesn’t match the plugin store');
@@ -148,4 +166,4 @@ function unzip(buf, dir) {
   }
 }
 
-module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, download, picture, unzip };
+module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, counts, download, picture, unzip };

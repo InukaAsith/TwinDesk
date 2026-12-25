@@ -22,7 +22,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js) // Overview: the other device's controls
-  setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
   wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)

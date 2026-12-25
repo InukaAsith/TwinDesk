@@ -34,7 +34,7 @@
     show: 'M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2',
     ring: 'M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M8.5 16.5a1.5 1.5 0 0 0 3 0',
     lock: 'M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9 M10 12v2',
-    sleep: 'M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z',
+    sleep: 'M15 13.8A6.6 6.6 0 0 1 6.8 5.3a6.6 6.6 0 1 0 8.2 8.5z M10.3 6.2h2.9l-2.9 3.4h2.9 M14.6 2.6h2.6l-2.6 3h2.6',
     wifi: 'M2.5 7.5a11 11 0 0 1 15 0 M5 10.3a7.3 7.3 0 0 1 10 0 M7.6 13a3.5 3.5 0 0 1 4.8 0 M10 15.8v.1',
     hotspot: 'M10 10.5v.1 M7.3 13a3.8 3.8 0 0 1 0-5.2 M12.7 7.8a3.8 3.8 0 0 1 0 5.2 M4.8 15.4a7.3 7.3 0 0 1 0-10.2 M15.2 5.2a7.3 7.3 0 0 1 0 10.2',
     disconnect: 'M8.5 11.5l-1 1a3 3 0 0 1-4.2-4.2l2.2-2.2 M11.5 8.5l1-1a3 3 0 0 1 4.2 4.2l-2.2 2.2 M3 3l14 14',
@@ -110,7 +110,7 @@
       const pic = el('div', { class: 'device phone big' });
       const name = el('div', { class: 'hero-name' });
       const sub = el('div', { class: 'hero-status' });
-      const batt = el('div', { class: 'dv-batt' }, [el('div', { class: 'dv-batt-fill' })]);
+      const batt = el('div', { class: 'dv-batt' }, [el('div', { class: 'dv-batt-fill' }), UI.lineIcon('bolt')]);
       const battText = el('span', { class: 'dv-batt-text' });
       const battRow = el('div', { class: 'dv-batt-row' }, [batt, battText]);
       const facts = el('dl', { class: 'dv-facts' });
@@ -125,7 +125,8 @@
           battRow.hidden = level == null;
           if (level == null) return;
           batt.firstChild.style.width = Math.max(2, Math.min(100, level)) + '%';
-          batt.classList.toggle('low', level <= 20);
+          batt.classList.toggle('low', level <= 20 && !charging);
+          batt.classList.toggle('chg', !!charging);
           battText.textContent = t('{level}%{charging}', { level, charging: charging ? ', ' + t('Charging') : '' });
         },
         // [[label, value]…]: the ones with a value; dd: an element in place of a value.
@@ -133,7 +134,7 @@
           const out = [];
           for (const [k, v] of list) {
             if (!v) continue;
-            out.push(el('dt', { text: k }), v instanceof Node ? v : el('dd', { text: v }));
+            out.push(el('dt', {}, [UI.lineIcon(UI.iconFor(k)), k]), v instanceof Node ? v : el('dd', { text: v }));
           }
           facts.replaceChildren(...out);
           facts.hidden = !facts.childElementCount;
@@ -159,14 +160,14 @@
       return dd;
     },
 
-    // What plays there (shared/ui-nowplaying.js): { el, update(s, ov) }.
+    // What plays there (shared/ui-nowplaying.js): { el, update(s) }.
     // The tiles' icons (20×20 strokes, white on each tile's colour).
     GLYPH: {
       show: 'M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2',
       screen: 'M3 4h14v9H3z M7 17h6 M10 13v4',
       ring: 'M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M8.5 16.5a1.5 1.5 0 0 0 3 0',
       lock: 'M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9 M10 12v2',
-      sleep: 'M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z',
+      sleep: 'M15 13.8A6.6 6.6 0 0 1 6.8 5.3a6.6 6.6 0 1 0 8.2 8.5z M10.3 6.2h2.9l-2.9 3.4h2.9 M14.6 2.6h2.6l-2.6 3h2.6',
       send: 'M3 5h5l1.5 2H17v9H3z M10 14.5v-5 M7.8 11.5 10 9.3l2.2 2.2',
       play: 'M6.5 4.5v11l9-5.5z',
       pause: 'M7 4.5v11 M13 4.5v11',
@@ -192,7 +193,7 @@
     },
     pageTile(id, s) {
       const def = UI.tabs.find((d) => d.id === id);
-      return def ? { id: 'p.' + id, label: t(def.title), icon: UI.icon(def.icon || def.id), color: def.color, has: !(def.hidden && def.hidden(s)), run: () => UI.go(id) } : null;
+      return def ? { id: 'p.' + id, label: t(def.title), icon: UI.icon(def.icon || def.id), sign: def.icon || def.id, color: def.color, has: !(def.hidden && def.hidden(s)), run: () => UI.go(id) } : null;
     },
 
     // ---- tiles, the way Control Center has them (the phones' Overview has the same: Tiles.kt,
@@ -233,7 +234,7 @@
       const editor = el('div', { class: 'dv-tiles-edit' });
       editor.hidden = true;
       const rowsSeg = UI.select([1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: String(n) })), (v) => { layout.rows = Number(v) || 1; save(); draw(); });
-      const sizeSeg = UI.segmented([{ value: 's', label: t('Small') }, { value: 'w', label: t('Wide') }, { value: 'b', label: t('Large') }], (v) => {
+      const sizeSeg = UI.segmented([{ value: 's', icon: 'small', label: t('Small') }, { value: 'w', icon: 'wide', label: t('Wide') }, { value: 'b', icon: 'large', label: t('Large') }], (v) => {
         const it = layout.items.find((x) => x.id === sel);
         if (it) { it.s = v; save(); draw(); }
       });
@@ -278,8 +279,8 @@
 
       const badge = (d) => {
         const b = el('span', { class: 'dv-tile-ico' });
-        b.style.background = d.color || 'linear-gradient(#8e8e93, #636366)';
         b.append(typeof d.icon === 'string' ? glyph(d.icon) : d.icon ? d.icon.cloneNode(true) : glyph(''));
+        UI.glassIcon(b, d.color || 'linear-gradient(#8e8e93, #636366)', d.sign || d.id);
         return b;
       };
 
@@ -300,7 +301,7 @@
         grid.replaceChildren(...(placed.length ? placed.map(({ it, col, row, w, h }) => {
           const d = byId.get(it.id);
           const size = w === 1 ? 'small' : h === 1 ? 'wide' : 'large';
-          const b = el('button', { class: `dv-tile ${size}${d.on ? ' on' : ''}${sel === d.id ? ' sel' : ''}${d.has === false ? ' missing' : ''}`, attrs: { 'aria-pressed': d.on ? 'true' : 'false', 'aria-label': d.label } },
+          const b = el('button', { class: `dv-tile ${size}${d.on ? ' on' : d.on === false ? ' off' : ''}${sel === d.id ? ' sel' : ''}${d.has === false ? ' missing' : ''}`, attrs: { 'aria-pressed': d.on ? 'true' : 'false', 'aria-label': d.label } },
             [badge(d), el('span', { class: 'dv-tile-text' }, [el('span', { class: 'dv-tile-label', text: d.label }), d.state ? el('span', { class: 'dv-tile-state', text: d.state }) : null])]);
           b.style.gridColumn = `${col + 1} / span ${w}`;
           b.style.gridRow = `${row + 1} / span ${h}`;
@@ -415,9 +416,9 @@
       const card = UI.el('div', { class: 'card dv-media' }, media ? [media.el] : []);
       return {
         el: card,
-        update(s, ov) {
+        update(s) {
           if (media) media.update(s);
-          card.hidden = !media || media.el.hidden || (s.audio || {}).phoneMedia === false || ov.media === false;
+          card.hidden = !media || media.el.hidden || (s.audio || {}).phoneMedia === false;
         },
       };
     },
@@ -506,12 +507,11 @@
       return {
         el: lower,
         update(s, { phone, devName, top = [], ready = false }) {
-          const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
           // latest notifications: while Notifications is on
           const nf = s.notifs || {};
           const history = (nf.history || []).slice(0, 6);
-          notifCard.hidden = !nf.receive || ov.notifs === false;
+          notifCard.hidden = !nf.receive;
           const nk = JSON.stringify([history.map((h) => [h.id, h.at, h.actions]), Object.keys(nf.historyIcons || {}).length, devName, phone]);
           if (nk !== notifKey) {
             notifKey = nk;
@@ -538,7 +538,7 @@
           // the clipboard's recent items: while Clipboard is on
           const cb = s.clipboard || {};
           const recent = (cb.history || []).slice(0, 4);
-          clipCard.hidden = !cb.enabled || ov.clipboard === false;
+          clipCard.hidden = !cb.enabled;
           const ck = JSON.stringify([recent.map((h) => [h.at, h.dir, !!(h.image && h.image.copy)]), cb.historySize, devName, Math.floor(Date.now() / 15000)]);
           if (!clipCard.hidden && ck !== clipKey) {
             clipKey = ck;
@@ -560,14 +560,14 @@
           // send files: while sending files is on (the Mac has no switch for it: always)
           const fl = s.files || {};
           canSend = fl.dropToMac !== false;
-          dropCard.hidden = !canSend || ov.files === false;
+          dropCard.hidden = !canSend;
           dropHint.textContent = t('They go to {name}’s Downloads', { name: devName });
 
           // most used apps: the phone's own order (Usage access), else what was opened from here
           if (appsCard) {
             const apps = (UI.phoneAssets && UI.phoneAssets.apps) || [];
             const list = top.map((id) => apps.find((a) => a.id === id)).filter(Boolean).slice(0, 8);
-            appsCard.hidden = !list.length || ov.apps === false;
+            appsCard.hidden = !list.length;
             const ak = JSON.stringify([list.map((a) => a.id), ready]);
             if (ak !== appsKey) {
               appsKey = ak;

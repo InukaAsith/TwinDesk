@@ -27,7 +27,7 @@ UI.tab({
       if (message.startsWith('Couldn’t list this PC’s apps: ')) return t('Couldn’t list this PC’s apps: {error}', { error: message.slice('Couldn’t list this PC’s apps: '.length) });
       return message;
     };
-    const refresh = UI.button(t('Refresh'), () => api.listApps(), 'small');
+    const refresh = UI.button(t('Refresh'), () => api.listApps(), 'small grow');
     const filter = el('input', { type: 'search', placeholder: t('Search apps'), autocomplete: 'off', spellcheck: false, attrs: { 'aria-label': t('Search apps') } });
     const grid = el('div', { class: 'app-grid', attrs: { 'data-literal': '' } });
     const status = UI.row('', '');

@@ -2286,7 +2286,7 @@
   "{count} couldn’t be removed": "{count} ਹਟਾਏ ਨਹੀਂ ਜਾ ਸਕੇ",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "ਹਰ ਫ਼ੋਨ ਵਿੰਡੋ ਦੇ ਸੱਜੇ ਪਾਸੇ ਸਾਰੇ ਬਟਨ: ਆਵਾਜ਼, ਘੁਮਾਓ, ਸਕ੍ਰੀਨਸ਼ਾਟ ਤੇ ਹੋਰ। ਬੰਦ: ਸਿਰਲੇਖ ਪੱਟੀ ਵਿੱਚ ਪਿੱਛੇ, ਹੋਮ, ਹਾਲੀਆ ਤੇ ਨੋਟੀਫਿਕੇਸ਼ਨਾਂ।",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ ਐਪਾਂ ਇੰਸਟਾਲ ਕਰੋ",
+  "Install Apps": "ਐਪਾਂ ਇੰਸਟਾਲ ਕਰੋ",
   "Install Android apps (.apk) from {computer} on the phone": "{computer} ਤੋਂ Android ਐਪਾਂ (.apk) ਫ਼ੋਨ ’ਤੇ ਇੰਸਟਾਲ ਕਰੋ",
   "Installing {done} of {total}…": "{total} ਵਿੱਚੋਂ {done} ਇੰਸਟਾਲ ਹੋ ਰਹੀਆਂ ਨੇ…",
   "Install Apps on the Phone": "ਫ਼ੋਨ ’ਤੇ ਐਪਾਂ ਇੰਸਟਾਲ ਕਰੋ",
@@ -2322,8 +2322,7 @@
   "received": "ਮਿਲੀ",
   "sent": "ਭੇਜੀ",
   "Style": "ਸਟਾਈਲ",
-  "Glass: soft colours from the accent behind translucent cards": "ਗਲਾਸ: ਪਾਰਦਰਸ਼ੀ ਕਾਰਡਾਂ ਪਿੱਛੇ ਐਕਸੈਂਟ ਦੇ ਹਲਕੇ ਰੰਗ",
-  "look.glass": "ਗਲਾਸ",
+  "look.glass": "Aether",
   "look.simple": "ਸਾਦਾ",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Tailscale ਰਾਹੀਂ ਜੋੜੋ",
@@ -2441,7 +2440,6 @@
   "Ring the phone": "ਫ਼ੋਨ ’ਤੇ ਘੰਟੀ ਵਜਾਓ",
   "Lock or sleep the computer": "ਕੰਪਿਊਟਰ ਲੌਕ ਕਰੋ ਜਾਂ ਸਲੀਪ ਕਰੋ",
   "Dark mode": "ਡਾਰਕ ਮੋਡ",
-  "Glass or simple look": "ਗਲਾਸ ਜਾਂ ਸਾਦੀ ਦਿੱਖ",
   "Arrange the pages": "ਪੇਜ ਤਰਤੀਬ ਦਿਓ",
   "Modules: turn pages off": "ਮੋਡਿਊਲ: ਪੇਜ ਬੰਦ ਕਰੋ",
   "Run in the background": "ਪਿੱਛੇ ਚੱਲਦਾ ਰਹੇ",
@@ -4196,5 +4194,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "ਵਿੰਡੋਆਂ ਵਿੱਚ ਫ਼ੋਨ ਦੀਆਂ ਐਪਾਂ, ਇੱਥੇ ਪੂਰੀ ਸਕ੍ਰੀਨ ਅਤੇ ਕੈਮਰੇ ਲਈ। ਫ਼ੋਨ ਇੱਕ ਵਾਰ ਪੁੱਛਦਾ ਹੈ।",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "ਤੁਹਾਡੇ ਸਾਰੇ ਡਿਵਾਈਸਾਂ ਨਾਲ ਇੱਕੋ ਗੱਲਬਾਤ: ਸੁਨੇਹਾ, ਲਿੰਕ, ਤਸਵੀਰ ਜਾਂ ਫ਼ਾਈਲ ਭੇਜੋ ਅਤੇ ਉਹ ਹਰ ਇੱਕ ’ਤੇ ਦਿਸੇਗੀ। ਉੱਪਰਲੇ ਸਵਿੱਚ ਨਾਲ ਚਾਲੂ ਕਰੋ।",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "ਇਸ ਕੰਪਿਊਟਰ ਦੀ ਆਵਾਜ਼, ਚੱਲ ਰਿਹਾ ਮੀਡੀਆ, ਚਮਕ, Bluetooth, ਵਿੰਡੋਆਂ ਅਤੇ ਐਪਾਂ ਵੇਖਣਾ ਅਤੇ ਬਦਲਣਾ",
-  "Only Windows tells of apps in full screen": "ਸਿਰਫ਼ Windows ਪੂਰੀ ਸਕ੍ਰੀਨ ਵਾਲੀਆਂ ਐਪਾਂ ਬਾਰੇ ਦੱਸਦਾ ਹੈ"
+  "Only Windows tells of apps in full screen": "ਸਿਰਫ਼ Windows ਪੂਰੀ ਸਕ੍ਰੀਨ ਵਾਲੀਆਂ ਐਪਾਂ ਬਾਰੇ ਦੱਸਦਾ ਹੈ",
+  "Several speakers at once": "ਇੱਕੋ ਵੇਲੇ ਕਈ ਸਪੀਕਰ",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "ਇਸ ਕੰਪਿਊਟਰ ਦੀ ਆਵਾਜ਼ ਇਸਦੇ ਆਪਣੇ ਹੋਰ ਸਪੀਕਰਾਂ ਅਤੇ ਹੈੱਡਫੋਨਾਂ ’ਤੇ, ਹਰ ਇੱਕ ਦੀ ਆਪਣੀ ਆਵਾਜ਼ ਨਾਲ। ਕਿਸੇ ਹੋਰ ਡਿਵਾਈਸ ਦੀ ਲੋੜ ਨਹੀਂ।",
+  "Pages": "ਪੰਨੇ"
 });

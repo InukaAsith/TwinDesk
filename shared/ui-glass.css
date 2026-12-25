@@ -1,5 +1,6 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
-/* General › Appearance › Style › Glass (html.glass; shared/look-early.js and UI.look set it): the
+/* Glass, the look until 3.4.2: what Aether (General › Appearance › Style, the default) is built on in ui-look.css,
+   and a store theme with "base": "glass" as it was (html.glass; shared/look-early.js and UI.look set it): the
    iPad app's look on the computers. One soft gradient of the accent behind the whole window (into
    its neighbour on the colour wheel, as the iPad's backdrop); the sidebar a frosted pane over it;
    cards a touch translucent with a lit top edge; what the accent fills (the selection, tiles that

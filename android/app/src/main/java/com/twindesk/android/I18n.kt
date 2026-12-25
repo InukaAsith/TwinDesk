@@ -46,6 +46,8 @@ object I18n {
     private fun known(code: String) = LANGUAGES.any { it.first == code }
 
     // An explicit Chinese script takes priority over the region.
+    fun locale(): Locale = Locale.forLanguageTag(lang)
+
     fun resolve(pref: String, system: Locale = Locale.getDefault()): String = when {
         known(pref) -> pref
         system.language == "zh" && (system.script == "Hant" || system.script != "Hans" && system.country in setOf("TW", "HK", "MO")) -> "zh-TW"

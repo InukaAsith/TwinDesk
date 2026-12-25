@@ -52,9 +52,9 @@
   const AWAY_HIDE = ['papps', 'apps', 'remote', 'camera', 'terminal', 'mount', 'mirror', 'ios-mirror', 'pfiles', 'phone', 'biounlock'];
   UI.AWAY_HIDE = AWAY_HIDE;
   // With nothing connected the sidebar has only these: Home, Connection, Explore, what works on its own
-  // (File Sharing's shelf and Send, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
+  // (File Sharing's shelf and Send, Audio's own speakers, Multi-device, TwinDesk Web, TwinDesk iPhone), General and About.
   // The rest come with a device, or with Explore's preview.
-  const ALWAYS = ['home', 'connection', 'explore', 'files', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
+  const ALWAYS = ['home', 'connection', 'explore', 'files', 'audio', 'multi', 'web', 'iossign', 'airplay', 'general', 'about', 'debug', 'meshmgr', 'fullkvm']; // fullkvm: Login & admin (Professional), this computer's own
   UI.ALWAYS_PAGES = ALWAYS;
   const bare = (def, s) => !def.web && !ALWAYS.includes(UI.baseOf(def)) && !previewing(s) && !UI.anyConnected(s)
     && (!awayOf(s) || AWAY_HIDE.includes(UI.baseOf(def)))

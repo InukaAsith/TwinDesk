@@ -2286,7 +2286,7 @@
   "{count} couldn’t be removed": "{count} ඉවත් කළ නොහැකි විය",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "සෑම දුරකථන කවුළුවකම දකුණේ ඇති සියලු බොත්තම්: volume, rotate, screenshot සහ තවත්. ක්‍රියාවිරහිත: title bar හි Back, Home, Recents සහ Notifications.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Apps ස්ථාපනය කරන්න",
+  "Install Apps": "Apps ස්ථාපනය කරන්න",
   "Install Android apps (.apk) from {computer} on the phone": "{computer} වෙතින් Android apps (.apk) දුරකථනයට ස්ථාපනය කරන්න",
   "Installing {done} of {total}…": "{total} න් {done} ස්ථාපනය කරමින්…",
   "Install Apps on the Phone": "දුරකථනයට Apps ස්ථාපනය කරන්න",
@@ -2322,8 +2322,7 @@
   "received": "ලැබුණි",
   "sent": "යැවිණි",
   "Style": "ශෛලිය",
-  "Glass: soft colours from the accent behind translucent cards": "Glass: පාරදෘශ්‍ය කාඩ්පත් පිටුපස accent වර්ණ වලින් මෘදු වර්ණ",
-  "look.glass": "Glass",
+  "look.glass": "Aether",
   "look.simple": "Simple",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Tailscale හරහා සම්බන්ධ වන්න",
@@ -2441,7 +2440,6 @@
   "Ring the phone": "දුරකථනය නාද කරන්න",
   "Lock or sleep the computer": "පරිගණකය අගුළු දමන්න හෝ නිද්‍රාවට යවන්න",
   "Dark mode": "Dark mode",
-  "Glass or simple look": "Glass හෝ simple පෙනුම",
   "Arrange the pages": "පිටු සකසන්න",
   "Modules: turn pages off": "Modules: පිටු ක්‍රියාවිරහිත කරන්න",
   "Run in the background": "පසුබිමේ ධාවනය කරන්න",
@@ -4196,5 +4194,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "කවුළුවල දුරකථන යෙදුම්, මෙහි සම්පූර්ණ තිරය සහ කැමරාව සඳහා. දුරකථනය එක් වරක් අසයි.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "ඔබේ සියලු උපාංග සමඟ එක සංවාදයක්: පණිවිඩයක්, සබැඳියක්, පින්තූරයක් හෝ ගොනුවක් යවන්න, එය සෑම උපාංගයකම දිස්වේ. ඉහළ ඇති ස්විචයෙන් ක්‍රියාත්මක කරන්න.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "මෙම පරිගණකයේ ශබ්දය, වාදනය වන මාධ්‍ය, දීප්තිය, Bluetooth, කවුළු සහ යෙදුම් බැලීම හා වෙනස් කිරීම",
-  "Only Windows tells of apps in full screen": "සම්පූර්ණ තිරයේ ඇති යෙදුම් ගැන දන්වන්නේ Windows පමණි"
+  "Only Windows tells of apps in full screen": "සම්පූර්ණ තිරයේ ඇති යෙදුම් ගැන දන්වන්නේ Windows පමණි",
+  "Several speakers at once": "එකවර ස්පීකර් කිහිපයක්",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "මෙම පරිගණකයේ ශබ්දය එහිම තවත් ස්පීකර් සහ හෙඩ්ෆෝන් වලින්, එක් එක් සඳහා වෙනම ශබ්ද මට්ටමක් සමඟ. වෙනත් උපාංගයක් අවශ්‍ය නැත.",
+  "Pages": "පිටු"
 });

@@ -79,22 +79,23 @@ function contactsBackupCard() {
 const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
 
 // The call going on, with its buttons: on this page, and on the phone's Home (shared/ui-live-cards.js).
-UI.callNow = () => {
+UI.callNow = (title = tr('Now')) => {
   const { el, api } = UI;
   const avatarSlot = el('span');
   const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
   const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
   const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
-  const answer = UI.button(tr('Answer'), () => act('answer'), 'primary');
-  const decline = UI.button(tr('Decline'), () => act('end'), 'danger');
+  const answer = UI.btnIcon(UI.button(tr('Answer'), () => act('answer'), 'primary'), 'call');
+  const decline = UI.btnIcon(UI.button(tr('Decline'), () => act('end'), 'danger'), 'hangup');
   const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
   const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: UI.state.hub.audio && UI.state.hub.audio.here ? 'phone' : 'here' }));
-  const end = UI.button(tr('End'), () => act('end'), 'danger');
+  const end = UI.btnIcon(UI.button(tr('End'), () => act('end'), 'danger'), 'hangup');
   // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
   // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
   const silence = UI.button(tr('Silence'), () => act('silence'));
   const hold = UI.button(tr('Hold'), () => act('hold', { on: !(UI.state.hub && UI.state.hub.call && UI.state.hub.call.held) }));
   const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
+  UI.btnIcon(tonesBtn, 'keypad');
   const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
   const tones = el('div', { hidden: true }, [sent, el('div', { class: 'hub-keypad' }, KEYS.map(([k, s]) => {
     const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: s })]);
@@ -102,7 +103,7 @@ UI.callNow = () => {
     return b;
   }))]);
   const nowRow = el('div', { class: 'row hub-call' }, [avatarSlot, el('div', { class: 'text' }, [who, sub]), el('div', { class: 'controls' }, [silence, mute, hold, tonesBtn, where, decline, end, answer])]);
-  const nowCard = UI.card(tr('Now'), [nowRow, tones]);
+  const nowCard = UI.card(title, [nowRow, tones]);
   return {
     el: nowCard,
     update(h) {
@@ -120,15 +121,15 @@ UI.callNow = () => {
         decline.hidden = !ringing;
         end.hidden = ringing;
         mute.hidden = ringing;
-        mute.textContent = h.muted ? tr('Unmute') : tr('Mute');
+        UI.btnIcon(mute, h.muted ? 'mic' : 'micOff', h.muted ? tr('Unmute') : tr('Mute'));
         where.hidden = ringing || !bt || h.audio.canMove === false;
-        where.textContent = bt && h.audio.here ? tr('Sound on the phone') : tr('Sound here');
+        UI.btnIcon(where, 'sound', bt && h.audio.here ? tr('Sound on the phone') : tr('Sound here'));
         const can = c.can || [];
         silence.hidden = !ringing || !can.includes('silence');
         silence.disabled = !!c.silenced;
-        silence.textContent = c.silenced ? tr('Silenced') : tr('Silence');
+        UI.btnIcon(silence, 'silence', c.silenced ? tr('Silenced') : tr('Silence'));
         hold.hidden = ringing || !can.includes('hold');
-        hold.textContent = c.held ? tr('Resume') : tr('Hold');
+        UI.btnIcon(hold, c.held ? 'resume' : 'hold', c.held ? tr('Resume') : tr('Hold'));
         tonesBtn.hidden = ringing || !can.includes('dtmf');
         if (tonesBtn.hidden) { tones.hidden = true; tonesBtn.classList.remove('on'); }
       } else {
@@ -159,29 +160,26 @@ UI.tab({
     const nowCard = now.el;
     const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
 
+    const empty = (text, icon) => el('div', { class: 'hub-empty' }, text ? [UI.lineIcon(icon), el('span', { text })] : []);
+
     // Call a number: typed, or on the keypad; the contacts it matches show under it.
     const number = el('input', { type: 'tel', class: 'hub-input hub-number', placeholder: tr('Enter a number'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tr('Number') } });
-    const callBtn = UI.button(tr('Call'), () => dial(number.value), 'primary');
-    const padBtn = UI.button(tr('Keypad'), () => { pad.hidden = !pad.hidden; padBtn.classList.toggle('on', !pad.hidden); number.focus(); });
+    const callBtn = UI.button(tr('Call'), () => dial(number.value), 'primary cl-call');
     // Two SIMs or more: which one the call goes out on ('' is the phone's default).
     const simPick = UI.select([{ value: '', label: tr('Default SIM') }], () => {});
     simPick.el.setAttribute('aria-label', tr('SIM'));
-    const pad = el('div', { class: 'hub-keypad', hidden: true }, [
-      ...KEYS.map(([k, sub]) => {
-        const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: sub })]);
-        b.onclick = () => key(k);
-        return b;
-      }),
-      el('span'),
-      Object.assign(el('button', { class: 'hub-key hub-key-call', title: tr('Call'), attrs: { 'aria-label': tr('Call') } }, [UI.icon('call')]), { onclick: () => dial(number.value) }),
-      Object.assign(el('button', { class: 'hub-key hub-key-del', text: '⌫', title: tr('Delete'), attrs: { 'aria-label': tr('Delete') } }), {
-        onclick: () => { number.value = number.value.slice(0, -1); typed(); number.focus(); },
-      }),
-    ]);
+    const pad = el('div', { class: 'hub-keypad' }, KEYS.map(([k, sub]) => {
+      const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: sub })]);
+      b.onclick = () => key(k);
+      return b;
+    }));
+    const eraseBtn = el('button', { class: 'cl-erase', title: tr('Delete'), attrs: { 'aria-label': tr('Delete') } }, [UI.lineIcon('erase')]);
+    eraseBtn.onclick = () => { number.value = number.value.slice(0, -1); typed(); number.focus(); };
     const matches = el('div', { class: 'hub-list' });
     // A code (*#06#, call forwarding…) isn't dialed from here: the phone's dialer opens with it.
     const onPhone = el('div', { class: 'hint', hidden: true, text: tr('The code is in the phone’s dialer: tap Call there to run it.') });
-    const dialCard = UI.card(tr('Call'), [el('div', { class: 'row hub-dial' }, [number, simPick.el, padBtn, callBtn]), onPhone, pad, matches]);
+    const dialCard = UI.card(tr('Call'), [el('div', { class: 'cl-dial' }, [el('div', { class: 'cl-num' }, [number, eraseBtn]), matches, simPick.el, pad, callBtn, onPhone])]);
+    dialCard.classList.add('cl-dialer');
     UI.hubOn('call.done', (m) => {
       if (m.a !== 'dial') return;
       onPhone.hidden = !m.onPhone;
@@ -206,13 +204,14 @@ UI.tab({
     const typed = () => {
       const v = number.value.trim();
       callBtn.disabled = !isNumber(v);
+      eraseBtn.hidden = !number.value;
       const d = digits(v).replace(/^\+/, '');
       const hits = d.length >= 3 ? contacts.filter((p) => p.numbers.some((x) => has(x.n, d))).slice(0, 4) : [];
       matches.replaceChildren(...hits.map((p) => contactRow(p, d)));
     };
     number.oninput = typed;
     number.onkeydown = (e) => { if (e.key === 'Enter') dial(number.value); };
-    callBtn.disabled = true;
+    callBtn.disabled = eraseBtn.hidden = true;
 
     // The phone's contacts: all of them, searched here.
     let contacts = []; // [{name, starred, numbers: [{n, label}]}]
@@ -223,7 +222,7 @@ UI.tab({
     const moreContacts = UI.button(tr('Show more'), () => { shownContacts += 100; showContacts(); }, 'small');
     const loadContacts = () => { contactsLoaded = true; UI.hubAsk({ t: 'contacts', q: '' }); };
     const contactsCard = UI.card(tr('Contacts'), [el('div', { class: 'row hub-dial' }, [search]), contactList, el('div', { class: 'hub-more' }, [moreContacts])],
-      { actions: [UI.button(tr('Refresh'), loadContacts, 'small')] });
+      { actions: [UI.button(tr('Refresh'), loadContacts, 'small grow')] });
     // A contact with a Call button; with several numbers, which one (the one matching `d` first).
     const contactRow = (p, d = '') => {
       const nums = p.numbers;
@@ -235,7 +234,7 @@ UI.tab({
         pick.set(first.n);
       }
       const r = UI.row(p.name, nums.length > 1 ? tr('{count} numbers', { count: nums.length }) : line(first),
-        [pick && pick.el, UI.button(tr('Call'), () => dial(pick ? pick.el.value : first.n), 'small')].filter(Boolean), { literal: true });
+        [pick && pick.el, UI.button(tr('Call'), () => dial(pick ? pick.el.value : first.n), 'small grow')].filter(Boolean), { literal: true });
       if (p.starred) r.label.classList.add('hub-starred');
       r.prepend(UI.avatar(p.name));
       return r;
@@ -245,7 +244,7 @@ UI.tab({
       const d = digits(q).replace(/^\+/, '');
       const list = !q ? contacts : contacts.filter((p) => p.name.toLowerCase().includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
       contactList.replaceChildren(...list.slice(0, shownContacts).map((p) => contactRow(p, d.length >= 2 ? d : '')));
-      if (!list.length) contactList.append(el('div', { class: 'hub-empty', text: !contactsLoaded ? '' : q ? tr('No contacts match') : contacts.length ? '' : tr('No contacts on the phone') }));
+      if (!list.length) contactList.append(empty(!contactsLoaded ? '' : q ? tr('No contacts match') : contacts.length ? '' : tr('No contacts on the phone'), 'person'));
       moreContacts.hidden = list.length <= shownContacts;
     };
     let searchTimer = 0;
@@ -303,24 +302,25 @@ UI.tab({
 
     // The call history.
     const recent = el('div', { class: 'hub-list hub-scroll' });
-    const reload = UI.button(tr('Refresh'), () => UI.hubAsk({ t: 'call.log', n: 100 }), 'small');
+    const reload = UI.button(tr('Refresh'), () => UI.hubAsk({ t: 'call.log', n: 100 }), 'small grow');
     const recentCard = UI.card(tr('Recent'), [recent], { actions: [reload] });
     const TYPE = { in: tr('Incoming'), out: tr('Outgoing'), missed: tr('Missed'), rejected: tr('Declined'), blocked: tr('Blocked'), voicemail: tr('Voicemail') };
     UI.hubOn('call.log', (m) => {
       recent.replaceChildren(...(m.items || []).map((c) => {
         const r = UI.row(c.name || c.number || tr('Unknown number'), `${TYPE[c.type] || ''}${c.dur && c.type !== 'missed' ? `, ${UI.duration(c.dur)}` : ''}, ${UI.clock(c.at)}`,
-          c.number ? [UI.button(tr('Call'), () => dial(c.number), 'small')] : [], { literal: true });
+          c.number ? [UI.button(tr('Call'), () => dial(c.number), 'small grow')] : [], { literal: true });
         if (c.type === 'missed' || c.type === 'rejected') r.label.classList.add('hub-missed');
+        r.querySelector('.hint').prepend(UI.lineIcon(c.type === 'out' ? 'callOut' : c.type === 'missed' || c.type === 'rejected' ? 'callMissed' : 'callIn'));
         r.prepend(UI.avatar(c.name || c.number));
         return r;
       }));
-      if (!recent.children.length) recent.append(el('div', { class: 'hub-empty', text: m.items ? tr('No calls yet') : '' }));
+      if (!recent.children.length) recent.append(empty(m.items ? tr('No calls yet') : '', 'call'));
     });
 
     // As Notifications and Messages: the calls themselves here, their settings (Sound, Bluetooth setup) behind
     // the gear at the top right; Back returns.
     const backup = contactsBackupCard();
-    const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, recentCard, contactsCard]);
+    const callsMain = el('div', { class: 'calls-main' }, [nowCard, dialCard, el('div', { class: 'cl-lists' }, [recentCard, contactsCard])]);
     const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, storeCard, backup.el]);
     let gearBar = null; // the gear's row: hidden while the settings are open (Back is there)
     const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; if (gearBar) gearBar.hidden = on; };

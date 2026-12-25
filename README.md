@@ -316,7 +316,7 @@ more. With none on, nothing runs.
 <td width="33%" valign="top">
 
 **🎨 Themes**<br>
-Glass, Simple, or one from the store, in light and dark. Pastels is the first, with accent colours of its own. Yours
+Aether, Simple, or one from the store, in light and dark: Pastels, with accent colours of its own, or Classic Glass. Yours
 needs no code.
 
 </td>
@@ -705,7 +705,7 @@ a sleeping computer with Wake-on-LAN.
 | **TwinDesk iPhone** | Sign, install and refresh the iPhone app with your own Apple ID |
 | **Login & UAC** | Windows and Linux: the login screen, UAC and admin windows (TwinDesk Professional, free) |
 | **Plugins** | The [plugin store](#plugins), what's installed, and updates |
-| **General** | Appearance (Glass, Simple or a theme, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
+| **General** | Appearance (Aether, Simple or a theme, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
 
 Every page but General, About, Connection, Overview and Plugins can be switched off in **General › Plugins & Modules**,
 and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does, and runs TwinDesk's commands.

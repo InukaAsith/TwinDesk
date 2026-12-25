@@ -37,7 +37,7 @@
       const { el, api } = UI;
       // Auto, Full (ADB) or Limited (Native: settings.phone.mirror 'auto' | 'adb' | 'native'): the bridge says which it is now.
       const adb = needAdb(tr('Mirroring in Full (ADB) needs it. Set it up once on the Connection page, or choose Limited.'), (s) => ((s.phone || {}).bridge || {}).mirror !== 'native');
-      const mode = UI.segmented([{ value: 'auto', label: tr('Auto') }, { value: 'adb', label: tr('Full (ADB)') }, { value: 'native', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
+      const mode = UI.segmented([{ value: 'auto', icon: 'refresh', label: tr('Auto') }, { value: 'adb', icon: 'terminal', label: tr('Full (ADB)') }, { value: 'native', icon: 'phone', label: tr('Limited') }], (v) => api.setPhone({ mirror: v }));
       const modeRow = UI.row(tr('Show the screen through'), '', [mode.el]);
       const showBtn = UI.button(tr('Show Phone Screen'), () => api.phoneScreen(true), 'primary');
       const showRow = UI.row(tr('Phone screen'), tr('Opens in its own window. Close it any time; the phone keeps running.'), [showBtn]);
@@ -191,7 +191,7 @@
         }, 0));
       }
       // Install Apps (shared/apkinstall.js): .apk files from here, over ADB; only while it's ready.
-      const installBtn = api.phoneInstallApps ? UI.button(tr('+ Install Apps'), () => api.phoneInstallApps(), 'small') : null;
+      const installBtn = api.phoneInstallApps ? UI.button(tr('Install Apps'), () => api.phoneInstallApps(), 'small') : null;
       if (installBtn) installBtn.title = tr('Install Android apps (.apk) from {computer} on the phone', { computer: here });
       const share = UI.appsShare ? UI.appsShare({ compact: true }) : null; // this computer's apps on the phone (shared/ui-apps-share.js)
       if (share) body.append(share.el);
@@ -215,7 +215,7 @@
         if (installBtn) {
           installBtn.hidden = !ready;
           installBtn.disabled = busy;
-          installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('+ Install Apps');
+          installBtn.textContent = busy ? (inst.total > 1 ? tr('Installing {done} of {total}…', { done: inst.done + 1, total: inst.total }) : tr('Installing…')) : tr('Install Apps');
         }
         note.set(ready && !apps.length ? tr('Loading the phone’s apps…') : '');
         const k = JSON.stringify([shown.length, term, ph.assets, ready, more ? more.stamp : 'apps:0']);

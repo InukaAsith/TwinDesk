@@ -20,7 +20,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'), // Overview: the selected device's controls
-  setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code

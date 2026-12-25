@@ -78,8 +78,8 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask); // Multi-device: not there
 
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
-    const via = UI.segmented([{ value: 'auto', label: I18n.t('Auto') }, { value: 'adb', label: I18n.t('Full (ADB)') }, { value: 'phone', label: I18n.t('Limited (Accessibility)') }],
-      (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
+    const via = UI.pictures([{ value: 'auto', pic: 'via-auto', label: I18n.t('Auto') }, { value: 'adb', pic: 'via-adb', label: I18n.t('Full (ADB)') }, { value: 'phone', pic: 'via-app', label: I18n.t('Limited (Accessibility)') }],
+      (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }), I18n.t('Control the phone with'));
     // With a phone: its own card on top, with the way to its wireless debugging (Connection).
     const adbBtn = UI.button(I18n.t('Wireless Debugging'), () => (UI.goSection ? UI.goSection('connection', 'adb') : UI.go('connection')), 'small');
     const viaRow = UI.row(I18n.t('Control the phone with'), '', [via.el, adbBtn]);

@@ -485,7 +485,6 @@
   "Password": "סיסמה",
   "Pause": "השהה",
   "Permissions": "הרשאות",
-  "Phone": "טלפון",
   "Phone notifications on the computer": "התראות הטלפון במחשב",
   "Phone photos on the computer": "תמונות הטלפון במחשב",
   "Phone · Connected": "טלפון · מחובר",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "עמוד שכבוי אינו מוצג. התכונה שלו שומרת על המתג בעמוד שלה.",
   "Activity": "פעילות",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "הפעילות כבויה: שום דבר לא נקרא או נרשם. הפעל אותה באמצעות המתג למעלה.",
-  "Clipboard, notifications and files, newest first.": "לוח העתקה, התראות וקבצים, מהחדש לישן.",
   "Copied here": "הועתק כאן",
   "Finished": "הסתיים",
   "Modules": "מודולים",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "הג׳ירוסקופ של הבקר הוא זה של המכשיר הזה. אפשר ל-TwinDesk לקרוא את התנועה שלו.",
   "Desktops": "שולחנות עבודה",
   "Desktop {n}": "שולחן עבודה {n}",
-  "New desktop": "שולחן עבודה חדש"
+  "New desktop": "שולחן עבודה חדש",
+  "Now": "עכשיו",
+  "Today": "היום",
+  "Volume": "עוצמת שמע"
 }

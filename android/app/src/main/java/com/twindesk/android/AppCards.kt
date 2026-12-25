@@ -79,7 +79,7 @@ private fun Choice(items: List<Pair<String, String>>, selected: String, onPick: 
         for ((id, label) in items) {
             val on = id == selected
             Box(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(50)).background(if (on) pal.accent else Color.Transparent).clickable { onPick(id) }, contentAlignment = Alignment.Center) {
-                Text(label, color = if (on) Color.White else pal.muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp)
+                Text(label, color = if (on) pal.onAccent else pal.muted, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, fontSize = 14.sp)
             }
         }
     }

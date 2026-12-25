@@ -57,9 +57,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -374,12 +371,13 @@ fun App(core: Core, resumed: Int) {
         Tab.entries.firstOrNull { it.name == name }?.takeIf { shown(core, it) }?.let { tab = it; more = false }
     }
 
-    Box(Modifier.fillMaxSize().background(pal.content)) {
+    // The phone's page is the whole window (dark: the darker one); the tablet's a sheet beside the sidebar.
+    Box(Modifier.fillMaxSize().background(if (wide || pal.text.luminance() > 0.5f) pal.content else pal.sheet)) {
         if (wide) {
             Row(Modifier.safeDrawingPadding()) {
                 Sidebar(core, v, tab) { tab = it }
                 // the page in a rounded sheet beside the sidebar, as the phone's under its branding
-                Box(Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 10.dp, bottom = 10.dp).clip(RoundedCornerShape(28.dp)).background(pal.sheet)) {
+                Box(Modifier.weight(1f).fillMaxHeight().padding(top = 10.dp, end = 10.dp, bottom = 10.dp).clip(RoundedCornerShape(32.dp)).background(pal.sheet)) {
                     Page(core, v, resumed, tab, Modifier.fillMaxSize())
                 }
             }
@@ -400,13 +398,10 @@ fun App(core: Core, resumed: Int) {
                 if (shown(core, back.first)) { tab = back.first; more = back.second }
             }
             Column(Modifier.safeDrawingPadding()) {
-                if (!more && tab == BOTTOM.first()) TopIdentity(core, v) // TwinDesk on the main page only
-                else Spacer(Modifier.height(10.dp))
-                // The page in a big rounded sheet under the branding; the bar floats at its bottom.
-                Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(pal.sheet)) {
+                Column(Modifier.weight(1f).fillMaxWidth()) {
                 if (more) MoreList(core, v, BOTTOM, Modifier.weight(1f)) { go(it, false) }
                 else Page(core, v, resumed, tab, Modifier.weight(1f))
-                // Line icons, the selected one on a pill of the accent colour, a label under each.
+                // Line icons; the open page's is a pill in the accent with its name.
                 // The bar floats off the edges, rounded (the tablet keeps the sidebar). Search is the
                 // round button at the right (Search.kt). Holding the bar opens Arrange.
                 PhoneBottomChrome(buildList {
@@ -430,29 +425,23 @@ fun App(core: Core, resumed: Int) {
     }
 }
 
-// The top of the sidebar: the logo, TwinDesk, and who is connected (the Mac's `.identity`).
+// The top of the sidebar: TwinDesk and Search; under them, while nothing is connected, that (a connected device has its card).
 @Composable
-private fun Identity(core: Core, v: Int, logo: Int) {
+private fun Identity(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Logo(logo)
-        Column(Modifier.padding(start = 12.dp)) {
-            Text("TwinDesk", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = pal.text)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val h = core.host
-                val ph = core.peer.takeIf { h == null && it.connected }
-                Dot(when { h != null || ph != null -> pal.good; core.link.pair != null || core.link.state == "connecting" -> pal.warn; else -> pal.faint }, 7)
+    Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("TwinDesk", fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = pal.text)
+            if (core.host == null && !core.peer.connected) Row(verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (core.link.pair != null || core.link.state == "connecting") pal.warn else pal.faint, 7)
                 Text(
-                    when {
-                        h != null -> h.name + " · " + tr(core.net.via) + (core.link.rttMs?.let { " · $it ms" } ?: "")
-                        ph != null -> ph.peerName + " · " + tr("Phone")
-                        core.link.pair != null -> tr("Pairing…")
-                        core.link.state == "connecting" -> tr("Connecting…")
-                        else -> tr("Not connected")
-                    },
+                    when { core.link.pair != null -> tr("Pairing…"); core.link.state == "connecting" -> tr("Connecting…"); else -> tr("Not connected") },
                     color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp),
                 )
             }
+        }
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable { Search.open.value = true }, contentAlignment = Alignment.Center) {
+            Icon(Ico.search, tr("Search"), tint = pal.muted, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -461,8 +450,7 @@ private fun Identity(core: Core, v: Int, logo: Int) {
 private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Column(Modifier.width(250.dp).fillMaxHeight().background(pal.sidebar).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 14.dp)) {
-        Box(Modifier.padding(start = 4.dp, bottom = 18.dp)) { Identity(core, v, 54) }
-        SearchField() // Search.kt
+        Box(Modifier.padding(bottom = 12.dp)) { Identity(core, v) }
         AwayTile(core, v) // the device last connected, while away (Home.kt)
         Devices(core, v) { go(Tab.Overview) }
         var group: String? = null
@@ -486,38 +474,48 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
     val peer = core.peer
     val host = core.host
     val phone = peer.connected && host == null
-    class Dev(val id: String, val name: String, val isPhone: Boolean, val connected: Boolean, val sub: String, val go: () -> Unit)
+    class Dev(val id: String, val name: String, val isPhone: Boolean, val connected: Boolean, val sub: String, val busy: Boolean = false, val go: () -> Unit)
     val list = mutableListOf<Dev>()
-    if (host != null) list += Dev(host.id, host.name, false, true, tr(core.net.via) + (link.rttMs?.let { " · $it ms" } ?: ""), open)
-    if (phone) list += Dev(peer.peerId, peer.peerName, true, true, tr("Phone · Connected"), open)
+    if (host != null) list += Dev(host.id, host.name, false, true, tr(core.net.via) + (link.rttMs?.let { " · $it ms" } ?: ""), go = open)
+    if (phone) list += Dev(peer.peerId, peer.peerName, true, true, tr("Phone · Connected"), go = open)
     for (h in core.hosts()) {
         if (h.id == host?.id || !core.isNear(h.id)) continue
         val connecting = link.state == "connecting" && link.host?.id == h.id
-        list += Dev(h.id, h.name, false, false, if (connecting) tr("Connecting…") else tr("Nearby · Tap to connect")) {
+        list += Dev(h.id, h.name, false, false, if (connecting) tr("Connecting…") else tr("Nearby · Tap to connect"), connecting) {
             if (peer.connected) peer.disconnect()
             if (host != null) core.switchTo(h) else core.connect(h)
         }
     }
     if (peer.on) for (f in peer.nearby()) {
         if (!peer.isPaired(f.id) || (phone && f.id == peer.peerId)) continue
-        list += Dev(f.id, f.name, true, false, if (peer.waitingFor == f.id) tr("Requesting connection…") else tr("Nearby · Tap to connect")) { peer.connect(f) }
+        list += Dev(f.id, f.name, true, false, if (peer.waitingFor == f.id) tr("Requesting connection…") else tr("Nearby · Tap to connect"), peer.waitingFor == f.id) { peer.connect(f) }
     }
     if (list.isEmpty()) return
     Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val one = list.singleOrNull { !it.connected }
         for (d in list) {
-            val shape = RoundedCornerShape(12.dp)
+            if (d === one) { // the only one nearby: a line with Connect, as the computers' sidebar has it
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(if (pal.text.luminance() > 0.5f) pal.card else pal.sheet).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (d.busy) d.sub else tr("{name} nearby", "name" to d.name), color = pal.muted, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (!d.busy) Box(Modifier.padding(start = 8.dp).height(36.dp).clip(RoundedCornerShape(50)).background(pal.chip).clickable(onClick = d.go).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(tr("Connect"), color = pal.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+                continue
+            }
+            val shape = RoundedCornerShape(22.dp)
             Row(
                 Modifier.fillMaxWidth().clip(shape)
-                    .background(if (d.connected) pal.accentSoft else pal.card)
-                    .border(1.dp, if (d.connected) pal.accent.copy(alpha = 0.7f) else pal.line, shape)
-                    .clickable(onClick = d.go).padding(horizontal = 10.dp, vertical = 8.dp),
+                    .background(if (pal.text.luminance() > 0.5f) pal.card else pal.sheet)
+                    .clickable(onClick = d.go).padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(pal.content), contentAlignment = Alignment.Center) {
-                    Icon(if (d.isPhone) Ico.phone else Ico.display, null, tint = if (d.connected) pal.accent else pal.muted, modifier = Modifier.size(20.dp))
-                }
+                Tile(if (d.isPhone) Ico.phone else Ico.display, emptyList(), 32, alpha = if (d.connected) 1f else 0.6f)
                 Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                    Text(d.name, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(d.name, color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(d.sub, color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (d.connected) Dot(pal.good, 7)
@@ -527,15 +525,9 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
 }
 
 @Composable
-private fun TopIdentity(core: Core, v: Int) {
-    @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp)) { Identity(core, v, 36) }
-}
-
-@Composable
 private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, go: (Tab) -> Unit) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp)) {
         PageHead(tr("More"), "")
         SearchField() // Search.kt
         MacCard {
@@ -562,11 +554,11 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
     LaunchedEffect(tab) { NewMark.see(core, tab.name) } // shown: its New pill goes
     // Drop: the conversation fills the page, which doesn't scroll (its messages do).
     if (tab == Tab.Drop && !peerMode(core)) {
-        Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f)) { DropPage(core, v) } }
+        Column(modifier.fillMaxHeight().padding(horizontal = 24.dp, vertical = 20.dp)) { Column(Modifier.widthIn(max = 820.dp).weight(1f).align(Alignment.CenterHorizontally)) { DropPage(core, v) } }
         return
     }
-    Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
-        Column(Modifier.widthIn(max = if (tab == Tab.Overview) 1200.dp else 820.dp)) { // Home's cards side by side on a tablet
+    Column(modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = if (LocalConfiguration.current.screenWidthDp >= 600) 24.dp else 16.dp, vertical = 20.dp)) {
+        Column(Modifier.widthIn(max = if (tab == Tab.Overview || tab == Tab.Activity) 1200.dp else 820.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) { // Home's cards side by side on a tablet
             if (peerMode(core) && tab != Tab.Overview && tab != Tab.Connection && tab != Tab.General && tab != Tab.About) PeerPage(core, v, tab.name)
             else when (tab) {
                 Tab.Overview -> HomePage(core, v, homeTabs(core), LocalConfiguration.current.screenWidthDp >= 600)
@@ -607,7 +599,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
 private val ROW_PAD = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp)
 
 @Composable
-private fun Primary(label: String, onClick: () -> Unit) = Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
+private fun Primary(label: String, onClick: () -> Unit) = Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent),
     shape = if (Modern.on) RoundedCornerShape(50) else RoundedCornerShape(8.dp), contentPadding = ROW_PAD, modifier = Modifier.height(if (Modern.on) 40.dp else 36.dp)) { Text(label, fontSize = 14.sp, maxLines = 1, fontWeight = if (Modern.on) FontWeight.SemiBold else null) }
 
 // A row of equal buttons (Ring, Lock, Sleep): tonal pills on the phone, outlined on the tablet.
@@ -615,7 +607,7 @@ private fun Primary(label: String, onClick: () -> Unit) = Button(onClick = onCli
 internal fun ChipButton(onClick: () -> Unit, modifier: Modifier, content: @Composable RowScope.() -> Unit) =
     if (Modern.on) Button(onClick = onClick, modifier = modifier.height(44.dp), shape = RoundedCornerShape(50), elevation = null,
         colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text), content = content)
-    else OutlinedButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(8.dp), content = content)
+    else OutlinedButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(50), content = content)
 
 @Composable
 private fun Secondary(label: String, color: Color = pal.text, onClick: () -> Unit) =
@@ -623,7 +615,7 @@ private fun Secondary(label: String, color: Color = pal.text, onClick: () -> Uni
     if (Modern.on) Button(onClick = onClick, shape = RoundedCornerShape(50), contentPadding = ROW_PAD, modifier = Modifier.height(40.dp),
         colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = if (color == pal.text) pal.text else color), elevation = null,
     ) { Text(label, color = if (color == pal.text) pal.text else color, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
-    else OutlinedButton(onClick = onClick, shape = RoundedCornerShape(8.dp),
+    else OutlinedButton(onClick = onClick, shape = RoundedCornerShape(50),
         contentPadding = ROW_PAD, modifier = Modifier.height(36.dp)) { Text(label, color = color, fontSize = 14.sp, maxLines = 1) }
 
 @Composable
@@ -653,7 +645,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(tr("{name} is ringing this phone", "name" to (host?.name ?: tr("Your computer"))), color = pal.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Button(onClick = { core.dev.stopRing() }, colors = ButtonDefaults.buttonColors(containerColor = pal.bad, contentColor = Color.White), shape = RoundedCornerShape(8.dp)) { Text(tr("Stop")) }
+        Button(onClick = { core.dev.stopRing() }, colors = ButtonDefaults.buttonColors(containerColor = pal.bad, contentColor = Color.White), shape = RoundedCornerShape(50)) { Text(tr("Stop")) }
     }
     if (connection) core.invite?.let { inv ->
         Note(tr("{name} wants to pair with this device.", "name" to inv.name))
@@ -690,8 +682,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
         }
     }
 
-    // The hero: this device, the link, the computer (the Mac's `.hero`). The phone: a card in the
-    // accent's gradient with everything on it in white.
+    // The hero: the computer or phone connected.
     val heroAccent = pal.accent
     if (Modern.on) HeroCard { HeroBody(core, v, me, host, link, heroAccent) } else MacCard { HeroBody(core, v, me, host, link, heroAccent) }
 
@@ -765,7 +756,7 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
             Text(tr("Pair by address"), color = pal.text, fontSize = 15.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(addr, { addr = it }, placeholder = { Text("192.168.1.20", color = pal.faint) }, singleLine = true, modifier = Modifier.weight(1f),
-                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(8.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(50),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 Secondary(tr("Pair")) { if (addr.isNotBlank()) core.pairAddress(addr) }
             }
@@ -855,28 +846,28 @@ internal fun ComputerCard(core: Core, name: String) {
         else tr("{name}: TwinDesk {theirs}, this phone: {version}. Update {name}.", "name" to name, "theirs" to theirs, "version" to BuildConfig.VERSION_NAME), "warn")
     val can = c.optJSONObject("can") ?: return
     if (can.length() == 0) return
-    MacCard(name) {
-        MacRow("TwinDesk", tr("On {name}", "name" to name), true) { Text(theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.muted, fontSize = 14.sp) }
-        // A laptop's battery (its dev.state, shared/devlocal.js); a desktop sends none.
-        val batt = c.optInt("battery", -1)
-        if (batt in 0..100) MacRow(batteryText(batt, c.optBoolean("charging")), tr("On {name}", "name" to name))
-        val ringing = c.optBoolean("ringing")
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (can.optBoolean("ring")) ChipButton({ core.dev.ask(if (ringing) "ringStop" else "ring") }, Modifier.weight(1f)) {
-                Text(if (ringing) tr("Stop") else tr("Ring"), color = if (ringing) pal.bad else pal.text, maxLines = 1)
+    // What it can do, as tiles; the ones that are on in the accent. Lock is on the hero.
+    val ringing = c.optBoolean("ringing")
+    val off = tr("Off"); val onText = tr("On")
+    val tiles = buildList<@Composable (Modifier) -> Unit> {
+        if (can.optBoolean("bluetooth") && c.has("bluetooth")) c.optBoolean("bluetooth").let { on -> add { ActTile(Ico.bluetooth, tr("Bluetooth"), if (on) onText else off, on, it) { core.dev.ask("bluetooth", "on" to !on) } } }
+        if (can.optBoolean("dnd") && c.has("dnd")) c.optBoolean("dnd").let { on -> add { ActTile(Ico.dnd, tr("Do not disturb"), if (on) onText else off, on, it) { core.dev.ask("dnd", "on" to !on) } } }
+        if (can.optBoolean("sleep")) add { ActTile(Ico.sleep, tr("Sleep"), name, false, it) { core.dev.ask("sleep") } }
+        if (can.optBoolean("ring")) add { ActTile(Ico.bell, if (ringing) tr("Stop") else tr("Ring"), name, ringing, it) { core.dev.ask(if (ringing) "ringStop" else "ring") } }
+    }
+    MacCard(tr("Quick actions"), plain = true, action = { Text("TwinDesk " + theirs.ifEmpty { tr("Older") }, color = if (older) pal.bad else pal.faint, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp)) }) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cols = if (maxWidth >= 640.dp) tiles.size.coerceIn(1, 4) else 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (row in tiles.chunked(cols)) Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (t in row) t(Modifier.weight(1f).fillMaxHeight())
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
-            if (can.optBoolean("lock")) ChipButton({ core.dev.ask("lock") }, Modifier.weight(1f)) { Text(tr("Lock"), color = pal.text, maxLines = 1) }
-            if (can.optBoolean("sleep")) ChipButton({ core.dev.ask("sleep") }, Modifier.weight(1f)) { Text(tr("Sleep"), color = pal.text, maxLines = 1) }
         }
-        var first = true
-        if (can.optBoolean("bluetooth") && c.has("bluetooth")) { SwitchRow(tr("Bluetooth"), tr("On {name}", "name" to name), c.optBoolean("bluetooth"), first = first) { core.dev.ask("bluetooth", "on" to it) }; first = false }
-        if (can.optBoolean("dnd") && c.has("dnd")) { SwitchRow(tr("Do not disturb"), tr("On {name}", "name" to name), c.optBoolean("dnd"), first = first) { core.dev.ask("dnd", "on" to it) }; first = false }
         if (can.optBoolean("volume") && c.has("volume")) {
-            if (!first) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(pal.line))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(tr("Volume"), color = pal.text, fontSize = 15.sp)
-                MacSlider(c.optDouble("volume").toFloat(), 0f..1f, 0, { "${(it * 100).toInt()}%" }) { core.dev.ask("volume", "level" to it.toDouble()) }
-            }
+            Spacer(Modifier.height(10.dp))
+            LevelBar(Ico.audio, tr("Volume"), c.optDouble("volume").toFloat()) { core.dev.ask("volume", "level" to it.toDouble()) }
         }
     }
 }
@@ -1202,16 +1193,7 @@ private fun CameraPage(core: Core, v: Int) {
             if (cam.on) tr("Switching may take a moment") else tr("Camera used when starting"),
             first = true,
         ) {
-            SingleChoiceSegmentedButtonRow {
-                val sides = listOf("back" to tr("camera|Back"), "front" to tr("camera|Front"))
-                sides.forEachIndexed { i, (f, label) ->
-                    SegmentedButton(
-                        selected = shown == f,
-                        onClick = { facing = f; if (cam.on) adb.cameraOnComputer(true, f) },
-                        shape = SegmentedButtonDefaults.itemShape(i, sides.size),
-                    ) { Text(label) }
-                }
-            }
+            Choice(listOf("back" to tr("camera|Back"), "front" to tr("camera|Front")), shown) { facing = it; if (cam.on) adb.cameraOnComputer(true, it) }
         }
         MacRow(
             tr("On {name}", "name" to name),
@@ -1262,7 +1244,7 @@ private fun ScreenPage(core: Core, v: Int) {
             first = true,
         ) {
             if (viewed) Secondary(tr("Close")) { adb.showOnComputer(false) }
-            Button(onClick = { adb.showOnComputer(true) }, enabled = canShow, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White), shape = RoundedCornerShape(8.dp)) { Text(tr("Show")) }
+            Button(onClick = { adb.showOnComputer(true) }, enabled = canShow, colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent), shape = RoundedCornerShape(50)) { Text(tr("Show")) }
         }
     }
     Note(
@@ -1280,13 +1262,8 @@ private fun ScreenPage(core: Core, v: Int) {
         if (s.remote) {
             MacRow(tr("Mode"), tr("Second display for {name}", "name" to name)) {
                 // A phone: Mirror and Extend across the row's width, under the label.
-                SingleChoiceSegmentedButtonRow(if (LocalConfiguration.current.screenWidthDp < 600) Modifier.fillMaxWidth() else Modifier) {
-                    val modes = listOf("mirror" to tr("Mirror"), "extend" to tr("Extend"))
-                    modes.forEachIndexed { i, (m, label) ->
-                        val selected = sharing && (mode == m || (m == "mirror" && mode == "custom" && displayId.isNotEmpty()))
-                        SegmentedButton(selected = selected, onClick = { if (!selected) s.control(share = true, mode = m) }, shape = SegmentedButtonDefaults.itemShape(i, modes.size)) { Text(label) }
-                    }
-                }
+                val at = if (!sharing) null else if (mode == "mirror" || (mode == "custom" && displayId.isNotEmpty())) "mirror" else if (mode == "extend") "extend" else null
+                Choice(listOf("mirror" to tr("Mirror"), "extend" to tr("Extend")), at, fill = LocalConfiguration.current.screenWidthDp < 600) { if (it != at) s.control(share = true, mode = it) }
             }
             if (displays.size > 1) MacRow(tr("Display"), tr("Mirror one screen of {name}", "name" to name)) {
                 MacDisplayPick(displays, if (sharing && mode != "extend") displayId else "") { s.pickDisplay(it) }
@@ -1322,12 +1299,7 @@ private fun ScreenPage(core: Core, v: Int) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         // The same setting as Share screen › Resolution on the computer (pair.sync "res"): either side changes both.
         MacRow(tr("Resolution"), tr("Share screen › Resolution on {name}", "name" to name), first = true) {
-            SingleChoiceSegmentedButtonRow(if (LocalConfiguration.current.screenWidthDp < 600) Modifier.fillMaxWidth() else Modifier) {
-                val sizes = listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full"))
-                sizes.forEachIndexed { i, (h, label) ->
-                    SegmentedButton(selected = res == h.toString(), onClick = { core.sync.setValue("res", h) }, shape = SegmentedButtonDefaults.itemShape(i, sizes.size)) { Text(label, maxLines = 1) }
-                }
-            }
+            Choice(listOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K", 0 to tr("Full")), res.toIntOrNull(), fill = LocalConfiguration.current.screenWidthDp < 600) { core.sync.setValue("res", it) }
         }
         SwitchRow(tr("{name}’s sound with the screen", "name" to name), tr("When {name} shares audio with its screen", "name" to name), core.store.flag("screen.sound", false)) { s.setOpt("screen.sound", it) }
         SwitchRow(tr("Smooth motion"), tr("Smoother, about one frame of delay"), core.store.flag("screen.smooth", false)) { s.setOpt("screen.smooth", it) }
@@ -1392,12 +1364,7 @@ private fun CursorPage(core: Core, v: Int) {
             core.input.via == "phone" -> tr("Limited: Accessibility, any transport, no developer options")
             else -> tr("Full: wireless debugging. Limited over Bluetooth.")
         }) {
-            SingleChoiceSegmentedButtonRow {
-                val ways = listOf("auto" to tr("Auto"), "adb" to tr("Full (ADB)"), "phone" to tr("Limited"))
-                ways.forEachIndexed { i, (w, label) ->
-                    SegmentedButton(selected = via == w, onClick = { core.input.setVia(w); core.changed() }, shape = SegmentedButtonDefaults.itemShape(i, ways.size)) { Text(label, maxLines = 1) }
-                }
-            }
+            Choice(listOf("auto" to tr("Auto"), "adb" to tr("Full (ADB)"), "phone" to tr("Limited")), via) { core.input.setVia(it); core.changed() }
         }
     }
     MacCard(tr("Where {name} is", "name" to name)) {
@@ -2040,13 +2007,7 @@ private fun GeneralPage(core: Core, v: Int) {
             // Home (Home.kt) or Connection, while nothing is connected.
             var start by remember { mutableStateOf(core.store.prefsString("home.start", "home")) }
             MacRow(tr("Open TwinDesk to"), tr("While nothing is connected")) {
-                SingleChoiceSegmentedButtonRow {
-                    val opts = listOf("home" to tr("Home"), "connection" to tr("Connection"))
-                    opts.forEachIndexed { i, (k, label) ->
-                        SegmentedButton(selected = start == k, onClick = { start = k; core.store.setPrefsString("home.start", k) },
-                            shape = SegmentedButtonDefaults.itemShape(i, opts.size)) { Text(label, fontSize = 13.sp) }
-                    }
-                }
+                Choice(listOf("home" to tr("Home"), "connection" to tr("Connection")), start) { start = it; core.store.setPrefsString("home.start", it) }
             }
         }
     }
@@ -2189,7 +2150,7 @@ private fun GeneralPage(core: Core, v: Int) {
                 Text(tr("How other devices see this one"), color = pal.muted, fontSize = 12.5.sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(dev, { dev = it }, singleLine = true, modifier = Modifier.weight(1f),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(8.dp))
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = pal.text), shape = RoundedCornerShape(50))
                     Secondary(tr("Save")) { core.store.setDeviceName(dev); core.changed() }
                 }
             }
@@ -2240,18 +2201,29 @@ private fun GeneralPage(core: Core, v: Int) {
 }
 
 
-// The phone's hero card: one surface with a faint tint of the accent (no inner shade, no
-// gradient), so nothing in it asks for attention; its buttons are white pills on it.
+// The hero card: who is connected, large, and what to do with it.
 @Composable
-internal fun HeroCard(content: @Composable ColumnScope.() -> Unit) {
-    val p = pal
-    val dark = p.text.luminance() > 0.5f
-    val bg = androidx.compose.ui.graphics.lerp(p.card, p.accent, if (dark) 0.07f else 0.05f)
-    val soft = p.copy(chip = if (dark) Color.White.copy(alpha = 0.08f) else Color.White)
-    Column(Modifier.padding(bottom = 18.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bg)) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides soft) { content() }
+internal fun HeroCard(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.padding(bottom = 18.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(pal.card), content = content)
+
+// A computer or a phone, drawn, with something on its screen while it's connected.
+@Composable
+private fun DevicePicture(phone: Boolean, on: Boolean) {
+    val screen = if (on) Brush.linearGradient(listOf(Color(0xFF3A4F8F), Color(0xFF8F5FB0), Color(0xFFD98A86))) else Brush.linearGradient(listOf(pal.trackOff, pal.trackOff))
+    if (phone) Box(Modifier.size(width = 48.dp, height = 84.dp).clip(RoundedCornerShape(14.dp)).background(pal.chip).padding(4.dp).clip(RoundedCornerShape(10.dp)).background(screen))
+    else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(width = 104.dp, height = 68.dp).clip(RoundedCornerShape(12.dp)).background(pal.chip).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(screen))
+        Box(Modifier.padding(top = 3.dp).size(width = 124.dp, height = 6.dp).clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp, topStart = 2.dp, topEnd = 2.dp)).background(pal.chip))
     }
 }
+
+@Composable
+internal fun HeroButton(label: String, icon: ImageVector?, main: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Button(onClick = onClick, modifier = modifier.height(46.dp), shape = RoundedCornerShape(50), elevation = null, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (main) pal.accent else pal.chip, contentColor = if (main) pal.onAccent else pal.text)) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp))
+        Text(label, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 
 @Composable
 internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, link: Link, accent: Color) {
@@ -2260,46 +2232,56 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
     val ph = core.peer.takeIf { host == null && it.connected }
     val returning = core.returning.takeIf { ph == null }
 
-        Row(
-            Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).fillMaxWidth()
-                
-                .padding(horizontal = 8.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Device(me, phone = true, Modifier.weight(1f))
-            Column(Modifier.weight(0.9f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(
-                    if (host != null || ph != null) Brush.horizontalGradient(listOf(pal.good, pal.accent)) else Brush.horizontalGradient(listOf(pal.trackOff, pal.trackOff)),
-                ))
-                Text(
-                    when { host != null -> listOfNotNull(tr(core.net.via), link.rttMs?.let { "$it ms" }).joinToString(" · ").ifEmpty { tr("Connected") }; ph != null -> tr("Connected"); link.state == "connecting" -> tr("Connecting…"); link.pair != null -> tr("Pairing…"); else -> tr("Not connected") },
-                    color = pal.muted, fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            if (ph != null) Device(ph.peerName, phone = true, Modifier.weight(1f))
-            else Device(them(core), phone = false, Modifier.weight(1f))
+        val wide = LocalConfiguration.current.screenWidthDp >= 600
+        val c = core.dev.computer
+        val batt = c?.optInt("battery", -1)?.takeIf { it in 0..100 }
+        val sub = when {
+            host != null -> listOfNotNull(when (host.os) { "mac" -> "Mac"; "linux" -> "Linux"; "win", "windows" -> "Windows"; else -> null },
+                tr(core.net.via), link.rttMs?.let { "$it ms" }, batt?.let { batteryText(it, c.optBoolean("charging")) }).joinToString(" · ")
+            ph != null -> tr("Connected") + (if (ph.role == "host") tr(" · It connected to this phone") else "")
+            returning != null -> tr("Reconnecting…")
+            link.pair != null -> tr("Pairing…")
+            link.state == "connecting" -> tr("Connecting…")
+            link.message.isNotEmpty() -> link.message
+            core.hosts().isNotEmpty() -> tr("Not connected")
+            else -> tr("No computer paired")
         }
-        val heroLine = when {
-                host != null -> tr("Connected")
-                ph != null -> tr("Connected") + (if (ph.role == "host") tr(" · It connected to this phone") else "")
-                returning != null -> returning.name + " · " + tr("Reconnecting…")
-                link.message.isNotEmpty() -> link.message
-                core.hosts().isNotEmpty() -> ""
-                else -> tr("No computer paired")
+        val show = { core.ctx.startActivity(Intent(core.ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val canLock = host != null && c?.optJSONObject("can")?.optBoolean("lock") == true
+        // On Bluetooth: a direct Wi-Fi link on request, or made for files and screens: Back to Bluetooth ends it (both sides).
+        val onWifi = core.net.wanted("user") || core.net.linked
+        val wifiLabel = if (host == null) null else if (onWifi) tr("Back to Bluetooth") else if (core.link.ble) tr("Connect with Wi-Fi Direct") else null
+        val wifiClick = { if (onWifi) core.net.drop() else core.net.need("user"); core.changed() }
+        // The screen first, Lock beside it; on a phone across the card, under the name.
+        val buttons: @Composable (Boolean) -> Unit = { fill ->
+            Row(if (fill) Modifier.fillMaxWidth() else Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val m = if (fill) Modifier.weight(1f) else Modifier
+                if (host != null) HeroButton(tr("Screen"), Ico.display, true, m, show)
+                if (canLock) HeroButton(tr("Lock"), Ico.lock, false) { core.dev.ask("lock") }
+                if (ph != null && ph.can("screen")) HeroButton(tr("Screen"), Ico.phone, true, m) { PeerScreen.view(ph, core.ctx) }
             }
-        if (!(Modern.on && (host != null || ph != null)) && heroLine.isNotEmpty()) Text(heroLine,
-            color = pal.muted, fontSize = 12.5.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
-        )
-        if (returning != null) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp), horizontalArrangement = Arrangement.Center) {
-            Secondary(tr("Disconnect")) { core.disconnect() }
         }
+        val any = host != null || (ph != null && ph.can("screen"))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = if (any && !wide) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            DevicePicture(host == null && (ph != null || returning == null), host != null || ph != null)
+            Column(Modifier.weight(1f).padding(start = 18.dp, end = 8.dp)) {
+                Text(host?.name ?: ph?.peerName ?: returning?.name ?: me, color = pal.text, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(sub, color = pal.muted, fontSize = 13.5.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+            if (any && wide) buttons(false)
+            if (host != null || ph != null || returning != null) Box(
+                Modifier.padding(start = 6.dp).align(if (wide) Alignment.CenterVertically else Alignment.Top).size(44.dp).clip(RoundedCornerShape(50)).clickable { if (ph != null) ph.disconnect() else core.disconnect() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Ico.close, tr("Disconnect"), tint = pal.muted, modifier = Modifier.size(20.dp)) }
+        }
+        if (any && !wide) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { buttons(true) }
+        if (wifiLabel != null) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { HeroButton(wifiLabel, null, false, if (wide) Modifier else Modifier.fillMaxWidth()) { wifiClick() } }
         // Wireless debugging not set up (or off): one line under Connected, with the way to fix it.
         // Reached anyway (adb's TCP mode, on a direct Wi-Fi link): nothing to fix.
         // Over Bluetooth: greyed out, it only works over Wi-Fi.
         val adbBle = core.link.ble
         if (host != null && !core.adb.paired && (adbBle || core.adb.setupNeeded || !core.adb.wifiDebugging)) Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp).clip(RoundedCornerShape(8.dp)).background(if (Modern.on) pal.chip else if (adbBle) pal.line.copy(alpha = 0.35f) else pal.warn.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp).clip(RoundedCornerShape(18.dp)).background(if (Modern.on) pal.chip else if (adbBle) pal.line.copy(alpha = 0.35f) else pal.warn.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -2310,37 +2292,6 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
                 color = if (adbBle) pal.muted else pal.text, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             if (!adbBle) { if (core.adb.setupNeeded) Secondary(tr("Set up")) { Guide.open.value = true } else Secondary(tr("Turn on")) { core.adb.turnOn() } }
-        }
-        if (ph != null) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (ph.can("screen")) Button(onClick = { PeerScreen.view(ph, core.ctx) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = if (Modern.on) pal.accentSoft else pal.accent, contentColor = if (Modern.on) pal.accent else Color.White), elevation = if (Modern.on) null else ButtonDefaults.buttonElevation()) {
-                Text(tr("Show {name}’s screen", "name" to ph.peerName), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Button(onClick = { ph.disconnect() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(50), elevation = null, colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text)) { Text(tr("Disconnect")) }
-        }
-        if (host != null) {
-            val show = { core.ctx.startActivity(Intent(core.ctx, ViewerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            // On Bluetooth: a direct Wi-Fi link on request, or made for files and screens: Back to Bluetooth ends it (both sides).
-            val onWifi = core.net.wanted("user") || core.net.linked
-            val wifiLabel = if (onWifi) tr("Back to Bluetooth") else if (core.link.ble) tr("Connect with Wi-Fi Direct") else null
-            val wifiClick = { if (onWifi) core.net.drop() else core.net.need("user"); core.changed() }
-            if (LocalConfiguration.current.screenWidthDp >= 600) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                    Primary(tr("Show {name}’s screen", "name" to host.name), show)
-                    if (wifiLabel != null) Secondary(wifiLabel) { wifiClick() }
-                    Secondary(tr("Disconnect")) { core.disconnect() }
-                }
-            } else {
-                // A phone: one button per line, inside the card's padding.
-                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = show, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = if (Modern.on) pal.accentSoft else pal.accent, contentColor = if (Modern.on) pal.accent else Color.White), elevation = if (Modern.on) null else ButtonDefaults.buttonElevation()) {
-                        Text(tr("Show {name}’s screen", "name" to host.name), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (wifiLabel != null) Button(onClick = { wifiClick() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(50), elevation = null, colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text)) { Text(wifiLabel) }
-                    Button(onClick = { core.disconnect() }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(50), elevation = null, colors = ButtonDefaults.buttonColors(containerColor = pal.chip, contentColor = pal.text)) { Text(tr("Disconnect")) }
-                }
-            }
         }
     }
 

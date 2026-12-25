@@ -15,10 +15,10 @@ UI.notifShowCard = () => {
   const set = (p) => api.setNotifs(p);
   const mac = /Mac/.test(navigator.platform || navigator.userAgent);
 
-  const style = UI.segmented([{ value: 'twindesk', label: t('TwinDesk') }, { value: 'system', label: t('System') }, { value: 'none', label: t('None') }], (v) => set({ style: v }));
+  const style = UI.pictures([{ value: 'twindesk', label: t('TwinDesk'), pic: 'pop-twindesk' }, { value: 'system', label: t('System'), pic: 'pop-system' }, { value: 'none', label: t('None'), pic: 'pop-none' }], (v) => set({ style: v }), t('Pop-ups'));
   const styleRow = UI.row(t('Pop-ups'), '', [style.el]);
   // TwinDesk's pop-ups as a card in the corner, or a capsule at the top centre (#355).
-  const look = UI.segmented([{ value: 'card', label: t('Card') }, { value: 'capsule', label: t('Capsule') }], (v) => set({ look: v }));
+  const look = UI.pictures([{ value: 'card', label: t('Card'), pic: 'look-card' }, { value: 'capsule', label: t('Capsule'), pic: 'look-capsule' }], (v) => set({ look: v }), t('Look'));
   const lookRow = UI.row(t('Look'), '', [look.el]);
 
   const otp = UI.switch((v) => set({ otpCopy: v }), { label: t('Copy codes by themselves') });
@@ -43,7 +43,7 @@ UI.notifShowCard = () => {
   // Each phone app: Show, No pop-ups or Hide.
   const appsBox = el('div');
   const appsHead = el('div', { class: 'notif-apps-head hint', text: t('Each app') });
-  const MODES = [{ value: 'show', label: t('Show') }, { value: 'quiet', label: t('No pop-ups') }, { value: 'hide', label: t('Hide') }];
+  const MODES = [{ value: 'show', icon: 'show', label: t('Show') }, { value: 'quiet', icon: 'quiet', label: t('No pop-ups') }, { value: 'hide', icon: 'hide', label: t('Hide') }];
 
   const card = UI.card(t('Showing here'), [away && away.el, styleRow, lookRow, otpRow, dnd && dnd.el, quietRow, hoursRow, appsHead, appsBox].filter(Boolean));
   let key = '';

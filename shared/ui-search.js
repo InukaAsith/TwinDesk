@@ -3,7 +3,7 @@
 // top right. Finds the settings, shortcuts and features by what they do (shared/search-index.js) and
 // the pages by name; Enter or a click opens that page. It also does things: commands() below, for the
 // connected device and for TwinDesk, and ⌘/Ctrl+Enter switches the setting that is picked (or type
-// "turn off …"). ↑ ↓ move, Esc closes. Only TwinDesk's own: the computer's apps, files and media are
+// "turn off …"). > actions, @ devices, # settings, / pages: only those. ↑ ↓ move, Esc closes. Only TwinDesk's own: the computer's apps, files and media are
 // the Command palette plugin's. All of it is read when it opens and dropped when it closes.
 'use strict';
 
@@ -32,8 +32,9 @@
   //   {t, k: English words to find it by, where, run, on: a switch's state (run(want)), ask: Enter twice}
   function commands(s, ids) {
     const { api } = UI;
+    const own = ['TwinDesk', t('Open'), t('Updates')]; // not a device's
     const out = [];
-    const add = (name, k, where, run, o) => out.push({ t: name, k: `${k} command`, where, pageTitle: where, run, isCommand: true, ...o });
+    const add = (name, k, where, run, o) => out.push({ t: name, k: `${k} command`, where, pageTitle: where, run, isCommand: true, device: !own.includes(where), ...o });
     const ph = s.phone || {};
     const kind = UI.deviceKind(s);
     const linked = !!((s.link && s.link.state === 'connected') || s.client || ph.connected);
@@ -128,6 +129,17 @@
     }
     return null;
   }
+  // Its icon: the page's own, or what the command says it does.
+  const iconOf = (e) => {
+    if (e.isCommand) return UI.lineIcon(UI.iconFor(e.t) || (e.where === t('Theme') ? 'sun' : /mode theme/.test(e.k) ? 'sun' : 'all'));
+    const d = UI.tabs.find((x) => x.id === e.id) || UI.tabs.find((x) => UI.baseOf(x) === e.id);
+    return d ? UI.icon(d.icon || d.id, 'line-ic') : UI.lineIcon('');
+  };
+  // A first character that keeps one kind only.
+  const ONLY = {
+    '>': ['Actions', (e) => e.isCommand], '@': ['Devices', (e) => e.isCommand && e.device],
+    '#': ['Settings', (e) => !e.isCommand && !e.isPage], '/': ['Pages', (e) => e.isPage],
+  };
   const isOn = (e) => (e.sw ? e.sw.checked : e.on); // undefined: not a switch
   // As a click on the setting's own switch, so its page does what it always does.
   const flip = (e) => { if (e.sw) { if (e.sw.isConnected && !e.sw.disabled) e.sw.click(); } else { e.on = !e.on; e.run(e.on); } };
@@ -140,7 +152,13 @@
     const input = el('input', { class: 'search-input', attrs: { type: 'search', placeholder: t('Search or run a command'), 'aria-label': t('Search'), spellcheck: 'false', autocomplete: 'off' } });
     const list = el('ul', { class: 'search-list', attrs: { role: 'listbox' } });
     const empty = el('p', { class: 'hint search-empty', text: t('Try “share pc audio to phone”, “dark mode” or “send a file”') });
-    const foot = el('p', { class: 'hint search-foot', attrs: { 'data-literal': '' } });
+    const foot = el('span', { class: 'search-foot', attrs: { 'data-literal': '' } });
+    const kinds = el('span', { class: 'search-kinds' }, Object.entries(ONLY).map(([k, [name]]) => {
+      const b = el('button', { attrs: { type: 'button', tabindex: '-1' } }, [el('kbd', { text: k }), el('span', { text: t(name) })]);
+      b.onclick = () => { input.value = input.value[0] === k ? input.value.slice(1) : k + input.value.replace(/^[>@#/]/, ''); input.focus(); draw(); };
+      b.dataset.k = k;
+      return b;
+    }));
     let found = [];
     let at = 0;
     let want = null; // "turn on …" / "turn off …"
@@ -177,23 +195,33 @@
     };
     // keep: the entry to stay on, after its switch.
     const draw = (keep) => {
-      const q = input.value.trim();
-      const find = (x) => S.match(x, all, (e) => (own(e) ? e.t : t(e.t)));
+      const typed = input.value.trim();
+      const only = ONLY[typed[0]];
+      const q = only ? typed.slice(1).trim() : typed;
+      for (const b of kinds.children) b.classList.toggle('on', !!only && b.dataset.k === typed[0]);
+      const pool = only ? all.filter(only[1]) : all;
+      const find = (x) => S.match(x, pool, (e) => (own(e) ? e.t : t(e.t)));
       want = verb(q);
       let hits = want ? find(want.q).filter((e) => isOn(e) === !want.on) : [];
-      if (!hits.length) { want = null; hits = q ? find(q) : all.filter((e) => e.isCommand); } // nothing typed: what can be done now
+      if (!hits.length) { want = null; hits = q ? find(q) : only ? pool : all.filter((e) => e.isCommand); } // nothing typed: what can be done now
       // Settings, features and pages first; the commands under them, always with room for four.
       const todo = hits.filter((e) => e.isCommand);
-      const rest = hits.filter((e) => !e.isCommand).slice(0, 12 - Math.min(4, todo.length));
-      found = rest.concat(todo.slice(0, q ? 12 - rest.length : 8));
+      const rest = hits.filter((e) => !e.isCommand).slice(0, only ? 60 : 12 - Math.min(4, todo.length));
+      found = rest.concat(todo.slice(0, only ? 60 : q ? 12 - rest.length : 8));
       at = Math.max(0, found.indexOf(keep));
       sure = null;
+      // A title over each group: a device's actions, TwinDesk's own, or all of the actions under what else was found.
+      const group = (e) => (!e.isCommand ? '' : rest.length ? t('Actions') : e.device ? e.where : 'TwinDesk');
       list.replaceChildren(...found.map((e, i) => {
         const li = el('li', { class: `search-item${e.isCommand && i && i === rest.length ? ' search-cmds' : ''}`, attrs: { role: 'option' } }, [
+          iconOf(e),
           el('span', { class: 'search-title', text: own(e) ? e.t : t(e.t), attrs: { 'data-literal': '' } }),
           el('span', { class: 'search-where', text: e.isPage ? t('Page') : e.isCommand ? e.where : e.pageTitle, attrs: { 'data-literal': '' } }),
           isOn(e) === undefined ? null : el('span', { class: 'search-where search-state', text: isOn(e) ? t('On') : t('Off'), attrs: { 'data-literal': '' } }),
         ]);
+        const g = group(e);
+        if (g && g === e.where) li.classList.add('said');
+        if (g && (!i || g !== group(found[i - 1]))) { li.dataset.group = g; li.classList.add('search-first'); }
         li.onmousemove = () => { if (at !== i) { at = i; mark(); } };
         li.onclick = () => { at = i; pick(e); };
         return li;
@@ -211,7 +239,7 @@
     });
     const pop = el('div', { class: 'search-pop', attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('Search') } }, [
       el('div', { class: 'search-bar' }, [UI.icon('search'), input]),
-      list, empty, foot,
+      list, empty, el('div', { class: 'search-bottom' }, [kinds, foot]),
     ]);
     const overlay = el('div', { class: 'arrange-overlay search-overlay' }, [pop]);
     overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });

@@ -485,7 +485,6 @@
   "Password": "මුරපදය",
   "Pause": "විරාම",
   "Permissions": "අවසර",
-  "Phone": "දුරකථනය",
   "Phone notifications on the computer": "දුරකථනයේ notifications පරිගණකයේ",
   "Phone photos on the computer": "දුරකථන ඡායාරූප පරිගණකයේ",
   "Phone · Connected": "දුරකථනය · සම්බන්ධයි",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "ක්‍රියාවිරහිත පිටුවක් පෙන්වන්නේ නැත. එහි විශේෂාංගය එහි තමන්ගේ පිටුවේ ස්විචය තබා ගනී.",
   "Activity": "ක්‍රියාකාරකම",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Activity ක්‍රියාවිරහිතයි: කිසිවක් කියවන්නේ හෝ ලැයිස්තුගත කරන්නේ නැත. ඉහළ ඇති switch මගින් එය සක්‍රිය කරන්න.",
-  "Clipboard, notifications and files, newest first.": "Clipboard, notifications සහ ගොනු, අලුත්ම පළමුව.",
   "Copied here": "මෙහි පිටපත් කළා",
   "Finished": "නිමයි",
   "Modules": "Modules",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Controller එකේ gyro එක මෙම උපාංගයේම එකයි. එහි චලනය කියවීමට TwinDesk හට ඉඩ දෙන්න.",
   "Desktops": "Desktops",
   "Desktop {n}": "Desktop {n}",
-  "New desktop": "නව desktop එකක්"
+  "New desktop": "නව desktop එකක්",
+  "Now": "දැන්",
+  "Today": "අද",
+  "Volume": "Volume"
 }

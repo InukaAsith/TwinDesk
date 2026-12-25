@@ -33,7 +33,7 @@
     lastGroup = def.group;
     const stateEl = el('span', { class: 'state' });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
-    tile.style.background = def.color; // CSSOM, allowed by the CSP (inline style attributes aren't)
+    UI.glassIcon(tile, def.color, def.icon || def.id);
     const label = el('span', { class: 'label', text: tr(def.title) });
     if (def.title.includes('{')) label.dataset.peer = tr(def.title); // peer-dependent (UI.names)
     const navBtn = el('button', { class: 'nav-item', attrs: { role: 'tab', 'aria-controls': `page-${def.id}` } }, [
@@ -248,7 +248,7 @@
         : connecting ? tr('Connecting…') : tr('Nearby · Click to connect');
       const b = el('button', { class: `phone-tile${d.connected ? ' connected' : ''}`, title: d.connected ? `${d.name}` : tr('Connect to {name}', { name: d.name }) }, [
         wall,
-        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name, attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub', text: sub, attrs: { 'data-literal': '' } })]),
+        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name, attrs: { 'data-literal': '' } }), UI.phoneSub(el('span', { class: 'phone-sub', attrs: { 'data-literal': '' } }), sub)]),
         d.connected ? el('span', { class: 'dot good' }) : ph.connecting && ph.connecting.id === d.id ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : null,
       ]);
       b.dataset.connected = d.connected ? '1' : '';

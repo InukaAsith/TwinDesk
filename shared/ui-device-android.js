@@ -32,7 +32,7 @@
   // Shortcuts: what's done with the phone from here in a click; pages as their own sidebar tiles.
   const GLYPH = D.GLYPH;
   const SC_STANDARD = { rows: 1, items: [{ id: 'show', s: 's' }, { id: 'files', s: 's' }, { id: 'p.notifications', s: 's' }, { id: 'p.papps', s: 's' }] };
-  const RINGER = [{ value: 'ring', label: t('Ring') }, { value: 'vibrate', label: t('Vibrate') }, { value: 'silent', label: t('Silent') }];
+  const RINGER = [{ value: 'ring', icon: 'ring', label: t('Ring') }, { value: 'vibrate', icon: 'vibrate', label: t('Vibrate') }, { value: 'silent', icon: 'quiet', label: t('Silent') }];
 
   UI.tab({
     id: 'android-overview',
@@ -66,6 +66,7 @@
       const ringer = UI.segmented(RINGER, (v) => doIt({ do: 'ringer', mode: v }));
       const soundRow = row(t('Media volume'), '', [vol, ringer]);
       soundRow.classList.add('dv-sound');
+      for (const b of ringer.el.children) b.title = b.textContent;
       const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow] });
       const qsCard = qsTiles.el;
       const pair = D.tilePair(shortcuts, qsTiles); // side by side when there's room
@@ -89,7 +90,6 @@
         const info = ph.info || {};
         const ctl = ph.ctl || null; // what the phone can do (deviceDo), null: an older TwinDesk
         const can = (k) => !!(ctl && ctl.can && ctl.can[k]);
-        const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
         // hero
         const devName = c ? c.name : (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
@@ -122,7 +122,7 @@
           ['TwinDesk', D.version(ctl)],
         ]);
 
-        media.update(s, ov);
+        media.update(s);
 
         // shortcuts
         const ringing = !!(ctl && ctl.ringing);
@@ -136,7 +136,7 @@
 
         // quick settings: only what the phone reports
         const qs = ph.qs;
-        qsCard.hidden = !qs || ov.qs === false;
+        qsCard.hidden = !qs;
         if (qs) {
           qsTiles.render(PHONE_QS.map(([id, label, icon]) => {
             const detail = qs.detail && qs.detail[id];

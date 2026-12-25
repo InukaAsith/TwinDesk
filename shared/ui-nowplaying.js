@@ -48,7 +48,7 @@ UI.phoneAudioCard = () => {
   const trayIcon = UI.switch((v) => api.setAudio({ mediaTray: v }), { label: t('Media icon in the tray') });
   const trayRow = UI.row(t('Media icon in the tray'), t('Play or pause what plays on the phone from the tray while it plays'), [trayIcon]);
   // Play phone sound here (Audio's switch): Auto, Full (ADB) or Limited (Native, shared/phonemodes.js).
-  const soundVia = UI.segmented([{ value: 'auto', label: t('Auto') }, { value: 'adb', label: t('Full (ADB)') }, { value: 'native', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
+  const soundVia = UI.segmented([{ value: 'auto', icon: 'refresh', label: t('Auto') }, { value: 'adb', icon: 'terminal', label: t('Full (ADB)') }, { value: 'native', icon: 'phone', label: t('Limited') }], (v) => api.setPhone({ soundVia: v }));
   const viaRow = UI.row(t('Phone sound goes through'), '', [soundVia.el]);
   const card = UI.card('{name}', [viaRow, btRow, pickRow, mediaRow, trayRow]);
   return {

@@ -1723,5 +1723,7 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} ਇਸਨੂੰ PlayStation DualShock 4 ਵਜੋਂ ਦੇਖਦਾ ਹੈ",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "ਕੰਟਰੋਲਰ ਦਾ ਜਾਇਰੋ ਇਸੇ ਡਿਵਾਈਸ ਦਾ ਹੈ। TwinDesk ਨੂੰ ਇਸਦੀ ਹਿਲਜੁਲ ਪੜ੍ਹਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ।",
   "Desktops": "ਡੈਸਕਟਾਪ",
-  "New desktop": "ਨਵਾਂ ਡੈਸਕਟਾਪ"
+  "New desktop": "ਨਵਾਂ ਡੈਸਕਟਾਪ",
+  "Today": "ਅੱਜ",
+  "{name} nearby": "{name} ਨੇੜੇ"
 }

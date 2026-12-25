@@ -143,18 +143,20 @@ enum Appearance: String, CaseIterable, Identifiable {
     var scheme: ColorScheme? { switch self { case .system: return nil; case .light: return .light; case .dark: return .dark } }
 }
 
-// The background every page sits on: not flat black but a deep night with soft glows under the
-// glass (violet from the top left, teal from the right, a warm ember low on the right), as the
-// computers' windows have; in light, the same glows as pale washes. Still, so it costs nothing.
+// The background every page sits on, as the computers' Aether: near black (the system's grouped grey in light) with
+// two faint glows of the accent, from the top left and the bottom right. Still, so it costs nothing.
 struct Backdrop: View {
     @Environment(\.colorScheme) private var scheme
     @AppStorage(Accent.key) private var accent = "" // redraws when it changes
     var body: some View {
         let dark = scheme == .dark
-        ZStack {
-            (dark ? Color(red: 0.035, green: 0.035, blue: 0.055) : TDColor.content)
-            // Neutral, as Apple's own apps (Music, Preview): no coloured glows.
-            LinearGradient(colors: [TDColor.sheen, .clear], startPoint: .top, endPoint: .center)
+        GeometryReader { g in
+            let r = max(g.size.width, g.size.height) * 0.85
+            ZStack {
+                (dark ? Color(red: 0.062, green: 0.062, blue: 0.07) : TDColor.content)
+                RadialGradient(colors: [Accent.shifted(0.09).opacity(dark ? 0.13 : 0.08), .clear], center: .topLeading, startRadius: 0, endRadius: r)
+                RadialGradient(colors: [TDColor.accent.opacity(dark ? 0.12 : 0.09), .clear], center: .bottomTrailing, startRadius: 0, endRadius: r)
+            }
         }
         .ignoresSafeArea()
     }
@@ -234,35 +236,6 @@ struct LiveDot: View {
     }
 }
 
-// The line between the two devices (mac/control-pages.css `.hero-link`): dashes marching while
-// not connected; green to blue with a light travelling along it when connected.
-struct LinkLine: View {
-    let up: Bool
-    @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View {
-        GeometryReader { g in
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { t in
-                let now = t.date.timeIntervalSinceReferenceDate
-                ZStack(alignment: .leading) {
-                    if up {
-                        Capsule().fill(LinearGradient(colors: [TDColor.accent.opacity(0.55), TDColor.accent], startPoint: .leading, endPoint: .trailing))
-                        let p = CGFloat(now.truncatingRemainder(dividingBy: 2.2) / 2.2)
-                        LinearGradient(colors: [.clear, .white.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: 40).offset(x: -40 + p * (g.size.width + 40))
-                    } else {
-                        let p = CGFloat(now.truncatingRemainder(dividingBy: 1.6) / 1.6)
-                        Path { path in path.move(to: CGPoint(x: 0, y: 1.5)); path.addLine(to: CGPoint(x: g.size.width, y: 1.5)) }
-                            .stroke(TDColor.muted.opacity(0.55), style: StrokeStyle(lineWidth: 3, dash: [6, 6], dashPhase: -p * 24))
-                    }
-                }
-                .clipShape(Capsule())
-            }
-        }
-        .frame(height: 3)
-        .shadow(color: up ? TDColor.accent.opacity(0.4) : .clear, radius: 4)
-    }
-}
-
 // A small label in a capsule (Connected, Paired, Online).
 struct Pill: View {
     let text: String
@@ -292,7 +265,7 @@ struct DenseCard<Content: View, Actions: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(22)
+        .glassCard(26)
     }
 }
 
@@ -394,6 +367,70 @@ struct PressScale: ButtonStyle {
     }
 }
 
+// A level as one thick bar with its icon in it (the computer's volume), as Control Center's. VoiceOver changes it as a slider.
+struct LevelBar: View {
+    let symbol: String
+    let label: String
+    let value: Double
+    let set: (Double) -> Void
+    @State private var drag: Double?
+    var body: some View {
+        let v = min(1, max(0, drag ?? value))
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(TDColor.card)
+                Rectangle().fill(TDColor.text.opacity(0.92)).frame(width: g.size.width * v)
+                HStack {
+                    Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(v > 0.13 ? TDColor.bg : TDColor.text)
+                    Spacer()
+                    Text("\(Int((v * 100).rounded()))%").font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(v > 0.9 ? TDColor.bg : TDColor.text)
+                }
+                .padding(.horizontal, 20)
+            }
+            .contentShape(Rectangle())
+            // Sideways only, so the page still scrolls from here.
+            .gesture(DragGesture(minimumDistance: 8).onChanged { d in
+                guard drag != nil || abs(d.translation.width) > abs(d.translation.height) else { return }
+                let x = min(1, max(0, d.location.x / max(1, g.size.width))); drag = x; set(x)
+            }.onEnded { _ in drag = nil })
+        }
+        .frame(height: 56)
+        .clipShape(Capsule())
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue("\(Int((v * 100).rounded()))%")
+        .accessibilityAdjustableAction { way in set(min(1, max(0, v + (way == .increment ? 0.05 : -0.05)))) }
+    }
+}
+
+// A round button in a capsule with its name and how it is now, as Control Center's: filled with the accent while on.
+struct RoundControl: View {
+    let symbol: String
+    let title: String
+    let state: String
+    var on = false
+    let go: () -> Void
+    var body: some View {
+        Button(action: go) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(on ? Color.white : TDColor.text)
+                    .frame(width: 46, height: 46).background(on ? TDColor.accent : Color(uiColor: .tertiarySystemFill), in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(TDColor.text).lineLimit(2).minimumScaleFactor(0.85)
+                    Text(state).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(13).frame(maxWidth: .infinity, minHeight: 72)
+            .background(TDColor.card, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressScale())
+        .hoverLift()
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 struct SectionTitle: View {
     let text: String
     var body: some View {
@@ -402,20 +439,35 @@ struct SectionTitle: View {
     }
 }
 
-// A feature's icon as the computers' sidebar draws it: a white glyph on a rounded square of its colour.
+// A feature's icon as the computers draw it: a shape in its colours behind a pane of glass (Assets, Glass; drawn from
+// shared/ui-icons.js), a still picture. A symbol without one: white on a rounded square of its colour.
 struct FeatureIcon: View {
     let symbol: String
     let color: Color
     var size: CGFloat = 30
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.5, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(LinearGradient(colors: [color.opacity(0.95), color.opacity(0.75)], startPoint: .top, endPoint: .bottom),
-                        in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        if let name = Self.glass[symbol] {
+            Image("glass-" + name).resizable().interpolation(.high).frame(width: size, height: size).accessibilityHidden(true)
+        } else {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.48, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(LinearGradient(colors: [color.opacity(0.95), color.opacity(0.75)], startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        }
     }
+
+    private static let glass: [String: String] = [
+        "house.fill": "overview", "link": "link", "display": "display", "rectangle.on.rectangle": "phone", "gamecontroller.fill": "gamepad",
+        "macwindow.on.rectangle": "apps", "square.grid.3x3.fill": "deck", "square.grid.2x2.fill": "deck", "doc.on.clipboard.fill": "clipboard",
+        "bell.fill": "bell", "bell.badge.fill": "bell", "bell.and.waves.left.and.right.fill": "bell", "folder.fill": "folder",
+        "folder.fill.badge.plus": "files", "bubble.left.and.bubble.right.fill": "message", "message.fill": "message", "list.bullet": "activity",
+        "photo.fill.on.rectangle.fill": "photo", "photo.on.rectangle": "photo", "speaker.wave.2.fill": "audio", "video.fill": "camera",
+        "play.fill": "play", "pause.fill": "pause", "forward.fill": "next", "music.note": "media", "gearshape.fill": "general", "info": "about",
+        "mic.fill": "mic", "hand.point.up.left.fill": "cursor", "dot.radiowaves.forward": "air", "play.rectangle.on.rectangle.fill": "present",
+        "lock.fill": "lock", "lock.open.fill": "lock", "moon.zzz.fill": "sleep", "moon.fill": "dnd", "clock.arrow.circlepath": "history",
+    ]
 }
 
 // A card's title row: the feature's icon, a title and an optional line under it.
@@ -440,14 +492,11 @@ struct CardHeader: View {
 struct PageScroll<Content: View>: View {
     let title: String
     @ViewBuilder var content: () -> Content
-    @Environment(\.branded) private var branded
     var body: some View {
         GeometryReader { g in
             ScrollView {
                 GlassGroup {
                     VStack(spacing: 16) {
-                        // iPhone's Overview tab: TwinDesk's mark, name and state at the top (as Android's), no bar title.
-                        if branded { BrandHeader().padding(.horizontal, 4).padding(.top, 4) }
                         content()
                     }.pageWidth().rise()
                 }
@@ -456,8 +505,7 @@ struct PageScroll<Content: View>: View {
             .environment(\.pageSingle, g.size.width < oneColumnBelow || Orientation.upright)
         }
         .background(Backdrop())
-        .navigationTitle(branded ? "" : title)
-        .toolbar(branded ? .hidden : .automatic, for: .navigationBar)
+        .navigationTitle(title)
     }
 }
 
@@ -497,15 +545,6 @@ struct ToggleRow: View {
                 if let d = detail { Text(d).font(.caption).foregroundStyle(.secondary) }
             }
         }
-    }
-}
-
-// The page opens iPhone's Overview tab: TwinDesk's header on it in place of a bar.
-private struct BrandedKey: EnvironmentKey { static let defaultValue = false }
-extension EnvironmentValues {
-    var branded: Bool {
-        get { self[BrandedKey.self] }
-        set { self[BrandedKey.self] = newValue }
     }
 }
 

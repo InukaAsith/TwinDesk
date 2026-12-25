@@ -1723,5 +1723,7 @@
   "{name} sees it as a PlayStation DualShock 4": "Urządzenie {name} widzi go jako PlayStation DualShock 4",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Żyroskop kontrolera to żyroskop tego urządzenia. Zezwól TwinDesk na odczyt jego ruchu.",
   "Desktops": "Pulpity",
-  "New desktop": "Nowy pulpit"
+  "New desktop": "Nowy pulpit",
+  "Today": "Dzisiaj",
+  "{name} nearby": "{name} w pobliżu"
 }

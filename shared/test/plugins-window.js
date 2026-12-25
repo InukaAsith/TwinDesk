@@ -66,6 +66,7 @@ function publish(list) {
   web['https://store.test/nights'] = theme;
   const nights = { id: 'nights', name: 'Nights', description: 'A made-up theme.', author: 'Someone', license: 'GPL-3.0', theme: true, versions: [{ version: '1.0.0', needs: [], files: [{ os: 'any', arch: 'any', url: 'https://store.test/nights', sha256: crypto.createHash('sha256').update(theme).digest('hex'), size: theme.length }] }] };
   const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, downloads: 1234, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  web['https://store.test/releases?per_page=100&page=1'] = Buffer.from(JSON.stringify([{ tag_name: 'demo-1.0.0', assets: [{ download_count: 9000 }] }, { tag_name: 'demo-0.9.0', assets: [{ download_count: 900 }] }, { tag_name: 'x', assets: 1 }]));
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
@@ -163,7 +164,9 @@ async function run() {
   await until(() => has('in:demo'), 'the store');
   assert.ok(!(await has('in:nights')), 'no theme in Browse');
   assert.ok((await text()).includes(t('Featured')), 'what’s featured says so');
-  assert.ok(/1[.,]2/.test(await text()), 'how often it was downloaded');
+    // Refresh: the counts as they are now, over the ones the list was made with.
+  assert.ok(await until(() => js("document.getElementById('reload').getAttribute('aria-label')"), 'its Refresh button'));
+  assert.ok(/9[.,]?9/.test(await text()), 'Demo’s downloads are today’s: ' + (await text()).slice(0, 300));
   await press('tab:themes');
   assert.deepStrictEqual([await until(() => has('in:nights'), 'the theme'), await has('in:demo')], [true, false]);
   await press('in:nights'); await yes();
@@ -171,7 +174,7 @@ async function run() {
   const look = () => inMain("(() => { const c = getComputedStyle(document.documentElement), d = matchMedia('(prefers-color-scheme: dark)').matches, r = document.documentElement.classList; return [r.contains('skin'), r.contains('glass'), c.getPropertyValue('--content') === (d ? '#151517' : '#f6f6f4'), c.getPropertyValue('--on-accent') === (d ? '#161618' : '#ffffff')].join(); })()");
   await until(async () => (await look()) === 'true,false,true,true', 'the theme used');
   assert.ok(!Object.keys(require.cache).some((f) => /plugin-host\.js$/.test(f)), 'nothing runs for a theme');
-  assert.deepStrictEqual(await inMain("[...document.querySelectorAll('#page-general .pick')].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
+  assert.deepStrictEqual(await inMain("[...document.querySelectorAll('#page-general .pick')].map((o) => o.value).filter(Boolean)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
   assert.strictEqual(settings.ui.style, 'nights/night');
   assert.ok(JSON.parse(manager.query().skins)[0].id === 'nights/night', 'there from the first frame');
   // Accent colour is the theme's: its own, then the others it has; not there with a theme that has none.

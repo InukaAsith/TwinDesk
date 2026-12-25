@@ -485,7 +485,6 @@
   "Password": "ਪਾਸਵਰਡ",
   "Pause": "ਰੋਕੋ",
   "Permissions": "ਇਜਾਜ਼ਤਾਂ",
-  "Phone": "ਫ਼ੋਨ",
   "Phone notifications on the computer": "ਫ਼ੋਨ ਦੇ ਨੋਟੀਫਿਕੇਸ਼ਨ ਕੰਪਿਊਟਰ ’ਤੇ",
   "Phone photos on the computer": "ਫ਼ੋਨ ਦੀਆਂ ਫ਼ੋਟੋਆਂ ਕੰਪਿਊਟਰ ’ਤੇ",
   "Phone · Connected": "ਫ਼ੋਨ · ਜੁੜਿਆ",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "ਬੰਦ ਪੰਨਾ ਨਹੀਂ ਦਿਖਦਾ। ਉਸਦਾ ਫੀਚਰ ਸਵਿੱਚ ਆਪਣੇ ਪੰਨੇ ਤੇ ਰੱਖਦਾ ਹੈ।",
   "Activity": "ਸਰਗਰਮੀ",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "ਐਕਟਿਵਿਟੀ ਬੰਦ ਹੈ: ਕੁਝ ਪੜ੍ਹਿਆ ਜਾਂ ਸੂਚੀ ਵਿੱਚ ਨਹੀਂ ਆਉਂਦਾ। ਉੱਪਰ ਵਾਲੇ ਸਵਿੱਚ ਨਾਲ ਇਸ ਨੂੰ ਚਾਲੂ ਕਰੋ।",
-  "Clipboard, notifications and files, newest first.": "ਕਲਿੱਪਬੋਰਡ, ਸੂਚਨਾਵਾਂ ਅਤੇ ਫ਼ਾਈਲਾਂ, ਨਵੀਆਂ ਪਹਿਲਾਂ।",
   "Copied here": "ਇੱਥੇ ਕਾਪੀ ਕੀਤਾ",
   "Finished": "ਮੁਕੰਮਲ",
   "Modules": "ਮੋਡਿਊਲ",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "ਕੰਟਰੋਲਰ ਦਾ ਜਾਇਰੋ ਇਸੇ ਡਿਵਾਈਸ ਦਾ ਹੈ। TwinDesk ਨੂੰ ਇਸਦੀ ਹਿਲਜੁਲ ਪੜ੍ਹਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ।",
   "Desktops": "ਡੈਸਕਟਾਪ",
   "Desktop {n}": "ਡੈਸਕਟਾਪ {n}",
-  "New desktop": "ਨਵਾਂ ਡੈਸਕਟਾਪ"
+  "New desktop": "ਨਵਾਂ ਡੈਸਕਟਾਪ",
+  "Now": "ਹੁਣ",
+  "Today": "ਅੱਜ",
+  "Volume": "ਵੌਲਯੂਮ"
 }

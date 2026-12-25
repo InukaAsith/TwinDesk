@@ -2287,7 +2287,7 @@
   "{count} couldn’t be removed": "{count} couldn’t be removed",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Install Apps",
+  "Install Apps": "Install Apps",
   "Install Android apps (.apk) from {computer} on the phone": "Install Android apps (.apk) from {computer} on the phone",
   "Installing {done} of {total}…": "Installing {done} of {total}…",
   "Install Apps on the Phone": "Install Apps on the Phone",
@@ -2323,8 +2323,7 @@
   "received": "received",
   "sent": "sent",
   "Style": "Style",
-  "Glass: soft colours from the accent behind translucent cards": "Glass: soft colours from the accent behind translucent cards",
-  "look.glass": "Glass",
+  "look.glass": "Aether",
   "look.simple": "Simple",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Connect through Tailscale",
@@ -2442,7 +2441,6 @@
   "Ring the phone": "Ring the phone",
   "Lock or sleep the computer": "Lock or sleep the computer",
   "Dark mode": "Dark mode",
-  "Glass or simple look": "Glass or simple look",
   "Arrange the pages": "Arrange the pages",
   "Modules: turn pages off": "Modules: turn pages off",
   "Run in the background": "Run in the background",
@@ -4198,5 +4196,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "For phone apps in windows, the whole screen here and the camera. The phone asks once.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps",
-  "Only Windows tells of apps in full screen": "Only Windows tells of apps in full screen"
+  "Only Windows tells of apps in full screen": "Only Windows tells of apps in full screen",
+  "Several speakers at once": "Several speakers at once",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.",
+  "Pages": "Pages"
 });

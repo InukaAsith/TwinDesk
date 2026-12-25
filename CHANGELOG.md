@@ -9,6 +9,31 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar, with a card for
+  this computer's own speakers and headphones, each with its own volume and delay. It works over Bluetooth too, and with the
+  page's switch off. Nothing runs until a speaker is ticked.
+- **Settings as pictures:** screen mode, playback, the screen window's toolbar, pop-ups, theme, the page TwinDesk opens to, keep
+  awake, clipboard sync, sound buffer, controller type, login & admin, phone unlock, the phone window's
+  controls, and the Deck's style and way up. Smaller choices have an icon beside each word.
+- **Aether, the new look:** it takes the place of Glass as the default, beside Simple; Classic Glass and Classic Simple, the looks until now, are themes in the plugin store. The pages' icons are frosted glass over a colour, cards are flat and rounder, the window's gradient
+  fades more smoothly, and what is on is a soft tone of the accent colour with black on it. Themes from plugins keep their own look.
+- **New controls:** round, flat buttons with an icon by what they do, and only the icon on a list of devices until you point at it.
+  Lists open TwinDesk's own menu instead of the system's. Sliders are thick, round bars. Tabs have icons, and quick actions are no longer solid blue.
+- **Search (Ctrl/⌘ K)** has icons and groups, and `>` keeps actions, `@` devices, `#` settings and `/` pages.
+- **ReZume, the Deck's ready-made pages and Language** are shown as pictures and flags instead of lists.
+- **Home's cards that come and go** have their icon and title inside, and a low battery shows how empty it is.
+- **Calls** has a dialer with its keys always there, beside your recent calls and contacts.
+- **The device card** has an icon by each fact, a battery that looks like one, and the volume on one line with its name. The Deck's
+  small tiles show only their symbol, so names no longer overlap.
+- **Devices nearby:** the first has its own tile in the sidebar, the others fold into one line under it.
+- **Android and iOS** have the new look too: Home with the connected computer, its quick actions and volume at the top, and Activity by
+  day, on tablets with the picked item beside the list.
+- **Lists of sections** (General, Connection, Mouse, Share screen) have icons. General › Overview is gone: Customize on a device's Home
+  picks what it shows. Parts turned off there show again until you hide them in Customize.
+- **Plugins & Modules** has the new look and a Refresh button, and download counts are up to date each time you open it.
+
 ## 3.4.2
 
 ### Notchie, a new plugin

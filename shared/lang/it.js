@@ -2287,7 +2287,7 @@
   "{count} couldn’t be removed": "Impossibile rimuovere {count}",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "Tutti i pulsanti lungo il lato destro di ogni finestra del telefono: volume, rotazione, screenshot e altro. Se disattivato: Indietro, Home, Recenti e Notifiche nella barra del titolo.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Installa app",
+  "Install Apps": "Installa app",
   "Install Android apps (.apk) from {computer} on the phone": "Installa sul telefono app Android (.apk) da {computer}",
   "Installing {done} of {total}…": "Installazione di {done} su {total}…",
   "Install Apps on the Phone": "Installa app sul telefono",
@@ -2323,8 +2323,7 @@
   "received": "ricevuto",
   "sent": "inviato",
   "Style": "Stile",
-  "Glass: soft colours from the accent behind translucent cards": "Vetro: colori tenui dal colore di risalto dietro schede traslucide",
-  "look.glass": "Vetro",
+  "look.glass": "Aether",
   "look.simple": "Semplice",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Connetti tramite Tailscale",
@@ -2442,7 +2441,6 @@
   "Ring the phone": "Fai squillare il telefono",
   "Lock or sleep the computer": "Blocca o sospendi il computer",
   "Dark mode": "Modalità scura",
-  "Glass or simple look": "Aspetto vetro o semplice",
   "Arrange the pages": "Disponi le pagine",
   "Modules: turn pages off": "Moduli: disattiva pagine",
   "Run in the background": "Esegui in background",
@@ -4198,5 +4196,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Per le app del telefono in finestre, tutto lo schermo qui e la fotocamera. Il telefono chiede una volta.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Una conversazione con tutti i tuoi dispositivi: invia un messaggio, un link, un’immagine o un file e appare su ognuno. Attivala con l’interruttore in alto.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Vedere e cambiare audio, contenuti in riproduzione, luminosità, Bluetooth, finestre e app di questo computer",
-  "Only Windows tells of apps in full screen": "Solo Windows segnala le app a schermo intero"
+  "Only Windows tells of apps in full screen": "Solo Windows segnala le app a schermo intero",
+  "Several speakers at once": "Più altoparlanti insieme",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "L’audio di questo computer su più altoparlanti e cuffie collegati a esso, ognuno con il proprio volume. Non serve un altro dispositivo.",
+  "Pages": "Pagine"
 });

@@ -35,6 +35,36 @@
 .pick.on > :first-child { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
 .pick.on > span { font-weight: 600; }
 .pick:focus-visible > :first-child { outline: 2px solid var(--accent); outline-offset: 4px; }
+.pick:disabled { opacity: 0.4; }
+.pick:disabled:hover > :first-child { box-shadow: 0 0 0 1px var(--control-line); }
+/* A choice drawn (UI.pictures, ui-look.js) */
+.px > svg { display: block; width: 100%; height: 100%; }
+.px-desk { fill: var(--track-off); }
+.px-dev { fill: var(--muted); }
+.px-scr { fill: var(--content); }
+.px-win { fill: var(--card); stroke: var(--muted); stroke-opacity: 0.45; stroke-width: 0.8; }
+.px-side { fill: rgba(127, 127, 127, 0.18); }
+.px-line { fill: var(--muted); fill-opacity: 0.45; }
+.px-acc { fill: var(--accent); }
+.px-on { fill: #fff; }
+.px-stroke { fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.px-dash { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 2.5 2; }
+.px-line-on { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.px-stroke-d { fill: none; stroke: var(--content); stroke-width: 1.6; stroke-linecap: round; }
+.px-cur { fill: #fff; stroke: #000; stroke-width: 0.9; stroke-linejoin: round; }
+/* An icon before a word of a choice (UI.segmented's option.icon) */
+.seg button:has(> .seg-ic) { display: inline-flex; align-items: center; gap: 6px; }
+.seg-ic svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.px-light .px-desk { fill: #f2f2f5; } .px-light .px-win { fill: #fff; }
+.px-dark .px-desk { fill: #1c1c1f; } .px-dark .px-win { fill: #34343a; }
+/* A line of a card that comes and goes on Home (ui-live-cards.js): its icon, then its words */
+.lc-row { min-height: 60px; }
+.lc-row .label { font-weight: 600; }
+.lc-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--muted); color: #fff; }
+.lc-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.lc-batt { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.lc-batt svg { width: 26px; height: 15px; }
+.lc-batt .lc-fill { fill: currentColor; stroke: none; }
 /* A style as a small window: --m0 behind, --m1 the sidebar, --m2 a card, --m3 the accent, --t0..2 its icons */
 .mini { position: relative; background: linear-gradient(90deg, var(--m1) 30%, var(--m0) 30%); }
 .mini i { position: absolute; border-radius: 3px; background: var(--m2); }
@@ -301,3 +331,272 @@
 .plugin-sheet { height: 420px; }
 .tab-pane.tab-off > .plugin-spot { opacity: 1; } /* its own, not the tab's switch */
 .plugin-spot .card > .note { margin: 10px 0 4px; }
+.btn.small.ico { gap: 5px; }
+.btn.small.ico svg { width: 13px; height: 13px; }
+.btn.ico[data-ic=hangup] > svg { transform: rotate(135deg); fill: currentColor; }
+.btn.ico[data-ic=stop] > svg { fill: currentColor; }
+
+/* ---------- controls (shared/ui-controls.js): round, flat, in the text's own colour ----------
+   A plugin's theme (html.skin) has its own shapes and colours: those stay. */
+:root { --fill: color-mix(in srgb, var(--text) 9%, transparent); --fill-on: color-mix(in srgb, var(--text) 16%, transparent); --ink-on: #fff; }
+@media (prefers-color-scheme: dark) { :root { --ink-on: #1d1d1f; } }
+html:not(.skin) .btn:not(.link) { border: 0; border-radius: 999px; padding: 6px 14px; background: var(--fill); box-shadow: none; }
+html:not(.skin) .btn.small:not(.link) { padding: 5px 12px; }
+html:not(.skin) .btn:not(.link):hover:not(:disabled) { background: var(--fill-on); filter: none; }
+html:not(.skin) .btn.primary:not(.link), html:not(.skin) .btn.primary:not(.link):hover:not(:disabled) { background: var(--text); color: var(--ink-on); }
+html:not(.skin) .btn.primary:not(.link):hover:not(:disabled) { opacity: 0.88; }
+html:not(.skin) .btn.primary.danger:not(.link), html:not(.skin) .btn.primary.danger:not(.link):hover:not(:disabled) { background: var(--bad); color: #fff; }
+html .btn.red:not(.primary) { color: var(--bad); }
+.btn.ico { justify-content: center; }
+.btn.ico[data-ic] > svg { width: 15px; height: 15px; }
+.btn.small.ico[data-ic] > svg { width: 14px; height: 14px; }
+.btn:has(> svg:not(.bi)) > svg.bi { display: none; } /* one a page drew itself */
+.line-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The icon alone, its words out when pointed at or focused. Without a pointer to hover with: always out. */
+@media (hover: hover) {
+  html .btn.grow.grow:not(.link) { gap: 0; min-width: 38px; height: 38px; box-sizing: border-box; padding: 0 10px; }
+  html .btn.grow.grow > svg { width: 18px; height: 18px; }
+  .btn.grow > .w { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s, margin 0.24s; }
+  .btn.grow:is(:hover, :focus-visible) > .w { max-width: 160px; opacity: 1; margin-inline: 6px 4px; }
+}
+@media (prefers-reduced-motion: reduce) { .btn.grow > .w { transition: none; } }
+
+/* Text buttons in a card's title (See all, Customize): quiet words, no blue, no underline */
+html:not(.skin) .btn.link, html:not(.skin) .card-title .btn.link { border: 0; border-radius: 999px; padding: 4px 10px; background: none; color: var(--muted); box-shadow: none; text-decoration: none; }
+html:not(.skin) .btn.link:hover, html:not(.skin) .card-title .btn.link:hover { background: var(--fill); color: var(--text); text-decoration: none; }
+
+/* A choice in words, and a page's tabs: a round track, the one chosen a lighter pill */
+html:not(.skin) .seg { border-radius: 999px; padding: 3px; background: var(--fill); }
+html:not(.skin) .seg button { border-radius: 999px; padding: 4px 12px; }
+html:not(.skin) .seg button.on { background: var(--fill-on); box-shadow: none; }
+html:not(.skin) .tab-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 2px; border-radius: 999px; background: var(--fill); box-shadow: none; }
+html:not(.skin) .tab-item, html:not(.skin) .tab-btn { border-radius: 999px; }
+html:not(.skin) .tab-item.active { background: var(--fill-on); box-shadow: none; }
+.tab-btn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.tab-btn.active .line-ic { color: var(--accent); }
+
+/* Quick actions: on is a lit tile with its colour, off is grey; not a block of the accent */
+html:not(.skin) .dv-tile.on { background: var(--fill-on); border-color: transparent; box-shadow: none; color: var(--text); }
+html:not(.skin) .dv-tile.on .dv-tile-state { color: var(--text); opacity: 0.75; }
+html:not(.skin) .dv-tile.on .dv-tile-ico { background: var(--accent) !important; color: #fff; }
+html:not(.skin) .dv-tile.off .dv-tile-ico { background: var(--fill-on) !important; color: var(--text); box-shadow: none; }
+
+/* Lists to choose from, and the menu they open */
+select { appearance: none; -webkit-appearance: none; }
+html:not(.skin) select { padding: 5px 30px 5px 13px; border: 0; border-radius: 999px; box-shadow: none; text-overflow: ellipsis; background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center / 15px; }
+html:not(.skin) select:hover:not(:disabled) { background-color: var(--fill-on); }
+html[dir="rtl"]:not(.skin) select { padding: 5px 13px 5px 30px; background-position: left 9px center; }
+.menu { position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-width: min(380px, calc(100vw - 16px)); padding: 5px; overflow-y: auto; scrollbar-width: thin; border: 1px solid var(--line, rgba(127, 127, 127, 0.25)); border-radius: 14px; background: var(--base, light-dark(#fff, #262629)); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); outline: none; font-size: 13px; }
+.menu-item { display: flex; align-items: center; gap: 10px; min-height: 32px; box-sizing: border-box; padding: 4px 9px; border-radius: 9px; }
+.menu-item.on { background: var(--fill-on); }
+.menu-item[aria-disabled="true"] { opacity: 0.4; }
+.menu-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-title { padding: 8px 9px 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+
+/* General › Language */
+.row:has(.lang-wrap) { flex-wrap: wrap; row-gap: 10px; }
+.row:has(.lang-wrap) > .controls { flex: 1 0 100%; max-width: none; }
+.lang-wrap { width: 100%; }
+.lang-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.lang-pick { display: flex; align-items: center; gap: 10px; min-width: 0; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--fill); color: inherit; font: inherit; text-align: start; white-space: nowrap; outline: none; }
+.lang-pick:hover { background: var(--fill-on); }
+.lang-pick.on { box-shadow: 0 0 0 2px var(--accent); }
+.lang-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lang-pick b { font-weight: 600; }
+.lang-pick small { min-width: 0; margin-inline-start: auto; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+.lang-flag { flex: none; width: 20px; font-size: 18px; line-height: 1; }
+.lang-pick .line-ic { width: 20px; height: 20px; }
+.lang-go { display: flex; justify-content: flex-end; margin: 12px 0 4px; }
+
+/* UI.picRows: rows as cards with a drawing of what each does (ReZume) */
+.pic-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 12px 14px 14px; }
+.pic-rows > .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: start; gap: 10px 8px; padding: 0 0 12px; border-radius: 12px; background: var(--fill); overflow: hidden; }
+.pic-rows > .row::before { display: none; }
+.pic-rows > .row > .px { grid-column: 1 / -1; display: block; aspect-ratio: 8 / 4.4; }
+.pic-rows > .row > .text { padding-inline-start: 12px; }
+.pic-rows > .row > .text .label { font-weight: 600; }
+.pic-rows > .row > .controls { padding-inline-end: 12px; }
+
+/* A transfer: what it is, how far, its state; its buttons at the end of the line */
+.xfer { gap: 12px; padding: 10px 14px; }
+.xfer > .hist-dir { margin-inline: 5px; } /* under the icon of the card's title */
+.xfer .xfer-head { display: flex; align-items: baseline; gap: 8px; }
+.xfer .hist-preview { font-weight: 500; }
+.xfer .xfer-head .hint { flex: none; }
+.xfer .bar { margin: 6px 0 5px; }
+.xfer > .transfer-acts { display: flex; flex: none; gap: 6px; }
+.lc-row + .history .hist-item:last-child { padding-bottom: 14px; }
+.lc-row + .history .hist-item:first-child { padding-top: 2px; }
+
+/* The library's bar: Select as tall as the gear beside it */
+.hub-media-bar > .btn.small:not(.link).small { height: 44px; padding: 0 16px; }
+.hub-media-bar .gear-btn { border-radius: 50%; }
+
+/* The parts of a page (General, Connection), the buttons of a card's title */
+html:not(.skin) .sec-link { border-radius: 999px; }
+html:not(.skin) .sec-link.active { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--acc-text); }
+.card-title .actions { display: inline-flex; align-items: center; gap: 8px; }
+html:not(.skin) .focus-go { border-radius: 999px; padding: 4px 12px; background: var(--fill); color: var(--text); }
+html:not(.skin) .focus-go:hover { background: var(--fill-on); }
+html:not(.skin) .focus-go.main, html:not(.skin) .focus-go.main:hover { background: var(--acc); color: var(--on-acc); }
+html:not(.skin) .focus-go.main:hover { filter: brightness(1.06); }
+
+/* The sidebar's names on one line; New in quiet words, there and everywhere */
+.nav-item .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:not(.skin) .new-pill { padding: 1px 7px; background: var(--fill-on); color: var(--text); font-weight: 600; letter-spacing: 0; }
+html:not(.skin) .nav-item .new-pill { margin-inline: 0 -5px; padding: 0; background: none; color: var(--muted); font-weight: 500; }
+
+/* Cards: flat and round, one plain tone; with Glass the faintest lit edge */
+html:not(.skin) :is(.card, .dir-card) { border: 0; border-radius: 20px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: none; }
+html:not(.skin) .dv-tile { border-radius: 16px; }
+html:not(.skin) .dv-tile:not(.on, .editing *) { border-color: transparent; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: none; }
+html:not(.skin) .hg-card { border-radius: 20px; }
+html:not(.skin) .hg-when { border: 0; background: color-mix(in srgb, var(--text) 5%, transparent); }
+html:not(.skin) .row { padding-inline: 18px; }
+html:not(.skin) .row + .row::before { left: 18px; right: 18px; }
+html:not(.skin) .pic-rows > .row { padding-inline: 0; border-radius: 14px; }
+@media (prefers-color-scheme: light) { html:not(.skin) :is(.card, .dir-card, .hg-when) { background: color-mix(in srgb, #fff 72%, transparent); } }
+html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.05); }
+
+/* Icons: pictures of frosted glass over a colour (shared/ui-icons.js), no tile round them */
+html:not(.skin) .gi.gi.gi { background: var(--gi) center / 100% 100% no-repeat !important; border-radius: 0; box-shadow: none; }
+html:not(.skin) .gi > svg { display: none; }
+html:not(.skin) .dv-tile.off .gi { filter: grayscale(1); opacity: 0.75; }
+
+/* What is on: the accent as one soft tone with black on it, the same lightness whichever colour it is, as the Android app
+   has it. --acc: the fill, --on-acc: what is read on it, --acc-text: the accent as words. */
+html:not(.skin) {
+  --acc-fill: linear-gradient(160deg, oklch(from var(--accent) 0.85 min(c, 0.075) calc(h - 5)), oklch(from var(--accent) 0.77 min(c, 0.1) h));
+  --acc-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.4);
+}
+html:not(.skin) { --acc: oklch(from var(--accent) 0.79 min(c, 0.095) h); --on-acc: #101114; --acc-text: oklch(from var(--accent) 0.45 min(c, 0.16) h); }
+@media (prefers-color-scheme: dark) {
+  html:not(.skin) { --acc: oklch(from var(--accent) 0.8 min(c, 0.09) h); --acc-text: oklch(from var(--accent) 0.84 min(c, 0.12) h); }
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call), html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: var(--acc); color: var(--on-acc); }
+}
+html:not(.skin) .dv-tile.on, html:not(.skin) .dv-qs-tile.on, html:not(.skin) .msg-pill.on { background: var(--acc-fill) border-box; border-color: transparent; color: var(--on-acc); box-shadow: var(--acc-edge); }
+html:not(.skin) .dv-tile.on .dv-tile-state { color: var(--on-acc); opacity: 0.78; }
+/* its sign on a pane of frosted glass */
+html:not(.skin) .dv-tile.on .gi.gi.gi { border-radius: 9px; background: rgba(255, 255, 255, 0.26) !important; box-shadow: none; }
+html:not(.skin) .dv-tile.on .gi > svg { display: block; width: 66%; height: 66%; margin: auto; stroke: var(--on-acc); color: var(--on-acc); }
+html:not(.skin) .switch:checked { background: var(--acc); box-shadow: none; }
+html:not(.skin) .switch:checked::after { background: var(--on-acc); }
+
+/* A device's picture has something on its screen; the screens in the settings' pictures are grey, not black */
+html:not(.skin) .device:is(.phone, .pc, .mac, .tv) {
+  background: radial-gradient(80% 55% at 20% 12%, #6fd3ff, transparent 75%), radial-gradient(90% 60% at 95% 55%, #a06bff, transparent 75%),
+    radial-gradient(90% 55% at 20% 100%, #ff7fa8, transparent 75%), #3b62e0;
+}
+.px-scr { fill: #d9d9de; }
+.px-stroke-d { stroke: #d9d9de; }
+@media (prefers-color-scheme: dark) { .px-scr { fill: #3c3c42; } .px-stroke-d { stroke: #3c3c42; } }
+
+/* The window's gradient is Glass's own (ui-glass.css): the accent from the top left, its neighbour on the colour wheel from
+   the bottom right. Here the two fade along a curve instead of a straight line, long enough to meet, so there is no grey
+   patch between them and no edge where one ends; and in the dark they are the light itself, not seen through a grey veil.
+   Painted once. */
+:root.glass:not(.skin) {
+  --glow-hue: hsl(from var(--accent) calc(h + var(--hue-b)) s l);
+  --backdrop: radial-gradient(130% 95% at 0% 0%, rgb(from var(--accent) r g b / 0.2) 0%, rgb(from var(--accent) r g b / 0.176) 15%, rgb(from var(--accent) r g b / 0.132) 31%, rgb(from var(--accent) r g b / 0.08) 46%, rgb(from var(--accent) r g b / 0.036) 61%, rgb(from var(--accent) r g b / 0.01) 74%, rgb(from var(--accent) r g b / 0) 85%),
+    radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.14) 0%, rgb(from var(--glow-hue) r g b / 0.123) 16%, rgb(from var(--glow-hue) r g b / 0.092) 32%, rgb(from var(--glow-hue) r g b / 0.056) 48%, rgb(from var(--glow-hue) r g b / 0.025) 63%, rgb(from var(--glow-hue) r g b / 0.007) 77%, rgb(from var(--glow-hue) r g b / 0) 88%), var(--base);
+}
+@media (prefers-color-scheme: dark) {
+  :root.glass:not(.skin) {
+    --base: #151518;
+    --backdrop: radial-gradient(130% 95% at 0% 0%, rgb(from var(--accent) r g b / 0.118) 0%, rgb(from var(--accent) r g b / 0.104) 16%, rgb(from var(--accent) r g b / 0.078) 32%, rgb(from var(--accent) r g b / 0.047) 49%, rgb(from var(--accent) r g b / 0.021) 65%, rgb(from var(--accent) r g b / 0.006) 78%, rgb(from var(--accent) r g b / 0.000) 90%),
+      radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.088) 0%, rgb(from var(--glow-hue) r g b / 0.078) 17%, rgb(from var(--glow-hue) r g b / 0.058) 33%, rgb(from var(--glow-hue) r g b / 0.035) 50%, rgb(from var(--glow-hue) r g b / 0.016) 66%, rgb(from var(--glow-hue) r g b / 0.004) 80%, rgb(from var(--glow-hue) r g b / 0.000) 92%), var(--base);
+  }
+}
+html:not(.skin) .nav-item { border-radius: 10px; }
+/* Light: the backdrop's colour comes through the cards; what's on them is clearer glass, not grey */
+@media (prefers-color-scheme: light) {
+  html.glass:not(.skin) { --pane: rgba(255, 255, 255, 0.5); --edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
+  html.glass:not(.skin) :is(.card, .dir-card, .hg-when) {
+    background: linear-gradient(165deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.36));
+    box-shadow: var(--edge), 0 6px 22px rgba(60, 70, 130, 0.08);
+  }
+  html.glass:not(.skin) :is(.btn:not(.link, .primary), .seg, .tab-bar, .search-pill, select),
+  html.glass:not(.skin) .dv-tile:not(.on, .editing *) { background-color: var(--pane); box-shadow: var(--edge), 0 1px 3px rgba(60, 70, 130, 0.09); }
+  html.glass:not(.skin) .btn:not(.link, .primary):hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.8); }
+}
+@media (prefers-color-scheme: dark) {
+  html.glass:not(.skin) :is(.card, .dir-card, .hg-when) { background: rgba(200, 212, 255, 0.062); }
+}
+
+/* Sliders: a thick round bar, filled as far as it's set, a white dot in the end of the fill. The fill is the thumb's own
+   shadow, cut off by the bar, so nothing has to run as it moves. */
+html:not(.skin) :is(.slider input, .smx-range) {
+  -webkit-appearance: none; appearance: none; height: 18px; margin: 0; border-radius: 999px; overflow: hidden; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 13%, transparent); outline-offset: 2px;
+}
+html:not(.skin) :is(.slider input, .smx-range)::-webkit-slider-runnable-track { height: 18px; background: none; border: 0; }
+html:not(.skin) :is(.slider input, .smx-range)::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 50%; transform: none;
+  background: radial-gradient(circle closest-side, var(--on-acc) 66%, var(--acc) 74%); box-shadow: -509px 0 0 500px var(--acc);
+}
+html[dir="rtl"]:not(.skin) :is(.slider input, .smx-range)::-webkit-slider-thumb { box-shadow: 509px 0 0 500px var(--acc); }
+html:not(.skin) :is(.slider input, .smx-range):hover:not(:disabled)::-webkit-slider-thumb { background: radial-gradient(circle closest-side, var(--on-acc) 76%, var(--acc) 84%); }
+html:not(.skin) :is(.slider input, .smx-range):focus-visible { outline: 2px solid var(--acc); box-shadow: none; }
+html:not(.skin) :is(.slider input, .smx-range):disabled { opacity: 0.45; cursor: default; }
+
+/* A device that's charging, in the sidebar */
+.phone-sub.chg::after { content: ''; display: inline-block; width: 10px; height: 10px; margin-inline-start: 4px; vertical-align: -1px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M11.5 1.5 4.5 11.5h4.7l-.7 7L15.5 8.5h-4.7z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
+/* Where files are dropped: its picture over the words, which wrap evenly inside it */
+html:not(.skin) .dropzone { height: auto; min-height: 118px; padding: 16px; box-sizing: border-box; border: 1.5px dashed color-mix(in srgb, var(--text) 16%, transparent); border-radius: 14px; }
+.dropzone > div { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; max-width: 100%; }
+.dropzone > div::before { content: ''; width: 38px; height: 38px; margin-bottom: 6px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.dropzone > div::after { content: ''; position: absolute; top: 9px; left: calc(50% - 10px); width: 20px; height: 20px; background: var(--accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13V3.5M6.5 7 10 3.5 13.5 7M4 11.5V16h12v-4.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+.dropzone .hint { max-width: 46ch; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.4; }
+
+/* The bar over the phone's files; Refresh turns as it's pressed */
+html .hub-media-bar > .btn.grow.small:not(.link).small, .hub-media-bar > .btn.round.small:not(.link).small { min-width: 44px; padding: 0 13px; justify-content: center; }
+html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in srgb, var(--accent) 24%, transparent); color: var(--text); }
+.btn[data-ic="refresh"] svg { transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.btn[data-ic="refresh"]:active svg { transform: rotate(180deg); transition-duration: 0.1s; }
+@media (prefers-reduced-motion: reduce) { .btn[data-ic="refresh"]:active svg { transform: none; } }
+.hub-fs-gi { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
+
+/* Light: the main button is a tint of the accent, not black */
+@media (prefers-color-scheme: light) {
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call) { background: color-mix(in srgb, var(--accent) 18%, #fff); color: oklch(from var(--accent) 0.42 c h); }
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, #fff); color: oklch(from var(--accent) 0.42 c h); opacity: 1; }
+}
+html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: transparent; border-radius: 12px; background-color: var(--fill); }
+
+/* The glass icons a little larger than the tiles they stand in for, with the room for it */
+html:not(.skin) .nav-item { height: 35px; gap: 11px; }
+html:not(.skin) .nav-item .gi.tile { width: 26px; height: 26px; }
+html:not(.skin) .dv-tile:not(.wide, .large) .gi.dv-tile-ico { width: 32px; height: 32px; }
+html:not(.skin) .dv-tiles-chip .dv-tile .gi.dv-tile-ico { width: 27px; height: 27px; }
+html:not(.skin) .dv-tile:not(.wide, .large) { row-gap: 9px; }
+
+/* Checkboxes: a soft rounded square, the accent with a tick when on */
+html:not(.skin) input[type="checkbox"]:not(.switch) {
+  -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 0; border-radius: 7px;
+  background: var(--fill-on) center / 14px no-repeat; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); transition: background-color 0.14s, transform 0.14s;
+}
+html:not(.skin) input[type="checkbox"]:not(.switch):hover:not(:disabled) { background-color: color-mix(in srgb, var(--text) 22%, transparent); }
+html:not(.skin) input[type="checkbox"]:not(.switch):active:not(:disabled) { transform: scale(0.9); }
+html:not(.skin) input[type="checkbox"]:not(.switch):checked, html:not(.skin) input[type="checkbox"]:not(.switch):checked:hover:not(:disabled) {
+  background-color: var(--accent); box-shadow: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 10.5l3.7 3.7 7.3-8'/%3E%3C/svg%3E");
+}
+html:not(.skin) input[type="checkbox"]:not(.switch):disabled { opacity: 0.4; }
+html:not(.skin) input[type="checkbox"]:not(.switch):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { html:not(.skin) input[type="checkbox"]:not(.switch) { transition: none; } }
+
+/* A page's own buttons: its settings, large enough to see and to hit */
+html:not(.skin) .gear-btn, html:not(.skin) :is(.msg-bar, .msg-pills) > .gear-btn { width: 44px; height: 44px; padding: 9px; border-radius: 50%; }
+html:not(.skin) :is(.msg-bar, .msg-pills) > .gear-btn svg { width: 26px; height: 26px; }
+.msg-bar > .btn:only-child { margin-inline-start: auto; }
+
+/* A page's sections, each with its icon */
+.sec-link { display: flex; align-items: center; gap: 10px; }
+.sec-link[hidden] { display: none; }
+.sec-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sec-link > svg { flex: none; width: 17px; height: 17px; }
+html:not(.skin) .sec-link { height: 32px; padding: 0 12px; }
+.sections > .sec-nav { width: 206px; }
+@media (max-width: 760px) { .sections.tabs > .sec-nav { width: auto; } }

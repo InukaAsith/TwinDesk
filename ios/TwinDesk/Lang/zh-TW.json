@@ -485,7 +485,6 @@
   "Password": "密碼",
   "Pause": "暫停",
   "Permissions": "權限",
-  "Phone": "手機",
   "Phone notifications on the computer": "在電腦上顯示手機通知",
   "Phone photos on the computer": "在電腦上檢視手機照片",
   "Phone · Connected": "手機 · 已連線",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "關閉的頁面不會顯示。其功能仍由自己頁面上的開關控制。",
   "Activity": "活動",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "活動已關閉：不會讀取或列出任何內容。用頂部的開關開啟。",
-  "Clipboard, notifications and files, newest first.": "剪貼簿、通知和檔案，最新的在前。",
   "Copied here": "在此複製",
   "Finished": "已完成",
   "Modules": "模組",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手把的陀螺儀就是此裝置自己的。請允許 TwinDesk 讀取它的動作。",
   "Desktops": "桌面",
   "Desktop {n}": "桌面 {n}",
-  "New desktop": "新增桌面"
+  "New desktop": "新增桌面",
+  "Now": "目前",
+  "Today": "今天",
+  "Volume": "音量"
 }

@@ -2280,7 +2280,7 @@
   "{count} couldn’t be removed": "{count} konnten nicht entfernt werden",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "Alle Tasten rechts an jedem Smartphone-Fenster: Lautstärke, Drehen, Bildschirmfoto und mehr. Aus: Zurück, Home, Letzte Apps und Mitteilungen in der Titelleiste.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Apps installieren",
+  "Install Apps": "Apps installieren",
   "Install Android apps (.apk) from {computer} on the phone": "Android-Apps (.apk) von {computer} auf dem Smartphone installieren",
   "Installing {done} of {total}…": "{done} von {total} werden installiert …",
   "Install Apps on the Phone": "Apps auf dem Smartphone installieren",
@@ -2316,8 +2316,7 @@
   "received": "empfangen",
   "sent": "gesendet",
   "Style": "Stil",
-  "Glass: soft colours from the accent behind translucent cards": "Glas: sanfte Farben aus der Akzentfarbe hinter durchscheinenden Karten",
-  "look.glass": "Glas",
+  "look.glass": "Aether",
   "look.simple": "Schlicht",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Über Tailscale verbinden",
@@ -2435,7 +2434,6 @@
   "Ring the phone": "Das Smartphone klingeln lassen",
   "Lock or sleep the computer": "Computer sperren oder schlafen legen",
   "Dark mode": "Dunkelmodus",
-  "Glass or simple look": "Glas- oder schlichtes Aussehen",
   "Arrange the pages": "Seiten anordnen",
   "Modules: turn pages off": "Module: Seiten ausschalten",
   "Run in the background": "Im Hintergrund ausführen",
@@ -4196,5 +4194,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Für Smartphone-Apps in Fenstern, den ganzen Bildschirm hier und die Kamera. Das Smartphone fragt einmal.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Eine Unterhaltung mit all deinen Geräten: Sende eine Nachricht, einen Link, ein Bild oder eine Datei, und sie erscheint auf jedem. Schalte sie oben mit dem Schalter ein.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Ton, laufende Medien, Helligkeit, Bluetooth, Fenster und Apps dieses Computers ansehen und ändern",
-  "Only Windows tells of apps in full screen": "Nur Windows meldet Apps im Vollbild"
+  "Only Windows tells of apps in full screen": "Nur Windows meldet Apps im Vollbild",
+  "Several speakers at once": "Mehrere Lautsprecher gleichzeitig",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "Der Ton dieses Computers auf mehreren seiner eigenen Lautsprecher und Kopfhörer, jeder mit eigener Lautstärke. Kein anderes Gerät nötig.",
+  "Pages": "Seiten"
 });

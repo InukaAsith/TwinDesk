@@ -194,7 +194,7 @@ private fun KindTab(name: String, on: Boolean, modifier: Modifier, pick: () -> U
         modifier.clip(RoundedCornerShape(50)).background(if (on) pal.accent else Color.Transparent)
             .selectable(selected = on, role = Role.Tab, onClick = pick).padding(vertical = 7.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(name, color = if (on) Color.White else pal.text, fontSize = 13.sp, maxLines = 1) }
+    ) { Text(name, color = if (on) pal.onAccent else pal.text, fontSize = 13.sp, maxLines = 1) }
 }
 
 @Composable
