@@ -163,7 +163,7 @@ header { padding: 16px 20px 12px; border-bottom: 0; }
 #tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; }
 #tabs button[aria-selected="true"], #tabs .back { background: var(--fill-on); box-shadow: none; }
 #tabs button:hover { color: var(--text); }
-#tabs .count { margin: 0; background: var(--fill-on); color: var(--text); }
+#tabs .count { margin: 0; background: oklch(from var(--accent) 0.58 min(c, 0.18) h); color: #fff; }
 #find { width: 220px; height: 36px; margin-inline-start: auto; padding: 0 14px; border: 0; border-radius: 999px; background: var(--fill); }
 #bar { margin: 0 20px 8px; border: 0; border-radius: 16px; }
 .card { border: 0; border-radius: 20px; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.05); }
