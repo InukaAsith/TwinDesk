@@ -178,6 +178,15 @@ html:not(.skin) .dv-fact-ic.gi.gi.gi { display: block; grid-row: 1 / 3; width: 4
 html:not(.skin) .dv-fact dd { grid-column: 2; text-align: left; font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 html:not(.skin) .dv-share { display: block; height: 4px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
 html:not(.skin) .dv-share i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #f0803c, #ffc46b); }
+/* Five or more: a line each with a very small icon, so the card stays as low as the device's picture. */
+html:not(.skin) .dv-facts:has(> :nth-child(5)) { grid-template-columns: 20px auto minmax(0, max-content); gap: 5px 10px; }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact { grid-column: 1 / -1; grid-template-columns: subgrid; }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) dt { font-size: 12.5px; color: color-mix(in srgb, var(--text) 78%, transparent); }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic.gi.gi.gi { grid-row: auto; width: 20px; height: 20px; border-radius: 0; background: var(--gi) center / 20px 20px no-repeat !important; box-shadow: none; }
+/* Small, their pale glass gets lost on a light card: a little deeper there, with a shadow. */
+@media (prefers-color-scheme: light) { html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic { filter: brightness(0.72) contrast(1.75) drop-shadow(0 0 0.5px #fff) drop-shadow(0 0.5px 1px rgba(24, 32, 60, 0.45)); } }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) dd { grid-column: 3; font-size: 12.5px; }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-share { height: 3px; margin-top: 3px; }
 html:not(.skin) .dv-share.full i { background: var(--bad); }
 /* What plays: one card, its glass in the cover's colour, the place in the song as Notchie's hills. */
 html:not(.skin) .card:is(.dv-media) { --np-tint: transparent; padding: 18px 20px; border-radius: 24px; }
@@ -578,6 +587,7 @@ html:not(.skin) { --acc: oklch(from var(--accent) 0.79 min(c, 0.095) h); --on-ac
 @media (prefers-color-scheme: dark) {
   html:not(.skin) { --acc: oklch(from var(--accent) 0.8 min(c, 0.09) h); --acc-text: oklch(from var(--accent) 0.84 min(c, 0.12) h); }
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call), html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: var(--acc); color: var(--on-acc); }
+  html:not(.skin) :is(.switch, .slider input, .smx-range) { --acc: oklch(from var(--accent) 0.68 min(c, 0.14) h); --on-acc: #fff; } /* switches and sliders: a bit darker, a white knob */
 }
 html:not(.skin) .dv-tile.on, html:not(.skin) .dv-qs-tile.on, html:not(.skin) .msg-pill.on { background: var(--acc-fill) border-box; border-color: transparent; color: var(--on-acc); box-shadow: var(--acc-edge); }
 html:not(.skin) .dv-tile.on .dv-tile-state { color: var(--on-acc); opacity: 0.78; }
@@ -708,6 +718,7 @@ html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: tr
 /* The glass icons a little larger than the tiles they stand in for, with the room for it */
 html:not(.skin) .nav-item { height: 35px; gap: 11px; }
 html:not(.skin) .nav-item .gi.tile { width: 26px; height: 26px; }
+@media (prefers-color-scheme: light) { html:not(.skin) .nav-item .gi.tile { filter: brightness(0.72) contrast(1.75) drop-shadow(0 0 0.6px #fff) drop-shadow(0 1px 1.5px rgba(24, 32, 60, 0.45)); } }
 html:not(.skin) .dv-tile:not(.wide, .large) .gi.dv-tile-ico { width: 32px; height: 32px; }
 html:not(.skin) .dv-tiles-chip .dv-tile .gi.dv-tile-ico { width: 27px; height: 27px; }
 html:not(.skin) .dv-tile:not(.wide, .large) { row-gap: 9px; }

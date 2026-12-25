@@ -20,12 +20,12 @@ function edge() {
 function mixer(api, remote) {
   const segments = [];
   const node = (tag, opts = {}, children = []) => ({
-    tag, children, value: '', textContent: opts.text || '', style: { setProperty() {} }, classList: { toggle() {} },
-    append(...items) { this.children.push(...items); }, set() {}, setHint() {},
+    tag, children, value: '', textContent: opts.text || '', style: { setProperty() {} }, classList: { toggle() {}, contains: () => false },
+    append(...items) { this.children.push(...items); }, after() {}, contains(x) { return this.children.some((c) => c === x || (c && c.contains && c.contains(x))); }, querySelector: () => node('part'), set() {}, setHint() {},
   });
   const UI = {
-    api, el: node, fill: (s) => s,
-    row: () => node('row'), switch: () => node('switch'),
+    api, el: node, anyConnected: () => true, preview: null, fill: (s) => s,
+    row: () => node('row'), switch: () => ({ ...node('switch'), el: { ...node('input'), classList: { add() {}, toggle() {} } } }),
     segmented(options, choose) {
       const segment = { options, choose, set() {}, el: node('seg', {}, options.map(() => node('button'))) };
       segments.push(segment); return segment;
@@ -35,7 +35,7 @@ function mixer(api, remote) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-sound-mix.js'), 'utf8'), {
     UI, I18n: { t: (s) => s }, navigator: {}, Date, setTimeout, clearTimeout,
   });
-  const view = UI.soundMixer();
+  const view = UI.soundMixer(node('page'));
   view.update({ audio: { edges: [{ id: 'receiver', name: 'Receiver', os: 'linux', sendOn: true, remote }] } });
   return segments.filter((s) => s.options.some((o) => o.value === 'custom')).at(-1);
 }

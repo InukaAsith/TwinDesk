@@ -5,9 +5,10 @@
 // mac/mesh/audioset.js); one-to-one the other computer. The routes live with the receiver
 // (shared/sound-route.js). Every computer's speakers are listed (wired, Bluetooth, HDMI…) as soon as it's
 // connected, each with a volume and, behind its gear, a delay so speakers of different speeds play in step.
-// This computer's own speakers, several at once, are a card apart: UI.ownSpeakers.
+// This device: the system's own output, and more of its speakers at once (shared/own-sound.js); the page's only card
+// while nothing is connected, with a switch (UI.ownSpeakers).
 //
-// UI.soundMixer() → {el, update(state)}. Rows are kept while the devices and speakers stay the same,
+// UI.soundMixer(page) → {el, update(state)}. Rows are kept while the devices and speakers stay the same,
 // so a slider being dragged isn't rebuilt under the pointer.
 'use strict';
 
@@ -160,13 +161,12 @@
     },
   };
 
-  // Several speakers at once: this computer's sound on more of its own speakers (shared/own-sound.js), in a card of its
-  // own at the top of the Audio page. It needs no device: it works with nothing connected, over Bluetooth, and with
-  // the page's switch (the other devices' sound) off, which is hidden while there's no device for it. Off, nothing runs
-  // and no speaker is listed; on, a copy plays only on the speakers ticked. A computer that can't: no card.
-  // The system's own output is its first line while there's a choice to make: ticked, it isn't muted while the sound
-  // plays elsewhere.
-  //   UI.ownSpeakers(page) → {update(state)}
+  // This computer's own speakers: the system's output (it plays the sound itself: ticked, it isn't muted while sending)
+  // at the system volume, then every other speaker of this computer, each a copy of its sound with its own volume and
+  // delay. With a device connected it's the first section of the mixer (System default or Choose devices). With nothing
+  // connected it's a card with a switch, all the page has. Over Bluetooth, where the other device can't get sound, it's
+  // the one part that works, once the page's switch is on. No speaker is listed until it's needed.
+  //   UI.ownSpeakers(page) → {row, update(state)}
   UI.ownSpeakers = function (page) {
     const { api } = UI;
     let s = null;
@@ -180,34 +180,44 @@
     const ownNote = UI.el('div', { class: 'hint smx-note' });
     const sysRow = UI.el('div', { class: 'smx-out smx-sysrow' }, [
       UI.el('label', { class: 'smx-line' }, [selfCheck, selfName, UI.el('span', { class: 'smx-sub', text: t('System default') })]), UI.el('span', { class: 'smx-vol' }, selfVol.els)]);
-    const selfRow = UI.el('div', { class: 'smx-dev smx-self novol' }, [sysRow, ownBox, ownNote]);
+    // System default: the system's default output plays it, as always. Choose devices: also the speakers ticked here.
+    const modeSeg = UI.segmented([
+      { value: 'system', icon: 'speaker', label: t('System default') },
+      { value: 'custom', icon: 'pick', label: t('Choose devices') },
+    ], (v) => { modeSeg.set(v); if (api.soundOwn) api.soundOwn({ mode: v }); });
+    const modeRow = UI.el('div', { class: 'smx-mode' }, [modeSeg.el]);
+    const selfRow = UI.el('div', { class: 'smx-dev smx-self novol' }, [modeRow, sysRow, ownBox, ownNote]);
+    const home = UI.el('div', {}, [selfRow]); // where it is with nothing connected; else the mixer has it
     const el = UI.el('div', { class: 'card keep-on smx-own' }, [
-      UI.row(t('Several speakers at once'), t('This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.'), [sw]), selfRow]);
+      UI.row(t('Several speakers at once'), t('This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.'), [sw]), home]);
     const head = page.querySelector('.page-head');
     const master = head.querySelector('.switch');
     head.after(el);
 
     let ownKey = '';
     const ownRows = new Map();
+    const isAlone = (x) => !!(x && x.audio && x.audio.own) && !!api.soundOwn && !UI.anyConnected(x) && !UI.preview;
     function paint() {
       const a = (s && s.audio) || {};
       const own = a.own || null; // null: this app can't play on more of its speakers
       const can = !!own && !!api.soundOwn;
       const custom = can && own.mode === 'custom';
       const outs = custom ? own.outs || [] : [];
-      const sending = devicesOf(s, 'out').some((d) => d.sendOn && d.connected !== false);
-      if (master) master.hidden = can && !UI.anyConnected(s);
-      el.hidden = !can && !sending;
-      el.firstChild.hidden = !can;
-      if (el.hidden) return;
-      if (custom || sending) startList();
+      const alone = isAlone(s);
+      page.classList.toggle('own-only', alone); // the rest of the page isn't there (ui-sound-mix.css)
+      if (master) master.hidden = alone;
+      el.hidden = !alone;
+      if (alone && selfRow.parentNode !== home) home.append(selfRow);
+      home.hidden = !custom;
+      modeRow.hidden = !can || alone;
+      modeSeg.set(custom ? 'custom' : 'system');
       sw.set(custom);
-      selfRow.hidden = !custom && !sending;
-      if (selfRow.hidden) return;
+      if (alone && !custom) return;
+      if (alone || UI.anyConnected(s)) startList();
 
       // The system output can be unticked (muted while sending) only while something else plays this sound:
       // another device, or a speaker picked here. Else it's ticked and stays so (unticking would do nothing).
-      const elsewhere = sending || outs.length > 0;
+      const elsewhere = (!alone && devicesOf(s, 'out').some((d) => d.sendOn)) || outs.length > 0;
       selfCheck.checked = !a.muteLocal || !elsewhere;
       selfCheck.disabled = !elsewhere;
       selfCheck.title = elsewhere ? '' : t('Plays here while nothing else plays this sound');
@@ -258,11 +268,12 @@
       api.soundVolume().then((r) => { sysVol = r && r.volume; selfVol.set(sysVol); selfRow.classList.toggle('novol', sysVol == null); }).catch(() => {});
     }
     listeners.add(() => { if (s) paint(); });
-    return { update(state) { s = state; paint(); } };
+    return { row: selfRow, alone: isAlone, update(state) { s = state; paint(); } };
   };
 
-  UI.soundMixer = function () {
+  UI.soundMixer = function (page) {
     const api = UI.api;
+    const own = UI.ownSpeakers(page);
     let tab = 'out';
     let s = null;
     let shape = '';
@@ -405,8 +416,25 @@
       };
     }
 
+    // Over Bluetooth the other device can't get sound: with the page's switch on, this computer's own speakers work and
+    // the rest is dimmed until there is Wi-Fi. (The app holds the whole page over Bluetooth, before it renders this.)
+    let mySection = null;
+    function holdRest() {
+      const body = el.parentNode;
+      if (!body) return;
+      const ble = ((s.net && s.net.transport) || (s.client && s.client.transport)) === 'ble';
+      const part = ble && !!(s.audio && s.audio.own) && !!api.soundOwn && !page.classList.contains('off');
+      if (part) body.inert = false;
+      const hold = (x, on) => { x.inert = on; x.classList.toggle('smx-held', on); };
+      for (const x of body.children) if (x !== el) hold(x, part);
+      for (const x of el.children) if (x !== list) hold(x, part);
+      for (const x of list.children) if (x !== mySection) hold(x, part);
+      return part;
+    }
+
     function render() {
       if (!s) return;
+      if (holdRest() && tab !== 'out') { tab = 'out'; seg.set(tab); } // the side with this computer's speakers
       const a = s.audio || {};
       const devs = devicesOf(s, tab);
       const [fromBtn, toBtn] = seg.el.children;
@@ -418,10 +446,11 @@
         const side = sideOf(d);
         return d.id + ':' + ((side && side.outs) || []).map((o) => o.id).join(',');
       }).join('|');
-      if (key !== shape) {
+      if (key !== shape || (tab === 'out' && !own.alone(s) && !mySection.contains(own.row))) {
         shape = key;
         rows.clear();
         list.textContent = '';
+        if (tab === 'out') { mySection = section(t('This device'), UI.fill('{me}'), own.row); list.append(mySection); }
         for (const d of devs) {
           const r = deviceRow(d);
           rows.set(d.id, r);
@@ -429,6 +458,7 @@
         }
       }
       for (const d of devs) rows.get(d.id).update(d);
+      holdRest(); // the sections may be new
       empty.hidden = devs.length > 0;
       empty.textContent = tab === 'out' ? t('No other computer is connected: its speakers show here once it is.') : t('No computer is connected.');
       syncCard.hidden = tab !== 'out' || !devs.length;
@@ -442,8 +472,8 @@
       el,
       update(state) {
         s = state;
-        if (UI.anyConnected && UI.anyConnected(s)) startList();
-        render();
+        render(); // it takes This device's row back from the card of a page with nothing connected
+        own.update(s);
       },
     };
   };
