@@ -701,7 +701,7 @@ a sleeping computer with Wake-on-LAN.
 | **General** | Appearance (Glass, Simple or a theme, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
 
 Every page but General, About, Connection, Overview and Plugins can be switched off in **General › Plugins & Modules**,
-and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does.
+and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does, and runs TwinDesk's commands.
 
 <a name="mesh"></a>
 
