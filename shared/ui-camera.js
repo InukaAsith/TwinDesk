@@ -80,6 +80,9 @@
     } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
+  // For a device's Home (shared/ui-live-cards.js).
+  UI.webcam = { on: running, name: sourceName, stop() { cur = UI.state; start(false); } };
+
   UI.tab({
     id: 'camera',
     group: 'More',

@@ -76,6 +76,70 @@ function contactsBackupCard() {
   };
 }
 
+const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+
+// The call going on, with its buttons: on this page, and on the phone's Home (shared/ui-live-cards.js).
+UI.callNow = () => {
+  const { el, api } = UI;
+  const avatarSlot = el('span');
+  const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
+  const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
+  const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
+  const answer = UI.button(tr('Answer'), () => act('answer'), 'primary');
+  const decline = UI.button(tr('Decline'), () => act('end'), 'danger');
+  const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
+  const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: UI.state.hub.audio && UI.state.hub.audio.here ? 'phone' : 'here' }));
+  const end = UI.button(tr('End'), () => act('end'), 'danger');
+  // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
+  // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
+  const silence = UI.button(tr('Silence'), () => act('silence'));
+  const hold = UI.button(tr('Hold'), () => act('hold', { on: !(UI.state.hub && UI.state.hub.call && UI.state.hub.call.held) }));
+  const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
+  const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
+  const tones = el('div', { hidden: true }, [sent, el('div', { class: 'hub-keypad' }, KEYS.map(([k, s]) => {
+    const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: s })]);
+    b.onclick = () => { act('dtmf', { key: k }); sent.textContent = (sent.textContent + k).slice(-24); };
+    return b;
+  }))]);
+  const nowRow = el('div', { class: 'row hub-call' }, [avatarSlot, el('div', { class: 'text' }, [who, sub]), el('div', { class: 'controls' }, [silence, mute, hold, tonesBtn, where, decline, end, answer])]);
+  const nowCard = UI.card(tr('Now'), [nowRow, tones]);
+  return {
+    el: nowCard,
+    update(h) {
+      const c = h.call;
+      nowCard.hidden = !c;
+      if (c) {
+        avatarSlot.replaceChildren(UI.avatar(c.name || c.number, c.photo));
+        who.textContent = c.name || c.number || tr('Unknown number');
+        const bt = h.audio && h.audio.state === 'ready';
+        sub.textContent = c.app ? (c.state === 'ringing' ? tr('Incoming {app} call', { app: c.app }) : tr('{app} call · {time}', { app: c.app, time: UI.duration((Date.now() - c.since) / 1000) }))
+          : c.state === 'ringing' ? c.name && c.number ? tr('Incoming call · {number}', { number: c.number }) : tr('Incoming call')
+          : tr(bt ? (h.audio.here ? '{state} · {duration} · Sound here' : '{state} · {duration} · Sound on the phone') : '{state} · {duration}', { state: tr(c.dir === 'out' ? 'Calling' : 'On a call'), duration: UI.duration((Date.now() - c.since) / 1000) });
+        const ringing = c.state === 'ringing';
+        answer.hidden = !ringing;
+        decline.hidden = !ringing;
+        end.hidden = ringing;
+        mute.hidden = ringing;
+        mute.textContent = h.muted ? tr('Unmute') : tr('Mute');
+        where.hidden = ringing || !bt || h.audio.canMove === false;
+        where.textContent = bt && h.audio.here ? tr('Sound on the phone') : tr('Sound here');
+        const can = c.can || [];
+        silence.hidden = !ringing || !can.includes('silence');
+        silence.disabled = !!c.silenced;
+        silence.textContent = c.silenced ? tr('Silenced') : tr('Silence');
+        hold.hidden = ringing || !can.includes('hold');
+        hold.textContent = c.held ? tr('Resume') : tr('Hold');
+        tonesBtn.hidden = ringing || !can.includes('dtmf');
+        if (tonesBtn.hidden) { tones.hidden = true; tonesBtn.classList.remove('on'); }
+      } else {
+        tones.hidden = true;
+        tonesBtn.classList.remove('on');
+        sent.textContent = '';
+      }
+    },
+  };
+};
+
 UI.tab({
   id: 'calls',
   group: 'Phone',
@@ -91,30 +155,9 @@ UI.tab({
     const { el, api } = UI;
     const top = UI.hubTop('calls');
 
-    // The call going on.
-    const avatarSlot = el('span');
-    const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
-    const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
+    const now = UI.callNow(); // the call going on
+    const nowCard = now.el;
     const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
-    const answer = UI.button(tr('Answer'), () => act('answer'), 'primary');
-    const decline = UI.button(tr('Decline'), () => act('end'), 'danger');
-    const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
-    const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: UI.state.hub.audio && UI.state.hub.audio.here ? 'phone' : 'here' }));
-    const end = UI.button(tr('End'), () => act('end'), 'danger');
-    // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
-    // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
-    const silence = UI.button(tr('Silence'), () => act('silence'));
-    const hold = UI.button(tr('Hold'), () => act('hold', { on: !(UI.state.hub && UI.state.hub.call && UI.state.hub.call.held) }));
-    const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
-    const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
-    const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
-    const tones = el('div', { hidden: true }, [sent, el('div', { class: 'hub-keypad' }, KEYS.map(([k, s]) => {
-      const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: s })]);
-      b.onclick = () => { act('dtmf', { key: k }); sent.textContent = (sent.textContent + k).slice(-24); };
-      return b;
-    }))]);
-    const nowRow = el('div', { class: 'row hub-call' }, [avatarSlot, el('div', { class: 'text' }, [who, sub]), el('div', { class: 'controls' }, [silence, mute, hold, tonesBtn, where, decline, end, answer])]);
-    const nowCard = UI.card(tr('Now'), [nowRow, tones]);
 
     // Call a number: typed, or on the keypad; the contacts it matches show under it.
     const number = el('input', { type: 'tel', class: 'hub-input hub-number', placeholder: tr('Enter a number'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tr('Number') } });
@@ -331,35 +374,7 @@ UI.tab({
       if (hadCall && !c && ready) setTimeout(() => UI.hubAsk({ t: 'call.log', n: 100 }), 1500); // the call just ended is in the log now
       hadCall = !!c;
 
-      nowCard.hidden = !c;
-      if (c) {
-        avatarSlot.replaceChildren(UI.avatar(c.name || c.number, c.photo));
-        who.textContent = c.name || c.number || tr('Unknown number');
-        const bt = h.audio && h.audio.state === 'ready';
-        sub.textContent = c.app ? (c.state === 'ringing' ? tr('Incoming {app} call', { app: c.app }) : tr('{app} call · {time}', { app: c.app, time: UI.duration((Date.now() - c.since) / 1000) }))
-          : c.state === 'ringing' ? c.name && c.number ? tr('Incoming call · {number}', { number: c.number }) : tr('Incoming call')
-          : tr(bt ? (h.audio.here ? '{state} · {duration} · Sound here' : '{state} · {duration} · Sound on the phone') : '{state} · {duration}', { state: tr(c.dir === 'out' ? 'Calling' : 'On a call'), duration: UI.duration((Date.now() - c.since) / 1000) });
-        const ringing = c.state === 'ringing';
-        answer.hidden = !ringing;
-        decline.hidden = !ringing;
-        end.hidden = ringing;
-        mute.hidden = ringing;
-        mute.textContent = h.muted ? tr('Unmute') : tr('Mute');
-        where.hidden = ringing || !bt || h.audio.canMove === false;
-        where.textContent = bt && h.audio.here ? tr('Sound on the phone') : tr('Sound here');
-        const can = c.can || [];
-        silence.hidden = !ringing || !can.includes('silence');
-        silence.disabled = !!c.silenced;
-        silence.textContent = c.silenced ? tr('Silenced') : tr('Silence');
-        hold.hidden = ringing || !can.includes('hold');
-        hold.textContent = c.held ? tr('Resume') : tr('Hold');
-        tonesBtn.hidden = ringing || !can.includes('dtmf');
-        if (tonesBtn.hidden) { tones.hidden = true; tonesBtn.classList.remove('on'); }
-      } else {
-        tones.hidden = true;
-        tonesBtn.classList.remove('on');
-        sent.textContent = '';
-      }
+      now.update(h);
       const sims = (h.perm && h.perm.calls && h.perm.calls.sims) || [];
       simPick.options([{ value: '', label: tr('Default SIM') }, ...sims.map((x) => ({ value: x.id, label: x.label }))]);
       simPick.el.hidden = sims.length < 2;

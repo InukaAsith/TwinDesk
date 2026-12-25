@@ -1,0 +1,121 @@
+// TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
+// The cards of a device's Home that come and go by themselves (Mac, Windows, Linux; one-to-one and
+// Multi-device): a call, the webcam, files on their way… Each shows only while it has something to show, at
+// the top of Home; in Customize it's there as a line that says when it shows, to move, resize or hide
+// (shared/ui-carddeck.js, ui-homegrid.js). They read the state the window has already: nothing runs for them.
+//   UI.liveCards(kind) -> [{ id, title, note, live, el, w, group, paint(s) }], kind: 'computer' | 'android' | 'ios' | 'tv'
+// A card of a feature turned off (General › Modules) isn't made.
+'use strict';
+
+(function () {
+  const { el } = UI;
+  const tr = (s, v) => I18n.t(s, v);
+  const HOUR = 3600000;
+  const LOW = 20; // % of battery
+  const has = (page) => UI.tabs.some((d) => d.id === page);
+  // The first of these pages this app has (the Mac's and the PC's screen pages have their own ids).
+  const pageOf = (...ids) => ids.find(has);
+  const open = (page, label = 'Open') => [label, () => UI.go(page)];
+  const many = (n) => (n > 0 ? n : 0);
+
+  // One line each: items(s) -> [{ name, hint, acts: [[label, run]] }], none: no card. Drawn again only when its
+  // words change, so a button being pressed stays the same one.
+  function lines(title, items) {
+    const box = el('div');
+    const card = UI.card(tr(title), [box]);
+    let key = '';
+    return {
+      el: card,
+      paint(s) {
+        const list = items(s).filter(Boolean);
+        card.hidden = !list.length;
+        const k = JSON.stringify(list.map((x) => [x.name, x.hint, x.id, x.acts.map((a) => a[0])]));
+        if (k === key) return;
+        key = k;
+        box.replaceChildren(...list.map((x) => UI.row(x.name, x.hint || '', x.acts.map(([l, run, cls]) => UI.button(tr(l), run, cls || 'small')), { literal: true })));
+      },
+    };
+  }
+
+  const PHONES = ['android', 'ios'];
+  const phoneWins = (s) => ((s.phone && s.phone.bridge && s.phone.bridge.windows) || []).filter((w) => w.kind !== 'camera');
+  const them = (s) => UI.peer(s).name;
+  // Said with the device's name only when it can only be that one (Multi-device: several may be connected).
+  const only = (s) => ((s.peers || []).filter((p) => p && p.connected).length > 1 ? '' : them(s));
+  const inUse = (s) => (only(s) ? tr('In use on {device}', { device: only(s) }) : tr('In use'));
+  const on = (s) => (only(s) ? tr('On {device}', { device: only(s) }) : tr('Live'));
+
+  // id, title, when it shows, the kinds of device it's for (none: every), needs() (its feature is there), make()
+  const CARDS = [
+    ['call', 'Call', 'Shows during a call', ['android'], () => !!UI.callNow && has('calls'), () => {
+      const c = UI.callNow();
+      return { el: c.el, paint: (s) => c.update(s.hub || {}) };
+    }],
+    ['missed', 'Missed call', 'Shows for an hour after a missed call', ['android'], () => has('calls'), () => lines('Missed call', (s) => {
+      const c = s.hub && s.hub.ended;
+      if (!c || !c.missed || s.hub.call || Date.now() - c.at > HOUR) return [];
+      return [{ name: c.name || c.number || tr('Unknown number'), hint: UI.ago(c.at), acts: [open('calls')] }];
+    })],
+    ['battery', 'Low battery', 'Shows when its battery is low', PHONES, () => true, () => lines('Low battery', (s) => {
+      const i = (s.phone && s.phone.info) || {};
+      return typeof i.battery === 'number' && i.battery <= LOW && !i.charging ? [{ name: them(s), hint: `${i.battery}%`, acts: [] }] : [];
+    })],
+    ['webcam', 'Webcam', 'Shows while its camera is this computer’s webcam', ['computer', ...PHONES], () => !!UI.webcam, () => lines('Webcam', (s) => (UI.webcam.on(s)
+      ? [{ name: tr('Camera on {device}', { device: UI.webcam.name(s) || them(s) }), acts: [open('camera'), ['Stop', () => UI.webcam.stop(), 'small danger']] }] : []))],
+    ['camera', 'Camera in use', 'Shows while another computer uses this camera', ['computer'], () => has('camera'), () => lines('Camera in use', (s) => (s.camera && s.camera.sending
+      ? [{ name: tr('{device} is viewing it now', { device: (s.camera.sendingTo || []).map((d) => d.name).filter(Boolean).join(', ') || only(s) || tr('another computer') }), acts: [open('camera')] }] : []))],
+    ['mic', 'Microphone', 'Shows while a microphone is in use', ['computer', 'ios'], () => has('audio'), () => lines('Microphone', (s) => {
+      const m = (s.audio && s.audio.mic) || {};
+      const ios = ((s.phone && s.phone.bridge) || {}).iosMic || {};
+      return [m.sending && { id: 'out', name: inUse(s), acts: [open('audio')] },
+        (m.receiving || (ios.on && !ios.error)) && { id: 'in', name: tr('In use'), hint: only(s) ? tr('From {name}', { name: only(s) }) : '', acts: [open('audio')] }];
+    })],
+    ['screen', 'Phone screen', 'Shows while its screen or apps are open here', PHONES, () => true, () => lines('Phone screen', (s) => phoneWins(s).map((w) => ({
+      id: w.id, name: w.kind === 'screen' ? tr('Phone screen') : w.title || w.app || tr('Phone screen'), acts: UI.api.phoneCloseView ? [['Close', () => UI.api.phoneCloseView(w.id)]] : [],
+    })))],
+    ['receive', 'Receive screen', 'Shows while its screen is open here', ['computer'], () => !!pageOf('receive', 'mac-pc'), () => lines('Receive screen', (s) => {
+      const live = s.receive ? s.receive.status === 'live' : !!(s.stream && s.stream.state === 'on');
+      return live ? [{ name: on(s), acts: [open(pageOf('receive', 'mac-pc')), ['Show', () => (UI.api.showPcView || UI.api.openMonitor)()]] }] : [];
+    })],
+    ['share', 'Share screen', 'Shows while another device sees this screen', null, () => !!pageOf('share', 'pc-mac'), () => lines('Share screen', (s) => {
+      const live = s.pcScreen ? s.pcScreen.status === 'live' : !!(s.sharing && s.sharing.on && s.stream && s.stream.status === 'live');
+      return live ? [{ name: on(s), acts: [open(pageOf('share', 'pc-mac')), ['Stop', () => (UI.api.setSharing ? UI.api.setSharing(false) : UI.api.setPcScreenMode('off')), 'small danger']] }] : [];
+    })],
+    ['apps', 'Apps', 'Shows while apps from one computer are open on the other', ['computer'], () => has('apps'), () => lines('Apps', (s) => {
+      const a = s.apps || {};
+      const here = many(a.open) || (s.papps && Array.isArray(s.papps.windows) ? s.papps.windows.length : 0);
+      const there = many(a.sent) || many(s.pcApps && s.pcApps.streaming);
+      return [here && { name: tr('{count} open here', { count: here }), acts: [open('apps')] },
+        there && { name: tr('{count} open there', { count: there }), acts: [open('apps')] }];
+    })],
+    ['pad', 'Controller', 'Shows while a controller plays here', ['computer', ...PHONES], () => has('camera') || has('remote'), () => lines('Controller', (s) => {
+      const phone = !!(s.remote && s.remote.pad && s.remote.pad.live);
+      const from = s.pads && s.pads.playing && ((s.pads.devices || []).find((d) => d.id === s.pads.playing) || {}).name;
+      return phone || (s.pads && s.pads.playing) ? [{ name: tr('In use'), hint: tr('From {name}', { name: (!phone && from) || them(s) }), acts: [open(phone && has('remote') ? 'remote' : 'camera')] }] : [];
+    })],
+    ['messages', 'Messages', 'Shows when new texts came in', ['android'], () => has('messages'), () => lines('Messages', (s) => (s.hub && s.hub.messages && s.hub.unread
+      ? [{ name: tr('{count} new', { count: s.hub.unread }), acts: [open('messages')] }] : []))],
+    ['drop', 'Drop', 'Shows when something new is in Drop', null, () => has('drop'), () => lines('Drop', (s) => (s.drop && s.drop.on && s.drop.unread
+      ? [{ name: tr('{count} new', { count: s.drop.unread }), acts: [open('drop')] }] : []))],
+    ['waiting', 'Waiting to send', 'Shows while something waits to send', null, () => !!UI.outboxCard && has('files'), () => transfers('Waiting to send', (x) => x.id.startsWith('o:') && x.state !== 'active')],
+    ['transfers', 'Transfers', 'Shows while files are on their way', null, () => !!UI.outboxCard && has('files'), () => transfers('Transfers', (x) => x.state === 'active')],
+    ['backup', 'Photo backup', 'Shows while photos are copied here', PHONES, () => has('media'), () => lines('Photo backup', (s) => {
+      const b = (s.hub && s.hub.backup) || {};
+      return b.state === 'copying' ? [{ name: tr('Copying, {count} to go', { count: b.left }), acts: [open('media')] }] : [];
+    })],
+    ['web', 'TwinDesk Web', 'Shows while a browser is connected', null, () => has('web'), () => lines('TwinDesk Web', (s) => (s.web && s.web.running ? (s.web.devices || []) : []).filter((d) => d.online)
+      .map((d) => ({ id: d.id, name: d.name, hint: tr('Connected'), acts: [open('web')] })))],
+  ];
+
+  // Of File Sharing › Transfers, the ones `only` picks, with their own buttons (shared/ui-outbox.js).
+  function transfers(title, only) {
+    const c = UI.outboxCard(UI.api, { title, only });
+    return { el: c.card, paint: (s) => c.update(s.files) };
+  }
+
+  UI.liveCards = (kind) => CARDS.filter(([, , , kinds, needs]) => (!kinds || kinds.includes(kind)) && needs()).map(([id, title, note, , , make]) => {
+    const c = make();
+    c.el.hidden = true;
+    return { id: 'live:' + id, title: tr(title), note: tr(note), live: true, el: c.el, paint: c.paint, w: 12, h: 2, group: tr('This device') };
+  });
+})();
