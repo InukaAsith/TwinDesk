@@ -1723,7 +1723,7 @@ function createMainWindow(tab) {
       sandbox: true,
     },
   });
-  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
+  mainWin.loadFile(path.join(__dirname, 'app.html'), { query: { language: i18n.locale, look: Look.style(settings.ui.style), backdrop: Look.backdrop(settings.ui.backdrop), off: Mods.offQuery({ off: modulesAtStart }), ...(plugins && plugins.query()) } });
   const win = mainWin;
   let shown = false;
   const show = () => {

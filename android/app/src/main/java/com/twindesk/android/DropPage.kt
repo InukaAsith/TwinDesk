@@ -88,7 +88,7 @@ fun ColumnScope.DropPage(core: Core, v: Int) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) drop.postFiles(to, uris) }
     DisposableEffect(Unit) { drop.ask(); onDispose { } }
     PageHead(tr("Drop"), tr("Messages, links, pictures and files across all devices."), drop.on) { drop.setOn(it) }
-    if (!drop.on) { Note(tr("Off.")); return }
+    if (!drop.on) { FeatureCard("drop", tr("Off")); return }
     val items = drop.view()
     if (drop.unread() > 0 && MainActivity.shown) LaunchedEffect(items.size) { drop.read() }
     val members = drop.members

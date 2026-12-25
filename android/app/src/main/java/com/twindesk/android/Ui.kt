@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -269,13 +271,13 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
     // Material 3 Expressive, as a navigation drawer has it: a pill, the selected one in the accent's
     // soft tint; the icons stay the coloured tiles (as More's list has them).
     if (Modern.on) return Row(
-        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(50)).alpha(if (enabled) 1f else 0.4f)
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).alpha(if (enabled) 1f else 0.4f)
             .background(if (selected) pal.accentSoft else Color.Transparent).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tile(icon, colors, 28)
-        Text(label, color = pal.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 12.dp).weight(1f))
+        Tile(icon, colors, 32)
+        Text(label, color = pal.text, fontSize = 15.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp).weight(1f))
         if (isNew) NewPill()
         if (on) Dot(pal.good, 7)
     }
@@ -371,15 +373,124 @@ fun LanguageCard(core: Core) {
 }
 
 @Composable
-fun PageHead(title: String, desc: String, master: Boolean? = null, onMaster: (Boolean) -> Unit = {}) {
+fun PageHead(title: String, desc: String, master: Boolean? = null, onGear: (() -> Unit)? = null, onMaster: (Boolean) -> Unit = {}) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 14.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, color = pal.text)
             if (desc.isNotEmpty()) Text(desc, color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         }
         if (master != null) Box(Modifier.padding(top = 2.dp)) { MacSwitch(master, onMaster) }
+        if (onGear != null) Box(Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape).clickable(onClick = onGear), contentAlignment = Alignment.Center) {
+            Icon(Ico.general, tr("Settings"), tint = pal.text, modifier = Modifier.size(26.dp))
+        }
     }
 }
+
+// The top of a page's settings (its gear): Back, and whose they are.
+@Composable
+fun BackHead(title: String, onBack: () -> Unit) =
+    Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onBack).padding(end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ico.left, null, tint = pal.accent, modifier = Modifier.size(20.dp))
+            Text(tr("Back"), color = pal.accent, fontSize = 15.sp)
+        }
+        Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+    }
+
+// ---- A feature's picture: the computers' own (shared/feature-art.js), one still of it, for a dark and a light page ----
+
+private val ART = mapOf(
+    "audio" to (R.drawable.art_audio_dark to R.drawable.art_audio_light), "calls" to (R.drawable.art_calls_dark to R.drawable.art_calls_light),
+    "camera" to (R.drawable.art_camera_dark to R.drawable.art_camera_light), "clipboard" to (R.drawable.art_clipboard_dark to R.drawable.art_clipboard_light),
+ "cursor" to (R.drawable.art_cursor_dark to R.drawable.art_cursor_light),
+    "drop" to (R.drawable.art_drop_dark to R.drawable.art_drop_light), "files" to (R.drawable.art_files_dark to R.drawable.art_files_light),
+    "keyboard" to (R.drawable.art_keyboard_dark to R.drawable.art_keyboard_light), "media" to (R.drawable.art_media_dark to R.drawable.art_media_light),
+    "messages" to (R.drawable.art_messages_dark to R.drawable.art_messages_light), "notifications" to (R.drawable.art_notifications_dark to R.drawable.art_notifications_light),
+    "pfiles" to (R.drawable.art_pfiles_dark to R.drawable.art_pfiles_light), "remote" to (R.drawable.art_remote_dark to R.drawable.art_remote_light),
+    "rezume" to (R.drawable.art_rezume_dark to R.drawable.art_rezume_light), "share" to (R.drawable.art_share_dark to R.drawable.art_share_light),
+)
+
+@Composable
+fun Art(scene: String, height: Int, modifier: Modifier = Modifier) {
+    val (dark, light) = ART[scene] ?: return
+    Image(painterResource(if (pal.text.luminance() > 0.5f) dark else light), null, modifier.height(height.dp).aspectRatio(5f / 3f))
+}
+
+// What a feature does, in the computers' words. Only where they hold on a phone too.
+@Composable
+fun about(scene: String): String = when (scene) {
+    "cursor" -> tr("Push the pointer past the edge of the screen and it carries on onto the other device. One mouse or trackpad for both.")
+    "clipboard" -> tr("Copy something on one device and paste it on the other. It goes across by itself.")
+    "notifications" -> tr("Notifications from the other device show up on this one, and the other way round.")
+    "audio" -> tr("Play one device’s sound on the other’s speakers or headphones.")
+    "share" -> tr("This screen becomes a second screen for the other device: move windows across onto it.")
+    "files" -> tr("Drag files across the screen edge, take in files sent your way, or share a folder.")
+    "rezume" -> tr("Like Handoff on Apple devices: go on here with the page, document or phone app you were using on the other device, and the other way round.")
+    "drop" -> tr("One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.")
+    else -> ""
+}
+
+// A page that is off or has nobody to work with: its picture, where it stands, and what it does.
+@Composable
+fun FeatureCard(scene: String, state: String = "", text: String = about(scene), warn: Boolean = false, content: @Composable ColumnScope.() -> Unit = {}) =
+    Column(
+        Modifier.padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(pal.card).padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Art(scene, 170)
+        if (state.isNotEmpty()) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dot(if (warn) pal.warn else pal.faint, 8)
+            Text(state, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        }
+        if (text.isNotEmpty()) Text(text, color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (state.isEmpty()) 18.dp else 6.dp).widthIn(max = 460.dp))
+        content()
+    }
+
+// One step of how it works: its number, and what happens.
+@Composable
+fun Step(n: Int, text: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(32.dp).clip(CircleShape).background(pal.accentSoft), contentAlignment = Alignment.Center) {
+        Text("$n", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+    Text(text, color = pal.text, fontSize = 14.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+}
+
+// A list with nothing in it: what will show there, as icons, and in words.
+@Composable
+fun Empty(icons: List<ImageVector>, title: String, text: String) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            icons.forEachIndexed { i, ic -> Tile(ic, listOf(pal.accent, pal.accent), if (icons.size == 1 || i == icons.size / 2) 64 else 46) }
+        }
+        if (title.isNotEmpty()) Text(title, color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+        Text(text, color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (title.isEmpty()) 16.dp else 4.dp).widthIn(max = 420.dp))
+    }
+
+// One of a few, each a card of its own: its icon, its name and what it means. The picked one in the accent.
+class Option(val id: String, val icon: ImageVector, val name: String, val text: String)
+
+@Composable
+fun OptionCards(options: List<Option>, value: String, onPick: (String) -> Unit) =
+    Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (o in options) {
+            val on = o.id == value
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(if (on) pal.accentSoft else pal.card)
+                    .let { if (on) it.border(1.5.dp, pal.accent, RoundedCornerShape(26.dp)) else it }
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(o.id) }.padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tile(o.icon, listOf(pal.accent, pal.accent), 46)
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    Text(o.name, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(o.text, color = pal.muted, fontSize = 13.5.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+                Box(Modifier.size(24.dp).clip(CircleShape).background(if (on) pal.accent else pal.chip), contentAlignment = Alignment.Center) {
+                    if (on) Icon(tick, null, tint = pal.onAccent, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
 
 // One of a few: buttons joined into a row, the picked one a pill in the accent. fill: across the width given.
 @Composable
@@ -481,10 +592,15 @@ fun MacCard(title: String = "", modifier: Modifier = Modifier, plain: Boolean = 
 // A row: label and hint on the left, controls on the right; a hairline between rows. Controls too
 // wide to leave the label room (under ~half the row) go on their own line under it, at the right.
 @Composable
-fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: (() -> Unit)? = null, controls: @Composable RowScope.() -> Unit = {}) {
+fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: (() -> Unit)? = null, icon: ImageVector? = null, controls: @Composable RowScope.() -> Unit = {}) {
     Column {
-        if (!first) Box(Modifier.padding(start = if (Modern.on) 20.dp else 16.dp, end = if (Modern.on) 20.dp else 0.dp).fillMaxWidth().height(if (Modern.on) 0.5.dp else 1.dp).background(pal.line))
-        Layout(
+        if (!first) Box(Modifier.padding(start = if (icon != null) 70.dp else if (Modern.on) 20.dp else 16.dp, end = if (Modern.on) 20.dp else 0.dp).fillMaxWidth().height(if (Modern.on) 0.5.dp else 1.dp).background(pal.line))
+        Row(
+            Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = if (Modern.on) 20.dp else 16.dp, vertical = if (Modern.on) 14.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Box(Modifier.padding(end = 14.dp)) { Tile(icon, listOf(pal.accent, pal.accent), 36) }
+            Layout(
             content = {
                 Column {
                     Text(label, color = pal.text, fontSize = 15.sp)
@@ -492,7 +608,7 @@ fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: ((
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = controls)
             },
-            modifier = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = if (Modern.on) 20.dp else 16.dp, vertical = if (Modern.on) 14.dp else 12.dp),
+            modifier = Modifier.weight(1f),
         ) { ms, c ->
             val w = c.maxWidth
             val ctl = ms[1].measure(Constraints(maxWidth = w))
@@ -513,12 +629,13 @@ fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: ((
                 }
             }
         }
+        }
     }
 }
 
 @Composable
-fun SwitchRow(label: String, hint: String, on: Boolean, first: Boolean = false, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    MacRow(label, hint, first) { MacSwitch(on, onChange, enabled) }
+fun SwitchRow(label: String, hint: String, on: Boolean, first: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null, onChange: (Boolean) -> Unit) =
+    MacRow(label, hint, first, icon = icon) { MacSwitch(on, onChange, enabled) }
 
 // Real displays the computer can mirror. Nothing when there is only one: Mirror already means that screen.
 // onDark: the full-screen viewer’s bar. selectedId empty means none of them is the picture (Extend).

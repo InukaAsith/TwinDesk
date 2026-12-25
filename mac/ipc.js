@@ -803,6 +803,7 @@ function setupIpc(ctx) {
       if (typeof o.theme === 'string') settings.ui.theme = Look.theme(o.theme);
       if (typeof o.accent === 'string') settings.ui.accent = Look.accent(o.accent);
       if (typeof o.themeAccent === 'string') settings.ui.themeAccent = Look.themeAccent(o.themeAccent);
+      if (typeof o.backdrop === 'string') settings.ui.backdrop = Look.backdrop(o.backdrop);
       store.saveSettings(settings);
       if (ctx.onLook) ctx.onLook();
       ctx.pushState();

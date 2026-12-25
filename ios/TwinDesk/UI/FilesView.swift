@@ -16,14 +16,14 @@ struct FilesView: View {
                 GlassGroup {
                     Columns {
                         HStack(spacing: 12) {
-                            Button { picking = true } label: { Label(tr("Files"), systemImage: "folder.badge.plus").frame(maxWidth: .infinity) }
-                                .primaryButton().controlSize(.large).keyboardShortcut("o", modifiers: .command)
+                            Button { picking = true } label: { ActionCard(symbol: "folder.fill.badge.plus", color: Page.files.color, title: tr("Files"), sign: "plus") }
+                                .buttonStyle(PressScale()).hoverLift().keyboardShortcut("o", modifiers: .command)
                             PhotosPicker(selection: $photos, maxSelectionCount: 50, matching: .any(of: [.images, .videos])) {
-                                Label(tr("Photos"), systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
+                                ActionCard(symbol: "photo.on.rectangle", color: Page.photos.color, title: tr("Photos"), sign: "plus")
                             }
-                            .secondaryButton().controlSize(.large)
+                            .buttonStyle(PressScale()).hoverLift()
                         }
-                        .disabled(!core.connected)
+                        .disabled(!core.connected).opacity(core.connected ? 1 : 0.55)
 
                         if let o = core.fclip.offer {
                             VStack(alignment: .leading, spacing: 10) {
@@ -37,7 +37,7 @@ struct FilesView: View {
 
                         Button { openReceived() } label: {
                             HStack {
-                                Image(systemName: "folder.fill").foregroundStyle(.blue).glassChip(42, tint: .blue)
+                                FeatureIcon(symbol: "folder.fill", color: Page.files.color, size: 44)
                                 VStack(alignment: .leading) {
                                     Text(tr("Received")).font(.body.weight(.semibold))
                                     Text(tr("Files › On My {device} › TwinDesk", ["device": Device.word])).font(.caption).foregroundStyle(.secondary)

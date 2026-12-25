@@ -149,12 +149,12 @@ dialog .controls { justify-content: flex-end; }
 /* ---------- the app's new look (shared/ui-look.css): flat round cards on Glass's own gradient, pills, glass icons ---------- */
 :root {
   --content: #f1f3f9; --card: rgba(255, 255, 255, 0.56); --solid: #fbfbfe; --fill: rgba(29, 29, 31, 0.07); --fill-on: rgba(29, 29, 31, 0.13);
-  --glow-a: rgb(from var(--accent) r g b / 0.18); --glow-b: rgb(from hsl(from var(--accent) calc(h + 15) s l) r g b / 0.12);
+  --glow-a: rgb(from var(--accent) r g b / 0.18); --glow-b: rgb(from hsl(from var(--accent) calc(h + clamp(-15, min(h - 90, 300 - h) * 100, 15)) s l) r g b / 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --content: #151518; --card: rgba(255, 255, 255, 0.055); --solid: #232327; --fill: rgba(245, 245, 247, 0.09); --fill-on: rgba(245, 245, 247, 0.16);
-    --glow-a: rgb(from var(--accent) r g b / 0.12); --glow-b: rgb(from hsl(from var(--accent) calc(h + 50) s l) r g b / 0.09);
+    --glow-a: rgb(from var(--accent) r g b / 0.12); --glow-b: rgb(from hsl(from var(--accent) calc(h + clamp(-50, min(h - 90, 300 - h) * 100, 50)) s l) r g b / 0.09);
   }
 }
 body { background: radial-gradient(130% 95% at 0% 0%, var(--glow-a), transparent 85%), radial-gradient(120% 95% at 100% 100%, var(--glow-b), transparent 88%), var(--content); }

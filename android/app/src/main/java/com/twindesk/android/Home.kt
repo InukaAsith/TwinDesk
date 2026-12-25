@@ -26,6 +26,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -171,6 +172,7 @@ class DeckCard(
     val present: Boolean = true, // has something to show now; else it takes no place
     val fits: Boolean = true, // can stand level beside another (no lazy layout inside)
     val settings: List<HomeSetting>? = null,
+    val whenShown: String = "", // a card that comes and goes: when it does, said in its place while customizing
     val content: @Composable () -> Unit,
 )
 
@@ -195,8 +197,9 @@ private object DeckStore {
 private fun arrange(saved: List<Slot>?, cards: List<DeckCard>): List<Slot> {
     val byId = cards.associateBy { it.id }
     val out = (saved ?: emptyList()).filter { it.id in byId }.toMutableList()
-    for (c in cards) if (out.none { it.id == c.id }) out += Slot(c.id, c.w, !c.on)
-    return out
+    for (c in cards) if (c.whenShown.isEmpty() && out.none { it.id == c.id }) out += Slot(c.id, c.w, !c.on)
+    // The ones that come and go: at the top, until they're moved.
+    return cards.filter { c -> c.whenShown.isNotEmpty() && out.none { it.id == c.id } }.map { Slot(it.id, it.w, !it.on) } + out
 }
 
 // The widths a card steps through: a phone, half or whole; a tablet, 4, 6, 8 or 12 columns.
@@ -227,7 +230,7 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
     var sizing by remember { mutableStateOf<String?>(null) } // the card whose edge is being dragged
     var deckWidth by remember { mutableStateOf(0f) }
     var drag by remember { mutableStateOf(Offset.Zero) }
-    val visibleNow by rememberUpdatedState(slots.filter { !it.hidden && byId[it.id]?.present == true }.map { it.id }.toSet())
+    val visibleNow by rememberUpdatedState(slots.filter { !it.hidden && byId[it.id]?.let { c -> c.present || edit && c.whenShown.isNotEmpty() } == true }.map { it.id }.toSet())
     val slotsNow by rememberUpdatedState(slots)
     // Reads only state, so a handler made earlier still sees where the finger is now.
     val target = { id: String -> bounds[id]?.let { b -> val c = b.center + drag; bounds.entries.firstOrNull { it.key != id && it.key in visibleNow && it.value.contains(c) }?.key } }
@@ -248,7 +251,7 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
     }
 
     // In rows of 12 columns, each row's cards level with each other where they can be.
-    val visible = slots.filter { !it.hidden && byId[it.id]?.present == true }
+    val visible = slots.filter { !it.hidden && byId[it.id]?.let { c -> c.present || edit && c.whenShown.isNotEmpty() } == true }
     val rows = mutableListOf<MutableList<Slot>>()
     var used = 12
     for (s in visible) {
@@ -331,7 +334,10 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
                     Box(Modifier.fillMaxWidth().then(if (level) Modifier.weight(1f) else Modifier)) {
                         @Suppress("UNUSED_EXPRESSION") rowsRev
                         Box(if (edit) Modifier.alpha(0.85f) else Modifier) {
-                            androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides (span(s.w, wide) <= if (wide) 4 else 6)) { c.content() }
+                            androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides (span(s.w, wide) <= if (wide) 4 else 6)) {
+                                if (c.present) c.content()
+                                else HomeCard { Text(c.whenShown, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) }
+                            }
                         }
                         // Customizing: the card is shown, not used.
                         if (edit) Box(Modifier.matchParentSize().pointerInputSwallow())
@@ -386,7 +392,7 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
     if (adding) ModalBottomSheet(onDismissRequest = { adding = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = pal.card) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
             Text(tr("Add card"), color = pal.text, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 8.dp))
-            val hidden = slots.filter { it.hidden }.mapNotNull { byId[it.id] }.filter { it.present }
+            val hidden = slots.filter { it.hidden }.mapNotNull { byId[it.id] }.filter { it.present || it.whenShown.isNotEmpty() }
             if (hidden.isEmpty()) Text(tr("Every card is here."), color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
             for ((g, list) in hidden.groupBy { it.group }) {
                 Text(g, color = pal.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
@@ -478,9 +484,7 @@ private fun DevRow(icon: ImageVector, name: String, sub: String, first: Boolean,
     if (!first) Box(Modifier.padding(start = 70.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
     val compact = LocalCompact.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (!compact) Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(pal.content), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = pal.muted, modifier = Modifier.size(22.dp))
-        }
+        if (!compact && icon != Ico.search) Tile(icon, listOf(pal.accent, pal.accent), 40)
         Column(Modifier.weight(1f).padding(start = if (compact) 4.dp else 12.dp, end = 8.dp)) {
             Text(name, color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotEmpty()) Text(sub, color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -493,9 +497,7 @@ private fun DevRow(icon: ImageVector, name: String, sub: String, first: Boolean,
 private fun LinkRow(icon: ImageVector?, title: String, sub: String = "", first: Boolean = false, go: () -> Unit) {
     if (!first) Box(Modifier.padding(start = if (icon != null) 70.dp else 20.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
     Row(Modifier.fillMaxWidth().clickable(onClick = go).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Box(Modifier.padding(end = 12.dp).size(40.dp).clip(RoundedCornerShape(12.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = pal.accent, modifier = Modifier.size(20.dp))
-        }
+        if (icon != null) Box(Modifier.padding(end = 14.dp)) { Tile(icon, listOf(pal.accent, pal.accent), 38) }
         Column(Modifier.weight(1f).padding(start = if (icon == null) 4.dp else 0.dp)) {
             Text(title, color = pal.text, fontSize = 15.sp)
             if (sub.isNotEmpty()) Text(sub, color = pal.muted, fontSize = 12.5.sp)
@@ -614,8 +616,8 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
         DeckCard("unlock", tr("Biometric unlock"), dev) { UnlockCard(core, name) },
         DeckCard("mesh", tr("Computers"), dev) { MeshCard(core, v) },
         DeckCard("tiles", tr("Shortcuts"), dev, fits = false) { TilesCard(core) },
-        DeckCard("waiting", tr("Transfers"), dev, present = core.files.waiting.isNotEmpty() || core.files.moving || core.files.parts.waiting.isNotEmpty()) { WaitingToSend(core, v) },
     )
+    cards.addAll(0, liveCards(core, v, host, tabs))
     // Settings cards: the switches of the pages there are now.
     val sync = core.sync
     val sets = listOf(
@@ -655,9 +657,71 @@ private fun computerCards(core: Core, v: Int, host: Host, tabs: List<HomeTab>, w
     return cards + pageCards(tabs, wide)
 }
 
+// The cards that come and go by themselves, as on the computers (shared/ui-live-cards.js): each only while it has
+// something to show, at the top. They read what the app knows already: nothing runs for them.
+private fun liveCards(core: Core, v: Int, host: Host?, tabs: List<HomeTab>): List<DeckCard> {
+    val dev = tr("This device")
+    val has = { name: String -> tabs.any { it.name == name && it.shown } }
+    val list = mutableListOf<DeckCard>()
+    if (host != null) {
+        val c = core.dev.computer
+        val batt = c?.optInt("battery", -1) ?: -1
+        list += DeckCard("live:battery", tr("Low battery"), dev, present = batt in 0..20 && c?.optBoolean("charging") != true, whenShown = tr("Shows when its battery is low")) {
+            LiveCard(tr("Low battery"), host.name + ", " + tr("{percent}% and not charging", "percent" to batt), null, level = batt)
+        }
+        if (has("Screen")) {
+            list += DeckCard("live:receive", tr("Receive screen"), dev, present = core.screen.viewing, whenShown = tr("Shows while its screen is open here")) {
+                LiveCard(tr("Receive screen"), tr("On {device}", "device" to core.store.deviceName), Ico.display, tr("Open")) { open("Screen") }
+            }
+            list += DeckCard("live:share", tr("Share screen"), dev, present = core.mirror.on, whenShown = tr("Shows while another device sees this screen")) {
+                LiveCard(tr("Share screen"), tr("On {device}", "device" to host.name), Ico.phone, tr("Open")) { open("Screen") }
+            }
+        }
+        if (has("Apps")) {
+            val n = core.pcApps.windows.count { !it.popup }
+            list += DeckCard("live:apps", tr("Apps"), dev, present = n > 0, whenShown = tr("Shows while apps from one computer are open on the other")) {
+                LiveCard(tr("Apps"), tr("{count} open here", "count" to n), Ico.apps, tr("Open")) { open("Apps") }
+            }
+        }
+    }
+    if (has("Drop")) {
+        val n = core.drop.unread()
+        list += DeckCard("live:drop", "Drop", dev, present = n > 0, whenShown = tr("Shows when something new is in Drop")) {
+            LiveCard("Drop", tr("{count} new", "count" to n), Ico.message, tr("Open")) { open("Drop") }
+        }
+    }
+    // Its id is from before the others: where it was moved to is kept.
+    if (has("Files")) list += DeckCard("waiting", tr("Transfers"), dev, whenShown = tr("Shows while files are on their way"),
+        present = core.files.waiting.isNotEmpty() || core.files.moving || core.files.parts.waiting.isNotEmpty()) { WaitingToSend(core, v) }
+    return list
+}
+
+// One line: what it is, which device or how much, and its button.
+@Composable
+private fun LiveCard(title: String, sub: String, icon: ImageVector?, label: String = "", level: Int = -1, go: () -> Unit = {}) = HomeCard {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Tile(icon, listOf(pal.accent, pal.accent), 40)
+        else { // a battery, filled as far as it is
+            val line = pal.muted; val fill = pal.bad
+            androidx.compose.foundation.Canvas(Modifier.size(width = 40.dp, height = 22.dp)) {
+                val s = 1.8.dp.toPx(); val w = size.width - 4.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
+                drawRoundRect(line, Offset(s / 2, s / 2), androidx.compose.ui.geometry.Size(w - s, size.height - s), r, style = androidx.compose.ui.graphics.drawscope.Stroke(s))
+                drawRoundRect(line, Offset(w + 1.5.dp.toPx(), size.height * 0.32f), androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height * 0.36f), androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
+                val i = 4.dp.toPx()
+                drawRoundRect(fill, Offset(i, i), androidx.compose.ui.geometry.Size(maxOf(4.dp.toPx(), (w - 2 * i) * level.coerceIn(0, 100) / 100f), size.height - 2 * i), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+            }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, color = pal.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(sub, color = pal.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (label.isNotEmpty()) Secondary(label, onClick = go)
+    }
+}
+
 private fun phoneCards(core: Core, v: Int, tabs: List<HomeTab>, wide: Boolean): List<DeckCard> {
     val dev = tr("This device")
-    return listOf(
+    return liveCards(core, v, null, tabs) + listOf(
         DeckCard("hero", tr("Connection"), dev) {
             val accent = pal.accent
             if (Modern.on) HeroCard { HeroBody(core, v, core.store.deviceName, null, core.link, accent) }
@@ -673,11 +737,11 @@ private fun idleCards(core: Core, v: Int, away: Focus.Dev?, tabs: List<HomeTab>,
     val conn = tr("Connect")
     val td = "TwinDesk"
     val half = if (wide) 6 else 12
-    return listOf(
+    return liveCards(core, v, null, tabs) + listOf(
         DeckCard("away", tr("Last connected"), conn, present = away != null) { if (away != null) AwayCard(core, v, away, tabs) },
         DeckCard("me", tr("This phone"), conn) { MeCard(core, v) },
-        DeckCard("nearby", tr("Nearby devices"), conn, w = half) { DevicesCard(core, v, "nearby") },
-        DeckCard("pair", tr("Pair a computer"), conn, w = half) { PairCard() }, // beside Nearby on a tablet
+        DeckCard("nearby", tr("Nearby devices"), conn) { DevicesCard(core, v, "nearby") },
+        DeckCard("pair", tr("Pair a computer"), conn) { PairCard() },
         DeckCard("paired", tr("Paired devices"), conn, w = 12, on = paired) { DevicesCard(core, v, "paired") },
         DeckCard("found", tr("New devices"), conn, w = half, on = false) { DevicesCard(core, v, "found") },
         DeckCard("explore", tr("Explore TwinDesk"), td, w = 12, present = core.moduleOn("explore")) { ExploreCard(tabs) },
@@ -694,11 +758,9 @@ private fun AwayCard(core: Core, v: Int, d: Focus.Dev, tabs: List<HomeTab>) {
     val connecting = core.link.state == "connecting" && core.link.host?.id == d.id || core.peer.waitingFor == d.id
     HomeCard {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
-                Icon(kindIcon(d.kind), null, tint = pal.accent, modifier = Modifier.size(28.dp))
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(d.name, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            DevicePicture(d.kind == "phone", near)
+            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                Text(d.name, color = pal.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Dot(if (near) pal.good else pal.faint, 7)
                     Text(if (connecting) tr("Connecting…") else if (near) tr("Nearby, not connected") else tr("Away, last seen {when}", "when" to Focus.ago(d.at)),
@@ -741,10 +803,8 @@ private fun MeCard(core: Core, v: Int) {
     }
     HomeCard {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The phone itself, in the accent's tint (as the computers show their desktop picture).
-            Box(Modifier.size(width = 54.dp, height = 72.dp).clip(RoundedCornerShape(12.dp)).background(tint), contentAlignment = Alignment.Center) {
-                Icon(Ico.phone, null, tint = Color.White, modifier = Modifier.size(30.dp))
-            }
+            // The phone itself, drawn (as the computers show their desktop picture).
+            DevicePicture(true, true)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(core.store.deviceName, color = pal.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOf(android.os.Build.MODEL, ip).filter { it.isNotEmpty() }.joinToString(" · "), color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -753,9 +813,7 @@ private fun MeCard(core: Core, v: Int) {
         // Where it can be found: a tap opens Connection (Bluetooth is there).
         Box(Modifier.padding(start = 70.dp, end = 20.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
         Row(Modifier.fillMaxWidth().clickable { open("Connection") }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.padding(end = 12.dp).size(40.dp).clip(RoundedCornerShape(12.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
-                Icon(if (ble) Ico.bluetooth else Ico.link, null, tint = pal.accent, modifier = Modifier.size(20.dp))
-            }
+            Box(Modifier.padding(end = 14.dp)) { Tile(if (ble) Ico.bluetooth else Ico.link, emptyList(), 38) }
             Column(Modifier.weight(1f)) {
                 Text(tr("Discoverable"), color = pal.muted, fontSize = 12.sp)
                 Text(if (ble) tr("On any network nearby") else tr("On this network"), color = pal.text, fontSize = 15.sp)
@@ -806,34 +864,85 @@ private fun DevicesCard(core: Core, v: Int, which: String) {
                 else if (d.label == tr("Pair")) Primary(d.label, d.go) else Secondary(d.label, onClick = d.go)
             }
         }
-        if (which == "nearby") LinkRow(null, tr("All devices"), first = false) { open("Connection") }
+        if (which == "nearby") { // at the foot of the card, however few devices
+            Spacer(Modifier.weight(1f))
+            CardFoot(tr("All devices")) { open("Connection") }
+        }
     }
 }
 
+// A card's last line, on its bottom edge: a way to the whole list.
+@Composable
+private fun CardFoot(title: String, go: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(0.5.dp).background(pal.line))
+    Row(Modifier.fillMaxWidth().clickable(onClick = go).padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text("›", color = pal.faint, fontSize = 20.sp)
+    }
+}
+
+// The two ways to pair, each with its picture: the computer's QR code in the camera, or its address.
 @Composable
 private fun PairCard() {
     val ctx = LocalContext.current
     HomeCard(tr("Pair a computer"), tr("Mac, Windows or Linux")) {
-        val compact = LocalCompact.current
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!compact) Box(Modifier.padding(end = 14.dp).size(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
-                    Icon(qrIco, null, tint = pal.accent, modifier = Modifier.size(30.dp))
-                }
-                Text(tr("Computer: Connection › Pair a phone"), color = pal.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        PairWay({ QrPicture() }, tr("Scan QR code"), tr("Computer: Connection › Pair a phone"), first = true) { scanQr(ctx) }
+        PairWay({ AddressPicture() }, tr("Pair by address"), "", first = false) { open("Connection") }
+    }
+}
+
+@Composable
+private fun PairWay(picture: @Composable () -> Unit, title: String, sub: String, first: Boolean, go: () -> Unit) {
+    if (!first) Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(0.5.dp).background(pal.line))
+    Row(Modifier.fillMaxWidth().clickable(onClick = go).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!LocalCompact.current) picture()
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(title, color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (sub.isNotEmpty()) Text(sub, color = pal.muted, fontSize = 12.5.sp)
+        }
+        Text("›", color = pal.faint, fontSize = 20.sp)
+    }
+}
+
+// A QR code in the camera's corners.
+@Composable
+private fun QrPicture() {
+    val ink = pal.text; val edge = pal.accent
+    Box(Modifier.size(width = 84.dp, height = 72.dp).clip(RoundedCornerShape(16.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(52.dp)) {
+            val u = size.width / 52f
+            val sq = { x: Float, y: Float, w: Float, h: Float -> drawRoundRect(ink, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(0.8f * u)) }
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(3f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            for ((x, y) in listOf(12f to 12f, 30f to 12f, 12f to 30f)) {
+                drawRoundRect(ink, Offset((x + 1) * u, (y + 1) * u), androidx.compose.ui.geometry.Size(8 * u, 8 * u), androidx.compose.ui.geometry.CornerRadius(1.6f * u), style = androidx.compose.ui.graphics.drawscope.Stroke(2f * u))
+                sq(x + 3.5f, y + 3.5f, 3f, 3f)
             }
-            if (compact) Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Primary(tr("Scan")) { scanQr(ctx) }
-                Secondary(tr("By address")) { open("Connection") }
-            } else Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Primary(tr("Scan QR code")) { scanQr(ctx) }
-                Secondary(tr("By address")) { open("Connection") }
+            for ((x, y) in listOf(24f to 13f, 24f to 19f, 13f to 24f, 19f to 25f, 25f to 25f, 31f to 24f, 37f to 26f, 24f to 31f, 30f to 31f, 36f to 32f, 26f to 37f, 32f to 37f, 37f to 37f)) sq(x, y, 3f, 3f)
+            // The camera's corners.
+            val a = 2f * u; val b = 50f * u; val l = 10f * u; val q = 5f * u
+            for ((sx, sy) in listOf(1f to 1f, -1f to 1f, 1f to -1f, -1f to -1f)) {
+                val x = if (sx > 0) a else b; val y = if (sy > 0) a else b
+                drawPath(androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x, y + sy * l); lineTo(x, y + sy * q); quadraticBezierTo(x, y, x + sx * q, y); lineTo(x + sx * l, y)
+                }, edge, style = stroke)
             }
         }
     }
 }
 
-private val qrIco = lineIcon("qr", "M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h2v2h-2z M15 15h2v2h-2z M5.5 5.5h.1 M14.5 5.5h.1 M5.5 14.5h.1")
+// A computer's screen with its address on it.
+@Composable
+private fun AddressPicture() {
+    Box(Modifier.size(width = 84.dp, height = 72.dp).clip(RoundedCornerShape(16.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(width = 62.dp, height = 38.dp).border(2.5.dp, pal.text, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
+                Text("192.168.1.20", color = pal.accent, fontSize = 7.5.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Box(Modifier.size(width = 5.dp, height = 6.dp).background(pal.text))
+            Box(Modifier.size(width = 26.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(pal.text))
+        }
+    }
+}
 
 @Composable
 private fun StartCard() {
@@ -897,9 +1006,7 @@ private fun ExploreCard(tabs: List<HomeTab>) {
                 Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { kind = k }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp)).background(pal.accentSoft), contentAlignment = Alignment.Center) {
-                    Icon(k.icon, null, tint = pal.accent, modifier = Modifier.size(26.dp))
-                }
+                Tile(k.icon, listOf(pal.accent, pal.accent), 52)
                 Text(k.name, color = pal.text, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -934,20 +1041,20 @@ internal fun AwayTile(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v
     val d = Focus.away(core) ?: return
     val near = Focus.nearby(core, d)
-    val shape = RoundedCornerShape(12.dp)
+    val connecting = core.link.state == "connecting" && core.link.host?.id == d.id || core.peer.waitingFor == d.id
+    val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(shape).background(pal.card).border(1.dp, pal.line, shape)
-            .clickable { open("Overview") }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+            .clickable(enabled = !connecting) { if (!near || !Focus.connect(core, d)) open("Overview") }.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(pal.content), contentAlignment = Alignment.Center) {
-            Icon(kindIcon(d.kind), null, tint = pal.muted, modifier = Modifier.size(20.dp))
-        }
+        Tile(kindIcon(d.kind), emptyList(), 34)
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
             Text(d.name, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (near) tr("Nearby · Tap to connect") else tr("Away · {when}", "when" to Focus.ago(d.at)), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (connecting) tr("Connecting…") else if (near) tr("Nearby · Tap to connect") else tr("Away · {when}", "when" to Focus.ago(d.at)), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(50)).clickable { Focus.letGo(core) }, contentAlignment = Alignment.Center) {
+        if (connecting) Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Spin() }
+        else Box(Modifier.size(32.dp).clip(RoundedCornerShape(50)).clickable { Focus.letGo(core) }, contentAlignment = Alignment.Center) {
             Icon(Ico.close, tr("Not now"), tint = pal.faint, modifier = Modifier.size(14.dp))
         }
     }

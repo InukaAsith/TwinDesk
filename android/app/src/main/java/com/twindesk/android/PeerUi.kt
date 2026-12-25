@@ -131,7 +131,7 @@ fun AndroidSection(core: Core, v: Int) {
         }
     }) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true) { peer.setOn(it) }
+        SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true, icon = Ico.phone) { peer.setOn(it) }
         if (peer.on) for (f in near) {
             val isPaired = peer.isPaired(f.id)
             val here = peer.connected && peer.peerId == f.id
@@ -141,14 +141,14 @@ fun AndroidSection(core: Core, v: Int) {
                 f.port > 0 -> if (isPaired) tr("Paired · Ready") else tr("Ready to pair")
                 else -> if (isPaired) tr("Paired · Nearby") else tr("Nearby · Requires approval on that device")
             }
-            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint) {
+            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint, icon = if (f.tv) Ico.remote else Ico.phone) {
                 if (isPaired && !here) PButton(tr("Forget"), color = pal.muted) { peer.forget(f.id) }
                 if (peer.waitingFor == f.id) PButton(tr("Cancel")) { peer.cancelWait() }
                 else if (!here) PButton(if (isPaired) tr("Connect") else tr("Pair"), true) { peer.connect(f) }
             }
         }
         if (peer.on) for (h in paired.filter { h -> near.none { it.id == h.id } }) {
-            MacRow(h.name, tr("Paired · Not nearby")) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
+            MacRow(h.name, tr("Paired · Not nearby"), icon = Ico.phone) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
         }
         if (peer.on && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on this network."))
     }

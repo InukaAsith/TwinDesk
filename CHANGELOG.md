@@ -33,6 +33,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Lists of sections** (General, Connection, Mouse, Share screen) have icons. General › Overview is gone: Customize on a device's Home
   picks what it shows. Parts turned off there show again until you hide them in Customize.
 - **Plugins & Modules** has the new look and a Refresh button, and download counts are up to date each time you open it.
+- **Solid accent colours** (General › Appearance): each accent colour also comes without the gradient, on plain near-black or
+  near-white surfaces with a touch of that colour. With red, orange and pink the gradient goes into plum, not into green.
+- **Connection troubleshooter** (Windows, Mac and Linux) checks the network, the link, the firewall and permissions in one sheet, with a
+  button that fixes what it can and a test of the connection.
+- **Home's cards that come and go are on Android, iPhone and iPad too:** a low battery, a screen, apps, the webcam or a microphone in
+  use, a controller, something new in Drop, and transfers. Customize lists them.
+- **Android:** pages that are off or have nothing connected show a picture and how the feature works, settings are behind a gear, and
+  pairing shows its two ways as pictures. Tapping the computer nearby in the sidebar connects it.
+- **iPhone and iPad:** one column on every page but Home, whose cards now fill each line. The Remote's settings are behind a gear, Drop
+  says how it works, and Apps says when the computer isn't sharing any.
 
 ## 3.4.2
 

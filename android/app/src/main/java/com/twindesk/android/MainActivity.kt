@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -425,17 +426,19 @@ fun App(core: Core, resumed: Int) {
     }
 }
 
-// The top of the sidebar: TwinDesk and Search; under them, while nothing is connected, that (a connected device has its card).
+// The top of the sidebar: TwinDesk, what it is connected to and how far away (or that it isn’t), and Search.
 @Composable
 private fun Identity(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("TwinDesk", fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = pal.text)
-            if (core.host == null && !core.peer.connected) Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(if (core.link.pair != null || core.link.state == "connecting") pal.warn else pal.faint, 7)
+    val on = core.host?.name ?: core.peer.takeIf { it.connected }?.peerName
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Logo(46)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Text("TwinDesk", fontWeight = FontWeight.SemiBold, fontSize = 20.sp, color = pal.text, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (on != null) pal.good else if (core.link.pair != null || core.link.state == "connecting") pal.warn else pal.faint, 7)
                 Text(
-                    when { core.link.pair != null -> tr("Pairing…"); core.link.state == "connecting" -> tr("Connecting…"); else -> tr("Not connected") },
+                    when { on != null -> listOfNotNull(on, core.link.rttMs?.takeIf { core.host != null }?.let { "$it ms" }).joinToString(" · "); core.link.pair != null -> tr("Pairing…"); core.link.state == "connecting" -> tr("Connecting…"); else -> tr("Not connected") },
                     color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp),
                 )
             }
@@ -458,7 +461,7 @@ private fun Sidebar(core: Core, v: Int, tab: Tab, go: (Tab) -> Unit) {
         for (t in ordered(core).filter { shown(core, it) }) {
             val g = if (custom && t.group != "bottom") "" else t.group
             if (g == "bottom" && group != "bottom") Box(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(pal.line))
-            else if (group != null && g != group) Spacer(Modifier.height(10.dp))
+            else if (group != null && g != group) Spacer(Modifier.height(14.dp))
             group = g
             NavItem(t.icon, t.colors, tr(t.title), tab == t, isOn(core, t), isNew = NewMark.page(core, t.name)) { go(t) }
         }
@@ -478,8 +481,9 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
     val list = mutableListOf<Dev>()
     if (host != null) list += Dev(host.id, host.name, false, true, tr(core.net.via) + (link.rttMs?.let { " · $it ms" } ?: ""), go = open)
     if (phone) list += Dev(peer.peerId, peer.peerName, true, true, tr("Phone · Connected"), go = open)
+    val away = Focus.away(core)?.id // it has its own card, above (AwayTile)
     for (h in core.hosts()) {
-        if (h.id == host?.id || !core.isNear(h.id)) continue
+        if (h.id == host?.id || h.id == away || !core.isNear(h.id)) continue
         val connecting = link.state == "connecting" && link.host?.id == h.id
         list += Dev(h.id, h.name, false, false, if (connecting) tr("Connecting…") else tr("Nearby · Tap to connect"), connecting) {
             if (peer.connected) peer.disconnect()
@@ -487,7 +491,7 @@ private fun Devices(core: Core, v: Int, open: () -> Unit) {
         }
     }
     if (peer.on) for (f in peer.nearby()) {
-        if (!peer.isPaired(f.id) || (phone && f.id == peer.peerId)) continue
+        if (!peer.isPaired(f.id) || f.id == away || (phone && f.id == peer.peerId)) continue
         list += Dev(f.id, f.name, true, false, if (peer.waitingFor == f.id) tr("Requesting connection…") else tr("Nearby · Tap to connect"), peer.waitingFor == f.id) { peer.connect(f) }
     }
     if (list.isEmpty()) return
@@ -533,10 +537,10 @@ private fun MoreList(core: Core, v: Int, BOTTOM: List<Tab>, modifier: Modifier, 
         MacCard {
             ordered(core).filter { it !in BOTTOM && shown(core, it) }.forEachIndexed { i, t ->
                 Column {
-                    if (i > 0) Box(Modifier.padding(start = 58.dp).fillMaxWidth().height(1.dp).background(pal.line))
+                    if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(pal.line))
                     Row(Modifier.fillMaxWidth().clickable { go(t) }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Tile(t.icon, t.colors, 30)
-                        Text(tr(t.title), color = pal.text, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                        Tile(t.icon, t.colors, 34)
+                        Text(tr(t.title), color = pal.text, fontSize = 16.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
                         if (NewMark.page(core, t.name)) NewPill()
                         if (wifiOnly(core, t)) Text(tr("Wi-Fi Direct"), color = pal.muted, fontSize = 12.sp)
                         if (isOn(core, t)) Dot(pal.good, 7)
@@ -619,9 +623,11 @@ private fun Secondary(label: String, color: Color = pal.text, onClick: () -> Uni
         contentPadding = ROW_PAD, modifier = Modifier.height(36.dp)) { Text(label, color = color, fontSize = 14.sp, maxLines = 1) }
 
 @Composable
-private fun NotConnected(core: Core, v: Int) {
+private fun NotConnected(core: Core, v: Int, scene: String) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
-    Note(tr("Not connected.", "name" to them(core)), "warn")
+    FeatureCard(scene, tr("Not connected"), warn = true) {
+        Box(Modifier.padding(top = 16.dp)) { Primary(tr("Connect")) { MainActivity.openTab.value = "Connection" } }
+    }
 }
 
 // ---- Overview ----
@@ -684,7 +690,10 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
 
     // The hero: the computer or phone connected.
     val heroAccent = pal.accent
-    if (Modern.on) HeroCard { HeroBody(core, v, me, host, link, heroAccent) } else MacCard { HeroBody(core, v, me, host, link, heroAccent) }
+    if (Modern.on) HeroCard {
+        if (connection) LinkPicture(core, v, me)
+        HeroBody(core, v, me, host, link, heroAccent, picture = !connection)
+    } else MacCard { HeroBody(core, v, me, host, link, heroAccent) }
 
 
     // Android blocks TwinDesk from the network (#411): say so and how to allow it, wherever it shows.
@@ -710,12 +719,12 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
         if (others.isNotEmpty()) MacCard(tr("Switch to")) {
             others.forEachIndexed { i, h ->
                 val near = core.isNear(h.id)
-                MacRow(h.name, if (near && !core.discovery.found.containsKey(h.id)) tr("Paired · Nearby over Bluetooth") else if (near) tr("Paired · Nearby") else tr("Paired · Not nearby"), i == 0) {
+                MacRow(h.name, if (near && !core.discovery.found.containsKey(h.id)) tr("Paired · Nearby over Bluetooth") else if (near) tr("Paired · Nearby") else tr("Paired · Not nearby"), i == 0, icon = Ico.display) {
                     Secondary(if (near) tr("Take over") else tr("Switch")) { core.switchTo(h) }
                 }
             }
         }
-        MacCard { BleSwitch(core, tr("Allow Nearby devices permission in General"), first = true) }
+        MacCard { BleSwitch(core, tr("Allow Nearby devices permission in General"), first = true, icon = Ico.bluetooth) }
     }
 
     // What each feature does in each direction is on its own page (the switches are shared with the
@@ -733,11 +742,11 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
         // The computer's QR code (Connection there): an extra way, next to these.
         val act = LocalContext.current
         if (core.peer.connected) MacRow(tr("Connected to {name}", "name" to core.peer.peerName), tr("Connecting a computer ends this session", "name" to core.peer.peerName), true)
-        MacRow(tr("Scan a QR code"), tr("Computer: Connection › Pair a phone"), !core.peer.connected) { Secondary(tr("Scan")) { scanQr(act) } }
+        MacRow(tr("Scan a QR code"), tr("Computer: Connection › Pair a phone"), !core.peer.connected, icon = Ico.camera) { Secondary(tr("Scan")) { scanQr(act) } }
         var first = false
         for (h in hosts) {
             val near = core.isNear(h.id)
-            MacRow(h.name, if (link.state == "connecting" && link.host?.id == h.id) tr("Connecting…") else if (near && !core.discovery.found.containsKey(h.id)) tr("Paired · Nearby over Bluetooth") else if (near) tr("Paired · Nearby") else tr("Paired · Not nearby"), first) {
+            MacRow(h.name, if (link.state == "connecting" && link.host?.id == h.id) tr("Connecting…") else if (near && !core.discovery.found.containsKey(h.id)) tr("Paired · Nearby over Bluetooth") else if (near) tr("Paired · Nearby") else tr("Paired · Not nearby"), first, icon = Ico.display) {
                 Secondary(tr("Forget"), pal.muted) { core.forget(h.id) }
                 // Nearby: Take over (a phone's hello takes the computer from whoever has it).
                 Primary(if (near) tr("Take over") else tr("Connect")) { core.connect(h) }
@@ -745,11 +754,11 @@ private fun OverviewPage(core: Core, v: Int, connection: Boolean) {
             first = false
         }
         for (f in core.nearby().filter { f -> hosts.none { it.id == f.id } }) {
-            MacRow(f.name, "${if (f.os == "mac") "Mac" else if (f.os == "linux") "Linux" else "PC"} · ${if (f.address.startsWith("ble:") || f.address.startsWith("blp:")) tr("Bluetooth") else f.address}", first) { Secondary(tr("Pair")) { core.pair(f) } }
+            MacRow(f.name, "${if (f.os == "mac") "Mac" else if (f.os == "linux") "Linux" else "PC"} · ${if (f.address.startsWith("ble:") || f.address.startsWith("blp:")) tr("Bluetooth") else f.address}", first, icon = Ico.display) { Secondary(tr("Pair")) { core.pair(f) } }
             first = false
         }
         if (first) MacRow(tr("Looking for computers…"), if (core.bleOn && core.ble.allowed()) tr("Open TwinDesk on a computer on this network or in Bluetooth range") else tr("Open TwinDesk on a computer on this network"), true)
-        BleSwitch(core, tr("Allow Nearby devices permission in General"))
+        BleSwitch(core, tr("Allow Nearby devices permission in General"), icon = Ico.bluetooth)
         var addr by remember { mutableStateOf("") }
         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(pal.line))
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -787,7 +796,7 @@ internal fun LanBlockedNote() {
 private fun ConnectionDoctorCard(core: Core, version: Int) {
     var expanded by remember { mutableStateOf(false) }
     MacCard {
-        MacRow(tr("Connection troubleshooter"), first = true) {
+        MacRow(tr("Connection troubleshooter"), first = true, icon = Ico.shield) {
             Secondary(if (expanded) tr("Hide") else tr("Show")) { expanded = !expanded }
         }
         if (expanded) ConnectionDoctorDetails(core, version)
@@ -935,7 +944,7 @@ private fun openCamera(ctx: android.content.Context) {
 // Bluetooth with computers (Overview and General, as on the computers): for one that isn't on this
 // network. Off by itself while the session is on the same Wi-Fi, on again when that drops (Core.bleTick).
 @Composable
-private fun BleSwitch(core: Core, askHint: String, first: Boolean = false, revision: Int = 0) {
+private fun BleSwitch(core: Core, askHint: String, first: Boolean = false, revision: Int = 0, icon: ImageVector? = null) {
     @Suppress("UNUSED_EXPRESSION") revision // General also refreshes after system Settings
     @Suppress("UNUSED_VARIABLE") val v = core.version.collectAsState().value // redraw on Core changes (Compose skips it otherwise: same core); read here, so it subscribes
     val ctx = LocalContext.current
@@ -948,7 +957,7 @@ private fun BleSwitch(core: Core, askHint: String, first: Boolean = false, revis
         !allowed -> askHint
         core.bleWifiOff && link.connected && core.net.via == "Wi-Fi" -> tr("Paused on the same Wi-Fi as {name}", "name" to name)
         else -> tr("Off-network fallback. Files and screens use Wi-Fi Direct", "name" to name)
-    }, core.bleOn, first = first) { core.store.setFlag("ble", it); core.changed() }
+    }, core.bleOn, first = first, icon = icon) { core.store.setFlag("ble", it); core.changed() }
 }
 
 @Composable
@@ -998,16 +1007,17 @@ private fun HubHead(core: Core, v: Int, what: String, title: String, desc: Strin
     val name = them(core)
     val perm = hub.perm(what)
     val on = hub.on(what)
+    val scene = if (what == "files") "pfiles" else what
     PageHead(title, desc, if (core.host != null && hub.peer && perm != "none") on else null) {
         hub.set(what, it)
         if (it && perm != "ok") hub.askHere(what)
     }
-    if (core.host == null) { NotConnected(core, v); return false }
+    if (core.host == null) { NotConnected(core, v, scene); return false }
     if (!hub.peer) { Note(tr("Update TwinDesk on {name} to use {title}.", "name" to name, "title" to title), "warn"); return false }
     when {
         perm == "none" && what == "files" -> Note(tr("Requires Android 11. ADB mount still works.", "name" to name), "warn")
         perm == "none" -> Note(tr("{title} requires the full version. Install it from {name} › Phone.", "title" to title, "name" to name), "warn")
-        !on -> Note(tr("Off. Turn it on on this phone or on {name}.", "name" to name))
+        !on -> FeatureCard(scene, tr("Off"), tr("Off. Turn it on on this phone or on {name}.", "name" to name))
         perm == "ask" -> {
             Note(
                 when (what) {
@@ -1186,7 +1196,7 @@ private fun CameraPage(core: Core, v: Int) {
         master = if (host != null && (canShow || cam.on)) cam.on else null,
         onMaster = { adb.cameraOnComputer(it, facing) },
     )
-    if (host == null) return NotConnected(core, v)
+    if (host == null) return NotConnected(core, v, "camera")
     MacCard(tr("This camera on {name}", "name" to name)) {
         MacRow(
             tr("Camera"),
@@ -1221,7 +1231,7 @@ private fun ScreenPage(core: Core, v: Int) {
     val ctx = LocalContext.current
     val name = them(core)
     PageHead(tr("Screen"), tr("Mirror or extend {name}.", "name" to name))
-    if (host == null) return NotConnected(core, v)
+    if (host == null) return NotConnected(core, v, "share")
     // The other way round: this device's screen in a window on the computer, over wireless debugging.
     // Paired now or before: the computer brings it back by itself (on Bluetooth, onto Wi-Fi first).
     val adb = core.adb
@@ -1318,7 +1328,13 @@ private fun CursorPage(core: Core, v: Int) {
     val paused = core.link.ble && core.sync.value("ble") == "false"
     val shared = core.kvm.linked && core.sync.get("cursor", "in") && !paused
     val via = core.input.via
-    PageHead(tr("Cursor"), tr("Push the pointer past {name}’s screen edge.", "name" to name), if (host != null) shared else null) {
+    var settings by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = settings) { settings = false }
+    if (settings && host != null) {
+        BackHead(tr("Cursor")) { settings = false }
+        return CursorSettings(core, v)
+    }
+    PageHead(tr("Cursor"), tr("Push the pointer past {name}’s screen edge.", "name" to name), if (host != null) shared else null, onGear = if (host != null) ({ settings = true }) else null) {
         // Through Bluetooth, with cursor sharing on, the switch is Over Bluetooth: off there leaves it on for Wi-Fi.
         if (core.link.ble && core.kvm.linked && core.sync.get("cursor", "in")) core.sync.setValue("ble", it)
         else {
@@ -1327,7 +1343,7 @@ private fun CursorPage(core: Core, v: Int) {
             core.kvm.setLinked(it)
         }
     }
-    if (host == null) return NotConnected(core, v)
+    if (host == null) return NotConnected(core, v, "cursor")
     // Accessibility (chosen, or a session on Bluetooth): no wireless debugging needed, only the service.
     // ADB reached without wireless debugging (its TCP mode, on a direct Wi-Fi link) counts as there.
     val adbOn = core.adb.wifiDebugging || core.adb.paired
@@ -1354,22 +1370,31 @@ private fun CursorPage(core: Core, v: Int) {
         if (adbMissing) Primary(tr("Turn on wireless debugging")) { core.adb.turnOn() }
         if (core.adb.setupNeeded) Secondary(tr("Set up")) { Guide.open.value = true }
     }
+    // How the pointer gets onto this screen: a card each, with what it means.
+    Text(tr("Control method"), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+    OptionCards(listOf(
+        Option("auto", Ico.rezume, tr("Auto"), meaning(if (adbOn && !core.link.ble) tr("Auto: Full (ADB), wireless debugging is on") else tr("Auto: Limited until wireless debugging is on"))),
+        Option("adb", Ico.cursor, tr("Full (ADB)"), meaning(tr("Full: wireless debugging. Limited over Bluetooth."))),
+        Option("phone", Ico.phone, tr("Limited"), meaning(tr("Limited: Accessibility, any transport, no developer options"))),
+    ), via) { core.input.setVia(it); core.changed() }
+    MacCard(tr("Where {name} is", "name" to name)) {
+        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+        LayoutPicker(me, name, core.kvm.macSide) { core.kvm.setMacSide(it) }
+    }
+}
+
+// “Auto: what it does”, under a card that already says Auto.
+private fun meaning(s: String): String = s.split(':', '：', limit = 2).last().trim().replaceFirstChar { it.uppercase() }
+
+// The gear on Cursor.
+@Composable
+private fun CursorSettings(core: Core, v: Int) {
+    val name = them(core)
+    val me = core.store.deviceName
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
         DirHead(name, false, me, true)
         SwitchRow(tr("Use {name}’s mouse and keyboard on {me}", "name" to name, "me" to me), tr("Move the pointer past the edge of the screen"), core.sync.get("cursor", "in"), first = true) { core.sync.set("cursor", "in", it) }
-        MacRow(tr("Control method"), when {
-            core.input.via == "auto" && core.input.effective == "adb" -> tr("Auto: Full (ADB), wireless debugging is on")
-            core.input.via == "auto" -> tr("Auto: Limited until wireless debugging is on")
-            core.input.via == "phone" -> tr("Limited: Accessibility, any transport, no developer options")
-            else -> tr("Full: wireless debugging. Limited over Bluetooth.")
-        }) {
-            Choice(listOf("auto" to tr("Auto"), "adb" to tr("Full (ADB)"), "phone" to tr("Limited")), via) { core.input.setVia(it); core.changed() }
-        }
-    }
-    MacCard(tr("Where {name} is", "name" to name)) {
-        @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        LayoutPicker(me, name, core.kvm.macSide) { core.kvm.setMacSide(it) }
     }
     MacCard(tr("Pointer")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
@@ -1409,7 +1434,7 @@ private fun KeyboardPage(core: Core, v: Int) {
     val me = core.store.deviceName
     val on = core.sync.value("keyboard") == "true"
     PageHead(tr("Keyboard"), tr("Type on whichever device the pointer is on."), if (host != null) on else null) { core.sync.setValue("keyboard", it) }
-    if (host == null) return NotConnected(core, v)
+    if (host == null) return NotConnected(core, v, "keyboard")
     Note(if (on) tr("{name}’s keyboard types here while its pointer is here.", "name" to name) else tr("Keyboard sharing off. Pointer only."))
     MacCard(tr("Hotkey")) {
         MacRow(core.kvm.hotkey, tr("Double-tap on {name} toggles cursor sharing.", "name" to name), first = true)
@@ -1434,6 +1459,15 @@ private fun KeyboardPage(core: Core, v: Int) {
 
 // ---- Remote ----
 
+@Composable
+private fun RezumeSteps() = MacCard(tr("How it works")) {
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Step(1, tr("Open a web page, document or app on one device."))
+        Step(2, tr("The other device offers it in a notification."))
+        Step(3, tr("Tap it to go on where you left off."))
+    }
+}
+
 // ReZume (Rezume.kt): the computer's tab or document here, this phone's tab or app there.
 @Composable
 private fun RezumePage(core: Core, v: Int) {
@@ -1442,8 +1476,9 @@ private fun RezumePage(core: Core, v: Int) {
     val ctx = LocalContext.current
     val name = them(core)
     PageHead("ReZume", tr("Continue web pages, documents and apps across devices.", "name" to name), r.on) { r.set("on", it) }
-    if (!r.on) return Note(tr("Off.", "name" to name))
-    if (core.host == null) return NotConnected(core, v)
+    if (!r.on) { FeatureCard("rezume", tr("Off")); return RezumeSteps() }
+    if (core.host == null) return NotConnected(core, v, "rezume")
+    FeatureCard("rezume")
     val o = r.incoming
     if (o != null) MacCard(tr("Continue from {name}", "name" to name)) {
         MacRow(o.title, if (o.kind == "web") (android.net.Uri.parse(o.url).host ?: o.url) else o.name, first = true) {
@@ -1462,26 +1497,27 @@ private fun RezumePage(core: Core, v: Int) {
         else -> "Ready."
     }, if (p == null || !p.optBoolean("on")) "warn" else "info")
     if (r.message.isNotEmpty()) Note(r.message)
+    RezumeSteps()
     if (InputService.running == null) MacCard {
-        MacRow(tr("Accessibility"), tr("Active app and browser address only"), first = true) {
+        MacRow(tr("Accessibility"), tr("Active app and browser address only"), first = true, icon = Ico.shield) {
             Secondary(tr("Open settings")) { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }
     MacCard(tr("Content")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Web pages"), tr("Active tab in Chrome, Firefox, Edge, Samsung Internet, Brave, Opera, Vivaldi, DuckDuckGo"), r.opt("web"), first = true) { r.set("web", it) }
-        SwitchRow(tr("Documents"), tr("Active document on {name}", "name" to name), r.opt("docs")) { r.set("docs", it) }
-        SwitchRow(tr("Apps"), tr("Active app on {name} in a window. Requires wireless debugging.", "name" to name), r.opt("apps")) { r.set("apps", it) }
+        SwitchRow(tr("Web pages"), tr("Active tab in Chrome, Firefox, Edge, Samsung Internet, Brave, Opera, Vivaldi, DuckDuckGo"), r.opt("web"), first = true, icon = Ico.link) { r.set("web", it) }
+        SwitchRow(tr("Documents"), tr("Active document on {name}", "name" to name), r.opt("docs"), icon = Ico.files) { r.set("docs", it) }
+        SwitchRow(tr("Apps"), tr("Active app on {name} in a window. Requires wireless debugging.", "name" to name), r.opt("apps"), icon = Ico.apps) { r.set("apps", it) }
     }
     MacCard(tr("Sharing")) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Send from this device"), tr("{name} can continue what you’re using", "name" to name), r.opt("send"), first = true) { r.set("send", it) }
-        SwitchRow(tr("Take {name}’s", "name" to name), tr("Receive from {name}", "name" to name), r.opt("receive")) { r.set("receive", it) }
-        SwitchRow(tr("Open received items automatically"), tr("Opens items from {name} directly. Requires Display over other apps.", "name" to name), r.opt("push")) { r.set("push", it) }
+        SwitchRow(tr("Send from this device"), tr("{name} can continue what you’re using", "name" to name), r.opt("send"), first = true, icon = Ico.send) { r.set("send", it) }
+        SwitchRow(tr("Take {name}’s", "name" to name), tr("Receive from {name}", "name" to name), r.opt("receive"), icon = Ico.display) { r.set("receive", it) }
+        SwitchRow(tr("Open received items automatically"), tr("Opens items from {name} directly. Requires Display over other apps.", "name" to name), r.opt("push"), icon = Ico.rezume) { r.set("push", it) }
     }
     MacCard(tr("Items from {name}", "name" to name)) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Show a notification"), tr("Silent, replaced by the next"), r.opt("notify"), first = true) { r.set("notify", it) }
+        SwitchRow(tr("Show a notification"), tr("Silent, replaced by the next"), r.opt("notify"), first = true, icon = Ico.bell) { r.set("notify", it) }
     }
     Note(tr("Share a link to “Open on computer”.", "name" to name))
 }
@@ -1495,7 +1531,7 @@ private fun RemotePage(core: Core, v: Int) {
     val me = core.store.deviceName
     PageHead(tr("Remote"), tr("Touchpad, keyboard, air mouse, presenter, gamepad, voice typing.", "name" to name))
     if (core.host == null) {
-        NotConnected(core, v)
+        NotConnected(core, v, "remote")
         return BtPadCard(core) // works without TwinDesk on the computer
     }
     if (r.unsupported) Note(tr("Remote not supported on {name}. Update TwinDesk.", "name" to name), "warn")
@@ -1599,9 +1635,9 @@ private fun ClipboardPage(core: Core, v: Int) {
         tr("Clipboard"), tr("Copy on one device and paste on the other."),
         tr("Share") to tr("To {name}", "name" to name), core.sync.get("clipboard", "out"), { core.sync.set("clipboard", "out", it) },
         tr("Receive") to tr("From {name}", "name" to name), core.sync.get("clipboard", "in"), { core.sync.set("clipboard", "in", it) },
-        items, tr("Nothing copied yet. Copies on both devices show here."),
+        items, tr("Nothing copied yet. Copies on both devices show here."), Ico.clipboard,
         onClear = { core.history.clear("clip"); core.changed() }, onAll = { History.view.value = "clip" },
-        notes = { if (core.host == null) NotConnected(core, v) },
+        notes = { if (core.host == null) NotConnected(core, v, "clipboard") },
         action = if (core.host != null) ({ Text(tr("Send now"), color = pal.accent, fontSize = 14.sp, modifier = Modifier.clickable { core.clip.sendCurrent(true) }) }) else null,
     ) {
         MacCard(tr("Pictures")) {
@@ -1666,10 +1702,10 @@ private fun NotificationsPage(core: Core, v: Int) {
         tr("Notifications"), tr("See notifications from both devices."),
         tr("Share") to tr("To {name} · {count} sent", "name" to name, "count" to sent), outOn, { core.sync.set("notifs", "out", it) },
         tr("Receive") to tr("From {name} · {count} shown", "name" to name, "count" to shown), inOn, { core.sync.set("notifs", "in", it) },
-        items, tr("No notifications yet. Notifications from {name} show here.", "name" to name),
+        items, tr("No notifications yet. Notifications from {name} show here.", "name" to name), Ico.bell,
         onClear = { core.history.clear("notifs"); core.changed() }, onAll = { History.view.value = "notifs" },
         notes = {
-            if (core.host == null) NotConnected(core, v)
+            if (core.host == null) NotConnected(core, v, "notifications")
             if (!supported) Note(tr("Notification access isn’t in this build. Install the full version from {name} › Phone.", "name" to name), "warn")
             else if (unbound) Note(tr("Allowed, but not listening. Turn it off and on in Settings."), "warn")
             else if (!access) Note(tr("Requires Notification access."), "warn")
@@ -1720,7 +1756,7 @@ private fun FilesPage(core: Core, v: Int) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) core.files.send(core.files.describe(uris), "send") }
     val pickCopy = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris -> if (uris.isNotEmpty()) core.fclip.copy(core.files.describe(uris)) }
     PageHead(tr("Files"), tr("Send, copy and drag files."))
-    if (host == null) { NotConnected(core, v); WaitingToSend(core, v); DriveCards(core, v); return }
+    if (host == null) { NotConnected(core, v, "files"); WaitingToSend(core, v); DriveCards(core, v); return }
 
     core.fclip.incoming?.let { o ->
         MacCard(tr("Copied on {name}", "name" to name)) {
@@ -1732,8 +1768,8 @@ private fun FilesPage(core: Core, v: Int) {
     }
 
     MacCard(tr("Send to {name}", "name" to name)) {
-        MacRow(tr("Send files"), tr("Saved to Downloads on {name}.", "name" to name), first = true) { Primary(tr("Choose…")) { pick.launch("*/*") } }
-        MacRow(tr("Copy files"), tr("Paste on {name} with ⌃⌥V", "name" to name)) { Secondary(tr("Choose…")) { pickCopy.launch("*/*") } }
+        MacRow(tr("Send files"), tr("Saved to Downloads on {name}.", "name" to name), first = true, icon = Ico.files) { Primary(tr("Choose…")) { pick.launch("*/*") } }
+        MacRow(tr("Copy files"), tr("Paste on {name} with ⌃⌥V", "name" to name), icon = Ico.clipboard) { Secondary(tr("Choose…")) { pickCopy.launch("*/*") } }
         // Drag files here from another app (split screen or a floating window).
         var over by remember { mutableStateOf(false) }
         val target = remember {
@@ -1767,9 +1803,9 @@ private fun FilesPage(core: Core, v: Int) {
         }
     }
     MacCard(tr("From {name}", "name" to name)) {
-        MacRow(tr("Drag across the screen edge"), tr("Saved to Downloads › TwinDesk"), first = true)
-        MacRow(tr("Copy on {name} with ⌃⌥C", "name" to name), tr("Paste or save here"))
-        MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name))
+        MacRow(tr("Drag across the screen edge"), tr("Saved to Downloads › TwinDesk"), first = true, icon = Ico.cursor)
+        MacRow(tr("Copy on {name} with ⌃⌥C", "name" to name), tr("Paste or save here"), icon = Ico.clipboard)
+        MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name), icon = Ico.display)
     }
 
     if (core.fclip.status.isNotEmpty()) MacCard(tr("In progress")) { Text(core.fclip.status, color = pal.muted, modifier = Modifier.padding(16.dp)) }
@@ -1829,7 +1865,7 @@ internal fun WaitingToSend(core: Core, v: Int) {
         }
         val hours = core.files.keepHours
         val label = when (hours) { 0 -> tr("Off"); 1 -> tr("1 hour"); 168 -> tr("1 week"); else -> tr("1 day") }
-        MacRow(tr("Keep queued files"), tr("Sent once the device is online") + " · " + label, first = rows.isEmpty()) {
+        MacRow(tr("Keep queued files"), tr("Sent once the device is online") + " · " + label, first = rows.isEmpty(), icon = Ico.history) {
             Secondary(tr("Change")) { core.files.setKeepHours(when (hours) { 0 -> 1; 1 -> 24; 24 -> 168; else -> 0 }) }
         }
     }
@@ -1843,7 +1879,7 @@ private fun SoundPage(core: Core, v: Int) {
     val name = them(core)
     val me = core.store.deviceName
     PageHead(tr("Sound"), tr("Play audio from one device on the other."))
-    if (core.host == null) NotConnected(core, v)
+    if (core.host == null) NotConnected(core, v, "audio")
     else WifiGate(core, tr("Sound"))
     MacCard {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
@@ -2191,7 +2227,7 @@ private fun GeneralPage(core: Core, v: Int) {
         if (core.hosts().isNotEmpty()) MacCard(tr("Paired computers")) {
             @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
             core.hosts().forEachIndexed { i, h ->
-                MacRow(h.name, if (core.host?.id == h.id) (if (core.link.wired) tr("Connected over USB") else if (core.link.ble) tr("Connected over Bluetooth") else tr("Connected")) else tr("Last address: {address}", "address" to h.address), first = i == 0) {
+                MacRow(h.name, if (core.host?.id == h.id) (if (core.link.wired) tr("Connected over USB") else if (core.link.ble) tr("Connected over Bluetooth") else tr("Connected")) else tr("Last address: {address}", "address" to h.address), first = i == 0, icon = Ico.display) {
                     if (core.host?.id == h.id) Pill(tr("Online"), "good")
                     TextButton(onClick = { core.forget(h.id) }) { Text(tr("Forget"), color = pal.muted) }
                 }
@@ -2208,13 +2244,48 @@ internal fun HeroCard(content: @Composable ColumnScope.() -> Unit) =
 
 // A computer or a phone, drawn, with something on its screen while it's connected.
 @Composable
-private fun DevicePicture(phone: Boolean, on: Boolean) {
+internal fun DevicePicture(phone: Boolean, on: Boolean) {
     val screen = if (on) Brush.linearGradient(listOf(Color(0xFF3A4F8F), Color(0xFF8F5FB0), Color(0xFFD98A86))) else Brush.linearGradient(listOf(pal.trackOff, pal.trackOff))
     if (phone) Box(Modifier.size(width = 48.dp, height = 84.dp).clip(RoundedCornerShape(14.dp)).background(pal.chip).padding(4.dp).clip(RoundedCornerShape(10.dp)).background(screen))
     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(width = 104.dp, height = 68.dp).clip(RoundedCornerShape(12.dp)).background(pal.chip).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(screen))
         Box(Modifier.padding(top = 3.dp).size(width = 124.dp, height = 6.dp).clip(RoundedCornerShape(bottomStart = 6.dp, bottomEnd = 6.dp, topStart = 2.dp, topEnd = 2.dp)).background(pal.chip))
     }
+}
+
+// This device and the one it’s connected to, drawn, with how between them (as the computers’ Connection page has it).
+@Composable
+private fun LinkPicture(core: Core, v: Int, me: String) {
+    @Suppress("UNUSED_EXPRESSION") v
+    val host = core.host
+    val ph = core.peer.takeIf { host == null && it.connected }
+    val on = host != null || ph != null
+    val other = host?.name ?: ph?.peerName ?: core.returning?.name ?: core.hosts().firstOrNull()?.name ?: tr("Computer")
+    val how = if (host != null) listOfNotNull(tr(core.net.via), core.link.rttMs?.let { "$it ms" }).joinToString(" · ") else if (on) tr("Connected") else tr("Not connected")
+    val line = if (on) pal.accent else pal.faint
+    Box(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Side(me, true, on)
+            Column(Modifier.weight(1f).padding(horizontal = 6.dp).padding(bottom = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(how, color = if (on) pal.text else pal.muted, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(bottom = 8.dp))
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(10.dp)) {
+                    val y = size.height / 2
+                    val dot = 4.dp.toPx()
+                    drawLine(line, androidx.compose.ui.geometry.Offset(dot, y), androidx.compose.ui.geometry.Offset(size.width - dot, y), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round,
+                        if (on) null else androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 6.dp.toPx())))
+                    drawCircle(line, dot, androidx.compose.ui.geometry.Offset(dot, y))
+                    drawCircle(line, dot, androidx.compose.ui.geometry.Offset(size.width - dot, y))
+                }
+            }
+            Side(other, ph != null, on)
+        }
+    }
+}
+
+@Composable
+private fun Side(name: String, phone: Boolean, on: Boolean) = Column(Modifier.width(124.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(Modifier.height(88.dp), contentAlignment = Alignment.Center) { DevicePicture(phone, on) }
+    Text(name, color = pal.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
 }
 
 @Composable
@@ -2226,13 +2297,17 @@ internal fun HeroButton(label: String, icon: ImageVector?, main: Boolean, modifi
     }
 
 @Composable
-internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, link: Link, accent: Color) {
+internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, link: Link, accent: Color, picture: Boolean = true) {
+    // The card’s own width: beside a sidebar a tablet held upright has a phone’s. (Not BoxWithConstraints: Home’s level rows ask for heights, which it can’t answer.)
+    val large = LocalConfiguration.current.screenWidthDp >= 940
+    var wide by remember { mutableStateOf(large) }
+    val room = with(androidx.compose.ui.platform.LocalDensity.current) { 640.dp.roundToPx() }
+    Column(Modifier.fillMaxWidth().onSizeChanged { wide = it.width >= room }) {
     @Suppress("UNUSED_EXPRESSION") v
     // Another phone holds the session: this phone, the link, that phone.
     val ph = core.peer.takeIf { host == null && it.connected }
     val returning = core.returning.takeIf { ph == null }
 
-        val wide = LocalConfiguration.current.screenWidthDp >= 600
         val c = core.dev.computer
         val batt = c?.optInt("battery", -1)?.takeIf { it in 0..100 }
         val sub = when {
@@ -2262,9 +2337,12 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             }
         }
         val any = host != null || (ph != null && ph.can("screen"))
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = if (any && !wide) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            DevicePicture(host == null && (ph != null || returning == null), host != null || ph != null)
-            Column(Modifier.weight(1f).padding(start = 18.dp, end = 8.dp)) {
+        // On Connection the picture above has named both: with nothing connected or under way, that's all there is to say.
+        val quiet = !picture && host == null && ph == null && returning == null && link.pair == null && link.state != "connecting" && link.message.isEmpty()
+        if (quiet) Spacer(Modifier.height(24.dp))
+        else Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = if (any && !wide) 14.dp else 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (picture) DevicePicture(host == null && (ph != null || returning == null), host != null || ph != null)
+            Column(Modifier.weight(1f).padding(start = if (picture) 18.dp else 4.dp, end = 8.dp)) {
                 Text(host?.name ?: ph?.peerName ?: returning?.name ?: me, color = pal.text, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(sub, color = pal.muted, fontSize = 13.5.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
             }
@@ -2294,6 +2372,7 @@ internal fun ColumnScope.HeroBody(core: Core, v: Int, me: String, host: Host?, l
             if (!adbBle) { if (core.adb.setupNeeded) Secondary(tr("Set up")) { Guide.open.value = true } else Secondary(tr("Turn on")) { core.adb.turnOn() } }
         }
     }
+}
 
 // ---- About ----
 
@@ -2302,9 +2381,9 @@ private fun AboutPage(core: Core, v: Int) {
     @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Logo(110)
-        Text("TwinDesk", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, modifier = Modifier.padding(top = 10.dp))
-        Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted)
-        Text(tr("Computer and phone, one workspace."), color = pal.muted, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
+        Text(tr("TwinDesk for Android"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = pal.text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
+        Text(tr("All your computers and phones as one desk"), color = pal.text, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Text(tr("Version {version}", "version" to BuildConfig.VERSION_NAME), color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
     }
     val ctx = LocalContext.current
     val open = { url: String -> ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
