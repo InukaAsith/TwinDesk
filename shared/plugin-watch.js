@@ -80,7 +80,7 @@ function follow(S, what, look) {
 
 // Why this computer can't tell of an event, or ''. Then nothing is watched, and nothing polled in its place.
 function unavailable(S, name) {
-  if (name === 'computer.windowDrag') return S.system === 'win' ? '' : 'Only Windows tells of windows being dragged';
+  if (name === 'computer.windowDrag') return S.system !== 'linux' ? '' : 'Only Windows and macOS tell of windows being dragged';
   if (name === 'computer.fullscreen') return S.system === 'win' ? '' : 'Only Windows tells of apps in full screen';
   if (name !== 'app.front') return '';
   if (S.system === 'linux' && (process.env.XDG_SESSION_TYPE === 'wayland' || process.env.WAYLAND_DISPLAY)) return 'Wayland doesn’t tell which app is in front';
