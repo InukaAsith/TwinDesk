@@ -30,6 +30,15 @@
       ],
       "versions": [
         {
+          "version": "3.4.2",
+          "buildVersion": "163",
+          "date": "2026-12-25",
+          "localizedDescription": "The computer's virtual desktops in the Deck: switch, or drag a window onto one. The gamepad can be a DualShock 4, with its touchpad and gyro.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.2/TwinDesk.ipa",
+          "size": 5762227,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.4.1",
           "buildVersion": "159",
           "date": "2026-12-24",
