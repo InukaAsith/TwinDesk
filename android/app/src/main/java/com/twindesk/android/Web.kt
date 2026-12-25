@@ -969,7 +969,7 @@ class WifiFast(ctx: Context) {
 
 // The phone's turning, for remote.html (tdMotion): the gyroscope's radians about the phone's x, y and z
 // added up between calls (about every 12 ms), and which way is up (gravity, a unit vector), all in
-// the phone's frame. "null" when there's no gyroscope.
+// the phone's frame; last, the seconds they were added up over. "null" when there's no gyroscope.
 class Motion(ctx: Context, private val out: (String) -> Unit) : android.hardware.SensorEventListener {
     private val sm = ctx.getSystemService(android.hardware.SensorManager::class.java)
     private val gyro = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE)
@@ -979,6 +979,7 @@ class Motion(ctx: Context, private val out: (String) -> Unit) : android.hardware
     private var last = 0L
     private var lastOut = 0L
     private val a = DoubleArray(3)
+    private var span = 0.0
     private val up = doubleArrayOf(0.0, 0.0, 1.0)
 
     fun start() {
@@ -1002,15 +1003,16 @@ class Motion(ctx: Context, private val out: (String) -> Unit) : android.hardware
         }
         if (last != 0L) {
             val dt = (e.timestamp - last) / 1e9
-            if (dt > 0 && dt < 0.1) for (i in 0..2) a[i] += v[i] * dt
+            if (dt > 0 && dt < 0.1) { for (i in 0..2) a[i] += v[i] * dt; span += dt }
         }
         last = e.timestamp
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastOut < 12) return
         lastOut = now
         val f = { d: Double -> String.format(java.util.Locale.ROOT, "%.6f", d) }
-        out("${f(a[0])},${f(a[1])},${f(a[2])},${f(up[0])},${f(up[1])},${f(up[2])}")
+        out("${f(a[0])},${f(a[1])},${f(a[2])},${f(up[0])},${f(up[1])},${f(up[2])},${f(span)}")
         a.fill(0.0)
+        span = 0.0
     }
 
     override fun onAccuracyChanged(s: android.hardware.Sensor?, acc: Int) {}

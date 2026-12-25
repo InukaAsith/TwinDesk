@@ -38,6 +38,9 @@
   let why = ''; // …and why it doesn't take it now
   let off = false; // …because its Remote is off: Turn on, here
   let real = false; // the computer takes the gamepad as a real one (remote.pad)
+  let padKind = ''; // …and which one it is there: 'xbox' or 'ds4' ('': an older computer, or none now)
+  let padKinds = []; // …and which it can be (remote.padKind)
+  let gyro = false; // …a DualShock with its motion: remote.pad has g, a and tp too
   let canText = false; // the computer types characters no key there types (remote.state text: remote.text)
   let voiceOk = null; // the computer takes voice typing (its Keyboard switch; remote.state voice), null: it doesn't say (older)
   let voiceWhy = ''; // …and why not
@@ -86,7 +89,8 @@
     $('name').textContent = game && opts.bt ? t('Bluetooth gamepad · {name}', { name: opts.btName || t('connected') })
       : `${game ? (real ? t('Gamepad (real)') : t('Gamepad')) : voice ? t('Voice typing') : air ? t('Air mouse') : present ? t('Presentation') : t('Touchpad')} · ${name}`;
     if (voice) voiceStatus();
-    motionWant(air || present);
+    lookSet(real && padKind ? (padKind === 'ds4' ? 'ps' : 'xbox') : layout.look === 'ps' ? 'ps' : 'xbox');
+    motionWant(air || present || (game && gyroOn()));
     const note = game && opts.bt ? ''
       : !opts.connected ? t('Not connected to {name}. Connect from TwinDesk’s Overview.', { name })
       : air && motionNone ? t('This device has no gyroscope, which the air mouse needs. Use the touchpad instead.')
@@ -106,6 +110,7 @@
     // A real controller: what the computer sees it as.
     const sees = !game ? ''
       : opts.bt ? t('{name} sees {me} as “TwinDesk Gamepad”, a Bluetooth game controller', { name: opts.btName || t('The computer'), me })
+        : real && padKind === 'ds4' ? t('{name} sees it as a PlayStation DualShock 4', { name })
         : real && opts.os === 'win' ? t('Windows sees it as an Xbox 360 Controller: games take it as one (joy.cpl lists it under Game Controllers)')
           : real && opts.os === 'linux' ? t('{name} sees it as “TwinDesk Gamepad”, an Xbox 360 controller', { name })
             : real ? t('{name} sees it as a game controller', { name }) : '';
@@ -150,6 +155,11 @@
       voiceOk = typeof m.voice === 'boolean' ? m.voice : null;
       voiceWhy = typeof m.voiceWhy === 'string' ? m.voiceWhy : '';
       if (opts.mode === 'voice' ? voiceBlocked() : !allowed) releaseAll();
+      const kind = m.pad === true && (m.padKind === 'ds4' || m.padKind === 'xbox') ? m.padKind : '', moves = m.pad === true && m.gyro === true;
+      if (kind !== padKind || moves !== gyro) releaseAll();
+      padKind = kind;
+      gyro = moves;
+      padKinds = kind && Array.isArray(m.padKinds) ? m.padKinds : [];
       if ((m.pad === true) !== real) { releaseAll(); real = m.pad === true; } // what's held goes the old way
     } else if (m.t === 'volkey') { // Android's volume keys on the presentation remote: Previous (up) and Next (down)
       if (opts.mode === 'present') slide(m.dir > 0 ? -1 : 1);
@@ -488,8 +498,9 @@
   const padKey = (id) => (opts.pad && opts.pad[id]) || '';
 
   // As a real gamepad: its whole state (remote.pad) on change, at most every 8 ms (33 through Bluetooth).
-  const BIT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7, l3: 8, r3: 9, up: 10, down: 11, left: 12, right: 13 };
+  const BIT = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 6, start: 7, l3: 8, r3: 9, up: 10, down: 11, left: 12, right: 13, ps: 14, touch: 15 };
   const gp = { b: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
+  let turning = [0, 0, 0], tilt = [0, 1, 0], finger = null; // a DualShock's: degrees a second, g, and [x, y] on its touchpad
   let padSent = 0, padTimer = 0;
   function padSend() {
     if (padTimer) return;
@@ -497,7 +508,7 @@
     if (wait > 0) { padTimer = setTimeout(() => { padTimer = 0; padSend(); }, wait); return; }
     padSent = performance.now();
     if (opts.bt) TD.pad(gp.b, gp.lx, gp.ly, gp.rx, gp.ry, gp.lt, gp.rt);
-    else send({ t: 'remote.pad', ...gp });
+    else send(gyro ? { t: 'remote.pad', ...gp, g: turning, a: tilt, ...(finger ? { tp: finger } : {}) } : { t: 'remote.pad', ...gp });
   }
   function padSet(k, v, k2, v2) { // one value, or a stick's two
     if (gp[k] === v && (!k2 || gp[k2] === v2)) return;
@@ -506,13 +517,16 @@
     padSend();
   }
   function padRelease() {
-    if (!gp.b && !gp.lx && !gp.ly && !gp.rx && !gp.ry && !gp.lt && !gp.rt) return;
+    const still = !finger && !turning.some((v) => v);
+    finger = null;
+    turning = [0, 0, 0];
+    if (still && !gp.b && !gp.lx && !gp.ly && !gp.rx && !gp.ry && !gp.lt && !gp.rt) return;
     Object.assign(gp, { b: 0, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 });
     padSend();
   }
   function padButton(id, down) {
     if (id === 'lt' || id === 'rt') return padSet(id, down ? 1 : 0);
-    if (id in BIT) padSet('b', down ? gp.b | (1 << BIT[id]) : gp.b & ~(1 << BIT[id]));
+    if (id in BIT && (BIT[id] < 14 || gyro)) padSet('b', down ? gp.b | (1 << BIT[id]) : gp.b & ~(1 << BIT[id]));
   }
 
   // A button: its key, or as a real gamepad's button; let go the way it was pressed. A button of
@@ -574,6 +588,88 @@
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
   }
+
+  // ---- as a DualShock: its look, its touchpad and its gyro ----
+  const FACE = { a: '<path d="M5 5l14 14M19 5L5 19"/>', b: '<circle cx="12" cy="12" r="8"/>', x: '<rect x="4.5" y="4.5" width="15" height="15" rx="1"/>', y: '<path d="M12 4l9 15.5H3z"/>' };
+  const NAMES = { ps: { lt: 'L2', lb: 'L1', rb: 'R1', rt: 'R2', back: t('gamepad|Share'), start: t('gamepad|Options') }, xbox: { lt: 'LT', lb: 'LB', rb: 'RB', rt: 'RT', back: t('gamepad|Back'), start: t('gamepad|Start') } };
+  let look = 'xbox';
+  function lookSet(l) {
+    // Only where the computer has them: the touchpad (as keys: the mouse) and the PS button.
+    $('touchpad').classList.toggle('none', asPad() && !gyro);
+    $('g-ps').classList.toggle('none', !gyro);
+    $('b-gyro').hidden = !gyro || motionNone;
+    $('b-gyro').classList.toggle('on', layout.gyro !== false);
+    $('b-look').hidden = real && !!padKind && padKinds.length < 2;
+    $('b-look').textContent = l === 'ps' ? 'Xbox' : 'PS'; // what it changes to
+    if (l === look) return;
+    look = l;
+    document.body.classList.toggle('ps', l === 'ps');
+    for (const el of document.querySelectorAll('#abxy .face')) {
+      const id = el.dataset.id;
+      if (l === 'ps') el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${FACE[id]}</svg>`; else el.textContent = id.toUpperCase();
+      el.setAttribute('aria-label', l === 'ps' ? { a: '✕', b: '○', x: '□', y: '△' }[id] : id.toUpperCase());
+    }
+    for (const [id, name] of Object.entries(NAMES[l])) unitEl(id).dataset.def = UNITS[id] = name;
+    UNITS.abxy = l === 'ps' ? '✕ ○ □ △' : 'A B X Y';
+    select(null);
+    for (const id of Object.keys(UNITS)) place(unitEl(id), itemOf(id)); // each look keeps its own places
+  }
+  $('b-look').onclick = () => {
+    releaseAll();
+    const to = look === 'ps' ? 'xbox' : 'ps';
+    layout.look = to;
+    save();
+    if (real && padKind) send({ t: 'remote.padKind', kind: to === 'ps' ? 'ds4' : 'xbox' }); // the real one there changes, and says so
+    else render();
+  };
+  const gyroOn = () => gyro && layout.gyro !== false && !editing;
+  $('b-gyro').onclick = () => { layout.gyro = layout.gyro === false; save(); turning = [0, 0, 0]; padSend(); render(); };
+
+  // The phone held as a controller: its screen is the controller's face, the screen's top away from the player.
+  function padMotion(ax, ay, az, dt) {
+    const r = screenAngle() * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const turn = (x, y, z) => [x * c - y * s, z, -(x * s + y * c)]; // the screen's right, out of it, and towards the player
+    const n = (v, k) => Math.round(v * k) / k + 0; // short on the wire
+    const was = turning;
+    turning = turn(ax, ay, az).map((v) => n((v / dt) * (180 / Math.PI), 10));
+    if (turning.every((v) => Math.abs(v) < 0.3)) turning = [0, 0, 0]; // the sensor's own noise: a still phone sends nothing
+    tilt = turn(...up).map((v) => n(v, 1000));
+    if (turning.some((v) => v) || was.some((v) => v)) padSend();
+  }
+
+  // Its touchpad: a finger on it, a tap or a still press its click. As keys: the computer's mouse, a tap a click.
+  (() => {
+    const el = $('touchpad');
+    let id = null, x0 = 0, y0 = 0, lx = 0, ly = 0, moved = false, timer = 0, clicked = false;
+    const click = (on) => { if (clicked === on) return; clicked = on; el.classList.toggle('down', on); if (gyro) padButton('touch', on); else press('Mouse0', on); if (on) tick(); };
+    const at = (e) => { const r = el.getBoundingClientRect(), k = (v) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000; return [k((e.clientX - r.left) / r.width), k((e.clientY - r.top) / r.height)]; };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (id != null) return;
+      id = e.pointerId;
+      el.setPointerCapture(id);
+      x0 = lx = e.clientX; y0 = ly = e.clientY;
+      moved = false;
+      if (gyro) { finger = at(e); padSend(); }
+      timer = setTimeout(() => { if (id != null && !moved) click(true); }, 350);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== id) return;
+      if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) moved = true;
+      if (gyro) { finger = at(e); padSend(); } else move((e.clientX - lx) * opts.speed * 1.6, (e.clientY - ly) * opts.speed * 1.6);
+      lx = e.clientX; ly = e.clientY;
+    });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      clearTimeout(timer);
+      const tap = !moved && !clicked && e.type === 'pointerup';
+      const lift = () => { click(false); if (finger && id == null) { finger = null; padSend(); } };
+      if (tap) { click(true); setTimeout(lift, 70); } else lift();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  })();
 
   // Left stick: four keys (WASD unless set otherwise); a diagonal presses two.
   const lsHeld = {}; // control id -> the key it pressed
@@ -655,11 +751,12 @@
   if (navigator.getGamepads && [...navigator.getGamepads()].some(Boolean) && !hwFrame) hwFrame = requestAnimationFrame(hwPoll);
 
   // ---- editing the gamepad (Edit): move, size, hide, rename and set the key of any control; add
-  // buttons of your own. The layout: {items: {id: {x, y, s, hide, label}}, custom: [{id, label, key, x, y, s, hide}]},
+  // buttons of your own. The layout: {items: {id: {x, y, s, hide, label}}, custom: [{id, label, key, x, y, s, hide}],
+  // ps: {items}, look: 'xbox' | 'ps', gyro: false} (items: the Xbox look's places, ps.items the DualShock's),
   // x and y the control's middle as a share of the screen (kept by Remote.kt, TD.setLayout). ----
-  const UNITS = { lt: 'LT', lb: 'LB', rb: 'RB', rt: 'RT', back: t('gamepad|Back'), start: t('gamepad|Start'), ls: t('Left stick'), rs: t('Right stick'), dpad: t('D-pad'), abxy: 'A B X Y', l3: 'L3', r3: 'R3' };
+  const UNITS = { lt: 'LT', lb: 'LB', rb: 'RB', rt: 'RT', back: t('gamepad|Back'), start: t('gamepad|Start'), ls: t('Left stick'), rs: t('Right stick'), dpad: t('D-pad'), abxy: 'A B X Y', l3: 'L3', r3: 'R3', touchpad: t('Touchpad'), ps: 'PS' };
   const KEYED = ['lt', 'lb', 'rb', 'rt', 'back', 'start', 'l3', 'r3']; // one button, one key
-  let layout = { items: {}, custom: [] };
+  let layout = { items: {}, custom: [], ps: { items: {} } };
   let layoutIn = false; // the saved one is applied once (opts come again on every change)
   let editing = false;
   let sel = null; // the selected control's id
@@ -670,7 +767,8 @@
     el.dataset.def = el.textContent;
   }
   const isCustom = (id) => layout.custom.some((c) => c.id === id);
-  const itemOf = (id) => layout.custom.find((c) => c.id === id) || (layout.items[id] = layout.items[id] || {});
+  const items = () => (look === 'ps' ? layout.ps.items : layout.items);
+  const itemOf = (id) => layout.custom.find((c) => c.id === id) || (items()[id] = items()[id] || {});
   const clamp = (v) => Math.max(0.02, Math.min(0.98, v));
 
   function place(el, it) {
@@ -700,13 +798,10 @@
 
   function layoutApply(l) {
     for (const el of document.querySelectorAll('#game .custom')) el.remove();
-    const items = l && typeof l.items === 'object' && l.items ? l.items : {};
+    const of = (o) => { const from = o && typeof o.items === 'object' && o.items ? o.items : {}, out = {}; for (const id of Object.keys(UNITS)) out[id] = typeof from[id] === 'object' && from[id] ? from[id] : {}; return out; };
     const custom = Array.isArray(l && l.custom) ? l.custom.filter((c) => c && typeof c.id === 'string').slice(0, 24) : [];
-    layout = { items: {}, custom };
-    for (const id of Object.keys(UNITS)) {
-      layout.items[id] = typeof items[id] === 'object' && items[id] ? items[id] : {};
-      place(unitEl(id), layout.items[id]);
-    }
+    layout = { items: of(l), custom, ps: { items: of(l && l.ps) }, ...(l && l.look === 'ps' ? { look: 'ps' } : {}), ...(l && l.gyro === false ? { gyro: false } : {}) };
+    for (const id of Object.keys(UNITS)) place(unitEl(id), itemOf(id));
     for (const c of custom) makeCustom(c);
   }
   const save = () => { try { TD.setLayout(JSON.stringify(layout)); } catch (_) { /* older app */ } };
@@ -781,7 +876,7 @@
     save();
   };
   $('edit-reset').onclick = () => {
-    layoutApply({ items: {}, custom: [] });
+    layoutApply(look === 'ps' ? { ...layout, ps: null, custom: [] } : { ...layout, items: {}, custom: [] }); // the other look's places stay
     select(null);
     save();
   };
@@ -844,7 +939,7 @@
   game.addEventListener('pointercancel', dragEnd, true);
 
   // ---- the phone's motion: how far it turned, as the pointer's move ----
-  // tdMotion(ax, ay, az, ux, uy, uz): radians turned about the device's x, y and z since the last call,
+  // tdMotion(ax, ay, az, ux, uy, uz, seconds): radians turned about the device's x, y and z since the last call (over `seconds`; an older app doesn't say),
   // and which way is up (a unit vector), in the device's frame (x to its right, y to its top, z out of
   // the screen); tdMotion(null): no gyroscope. Left and right is the turn about up, whichever way the
   // phone is held; up and down is the turn about the screen's horizontal (its right, made level).
@@ -862,13 +957,14 @@
     const a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : Number(window.orientation) || 0;
     return ((a % 360) + 360) % 360;
   }
-  window.tdMotion = (ax, ay, az, ux, uy, uz) => {
+  window.tdMotion = (ax, ay, az, ux, uy, uz, secs) => {
     if (ax == null) { if (!motionNone) { motionNone = true; render(); } return; }
     if (!motionSeen) { motionSeen = true; if (motionNone) { motionNone = false; render(); } }
     if (ux != null) up = [ux, uy, uz];
     const now = performance.now();
     const dt = Math.max(0.004, Math.min(0.1, (now - motionAt) / 1000));
     motionAt = now;
+    if (opts.mode === 'gamepad') { if (gyroOn()) padMotion(ax, ay, az, secs > 0 ? secs : dt); return; }
     if (!clutch.size) { airDx = airDy = 0; return; }
     const [x, y, z] = up;
     const yaw = ax * x + ay * y + az * z; // + turning left
@@ -903,7 +999,7 @@
     webAt = t;
     if (!dt) return;
     const k = (Math.PI / 180) * dt;
-    window.tdMotion((r.beta || 0) * k, (r.gamma || 0) * k, (r.alpha || 0) * k);
+    window.tdMotion((r.beta || 0) * k, (r.gamma || 0) * k, (r.alpha || 0) * k, null, null, null, dt);
   };
   const onDO = (e) => {
     if (e.beta == null || e.gamma == null) return;
@@ -928,7 +1024,7 @@
     window.removeEventListener('deviceorientation', onDO);
   }
   function askMotion() {
-    $('motion-ask-text').textContent = t('The air mouse turns the pointer as you turn this device. Allow it to read the device’s motion.');
+    $('motion-ask-text').textContent = opts.mode === 'gamepad' ? t('The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.') : t('The air mouse turns the pointer as you turn this device. Allow it to read the device’s motion.');
     $('motion-ask').hidden = false;
   }
   $('motion-ok').onclick = async () => {

@@ -143,7 +143,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
 
     // The phone's turning, for remote.html (window.tdMotion: the air mouse, the presentation pointer):
     // radians about the phone's x, y and z added up between calls (about every 12 ms), and which way is
-    // up (against gravity, a unit vector), in the phone's frame. tdMotion(null): no gyroscope.
+    // up (against gravity, a unit vector), in the phone's frame; last, the seconds they were added up over. tdMotion(null): no gyroscope.
     private func motionOn(_ on: Bool) {
         if !on { motion?.stopDeviceMotionUpdates(); motion = nil; return }
         guard motion == nil else { return }
@@ -151,20 +151,21 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         guard m.isDeviceMotionAvailable else { return js("window.tdMotion&&tdMotion(null)") }
         motion = m
         m.deviceMotionUpdateInterval = 1.0 / 100
-        var a = (0.0, 0.0, 0.0), last: TimeInterval = 0, sent: TimeInterval = 0
+        var a = (0.0, 0.0, 0.0), last: TimeInterval = 0, sent: TimeInterval = 0, span = 0.0
         m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
             guard let self = self, let d = d, self.ready else { return }
             if last > 0 {
                 let dt = d.timestamp - last
-                if dt > 0 && dt < 0.1 { a.0 += d.rotationRate.x * dt; a.1 += d.rotationRate.y * dt; a.2 += d.rotationRate.z * dt }
+                if dt > 0 && dt < 0.1 { a.0 += d.rotationRate.x * dt; a.1 += d.rotationRate.y * dt; a.2 += d.rotationRate.z * dt; span += dt }
             }
             last = d.timestamp
             guard d.timestamp - sent >= 0.012 else { return }
             sent = d.timestamp
             let g = d.gravity
             let f = { (v: Double) in String(format: "%.6f", v) }
-            self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(f(a.0)),\(f(a.1)),\(f(a.2)),\(f(-g.x)),\(f(-g.y)),\(f(-g.z)))", completionHandler: nil)
+            self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(f(a.0)),\(f(a.1)),\(f(a.2)),\(f(-g.x)),\(f(-g.y)),\(f(-g.z)),\(f(span)))", completionHandler: nil)
             a = (0, 0, 0)
+            span = 0
         }
     }
 

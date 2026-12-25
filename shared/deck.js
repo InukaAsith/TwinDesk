@@ -362,53 +362,58 @@ class Deck {
 
   async _winsNow() {
     let out = { apps: [], displays: [], front: 0 };
-    try {
-      const { windows, minimized = [], front } = await this.sys.wins();
-      const ds = this.sys.displays();
-      const icons = this._ble() ? new Map() : await this._appIcons().catch(() => new Map());
-      // Linux: an app's name from its desktop file, not its window class.
-      const names = new Map();
-      if (this.platform === 'linux') for (const a of await this.sys.apps().catch(() => [])) for (const k of linuxKeys(a)) if (!names.has(k)) names.set(k, a.name);
-      const nameOf = (w) => names.get(appKey(w)) || appName(w);
-      const apps = new Map();
-      // Each window's place on its display (fractions, front first), for the device's picture of it.
-      const r3 = (v) => Math.round(Math.max(-1, Math.min(2, v)) * 1000) / 1000;
-      for (const w of windows) {
-        const key = appKey(w);
-        if (!apps.has(key)) apps.set(key, { key, name: nameOf(w), icon: icons.get(key) || '', windows: [] });
-        const d = displayOf(ds, w);
-        apps.get(key).windows.push({ wid: w.wid, title: String(w.title || '').slice(0, 120), display: d ? d.id : '',
-          ...(d ? { f: [r3((w.x - d.x) / d.w), r3((w.y - d.y) / d.h), r3(w.w / d.w), r3(w.h / d.h)] } : {}) });
-      }
-      // Minimized windows: listed with their app, marked; an app with only those is marked too
-      // (the device shows it apart, grayed, a tap brings it back).
-      for (const w of minimized) {
-        const key = appKey(w);
-        if (!apps.has(key)) apps.set(key, { key, name: nameOf(w), icon: icons.get(key) || '', windows: [], min: true });
-        apps.get(key).windows.push({ wid: w.wid, title: String(w.title || '').slice(0, 120), display: '', min: true });
-      }
-      // The saved sets' apps that aren't running: their names and icons for the shelf.
-      const known = [];
-      for (const s of this._sets()) for (const it of s.items) {
-        if (apps.has(it.key) || known.some((k) => k.key === it.key)) continue;
-        known.push({ key: it.key, name: it.name, icon: icons.get(it.key) || '' });
-      }
-      out = { apps: [...apps.values()].slice(0, 60), known: known.slice(0, 60), displays: ds.map((d) => ({ id: d.id, name: d.name, main: d.main, w: d.w, h: d.h })), front };
-    } catch (e) {
-      out.why = e.message;
-    }
+    try { out = await this.board(!this._ble()); } catch (e) { out.why = e.message; }
     this.server.sendToClient({ t: T.DECK_WINS, ...out });
   }
 
+  // The running apps with their windows, each with its place on its display, and the displays (plugins ask too).
+  async board(pictures = true) {
+    const [{ windows, minimized = [], front }, vd] = await Promise.all([this.sys.wins(), this.sys.desks ? this.sys.desks().catch(() => null) : null]); // an older helper: none
+    const ds = this.sys.displays(), away = (vd && vd.windows) || [];
+    const icons = !pictures ? new Map() : await this._appIcons([...windows, ...minimized, ...away]).catch(() => new Map());
+    // Linux: an app's name from its desktop file, not its window class.
+    const names = new Map();
+    if (this.platform === 'linux') for (const a of await this.sys.apps().catch(() => [])) for (const k of linuxKeys(a)) if (!names.has(k)) names.set(k, a.name);
+    const nameOf = (w) => names.get(appKey(w)) || appName(w);
+    const iconOf = (w) => icons.get(appKey(w)) || icons.get(w.exe) || ''; // Windows: Chrome goes by its app id, its icon by its program
+    const apps = new Map();
+    // Each window's place on its display (fractions, front first), for the device's picture of it.
+    const r3 = (v) => Math.round(Math.max(-1, Math.min(2, v)) * 1000) / 1000;
+    const place = (d, w) => [r3((w.x - d.x) / d.w), r3((w.y - d.y) / d.h), r3(w.w / d.w), r3(w.h / d.h)];
+    for (const w of windows) {
+      const key = appKey(w);
+      if (!apps.has(key)) apps.set(key, { key, name: nameOf(w), icon: iconOf(w), windows: [] });
+      const d = displayOf(ds, w);
+      apps.get(key).windows.push({ wid: w.wid, title: String(w.title || '').slice(0, 120), display: d ? d.id : '',
+        ...(d ? { f: place(d, w) } : {}) });
+    }
+    // Minimized windows: listed with their app, marked; an app with only those is marked too
+    // (the device shows it apart, grayed, a tap brings it back).
+    for (const w of minimized) {
+      const key = appKey(w);
+      if (!apps.has(key)) apps.set(key, { key, name: nameOf(w), icon: iconOf(w), windows: [], min: true });
+      apps.get(key).windows.push({ wid: w.wid, title: String(w.title || '').slice(0, 120), display: '', min: true });
+    }
+    // The virtual desktops with their windows; an app only on another one: its name and icon with the known ones.
+    const known = [];
+    const desks = ((vd && vd.desks) || []).slice(0, 30).map((d) => ({ id: d.id, name: d.name, ...(d.on ? { on: true } : {}), ...(d.display ? { display: d.display } : {}),
+      windows: away.filter((w) => w.desk === d.id).slice(0, 20).map((w) => { const at = displayOf(ds, w), key = appKey(w); if (!apps.has(key) && !known.some((k) => k.key === key)) known.push({ key, name: nameOf(w), icon: iconOf(w) }); return { wid: w.wid, key, title: String(w.title || '').slice(0, 120), ...(at ? { display: at.id, f: place(at, w) } : {}) }; }) }));
+    // The saved sets' apps that aren't running: their names and icons for the shelf.
+    for (const s of this._sets()) for (const it of s.items) {
+      if (apps.has(it.key) || known.some((k) => k.key === it.key)) continue;
+      known.push({ key: it.key, name: it.name, icon: icons.get(it.key) || '' });
+    }
+    return { apps: [...apps.values()].slice(0, 60), known: known.slice(0, 60), displays: ds.map((d) => ({ id: d.id, name: d.name, main: d.main, w: d.w, h: d.h })), front, ...(desks.length ? { desks, deskCan: vd.can } : {}) };
+  }
+
   // App icons by the key _wins() groups windows by (Mac: bundle id; Windows: the exe's path).
-  async _appIcons() {
+  async _appIcons(all) {
     const map = new Map();
     if (this.platform === 'mac') {
       for (const a of await this.sys.apps()) if (a.icon) map.set(a.id, a.icon);
     } else if (this.platform === 'win') {
-      const { windows } = await this.sys.wins();
       const saved = this._sets().flatMap((x) => x.items.map((it) => it.key)).filter((k) => /\.exe$/i.test(k));
-      const exes = [...new Set([...windows.map((w) => w.exe).filter(Boolean), ...saved])].slice(0, 50);
+      const exes = [...new Set([...all.map((w) => w.exe).filter(Boolean), ...saved])].slice(0, 50);
       const r = await this.helper.request('icons', { size: 64, paths: exes }).catch(() => null);
       if (r && r.icons) exes.forEach((e, i) => { if (r.icons[i]) map.set(e, r.icons[i]); });
     } else if (this.platform === 'linux') {
@@ -422,6 +427,12 @@ class Deck {
     try {
       if (!this.caps.windows) throw new Error('Not on this computer');
       const wid = Number(m.wid);
+      // A virtual desktop: a window onto it, or to it.
+      if (m.desk !== undefined) {
+        if (!this.sys.desks) throw new Error('Not on this computer');
+        if (wid > 0) await this.sys.deskMove(wid, String(m.desk)); else await this.sys.deskGo(String(m.desk));
+        return done(true);
+      }
       const { windows, minimized = [] } = await this.sys.wins();
       const min = minimized.find((x) => x.wid === wid);
       // A window's own buttons: closed, minimized, the whole display (Windows: maximized), full screen (Mac).

@@ -88,6 +88,9 @@ final class Deck: Feature {
     func arrange(display: String, items: [JSON]) { done = nil; _ = core.send(msg("deck.arrange", ["display": display, "items": items])) }
     // A window's own buttons: close, min, max, full.
     func winOp(_ wid: Int64, _ op: String) { done = nil; _ = core.send(msg("deck.place", ["wid": wid, "op": op])) }
+    // To a virtual desktop ("new": a new one), or a window onto it.
+    func deskGo(_ id: String) { done = nil; _ = core.send(msg("deck.place", ["desk": id])) }
+    func deskMove(_ wid: Int64, _ id: String) { done = nil; _ = core.send(msg("deck.place", ["desk": id, "wid": wid])) }
     // A minimized window brought back as it was.
     func restore(_ wid: Int64) { done = nil; _ = core.send(msg("deck.place", ["wid": wid, "restore": true])) }
     func place(_ wid: Int64, display: String, zone: JSON?) {

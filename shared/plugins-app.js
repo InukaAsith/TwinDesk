@@ -378,7 +378,7 @@ function begin(o, getWin) {
       const m = manifestOf(id); // null: gone from the disk
       const u = updateOf(id);
       return {
-        id, ...p, ...v, themes: (themes.get(id) || []).map((x) => ({ id: x.id, name: x.name, using: obj(obj(o.deps ? o.deps() : {}).settings).ui?.style === x.id })), theme: !!m && require('./plugin-model.js').onlyThemes(m), blocked: p.source === 'manual' && !cfg.manual, missing: !m,
+        id, ...p, ...v, themes: (themes.get(id) || []).map((x) => ({ id: x.id, name: x.name, using: obj(obj(o.deps ? o.deps() : {}).settings).ui?.style === x.id })), theme: !!m && require('./plugin-model.js').onlyThemes(m), blocked: p.source === 'manual' && !cfg.manual, missing: !m, unfit: m ? require('./plugin-model.js').fit(m, o.system, app.getVersion()).why : '',
         description: m ? m.description : '', author: m ? m.author : '', license: m ? m.license : '', needs: m ? [...m.needs, ...m.wants] : [], systems: m ? m.platforms : [], homepage: m ? m.homepage : '', html: !!(m && m.page && m.page.html), tab: !!(m && m.contributes && m.contributes.pages.length), adds: !!(m && m.contributes), restart: !!(m && m.contributes) && stale(id), needs: m ? [...m.needs, ...m.wants] : [],
         update: u ? { version: u.version, notes: u.notes, needs: u.needs.filter((c) => !m || ![...m.needs, ...m.wants].includes(c)) } : null,
       };

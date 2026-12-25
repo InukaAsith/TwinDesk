@@ -8,7 +8,7 @@
   "engines": { "api": 1 },
   "main": "main.js",
   "needs": ["actions", "events", "phone", "control", "confirm", "shortcuts", "window", "phonewindow", "files"],
-  "wants": ["peer", "notify"],
+  "wants": ["peer", "notify", "computer"],
   "contributes": {
     "pages": [
       { "id": "main", "title": "Full", "desc": "Every kind of row", "icon": "deck", "color": "#5e5ce6" },

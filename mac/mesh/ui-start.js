@@ -74,7 +74,7 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
-      inline: ['messages', 'calls', 'media'].includes(def.id), // empty while off: the picture under the page's own top
+      inline: FeatureArt.OFF.includes(def.id), // empty while off: the picture under the page's own top
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
     if (art && !art.inline) page.append(art.el);
@@ -148,7 +148,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(off);
-      v.body.hidden = !v.art.inline && !v.art.el.hidden;
+      v.body.hidden = v.art.whole && !v.art.el.hidden;
     }
     if (v.devTag) { // the selected device's name on the sections that show its settings and data
       const n = M.isScoped(v.def.id) && s.client ? s.client.name : '';

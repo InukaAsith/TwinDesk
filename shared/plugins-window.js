@@ -115,6 +115,8 @@
   };
   const opens = (p) => ({ icon: icon(p.id, p.name), open: () => go(p.id), key: 'about:' + p.id });
   const by = (p) => ({ text: p.author ? t('By {name}', { name: p.author }) : '' });
+  // How often it was downloaded, in the language's own short form (1.2K); none known: nothing.
+  const downloads = (e) => (e && Number.isSafeInteger(e.downloads) && e.downloads > 0 ? (e.downloads === 1 ? t('1 download') : t('{n} downloads', { n: new Intl.NumberFormat(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 }).format(e.downloads) })) : '');
   const section = (title, rows) => (rows.length ? [title ? el('h2', { text: title }) : null, el('div', { className: 'card' }, rows)] : []);
   const empty = (text) => el('div', { className: 'empty', text });
   const caps = (list) => list.map((c) => t(v.caps[c] || c));
@@ -222,16 +224,16 @@
   }, { primary: true, disabled: !!v.working, key: 'in:' + e.id, label: `${t('Install')} ${e.name}` });
   const openButton = (p) => ((p.tab ? !p.restart : p.html) && p.running ? button(t('Open'), () => act({ do: 'page', id: p.id }), { key: 'open:' + p.id, label: `${t('Open')} ${p.name}` }) : null);
   const removeButton = (p) => button(t('Uninstall'), async () => { if (await ask(t('Uninstall {name}?', { name: p.name }), t('Its settings and data on this computer will also be deleted.'), [], t('Uninstall'))) act({ do: 'uninstall', id: p.id }); }, { key: 'rm:' + p.id, label: `${t('Uninstall')} ${p.name}` });
-  const onSwitch = (p) => toggle(p.name, p.on && !p.blocked, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing);
+  const onSwitch = (p) => toggle(p.name, p.on && !p.blocked && !p.unfit, (on) => act({ do: 'set', id: p.id, on }), 'on:' + p.id, p.blocked || p.missing || p.unfit);
   // A theme: Use, and what the window has now.
   const useButtons = (p) => (p.on && !p.blocked ? (p.themes || []).map((x) => button(p.themes.length > 1 ? x.name : t('Use'), () => act({ do: 'theme', theme: x.id }), { disabled: x.using, key: 'use:' + x.id, label: `${t('Use')} ${x.name}` })) : []);
   const trouble = (p) => [
     p.source === 'manual' ? { text: t('Developer plugin, not verified by TwinDesk') } : null,
-    p.error ? { text: p.error, bad: true } : null,
+    p.unfit || p.error ? { text: p.unfit || p.error, bad: true } : null, // not for this TwinDesk, or what stopped it
     p.restart ? { text: t('Restart needed') } : null,
     p.missing ? { text: t('Plugin files are missing. Uninstall the plugin, then install it again.'), bad: true } : null,
   ].filter(Boolean);
-  const whyNot = (e) => (e.why === 'newer' ? t('Requires a newer version of TwinDesk') : t('Not available for this computer'));
+  const whyNot = (e) => (e.why === 'newer' ? (e.min ? t('Requires TwinDesk {version} or later', { version: e.min }) : t('Requires a newer version of TwinDesk')) : e.why === 'old' ? t('Not made for this version of TwinDesk') : t('Not available for this computer'));
   const badge = () => el('span', { className: 'badge', text: t('Installed') });
 
   function installed() {
@@ -278,7 +280,7 @@
     const mine = themes ? new Map(v.plugins.map((p) => [p.id, p])) : null;
     if (themes) for (const p of v.plugins) if (p.theme && !list.some((e) => e.id === p.id) && matches(p.name, p.description, p.author)) list.push({ ...p, installed: true });
     out.push(...section(themes ? '' : t('Plugin store'), list.map((e) => row(e.name, e.version, [
-      { text: e.description }, by(e), e.version || e.installed ? null : { text: whyNot(e) },
+      { text: e.description }, { text: [by(e).text, downloads(e)].filter(Boolean).join(', ') }, e.version || e.installed ? null : { text: whyNot(e) },
     ], [e.featured ? el('span', { className: 'badge featured', text: t('Featured') }) : null, ...(e.installed ? (themes && useButtons(mine.get(e.id)).length ? useButtons(mine.get(e.id)) : [badge()]) : [e.version ? installButton(e) : null])].filter(Boolean), opens(e)))));
     if (!themes) out.push(...section(t('Comes with TwinDesk'), v.features.filter((f) => f.gone && matches(t(f.label))).map((f) => row(t(f.label), '', [f.restart ? { text: t('Restart needed') } : null], [
       button(t('Install'), () => act({ do: 'feature', id: f.id, on: true, gone: false }), { primary: true, key: 'in:' + f.id, label: `${t('Install')} ${t(f.label)}` }),
@@ -336,6 +338,7 @@
       [t('Author'), x.author], [t('Last update'), e && e.date ? date(e.date) : ''], [t('Version'), version],
       [t('Works on'), (x.systems || []).flatMap((s) => (s === 'any' ? Object.keys(SYSTEMS) : [s])).map((s) => SYSTEMS[s]).filter(Boolean).join(', ')],
       [t('Size'), e && e.size ? `${Math.max(1, Math.round(e.size / 1024))} KB` : ''], [t('Licence'), x.license],
+      [t('Downloads'), e && e.downloads > 0 ? new Intl.NumberFormat(i18n.locale).format(e.downloads) : ''],
     ].filter((f) => f[1]);
     const needs = caps(x.needs || []);
     const fact = (name, kids) => el('div', { className: 'fact' }, [el('h4', { text: name }), ...kids]);

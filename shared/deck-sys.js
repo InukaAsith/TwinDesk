@@ -221,6 +221,39 @@ function sys(platform, { helper, press }) {
       if (!a.wid) throw new Error('No window in front');
       return H('winFrame', a);
     },
+    // The virtual desktops, asked only while something shows them: which there are, which is shown, the windows on the
+    // others (Windows). display: a Mac's displays each have their own. can: what else can be done with them here.
+    async desks() {
+      if (platform === 'win') { const r = await H('deckDesks'); return { desks: r.desks || [], windows: r.windows || [], can: { add: true, move: true } }; }
+      if (platform !== 'mac') return { desks: [], windows: [], can: {} };
+      const l = await H('spacesLook'), ds = (l.displays || []).filter((d) => d.cgId);
+      if (l.error || (ds.length > 1 && !l.separate)) return { desks: [], windows: [], can: {} };
+      return { desks: ds.flatMap((d) => d.spaces.map((id) => ({ id: `${d.cgId}:${id}`, name: '', on: id === d.current, display: String(d.cgId) }))), windows: [], can: {} };
+    },
+    async deskGo(id) {
+      if (id === 'new' && platform === 'win') return void press(['MetaLeft', 'ControlLeft', 'KeyD']);
+      const { desks } = await this.desks(), to = desks.findIndex((d) => d.id === id);
+      if (to < 0) throw new Error('That desktop is gone');
+      if (desks[to].on) return undefined;
+      if (platform === 'win') { // its own keys, one desktop at a time
+        const n = to - desks.findIndex((d) => d.on);
+        for (let i = 0; i < Math.abs(n); i++) { if (i) await new Promise((r) => setTimeout(r, 140)); press(['MetaLeft', 'ControlLeft', n > 0 ? 'ArrowRight' : 'ArrowLeft']); }
+        return undefined;
+      }
+      const [on, spaceId] = id.split(':'), mine = desks.filter((d) => d.display === on), token = `deck${Date.now()}`;
+      try {
+        await H('spacesSwitch', { displayId: Number(on), spaceId, index: mine.indexOf(desks[to]), count: mine.length, token });
+        await H('spacesCommit', { token });
+      } catch (e) {
+        await H('spacesAbort', { token }).catch(() => {});
+        throw new Error('macOS didn’t change the desktop', { cause: e });
+      }
+      return undefined;
+    },
+    async deskMove(wid, id) {
+      if (platform !== 'win') throw new Error('Not on this computer');
+      await H('deckDeskMove', { wid, desk: id });
+    },
     winOp(wid, op) {
       if (!linux) return H('deckWinOp', { wid: wid || 0, op });
       const cmd = { min: 'winMin', restore: 'winRaise', close: 'winClose' }[op];

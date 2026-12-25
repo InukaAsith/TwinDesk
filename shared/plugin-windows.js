@@ -15,7 +15,7 @@ const { pathToFileURL } = require('url');
 const { insidePath } = require('./plugin-model.js');
 
 const MAX_WINDOWS = 6; // per plugin
-const EDGES = ['top', 'bottom', 'left', 'right'];
+const EDGES = ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const ASK_MS = 60000;
 const MAX_ASKS = 5; // waiting at once: more are denied
 const dark = () => require('electron').nativeTheme.shouldUseDarkColors;
@@ -150,13 +150,13 @@ class PluginWindows {
     });
   }
 
-  // Where a window with `at` goes: the middle of an edge of a display, or {x, y}.
+  // Where a window with `at` goes: the middle of an edge of a display, a corner of it, or {x, y}.
   _at(at, display, width, height) {
     const { screen } = require('electron');
     if (!EDGES.includes(at)) return { x: num(at.x, -100000, 100000, 0), y: num(at.y, -100000, 100000, 0), width, height };
     const b = (screen.getAllDisplays().find((d) => String(d.id) === String(display)) || screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).bounds;
-    const x = at === 'left' ? b.x : at === 'right' ? b.x + b.width - width : b.x + Math.round((b.width - width) / 2);
-    const y = at === 'top' ? b.y : at === 'bottom' ? b.y + b.height - height : b.y + Math.round((b.height - height) / 2);
+    const x = at.endsWith('left') ? b.x : at.endsWith('right') ? b.x + b.width - width : b.x + Math.round((b.width - width) / 2);
+    const y = at.startsWith('top') ? b.y : at.startsWith('bottom') ? b.y + b.height - height : b.y + Math.round((b.height - height) / 2);
     return { x, y, width, height };
   }
 
@@ -197,8 +197,10 @@ class PluginWindows {
       if (process.platform === 'darwin') w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     } else if (o.onTop === true || floats) w.setAlwaysOnTop(true, 'floating');
     // Windows makes none under 32 × 39: the rest of a smaller one is cut off, and what's under it gets the clicks.
+    let cut = null; // win.shape()'s part of it
     const size = (b) => {
       w.setBounds(b);
+      if (cut) return w.setShape([cut]);
       if (process.platform !== 'win32') return;
       const got = w.getBounds();
       w.setShape(got.width > b.width || got.height > b.height ? [{ x: 0, y: 0, width: b.width, height: b.height }] : []);
@@ -248,6 +250,16 @@ class PluginWindows {
         width = num(p.width, 1, 4000, width);
         height = num(p.height, 1, 3000, height);
         put();
+      },
+      // Only this part of it is there, {x, y, width, height}: what is under the rest gets the clicks. null: all of it. Without
+      // moving or sizing the window, so nothing jumps. false: not on a Mac (use place).
+      shape: (r) => {
+        if (!floats) throw new Error('shape: open it with at, over or transparent');
+        if (process.platform === 'darwin') return false;
+        if (w.isDestroyed()) return true;
+        cut = r && typeof r === 'object' ? { x: num(r.x, 0, 4000, 0), y: num(r.y, 0, 3000, 0), width: num(r.width, 1, 4000, width), height: num(r.height, 1, 3000, height) } : null;
+        if (cut) w.setShape([cut]); else size(w.getBounds());
+        return true;
       },
       clickThrough: (yes) => {
         if (!floats) throw new Error('clickThrough: open it with at, over or transparent');

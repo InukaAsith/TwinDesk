@@ -65,7 +65,7 @@ function publish(list) {
   const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', date: '2026-12-20', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
   web['https://store.test/nights'] = theme;
   const nights = { id: 'nights', name: 'Nights', description: 'A made-up theme.', author: 'Someone', license: 'GPL-3.0', theme: true, versions: [{ version: '1.0.0', needs: [], files: [{ os: 'any', arch: 'any', url: 'https://store.test/nights', sha256: crypto.createHash('sha256').update(theme).digest('hex'), size: theme.length }] }] };
-  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, downloads: 1234, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
@@ -163,6 +163,7 @@ async function run() {
   await until(() => has('in:demo'), 'the store');
   assert.ok(!(await has('in:nights')), 'no theme in Browse');
   assert.ok((await text()).includes(t('Featured')), 'what’s featured says so');
+  assert.ok(/1[.,]2/.test(await text()), 'how often it was downloaded');
   await press('tab:themes');
   assert.deepStrictEqual([await until(() => has('in:nights'), 'the theme'), await has('in:demo')], [true, false]);
   await press('in:nights'); await yes();
@@ -205,6 +206,7 @@ async function run() {
   await shot(win, '2-browse');
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
+  assert.ok((await text()).includes(t('Requires TwinDesk {version} or later', { version: '99.0.0' })), 'and says which it takes');
   // Its page: icon, author, the picture that is what the store signed, the README as text and elements, and back.
   assert.ok((await text()).includes(t('By {name}', { name: 'Someone' })), 'who made it');
   await press('about:demo');
