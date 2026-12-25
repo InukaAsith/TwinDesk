@@ -17,6 +17,19 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+// Near: on the network, or (with Bluetooth on) seen over it.
+internal fun near(onNet: Boolean, bleOn: Boolean, overBle: Boolean) = onNet || (bleOn && overBle)
+
+// A late resume (Core.lateResume): past the grace window, nothing connected or on the way, the
+// computer near, and the last try LATE_RESUME_MS ago.
+internal const val LATE_RESUME_MS = 30_000L
+internal fun lateResumeDue(now: Long, resumeUntil: Long, lateTried: Long, busy: Boolean, near: Boolean) =
+    now > resumeUntil && !busy && now - lateTried >= LATE_RESUME_MS && near
+
+// The window a late resume opens: on the network the grace one (retries in it); only over Bluetooth
+// none, or a computer that stays near and fails would be dialed without a break.
+internal fun lateResumeWindow(onNet: Boolean) = if (onNet) Proto.PHONE_GRACE_MS else 0L
+
 abstract class Feature(val core: Core) {
     open fun onWelcome(host: Host) {}
     open fun onClosed() {}
@@ -254,6 +267,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         if (!bleOn && serve.found.isNotEmpty()) serve.stop()
         val h = link.host
         if (link.connected && !link.ble) screen.onWifi()
+        if (!link.connected) lateResume() // a computer only Bluetooth sees sends no beacon
         if (h == null || !link.connected || !link.ble || link.resuming) return
         val now = System.currentTimeMillis()
         val f = discovery.found[h.id]
@@ -280,7 +294,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         return near + serve.found.values.filter { b -> bleOn && near.none { it.id == b.id } }.sortedBy { it.name }
     }
 
-    fun isNear(id: String) = discovery.found.containsKey(id) || (bleOn && (ble.found.containsKey(id) || serve.found.containsKey(id)))
+    fun isNear(id: String) = near(discovery.found.containsKey(id), bleOn, ble.found.containsKey(id) || serve.found.containsKey(id))
 
     // Wi-Fi out of power save while a screen streams either way, or the Remote is in use (power
     // save adds 50–200 ms bursts).
@@ -325,6 +339,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     fun connect(h: Host) {
         if (link.connected && link.host?.id == h.id && link.host?.fp == h.fp) return
         stopReturn()
+        resumeHost = null // an older drop's: a late resume mustn't dial it while this one waits
         connect(h, false)
     }
 
@@ -344,8 +359,13 @@ class Core private constructor(val ctx: Context) : Link.Events {
         val viaBle = seen == null && bleOn && (serve.get(h.id) != null || ble.get(h.id) != null)
         triedNet = !viaBle
         if (viaBle) {
+            val gen = returnGeneration
+            val pairs = pairTurn
+            val phone = peer.connected // one already on: this Connect takes the session back (onWelcome)
             bg.execute {
                 val port = blePipe(h.id)
+                // Overtaken meanwhile (Connect, Disconnect, Forget, Pair, a phone): drop this dial; an unused pipe expires.
+                if (gen != returnGeneration || pairs != pairTurn || (peer.connected && !phone) || store.hosts().none { it.id == h.id }) return@execute
                 if (port != null) link.connect(h, blePort = port)
                 else if (h.address != "127.0.0.1") link.connect(h)
             }
@@ -381,6 +401,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
     @Volatile private var tailTurn = false
     @Volatile private var relayTurn = false
+    @Volatile private var pairTurn = 0 // Pair over Bluetooth, which ends the return only once its pipe opens
 
     // A PC opened a pipe on its own (its Pair or Connect, an invite): a paired one connects through
     // it now, an unpaired one is shown as an invite (Pair asks it for a pipe again).
@@ -474,6 +495,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
             // Through Bluetooth: "Connecting…" at once (the pipe takes a few seconds), and why when it
             // doesn't open (it used to say nothing, so Pair looked dead).
             link.pairOpening(f.name)
+            pairTurn++
             bg.execute {
                 val port = blePipe(f.id)
                 if (link.pair?.phase != "connecting" || link.pair?.port != 0) return@execute // cancelled meanwhile
@@ -552,6 +574,7 @@ class Core private constructor(val ctx: Context) : Link.Events {
         Log.i("TwinDesk", "session with ${host.name}")
         rememberReturn(host, link.sessionMarker())
         resumeUntil = 0
+        resumeHost = null // an older drop's: this session's end decides anew
         Notify.cancelInvite(ctx)
         // One session: a phone's ends (Peer.started ends ours the other way).
         if (peer.connected) { Log.i("TwinDesk", "ending the phone session for ${host.name}"); peer.disconnect() }
@@ -674,9 +697,10 @@ class Core private constructor(val ctx: Context) : Link.Events {
 
     @Volatile private var triedNet = false
 
-    private fun resume() {
+    // once: a late resume's single try, whatever the window says (it may wait for a thread).
+    private fun resume(once: Boolean = false) {
         val h = resumeHost ?: return
-        if (System.currentTimeMillis() > resumeUntil || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
+        if ((!once && System.currentTimeMillis() > resumeUntil) || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
         if (inBackground()) { resumeLater = h; return }
         Log.i("TwinDesk", "resuming the session with ${h.name}")
         val until = resumeUntil
@@ -688,19 +712,21 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     // A drop the grace window didn't mend (the phone dozing: its Wi-Fi asleep, the computer not
-    // answering yet): taken up again as soon as discovery sees that computer again, at most every
-    // LATE_RESUME_MS, instead of waiting for Connect (#439). Never after Disconnect, Forget, another
-    // device taking the session or the computer letting go (resumeHost is cleared then).
+    // answering yet): taken up again as soon as that computer is near again (on the network or over
+    // Bluetooth), at most every LATE_RESUME_MS, instead of waiting for Connect (#439). Not after
+    // Disconnect, Forget, or once the phone heard the computer let go or take another device. A
+    // takeover while the phone is disconnected isn't heard of.
     @Volatile private var lateTried = 0L
-    private fun lateResume() {
+    @Synchronized private fun lateResume() { // from discovery's thread and bleTick's
         val h = resumeHost ?: return
         val now = System.currentTimeMillis()
-        if (now <= resumeUntil || link.connected || link.state == "connecting" || link.pair != null || peer.connected) return
-        if (now - lateTried < LATE_RESUME_MS || discovery.found[h.id] == null) return
+        val busy = link.connected || link.state == "connecting" || link.pair != null || peer.connected
+        if (!lateResumeDue(now, resumeUntil, lateTried, busy, isNear(h.id))) return
         lateTried = now
-        Log.i("TwinDesk", "${h.name} is back on the network: reconnecting")
-        resumeUntil = now + Proto.PHONE_GRACE_MS
-        bg.execute { resume() }
+        Log.i("TwinDesk", "${h.name} is near again: reconnecting")
+        val onNet = discovery.found[h.id] != null
+        resumeUntil = now + lateResumeWindow(onNet)
+        bg.execute { resume(once = !onNet) }
     }
 
     // General › Connections › Prioritize performance over battery life, while connected over the
@@ -731,7 +757,6 @@ class Core private constructor(val ctx: Context) : Link.Events {
     }
 
     companion object {
-        private const val LATE_RESUME_MS = 30_000L
         private const val PERF_HOLD_MS = 10 * 60_000L
         // Computers that take a paired phone back by itself after a long drop (hello rc:1,
         // #192/#266). Each still has to advertise rc, so an older computer is never dialed this way.
