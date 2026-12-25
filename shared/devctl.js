@@ -127,6 +127,13 @@ class DevCtl extends EventEmitter {
     this.link.send({ ...JSON.parse(this.mine), ask: true });
   }
 
+  // A plugin looks at the other side's state (control.devices.state): asked at most every half minute.
+  peek() {
+    if (!this.sessionUp || !this.remote || !this.remote.asks || Date.now() - (this.peeked || 0) < 30000) return;
+    this.peeked = Date.now();
+    this._ask();
+  }
+
   // The main window came on screen (main.js): a fresh state now rather than at the next minute.
   look() {
     if (this._looking()) this._ask();

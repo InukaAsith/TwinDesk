@@ -339,6 +339,10 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
   has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
 - `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
   `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
+- Since 3.4.2 `list()` also has `battery` (0 to 100, or null) and `charging`, a computer's too, and:
+  `control.devices.state(id)` → `{can, battery, charging, volume, bluetooth, dnd, ringing}` or null, what that phone or computer
+  says of itself (null where it doesn't); `control.devices.do(id, what, value)`: `ring` `ringStop` `lock` `sleep`, `bluetooth` and
+  `dnd` with true or false, `volume` with 0 to 1. `can` has the ones it takes. Any TwinDesk at the other end will do.
 
 - `control.portals.get()` → `{supported, on, mine, peers: [{id, name, displays, rules}]}`, Mouse › Cursor portals; `.set(rules, device)` → `{ok, why}`.
 - `control.shelf.open('shelf' or 'recent')`, `control.shelf.add(paths)`: File Shelf's window. `control.transfers()`: File Sharing ›
