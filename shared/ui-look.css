@@ -587,6 +587,7 @@ html:not(.skin) { --acc: oklch(from var(--accent) 0.79 min(c, 0.095) h); --on-ac
 @media (prefers-color-scheme: dark) {
   html:not(.skin) { --acc: oklch(from var(--accent) 0.8 min(c, 0.09) h); --acc-text: oklch(from var(--accent) 0.84 min(c, 0.12) h); }
   html:not(.skin) .btn.primary:not(.link, .danger, .cl-call), html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: oklch(from var(--accent) 0.55 min(c, 0.16) h); color: #fff; }
+  html:not(.skin) :is(.switch, .slider input, .smx-range) { --acc: oklch(from var(--accent) 0.55 min(c, 0.16) h); --on-acc: #fff; } /* switches and sliders as the main button */
 }
 html:not(.skin) .dv-tile.on, html:not(.skin) .dv-qs-tile.on, html:not(.skin) .msg-pill.on { background: var(--acc-fill) border-box; border-color: transparent; color: var(--on-acc); box-shadow: var(--acc-edge); }
 html:not(.skin) .dv-tile.on .dv-tile-state { color: var(--on-acc); opacity: 0.78; }
