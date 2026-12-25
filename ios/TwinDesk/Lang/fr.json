@@ -952,7 +952,7 @@
   "Getting new provisioning profiles": "Obtention de nouveaux profils d’approvisionnement",
   "Not reached": "Non traitée",
   "Refresh all": "Tout actualiser",
-  "Refresh all finished": "Actualisation terminée",
+  "Refresh all finished": "Actualisation de toutes les apps terminée",
   "Refreshed. Valid until {date}.": "Actualisée. Valable jusqu’au {date}.",
   "Signing again: the certificate or Apple ID changed": "Nouvelle signature : le certificat ou l’identifiant Apple a changé",
   "Skipped: a free Apple ID runs 3 apps at a time.": "Ignorée : un identifiant Apple gratuit permet 3 apps à la fois.",
