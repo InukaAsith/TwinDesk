@@ -5,6 +5,49 @@
 // no tray to quit from).
 'use strict';
 
+// Managed by the Linux host, shared by one-to-one and Multi-device.
+function kwinSetupRow() {
+  const t = (key) => I18n.t(key);
+  const labels = {
+    checking: 'Checking…', installed: 'Installed', external: 'System managed', missing: 'Not installed',
+    deps: 'Dependencies needed', update: 'Version mismatch', conflict: 'Version mismatch',
+    unsupported: 'Unsupported', failed: 'Failed', logout: 'Sign out first',
+  };
+  const actions = { deps: 'Install dependencies', missing: 'Install', update: 'Rebuild', installed: 'Fix' };
+  const pending = { check: 'Checking…', deps: 'Installing…', install: 'Installing…', remove: 'Removing…' };
+  const hints = {
+    conflict: 'Update the input plugin using your package manager.',
+    logout: 'Sign out and back in to finish the KWin update.',
+    unsupported: 'Requires KWin 6.6 or later in the 6.x series.',
+    missing: 'Build the input plugin for this KWin version and install it with administrator approval.',
+  };
+  const pill = UI.el('span', { class: 'pill' });
+  const check = UI.button(t('Check again'), () => UI.api.kwinComponent('check'), 'small');
+  const install = UI.button('', () => UI.api.kwinComponent(install.dataset.action), 'small primary');
+  const remove = UI.button(t('Remove'), () => UI.api.kwinComponent('remove'), 'small');
+  const row = UI.row(t('KDE window sharing'), '', [pill, install, check, remove], { literal: true });
+  row.hidden = true;
+  row.update = (info) => {
+    row.hidden = !info;
+    if (!info) return;
+    const { state, busy, detail, active, version, experimental, packages, managed } = info;
+    const ready = state === 'installed' || state === 'external';
+    pill.textContent = t(pending[busy] || labels[state] || 'Failed');
+    pill.className = 'pill ' + (busy || state === 'checking' ? '' : ready && !detail ? 'good' : 'bad');
+    const hint = packages ? packages.join(', ') : t(hints[state] || (ready ? 'Move windows without moving the local pointer.' : hints.missing));
+    row.title = detail || '';
+    row.setHint([version && 'KWin ' + version, experimental && t('Experimental'),
+      detail ? detail.trim().split('\n').pop().slice(-160) : active ? t('Bring back shared windows before making changes.') : hint,
+    ].filter(Boolean).join(' · '));
+    install.hidden = !actions[state];
+    install.dataset.action = state === 'deps' ? 'deps' : 'install';
+    install.textContent = actions[state] ? t(actions[state]) : '';
+    remove.hidden = !managed;
+    for (const button of [install, check, remove]) button.disabled = !!(busy || active);
+  };
+  return row;
+}
+
 UI.tab({
   id: 'general',
   order: 100,
@@ -53,6 +96,7 @@ UI.tab({
     const inRemove = UI.button(t('Remove'), () => api.removeInput(), 'small');
     const inRow = UI.row(t('Input access'), '', [inPill, inFix, inLeave, inRemove], { literal: true });
     const helperPill = el('span', { class: 'pill' });
+    const kwin = kwinSetupRow();
     const helperRow = UI.row(t('Mouse and keyboard helper'), '', [helperPill]);
     const deviceName = el('span', { class: 'value', attrs: { 'data-literal': '' } });
     const deviceRow = UI.row(t('Computer name'), t('How other computers see this one'), [deviceName]);
@@ -168,7 +212,7 @@ UI.tab({
       UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
-      UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow]),
+      UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow, kwin]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
       UI.card(t('Advanced'), [protoRow, ...engines.rows]),
@@ -263,6 +307,7 @@ UI.tab({
       const h = s.kvmState.helper;
       helperPill.textContent = h ? (h === 'starting' ? t('Starting…') : t('Not running')) : t('Running');
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');
+      kwin.update(s.pcApps?.kwin);
       helperRow.setHint(h && h !== 'starting' ? t(h) : '');
       const n = s.net || {};
       const radio = h && h !== 'starting' ? t('Needs the helper running')

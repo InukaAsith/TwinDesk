@@ -32,7 +32,7 @@ if (ARCH === 'arm64' && !process.env.USE_SYSTEM_FPM) {
 // linux/fullkvm and shared/fullkvm (the service); the normal packages have none of it, and the
 // hooks in the app (shared/edition.js) stay off without those folders.
 const FULL_KVM = process.env.TWINDESK_EDITION === 'full-kvm';
-const SKIP = new Set(['node_modules', 'dist', 'installer', 'test', 'package-lock.json', ...(FULL_KVM ? [] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
+const SKIP = new Set(['node_modules', 'dist', 'installer', 'test', 'package-lock.json', 'kde', ...(FULL_KVM ? [] : ['fullkvm'])]); // tests (mesh/test) stay out of the package
 
 function copy(from, to, filter = () => true) {
   const st = fs.statSync(from);
@@ -63,6 +63,7 @@ async function main() {
   } else {
     console.log('Building the helper…');
     execFileSync('sh', [path.join(ROOT, 'linux-helper', 'build.sh')], { stdio: 'inherit' });
+    if (FULL_KVM) execFileSync('sh', [path.join(ROOT, 'linux/kde/build.sh')], { stdio: 'inherit' });
     // iPhone app signing's helper (ios-signer/): optional, the app leaves the page's work out without it.
     try { execFileSync('sh', [path.join(ROOT, 'ios-signer', 'build.sh')], { stdio: 'inherit', env: { ...process.env, TWINDESK_SIGNER_ANY_IPA: '1' } }); } catch { console.log('note: the iOS signing helper didn’t build'); }
     // An iPhone's screen and input through the USB cable (ios-control/, shared/iosusb.js): optional too.
@@ -72,6 +73,7 @@ async function main() {
   console.log('Staging…');
   fs.rmSync(STAGE, { recursive: true, force: true });
   copy(LIN, path.join(STAGE, 'linux'), (name) => !SKIP.has(name));
+  if (FULL_KVM) require('./stage-kwin')(ROOT, STAGE, copy);
   // Every shared module (a list missed new ones: the app then failed on its first require), and the
   // pages' styles and the call window (phonehub.css, callpop.html).
   for (const name of fs.readdirSync(path.join(ROOT, 'shared'))) {
@@ -160,7 +162,7 @@ async function main() {
         depends: ['libgtk-3-0 | libgtk-3-0t64', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils',
           'libatspi2.0-0 | libatspi2.0-0t64', 'libuuid1', 'libsecret-1-0', 'libxi6', 'libxrandr2', 'libxfixes3',
           'openssl', 'dbus', 'pulseaudio-utils | pipewire-pulse', 'policykit-1 | pkexec', 'libglib2.0-0 | libglib2.0-0t64'],
-        recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(ARCH === 'x64' ? [] : ['adb'])],
+        recommends: ['bluez', 'network-manager', 'wl-clipboard', ...(FULL_KVM ? ['python3-gi', 'gstreamer1.0-pipewire', 'gstreamer1.0-plugins-base'] : []), ...(ARCH === 'x64' ? [] : ['adb'])],
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
         fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba', ...systemFiles],
