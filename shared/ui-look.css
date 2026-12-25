@@ -181,8 +181,10 @@ html:not(.skin) .dv-share i { display: block; height: 100%; border-radius: 2px; 
 /* Five or more: a line each with a very small icon, so the card stays as low as the device's picture. */
 html:not(.skin) .dv-facts:has(> :nth-child(5)) { grid-template-columns: 20px auto minmax(0, max-content); gap: 5px 10px; }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact { grid-column: 1 / -1; grid-template-columns: subgrid; }
-html:not(.skin) .dv-facts:has(> :nth-child(5)) dt { font-size: 12.5px; }
-html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic.gi.gi.gi { grid-row: auto; width: 20px; height: 20px; border-radius: 0; background: var(--gi) center / 18px 18px no-repeat !important; box-shadow: none; }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) dt { font-size: 12.5px; color: color-mix(in srgb, var(--text) 78%, transparent); }
+html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic.gi.gi.gi { grid-row: auto; width: 20px; height: 20px; border-radius: 0; background: var(--gi) center / 20px 20px no-repeat !important; box-shadow: none; }
+/* Small, their pale glass gets lost on a light card: deeper there. */
+@media (prefers-color-scheme: light) { html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic { filter: saturate(1.5) brightness(0.74) contrast(1.15); } }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) dd { grid-column: 3; font-size: 12.5px; }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-share { height: 3px; margin-top: 3px; }
 html:not(.skin) .dv-share.full i { background: var(--bad); }
