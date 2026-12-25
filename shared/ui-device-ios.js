@@ -54,7 +54,6 @@
         const p = UI.peer(s);
         const info = ph.info || {};
         const ctl = ph.ctl || null; // what it can do (deviceDo: Ring), null: an older TwinDesk
-        const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
         // hero
         const devName = c ? c.name : (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
@@ -89,7 +88,7 @@
           ...D.pageTiles(s),
         ]);
 
-        media.update(s, ov);
+        media.update(s);
         lower.update(s, { phone: true, devName });
         if (rezume) rezume.update(s, devName);
       };

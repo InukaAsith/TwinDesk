@@ -2286,7 +2286,7 @@
   "{count} couldn’t be removed": "{count} öğe kaldırılamadı",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "Her telefon penceresinin sağında tüm düğmeler: ses, döndürme, ekran görüntüsü ve daha fazlası. Kapalı: Geri, Ana ekran, Son uygulamalar ve Bildirimler başlık çubuğunda.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Uygulama Yükle",
+  "Install Apps": "Uygulama Yükle",
   "Install Android apps (.apk) from {computer} on the phone": "{computer} üzerindeki Android uygulamalarını (.apk) telefona yükle",
   "Installing {done} of {total}…": "{total} uygulamadan {done}. yükleniyor…",
   "Install Apps on the Phone": "Telefona Uygulama Yükle",
@@ -2322,8 +2322,7 @@
   "received": "alındı",
   "sent": "gönderildi",
   "Style": "Stil",
-  "Glass: soft colours from the accent behind translucent cards": "Cam: yarı saydam kartların arkasında vurgu renginden yumuşak tonlar",
-  "look.glass": "Cam",
+  "look.glass": "Aether",
   "look.simple": "Sade",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Tailscale üzerinden bağlan",
@@ -2441,7 +2440,6 @@
   "Ring the phone": "Telefonu çaldır",
   "Lock or sleep the computer": "Bilgisayarı kilitle veya uyut",
   "Dark mode": "Karanlık mod",
-  "Glass or simple look": "Cam veya sade görünüm",
   "Arrange the pages": "Sayfaları düzenle",
   "Modules: turn pages off": "Modüller: sayfaları kapat",
   "Run in the background": "Arka planda çalış",
@@ -4198,5 +4196,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Pencerelerdeki telefon uygulamaları, buradaki tam ekran ve kamera için. Telefon bir kez sorar.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Tüm cihazlarınızla tek bir sohbet: mesaj, bağlantı, resim veya dosya gönderin, hepsinde görünsün. Üstteki anahtarla açın.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Bu bilgisayarın sesini, çalan medyayı, parlaklığı, Bluetooth'u, pencereleri ve uygulamaları görme ve değiştirme",
-  "Only Windows tells of apps in full screen": "Tam ekran uygulamaları yalnızca Windows bildirir"
+  "Only Windows tells of apps in full screen": "Tam ekran uygulamaları yalnızca Windows bildirir",
+  "Several speakers at once": "Aynı anda birden çok hoparlör",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "Bu bilgisayarın sesi kendi hoparlörlerinin ve kulaklıklarının birden fazlasında, her biri kendi ses düzeyiyle. Başka cihaz gerekmez.",
+  "Pages": "Sayfalar"
 });

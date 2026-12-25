@@ -39,7 +39,7 @@
   const START = 'td.home.start';
   UI.startRow = () => {
     if (!homeOn) return null;
-    const seg = UI.segmented([{ value: 'home', label: tr('Home') }, { value: 'connection', label: tr('Connection') }], (v) => { put(START, v); seg.set(v); });
+    const seg = UI.pictures([{ value: 'home', label: tr('Home') }, { value: 'connection', label: tr('Connection') }], (v) => { put(START, v); seg.set(v); }, tr('Open TwinDesk to'));
     seg.set(get(START) === 'connection' ? 'connection' : 'home');
     return UI.row(tr('Open TwinDesk to'), tr('While nothing is connected'), [seg.el]);
   };

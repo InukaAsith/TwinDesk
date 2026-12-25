@@ -485,7 +485,6 @@
   "Password": "Hasło",
   "Pause": "Wstrzymaj",
   "Permissions": "Uprawnienia",
-  "Phone": "Telefon",
   "Phone notifications on the computer": "Powiadomienia z telefonu na komputerze",
   "Phone photos on the computer": "Zdjęcia z telefonu na komputerze",
   "Phone · Connected": "Telefon · Połączono",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Wyłączona strona jest ukryta. Jej funkcja nadal ma własny przełącznik na tej stronie.",
   "Activity": "Aktywność",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Aktywność jest wyłączona: nic nie jest odczytywane ani wyświetlane. Włącz ją przełącznikiem u góry.",
-  "Clipboard, notifications and files, newest first.": "Schowek, powiadomienia i pliki, od najnowszych.",
   "Copied here": "Skopiowano tutaj",
   "Finished": "Zakończono",
   "Modules": "Moduły",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Żyroskop kontrolera to żyroskop tego urządzenia. Zezwól TwinDesk na odczyt jego ruchu.",
   "Desktops": "Pulpity",
   "Desktop {n}": "Pulpit {n}",
-  "New desktop": "Nowy pulpit"
+  "New desktop": "Nowy pulpit",
+  "Now": "Teraz",
+  "Today": "Dzisiaj",
+  "Volume": "Głośność"
 }

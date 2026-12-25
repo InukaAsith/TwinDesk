@@ -285,9 +285,9 @@ fun CardDeck(core: Core, key: String, cards: List<DeckCard>, wide: Boolean, labe
                             val k = 1f + 0.03f * lift
                             scaleX = k; scaleY = k
                             shadowElevation = 28f * lift
-                            shape = RoundedCornerShape(22.dp); clip = false
+                            shape = RoundedCornerShape(26.dp); clip = false
                         }
-                        .then(if (edit && over == s.id) Modifier.border(2.dp, pal.accent, RoundedCornerShape(22.dp)) else Modifier)
+                        .then(if (edit && over == s.id) Modifier.border(2.dp, pal.accent, RoundedCornerShape(26.dp)) else Modifier)
                         // A long press anywhere on a card: Customize (as a right-click on the computers).
                         .then(if (!edit) Modifier.pointerInputLongPress { edit = true } else Modifier),
                 ) {
@@ -460,8 +460,8 @@ private fun HomeCard(title: String = "", sub: String = "", onClick: (() -> Unit)
     Column(Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = 16.dp)) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight().animateContentSize(androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
-                .clip(RoundedCornerShape(22.dp)).background(pal.card)
-                .then(if (Modern.on) Modifier else Modifier.border(1.dp, pal.line, RoundedCornerShape(22.dp)))
+                .clip(RoundedCornerShape(26.dp)).background(pal.card)
+                .then(if (Modern.on) Modifier else Modifier.border(1.dp, pal.line, RoundedCornerShape(26.dp)))
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         ) {
             if (title.isNotEmpty()) Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp)) {
@@ -517,18 +517,16 @@ internal fun HomePage(core: Core, v: Int, tabs: List<HomeTab>, wide: Boolean) {
     val host = core.host
     val peer = core.peer
     val away = Focus.away(core)
-    // A compact heading: the branding above stays the largest text.
     val state = when { host != null -> "pc"; peer.connected -> if (peer.isTv) "tv" else "phone"; away != null -> "away"; else -> "idle" }
     val (title, status, dot) = when (state) {
-        "pc" -> Triple(host!!.name, listOfNotNull(tr("Connected"), tr(core.net.via), core.link.rttMs?.let { "$it ms" }).joinToString(" · "), pal.good)
-        "phone", "tv" -> Triple(peer.peerName.ifEmpty { tr("Phone") }, listOfNotNull(tr("Connected"), peer.peerModel.ifEmpty { null }).joinToString(" · "), pal.good)
-        "away" -> Triple(away!!.name, if (Focus.nearby(core, away)) tr("Nearby, not connected") else tr("Away · last seen {when}", "when" to Focus.ago(away.at)), if (Focus.nearby(core, away)) pal.warn else pal.faint)
+        "pc", "phone", "tv" -> Triple(tr("Home"), "", pal.good) // the card below says who and how
+        "away" -> Triple(tr("Home"), if (Focus.nearby(core, away!!)) tr("Nearby, not connected") else tr("Away · last seen {when}", "when" to Focus.ago(away!!.at)), if (Focus.nearby(core, away!!)) pal.warn else pal.faint)
         else -> Triple(tr("Home"), tr("No device connected"), pal.faint)
     }
     androidx.compose.animation.AnimatedContent(state, transitionSpec = { fadeInOut() }, label = "head") { _ ->
         Column(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 14.dp)) {
-            Text(title, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Text(title, color = pal.text, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (status.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                 Dot(dot, 6)
                 Text(status, color = pal.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
             }

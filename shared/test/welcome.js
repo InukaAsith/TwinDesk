@@ -45,7 +45,7 @@ global.UI = { tabs, tab: (d) => tabs.push(d), isPhone: (s) => !!(s && s.client &
 require(path.join(ROOT, 'shared/ui-kinds.js'));
 for (const id of ['home', 'connection', 'explore', 'files', 'general', 'about', 'cursor', 'calls', 'share', 'audio']) UI.tab({ id, ...(id === 'calls' ? { for: ['android'] } : {}) });
 const shown = (s) => tabs.filter((d) => !(d.hidden && d.hidden(s))).map((d) => d.id);
-assert.deepStrictEqual(shown({}), ['home', 'connection', 'explore', 'files', 'general', 'about']);
+assert.deepStrictEqual(shown({}), ['home', 'connection', 'explore', 'files', 'general', 'about', 'audio']);
 assert.deepStrictEqual(shown({ client: { os: 'mac' } }), ['home', 'connection', 'explore', 'files', 'general', 'about', 'cursor', 'share', 'audio']);
 UI.preview = 'android';
 assert.ok(shown({}).includes('calls') && shown({}).includes('cursor'), 'the preview shows the kind\'s pages');

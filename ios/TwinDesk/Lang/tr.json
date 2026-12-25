@@ -485,7 +485,6 @@
   "Password": "Parola",
   "Pause": "Duraklat",
   "Permissions": "İzinler",
-  "Phone": "Telefon",
   "Phone notifications on the computer": "Telefon bildirimleri bilgisayarda",
   "Phone photos on the computer": "Telefon fotoğrafları bilgisayarda",
   "Phone · Connected": "Telefon · Bağlı",
@@ -997,7 +996,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Kapalı bir sayfa gösterilmez. Özelliği kendi sayfasındaki anahtarı korur.",
   "Activity": "Etkinlik",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Etkinlik kapalı: hiçbir şey okunmaz veya listelenmez. Üstteki anahtarla açın.",
-  "Clipboard, notifications and files, newest first.": "Pano, bildirimler ve dosyalar, en yeni önce.",
   "Copied here": "Burada kopyalandı",
   "Finished": "Bitti",
   "Modules": "Modüller",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Kumandanın jiroskobu bu cihazınkidir. TwinDesk'in hareketini okumasına izin verin.",
   "Desktops": "Masaüstleri",
   "Desktop {n}": "Masaüstü {n}",
-  "New desktop": "Yeni masaüstü"
+  "New desktop": "Yeni masaüstü",
+  "Now": "Şimdi",
+  "Today": "Bugün",
+  "Volume": "Ses düzeyi"
 }

@@ -2287,7 +2287,7 @@
   "{count} couldn’t be removed": "{count} 项无法移除",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "所有按钮显示在每个手机窗口右侧：音量、旋转、截图等。关闭时：返回、主屏幕、最近应用和通知显示在标题栏中。",
   "Ethernet": "以太网",
-  "+ Install Apps": "+ 安装应用",
+  "Install Apps": "安装应用",
   "Install Android apps (.apk) from {computer} on the phone": "将{computer}上的 Android 应用（.apk）安装到手机",
   "Installing {done} of {total}…": "正在安装第 {done} 个，共 {total} 个…",
   "Install Apps on the Phone": "在手机上安装应用",
@@ -2323,8 +2323,7 @@
   "received": "已接收",
   "sent": "已发送",
   "Style": "风格",
-  "Glass: soft colours from the accent behind translucent cards": "玻璃：半透明卡片后透出强调色的柔和光晕",
-  "look.glass": "玻璃",
+  "look.glass": "Aether",
   "look.simple": "简洁",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "通过 Tailscale 连接",
@@ -2442,7 +2441,6 @@
   "Ring the phone": "让手机响铃",
   "Lock or sleep the computer": "锁定电脑或使其睡眠",
   "Dark mode": "深色模式",
-  "Glass or simple look": "玻璃或简洁外观",
   "Arrange the pages": "排列页面",
   "Modules: turn pages off": "模块：关闭页面",
   "Run in the background": "在后台运行",
@@ -4199,5 +4197,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "用于在窗口中打开手机应用、在此显示整个屏幕以及使用摄像头。手机只会询问一次。",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "与你所有设备的一个对话：发送消息、链接、图片或文件，它会出现在每台设备上。用顶部的开关打开。",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "查看和更改此电脑的声音、正在播放的媒体、亮度、蓝牙、窗口和应用",
-  "Only Windows tells of apps in full screen": "只有 Windows 会报告全屏应用"
+  "Only Windows tells of apps in full screen": "只有 Windows 会报告全屏应用",
+  "Several speakers at once": "多个扬声器同时播放",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "在这台电脑自己的多个扬声器和耳机上播放它的声音，各有各的音量。无需其他设备。",
+  "Pages": "页面"
 });

@@ -2287,7 +2287,7 @@
   "{count} couldn’t be removed": "{count} 項無法移除",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "所有按鈕顯示在每個手機視窗右側：音量、旋轉、截圖等。關閉時：返回、主螢幕、最近應用程式和通知顯示在標題列中。",
   "Ethernet": "乙太網路",
-  "+ Install Apps": "+ 安裝應用程式",
+  "Install Apps": "安裝應用程式",
   "Install Android apps (.apk) from {computer} on the phone": "將{computer}上的 Android 應用程式（.apk）安裝到手機",
   "Installing {done} of {total}…": "正在安裝第 {done} 個，共 {total} 個…",
   "Install Apps on the Phone": "在手機上安裝應用程式",
@@ -2323,8 +2323,7 @@
   "received": "已接收",
   "sent": "已傳送",
   "Style": "風格",
-  "Glass: soft colours from the accent behind translucent cards": "玻璃：半透明卡片後透出輔色的柔和光暈",
-  "look.glass": "玻璃",
+  "look.glass": "Aether",
   "look.simple": "簡潔",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "透過 Tailscale 連線",
@@ -2442,7 +2441,6 @@
   "Ring the phone": "讓手機響鈴",
   "Lock or sleep the computer": "鎖定電腦或使其睡眠",
   "Dark mode": "深色模式",
-  "Glass or simple look": "玻璃或簡潔外觀",
   "Arrange the pages": "排列頁面",
   "Modules: turn pages off": "模組：關閉頁面",
   "Run in the background": "在背景執行",
@@ -4200,5 +4198,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "用於在視窗中開啟手機應用程式、在此顯示整個螢幕以及使用相機。手機只會詢問一次。",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "與你所有裝置的一個對話：傳送訊息、連結、圖片或檔案，它會出現在每台裝置上。用頂端的開關開啟。",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "檢視和變更此電腦的音效、正在播放的媒體、亮度、藍牙、視窗和應用程式",
-  "Only Windows tells of apps in full screen": "只有 Windows 會回報全螢幕應用程式"
+  "Only Windows tells of apps in full screen": "只有 Windows 會回報全螢幕應用程式",
+  "Several speakers at once": "多個喇叭同時播放",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "在這台電腦自己的多個喇叭和耳機上播放它的聲音，各有各的音量。不需要其他裝置。",
+  "Pages": "頁面"
 });

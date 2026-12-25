@@ -27,7 +27,7 @@ UI.phoneAppsMore = ({ redraw }) => {
   let term = '';
 
   // ---- the parts of the page ----
-  const seg = UI.segmented([{ value: 'apps', label: t('Apps') }, { value: 'off', label: t('Turned off') }, { value: 'system', label: t('System') }], (v) => {
+  const seg = UI.segmented([{ value: 'apps', icon: 'apps', label: t('Apps') }, { value: 'off', icon: 'off', label: t('Turned off') }, { value: 'system', icon: 'system', label: t('System') }], (v) => {
     const was = me.view;
     me.view = v;
     seg.set(v);

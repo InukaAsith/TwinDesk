@@ -30,10 +30,10 @@ UI.tab({
 
     const helperNote = UI.note('bad', I18n.t('Something went wrong in the background. Restart TwinDesk.'));
 
-    const mode = UI.segmented([
+    const mode = UI.pictures([
       { value: 'extend', label: I18n.t('Extend') },
       { value: 'mirror', label: I18n.t('Mirror') },
-    ], (v) => api.setDisplayMode(v));
+    ], (v) => api.setDisplayMode(v), I18n.t('Mode'));
     const modeRow = UI.row(I18n.t('Mode'), '', [mode]);
     const display = UI.select([], (v) => api.selectDisplay(v === 'virtual' ? null : Number(v)));
     const displayRow = UI.row(I18n.t('Display'), '', [display]);

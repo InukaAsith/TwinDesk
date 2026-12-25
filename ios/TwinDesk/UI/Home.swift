@@ -393,31 +393,27 @@ struct HomeCard<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(22)
+        .glassCard(26)
     }
 }
 
 // ---- Home ----
 
+// Under the page's title while nothing is connected (connected, the first card says who and how).
 struct HomeHead: View {
     @EnvironmentObject var core: Core
     var body: some View {
         let _ = core.tick
         let away = HomeFocus.away(core)
         let (title, status, color): (String, String, Color) = {
-            if core.connected, let h = core.host {
-                let via = core.link.wired ? "USB" : core.link.viaBle ? tr("Bluetooth") : "Wi-Fi"
-                return (h.name, [tr("Connected"), via, core.rttMs.map { "\($0) ms" }].compactMap { $0 }.joined(separator: " · "), TDColor.good)
-            }
-            if core.peer.connected { return (core.peer.peerName, [tr("Connected"), core.peer.peerModel].filter { !$0.isEmpty }.joined(separator: " · "), TDColor.good) }
             if let d = away {
                 let near = HomeFocus.nearby(core, d)
                 return (d.name, near ? tr("Nearby, not connected") : tr("Away · last seen {when}", ["when": HomeFocus.ago(d.at)]), near ? TDColor.warn : TDColor.muted)
             }
-            return (tr("Home"), tr("No device connected"), TDColor.muted)
+            return ("", tr("No device connected"), TDColor.muted)
         }()
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline).lineLimit(1)
+            if !title.isEmpty { Text(title).font(.headline).lineLimit(1) }
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(status).font(.footnote).foregroundStyle(.secondary).lineLimit(1)

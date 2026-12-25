@@ -76,7 +76,7 @@ private fun PButton(label: String, primary: Boolean = false, color: Color? = nul
     onClick = onClick, shape = RoundedCornerShape(50), elevation = null,
     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
     modifier = Modifier.padding(0.dp).let { it },
-    colors = ButtonDefaults.buttonColors(containerColor = if (primary) pal.accent else pal.chip, contentColor = if (primary) Color.White else color ?: pal.text),
+    colors = ButtonDefaults.buttonColors(containerColor = if (primary) pal.accent else pal.chip, contentColor = if (primary) pal.onAccent else color ?: pal.text),
 ) { Text(label, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
 
 // ---- the Android page ----
@@ -441,8 +441,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.Conversation(peer: Pe
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (out) pal.accent else pal.card).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (!out && m.optString("fromName").isNotEmpty() && (t.optJSONArray("addrs")?.length() ?: 0) > 1) Text(m.optString("fromName"), color = pal.muted, fontSize = 12.sp)
                     val body = m.optString("body")
-                    if (body.isNotEmpty()) Text(body, color = if (out) Color.White else pal.text, fontSize = 15.sp)
-                    if (m.optJSONArray("parts")?.length() ?: 0 > 0) Text(tr("Picture"), color = if (out) Color.White else pal.muted, fontSize = 13.sp)
+                    if (body.isNotEmpty()) Text(body, color = if (out) pal.onAccent else pal.text, fontSize = 15.sp)
+                    if (m.optJSONArray("parts")?.length() ?: 0 > 0) Text(tr("Picture"), color = if (out) pal.onAccent else pal.muted, fontSize = 13.sp)
                 }
             }
         }

@@ -54,7 +54,7 @@
     const fromSel = UI.select([], (v) => UI.api.setPads({ from: v }));
     fromSel.el.setAttribute('aria-label', t('Controller to receive'));
     const fromRow = UI.row(t('Controller to receive'), t('Only one controller plays here at a time'), [fromSel.el]);
-    const kindSel = UI.select([{ value: 'xbox', label: 'Xbox 360' }, { value: 'ds4', label: 'DualShock 4' }], (v) => UI.api.setPads({ kind: v }));
+    const kindSel = UI.pictures([{ value: 'xbox', pic: 'pad-xbox', label: 'Xbox 360' }, { value: 'ds4', pic: 'pad-ds4', label: 'DualShock 4' }], (v) => UI.api.setPads({ kind: v }), t('Shows up as'));
     const kindRow = UI.row(t('Shows up as'), '', [kindSel.el]);
     const installBtn = UI.button(plat === 'win' ? t('Install driver') : t('Set up'), () => UI.api.setPads({ install: true }));
     const driverRow = UI.row(t('Virtual controller'), '', [installBtn]);

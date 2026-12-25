@@ -1,40 +1,41 @@
 /* TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. */
 /* A plugin's theme (General › Appearance › Style; contributes.themes in docs/plugins.md): html.skin. The colours are
    the window's own variables, set by SkinLook (shared/look-early.js); this is what those don't reach: dark words on a
-   light accent, the corners, and the theme's three colours going round the icons and the tiles that are on. */
-.skin body { background: var(--sidebar); }
-.skin #content { background: var(--content); }
-.skin .card, .skin .dir-card { border-radius: var(--skin-r); }
-.skin .nav-item, .skin .phone-tile, .skin .btn:not(.link) { border-radius: min(var(--skin-r), 10px); }
+   light accent, the corners, and the theme's three colours going round the icons and the tiles that are on.
+   A theme on a former look (html.skin.glass, html.skin.plain) keeps that look's own: nothing of this. */
+.skin:where(:not(.glass, .plain)) body { background: var(--sidebar); }
+.skin:where(:not(.glass, .plain)) #content { background: var(--content); }
+.skin:where(:not(.glass, .plain)) .card, .skin:where(:not(.glass, .plain)) .dir-card { border-radius: var(--skin-r); }
+.skin:where(:not(.glass, .plain)) .nav-item, .skin:where(:not(.glass, .plain)) .phone-tile, .skin:where(:not(.glass, .plain)) .btn:not(.link) { border-radius: min(var(--skin-r), 10px); }
 
-.skin :is(.nav-item.active, .btn.primary:not(.danger), .tl-chips button.on, .hub-thread.active, .hub-bubble.out, .cp-btn.on,
+.skin:where(:not(.glass, .plain)) :is(.nav-item.active, .btn.primary:not(.danger), .tl-chips button.on, .hub-thread.active, .hub-bubble.out, .cp-btn.on,
   .npop-btn.primary, .cp-chip.on, .deck-chip.on, .deck-sheet-group.on, .dv-qs-tile.on, .msg-pill.on, .dv-tile.on, .app-badge, .sm-badge),
-.skin .kp-host button.td-primary { color: var(--on-accent); }
-.skin :is(.nav-item.active .state, .hub-thread.active .hub-sub, .dv-qs-tile.on .dv-qs-sub) { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
-.skin .nav-item.active .state.on::before { background: var(--on-accent); }
-.skin .app-pin svg, .skin .hist-dir.out svg { stroke: var(--on-accent); }
+.skin:where(:not(.glass, .plain)) .kp-host button.td-primary { color: var(--on-accent); }
+.skin:where(:not(.glass, .plain)) :is(.nav-item.active .state, .hub-thread.active .hub-sub, .dv-qs-tile.on .dv-qs-sub) { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
+.skin:where(:not(.glass, .plain)) .nav-item.active .state.on::before { background: var(--on-accent); }
+.skin:where(:not(.glass, .plain)) .app-pin svg, .skin:where(:not(.glass, .plain)) .hist-dir.out svg { stroke: var(--on-accent); }
 
 /* The icons in the sidebar: one colour after the other. */
-.skin #nav .tile { background: var(--tint-0) !important; box-shadow: none; }
-.skin #nav .tile svg { stroke: var(--ink-0); color: var(--ink-0); }
-.skin #nav > li:nth-child(3n + 2) .tile { background: var(--tint-1) !important; }
-.skin #nav > li:nth-child(3n + 2) .tile svg { stroke: var(--ink-1); color: var(--ink-1); }
-.skin #nav > li:nth-child(3n) .tile { background: var(--tint-2) !important; }
-.skin #nav > li:nth-child(3n) .tile svg { stroke: var(--ink-2); color: var(--ink-2); }
-.skin .dv-tile-ico { background: var(--tint-0) !important; color: var(--ink-0); box-shadow: none; }
-.skin .dv-tile:nth-child(3n + 2) .dv-tile-ico { background: var(--tint-1) !important; color: var(--ink-1); }
-.skin .dv-tile:nth-child(3n) .dv-tile-ico { background: var(--tint-2) !important; color: var(--ink-2); }
-.skin .new-pill, .skin .nav-item.active .new-pill { background: var(--tint-2); color: var(--ink-2); }
-.skin .switch:checked::after { background: var(--on-accent); }
-.skin .dv-tiles .dv-tile.on .dv-tile-ico { background: color-mix(in srgb, currentColor 14%, transparent) !important; color: inherit; }
-.skin :is(.dv-qs-tile, .dv-tile).on { background: var(--tint-0); border-color: transparent; color: var(--ink-0); }
-.skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n + 2) { background: var(--tint-1); color: var(--ink-1); }
-.skin :is(.dv-qs-tile, .dv-tile).on:nth-child(3n) { background: var(--tint-2); color: var(--ink-2); }
+.skin:where(:not(.glass, .plain)) #nav .tile { background: var(--tint-0) !important; box-shadow: none; }
+.skin:where(:not(.glass, .plain)) #nav .tile svg { stroke: var(--ink-0); color: var(--ink-0); }
+.skin:where(:not(.glass, .plain)) #nav > li:nth-child(3n + 2) .tile { background: var(--tint-1) !important; }
+.skin:where(:not(.glass, .plain)) #nav > li:nth-child(3n + 2) .tile svg { stroke: var(--ink-1); color: var(--ink-1); }
+.skin:where(:not(.glass, .plain)) #nav > li:nth-child(3n) .tile { background: var(--tint-2) !important; }
+.skin:where(:not(.glass, .plain)) #nav > li:nth-child(3n) .tile svg { stroke: var(--ink-2); color: var(--ink-2); }
+.skin:where(:not(.glass, .plain)) .dv-tile-ico { background: var(--tint-0) !important; color: var(--ink-0); box-shadow: none; }
+.skin:where(:not(.glass, .plain)) .dv-tile:nth-child(3n + 2) .dv-tile-ico { background: var(--tint-1) !important; color: var(--ink-1); }
+.skin:where(:not(.glass, .plain)) .dv-tile:nth-child(3n) .dv-tile-ico { background: var(--tint-2) !important; color: var(--ink-2); }
+.skin:where(:not(.glass, .plain)) .new-pill, .skin:where(:not(.glass, .plain)) .nav-item.active .new-pill { background: var(--tint-2); color: var(--ink-2); }
+.skin:where(:not(.glass, .plain)) .switch:checked::after { background: var(--on-accent); }
+.skin:where(:not(.glass, .plain)) .dv-tiles .dv-tile.on .dv-tile-ico { background: color-mix(in srgb, currentColor 14%, transparent) !important; color: inherit; }
+.skin:where(:not(.glass, .plain)) :is(.dv-qs-tile, .dv-tile).on { background: var(--tint-0); border-color: transparent; color: var(--ink-0); }
+.skin:where(:not(.glass, .plain)) :is(.dv-qs-tile, .dv-tile).on:nth-child(3n + 2) { background: var(--tint-1); color: var(--ink-1); }
+.skin:where(:not(.glass, .plain)) :is(.dv-qs-tile, .dv-tile).on:nth-child(3n) { background: var(--tint-2); color: var(--ink-2); }
 
 /* What else has colours of its own for the system's light or dark: a theme can be dark in Light, and light in Dark. */
-.skin .sec-link.active { color: var(--text); }
-.skin :is(select option, select optgroup) { background-color: var(--card); color: var(--text); }
-.skin .btn:not(.primary):not(.link):not(.danger):hover { background: color-mix(in srgb, var(--text) 12%, var(--card)); }
-.skin .sf-sheet { background: var(--card); color: var(--text); }
-.skin .tour { --tour-bg: var(--card); }
-.skin :is(.deck-sheet, .deck-menu) { --deck-solid: var(--card); --deck-solid-2: var(--content); }
+.skin:where(:not(.glass, .plain)) .sec-link.active { color: var(--text); }
+.skin:where(:not(.glass, .plain)) :is(select option, select optgroup) { background-color: var(--card); color: var(--text); }
+.skin:where(:not(.glass, .plain)) .btn:not(.primary):not(.link):not(.danger):hover { background: color-mix(in srgb, var(--text) 12%, var(--card)); }
+.skin:where(:not(.glass, .plain)) .sf-sheet { background: var(--card); color: var(--text); }
+.skin:where(:not(.glass, .plain)) .tour { --tour-bg: var(--card); }
+.skin:where(:not(.glass, .plain)) :is(.deck-sheet, .deck-menu) { --deck-solid: var(--card); --deck-solid-2: var(--content); }

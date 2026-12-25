@@ -19,7 +19,7 @@ struct OverviewView: View {
         // One deck per state (Home.swift): a computer's, a phone's, or nothing connected (away too).
         let state = core.connected ? "pc" : core.peer.connected ? (core.peer.can("tv") ? "tv" : "phone") : "idle"
         PageScroll(title: tr("Home")) {
-            HomeHead()
+            if state == "idle" { HomeHead() }
             Group {
                 switch state {
                 case "pc":
@@ -46,12 +46,12 @@ struct OverviewView: View {
     private var pcCards: [DeckCard] {
         let dev = tr("This device")
         let half = Device.isPad ? 6 : 12
-        let controlsOn = core.dev.can.contains(.volume) || core.dev.can.contains(.lock)
+        let controlsOn = !core.dev.can.isDisjoint(with: [.volume, .lock, .sleep, .dnd])
         let expiring = core.signer.homeCard && core.signer.mine && Signer.expires > 0 && Signer.expires - Date().timeIntervalSince1970 < 7 * 86400
         return [
             DeckCard(id: "hero", title: tr("Connection"), group: dev, view: AnyView(Hero())),
+            DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, present: controlsOn, view: AnyView(controls)),
             DeckCard(id: "actions", title: tr("Quick actions"), group: dev, view: AnyView(actions)),
-            DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, w: half, present: controlsOn, view: AnyView(controls)),
             DeckCard(id: "media", title: tr("Now playing"), group: dev, w: half, present: core.media.now != nil,
                      view: AnyView(Group { if let n = core.media.now { NowPlayingCard(now: n) } })),
             DeckCard(id: "unlock", title: tr("Biometric unlock"), group: dev, w: half, view: AnyView(UnlockCard())),
@@ -130,40 +130,23 @@ struct OverviewView: View {
         return TilesCard(defs: defs)
     }
 
-    // The computer's own controls (shared/devctl.js there).
+    // The computer's own controls (shared/devctl.js there): on the page itself, no card around them.
     private var controls: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            CardHeader(symbol: osSymbol(core.host?.os ?? "mac"), color: Color(white: 0.45), title: core.host?.name ?? tr("Computer"))
-            if let b = core.dev.battery {
-                Label(batteryText(b, core.dev.charging), systemImage: core.dev.charging ? "battery.100.bolt" : b <= 20 ? "battery.25" : "battery.75")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-            if core.dev.can.contains(.volume) {
-                HStack(spacing: 10) {
-                    Image(systemName: "speaker.fill").foregroundStyle(.secondary)
-                    Slider(value: Binding(get: { core.dev.volume ?? 0.5 }, set: { core.dev.setVolume($0) }), in: 0...1)
-                    Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
+        let name = core.host?.name ?? tr("Computer")
+        let can = core.dev.can
+        let dnd = core.dev.dnd == true
+        return VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 12)], spacing: 12) {
+                if can.contains(.dnd) {
+                    RoundControl(symbol: dnd ? "moon.fill" : "moon", title: tr("Focus"), state: dnd ? tr("On") : tr("Off"), on: dnd) { core.dev.act("dnd", ["on": !dnd]) }
                 }
+                if can.contains(.lock) { RoundControl(symbol: "lock.fill", title: tr("Lock"), state: name) { core.dev.act("lock") } }
+                if can.contains(.sleep) { RoundControl(symbol: "moon.zzz.fill", title: tr("Sleep"), state: name) { core.dev.act("sleep") } }
+                if can.contains(.ring) { RoundControl(symbol: "bell.and.waves.left.and.right.fill", title: tr("Ring"), state: name) { core.dev.act("ring") } }
             }
-            // With their names while those fit, else their icons.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { controlButtons }.lineLimit(1)
-                ButtonRow { controlButtons }.labelStyle(.iconOnly)
+            if can.contains(.volume) {
+                LevelBar(symbol: "speaker.wave.2.fill", label: tr("Volume"), value: core.dev.volume ?? 0.5) { core.dev.setVolume($0) }
             }
-            .controlSize(.small)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-    }
-
-    @ViewBuilder
-    private var controlButtons: some View {
-        if core.dev.can.contains(.lock) { Button { core.dev.act("lock") } label: { Label(tr("Lock"), systemImage: "lock.fill") }.secondaryButton() }
-        if core.dev.can.contains(.sleep) { Button { core.dev.act("sleep") } label: { Label(tr("Sleep"), systemImage: "moon.fill") }.secondaryButton() }
-        if core.dev.can.contains(.dnd) {
-            Button { core.dev.act("dnd", ["on": !(core.dev.dnd ?? false)]) } label: {
-                Label(tr("Focus"), systemImage: core.dev.dnd == true ? "moon.circle.fill" : "moon.circle")
-            }.secondaryButton()
         }
     }
 
@@ -248,80 +231,80 @@ struct ExpiryCard: View {
     }
 }
 
-// The connected computer, or what we're doing about it.
-// This device, the line, the computer (as the computers' Connection page draws it), what's going on
-// under it, Disconnect / Connect.
+// The connected computer or phone, large, or what we're doing about one; its screen, Connect or Disconnect.
 struct Hero: View {
     @EnvironmentObject var core: Core
-    @Environment(\.homeCompact) private var compact // half: smaller devices, how it's reached in the line under them
+    @EnvironmentObject var ui: AppUI
+    @Environment(\.homeCompact) private var compact // half: smaller, the button under the name
+    @Environment(\.pageWide) private var wide
 
     var body: some View {
         let h = core.host ?? core.hosts.first
-        let st = core.state
-        let phone = core.peerMode ? core.peer : nil // another phone holds the session: it on the right
+        let phone = core.peerMode ? core.peer : nil // another phone holds the session
         let up = core.connected || phone != nil
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 6) {
-                device(Device.isPad ? "ipad.landscape" : "iphone", tr("This {device}", ["device": Device.word]))
-                VStack(spacing: 7) {
-                    LinkLine(up: up)
-                    if !compact { Text(linkText).font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1) }
+        let name = phone?.peerName ?? h?.name ?? tr("Computer")
+        VStack(spacing: 14) {
+            HStack(spacing: compact ? 12 : 18) {
+                picture(phone: phone != nil, up: up)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(compact ? .headline : .title2.weight(.bold)).foregroundStyle(TDColor.text).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(line(h, up: up, phone: phone != nil)).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn).monospacedDigit()
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, compact ? 0 : 4)
-                Group {
-                    if let p = phone { device(p.peerOs == "ios" ? "iphone" : "iphone.gen2", p.peerName) }
-                    else { device(osSymbol(h?.os ?? "mac"), h?.name ?? tr("Computer")) }
-                }
-                    .opacity(up || st == "connecting" ? 1 : 0.55)
-                    .animation(.easeInOut(duration: 0.4), value: up)
-            }
-            Divider().overlay(TDColor.line).padding(.top, 16)
-            Text(phone.map { tr("Connected to {name}", ["name": $0.peerName]) } ?? (compact && up ? linkText : statusText)).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn)
-                .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 11)
-            ButtonRow {
-                if let p = phone {
-                    Button(tr("Disconnect"), role: .destructive) { p.disconnect() }.secondaryButton()
-                } else if core.connected {
-                    Button(tr("Disconnect"), role: .destructive) { core.disconnect() }.secondaryButton()
-                } else if st == "connecting" {
-                    ProgressView()
-                } else if let h = core.hosts.first {
-                    Button(tr("Connect to {name}", ["name": h.name])) { core.connect(h) }.primaryButton()
+                Spacer(minLength: 0)
+                if wide && !compact { action(up: up, fill: false) }
+                if up {
+                    Button { if let p = phone { p.disconnect() } else { core.disconnect() } } label: {
+                        Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).hoverLift().accessibilityLabel(tr("Disconnect"))
                 }
             }
-            .controlSize(.small)
-            .padding(.top, 10)
+            if !wide || compact { action(up: up, fill: true) }
         }
-        .glassCard(26, tint: up ? TDColor.accent : nil) // the accent picked in General, not a fixed green
-        .animation(.easeInOut(duration: 0.3), value: st)
+        .glassCard(compact ? 26 : 32)
+        .animation(.easeInOut(duration: 0.3), value: core.state)
     }
 
-    private func device(_ symbol: String, _ name: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: compact ? 26 : 40, weight: .light)).foregroundStyle(TDColor.text.opacity(0.88))
-                .frame(height: compact ? 32 : 48)
-            Text(name).font(.footnote.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+    // Its screen while connected; else Connect, or that it's under way.
+    @ViewBuilder
+    private func action(up: Bool, fill: Bool) -> some View {
+        if core.connected {
+            Button { ui.cover = .viewer } label: { Label(tr("Its screen"), systemImage: "display").frame(maxWidth: fill ? .infinity : nil) }
+                .primaryButton().controlSize(.large)
+        } else if !up {
+            if core.state == "connecting" { ProgressView() }
+            else if let h = core.hosts.first {
+                Button { core.connect(h) } label: { Text(tr("Connect to {name}", ["name": h.name])).lineLimit(1).frame(maxWidth: fill ? .infinity : nil) }
+                    .primaryButton().controlSize(.large)
+            }
         }
-        .frame(width: compact ? 50 : 104)
     }
 
-    private var linkText: String {
-        if core.peerMode { return tr("Phone") }
+    // The device, drawn, with something on its screen while it's connected.
+    private func picture(phone: Bool, up: Bool) -> some View {
+        let w: CGFloat = phone ? (compact ? 32 : 50) : (compact ? 64 : 116), h: CGFloat = phone ? (compact ? 56 : 86) : (compact ? 42 : 75)
+        let r: CGFloat = compact ? 9 : 14
+        return RoundedRectangle(cornerRadius: r, style: .continuous)
+            .fill(up ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.23, green: 0.31, blue: 0.56), Color(red: 0.56, green: 0.37, blue: 0.69), Color(red: 0.85, green: 0.54, blue: 0.53)],
+                                                    startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)))
+            .frame(width: w, height: h)
+            .overlay(RoundedRectangle(cornerRadius: r, style: .continuous).strokeBorder(.black.opacity(0.8), lineWidth: compact ? 2 : 4))
+            .accessibilityHidden(true)
+    }
+
+    private func line(_ h: Host?, up: Bool, phone: Bool) -> String {
+        if phone { return tr("Connected") }
         switch core.state {
         case "connected":
+            let os = ["mac": "Mac", "linux": "Linux", "win": "Windows", "windows": "Windows"][h?.os ?? ""]
             let via = core.link.wired ? "USB" : core.link.viaBle ? tr("Bluetooth") : Discovery.hasEthernet ? tr("Ethernet") : "Wi-Fi"
-            return [core.rttMs.map { "\($0) ms" }, via].compactMap { $0 }.joined(separator: " · ")
+            return [os, via, core.rttMs.map { "\($0) ms" }, core.dev.battery.map { batteryText($0, core.dev.charging) }].compactMap { $0 }.joined(separator: " · ")
         case "connecting": return core.pair != nil ? tr("Pairing…") : tr("Connecting…")
-        default: return tr("Not connected")
+        default:
+            if !core.message.isEmpty { return core.message }
+            return core.hosts.isEmpty ? tr("No computer paired") : tr("Not connected")
         }
-    }
-
-    private var statusText: String {
-        if core.connected { return tr("Connected") }
-        if core.state == "connecting" { return tr("Connecting to {name}…", ["name": core.host?.name ?? tr("the computer")]) }
-        if !core.message.isEmpty { return core.message }
-        return core.hosts.isEmpty ? tr("No computer paired") : tr("Not connected")
     }
 }
 

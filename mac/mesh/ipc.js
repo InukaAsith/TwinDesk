@@ -879,15 +879,6 @@ function setupIpc(ctx) {
     deviceDo(c) {
       if (c && typeof c === 'object' && ctx.devctl && ctx.devctl()) ctx.devctl().do(c);
     },
-    // General › Overview: what Overview shows.
-    setOverview(o) {
-      if (!o || typeof o !== 'object') return;
-      const cur = settings.ui.overview || {};
-      for (const k of ['media', 'qs', 'notifs', 'apps', 'clipboard', 'files']) if (typeof o[k] === 'boolean') cur[k] = o[k];
-      settings.ui.overview = cur;
-      store.saveSettings(settings);
-      ctx.pushState();
-    },
     // Messages: WhatsApp, Telegram and Instagram there too.
     setChats(on) {
       settings.ui.chats = on === true;

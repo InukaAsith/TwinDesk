@@ -69,7 +69,7 @@
       const rx = el('div', { class: 'hg-rx', title: t('Drag to make it wider or narrower') });
       const ry = el('div', { class: 'hg-ry', title: t('Drag to make it taller or shorter') });
       const size = el('div', { class: 'hg-size' });
-      const when = c.live ? el('div', { class: 'hg-when' }, [el('b', { text: c.title }), el('span', { text: c.note || '' })]) : null;
+      const when = c.live ? el('div', { class: 'hg-when' }, [c.icon || null, el('div', {}, [el('b', { text: c.title }), el('span', { text: c.note || '' })])]) : null;
       const f = el('div', { class: 'hg-card' + (c.live ? ' hg-live' : ''), attrs: { role: 'listitem', 'aria-label': c.title } }, [grip, el('div', { class: 'hg-tools' }, [more]), when, body, rx, ry, size]);
       f.dataset.id = c.id;
       more.onclick = (e) => { e.stopPropagation(); menu(c.id, more); };

@@ -486,7 +486,6 @@
   "Password": "Пароль",
   "Pause": "Пауза",
   "Permissions": "Права доступу",
-  "Phone": "Телефон",
   "Phone notifications on the computer": "Сповіщення з телефону на комп’ютері",
   "Phone photos on the computer": "Фотографії з телефону на комп'ютері",
   "Phone · Connected": "Телефон · Підключено",
@@ -998,7 +997,6 @@
   "A page that’s off isn’t shown. Its feature keeps the switch on its own page.": "Сторінка, яка не працює, не відображається. Ця функція зберігає перемикач на окремій сторінці.",
   "Activity": "Активність",
   "Activity is off: nothing is read or listed. Turn it on with the switch at the top.": "Функція вимкнена: нічого не зчитується і не відображається у списку. Увімкніть її за допомогою перемикача у верхній частині.",
-  "Clipboard, notifications and files, newest first.": "Буфер обміну, сповіщення та файли — спочатку найновіші.",
   "Copied here": "Скопійовано сюди",
   "Finished": "Завершено",
   "Modules": "Модулі",
@@ -1234,5 +1232,8 @@
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гіроскоп контролера — це гіроскоп цього пристрою. Дозвольте TwinDesk зчитувати його рух.",
   "Desktops": "Робочі столи",
   "Desktop {n}": "Робочий стіл {n}",
-  "New desktop": "Новий робочий стіл"
+  "New desktop": "Новий робочий стіл",
+  "Now": "Зараз",
+  "Today": "Сьогодні",
+  "Volume": "Гучність"
 }

@@ -2271,7 +2271,7 @@
   "{count} couldn’t be removed": "לא ניתן היה להסיר {count}",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "כל הכפתורים בצד ימין של כל חלון טלפון: עוצמת שמע, סיבוב, צילום מסך ועוד. כבוי: חזרה, מסך הבית, אחרונים והתראות בשורת הכותרת.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ התקן אפליקציות",
+  "Install Apps": "התקן אפליקציות",
   "Install Android apps (.apk) from {computer} on the phone": "התקן אפליקציות Android (‏.apk) מ-{computer} על הטלפון",
   "Installing {done} of {total}…": "מתקין {done} מתוך {total}…",
   "Install Apps on the Phone": "התקנת אפליקציות בטלפון",
@@ -2307,8 +2307,7 @@
   "received": "התקבל",
   "sent": "נשלח",
   "Style": "סגנון",
-  "Glass: soft colours from the accent behind translucent cards": "זכוכית: גוונים רכים מצבע ההדגשה מאחורי כרטיסים שקופים למחצה",
-  "look.glass": "זכוכית",
+  "look.glass": "Aether",
   "look.simple": "פשוט",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "התחבר דרך Tailscale",
@@ -2426,7 +2425,6 @@
   "Ring the phone": "צלצול בטלפון",
   "Lock or sleep the computer": "נעילה או מצב שינה למחשב",
   "Dark mode": "מצב כהה",
-  "Glass or simple look": "מראה זכוכית או פשוט",
   "Arrange the pages": "סידור הדפים",
   "Modules: turn pages off": "מודולים: כיבוי דפים",
   "Run in the background": "הרצה ברקע",
@@ -4303,5 +4301,7 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "לאפליקציות של הטלפון בחלונות, לכל המסך כאן ולמצלמה. הטלפון שואל פעם אחת.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "שיחה אחת עם כל המכשירים שלך: שלח הודעה, קישור, תמונה או קובץ והם יופיעו בכולם. הפעל אותה במתג שלמעלה.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "הצגה ושינוי של הצליל, המדיה המתנגנת, הבהירות, ה-Bluetooth, החלונות והאפליקציות במחשב הזה",
-  "Only Windows tells of apps in full screen": "רק Windows מדווח על אפליקציות במסך מלא"
+  "Only Windows tells of apps in full screen": "רק Windows מדווח על אפליקציות במסך מלא",
+  "Several speakers at once": "כמה רמקולים בו־זמנית",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "הצליל של המחשב הזה בעוד רמקולים ואוזניות שלו, כל אחד בעוצמה משלו. אין צורך במכשיר נוסף."
 });

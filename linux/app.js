@@ -36,7 +36,7 @@
     const stateEl = el('span', { class: 'state' });
     const navLabel = el('span', { class: 'label', text: t(def.title) });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
-    tile.style.background = def.color; // CSSOM, allowed by the CSP (inline style attributes aren't)
+    UI.glassIcon(tile, def.color, def.icon || def.id);
     const navBtn = el('button', { class: 'nav-item', attrs: { role: 'tab', 'aria-controls': 'page-' + def.id } }, [
       tile,
       navLabel,
@@ -256,7 +256,7 @@
     if (key === phonesKey) {
       ph.nearby.forEach((d, i) => {
         const sub = $('phones').children[i] && $('phones').children[i].querySelector('.phone-sub');
-        if (sub && sub.textContent !== subOf(d)) sub.textContent = subOf(d);
+        if (sub) UI.phoneSub(sub, subOf(d));
       });
       return;
     }
@@ -268,7 +268,7 @@
       const sub = subOf(d);
       const b = el('button', { class: 'phone-tile' + (d.connected ? ' connected' : ''), title: d.connected ? d.name : t('Connect to {name}', { name: d.name }) }, [
         wall,
-        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name }), el('span', { class: 'phone-sub', text: sub })]),
+        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name }), UI.phoneSub(el('span', { class: 'phone-sub' }), sub)]),
         d.connected ? el('span', { class: 'dot good' }) : ph.connecting && ph.connecting.id === d.id ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : null,
       ]);
       b.dataset.connected = d.connected ? '1' : '';

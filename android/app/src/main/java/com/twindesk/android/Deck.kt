@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -387,7 +384,7 @@ fun DeckPage(core: Core, v: Int) {
     }
     androidx.compose.material3.Button(
         onClick = { DeckActivity.open(ctx) }, shape = RoundedCornerShape(14.dp),
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent),
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).height(52.dp),
     ) {
         Icon(Ico.deck, null, modifier = Modifier.size(18.dp))
@@ -397,12 +394,7 @@ fun DeckPage(core: Core, v: Int) {
     MacCard(tr("Settings")) {
         MacRow(tr("Hold the phone"), tr("Full-screen orientation. Also set on {name}.", "name" to name), first = true) {
             val portrait = d.portrait
-            SingleChoiceSegmentedButtonRow {
-                listOf(false to tr("Landscape"), true to tr("Portrait")).forEachIndexed { i, (p, label) ->
-                    SegmentedButton(selected = portrait == p, onClick = { d.edit { it.put("orient", if (p) "portrait" else "landscape") } },
-                        shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label, maxLines = 1) }
-                }
-            }
+            Choice(listOf(false to tr("Landscape"), true to tr("Portrait")), portrait) { p -> d.edit { it.put("orient", if (p) "portrait" else "landscape") } }
         }
         SwitchRow(tr("Swipe between pages"), tr("Off: page bar or Go to page tile"), d.swipePages) { on ->
             d.edit { l -> (l.optJSONObject("swipe") ?: JSONObject().also { l.put("swipe", it) }).put("pages", on) }

@@ -2286,7 +2286,7 @@
   "{count} couldn’t be removed": "Не удалось удалить: {count}",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "Все кнопки справа в каждом окне телефона: громкость, поворот, снимок экрана и другие. Выкл.: «Назад», «Домой», «Недавние» и уведомления в строке заголовка.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Установить приложения",
+  "Install Apps": "Установить приложения",
   "Install Android apps (.apk) from {computer} on the phone": "Установить приложения Android (.apk) с {computer} на телефон",
   "Installing {done} of {total}…": "Установка {done} из {total}…",
   "Install Apps on the Phone": "Установить приложения на телефон",
@@ -2322,8 +2322,7 @@
   "received": "получен",
   "sent": "отправлен",
   "Style": "Стиль",
-  "Glass: soft colours from the accent behind translucent cards": "«Стекло»: мягкие оттенки акцентного цвета за полупрозрачными карточками",
-  "look.glass": "Стекло",
+  "look.glass": "Aether",
   "look.simple": "Простой",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Подключаться через Tailscale",
@@ -2441,7 +2440,6 @@
   "Ring the phone": "Позвонить на телефон",
   "Lock or sleep the computer": "Заблокировать или усыпить компьютер",
   "Dark mode": "Тёмная тема",
-  "Glass or simple look": "Стекло или простой вид",
   "Arrange the pages": "Упорядочить страницы",
   "Modules: turn pages off": "Модули: отключение страниц",
   "Run in the background": "Работать в фоне",
@@ -4198,5 +4196,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Для приложений телефона в окнах, всего экрана здесь и камеры. Телефон спросит один раз.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Одна беседа со всеми вашими устройствами: отправьте сообщение, ссылку, изображение или файл, и они появятся на каждом. Включите её переключателем вверху.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Просмотр и изменение звука, воспроизведения, яркости, Bluetooth, окон и приложений этого компьютера",
-  "Only Windows tells of apps in full screen": "Только Windows сообщает о приложениях на весь экран"
+  "Only Windows tells of apps in full screen": "Только Windows сообщает о приложениях на весь экран",
+  "Several speakers at once": "Несколько динамиков сразу",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "Звук этого компьютера на нескольких его собственных динамиках и наушниках, у каждого своя громкость. Другое устройство не нужно.",
+  "Pages": "Страницы"
 });

@@ -2286,7 +2286,7 @@
   "{count} couldn’t be removed": "{count} не вдалося видалити",
   "All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.": "Усі кнопки, розташовані праворуч у кожному вікні телефону: регулювання гучності, поворот екрана, знімок екрана та інші. Вимкнено: «Назад», «Додому», «Останні» та «Повідомлення» у заголовній панелі.",
   "Ethernet": "Ethernet",
-  "+ Install Apps": "+ Встановити програми",
+  "Install Apps": "Встановити програми",
   "Install Android apps (.apk) from {computer} on the phone": "Встановити на телефон програми для Android (.apk) від {computer}",
   "Installing {done} of {total}…": "Встановлення {done} із {total}…",
   "Install Apps on the Phone": "Встановити додатки на телефон",
@@ -2322,8 +2322,7 @@
   "received": "отримано",
   "sent": "надіслано",
   "Style": "Стиль",
-  "Glass: soft colours from the accent behind translucent cards": "Скло: ніжні відтінки, що проступають крізь напівпрозорі картки",
-  "look.glass": "Скло",
+  "look.glass": "Aether",
   "look.simple": "Проста",
   "Tailscale": "Tailscale",
   "Connect through Tailscale": "Підключіться через Tailscale",
@@ -2441,7 +2440,6 @@
   "Ring the phone": "Подзвоніть по телефону",
   "Lock or sleep the computer": "Заблокувати або перевести комп’ютер у режим сну",
   "Dark mode": "Темний режим",
-  "Glass or simple look": "Скляний або лаконічний дизайн",
   "Arrange the pages": "Розташувати сторінки",
   "Modules: turn pages off": "Модулі: вимкнути перегортання сторінок",
   "Run in the background": "Працювати у фоновому режимі",
@@ -4196,5 +4194,8 @@
   "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Для застосунків телефона у вікнах, усього екрана тут і камери. Телефон запитає один раз.",
   "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Одна розмова з усіма вашими пристроями: надішліть повідомлення, посилання, зображення чи файл, і вони з’являться на кожному. Увімкніть її перемикачем угорі.",
   "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Перегляд і зміна звуку, відтворення, яскравості, Bluetooth, вікон і застосунків цього комп’ютера",
-  "Only Windows tells of apps in full screen": "Лише Windows повідомляє про застосунки на весь екран"
+  "Only Windows tells of apps in full screen": "Лише Windows повідомляє про застосунки на весь екран",
+  "Several speakers at once": "Кілька динаміків одночасно",
+  "This computer’s sound on more of its own speakers and headphones, each with its own volume. No other device needed.": "Звук цього комп’ютера на кількох його власних динаміках і навушниках, у кожного своя гучність. Інший пристрій не потрібен.",
+  "Pages": "Сторінки"
 });

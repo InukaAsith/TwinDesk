@@ -118,9 +118,33 @@
 #pages:has(> #page-messages:not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 #page-messages:not([hidden]), #page-messages .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #page-messages .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
-#page-calls .calls-main { column-width: 400px; column-gap: 16px; }
-#page-calls .calls-main > * { break-inside: avoid; }
-#page-calls .hub-scroll { max-height: max(380px, calc(100vh - 330px)); }
+#page-calls .calls-main { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 0 18px; align-items: start; }
+#page-calls .calls-main[hidden] { display: none; }
+#page-calls .calls-main > :first-child { grid-column: 1 / -1; }
+#page-calls .calls-main > .cl-dialer[hidden] + .cl-lists { grid-column: 1 / -1; }
+#page-calls .cl-lists { min-width: 0; }
+@media (max-width: 800px) { #page-calls .calls-main { grid-template-columns: minmax(0, 1fr); } }
+/* The dialer: the number large in the middle, its keys, one green button */
+.cl-dial { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 18px; }
+#page-calls .cl-dialer > .card-title:first-child, #page-calls .cl-lists > :first-child > .card-title:first-child { min-height: 30px; box-sizing: border-box; display: flex; align-items: center; }
+.cl-num { position: relative; }
+.cl-num .hub-number { width: 100%; box-sizing: border-box; height: 46px; padding: 0 44px; border-radius: 16px; border-color: transparent; background: rgba(127, 127, 127, 0.12); box-shadow: none; text-align: center; font-size: 21px; font-weight: 500; }
+.cl-num .hub-number::placeholder { font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.cl-erase { position: absolute; inset-inline-end: 6px; top: 6px; width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.cl-erase:hover { background: rgba(127, 127, 127, 0.18); color: var(--text); }
+.cl-erase svg { display: block; width: 20px; height: 20px; }
+.cl-dial .hub-keypad { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0; }
+.cl-dial .hub-key { width: auto; height: 54px; border-radius: 18px; background: rgba(127, 127, 127, 0.13); font-size: 21px; transition: background 0.12s, transform 0.12s; }
+.cl-dial .hub-key:hover { filter: none; background: rgba(127, 127, 127, 0.24); }
+.cl-dial .hub-key:active { filter: none; transform: scale(0.95); }
+.cl-dial .hub-list:empty { display: none; }
+html .cl-dial .btn.cl-call.cl-call:not(.link), html .cl-dial .btn.cl-call.cl-call:not(.link):hover:not(:disabled) { justify-content: center; height: 48px; border-radius: 18px; background: linear-gradient(180deg, #2fb356, #1f8f41); color: #fff; font-size: 15px; font-weight: 600; }
+.cl-lists .hint .line-ic { width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -2px; }
+.cl-lists .hub-missed + .hint .line-ic { color: var(--bad); }
+.cl-lists .hub-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 14px; }
+.cl-lists .hub-empty:empty { display: none; }
+.cl-lists .hub-empty .line-ic { width: 26px; height: 26px; opacity: 0.55; }
+#page-calls .hub-scroll { max-height: max(220px, calc(50vh - 130px)); }
 
 /* ---------- Photos ---------- */
 .hub-media[hidden] { display: none; }

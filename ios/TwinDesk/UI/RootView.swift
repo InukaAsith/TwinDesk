@@ -269,8 +269,7 @@ struct RootView: View {
     private func pageStack(_ p: Page) -> some View {
         NavigationStack(path: ui.path(.page(p))) {
             PageView(page: p)
-                .environment(\.branded, p == .overview) // the tab's own page only
-                .navigationDestination(for: Page.self) { q in PageView(page: q).environment(\.branded, false) }
+                .navigationDestination(for: Page.self) { q in PageView(page: q) }
         }
     }
 
@@ -421,6 +420,17 @@ private struct BrandBar: ViewModifier {
     }
 }
 
+// iPad: the system's sidebar (on iOS 26 a pane of glass floating over the page). iPhone's More: grouped cards on the backdrop.
+private struct SidebarLook: ViewModifier {
+    let pad: Bool
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !pad { content.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Backdrop()) }
+        else if #available(iOS 26.0, *) { content.listStyle(.sidebar).scrollContentBackground(.hidden) }
+        else { content.listStyle(.sidebar).scrollContentBackground(.hidden).background(Backdrop()) }
+    }
+}
+
 // The sidebar: who we're connected to, then the features.
 struct Sidebar: View {
     @EnvironmentObject var core: Core
@@ -432,9 +442,7 @@ struct Sidebar: View {
         // No List(selection:) on iPad: its rows only answer when a row's tag is exactly the
         // selection's type, and a mismatch leaves every row dead. Plain buttons always answer.
         List { content }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Backdrop())
+        .modifier(SidebarLook(pad: selection != nil))
         // iPhone's More: a large title. iPad: TwinDesk's own header (the mark, the name, the state)
         // in the bar, beside the sidebar's button.
         .navigationTitle(selection == nil ? tr("More") : "")
@@ -493,7 +501,8 @@ struct Sidebar: View {
                         Button { withAnimation(.easeOut(duration: 0.18)) { sel.wrappedValue = p; ui.open(p) } } label: { row(p).contentShape(Rectangle()) }
                             .buttonStyle(PressScale())
                             .hoverLift()
-                            .listRowBackground(sel.wrappedValue == p ? TDColor.accent.opacity(0.35) : TDColor.card)
+                            .listRowBackground(Capsule().fill(sel.wrappedValue == p ? Color(uiColor: .secondarySystemFill) : .clear))
+                            .listRowSeparator(.hidden)
                     } else {
                         NavigationLink(value: p) { row(p) }
                             .listRowBackground(TDColor.card)
@@ -511,9 +520,7 @@ struct Sidebar: View {
         // Overview (it shows the link, Disconnect or Connect); Connection only while nothing is paired yet.
         return Button { ui.open(core.hosts.isEmpty && !live ? .connection : .overview) } label: {
             HStack(spacing: 14) {
-                Image(systemName: phone.map { $0.peerOs == "ios" ? "iphone" : "iphone.gen2" } ?? osSymbol(core.host?.os ?? (core.hosts.first?.os ?? "mac")))
-                    .font(.system(size: 22, weight: .regular)).foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
+                FeatureIcon(symbol: phone == nil ? "display" : "rectangle.on.rectangle", color: TDColor.accent, size: 38).opacity(live ? 1 : 0.6)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(phone?.peerName ?? core.host?.name ?? core.hosts.first?.name ?? tr("No computer")).font(.headline).foregroundStyle(TDColor.text)
                     Text(phone != nil ? tr("Phone · Connected") : statusLine).font(.subheadline).foregroundStyle(.secondary)
@@ -524,15 +531,8 @@ struct Sidebar: View {
             }
             .padding(.vertical, 10)
             .padding(.horizontal, 14)
-            // The card is the row's own (not the list's row background, whose section corners cut
-            // its border off): inset by the stroke's width so all four corners show.
             .background {
-                let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-                ZStack {
-                    shape.fill(live ? TDColor.accent.opacity(0.18) : TDColor.card)
-                    shape.strokeBorder(live ? TDColor.accent.opacity(0.8) : TDColor.line, lineWidth: 1.5)
-                }
-                .padding(1)
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(TDColor.card)
             }
             .contentShape(Rectangle())
         }
@@ -572,7 +572,7 @@ struct Sidebar: View {
     private func row(_ p: Page) -> some View {
         HStack(spacing: 12) {
             FeatureIcon(symbol: p.icon, color: p.color)
-            Text(p.title).foregroundStyle(TDColor.text)
+            Text(p.title).foregroundStyle(TDColor.text).fontWeight(selection?.wrappedValue == p ? .semibold : .regular)
             if NewMark.isNew(p.rawValue) { NewPill() }
             Spacer()
             if inUse(p) { LiveDot().transition(.scale.combined(with: .opacity)) }

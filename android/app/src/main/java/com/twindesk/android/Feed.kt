@@ -41,9 +41,14 @@ import androidx.compose.ui.unit.sp
 
 class FeedItem(val out: Boolean, val from: String, val title: String, val text: String, val at: Long, val copy: (() -> Unit)? = null)
 
-private val copyIco = lineIcon("copy", "M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7")
+internal val copyIco = lineIcon("copy", "M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7")
 private val openIco = lineIcon("open", "M11 3.5h5.5V9 M16.5 3.5 9 11 M14 12v4.5H3.5V6H8")
-private val LINK = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
+internal val LINK = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
+
+internal fun openLink(ctx: android.content.Context, text: String) {
+    val u = text.trim().let { t -> if (t.startsWith("www.", true)) "https://$t" else t }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
 
 @Composable
 internal fun FeedPage(
@@ -132,8 +137,7 @@ private fun Bubble(it: FeedItem) {
                 Text(android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(it.at)), color = pal.faint, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
                 if (link) Act(openIco, tr("Open")) {
-                    val u = it.text.trim().let { t -> if (t.startsWith("www.", true)) "https://$t" else t }
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    openLink(ctx, it.text)
                 }
                 it.copy?.let { c -> Act(copyIco, tr("Copy"), c) }
             }

@@ -2,6 +2,7 @@
 // The control window's look, in the renderer of each app (after its UI kit):
 //   UI.look(state.look): the accent colour into --accent (and --accent-soft, from it in the CSS), and
 //     Glass or Simple as html.glass (shared/ui-glass.css; shared/look-early.js set it before the first paint).
+//   UI.pictures(options, onChange, label): a choice as pictures (PICS below); set and el as UI.segmented's.
 //   UI.styleRow / UI.themeRow / UI.accentRow: General › Appearance's pickers.
 //   UI.sections(cards): a long page in sections, a sticky list of the card titles beside it. A click
 //     scrolls to that card, and the list follows where the page is as it scrolls (one page still).
@@ -11,11 +12,217 @@
   const t = (s) => (window.I18n ? window.I18n.t(s) : s);
   let applied = '';
 
+  // ---- choices as pictures: 96 x 60 drawings, coloured in ui-look.css (.px-*), still, made with their page ----
+  const r = (cls, x, y, w, h, rx = 2) => `<rect class="px-${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>`;
+  const desk = r('desk', 0, 0, 96, 60, 0);
+  const screen = (x, y, w, h, inside = '') => r('dev', x, y, w, h, 3) + r('scr', x + 2, y + 2, w - 4, h - 4, 1.5)
+    + r('dev', x + w / 2 - 2, y + h, 4, 4, 0) + r('dev', x + w / 2 - 8, y + h + 3, 16, 2, 1) + inside;
+  const win = (x, y, w, h) => r('win', x, y, w, h) + r('line', x + 3, y + 3, w * 0.4, 2, 1);
+  const bar = (inside) => r('win', 12, 8, 72, 44, 4) + r('scr', 15, 11, 66, 38, 2) + inside;
+  const dots = (x, y, dx, dy) => [0, 1, 2].map((i) => `<circle class="px-on" cx="${x + i * dx}" cy="${y + i * dy}" r="1.3"/>`).join('');
+  const strip = (x, y, w, h) => r('acc', x, y, w, h, 3) + (w > h ? dots(x + w / 2 - 6, y + h / 2, 6, 0) : dots(x + w / 2, y + h / 2 - 6, 0, 6));
+  const phone = (inside) => r('dev', 33, 3, 30, 54, 5) + r('scr', 35.5, 6, 25, 48, 3) + inside;
+  // The Deck's own tiles, in the colours of its looks (shared/ui-deck.js, drawLook): solid, glass or outline.
+  const DECK = ['#0a84ff', '#30b94d', '#ff9f0a', '#bf5af2', '#64d2ff', '#ff3b30'];
+  const tiles = (style, x, y, cols, rows, s, gap) => Array.from({ length: cols * rows }, (_, i) => {
+    const c = DECK[i % DECK.length];
+    const paint = style === 'outline' ? `fill="none" stroke="${c}" stroke-width="1.6"` : style === 'glass' ? `fill="${c}" fill-opacity="0.45" stroke="#fff" stroke-opacity="0.25" stroke-width="0.8"` : `fill="${c}"`;
+    return `<rect x="${x + (i % cols) * (s + gap)}" y="${y + Math.floor(i / cols) * (s + gap)}" width="${s}" height="${s}" rx="${s / 4}" ${paint}/>`;
+  }).join('');
+  const deck = '<rect width="96" height="60" fill="#0c0c0e"/>';
+  const mini = (cls, x) => `<g class="px-${cls}">` + r('desk', x, 0, 96, 60, 0) + r('side', x, 0, 28, 60, 0) + r('win', x + 36, 10, 50, 16, 3) + r('win', x + 36, 32, 50, 16, 3) + r('acc', x + 5, 10, 18, 6, 2) + r('line', x + 5, 21, 18, 3, 1.5) + r('line', x + 5, 29, 18, 3, 1.5) + '</g>';
+  const bolt = (x, y) => `<path class="px-acc" d="M${x + 2} ${y - 11}l-9 13h6l-2 9 9-13h-6z"/>`;
+  const sun = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><circle class="px-acc" r="5.5"/><path class="px-line-on" d="M0-9v-3 M0 9v3 M9 0h3 M-9 0h-3 M6.4 6.4l2.1 2.1 M-6.4-6.4l-2.1-2.1 M6.4-6.4l2.1-2.1 M-6.4 6.4l-2.1 2.1"/></g>`;
+  const clip = (x) => r('win', x, 14, 20, 32, 3) + r('dev', x + 6, 11, 8, 6, 2) + r('line', x + 4, 23, 12, 2.4, 1.2) + r('line', x + 4, 29, 12, 2.4, 1.2) + r('line', x + 4, 35, 7, 2.4, 1.2);
+  const pointer = (x, y) => `<path class="px-cur" d="M${x} ${y}v13l3.5-3.2 2.3 5 2.3-1-2.3-5h4.7z"/>`;
+  const lock = (x, y) => r('acc', x - 6, y - 1, 12, 10, 2) + `<path class="px-line-on" d="M${x - 3.5} ${y - 1}v-3.5a3.5 3.5 0 0 1 7 0v3.5"/>`;
+  const speaker = '<path class="px-dev" d="M14 24h7l10-8v28l-10-8h-7z"/>';
+  const waves = '<path class="px-line-on" d="M38 24q4 6 0 12 M44 20q7 10 0 20"/>';
+  const pad = '<path class="px-dev" d="M32 13h32c7 0 9 6 11 16s2 18-3 18c-4 0-7-7-11-7H35c-4 0-7 7-11 7-5 0-5-8-3-18s4-16 11-16z"/>';
+  const stick = (x, y) => `<circle class="px-scr" cx="${x}" cy="${y}" r="4"/>`;
+  // One thing on two devices' screens: grey where it was, coloured where it goes on. draw(x, its class), 24 wide.
+  const across = (draw) => screen(6, 14, 36, 26, draw(12, 'line')) + screen(54, 14, 36, 26, draw(60, 'acc')) + '<path class="px-dash" d="M44 27h8"/>';
+  const PICS = {
+    off: () => screen(28, 11, 40, 28) + '<path class="px-stroke" d="M48 18.5v6 M43.8 21.2a6 6 0 1 0 8.4 0"/>',
+    mirror: () => screen(6, 14, 38, 26, win(13, 20, 22, 13)) + screen(52, 14, 38, 26, win(59, 20, 22, 13)),
+    extend: () => screen(6, 14, 38, 26, r('acc', 32, 20, 10, 13, 1)) + screen(52, 14, 38, 26, r('acc', 54, 20, 14, 13, 1)) + '<path class="px-dash" d="M44 26.5h8"/>',
+    'bar-top': () => bar(strip(28, 11, 40, 7)),
+    'bar-bottom': () => bar(strip(28, 42, 40, 7)),
+    'bar-left': () => bar(strip(15, 17, 7, 26)),
+    'bar-right': () => bar(strip(74, 17, 7, 26)),
+    'bar-none': () => bar(''),
+    'pop-twindesk': () => r('win', 42, 28, 48, 27, 4) + r('acc', 46, 32, 8, 8, 2.5) + r('line', 58, 33, 26, 2.4, 1.2) + r('line', 58, 38, 18, 2.4, 1.2) + r('acc', 46, 45, 18, 6, 2) + r('line', 67, 45, 18, 6, 2),
+    'pop-system': () => r('win', 46, 38, 44, 17, 2) + r('line', 50, 43, 7, 7, 1.5) + r('line', 61, 43, 24, 2.4, 1.2) + r('line', 61, 48, 16, 2.4, 1.2),
+    'pop-none': () => '<path class="px-stroke" d="M41 35v-7a7 7 0 0 1 14 0v7l2 2.5H39z M45.5 41a2.5 2.5 0 0 0 5 0 M36 18l24 25"/>',
+    'look-card': () => r('win', 50, 30, 40, 24, 4) + r('acc', 54, 34, 8, 8, 2.5) + r('line', 65, 35, 20, 2.4, 1.2) + r('line', 65, 40, 14, 2.4, 1.2) + r('line', 54, 47, 31, 3, 1.5),
+    'look-capsule': () => r('win', 24, 6, 48, 13, 6.5) + r('acc', 27, 8.5, 8, 8, 4) + r('line', 39, 11.3, 26, 2.4, 1.2),
+    home: () => '<path class="px-stroke" d="M16 26l12-10 12 10 M19.5 24v13h17V24"/>' + r('win', 50, 10, 36, 16, 3) + r('win', 50, 32, 36, 16, 3) + r('line', 54, 14, 18, 2.4, 1.2) + r('line', 54, 36, 18, 2.4, 1.2),
+    connection: () => screen(8, 16, 36, 24) + r('dev', 68, 12, 18, 34, 4) + r('scr', 70, 15, 14, 28, 2) + '<path class="px-dash" d="M46 29h20"/><circle class="px-acc" cx="56" cy="29" r="4"/>',
+    light: () => mini('light', 0),
+    dark: () => mini('dark', 0),
+    system: () => '<svg x="0" y="0" width="48" height="60" viewBox="0 0 48 60">' + mini('light', 0) + '</svg><svg x="48" y="0" width="48" height="60" viewBox="48 0 48 60">' + mini('dark', 0) + '</svg>',
+    solid: () => deck + tiles('solid', 20, 12, 3, 2, 16, 4),
+    glass: () => deck + tiles('glass', 20, 12, 3, 2, 16, 4),
+    outline: () => deck + tiles('outline', 20, 12, 3, 2, 16, 4),
+    landscape: () => r('dev', 13, 11, 70, 38, 5) + r('scr', 16, 13.5, 64, 33, 3) + tiles('solid', 20.5, 19.75, 5, 2, 9, 2.5),
+    portrait: () => phone(tiles('solid', 38.75, 10.25, 2, 4, 8, 2.5)),
+    // Playback: at once, evenly, or a few frames kept ready
+    'pace-fast': () => screen(24, 6, 48, 36, bolt(48, 24)),
+    'pace-smooth': () => screen(24, 6, 48, 36, '<path class="px-line-on" d="M31 24c4-9 8-9 12 0s8 9 12 0 6-8 10-2"/>'),
+    'pace-steady': () => screen(24, 6, 48, 36, [0, 1, 2, 3].map((i) => r('acc', 32 + i * 8.5, 16, 5.5, 16, 1.5)).join('')),
+    // Keep awake
+    'awake-off': () => '<path class="px-stroke" d="M54 40a14 14 0 1 1-8-24 11 11 0 0 0 8 24z"/>',
+    'awake-connected': () => screen(8, 16, 36, 24, sun(26, 28, 0.6)) + r('dev', 70, 14, 16, 32, 4) + r('scr', 72, 17, 12, 26, 2) + '<path class="px-dash" d="M47 29h20"/>',
+    'awake-always': () => screen(24, 6, 48, 36, sun(48, 24, 0.95)),
+    // Clipboard: as soon as it's copied, or with the pointer
+    'clip-instant': () => clip(12) + clip(64) + bolt(48, 30),
+    'clip-switch': () => clip(12) + clip(64) + '<path class="px-dash" d="M35 38h25"/>' + pointer(43, 17),
+    // How a phone is reached: found by itself, through wireless debugging, or through the app on it
+    // Sound held back: none, a little, more
+    'buf-0': () => speaker + waves,
+    'buf-100': () => speaker + r('acc', 45, 23, 5, 14, 1.5) + r('acc', 53, 23, 5, 14, 1.5) + `<g transform="translate(18 0)">${waves}</g>`,
+    'buf-250': () => speaker + [0, 1, 2, 3].map((i) => r('acc', 43 + i * 7, 23, 4.5, 14, 1.5)).join('') + `<g transform="translate(26 0)">${waves}</g>`,
+    // The controller games see: its sticks and buttons where they are on the real one
+    'pad-xbox': () => pad + stick(37, 25) + stick(55, 34) + '<circle fill="#ff9f0a" cx="61" cy="20" r="2"/><circle fill="#ff3b30" cx="65.5" cy="24.5" r="2"/><circle fill="#30b94d" cx="61" cy="29" r="2"/><circle fill="#0a84ff" cx="56.5" cy="24.5" r="2"/><path class="px-stroke-d" d="M41 31v6 M38 34h6"/>',
+    'pad-ds4': () => pad + stick(41, 34) + stick(55, 34) + r('acc', 42, 17.5, 12, 7, 1.5) + '<path class="px-stroke-d" d="M35.5 21v7 M32 24.5h7"/><circle class="px-stroke-d" cx="61.5" cy="21" r="1.3"/><circle class="px-stroke-d" cx="65" cy="24.5" r="1.3"/><circle class="px-stroke-d" cx="61.5" cy="28" r="1.3"/><circle class="px-stroke-d" cx="58" cy="24.5" r="1.3"/>',
+    // Where the mouse and keyboard reach: the desktop, or the sign-in screen and Windows' prompts too
+    'reach-simple': () => screen(24, 6, 48, 36, win(32, 14, 26, 17) + pointer(53, 22)),
+    'reach-system': () => screen(24, 6, 48, 36, lock(48, 25) + pointer(58, 22)),
+    // Phone unlock on the lock screen: asks at once, or from the list of ways to sign in
+    'unlock-default': () => screen(8, 12, 42, 30, lock(29, 27)) + r('dev', 66, 11, 20, 38, 4.5) + r('scr', 68, 14, 16, 32, 2.5) + '<path class="px-dash" d="M52 28h12"/><path class="px-line-on" d="M72.5 31l3 3 5-7"/>',
+    'unlock-menu': () => screen(24, 6, 48, 36, lock(37, 24) + r('acc', 49, 14, 17, 5, 1.5) + r('line', 49, 21.5, 17, 5, 1.5) + r('line', 49, 29, 17, 5, 1.5)),
+    // ReZume: what's open on one device goes on, in colour, on the other
+    'rz-web': () => across((x, c) => r(c, x, 19, 24, 3.5, 1.2) + r('line', x, 25, 24, 2, 1) + r('line', x, 29, 15, 2, 1)),
+    'rz-video': () => across((x, c) => `<path class="px-${c}" d="M${x + 8} 19v9l8-4.5z"/>` + r('line', x, 31, 24, 2, 1) + r(c, x, 31, 14, 2, 1)),
+    'rz-docs': () => across((x, c) => r('win', x + 5, 17, 14, 18, 1.5) + r(c, x + 7.5, 20, 9, 2, 1) + r('line', x + 7.5, 24.5, 9, 1.8, 0.9) + r('line', x + 7.5, 28.5, 6, 1.8, 0.9)),
+    'rz-live': () => r('win', 28, 8, 34, 44, 3) + r('line', 34, 16, 22, 2.6, 1.3) + r('line', 34, 23, 22, 2.6, 1.3) + r('acc', 34, 30, 15, 2.6, 1.3) + '<path class="px-acc" d="M52 41l2-6 14-14 4 4-14 14z"/>',
+    'rz-window': () => across((x, c) => r('win', x + 1, 18, 22, 15, 2) + r(c, x + 1, 18, 22, 4, 2)),
+    'rz-apps': () => r('dev', 14, 9, 22, 42, 4.5) + r('scr', 16.5, 12, 17, 36, 2.5) + r('acc', 20, 25, 10, 10, 3) + '<path class="px-dash" d="M39 30h8"/>' + screen(50, 14, 38, 26, r('acc', 64, 21, 11, 11, 3)),
+    'rz-mirror': () => screen(16, 5, 64, 41, r('dev', 38, 10, 18, 31, 3) + r('acc', 40, 13, 14, 25, 1.5)),
+    'at-bar': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 36, 38.5, 4, 4, 1) + r('acc', 43, 37.5, 6, 6, 1.5) + r('win', 52, 38.5, 4, 4, 1)),
+    'at-tray': () => screen(16, 5, 64, 41, r('line', 18, 37, 60, 7, 1) + r('win', 58, 38.5, 4, 4, 2) + r('win', 64, 38.5, 4, 4, 2) + r('acc', 70, 37.5, 6, 6, 3)),
+    'at-menubar': () => screen(16, 5, 64, 41, r('line', 18, 7, 60, 6, 1) + r('win', 60, 8, 4, 4, 2) + r('acc', 67, 7, 6, 6, 3)),
+    'at-page': () => r('win', 12, 8, 72, 44, 4) + r('scr', 12, 8, 20, 44, 4) + r('line', 16, 15, 12, 3, 1.5) + r('line', 16, 22, 12, 3, 1.5) + r('acc', 38, 14, 40, 12, 3) + r('line', 38, 31, 40, 3, 1.5) + r('line', 38, 38, 26, 3, 1.5),
+    'ctl-top': () => phone(strip(35.5, 6, 25, 7)),
+    'ctl-side': () => phone(r('acc', 66, 10, 9, 40, 3) + dots(70.5, 22, 0, 8)),
+    'ctl-bottom': () => phone(strip(35.5, 47, 25, 7)),
+  };
+
+  // A choice in a few words beside a row: its icon before each (option.icon, one of these: 20 x 20 lines), in every app's kit.
+  const ICON = {
+    apps: 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z', off: 'M10 3v6.5 M6.2 5.8a6 6 0 1 0 7.6 0',
+    system: 'M3 4h14v9H3z M7 17h6 M10 13v4', show: 'M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+    hide: 'M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z M4 16 16 4', quiet: 'M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M3.5 3.5l13 13',
+    ring: 'M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M8.5 16.5a1.5 1.5 0 0 0 3 0', vibrate: 'M7 4h6v12H7z M4.5 7v6 M2.5 8.5v3 M15.5 7v6 M17.5 8.5v3',
+    back: 'M3 6.5h3l1.5-2h5l1.5 2h3V16H3z M10 8.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z', front: 'M10 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M4 16.5c.5-3 3-4.5 6-4.5s5.5 1.5 6 4.5',
+    small: 'M7 7h6v6H7z', wide: 'M3 7h14v6H3z', large: 'M4 4h12v12H4z', list: 'M7 5h10 M7 10h10 M7 15h10 M3.5 5h.1 M3.5 10h.1 M3.5 15h.1',
+    speaker: 'M4 8h3l4-3v10l-4-3H4z M14 7.5c1 .8 1 4.2 0 5', pick: 'M3 5l1.5 1.5L7 4 M10 5.5h7 M3 11l1.5 1.5L7 10 M10 11.5h7 M10 16h7',
+    auto: 'M4.5 8a6 6 0 0 1 10.5-1.5 M15.5 3.5v3.5H12 M15.5 12A6 6 0 0 1 5 13.5 M4.5 16.5V13H8', ask: 'M3 4.5h14v9H8.5L5 16.5v-3H3z M10 7v3 M10 11.7v.1',
+  };
+  // An action's icon before its words, as the buttons of a device's card (.btn.ico): UI.btnIcon(button, name, text) sets
+  // both, and again when they change (Mute, Unmute). Only what changed is written.
+  const ACT = {
+    open: 'M11.5 4H16v4.5 M16 4l-7 7 M13.5 11.5V16H4V6.5h4.5', stop: 'M6 6h8v8H6z', close: 'M5.5 5.5l9 9 M14.5 5.5l-9 9', all: 'M4 10h12 M11.5 5.5 16 10l-4.5 4.5',
+    mic: 'M10 3a2 2 0 0 1 2 2v4.5a2 2 0 0 1-4 0V5a2 2 0 0 1 2-2z M5.5 9.5a4.5 4.5 0 0 0 9 0 M10 14v3', micOff: 'M12 8V5a2 2 0 0 0-4 0v4.5a2 2 0 0 0 2.8 1.8 M5.5 9.5A4.5 4.5 0 0 0 12.7 13 M14.5 9.5v.5 M10 14v3 M3.5 3.5l13 13',
+    call: 'M6 3h2.5l1.2 3.2-1.7 1.3a9 9 0 0 0 4.5 4.5l1.3-1.7 3.2 1.2V16a1 1 0 0 1-1 1A13 13 0 0 1 3 4a1 1 0 0 1 1-1z',
+    hangup: 'M6 3h2.5l1.2 3.2-1.7 1.3a9 9 0 0 0 4.5 4.5l1.3-1.7 3.2 1.2V16a1 1 0 0 1-1 1A13 13 0 0 1 3 4a1 1 0 0 1 1-1z',
+    hold: 'M7.5 5v10 M12.5 5v10', resume: 'M6.5 4.5v11l9-5.5z', silence: ICON.quiet, sound: ICON.speaker,
+    trash: 'M4 5.5h12 M8 5.5V4h4v1.5 M5.5 5.5l.8 11h7.4l.8-11 M8.5 8.5v5 M11.5 8.5v5', clear: 'M4 6h12 M4 10h7 M4 14h4 M12.5 12.5l4 4 M16.5 12.5l-4 4',
+    link: 'M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.5-2.5a3.2 3.2 0 0 0-4.5-4.5l-.8.8 M11.5 8.5a3.2 3.2 0 0 0-4.5 0L4.5 11a3.2 3.2 0 0 0 4.5 4.5l.8-.8', unlink: 'M8.5 11.5l-1 1a3 3 0 0 1-4.2-4.2l2.2-2.2 M11.5 8.5l1-1a3 3 0 0 1 4.2 4.2l-2.2 2.2 M3 3l14 14',
+    power: 'M10 3v6.5 M6.2 5.8a6 6 0 1 0 7.6 0', refresh: 'M15.8 8A6 6 0 1 0 16 11.5 M16 4v4h-4', undo: 'M4 8h8a4 4 0 0 1 0 8H8 M7 5 4 8l3 3', prev: 'M12 4.5 6.5 10l5.5 5.5',
+    copy: 'M7 7h9v9H7z M4 13V4h9', folder: 'M2.5 5h5.5l1.5 2h8v9.5h-15z', save: 'M10 3v9 M6.5 8.5 10 12l3.5-3.5 M4 15.5h12', share: 'M10 13V3.5 M6.5 7 10 3.5 13.5 7 M4.5 10.5V16h11v-5.5', send: 'M17 3 3 8.5l5.5 2.5L11 16.5z M8.5 11 17 3',
+    check: 'M4.5 10.5l3.5 3.5 7.5-8', edit: 'M4 16l.8-3.5L13 4.3l2.7 2.7-8.2 8.2z M11.5 5.8l2.7 2.7', gear: 'M3 6h6 M13 6h4 M11 4v4 M3 14h3 M10 14h7 M8 12v4', fix: 'M12.5 4.2a4 4 0 0 0-3.8 5.3L3.5 14.7l1.8 1.8 5.2-5.2a4 4 0 0 0 5.3-4.8L13.3 9 11 6.7z',
+    wifi: 'M2.5 7.5a11 11 0 0 1 15 0 M5 10.3a7.3 7.3 0 0 1 10 0 M7.6 13a3.5 3.5 0 0 1 4.8 0 M10 15.8v.1', bluetooth: 'M6 6.5l8 7-4 3.5V3l4 3.5-8 7', data: 'M4 16v-3 M8 16v-6 M12 16V7 M16 16V4', torch: 'M6.5 3h7v3l-1.5 3v8h-4V9L6.5 6z M10 11v1.5',
+    phone: 'M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z M9 15h2', lock: 'M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9', sleep: 'M15 13.8A6.6 6.6 0 0 1 6.8 5.3a6.6 6.6 0 1 0 8.2 8.5z M10.3 6.2h2.9l-2.9 3.4h2.9 M14.6 2.6h2.6l-2.6 3h2.6', sun: 'M10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z M10 2.5v1.5 M10 16v1.5 M2.5 10H4 M16 10h1.5 M4.7 4.7l1 1 M14.3 14.3l1 1 M15.3 4.7l-1 1 M5.7 14.3l-1 1',
+    battery: 'M2.5 6.5h13v7h-13z M17.5 9v2 M5 9v2', camera: ICON.back, doc: 'M5 2.5h6.5L15 6v11.5H5z M11.5 2.5V6H15 M7.5 10h5 M7.5 13h5', code: 'M3.5 3.5h5v5h-5z M11.5 3.5h5v5h-5z M3.5 11.5h5v5h-5z M11.5 11.5h2v2h-2z M16 16v.1', shelf: 'M3 11l2-6.5h10L17 11v5H3z M3 11h4l1 2h4l1-2h4',
+    terminal: 'M3 4h14v12H3z M6 8l2.5 2L6 12 M10 12h4', add: 'M10 4v12 M4 10h12', search: 'M8.5 3.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10z M12.2 12.2 16.5 16.5', eject: 'M10 4l6 7H4z M4 15h12', swap: 'M4 7h11 M12 4l3 3-3 3 M16 13H5 M8 10l-3 3 3 3',
+    drive: 'M3 12h14v4H3z M14 14h.1 M10 3v6 M7 6l3 3 3-3', pad: 'M6 6h8a4 4 0 0 1 3.5 4l.3 4a1.7 1.7 0 0 1-3 1L13 13H7l-1.8 2a1.7 1.7 0 0 1-3-1l.3-4A4 4 0 0 1 6 6z M6.5 8v2.5 M5.3 9.2h2.5 M13 8.5v.1 M14 10.2v.1',
+    up: 'M10 16V4 M5 9l5-5 5 5', down: 'M10 4v12 M5 11l5 5 5-5', top: 'M4 3.5h12 M10 17V7 M5.5 11.5 10 7l4.5 4.5',
+    globe: 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M2.5 10h15 M10 2.5c-2.2 2.3-2.2 12.7 0 15 M10 2.5c2.2 2.3 2.2 12.7 0 15',
+    disk: 'M4 4.5h12V9H4z M4 11h12v4.5H4z M7 6.7v.1 M7 13.2v.1', bolt: 'M11.2 2.5 5 11.2h4.4l-.6 6.3L15 8.8h-4.4z', cursor: 'M5 3l10 6-4.5 1.2L8.5 15z', devices: 'M2 5h9v6.5H2z M5 14h3 M6.5 11.5V14 M13 4h5v12h-5z M15 13.5h1',
+    callIn: 'M15 5 6 14 M6 7.5V14h6.5', callOut: 'M5 15l9-9 M7.5 6H14v6.5', callMissed: 'M3.5 6 10 12.5 16.5 6 M3.5 11V6h5', erase: 'M7.5 5H17v10H7.5L3 10z M10 8l4 4 M14 8l-4 4', person: ICON.front, sparkle: 'M10 3l1.7 5.3L17 10l-5.3 1.7L10 17l-1.7-5.3L3 10l5.3-1.7z',
+    keypad: 'M5 5h.1 M10 5h.1 M15 5h.1 M5 10h.1 M10 10h.1 M15 10h.1 M5 15h.1 M10 15h.1 M15 15h.1',
+  };
+  const LINES = { ...ICON, ...ACT, back: ACT.prev }; // ICON's back is a camera's
+  // One of them by itself; no name, or one that isn't here: its room, empty.
+  UI.lineIcon = (name) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 20 20');
+    s.setAttribute('class', 'line-ic');
+    s.setAttribute('aria-hidden', 'true');
+    if (LINES[name]) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', LINES[name]); s.append(p); }
+    return s;
+  };
+  // The line under a device in the sidebar; ⚡ at its end is drawn (ui-look.css), not a character of whichever font has one.
+  UI.phoneSub = (e, text) => {
+    const chg = / ⚡$/.test(text), say = chg ? text.slice(0, -2) : text;
+    if (e.textContent !== say) e.textContent = say;
+    e.classList.toggle('chg', chg);
+    return e;
+  };
+  // The languages: the app's own list, each in its own words, in English, and its flag (Traditional Chinese has none).
+  UI.LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰']];
+  UI.btnIcon = (b, name, text) => {
+    if (b.dataset.ic !== name) {
+      b.dataset.ic = name;
+      const old = b.querySelector(':scope > svg.bi');
+      if (old) old.remove();
+      b.insertAdjacentHTML('afterbegin', `<svg class="bi" viewBox="0 0 20 20" aria-hidden="true"><path d="${LINES[name]}"/></svg>`);
+      b.classList.add('ico');
+    }
+    const words = [...b.childNodes].find((n) => n.nodeType === 3);
+    if (text !== undefined && (!words || words.nodeValue !== text)) { if (words) words.nodeValue = text; else b.append(text); }
+    return b;
+  };
+  const plainSeg = UI.segmented;
+  if (plainSeg) UI.segmented = function (options, onChange) {
+    const seg = plainSeg.call(UI, options, onChange);
+    options.forEach((o, i) => {
+      if (!o.icon) return;
+      const ic = UI.el('span', { class: 'seg-ic', attrs: { 'aria-hidden': 'true' } });
+      ic.innerHTML = `<svg viewBox="0 0 20 20"><path d="${ICON[o.icon] || LINES[o.icon]}"/></svg>`;
+      seg.el.children[i].prepend(ic);
+    });
+    return seg;
+  };
+
+  // A drawing by itself: one of PICS, or svg of 96 x 60.
+  UI.pic = (name, svg = '') => {
+    const pic = UI.el('span', { class: 'px', attrs: { 'aria-hidden': 'true' } });
+    pic.innerHTML = `<svg viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice">${desk}${svg || (PICS[name] ? PICS[name]() : '')}</svg>`;
+    return pic;
+  };
+  // Rows as cards beside each other, a drawing of what each does on top (ReZume): [[row, pic]…]. They stay the rows
+  // they were: their switch, their words, hidden or not.
+  UI.picRows = (list) => UI.el('div', { class: 'pic-rows' }, list.filter((x) => x[0]).map(([row, pic]) => { row.prepend(UI.pic(pic)); return row; }));
+
+  // options: [{ value, label, pic }], pic one of PICS (the value when it's left out).
+  UI.pictures = (options, onChange, label = '') => {
+    const box = UI.el('div', { class: 'picks', attrs: { role: 'radiogroup', 'aria-label': label } });
+    const btns = options.map((o) => {
+      const pic = UI.pic(o.pic || o.value);
+      const b = UI.el('button', { class: 'pick', title: o.title || '', attrs: { role: 'radio', type: 'button' } }, [pic, UI.el('span', { text: o.label })]);
+      b.onclick = () => onChange(o.value);
+      box.append(b);
+      return [o.value, b];
+    });
+    return {
+      el: box,
+      set(v) {
+        for (const [val, b] of btns) {
+          b.classList.toggle('on', val === v);
+          b.setAttribute('aria-checked', String(val === v));
+        }
+      },
+      disable(d) { for (const [, b] of btns) b.disabled = !!d; },
+    };
+  };
+
   UI.look = (look) => {
     if (look && look.style) {
-      document.documentElement.classList.toggle('glass', !look.skin && look.style !== 'simple');
+      document.documentElement.classList.toggle('glass', look.skin ? look.skin.base === 'glass' : look.style !== 'simple');
       SkinLook.set(look.skin, look.themeAccent);
-      if (look.skin) { applied = ''; return; } // its own accents: set there
+      if (look.skin && !look.skin.base) { applied = ''; return; } // its own accents: set there
     }
     const c = look && look.color;
     if (!c || c === applied) return;
@@ -23,11 +230,11 @@
     document.documentElement.style.setProperty('--accent', c);
   };
 
-  // Glass (the default: the iPad app's look), Simple (flat, as before), or a theme of a plugin: each as a small window in
+  // Aether (the default; 'glass' in the settings), Simple (flat, as before), or a theme of a plugin: each as a small window in
   // its colours, light or dark as this one is.
   // The screen window's toolbar (Extend, Mirror, Frame generation…): the side it comes in from, or none.
   // Receive screen, on every computer.
-  UI.barSides = () => [['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right'], ['none', 'None']].map(([value, l]) => ({ value, label: I18n.t(l) }));
+  UI.barPick = (onChange) => UI.pictures([['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right'], ['none', 'None']].map(([value, l]) => ({ value, label: I18n.t(l), pic: 'bar-' + value })), onChange, I18n.t('Toolbar'));
   UI.barRow = (pick) => UI.row(I18n.t('Toolbar'), I18n.t('The side of the screen window it comes in from when the pointer gets there'), [pick]);
 
   UI.styleRow = (onChange) => {
@@ -42,7 +249,7 @@
       if (key !== built) {
         built = key;
         box.replaceChildren(...list.map((s) => {
-          const mini = UI.el('div', { class: s.value === 'glass' ? 'mini glassy' : 'mini' }, [1, 2, 3, 4, 5, 6].map(() => document.createElement('i')));
+          const mini = UI.el('div', { class: s.value === 'glass' || s.base === 'glass' ? 'mini glassy' : 'mini' }, [1, 2, 3, 4, 5, 6].map(() => document.createElement('i')));
           const both = (k) => `light-dark(${s.light[k] || s.light.background}, ${s.dark[k] || s.dark.background})`;
           ['background', 'sidebar', 'card', 'accent'].forEach((k, i) => mini.style.setProperty(`--m${i}`, both(k)));
           [0, 1, 2].forEach((i) => mini.style.setProperty(`--t${i}`, s.colors ? s.colors[i] : both('accent')));
@@ -62,9 +269,9 @@
   };
 
   UI.themeRow = (onChange) => {
-    const seg = UI.segmented([
+    const seg = UI.pictures([
       { value: 'system', label: t('System') }, { value: 'light', label: t('look.light') }, { value: 'dark', label: t('look.dark') },
-    ], onChange);
+    ], onChange, t('Theme'));
     const row = UI.row(t('Theme'), t('System follows this computer’s light or dark setting'), [seg.el]);
     row.render = (v) => seg.set(v || 'system');
     return row;
@@ -88,7 +295,7 @@
     };
     row.render = (look) => {
       if (!look) return;
-      const own = look.skin ? look.skin.accents || [] : null;
+      const own = look.skin && !look.skin.base ? look.skin.accents || [] : null;
       row.hidden = !!own && !own.length;
       const key = JSON.stringify([look.os, look.skin, look.accents]);
       if (key !== built) {
@@ -181,6 +388,7 @@
   // Nothing connected (shared/ui-kinds.js, UI.anyConnected): only the tabs that work alone (alone: true),
   // and those only then (only: 'none': File Sharing's Share by QR code, which is in Send & receive after).
   //   const t = UI.tabbed(pageId, [{ id, title, cards: [card | null], toggle?: { get(s), set(v) }, alone?, only? }]); t.update(s)
+  // icon: a name of UI.lineIcon's, before the title.
   UI.tabbed = (page, groups) => {
     const key = `td.tab.${page}`;
     let at = '';
@@ -193,7 +401,7 @@
     const tabs = groups.map((g) => {
       const cards = g.cards.filter(Boolean);
       const box = UI.el('div', { class: 'tab-pane', attrs: { role: 'tabpanel' } }, cards);
-      const b = UI.el('button', { class: 'tab-btn', text: g.title, attrs: { role: 'tab' } });
+      const b = UI.el('button', { class: 'tab-btn', attrs: { role: 'tab' } }, [g.icon ? UI.lineIcon(g.icon) : null, UI.el('span', { text: g.title })]);
       b.onclick = () => show(g.id);
       let sw = null, tog = null;
       const item = UI.el('span', { class: 'tab-item' }, [b]);
@@ -306,6 +514,19 @@
   // Before scrolling to something in a page: the section it's in is the one shown.
   UI.reveal = (node) => { const w = node && node.closest && node.closest('.sections.tabs'); if (w) w.reveal(node); };
 
+  // The icon of a page's section, by its name; a plugin's own gets a plugin's.
+  const SECTIONS = {
+    lock: ['Permissions', 'Security', 'Unlock'], power: ['Startup'], hide: ['Privacy'], sparkle: ['Appearance', 'Look and feel'], globe: ['Language', 'Tailscale'],
+    doc: ['Tutorial', 'Your files'], wifi: ['Network and Bluetooth', 'Nearby'], terminal: ['Wireless debugging'], cursor: ['Right-click menu', 'Feel'], swap: ['Your own relay'],
+    system: ['This computer', 'Screen', 'Screens'], link: ['Connections', 'Paired'], gear: ['Advanced', 'Settings', 'Controls'], share: ['Sharing'], devices: ['Devices', 'Right now'],
+    data: ['Statistics'], speaker: ['Sound and control', 'Sound'], disk: ['Portable', 'Display driver'], sun: ['Quality'], keypad: ['More', 'Hotkey'], apps: ['Plugins & Modules'],
+  };
+  let sectionIcons = null;
+  const secIcon = (name) => {
+    if (!sectionIcons) sectionIcons = new Map(Object.entries(SECTIONS).flatMap(([icon, l]) => l.map((w) => [t(w), icon])));
+    return UI.lineIcon(sectionIcons.get(name) || 'apps');
+  };
+
   // General: the sections' list beside the one that is open, and only that one shown. The choice lasts as long as the
   // window. The others are put away by a class, never hidden: search still finds what's in them.
   function sectionTabs(cards) {
@@ -315,7 +536,7 @@
     let want = null;
     const titles = cards.map((c) => { const x = c.querySelector('.card-title span'); return x ? x.textContent : ''; }); // a plugin's card has its title from the start
     const links = cards.map((c, i) => {
-      const b = UI.el('button', { class: 'sec-link', text: titles[i], attrs: { role: 'tab' } });
+      const b = UI.el('button', { class: 'sec-link', attrs: { role: 'tab' } }, [secIcon(titles[i]), UI.el('span', { text: titles[i] })]);
       b.onclick = () => open(c);
       list.append(b);
       c.setAttribute('role', 'tabpanel');
@@ -429,7 +650,8 @@
     };
     const links = cards.map((c) => {
       const title = c.querySelector('.card-title span');
-      const b = UI.el('button', { class: 'sec-link', text: title ? title.textContent : '' });
+      const name = title ? title.textContent : '';
+      const b = UI.el('button', { class: 'sec-link' }, [secIcon(name), UI.el('span', { text: name })]);
       b.onclick = () => {
         const s = box();
         if (s) s.scrollTo({ top: s.scrollTop + c.getBoundingClientRect().top - under(s) - 14, behavior: 'smooth' });

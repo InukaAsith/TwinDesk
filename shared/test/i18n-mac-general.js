@@ -28,6 +28,8 @@ function render(locale) {
     switch: (change, options) => ({ change, ...options, set(value) { this.value = value; }, disable() {} }),
     select: (options, change) => el('select', { options, change, set(value) { this.value = value; } }),
     segmented: (options, change) => ({ el: el('segmented', { options, change }), set(value) { this.value = value; } }),
+    langPicker: (change) => el('langs', { change, set(value) { this.value = value; } }),
+    pictures(options, change) { return this.segmented(options, change); },
     mediaControlsRow: () => ({ el: el('media'), update() {} }),
     enginesRows: () => ({ rows: [], update() {} }), // shared/ui-engines.js
     // shared/ui-look.js
@@ -58,11 +60,11 @@ function render(locale) {
   assert.deepStrictEqual(calls.at(-1), ['setProximityLock', true]);
   general({ ...s, app: { proximityLock: true } });
   assert.strictEqual(proximityLock.children[0].value, true);
-  const selectors = nodes.filter((n) => n.tag === 'select' && n.options.some((o) => o.value === 'en')); // the language pickers (Advanced has the input protocol's)
+  const selectors = nodes.filter((n) => n.tag === 'langs' || (n.tag === 'select' && n.options.some((o) => o.value === 'en'))); // the language pickers (Advanced has the input protocol's)
   assert.strictEqual(selectors.length, 2, 'General and Setup both expose the language selector');
   for (const selector of selectors) {
     assert.strictEqual(selector.value, locale);
-    assert.deepStrictEqual(Array.from(selector.options, (o) => o.label), ['🇬🇧 English', '🇨🇳 简体中文', '繁體中文', '🇷🇺 Русский', '🇹🇷 Türkçe', '🇧🇷 Português (Brasil)', '🇩🇪 Deutsch', '🇪🇸 Español', '🇮🇱 עברית', '🇵🇱 Polski', '🇮🇳 ਪੰਜਾਬੀ', '🇮🇹 Italiano', '🇺🇦 Українська', '🇱🇰 සිංහල']);
+    if (selector.options) assert.deepStrictEqual(Array.from(selector.options, (o) => o.label), ['🇬🇧 English', '🇨🇳 简体中文', '繁體中文', '🇷🇺 Русский', '🇹🇷 Türkçe', '🇧🇷 Português (Brasil)', '🇩🇪 Deutsch', '🇪🇸 Español', '🇮🇱 עברית', '🇵🇱 Polski', '🇮🇳 ਪੰਜਾਬੀ', '🇮🇹 Italiano', '🇺🇦 Українська', '🇱🇰 සිංහල']);
     selector.change(locale === 'en' ? 'zh-CN' : 'en');
   }
   assert.strictEqual(calls.filter(([key]) => key === 'setLanguage').length, 2);
