@@ -89,8 +89,16 @@ class Wired extends EventEmitter {
     const known = this.byDevice.get(deviceId);
     if (known) return this.plugged.has(known) ? known : null;
     const taken = new Set(this.byDevice.values());
-    const free = [...this.plugged.keys()].filter((s) => !taken.has(s));
+    // A phone without TwinDesk on the cable (one that only shares its internet, say) isn't this one.
+    const free = [...this.plugged.keys()].filter((s) => !taken.has(s) && !(this.plugged.get(s) || {}).noApp);
     return free.length === 1 ? free[0] : null;
+  }
+
+  // TwinDesk isn't on the phone on this cable: kept as plugged (looked at again after RETRY_MS), never
+  // taken for the phone a session is with.
+  _noApp(serial) {
+    const p = this.plugged.get(serial) || { nonce: '', linked: false };
+    this.plugged.set(serial, { ...p, at: Date.now(), noApp: true });
   }
 
   // The session with this phone is on Bluetooth or Wi-Fi while it's on a cable here: ask it onto
@@ -143,7 +151,7 @@ class Wired extends EventEmitter {
           continue;
         }
         if (p && (p.linked || Date.now() - p.at < RETRY_MS)) continue;
-        this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false });
+        this.plugged.set(s, { nonce: p ? p.nonce : '', at: Date.now(), linked: false, noApp: !!(p && p.noApp) });
         await this._invite(s);
       }
     } finally {
@@ -217,7 +225,7 @@ class Wired extends EventEmitter {
     const has = await this.adb.shell(serial, `pm path ${APP_ID}`, { timeout: 5000 });
     if (!/package:/.test(has.out)) {
       console.log(`[wired] ${serial}: TwinDesk is not installed on it (pm path said: ${(has.out || has.err || 'nothing').trim().slice(0, 120)}): nothing to connect`);
-      return;
+      return this._noApp(serial);
     }
     await this._tcpip(serial);
     const port = await this._reverse(serial, this.raw.port);
