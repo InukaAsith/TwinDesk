@@ -123,3 +123,93 @@ test('an app hidden in Apps is neither listed nor opened, and the list follows',
   f.settings.pcApps.hidden = []; f.apps.apply(); await new Promise(r => setTimeout(r, 900));
   assert.deepEqual(f.sent.at(-1).apps.map(a => a.id), ['app', 'other']);
 });
+
+const computer = 'Microsoft.Windows.Computer';
+const folder = { wid: 1, pid: 100, ppid: 50, exe: 'C:\\Windows\\EXPLORER.EXE', aumid: computer,
+  x: 10, y: 10, w: 400, h: 300 };
+const sibling = { ...folder, wid: 2, aumid: 'Microsoft.Windows.Explorer' };
+const editor = { wid: 3, pid: 200, ppid: 100, exe: 'C:\\editor.exe', aumid: 'editor' };
+
+async function openApp(t, id, before, minimized = [], exe = '') {
+  const { apps, helper } = fixture(t);
+  apps._apps = async () => [{ id, exe }];
+  helper.request = async cmd => ({ windows: cmd === 'deckMinWins' ? minimized : before });
+  apps._poll = () => {}; // drive each window-list refresh explicitly
+  await apps._launch(id);
+  return list => {
+    apps._match(list);
+    return apps.windows.map(w => w.wid);
+  };
+}
+
+test('This PC never expands to other Explorer windows or applications started by the shell', async t => {
+  const before = [sibling, editor, { ...editor, wid: 4, pid: 300, exe: 'other.exe' },
+    { ...editor, wid: 5, pid: 400, ppid: 30 }];
+  const refresh = await openApp(t, computer, before);
+  const all = [folder, ...before];
+  assert.deepEqual(refresh(all), [1]);
+  assert.deepEqual(refresh(all), [1]);
+  assert.deepEqual(refresh([{ ...folder, aumid: '' }, ...before]), [1]);
+  assert.deepEqual(refresh([{ ...folder, pid: 110 }, ...before]), []);
+  assert.deepEqual(refresh(before), []);
+});
+
+test('a shell launch can reuse a running folder process without learning another new application', async t => {
+  const refresh = await openApp(t, computer, [sibling]);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 2000 });
+  assert.deepEqual(refresh([sibling, editor]), []);
+  assert.deepEqual(refresh([sibling, editor, { ...folder, aumid: sibling.aumid }]), [1]);
+});
+
+test('restoring a minimized folder keeps its own dialogs and menus, excluding another folder’s', async t => {
+  const refresh = await openApp(t, computer, [sibling, editor], [folder]);
+  const menu = { ...folder, wid: 6, popup: true, owner: 1 };
+  const all = [sibling, folder, editor, { ...menu, wid: 7, owner: 2 }, menu,
+    { ...menu, wid: 8, popup: false }, { ...menu, wid: 9, owner: 0, x: 900 }];
+  assert.deepEqual(refresh(all), [1, 8, 6]);
+  assert.deepEqual(refresh(all), [1, 8, 6]);
+});
+
+test('an Explorer exe launch follows the new folder even with identical existing folders', async t => {
+  const exe = folder.exe.toLowerCase();
+  const refresh = await openApp(t, exe, [sibling], [], exe);
+  assert.deepEqual(refresh([sibling]), []);
+  assert.deepEqual(refresh([sibling, folder]), [1]);
+  assert.deepEqual(refresh([folder, sibling, editor]), [1]);
+});
+
+test('ambiguous folders and a missing pre-launch snapshot do not select an arbitrary folder', async t => {
+  const refresh = await openApp(t, computer, []);
+  assert.deepEqual(refresh([folder, { ...folder, wid: 2 }]), []);
+  assert.deepEqual(refresh([sibling, folder]), [1]);
+  const restored = await openApp(t, computer, [], [sibling]);
+  assert.deepEqual(restored([sibling]), []);
+  assert.deepEqual(restored([sibling, folder]), [1]);
+  const missing = await openApp(t, computer, undefined);
+  assert.deepEqual(missing([folder]), []);
+});
+
+test('ownerless menus follow the topmost folder at the menu origin', async t => {
+  const refresh = await openApp(t, computer, [sibling]);
+  const menu = { ...folder, wid: 6, popup: true, owner: 0, x: 50, y: 50 };
+  assert.deepEqual(refresh([menu, sibling, folder]), [1]);
+  assert.deepEqual(refresh([menu, folder, sibling]), [1, 6]);
+});
+
+test('ReZume still follows all Explorer folders without taking its child apps', t => {
+  const { apps } = fixture(t);
+  apps.adopt(folder.exe);
+  for (let i = 0; i < 2; i++) {
+    apps._match([folder, sibling, editor]);
+    assert.deepEqual(apps.windows.map(w => w.wid), [1, 2]);
+  }
+});
+
+test('a regular app still includes its other windows and child processes', async t => {
+  const refresh = await openApp(t, editor.aumid, [sibling]);
+  const all = [sibling, editor, { ...editor, wid: 4, aumid: '' },
+    { ...editor, wid: 5, pid: 300, ppid: editor.pid, aumid: '', exe: 'child.exe' }];
+  assert.deepEqual(refresh(all), [3]);
+  assert.deepEqual(refresh(all), [3, 4, 5]);
+  assert.deepEqual(refresh([...all, { ...folder, ppid: editor.pid }]), [3, 4, 5]);
+});
