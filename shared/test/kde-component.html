@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<meta charset="utf-8">
+<title>TwinDesk · KDE setup test</title>
+<link rel="stylesheet" href="../../linux/app.css">
+<link rel="stylesheet" href="../../linux/app-pages.css">
+<link rel="stylesheet" href="../ui-look.css">
+<style>body{display:block;overflow:auto;padding:28px}main{max-width:880px;margin:auto}section[hidden]{display:none}</style>
+<main>
+  <section id="page-apps"><h2>应用</h2></section>
+  <section id="page-general" hidden><h2>常规</h2></section>
+</main>
+<script src="../lang/zh-CN.js"></script>
+<script src="../protocol.js"></script>
+<script>
+  // Standalone renderer test. Simulate host state without invoking polkit or touching KWin.
+  window.I18n = { t: k => window.TwinDeskLanguages['zh-CN'][k] || k };
+  window.macshare = { kwinComponent(action) {
+    if (action === 'install') update('installed');
+    if (action === 'remove') update('missing');
+    if (action === 'check') update('external');
+  } };
+</script>
+<script src="../../linux/ui-kit.js"></script>
+<script src="../ui-look.js"></script>
+<script src="../../linux/ui-general.js"></script>
+<script src="../../linux/ui-apps.js"></script>
+<script>
+  const apps = document.querySelector('#page-apps');
+  const general = document.querySelector('#page-general');
+  const setupRow = kwinSetupRow();
+  general.append(UI.sections([UI.card('外观', [UI.row('主题', '')]),
+    UI.card(I18n.t('This computer'), [UI.row('桌面会话', 'KDE', ['Wayland']), setupRow])], { tabs: true }));
+  UI.gearView = (body, view) => body.append(...view.settings);
+  UI.peer = () => ({ name: 'Windows' });
+  UI.fill = text => (text || '').replaceAll('{name}', 'Windows');
+  const render = UI.tabs.find(tab => tab.id === 'apps').build(apps);
+  function update(state) {
+    const kwin = { state, managed: state === 'installed', version: '6.8.4' };
+    setupRow.update(kwin);
+    render({ link: { state: 'connected' }, apps: { list: [] }, macApps: {},
+      pcApps: { macAccepts: true, allow: true, kwin, wayland: true, kdeMoves: state !== 'missing' } });
+  }
+  window.addEventListener('macshare-go', e => {
+    general.hidden = e.detail !== 'general';
+    apps.hidden = !general.hidden;
+  });
+  update('missing');
+</script>
