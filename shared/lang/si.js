@@ -4186,5 +4186,15 @@
   "Shows while photos are copied here": "ඡායාරූප මෙහි පිටපත් වන විට පෙන්වයි",
   "Shows while a browser is connected": "බ්‍රව්සරයක් සම්බන්ධව ඇති විට පෙන්වයි",
   "{count} new": "නව {count}",
-  "{count} open there": "එහි විවෘත {count}"
+  "{count} open there": "එහි විවෘත {count}",
+  "Requires TwinDesk {version} or later": "TwinDesk {version} හෝ ඊට පසු අවශ්‍යයි",
+  "Not made for this version of TwinDesk": "TwinDesk හි මෙම අනුවාදයට සාදා නැත",
+  "1 download": "බාගැනීම් 1",
+  "{n} downloads": "බාගැනීම් {n}",
+  "What the phone can be": "දුරකථනයට විය හැකි දේ",
+  "Wireless debugging is off": "Wireless debugging ක්‍රියාවිරහිතයි",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "කවුළුවල දුරකථන යෙදුම්, මෙහි සම්පූර්ණ තිරය සහ කැමරාව සඳහා. දුරකථනය එක් වරක් අසයි.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "ඔබේ සියලු උපාංග සමඟ එක සංවාදයක්: පණිවිඩයක්, සබැඳියක්, පින්තූරයක් හෝ ගොනුවක් යවන්න, එය සෑම උපාංගයකම දිස්වේ. ඉහළ ඇති ස්විචයෙන් ක්‍රියාත්මක කරන්න.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "මෙම පරිගණකයේ ශබ්දය, වාදනය වන මාධ්‍ය, දීප්තිය, Bluetooth, කවුළු සහ යෙදුම් බැලීම හා වෙනස් කිරීම",
+  "Only Windows tells of apps in full screen": "සම්පූර්ණ තිරයේ ඇති යෙදුම් ගැන දන්වන්නේ Windows පමණි"
 });

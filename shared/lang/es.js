@@ -4186,5 +4186,15 @@
   "Shows while photos are copied here": "Se muestra mientras se copian fotos aquí",
   "Shows while a browser is connected": "Se muestra mientras hay un navegador conectado",
   "{count} new": "{count} nuevos",
-  "{count} open there": "{count} abiertas allí"
+  "{count} open there": "{count} abiertas allí",
+  "Requires TwinDesk {version} or later": "Requiere TwinDesk {version} o posterior",
+  "Not made for this version of TwinDesk": "No está hecho para esta versión de TwinDesk",
+  "1 download": "1 descarga",
+  "{n} downloads": "{n} descargas",
+  "What the phone can be": "Lo que puede ser el teléfono",
+  "Wireless debugging is off": "La depuración inalámbrica está desactivada",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Para las apps del teléfono en ventanas, toda la pantalla aquí y la cámara. El teléfono pregunta una vez.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Una conversación con todos tus dispositivos: envía un mensaje, un enlace, una imagen o un archivo y aparece en todos. Actívala con el interruptor de arriba.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Ver y cambiar el sonido, lo que se reproduce, el brillo, el Bluetooth, las ventanas y las apps de este ordenador",
+  "Only Windows tells of apps in full screen": "Solo Windows avisa de las apps en pantalla completa"
 });

@@ -1225,5 +1225,14 @@
   "One pattern per line, as in .gitignore. Such as *.mp4 or /Private/": "每行一个模式，与 .gitignore 相同。例如 *.mp4 或 /Private/",
   "Stop syncing": "停止同步",
   "The files stay on both devices": "文件会保留在两台设备上",
-  "Overlaps {folder}": "与 {folder} 重叠"
+  "Overlaps {folder}": "与 {folder} 重叠",
+  "Gyro": "陀螺仪",
+  "Controller": "手柄",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} 将其识别为 PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手柄的陀螺仪就是此设备自己的。请允许 TwinDesk 读取它的动作。",
+  "Desktops": "桌面",
+  "Desktop {n}": "桌面 {n}",
+  "New desktop": "新建桌面"
 }

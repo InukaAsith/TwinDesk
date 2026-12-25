@@ -4188,5 +4188,15 @@
   "Shows while photos are copied here": "Fotoğraflar buraya kopyalanırken görünür",
   "Shows while a browser is connected": "Bir tarayıcı bağlıyken görünür",
   "{count} new": "{count} yeni",
-  "{count} open there": "{count} orada açık"
+  "{count} open there": "{count} orada açık",
+  "Requires TwinDesk {version} or later": "TwinDesk {version} veya üstü gerekir",
+  "Not made for this version of TwinDesk": "TwinDesk'in bu sürümü için yapılmadı",
+  "1 download": "1 indirme",
+  "{n} downloads": "{n} indirme",
+  "What the phone can be": "Telefon neler olabilir",
+  "Wireless debugging is off": "Kablosuz hata ayıklama kapalı",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "Pencerelerdeki telefon uygulamaları, buradaki tam ekran ve kamera için. Telefon bir kez sorar.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "Tüm cihazlarınızla tek bir sohbet: mesaj, bağlantı, resim veya dosya gönderin, hepsinde görünsün. Üstteki anahtarla açın.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "Bu bilgisayarın sesini, çalan medyayı, parlaklığı, Bluetooth'u, pencereleri ve uygulamaları görme ve değiştirme",
+  "Only Windows tells of apps in full screen": "Tam ekran uygulamaları yalnızca Windows bildirir"
 });

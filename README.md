@@ -7,7 +7,7 @@
 <p align="center">
   <b>Your Mac, PC, Linux box, Android phone and iPhone, working as one desk.</b><br>
   One mouse and keyboard for every computer. Screens, files, clipboard, notifications, cameras, calls and texts, shared.<br>
-  <b>New: a <a href="#plugins">plugin store</a></b> with AI agents, a command palette, phone games on your keyboard, automations and themes.<br>
+  <b>New: a <a href="#plugins">plugin store</a></b> with Notchie at your screen's edge, AI agents, a command palette, phone games on your keyboard, automations and themes.<br>
   Free and open source. No account, no cloud, and on iPhone not even an app to install.<br>
   <sub>An open-source alternative to Microsoft Phone Link, KDE Connect, Intel Unison and Synergy, in one app.</sub>
 </p>
@@ -407,6 +407,13 @@ Older versions: [3.2](https://github.com/InukaAsith/TwinDesk/releases/tag/v3.2.1
 Plugins add whole features to TwinDesk: pages, tools, windows, animations and themes.
 
 <table>
+<tr>
+<td colspan="2" valign="top">
+<a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages"></a><br>
+<b>🐱 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie">Notchie</a></b> (new)<br>
+Your screen's edge, put to work, in a notch, an island or a small round: music with lyrics, a dock for windows and desktops, phone control, notifications, batteries, a file shelf, your day, notes and Gemini. Notchie dances to the music, or stays off. Needs TwinDesk 3.4.2.
+</td>
+</tr>
 <tr>
 <td width="50%" valign="top">
 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/ai-agents"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/ai-agents/agents.png" alt="The AI agents page with Claude Code and Cursor added"></a><br>

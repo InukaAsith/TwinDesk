@@ -622,4 +622,10 @@ window.TwinDeskWeb = { lang: 'zh-CN', messages: {
   "Use this {device} as a trackpad, keyboard, air mouse, presentation remote or gamepad for {name}.": "将此{device}用作 {name} 的触控板、键盘、空中鼠标、演示遥控器或游戏手柄。",
   "Laser": "激光笔",
   "Hold to point the laser": "按住以使用激光笔",
+  "Gyro": "陀螺仪",
+  "Controller": "手柄",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} 将其识别为 PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手柄的陀螺仪就是此设备自己的。请允许 TwinDesk 读取它的动作。",
 } };
