@@ -11,7 +11,7 @@ const ACTIONS = [
   'keepPcAppInDock', 'sendFiles', 'chooseSendFiles', 'setNotifs', 'muteNotifApp', 'allowFullDisk',
   'connectAddress', 'bleFind', 'connectBle', 'pairWith', 'confirmGuestCode', 'cancelGuestPair', 'forgetHost', 'refreshDiscovery', 'copyText', 'allowPermission', 'skipSetup',
   'connectPhone', 'disconnectPhone', 'disconnect', 'connectAgain', 'setPhone', 'phonePair', 'phoneScreen', 'phoneCamera', 'takePhoto', 'scanDocument', 'phoneListCameras', 'phoneOpenApp', 'phoneCloseView', 'phoneScreenAct', 'phoneRetry', 'phoneInstallFull', 'phoneInstallApps', 'phoneMount', 'phoneUnmount', 'setMount', 'phoneAppMenu',
-  'deviceDo', 'setOverview', 'setChats', 'notifReply', 'adbQr', // the redesign: Overview, General › Overview, Messages, QR codes
+  'deviceDo', 'setChats', 'notifReply', 'adbQr', // the redesign: Overview, General › Overview, Messages, QR codes
   'showFileShelf',
   'webSet', 'webNewCode', 'webAllow', 'webChooseFolder', 'webForget', 'webDisconnect', 'webRename', 'webSendText', 'webSendFiles', 'webChooseFiles', 'webDeleteItem', 'webClearChat', 'webStopScreen', 'webStopCam', 'webShowScr', 'webAudio', 'webRemotePad', 'webOpenItem', 'webSaveItem', 'webCopy', 'webShareSet', 'webShareFolder', // TwinDesk Web (shared/web/webwire.js)
   'copyLiteral',
@@ -28,6 +28,7 @@ const api = {
   phoneApps: (o) => ipcRenderer.invoke('phoneApps', o), // shared/phoneapps.js
   textBackup: () => ipcRenderer.invoke('textBackup'), // shared/textbackup.js
   deckApps: () => ipcRenderer.invoke('deckApps'), // the Deck page's app picker
+  pcMedia: (o) => ipcRenderer.invoke('pcMedia', o),
   soundRoute: (o) => ipcRenderer.invoke('soundRoute', o), soundSpeakers: (l) => ipcRenderer.invoke('soundSpeakers', l), soundOwn: (v) => ipcRenderer.invoke('soundOwn', v), soundVolume: (level) => ipcRenderer.invoke('soundVolume', level), // Audio › the mixer
   deckState: (obs) => ipcRenderer.invoke('deckState', obs === true || obs === 'mix' ? obs : false), // its sound, Bluetooth and display pickers (OBS's: obs)
   deckGitHub: (v) => ipcRenderer.invoke('deckGitHub', v), // the Build widget's GitHub token ('' / undefined: whether one is kept, null: remove)

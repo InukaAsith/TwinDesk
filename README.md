@@ -36,7 +36,7 @@
 </p>
 
 <p align="center">
-  <a href="#whats-new"><b>What's new in 3.4</b></a> ·
+  <a href="#whats-new"><b>What's new in 3.5</b></a> ·
   <a href="#plugins"><b>Plugins</b></a> ·
   <a href="#iphone"><b>iPhone and iPad</b></a> ·
   <a href="#computers"><b>Computers</b></a> ·
@@ -295,7 +295,27 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 
 <a name="whats-new"></a>
 
-# ✨ New in 3.4
+# ✨ New in 3.5
+
+<p align="center">
+  <img src=".github/assets/v35-hero.jpg" alt="TwinDesk 3.5: Your desk, your way. Plugins, Notchie and a new look" width="100%">
+</p>
+
+- **[Notchie](#plugins)**, the plugin store, automations and themes: TwinDesk as you want it.
+- **A new look, Aether:** glass icons, calmer cards, a Search that does things, settings you pick by picture, and solid accent colours. Android, iPhone and iPad match it. The old looks are themes in the plugin store.
+- **Hear phone calls on your computer without Bluetooth,** and voice chats in apps and games.
+- **The media card plays both ways:** the phone's song here, or this computer's song on the phone.
+- **Messages:** archive, mark as read, delete on the phone, and write to several people.
+- **Desk clock** in the phone's Deck, a **connection troubleshooter**, and several speakers at once.
+- **French and Indonesian,** which makes [sixteen languages](TRANSLATIONS.md).
+- **Lighter:** a TwinDesk window that shows nothing new does next to no work.
+
+<p align="center">
+  <img src=".github/assets/v35-look.jpg" alt="Aether, the new look, in dark and light" width="100%">
+</p>
+
+<details>
+<summary><b>New in 3.4</b></summary>
 
 <p align="center">
   <img src=".github/assets/v34-hero.jpg" alt="TwinDesk 3.4: Your desk, your way. Plugins, themes and a Home of your own. The plugin store, and Transfers" width="100%">
@@ -316,7 +336,7 @@ more. With none on, nothing runs.
 <td width="33%" valign="top">
 
 **🎨 Themes**<br>
-Glass, Simple, or one from the store, in light and dark. Pastels is the first, with accent colours of its own. Yours
+Aether, Simple, or one from the store, in light and dark: Pastels, with accent colours of its own, or Classic Glass. Yours
 needs no code.
 
 </td>
@@ -377,6 +397,8 @@ and the computer's apps on the phone.
 
 Also new: Polish, Punjabi and Italian, which makes [fourteen languages](TRANSLATIONS.md). Everything, with
 credits, is in the [changelog](CHANGELOG.md#340).
+
+</details>
 
 <details>
 <summary><b>What 3.3 brought</b> <sub>the Share screen map, mesh managers, unlock with your phone, File Shelf, TwinDesk TV</sub></summary>
@@ -705,7 +727,7 @@ a sleeping computer with Wake-on-LAN.
 | **TwinDesk iPhone** | Sign, install and refresh the iPhone app with your own Apple ID |
 | **Login & UAC** | Windows and Linux: the login screen, UAC and admin windows (TwinDesk Professional, free) |
 | **Plugins** | The [plugin store](#plugins), what's installed, and updates |
-| **General** | Appearance (Glass, Simple or a theme, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
+| **General** | Appearance (Aether, Simple or a theme, light or dark, accent), language, Plugins & Modules, Arrange, Tailscale, permissions, the tour |
 
 Every page but General, About, Connection, Overview and Plugins can be switched off in **General › Plugins & Modules**,
 and **search** (<kbd>⌘K</kbd>, <kbd>Ctrl+K</kbd>) finds any setting by what it does, and runs TwinDesk's commands.

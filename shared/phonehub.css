@@ -118,9 +118,33 @@
 #pages:has(> #page-messages:not([hidden])) { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
 #page-messages:not([hidden]), #page-messages .page-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #page-messages .hub-msgs { flex: 1 0 360px; height: auto; min-height: 360px; }
-#page-calls .calls-main { column-width: 400px; column-gap: 16px; }
-#page-calls .calls-main > * { break-inside: avoid; }
-#page-calls .hub-scroll { max-height: max(380px, calc(100vh - 330px)); }
+#page-calls .calls-main { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 0 18px; align-items: start; }
+#page-calls .calls-main[hidden] { display: none; }
+#page-calls .calls-main > :first-child { grid-column: 1 / -1; }
+#page-calls .calls-main > .cl-dialer[hidden] + .cl-lists { grid-column: 1 / -1; }
+#page-calls .cl-lists { min-width: 0; }
+@media (max-width: 800px) { #page-calls .calls-main { grid-template-columns: minmax(0, 1fr); } }
+/* The dialer: the number large in the middle, its keys, one green button */
+.cl-dial { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 18px; }
+#page-calls .cl-dialer > .card-title:first-child, #page-calls .cl-lists > :first-child > .card-title:first-child { min-height: 30px; box-sizing: border-box; display: flex; align-items: center; }
+.cl-num { position: relative; }
+.cl-num .hub-number { width: 100%; box-sizing: border-box; height: 46px; padding: 0 44px; border-radius: 16px; border-color: transparent; background: rgba(127, 127, 127, 0.12); box-shadow: none; text-align: center; font-size: 21px; font-weight: 500; }
+.cl-num .hub-number::placeholder { font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.cl-erase { position: absolute; inset-inline-end: 6px; top: 6px; width: 34px; height: 34px; padding: 7px; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.cl-erase:hover { background: rgba(127, 127, 127, 0.18); color: var(--text); }
+.cl-erase svg { display: block; width: 20px; height: 20px; }
+.cl-dial .hub-keypad { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0; }
+.cl-dial .hub-key { width: auto; height: 54px; border-radius: 18px; background: rgba(127, 127, 127, 0.13); font-size: 21px; transition: background 0.12s, transform 0.12s; }
+.cl-dial .hub-key:hover { filter: none; background: rgba(127, 127, 127, 0.24); }
+.cl-dial .hub-key:active { filter: none; transform: scale(0.95); }
+.cl-dial .hub-list:empty { display: none; }
+html .cl-dial .btn.cl-call.cl-call:not(.link), html .cl-dial .btn.cl-call.cl-call:not(.link):hover:not(:disabled) { justify-content: center; height: 48px; border-radius: 18px; background: linear-gradient(180deg, #2fb356, #1f8f41); color: #fff; font-size: 15px; font-weight: 600; }
+.cl-lists .hint .line-ic { width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -2px; }
+.cl-lists .hub-missed + .hint .line-ic { color: var(--bad); }
+.cl-lists .hub-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 14px; }
+.cl-lists .hub-empty:empty { display: none; }
+.cl-lists .hub-empty .line-ic { width: 26px; height: 26px; opacity: 0.55; }
+#page-calls .hub-scroll { max-height: max(220px, calc(50vh - 130px)); }
 
 /* ---------- Photos ---------- */
 .hub-media[hidden] { display: none; }
@@ -160,8 +184,10 @@
 .hub-viewer-bar .ibtn[hidden] { display: none; }
 /* Right click on a photo */
 .hub-menu { position: fixed; z-index: 1000; min-width: 190px; padding: 5px; border-radius: 10px; background: var(--content, #1e1e1f); -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); /* solid: glass makes --card almost clear */ border: 1px solid var(--line, #8884); box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; }
-.hub-menu-item { text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.hub-menu-item { display: flex; align-items: center; gap: 10px; text-align: left; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .hub-menu-item:hover:not([disabled]), .hub-menu-item:focus-visible { background: var(--accent-soft, rgba(10,132,255,.2)); outline: none; }
+.hub-menu-item .line-ic { width: 17px; height: 17px; flex: none; opacity: .8; }
+.hub-menu-item.bad { color: var(--bad, #ff453a); }
 .hub-menu-item[disabled] { opacity: .45; cursor: default; }
 .hub-menu-sep { height: 1px; margin: 4px 6px; background: var(--line, #8884); }
 .hub-viewer-stage .btn { font-size: 20px; padding: 6px 14px; }
@@ -231,6 +257,8 @@ body.callpop.missed .cp-sub { color: var(--bad); }
 /* The art's colour washed in from the art's side (General › Colour from the artwork). */
 .np.tinted::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(100deg, rgb(from var(--np-tint) r g b / 0.42), rgb(from var(--np-tint) r g b / 0.1) 75%); }
+.np-wave { display: flex; flex: 1; min-width: 0; }
+.np-hills { display: none; }
 .np-top { display: flex; align-items: center; gap: 12px; }
 .phone-hero .np { margin: 0 0 0 auto; flex: 0 1 380px; min-width: 240px; }
 .np[hidden] { display: none; }
@@ -273,6 +301,11 @@ body.callpop.missed .cp-sub { color: var(--bad); }
 .np-skip svg { width: 18px; height: 18px; }
 .np-volbox { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin-left: 4px; }
 .np-ico svg { width: 14px; height: 14px; fill: var(--muted); stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; display: block; }
+.np-src { display: flex; flex: none; padding: 2px; border-radius: 999px; background: var(--track-off); margin-inline-end: 6px; }
+.np-src[hidden] { display: none; }
+.np-btn.np-from { width: 26px; height: 24px; border-radius: 999px; opacity: 0.55; }
+.np-btn.np-from svg { width: 14px; height: 14px; }
+.np-btn.np-from.on { background: var(--card, var(--bg)); opacity: 1; }
 .np-out { width: 30px; height: 30px; flex: none; }
 .np-out svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); }
 .np-out.on svg { stroke: var(--accent); }
@@ -396,9 +429,13 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 .call-pic .a { stroke: var(--accent); }
 .call-pic .f { fill: var(--accent); stroke: none; }
 .call-pic .k { fill: #fff; stroke: none; }
-dialog.call-ask { width: min(400px, 90vw); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); text-align: center; }
-dialog.call-ask::backdrop { background: rgba(0, 0, 0, 0.4); }
-dialog.call-ask .call-pic { width: 224px; height: 98px; margin: 0 auto 8px; }
-dialog.call-ask h2 { margin: 0 0 8px; font-size: 18px; }
-dialog.call-ask p { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.call-ask-do { display: flex; justify-content: center; gap: 10px; }
+.call-ask { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 16px; }
+.call-ask[hidden] { display: none; }
+.call-ask > .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.call-ask b { font-size: 15px; }
+.call-ask-ic { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; }
+.call-ask-ic > svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.7; }
+.call-ask-do { display: flex; gap: 8px; flex: none; }
+@media (max-width: 760px) { .call-ask { flex-wrap: wrap; } .call-ask > .text { flex-basis: 60%; } .call-ask-do { margin-inline-start: auto; } }
+.page-head .gear-btn { width: 34px; height: 34px; padding: 6px; flex: none; }
+.page-head .gear-btn[hidden] { display: none; }

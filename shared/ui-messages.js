@@ -153,15 +153,15 @@ UI.tab({
     conv.append(head, scroll, manageNote, groupNote, compose);
     const empty = el('div', { class: 'hub-empty hub-conv-empty', text: tr('Choose a conversation') });
     const textSearch = searchBox(() => { renderList(); paintChats(UI.state, true); });
-    const delText = UI.button(tr('Delete'), () => {
+    // Gone from the list here (it stays on the phone, and comes back with a new message).
+    const hideText = () => {
       const t = thread();
       if (!t) return;
       forget('sms:' + t.id, t.at);
       openId = null;
       renderList();
       renderConv();
-    }, 'small');
-    delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
+    };
     // Archive is kept in this window's own choices, as Delete from the list is: the phone doesn't know of it.
     const archived = new Set(loadPref('td.msg.archived', []));
     let showArchived = false;
@@ -176,15 +176,17 @@ UI.tab({
     }, 'small');
     // On the phone itself (shared/smsmanage.js): read, unread, and gone for good, asked twice.
     const manage = (a, id) => { manageNote.hidden = true; api.hub({ do: 'text', a, id }); };
-    const readText = UI.button('', () => { const t = thread(); if (t) manage(t.unread ? 'read' : 'unread', t.id); }, 'small');
-    const wipeText = UI.button(tr('Delete on the phone'), () => {
+    // The rest in a menu, and Delete on the phone asks again in its place.
+    const moreText = el('button', { class: 'hub-more', title: tr('More'), attrs: { type: 'button', 'aria-label': tr('More'), 'aria-haspopup': 'menu' } }, [UI.lineIcon('more')]);
+    moreText.onclick = () => {
       const t = thread();
       if (!t) return;
-      if (wipeText.dataset.sure !== t.id) { wipeText.dataset.sure = t.id; wipeText.textContent = tr('Delete for good?'); wipeText.classList.add('danger'); return; }
-      wipeSafe();
-      manage('delete', t.id);
-    }, 'small');
-    const wipeSafe = () => { wipeText.dataset.sure = ''; wipeText.textContent = tr('Delete on the phone'); wipeText.classList.remove('danger'); };
+      UI.popMenu(moreText, [
+        ...(canManage() ? [{ label: t.unread ? tr('Mark as read') : tr('Mark as unread'), icon: UI.lineIcon('show'), run: () => manage(t.unread ? 'read' : 'unread', t.id) }] : []),
+        { label: tr('Delete from this list'), icon: UI.lineIcon('clear'), run: hideText },
+        ...(canManage() ? [{ label: tr('Delete on the phone'), icon: UI.lineIcon('trash'), danger: true, run: () => setTimeout(() => UI.popMenu(moreText, [{ label: tr('Delete for good?'), icon: UI.lineIcon('trash'), danger: true, run: () => manage('delete', t.id) }])) }] : []),
+      ]);
+    };
     UI.hubOn('sms.managed', (m) => {
       if (m.ok) {
         if (m.a === 'delete') { threads = threads.filter((t) => t.id !== m.id); if (openId === m.id) openId = null; }
@@ -379,10 +381,10 @@ UI.tab({
     }
 
     // The messages fill the page; its settings open from the gear at the top (shared/ui-share-lists.js).
-    // The gear at the end of the pills' line (there even with chat apps off) opens them; Back returns.
-    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
-    const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
-    const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
+    // The gear beside the page's switch opens them; Back returns.
+    const show = (on) => { settingsView.hidden = !on; main.hidden = on; if (gear) gear.hidden = on; };
+    const gear = UI.gearButton ? UI.headGear(body, UI.gearButton(() => show(true))) : null;
+    const bar = el('div', { class: 'msg-bar' }, [pills]);
     const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
     const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard, backupCard]);
     body.append(top.el, main, settingsView);
@@ -431,9 +433,8 @@ UI.tab({
       conv.hidden = openId === null;
       empty.hidden = openId !== null;
       to.hidden = !isNew;
-      head.replaceChildren(...(isNew ? [to] : t ? [avatar(t.name, t.photo), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: t.name || t.addrs.join(', ') }), el('div', { class: 'hint', text: t.name ? t.addrs.join(', ') : '' })]), archText, ...(canManage() ? [readText, wipeText] : []), delText] : []));
-      if (t) { archText.textContent = archived.has(t.id) ? tr('Unarchive') : tr('Archive'); readText.textContent = t.unread ? tr('Mark as read') : tr('Mark as unread'); }
-      if (wipeText.dataset.sure && wipeText.dataset.sure !== openId) wipeSafe();
+      head.replaceChildren(...(isNew ? [to] : t ? [avatar(t.name, t.photo), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: t.name || t.addrs.join(', ') }), el('div', { class: 'hint', text: t.name ? t.addrs.join(', ') : '' })]), archText, moreText] : []));
+      if (t) archText.textContent = archived.has(t.id) ? tr('Unarchive') : tr('Archive');
       const group = !!(t && t.addrs && t.addrs.length > 1);
       groupNote.hidden = !group || mmsOk(); // a phone that sends MMS answers groups too
       pic.show(mmsOk());

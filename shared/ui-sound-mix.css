@@ -54,3 +54,6 @@
 /* This device: System default or Choose devices */
 .smx-mode { display: flex; justify-content: flex-end; padding-bottom: 4px; }
 .smx-mode[hidden] { display: none; }
+/* Several speakers at once: this computer's own, a card apart */
+.smx-own > .smx-self { border-top: 1px solid var(--row-line, rgba(127, 127, 127, 0.12)); }
+.smx-own > .smx-self[hidden] { display: none; }

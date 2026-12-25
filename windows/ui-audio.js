@@ -15,8 +15,8 @@ UI.tab({
     get: (s) => (UI.soundMaster ? UI.soundMaster.get(s, (s) => s.audio.send || s.audio.receive) : ((s) => s.audio.send || s.audio.receive)(s)),
     set: (v) => (UI.soundMaster ? UI.soundMaster.set(v, UI.state, (x) => UI.api.setAudio({ send: x, receive: x })) : UI.api.setAudio({ send: v, receive: v })),
   },
-  badge: (s) => (s.audio.receiving || s.audio.sending ? 'on' : ''),
-  build(body) {
+  badge: (s) => (s.audio.receiving || s.audio.sending || (s.audio && s.audio.own && s.audio.own.playing) ? 'on' : ''),
+  build(body, page) {
     const { api } = UI;
     const set = (partial) => api.setAudio(partial);
     const volume = UI.slider({ min: 0, max: 1, step: 0.05, format: (v) => Math.round(v * 100) + '%' }, (v) => set({ volume: v }));
@@ -37,6 +37,7 @@ UI.tab({
     const micCard = UI.micCard ? UI.micCard() : null; // Microphone, each way (shared/ui-mic.js)
     const cap = UI.audioCaptureCard ? UI.audioCaptureCard({ mute: false }) : null; // engine and mute (shared/ui-web.js)
     const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music an iPhone plays here (AirPlay)
+    const own = UI.ownSpeakers ? UI.ownSpeakers(page) : null; // this computer's own speakers, several at once: works with nothing connected
     const mix = UI.soundMixer ? UI.soundMixer() : null; // computers: several, their speakers, a volume each (shared/ui-sound-mix.js)
     body.append(
       ...(airplay ? [airplay.el] : []),
@@ -54,6 +55,7 @@ UI.tab({
       const a = s.audio;
       const connected = s.link.state === 'connected';
       // A computer: the mixer; a phone: its sound here and ours there, as before.
+      if (own) own.update(s);
       if (mix) mix.update(s); // computers, phones and TVs alike (shared/ui-sound-mix.js)
       pair.el.hidden = !!mix;
       pair.update(s);

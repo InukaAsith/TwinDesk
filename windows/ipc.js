@@ -37,11 +37,11 @@ function setupIpc(ctx) {
     if (!require('../shared/i18n.js').savedLanguage(language)) return;
     change('ui', { language }, () => ctx.onLanguage());
   });
-  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own); local only.
+  // General › Appearance: { style }, { theme }, { accent } ('' follows the system) and/or { themeAccent } (a theme's own), { backdrop } ('solid' or ''); local only.
   // {}: the plugins' themes changed (shared/plugins-app.js), so only the window is told.
   handle('setLook', (o) => {
     if (!o || typeof o !== 'object') return;
-    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
+    const p = Object.fromEntries(['style', 'theme', 'accent', 'themeAccent', 'backdrop'].filter((k) => typeof o[k] === 'string').map((k) => [k, o[k]]));
     if (Object.keys(p).length) change('ui', p, () => ctx.onLook && ctx.onLook()); else ctx.push();
   });
   // Calls, Messages and Photos (shared/phonehub.js, loaded the first time it's used).
@@ -188,7 +188,6 @@ function setupIpc(ctx) {
   handle('history', (r) => { if (r && typeof r === 'object' && ctx.history) ctx.history(r); });
   handle('setTab', (tab) => change('ui', { tab }));
   handle('setChats', (on) => { change('ui', { chats: on === true }); if (ctx.chats && ctx.chats()) ctx.chats().sync(); }); // Messages: WhatsApp, Telegram and Instagram there too
-  handle('setOverview', (o) => o && typeof o === 'object' && change('ui', { overview: { ...settings.ui.overview, ...o } })); // General › Overview // invalid names fall back in normalize()
   handle('setMulti', (on) => require('./multi').set(on === true)); // Multi-device: TwinDesk restarts
   // The Deck page (shared/ui-deck.js): the layout, Try (runs a button here), the app picker.
   handle('deckOn', (v) => { const d = ctx.deck && ctx.deck(); if (d) d.turn(v === true); }); // the page's switch
@@ -236,6 +235,9 @@ function setupIpc(ctx) {
   handle('soundOwn', (v) => { const o = ctx.ownSound && ctx.ownSound(); if (!o) return; if (Array.isArray(v) && v.length <= 8) o.set(v); else if (v && typeof v === 'object' && typeof v.mode === 'string') o.mode(v.mode); else if (v && typeof v === 'object' && typeof v.def === 'string') o.setDefault(v.def); ctx.push(); }); // This device: System default or Choose devices, the speakers picked (own-sound.js)
   handle('soundVolume', (level) => require('../shared/sound-local.js').volume(process.platform, kvm.helper, level).catch(() => ({ volume: null })));
   handle('phoneMedia', (m) => m && ctx.nowPlaying && ctx.nowPlaying.control(String(m.a || ''), m.pos));
+  // What plays on this computer, asked only while the media card shows it (shared/ownmedia.js).
+  let ownMedia = null;
+  handle('pcMedia', (m) => (ownMedia = ownMedia || require('../shared/ownmedia.js').ownMedia())(m && typeof m === 'object' ? m : null));
   handle('phoneBtPick', (id) => typeof id === 'string' && id && ctx.btAudio && ctx.btAudio.pick(id));
   // Camera tab: the other computer's camera here, this one's there (shared/camshare.js).
   // Camera & Controller › Controller (shared/pad-share.js): the states read in the window, and its settings.

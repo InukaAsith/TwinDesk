@@ -38,13 +38,22 @@ UI.tab({
     let renaming = ''; // the name being renamed
     let refs = 0;
 
+    const kindIcon = (dir) => {
+      const i = el('span', { class: 'hub-fs-gi', attrs: { 'aria-hidden': 'true' } }, [UI.icon(dir ? 'folder' : 'doc', `hub-fs-ico${dir ? ' dir' : ''}`)]);
+      UI.glassIcon(i, dir ? 'linear-gradient(#64d2ff, #0a84ff)' : 'linear-gradient(#aeaeb2, #7c7c84)', dir ? 'folder' : 'doc');
+      i.style.background = '';
+      return i;
+    };
     const crumbs = el('div', { class: 'hub-crumbs', attrs: { 'data-literal': '' } });
-    const upBtn = UI.button('‹', () => cwd && open(cwd.split('/').slice(0, -1).join('/')), 'small');
+    const upBtn = UI.button('', () => cwd && open(cwd.split('/').slice(0, -1).join('/')), 'small');
+    UI.btnIcon(upBtn, 'back');
+    upBtn.classList.add('round');
     upBtn.title = tr('Up');
-    const refreshBtn = UI.button(tr('Refresh'), () => open(cwd), 'small');
-    const hiddenBtn = UI.button(tr('Hidden'), () => { hidden = !hidden; hiddenBtn.classList.toggle('on', hidden); open(cwd); }, 'small');
+    upBtn.setAttribute('aria-label', tr('Up'));
+    const refreshBtn = UI.button(tr('Refresh'), () => open(cwd), 'small grow');
+    const hiddenBtn = UI.button(tr('Hidden'), () => { hidden = !hidden; hiddenBtn.classList.toggle('on', hidden); open(cwd); }, 'small grow');
     hiddenBtn.title = tr('Show files whose names start with a dot');
-    const mkdirBtn = UI.button(tr('New Folder'), () => { newRow.hidden = false; newName.value = tr('New Folder'); newName.select(); newName.focus(); }, 'small');
+    const mkdirBtn = UI.button(tr('New Folder'), () => { newRow.hidden = false; newName.value = tr('New Folder'); newName.select(); newName.focus(); }, 'small grow');
     const uploadBtn = UI.button(tr('Upload…'), () => api.hub({ do: 'upload', path: cwd }), 'small primary');
     const bar = el('div', { class: 'hub-media-bar' }, [upBtn, crumbs, el('span', { class: 'hub-grow' }), hiddenBtn, refreshBtn, mkdirBtn, uploadBtn]);
 
@@ -209,7 +218,7 @@ UI.tab({
       if (renaming !== it.name) { r.label.textContent = it.name; delete r.label.dataset.peer; } // a name as it is, braces too
       r.classList.add('hub-fs-row');
       r.classList.toggle('chosen', chosen.has(it.name));
-      r.prepend(check, UI.icon(it.dir ? 'folder' : 'doc', `hub-fs-ico${it.dir ? ' dir' : ''}`));
+      r.prepend(check, kindIcon(it.dir));
       return r;
     }
 
@@ -305,7 +314,8 @@ UI.tab({
       wrap.hidden = !ready;
       if (!ready) { loaded = false; return; }
       uploadBtn.setAttribute('data-literal', '');
-      uploadBtn.textContent = tr('Upload from {me}…', { me: UI.fill('{me}') });
+      const words = tr('Upload from {me}…', { me: UI.fill('{me}') });
+      if (uploadBtn.textContent !== words) UI.btnIcon(Object.assign(uploadBtn, { textContent: words }), 'share');
       if (!loaded && !page.hidden) { loaded = true; open(cwd); }
     };
   },

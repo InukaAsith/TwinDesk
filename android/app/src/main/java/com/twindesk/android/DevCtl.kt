@@ -240,7 +240,7 @@ class DevCtl(core: Core) : Feature(core) {
         runCatching { audio.ringerMode = m }
     }
 
-    // stream: one of VOLS, else the media volume (what a computer before 3.4.3 means).
+    // stream: one of VOLS, else the media volume (what a computer before 3.5.0 means).
     private fun volume(level: Double, stream: String) {
         if (level.isNaN() || level < 0) return
         val s = VOLS[stream] ?: AudioManager.STREAM_MUSIC

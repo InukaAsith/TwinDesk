@@ -43,7 +43,7 @@ UI.tab({
     const padRow = UI.row(tr('Real gamepad'), '', [padSwitch]);
     const padNote = UI.note('info', '');
     // Which controller games see (#266): some take only a PlayStation one.
-    const kindSel = UI.select([{ value: 'xbox', label: tr('Xbox 360 controller') }, { value: 'ds4', label: tr('PlayStation (DualShock 4)') }], (v) => UI.api.setRemote({ padKind: v }));
+    const kindSel = UI.pictures([{ value: 'xbox', pic: 'pad-xbox', label: tr('Xbox 360 controller') }, { value: 'ds4', pic: 'pad-ds4', label: tr('PlayStation (DualShock 4)') }], (v) => UI.api.setRemote({ padKind: v }), tr('Controller'));
     const kindRow = UI.row(tr('Controller'), tr('For games that take only a PlayStation controller. Nintendo controllers can’t be made here'), [kindSel]);
     const padCard = UI.card(tr('Gamepad'), [padRow, kindRow, padNote]);
     body.append(note, can, card, padCard);

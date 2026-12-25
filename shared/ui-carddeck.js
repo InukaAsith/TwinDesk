@@ -103,7 +103,7 @@
     const editLink = el('button', { class: 'hm-edit' }, [gear, el('span', { text: tr(editText) })]);
     foot.append(editLink);
     g = UI.homeGrid({
-      cards: [...own.map((c) => ({ id: c.id, title: c.title, el: c.el, w: c.w, h: c.h, hidden: c.hidden, live: c.live, note: c.note })),
+      cards: [...own.map((c) => ({ id: c.id, title: c.title, el: c.el, w: c.w, h: c.h, hidden: c.hidden, live: c.live, note: c.note, icon: c.icon })),
         ...[...sets.values()].map((c) => ({ id: c.id, title: c.name, el: c.holder, w: 6, h: setH, hidden: true }))],
       layout: saved, quiet: true, auto, ...(row ? { row, maxH } : {}),
       save: (lay) => { put(key, JSON.stringify(lay)); fill(); },

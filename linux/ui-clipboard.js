@@ -18,10 +18,10 @@ UI.tab({
     const peerRow = UI.row('', '', [], { literal: true });
     const skipNote = UI.note('info', '', { literal: true });
     const wlNote = UI.note('warn', '', { literal: true }); // linux/wlclip.js missing()
-    const mode = UI.segmented([
-      { value: 'instant', label: I18n.t('Instantly') }, // the default
-      { value: 'switch', label: I18n.t('When you switch') },
-    ], (v) => set({ mode: v }));
+    const mode = UI.pictures([
+      { value: 'instant', pic: 'clip-instant', label: I18n.t('Instantly') }, // the default
+      { value: 'switch', pic: 'clip-switch', label: I18n.t('When you switch') },
+    ], (v) => set({ mode: v }), I18n.t('Sync'));
     const modeRow = UI.row(I18n.t('Sync'), '', [mode]);
     const concealed = UI.switch((v) => set({ skipConcealed: v }), { label: I18n.t('Skip passwords') });
     const maxKB = UI.select([

@@ -20,7 +20,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyText: call('copyText'),
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'), // Overview: the selected device's controls
-  setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   history: call('history'), // Keep history (shared/histkeeper.js)
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
@@ -89,7 +88,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
   rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   onCamPreview: (fn) => ipcRenderer.on('vcam:preview', (_e, buf) => fn(buf)), // Camera › the picture (a JPEG)
-  phoneMedia: call('phoneMedia'),
+  phoneMedia: call('phoneMedia'), pcMedia: call('pcMedia'),
   phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
   openTerminal: call('openTerminal'),

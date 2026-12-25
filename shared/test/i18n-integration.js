@@ -30,7 +30,7 @@ for (const mode of ['windows', 'windows/mesh', 'linux', 'linux/mesh']) {
   mod.exports(ctx);
   assert.ok(handlers.has('setLanguage'), `${mode} has the language action`);
   const set = (value) => handlers.get('setLanguage')({}, value);
-  for (const bad of [null, {}, 'fr', '../zh-CN', 'zh-cn']) set(bad);
+  for (const bad of [null, {}, 'nl', '../zh-CN', 'zh-cn']) set(bad);
   assert.strictEqual(stored, null, 'unsupported values do not write settings');
   set('zh-CN');
   assert.strictEqual(stored.ui.language, 'zh-CN');

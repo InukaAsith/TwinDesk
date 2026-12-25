@@ -49,11 +49,34 @@
     return r;
   }
 
+  // A button's or a tab's icon, by what it says.
+  const SIGNS = {
+    'Install': 'M10 3v9 M6.5 8.5 10 12l3.5-3.5 M4 15.5h12', 'Update': 'M15.8 8A6 6 0 1 0 16 11.5 M16 4v4h-4', 'Uninstall': 'M4 5.5h12 M8 5.5V4h4v1.5 M5.5 5.5l.8 11h7.4l.8-11 M8.5 8.5v5 M11.5 8.5v5',
+    'Open': 'M11.5 4H16v4.5 M16 4l-7 7 M13.5 11.5V16H4V6.5h4.5', 'Choose…': 'M2.5 5h5.5l1.5 2h8v9.5h-15z', 'Use': 'M4.5 10.5l3.5 3.5 7.5-8', 'Back': 'M12 4.5 6.5 10l5.5 5.5',
+    'Browse': 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z', 'Themes': 'M10 3a7 7 0 1 0 0 14c1.5 0 1.5-1.2 1-2s0-2 1.5-2H15a2.5 2.5 0 0 0 2-2.5C17 6 14 3 10 3z M6.5 9h.1 M9 6.3h.1 M12.5 7h.1',
+    'Installed': 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M6.8 10.2l2.2 2.2 4.2-4.6',
+  };
+  Object.assign(SIGNS, { 'Updates': SIGNS.Update, 'Refresh': SIGNS.Update, 'Updating…': SIGNS.Update, 'Installing…': SIGNS.Install, 'Try again': SIGNS.Update, 'Restart': SIGNS.Update });
+  let signs = null;
+  function sign(b, text) {
+    if (!signs) signs = new Map(Object.entries(SIGNS).map(([k, d]) => [t(k), d]));
+    const d = signs.get(text);
+    if (!d) return b;
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 20 20');
+    s.setAttribute('class', 'bi');
+    s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', d);
+    s.append(p);
+    b.prepend(s);
+    b.classList.toggle('red', text === t('Uninstall'));
+    return b;
+  }
   const button = (text, run, o = {}) => {
     const b = el('button', { type: 'button', className: `btn${o.primary ? ' primary' : ''}`, text, disabled: !!o.disabled || busy, onclick: run });
     if (o.label) b.setAttribute('aria-label', o.label);
     b.dataset.key = o.key || '';
-    return b;
+    return sign(b, text);
   };
   const toggle = (label, on, run, key, disabled) => {
     const s = el('input', { type: 'checkbox', className: 'switch', checked: on, disabled: !!disabled || busy });
@@ -78,7 +101,7 @@
       p.setAttribute('d', f[0]);
       svg.append(p);
       tile.append(svg);
-      tile.style.background = f[1];
+      UI.glassIcon(tile, f[1], f[2] || '');
     } else tile.textContent = [...name][0] || '';
     return tile;
   }
@@ -395,13 +418,14 @@
     if (shown) {
       const b = el('button', { type: 'button', className: 'back', text: t('Back'), onclick: () => go('') });
       b.dataset.key = 'back';
+      sign(b, t('Back'));
       $('tabs').replaceChildren(b);
     } else $('tabs').replaceChildren(...[['browse', t('Browse')], ['themes', t('Themes')], ['installed', t('Installed')], ['updates', t('Updates')]].map(([id, name]) => {
       const b = el('button', { type: 'button', text: name, onclick: () => { tab = id; draw(); $('list').scrollTop = 0; } }, [id === 'updates' && ups ? el('span', { className: 'count', text: String(ups) }) : null]);
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(tab === id));
       b.dataset.key = 'tab:' + id;
-      return b;
+      return sign(b, name);
     }));
     const restart = v.restart || v.features.some((f) => f.restart);
     $('bar').hidden = !error && !restart;
@@ -420,6 +444,16 @@
   $('find').placeholder = t('Search');
   $('find').setAttribute('aria-label', t('Search'));
   $('find').oninput = draw;
+  // The list and its download counts again; the rest of the window stays usable meanwhile.
+  const reload = $('reload');
+  sign(reload, t('Refresh'));
+  reload.title = t('Refresh');
+  reload.setAttribute('aria-label', t('Refresh'));
+  reload.onclick = async () => {
+    if (reload.classList.contains('busy')) return;
+    reload.classList.add('busy');
+    try { await window.plugins.act({ do: 'refresh' }); } finally { reload.classList.remove('busy'); }
+  };
   // Back: Esc, Alt+Left and the mouse's back button. To the list where it was.
   window.addEventListener('keydown', (e) => { if (shown && !document.querySelector('dialog') && (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft'))) { e.preventDefault(); go(''); } });
   window.addEventListener('mouseup', (e) => { if (e.button === 3 && shown && !document.querySelector('dialog')) go(''); });

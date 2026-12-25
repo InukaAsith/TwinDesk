@@ -46,10 +46,8 @@ UI.tab({
     const folderRow0 = UI.saveFolderRow(); // Download location, in the settings (the gear)
     // Photo backup's settings (this computer's side; phones that can say hub.state media.backup).
     const backup = backupView();
-    const gearWrap = el('span', { class: 'gear-with-new' }, [UI.gearButton(() => backup.show(true))]);
-    const gearNew = UI.newPill ? UI.newPill('photo-backup') : null;
-    if (gearNew) gearWrap.append(gearNew);
-    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, removeBtn, saveBtn, selectBtn, gearWrap]);
+    const backupBtn = UI.button(tr('Photo backup'), () => backup.show(true), 'small');
+    const bar = el('div', { class: 'hub-media-bar' }, [filter.el, el('span', { class: 'hub-grow' }), status, removeBtn, saveBtn, selectBtn, backupBtn]);
     const grid = el('div', { class: 'hub-grid' });
     const sentinel = el('div', { class: 'hub-sentinel' });
     // Albums (a phone that lists them: media.albums): All, then each with its cover and count. The
@@ -146,7 +144,7 @@ UI.tab({
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
     // Off (or not ready): the settings button alone at the top right, the picture under it (shared/feature-art.js).
-    const offBar = el('div', { class: 'msg-bar', hidden: true }, [UI.gearButton(() => backup.show(true))]);
+    const offBar = el('div', { class: 'msg-bar', hidden: true }, [UI.button(tr('Photo backup'), () => backup.show(true), 'small')]);
     const mainView = el('div', { class: 'gear-main' }, [top.el, offBar, wrap]);
     // The viewer beside .gear-main, not in it (#413): the page's entry animation (rise, fill both) stays
     // on each child of .page-body, and Chromium then holds a position: fixed descendant inside that
@@ -184,7 +182,6 @@ UI.tab({
         mainView.hidden = on;
         if (!on) return;
         if (UI.newSeen) UI.newSeen('photo-backup');
-        if (gearNew) gearNew.remove();
         UI.api.hub({ do: 'backup', a: 'load' }); // its code loads now (nothing runs until it's on)
         if (!albums.length && UI.hubReady(UI.state, 'media') && !UI.onBle(UI.state)) UI.hubAsk({ t: 'media.albums' });
         render(UI.state);
@@ -467,15 +464,15 @@ UI.tab({
       e.preventDefault();
       closeMenu();
       const items = [
-        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY)],
+        [zoom > 1 ? tr('Actual size') : tr('Zoom in'), () => zoomTo(zoom > 1 ? 1 : 2, e.clientX, e.clientY), false, zoom > 1 ? 'zoomOut' : 'zoomIn'],
         null,
-        ...[[bigCopy, tr('Copy')], [bigOpen, tr('Open')], [bigOpenWith, tr('Open with…')], [bigShare, tr('Share')], [bigSave, bigSave.getAttribute('aria-label') || tr('Save')]]
-          .filter(([b]) => !b.hidden).map(([b, label]) => [label, () => b.click(), b.disabled]),
-        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }]]),
+        ...[[bigCopy, tr('Copy'), 'copy'], [bigOpen, tr('Open'), 'open'], [bigOpenWith, tr('Open with…'), 'apps'], [bigShare, tr('Share'), 'share'], [bigSave, bigSave.getAttribute('aria-label') || tr('Save'), 'save']]
+          .filter(([b]) => !b.hidden).map(([b, label, icon]) => [label, () => b.click(), b.disabled, icon]),
+        ...(bigRemove.hidden ? [] : [null, [tr('Remove from the phone'), () => { confirmBig = true; bigRemove.click(); }, false, 'trash']]),
       ];
       menu = el('div', { class: 'hub-menu', attrs: { role: 'menu' } }, items.map((x) => {
         if (!x) return el('div', { class: 'hub-menu-sep' });
-        const b = el('button', { class: 'hub-menu-item', text: x[0], attrs: { role: 'menuitem' } });
+        const b = el('button', { class: x[3] === 'trash' ? 'hub-menu-item bad' : 'hub-menu-item', attrs: { role: 'menuitem' } }, [UI.lineIcon(x[3]), el('span', { text: x[0] })]);
         b.disabled = !!x[2];
         b.onclick = () => { closeMenu(); x[1](); };
         return b;

@@ -136,7 +136,7 @@ private fun RoundButton(icon: ImageVector, label: String, enabled: Boolean, big:
             .background(if (big) pal.accent.copy(alpha = if (enabled) 1f else 0.35f) else pal.chip)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (big) Color.White else pal.text.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(if (big) 30.dp else 24.dp)) }
+    ) { Icon(icon, label, tint = if (big) pal.onAccent else pal.text.copy(alpha = if (enabled) 1f else 0.4f), modifier = Modifier.size(if (big) 30.dp else 24.dp)) }
 }
 
 @Composable
@@ -170,7 +170,7 @@ private fun VolumeRow(label: String, icon: ImageVector, value: Float, first: Boo
                 Text("${(v * 100).roundToInt()}%", color = pal.muted, fontSize = 13.sp, modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
             }
             Slider(v, { v = it }, valueRange = 0f..1f, onValueChangeFinished = { onDone(v) },
-                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = pal.accent, inactiveTrackColor = pal.trackOff))
+                colors = SliderDefaults.colors(thumbColor = pal.accent, activeTrackColor = pal.accent, inactiveTrackColor = pal.trackOff))
         }
     }
 }

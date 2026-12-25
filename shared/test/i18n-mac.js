@@ -38,7 +38,7 @@ try {
     });
     assert.ok(events.has('setLanguage'), `${mode} exposes a validated language action`);
     const set = (v) => events.get('setLanguage')({}, v);
-    for (const bad of [null, {}, 'fr', '../zh-CN', 'zh-cn']) set(bad);
+    for (const bad of [null, {}, 'nl', '../zh-CN', 'zh-cn']) set(bad);
     assert.strictEqual(reloads, 0);
     set('zh-CN');
     assert.strictEqual(store.loadSettings().ui.language, 'zh-CN');
@@ -81,7 +81,7 @@ try {
   }
   const build = fs.readFileSync(path.join(ROOT, 'mac/build-app.sh'), 'utf8');
   assert.ok(build.includes('"$ROOT/shared/lang" "$STAGE/shared/"'), 'Mac packages include the shared catalogs');
-  for (const lproj of ['zh-Hans', 'zh-Hant', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk']) {
+  for (const lproj of ['zh-Hans', 'zh-Hant', 'ru', 'tr', 'pt-BR', 'de', 'es', 'he', 'pl', 'pa', 'it', 'uk', 'fr']) {
     assert.ok(build.includes(`locales/${lproj}.lproj`), `Mac packages include ${lproj} system permission descriptions`);
     assert.ok(build.includes(`<string>${lproj}</string>`), `Mac bundle lists the ${lproj} localization`);
     const descriptions = fs.readFileSync(path.join(ROOT, `mac/locales/${lproj}.lproj/InfoPlist.strings`), 'utf8');

@@ -106,8 +106,7 @@ button.text { border: 0; padding: 0; background: none; text-align: start; }
 
 /* a plugin's page */
 #tabs .back { color: var(--text); background: var(--card); box-shadow: 0 0 0 1px var(--line); }
-#tabs .back::before { content: "←"; margin-inline-end: 6px; }
-[dir="rtl"] #tabs .back::before { content: "→"; }
+[dir="rtl"] #tabs .back .bi { transform: scaleX(-1); }
 .hero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 4px 2px 18px; }
 .hero .app-icon { width: 64px; height: 64px; border-radius: 15px; font-size: 26px; }
 .hero .text { flex: 1 1 220px; }
@@ -146,3 +145,56 @@ dialog p { margin: 0 0 10px; color: var(--muted); }
 dialog ul { margin: 0 0 14px; padding-inline-start: 18px; }
 dialog .controls { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- the app's new look (shared/ui-look.css): flat round cards on Glass's own gradient, pills, glass icons ---------- */
+:root {
+  --content: #f1f3f9; --card: rgba(255, 255, 255, 0.56); --solid: #fbfbfe; --fill: rgba(29, 29, 31, 0.07); --fill-on: rgba(29, 29, 31, 0.13);
+  --glow-a: rgb(from var(--accent) r g b / 0.18); --glow-b: rgb(from hsl(from var(--accent) calc(h + clamp(-15, min(h - 90, 300 - h) * 100, 15)) s l) r g b / 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --content: #151518; --card: rgba(255, 255, 255, 0.055); --solid: #232327; --fill: rgba(245, 245, 247, 0.09); --fill-on: rgba(245, 245, 247, 0.16);
+    --glow-a: rgb(from var(--accent) r g b / 0.12); --glow-b: rgb(from hsl(from var(--accent) calc(h + clamp(-50, min(h - 90, 300 - h) * 100, 50)) s l) r g b / 0.09);
+  }
+}
+body { background: radial-gradient(130% 95% at 0% 0%, var(--glow-a), transparent 85%), radial-gradient(120% 95% at 100% 100%, var(--glow-b), transparent 88%), var(--content); }
+header { padding: 16px 20px 12px; border-bottom: 0; }
+#tabs { flex: 0 1 auto; gap: 2px; padding: 4px; border-radius: 999px; background: var(--fill); }
+#tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; }
+#tabs button[aria-selected="true"], #tabs .back { background: var(--fill-on); box-shadow: none; }
+#tabs button:hover { color: var(--text); }
+#tabs .count { margin: 0; background: var(--fill-on); color: var(--text); }
+#find { width: 220px; height: 36px; margin-inline-start: auto; padding: 0 14px; border: 0; border-radius: 999px; background: var(--fill); }
+#bar { margin: 0 20px 8px; border: 0; border-radius: 16px; }
+.card { border: 0; border-radius: 20px; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.05); }
+.row { gap: 14px; padding: 11px 18px; }
+.row + .row, .row + .more, .more + .row { border-top: 0; box-shadow: inset 0 1px 0 var(--line); }
+.row.opens:hover { background: var(--fill); }
+.card > .row:first-child { border-radius: 20px 20px 0 0; }
+.card > .row:last-child { border-radius: 0 0 20px 20px; }
+.card > .row:only-child { border-radius: 20px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 999px; background: var(--fill); }
+.btn:hover:not(:disabled) { background: var(--fill-on); }
+.btn.primary, .btn.primary:hover:not(:disabled) { background: var(--text); color: var(--content); }
+.btn.red, .btn.danger { color: var(--bad); }
+.btn.recording { box-shadow: 0 0 0 1.5px var(--accent); }
+.bi { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+select, .more input[type="text"], .more input[type="password"], .more input[type="number"] { padding: 6px 12px; border: 0; border-radius: 12px; background: var(--fill); }
+select option { background: var(--solid); color: var(--text); }
+.app-icon { border-radius: 10px; }
+.app-icon.gi.gi { background: var(--gi) center / 100% 100% no-repeat !important; border-radius: 0; }
+.app-icon.gi > svg { display: none; }
+.app-icon.tile:not(.gi) { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); }
+.badge { display: inline-flex; align-items: center; }
+#tabs .back { color: var(--text); }
+.shot { border: 0; border-radius: 18px; }
+dialog { border: 0; border-radius: 22px; background: var(--solid); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4); }
+.pick.on > :first-child { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--accent); }
+#reload { width: 36px; height: 36px; padding: 0; justify-content: center; flex: none; }
+#reload.busy .bi { animation: reload 0.8s linear infinite; }
+@keyframes reload { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #reload.busy .bi { animation: none; opacity: 0.4; } }
+@media (prefers-color-scheme: light) {
+  .btn.primary { background: color-mix(in srgb, var(--accent) 18%, #fff); color: oklch(from var(--accent) 0.42 c h); }
+  .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, #fff); color: oklch(from var(--accent) 0.42 c h); }
+}

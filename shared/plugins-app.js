@@ -218,10 +218,24 @@ function begin(o, getWin) {
         if (!dev.base && index.serial !== cfg.serial) { cfg.serial = index.serial; save(); }
         list = Store.pick(index, o.system, process.arch, app.getVersion());
         listError = '';
+        putCounts();
         keepIcons();
       } catch (e) { listError = errText(e); log('[plugins] store: ' + listError); }
     })().finally(() => { asking = null; push(); });
     return asking;
+  }
+  // The downloads as they are now: only for someone looking (the window opens, or Refresh), at most once a minute.
+  let counted = {};
+  let countedAt = 0;
+  const putCounts = () => { for (const e of list || []) if (Object.hasOwn(counted, e.id) && counted[e.id] > (e.downloads || 0)) e.downloads = counted[e.id]; };
+  async function count() {
+    if (Date.now() - countedAt < 60 * 1000) return;
+    countedAt = Date.now();
+    try {
+      counted = await require('./plugin-store.js').counts({ fetch: (u, x) => net.fetch(u, x), ...(dev.base ? { url: dev.base + 'releases' } : {}) });
+      putCounts();
+      push();
+    } catch (e) { log('[plugins] downloads: ' + errText(e)); } // the store's own numbers stay
   }
   // The installed plugins' icons, for when the store can't be reached. Only the Plugins window reads them.
   const iconFile = path.join(root, 'plugin-icons.json');
@@ -403,15 +417,15 @@ function begin(o, getWin) {
     w.webContents.on('will-navigate', (e) => e.preventDefault());
   };
 
-  // The main window's own icons for the features: {id: [an SVG path, the tile's colour]}.
-  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1])));
+  // The main window's own icons for the features: {id: [an SVG path, the tile's colour, the icon's name in shared/ui-icons.js]}.
+  const featureIcons = (v) => Object.fromEntries(Object.entries(obj(v)).filter(([k, x]) => /^[a-z]{1,30}$/.test(k) && Array.isArray(x) && /^[MmLlHhVvCcSsQqTtAaZz\d\s.,-]{1,2000}$/.test(x[0]) && /^linear-gradient\([\w#\s.,%-]{1,100}\)$/.test(x[1]) && (x[2] === undefined || /^[\w-]{1,30}$/.test(x[2]))));
 
   function open(a) {
     if (a && Array.isArray(a.known)) opened = { known: a.known.filter((x) => typeof x === 'string'), accent: /^#[0-9a-f]{6}$/i.test(a.accent || '') ? a.accent : '', icons: featureIcons(a.icons) };
     if (win && !win.isDestroyed()) { win.show(); win.focus(); return; }
     win = new BrowserWindow({
       width: 840, height: 680, minWidth: 560, minHeight: 420, show: false, title: 'Plugins & Modules', autoHideMenuBar: true,
-      backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#1e1e1f' : '#f2f2f5',
+      backgroundColor: require('electron').nativeTheme.shouldUseDarkColors ? '#151518' : '#eef0f7',
       webPreferences: { preload: path.join(__dirname, 'plugins-preload.js'), contextIsolation: true, sandbox: true },
     });
     lock(win);
@@ -419,6 +433,7 @@ function begin(o, getWin) {
     win.on('closed', () => { win = null; clearTimeout(pushTimer); pushTimer = null; });
     win.loadFile(path.join(__dirname, 'plugins-window.html'), { query: { language: o.language(), accent: opened.accent } });
     refresh();
+    count();
   }
 
   async function act(a) {
@@ -429,7 +444,7 @@ function begin(o, getWin) {
       case 'icons': return { ok: true, plugins: icons(), features: opened.icons };
       case 'about': return { ok: true, ...about(id) };
       case 'picture': return { ok: true, src: await picture(id, Number(a.n)) };
-      case 'refresh': await refresh(); return { ok: true };
+      case 'refresh': await Promise.all([refresh(), count()]); return { ok: true };
       case 'install': case 'update': case 'manual': {
         if (working) return { ok: false, error: '' };
         working = a.do === 'manual' ? '*' : id;

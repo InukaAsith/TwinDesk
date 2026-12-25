@@ -31,6 +31,7 @@ function mixer(api, remote) {
       segments.push(segment); return segment;
     },
   };
+  UI.pictures = () => ({ set() {}, el: node('picks') });
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../ui-sound-mix.js'), 'utf8'), {
     UI, I18n: { t: (s) => s }, navigator: {}, Date, setTimeout, clearTimeout,
   });

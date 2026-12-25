@@ -32,11 +32,11 @@ UI.tab({
       return prefix ? t(prefix + '{error}', { error: message.slice(prefix.length) }) : t(message || '');
     };
     const set = (partial) => api.setPcScreen(partial);
-    const mode = UI.segmented([
+    const mode = UI.pictures([
       { value: 'off', label: t('Off') },
       { value: 'extend', label: t('Extend') },
       { value: 'mirror', label: t('Mirror') },
-    ], (v) => api.setPcScreenMode(v));
+    ], (v) => api.setPcScreenMode(v), t('Mode'));
     const monitor = UI.select([], (v) => set({ monitor: v }));
     const EXTEND_SIZES = [
       { value: 'mac', label: t('Same as the other screen') },

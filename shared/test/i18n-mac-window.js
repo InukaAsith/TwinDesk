@@ -111,7 +111,7 @@ async function testMode(mode) {
     assert.ok(await read('document.querySelector("#page-general").textContent.includes("屏幕录制")'));
     for (const locale of ['en', 'zh-CN']) {
       const loaded = new Promise((r) => win.webContents.once('did-finish-load', r));
-      await read(`(() => { const el = document.querySelector('#page-general select'); el.value = ${JSON.stringify(locale)}; el.dispatchEvent(new Event('change')); })()`);
+      await read(`document.querySelector('#page-general .lang-picks [lang="${locale}"]').click(); document.querySelector('#page-general .lang-go button').click()`);
       await loaded; await delay(100);
       assert.strictEqual(await read('document.documentElement.lang'), locale);
       assert.strictEqual(store.loadSettings().ui.language, locale);

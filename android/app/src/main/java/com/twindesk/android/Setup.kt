@@ -117,7 +117,7 @@ fun SetupScreen(core: Core, ctx: Context, v: Int, done: () -> Unit) {
                             if (it.done) Pill(tr("Allowed"), "good")
                             else Button(
                                 onClick = { SetupCheck.open(ctx, core, it.id) { askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) } },
-                                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White), shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent), shape = RoundedCornerShape(50),
                             ) { Text(if (it.id == "adb") tr("Turn on") else tr("Allow")) }
                         }
                     }
@@ -127,7 +127,7 @@ fun SetupScreen(core: Core, ctx: Context, v: Int, done: () -> Unit) {
             Button(
                 onClick = { if (ready) done() else SetupCheck.skip(ctx, core) },
                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = pal.accent, contentColor = pal.onAccent),
             ) { Text(if (ready) tr("Continue") else tr("Skip for now"), modifier = Modifier.padding(vertical = 4.dp)) }
             if (!ready) Text(tr("Optional."), color = pal.faint, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp))
         }

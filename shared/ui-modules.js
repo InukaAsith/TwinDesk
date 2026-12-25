@@ -27,7 +27,7 @@ UI.openPlugins = () => {
   for (const m of M.LIST) {
     const d = UI.tabs.find((x) => M.ofPage(x.id) === m.id && x.color);
     const path = UI.icon(d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id).querySelector('path');
-    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)'];
+    icons[m.id] = [(path && path.getAttribute('d')) || '', d ? d.color : 'linear-gradient(#8e8e93, #636366)', d ? d.icon || d.id : (UI.MOD_ICON || {})[m.id] || m.id];
   }
   return UI.api.plugins({ do: 'open', known: [...known], icons, accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() });
 };
