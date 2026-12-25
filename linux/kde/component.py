@@ -10,24 +10,13 @@ import subprocess
 import sys
 import tempfile
 
+import kwin_deps
 import plugin_store as store
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / 'input'
 KEYS = HERE.parents[1] / 'linux-helper/src'
-RUNTIME = ('python-gobject', 'gst-plugin-pipewire', 'gst-plugins-base')
-BUILD = ('cmake', 'gcc', 'ninja', 'extra-cmake-modules', 'libxtst', 'libxkbcommon',
-         'qt6-base', 'qt6-declarative', 'wayland', 'libepoxy', 'libdrm', 'vulkan-headers')
-PACMAN = '/usr/bin/pacman'
-
-
-def missing(packages):
-    if not Path(PACMAN).is_file():
-        return []
-    p = subprocess.run([PACMAN, '-T', *packages], text=True, capture_output=True, timeout=10)
-    if p.returncode not in (0, 127):
-        raise RuntimeError(p.stderr.strip() or 'pacman dependency check failed')
-    return [name for name in packages if name in p.stdout.splitlines()]
+PACKAGES = kwin_deps.for_host()
 
 
 def build_id(version):
@@ -74,23 +63,43 @@ def classify(directory, version, key):
     return dict(state=state, version=version, managed=managed)
 
 
-def inspect():
-    deps = missing(RUNTIME)
-    if deps:
-        return dict(state='deps', packages=deps)
-    from gi.repository import Gio
-    from capture_path import running_version
-    version = running_version(Gio.bus_get_sync(Gio.BusType.SESSION, None), 'org.kde.KWin')
+def version_status(version, rebuild):
     text = '.'.join(map(str, version))
     if version < (6, 6, 0) or version >= (7, 0, 0):
         return dict(state='unsupported', version=text)
     result = classify(store.plugin_dir(), text, build_id(text))
     result['experimental'] = version >= (6, 9, 0)
-    if result['state'] in ('missing', 'update'):
-        deps = missing(BUILD)
+    if PACKAGES and result['state'] not in ('conflict', 'logout'):
+        required = PACKAGES.runtime
+        if result['state'] in ('missing', 'update') or (rebuild and result['state'] == 'installed'):
+            required += PACKAGES.build
+        deps = PACKAGES.missing(required)
         if deps:
             result.update(state='deps', packages=deps)
     return result
+
+
+def inspect(rebuild=False):
+    from capture_path import running_version
+    try:
+        from gi.repository import Gio
+    except ImportError:
+        # Use disk metadata only to prepare a single dependency transaction.
+        # Only the live session can authorize a build or report a usable plugin.
+        if not PACKAGES:
+            raise
+        disk = disk_version(store.plugin_dir())
+        if disk:
+            result = version_status(tuple(map(int, disk.split('.'))), rebuild)
+            if result['state'] in ('deps', 'unsupported', 'conflict'):
+                return result
+        else:
+            deps = PACKAGES.missing(PACKAGES.runtime)
+            if deps:
+                return dict(state='deps', packages=deps)
+        raise
+    version = running_version(Gio.bus_get_sync(Gio.BusType.SESSION, None), 'org.kde.KWin')
+    return version_status(version, rebuild)
 
 
 def compile_plugin(version):
@@ -132,13 +141,15 @@ def deploy(prefix, version, data, verify):
 
 
 def manage(action, prefix):
-    current = inspect()
-    if action == 'check':
+    current = inspect(rebuild=action in ('install', 'deps'))
+    if action == 'check' or (action == 'install' and current['state'] == 'deps'):
         return current
     if action == 'deps' and current['state'] == 'deps':
-        subprocess.run([*prefix, PACMAN, '-S', '--needed', '--noconfirm', *current['packages']],
-                       stdout=sys.stderr, check=True)
-        return inspect()
+        PACKAGES.install(prefix, current['packages'])
+        # A partial gi namespace may already be cached from the initial check.
+        # Recheck as the desktop user with the newly installed Python packages.
+        check = [sys.executable, '-E', '-s', '-B', str(HERE / 'component.py'), 'check', '[]']
+        return json.loads(subprocess.check_output(check, text=True, timeout=15))
     remove = action == 'remove'
     if remove and current.get('managed'):
         data = b''
