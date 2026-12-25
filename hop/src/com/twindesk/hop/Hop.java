@@ -1,5 +1,5 @@
 // TwinDesk — GPL-3.0, see LICENSE.
-// Phone bridge, the part on the phone (bridge/twindesk-bridge.js starts it over adb, as shell, with
+// Phone hop, the part on the phone (hop/twindesk-hop.js starts it over adb, as shell, with
 // app_process; nothing is installed). The computer is on this phone's USB cable (USB tethering), and
 // another phone with TwinDesk is on this phone's Wi-Fi (its hotspot, or a network both are on). Phones
 // connect to a computer, never the other way, and find it by its UDP beacons, which stay on one network:
@@ -14,7 +14,7 @@
 // Commands, one JSON object per line on stdin (the launcher's): {"beacon": "<the computer's beacon>"},
 // {"fwd": [[port, "host", port], …]} (the whole list each time). stdin closed (the launcher or adb gone):
 // it stops. Status lines on stdout.
-package com.twindesk.bridge;
+package com.twindesk.hop;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -42,7 +42,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-public final class Bridge {
+public final class Hop {
     static final int DISCOVERY_PORT = 47801;
     static final int BEACON_MS = 2000;
     static final int NEIGH_MS = 10000;
@@ -52,9 +52,9 @@ public final class Bridge {
     static volatile DatagramSocket udp;
 
     public static void main(String[] args) throws Exception {
-        say("bridge started");
+        say("hop started");
         openUdp();
-        Thread b = new Thread(Bridge::beaconLoop, "beacon");
+        Thread b = new Thread(Hop::beaconLoop, "beacon");
         b.setDaemon(true);
         b.start();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -194,7 +194,7 @@ public final class Bridge {
             s.bind(new InetSocketAddress(DISCOVERY_PORT));
             udp = s;
             say("discovery port " + DISCOVERY_PORT + " open");
-            Thread r = new Thread(Bridge::probeLoop, "probes");
+            Thread r = new Thread(Hop::probeLoop, "probes");
             r.setDaemon(true);
             r.start();
         } catch (IOException e) {
@@ -216,7 +216,7 @@ public final class Bridge {
                 DatagramPacket p = new DatagramPacket(buf, buf.length);
                 udp.receive(p);
                 String b = beacon;
-                if (b.isEmpty() || !(p.getAddress() instanceof Inet4Address)) continue;
+                if (b.isEmpty() || targets().isEmpty() || !(p.getAddress() instanceof Inet4Address)) continue;
                 JSONObject m;
                 try {
                     m = new JSONObject(new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8));
@@ -243,7 +243,8 @@ public final class Bridge {
         Set<String> said = new HashSet<>();
         while (true) {
             String b = beacon;
-            if (!b.isEmpty() && udp != null) {
+            // Not before the forwards: they say where the computer is, which side is its own.
+            if (!b.isEmpty() && udp != null && !targets().isEmpty()) {
                 List<Side> ss = sides();
                 long now = System.currentTimeMillis();
                 if (now - lastNeigh > NEIGH_MS) {

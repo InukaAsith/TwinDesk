@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // TwinDesk — GPL-3.0, see LICENSE.
-// Phone bridge (docs/phone-bridge.md): reach this computer from a phone that is on another phone's
+// Phone hop (docs/phone-hop.md): reach this computer from a phone that is on another phone's
 // Wi-Fi, through the phone on this computer's USB cable.
 //
 //   computer ──USB cable (USB tethering)── phone A ──Wi-Fi── phone B (TwinDesk)
 //
 // Phones find a computer by its UDP beacons and connect to it; neither crosses phone A, so phone B
-// never sees this computer. This starts a small helper on phone A over adb (bridge/src, run with
+// never sees this computer. This starts a small helper on phone A over adb (hop/src, run with
 // app_process as adb's shell user: nothing installed, no root) that sends this computer's beacon on
 // phone A's Wi-Fi and forwards this computer's TCP ports there. Phone B then sees this computer at
 // phone A's address and connects as on any network: same pairing, TLS with the pinned certificate,
@@ -16,9 +16,10 @@
 // cable network, TwinDesk's beacon (a probe to 127.0.0.1) and the TCP ports TwinDesk listens on (ss).
 // The helper gets them on its stdin and again whenever they change; it stops when this does.
 //
-//   node bridge/twindesk-bridge.js [--serial <adb serial>] [--via auto|adb] [--adb <path>] [--jar <path>]
+//   node hop/twindesk-hop.js [--serial <adb serial>] [--via auto|adb] [--adb <path>] [--jar <path>]
+//                            [--data <TwinDesk's folder, ~/.config/MacShare>] [--turn-port 47802]
 // --via adb: through adb reverse even when USB tethering is on (a cable with USB debugging only).
-// Needs: USB debugging on phone A, adb, Node 16+. Build the helper once with bridge/build.sh.
+// Needs: USB debugging on phone A, adb, Node 16+. Build the helper once with hop/build.sh.
 'use strict';
 
 const { spawn, execFile } = require('child_process');
@@ -27,21 +28,26 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const net = require('net');
 
 const DISCOVERY_PORT = 47801;
 const PROTOCOL_VERSION = 1;
-const REMOTE_JAR = '/data/local/tmp/twindesk-bridge.jar';
-const CLASS = 'com.twindesk.bridge.Bridge';
+const REMOTE_JAR = '/data/local/tmp/twindesk-hop.jar';
+const CLASS = 'com.twindesk.hop.Hop';
 const POLL_MS = 3000;
 const RETRY_MS = 3000;
+const HINT_MS = 15000; // TwinDesk takes phone-hop.json for this long after the last write (shared/phonehop.js)
+const HINT = 'phone-hop.json';
 
 const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d;
 };
+const TURN_PORT = Number(arg('turn-port', 47802)); // TwinDesk's relay (linux/wired.js TURN_PORT)
+const DATA = arg('data', path.join(os.homedir(), '.config', 'MacShare')); // TwinDesk's own folder (userData)
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
-// ---- pure helpers (shared/test/phone-bridge.test.js) ----
+// ---- pure helpers (shared/test/phone-hop.test.js) ----
 
 const ipToInt = (ip) => ip.split('.').reduce((n, o) => ((n << 8) | Number(o)) >>> 0, 0);
 const maskOf = (prefix) => (prefix <= 0 ? 0 : (~0 << (32 - Math.min(32, prefix))) >>> 0);
@@ -64,10 +70,22 @@ const USB_IFACE = /^(rndis|r?ncm|usb|eth)\d*/;
 function pickTarget(phoneAddrs, ours) {
   const hits = [];
   for (const p of phoneAddrs) {
-    for (const o of ours) if (sameNet(p.address, o, p.prefix)) hits.push({ iface: p.iface, address: o });
+    for (const o of ours) if (sameNet(p.address, o, p.prefix)) hits.push({ iface: p.iface, address: o, phone: p.address });
   }
   hits.sort((a, b) => Number(!USB_IFACE.test(a.iface)) - Number(!USB_IFACE.test(b.iface)));
   return hits[0] || null;
+}
+
+// Where the far phone reaches phone A: its Wi-Fi (or hotspot) addresses, not the computer's network.
+const WIFI_IFACE = /^(wlan|swlan|ap|softap|wifi|p2p)/;
+function wifiSide(phoneAddrs, target) {
+  return phoneAddrs.filter((p) => WIFI_IFACE.test(p.iface) && !(target && sameNet(p.address, target.address, p.prefix))).map((p) => p.address);
+}
+
+// TwinDesk's note (shared/phonehop.js): sessions from `via` come through this hop; their WebRTC goes
+// through the relay, which the far phone reaches at `at`:`turn`.
+function hint(target, at, turn, now = Date.now()) {
+  return { v: 1, via: [target ? target.phone : '127.0.0.1'], at, turn, until: now + HINT_MS };
 }
 
 // `ss -ltnpH` → the TCP ports a process named proc listens on, on every address (0.0.0.0, *, [::]).
@@ -115,7 +133,7 @@ function beacon() {
       } catch (_) { /* not ours */ }
     });
     s.bind(0, '127.0.0.1', () => {
-      const probe = Buffer.from(JSON.stringify({ t: 'probe', v: PROTOCOL_VERSION, id: 'twindesk-bridge' }));
+      const probe = Buffer.from(JSON.stringify({ t: 'probe', v: PROTOCOL_VERSION, id: 'twindesk-hop' }));
       const send = () => { if (open) s.send(probe, DISCOVERY_PORT, '127.0.0.1', () => {}); };
       send();
       again = setTimeout(send, 500); // UDP may drop one
@@ -172,8 +190,32 @@ async function phoneAddrs(serial) {
 async function session(serial, jar) {
   if (!(await pushJar(serial, jar))) return;
   const via = arg('via', 'auto'); // auto: the cable network when there is one; adb: always adb reverse
-  const findTarget = async () => (via === 'adb' ? null : pickTarget(await phoneAddrs(serial), ourAddrs()));
+  let addrs = [];
+  const findTarget = async () => { addrs = await phoneAddrs(serial); return via === 'adb' ? null : pickTarget(addrs, ourAddrs()); };
   let target = await findTarget();
+  // TwinDesk's relay (TURN over TCP) listens on 127.0.0.1 only: on the cable network too, here, so the
+  // helper can forward the far phone's connections to it.
+  let relay = null;
+  const relayAt = (t) => {
+    const want = t ? t.address : '';
+    if (relay && relay.at === want) return;
+    if (relay) relay.server.close();
+    relay = null;
+    if (!want) return;
+    const server = net.createServer((c) => {
+      const up = net.connect(TURN_PORT, '127.0.0.1');
+      c.setNoDelay(true); up.setNoDelay(true);
+      c.pipe(up).pipe(c);
+      const end = () => { c.destroy(); up.destroy(); };
+      c.on('error', end); up.on('error', end);
+    });
+    server.on('error', (e) => log(`relay forward on ${want}:${TURN_PORT}: ${e.message}`));
+    server.listen(TURN_PORT, want);
+    relay = { at: want, server };
+  };
+  const hintFile = path.join(DATA, HINT);
+  const unhint = async () => { try { fs.unlinkSync(hintFile); } catch (_) { /* gone */ } if (relay) relay.server.close(); relay = null; };
+  cleanups.add(unhint);
   log(`phone ${serial}: ` + (target ? `this computer is ${target.address} on its ${target.iface}` : 'no cable network (USB tethering off): through adb reverse'));
   const child = spawn(ADB, ['-s', serial, 'shell', '-T', `CLASSPATH=${REMOTE_JAR} app_process / ${CLASS}`], { stdio: ['pipe', 'pipe', 'pipe'] });
   let alive = true;
@@ -194,7 +236,8 @@ async function session(serial, jar) {
     if (++n % 4 === 0) target = await findTarget(); // tethering switched on/off
     const b = await beacon();
     if (!b) { if (lastBeacon !== 'none') log('TwinDesk is not answering on this computer (not running?)'); lastBeacon = 'none'; } else if (b !== lastBeacon) { send({ beacon: b }); lastBeacon = b; }
-    const ports = b ? await listenPorts() : [];
+    relayAt(target);
+    const ports = b ? [...new Set([...(await listenPorts()), TURN_PORT])].sort((x, y) => x - y) : [];
     if (!target) { // adb reverse for each port: phone A picks a free one of its own (tcp:0) and says which
       for (const p of ports) {
         if (reversed.has(p)) continue;
@@ -205,18 +248,26 @@ async function session(serial, jar) {
     }
     const fwd = forwards(ports, target && target.address, reversed);
     const key = JSON.stringify(fwd);
-    if (key !== lastFwd) { send({ fwd }); lastFwd = key; log('ports:', ports.join(', ') || 'none'); }
+    if (key !== lastFwd) { send({ fwd }); lastFwd = key; log('ports:', ports.join(', ') || 'none', `(${TURN_PORT}: the relay)`); }
+    const at = wifiSide(addrs, target);
+    if (b && at.length && fs.existsSync(DATA)) {
+      const tmp = hintFile + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(hint(target, at, TURN_PORT)));
+      fs.renameSync(tmp, hintFile);
+    }
   };
   const timer = setInterval(() => tick().catch((e) => log('poll:', e.message)), POLL_MS);
   tick().catch((e) => log('poll:', e.message));
   await new Promise((resolve) => child.on('exit', (code) => { alive = false; clearInterval(timer); log(`helper ended (${code})`); resolve(); }));
   await unreverse();
+  await unhint();
   cleanups.delete(unreverse);
+  cleanups.delete(unhint);
 }
 
 async function main() {
-  const jar = path.resolve(arg('jar', path.join(__dirname, 'twindesk-bridge.jar')));
-  if (!fs.existsSync(jar)) { console.error(`No helper at ${jar}: build it with bridge/build.sh`); process.exit(1); }
+  const jar = path.resolve(arg('jar', path.join(__dirname, 'twindesk-hop.jar')));
+  if (!fs.existsSync(jar)) { console.error(`No helper at ${jar}: build it with hop/build.sh`); process.exit(1); }
   log('adb:', ADB);
   let waiting = '';
   for (;;) {
@@ -246,4 +297,4 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 }
 
 if (require.main === module) main();
-module.exports = { parsePhoneAddrs, pickTarget, parseListenPorts, forwards, sameNet };
+module.exports = { parsePhoneAddrs, pickTarget, parseListenPorts, forwards, sameNet, wifiSide, hint };
