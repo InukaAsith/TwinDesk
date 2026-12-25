@@ -2735,6 +2735,7 @@
   "Top": "Зверху",
   "Bottom": "Знизу",
   "Left": "Ліворуч",
+  "Center": "По центру",
   "Right": "Праворуч",
   "Toolbar": "Панель інструментів",
   "The side of the screen window it comes in from when the pointer gets there": "Сторона вікна екрана, з якої вона з’являється, коли туди потрапляє вказівник",

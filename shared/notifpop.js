@@ -6,7 +6,8 @@
 // One window per notification, stacked in the corner the system's use (top right on a Mac and
 // Linux, bottom right on Windows), at most MAX; they never take the keyboard until Reply is clicked.
 // look() 'capsule' (#355): a pill at the top centre (icon, title, a line of text) that opens into the
-// whole card while the pointer is on it; the same window, transparent around the pill.
+// whole card while the pointer is on it; the same window, transparent around the pill. at() 'left' or
+// 'right' puts it at that end of the top instead (#692).
 //
 //   const pop = new NotifPop({ corner, getLanguage, act(id, i), reply(id, text), dismiss(id), open(item), copy(code) })
 //   pop.show(item, { icon, from, code })   new, or the same id again: changed in place
@@ -177,7 +178,13 @@ class NotifPop {
     this._place();
   }
 
-  // The newest nearest the corner, the others stacked away from it. Capsules: top centre, downwards.
+  // Where a capsule starts across the work area: the centre, or the left or right end (#692).
+  _capsuleX(a) {
+    const at = this.opts.at ? this.opts.at() : '';
+    return Math.round(at === 'left' ? a.x + 12 : at === 'right' ? a.x + a.width - CW - 12 : a.x + (a.width - CW) / 2);
+  }
+
+  // The newest nearest the corner, the others stacked away from it. Capsules: along the top, downwards.
   _place() {
     const { screen } = require('electron');
     const a = screen.getPrimaryDisplay().workArea;
@@ -188,7 +195,7 @@ class NotifPop {
       if (!w.win || w.win.isDestroyed()) continue;
       try {
         if (w.capsule) {
-          w.win.setBounds({ x: Math.round(a.x + (a.width - CW) / 2), y: Math.round(a.y + coff), width: CW, height: w.h });
+          w.win.setBounds({ x: this._capsuleX(a), y: Math.round(a.y + coff), width: CW, height: w.h });
           coff += w.h + GAP;
           continue;
         }

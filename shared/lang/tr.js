@@ -2736,6 +2736,7 @@
   "Top": "Üst",
   "Bottom": "Alt",
   "Left": "Sol",
+  "Center": "Orta",
   "Right": "Sağ",
   "Toolbar": "Araç çubuğu",
   "The side of the screen window it comes in from when the pointer gets there": "İşaretçi oraya geldiğinde ekran penceresinde çıktığı kenar",

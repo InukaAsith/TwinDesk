@@ -2736,6 +2736,7 @@
   "Top": "Сверху",
   "Bottom": "Снизу",
   "Left": "Слева",
+  "Center": "По центру",
   "Right": "Справа",
   "Toolbar": "Панель инструментов",
   "The side of the screen window it comes in from when the pointer gets there": "Сторона окна экрана, с которой она появляется, когда туда попадает указатель",

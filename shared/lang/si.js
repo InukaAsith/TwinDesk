@@ -2735,6 +2735,7 @@
   "Top": "ඉහළ",
   "Bottom": "පහළ",
   "Left": "වම",
+  "Center": "මැද",
   "Right": "දකුණ",
   "Toolbar": "මෙවලම් තීරුව",
   "The side of the screen window it comes in from when the pointer gets there": "දර්ශකය එතැනට ළඟා වූ විට එය මතු වන තිර කවුළුවේ පැත්ත",

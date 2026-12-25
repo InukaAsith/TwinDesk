@@ -67,6 +67,7 @@ UI.tab({
     let asked = false;
     function render(s) {
       rezume.update(s);
+      if (UI.kwinCheck) UI.kwinCheck(s.pcApps.kwin);
       moveSw.set(!!s.pcApps.moveWindows);
       moveKey.set(s.pcApps.moveKey || 'ControlRight');
       const kde = s.pcApps.kdeMoves;
