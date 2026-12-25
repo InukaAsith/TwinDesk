@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "{file} alınıyor · %{pct}",
   "Recent": "Son",
   "Reconnect in the background": "Arka planda yeniden bağlan",
+  "Reconnect over Bluetooth": "Bluetooth üzerinden yeniden bağlan",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "Kopmadan sonra, bilgisayar Bluetooth menzilindeyken. Biraz daha fazla pil kullanır",
   "Reconnecting…": "Yeniden bağlanıyor…",
   "Refresh": "Yenile",
   "Releases": "Sürümler",

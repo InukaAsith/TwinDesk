@@ -70,8 +70,26 @@ async function run() {
 
   await win.loadFile(path.join(dir, 'app.html'), { query: { language: 'en' } });
   await ready();
+  if (mode.endsWith('/mesh')) { // ---- the last pages: the end of the list, at the window's bottom while it is short
+    const foot = () => js(`(() => { const box = document.getElementById('side-scroll'), nav = document.getElementById('nav');
+      const last = [...nav.children].filter((li) => li.offsetHeight > 0).pop(); box.scrollTop = 0;
+      const gap = () => Math.round(box.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom);
+      const at = gap(); box.scrollTop = box.scrollHeight; return { last: last.querySelector('.nav-item').dataset.base, at, end: gap(), scrolls: box.scrollHeight > box.clientHeight }; })()`);
+    win.setSize(1100, 500);
+    await delay(200);
+    const long = await foot();
+    await shot('0-long');
+    assert.ok(long.last === 'about' && long.scrolls && long.at < 0 && long.end >= 0 && long.end < 20, 'a long list: they scroll with it ' + JSON.stringify(long));
+    win.setSize(1100, 1400);
+    await delay(200);
+    const short = await foot();
+    await shot('0-short');
+    assert.ok(!short.scrolls && short.at >= 0 && short.at < 20, 'a short list: at the bottom ' + JSON.stringify(short));
+    win.setSize(1100, 850);
+    await delay(200);
+  }
   // ---- the right-click menu
-  await js(`document.querySelector(':is(#nav, #nav-pins) .nav-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
+  await js(`document.querySelector('#nav .nav-item').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   assert.deepStrictEqual(await js(`[...document.querySelectorAll('.arrange-menu button')].map((b) => b.textContent)`), ['Arrange sidebar', 'Plugins & Modules']);
   await shot('1-menu');
   await click('.arrange-menu button', 'Plugins & Modules');
@@ -81,12 +99,12 @@ async function run() {
   assert.strictEqual(opened[0].known.includes('multi'), !mode.endsWith('/mesh') && await js(`UI.tabs.some((d) => d.id === 'multi')`), 'in Multi-device its own page stays on');
 
   // A slow click on a page is a click: it opens the page, not Arrange.
-  const spot = JSON.parse(await js(`(() => { const r = document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="keyboard"]').getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }); })()`));
+  const spot = JSON.parse(await js(`(() => { const r = document.querySelector('#nav .nav-item[data-base="keyboard"]').getBoundingClientRect(); return JSON.stringify({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }); })()`));
   win.webContents.sendInputEvent({ type: 'mouseDown', button: 'left', clickCount: 1, ...spot });
   await delay(900);
   win.webContents.sendInputEvent({ type: 'mouseUp', button: 'left', clickCount: 1, ...spot });
   await delay(250);
-  assert.deepStrictEqual(await js(`[!!document.querySelector('.arrange-top'), document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="keyboard"]').classList.contains('active')]`), [false, true], 'held a little: the page');
+  assert.deepStrictEqual(await js(`[!!document.querySelector('.arrange-top'), document.querySelector('#nav .nav-item[data-base="keyboard"]').classList.contains('active')]`), [false, true], 'held a little: the page');
 
   // ---- a group with two pages dragged in, a page of one's own, one turned off
   await js('UI.arrangeOpen()');
@@ -94,7 +112,7 @@ async function run() {
   await delay(100);
   assert.strictEqual(opened.length, 2, 'from Arrange too');
   // Switched off there while Arrange is open: under Turned off, and out of the sidebar; and back.
-  const offNow = (id) => js(`[document.querySelector('${row(id)}').hidden, document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="${id}"]').parentElement.classList.contains('mod-off')]`);
+  const offNow = (id) => js(`[document.querySelector('${row(id)}').hidden, document.querySelector('#nav .nav-item[data-base="${id}"]').parentElement.classList.contains('mod-off')]`);
   settings.modules = Mods.set(settings.modules, 'terminal', false, false);
   push(); await delay(150);
   assert.deepStrictEqual(await offNow('terminal'), [true, true]);
@@ -193,12 +211,12 @@ async function run() {
 
   // ---- the sidebar with them
   const vis = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetHeight > 0; })()`);
-  const nav = (id) => `:is(#nav, #nav-pins) .nav-item[data-base="${id}"]`;
+  const nav = (id) => `#nav .nav-item[data-base="${id}"]`;
   assert.ok(await vis(`.nav-group .nav-item[data-base="keyboard"]`), 'in its group');
   assert.ok(!(await vis(nav('files'))) && (!plugins || !(await vis(nav('camera')))) && !(await vis(nav('notifications'))), 'on the page, and off: not in the sidebar');
   await click(nav(page));
   await delay(150);
-  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.own-item')].map((b) => b.textContent).sort()`), await js(`['audio', 'files'].map((id) => document.querySelector(':is(#nav, #nav-pins) .nav-item[data-base="' + id + '"] .label').textContent).sort()`));
+  assert.deepStrictEqual(await js(`[...document.querySelectorAll('.own-item')].map((b) => b.textContent).sort()`), await js(`['audio', 'files'].map((id) => document.querySelector('#nav .nav-item[data-base="' + id + '"] .label').textContent).sort()`));
   await shot('6-page');
   await click('.own-view button', 'List');
   assert.strictEqual((await saved()).computer.find((x) => x.id === page).view, 'list');
@@ -235,7 +253,7 @@ async function run() {
   await delay(100);
 
   // ---- another kind of device connects: its arrangement, without a reload; and back
-  const top = () => js(`[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((li) => li.offsetHeight > 0 && !li.matches('.gap, .sep')).map((li) => li.querySelector('.label').textContent)`);
+  const top = () => js(`[...document.querySelectorAll('#nav > li')].filter((li) => li.offsetHeight > 0 && !li.matches('.gap, .sep')).map((li) => li.querySelector('.label').textContent)`);
   const to = async (p, c) => { peer = p; caps = c; push(); await delay(250); };
   await js('window.same = 1');
   const pc = await top();
@@ -257,14 +275,14 @@ async function run() {
   await delay(200);
   await js(`UI.openWebDev('w1')`);
   await delay(200);
-  assert.strictEqual(await js(`[...document.querySelectorAll(':is(#nav, #nav-pins) .nav-item')].find((b) => b.offsetHeight > 0).dataset.base`), 'wd-files', 'a web device picked: its own');
+  assert.strictEqual(await js(`[...document.querySelectorAll('#nav .nav-item')].find((b) => b.offsetHeight > 0).dataset.base`), 'wd-files', 'a web device picked: its own');
   await shot('10-with-web');
   webDevs = [];
   await to({ id: 'pc2', name: 'Other PC', os: 'win' }, null);
   assert.deepStrictEqual(await top(), pc, 'and back');
   assert.strictEqual(await js('window.same'), 1, 'no reload');
   // No gap first, last or twice.
-  assert.ok(!(await js(`[...document.querySelectorAll(':is(#nav, #nav-pins) > li')].filter((li) => li.offsetHeight > 0).some((li, i, a) => li.matches('.gap') && (!i || a[i - 1].matches('.gap') || !a[i + 1] || a[i + 1].matches('.sep')))`)));
+  assert.ok(!(await js(`[...document.querySelectorAll('#nav > li')].filter((li) => li.offsetHeight > 0).some((li, i, a) => li.matches('.gap') && (!i || a[i - 1].matches('.gap') || !a[i + 1] || a[i + 1].matches('.sep')))`)));
 
   // ---- nothing connected: its own; a device that's away keeps its kind's
   const link = async (v) => { on = v; push(); await delay(250); };

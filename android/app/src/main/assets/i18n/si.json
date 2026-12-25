@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "{file} ලබා ගනිමින් · {pct}%",
   "Recent": "මෑත",
   "Reconnect in the background": "පසුබිමේ නැවත සම්බන්ධ වන්න",
+  "Reconnect over Bluetooth": "Bluetooth හරහා නැවත සම්බන්ධ වන්න",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "බිඳවැටීමකින් පසු, පරිගණකය Bluetooth පරාසයේ ඇති විට. බැටරිය මඳක් වැඩියෙන් භාවිත කරයි",
   "Reconnecting…": "නැවත සම්බන්ධ වෙමින්…",
   "Refresh": "Refresh",
   "Releases": "Releases",

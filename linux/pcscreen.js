@@ -2,7 +2,7 @@
 // Share screen (copy of windows/pcscreen.js): this computer's
 // screen in a window on the other one. Mirror = one existing monitor; Extend = the virtual monitor
 // (vdd.js). On X11 each monitor is a desktopCapturer source; on Wayland the desktop's portal asks
-// which screen to share (PipeWire), once per start. The screen's sound comes from loopback.js. Sharing starts off every
+// which screen to share (PipeWire), once until sharing is stopped (picked, below). The screen's sound comes from loopback.js. Sharing starts off every
 // time the app starts. We offer an `rtc2` session (kind `screen` / `screen+audio`) while sharing is
 // on and the Mac's `screen.policy` accepts (sender.js); `in.*` without `wid` from the Mac are
 // injected by the helper (remote-input.js).
@@ -28,6 +28,13 @@ function screenRect(d) {
   const b = d.bounds;
   return { x: Math.round(b.x * k), y: Math.round(b.y * k), width: Math.round(b.width * k), height: Math.round(b.height * k) };
 }
+
+// Wayland: the source the portal gave for each screen we share ('mirror:<display id>', 'extend:<id>'),
+// kept until sharing is stopped. Chromium asks the portal to remember a source it captured (persist_mode,
+// a restore token kept in memory for that source id), so capturing the same source id again starts
+// without the picker. getSources() opens a new portal session and so a new picker: calling it on
+// every start showed the picker each time a viewer opened, a setting changed or a locked screen came back.
+const picked = new Map();
 
 const T = P.T;
 const RETRY_MS = 2000; // a capture that ended by itself (the session locked): tried again, doubling up to 30 s
@@ -74,8 +81,12 @@ class PcScreen {
       Object.assign(this.status, s);
       if (s.status === 'ended' || s.status === 'failed') {
         const live = this.live; // a start that never reached 'live' failed the capture itself
+        const { pickKey, reused } = this.sending;
         this._stopSend(true);
-        if (live) this._retryLater(); else this._failedBeforeLive('The screen couldn’t be captured. Start sharing again.');
+        if (!live && pickKey) picked.delete(pickKey); // that source doesn't capture any more: ask again
+        if (live) this._retryLater();
+        else if (reused) this.apply(); // a remembered source that failed: the picker once more, not an error
+        else this._failedBeforeLive('The screen couldn’t be captured. Start sharing again.');
       }
       if (s.status === 'live') { this.live = true; this.retries = 0; if (this.retryTimer) clearTimeout(this.retryTimer); }
       this.onChange();
@@ -114,8 +125,8 @@ class PcScreen {
     this.retryTimer = setTimeout(() => { if (!this.sending) this.apply(); }, ms);
   }
 
-  // On Wayland a capture that never reached 'live' (the picker was dismissed, or the portal refused
-  // the stream) is not retried: every attempt reopens the desktop's screen picker, so retrying looks
+  // On Wayland a capture that never reached 'live' from a source just picked (the picker was dismissed,
+  // or the portal refused the stream) is not retried: every attempt reopens the desktop's screen picker, so retrying looks
   // like a picker that never goes away. Stop sharing and keep the reason; the person starts again.
   _failedBeforeLive(message) {
     if (!WAYLAND) return this._retryLater();
@@ -148,6 +159,8 @@ class PcScreen {
       return this.onChange();
     }
     const was = this.mode;
+    // Stopped by a person: the next start asks again, so another screen can be picked.
+    if (mode === 'off' && this.pickKey) { picked.delete(this.pickKey); this.pickKey = ''; }
     if (mode !== 'off') this.lastMode = mode;
     this.mode = mode;
     this.status.error = '';
@@ -264,6 +277,28 @@ class PcScreen {
     const steady = !!(this.settings.monitor && this.settings.monitor.pacing === 'steady');
     const key = [d.id, rect.x, rect.y, rect.width, rect.height, width, this.cfg.mbps, this.cfg.sound, fps, transport, steady].join(',');
     if (this.sending && this.sending.key === key) return;
+    const pickKey = WAYLAND ? this.mode + ':' + d.id : '';
+    let src = pickKey ? picked.get(pickKey) : null;
+    const reused = !!src;
+    if (!src) src = await this._pick(d);
+    if (!src) return;
+    if (pickKey && this.mode === 'off') return; // stopped while the picker was open
+    if (pickKey && !reused) picked.set(pickKey, { id: src.id, name: src.name });
+    this.pickKey = pickKey;
+    let audio = '';
+    if (this.cfg.sound) audio = await loopback.acquire().catch((e) => { this.status.error = 'Sound: ' + e.message; return ''; });
+    if (!this.mode || this.mode === 'off' || !this.mac.accept) { if (audio) loopback.release(); return; }
+    this._stopSend(true);
+    const mbps = this.cfg.mbps; // Share screen › Quality, for phones too
+    const session = this.sender.start({ sourceId: src.id, width, height, detailSource: !WAYLAND ? { width: rect.width, height: rect.height } : null, mbps, fps, steady, audio: false, audioLabel: audio, offer: { kind: 'screen', width, height } }); // its size: a viewer shapes its window to it (#255)
+    this.live = false;
+    this.sending = { session, displayId: d.id, rect, key, loop: !!audio, pickKey, reused };
+    this.stats = null;
+    Object.assign(this.status, { status: 'starting', error: '', name: d.label || src.name, width: rect.width, height: rect.height });
+  }
+
+  // The capture source for display d: getSources (on Wayland, the portal's picker). null when there is none.
+  async _pick(d) {
     // Wayland: the portal's picker lists the virtual monitor with the others.
     if (WAYLAND && this.mode === 'extend' && this.popup) {
       this.popup('away', this.vdd.state.kind === 'sway' ? 'Choose the new extra screen to extend onto {name}' : 'Choose “Virtual remote monitor” to extend onto {name}');
@@ -281,18 +316,9 @@ class PcScreen {
       this.status.error = why;
       this._stopSend(true);
       if (WAYLAND) this._failedBeforeLive(why);
-      return;
+      return null;
     }
-    let audio = '';
-    if (this.cfg.sound) audio = await loopback.acquire().catch((e) => { this.status.error = 'Sound: ' + e.message; return ''; });
-    if (!this.mode || this.mode === 'off' || !this.mac.accept) { if (audio) loopback.release(); return; }
-    this._stopSend(true);
-    const mbps = this.cfg.mbps; // Share screen › Quality, for phones too
-    const session = this.sender.start({ sourceId: src.id, width, height, detailSource: !WAYLAND ? { width: rect.width, height: rect.height } : null, mbps, fps, steady, audio: false, audioLabel: audio, offer: { kind: 'screen', width, height } }); // its size: a viewer shapes its window to it (#255)
-    this.live = false;
-    this.sending = { session, displayId: d.id, rect, key, loop: !!audio };
-    this.stats = null;
-    Object.assign(this.status, { status: 'starting', error: '', name: d.label || src.name, width: rect.width, height: rect.height });
+    return src;
   }
 
   // Logged once per change: why this target sends nothing ('' = it may send).

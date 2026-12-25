@@ -105,6 +105,10 @@
 .search-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-where { flex: none; font-size: 12px; color: var(--muted, #888); }
 .search-empty { margin: 0; padding: 12px 16px 14px; }
+.search-cmds { position: relative; margin-top: 9px; }
+.search-cmds::before { content: ""; position: absolute; inset: -5px 0 auto; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.2)); }
+.search-state { min-width: 2.4em; text-align: end; }
+.search-foot { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.2)); font-size: 12px; white-space: pre; text-align: end; }
 /* The search pill, level with the page's title: drawn as the style's other controls (Simple: the
    control's fill, its line and shadow); with Glass, Liquid Glass (a translucent, blurred lens with a
    bright rim and an inner highlight), in either theme. */
@@ -204,10 +208,13 @@
 .arrange-menu.icons button { width: 32px; height: 32px; padding: 0; justify-content: center; }
 
 /* ---- in the sidebar ---- */
-#nav li.in-page, #nav li.mod-off, #nav-pins li.mod-off { display: none; }
-/* Multi-device, Login, Plugins, General and About: under the list, always in sight (Multi-device's window). */
-#nav-pins { list-style: none; flex: none; margin: 0; padding: 0 0 10px; max-height: 55%; overflow-x: hidden; overflow-y: auto; -webkit-app-region: no-drag; scrollbar-width: thin; }
-#nav-pins li.sep { height: 1px; background: var(--line); margin: 0 8px 8px; }
+#nav li.in-page, #nav li.mod-off { display: none; }
+/* Multi-device's window: Multi-device, Login, Plugins, General and About end the list and scroll with it, or sit at
+   the window's bottom while the list is short (one-to-one: shared/ui-home.css). */
+#side-scroll { display: flex; flex-direction: column; }
+#side-scroll > * { flex-shrink: 0; }
+#side-scroll > #nav { flex: 1 0 auto; display: flex; flex-direction: column; }
+#side-scroll > #nav > li.sep { box-sizing: border-box; height: 9px; padding-top: 8px; background-clip: content-box; margin-top: auto; } /* the padding: the space above the line when the list is long */
 #nav .nav-item.within { background: var(--nav-hover, rgba(127, 127, 127, 0.15)); font-weight: 600; }
 /* A group goes with its pages (hidden for the device in session, or turned off). */
 #nav .nav-group:not(:has(> .nav-kids > li:not([hidden]):not(.mod-off))) { display: none; }

@@ -19,6 +19,8 @@ UI.tab({
     const { el, api } = UI;
     const status = UI.note('info', '', { literal: true });
     const lock = UI.cursorLock();
+    // Another Mac here, and macOS's own Universal Control allowed: both want the pointer at the edge.
+    const ucCard = UI.card('', [UI.row(I18n.t('Universal Control is on'), I18n.t('macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.'), [UI.button(I18n.t('Open'), () => api.openSettings('displays'), 'small')])]);
 
     // A row whose label follows the other computer's name (UI.names fills it on render).
     const peerRow = (label, hint, controls) => {
@@ -94,6 +96,7 @@ UI.tab({
       UI.groupedSections([
         { id: 'sharing', title: I18n.t('Sharing'), cards: [
           status,
+          ucCard,
           UI.pair(
         UI.dir('m2w', [peerRow(I18n.t('Use {me}’s mouse and keyboard on {name}'), I18n.t('Push the pointer past the edge'), [drive]), viaRow]),
         UI.dir('w2m', [driven2 = peerRow(I18n.t('Use {name}’s mouse and keyboard on {me}'), '', [driven])]),
@@ -144,6 +147,9 @@ UI.tab({
       const [kind, text] = UI.kvmStatus(s);
       status.className = `note ${kind}`;
       status.set(text);
+      // The switch above is the selected device's; every other one goes by its own (kvm.js _linkedFor).
+      const shares = (p) => (p.selected ? k.linked !== false && !(s.input && s.input.paused) : (k.linkedBy || {})[p.id] !== false);
+      ucCard.hidden = !(s.universalControl === true && k.mouse && (s.peers || []).some((p) => p.os === 'mac' && p.connected && shares(p)));
       lock.update(s);
       driven2.setHint(I18n.t('Double-tap the hotkey to take everything back'));
       drive.set(k.driveOther);

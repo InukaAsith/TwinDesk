@@ -6,6 +6,7 @@ const clipboard = require('./wlclip').clipboard(); // wl-clipboard on Wayland de
 const P = require('../shared/protocol.js');
 const { ClipImages, trimPictures, itemView } = require('../shared/clipimage.js');
 const Recent = require('../shared/cliprecent.js');
+const { putText } = require('../shared/clipput.js');
 const { ClipQueue } = require('../shared/clipqueue.js');
 const eclip = require('../shared/eclip.js');
 
@@ -120,11 +121,11 @@ class Clip {
     eclip.formats(clipboard).then((f) => { if (this.pollToken === token) this.formats = f.join(); }).catch(() => {});
     this.copied = false;
     this.poll = setInterval(async () => {
-      if (reading || this.pollToken !== token) return;
+      if (reading || this.putting || this.pollToken !== token) return;
       reading = true;
       try {
         const t = await readText();
-        if (this.pollToken !== token) return;
+        if (this.pollToken !== token || this.putting) return;
         const list = await eclip.formats(clipboard);
         if (this.pollToken !== token) return;
         const formats = list.join();
@@ -156,14 +157,19 @@ class Clip {
     trimPictures(this.history);
   }
 
+  // What is on the clipboard afterwards: the text, or the old one if the write didn't land (#462).
+  _putText(text) {
+    return putText(this, text, readText, (t) => clipboard.writeText(t));
+  }
+
   async _onClip(m) {
     const c = this.cfg;
     if (!c.enabled || !c.receive || !P.clipAllowed(m.text)) return;
     this.images.text();
     this.lastSync.received = m.text;
-    this.seen = m.text; // so instant mode doesn't bounce it back
-    if ((await readText()) !== m.text) clipboard.writeText(m.text);
+    const landed = await this._putText(m.text);
     this._remember('in', m.text);
+    if (landed !== m.text) this.lastSync.sent = landed; // the old text still there is not a new copy
     this.onChange();
   }
 
@@ -224,9 +230,8 @@ class Clip {
       this.seen = '';
       return;
     }
-    clipboard.writeText(h.text);
-    this.seen = h.text;
     if (h.dir === 'out') this.lastSync.sent = null;
+    this._putText(h.text).then((landed) => { if (landed !== h.text) this.lastSync.sent = landed; });
   }
 
   clearHistory() {
@@ -282,11 +287,9 @@ class Clip {
     for (const x of items) this._remember('in', x.text, x.at);
     if (c.queueLatest) {
       const last = items[items.length - 1].text;
-      let same = false;
-      try { same = (await readText()) === last; } catch (_) { /* write it */ }
-      if (!same) try { clipboard.writeText(last); } catch (_) { /* busy */ }
       this.lastSync.received = last;
-      this.seen = last;
+      const landed = await this._putText(last);
+      if (landed !== last) this.lastSync.sent = landed; // the old text still there is not a new copy
     }
     this.onChange();
   }
