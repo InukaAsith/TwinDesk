@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} didn’t answer",
   "{name} is unlocked": "{name} is unlocked",
   "{name} locks when this phone moves away": "{name} locks when this phone moves away",
-  "{name} not connected": "{name} not connected"
+  "{name} not connected": "{name} not connected",
+  "Gyro": "Giroskop",
+  "Controller": "Pengontrol",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} melihatnya sebagai PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Giroskop pengontrol adalah milik perangkat ini. Izinkan TwinDesk membaca gerakannya.",
+  "Desktops": "Desktop",
+  "New desktop": "Desktop baru"
 }
