@@ -83,16 +83,28 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   assert.strictEqual(picks, 1, 'a setting change must not open the picker');
   assert.strictEqual(sender.started.length, 3);
 
-  // The remembered source fails before it is live: the picker once more, and sharing goes on.
+  // The connection to the viewer fails before it is live (WebRTC, no error): the screen is still
+  // remembered. Sharing stops as before; started again, no picker.
   sender.emit('state', 3, { status: 'failed' });
   await tick();
-  while (pc.applying) await tick();
-  assert.strictEqual(picks, 2, 'a remembered source that fails asks again');
+  assert.strictEqual(pc.mode, 'off');
+  assert.strictEqual(picks, 1, 'a connection that fails must not forget the screen');
+  pc.mode = 'mirror';
+  pc.status.error = '';
+  await pc.apply();
+  assert.strictEqual(picks, 1, 'started again after a connection failure: no picker');
   assert.strictEqual(sender.started.length, 4);
+
+  // The remembered source fails to capture before it is live: the picker once more, and sharing goes on.
+  sender.emit('state', 4, { status: 'failed', error: 'Capturing: Could not start video source' });
+  await tick();
+  while (pc.applying) await tick();
+  assert.strictEqual(picks, 2, 'a remembered source that fails to capture asks again');
+  assert.strictEqual(sender.started.length, 5);
   assert.strictEqual(pc.mode, 'mirror');
 
   // A source just picked that fails: gives up as before (no picker loop, #119).
-  sender.emit('state', 4, { status: 'failed' });
+  sender.emit('state', 5, { status: 'ended', error: 'The captured monitor went away' });
   await tick();
   assert.strictEqual(picks, 2);
   assert.strictEqual(pc.mode, 'off');
@@ -105,7 +117,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   assert.strictEqual(picks, 3);
 
   // X11 is untouched elsewhere; here: the picker dismissed remembers nothing and stops with the reason.
-  sender.emit('state', 5, { status: 'failed' }); // a just-picked source failing: off, forgotten
+  sender.emit('state', 6, { status: 'failed', error: 'Capturing: Permission denied' }); // a just-picked source failing: off, forgotten
   await tick();
   assert.strictEqual(pc.mode, 'off');
   pc.mode = 'mirror';
