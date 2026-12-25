@@ -131,6 +131,8 @@ process.on('unhandledRejection', (e) => loose.push(e && e.message));
   c.history = [{ dir: 'in', text: 'recent item', at: Date.now() }];
   c.copyHistory(0);
   await settle();
+  while (c.putting) await new Promise((r) => setTimeout(r, 20)); // it looks again for a while first
+  await settle();
   tick();
   await settle();
   assert.deepStrictEqual(link.sent.filter((m) => m.text), [], 'copyHistory failure bounces nothing');
@@ -151,6 +153,42 @@ process.on('unhandledRejection', (e) => loose.push(e && e.message));
   assert.deepStrictEqual(link.sent.filter((m) => m.text), [], 'queued-copy failure bounces nothing');
   assert.strictEqual(c.seen, 'old arch text', 'seen stays on the actual clipboard text');
   c._stopPoll();
+
+  // A write that lands a moment later (wl-copy, Klipper) did land: nothing is bounced, and copying the
+  // received text again here isn't sent back.
+  ({ c, link } = setup());
+  board = 'old arch text';
+  read = async () => board;
+  write = (t) => { setTimeout(() => { board = t; }, 100); };
+  c.applySettings();
+  await settle();
+  const putting = c._onClip({ text: 'from windows' });
+  await settle();
+  tick(); // the poll waits while a text is being put there
+  await putting;
+  tick();
+  await settle();
+  assert.strictEqual(c.seen, 'from windows', 'a late write counts as landed');
+  assert.strictEqual(c.lastSync.sent, null, 'the old text is not taken for one that was sent');
+  assert.deepStrictEqual(link.sent.filter((m) => m.text), [], 'a late write bounces nothing');
+  c._stopPoll();
+
+  // The same in Multi-device's clipboard, which shares putText.
+  {
+    const { putText } = require('../clipput.js');
+    const clip = {};
+    let there = 'old';
+    const put = (text, w) => putText(clip, text, async () => there, w);
+    assert.strictEqual(await put('late', (t) => { setTimeout(() => { there = t; }, 100); }), 'late');
+    assert.strictEqual(clip.putting, null);
+    assert.strictEqual(await put('never', () => {}), 'late', 'a lost write says what is still there');
+    assert.strictEqual(clip.seen, 'late');
+    const first = put('one', () => {});
+    const second = put('two', (t) => { there = t; });
+    await Promise.all([first, second]);
+    assert.strictEqual(clip.seen, 'two', 'the newer of two wins');
+    assert.match(require('fs').readFileSync(require('path').join(__dirname, '../../linux/mesh/clip.js'), 'utf8'), /return putText\(this, text/);
+  }
 
   assert.deepStrictEqual(loose, [], 'nothing unhandled');
   global.setInterval = realInterval;

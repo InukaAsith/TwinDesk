@@ -26,7 +26,7 @@ namespace MacShare
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr text);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
         [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
-        static string userSid; // the signed-in user's, cached; "" when there is none (the login screen)
+        static string userSid = ""; // the signed-in user's, cached; "" when there is none (the login screen)
 
         // As SYSTEM, HKCU is SYSTEM's profile: the signed-in user's cursors are under their SID.
         static string SessionUserSid()
@@ -66,10 +66,30 @@ namespace MacShare
                 if (AsSystem && sid.Length == 0) return "";
                 RegistryKey root = AsSystem ? Registry.Users : Registry.CurrentUser;
                 using (RegistryKey key = root.OpenSubKey((AsSystem ? sid + @"\" : "") + @"Control Panel\Cursors"))
-                    return key == null ? "" : key.GetValue(Names[index], "") as string;
+                {
+                    // As SYSTEM, %USERPROFILE% and the like are the user's own, not SYSTEM's.
+                    string path = key == null ? "" : key.GetValue(Names[index], "", AsSystem ? RegistryValueOptions.DoNotExpandEnvironmentNames : RegistryValueOptions.None) as string ?? "";
+                    return AsSystem ? UserPath(sid, path) : path;
+                }
             }
             catch (System.Security.SecurityException) { return ""; }
             catch (UnauthorizedAccessException) { return ""; }
+            catch (IOException) { return ""; } // the user's hive went away (signing out)
+        }
+
+        // A cursor file as the signed-in user means it. A network path isn't opened as SYSTEM: the saved copy is used.
+        static string UserPath(string sid, string path)
+        {
+            if (path.IndexOf('%') >= 0)
+                using (RegistryKey env = Registry.Users.OpenSubKey(sid + @"\Volatile Environment"))
+                    foreach (string name in new string[] { "USERPROFILE", "LOCALAPPDATA", "APPDATA" })
+                    {
+                        string value = env == null ? null : env.GetValue(name) as string;
+                        int at = String.IsNullOrEmpty(value) ? -1 : path.IndexOf("%" + name + "%", StringComparison.OrdinalIgnoreCase);
+                        if (at >= 0) path = path.Substring(0, at) + value + path.Substring(at + name.Length + 2);
+                    }
+            path = Environment.ExpandEnvironmentVariables(path);
+            return path.StartsWith(@"\\") ? "" : path;
         }
 #endif
 

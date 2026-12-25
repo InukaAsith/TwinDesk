@@ -210,6 +210,7 @@ object SearchIndex {
         Entry("Connections", { tr("Connections") }, "", "General", ""),
         Entry("Prioritize performance over battery life", { tr("Prioritize performance over battery life") }, "Connections", "General", ""),
         Entry("Reconnect in the background", { tr("Reconnect in the background") }, "Connections", "General", ""),
+        Entry("Reconnect over Bluetooth", { tr("Reconnect over Bluetooth") }, "Connections", "General", ""),
         Entry("Page order", { tr("Page order") }, "", "General", ""),
         Entry("Without a computer", { tr("Without a computer") }, "Permissions", "General", ""),
         Entry("Turn off wireless debugging when disconnected", { tr("Turn off wireless debugging when disconnected") }, "Permissions", "General", ""),

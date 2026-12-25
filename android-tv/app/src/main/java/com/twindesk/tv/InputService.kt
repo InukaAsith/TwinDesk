@@ -233,7 +233,7 @@ class InputService : AccessibilityService() {
                     val root = rootInActiveWindow
                     if (downWindowId != null && root?.windowId != downWindowId) return
                     val result = root?.let { longClickAt(it, first[0].toInt(), first[1].toInt()) } ?: LongClick.UNSUPPORTED
-                    if (result != LongClick.UNSUPPORTED) reportLongClick("Click", result)
+                    if (result == LongClick.ACTIVATED) reportLongClick("Click", result)
                     else gesture(p, longClickDelay + 100) { reportLongClick("Click", LongClick.UNSUPPORTED) }
                 } else {
                     val tx = first[0].toInt()

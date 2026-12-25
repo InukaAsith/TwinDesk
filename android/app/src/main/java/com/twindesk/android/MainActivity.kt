@@ -2056,6 +2056,7 @@ private fun GeneralPage(core: Core, v: Int) {
             @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
             SwitchRow(tr("Prioritize performance over battery life"), if (core.performance) tr("Checks the connection every second") else tr("Idle check every few minutes"), core.performance, first = true) { core.performance = it }
             SwitchRow(tr("Reconnect in the background"), if (core.reconnectBg) tr("While TwinDesk is closed") else tr("On open"), core.reconnectBg) { core.reconnectBg = it }
+            SwitchRow(tr("Reconnect over Bluetooth"), tr("After a drop, once the computer is in Bluetooth range. Uses a little more battery"), core.bleResume) { core.bleResume = it }
         }
         LinkedCard(core, v) // CompanionLink.kt
         TailscaleCard(core, v) // #161 (Tailnet.kt)

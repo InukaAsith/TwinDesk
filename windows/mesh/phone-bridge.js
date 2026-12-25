@@ -684,8 +684,9 @@ class PhoneBridge extends EventEmitter {
     return (onNet ? c.address.replace(/^::ffff:/, '') : '') || a.address || (c && c.address) || '';
   }
 
+  // Phone › Control TVs through ADB (off): a TV's Accessibility service takes over while ADB is away.
   get tvAdb() {
-    return this.inputMode === 'adb' && (this.phone.info?.caps || []).includes('tv');
+    return (this.getSettings().phone || {}).tvAdb === true && this.inputMode === 'adb' && ((this.phone.info && this.phone.info.caps) || []).includes('tv');
   }
 
   // settings.phone.input 'phone': always the phone itself (its Accessibility service), on Wi-Fi too.
@@ -699,7 +700,7 @@ class PhoneBridge extends EventEmitter {
     if (!isPhone(this.server.current)) return;
     // Keep the saved ADB preference while reporting the live TV route.
     const via = this.tvAdb && (!this.control || this.control.closed) ? 'phone' : this.inputMode;
-    this.server.sendToClient({ t: T.PHONE_INPUT_VIA, via });
+    this.server.sendToClient(this.tvAdb ? { t: T.PHONE_INPUT_VIA, via, tv: true } : { t: T.PHONE_INPUT_VIA, via }); // tv: the TV leaves the choice to this computer
   }
 
   get viaPhone() {

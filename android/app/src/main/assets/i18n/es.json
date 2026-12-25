@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "Recibiendo {file} · {pct}%",
   "Recent": "Recientes",
   "Reconnect in the background": "Reconectar en segundo plano",
+  "Reconnect over Bluetooth": "Reconectar por Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "Tras un corte, cuando el ordenador esté al alcance de Bluetooth. Usa un poco más de batería",
   "Reconnecting…": "Reconectando…",
   "Refresh": "Actualizar",
   "Releases": "Versiones",

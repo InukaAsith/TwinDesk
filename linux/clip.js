@@ -6,6 +6,7 @@ const clipboard = require('./wlclip').clipboard(); // wl-clipboard on Wayland de
 const P = require('../shared/protocol.js');
 const { ClipImages, trimPictures, itemView } = require('../shared/clipimage.js');
 const Recent = require('../shared/cliprecent.js');
+const { putText } = require('../shared/clipput.js');
 const { ClipQueue } = require('../shared/clipqueue.js');
 const eclip = require('../shared/eclip.js');
 
@@ -120,11 +121,11 @@ class Clip {
     eclip.formats(clipboard).then((f) => { if (this.pollToken === token) this.formats = f.join(); }).catch(() => {});
     this.copied = false;
     this.poll = setInterval(async () => {
-      if (reading || this.pollToken !== token) return;
+      if (reading || this.putting || this.pollToken !== token) return;
       reading = true;
       try {
         const t = await readText();
-        if (this.pollToken !== token) return;
+        if (this.pollToken !== token || this.putting) return;
         const list = await eclip.formats(clipboard);
         if (this.pollToken !== token) return;
         const formats = list.join();
@@ -156,28 +157,9 @@ class Clip {
     trimPictures(this.history);
   }
 
-  // Put text on the clipboard and say what is actually there afterwards. On GNOME Wayland the
-  // wl-clipboard route is off (focus flash, wlclip.js) and a background app's Electron write can
-  // silently not land (#462): seen then follows the clipboard, not the text we meant to put
-  // there, so the instant poll never bounces the old text back to the sender. A different text
-  // appearing in between is a fresh local copy: seen stays on the intended text so it still goes out.
-  async _putText(text) {
-    let before = null;
-    try { before = await readText(); } catch (_) { /* write it anyway */ }
-    if (before !== text) try { clipboard.writeText(text); } catch (_) { /* busy */ }
-    let now = null;
-    try { now = await readText(); } catch (_) { /* can't tell: trust the write */ }
-    if (now === null || now === text) { this.seen = text; return text; }
-    if (before === null || now === before) {
-      this.seen = now;
-      if (!this._writeWarned) {
-        this._writeWarned = true;
-        console.log('[clip] a clipboard update did not land (background write refused?): keeping the current clipboard, not sending it back');
-      }
-      return now;
-    }
-    this.seen = text;
-    return text;
+  // What is on the clipboard afterwards: the text, or the old one if the write didn't land (#462).
+  _putText(text) {
+    return putText(this, text, readText, (t) => clipboard.writeText(t));
   }
 
   async _onClip(m) {

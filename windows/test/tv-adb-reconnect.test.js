@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const { PhoneBridge } = require('../mesh/phone-bridge.js');
 
 test('a TV keeps its ADB preference while input falls back to Accessibility', () => {
-  const preference = { input: 'adb', inputPicked: true };
+  const preference = { input: 'adb', inputPicked: true, tvAdb: true };
   const messages = [];
   const bridge = Object.assign(Object.create(PhoneBridge.prototype), {
     getSettings: () => ({ phone: preference }),
@@ -25,7 +25,7 @@ test('a TV keeps its ADB preference while input falls back to Accessibility', ()
   assert.equal(bridge.ctl, bridge.control);
   bridge.tellVia();
   assert.deepEqual(messages, ['adb', 'phone', 'adb']);
-  assert.deepEqual(preference, { input: 'adb', inputPicked: true });
+  assert.deepEqual(preference, { input: 'adb', inputPicked: true, tvAdb: true });
 
   preference.input = 'phone';
   assert.equal(bridge.ctl, bridge.input);
@@ -33,12 +33,26 @@ test('a TV keeps its ADB preference while input falls back to Accessibility', ()
   assert.equal(messages.at(-1), 'phone');
 });
 
+test('off (the default): a TV is as any phone, and its Accessibility stays the choice', () => {
+  const messages = [];
+  const bridge = Object.assign(Object.create(PhoneBridge.prototype), {
+    getSettings: () => ({ phone: { input: 'adb', inputPicked: true } }),
+    phone: { info: { caps: ['tv'] } },
+    server: { current: { os: 'android' }, sendToClient: (message) => messages.push(message) },
+    control: null,
+  });
+  assert.equal(bridge.tvAdb, false);
+  bridge.tellVia();
+  assert.equal(messages[0].via, 'adb');
+  assert.ok(!('tv' in messages[0]));
+});
+
 async function reconnect(ports, lastPort) {
   const address = '192.0.2.10';
   const attempts = [];
   let connected = false;
   const bridge = Object.assign(Object.create(PhoneBridge.prototype), {
-    getSettings: () => ({ phone: { input: 'adb', inputPicked: true } }),
+    getSettings: () => ({ phone: { input: 'adb', inputPicked: true, tvAdb: true } }),
     phone: { info: { caps: ['tv'] } },
     server: { current: { os: 'android' } },
     adbAddress: () => address,
