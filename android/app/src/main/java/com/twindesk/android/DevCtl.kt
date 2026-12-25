@@ -2,8 +2,8 @@
 // This phone's controls on the computer's Overview, and the computer's here (shared/devctl.js):
 //   dev.state → the computer: what it can do here (ring, lock, quick settings, ringer, volume), its
 //     quick settings (Wi-Fi, Bluetooth, mobile data, hotspot, torch, Do not disturb, auto-rotate,
-//     battery saver: on or off, a word about each, and which only open their panel here), the media
-//     volume, the ringer, and the most used apps (Usage access, granted over wireless debugging).
+//     auto-brightness, battery saver: on or off, a word about each, and which only open their panel here), the media
+//     volume, the ring, notification and alarm volumes (vols), the ringer, and the most used apps (Usage access, granted over wireless debugging).
 //     Sent at the start of each session and whenever one of them changes.
 //   dev.do ← the computer: ring until stopped (the alarm sound at full volume, even on silent),
 //     lock (Accessibility), a quick setting, the ringer, the volume. What Android doesn't let an app
@@ -46,6 +46,7 @@ class DevCtl(core: Core) : Feature(core) {
         const val DO = "dev.do"
         const val STATE = "dev.state"
         private const val RING_MS = 120_000L
+        private val VOLS = mapOf("ring" to AudioManager.STREAM_RING, "notification" to AudioManager.STREAM_NOTIFICATION, "alarm" to AudioManager.STREAM_ALARM)
     }
 
     private val ctx get() = core.ctx
@@ -142,7 +143,7 @@ class DevCtl(core: Core) : Feature(core) {
                 "lock" -> lock()
                 "qs" -> qs(m.optString("id"), m.optBoolean("on"))
                 "ringer" -> ringer(m.optString("mode"))
-                "volume" -> volume(m.optDouble("level", -1.0))
+                "volume" -> volume(m.optDouble("level", -1.0), m.optString("stream"))
             }
         }
         later(250)
@@ -189,6 +190,7 @@ class DevCtl(core: Core) : Feature(core) {
             "torch" -> torch(on)
             "dnd" -> dnd(on)
             "rotate" -> if (Settings.System.canWrite(ctx)) Settings.System.putInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 1 else 0) else panel(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)))
+            "autobright" -> if (Settings.System.canWrite(ctx)) Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0) else panel(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).setData(android.net.Uri.parse("package:" + ctx.packageName)))
             "wifi" -> if (Build.VERSION.SDK_INT < 29) @Suppress("DEPRECATION") wifi()?.setWifiEnabled(on) else panel(Intent(Settings.Panel.ACTION_WIFI))
             "data" -> panel(if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY) else Intent(Settings.ACTION_DATA_ROAMING_SETTINGS))
             "bluetooth" -> {
@@ -238,10 +240,14 @@ class DevCtl(core: Core) : Feature(core) {
         runCatching { audio.ringerMode = m }
     }
 
-    private fun volume(level: Double) {
-        if (level < 0) return
-        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(level.coerceIn(0.0, 1.0) * max).toInt(), 0)
+    // stream: one of VOLS, else the media volume (what a computer before 3.4.3 means).
+    private fun volume(level: Double, stream: String) {
+        if (level.isNaN() || level < 0) return
+        val s = VOLS[stream] ?: AudioManager.STREAM_MUSIC
+        val min = if (Build.VERSION.SDK_INT >= 28) audio.getStreamMinVolume(s) else 0
+        val v = Math.round(level.coerceIn(0.0, 1.0) * audio.getStreamMaxVolume(s)).toInt().coerceAtLeast(min)
+        if (stream == "alarm") alarmBefore = -1 // chosen while it rings: that's what stays
+        audio.setStreamVolume(s, v, 0) // refused (Do not disturb): act() goes on, and the state sent next says so
     }
 
     // ---- what the computer is told ----
@@ -276,15 +282,17 @@ class DevCtl(core: Core) : Feature(core) {
         if (ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)) qs.put("torch", torchOn)
         runCatching { qs.put("dnd", ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL) }
         runCatching { qs.put("rotate", Settings.System.getInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1) }
+        runCatching { qs.put("autobright", Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE) == 1) }
         runCatching { qs.put("saver", ctx.getSystemService(PowerManager::class.java).isPowerSaveMode) }
         if (Build.VERSION.SDK_INT >= 29) { panel.put("wifi", true); panel.put("data", true); panel.put("hotspot", true) } else { panel.put("data", true); panel.put("hotspot", true) }
         if (Build.VERSION.SDK_INT >= 33) panel.put("bluetooth", true)
         panel.put("saver", true)
-        if (!Settings.System.canWrite(ctx)) panel.put("rotate", true)
+        if (!Settings.System.canWrite(ctx)) panel.put("rotate", true).put("autobright", true)
         qs.put("detail", detail).put("panel", panel)
         runCatching {
             val a = audio
             qs.put("volume", a.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / a.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+            qs.put("vols", JSONObject().apply { for ((k, s) in VOLS) put(k, a.getStreamVolume(s).toDouble() / a.getStreamMaxVolume(s).coerceAtLeast(1)) })
             qs.put("ringer", when (a.ringerMode) { AudioManager.RINGER_MODE_SILENT -> "silent"; AudioManager.RINGER_MODE_VIBRATE -> "vibrate"; else -> "ring" })
         }
         val can = JSONObject().put("ring", true).put("qs", true).put("ringer", true).put("volume", true)
@@ -386,6 +394,7 @@ class DevCtl(core: Core) : Feature(core) {
             }
             ContextCompat.registerReceiver(ctx, receiver, f, ContextCompat.RECEIVER_EXPORTED)
             ctx.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, observer)
+            ctx.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, observer)
             ctx.contentResolver.registerContentObserver(Settings.Global.getUriFor("mobile_data"), true, observer)
             runCatching { cm?.registerTorchCallback(torchCb, main) }
             main.postDelayed(poll, 60_000)

@@ -1723,5 +1723,16 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} melihatnya sebagai PlayStation DualShock 4",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Giroskop pengontrol adalah milik perangkat ini. Izinkan TwinDesk membaca gerakannya.",
   "Desktops": "Desktop",
-  "New desktop": "Desktop baru"
+  "New desktop": "Desktop baru",
+  "Add a task": "Tambah tugas",
+  "Bright": "Terang",
+  "Desk clock": "Jam meja",
+  "Desk clock tasks": "Tugas jam meja",
+  "Dim": "Redupkan",
+  "In 1 hour": "Dalam 1 jam",
+  "In 10 minutes": "Dalam 10 menit",
+  "No reminder": "Tanpa pengingat",
+  "Pick a time…": "Pilih waktu…",
+  "A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps": "Ruang berisi waktu, baterai, dan tugas Anda. Pengingat bisa terlambat beberapa menit saat ponsel tidur",
+  "{n}%, charging": "{n}%, mengisi daya"
 }

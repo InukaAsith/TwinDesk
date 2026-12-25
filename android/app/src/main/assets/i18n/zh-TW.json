@@ -1723,5 +1723,16 @@
   "{name} sees it as a PlayStation DualShock 4": "{name} 將其識別為 PlayStation DualShock 4",
   "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "手把的陀螺儀就是此裝置自己的。請允許 TwinDesk 讀取它的動作。",
   "Desktops": "桌面",
-  "New desktop": "新增桌面"
+  "New desktop": "新增桌面",
+  "Add a task": "新增工作",
+  "Bright": "調亮",
+  "Desk clock": "桌面時鐘",
+  "Desk clock tasks": "桌面時鐘工作",
+  "Dim": "調暗",
+  "In 1 hour": "1 小時後",
+  "In 10 minutes": "10 分鐘後",
+  "No reminder": "不提醒",
+  "Pick a time…": "選擇時間…",
+  "A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps": "包含時間、電量和工作的空間。手機休眠時，提醒可能會晚幾分鐘",
+  "{n}%, charging": "{n}%，充電中"
 }

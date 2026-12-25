@@ -12,6 +12,16 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## 3.4.3
 
 ### New
+- **Hear phone calls here without Bluetooth.** A call's sound can come over TwinDesk's own connection, and you talk through this computer's
+  microphone, on Windows, Linux and now on the Mac. Calls › Call sound through: Automatic (Bluetooth while it's connected, else TwinDesk's
+  connection), Bluetooth or TwinDesk's connection. Needs Android 13 or later, and wireless debugging or a USB cable. Some phones keep the
+  phone line's sound to themselves; TwinDesk says so and the call stays on the phone.
+- **Calls and voice chats in apps and games** (WhatsApp, Discord, a game's party chat) on this computer: Calls › Voice chats.
+- **Calls says how to set up its sound,** once, and the page's settings show both ways with pictures.
+- **Messages: archive a conversation,** mark it read or unread, or delete it on the phone itself (these last three need wireless debugging or a USB
+  cable). A new message can go to several numbers.
+- **Set the phone's ring, notification and alarm volume and its auto-brightness from the computer's Overview.**
+- **Desk clock, a space in the phone's Deck:** the time, battery and a task list with reminders. Turn it on in Deck › Settings.
 - **Bahasa Indonesia** (#680, @tirtadhi), on every app. A start: the main names and buttons are translated, the rest shows in
   English until someone who speaks it goes on ([TRANSLATIONS.md](TRANSLATIONS.md)).
 - **Capsule notifications left, centre or right** (#692): Notifications › Showing here › Position. Out of the way of Notchie.
