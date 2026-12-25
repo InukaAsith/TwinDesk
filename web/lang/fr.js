@@ -256,7 +256,7 @@ window.TwinDeskWeb = { lang: 'fr', messages: {
   "No messages yet. Send a note, link or photo to {name}.": "Aucun message pour l’instant. Envoyez une note, un lien ou une photo à {name}.",
   "No notifications yet.": "Aucune notification pour l’instant.",
   "No notifications yet. On macOS, TwinDesk needs Full Disk Access to read notifications.": "Aucune notification pour l’instant. Sous macOS, TwinDesk a besoin de l’accès complet au disque pour lire les notifications.",
-  "No sound in this share. Change it next time you start.": "Sans le son. Modifiable au prochain partage.",
+  "No sound in this share. Change it next time you start.": "Pas de son dans ce partage. Vous pourrez changer ce choix au prochain démarrage.",
   "Not connected": "Non connecté",
   "Not connected to {name}": "Non connecté à {name}",
   "Not connected to {name}. Connect from TwinDesk’s Overview.": "Non connecté à {name}. Connectez-vous depuis la Vue d’ensemble de TwinDesk.",
