@@ -9,6 +9,6 @@ for name in zkde-screencast-unstable-v1 keystate; do
   wayland-scanner client-header "$proto/$name.xml" "$tmp/$name.h"
   wayland-scanner private-code "$proto/$name.xml" "$tmp/$name.c"
 done
-cc -std=c11 -Wall -Wextra -Werror -O2 -I"$tmp" capture.c "$tmp"/*.c \
-  $(pkg-config --cflags --libs wayland-client gstreamer-video-1.0 gstreamer-app-1.0) -o "$tmp/kde-capture"
+cc -std=gnu11 -Wall -Wextra -Werror -O2 -I"$tmp" capture.c node.c "$tmp"/*.c \
+  $(pkg-config --cflags --libs libpipewire-0.3 wayland-client gstreamer-video-1.0 gstreamer-app-1.0) -o "$tmp/kde-capture"
 install -m755 "$tmp/kde-capture" ./kde-capture
