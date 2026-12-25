@@ -183,8 +183,8 @@ html:not(.skin) .dv-facts:has(> :nth-child(5)) { grid-template-columns: 20px aut
 html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact { grid-column: 1 / -1; grid-template-columns: subgrid; }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) dt { font-size: 12.5px; color: color-mix(in srgb, var(--text) 78%, transparent); }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic.gi.gi.gi { grid-row: auto; width: 20px; height: 20px; border-radius: 0; background: var(--gi) center / 20px 20px no-repeat !important; box-shadow: none; }
-/* Small, their pale glass gets lost on a light card: deeper there. */
-@media (prefers-color-scheme: light) { html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic { filter: saturate(1.5) brightness(0.74) contrast(1.15); } }
+/* Small, their pale glass gets lost on a light card: a little deeper there, with a shadow. */
+@media (prefers-color-scheme: light) { html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-fact-ic { filter: brightness(0.9) drop-shadow(0 0.5px 1px rgba(24, 32, 60, 0.4)); } }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) dd { grid-column: 3; font-size: 12.5px; }
 html:not(.skin) .dv-facts:has(> :nth-child(5)) .dv-share { height: 3px; margin-top: 3px; }
 html:not(.skin) .dv-share.full i { background: var(--bad); }
@@ -586,7 +586,7 @@ html:not(.skin) {
 html:not(.skin) { --acc: oklch(from var(--accent) 0.79 min(c, 0.095) h); --on-acc: #101114; --acc-text: oklch(from var(--accent) 0.45 min(c, 0.16) h); }
 @media (prefers-color-scheme: dark) {
   html:not(.skin) { --acc: oklch(from var(--accent) 0.8 min(c, 0.09) h); --acc-text: oklch(from var(--accent) 0.84 min(c, 0.12) h); }
-  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call), html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: var(--acc); color: var(--on-acc); }
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call), html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: oklch(from var(--accent) 0.55 min(c, 0.16) h); color: #fff; }
 }
 html:not(.skin) .dv-tile.on, html:not(.skin) .dv-qs-tile.on, html:not(.skin) .msg-pill.on { background: var(--acc-fill) border-box; border-color: transparent; color: var(--on-acc); box-shadow: var(--acc-edge); }
 html:not(.skin) .dv-tile.on .dv-tile-state { color: var(--on-acc); opacity: 0.78; }
@@ -717,6 +717,7 @@ html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: tr
 /* The glass icons a little larger than the tiles they stand in for, with the room for it */
 html:not(.skin) .nav-item { height: 35px; gap: 11px; }
 html:not(.skin) .nav-item .gi.tile { width: 26px; height: 26px; }
+@media (prefers-color-scheme: light) { html:not(.skin) .nav-item .gi.tile { filter: drop-shadow(0 1px 1.5px rgba(24, 32, 60, 0.38)); } }
 html:not(.skin) .dv-tile:not(.wide, .large) .gi.dv-tile-ico { width: 32px; height: 32px; }
 html:not(.skin) .dv-tiles-chip .dv-tile .gi.dv-tile-ico { width: 27px; height: 27px; }
 html:not(.skin) .dv-tile:not(.wide, .large) { row-gap: 9px; }
