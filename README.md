@@ -411,7 +411,7 @@ Plugins add whole features to TwinDesk: pages, tools, windows, animations and th
 <td colspan="2" valign="top">
 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie"><img src="https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/media/notchie/overview.png" alt="Notchie's music, windows, devices and calendar pages"></a><br>
 <b>🐱 <a href="https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie">Notchie</a></b> (new)<br>
-Your screen's edge, put to work, in a notch, an island or a small round: music with lyrics, a dock for windows and desktops, phone control, notifications, batteries, a file shelf, your day, notes and Gemini. Notchie dances to the music, or stays off. Needs TwinDesk 3.4.2.
+A notch for all your devices, a dynamic island that does things: music with lyrics, a dock for windows and desktops, phone control, notifications, batteries, a file shelf, your day, notes and Gemini. Notchie dances to the music, or stays off. Needs TwinDesk 3.4.2.
 </td>
 </tr>
 <tr>
