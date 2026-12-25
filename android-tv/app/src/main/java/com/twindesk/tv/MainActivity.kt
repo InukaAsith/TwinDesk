@@ -183,7 +183,7 @@ class MainActivity : Activity() {
         }
         // Rebuilt only when something on it changed, so the focus stays where it was.
         val key = listOf(tab, link.state, p?.phase, p?.code, p?.error, h?.id, h?.name, tv.files.line, tv.files.recent.joinToString(), InputService.running != null, tv.inputAsked,
-            s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.autoShow, storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
+            s.sound, s.volume, s.mode, s.value("res", "1080"), s.value("pace", "fast"), s.autoConnect, s.connectAfterBoot, s.autoShow, storageOk(), tv.screen.sharing, tv.screen.modes, tv.screen.mode,
             tv.discovery.list().joinToString { it.id + it.name + it.invited }, s.hosts().joinToString { it.id + it.name },
             ph.connected, ph.name, pp?.name, pp?.code, pp?.allowed, ph.paired().joinToString()).joinToString("|")
         if (key == drawn) return
@@ -307,6 +307,11 @@ class MainActivity : Activity() {
     private fun general() {
         choices("Connect when this app opens", listOf("on" to "On", "off" to "Off"), if (tv.store.autoConnect) "on" else "off") { tv.store.autoConnect = it == "on"; tv.changed() }
         text("Connects to the computer this TV used last.", 15f)
+        choices("Connect after TV restart", listOf("on" to "On", "off" to "Off"), if (tv.store.connectAfterBoot) "on" else "off") {
+            tv.store.connectAfterBoot = it == "on"
+            tv.changed()
+        }
+        text("Reconnects to the last paired computer in the background after the TV starts.", 15f)
         choices("Open the screen when a computer shares", listOf("on" to "On", "off" to "Off"), if (tv.store.autoShow) "on" else "off") { tv.store.autoShow = it == "on"; tv.changed() }
         text("When a computer picks this TV in Share screen, its screen opens here. With Off, open it from Screen.", 15f)
         heading("This TV’s name")
