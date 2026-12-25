@@ -160,6 +160,7 @@ function capture(uuid, fps, fail, open = openCapture) {
 
   return {
     pull: send => layers.main.pull(send),
+    refresh: () => layers.main.refresh(),
     popup: (uuid, onError) => layers.popup(uuid, onError),
     geometry,
     stop() {

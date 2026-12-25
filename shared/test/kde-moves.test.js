@@ -66,7 +66,7 @@ function model(t) {
 test('KWin only nominates normal moves at the outer boundary, and restores the original rectangle on exit', () => {
   const signal = () => ({ connect(fn) { this.fire = fn; } });
   const output = { name: 'panel', devicePixelRatio: 1.5, geometry: { x: 0, y: 0, width: 1200, height: 900 } };
-  const w = { output, normalWindow: true, moveable: true, minimizable: true, active: true, internalId: 'one',
+  const w = { output, normalWindow: true, moveable: true, minimizable: true, active: true, internalId: 'one', pid: 42,
     frameGeometry: { x: 31, y: 42, width: 512, height: 312 } };
   for (const key of ['outputChanged', 'interactiveMoveResizeStarted', 'interactiveMoveResizeStepped', 'interactiveMoveResizeFinished',
     'frameGeometryChanged', 'captionChanged', 'activeChanged', 'minimizedChanged']) w[key] = signal();
@@ -112,7 +112,7 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   assert.equal(w.frameGeometry.width, 408);
   assert.equal(w.minimized, true);
   const popup = (id, owner, dx, dy) => ({
-    internalId: id, transientFor: owner, popupWindow: true, hidden: true, hiddenChanged: signal(), frameGeometryChanged: signal(),
+    internalId: id, transientFor: owner, pid: w.pid, popupWindow: true, hidden: true, hiddenChanged: signal(), frameGeometryChanged: signal(),
     frameGeometry: { x: w.frameGeometry.x + dx, y: w.frameGeometry.y + dy, width: 160, height: 250 },
   });
   const menu = popup('menu', w, 200, 0);
@@ -132,8 +132,29 @@ test('KWin only nominates normal moves at the outer boundary, and restores the o
   workspace.windowRemoved.fire(menu);
   assert.deepEqual(events.at(-1).capture, { width: 408, height: 220 });
   assert.equal(workspace.activeWindow, undefined);
+  const transient = (id, pid) => {
+    const window = { ...w, internalId: id, transientFor: w, pid, minimized: false, dialog: false };
+    for (const key of Object.keys(w)) if (w[key]?.connect) window[key] = signal();
+    workspace.windowAdded.fire(window);
+    return window;
+  };
+  const foreign = transient('other-process', 99);
+  assert.equal(foreign.minimized, false);
+  const props = transient('props', 42);
+  assert.equal(props.minimized, true);
+  assert.equal(events.at(-1).event, 'child');
+  assert.equal(events.at(-1).owner, 'one');
+  next(JSON.stringify({ uuid: 'props', cmd: 'return' }));
+  assert.equal(props.minimized, false);
   w.minimized = false;
   w.minimizedChanged.fire();
+  assert.equal(transient('local-dialog', 42).minimized, false);
+  const localMenu = popup('local-menu', w, 0, -80);
+  localMenu.hidden = false;
+  workspace.windowAdded.fire(localMenu);
+  assert.equal(events.at(-1).menus[0].local, true);
+  assert.equal(events.at(-1).capture.height, 300);
+  workspace.windowRemoved.fire(localMenu);
   for (const t of [T.IN_MOVE, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, 'release']) {
     next(JSON.stringify({ uuid: 'one', cmd: 'input', input: { t } }));
   }
@@ -290,6 +311,86 @@ test('popup capture bounds never resize the proxy or end the WebRTC session', t 
   assert.deepEqual(stopped, []);
 });
 
+test('remote child toplevel has its own input and stream, and closing it preserves the owner', t => {
+  const { start, pc, moves, sender, link, streams, stopped, commands, sent } = model(t);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  moves.event({ ...drag, event: 'change', minimized: true });
+  const child = { ...drag, event: 'child', uuid: 'properties', minimized: true, owner: drag.uuid, title: 'Details' };
+  moves.event(child);
+  assert.equal(commands.at(-1).cmd, 'return');
+  const click = { t: T.IN_DOWN, b: 0, x: .2, y: .4, wid: 1 };
+  link.emit(click.t, click);
+  moves.event({ ...child, pid: drag.pid + 1 });
+  assert.equal(commands.at(-1).cmd, 'return');
+  assert.equal(streams.length, 1);
+  moves.event(child);
+  assert.equal(streams[1].kdeWindow, child.uuid);
+  assert.equal(streams[1].kdeParent, undefined);
+  assert.equal(sent.at(-1).windows[1].moved, true);
+  assert.equal(sent.at(-1).windows[1].title, child.title);
+  sender.emit('state', 2, { status: 'live' });
+  link.emit(click.t, { ...click, wid: 2 });
+  link.emit(T.IN_UP, { ...click, t: T.IN_UP, wid: 2 });
+  assert.equal(commands.at(-1).uuid, child.uuid);
+  assert.equal(commands.at(-1).input.click, true);
+  moves.event({ event: 'gone', uuid: child.uuid });
+  assert.deepEqual(stopped, [2]);
+  assert.equal(pc.streams.get(1), 1);
+  link.emit(click.t, click);
+  moves.event(child);
+  link.emit(T.PAPP_RETURN, { wid: 1 });
+  assert.equal(pc.moved.size, 0);
+  assert.equal(moves.windows.size, 0);
+  assert.deepEqual(stopped, [2, 1, 3]);
+  assert.deepEqual(commands.filter(m => m.cmd === 'return').slice(-2).map(m => m.uuid), [drag.uuid, child.uuid]);
+});
+
+test('local popups keep their own proxy, clipping and click target without parking the owner', t => {
+  const { start, moves, sender, link, streams, commands, stopped } = model(t);
+  const { Layers } = require('../../linux/kde/layers');
+  const layers = new Layers();
+  sender.windowGeometry = (_, g) => layers.geometry(g);
+  start();
+  sender.emit('state', 1, { status: 'live' });
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, b: 1, x: .2, y: .4, wid: 1 });
+  moves.event({ ...drag, event: 'change', minimized: true });
+  const root = { ...drag, width: 4, height: 4, scale: 1, event: 'change', minimized: false };
+  layers.push({ width: 4, height: 4, data: Buffer.alloc(24, 11) });
+  const menu = { uuid: 'local', x: -4, y: -4, width: 6, height: 6, local: true };
+  moves.event({ ...root, capture: { width: 8, height: 8 }, menus: [menu] });
+  assert.equal(streams.length, 2);
+  assert.equal(streams[1].kdeParent, 1);
+  const local = layers.popup(menu.uuid);
+  const data = Buffer.alloc(96, 22);
+  data.fill(33, 0, 32);
+  layers.push({ width: 8, height: 8, data });
+  let frame;
+  layers.main.pull(f => { frame = f; });
+  assert.deepEqual([frame.width, frame.height], [4, 4]);
+  assert.deepEqual([...frame.data.subarray(0, 4)], [11, 11, 22, 22]);
+  local.pull(f => { frame = f; });
+  assert.deepEqual([frame.width, frame.height, frame.data[0]], [6, 6, 33]);
+  const event = { wid: 2, b: 0, x: .5, y: .8 };
+  const before = commands.length;
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, ...event });
+  assert.equal(commands.length, before);
+  link.emit(T.IN_UP, { t: T.IN_UP, ...event });
+  assert.deepEqual(commands.at(-1).input, { t: T.IN_DOWN, x: .5, y: .8, b: 0, popup: menu.uuid, click: true, local: true });
+  assert.ok(!moves.receiver);
+  link.emit(T.IN_DOWN, { t: T.IN_DOWN, ...event });
+  moves.modeChanged();
+  link.emit(T.IN_UP, { t: T.IN_UP, ...event });
+  assert.equal(commands.length, before + 1);
+  moves.event({ ...root, capture: { width: 4, height: 4 }, menus: [], minimized: false });
+  assert.deepEqual(stopped, [2]);
+  link.emit(T.IN_UP, { t: T.IN_UP, ...event });
+  assert.equal(commands.length, before + 1);
+  layers.push({ width: 4, height: 4, data: Buffer.alloc(24, 44) });
+  layers.main.pull(f => { frame = f; });
+  assert.equal(frame.data[0], 44);
+});
+
 test('KDE announces independent owned menus and routes only their live pointer packets', t => {
   const { start, pc, moves, sender, link, streams, stopped, commands, sent, kvm } = model(t);
   kvm.map.theirs = [{ primary: true, w: 1536, h: 864, scale: 1.25 }];
@@ -323,6 +424,12 @@ test('KDE announces independent owned menus and routes only their live pointer p
   assert.equal(commands.length, count);
   sender.emit('state', 2, { status: 'failed' });
   assert.deepEqual(stopped, [3, 2]);
+  assert.equal(pc.streams.get(4), 4);
+  sender.emit('state', 2, { status: 'closed' });
+  assert.equal(pc.streams.get(4), 4);
+  change([menu]);
+  sender.emit('state', 4, { status: 'failed' });
+  assert.deepEqual(stopped, [3, 2, 4]);
   assert.equal(pc.streams.get(1), 1);
   assert.equal(pc.moved.get(1).live, true);
 });
@@ -387,6 +494,19 @@ function popupCapture(t, y) {
   return { feed, popup, root, packet, sources };
 }
 
+test('a static toplevel replays its only frame when the viewer connects late', t => {
+  const { feed, popup } = popupCapture(t, 0);
+  popup.stop();
+  const received = [];
+  feed.pull(f => received.push(f.data[0]));
+  assert.deepEqual(received, []);
+  feed.refresh();
+  assert.deepEqual(received, [11]);
+  feed.pull(f => received.push(f.data[0]));
+  t.mock.timers.tick(500);
+  assert.deepEqual(received, [11]);
+});
+
 test('closing a menu above the owner keeps delivering the owner even if the new node keeps union bounds', t => {
   const { feed, popup, root, packet, sources } = popupCapture(t, -6);
   popup.stop();
@@ -445,6 +565,41 @@ test('a fresh owner frame cancels recovery and only an unpainted active popup ti
   assert.equal(errors.length, 1);
   assert.match(errors[0], /popup frame/);
   feed.pull(f => assert.equal(f.data[0], 29));
+});
+
+test('a stalled popup retries from its own cached frame and a sent frame clears the deadline', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { Layers } = require('../../linux/kde/layers');
+  const layers = new Layers(), failures = [];
+  const root = { width: 4, height: 4, scale: 1, capture: { width: 4, height: 4 } };
+  const menu = { uuid: 'menu', x: 0, y: 0, width: 4, height: 2 };
+  const open = () => layers.popup(menu.uuid, reason => failures.push(reason));
+  layers.geometry({ ...root, menus: [menu] });
+  const stalled = open();
+  layers.push({ width: 4, height: 4, data: Buffer.alloc(24, 52) });
+  t.mock.timers.tick(3000);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /handshake/);
+  stalled.stop();
+  const active = open(), received = [];
+  const read = () => active.pull(frame => received.push(frame.data[0]));
+  read();
+  active.refresh();
+  read();
+  read();
+  active.sent();
+  t.mock.timers.tick(4000);
+  assert.deepEqual(received, [52, 52, 52]);
+  assert.equal(failures.length, 1);
+  active.stop();
+  const silent = open();
+  silent.refresh();
+  t.mock.timers.tick(4000);
+  assert.equal(failures.length, 2);
+  assert.match(failures[1], /sending/);
+  silent.stop();
+  layers.geometry(root);
+  assert.equal(layers.cached.size, 0);
 });
 
 test('a delayed popup frame after dismissal triggers only one capture recovery', async t => {

@@ -191,6 +191,7 @@ async function stats(me) {
   const codec = byId.get(out.codecId);
   api.stats({
     session: me.session,
+    videoSent: out.packetsSent > 0 && out.framesEncoded > 0,
     fps: Math.round(out.framesPerSecond || 0),
     width: out.frameWidth || 0,
     height: out.frameHeight || 0,

@@ -3,7 +3,7 @@
 # beside this file. Bump pkgrel and refresh checksums on each rebuild.
 pkgname=twindesk-kde-window
 pkgver=3.4.1
-pkgrel=5
+pkgrel=7
 pkgdesc="TwinDesk Full KVM with single-window input for KWin 6.8.4 on Wayland"
 arch=('x86_64')
 license=('GPL-3.0-only')
@@ -23,7 +23,7 @@ package() {
   install -Dm644 twindesk-kde.desktop "$pkgdir/usr/share/applications/twindesk-kde.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
-sha256sums=('cb00822c6ea9cd711fc9eb92939ae3939daa3d9bd1cb1d3944a1740f9274de7e'
-            '819fa4bb87786b0893b5d6b9d4bb1c0313c4ba5eb3d8c8b7e4f1ad97b2ece758'
+sha256sums=('112023ca64856809d92fe023dc68a984ae48d9bbb156dc9387567be0f6007dd2'
+            '5678fc5496c318e40847d16e84e2b0ada893fe1096d05e80ee14272ba75c139c'
             '295d5b572b4ca49b4031245b7f9f5a7a4c168c8f9f11bccf0c8182175c93b26d'
             '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986')

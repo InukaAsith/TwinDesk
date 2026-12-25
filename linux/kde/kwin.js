@@ -29,10 +29,12 @@ function captureSize(w, g, menus) {
   for (const { owner, popup } of popups.values()) {
     if (owner !== w || !popup || popup.deleted) continue;
     const r = popup.frameGeometry;
-    if (w.minimized && popup.hidden && popup.pid === w.pid && r.width > 0 && r.height > 0) {
-      menus.push({ uuid: String(popup.internalId), x: r.x - g.x, y: r.y - g.y,
-        width: r.width, height: r.height });
-    }
+    if (!(r.width > 0 && r.height > 0)) continue;
+    // Every popup contributes to the crop. Offer only same-process menus
+    // whose visibility matches the current side of the window.
+    menus.push({ uuid: String(popup.internalId), x: r.x - g.x, y: r.y - g.y,
+      width: r.width, height: r.height, local: !w.minimized,
+      excluded: popup.pid !== w.pid || !!popup.hidden !== !!w.minimized });
     left = Math.min(left, r.x);
     top = Math.min(top, r.y);
     right = Math.max(right, r.x + r.width);
@@ -74,10 +76,28 @@ function edge() {
   return null;
 }
 
+// Qt also uses regular xdg_toplevel windows for properties and other
+// dialogs. Follow only a new direct transient of the remote input owner.
+function followChild(w, id) {
+  const parent = w.transientFor;
+  const owner = parent && tracked.get(String(parent.internalId));
+  if (!owner?.remote || !parent.minimized || !(w.pid > 0) || parent.pid !== w.pid ||
+      w.minimized || w.hidden || !w.minimizable || !(w.normalWindow || w.dialog)) return false;
+  const home = rect(w);
+  if (!(home.width > 0 && home.height > 0)) return false;
+  w.minimized = true;
+  if (!w.minimized) return false;
+  tracked.set(id, { w, child: true });
+  emit('child', Object.assign(info(w), { owner: String(parent.internalId) }));
+  return true;
+}
+
 function observe(w) {
   if (w.popupWindow) return observePopup(w);
-  if (!w.normalWindow || !w.moveable || !w.minimizable || w.specialWindow) return;
+  if (w.specialWindow) return;
   const id = String(w.internalId);
+  const child = followChild(w, id);
+  if (!child && (!w.normalWindow || !w.moveable || !w.minimizable)) return;
   let origin;
   let moving = false, originalScreen;
   w.interactiveMoveResizeStarted.connect(() => {
@@ -95,7 +115,12 @@ function observe(w) {
     candidate = { w, home, originalScreen, time: Date.now() };
     emit('drag', Object.assign(info(w), at, { home }));
   });
-  const changed = () => { if (tracked.has(id) && !w.deleted) emit('change', info(w)); };
+  const changed = () => {
+    const item = tracked.get(id);
+    if (!item || w.deleted) return;
+    if (!w.minimized) item.remote = false;
+    emit('change', info(w));
+  };
   w.frameGeometryChanged.connect(changed);
   w.outputChanged.connect(changed);
   w.captionChanged.connect(changed);
@@ -106,6 +131,10 @@ function observe(w) {
 function place(item) {
   const w = item.w;
   if (w.deleted) return;
+  if (item.child) {
+    w.minimized = false;
+    return;
+  }
   const dest = workspace.screens.find(s => s.name === item.originalScreen.name) || workspace.screens[0];
   const g = dest.geometry;
   const home = item.home;
@@ -164,7 +193,15 @@ function execute(m) {
     case 'input':
       // An explicit click hands control back to the viewer. Never park a
       // restored window for a hover, a key, a resize or a stale button-up.
-      if (!w.minimized && m.input.t === 'in.md') w.minimized = true;
+      if (m.input.local && m.input.popup) {
+        if (!w.minimized && m.input.click && popups.get(m.input.popup)?.owner === w) routeInput(m.uuid, m.input);
+        return;
+      }
+      if (m.input.t === 'release') item.remote = false;
+      if (m.input.t === 'in.md' && !m.input.popup) {
+        if (!w.minimized) w.minimized = true;
+        item.remote = w.minimized;
+      }
       if (w.minimized || m.input.t === 'release') routeInput(m.uuid, m.input);
       return;
     case 'resize': position(w, m); break;

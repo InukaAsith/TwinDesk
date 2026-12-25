@@ -84,7 +84,7 @@ class Moves {
 
   shutdown() {
     clearTimeout(this.startup);
-    for (const w of [...this.windows.values()]) this.back(w.pc, w.wid);
+    for (const pc of new Set([...this.windows.values()].map(w => w.pc))) this.back(pc);
     this.proc?.stdin.end();
     this.proc = null;
   }
@@ -104,6 +104,7 @@ class Moves {
       });
       return;
     }
+    if (m.event === 'child') return this.child(m);
     const w = this.windows.get(m.uuid);
     if (!w) return;
     const pc = w.pc;
@@ -120,13 +121,13 @@ class Moves {
     const menusChanged = old.menus?.length || m.menus?.length;
     if (menusChanged) {
       const next = new Map();
-      if (w.live && m.minimized && w === this.receiver) {
-        for (const menu of m.menus || []) {
-          if (next.size === MAX_POPUPS) break;
-          if (!(menu.width > 0 && menu.height > 0)) continue;
-          const wid = w.menus.get(menu.uuid)?.wid ?? ++this.counter;
-          next.set(menu.uuid, { ...menu, wid });
-        }
+      for (const menu of m.menus || []) {
+        if (!w.live || next.size === MAX_POPUPS) break;
+        if (menu.excluded || !(menu.width > 0 && menu.height > 0)) continue;
+        if (menu.local ? m.minimized : (!m.minimized || w !== this.receiver)) continue;
+        const current = w.menus.get(menu.uuid);
+        const slot = current && !!current.local === !!menu.local ? current : { wid: ++this.counter, ownerId: w.uuid };
+        next.set(menu.uuid, Object.assign(slot, menu));
       }
       w.menus = next;
     }
@@ -149,13 +150,7 @@ class Moves {
       if (!peer?.returnFocused()) return;
     } else {
       if (!allows(pc) || this.windows.size >= MAX_WINDOWS) return;
-      const wid = ++this.counter;
-      const display = target(this.kvm, pc, m);
-      const home = m.home || m;
-      const w = { pc, wid, uuid: m.uuid, info: m, menus: new Map(), target: display, size: fit(home.width, home.height, display) };
-      this.windows.set(m.uuid, w);
-      pc.moved.set(wid, w);
-      w.timer = setTimeout(() => this.lost(w, 'No connection to the window viewer'), START_MS);
+      const w = this.track(pc, m, target(this.kvm, pc, m));
       this.command(w, 'claim', w.size);
     }
     if (this.helper.send('capture', { on: true, mouse: true, keyboard: !!this.kvm.cfg.keyboard }) === false) {
@@ -166,27 +161,75 @@ class Moves {
     this.kvm._onHelper('edge', { side: m.side, offset: m.offset });
   }
 
+  track(pc, m, display, parent) {
+    const wid = ++this.counter;
+    const home = m.home || m;
+    const w = { pc, wid, uuid: m.uuid, info: m, menus: new Map(), target: display,
+      size: fit(home.width, home.height, display), parent };
+    this.windows.set(m.uuid, w);
+    pc.moved.set(wid, w);
+    w.timer = setTimeout(() => this.lost(w, 'No connection to the window viewer'), START_MS);
+    return w;
+  }
+
+  child(m) {
+    if (this.windows.has(m.uuid)) return;
+    const parent = this.windows.get(m.owner);
+    if (!parent || parent !== this.receiver || !this.canControl(parent) || !parent.info.minimized ||
+        !m.minimized || m.pid !== parent.info.pid || !(m.pid > 0) || this.windows.size >= MAX_WINDOWS) {
+      // The parent may have been returned while the KWin event was in flight.
+      this.command(m, 'return');
+      return;
+    }
+    const child = this.track(parent.pc, m, parent.target, parent);
+    child.claimed = true;
+    this.sync(parent.pc);
+  }
+
   sync(pc) {
     const list = [];
     for (const w of pc.moved.values()) {
       if (!w.claimed) continue;
       list.push(describe(w));
-      for (const menu of w.menus.values()) list.push(describePopup(w, menu));
+      for (const menu of w.menus.values()) if (!menu.failed) list.push(describePopup(w, menu));
     }
     pc._sync(list);
   }
 
   popup(pc, wid) {
-    const w = this.receiver;
-    if (!w || w.pc !== pc || !w.live || pc.moved.get(w.wid) !== w) return;
-    for (const menu of w.menus.values()) {
-      if (menu.wid === wid) return menu;
+    for (const w of pc.moved.values()) {
+      if (!w.live) continue;
+      for (const menu of w.menus.values()) {
+        if (menu.wid === wid && !menu.failed && (menu.local || this.receiver === w)) return menu;
+      }
     }
   }
 
+  menuFailed(menu, reason) {
+    // A new id makes the stock viewer discard its old window and queued ICE.
+    // A tooltip going away must never dismiss the menu beneath it.
+    const w = this.windows.get(menu.ownerId);
+    menu.pressed = null;
+    if (!menu.retried) {
+      console.warn('[KDE windows] retrying popup', menu.wid, reason);
+      menu.retried = true;
+      menu.wid = ++this.counter;
+    } else {
+      console.warn('[KDE windows] popup unavailable', menu.wid, reason);
+      menu.failed = true;
+      if (!menu.local && ![...w.menus.values()].some(m => !m.failed && !m.local)) return this.cancel(w);
+    }
+    this.sync(w.pc);
+  }
+
   back(pc, wid) {
-    for (const w of [...pc.moved.values()]) {
-      if (wid !== undefined && w.wid !== wid) continue;
+    // Parents are inserted before descendants. Return the entire branch,
+    // including a dialog whose first WebRTC frame is still pending.
+    const returning = new Set();
+    for (const w of pc.moved.values()) {
+      if (wid === undefined || w.wid === wid || returning.has(w.parent)) returning.add(w);
+    }
+    for (const w of returning) {
       this.windows.delete(w.uuid);
       pc.moved.delete(w.wid);
       clearTimeout(w.timer);
@@ -212,8 +255,9 @@ class Moves {
       if (id !== session) continue;
       const w = pc.moved.get(wid);
       if (!w) {
-        if (this.popup(pc, wid) && ['failed', 'ended', 'closed', 'disconnected'].includes(s.status)) {
-          this.cancel(this.receiver);
+        const menu = this.popup(pc, wid);
+        if (menu && ['failed', 'ended', 'closed', 'disconnected'].includes(s.status)) {
+          this.menuFailed(menu, s.error || s.status);
         }
         return;
       }
@@ -248,6 +292,9 @@ class Moves {
 
   modeChanged() {
     // End the previous gesture. Only a new button press can start another.
+    for (const w of this.windows.values()) {
+      for (const menu of w.menus.values()) menu.pressed = null;
+    }
     if (this.receiver) this.cancel(this.receiver);
   }
 
@@ -255,10 +302,10 @@ class Moves {
     if (this.receiver !== w) return;
     this.receiver = null;
     this.command(w, 'input', { input: { t: 'release' } });
-    if (w.menus.size) {
-      w.menus.clear();
-      this.sync(w.pc);
-    }
+    this.clearPress(w);
+    const size = w.menus.size;
+    for (const [id, menu] of w.menus) if (!menu.local) w.menus.delete(id);
+    if (w.menus.size !== size) this.sync(w.pc);
   }
 
   settle(w) {
@@ -293,7 +340,7 @@ class Moves {
 
   input(pc, msg) {
     const menu = this.popup(pc, msg.wid);
-    const w = menu ? this.receiver : pc.moved.get(msg.wid);
+    const w = menu ? this.windows.get(menu.ownerId) : pc.moved.get(msg.wid);
     if (!w || !this.canControl(w)) return;
     const { t, x, y, b, code, dx, dy } = msg;
     if (![T.IN_MOVE, T.IN_DOWN, T.IN_UP, T.IN_WHEEL, T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t)) return;
@@ -302,6 +349,14 @@ class Moves {
     if ([T.IN_DOWN, T.IN_UP].includes(t) && (!Number.isInteger(b) || b < 0 || b > 4)) return;
     if ([T.IN_KEY_DOWN, T.IN_KEY_UP].includes(t) && (!this.kvm.cfg.keyboard || typeof code !== 'string' || !/^[A-Za-z0-9]{1,40}$/.test(code))) return;
     if (t === T.IN_WHEEL && (!Number.isFinite(dx) || !Number.isFinite(dy))) return;
+    if (menu && (menu.local || b === 0)) {
+      if (t === T.IN_DOWN) menu.pressed = b;
+      if (t === T.IN_UP && menu.pressed === b) {
+        menu.pressed = null;
+        this.command(w, 'input', { input: { t: T.IN_DOWN, x, y, b, popup: menu.uuid, click: true, local: !!menu.local } });
+      }
+      if (menu.local || t === T.IN_DOWN || t === T.IN_UP) return;
+    }
     if (t === T.IN_DOWN && this.receiver !== w) {
       if (this.receiver) this.cancel(this.receiver);
       this.receiver = w;
@@ -313,7 +368,35 @@ class Moves {
       if (t === T.IN_KEY_DOWN || t === T.IN_KEY_UP) return;
       input.popup = menu.uuid;
     }
+    if (w.parent && !menu && this.dialogClick(w, input)) return;
     this.command(w, 'input', { input });
+  }
+
+  clearPress(w) {
+    clearTimeout(w.pressTimer);
+    w.press = null;
+  }
+
+  // Qt can request xdg_activation between press and release. Send ordinary
+  // dialog clicks together. Drags and long presses retain the normal stream.
+  dialogClick(w, input) {
+    const down = w.press;
+    if (down) {
+      if (input.t === T.IN_MOVE && down.x === input.x && down.y === input.y) return true;
+      this.clearPress(w);
+      if (input.t === T.IN_UP && input.b === down.b) {
+        this.command(w, 'input', { input: { ...down, click: true } });
+        return true;
+      }
+      this.command(w, 'input', { input: down });
+    }
+    if (input.t !== T.IN_DOWN || input.b !== 0) return false;
+    w.press = input;
+    w.pressTimer = setTimeout(() => {
+      this.clearPress(w);
+      if (this.receiver === w && this.canControl(w)) this.command(w, 'input', { input });
+    }, 180);
+    return true;
   }
 }
 
