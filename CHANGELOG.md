@@ -16,6 +16,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   connect another paired device, change the theme. Settings still come first. Ctrl+Enter (⌘Enter) switches a setting from the
   list, or type “turn off …”.
 
+### Fixed
+- **Multi-device: Multi-device, Login & UAC, Plugins, General and About are the end of the sidebar's list again**, as in
+  one-to-one: they scroll with it, and sit at the bottom of the window when the list is short.
+
 ## 3.4.1
 
 ### Fixed
