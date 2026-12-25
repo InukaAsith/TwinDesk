@@ -144,7 +144,7 @@ struct OverviewView: View {
 }
 
 // The computer's own controls (shared/devctl.js there): on the page itself, no card around them. In lines that fill the
-// width: all beside each other on an iPad, two by two on an iPhone.
+// width: all beside each other where each has room for its words, else two by two (an iPhone, an iPad's narrow page).
 struct ControlsCard: View {
     @EnvironmentObject var core: Core
     @Environment(\.homeCompact) private var compact
@@ -154,17 +154,29 @@ struct ControlsCard: View {
     var body: some View {
         let _ = core.tick
         let list = items
-        let across = size == .regular && !compact ? max(1, list.count) : 2
+        VStack(alignment: .leading, spacing: 12) {
+            if size == .regular && !compact && list.count > 2 {
+                ViewThatFits(in: .horizontal) {
+                    lines(list, across: list.count)
+                    lines(list, across: 2)
+                }
+            } else { lines(list, across: 2) }
+            if core.dev.can.contains(.volume) {
+                LevelBar(symbol: "speaker.wave.2.fill", label: tr("Volume"), value: core.dev.volume ?? 0.5) { core.dev.setVolume($0) }
+            }
+        }
+    }
+
+    // Each asks for 160 points, whatever its words: that is what decides if they fit beside each other.
+    private func lines(_ list: [Item], across: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(stride(from: 0, to: list.count, by: across)), id: \.self) { i in
                 HStack(spacing: 12) {
                     ForEach(Array(list[i..<min(i + across, list.count)])) { c in
                         RoundControl(symbol: c.symbol, title: c.title, state: c.state, on: c.on, go: c.go)
+                            .frame(minWidth: across > 2 ? 160 : 0, idealWidth: 160, maxWidth: .infinity)
                     }
                 }
-            }
-            if core.dev.can.contains(.volume) {
-                LevelBar(symbol: "speaker.wave.2.fill", label: tr("Volume"), value: core.dev.volume ?? 0.5) { core.dev.setVolume($0) }
             }
         }
     }
@@ -265,6 +277,19 @@ struct Hero: View {
         let phone = core.peerMode ? core.peer : nil // another phone holds the session
         let up = core.connected || phone != nil
         let name = phone?.peerName ?? h?.name ?? tr("Computer")
+        Group {
+            if wide && !compact {
+                ViewThatFits(in: .horizontal) {
+                    card(h, phone: phone, up: up, name: name, beside: true)
+                    card(h, phone: phone, up: up, name: name, beside: false)
+                }
+            } else { card(h, phone: phone, up: up, name: name, beside: false) }
+        }
+        .glassCard(compact ? 26 : 32)
+        .animation(.easeInOut(duration: 0.3), value: core.state)
+    }
+
+    private func card(_ h: Computer?, phone: Peer?, up: Bool, name: String, beside: Bool) -> some View {
         VStack(spacing: 14) {
             HStack(spacing: compact ? 12 : 18) {
                 DevicePicture(phone: phone != nil, up: up, width: phone != nil ? (compact ? 32 : 50) : (compact ? 64 : 116))
@@ -273,7 +298,7 @@ struct Hero: View {
                     Text(line(h, up: up, phone: phone != nil)).font(.subheadline).foregroundStyle(core.message.isEmpty || up ? Color.secondary : TDColor.warn).monospacedDigit()
                 }
                 Spacer(minLength: 0)
-                if wide && !compact { action(up: up, fill: false).fixedSize() }
+                if beside { action(up: up, fill: false).fixedSize() }
                 if up {
                     Button { if let p = phone { p.disconnect() } else { core.disconnect() } } label: {
                         Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
@@ -282,10 +307,8 @@ struct Hero: View {
                     .buttonStyle(.plain).hoverLift().accessibilityLabel(tr("Disconnect"))
                 }
             }
-            if !wide || compact { action(up: up, fill: true) }
+            if !beside { action(up: up, fill: true) }
         }
-        .glassCard(compact ? 26 : 32)
-        .animation(.easeInOut(duration: 0.3), value: core.state)
     }
 
     // Its screen while connected; else Connect, or that it's under way.
