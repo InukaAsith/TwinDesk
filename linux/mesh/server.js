@@ -29,7 +29,7 @@ const P = require('../../shared/protocol.js');
 const Quiet = require('../../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { LanePool } = require('../../shared/inputlane.js');
 
-const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.AUDIO_OFFER]);
+const ICE_OFFERS = new Set([P.T.RTC_OFFER, P.T.RTC2_OFFER, P.T.AUDIO_OFFER]);
 const isLoopback = (a) => a === '127.0.0.1' || a === '::1';
 
 // Dev only: listen elsewhere (a second copy on the same computer).
