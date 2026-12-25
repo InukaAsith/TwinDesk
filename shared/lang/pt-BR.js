@@ -526,6 +526,8 @@
   "Crossing animation": "Animação de passagem",
   "A short glow where the pointer leaves or arrives. For this computer only": "Um brilho rápido onde o ponteiro sai ou chega. Só para este computador",
   "Crossing animation is off on the Mouse page": "A animação de passagem está desativada na página Mouse",
+  "Universal Control is on": "Universal Control is on",
+  "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.": "macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.",
   "Wayland doesn’t let an app draw at the edge of the screen": "O Wayland não deixa um app desenhar na borda da tela",
   "Change the animation shown when the pointer crosses to another computer": "Mudar a animação mostrada quando o ponteiro passa para outro computador",
   "Crossing cooldown": "Tempo de espera ao cruzar",
