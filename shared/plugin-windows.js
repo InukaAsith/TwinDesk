@@ -261,6 +261,14 @@ class PluginWindows {
         if (cut) w.setShape([cut]); else size(w.getBounds());
         return true;
       },
+      // For one with focusable: false: the keyboard while something is typed in it, then given back.
+      keyboard: (yes) => {
+        if (!floats) throw new Error('keyboard: open it with at, over or transparent');
+        if (w.isDestroyed() || w.isFocusable() === (yes === true)) return;
+        w.setFocusable(yes === true);
+        w.setSkipTaskbar(true);
+        if (yes === true) { w.focus(); w.webContents.focus(); }
+      },
       clickThrough: (yes) => {
         if (!floats) throw new Error('clickThrough: open it with at, over or transparent');
         if (!w.isDestroyed()) w.setIgnoreMouseEvents(yes === true, { forward: true });
