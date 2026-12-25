@@ -137,6 +137,20 @@ function made(system, extra = {}) {
   linux.events.on('computer.fullscreen', () => {})();
   assert.deepStrictEqual(linux.helper.asked, []);
 
+  // ---- a window being dragged: Windows' helper and the Mac's say it alike, and only while someone listens ----
+  for (const sys of ['win', 'mac']) {
+    const t = made(sys), seen = [];
+    assert.strictEqual(t.events.why('computer.windowDrag'), '');
+    const stop = t.events.on('computer.windowDrag', (x) => seen.push([x.at, x.id, x.x, x.y]));
+    for (const at of ['start', 'move', 'end']) t.helper.emit('event', 'winDrag', { at, wid: 7, x: 10.4, y: 20 });
+    stop();
+    t.helper.emit('event', 'winDrag', { at: 'start', wid: 8, x: 0, y: 0 });
+    assert.deepStrictEqual(seen, [['start', 7, 10, 20], ['move', 7, 10, 20], ['end', 7, 10, 20]]);
+    assert.deepStrictEqual(t.helper.asked.map((x) => `${x[0]} ${x[1].on}`), ['deckDragWatch true', 'deckDragWatch false']);
+    assert.strictEqual(t.helper.listenerCount('event'), 0);
+  }
+  assert.ok(made('linux').events.why('computer.windowDrag'));
+
   // ---- ReZume ----
   const { heard } = require('../rezume.js');
   const offers = [];
