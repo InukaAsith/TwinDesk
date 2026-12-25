@@ -73,6 +73,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   Plugins window. ([docs/plugins.md](docs/plugins.md))
 
 ### Fixed
+- **Windows: the taskbar could freeze and restart while something listened to what plays,** such as Notchie. TwinDesk no longer
+  piles up questions to Windows' media service when that has stopped answering, nor asks it anything while it is telling of a change.
 - **Windows and Linux: an app window streams to a phone on the USB cable too** (#687, #690, @DavidGao520).
 - **Mac: a key first pressed at home could stay down on the other computer** (#574, #654, @r1shabhsharma05).
 - **Linux, Wayland: the picked screen is kept** when a connection fails or the viewer closes it (#688, @Alamgir-Office).
