@@ -16,7 +16,6 @@ namespace MacShare
         [StructLayout(LayoutKind.Sequential)]
         struct CURSORINFO { public int cbSize; public int flags; public IntPtr hCursor; public Native.POINT pt; }
         [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CURSORINFO pci);
-        [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint winIni);
 
         const int CURSOR_SHOWING = 1, CURSOR_SUPPRESSED = 2, SM_MOUSEPRESENT = 19;
         // Mouse Keys (accessibility), while driven with no mouse plugged in.
@@ -80,7 +79,7 @@ namespace MacShare
             if (!reloaded) // the user's scheme again, once per drive
             {
                 reloaded = true;
-                SystemParametersInfo(0x0057 /* SPI_SETCURSORS */, 0, IntPtr.Zero, 0x02 /* SPIF_SENDCHANGE */);
+                HideCursor.ReloadScheme(); // as SYSTEM, the user's scheme, not SYSTEM's default (#662)
             }
         }
     }
