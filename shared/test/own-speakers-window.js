@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Several speakers at once (Audio, UI.ownSpeakers in shared/ui-sound-mix.js) in the real Windows (or Linux) window: usable
-// with nothing connected and over Bluetooth, no speaker listed while it's off; and the settings drawn as pictures.
+// This computer's own speakers (Audio, shared/ui-sound-mix.js) in the real Windows (or Linux) window: all the page has with
+// nothing connected, This device in the mixer with a device, the one part that works over Bluetooth once the page's switch
+// is on; no speaker listed while it's off; and the settings drawn as pictures.
 // Run: <electron> shared/test/own-speakers-window.js [windows|linux|windows/mesh|linux/mesh]   (SHOTS=<dir>: pictures)
 'use strict';
 if (!process.versions.electron) {
@@ -121,14 +122,31 @@ async function testMode(mode) {
     assert.deepStrictEqual(own.outs, [{ id: 'tv', vol: 1, delay: 0 }]);
     await shot('alone-on');
 
-    // Another computer, over Bluetooth: the rest waits for Wi-Fi, this card doesn't.
-    await as('computer'); await push2({ audio: { ...state.audio, own: view() }, net: { ...state.net, transport: 'ble' } });
-    const ble = await seen();
-    assert.ok(ble.card && ble.master && ble.on && ble.speakers.length === 2, JSON.stringify(ble));
-    assert.strictEqual(await read(`document.querySelector('#page-audio > .page-body').inert`), true);
-    await shot('bluetooth');
-    await push2({ net: { ...state.net, transport: 'wifi' }, audio: { ...state.audio, send: true } });
+    assert.strictEqual(await read(`[...document.querySelectorAll('#page-audio > *, #page-audio .page-body > *')].filter((e) => e.offsetHeight > 0 && !e.matches('.page-head, .page-body, .smx-own')).length`), 0, 'nothing else on the page');
+
+    // With a device: no card, This device is the mixer's first section (System default or Choose devices).
+    const parts = () => read(`(() => { const ok = (e) => !!e && e.offsetHeight > 0; const usable = (e) => !e.closest('[inert]') && !e.closest('.smx-held') && !e.closest('.page.off');
+      const p = document.querySelector('#page-audio'); const sec = [...p.querySelectorAll('.smx-sections > .smx-section')];
+      return { card: ok(p.querySelector('.smx-own')), master: ok(p.querySelector('.page-head .switch')), first: sec[0].contains(p.querySelector('.smx-self')) && ok(p.querySelector('.smx-self .smx-mode')),
+        self: usable(sec[0]), other: usable(sec[1]), sync: usable(p.querySelectorAll('.card-wrap > .smx-card')[0]), speakers: p.querySelectorAll('.smx-self .smx-outs .smx-out').length }; })()`);
+    const skip = () => read(`[...document.querySelectorAll('#page-audio .feature-art .btn')].forEach((b) => b.click())`);
+    await as('computer'); await push2({ audio: { ...state.audio, send: true, own: view() }, net: { ...state.net, transport: 'wifi' } });
+    assert.deepStrictEqual(await parts(), { card: false, master: true, first: true, self: true, other: true, sync: true, speakers: 2 });
     await shot('wifi');
+
+    // Over Bluetooth: off, nothing works; the page's switch on, this computer's speakers do and the rest waits for Wi-Fi.
+    await push2({ net: { ...state.net, transport: 'ble' } });
+    assert.deepStrictEqual(await parts(), { card: false, master: true, first: true, self: true, other: false, sync: false, speakers: 2 });
+    await shot('bluetooth');
+    await push2({ audio: { ...state.audio, send: false, receive: false } }); await skip(); await delay(150);
+    assert.strictEqual(await read(`document.querySelector('#page-audio > .page-body').inert`), true);
+    assert.strictEqual((await parts()).self, false);
+    await shot('bluetooth-off');
+    // Wi-Fi again, then nothing connected: each as before.
+    await push2({ net: { ...state.net, transport: 'wifi' }, audio: { ...state.audio, send: true } });
+    assert.deepStrictEqual(await parts(), { card: false, master: true, first: true, self: true, other: true, sync: true, speakers: 2 });
+    state = base; await push2({ audio: { ...base.audio, send: false, receive: false, own: view() } });
+    assert.deepStrictEqual(await seen(), { card: true, master: false, on: true, speakers: ['SAMSUNG (HD Audio)', 'Desk speakers'], system: true });
 
     // An app that can't: no card, and the page's switch stays.
     state = base; await push2({ audio: { ...base.audio, send: false, receive: false, own: null } });
