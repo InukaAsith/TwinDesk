@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Text;
 using Windows.Media.Control;
 
@@ -184,6 +185,17 @@ namespace MacShare
 
         // ---- The system media session ----
 
+        // One question at a time. Windows' media service can stop answering (every call into it then waits for good, Explorer's
+        // too, whose taskbar hangs): so at most one thread of ours waits there, and the others give up.
+        static readonly object asking = new object();
+        const int ASK_MS = 2500; // less than the app waits (windows/helper.js, 3 s)
+        delegate void Question();
+        static void Ask(Question q)
+        {
+            if (!Monitor.TryEnter(asking, ASK_MS)) throw new Exception("Windows doesn’t say what plays now");
+            try { q(); } finally { Monitor.Exit(asking); }
+        }
+
         static GlobalSystemMediaTransportControlsSessionManager Manager()
         {
             return GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
@@ -337,8 +349,8 @@ namespace MacShare
             {
                 case "deckMix": Mix(r); return true;
                 case "deckMixSet": MixSet(c); return true;
-                case "deckMedia": Media(c, r); return true;
-                case "deckMediaCtl": MediaCtl(c); return true;
+                case "deckMedia": Ask(delegate { Media(c, r); }); return true;
+                case "deckMediaCtl": Ask(delegate { MediaCtl(c); }); return true;
                 default: return false;
             }
         }
