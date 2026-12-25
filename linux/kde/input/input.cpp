@@ -34,6 +34,7 @@ class TwinDeskInput final : public Plugin, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.twindesk.Input")
+    static constexpr quint32 codes[]{BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA};
 public:
     TwinDeskInput()
     {
@@ -41,30 +42,42 @@ public:
         connect(waylandServer()->seat(), &SeatInterface::focusedKeyboardSurfaceAboutToChange, this,
                 [this](SurfaceInterface *next) {
                     if (!surface || !next || next->client() != surface->client()) return;
-                    if (ownsPopup(waylandServer()->findWindow(next))) keyboardOnPopup = true;
-                    else reset();
+                    if (ownsPopup(waylandServer()->findWindow(next))) {
+                        // KWin will enter the real popup. Balance the synthetic
+                        // enter on the owner before Qt receives that event.
+                        if (!keyboardOnPopup) leaveKeyboard();
+                        keyboardOnPopup = true;
+                    } else {
+                        reset();
+                    }
                 });
+        connect(waylandServer(), &WaylandServer::windowCreated, this, [this](Window *w) {
+            if (!target || !w->isPopupWindow()) return;
+            // On some clients the transient parent is assigned after creation.
+            hidePopup(w);
+            connect(w, &Window::transientChanged, this, [this, w] { hidePopup(w); });
+        });
         connect(workspace(), &Workspace::windowAdded, this, [this](Window *w) {
-            if (!ownsPopup(w)) return;
-            // Offscreen window capture still draws the popup. Keep it off the local desktop.
-            if (!w->isHidden()) {
-                hiddenMenus.append(w);
-                // The receiver draws its own shadow. A source shadow would
-                // spill beyond the crop into the main window's picture.
-                auto *item = w->windowItem();
-                auto *shadow = item ? item->shadowItem() : nullptr;
+            hidePopup(w);
+            if (!hiddenMenus.contains(w)) return;
+            auto *item = w->windowItem();
+            if (item) {
+                // Effects can force a hidden item visible for an opening or
+                // closing animation. Suppress only the desktop scene item.
+                connect(item, &Item::visibleChanged, this, [item] {
+                    if (item->explicitVisible() && item->window() && item->window()->isHidden()) item->setVisible(false);
+                });
+                item->setVisible(false);
+                auto *shadow = item->shadowItem();
                 if (shadow && shadow->explicitVisible()) {
                     hiddenShadows.insert(w, shadow);
                     shadow->setVisible(false);
                 }
-                w->setHidden(true);
-                // KWin may already have entered the popup under the local
-                // cursor before windowAdded reached us. Re-test in place.
-                auto *pointer = input()->pointer();
-                if (pointer->focus() == w || pointer->hover() == w) {
-                    pointerNeedsEnter = true;
-                    pointer->update();
-                }
+            }
+            auto *pointer = input()->pointer();
+            if (pointer->focus() == w || pointer->hover() == w) {
+                pointerNeedsEnter = true;
+                pointer->update();
             }
         });
         connect(workspace(), &Workspace::windowRemoved, this, [this](Window *w) {
@@ -97,11 +110,18 @@ public Q_SLOTS:
             if (w == target) reset();
             return true;
         }
-        if (!w || waylandServer()->isScreenLocked() || w->isDeleted() || !w->isNormalWindow()
-            || w->isSpecialWindow() || !w->isMinimized() || !w->surface()
-            || w->surface()->client() == waylandServer()->xWaylandConnection()) return false;
+        if (!w || waylandServer()->isScreenLocked() || w->isDeleted() || w->isSpecialWindow()
+            || !w->surface() || w->surface()->client() == waylandServer()->xWaylandConnection()) return false;
         auto *root = w->surface();
-        if (type == "prepare") return waylandServer()->display()->seats().size() == 1;
+        if (!w->isNormalWindow()) {
+            auto *parent = w->transientFor();
+            if (!w->isDialog() || !parent || parent->isDeleted() || !parent->surface()
+                || parent->surface()->client() != root->client()) return false;
+        }
+        if (waylandServer()->display()->seats().size() != 1) return false;
+        if (event.value("local").toBool()) return clickLocalMenu(w, event);
+        if (!w->isMinimized()) return false;
+        if (type == "prepare") return true;
         // A Wayland client routes input through its own seat objects. Do not
         // compete with a local focus in another window of the same client.
         auto *seat = waylandServer()->seat();
@@ -109,8 +129,7 @@ public Q_SLOTS:
         auto *keyboard = seat->focusedKeyboardSurface();
         const bool menuFocus = target == w && local(keyboard) && ownsPopup(waylandServer()->findWindow(keyboard));
         if (local(seat->focusedPointerSurface()) || (local(keyboard) && !menuFocus)
-            || !root->isMapped() || (w == target && root != surface)
-            || waylandServer()->display()->seats().size() != 1) {
+            || !root->isMapped() || (w == target && root != surface)) {
             reset();
             return false;
         }
@@ -157,10 +176,15 @@ public Q_SLOTS:
         const auto time = now();
         pointers([&](auto *p) { wl_pointer_send_motion(p, time, coord(pos.x()), coord(pos.y())); });
         if (type == "in.md" || type == "in.mu") {
-            constexpr quint32 codes[]{BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA};
             const int index = event.value("b").toInt(-1);
             if (index < 0 || index >= int(std::size(codes))) return false;
-            button(codes[index], type == "in.md");
+            if (event.value("click").toBool()) {
+                if (!buttons.empty() || type != "in.md") return false;
+                button(codes[index], true);
+                button(codes[index], false);
+            } else {
+                button(codes[index], type == "in.md");
+            }
         }
         return true;
     }
@@ -178,12 +202,75 @@ private:
     // window of the same process must never receive this window's input.
     bool ownsPopup(Window *w) const
     {
-        if (!target || target->isDeleted() || !surface || !target->isMinimized() || !w || w == target) return false;
-        while (w && w != target) {
-            if (w->isDeleted() || !w->isPopupWindow() || !w->surface() || w->surface()->client() != surface->client()) return false;
+        return target && surface && target->isMinimized() && belongsTo(w, target);
+    }
+
+    static bool belongsTo(Window *w, Window *owner)
+    {
+        if (owner->isDeleted() || !owner->surface() || !w || w == owner) return false;
+        while (w && w != owner) {
+            if (w->isDeleted() || !w->isPopupWindow() || !w->surface()
+                || w->surface()->client() != owner->surface()->client()) return false;
             w = w->transientFor();
         }
-        return w == target;
+        return w == owner;
+    }
+
+    // The real seat stays in place. Temporarily address only the owning
+    // client's pointers, then restore that client's previous pointer focus.
+    bool clickLocalMenu(Window *owner, const QJsonObject &event)
+    {
+        auto *seat = waylandServer()->seat();
+        auto *menu = workspace()->findWindow(QUuid(event.value("popup").toString()));
+        if (event.value("t") != "in.md" || !event.value("click").toBool() || owner->isMinimized()
+            || !owner->isShown() || !belongsTo(menu, owner) || !menu->isShown() || menu->isHidden()
+            || !menu->surface()->isMapped() || menu->surface()->tearingDown()
+            || seat->isDrag() || input()->pointer()->buttons() != Qt::NoButton) return false;
+        const int index = event.value("b").toInt(-1);
+        const auto x = event.value("x").toDouble(-1), y = event.value("y").toDouble(-1);
+        if (index < 0 || index >= int(std::size(codes)) || x < 0 || x > 1 || y < 0 || y > 1) return false;
+        auto *dest = menu->surface();
+        const auto bounds = menu->frameGeometry();
+        const QPointF pos = menu->mapToLocal({bounds.x() + x * (bounds.width() - 1), bounds.y() + y * (bounds.height() - 1)});
+        if (dest->inputSurfaceAt(pos) != dest) return false;
+        auto *prior = seat->focusedPointerSurface();
+        if (prior && prior->client() != dest->client()) prior = nullptr;
+        if (prior && prior->tearingDown()) return false;
+        const auto old = seat->focusedPointerSurfaceTransformation().map(seat->pointerPos());
+        auto *app = wl_resource_get_client(dest->resource());
+        QList<quint32> ids;
+        wl_client_for_each_resource(app, [](wl_resource *r, void *data) {
+            if (!strcmp(wl_resource_get_class(r), wl_pointer_interface.name))
+                static_cast<QList<quint32> *>(data)->append(wl_resource_get_id(r));
+            return WL_ITERATOR_CONTINUE;
+        }, &ids);
+        if (ids.empty()) return false;
+        const auto time = now();
+        const auto leave = serial(), enter = serial(), down = serial(), up = serial();
+        const auto exit = serial(), restore = serial();
+        for (auto id : ids) {
+            auto *p = wl_client_get_object(app, id);
+            if (prior != dest) {
+                if (prior) wl_pointer_send_leave(p, leave, prior->resource());
+                wl_pointer_send_enter(p, enter, dest->resource(), coord(pos.x()), coord(pos.y()));
+            }
+            wl_pointer_send_motion(p, time, coord(pos.x()), coord(pos.y()));
+            wl_pointer_send_button(p, down, time, codes[index], WL_POINTER_BUTTON_STATE_PRESSED);
+            wl_pointer_send_button(p, up, time, codes[index], WL_POINTER_BUTTON_STATE_RELEASED);
+            if (prior != dest) {
+                wl_pointer_send_leave(p, exit, dest->resource());
+                if (prior) wl_pointer_send_enter(p, restore, prior->resource(), coord(old.x()), coord(old.y()));
+            }
+            if (wl_resource_get_version(p) >= WL_POINTER_FRAME_SINCE_VERSION) wl_pointer_send_frame(p);
+        }
+        return true;
+    }
+
+    void hidePopup(Window *w)
+    {
+        if (!ownsPopup(w) || w->isHidden()) return;
+        if (!hiddenMenus.contains(w)) hiddenMenus.append(w);
+        w->setHidden(true);
     }
 
     bool hasGrab() const
@@ -256,6 +343,12 @@ private:
         wl_array held{};
         keyboards([&](auto *k) { wl_keyboard_send_enter(k, enter, surface->resource(), &held); });
         modifiers();
+    }
+
+    void leaveKeyboard()
+    {
+        const auto leave = serial();
+        keyboards([&](auto *k) { wl_keyboard_send_leave(k, leave, surface->resource()); });
     }
 
     wl_client *client() const { return wl_resource_get_client(surface->resource()); }
@@ -333,10 +426,9 @@ private:
         if (target && surface && !surface->tearingDown()) {
             for (auto code : buttons.values()) button(code, false);
             for (auto code : keys.values()) key(code, false);
-            const auto leave = serial();
             leavePointer();
             dismissMenus();
-            keyboards([&](auto *k) { wl_keyboard_send_leave(k, leave, surface->resource()); });
+            if (!keyboardOnPopup) leaveKeyboard();
         }
         const auto menus = std::exchange(hiddenMenus, {});
         for (const auto &menu : menus) {

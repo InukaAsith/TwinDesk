@@ -47,7 +47,9 @@ class Sender extends EventEmitter {
       this.emit('state', s.session, { status: String(s.status || ''), error: String(s.error || '') });
     });
     ipcMain.on('sender-stats', (e, s) => {
-      if (this._fromWin(e) && s && this.live.has(s.session)) this.emit('stats', s.session, s);
+      if (!this._fromWin(e) || !s || !this.live.has(s.session)) return;
+      if (s.videoSent) this.kdeFeeds.get(s.session)?.sent?.();
+      this.emit('stats', s.session, s);
     });
     ipcMain.on('sender-frame', (e, session) => {
       if (!this._fromWin(e)) return;
@@ -138,7 +140,7 @@ class Sender extends EventEmitter {
     });
     this.win.loadFile(path.join(__dirname, 'sender.html'));
     this.win.webContents.on('render-process-gone', () => {
-      for (const session of this.kdeFeeds.keys()) this.emit('state', session, { status: 'failed', error: 'Window renderer stopped' });
+      for (const session of [...this.kdeFeeds.keys()]) this.emit('state', session, { status: 'failed', error: 'Window renderer stopped' });
     });
     this.win.on('closed', () => { this.win = null; this.ready = false; });
   }
