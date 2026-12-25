@@ -306,7 +306,7 @@ The IPA is unsigned: AltStore, SideStore or another signing tool signs it with y
 - **Hear phone calls on your computer without Bluetooth,** and voice chats in apps and games.
 - **The media card plays both ways:** the phone's song here, or this computer's song on the phone.
 - **Messages:** archive, mark as read, delete on the phone, and write to several people.
-- **Desk clock** in the phone's Deck, a **connection troubleshooter**, and several speakers at once.
+- **Desk clock** in the Deck on Android, a **connection troubleshooter**, and several speakers at once.
 - **French and Indonesian,** which makes [sixteen languages](TRANSLATIONS.md).
 - **Lighter:** a TwinDesk window that shows nothing new does next to no work.
 
