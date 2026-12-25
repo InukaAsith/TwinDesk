@@ -105,6 +105,74 @@ UI.phoneAudioCard = () => {
 // back and forward 10 seconds, the phone's media volume (phone.qs.volume, deviceDo volume) and where
 // its sound plays (the phone, or here: Audio › Play sound here). Behind it a soft tint of the art's colour
 // (General › Media controls on the Phone page › Colour from the artwork, kept in this window).
+// The place in the song is a small picture (UI.npWave): hills of its own for each song, as Notchie's, up to where it is,
+// drawn again with the time, once a second, and only while it plays and is seen. Nothing runs otherwise.
+UI.npWave = (canvas, song, k) => {
+  const w = canvas.parentNode.clientWidth, H = 30;
+  if (!w) { if (canvas.width > 1) canvas.width = canvas.height = 1; return; } // not seen: its memory goes back
+  const q = window.devicePixelRatio || 1, css = getComputedStyle(canvas), color = css.color, base = H - 8;
+  if (canvas.width !== Math.round(w * q)) { canvas.width = Math.round(w * q); canvas.height = Math.round(H * q); }
+  let n = 7;
+  for (const x of song) n = (n * 31 + x.charCodeAt(0)) >>> 0;
+  const rand = () => { n = (Math.imul(n, 1103515245) + 12345) >>> 0; return (n >>> 16) / 65536; };
+  const x1 = 7 + (w - 14) * Math.max(0, Math.min(1, k)), g = canvas.getContext('2d');
+  g.setTransform(q, 0, 0, q, 0, 0);
+  g.clearRect(0, 0, w, H);
+  g.lineCap = 'round';
+  g.lineWidth = 4;
+  const line = (a, b, how) => { g.strokeStyle = how; g.beginPath(); g.moveTo(a, base); g.lineTo(b, base); g.stroke(); };
+  line(3, w - 3, css.borderTopColor);
+  g.fillStyle = color;
+  for (const [high, seen] of [[1, 0.28], [0.8, 0.42], [0.55, 0.9]]) { // pale behind, its own colour in front; low at both ends
+    const hills = [74, 41, 23].map((long, i) => ({ long: long * (0.8 + rand() * 0.5), at: rand() * 6.3, high: [0.42, 0.34, 0.24][i] }));
+    g.beginPath();
+    g.moveTo(3, base);
+    for (let x = 3; x <= x1; x += 3) {
+      const e = Math.min(1, (x - 3) / 26) * Math.min(1, (x1 - x) / 34);
+      g.lineTo(x, base - hills.reduce((a, h) => a + h.high * (0.5 + 0.5 * Math.sin(x / h.long * 3.927 + h.at)), 0) * e * e * (3 - 2 * e) * (base - 1) * high);
+    }
+    g.lineTo(x1, base);
+    g.closePath();
+    g.globalAlpha = seen;
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  line(3, x1, color);
+  g.beginPath(); g.arc(x1, base, 6, 0, 7); g.fillStyle = '#fff'; g.fill();
+  g.beginPath(); g.arc(x1, base, 4, 0, 7); g.fillStyle = color; g.fill();
+};
+// The cover's liveliest colour, read once for each cover, whatever shows it.
+UI.npColour = (() => {
+  let of = '', got = null;
+  return (url) => {
+    if (!url) return Promise.resolve('');
+    if (url === of) return got;
+    of = url;
+    got = new Promise((done) => {
+      const img = new Image();
+      img.onerror = () => done('');
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = 16;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          g.drawImage(img, 0, 0, 16, 16);
+          const d = g.getImageData(0, 0, 16, 16).data, bins = Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+          for (let i = 0; i < d.length; i += 4) {
+            const [r, v, b] = [d[i], d[i + 1], d[i + 2]], hi = Math.max(r, v, b), by = hi - Math.min(r, v, b);
+            if (by < 28 || hi < 50) continue;
+            const hue = (hi === r ? ((v - b) / by + 6) % 6 : hi === v ? (b - r) / by + 2 : (r - v) / by + 4) * 60 + 15, weight = (by / 255) ** 1.5 * (hi / 255), x = bins[Math.floor((hue % 360) / 30)];
+            x[0] += weight; x[1] += r * weight; x[2] += v * weight; x[3] += b * weight;
+          }
+          const top = bins.sort((a, b) => b[0] - a[0])[0];
+          done(top[0] > 0.4 ? `rgb(${top.slice(1).map((x) => Math.round(x / top[0])).join(', ')})` : '');
+        } catch (_) { done(''); }
+      };
+      img.src = url;
+    });
+    return got;
+  };
+})();
 UI.npTint = () => { try { return localStorage.getItem('td.np.tint') !== 'off'; } catch (_) { return true; } };
 UI.nowPlaying = () => {
   const t = (...args) => typeof I18n === 'undefined' ? args[0] : I18n.t(...args);
@@ -143,7 +211,7 @@ UI.nowPlaying = () => {
   const sub = el('div', { class: 'np-sub' });
   const back = btn(BACK, t('Back 10 seconds'), () => jump(-10000), 'np-skip');
   const prev = btn('<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'), () => api.phoneMedia({ a: 'prev' }));
-  const play = btn(PLAY, t('Play'), () => api.phoneMedia({ a: 'toggle' }));
+  const play = btn(PLAY, t('Play'), () => api.phoneMedia({ a: 'toggle' }), 'np-play');
   const next = btn('<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'), () => api.phoneMedia({ a: 'next' }));
   const fwd = btn(FWD, t('Forward 10 seconds'), () => jump(10000), 'np-skip');
   // The seek bar: a range input, so it drags, takes the arrow keys and reads out its place.
@@ -154,6 +222,7 @@ UI.nowPlaying = () => {
   seek.addEventListener('input', () => {
     dragging = true;
     paint(seek, seek.value / 1000);
+    draw();
     if (now && now.duration > 0) gone.textContent = clock(now.duration * seek.value / 1000);
   });
   seek.addEventListener('change', () => {
@@ -164,7 +233,10 @@ UI.nowPlaying = () => {
     now = { ...now, position: p, at: Date.now() };
     tick();
   });
-  const posRow = el('div', { class: 'np-pos' }, [gone, seek, left]);
+  const wave = el('canvas', { class: 'np-hills', attrs: { 'aria-hidden': 'true', width: '1', height: '1' } });
+  const posRow = el('div', { class: 'np-pos' }, [gone, el('span', { class: 'np-wave' }, [wave, seek]), left]);
+  const plain = () => document.documentElement.classList.contains('skin'); // a theme from the store: the bar, no hills
+  const draw = () => { if (now && !posRow.hidden && !plain()) UI.npWave(wave, `${now.title}${now.artist || ''}`, seek.value / 1000); };
   // Under the buttons: the volume, and where the sound plays (one button: the phone or this computer).
   const vol = el('input', { type: 'range', class: 'np-range np-vol', attrs: { min: '0', max: '100', step: '1', value: '0', 'aria-label': t('Media volume') } });
   let volAt = 0;
@@ -200,37 +272,16 @@ UI.nowPlaying = () => {
   };
   setOpen(open);
 
-  // The art's colour: its average (colourful pixels count more than grey ones), from a tiny copy.
+  // The cover's colour, for the glass and the hills.
   let tint = '';
   const applyTint = () => {
     const on = UI.npTint() && !!tint;
     box.classList.toggle('tinted', on);
     box.style.setProperty('--np-tint', on ? tint : 'transparent');
+    if (box.parentNode && box.parentNode.classList.contains('dv-media')) box.parentNode.style.setProperty('--np-tint', on ? tint : 'transparent');
+    draw();
   };
-  const readTint = (url) => {
-    tint = '';
-    applyTint();
-    if (!url) return;
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const c = document.createElement('canvas');
-        c.width = c.height = 12;
-        const g = c.getContext('2d', { willReadFrequently: true });
-        g.drawImage(img, 0, 0, 12, 12);
-        const d = g.getImageData(0, 0, 12, 12).data;
-        let r = 0, gg = 0, b = 0, n = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const w = 1 + (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 32;
-          r += d[i] * w; gg += d[i + 1] * w; b += d[i + 2] * w; n += w;
-        }
-        if (url !== lastArt) return;
-        tint = `rgb(${Math.round(r / n)}, ${Math.round(gg / n)}, ${Math.round(b / n)})`;
-        applyTint();
-      } catch (_) { /* no tint */ }
-    };
-    img.src = url;
-  };
+  const readTint = (url) => UI.npColour(url).then((c) => { if (url === lastArt) { tint = c; applyTint(); } });
   window.addEventListener('td-np-tint', applyTint);
 
   const clock = (ms) => {
@@ -238,8 +289,15 @@ UI.nowPlaying = () => {
     return s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   };
   // Where it is, moved on between messages while it plays.
+  let timer = 0;
   const tick = () => {
-    if (!now || box.hidden || dragging) return;
+    // On only while it plays and is seen; an update, or its page or window being looked at again, starts it.
+    clearTimeout(timer);
+    timer = 0;
+    if (!now || box.hidden) return;
+    if (!box.offsetParent || document.hidden) { if (wave.width > 1) wave.width = wave.height = 1; return; }
+    if (now.playing && now.duration > 0) timer = setTimeout(tick, 1000);
+    if (dragging) return;
     const d = now.duration;
     const p = Math.min(d || Infinity, Math.max(0, pos()));
     posRow.hidden = !(d > 0 && now.position >= 0);
@@ -248,8 +306,10 @@ UI.nowPlaying = () => {
     paint(seek, k);
     gone.textContent = clock(p);
     left.textContent = '−' + clock(Math.max(0, d - p));
+    draw();
   };
-  setInterval(tick, 1000);
+  new ResizeObserver(() => { if (!timer || wave.width > 1) tick(); }).observe(box); // shown, hidden or another width
+  document.addEventListener('visibilitychange', tick);
 
   return {
     el: box,
@@ -320,6 +380,7 @@ UI.airplayPlaying = () => {
   const from = el('div', { class: 'np-sub' });
   const prev = ctl('prev', '<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'));
   const play = ctl('toggle', PLAY, t('Play'));
+  play.classList.add('np-play');
   const next = ctl('next', '<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'));
   const stop = ctl('stop', '<rect x="5" y="5" width="10" height="10" rx="1.5"/>', t('Stop'));
   const bar = el('div', { class: 'np-bar' }, [el('div', { class: 'np-fill' })]);
@@ -334,15 +395,20 @@ UI.airplayPlaying = () => {
   let now = null;
   let lastArt = null;
   const clock = (sec) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  let timer = 0;
   const tick = () => {
-    if (!now || card.hidden) return;
+    clearTimeout(timer);
+    timer = 0;
+    if (!now || card.hidden || !card.offsetParent || document.hidden) return;
+    if (now.playing && now.duration > 0) timer = setTimeout(tick, 1000);
     const d = now.duration;
     const p = Math.min(d || Infinity, Math.max(0, now.playing ? now.position + (Date.now() - now.at) / 1000 : now.position));
     bar.hidden = time.hidden = !(d > 0);
     bar.firstChild.style.width = d > 0 ? (100 * p / d).toFixed(1) + '%' : '0';
     time.textContent = clock(p) + ' / ' + clock(d);
   };
-  setInterval(tick, 1000);
+  new ResizeObserver(() => { if (!timer) tick(); }).observe(card);
+  document.addEventListener('visibilitychange', tick);
 
   return {
     el: card,

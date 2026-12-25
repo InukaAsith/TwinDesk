@@ -143,12 +143,12 @@
       const line = UI.iconFor(e.t) || (e.where === t('Theme') || /mode theme/.test(e.k) ? 'sun' : 'all');
       const [name, [a, b]] = GLASS[line] || ['', GREY];
       box.append(UI.lineIcon(line));
-      UI.glassIcon(box, `linear-gradient(${a}, ${b})`, name);
+      if (UI.glassIcon) UI.glassIcon(box, `linear-gradient(${a}, ${b})`, name);
       return box;
     }
     const d = UI.tabs.find((x) => x.id === e.id) || UI.tabs.find((x) => UI.baseOf(x) === e.id);
     box.append(d ? UI.icon(d.icon || d.id, 'line-ic') : UI.lineIcon(''));
-    if (d) UI.glassIcon(box, d.color || `linear-gradient(${GREY})`, d.icon || d.id);
+    if (d && UI.glassIcon) UI.glassIcon(box, d.color || `linear-gradient(${GREY})`, d.icon || d.id);
     return box;
   };
   // A first character that keeps one kind only.

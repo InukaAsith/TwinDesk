@@ -73,6 +73,25 @@
     return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
   }
 
+  // Drawn once into a small bitmap: a browser keeps every SVG picture as a page of its own, with its blur, for as long as it's shown.
+  function bitmap(svg) {
+    if (typeof Image === 'undefined') return svg;
+    const img = new Image(96, 96);
+    return new Promise((done) => {
+      img.onerror = () => done(svg);
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = 96;
+          c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, 96, 96);
+          done(`url("${c.toDataURL('image/webp', 0.95)}")`);
+          c.width = c.height = 0;
+        } catch (_) { done(svg); }
+      };
+      img.src = svg.slice(5, -2);
+    });
+  }
+
   if (typeof UI === 'undefined') window.UI = {}; // the Plugins window has no kit of its own
   UI.glassIcon = (tile, color, name) => {
     const found = String(color || '').match(/#[0-9a-f]{6}\b/gi) || PLAIN, colors = [found[0], found[found.length - 1]];
@@ -86,8 +105,11 @@
       ? `<g transform='translate(4.25 7.75) scale(${k.toFixed(4)}) translate(${-box[0]} ${-box[1]})' stroke-width='${(1.3 / k).toFixed(2)}' fill='none' stroke='#fff' stroke-linecap='round' stroke-linejoin='round'>${paths.map(([d, solid]) => `<path d='${d}'${solid ? " fill='#fff' stroke='none'" : ''}/>`).join('')}</g>` : '';
     if (!SIGN[name] && !sign) { tile.classList.remove('gi'); return; } // a letter, or something else: as it is, on its colour
     const key = [name in SIGN ? name : sign, ...colors].join('|');
-    if (!made.has(key)) made.set(key, draw(name, colors, sign));
     tile.classList.add('gi');
-    tile.style.setProperty('--gi', made.get(key));
+    tile.giOf = key; // the last one asked for it, if a bitmap comes late
+    if (!made.has(key)) made.set(key, bitmap(draw(name, colors, sign)));
+    const pic = made.get(key);
+    if (typeof pic === 'string') tile.style.setProperty('--gi', pic);
+    else pic.then((url) => { made.set(key, url); if (tile.giOf === key) tile.style.setProperty('--gi', url); });
   };
 })();

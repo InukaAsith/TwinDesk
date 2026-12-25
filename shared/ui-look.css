@@ -179,6 +179,42 @@ html:not(.skin) .dv-fact dd { grid-column: 2; text-align: left; font-size: 13px;
 html:not(.skin) .dv-share { display: block; height: 4px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--text) 12%, transparent); }
 html:not(.skin) .dv-share i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #f0803c, #ffc46b); }
 html:not(.skin) .dv-share.full i { background: var(--bad); }
+/* What plays: one card, its glass in the cover's colour, the place in the song as Notchie's hills. */
+html:not(.skin) .card:is(.dv-media) { --np-tint: transparent; padding: 18px 20px; border-radius: 24px; }
+html.glass:not(.skin) .card.dv-media:has(.np.tinted) { border-color: transparent;
+  background: linear-gradient(105deg, light-dark(rgb(from var(--np-tint) r g b / 0.42), rgb(from var(--np-tint) r g b / 0.44)), rgb(from var(--np-tint) r g b / 0.2) 60%, rgb(from var(--np-tint) r g b / 0.13)), light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 0 0 1px rgb(from var(--np-tint) r g b / 0.22); }
+html:not(.skin) :is(.card, .phone-hero) .np { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+html:not(.skin) .row-card .np, html:not(.skin) .card:not(.dv-media) > .np { padding: 14px 16px; }
+html:not(.skin) .np.tinted::before { display: none; }
+html:not(.skin) .np { --np-c: var(--accent); }
+html:not(.skin) .np.tinted { --np-c: light-dark(color-mix(in oklab, var(--np-tint) 82%, black), color-mix(in oklab, var(--np-tint) 82%, white)); }
+html:not(.skin) .np-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 1fr auto; column-gap: 18px; row-gap: 4px; align-items: center; }
+html:not(.skin) .np-top > .np-main { display: contents; }
+html:not(.skin) .np-top .np-art { grid-row: 1 / 3; }
+html:not(.skin) .np-top .np-title { grid-area: 1 / 2; align-self: start; margin-top: 3px; }
+html:not(.skin) .np-top .np-sub { grid-area: 1 / 2; align-self: start; margin-top: 26px; }
+html:not(.skin) .np-top .np-ctl { grid-area: 1 / 3; }
+html:not(.skin) .np-top .np-pos { grid-area: 2 / 2 / auto / 4; margin: 0; gap: 12px; }
+html:not(.skin) .np-art { width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+html:not(.skin) .np.open .np-art { transform: none; }
+html:not(.skin) .np-title { font-size: 16px; line-height: 1.35; }
+html:not(.skin) .np-sub { font-size: 13px; }
+html:not(.skin) .np-time { font-size: 12px; }
+html:not(.skin) .np-ctl { gap: 6px; }
+html:not(.skin) .np-play { width: 42px; height: 42px; background: color-mix(in srgb, var(--text) 11%, transparent); }
+html:not(.skin) .np-play:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 17%, transparent); }
+html:not(.skin) .np-wave { position: relative; height: 30px; }
+html:not(.skin) .np-hills { display: block; width: 100%; height: 30px; color: var(--np-c); border: 0 solid color-mix(in srgb, var(--text) 15%, transparent); direction: ltr; }
+html:not(.skin) .np-wave .np-range { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; direction: ltr; }
+html:not(.skin) .np-wave:focus-within { border-radius: 10px; outline: 2px solid transparent; }
+html:not(.skin) .np-wave:has(:focus-visible) { outline-color: var(--np-c); }
+html:not(.skin) .np-tools { gap: 8px; padding: 12px 0 0 94px; }
+html:not(.skin) .np-vol { height: 16px; }
+html:not(.skin) .np-vol::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--np-c) var(--np-k), color-mix(in srgb, var(--text) 15%, transparent) var(--np-k)); }
+html:not(.skin) .np-vol::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; }
+html:not(.skin) .phone-hero .np-art { width: 60px; height: 60px; border-radius: 14px; }
+html:not(.skin) .phone-hero .np-tools { padding-left: 0; }
 /* Search: a sheet of the window's own backdrop, the pages' icons, and what is chosen in the accent's tint, as the sidebar */
 html:not(.skin) .search-pop { border: 0; border-radius: 24px; background: var(--backdrop, var(--content)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 9%, transparent), 0 24px 70px rgba(0, 0, 0, 0.42); }
 html:not(.skin) .search-overlay { background: light-dark(rgba(30, 34, 50, 0.28), rgba(0, 0, 0, 0.5)); }

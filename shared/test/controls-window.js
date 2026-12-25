@@ -133,7 +133,7 @@ async function testMode(mode) {
     assert.ok(await read(`[...document.querySelectorAll('.page:not([hidden]) .tab-btn')].every((x) => x.querySelector('svg path'))`));
     await read(`UI.goSection('general', 'Language')`); await delay(300);
     const lang = await read(`(() => { const p = document.querySelector('.lang-picks'); const n = p.children.length; const go = document.querySelector('.lang-go'); const a = go.hidden; p.querySelector('[lang=de]').click(); const c = go.hidden; p.querySelector('[lang=en]').click(); return [n, a, c, go.hidden]; })()`);
-    assert.deepStrictEqual(lang, [14, true, false, true]);
+    assert.deepStrictEqual(lang, [16, true, false, true]);
 
     // Every page builds, none with a button of two icons shown.
     const two = await read(`UI.buildPages(); [...document.querySelectorAll('.btn')].filter((x) => [...x.querySelectorAll(':scope > svg')].filter((y) => getComputedStyle(y).display !== 'none').length > 1).map((x) => x.textContent)`);
