@@ -56,6 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -248,10 +255,28 @@ private val GLASS = mapOf(
     "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
 )
 
+// Each decoded once for the whole app, no larger than this screen shows it (painterResource would do it again in every place,
+// at full size), and kept in the graphics memory only..
+object GlassIcons {
+    private const val LARGEST = 46 // dp
+    private val kept = java.util.concurrent.ConcurrentHashMap<Int, BitmapPainter>()
+
+    fun get(context: Context, id: Int): BitmapPainter = kept.getOrPut(id) {
+        val res = context.applicationContext.resources
+        val opts = BitmapFactory.Options()
+        val px = LARGEST * res.displayMetrics.density
+        if (px < 144) { opts.inScaled = true; opts.inDensity = 144; opts.inTargetDensity = Math.ceil(px.toDouble()).toInt() } else opts.inScaled = false
+        val bitmap = BitmapFactory.decodeResource(res, id, opts)
+        BitmapPainter((bitmap.copy(Bitmap.Config.HARDWARE, false)?.also { bitmap.recycle() } ?: bitmap).asImageBitmap(), filterQuality = FilterQuality.Medium)
+    }
+
+    fun warm(context: Context) { Thread({ GLASS.values.toSet().forEach { runCatching { get(context, it) } } }, "icons").start() }
+}
+
 // A page's or shortcut's icon. One without a picture (a Deck tile's sign): white on its colour.
 @Composable
 fun Tile(icon: ImageVector, colors: List<Color>, size: Int = 26, alpha: Float = 1f) {
-    GLASS[icon.name]?.let { return Image(painterResource(it), null, Modifier.size(size.dp), alpha = alpha) }
+    GLASS[icon.name]?.let { return Image(GlassIcons.get(LocalContext.current, it), null, Modifier.size(size.dp), alpha = alpha) }
     Box(
         Modifier.size(size.dp).alpha(alpha).clip(RoundedCornerShape((size * 0.32f).dp)).background(Brush.verticalGradient(colors)),
         contentAlignment = Alignment.Center,

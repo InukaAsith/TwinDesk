@@ -174,7 +174,11 @@ UI.npColour = (() => {
   };
 })();
 UI.npTint = () => { try { return localStorage.getItem('td.np.tint') !== 'off'; } catch (_) { return true; } };
-UI.nowPlaying = () => {
+// A small switch by the buttons: what plays on the phone, or on this computer (shared/ownmedia.js; the choice is kept in
+// this window). The controls, the volume and where the sound plays are then that one's. This computer is asked once as the
+// page is opened, then every few seconds only while the card is on screen and shows it.
+// UI.nowPlaying(onShow): called when the card comes or goes between updates.
+UI.nowPlaying = (onShow) => {
   const t = (...args) => typeof I18n === 'undefined' ? args[0] : I18n.t(...args);
   const { el, api } = UI;
   const svg = (d) => {
@@ -195,14 +199,29 @@ UI.nowPlaying = () => {
     b.onclick = fn;
     return b;
   };
+  const LOOK = 4000;
   let now = null;
+  let state = null;
+  let own = null; // what plays on this computer
+  let ownVol = null;
+  let looks = 0;
+  let asking = false;
+  let picked = false; // clicked since the page was opened: shown even with nothing playing there
+  let want = (() => { try { return localStorage.getItem('td.np.src') === 'pc' ? 'pc' : 'phone'; } catch (_) { return 'phone'; } })();
+  let side = 'phone';
+  const ctl = (m) => {
+    if (side !== 'pc') return api.phoneMedia(m);
+    if (m.a === 'toggle' && own) { own = { ...own, position: pos(), at: Date.now(), playing: !own.playing }; show(); }
+    clearTimeout(looks);
+    return api.pcMedia(m).then(() => { looks = setTimeout(look, 500); }).catch(() => {});
+  };
   let lastArt = null;
   let dragging = false;
   const pos = () => (now.playing ? now.position + (Date.now() - now.at) * (now.speed || 1) : now.position);
   const jump = (ms) => {
     if (!now || !now.seek || !(now.duration > 0)) return;
     const p = Math.max(0, Math.min(now.duration, pos() + ms));
-    api.phoneMedia({ a: 'seek', pos: Math.round(p) });
+    ctl({ a: 'seek', pos: Math.round(p) });
     now = { ...now, position: p, at: Date.now() };
     tick();
   };
@@ -210,9 +229,9 @@ UI.nowPlaying = () => {
   const title = el('div', { class: 'np-title' });
   const sub = el('div', { class: 'np-sub' });
   const back = btn(BACK, t('Back 10 seconds'), () => jump(-10000), 'np-skip');
-  const prev = btn('<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'), () => api.phoneMedia({ a: 'prev' }));
-  const play = btn(PLAY, t('Play'), () => api.phoneMedia({ a: 'toggle' }), 'np-play');
-  const next = btn('<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'), () => api.phoneMedia({ a: 'next' }));
+  const prev = btn('<path d="M5 4.5v11 M15.5 4.5v11L7 10z"/>', t('Previous'), () => ctl({ a: 'prev' }));
+  const play = btn(PLAY, t('Play'), () => ctl({ a: 'toggle' }), 'np-play');
+  const next = btn('<path d="M15 4.5v11 M4.5 4.5v11L13 10z"/>', t('Next'), () => ctl({ a: 'next' }));
   const fwd = btn(FWD, t('Forward 10 seconds'), () => jump(10000), 'np-skip');
   // The seek bar: a range input, so it drags, takes the arrow keys and reads out its place.
   const seek = el('input', { type: 'range', class: 'np-range', attrs: { min: '0', max: '1000', step: '1', value: '0', 'aria-label': t('Position') } });
@@ -229,7 +248,7 @@ UI.nowPlaying = () => {
     dragging = false;
     if (!now || !now.seek || !(now.duration > 0)) return tick();
     const p = Math.round(now.duration * seek.value / 1000);
-    api.phoneMedia({ a: 'seek', pos: p });
+    ctl({ a: 'seek', pos: p });
     now = { ...now, position: p, at: Date.now() };
     tick();
   });
@@ -244,19 +263,23 @@ UI.nowPlaying = () => {
     volAt = Date.now();
     paint(vol, vol.value / 100);
     clearTimeout(vol.timer);
-    vol.timer = setTimeout(() => api.deviceDo && api.deviceDo({ do: 'volume', stream: 'media', level: vol.value / 100 }), 80);
+    const pc = side === 'pc', level = vol.value / 100;
+    if (pc) ownVol = level;
+    vol.timer = setTimeout(() => (pc ? api.soundVolume(level).catch(() => {}) : api.deviceDo && api.deviceDo({ do: 'volume', stream: 'media', level })), 80);
   });
   const volBox = el('div', { class: 'np-volbox', title: t('Media volume') }, [el('span', { class: 'np-ico', attrs: { 'aria-hidden': 'true' } }, [svg(VOL)]), vol]);
   let here = false;
-  const out = btn(ON_PHONE, '', () => api.setAudio({ receive: !here }), 'np-out');
+  const out = btn(ON_PHONE, '', () => api.setAudio(side === 'pc' ? { send: here } : { receive: !here }), 'np-out');
   const tools = el('div', { class: 'np-tools' }, [back, fwd, volBox, out]);
   const drawer = el('div', { class: 'np-drawer' }, [el('div', { class: 'np-drawer-in' }, [tools])]);
   const more = btn('<path fill="none" d="M6 8l4 4 4-4"/>', t('More controls'), () => setOpen(!open), 'np-more');
+  const from = (id, d, label) => { const b = btn(d, label, () => choose(id), 'np-from'); b.dataset.from = id; return b; };
+  const src = el('div', { class: 'np-src', attrs: { role: 'group', 'aria-label': t('Media') } }, [from('pc', ON_HERE, t('This computer')), from('phone', ON_PHONE, t('Phone'))]);
   const box = el('div', { class: 'np', hidden: true }, [
     el('div', { class: 'np-top' }, [
       art,
       el('div', { class: 'np-main' }, [title, sub, posRow]),
-      el('div', { class: 'np-ctl' }, [prev, play, next, more]),
+      el('div', { class: 'np-ctl' }, [src, prev, play, next, more]),
     ]),
     drawer,
   ]);
@@ -311,44 +334,100 @@ UI.nowPlaying = () => {
   new ResizeObserver(() => { if (!timer || wave.width > 1) tick(); }).observe(box); // shown, hidden or another width
   document.addEventListener('visibilitychange', tick);
 
+  // ---- this computer's ----
+  let page = null;
+  const seen = () => !document.hidden && !!page && page.offsetParent !== null;
+  const allowed = () => !!api.pcMedia && !!state && UI.isPhone(state) && (state.audio || {}).phoneMedia !== false;
+  async function look() {
+    clearTimeout(looks);
+    if (asking || !allowed() || !seen()) return;
+    asking = true;
+    const got = await api.pcMedia({ have: own ? own.key : '' }).catch(() => null);
+    asking = false;
+    if (got && got.art === undefined) got.art = own && own.key === got.key ? own.art : '';
+    own = got;
+    show();
+    if (side === 'pc' && !box.hidden && seen()) { clearTimeout(looks); looks = setTimeout(look, LOOK); }
+  }
+  const readVol = () => { if (api.soundVolume) api.soundVolume().then((r) => { ownVol = r && r.volume != null ? r.volume : null; if (side === 'pc') show(); }).catch(() => {}); };
+  function choose(id) {
+    want = id;
+    picked = true;
+    try { localStorage.setItem('td.np.src', id); } catch (_) { /* this time only */ }
+    show();
+    if (id === 'pc') look(); else clearTimeout(looks);
+  }
+  let was = false;
+  const opened = () => {
+    const is = seen();
+    if (is === was) return;
+    was = is;
+    if (is) return void look();
+    picked = false;
+    clearTimeout(looks);
+  };
+  document.addEventListener('visibilitychange', opened);
+  const watch = new ResizeObserver(opened);
+
+  function show() {
+    const s = state;
+    if (!s) return;
+    const m = s.phoneMedia, theirs = UI.isPhone(s) && m && m.now ? m.now : null, mine = allowed() ? own : null;
+    const before = side;
+    side = picked ? want : want === 'pc' ? (mine || !theirs ? 'pc' : 'phone') : theirs || !mine ? 'phone' : 'pc';
+    const hid = box.hidden;
+    box.hidden = !theirs && !mine;
+    now = box.hidden ? null : side === 'pc' ? mine : theirs;
+    if (side === 'pc' && !box.hidden && (before !== 'pc' || hid)) readVol();
+    if (hid !== box.hidden && onShow) onShow();
+    if (box.hidden) return;
+    // An iPhone doesn't tell what it plays: only this computer's then.
+    src.hidden = !api.pcMedia || !(s.phone && s.phone.connected && s.phone.connected.os === 'android');
+    for (const b of src.children) { const on = b.dataset.from === side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const none = !now;
+    const url = now ? now.art : '';
+    if (url !== lastArt) {
+      lastArt = url;
+      art.style.backgroundImage = url ? `url("${url}")` : '';
+      art.classList.toggle('none', !url);
+      readTint(url);
+    }
+    title.textContent = none ? t('Nothing is playing') : now.title;
+    sub.textContent = none ? '' : [now.artist, now.appName].filter(Boolean).join(', ');
+    play.replaceChildren(svg(now && now.playing ? PAUSE : PLAY));
+    play.title = now && now.playing ? t('Pause') : t('Play');
+    play.setAttribute('aria-label', play.title);
+    play.disabled = none;
+    prev.disabled = none || !now.prev;
+    next.disabled = none || !now.next;
+    seek.disabled = none || !now.seek;
+    back.hidden = fwd.hidden = seek.disabled;
+    if (none) posRow.hidden = true;
+    const qs = (s.phone && s.phone.qs) || null;
+    const level = side === 'pc' ? ownVol : qs && api.deviceDo ? qs.volume : null;
+    volBox.hidden = level == null;
+    if (!volBox.hidden && Date.now() - volAt > 1500) {
+      vol.value = String(Math.round(level * 100));
+      paint(vol, level);
+    }
+    out.hidden = !api.setAudio || !s.audio;
+    if (!out.hidden) {
+      here = side === 'pc' ? !s.audio.send : !!s.audio.receive;
+      out.replaceChildren(svg(here ? ON_HERE : ON_PHONE));
+      out.title = here ? t('Playing on this computer: click to play on the phone') : t('Playing on the phone: click to play on this computer');
+      out.setAttribute('aria-label', out.title);
+      out.classList.toggle('on', side === 'pc' ? !here : here);
+    }
+    more.hidden = back.hidden && volBox.hidden && out.hidden; // nothing to open
+    tick();
+  }
+
   return {
     el: box,
     update(s) {
-      const m = s.phoneMedia;
-      now = UI.isPhone(s) && m && m.now ? m.now : null;
-      box.hidden = !now;
-      if (!now) return;
-      if (now.art !== lastArt) {
-        lastArt = now.art;
-        art.style.backgroundImage = now.art ? `url("${now.art}")` : '';
-        art.classList.toggle('none', !now.art);
-        readTint(now.art);
-      }
-      title.textContent = now.title;
-      sub.textContent = [now.artist, now.appName].filter(Boolean).join(', ');
-      play.replaceChildren(svg(now.playing ? PAUSE : PLAY));
-      play.title = now.playing ? t('Pause') : t('Play');
-      play.setAttribute('aria-label', play.title);
-      prev.disabled = !now.prev;
-      next.disabled = !now.next;
-      seek.disabled = !now.seek;
-      back.hidden = fwd.hidden = !now.seek;
-      const qs = (s.phone && s.phone.qs) || null;
-      volBox.hidden = !qs || qs.volume == null || !api.deviceDo;
-      if (!volBox.hidden && Date.now() - volAt > 1500) {
-        vol.value = String(Math.round(qs.volume * 100));
-        paint(vol, qs.volume);
-      }
-      out.hidden = !api.setAudio || !s.audio;
-      if (!out.hidden) {
-        here = !!s.audio.receive;
-        out.replaceChildren(svg(here ? ON_HERE : ON_PHONE));
-        out.title = here ? t('Playing on this computer: click to play on the phone') : t('Playing on the phone: click to play on this computer');
-        out.setAttribute('aria-label', out.title);
-        out.classList.toggle('on', here);
-      }
-      more.hidden = !now.seek && volBox.hidden && out.hidden; // nothing to open
-      tick();
+      state = s;
+      if (!page && api.pcMedia && (page = box.closest('.page'))) watch.observe(page);
+      show();
     },
   };
 };

@@ -455,7 +455,7 @@ struct FeatureIcon: View {
     var size: CGFloat = 30
     var body: some View {
         if let name = Self.glass[symbol] {
-            Image("glass-" + name).resizable().interpolation(.high).frame(width: size, height: size).accessibilityHidden(true)
+            Image("glass-" + name).resizable().interpolation(.medium).frame(width: size, height: size).accessibilityHidden(true)
         } else {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.48, weight: .semibold))

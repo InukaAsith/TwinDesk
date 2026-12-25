@@ -3741,6 +3741,7 @@
   "Fewer controls": "Меньше элементов управления",
   "Playing on this computer: click to play on the phone": "Играет на этом компьютере: нажмите, чтобы играть на телефоне",
   "Playing on the phone: click to play on this computer": "Играет на телефоне: нажмите, чтобы играть на этом компьютере",
+  "Nothing is playing": "Ничего не воспроизводится",
   "AirPlay from {device}": "AirPlay с {device}",
   "Nothing is being sent or received": "Ничего не отправляется и не принимается",
   "Shows up as": "Отображается как",

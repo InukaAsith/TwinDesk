@@ -3744,6 +3744,7 @@
   "Fewer controls": "Fewer controls",
   "Playing on this computer: click to play on the phone": "Playing on this computer: click to play on the phone",
   "Playing on the phone: click to play on this computer": "Playing on the phone: click to play on this computer",
+  "Nothing is playing": "Nothing is playing",
   "AirPlay from {device}": "AirPlay from {device}",
   "Nothing is being sent or received": "Nothing is being sent or received",
   "Shows up as": "Shows up as",

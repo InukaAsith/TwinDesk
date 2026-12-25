@@ -202,6 +202,10 @@ html:not(.skin) .np-title { font-size: 16px; line-height: 1.35; }
 html:not(.skin) .np-sub { font-size: 13px; }
 html:not(.skin) .np-time { font-size: 12px; }
 html:not(.skin) .np-ctl { gap: 6px; }
+html:not(.skin) .np-src { padding: 3px; margin-inline-end: 8px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.09)); }
+html:not(.skin) .np-btn.np-from { width: 34px; height: 28px; opacity: 0.6; background: none; box-shadow: none; }
+html:not(.skin) .np-btn.np-from svg { width: 16px; height: 16px; }
+html:not(.skin) .np-btn.np-from.on { opacity: 1; background: light-dark(#fff, rgb(255 255 255 / 0.17)); }
 html:not(.skin) .np-play { width: 42px; height: 42px; background: color-mix(in srgb, var(--text) 11%, transparent); }
 html:not(.skin) .np-play:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 17%, transparent); }
 html:not(.skin) .np-wave { position: relative; height: 30px; }

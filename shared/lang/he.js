@@ -3540,6 +3540,7 @@
   "Play on this device": "נגן במכשיר זה",
   "Play this device’s sound on": "נגן את השמע של מכשיר זה ב-",
   "Playing on the phone: click to play on this computer": "מתנגן בטלפון: לחץ לניגון במחשב זה",
+  "Nothing is playing": "שום דבר לא מתנגן",
   "Playing on this computer: click to play on the phone": "מתנגן במחשב זה: לחץ לניגון בטלפון",
   "Playing sound now: {apps}": "מנגנות שמע כעת: {apps}",
   "Playlist, album or song": "פלייליסט, אלבום או שיר",

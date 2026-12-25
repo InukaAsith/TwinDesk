@@ -412,7 +412,8 @@
     },
 
     media() {
-      const media = UI.nowPlaying ? UI.nowPlaying() : null;
+      const hide = () => { card.hidden = !media || media.el.hidden || ((UI.state || {}).audio || {}).phoneMedia === false; };
+      const media = UI.nowPlaying ? UI.nowPlaying(hide) : null; // it comes and goes with what plays here, too
       const card = UI.el('div', { class: 'card dv-media' }, media ? [media.el] : []);
       return {
         el: card,

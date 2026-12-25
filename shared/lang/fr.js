@@ -3742,6 +3742,7 @@
   "Fewer controls": "Moins de commandes",
   "Playing on this computer: click to play on the phone": "Lecture sur cet ordinateur : cliquez pour lire sur le téléphone",
   "Playing on the phone: click to play on this computer": "Lecture sur le téléphone : cliquez pour lire sur cet ordinateur",
+  "Nothing is playing": "Aucune lecture en cours",
   "AirPlay from {device}": "AirPlay depuis {device}",
   "Nothing is being sent or received": "Aucun envoi ni réception en cours",
   "Shows up as": "Apparaît comme",

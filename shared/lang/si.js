@@ -3742,6 +3742,7 @@
   "Fewer controls": "අඩු පාලන",
   "Playing on this computer: click to play on the phone": "මෙම පරිගණකයේ වාදනය වෙමින්: දුරකථනයේ වාදනය කිරීමට ක්ලික් කරන්න",
   "Playing on the phone: click to play on this computer": "දුරකථනයේ වාදනය වෙමින්: මෙම පරිගණකයේ වාදනය කිරීමට ක්ලික් කරන්න",
+  "Nothing is playing": "කිසිවක් වාදනය නොවේ",
   "AirPlay from {device}": "{device} වෙතින් AirPlay",
   "Nothing is being sent or received": "කිසිවක් යවා හෝ ලබා නොගනී",
   "Shows up as": "මෙසේ දිස් වේ",

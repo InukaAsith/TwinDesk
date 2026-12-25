@@ -3742,6 +3742,7 @@
   "Fewer controls": "Menos controles",
   "Playing on this computer: click to play on the phone": "Reproduciendo en este ordenador: haz clic para reproducir en el teléfono",
   "Playing on the phone: click to play on this computer": "Reproduciendo en el teléfono: haz clic para reproducir en este ordenador",
+  "Nothing is playing": "No se está reproduciendo nada",
   "AirPlay from {device}": "AirPlay desde {device}",
   "Nothing is being sent or received": "No se envía ni se recibe nada",
   "Shows up as": "Aparece como",

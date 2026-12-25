@@ -3740,6 +3740,7 @@
   "Fewer controls": "ਘੱਟ ਕੰਟਰੋਲ",
   "Playing on this computer: click to play on the phone": "ਇਸ ਕੰਪਿਊਟਰ ਉੱਤੇ ਚੱਲ ਰਿਹਾ: ਫ਼ੋਨ ਉੱਤੇ ਚਲਾਉਣ ਲਈ ਕਲਿੱਕ ਕਰੋ",
   "Playing on the phone: click to play on this computer": "ਫ਼ੋਨ ਉੱਤੇ ਚੱਲ ਰਿਹਾ: ਇਸ ਕੰਪਿਊਟਰ ਉੱਤੇ ਚਲਾਉਣ ਲਈ ਕਲਿੱਕ ਕਰੋ",
+  "Nothing is playing": "ਕੁਝ ਨਹੀਂ ਚੱਲ ਰਿਹਾ",
   "AirPlay from {device}": "{device} ਤੋਂ AirPlay",
   "Nothing is being sent or received": "ਕੁਝ ਭੇਜਿਆ ਜਾਂ ਪ੍ਰਾਪਤ ਨਹੀਂ ਹੋ ਰਿਹਾ",
   "Shows up as": "ਇਸ ਤਰ੍ਹਾਂ ਦਿਸਦਾ ਹੈ",

@@ -3742,6 +3742,7 @@
   "Fewer controls": "较少控件",
   "Playing on this computer: click to play on the phone": "正在此电脑上播放：点击改在手机上播放",
   "Playing on the phone: click to play on this computer": "正在手机上播放：点击改在此电脑上播放",
+  "Nothing is playing": "没有正在播放的内容",
   "AirPlay from {device}": "来自 {device} 的 AirPlay",
   "Nothing is being sent or received": "没有正在发送或接收的内容",
   "Shows up as": "显示为",
