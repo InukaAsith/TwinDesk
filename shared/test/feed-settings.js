@@ -40,6 +40,7 @@ const go = (id) => { for (const [k, p] of Object.entries(pages)) if (k !== id) p
 const row = (label) => el('div', { class: 'row' }, [el('div', { class: 'text' }, [el('div', { class: 'label', text: label }), el('div', { class: 'hint' })])]);
 const overlays = [];
 const UI = {
+  iconFor: () => '', lineIcon: () => UI.el('i'),
   el, go, peek() {}, icon: () => el('svg'), gearButton: (onclick) => el('button', { class: 'gear-btn', onclick }),
   button: (text, onclick) => el('button', { text, onclick }), switch: () => el('switch'),
   row: (label) => Object.assign(row(label), { setHint() {} }), card: (title, children) => el('div', { class: 'card' }, children),

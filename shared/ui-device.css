@@ -14,15 +14,21 @@
 .dv-hero .hero-name { margin: 0; font-size: 20px; font-weight: 600; }
 .dv-hero .hero-status { margin: 0; padding: 0; border: 0; text-align: left; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dv-batt-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-.dv-batt { width: 140px; height: 7px; border-radius: 4px; background: var(--track-off); overflow: hidden; }
-.dv-batt-fill { height: 100%; border-radius: 4px; background: var(--good); transition: width 0.4s; }
+.dv-batt { position: relative; box-sizing: border-box; width: 44px; height: 21px; margin-inline-end: 4px; padding: 2px; border: 1.5px solid var(--muted); border-radius: 7px; }
+.dv-batt::after { content: ''; position: absolute; inset-inline-end: -5px; top: 5px; width: 2.5px; height: 8px; border-radius: 0 2px 2px 0; background: var(--muted); }
+.dv-batt .line-ic { display: none; position: absolute; inset: 0; margin: auto; width: 15px; height: 15px; fill: var(--text); stroke: none; }
+.dv-batt.chg .line-ic { display: block; }
+.dv-batt-fill { height: 100%; border-radius: 3.5px; background: var(--good); transition: width 0.4s; }
 .dv-batt.low .dv-batt-fill { background: var(--bad); }
 .dv-batt-text { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .dv-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .dv-ring-note { color: var(--bad); margin-top: 4px; }
 .dv-facts { margin: 0; display: grid; grid-template-columns: auto auto; gap: 6px 18px; align-self: stretch; align-content: center;
   padding-left: 22px; border-left: 1px solid var(--row-line); font-size: 12px; min-width: 200px; }
-.dv-facts dt { color: var(--muted); }
+.dv-fact { display: contents; }
+.dv-share, .dv-fact-ic { display: none; }
+.dv-facts dt { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.dv-facts dt .line-ic { width: 15px; height: 15px; flex: none; }
 .dv-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .dv-facts dd.dv-old { color: var(--bad); font-weight: 600; } /* the other side's TwinDesk is older */
 
@@ -54,7 +60,7 @@
 .dv-col > .card-wrap.dv-fill > .card > .dv-drop { flex: 1; min-height: 84px; height: auto; }
 .dv-col > .card-wrap[hidden], .dv-col[hidden] { display: none; }
 .dv-col .history { max-height: 260px; }
-.dv-drop { height: 84px; cursor: copy; }
+.dv-drop { min-height: 118px; height: auto; cursor: copy; }
 .dv-nicon { width: 22px; height: 22px; border-radius: 6px; flex: none; align-self: start; margin-top: 1px; }
 /* A notification with buttons: the words take the whole width, the buttons a line under them. */
 .row.dv-notif { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; }
@@ -228,14 +234,34 @@
 .dv-pair > [hidden] { display: none; }
 .dv-pair.two .row { flex-wrap: wrap; row-gap: 8px; } /* the volume row under narrower tiles */
 .dv-pair.two .row .controls { flex-wrap: wrap; }
-/* The phone's volume: its name on a line of its own, the slider taking the room there is, the ringer after it. */
-.row.dv-sound { flex-wrap: wrap; row-gap: 8px; }
-.row.dv-sound .text { flex: 1 1 100%; }
-.row.dv-sound .controls { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; }
-.row.dv-sound .slider { flex: 1 1 180px; min-width: 0; }
+/* The phone's volume, always on one line: its name, the slider taking the room there is, the ringer (its signs only
+   in a narrow card; their names in the tooltip). */
+:has(> .row.dv-sound) { container-type: inline-size; }
+.dv-pair .row.dv-sound, .row.dv-sound, .dv-pair .row.dv-sound .controls, .row.dv-sound .controls { flex-wrap: nowrap; }
+.row.dv-sound .text { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+.row.dv-sound .controls { flex: 1 1 0; min-width: 0; }
+.row.dv-sound .slider { flex: 1 1 0; min-width: 0; }
 .row.dv-sound .slider input { flex: 1; width: auto; min-width: 60px; }
+@container (max-width: 620px) {
+  .row.dv-sound .seg button { font-size: 0; gap: 0; padding-inline: 9px; }
+  .row.dv-sound .seg .seg-ic { margin: 0; }
+}
 /* What the phone can do as a remote (shared/ui-remote.js) */
 .rm-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 14px 10px 12px; }
 .rm-kind { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; text-align: center; min-width: 0; }
 .rm-kind > span:last-child { max-width: 100%; overflow-wrap: anywhere; }
 .rm-kind-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(127,127,127,.14); }
+
+/* The phone's other volumes, under Media volume's arrow: side by side, each name over its bar. */
+.dv-vols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px 18px; }
+.dv-vols[hidden] { display: none; }
+.dv-vols .row.dv-sound { display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: 0; min-width: 0; }
+.dv-vols .row.dv-sound .controls { flex: none; width: 100%; }
+.dv-vol-more, .hub-more { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.dv-vol-more[hidden] { display: none; }
+.dv-vol-more:hover, .hub-more:hover { background: var(--track-off); color: var(--text); }
+.dv-vol-more svg, .hub-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hub-more svg { stroke-width: 2.6; }
+.dv-vol-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dv-vols { padding-bottom: 12px; }
+.dv-vols .row + .row.dv-sound::before { display: none; }

@@ -12,7 +12,7 @@ const ACTIONS = [
   'connectAddress', 'pairWith', 'selectPeer', 'iosScreen', 'forgetPeer', 'confirmGuestCode', 'cancelGuestPair', 'forgetHost',
   'refreshDiscovery', 'copyText', 'allowPermission', 'skipSetup', 'connectPhone', 'disconnectPhone', 'setPhone',
   'phonePair', 'phonePick', 'phoneScreen', 'phoneCamera', 'takePhoto', 'scanDocument', 'phoneOpenApp', 'phoneCloseView', 'phoneScreenAct', 'phoneRetry', 'phoneInstallFull', 'phoneInstallApps', 'phoneMount',
-  'phoneUnmount', 'setMount', 'phoneAppMenu', 'deviceDo', 'setOverview', 'setChats', 'notifReply', 'adbQr', 'setUpdates', 'skipUpdate', 'unskipUpdate', 'checkUpdates', 'openUpdate',
+  'phoneUnmount', 'setMount', 'phoneAppMenu', 'deviceDo', 'setChats', 'notifReply', 'adbQr', 'setUpdates', 'skipUpdate', 'unskipUpdate', 'checkUpdates', 'openUpdate',
   'showFileShelf',
   'openLink', 'setLayoutCell', 'moveOnMap', 'resetMap', 'setMapSkip', 'setMapWhole', 'removeFromLayout', 'disconnect', 'connectAgain', 'setNet', 'netJoinHotspot',
   'netCancel', 'netWifi', 'hub',
@@ -63,6 +63,7 @@ api.drop = (o) => ipcRenderer.invoke('drop', o); // Drop (shared/drop-host.js)
 api.soundRoute = (o) => ipcRenderer.invoke('soundRoute', o); // Audio › the mixer
 api.soundSpeakers = (l) => ipcRenderer.invoke('soundSpeakers', l); // this Mac's speakers, for every device's mixer
 api.soundOwn = (v) => ipcRenderer.invoke('soundOwn', v); // This Mac: System default or Choose devices
+api.pcMedia = (o) => ipcRenderer.invoke('pcMedia', o);
 api.soundVolume = (level) => ipcRenderer.invoke('soundVolume', level); // its sound, Bluetooth and display pickers
 api.deckPick = (o) => ipcRenderer.invoke('deckPick', o); // a file, folder or script for a tile
 api.deckRun = (action) => ipcRenderer.invoke('deckRun', action); // Try: {ok, why}

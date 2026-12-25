@@ -76,7 +76,7 @@ private fun PButton(label: String, primary: Boolean = false, color: Color? = nul
     onClick = onClick, shape = RoundedCornerShape(50), elevation = null,
     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
     modifier = Modifier.padding(0.dp).let { it },
-    colors = ButtonDefaults.buttonColors(containerColor = if (primary) pal.accent else pal.chip, contentColor = if (primary) Color.White else color ?: pal.text),
+    colors = ButtonDefaults.buttonColors(containerColor = if (primary) pal.accent else pal.chip, contentColor = if (primary) pal.onAccent else color ?: pal.text),
 ) { Text(label, fontSize = 14.sp, maxLines = 1, fontWeight = FontWeight.Medium) }
 
 // ---- the Android page ----
@@ -131,7 +131,7 @@ fun AndroidSection(core: Core, v: Int) {
         }
     }) {
         @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
-        SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true) { peer.setOn(it) }
+        SwitchRow(tr("Connect with other phones and TVs"), if (peer.on) tr("Discoverable by nearby phones, tablets and TVs") else tr("Off: hidden from other devices"), peer.on, first = true, icon = Ico.phone) { peer.setOn(it) }
         if (peer.on) for (f in near) {
             val isPaired = peer.isPaired(f.id)
             val here = peer.connected && peer.peerId == f.id
@@ -141,14 +141,14 @@ fun AndroidSection(core: Core, v: Int) {
                 f.port > 0 -> if (isPaired) tr("Paired · Ready") else tr("Ready to pair")
                 else -> if (isPaired) tr("Paired · Nearby") else tr("Nearby · Requires approval on that device")
             }
-            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint) {
+            MacRow(f.name, if (f.tv) tr("TV, {state}", "state" to hint) else hint, icon = if (f.tv) Ico.remote else Ico.phone) {
                 if (isPaired && !here) PButton(tr("Forget"), color = pal.muted) { peer.forget(f.id) }
                 if (peer.waitingFor == f.id) PButton(tr("Cancel")) { peer.cancelWait() }
                 else if (!here) PButton(if (isPaired) tr("Connect") else tr("Pair"), true) { peer.connect(f) }
             }
         }
         if (peer.on) for (h in paired.filter { h -> near.none { it.id == h.id } }) {
-            MacRow(h.name, tr("Paired · Not nearby")) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
+            MacRow(h.name, tr("Paired · Not nearby"), icon = Ico.phone) { PButton(tr("Forget"), color = pal.muted) { peer.forget(h.id) } }
         }
         if (peer.on && near.isEmpty() && paired.isEmpty()) MacRow(tr("Looking for phones…"), tr("Open TwinDesk on the other phone, on this network."))
     }
@@ -441,8 +441,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.Conversation(peer: Pe
                 Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(16.dp)).background(if (out) pal.accent else pal.card).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (!out && m.optString("fromName").isNotEmpty() && (t.optJSONArray("addrs")?.length() ?: 0) > 1) Text(m.optString("fromName"), color = pal.muted, fontSize = 12.sp)
                     val body = m.optString("body")
-                    if (body.isNotEmpty()) Text(body, color = if (out) Color.White else pal.text, fontSize = 15.sp)
-                    if (m.optJSONArray("parts")?.length() ?: 0 > 0) Text(tr("Picture"), color = if (out) Color.White else pal.muted, fontSize = 13.sp)
+                    if (body.isNotEmpty()) Text(body, color = if (out) pal.onAccent else pal.text, fontSize = 15.sp)
+                    if (m.optJSONArray("parts")?.length() ?: 0 > 0) Text(tr("Picture"), color = if (out) pal.onAccent else pal.muted, fontSize = 13.sp)
                 }
             }
         }

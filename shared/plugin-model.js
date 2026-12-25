@@ -26,7 +26,7 @@ const CAPS = {
   window: { label: 'Open its own windows' },
   phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
   crossing: { label: 'Change the animation shown when the pointer crosses to another computer' },
-  screen: { label: 'See this computer’s screen, once you allow it', since: '3.4.3', ask: true }, // ask: nothing of it before the person says yes
+  screen: { label: 'See this computer’s screen, once you allow it', since: '3.5.0', ask: true }, // ask: nothing of it before the person says yes
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };
@@ -115,6 +115,7 @@ function themes(list) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !CONTRIB_ID.test(x.id) || out.some((o) => o.id === x.id)) return bad('each needs an id of its own, 1–20 lowercase letters, digits and dashes');
     const o = { id: x.id, name: title(x.name, 40), radius: Number.isFinite(x.radius) ? Math.min(24, Math.max(0, Math.round(x.radius))) : 10 };
     if (!o.name) return bad(`${x.id}: name`);
+    if (x.base !== undefined) { if (!['glass', 'simple'].includes(x.base)) return bad(`${x.id}.base: glass, simple, or none`); o.base = x.base; }
     for (const k of ['light', 'dark']) {
       const c = x[k] && typeof x[k] === 'object' ? x[k] : {};
       for (const [i, s] of SHADES.entries()) if (c[s] === undefined ? i < 4 : typeof c[s] !== 'string' || !HEX6.test(c[s])) return bad(`${x.id}.${k}.${s}: a colour like #1e1e1f`);

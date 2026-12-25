@@ -51,7 +51,7 @@ UI.tab({
       refresh.disabled = true;
       refresh.textContent = tr('Looking…');
       setTimeout(() => { refresh.disabled = false; refresh.textContent = tr('Refresh'); }, 1500);
-    }, 'small');
+    }, 'small grow');
 
     // ---- hero ----
     const WHERE = { driving: 'You’re using {name}', driven: '{name} is using {me}' };
@@ -313,10 +313,10 @@ UI.tab({
           const r = UI.row(x.name, online ? tr('Connected') : tr('Last seen {time}', { time: UI.ago(x.lastSeen) }),
             [online ? el('span', { class: 'pill good', text: tr('Online') }) : null,
               // Wake it over the network (it told us how while connected).
-              !online && wk[x.id] ? UI.button(s.wake.last && s.wake.last.id === x.id && Date.now() - s.wake.last.at < 20000 ? tr('Waking…') : tr('Wake'), () => api.wakePeer(x.id), 'small') : null,
+              !online && wk[x.id] ? UI.button(s.wake.last && s.wake.last.id === x.id && Date.now() - s.wake.last.at < 20000 ? tr('Waking…') : tr('Wake'), () => api.wakePeer(x.id), 'small grow') : null,
               // Switch to it (nearby): whatever the session is now, it ends.
               !online && near.has(x.id) ? UI.button(c ? tr('Switch') : tr('Connect'), () => api.pairWith(x.id), 'small') : null,
-              UI.button(tr('Forget'), () => api.forget(x.id), 'small')], { literal: true });
+              UI.button(tr('Forget'), () => api.forget(x.id), 'small grow')], { literal: true });
           r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
           r.classList.add('with-ico');
           return r;

@@ -33,7 +33,7 @@
   // Shortcuts: what's done with the phone from here in a click; pages as their own sidebar tiles.
   const GLYPH = D.GLYPH;
   const SC_STANDARD = { rows: 1, items: [{ id: 'show', s: 's' }, { id: 'files', s: 's' }, { id: 'p.notifications', s: 's' }, { id: 'p.papps', s: 's' }] };
-  const RINGER = [{ value: 'ring', label: t('Ring') }, { value: 'vibrate', label: t('Vibrate') }, { value: 'silent', label: t('Silent') }];
+  const RINGER = [{ value: 'ring', icon: 'ring', label: t('Ring') }, { value: 'vibrate', icon: 'vibrate', label: t('Vibrate') }, { value: 'silent', icon: 'quiet', label: t('Silent') }];
 
   UI.tab({
     id: 'android-overview',
@@ -67,14 +67,20 @@
       const ringer = UI.segmented(RINGER, (v) => doIt({ do: 'ringer', mode: v }));
       const soundRow = row(t('Media volume'), '', [vol, ringer]);
       soundRow.classList.add('dv-sound');
-      // The phone's other volumes, when it tells them (3.4.3 and later).
+      for (const b of ringer.el.children) b.title = b.textContent;
+      // The phone's other volumes, when it tells them (3.5.0 and later).
       const vols = [['ring', t('Ring volume')], ['notification', t('Notification volume')], ['alarm', t('Alarm volume')]].map(([k, label]) => {
         const sl = UI.slider({ min: 0, max: 100, step: 1, format: (v) => v + '%' }, (v) => doIt({ do: 'volume', stream: k, level: v / 100 }));
         const r = row(label, '', [sl]);
         r.classList.add('dv-sound');
         return [k, sl, r];
       });
-      const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow, ...vols.map((x) => x[2])] });
+      // Folded under Media volume: a small arrow beside it shows them.
+      const volBox = el('div', { class: 'dv-vols', hidden: true }, vols.map((x) => x[2]));
+      const volMore = el('button', { class: 'dv-vol-more', title: t('Other volumes'), attrs: { type: 'button', 'aria-label': t('Other volumes'), 'aria-expanded': 'false' } }, [UI.lineIcon('chevron')]);
+      volMore.onclick = () => { volBox.hidden = !volBox.hidden; volMore.setAttribute('aria-expanded', String(!volBox.hidden)); };
+      soundRow.querySelector('.controls').append(volMore);
+      const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow, volBox] });
       const qsCard = qsTiles.el;
       const pair = D.tilePair(shortcuts, qsTiles); // side by side when there's room
 
@@ -97,7 +103,6 @@
         const info = ph.info || {};
         const ctl = ph.ctl || null; // what the phone can do (deviceDo), null: an older TwinDesk
         const can = (k) => !!(ctl && ctl.can && ctl.can[k]);
-        const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
         // hero
         const devName = c ? c.name : (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
@@ -122,7 +127,8 @@
         const control = br.input === 'phone' ? t('Accessibility')
           : br.state === 'ready' ? t('ADB · ready') : br.state === 'connecting' ? t('ADB · connecting') : br.state === 'needsPair' ? t('ADB · not paired') : br.state === 'waitingWifi' ? t('ADB · off') : t('Not set up');
         hero.setFacts([
-          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : ''],
+          [t('Storage'), pi.storageTotal ? t('{used} of {total} GB', { used: pi.storageUsed, total: pi.storageTotal }) : info.storage ? t('{used} of {total} GB', { used: info.storage.used, total: info.storage.total }) : '',
+            pi.storageTotal ? pi.storageUsed / pi.storageTotal : info.storage ? info.storage.used / info.storage.total : 0],
           [t('Network'), [pi.wifi, pi.cell].filter(Boolean).join(', ')],
           [t('Control'), control],
           [t('Signal'), pi.signal],
@@ -130,7 +136,7 @@
           ['TwinDesk', D.version(ctl)],
         ]);
 
-        media.update(s, ov);
+        media.update(s);
 
         // shortcuts
         const ringing = !!(ctl && ctl.ringing);
@@ -144,7 +150,7 @@
 
         // quick settings: only what the phone reports
         const qs = ph.qs;
-        qsCard.hidden = !qs || ov.qs === false;
+        qsCard.hidden = !qs;
         if (qs) {
           qsTiles.render(PHONE_QS.map(([id, label, icon]) => {
             const detail = qs.detail && qs.detail[id];
@@ -160,6 +166,8 @@
             r.hidden = !qs.vols || qs.vols[k] == null;
             if (!r.hidden) sl.set(Math.round(qs.vols[k] * 100));
           }
+          volMore.hidden = vols.every((x) => x[2].hidden);
+          if (volMore.hidden) volBox.hidden = true;
           ringer.el.hidden = !qs.ringer;
           if (qs.ringer) ringer.set(qs.ringer);
         }

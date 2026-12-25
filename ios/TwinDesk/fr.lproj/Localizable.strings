@@ -1,0 +1,12 @@
+/* Shortcuts: the actions’ titles and descriptions (iOS shows them in the iPhone’s language). */
+"Send Clipboard to Computer" = "Envoyer le presse-papiers à l’ordinateur";
+"Sends what you copied on this iPhone to the connected computer." = "Envoie ce que vous avez copié sur cet iPhone à l’ordinateur connecté.";
+"Save Files Copied on Computer" = "Enregistrer les fichiers copiés sur l’ordinateur";
+"Brings the files copied on the computer (⌃⌥C there) to Files › TwinDesk." = "Place les fichiers copiés sur l’ordinateur (⌃⌥C là-bas) dans Fichiers › TwinDesk.";
+"Connect to Computer" = "Se connecter à l’ordinateur";
+"Send Files to Computer" = "Envoyer des fichiers à l’ordinateur";
+"Sends files or photos to the connected computer or phone." = "Envoie des fichiers ou des photos à l’ordinateur ou au téléphone connecté.";
+Files = "Fichiers";
+"Show Computer’s Screen" = "Afficher l’écran de l’ordinateur";
+"Play or Pause on Computer" = "Lecture ou pause sur l’ordinateur";
+"Lock Computer" = "Verrouiller l’ordinateur";

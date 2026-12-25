@@ -84,8 +84,8 @@ internal fun DriveCards(core: Core, v: Int) {
 
     MacCard(tr("TwinDesk Drive")) {
         @Suppress("UNUSED_EXPRESSION") v
-        if (!PhoneDrive.supported) { MacRow(tr("TwinDesk Drive"), tr("Requires Android 11"), first = true); return@MacCard }
-        SwitchRow(tr("TwinDesk Drive"), tr("One folder, the same on this phone and your computers"), d.driveOn, first = true) {
+        if (!PhoneDrive.supported) { MacRow(tr("TwinDesk Drive"), tr("Requires Android 11"), first = true, icon = Ico.folder); return@MacCard }
+        SwitchRow(tr("TwinDesk Drive"), tr("One folder, the same on this phone and your computers"), d.driveOn, first = true, icon = Ico.folder) {
             problem = if (it) d.problem(d.driveFolder, "") else ""
             if (problem.isEmpty()) d.setDrive(it)
             if (it && !FsBrowse.allowed()) core.hub.askHere("files")
@@ -106,19 +106,19 @@ internal fun DriveCards(core: Core, v: Int) {
     MacCard(tr("Synced folders")) {
         @Suppress("UNUSED_EXPRESSION") v
         for ((i, o) in offers.withIndex()) {
-            MacRow(o.name, tr("Shared by {name}", "name" to (core.host?.name ?: "")), first = i == 0) {
+            MacRow(o.name, tr("Shared by {name}", "name" to (core.host?.name ?: "")), first = i == 0, icon = Ico.folder) {
                 AppPrimary(tr("Add")) { d.accept(o)?.let { edit = it.id }; if (!FsBrowse.allowed()) core.hub.askHere("files") }
                 AppSecondary(tr("Decline")) { d.decline(o) }
             }
         }
         for ((i, f) in folders.withIndex()) {
-            MacRow(f.name, core.share.shown(f.folder), first = i == 0 && offers.isEmpty(), onClick = { edit = if (edit == f.id) "" else f.id }) {
+            MacRow(f.name, core.share.shown(f.folder), first = i == 0 && offers.isEmpty(), onClick = { edit = if (edit == f.id) "" else f.id }, icon = Ico.folder) {
                 val (text, kind) = line(d, f.id, f.on, core)
                 Pill(text, kind)
             }
             if (edit == f.id) FolderSettings(core, v, f) { edit = "" }
         }
-        if (folders.size < PhoneDrive.MAX) MacRow(tr("Sync a folder"), tr("Such as the camera’s or Documents, with the computers you pick"), first = offers.isEmpty() && folders.isEmpty()) {
+        if (folders.size < PhoneDrive.MAX) MacRow(tr("Sync a folder"), tr("Such as the camera’s or Documents, with the computers you pick"), first = offers.isEmpty() && folders.isEmpty(), icon = Ico.rezume) {
             AppSecondary(tr("Choose…")) { if (!FsBrowse.allowed()) core.hub.askHere("files") else pickShare.launch(null) }
         }
     }

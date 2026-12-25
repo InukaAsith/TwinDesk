@@ -218,8 +218,8 @@
       const daysSel = UI.select([1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: n === 1 ? tr('Less than 1 day') : tr('Less than {count} days', { count: n }) })), (v) => act({ a: 'set', days: Number(v) }));
       const daysRow = UI.row(tr('Refresh when the remaining time is'), '', [daysSel.el]);
       const howSeg = UI.segmented([
-        { value: 'self', label: tr('Automatic') },
-        { value: 'ask', label: tr('Ask first') },
+        { value: 'self', icon: 'auto', label: tr('Automatic') },
+        { value: 'ask', icon: 'ask', label: tr('Ask first') },
       ], (v) => act({ a: 'set', how: v }));
       const howRow = UI.row(tr('Confirmation on the iPhone'), '', [howSeg]);
       const whichSel = UI.select([

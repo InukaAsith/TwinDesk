@@ -156,7 +156,7 @@
       const mirrorRow = UI.row(tr('Open phone apps in a window'), '', [sw.mirror.el]);
       const liveRow = UI.row(tr('Edit documents in place'), tr('Open the original file on the other computer, so changes are saved where it is stored. When this is off, a copy is opened and removed when TwinDesk quits.'), [sw.live.el]);
       const winRow = UI.row(tr('App windows'), tr('Show an app’s own window from the other computer, for apps without a document or web page'), [sw.windows.el]);
-      const what = UI.card(tr('Continue'), [webRow, videoRow, docRow, liveRow, winRow, appRow, mirrorRow]);
+      const what = UI.card(tr('Continue'), [UI.picRows([[webRow, 'rz-web'], [videoRow, 'rz-video'], [docRow, 'rz-docs'], [liveRow, 'rz-live'], [winRow, 'rz-window'], [appRow, 'rz-apps'], [mirrorRow, 'rz-mirror']])]);
 
       // An allowlist: the apps found so far, each with its switch, how often it was sent, and Remove.
       const allowList = (list, newKey, title, empty) => {
@@ -179,7 +179,7 @@
               const s = UI.switch((v) => api.rezumeDo({ a: 'allow', list, app: r.app, on: v }), { label: r.name });
               s.set(r.on);
               s.disable(!on);
-              const remove = UI.button(tr('Remove'), () => api.rezumeDo({ a: 'forget', list, app: r.app }), 'small');
+              const remove = UI.button(tr('Remove'), () => api.rezumeDo({ a: 'forget', list, app: r.app }), 'small grow');
               const hint = r.sent ? tr(r.sent === 1 ? 'Sent once · last on {date}' : 'Sent {count} times · last on {date}', { count: r.sent, date: day(r.last) })
                 : tr('Found on {date} · not sent yet', { date: day(r.found) });
               const row = UI.row(r.name, hint, [s.el, remove], { literal: true });
@@ -206,7 +206,7 @@
       const barRow = UI.row(mac ? tr('Dock') : linux ? tr('Taskbar or dock') : tr('Taskbar'), '', [sw.taskbar.el]);
       const trayRow = UI.row(mac ? tr('Menu bar') : tr('Tray'), '', [sw.tray.el]);
       const tabRow = UI.row(tr('Apps and Phone pages'), '', [sw.tab.el]);
-      const where = UI.card(tr('Show in'), [notifyRow, barRow, trayRow, tabRow]);
+      const where = UI.card(tr('Show in'), [UI.picRows([[notifyRow, 'pop-twindesk'], [barRow, 'at-bar'], [trayRow, mac ? 'at-menubar' : 'at-tray'], [tabRow, 'at-page']])]);
 
       body.append(askCard, withCard, note, offer.el, now, info, what, ways, winList.el, fileList.el, where);
 

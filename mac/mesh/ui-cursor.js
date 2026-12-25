@@ -83,7 +83,7 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask);
 
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
-    const via = UI.segmented([{ value: 'adb', label: 'ADB' }, { value: 'phone', label: I18n.t('Accessibility') }], (v) => api.setPhone({ input: v, inputPicked: true }));
+    const via = UI.pictures([{ value: 'adb', pic: 'via-adb', label: 'ADB' }, { value: 'phone', pic: 'via-app', label: I18n.t('Accessibility') }], (v) => api.setPhone({ input: v, inputPicked: true }), I18n.t('Control the phone with'));
     const viaRow = UI.row(I18n.t('Through'), I18n.t('ADB: full control. Accessibility: TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth, no developer options'), [via.el]);
     let driven2 = null;
     let crossingModifierRow = null;

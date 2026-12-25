@@ -78,6 +78,7 @@ struct DeckCard: Identifiable {
     var on = true         // on Home until hidden
     var present = true    // has something to show now; else it takes no place
     var settings: [HomeSetting]? = nil
+    var whenShown = ""    // a card that comes and goes: when it does, said in its place while customizing
     let view: AnyView
 }
 
@@ -112,8 +113,10 @@ private enum DeckStore {
 
 private func arrange(_ saved: [Slot]?, _ cards: [DeckCard]) -> [Slot] {
     var out = (saved ?? []).filter { s in cards.contains { $0.id == s.id } }
-    for c in cards where !out.contains(where: { $0.id == c.id }) { out.append(Slot(id: c.id, w: c.w, h: !c.on)) }
-    return out
+    // The ones that come and go: at the top, until they're moved.
+    let live = cards.filter { c in !c.whenShown.isEmpty && !out.contains { $0.id == c.id } }.map { Slot(id: $0.id, w: $0.w, h: !$0.on) }
+    for c in cards where c.whenShown.isEmpty && !out.contains(where: { $0.id == c.id }) { out.append(Slot(id: c.id, w: c.w, h: !c.on)) }
+    return live + out
 }
 
 // An iPhone: half or whole. An iPad: whole columns, 3 to 12.
@@ -171,6 +174,12 @@ struct CardDeck: View {
         if !Device.isPad, let c = card(s.id), c.w != s.w { return span(s.w, false) }
         return 12
     }
+    // As they come (nothing arranged yet), the last card of a line reaches its end: no hole beside it.
+    private func spans(_ row: [Slot]) -> [Int] {
+        var w = row.map(shownSpan)
+        if saved == nil && !edit, let last = w.last { w[w.count - 1] = last + 12 - w.reduce(0, +) }
+        return w
+    }
     private func resized(_ id: String, _ w: Int) -> [Slot] {
         slots.map { s in
             guard s.id == id else { return s }
@@ -184,7 +193,7 @@ struct CardDeck: View {
     private func commit(_ l: [Slot]) { withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { saved = l }; DeckStore.save(core, key, l) }
 
     var body: some View {
-        let visible = slots.filter { !$0.h && card($0.id)?.present == true }
+        let visible = slots.filter { s in !s.h && card(s.id).map { $0.present || (edit && !$0.whenShown.isEmpty) } == true }
         var rows: [[Slot]] = []
         var used = 12
         for s in visible {
@@ -195,7 +204,7 @@ struct CardDeck: View {
         return VStack(spacing: 14) {
             if edit { editBar.transition(.move(edge: .top).combined(with: .opacity)) }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                DeckRow(spans: row.map(shownSpan)) {
+                DeckRow(spans: spans(row)) {
                     ForEach(row, id: \.id) { s in cardFrame(s, index: visible.firstIndex(of: s) ?? 0) }
                 }
             }
@@ -245,7 +254,10 @@ struct CardDeck: View {
         if let c = card(s.id) {
             VStack(spacing: 6) {
                 if edit { strip(s, c).transition(.opacity.combined(with: .move(edge: .top))) }
-                c.view
+                Group {
+                    if c.present { c.view } else { HomeCard { Text(c.whenShown).font(.footnote).foregroundStyle(.secondary) } }
+                }
+                    .environment(\.inRow, true)
                     .environment(\.homeCompact, shownSpan(s) <= (wide ? 4 : 6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(!edit)
@@ -325,7 +337,7 @@ struct CardDeck: View {
     private var addSheet: some View {
         NavigationStack {
             List {
-                let hidden = slots.filter(\.h).compactMap { card($0.id) }.filter(\.present)
+                let hidden = slots.filter(\.h).compactMap { card($0.id) }.filter { $0.present || !$0.whenShown.isEmpty }
                 if hidden.isEmpty { Text(tr("Every card is here.")).foregroundStyle(.secondary) }
                 ForEach(Array(Dictionary(grouping: hidden, by: \.group).sorted { $0.key < $1.key }), id: \.key) { entry in
                     Section(entry.key) {
@@ -393,31 +405,27 @@ struct HomeCard<Content: View>: View {
             content()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(22)
+        .glassCard(26)
     }
 }
 
 // ---- Home ----
 
+// Under the page's title while nothing is connected (connected, the first card says who and how).
 struct HomeHead: View {
     @EnvironmentObject var core: Core
     var body: some View {
         let _ = core.tick
         let away = HomeFocus.away(core)
         let (title, status, color): (String, String, Color) = {
-            if core.connected, let h = core.host {
-                let via = core.link.wired ? "USB" : core.link.viaBle ? tr("Bluetooth") : "Wi-Fi"
-                return (h.name, [tr("Connected"), via, core.rttMs.map { "\($0) ms" }].compactMap { $0 }.joined(separator: " · "), TDColor.good)
-            }
-            if core.peer.connected { return (core.peer.peerName, [tr("Connected"), core.peer.peerModel].filter { !$0.isEmpty }.joined(separator: " · "), TDColor.good) }
             if let d = away {
                 let near = HomeFocus.nearby(core, d)
                 return (d.name, near ? tr("Nearby, not connected") : tr("Away · last seen {when}", ["when": HomeFocus.ago(d.at)]), near ? TDColor.warn : TDColor.muted)
             }
-            return (tr("Home"), tr("No device connected"), TDColor.muted)
+            return ("", tr("No device connected"), TDColor.muted)
         }()
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.headline).lineLimit(1)
+            if !title.isEmpty { Text(title).font(.headline).lineLimit(1) }
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 6, height: 6)
                 Text(status).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
@@ -496,13 +504,87 @@ func homeSettingsCards(_ core: Core) -> [DeckCard] {
     }
 }
 
+// The cards that come and go by themselves, as on the computers (shared/ui-live-cards.js): each only while it has something
+// to show, at the top. They read what the app knows already: nothing runs for them.
+func homeLiveCards(_ core: Core, _ ui: AppUI) -> [DeckCard] {
+    let dev = tr("This device")
+    var out: [DeckCard] = []
+    func add(_ id: String, _ title: String, _ present: Bool, _ when: String, _ view: LiveCard) {
+        out.append(DeckCard(id: "live:" + id, title: title, group: dev, present: present, whenShown: when, view: AnyView(view)))
+    }
+    if core.connected {
+        let name = core.host?.name ?? tr("the computer")
+        let batt = core.dev.battery ?? 100
+        add("battery", tr("Low battery"), batt <= 20 && !core.dev.charging, tr("Shows when its battery is low"),
+            LiveCard(symbol: "battery.25", color: TDColor.bad, title: tr("Low battery"), line: name + ", " + tr("{percent}% and not charging", ["percent": batt])))
+        if Page.camera.shown(core) {
+            add("webcam", tr("Webcam"), core.camera.on, tr("Shows while its camera is this computer’s webcam"),
+                LiveCard(symbol: Page.camera.icon, color: Page.camera.color, title: tr("Webcam"), line: tr("On {device}", ["device": name]), label: tr("Stop")) { core.camera.stop(tell: true) })
+        }
+        if Page.audio.shown(core) {
+            add("mic", tr("Microphone"), core.mic.running, tr("Shows while a microphone is in use"),
+                LiveCard(symbol: "mic.fill", color: Page.audio.color, title: tr("Microphone"), line: tr("Live on {name}", ["name": name]), label: tr("Open")) { ui.open(.audio) })
+        }
+        if Page.apps.shown(core) {
+            let n = core.pcApps.windows.filter { !$0.popup }.count
+            add("apps", tr("Apps"), n > 0, tr("Shows while apps from one computer are open on the other"),
+                LiveCard(symbol: Page.apps.icon, color: Page.apps.color, title: tr("Apps"), line: tr("{count} open here", ["count": n]), label: tr("Open")) { ui.open(.apps) })
+        }
+        if Page.remote.shown(core) {
+            let pad = core.remote.controllerName ?? ""
+            add("pad", tr("Controller"), core.remote.controllerOn && !pad.isEmpty, tr("Shows while a controller plays here"),
+                LiveCard(symbol: "gamecontroller.fill", color: Page.remote.color, title: tr("Controller"), line: tr("{name} connected", ["name": pad]), label: tr("Open")) { ui.open(.remote) })
+        }
+    }
+    if Page.share.shown(core) {
+        let name = core.host?.name ?? (core.peerMode ? core.peer.peerName : tr("the computer"))
+        add("share", tr("Share screen"), core.mirror.sharing, tr("Shows while another device sees this screen"),
+            LiveCard(symbol: Page.share.icon, color: Page.share.color, title: tr("Share screen"), line: tr("On {device}", ["device": name]), label: tr("Open")) { ui.open(.share) })
+    }
+    if Page.drop.shown(core) {
+        let n = core.drop.unread()
+        add("drop", tr("Drop"), n > 0, tr("Shows when something new is in Drop"),
+            LiveCard(symbol: Page.drop.icon, color: Page.drop.color, title: tr("Drop"), line: tr("{count} new", ["count": n]), label: tr("Open")) { ui.open(.drop) })
+    }
+    if Page.files.shown(core) {
+        let going = core.files.batches.filter { !$0.finished }
+        let line = going.first.map { b in "\(b.name), \(Int(b.progress * 100))%" + (going.count > 1 ? " · +\(going.count - 1)" : "") } ?? ""
+        add("transfers", tr("Transfers"), !going.isEmpty, tr("Shows while files are on their way"),
+            LiveCard(symbol: Page.files.icon, color: Page.files.color, title: tr("Transfers"), line: line, label: tr("Open")) { ui.open(.files) })
+    }
+    return out
+}
+
+// One line: what it is, which device or how much, and its button.
+struct LiveCard: View {
+    let symbol: String
+    let color: Color
+    let title: String
+    let line: String
+    var label = ""
+    var go: () -> Void = {}
+    var body: some View {
+        HStack(spacing: 14) {
+            FeatureIcon(symbol: symbol, color: color, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline).lineLimit(1)
+                Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if !label.isEmpty { Button(label, action: go).secondaryButton().controlSize(.small).fixedSize() }
+        }
+        .fillsRow()
+        .glassCard(26)
+    }
+}
+
 // Nothing connected: the last device (away), this iPhone, devices nearby, pairing, Explore, Get started.
 func homeIdleCards(_ core: Core, _ ui: AppUI, wide: Bool) -> [DeckCard] {
     let paired = !core.hosts.isEmpty || !core.peer.paired().isEmpty
     let away = HomeFocus.away(core)
     let conn = tr("Connect")
     let half = wide ? 6 : 12
-    return [
+    return homeLiveCards(core, ui) + [
         DeckCard(id: "away", title: tr("Last connected"), group: conn, present: away != nil, view: AnyView(AwayCard())),
         DeckCard(id: "me", title: tr("This {device}", ["device": Device.word]), group: conn, view: AnyView(MeCard())),
         DeckCard(id: "nearby", title: tr("Nearby devices"), group: conn, w: half, view: AnyView(DevicesCard(which: "nearby"))),
@@ -600,7 +682,8 @@ struct DevicesCard: View {
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            if which == "nearby" {
+            if which == "nearby" { // at the foot of the card, however few devices
+                Spacer(minLength: 0)
                 Button { ui.open(.connection) } label: {
                     DenseRow(title: tr("All devices")) { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                 }.buttonStyle(.plain)

@@ -27,17 +27,17 @@ UI.tab({
     const winRow = UI.row(I18n.t('Screen window'), '', [showBtn], { literalHint: true });
     // Run the other computer's sharing from here (screen.ctl), when it allows that.
     // One control, the same three choices as on the PC itself, kept in step (screen.state).
-    const rMode = UI.segmented([
+    const rMode = UI.pictures([
       { value: 'off', label: I18n.t('Off') },
       { value: 'mirror', label: I18n.t('Mirror') },
       { value: 'extend', label: I18n.t('Extend') },
-    ], (v) => api.remoteScreen(v === 'off' ? { share: false } : { share: true, mode: v }));
+    ], (v) => api.remoteScreen(v === 'off' ? { share: false } : { share: true, mode: v }), I18n.t('Mode'));
     const rRow = UI.row(I18n.t('{name} shares'), '', [rMode]);
     rRow.label.dataset.peer = I18n.t('{name} shares');
     const paceRow = UI.paceRow();
     const fgSw = UI.switch((v) => api.setReceive({ framegen: v }), { label: I18n.t('Frame generation') });
     const fgRow = UI.row(I18n.t('Frame generation'), I18n.t('Fills in late or dropped frames, and adds in-between frames when this screen is faster than the stream'), [fgSw]);
-    const bar = UI.select(UI.barSides(), (v) => api.setReceive({ bar: v }));
+    const bar = UI.barPick((v) => api.setReceive({ bar: v }));
 
     const live = {
       status: UI.row(I18n.t('Status'), ''), picture: UI.row(I18n.t('screen.picture'), ''), rate: UI.row(I18n.t('Speed'), ''), rtt: UI.row(I18n.t('Round trip'), ''),

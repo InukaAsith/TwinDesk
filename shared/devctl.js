@@ -27,7 +27,7 @@ const AppInfo = require('./appinfo.js');
 const T = { DO: 'dev.do', STATE: 'dev.state' };
 const DOS = ['ring', 'ringStop', 'lock', 'sleep', 'bluetooth', 'dnd', 'volume', 'qs', 'ringer', 'mediaHere'];
 const QS = ['wifi', 'bluetooth', 'data', 'hotspot', 'torch', 'dnd', 'rotate', 'autobright', 'saver'];
-const VOLS = ['ring', 'notification', 'alarm']; // a phone's other volumes (qs.vols; not from one before 3.4.3)
+const VOLS = ['ring', 'notification', 'alarm']; // a phone's other volumes (qs.vols; not from one before 3.5.0)
 const POLL_MS = 60000;
 const ASKED_MS = 150000; // a peer that asks: our state stays fresh this long after its last ask
 const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');

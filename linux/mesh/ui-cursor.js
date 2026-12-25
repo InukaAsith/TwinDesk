@@ -39,7 +39,7 @@ UI.tab({
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
-    const via = UI.segmented([{ value: 'adb', label: 'ADB' }, { value: 'phone', label: t('Accessibility') }], (v) => api.setPhone({ input: v, inputPicked: true }));
+    const via = UI.pictures([{ value: 'adb', pic: 'via-adb', label: 'ADB' }, { value: 'phone', pic: 'via-app', label: t('Accessibility') }], (v) => api.setPhone({ input: v, inputPicked: true }), t('Control the phone with'));
     const viaRow = UI.row(t('Through'), t('ADB: full control. Accessibility: TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth, no developer options'), [via.el]);
     const pair = UI.dirCards(
       { on: { get: (s) => s.kvm.beDriven, set: (v) => set({ beDriven: v }) }, label: t('Use {name}’s mouse and keyboard on {me}'), hint: t('Push the pointer past the edge there'), rows: [

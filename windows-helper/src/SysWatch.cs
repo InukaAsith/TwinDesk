@@ -47,7 +47,7 @@ namespace MacShare
                     else { NetworkChange.NetworkAddressChanged -= OnNet; NetworkChange.NetworkAvailabilityChanged -= OnAvail; }
                     return;
                 }
-                if (who == "media") { if (want) Media.Start(); else Media.Stop(); return; }
+                if (who == "media") { Media.Look(); return; }
                 bool need = on.Contains("front") || on.Contains("power");
                 if (loop != null) { loop.End(); loop = null; }
                 if (need) loop = new Loop(on.Contains("front"), on.Contains("power"));
@@ -142,31 +142,45 @@ namespace MacShare
             static GlobalSystemMediaTransportControlsSessionManager mgr;
             static GlobalSystemMediaTransportControlsSession cur;
 
-            public static void Start()
+            // Windows' media service tells of a change while it waits for us: asked something back right there, or kept waiting
+            // for a lock, both can wait for good, and Explorer with them. So the asking is done on a thread of its own, one at a
+            // time and at most one more waiting, and never in the gate.
+            static readonly object asking = new object();
+            static int waiting;
+
+            public static void Look()
             {
+                if (Interlocked.Exchange(ref waiting, 1) != 0) return; // the one that waits sees this change too
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     try
                     {
-                        GlobalSystemMediaTransportControlsSessionManager m = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
-                        lock (gate)
+                        bool want;
+                        lock (asking)
                         {
-                            if (!on.Contains("media") || mgr != null) return;
-                            mgr = m;
-                            mgr.CurrentSessionChanged += OnSession;
-                            Follow();
+                            Interlocked.Exchange(ref waiting, 0);
+                            lock (gate) want = on.Contains("media");
+                            Leave();
+                            if (want)
+                            {
+                                if (mgr == null)
+                                {
+                                    mgr = GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().Result;
+                                    mgr.CurrentSessionChanged += OnSession;
+                                }
+                                Follow();
+                            }
+                            else if (mgr != null)
+                            {
+                                GlobalSystemMediaTransportControlsSessionManager m = mgr;
+                                mgr = null;
+                                m.CurrentSessionChanged -= OnSession;
+                            }
                         }
-                        Say("media", null, null, null, null);
+                        if (want) Say("media", null, null, null, null);
                     }
                     catch (Exception) { }
                 });
-            }
-
-            public static void Stop() // in the gate
-            {
-                Leave();
-                if (mgr != null) { try { mgr.CurrentSessionChanged -= OnSession; } catch (Exception) { } }
-                mgr = null;
             }
 
             static void Leave()
@@ -176,17 +190,12 @@ namespace MacShare
             }
             static void Follow()
             {
-                Leave();
                 cur = mgr.GetCurrentSession();
                 if (cur == null) return;
                 cur.MediaPropertiesChanged += OnProps;
                 cur.PlaybackInfoChanged += OnPlay;
             }
-            static void OnSession(GlobalSystemMediaTransportControlsSessionManager s, CurrentSessionChangedEventArgs a)
-            {
-                lock (gate) { if (mgr == null) return; try { Follow(); } catch (Exception) { } }
-                Say("media", null, null, null, null);
-            }
+            static void OnSession(GlobalSystemMediaTransportControlsSessionManager s, CurrentSessionChangedEventArgs a) { Look(); }
             static void OnProps(GlobalSystemMediaTransportControlsSession s, MediaPropertiesChangedEventArgs a) { Say("media", null, null, null, null); }
             static void OnPlay(GlobalSystemMediaTransportControlsSession s, PlaybackInfoChangedEventArgs a) { Say("media", null, null, null, null); }
         }

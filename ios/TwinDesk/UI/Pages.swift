@@ -28,7 +28,7 @@ struct ReceiveScreenView: View {
 
                 // The same setting as Share screen › Resolution on the computer (pair.sync "res"): either side changes both.
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tr("Resolution")).font(.headline)
+                    CardHeader(symbol: "aspectratio.fill", color: TDColor.accent, title: tr("Resolution"))
                     Picker(tr("Resolution"), selection: Binding<Int>(get: { _ = core.tick; return Int(core.sync.value("res")) ?? 1080 },
                                                                        set: { core.sync.setValue("res", $0 as Any) })) {
                         Text("1080p").tag(1080)
@@ -43,7 +43,7 @@ struct ReceiveScreenView: View {
                 .glassCard()
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tr("Touch")).font(.headline)
+                    CardHeader(symbol: "hand.tap.fill", color: .orange, title: tr("Touch"))
                     Picker(tr("Touch"), selection: Binding(get: { core.screen.touchpad }, set: { core.screen.setOpt("screen.touchpad", $0) })) {
                         Text(tr("Touch screen")).tag(false)
                         Text(tr("Touchpad")).tag(true)
@@ -54,13 +54,13 @@ struct ReceiveScreenView: View {
                          : tr("The pointer follows your finger: tap to click, drag to drag, touch and hold to right-click, and scroll with two fingers."))
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
-                    ToggleRow(title: tr("Apple Pencil as a pen"), detail: tr("Pressure, tilt and eraser, as a drawing tablet on the computer. When off, Apple Pencil acts as a mouse"), on: opt("screen.pen", true))
+                    ToggleRow(symbol: "pencil.tip", color: Color(red: 0.37, green: 0.36, blue: 0.9), title: tr("Apple Pencil as a pen"), detail: tr("Pressure, tilt and eraser, as a drawing tablet on the computer. When off, Apple Pencil acts as a mouse"), on: opt("screen.pen", true))
                     Divider()
-                    ToggleRow(title: tr("Fast writing"), detail: tr("Lines reach the computer a little sooner but can lose points along the way. Leave off for smooth drawing and handwriting"), on: opt("screen.penFast", false))
+                    ToggleRow(symbol: "scribble.variable", color: Color(red: 0.19, green: 0.69, blue: 0.78), title: tr("Fast writing"), detail: tr("Lines reach the computer a little sooner but can lose points along the way. Leave off for smooth drawing and handwriting"), on: opt("screen.penFast", false))
                     Divider()
-                    ToggleRow(title: tr("Play the computer’s sound"), detail: tr("Along with the screen"), on: opt("screen.sound", false))
+                    ToggleRow(symbol: "speaker.wave.2.fill", color: Page.audio.color, title: tr("Play the computer’s sound"), detail: tr("Along with the screen"), on: opt("screen.sound", false))
                     Divider()
-                    ToggleRow(title: tr("Smooth"), detail: tr("Smoother playback with about one frame of added delay"), on: opt("screen.smooth", false))
+                    ToggleRow(symbol: "film.fill", color: Color(red: 0.69, green: 0.32, blue: 0.87), title: tr("Smooth"), detail: tr("Smoother playback with about one frame of added delay"), on: opt("screen.smooth", false))
                 }
                 .glassCard()
             } right: {
@@ -299,64 +299,28 @@ struct ShareScreenView: View {
 struct RemoteView: View {
     @EnvironmentObject var core: Core
     @EnvironmentObject var ui: AppUI
+    @State private var settings = false // the gear: the touchpad's and the controller's, with Back (as Clipboard's)
 
     var body: some View {
-        PageScroll(title: tr("Remote")) {
-            if !core.connected { NeedsComputer(what: tr("the Remote")) }
-            Columns {
-                VStack(alignment: .leading, spacing: 14) {
-                    CardHeader(symbol: "hand.point.up.left.fill", color: Page.remote.color, title: tr("Touchpad and keyboard"),
-                               detail: tr("Control the pointer, click, scroll and type on {name}", ["name": core.host?.name ?? tr("the computer")]))
-                    Button { ui.cover = .remote("pad") } label: { Label(tr("Open Touchpad"), systemImage: "rectangle.and.hand.point.up.left.fill").frame(maxWidth: .infinity) }
-                        .primaryButton().controlSize(.large).disabled(!core.connected)
+        PageScroll(title: settings ? tr("{page} settings", ["page": tr("Remote")]) : tr("Remote")) {
+            if settings {
+                HStack {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { settings = false } } label: { Label(tr("Back"), systemImage: "chevron.left") }
+                        .buttonStyle(.borderless)
+                    Spacer()
                 }
-                .glassCard()
-                VStack(alignment: .leading, spacing: 14) {
-                    CardHeader(symbol: "gamecontroller.fill", color: Page.remote.color, title: tr("Gamepad"),
-                               detail: tr("Sticks and buttons mapped to the computer’s keys, or a virtual controller on Windows and Linux (Remote › Real gamepad)"))
-                    Button { ui.cover = .remote("gamepad") } label: { Label(tr("Open Gamepad"), systemImage: "gamecontroller").frame(maxWidth: .infinity) }
-                        .primaryButton().controlSize(.large).disabled(!core.connected)
-                    Text(tr("To customize the layout, use Edit in the gamepad to move, resize, hide or add controls, and Keys to assign what each one presses."))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .glassCard()
-                VStack(alignment: .leading, spacing: 14) {
-                    CardHeader(symbol: "mic.fill", color: Color(red: 1, green: 0.27, blue: 0.4), title: tr("Voice typing"),
-                               detail: tr("Speak with Dictation (the keyboard’s microphone): each word is typed on {name} as it appears, and fixes are typed there too", ["name": core.host?.name ?? tr("the computer")]))
-                    Button { ui.cover = .remote("voice") } label: { Label(tr("Open Voice typing"), systemImage: "mic").frame(maxWidth: .infinity) }
-                        .primaryButton().controlSize(.large).disabled(!core.connected)
-                }
-                .glassCard()
-                VStack(alignment: .leading, spacing: 14) {
-                    CardHeader(symbol: "dot.radiowaves.forward", color: Color(red: 0.19, green: 0.69, blue: 0.78), title: tr("Air mouse"),
-                               detail: tr("Hold the screen and point the {device}: the pointer follows as you turn it. Tap to click, hold Left click to drag, and slide the strip to scroll.", ["device": Device.word]))
-                    Button { ui.cover = .remote("air") } label: { Label(tr("Open Air mouse"), systemImage: "dot.radiowaves.forward").frame(maxWidth: .infinity) }
-                        .primaryButton().controlSize(.large).disabled(!core.connected)
-                }
-                .glassCard()
-                VStack(alignment: .leading, spacing: 14) {
-                    CardHeader(symbol: "play.rectangle.on.rectangle.fill", color: .orange, title: tr("Presentation"),
-                               detail: tr("A slide clicker for PowerPoint, Keynote, Google Slides and PDFs: Next and Previous, Start, Black screen, and Hold to point, which moves the pointer as you turn the {device}.", ["device": Device.word]))
-                    Button { ui.cover = .remote("present") } label: { Label(tr("Open Presentation"), systemImage: "play.rectangle").frame(maxWidth: .infinity) }
-                        .primaryButton().controlSize(.large).disabled(!core.connected)
-                }
-                .glassCard()
-                if let a = core.remote.allowed, !a, !core.remote.why.isEmpty {
-                    Label(core.remote.why, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(TDColor.warn).glassCard()
-                }
-            } right: {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(tr("Touchpad")).font(.headline)
+                    CardHeader(symbol: "hand.point.up.left.fill", color: Page.remote.color, title: tr("Touchpad"))
                     HStack {
                         Text(tr("Speed"))
                         Slider(value: Binding(get: { core.remote.speed }, set: { core.remote.setSpeed($0) }), in: 0.3...3)
                     }
                     Divider()
-                    ToggleRow(title: tr("Tap to click"), detail: tr("A quick tap performs a left click"), on: Binding(get: { _ = core.tick; return core.remote.tapClick }, set: { core.remote.setTapClick($0) }))
+                    ToggleRow(symbol: "hand.tap.fill", color: .orange, title: tr("Tap to click"), detail: tr("A quick tap performs a left click"), on: Binding(get: { _ = core.tick; return core.remote.tapClick }, set: { core.remote.setTapClick($0) }))
                     Divider()
-                    ToggleRow(title: tr("Reverse touchpad scrolling"), detail: tr("Scroll the other way: fingers down scroll down, as a mouse wheel"), on: Binding(get: { _ = core.tick; return core.remote.flipScroll }, set: { core.remote.setFlipScroll($0) }))
+                    ToggleRow(symbol: "arrow.up.arrow.down", color: Color(red: 0.19, green: 0.69, blue: 0.78), title: tr("Reverse touchpad scrolling"), detail: tr("Scroll the other way: fingers down scroll down, as a mouse wheel"), on: Binding(get: { _ = core.tick; return core.remote.flipScroll }, set: { core.remote.setFlipScroll($0) }))
                     Divider()
-                    ToggleRow(title: tr("Smooth pointer"), detail: tr("Smoother pointer movement with about one frame of added delay"), on: Binding(get: { _ = core.tick; return core.remote.smooth }, set: { core.remote.setSmooth($0) }))
+                    ToggleRow(symbol: "cursorarrow.motionlines", color: Color(red: 0.37, green: 0.36, blue: 0.9), title: tr("Smooth pointer"), detail: tr("Smoother pointer movement with about one frame of added delay"), on: Binding(get: { _ = core.tick; return core.remote.smooth }, set: { core.remote.setSmooth($0) }))
                 }
                 .glassCard()
                 VStack(alignment: .leading, spacing: 12) {
@@ -366,8 +330,35 @@ struct RemoteView: View {
                               on: Binding(get: { _ = core.tick; return core.remote.controllerOn }, set: { core.remote.setControllerOn($0) }))
                 }
                 .glassCard()
+            } else {
+                if !core.connected { NeedsComputer(what: tr("the Remote")) }
+                way("hand.point.up.left.fill", Page.remote.color, tr("Touchpad and keyboard"), tr("Control the pointer, click, scroll and type on {name}", ["name": core.host?.name ?? tr("the computer")]), "pad", tr("Open Touchpad"))
+                way("gamecontroller.fill", Page.remote.color, tr("Gamepad"), tr("Sticks and buttons mapped to the computer’s keys, or a virtual controller on Windows and Linux (Remote › Real gamepad)"), "gamepad", tr("Open Gamepad"))
+                way("mic.fill", Color(red: 1, green: 0.27, blue: 0.4), tr("Voice typing"), tr("Speak with Dictation (the keyboard’s microphone): each word is typed on {name} as it appears, and fixes are typed there too", ["name": core.host?.name ?? tr("the computer")]), "voice", tr("Open Voice typing"))
+                way("dot.radiowaves.forward", Color(red: 0.19, green: 0.69, blue: 0.78), tr("Air mouse"), tr("Hold the screen and point the {device}: the pointer follows as you turn it. Tap to click, hold Left click to drag, and slide the strip to scroll.", ["device": Device.word]), "air", tr("Open Air mouse"))
+                way("play.rectangle.on.rectangle.fill", .orange, tr("Presentation"), tr("A slide clicker for PowerPoint, Keynote, Google Slides and PDFs: Next and Previous, Start, Black screen, and Hold to point, which moves the pointer as you turn the {device}.", ["device": Device.word]), "present", tr("Open Presentation"))
+                Text(tr("To customize the layout, use Edit in the gamepad to move, resize, hide or add controls, and Keys to assign what each one presses."))
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                if let a = core.remote.allowed, !a, !core.remote.why.isEmpty {
+                    Label(core.remote.why, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(TDColor.warn).glassCard()
+                }
             }
         }
+        .toolbar {
+            if !settings {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { settings = true } } label: { Image(systemName: "gearshape") }.accessibilityLabel(tr("Settings"))
+                }
+            }
+        }
+    }
+
+    // One way to control the computer: the whole card opens it.
+    private func way(_ symbol: String, _ color: Color, _ title: String, _ detail: String, _ mode: String, _ label: String) -> some View {
+        Button { ui.cover = .remote(mode) } label: { ActionCard(symbol: symbol, color: color, title: title, detail: detail) }
+            .buttonStyle(PressScale()).hoverLift()
+            .disabled(!core.connected).opacity(core.connected ? 1 : 0.55)
+            .accessibilityLabel(label)
     }
 }
 

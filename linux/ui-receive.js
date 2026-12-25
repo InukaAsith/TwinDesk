@@ -28,17 +28,17 @@ UI.tab({
     const winRow = UI.row(t('Screen window'), '', [openBtn], { literal: true });
     // (as the Mac): one control, the same three choices as on the other computer itself,
     // kept in step by its screen.state; choosing sends screen.ctl.
-    const mode = UI.segmented([
+    const mode = UI.pictures([
       { value: 'off', label: t('Off') },
       { value: 'mirror', label: t('Mirror') },
       { value: 'extend', label: t('Extend') },
-    ], (v) => api.remoteScreen(v === 'off' ? { share: false } : { share: true, mode: v }));
+    ], (v) => api.remoteScreen(v === 'off' ? { share: false } : { share: true, mode: v }), t('Mode'));
     const modeRow = UI.row(t('{Name} shares'), '', [mode]);
     const volume = UI.slider({ min: 0, max: 1, step: 0.05, format: (v) => Math.round(v * 100) + '%' }, (v) => api.setMonitor({ volume: v }));
     const mute = UI.switch((v) => api.setMonitor({ mute: !v }), { label: t('Play sound') });
     const paceRow = UI.paceRow(); // One Playback setting, synced with the other computer
     const framegen = UI.switch((v) => api.setMonitor({ framegen: v }), { label: t('Frame generation') });
-    const bar = UI.select(UI.barSides(), (v) => api.setMonitor({ bar: v }));
+    const bar = UI.barPick((v) => api.setMonitor({ bar: v }));
 
     const details = UI.details(['Status', 'Display', 'Picture', 'Speed', 'Round trip', 'Codec', 'Decoder', 'Delay', 'Frames dropped', 'Freezes']);
 

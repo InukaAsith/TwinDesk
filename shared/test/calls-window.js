@@ -71,27 +71,27 @@ async function testMode(mode) {
     win.webContents.send('go', 'calls'); // there once a phone is
     await delay(200);
     await push();
-    // The prompt: once, says how, and its button opens the setup.
-    const asks = () => read('document.querySelectorAll("dialog.call-ask[open]").length');
-    if (await read('!!document.querySelector(".ti, .tw")')) assert.strictEqual(await asks(), 0, 'not over the welcome');
-    for (let i = 0; i < 60 && !(await asks()); i++) { // the welcome put away, then the prompt
-      await read('for (const x of document.querySelectorAll(".ti, .tw")) x.remove(); 0');
-      await push();
-    }
+    // The card on top: says how, its button opens the setup, and Not now puts it away for good.
+    const asks = () => read('[...document.querySelectorAll(".call-ask")].filter((x) => x.getClientRects().length).length');
+    await read('for (const x of document.querySelectorAll(".ti, .tw")) x.remove(); 0');
+    await push();
     assert.strictEqual(await asks(), 1, 'the prompt');
     assert.ok(await seen('pair Pixel once'));
     await shot('prompt');
     await click('Set up sound');
-    assert.strictEqual(await read('document.querySelectorAll("dialog").length'), 0);
     for (const x of ['Recommended', '1. On Pixel', '3. Confirm the code', 'Without Bluetooth', '1. Turn on wireless debugging']) assert.ok(await seen(x), x);
     assert.ok(await read('document.querySelectorAll(".call-pic").length') >= 7, 'its pictures');
     await shot('setup');
     await show({ audio: { state: 'failed', message: 'x', devices: [] } });
-    assert.strictEqual(await read('document.querySelectorAll("dialog").length'), 0, 'not a second time');
+    await click('Back');
+    assert.ok(await click('Not now'));
+    await push();
+    assert.strictEqual(await asks(), 0, 'not a second time');
+    await read(`document.querySelector('.page:not([hidden]) .page-head .gear-btn').click()`);
 
     // Which way: the pick goes to the hub.
     await did();
-    await read(`(() => { const s = document.querySelector('select[aria-label="Call sound through"]'); s.value = 'link'; s.dispatchEvent(new Event('change')); })()`);
+    await read(`[...document.querySelectorAll('[aria-label="Call sound through"] button')].find((b) => b.getClientRects().length && b.textContent.includes('TwinDesk’s connection')).click()`);
     assert.deepStrictEqual(await did(), [['hub', { do: 'opt', callVia: 'link' }]]);
     // Voice chats.
     await show({ link: { ...link, chats: { busy: false, error: '', items: [{ pkg: 'com.discord', name: 'Discord' }] } } });
@@ -123,7 +123,10 @@ async function testMode(mode) {
     await openT('Ann');
     await did();
     await shot('messages');
+    const more = () => read("[...document.querySelectorAll('.hub-more')].find((x) => x.getClientRects().length).click()"); // the rest is in its menu
+    await more();
     assert.ok(await click('Mark as read'));
+    await more();
     assert.ok(await click('Delete on the phone'));
     assert.deepStrictEqual(await did(), [['hub', { do: 'text', a: 'read', id: '7' }]], 'one click deletes nothing');
     assert.ok(await click('Delete for good?'));
@@ -144,15 +147,20 @@ async function testMode(mode) {
     assert.deepStrictEqual(await names(), ['Ann']);
     await show({ link: { ...link, can: false } });
     await openT('Ann');
+    await more();
     assert.ok(!(await click('Delete on the phone')), 'no way to the phone: not offered');
 
-    // Overview: the phone's other volumes.
+    // Overview: the phone's other volumes, under the arrow beside Media volume.
     win.webContents.send('go', 'overview');
+    await delay(200);
+    await push();
+    await read("[...document.querySelectorAll('.dv-vol-more')].find((x) => x.getClientRects().length).click()");
     await delay(200);
     await push();
     for (const x of ['Ring volume', 'Notification volume', 'Alarm volume']) assert.ok(await seen(x), x);
     await shot('overview');
     assert.deepStrictEqual(errors, []);
+    await read("localStorage.removeItem('td.calls.soundAsked')"); // for the other mode's run
     console.log(`calls-window ${mode}: ok`);
   } finally {
     win.destroy();

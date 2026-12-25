@@ -24,7 +24,7 @@ UI.tab({
     const pcRow = UI.row(I18n.t('Show apps from {name}'), '', [pcSw], { literalHint: true });
     const pcUsage = UI.row(I18n.t('Open here now'), '');
     const grid = el('div', { class: 'app-grid' });
-    const refresh = UI.button(I18n.t('Refresh'), () => api.listPcApps(), 'small');
+    const refresh = UI.button(I18n.t('Refresh'), () => api.listPcApps(), 'small grow');
     const filter = el('input', { class: 'app-filter', type: 'search', placeholder: I18n.t('Search apps') });
     const gridCard = UI.card(I18n.t('{Name}’s apps'), [el('div', { class: 'app-tools' }, [filter, refresh]), grid], { cls: 'keep-on' });
     let lastKey = '';

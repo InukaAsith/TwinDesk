@@ -19,6 +19,7 @@ unlock can, except in Professional, where they're built in.
 **The store** is [twindesk-plugins](https://github.com/InukaAsith/twindesk-plugins): plugins come in by pull request
 and are listed once accepted. The list is signed with a key only that repo's publishing has (Ed25519), and each
 download has to match its SHA-256 in it. An older list than the last one seen is refused.
+Download counts come from GitHub's list of the store's releases, asked when the Plugins window opens or on Refresh.
 
 **Developer mode**: switch it on at the bottom of Installed, then *Load plugin*. Off at
 first; switching it off stops those plugins.
@@ -155,6 +156,8 @@ are needed, as Theme (System, Light, Dark) stays the person's.
 - `accents`: up to 12 more accent colours, `{ "id": "peach", "name": "Peach", "light": "#b0561f", "dark": "#ffccab" }`. General ›
   Appearance › Accent colour then has your `accent` first and these after it. Without `accents` that setting isn't shown.
 - `radius`: the cards' corners, 0 to 24. 10 without it.
+- `base`: a look TwinDesk had until 3.4.2, in the person's own accent: `"glass"`, frosted panes over a gradient, or `"simple"`, flat. The colours are then
+  only its picture in Style, and `accents`, `colors` and `radius` aren't used. After 3.4.2: say so in `engines.twindesk`.
 - A theme that can't be read is refused: `text` needs a contrast of 4.5 on `background`, `card`, `sidebar` and `control`, `muted`
   4.5 on `card`, `accent` and each of `accents` 3 on `card`. What stands on the accent and on `colors` is black or white, whichever reads better.
 
@@ -457,7 +460,7 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
 
 ### screen
 
-Since TwinDesk 3.4.3. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
+Since TwinDesk 3.5.0. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
 once*, *For an hour*, *Always allow* or *Deny*. The answer is kept by TwinDesk, shown in the plugin's rows in the Plugins window
 with when it was last used, and changed or taken back there at any time. A plugin can't answer or change it.
 

@@ -167,7 +167,7 @@ async function testMode(mode) {
     for (const [id, label] of [['calls', 'Back up contacts'], ['messages', 'Back up texts and calls']]) {
       await go(id); await delay(120);
       assert.strictEqual(await seen(id, label), false, `${mode}: ${label} isn't on the page itself`);
-      await read(`document.querySelector('#page-${id} .msg-bar .gear-btn, #page-${id} .msg-bar > button:last-child').click()`); await delay(80);
+      await read(`document.querySelector('#page-${id} .page-head .gear-btn').click()`); await delay(80);
       assert.strictEqual(await seen(id, label), true, `${mode}: ${label} is in its settings`);
     }
     state = session('android'); push(); await delay(120);

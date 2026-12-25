@@ -73,7 +73,6 @@
         const p = UI.peer(s);
         const ctl = s.peerCtl || null; // what the other side can do (deviceDo), null: an older TwinDesk
         const can = (k) => !!(ctl && ctl.can && ctl.can[k]);
-        const ov = (s.ui && s.ui.overview) || {}; // General › Overview: what's left out
 
         // hero
         const devName = (s.peer && s.peer.name) || (s.client && s.client.name) || p.name;
@@ -120,7 +119,7 @@
           ...D.pageTiles(s),
         ]);
 
-        media.update(s, ov);
+        media.update(s);
 
         // its controls
         pcCard.hidden = !(can('bluetooth') || can('dnd') || can('volume'));

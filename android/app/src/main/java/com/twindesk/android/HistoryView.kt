@@ -22,9 +22,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -129,11 +126,7 @@ fun HistoryCard(core: Core, what: String) {
         if (h.save) {
             MacRow(tr("Keep for"), tr("Older items are deleted"))
             val opts = listOf(1 to tr("A day"), 7 to tr("A week"), 30 to tr("30 days"), 365 to tr("A year"))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                opts.forEachIndexed { i, (d, label) ->
-                    SegmentedButton(selected = h.days == d, onClick = { h.setDays(d) }, shape = SegmentedButtonDefaults.itemShape(i, opts.size)) { Text(label, fontSize = 12.sp, maxLines = 1) }
-                }
-            }
+            Choice(opts, h.days, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), fill = true) { h.setDays(it) }
         }
         if (h.error.isNotEmpty()) MacRow(h.error, "")
         SwitchRow(tr("Shortcut on Home"), tr("Opens this history"), pinned) { Tiles.set(core.store, tile, it); pinned = it; core.changed() }

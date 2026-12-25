@@ -178,7 +178,7 @@
           const hint = [kind(d), status(d), d.ip, d.online && d.link === 'USB-C' ? 'USB-C' : '', d.online ? (d.secure ? tr('Secure') : tr('Not secure')) : '', d.push ? tr('Notifications on') : ''].filter(Boolean).join(', ');
           return UI.row(d.name, hint, [
             UI.button(tr('Open'), () => UI.openWebDev(d.id), 'small'),
-            UI.button(tr('Forget'), () => api().webForget(d.id), 'small'),
+            UI.button(tr('Forget'), () => api().webForget(d.id), 'small grow'),
           ], { literal: true });
         }) : [UI.row(tr('No devices yet'), tr('Paired devices appear here and in the sidebar.'), [])]));
       };
@@ -468,7 +468,7 @@
       ]);
       const airplay = UI.airplayPlaying ? UI.airplayPlaying() : null; // music this device plays here (AirPlay)
       body.append(hero, ...(airplay ? [airplay.el] : []), shortcuts.el, lower, pairCard);
-      const fact = (k, v) => (v ? [el('dt', { text: k }), el('dd', { text: v })] : []);
+      const fact = (k, v) => (v ? [UI.fact(k, v)] : []);
       const tablet = (d) => /ipad|tablet|tab\b|pad/i.test(`${d.model || ''} ${d.os || ''}`);
       let dropKey = '';
       return (s) => {
@@ -1003,7 +1003,7 @@
         key = k;
         list.replaceChildren(...(w.devices.length ? w.devices.map((d) => UI.row(d.name, [kind(d) !== d.name ? kind(d) : '', status(d)].filter(Boolean).join(', '), [
           d.online ? el('span', { class: 'pill good', text: tr('Connected') }) : el('span', { class: 'pill muted', text: tr('Paired') }),
-          UI.button(tr('Forget'), () => api().webForget(d.id), 'small'),
+          UI.button(tr('Forget'), () => api().webForget(d.id), 'small grow'),
         ], { literal: true })) : [UI.row(tr('No web devices yet'), w.running ? tr('Pair an iPhone, iPad or any browser with the QR code in TwinDesk Web.') : tr('Turn on TwinDesk Web to pair an iPhone, iPad or any browser.'), [])]));
       },
     };

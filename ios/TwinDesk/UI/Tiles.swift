@@ -112,7 +112,7 @@ struct TilesCard: View {
         let shown = auto + layout.items.filter { byId[$0.id].map { editing || $0.has } ?? false }
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(tr("Quick actions")).font(.headline)
+                Text(tr("Quick actions")).font(.headline).padding(.leading, 6)
                 Spacer()
                 Button(editing ? tr("Done") : tr("Edit")) { withAnimation(Self.anim) { editing.toggle(); sel = nil } }
                     .font(.subheadline.weight(editing ? .semibold : .regular))
@@ -121,6 +121,8 @@ struct TilesCard: View {
             let cell = max(40, min(120, width < 250 ? (width - gap) / 2 : (width - gap * 3) / 4))
             let placed = TileLayout.pack(shown, rows: layout.rows)
             let cols = placed.map { $0.col + $0.w }.max() ?? 0
+            // Few enough to all be in sight: they share the whole width.
+            let across = cols > 0 ? max(cell, min(cell * 2.4, (width - gap * CGFloat(cols - 1)) / CGFloat(cols))) : cell
             Group {
                 if placed.isEmpty {
                     Text(editing ? tr("Add quick actions below.") : tr("No quick actions. Tap Edit to add some.")).font(.footnote).foregroundStyle(.secondary)
@@ -128,9 +130,9 @@ struct TilesCard: View {
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         ZStack(alignment: .topLeading) {
-                            Color.clear.frame(width: cell * CGFloat(cols) + gap * CGFloat(max(0, cols - 1)), height: cell * CGFloat(layout.rows) + gap * CGFloat(layout.rows - 1))
+                            Color.clear.frame(width: across * CGFloat(cols) + gap * CGFloat(max(0, cols - 1)), height: cell * CGFloat(layout.rows) + gap * CGFloat(layout.rows - 1))
                             ForEach(placed, id: \.item.id) { p in
-                                if let d = byId[p.item.id] { tile(d, p, cell) }
+                                if let d = byId[p.item.id] { tile(d, p, cell, across) }
                             }
                         }
                         .padding(6) // room for the − badges
@@ -143,17 +145,16 @@ struct TilesCard: View {
             .background(GeometryReader { g in
                 Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { w in width = w }
             })
-            if editing { editor }
+            if editing { editor.glassCard() }
         }
-        .glassCard()
         .onAppear { if !loaded { layout = TileLayout.load(core.store); loaded = true } }
     }
 
     private func set(_ l: TileLayout) { layout = l; l.save(core.store) }
 
     @ViewBuilder
-    private func tile(_ d: TileDef, _ p: TileLayout.Placed, _ cell: CGFloat) -> some View {
-        let w = cell * CGFloat(p.w) + gap * CGFloat(p.w - 1)
+    private func tile(_ d: TileDef, _ p: TileLayout.Placed, _ cell: CGFloat, _ across: CGFloat) -> some View {
+        let w = across * CGFloat(p.w) + gap * CGFloat(p.w - 1)
         let h = cell * CGFloat(p.h) + gap * CGFloat(p.h - 1)
         let dim = d.has ? 1.0 : 0.4
         Button {
@@ -192,8 +193,8 @@ struct TilesCard: View {
             .foregroundStyle(d.on ? Color.white : Color.primary)
             .opacity(dim)
             .frame(width: w, height: h)
-            .background(d.on ? TDColor.accent : Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(TDColor.accent, lineWidth: sel == d.id ? 2 : 0))
+            .background(d.on ? TDColor.accent : TDColor.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(TDColor.accent, lineWidth: sel == d.id ? 2 : 0))
         }
         .buttonStyle(.plain)
         .hoverLift()
@@ -208,7 +209,7 @@ struct TilesCard: View {
                 .accessibilityLabel(tr("Remove {label}", ["label": d.label]))
             }
         }
-        .offset(x: (cell + gap) * CGFloat(p.col), y: (cell + gap) * CGFloat(p.row))
+        .offset(x: (across + gap) * CGFloat(p.col), y: (cell + gap) * CGFloat(p.row))
     }
 
     private func badge(_ d: TileDef, _ size: CGFloat) -> some View {
@@ -230,7 +231,6 @@ struct TilesCard: View {
     // Rows; the selected tile's place and size; the rest, to add; Reset.
     private var editor: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Divider()
             HStack {
                 Text(tr("Rows"))
                 Spacer()

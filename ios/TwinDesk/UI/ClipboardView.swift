@@ -22,25 +22,25 @@ struct ClipboardView: View {
                  onClear: { core.history.clear("clip") }, onAll: { ui.history = "clip" }) {
             if core.connected {
                 Button { core.clip.sendCurrent(force: true) } label: {
-                    Label(tr("Send Clipboard to {name}", ["name": name]), systemImage: "arrow.up.doc.on.clipboard").frame(maxWidth: .infinity)
+                    ActionCard(symbol: "doc.on.clipboard.fill", color: Page.clipboard.color, title: tr("Send Clipboard to {name}", ["name": name]), sign: "arrow.up")
                 }
-                .primaryButton()
+                .buttonStyle(PressScale()).hoverLift()
             }
         } settings: {
             VStack(spacing: 12) {
-                ToggleRow(title: tr("Pictures"), detail: tr("Up to 10 MB"), on: opt("clip.images"))
+                ToggleRow(symbol: "photo.on.rectangle", title: tr("Pictures"), detail: tr("Up to 10 MB"), on: opt("clip.images"))
             }
             .glassCard()
             SectionTitle(text: tr("From the computer"))
             VStack(spacing: 12) {
-                ToggleRow(title: tr("Copy to the clipboard immediately"), detail: tr("Off: a notification offers Copy"), on: opt("clip.auto"))
+                ToggleRow(symbol: "doc.on.clipboard.fill", title: tr("Copy to the clipboard immediately"), detail: tr("Off: a notification offers Copy"), on: opt("clip.auto"))
                 Divider()
-                ToggleRow(title: tr("Notify"), detail: tr("While TwinDesk is in the background"), on: opt("clip.notify"))
+                ToggleRow(symbol: "bell.fill", title: tr("Notify"), detail: tr("While TwinDesk is in the background"), on: opt("clip.notify"))
             }
             .glassCard()
             SectionTitle(text: tr("From this {device}", ["device": Device.word]))
             VStack(alignment: .leading, spacing: 12) {
-                ToggleRow(title: tr("Offer to send copied items"), detail: tr("A notification with Send, in the background"), on: opt("clip.notifyOwn"))
+                ToggleRow(symbol: "bell.badge.fill", title: tr("Offer to send copied items"), detail: tr("A notification with Send, in the background"), on: opt("clip.notifyOwn"))
                 Text(tr("iOS lets only the app on screen read the clipboard. Settings › TwinDesk › Paste from Other Apps: Allow."))
                     .font(.caption).foregroundStyle(.secondary)
             }

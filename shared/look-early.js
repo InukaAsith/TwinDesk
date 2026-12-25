@@ -1,9 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// In the control window's <head>, before it paints: Glass or Simple (General › Appearance › Style)
+// In the control window's <head>, before it paints: Aether (html.glass) or Simple (General › Appearance › Style)
 // from the window's ?look= query (the main process passes settings.ui.style), so the first frame is
-// already the right one. Glass unless it says simple; UI.look keeps it in step afterwards.
+// already the right one. Aether unless it says simple; UI.look keeps it in step afterwards.
 // A plugin's theme (contributes.themes) is colours only: SkinLook.set(theme, the id of one of its accents) puts them into the
-// window's own CSS variables, light or dark as the window is (shared/ui-skin.css has the rest).
+// window's own CSS variables, light or dark as the window is (shared/ui-skin.css has the rest). One with a base is a former look of TwinDesk's: 'glass' or 'simple'.
 'use strict';
 const SkinLook = (() => {
   const root = document.documentElement;
@@ -19,8 +19,10 @@ const SkinLook = (() => {
     for (const k of put) root.style.removeProperty(k);
     put = [];
     root.classList.toggle('skin', !!skin);
+    root.classList.toggle('plain', !!skin && skin.base === 'simple');
     root.style.colorScheme = '';
-    if (!skin) return;
+    root.classList.toggle('glass', skin ? skin.base === 'glass' : root.classList.contains('glass'));
+    if (!skin || skin.base) return; // a former look, as it was, in the person's own accent
     const c = now(skin);
     const mix = (n, over = 'transparent') => `color-mix(in srgb, ${c.text} ${n}%, ${over})`;
     const pick = (skin.accents || []).find((a) => a.id === own);
@@ -48,6 +50,7 @@ try {
   const s = q.get('look');
   const skin = JSON.parse(q.get('skins') || '[]').find((x) => x.id === s);
   document.documentElement.classList.toggle('glass', !skin && s !== 'simple');
+  document.documentElement.classList.toggle('solid', !skin && s !== 'simple' && q.get('backdrop') === 'solid');
   if (skin) SkinLook.set(skin, q.get('themeAccent'));
 } catch {
   document.documentElement.classList.add('glass');

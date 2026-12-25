@@ -15,8 +15,8 @@ UI.tab({
     get: (s) => (UI.soundMaster ? UI.soundMaster.get(s, (s) => !!(s.audio && (s.audio.send || s.audio.receive))) : ((s) => !!(s.audio && (s.audio.send || s.audio.receive)))(s)),
     set: (v) => (UI.soundMaster ? UI.soundMaster.set(v, UI.state, (x) => UI.api.setAudio({ send: x, receive: x })) : UI.api.setAudio({ send: v, receive: v })),
   },
-  badge: (s) => (s.audio && (s.audio.send || s.audio.receive) ? 'on' : ''),
-  build(body) {
+  badge: (s) => (s.audio && (s.audio.send || s.audio.receive) || (s.audio && s.audio.own && s.audio.own.playing) ? 'on' : ''),
+  build(body, page) {
     const { api } = UI;
     const sendSw = UI.switch((v) => api.setAudio({ send: v }), { label: I18n.t('Send sound') });
     const mute = UI.switch((v) => api.setAudio({ muteLocal: v }), { label: I18n.t('Mute while sending') });
@@ -26,6 +26,7 @@ UI.tab({
     const sendRow = UI.row(I18n.t('Share {me}’s sound with {name}'), '', [sendSw], { literalHint: true });
     const recvRow = UI.row(I18n.t('Play {name}’s sound on {me}'), '', [recvSw], { literalHint: true });
     const phoneCard = UI.phoneAudioCard(); // a phone: its media controls on Overview
+    const own = UI.ownSpeakers ? UI.ownSpeakers(page) : null; // this computer's own speakers, several at once: works with nothing connected
     const mix = UI.soundMixer ? UI.soundMixer() : null; // computers: several, their speakers, a volume each (shared/ui-sound-mix.js)
     const micCard = UI.micCard ? UI.micCard() : null; // Microphone, each way (shared/ui-mic.js)
     const cap = UI.audioCaptureCard ? UI.audioCaptureCard({ mute: false }) : null; // engine and mute (shared/ui-web.js)
@@ -45,6 +46,7 @@ UI.tab({
       const a = s.audio;
       if (!a) return;
       // A computer: the mixer; a phone: its sound here and ours there, as before.
+      if (own) own.update(s);
       if (mix) mix.update(s); // computers, phones and TVs alike (shared/ui-sound-mix.js)
       pair.hidden = !!mix;
       phoneCard.update(s);

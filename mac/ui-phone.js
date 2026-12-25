@@ -28,10 +28,10 @@ UI.tab({
     const wifiBtn = UI.button(I18n.t('Connect with Wi-Fi Direct'), () => api.netWifi(!wifiOn));
     const hotspotBtn = UI.button(I18n.t('Connect with hotspot'), () => api.netWifi('hotspot')); // its hotspot, this Mac joins
     // How the mouse and keyboard reach the phone (settings.phone.input; the phone's own toggle too).
-    const via = UI.segmented([
-      { value: 'adb', label: 'ADB', title: I18n.t('Wireless debugging: full control') },
-      { value: 'phone', label: I18n.t('Accessibility'), title: I18n.t('TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth. No developer options') },
-    ], (v) => api.setPhone({ input: v, inputPicked: true })); // picked: no longer automatic
+    const via = UI.pictures([
+      { value: 'adb', pic: 'via-adb', label: 'ADB', title: I18n.t('Wireless debugging: full control') },
+      { value: 'phone', pic: 'via-app', label: I18n.t('Accessibility'), title: I18n.t('TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth. No developer options') },
+    ], (v) => api.setPhone({ input: v, inputPicked: true }), I18n.t('Mouse and keyboard')); // picked: no longer automatic
     // What plays on the phone, on the card's right, while it plays (shared/ui-nowplaying.js).
     const media = UI.nowPlaying();
     const hero = el('div', { class: 'card hero phone-hero' }, [

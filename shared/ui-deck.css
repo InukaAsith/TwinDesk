@@ -55,6 +55,25 @@
 .deck-tile.light .deck-tile-bar { background: rgba(0, 0, 0, 0.15); }
 .deck-tile-bar > span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
 .deck-tile:not(.wide) .deck-tile-bar { width: 100%; }
+/* A tile measures itself: too small for its name, it shows the sign alone (the name when pointed at); a wide one has both
+   on one line; a slider's level is the tile's own fill. */
+.deck-tile { container-type: size; transition: transform 0.15s; }
+.deck-tile.wide { gap: 7px; padding: 6px 9px; flex-wrap: nowrap; }
+.deck-tile.wide .deck-tile-icon { flex: none; }
+.deck-tile.wide .deck-tile-label { min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; }
+.deck-tile > .deck-tile-bar { position: absolute; inset: 0; z-index: -1; width: auto; height: auto; border-radius: inherit; background: none; }
+.deck-tile > .deck-tile-bar > span { border-radius: 0; background: rgba(255, 255, 255, 0.24); }
+.deck-tile.light > .deck-tile-bar > span { background: rgba(0, 0, 0, 0.14); }
+.deck-tile.light > .deck-tile-bar { background: none; }
+@container (max-height: 46px) {
+  .deck-tile:not(.big) > .deck-tile-label, .deck-tile.big:not(.wide) > .deck-tile-sub { display: none; }
+}
+@container (max-width: 100px) {
+  .deck-tile.wide > .deck-tile-label { font-size: calc(11px * var(--deck-text, 1)); letter-spacing: -0.01em; }
+  .deck-tile.wide > .deck-tile-icon svg { width: 20px; height: 20px; }
+}
+.deck-tile:hover:not(.dragging) { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) { .deck-tile { transition: none; } .deck-tile:hover:not(.dragging) { transform: none; } }
 .deck-resize { position: absolute; right: 3px; bottom: 3px; width: 14px; height: 14px; cursor: nwse-resize; border-right: 2.5px solid #fff; border-bottom: 2.5px solid #fff; border-radius: 0 0 6px 0; opacity: 0.85; }
 .deck-tile.light .deck-resize { border-color: #1d1d1f; }
 .deck-tip { margin: 10px 2px 0; color: var(--muted); font-size: 12px; }
@@ -197,3 +216,14 @@
 .deck-w-dot.waiting, .deck-w-dot.ok { background: #30d158; }
 .deck-w-dot.bad { background: #ff453a; }
 .deck-w-runs { display: flex; gap: 4px; margin-top: auto; }
+
+/* The new look (ui-look.css): the page's and the tile's cards round, their fields soft pills */
+html:not(.skin) .deck-panel { border: 0; border-radius: 20px; padding: 16px 18px 18px; }
+html:not(.skin) .deck-field input[type=text], html:not(.skin) .deck-field textarea { padding: 8px 13px; border: 1px solid transparent; border-radius: 12px; background: var(--fill, rgba(127, 127, 127, 0.13)); color: var(--text); box-shadow: none; outline: none; }
+html:not(.skin) .deck-field :is(input[type=text], textarea):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+html:not(.skin) .deck-spaces { border-bottom: 0; padding-bottom: 0; margin-bottom: 12px; }
+html:not(.skin) .deck-chip { height: 32px; padding: 0 15px; border: 0; border-radius: 999px; background: var(--fill, rgba(127, 127, 127, 0.13)); }
+html:not(.skin) .deck-chip:hover { background: var(--fill-on, rgba(127, 127, 127, 0.22)); }
+html:not(.skin) .deck-chip.on { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--text); }
+html:not(.skin) .deck-chip-plus { width: 32px; padding: 0; }
+html:not(.skin) .deck-chip-add { background: transparent; }

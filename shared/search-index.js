@@ -57,6 +57,7 @@ const ENTRIES = [
   { t: 'Play the computer’s sound on the phone', page: 'audio', dir: 'c2p', k: 'share pc audio to phone, computer sound on phone, listen to laptop on mobile, speaker, music, stream audio, headphones' },
   { t: 'Play the phone’s sound on the computer', page: 'audio', dir: 'p2c', k: 'phone audio on pc, mobile sound on computer, share phone audio, music from phone, speakers' },
   { t: 'Hear one computer on the other', page: 'audio', on: 'desk', k: 'share audio, computer sound, other computer, pc to mac, mac to pc' },
+  { t: 'Several speakers at once', page: 'audio', on: 'desk', k: 'play on multiple speakers, two headphones, bluetooth and tv, multi output, party, mixer' },
   { t: 'Use the phone as a microphone', page: 'audio', dir: 'p2c', k: 'phone mic on pc, share mic, microphone, voice, talk, call' },
   { t: 'Switch the computer’s sound output', page: 'deck', k: 'audio output, speakers, headphones, change output, default device' },
   // Screens
@@ -127,7 +128,7 @@ const ENTRIES = [
   { t: 'Language', page: 'general', sec: 'Language', k: 'language, translate, english, russian, turkish, chinese, portuguese' },
   { t: 'Dark mode', page: 'general', sec: 'Appearance', k: 'theme, appearance, light, dark, look' },
   { t: 'Accent colour', page: 'general', sec: 'Appearance', k: 'color, accent, tint, look, appearance' },
-  { t: 'Glass or simple look', page: 'general', sec: 'Appearance', on: 'desk', k: 'style, glass, transparency, blur, appearance' },
+  { t: 'Style', page: 'general', sec: 'Appearance', on: 'desk', k: 'aether, simple look, theme, glass, transparency, blur, appearance' },
   { t: 'New badges', page: 'general', sec: 'Appearance', on: 'desk', k: 'new pill, badge, hide new, highlights' },
   { t: 'Update reminders', page: 'general', sec: 'Appearance', on: 'desk', k: 'updates, notification, banner, pop-up, stop asking, reminder' },
   { t: 'Arrange the pages', page: 'general', sec: 'Appearance', k: 'sidebar order, bottom bar, reorder, customize tabs, arrange, move tabs' },

@@ -214,12 +214,12 @@ fun TilesCard(core: Core) {
     // What shows: the shortcuts this computer has (editing shows the rest greyed, to keep their place).
     val shown = layout.items.filter { byId[it.id]?.let { d -> editing || d.has() } == true }
 
-    MacCard(tr("Shortcuts"), action = {
+    MacCard(tr("Shortcuts"), plain = true, action = {
         TextButton(onClick = { editing = !editing; sel = null }) {
             Text(if (editing) tr("Done") else tr("Edit"), color = pal.accent, fontSize = 14.sp, fontWeight = if (editing) FontWeight.SemiBold else null)
         }
     }) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(12.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             val gap = 10.dp
             val cell = ((maxWidth - gap * 3) / 4).coerceAtMost(120.dp) // four across on a phone
             // On a phone a small tile's icon and two-line name need more height than a square cell has: 61 dp
@@ -242,8 +242,7 @@ fun TilesCard(core: Core) {
             }
         }
         if (editing) {
-            Line()
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(pal.card).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // How many rows: one up to MAX_ROWS.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Rows"), color = pal.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -265,7 +264,7 @@ fun TilesCard(core: Core) {
                         Text(tr("Size"), color = pal.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         // Large needs two rows (a square two by two): with one row, small or wide.
                         val sizes = listOf("s" to tr("Small"), "w" to tr("Wide")) + if (layout.rows >= 2) listOf("b" to tr("Large")) else emptyList()
-                        Segments(sizes, if (cur.size == "b" && layout.rows == 1) "w" else cur.size) { s ->
+                        Choice(sizes, if (cur.size == "b" && layout.rows == 1) "w" else cur.size) { s ->
                             set(layout.copy(items = layout.items.map { x -> if (x.id == cur.id) x.copy(size = s) else x }))
                         }
                     }
@@ -301,16 +300,17 @@ fun TilesCard(core: Core) {
 private fun TileView(d: Def, p: Tiles.Placed, cell: Dp, rowHeight: Dp, gap: Dp, editing: Boolean, selected: Boolean, missing: Boolean, onTap: () -> Unit, onRemove: () -> Unit) {
     val dark = pal.text.luminance() > 0.5f
     val on = d.on()
-    val bg = if (on) pal.accent else if (dark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.04f)
-    val fg = if (on) Color.White else pal.text
-    val sub = if (on) Color.White.copy(alpha = 0.8f) else pal.muted
+    val bg = if (on) pal.accent else pal.card
+    val shape = RoundedCornerShape(if (on) 20.dp else 26.dp)
+    val fg = if (on) pal.onAccent else pal.text
+    val sub = if (on) pal.onAccent.copy(alpha = 0.8f) else pal.muted
     val w = cell * p.w + gap * (p.w - 1)
     val h = rowHeight * p.h + gap * (p.h - 1)
     val state = d.state()
     Box(Modifier.offset(x = (cell + gap) * p.col, y = (rowHeight + gap) * p.row).size(w, h)) {
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(bg)
-                .then(if (selected) Modifier.border(2.dp, pal.accent, RoundedCornerShape(22.dp)) else Modifier)
+            Modifier.fillMaxSize().clip(shape).background(bg)
+                .then(if (selected) Modifier.border(2.dp, pal.accent, shape) else Modifier)
                 .clickable(onClick = onTap).padding(if (p.w == 1) 8.dp else 14.dp),
         ) {
             val alpha = if (missing) 0.4f else 1f
@@ -346,28 +346,11 @@ private fun TileView(d: Def, p: Tiles.Placed, cell: Dp, rowHeight: Dp, gap: Dp, 
     }
 }
 
-// The icon on its gradient, a rounded square (white on the accent while on).
+// Its icon; on: the line one, on the accent.
 @Composable
-private fun Badge(d: Def, on: Boolean, size: Int, alpha: Float) {
-    Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp))
-            .background(if (on) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.18f))) else Brush.verticalGradient(d.colors.map { it.copy(alpha = it.alpha * alpha) })),
-        contentAlignment = Alignment.Center,
-    ) { Icon(d.icon, null, tint = Color.White, modifier = Modifier.size((size * 0.56f).dp)) }
-}
-
-@Composable
-private fun Segments(options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
-    val dark = pal.text.luminance() > 0.5f
-    Row(Modifier.clip(RoundedCornerShape(50)).background(if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)).padding(3.dp)) {
-        for ((k, label) in options) {
-            val on = k == value
-            Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (on) pal.accent else Color.Transparent).clickable { onPick(k) }.padding(horizontal = 14.dp, vertical = 7.dp),
-            ) { Text(label, color = if (on) Color.White else pal.text, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.SemiBold else null) }
-        }
-    }
-}
+private fun Badge(d: Def, on: Boolean, size: Int, alpha: Float) =
+    if (on) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { Icon(d.icon, null, tint = pal.onAccent, modifier = Modifier.size((size * 0.66f).dp)) }
+    else Tile(d.icon, d.colors, size, alpha)
 
 @Composable
 private fun RoundButton(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
