@@ -49,6 +49,7 @@ assert.strictEqual(I18n.create('pa').dir, 'ltr');
 for (const system of ['it', 'it-IT', 'it-CH', 'it_IT']) assert.strictEqual(I18n.resolveLanguage('', system), 'it', `${system} selects Italian`);
 assert.strictEqual(I18n.create('it').t('Export portals'), 'Esporta portali');
 for (const system of ['uk', 'uk-UA', 'uk_UA']) assert.strictEqual(I18n.resolveLanguage('', system), 'uk', `${system} selects Ukrainian`);
+for (const system of ['id', 'id-ID', 'id_ID', 'in', 'in-ID']) assert.strictEqual(I18n.resolveLanguage('', system), 'id', `${system} selects Indonesian`);
 assert.strictEqual(I18n.create('en').dir, 'ltr');
 
 const catalogs = { en: { hello: 'Hello {name}', missing: 'English fallback', empty: 'English empty' }, 'zh-CN': { hello: '你好，{name}', empty: '' } };
