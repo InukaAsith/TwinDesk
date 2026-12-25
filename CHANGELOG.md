@@ -9,7 +9,20 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
-## Unreleased
+## 3.4.2
+
+### Notchie, a new plugin
+- **[Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)** puts your screen's edge to work, in a notch,
+  an island or a small round, on Windows, Mac and Linux: music with lyrics, windows and desktops, your phones and
+  computers, notifications, batteries, a file shelf, your day, notes and Gemini. A Mac's own notch is used where there is
+  one. Get it in **General › Plugins & Modules › Open › Browse**. It needs 3.4.2.
+
+### Plugins
+- **Plugins can use more of this computer**, each only after you allow it: sound, media, brightness, Bluetooth, windows, virtual
+  desktops, apps, Share and full screen, and a connected device's battery, volume and ring
+  ([docs/plugins.md](docs/plugins.md)).
+- **A plugin that needs a newer TwinDesk says so** and can't be installed.
+- **Download counts** in the plugin store.
 
 ### New
 - **Search does things too** (⌘K, Ctrl+K in TwinDesk's window): ring, lock or disconnect the device, send files, share the screen,
@@ -19,10 +32,31 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   the webcam, a camera or microphone in use, a screen or apps open, a controller, new texts, something new in Drop, what waits to
   send, transfers, photo backup, a low battery and connected browsers each show at the top of the device's Home while there is
   something, with their buttons. They are on from the start; Customize lists them all, to move, resize or hide.
+- **The Deck shows your virtual desktops**, at the top right of its window space (Windows, and to switch on a Mac): tap one to go
+  there, drop a window on it to move it (Windows), or fold them away. A window can be dragged from the picture of the screen too.
+- **The phone's controller can be a DualShock 4**, with its gyro.
+- **The phone's Remote page shows what the phone can be**, and Drop and Remote show it moving while they are off.
+- **Home has a Wireless debugging card** only while it is off.
+- **Linux, KDE Plasma on Wayland: Move windows**, with an optional KWin plugin (#674 by [@wwlWang](https://github.com/wwlWang)).
+- **Control TVs through ADB**: the TV's Accessibility takes over while wireless debugging is away, and **Connect after TV restart**
+  in TwinDesk TV (#657 by [@vaibhav011286](https://github.com/vaibhav011286)). Both are off at first.
+- **TwinDesk TV: Accessibility controls**, for the pointer, the wheel and shortcuts (#658 by [@vaibhav011286](https://github.com/vaibhav011286)).
+- **Android: Reconnect over Bluetooth** (General › Connections), off: a dropped session comes back when only Bluetooth sees the
+  computer (#491, #644 by [@bercedev](https://github.com/bercedev)).
+- **Mac: a note on the Mouse page while Universal Control is on** and another Mac is connected (#668, #669, #670 by [@m2kyungmin](https://github.com/m2kyungmin)).
 
 ### Fixed
 - **Multi-device: Multi-device, Login & UAC, Plugins, General and About are the end of the sidebar's list again**, as in
   one-to-one: they scroll with it, and sit at the bottom of the window when the list is short.
+- **The Deck's sound and Bluetooth controls work again on Windows** (since 3.4.0).
+- **The Deck has the icons** of Chrome's and other apps' windows, and of minimized ones, on Windows.
+- **What's new shows its formatting.**
+- **Windows: File Shelf no longer opens while you shake a window or a slider** (#664, #666 by [@tirtadhi](https://github.com/tirtadhi)).
+- **Windows: opening This PC no longer brings unrelated windows along** (#672, #673 by [@wwlWang](https://github.com/wwlWang)).
+- **TwinDesk Pro on Windows: your own cursors stay** after crossing back (#662, #671 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux: a text that arrived no longer goes back as an old one** (#462, #659 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux on Wayland: Share screen asks for the screen once** (#650, #651 by [@Alamgir-Office](https://github.com/Alamgir-Office)).
+- **TwinDesk TV scrolls its settings** with the computer's mouse wheel (#658 by [@vaibhav011286](https://github.com/vaibhav011286)).
 
 ## 3.4.1
 

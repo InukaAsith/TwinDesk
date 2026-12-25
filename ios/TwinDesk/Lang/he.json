@@ -1225,5 +1225,14 @@
   "One pattern per line, as in .gitignore. Such as *.mp4 or /Private/": "תבנית אחת בכל שורה, כמו ב-.gitignore. למשל ‎*.mp4 או ‎/Private/",
   "Stop syncing": "הפסקת הסנכרון",
   "The files stay on both devices": "הקבצים נשארים בשני המכשירים",
-  "Overlaps {folder}": "חופף ל-{folder}"
+  "Overlaps {folder}": "חופף ל-{folder}",
+  "Gyro": "ג׳ירוסקופ",
+  "Controller": "בקר",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} מזהה אותו כ-DualShock 4 של PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "הג׳ירוסקופ של הבקר הוא זה של המכשיר הזה. אפשר ל-TwinDesk לקרוא את התנועה שלו.",
+  "Desktops": "שולחנות עבודה",
+  "Desktop {n}": "שולחן עבודה {n}",
+  "New desktop": "שולחן עבודה חדש"
 }

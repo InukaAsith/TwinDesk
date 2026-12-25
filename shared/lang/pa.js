@@ -4186,5 +4186,15 @@
   "Shows while photos are copied here": "ਜਦੋਂ ਫ਼ੋਟੋਆਂ ਇੱਥੇ ਕਾਪੀ ਹੋ ਰਹੀਆਂ ਹੋਣ ਤਾਂ ਦਿਸਦਾ ਹੈ",
   "Shows while a browser is connected": "ਜਦੋਂ ਬ੍ਰਾਊਜ਼ਰ ਜੁੜਿਆ ਹੋਵੇ ਤਾਂ ਦਿਸਦਾ ਹੈ",
   "{count} new": "{count} ਨਵੇਂ",
-  "{count} open there": "{count} ਉੱਥੇ ਖੁੱਲ੍ਹੀਆਂ"
+  "{count} open there": "{count} ਉੱਥੇ ਖੁੱਲ੍ਹੀਆਂ",
+  "Requires TwinDesk {version} or later": "TwinDesk {version} ਜਾਂ ਬਾਅਦ ਵਾਲਾ ਚਾਹੀਦਾ ਹੈ",
+  "Not made for this version of TwinDesk": "TwinDesk ਦੇ ਇਸ ਵਰਜਨ ਲਈ ਨਹੀਂ ਬਣਿਆ",
+  "1 download": "1 ਡਾਊਨਲੋਡ",
+  "{n} downloads": "{n} ਡਾਊਨਲੋਡ",
+  "What the phone can be": "ਫ਼ੋਨ ਕੀ-ਕੀ ਬਣ ਸਕਦਾ ਹੈ",
+  "Wireless debugging is off": "ਵਾਇਰਲੈੱਸ ਡੀਬੱਗਿੰਗ ਬੰਦ ਹੈ",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "ਵਿੰਡੋਆਂ ਵਿੱਚ ਫ਼ੋਨ ਦੀਆਂ ਐਪਾਂ, ਇੱਥੇ ਪੂਰੀ ਸਕ੍ਰੀਨ ਅਤੇ ਕੈਮਰੇ ਲਈ। ਫ਼ੋਨ ਇੱਕ ਵਾਰ ਪੁੱਛਦਾ ਹੈ।",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "ਤੁਹਾਡੇ ਸਾਰੇ ਡਿਵਾਈਸਾਂ ਨਾਲ ਇੱਕੋ ਗੱਲਬਾਤ: ਸੁਨੇਹਾ, ਲਿੰਕ, ਤਸਵੀਰ ਜਾਂ ਫ਼ਾਈਲ ਭੇਜੋ ਅਤੇ ਉਹ ਹਰ ਇੱਕ ’ਤੇ ਦਿਸੇਗੀ। ਉੱਪਰਲੇ ਸਵਿੱਚ ਨਾਲ ਚਾਲੂ ਕਰੋ।",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "ਇਸ ਕੰਪਿਊਟਰ ਦੀ ਆਵਾਜ਼, ਚੱਲ ਰਿਹਾ ਮੀਡੀਆ, ਚਮਕ, Bluetooth, ਵਿੰਡੋਆਂ ਅਤੇ ਐਪਾਂ ਵੇਖਣਾ ਅਤੇ ਬਦਲਣਾ",
+  "Only Windows tells of apps in full screen": "ਸਿਰਫ਼ Windows ਪੂਰੀ ਸਕ੍ਰੀਨ ਵਾਲੀਆਂ ਐਪਾਂ ਬਾਰੇ ਦੱਸਦਾ ਹੈ"
 });

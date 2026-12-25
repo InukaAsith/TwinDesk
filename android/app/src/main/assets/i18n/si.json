@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} පිළිතුරු දුන්නේ නැත",
   "{name} is unlocked": "{name} අගුළු ඇරී ඇත",
   "{name} locks when this phone moves away": "මෙම දුරකථනය ඈත්වන විට {name} අගුළු දමයි",
-  "{name} not connected": "{name} සම්බන්ධ නැත"
+  "{name} not connected": "{name} සම්බන්ධ නැත",
+  "Gyro": "Gyro",
+  "Controller": "Controller",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} එය PlayStation DualShock 4 එකක් ලෙස දකී",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Controller එකේ gyro එක මෙම උපාංගයේම එකයි. එහි චලනය කියවීමට TwinDesk හට ඉඩ දෙන්න.",
+  "Desktops": "Desktops",
+  "New desktop": "නව desktop එකක්"
 }
