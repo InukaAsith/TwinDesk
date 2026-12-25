@@ -40,12 +40,13 @@ exports.activate = (ctx) => {
   ctx.handle('unlisten', ({ name }) => { offs.get(name)(); offs.delete(name); });
   // Any capability by its path: cap('phone.messages.send', [...])
   ctx.handle('cap', ({ path, args }) => { let at = ctx, fn = ctx; for (const p of path.split('.')) { at = fn; fn = fn[p]; } return fn.apply(at, args || []); });
-  ctx.handle('caps', () => ['actions', 'events', 'phone', 'control', 'confirm', 'shortcuts', 'window', 'phoneWindow', 'peer', 'notify', 'computer'].filter((k) => ctx[k]));
+  ctx.handle('caps', () => ['actions', 'events', 'phone', 'control', 'confirm', 'shortcuts', 'window', 'phoneWindow', 'screen', 'peer', 'notify', 'computer'].filter((k) => ctx[k]));
   ctx.handle('shortcut', ({ keys }) => ctx.shortcuts.set('one', keys, () => got.push(['shortcut'])));
 
   let win = null;
   ctx.handle('window', () => { win = ctx.window.open({ html: 'ui/small.html', width: 320, height: 180, frame: false }); win.on('message', (m) => got.push(['window', m])); win.on('closed', () => got.push(['window closed'])); });
   ctx.handle('corner', () => { win = ctx.window.open({ html: 'ui/small.html', width: 300, height: 90, frame: false, corner: true, focus: false }); });
+  ctx.handle('look', (o) => ctx.screen.capture(o).then((p) => p.mime));
   ctx.handle('withdraw', async () => { const c = new AbortController(); setTimeout(() => c.abort(), 900); return ctx.confirm({ title: 'Take it back?', signal: c.signal }); });
   let bar = null;
   ctx.handle('float', (o) => { bar = ctx.window.open({ html: 'ui/small.html', focus: false, focusable: false, ...o }); bar.on('drop', (p) => got.push(['drop', p])); });
