@@ -197,6 +197,7 @@ EOF
               if [ -f mac/vendor/scrcpy-server ]; then
                 cp mac/vendor/scrcpy-server "$share/linux/vendor/scrcpy-server"
                 cp mac/vendor/twindesk-relay.jar "$share/linux/vendor/twindesk-relay.jar"
+                cp mac/vendor/twindesk-callsound.jar "$share/linux/vendor/twindesk-callsound.jar"
               fi
 
               # Unpack ws dependency into node_modules

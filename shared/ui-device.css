@@ -251,3 +251,17 @@
 .rm-kind { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; text-align: center; min-width: 0; }
 .rm-kind > span:last-child { max-width: 100%; overflow-wrap: anywhere; }
 .rm-kind-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(127,127,127,.14); }
+
+/* The phone's other volumes, under Media volume's arrow: side by side, each name over its bar. */
+.dv-vols { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px 18px; }
+.dv-vols[hidden] { display: none; }
+.dv-vols .row.dv-sound { display: flex; flex-direction: column; align-items: stretch; gap: 4px; border: 0; min-width: 0; }
+.dv-vols .row.dv-sound .controls { flex: none; width: 100%; }
+.dv-vol-more, .hub-more { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.dv-vol-more[hidden] { display: none; }
+.dv-vol-more:hover, .hub-more:hover { background: var(--track-off); color: var(--text); }
+.dv-vol-more svg, .hub-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hub-more svg { stroke-width: 2.6; }
+.dv-vol-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dv-vols { padding-bottom: 12px; }
+.dv-vols .row + .row.dv-sound::before { display: none; }

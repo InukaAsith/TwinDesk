@@ -137,7 +137,7 @@ UI.tab({
     const more = UI.button(tr('Earlier messages'), () => loadThread(openId, true), 'small');
     const bubbles = el('div', { class: 'hub-bubbles', attrs: { 'data-literal': '' } });
     scroll.append(more, bubbles);
-    const to = el('input', { type: 'text', class: 'hub-input hub-to', placeholder: tr('To: a number'), spellcheck: false, attrs: { 'aria-label': tr('To') } });
+    const to = el('input', { type: 'text', class: 'hub-input hub-to', placeholder: tr('To: a number, or several with commas'), spellcheck: false, attrs: { 'aria-label': tr('To') } });
     const box = el('textarea', { class: 'hub-compose', rows: 1, placeholder: tr('Text message'), attrs: { 'aria-label': tr('Message') } });
     const send = UI.button(tr('Send'), () => sendNow(), 'primary');
     const groupNote = el('div', { class: 'hint hub-group-note', text: tr('Answer group conversations on the phone.') });
@@ -149,18 +149,56 @@ UI.tab({
     const mmsOk = () => !!(UI.state && UI.state.hub && UI.state.hub.perm && UI.state.hub.perm.messages && UI.state.hub.perm.messages.mms);
     const pic = attacher(UI, conv, box, () => mmsOk() && !box.disabled);
     const compose = el('div', { class: 'hub-compose-row' }, [simPick.el, pic.btn, el('div', { class: 'hub-compose-col' }, [pic.chip, box]), send, pic.input]);
-    conv.append(head, scroll, groupNote, compose);
+    const manageNote = el('div', { class: 'hint hub-group-note', hidden: true }); // why the phone didn't do it
+    conv.append(head, scroll, manageNote, groupNote, compose);
     const empty = el('div', { class: 'hub-empty hub-conv-empty', text: tr('Choose a conversation') });
     const textSearch = searchBox(() => { renderList(); paintChats(UI.state, true); });
-    const delText = UI.button(tr('Delete'), () => {
+    // Gone from the list here (it stays on the phone, and comes back with a new message).
+    const hideText = () => {
       const t = thread();
       if (!t) return;
       forget('sms:' + t.id, t.at);
       openId = null;
       renderList();
       renderConv();
+    };
+    // Archive is kept in this window's own choices, as Delete from the list is: the phone doesn't know of it.
+    const archived = new Set(loadPref('td.msg.archived', []));
+    let showArchived = false;
+    const archText = UI.button(tr('Archive'), () => {
+      const t = thread();
+      if (!t) return;
+      if (archived.has(t.id)) archived.delete(t.id); else archived.add(t.id);
+      keep('td.msg.archived', [...archived].slice(-1000));
+      openId = null;
+      renderList();
+      renderConv();
     }, 'small');
-    delText.title = tr('Delete this conversation from the list here (it stays on the phone, and comes back with a new message)');
+    // On the phone itself (shared/smsmanage.js): read, unread, and gone for good, asked twice.
+    const manage = (a, id) => { manageNote.hidden = true; api.hub({ do: 'text', a, id }); };
+    // The rest in a menu, and Delete on the phone asks again in its place.
+    const moreText = el('button', { class: 'hub-more', title: tr('More'), attrs: { type: 'button', 'aria-label': tr('More'), 'aria-haspopup': 'menu' } }, [UI.lineIcon('more')]);
+    moreText.onclick = () => {
+      const t = thread();
+      if (!t) return;
+      UI.popMenu(moreText, [
+        ...(canManage() ? [{ label: t.unread ? tr('Mark as read') : tr('Mark as unread'), icon: UI.lineIcon('show'), run: () => manage(t.unread ? 'read' : 'unread', t.id) }] : []),
+        { label: tr('Delete from this list'), icon: UI.lineIcon('clear'), run: hideText },
+        ...(canManage() ? [{ label: tr('Delete on the phone'), icon: UI.lineIcon('trash'), danger: true, run: () => setTimeout(() => UI.popMenu(moreText, [{ label: tr('Delete for good?'), icon: UI.lineIcon('trash'), danger: true, run: () => manage('delete', t.id) }])) }] : []),
+      ]);
+    };
+    UI.hubOn('sms.managed', (m) => {
+      if (m.ok) {
+        if (m.a === 'delete') { threads = threads.filter((t) => t.id !== m.id); if (openId === m.id) openId = null; }
+        const t = threads.find((x) => x.id === m.id);
+        if (t) t.unread = m.a === 'unread';
+        renderList();
+        UI.hubAsk({ t: 'sms.threads', n: 80 });
+      }
+      manageNote.hidden = !!m.ok || openId !== m.id;
+      if (!m.ok) manageNote.textContent = tr(m.error || 'Not done');
+      renderConv();
+    });
     const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [textSearch, newBtn]), list]), conv, empty]);
     // ---- chat apps in one inbox (the switch here, settings.ui.chats): pills on top ----
     // Texts are the phone's SMS and MMS (above); the chat apps are their conversations as the phone
@@ -343,10 +381,10 @@ UI.tab({
     }
 
     // The messages fill the page; its settings open from the gear at the top (shared/ui-share-lists.js).
-    // The gear at the end of the pills' line (there even with chat apps off) opens them; Back returns.
-    const show = (on) => { settingsView.hidden = !on; main.hidden = on; };
-    const gear = UI.gearButton ? UI.gearButton(() => show(true)) : null;
-    const bar = el('div', { class: 'msg-bar' }, [pills, ...(gear ? [gear] : [])]);
+    // The gear beside the page's switch opens them; Back returns.
+    const show = (on) => { settingsView.hidden = !on; main.hidden = on; if (gear) gear.hidden = on; };
+    const gear = UI.gearButton ? UI.headGear(body, UI.gearButton(() => show(true))) : null;
+    const bar = el('div', { class: 'msg-bar' }, [pills]);
     const main = el('div', { class: 'msg-main' }, [bar, layout, chatLayout]);
     const settingsView = el('div', { class: 'msg-settings', hidden: true }, [chatsCard, shownCard, backupCard]);
     body.append(top.el, main, settingsView);
@@ -363,12 +401,16 @@ UI.tab({
     let refCount = 0;
 
     const thread = () => threads.find((t) => t.id === openId);
+    const canManage = () => !!(UI.state && UI.state.hub && UI.state.hub.link && UI.state.hub.link.can);
 
     // The texts as listed: not deleted here (until a newer message), and as searched.
     const visibleThreads = () => threads.filter((t) => !isGone('sms:' + t.id, t.at) && (matches(t.name, (t.addrs || []).join(' '), t.snippet) || t.id === openId));
 
     function renderList() {
-      list.replaceChildren(...visibleThreads().map((t) => {
+      const all = visibleThreads();
+      const put = all.filter((t) => archived.has(t.id));
+      const shown = all.filter((t) => !archived.has(t.id));
+      const row = (t) => {
         const b = el('button', { class: `hub-thread${t.id === openId ? ' active' : ''}${t.unread ? ' unread' : ''}`, attrs: { 'data-literal': '' } }, [
           avatar(t.name, t.photo),
           el('span', { class: 'hub-thread-text' }, [
@@ -378,8 +420,11 @@ UI.tab({
         ]);
         b.onclick = () => openThread(t.id);
         return b;
-      }));
-      if (!visibleThreads().length) list.append(el('div', { class: 'hub-empty', text: query ? tr('Nothing found') : tr('No conversations') }));
+      };
+      const fold = put.length ? [el('button', { class: 'hub-thread', attrs: { 'aria-expanded': String(showArchived || !!query) } }, [el('span', { class: 'hub-thread-text' }, [el('span', { class: 'hub-thread-name', text: tr('Archived ({count})', { count: put.length }) })])])] : [];
+      if (fold[0]) fold[0].onclick = () => { showArchived = !showArchived; renderList(); };
+      list.replaceChildren(...fold, ...(showArchived || query ? put.map(row) : []), ...shown.map(row));
+      if (!all.length) list.append(el('div', { class: 'hub-empty', text: query ? tr('Nothing found') : tr('No conversations') }));
     }
 
     function renderConv() {
@@ -388,7 +433,8 @@ UI.tab({
       conv.hidden = openId === null;
       empty.hidden = openId !== null;
       to.hidden = !isNew;
-      head.replaceChildren(...(isNew ? [to] : t ? [avatar(t.name, t.photo), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: t.name || t.addrs.join(', ') }), el('div', { class: 'hint', text: t.name ? t.addrs.join(', ') : '' })]), delText] : []));
+      head.replaceChildren(...(isNew ? [to] : t ? [avatar(t.name, t.photo), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: t.name || t.addrs.join(', ') }), el('div', { class: 'hint', text: t.name ? t.addrs.join(', ') : '' })]), archText, moreText] : []));
+      if (t) archText.textContent = archived.has(t.id) ? tr('Unarchive') : tr('Archive');
       const group = !!(t && t.addrs && t.addrs.length > 1);
       groupNote.hidden = !group || mmsOk(); // a phone that sends MMS answers groups too
       pic.show(mmsOk());
@@ -426,6 +472,7 @@ UI.tab({
     let loadingFirst = false;
     function openThread(id) {
       openId = id;
+      manageNote.hidden = true;
       items = [];
       hasMore = false;
       loadingFirst = true;

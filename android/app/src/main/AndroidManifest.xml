@@ -140,6 +140,13 @@
             android:launchMode="singleTask" />
 
         <!-- The Deck full screen (Deck.kt): held landscape unless the computer's Deck says portrait. -->
+        <receiver android:name=".DeskReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <activity
             android:name=".DeckActivity"
             android:exported="false"

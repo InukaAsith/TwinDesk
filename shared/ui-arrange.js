@@ -220,7 +220,7 @@
     const { el } = UI;
     menu = el('div', { class: 'arrange-menu ' + cls, attrs: { role: 'menu' } }, items.map((i) => {
       if (i === '-') return el('hr');
-      const b = el('button', { class: i.on ? 'on' : '', attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? (i.icon.nodeType ? i.icon : UI.icon(i.icon)) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
+      const b = el('button', { class: (i.on ? 'on' : '') + (i.danger ? ' red' : ''), attrs: { role: 'menuitem', ...(cls ? { title: i.label, 'aria-label': i.label } : {}) } }, [i.icon ? (i.icon.nodeType ? i.icon : UI.icon(i.icon)) : null, cls ? null : el('span', { text: i.label, attrs: { 'data-literal': '' } })]);
       b.onclick = () => { closeMenu(); i.run(); };
       return b;
     }));
