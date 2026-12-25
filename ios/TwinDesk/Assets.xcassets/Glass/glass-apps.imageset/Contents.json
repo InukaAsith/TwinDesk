@@ -1,12 +1,1 @@
-{
-  "images": [
-    {
-      "filename": "glass-apps.png",
-      "idiom": "universal"
-    }
-  ],
-  "info": {
-    "author": "xcode",
-    "version": 1
-  }
-}
+{"images":[{"filename":"glass-apps@2x.png","idiom":"universal","scale":"2x"},{"filename":"glass-apps@3x.png","idiom":"universal","scale":"3x"}],"info":{"author":"xcode","version":1}}

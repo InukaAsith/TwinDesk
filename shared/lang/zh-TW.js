@@ -3772,6 +3772,7 @@
   "Fewer controls": "較少控制項",
   "Playing on this computer: click to play on the phone": "正在此電腦上播放：點選改在手機上播放",
   "Playing on the phone: click to play on this computer": "正在手機上播放：點選改在此電腦上播放",
+  "Nothing is playing": "沒有正在播放的內容",
   "AirPlay from {device}": "來自 {device} 的 AirPlay",
   "Nothing is being sent or received": "沒有正在傳送或接收的內容",
   "Shows up as": "顯示為",

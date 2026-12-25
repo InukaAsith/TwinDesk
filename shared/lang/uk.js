@@ -3741,6 +3741,7 @@
   "Fewer controls": "Менше керування",
   "Playing on this computer: click to play on the phone": "Відтворюється на цьому комп'ютері: клацніть, щоб відтворити на телефоні",
   "Playing on the phone: click to play on this computer": "Відтворюється на телефоні: клацніть, щоб відтворити на цьому комп'ютері",
+  "Nothing is playing": "Нічого не відтворюється",
   "AirPlay from {device}": "AirPlay з {device}",
   "Nothing is being sent or received": "Нічого не надсилається і не отримується",
   "Shows up as": "Показується як",

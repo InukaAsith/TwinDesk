@@ -90,7 +90,7 @@ contextBridge.exposeInMainWorld('macshare', {
   setReZume: call('setReZume'), // ReZume tab (shared/rezume.js)
   rezumeDo: call('rezumeDo'), // … Open, Dismiss, Send to
   onCamPreview: (fn) => ipcRenderer.on('vcam:preview', (_e, buf) => fn(buf)), // Camera › the picture (a JPEG)
-  phoneMedia: call('phoneMedia'),
+  phoneMedia: call('phoneMedia'), pcMedia: call('pcMedia'),
   phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
   openTerminal: call('openTerminal'),

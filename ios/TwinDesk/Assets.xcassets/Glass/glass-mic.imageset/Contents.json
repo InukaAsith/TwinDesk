@@ -1,12 +1,1 @@
-{
-  "images": [
-    {
-      "filename": "glass-mic.png",
-      "idiom": "universal"
-    }
-  ],
-  "info": {
-    "author": "xcode",
-    "version": 1
-  }
-}
+{"images":[{"filename":"glass-mic@2x.png","idiom":"universal","scale":"2x"},{"filename":"glass-mic@3x.png","idiom":"universal","scale":"3x"}],"info":{"author":"xcode","version":1}}

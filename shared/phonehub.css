@@ -301,6 +301,11 @@ body.callpop.missed .cp-sub { color: var(--bad); }
 .np-skip svg { width: 18px; height: 18px; }
 .np-volbox { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; margin-left: 4px; }
 .np-ico svg { width: 14px; height: 14px; fill: var(--muted); stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; display: block; }
+.np-src { display: flex; flex: none; padding: 2px; border-radius: 999px; background: var(--track-off); margin-inline-end: 6px; }
+.np-src[hidden] { display: none; }
+.np-btn.np-from { width: 26px; height: 24px; border-radius: 999px; opacity: 0.55; }
+.np-btn.np-from svg { width: 14px; height: 14px; }
+.np-btn.np-from.on { background: var(--card, var(--bg)); opacity: 1; }
 .np-out { width: 30px; height: 30px; flex: none; }
 .np-out svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); }
 .np-out.on svg { stroke: var(--accent); }

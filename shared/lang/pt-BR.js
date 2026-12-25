@@ -3110,6 +3110,7 @@
   "Fewer controls": "Menos controles",
   "Playing on this computer: click to play on the phone": "Reproduzindo neste computador. Clique para reproduzir no celular.",
   "Playing on the phone: click to play on this computer": "Reproduzindo no celular. Clique para reproduzir neste computador.",
+  "Nothing is playing": "Nada está tocando",
   "AirPlay": "AirPlay",
   "AirPlay from {device}": "AirPlay de {device}",
   "PORTABLE": "PORTÁTIL",

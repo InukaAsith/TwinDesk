@@ -1,12 +1,1 @@
-{
-  "images": [
-    {
-      "filename": "glass-folder.png",
-      "idiom": "universal"
-    }
-  ],
-  "info": {
-    "author": "xcode",
-    "version": 1
-  }
-}
+{"images":[{"filename":"glass-folder@2x.png","idiom":"universal","scale":"2x"},{"filename":"glass-folder@3x.png","idiom":"universal","scale":"3x"}],"info":{"author":"xcode","version":1}}

@@ -73,26 +73,14 @@
     return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
   }
 
-  // Drawn once into a small bitmap: a browser keeps every SVG picture as a page of its own, with its blur, for as long as it's shown.
-  function bitmap(svg) {
-    if (typeof Image === 'undefined') return svg;
-    const img = new Image(96, 96);
-    return new Promise((done) => {
-      img.onerror = () => done(svg);
-      img.onload = () => {
-        try {
-          const c = document.createElement('canvas');
-          c.width = c.height = 96;
-          c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, 96, 96);
-          done(`url("${c.toDataURL('image/webp', 0.95)}")`);
-          c.width = c.height = 0;
-        } catch (_) { done(svg); }
-      };
-      img.src = svg.slice(5, -2);
-    });
-  }
+  // The app's own icons are ready-made pictures, shared/gi/<hash of the key>.png (shared/icon/make-glass.js draws them, and the
+  // list here): nothing is drawn while TwinDesk runs. Another colour or sign, a plugin's, is drawn as an SVG.
+  const READY = new Set('108jahf 10bfkkk 11di2it 11s32fk 11u7d8g 12gwr28 12wp6o6 133qbsb 13tku4u 13y3mjk 13zgb75 14asf7j 14u339c 155sp7o 15g6w38 16mhxko 16t0hyc 1804yfy 19hb3ls 19kh4ri 19oduj0 19refj2 1aq25g6 1chp442 1cthby8 1ctl74s 1cxd5t2 1d9548y 1eg98g3 1ehd3rn 1fa3ner 1fd8gk8 1fh3ap0 1fvv1w3 1i5nv17 1iszm3h 1it3ejl 1ivuc0m 1jay06a 1ogtf33 1pjzd30 1q81g4g 1qydn0v 1rhej5a 1rms18p 1ssd78w 1svxjze 1swmtnu 1u6omqm 1v48554 1xdgi72 1xdzoqt 2ft9ca 2k94pz 2ke823 346kn3 37aqnv 3dxrix 58477d 62xrrx 6ims5q 6lp3sp 6nmllp 6vx2ql 7b3xri 8blc32 8cbw79 8qej1d 90las6 9t5yrv b04nob bbdyix byg8hx dhr0my erz9vd f66zut fumy6q gieanz jroxjq k2sraf mg437e mx2hdi o3wvyi stnhuh t683jt t8121o u6v8yn u9auee ue83wq uts4zk w4alha w5sssx wcihs7 wmqses wpu38n wrn31i wxcl25 wyqs8w xnyq99 z04s2y z6s4n0 zyk96l'.split(' '));
+  const HERE = typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? new URL('gi/', document.currentScript.src).href : '';
+  const hash = (key) => { let h = 0x811c9dc5; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0; return h.toString(36); };
 
   if (typeof UI === 'undefined') window.UI = {}; // the Plugins window has no kit of its own
+  UI.giDraw = (key) => { const [n, a, b] = key.split('|'); return [hash(key), draw(n, [a, b], n)]; }; // for make-glass.js
   UI.glassIcon = (tile, color, name) => {
     const found = String(color || '').match(/#[0-9a-f]{6}\b/gi) || PLAIN, colors = [found[0], found[found.length - 1]];
     tile.style.background = color;
@@ -106,10 +94,9 @@
     if (!SIGN[name] && !sign) { tile.classList.remove('gi'); return; } // a letter, or something else: as it is, on its colour
     const key = [name in SIGN ? name : sign, ...colors].join('|');
     tile.classList.add('gi');
-    tile.giOf = key; // the last one asked for it, if a bitmap comes late
-    if (!made.has(key)) made.set(key, bitmap(draw(name, colors, sign)));
-    const pic = made.get(key);
-    if (typeof pic === 'string') tile.style.setProperty('--gi', pic);
-    else pic.then((url) => { made.set(key, url); if (tile.giOf === key) tile.style.setProperty('--gi', url); });
+    if (!made.has(key)) {
+      made.set(key, HERE && READY.has(hash(key)) ? `url("${HERE}${hash(key)}.png")` : draw(name, colors, sign));
+    }
+    tile.style.setProperty('--gi', made.get(key));
   };
 })();

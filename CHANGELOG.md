@@ -23,6 +23,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   fades more smoothly, and what is on is a soft tone of the accent colour with black on it. Themes from plugins keep their own look.
 - **New controls:** round, flat buttons with an icon by what they do, and only the icon on a list of devices until you point at it.
   Lists open TwinDesk's own menu instead of the system's. Sliders are thick, round bars. Tabs have icons, and quick actions are no longer solid blue.
+- **The media card** takes the cover's colour, with small hills for where the song is, as Notchie has. A switch on it picks what it
+  shows and controls: what plays on the phone, or on this computer. The button beside the volume then plays the phone's sound here, or
+  this computer's sound on the phone.
+- **About the device** has an icon by each fact, and bars for its memory and storage.
 - **Search (Ctrl/⌘ K)** has icons and groups, and `>` keeps actions, `@` devices, `#` settings and `/` pages.
 - **ReZume, the Deck's ready-made pages and Language** are shown as pictures and flags instead of lists.
 - **Home's cards that come and go** have their icon and title inside, and a low battery shows how empty it is.
@@ -47,6 +51,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   says how it works, and Apps says when the computer isn't sharing any.
 
 ### Also new
+- **French** (#696, @vv7r), on every app: Français, in General › Language.
+- **Lighter:** an open window that has nothing to show does no work at all (a small dot kept it drawing 60 times a second at first), and
+  the icons are ready-made pictures on every system, on Android read once for the whole app.
 - **Bahasa Indonesia** (#680, @tirtadhi), on every app. A start: the main names and buttons are translated, the rest shows in
   English until someone who speaks it goes on ([TRANSLATIONS.md](TRANSLATIONS.md)).
 - **Capsule notifications left, centre or right** (#692): Notifications › Showing here › Position. Out of the way of Notchie.

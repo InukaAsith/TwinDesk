@@ -690,7 +690,7 @@
       if (s.scrollTop + s.clientHeight >= s.scrollHeight - 2) at = cards.map((c) => !c.hidden).lastIndexOf(true); // the bottom: the last one shown, however short
       links.forEach((b, i) => b.classList.toggle('active', i === at));
     };
-    const later = () => { if (!queued) { queued = true; requestAnimationFrame(spy); } };
+    const later = () => { if (!queued && wrap.offsetParent) { queued = true; requestAnimationFrame(spy); } };
     requestAnimationFrame(() => {
       const s = box();
       if (s) s.addEventListener('scroll', later, { passive: true });

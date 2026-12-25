@@ -28,6 +28,7 @@ const api = {
   phoneApps: (o) => ipcRenderer.invoke('phoneApps', o), // shared/phoneapps.js
   textBackup: () => ipcRenderer.invoke('textBackup'), // shared/textbackup.js
   deckApps: () => ipcRenderer.invoke('deckApps'), // the Deck page's app picker
+  pcMedia: (o) => ipcRenderer.invoke('pcMedia', o),
   soundRoute: (o) => ipcRenderer.invoke('soundRoute', o), soundSpeakers: (l) => ipcRenderer.invoke('soundSpeakers', l), soundOwn: (v) => ipcRenderer.invoke('soundOwn', v), soundVolume: (level) => ipcRenderer.invoke('soundVolume', level), // Audio › the mixer
   deckState: (obs) => ipcRenderer.invoke('deckState', obs === true || obs === 'mix' ? obs : false), // its sound, Bluetooth and display pickers (OBS's: obs)
   deckGitHub: (v) => ipcRenderer.invoke('deckGitHub', v), // the Build widget's GitHub token ('' / undefined: whether one is kept, null: remove)

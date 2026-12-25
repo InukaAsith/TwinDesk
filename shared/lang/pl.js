@@ -3741,6 +3741,7 @@
   "Fewer controls": "Mniej elementów sterujących",
   "Playing on this computer: click to play on the phone": "Odtwarzane na tym komputerze: kliknij, aby odtwarzać na telefonie",
   "Playing on the phone: click to play on this computer": "Odtwarzane na telefonie: kliknij, aby odtwarzać na tym komputerze",
+  "Nothing is playing": "Nic nie jest odtwarzane",
   "AirPlay from {device}": "AirPlay z {device}",
   "Nothing is being sent or received": "Nic nie jest wysyłane ani odbierane",
   "Shows up as": "Wyświetla się jako",

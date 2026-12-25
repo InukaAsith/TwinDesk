@@ -3741,6 +3741,7 @@
   "Fewer controls": "Daha az denetim",
   "Playing on this computer: click to play on the phone": "Bu bilgisayarda çalıyor: telefonda çalmak için tıklayın",
   "Playing on the phone: click to play on this computer": "Telefonda çalıyor: bu bilgisayarda çalmak için tıklayın",
+  "Nothing is playing": "Hiçbir şey çalmıyor",
   "AirPlay from {device}": "{device} cihazından AirPlay",
   "Nothing is being sent or received": "Hiçbir şey gönderilmiyor veya alınmıyor",
   "Shows up as": "Şöyle görünür",

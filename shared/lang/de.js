@@ -3742,6 +3742,7 @@
   "Fewer controls": "Weniger Steuerelemente",
   "Playing on this computer: click to play on the phone": "Spielt auf diesem Computer: klicken, um auf dem Smartphone abzuspielen",
   "Playing on the phone: click to play on this computer": "Spielt auf dem Smartphone: klicken, um auf diesem Computer abzuspielen",
+  "Nothing is playing": "Es läuft nichts",
   "AirPlay from {device}": "AirPlay von {device}",
   "Nothing is being sent or received": "Es wird nichts gesendet oder empfangen",
   "Shows up as": "Wird angezeigt als",
