@@ -82,10 +82,14 @@ class PcScreen {
       if (s.status === 'ended' || s.status === 'failed') {
         const live = this.live; // a start that never reached 'live' failed the capture itself
         const { pickKey, reused } = this.sending;
+        // The capture itself failed (sender-renderer.js: 'Capturing: …', or the captured screen went
+        // away), not the connection to the viewer (WebRTC's 'failed', no error): only then is the
+        // remembered source no good any more.
+        const capture = s.status === 'ended' || /^Capturing:/.test(s.error || '');
         this._stopSend(true);
-        if (!live && pickKey) picked.delete(pickKey); // that source doesn't capture any more: ask again
+        if (!live && pickKey && capture) picked.delete(pickKey); // that source doesn't capture any more: ask again
         if (live) this._retryLater();
-        else if (reused) this.apply(); // a remembered source that failed: the picker once more, not an error
+        else if (reused && capture) this.apply(); // a remembered source that failed: the picker once more, not an error
         else this._failedBeforeLive('The screen couldn’t be captured. Start sharing again.');
       }
       if (s.status === 'live') { this.live = true; this.retries = 0; if (this.retryTimer) clearTimeout(this.retryTimer); }
