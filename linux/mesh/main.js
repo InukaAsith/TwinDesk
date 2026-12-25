@@ -645,8 +645,10 @@ function start() {
   // Apps from this computer and Move windows: a PcApps per device, each on its own link and sender
   // (shared/papps-mesh.js pcAppsSet), so windows go to several devices at once and each lists and opens this
   // computer's apps itself (#313).
-  if (process.env.XDG_SESSION_TYPE === 'wayland' && require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
+  if (require('../../shared/edition.js').fullKvm() && process.env.XDG_SESSION_TYPE === 'wayland' &&
+      require('fs').existsSync(path.join(__dirname, '../kde/kde-capture'))) { // built apart (kde/build.sh): not there, nothing is loaded
     kdeMoves = require('../kde/moves').create({
+      window: () => mainWin,
       kvm, helper, settings, apps: () => pcApps, peers: () => peerApps, onChange: pushState,
     });
   }
@@ -1728,7 +1730,8 @@ function buildState() {
       unit: (id) => { const u = terminal.byId.get(id); return u ? { ready: u.status === 'ready', why: u.status } : null; },
     }),
     apps: link.peerOs === P.OS.MAC ? apps.view() : peerApps.view(), // a PC's or Linux computer's apps come through peerapps.js
-    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves, kdeError: kdeMoves?.error || '' },
+    pcApps: { ...pcApps.view(), kdeMoves: !!kdeMoves?.component.ready,
+      kwin: kdeMoves?.component.view(), kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
     phoneMedia: nowPlaying ? nowPlaying.view : null,

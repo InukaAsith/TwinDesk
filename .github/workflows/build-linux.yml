@@ -52,7 +52,8 @@ jobs:
             libxrandr-dev \
             libxfixes-dev \
             libglib2.0-dev \
-            libpam0g-dev
+            libpam0g-dev \
+            libpipewire-0.3-dev libwayland-dev libwayland-bin libgstreamer-plugins-base1.0-dev
           # electron-builder's bundled fpm (the .deb) is x86-64 only: the ARM runner uses the system's (#385).
           if [ "${{ matrix.arch }}" = arm64 ]; then
             sudo apt-get install -y ruby ruby-dev
@@ -88,6 +89,21 @@ jobs:
           done
           nm linux-helper/bin/macshare-linuxhelper | grep -q tdfast || { echo "no tdfast lane in the helper"; bad=1; }
           exit $bad
+
+      - name: Build KDE Wayland capture helper
+        if: inputs.edition == 'full-kvm'
+        run: |
+          export PLASMA_WAYLAND_PROTOCOLS="$RUNNER_TEMP/plasma-wayland-protocols"
+          mkdir -p "$PLASMA_WAYLAND_PROTOCOLS"
+          (
+            cd "$PLASMA_WAYLAND_PROTOCOLS"
+            for name in keystate zkde-screencast-unstable-v1; do
+              curl --fail --location --retry 3 -o "$name.xml" "https://invent.kde.org/libraries/plasma-wayland-protocols/-/raw/v1.23.0/src/protocols/$name.xml"
+            done
+            echo 'fb04b88e5306f1c3b5294948d5237d6115487ade13572b6c06c9a63f02622f2d  keystate.xml' | sha256sum -c -
+            echo '0d9202011a47bb79e356774229a3ad64dca7c5d527e25a8cfc70a5fa6ba4dc20  zkde-screencast-unstable-v1.xml' | sha256sum -c -
+          )
+          sh linux/kde/build.sh
 
       - name: Install dependencies
         working-directory: linux

@@ -13,17 +13,24 @@
   const $ = (id) => document.getElementById(id);
   const a = await window.confirmer.ask();
   if (!a) return;
+  // A capability that has to be allowed: TwinDesk's own words, with the plugin's reason told apart.
+  if (a.cap === 'screen') {
+    a.title = t('See this computer’s screen?');
+    a.body = [t('It gets a picture of what is on the screen now.'), a.all ? t('The picture shows all your displays.') : '', a.why ? t('Its reason: {text}', { text: a.why }) : ''].filter(Boolean).join('\n');
+  }
   $('who').textContent = t('{name}, a plugin, asks:', { name: a.name });
   $('title').textContent = a.title || t('Allow this?');
   $('body').textContent = a.body;
   $('body').hidden = !a.body;
-  $('detail').textContent = a.detail;
+  $('detail').textContent = a.detail || '';
   $('detail').hidden = !a.detail;
   $('deny').textContent = a.deny || t('Deny');
   $('once').textContent = a.allow || t('Allow once');
   $('always').textContent = t('Always allow');
   $('always').hidden = !a.always;
-  for (const id of ['deny', 'once', 'always']) {
+  $('hour').textContent = t('For an hour');
+  $('hour').hidden = !a.hour;
+  for (const id of ['deny', 'once', 'hour', 'always']) {
     $(id).onclick = (e) => { if (e.isTrusted) window.confirmer.answer(id); };
   }
   window.addEventListener('keydown', (e) => {

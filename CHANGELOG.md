@@ -9,6 +9,24 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.4.3
+
+### New
+- **Bahasa Indonesia** (#680, @tirtadhi), on every app. A start: the main names and buttons are translated, the rest shows in
+  English until someone who speaks it goes on ([TRANSLATIONS.md](TRANSLATIONS.md)).
+- **Capsule notifications left, centre or right** (#692): Notifications › Showing here › Position. Out of the way of Notchie.
+- **Linux Full KVM on KDE Wayland: set up Move windows from TwinDesk** (#684, @wwlWang). Apps › Move windows › Go to setup builds and
+  installs the KWin part for your version, and removes it again. KWin 6.6 or later.
+- **Plugins can ask to see the screen** (#694, @icariantk). TwinDesk asks you first: once, for an hour, always or no. You can take it back in the
+  Plugins window. ([docs/plugins.md](docs/plugins.md))
+
+### Fixed
+- **Windows and Linux: an app window streams to a phone on the USB cable too** (#687, #690, @DavidGao520).
+- **Mac: a key first pressed at home could stay down on the other computer** (#574, #654, @r1shabhsharma05).
+- **Linux, Wayland: the picked screen is kept** when a connection fails or the viewer closes it (#688, @Alamgir-Office).
+- **Linux: a phone reached through another phone's tethering keeps its wireless debugging** (#689, @Alamgir-Office).
+- **Android: TwinDesk asks Android for its notifications again** when Android stopped sending them, each time it connects (#675).
+
 ## 3.4.2
 
 ### Notchie, a new plugin

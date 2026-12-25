@@ -6,6 +6,7 @@
 //   open(id, o)                ctx.window.open() → {send, on, close, show, hide, place, clickThrough, drag}
 //   displays(helper)           ctx.window.displays(): the displays, a Mac's with its notch
 //   confirm(name, o)           ctx.confirm(): TwinDesk's own question, one at a time, → 'once' | 'always' | 'deny'
+//   allow(id, name, cap, o)    the question before a capability that has to be allowed, → those or 'hour'
 //   stop(id)                   the plugin stopped: everything of it closed
 // Required by shared/plugins-app.js once one of them is wanted.
 'use strict';
@@ -291,18 +292,22 @@ class PluginWindows {
 
   confirm(id, name, o) {
     o = o && typeof o === 'object' ? o : {};
-    const { signal } = o; // an AbortSignal: what it asked about is off, so the question goes too
+    return this._queue(id, { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false }, num(o.timeout, 5000, 600000, ASK_MS), o.signal);
+  }
+
+  // A capability the person allows first: the words are TwinDesk's (plugin-confirm.js), `why` alone is the plugin's.
+  allow(id, name, cap, { why, all, signal } = {}) {
+    return this._queue(id, { name, cap, why: str(why, 200), all: all === true, always: true, hour: true }, ASK_MS, signal);
+  }
+
+  _queue(id, ask, ms, signal) { // signal, an AbortSignal: what it asked about is off, so the question goes too
     if (this.asks.length >= MAX_ASKS || (signal && signal.aborted)) return Promise.resolve('deny');
     return new Promise((done) => {
       let q = null;
       const off = () => this._answer(q, 'deny');
       const resolve = (how) => { if (signal) signal.removeEventListener('abort', off); done(how); };
       if (signal) signal.addEventListener('abort', off);
-      this.asks.push(q = {
-        id, resolve,
-        ask: { name, title: str(o.title, 120), body: str(o.body, 1000), detail: str(o.detail, 8000), allow: str(o.allow, 40), deny: str(o.deny, 40), always: o.always !== false },
-        ms: num(o.timeout, 5000, 600000, ASK_MS),
-      });
+      this.asks.push(q = { id, resolve, ask, ms });
       this._ask();
     });
   }
@@ -323,7 +328,7 @@ class PluginWindows {
         const x = this.asks[0];
         if (!x || !x.win || e.sender !== x.win.webContents) return;
         // A yes in the first moment was meant for whatever was there before.
-        const yes = (a === 'once' || (a === 'always' && x.ask.always)) && x.at && Date.now() - x.at > 500;
+        const yes = (a === 'once' || (a === 'always' && x.ask.always) || (a === 'hour' && x.ask.hour)) && x.at && Date.now() - x.at > 500;
         if (yes || a === 'deny') this._answer(x, yes ? a : 'deny');
       });
     }

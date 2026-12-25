@@ -186,6 +186,16 @@ struct SyntheticModsTest {
     sm.reset()
     precondition(sm.releaseAll(remoteDown: &remote).isEmpty)
 
+    // 16. Release routing (#574): a press that reached the other machine owns its release,
+    // even when the key was first pressed at home and sits in both sets.
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [0x00], remoteDown: []) == .local)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [], remoteDown: [0x00]) == .remote)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [0x00], remoteDown: [0x00]) == .remote)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [0x00], remoteDown: [], deferredKeys: [0x00]) == .deferred)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [0x00], remoteDown: [0x00], deferredKeys: [0x00]) == .deferred)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [], remoteDown: []) == nil)
+    precondition(keyReleaseRoute(keyVK: 0x00, localDown: [0x01], remoteDown: [0x02], deferredKeys: [0x03]) == nil)
+
     print("synthetic mods: ok")
   }
 }
