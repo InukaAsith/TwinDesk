@@ -1,0 +1,7 @@
+{
+  "KPlugin": {
+    "Name": "TwinDesk window input",
+    "EnabledByDefault": false,
+    "License": "GPL-3.0-only"
+  }
+}

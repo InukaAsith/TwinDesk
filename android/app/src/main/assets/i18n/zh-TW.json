@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "正在接收 {file} · {pct}%",
   "Recent": "最近",
   "Reconnect in the background": "在背景重新連線",
+  "Reconnect over Bluetooth": "透過藍牙重新連線",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "中斷後，電腦進入藍牙範圍時自動重新連線。會多用一點電量",
   "Reconnecting…": "正在重新連線…",
   "Refresh": "重新整理",
   "Releases": "發行版本",

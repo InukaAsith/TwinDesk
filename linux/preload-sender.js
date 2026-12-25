@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('sender', {
   send: (m) => ipcRenderer.send('sender-out', m),
   state: (s) => ipcRenderer.send('sender-state', s),
   stats: (s) => ipcRenderer.send('sender-stats', s),
+  frame: (session) => ipcRenderer.send('sender-frame', session),
   ready: () => ipcRenderer.send('sender-ready'),
 });
