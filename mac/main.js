@@ -113,6 +113,7 @@ const { BleAndroid } = require('./ble-android.js');
 const { wifiQuiet } = require('../shared/blepolicy.js');
 const { NetLink } = require('../shared/netlink.js');
 const { aboutInfo } = require('../shared/about.js');
+const UniversalControl = require('../shared/universalcontrol.js');
 
 let win = null;
 let tray = null;
@@ -143,6 +144,7 @@ const state = {
   pairing: null,
   paired: [],
   permissions: { screen: 'unknown', accessibility: false, inputMonitoring: null },
+  universalControl: null, // macOS's own pointer sharing (shared/universalcontrol.js): true: allowed, false: off, null: can't tell
   helper: { running: false },
   sharing: null,
   streamInput: true,
@@ -478,6 +480,16 @@ function displayMode() {
   return t.primary && !settings.virtual.enabled ? 'mirror' : 'custom';
 }
 
+// Read as the window comes to the front (back from System Settings), only while another Mac is connected.
+function refreshUniversalControl() {
+  if (!(peer && peer.current && peer.current.os === P.OS.MAC)) return;
+  UniversalControl.read((on) => {
+    if (state.universalControl === on) return;
+    state.universalControl = on;
+    pushState();
+  });
+}
+
 function refreshPermissions() {
   state.permissions.screen = systemPreferences.getMediaAccessStatus('screen');
   state.permissions.accessibility = systemPreferences.isTrustedAccessibilityClient(false);
@@ -574,6 +586,7 @@ function createWindow() {
   w.on('show', dockIcon);
   w.on('hide', dockIcon);
   w.on('focus', refreshPermissions);
+  w.on('focus', refreshUniversalControl);
   w.on('closed', () => {
     if (win === w) win = null;
     dockIcon();
@@ -756,6 +769,7 @@ app.whenReady().then(() => {
     pushState();
   });
   server.on('client', (ctx) => {
+    refreshUniversalControl();
     console.log(`[server] ${ctx.name} connected from ${ctx.address}`);
   });
   server.on('closed', (ctx) => {
@@ -781,7 +795,7 @@ app.whenReady().then(() => {
     resolve: (hostId) => { const d = discovery.get(hostId); return d && !d.ble ? d : null; }, // a Mac host: on the network only
   });
   link.on('change', pushState);
-  link.on('welcome', () => { proximityLock.cancel(); pairing.clearReturn(); });
+  link.on('welcome', () => { proximityLock.cancel(); pairing.clearReturn(); refreshUniversalControl(); });
   link.on('request', showWindow);
   // Take over on a Mac we're a guest of: back to it, taking the session over (a device connected
   // to us goes first, as Take over here does).
@@ -1481,6 +1495,7 @@ app.whenReady().then(() => {
   if (startHidden) startHidden = false;
   else createWindow();
   refreshPermissions();
+  refreshUniversalControl();
   if (process.env.MACSHARE_DEV_TEST) require('./dev/m2m')({ role: process.env.MACSHARE_DEV_TEST, svc, actions, link, pairing, peer });
   readDefaultIf();
   // Addresses change when the network does. With the window open: every 5 s as always (it shows

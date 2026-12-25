@@ -44,6 +44,27 @@ function withOpus(sdp) {
     : sdp.replace(m[0], m[0] + '\r\na=fmtp:' + m[1] + ' ' + extra);
 }
 
+// A KWin PipeWire source already contains exactly the window frame.
+function kdeStream(me) {
+  const track = new MediaStreamTrackGenerator({ kind: 'video' });
+  me.writer = track.writable.getWriter();
+  api.frame(me.session);
+  return new MediaStream([track]);
+}
+
+async function kdeFrame(me, frame) {
+  if (!me || !me.writer) return;
+  let video;
+  try {
+    video = new VideoFrame(frame.data, { format: 'I420', codedWidth: frame.width, codedHeight: frame.height,
+      timestamp: Math.round(performance.now() * 1000) });
+    await me.writer.write(video);
+    if (alive(me)) api.frame(me.session);
+  } catch (e) {
+    if (alive(me)) report(me, 'failed', e.message);
+  } finally { video?.close(); }
+}
+
 // m: {session, sourceId, width, height, follow?, inset?, mbps, fps?, audio, offer: {kind, wid?}}
 // follow: the picture follows the source's size (an app window), up to width × height.
 // inset: an app window's invisible border, cut off (cropped()).
@@ -57,7 +78,7 @@ async function start(m) {
   try {
     const video = { chromeMediaSource: 'desktop', chromeMediaSourceId: m.sourceId, maxWidth: m.width, maxHeight: m.height, maxFrameRate: fps };
     if (m.follow) Object.assign(video, { minWidth: 2, minHeight: 2 }); // min ≠ max: any size within the limit, no scaling
-    const stream = await navigator.mediaDevices.getUserMedia({
+    const stream = m.kdeWindow ? kdeStream(me) : await navigator.mediaDevices.getUserMedia({
       audio: m.audio ? { mandatory: { chromeMediaSource: 'desktop' } } : false,
       video: { mandatory: video },
     });
@@ -74,7 +95,7 @@ async function start(m) {
     const captured = stream.getVideoTracks()[0];
     captured.onended = () => alive(me) && report(me, 'ended', 'The captured ' + (m.offer.kind === 'window' ? 'window' : 'monitor') + ' went away');
     me.inset = m.inset || null;
-    const track = m.offer.kind === 'window' ? cropped(captured, me) : captured;
+    const track = m.offer.kind === 'window' && !m.kdeWindow ? cropped(captured, me) : captured;
     if (m.detailSource && typeof track.applyConstraints === 'function') {
       me.detail = window.TwinDeskScreenCodec.detailSession(m.detailSource, {
         width: m.width, height: m.height, fps, alive: () => alive(me),
@@ -170,6 +191,7 @@ async function stats(me) {
   const codec = byId.get(out.codecId);
   api.stats({
     session: me.session,
+    videoSent: out.packetsSent > 0 && out.framesEncoded > 0,
     fps: Math.round(out.framesPerSecond || 0),
     width: out.frameWidth || 0,
     height: out.frameHeight || 0,
@@ -219,6 +241,7 @@ function stop(session) {
 api.on((m) => {
   switch (m.t) {
     case 'start': start(m); break;
+    case 'frame': kdeFrame(sessions.get(m.session), m.frame); break;
     case 'stop': stop(m.session); break;
     case 'inset': if (sessions.has(m.session)) sessions.get(m.session).inset = m.inset; break;
     case T.RTC_DETAIL: sessions.get(m.session)?.detail?.set(m.height); break;

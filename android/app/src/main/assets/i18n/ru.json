@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "Приём {file} · {pct}%",
   "Recent": "Недавние",
   "Reconnect in the background": "Переподключаться в фоне",
+  "Reconnect over Bluetooth": "Переподключаться по Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "После обрыва, когда компьютер в зоне Bluetooth. Расходует чуть больше заряда",
   "Reconnecting…": "Переподключение…",
   "Refresh": "Обновить",
   "Releases": "Выпуски",

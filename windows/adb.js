@@ -115,7 +115,7 @@ class Adb {
     const [r, ours] = await Promise.all([this.run(['mdns', 'services'], { timeout: 5000 }), adbmdns.query()]);
     const out = [];
     for (const l of r.out.split(/\r?\n/)) {
-      const m = /^(\S+)\s+_adb-tls-(pairing|connect)\._tcp\.?\s+([\d.]+):(\d+)/.exec(l.trim());
+      const m = /^(.+?)\s+_adb-tls-(pairing|connect)\._tcp\.?\s+([\d.]+):(\d+)/.exec(l.trim());
       if (m) out.push({ name: m[1], type: m[2], address: m[3], port: Number(m[4]) });
     }
     for (const s of [...ours]) if (!out.some((o) => o.type === s.type && o.address === s.address && o.port === s.port)) out.push(s);

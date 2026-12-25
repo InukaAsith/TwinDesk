@@ -577,6 +577,8 @@
   "Receiving {file} · {pct}%": "מקבל את {file} · {pct}%",
   "Recent": "אחרונים",
   "Reconnect in the background": "התחבר מחדש ברקע",
+  "Reconnect over Bluetooth": "התחברות מחדש דרך Bluetooth",
+  "After a drop, once the computer is in Bluetooth range. Uses a little more battery": "אחרי ניתוק, כשהמחשב בטווח Bluetooth. צורך מעט יותר סוללה",
   "Reconnecting…": "מתחבר מחדש…",
   "Refresh": "רענן",
   "Releases": "גרסאות",

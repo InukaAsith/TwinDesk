@@ -173,16 +173,17 @@ namespace MacShare
         // (screen pixels); the shelf opens under the pointer and the drag's drop lands in it.
         public volatile bool ShelfWatch;
         bool shelfDown;
-        int shelfX, shelfY;
+        int shelfX, shelfY, shelfDownX, shelfDownY;
         void ShelfStep(int msg, Native.MSLLHOOKSTRUCT m)
         {
             if ((m.flags & Native.LLMHF_INJECTED) != 0) return;
-            if (msg == Native.WM_LBUTTONDOWN) { shelfDown = true; shelfX = m.pt.x; shelfY = m.pt.y; Shake.Shelf.Reset(); return; }
+            if (msg == Native.WM_LBUTTONDOWN) { shelfDown = true; shelfX = shelfDownX = m.pt.x; shelfY = shelfDownY = m.pt.y; Shake.Shelf.Reset(); return; }
             if (msg == Native.WM_LBUTTONUP) { shelfDown = false; return; }
             if (msg != Native.WM_MOUSEMOVE || !shelfDown) return;
             int dx = m.pt.x - shelfX, dy = m.pt.y - shelfY;
             shelfX = m.pt.x; shelfY = m.pt.y;
             if (!Shake.Shelf.Step(dx, dy)) return;
+            if (AppWindows.InMoveSize() || AppWindows.MouseHeldByApp(shelfDownX, shelfDownY)) return; // only something dragged (#664)
             Dictionary<string, object> e = new Dictionary<string, object>();
             e["event"] = "shelfShake"; e["x"] = m.pt.x; e["y"] = m.pt.y;
             emit(e);

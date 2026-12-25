@@ -1,7 +1,9 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The pointer is hidden on this PC while it drives the Mac ("Crossing between the
 // computers"). The blank replacements keep each cursor's size; coming back reloads the user's scheme.
-// A crash guard reloads it too, only if blank cursors were left behind.
+// A crash guard reloads it too, only if blank cursors were left behind. The Full KVM agent runs as
+// SYSTEM (#662): there the scheme is the signed-in user's (their cursor files, or what Hide saved),
+// never SYSTEM's own default scheme, which a plain reload would put in place of a custom one.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,16 +20,76 @@ namespace MacShare
         [DllImport("user32.dll")] static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
         [DllImport("user32.dll")] static extern bool SetSystemCursor(IntPtr cursor, uint id);
         [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint winIni);
+        [DllImport("kernel32.dll")] static extern bool ProcessIdToSessionId(uint pid, out uint session);
+        [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSQueryUserToken(uint session, out IntPtr token);
+        [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, uint length, out uint needed);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr text);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+        static string userSid = ""; // the signed-in user's, cached; "" when there is none (the login screen)
+
+        // As SYSTEM, HKCU is SYSTEM's profile: the signed-in user's cursors are under their SID.
+        static string SessionUserSid()
+        {
+            if (!String.IsNullOrEmpty(userSid)) return userSid; // a failure is not cached: the user may sign in later
+            uint session = 0;
+            IntPtr token = IntPtr.Zero;
+            if (!ProcessIdToSessionId((uint)Process.GetCurrentProcess().Id, out session) || !WTSQueryUserToken(session, out token)) return userSid;
+            try
+            {
+                uint needed;
+                GetTokenInformation(token, 1 /* TokenUser */, IntPtr.Zero, 0, out needed);
+                if (needed == 0) return userSid;
+                IntPtr info = Marshal.AllocHGlobal((int)needed);
+                try
+                {
+                    IntPtr text;
+                    if (GetTokenInformation(token, 1, info, needed, out needed) && ConvertSidToStringSid(Marshal.ReadIntPtr(info), out text))
+                    {
+                        userSid = Marshal.PtrToStringUni(text) ?? "";
+                        LocalFree(text);
+                    }
+                }
+                finally { Marshal.FreeHGlobal(info); }
+            }
+            finally { CloseHandle(token); }
+            return userSid;
+        }
+
         static string CursorPath(uint id)
         {
             int index = Array.IndexOf(Ids, id);
+            if (index < 0) return "";
             try
             {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors"))
-                    return key == null || index < 0 ? "" : key.GetValue(Names[index], "") as string;
+                string sid = AsSystem ? SessionUserSid() : "";
+                if (AsSystem && sid.Length == 0) return "";
+                RegistryKey root = AsSystem ? Registry.Users : Registry.CurrentUser;
+                using (RegistryKey key = root.OpenSubKey((AsSystem ? sid + @"\" : "") + @"Control Panel\Cursors"))
+                {
+                    // As SYSTEM, %USERPROFILE% and the like are the user's own, not SYSTEM's.
+                    string path = key == null ? "" : key.GetValue(Names[index], "", AsSystem ? RegistryValueOptions.DoNotExpandEnvironmentNames : RegistryValueOptions.None) as string ?? "";
+                    return AsSystem ? UserPath(sid, path) : path;
+                }
             }
             catch (System.Security.SecurityException) { return ""; }
             catch (UnauthorizedAccessException) { return ""; }
+            catch (IOException) { return ""; } // the user's hive went away (signing out)
+        }
+
+        // A cursor file as the signed-in user means it. A network path isn't opened as SYSTEM: the saved copy is used.
+        static string UserPath(string sid, string path)
+        {
+            if (path.IndexOf('%') >= 0)
+                using (RegistryKey env = Registry.Users.OpenSubKey(sid + @"\Volatile Environment"))
+                    foreach (string name in new string[] { "USERPROFILE", "LOCALAPPDATA", "APPDATA" })
+                    {
+                        string value = env == null ? null : env.GetValue(name) as string;
+                        int at = String.IsNullOrEmpty(value) ? -1 : path.IndexOf("%" + name + "%", StringComparison.OrdinalIgnoreCase);
+                        if (at >= 0) path = path.Substring(0, at) + value + path.Substring(at + name.Length + 2);
+                    }
+            path = Environment.ExpandEnvironmentVariables(path);
+            return path.StartsWith(@"\\") ? "" : path;
         }
 #endif
 
@@ -54,6 +116,9 @@ namespace MacShare
         internal static void WaitForGuard() { if (guardReady != null && !Unguarded) guardReady.WaitOne(1000); }
         // The Full KVM agent (Agent.cs) starts no guard: it hides the pointer without one, as it always has.
         internal static bool Unguarded;
+        // The agent runs as SYSTEM in the console session: ReloadScheme puts the user's scheme back
+        // itself instead of reloading SYSTEM's default one over a custom scheme (#662).
+        internal static bool AsSystem;
 
         static IntPtr Copy(uint id, IntPtr cursor)
         {
@@ -88,7 +153,7 @@ namespace MacShare
                 if (cursor == IntPtr.Zero) continue;
                 if (String.Equals(Path.GetExtension(path), ".ani", StringComparison.OrdinalIgnoreCase))
                     animations[id] = Environment.ExpandEnvironmentVariables(path);
-                CursorImages.Shape shape;
+                CursorImages.Shape shape = new CursorImages.Shape();
                 if (!CursorImages.Read(cursor, out shape) || shape.Blank) { DiscardSaved(); return; }
                 // Preserve the image size and hotspot, including enlarged cursors.
                 IntPtr copy = Copy(id, cursor);
@@ -99,7 +164,7 @@ namespace MacShare
             if (recovery != null) recovery.Set(); // the guard must know before the first system-wide replacement
             foreach (uint id in saved.Keys)
             {
-                CursorImages.Shape shape;
+                CursorImages.Shape shape = new CursorImages.Shape();
                 if (!CursorImages.Read(saved[id], out shape)) { Restore(); return; }
                 IntPtr blank = CursorImages.Blank(shape);
                 if (blank == IntPtr.Zero || !SetSystemCursor(blank, id)) { Restore(); return; }
@@ -130,7 +195,7 @@ namespace MacShare
             foreach (uint id in Ids)
             {
                 IntPtr cursor = LoadCursor(IntPtr.Zero, new IntPtr(id));
-                CursorImages.Shape shape;
+                CursorImages.Shape shape = new CursorImages.Shape();
                 if (cursor != IntPtr.Zero && CursorImages.Read(cursor, out shape) && shape.Blank) { Show(); return; }
             }
         }
@@ -139,14 +204,38 @@ namespace MacShare
         static bool restorePending;
         public static bool Pending { get { return restorePending; } }
 
-        // Reload the user's scheme (SPI_SETCURSORS), never our copies: on Windows 10 with an enlarged
-        // accessibility pointer, putting a CopyIcon copy back with SetSystemCursor left the arrow as a
-        // black 64×64 masked-color block. The reload rebuilds the cursors at the configured size.
+        // The user's scheme back. As the user: SPI_SETCURSORS, never our copies (on Windows 10 with an
+        // enlarged accessibility pointer, putting a CopyIcon copy back with SetSystemCursor left the
+        // arrow as a black 64×64 masked-color block; the reload rebuilds at the configured size).
+        // As SYSTEM (#662) that reload reads SYSTEM's profile, so a custom scheme came back as the
+        // default one after every crossing: each hidden role is loaded from the user's own cursor
+        // file at the size it had (the saved copy only for a role with no file of its own), and with
+        // nothing hidden the reload runs first for the default roles, then the user's files over it.
+        internal static bool ReloadScheme()
+        {
+            if (!AsSystem) return SystemParametersInfo(0x0057 /* SPI_SETCURSORS */, 0, IntPtr.Zero, 0x02 /* SPIF_SENDCHANGE */);
+            bool ok = saved.Count != 0 || SystemParametersInfo(0x0057 /* SPI_SETCURSORS */, 0, IntPtr.Zero, 0x02 /* SPIF_SENDCHANGE */);
+            foreach (uint id in Ids)
+            {
+                if (saved.Count != 0 && !saved.ContainsKey(id)) continue; // only what Hide replaced
+                IntPtr cursor = IntPtr.Zero, keep;
+                CursorImages.Shape shape = new CursorImages.Shape();
+                bool sized = saved.TryGetValue(id, out keep) && CursorImages.Read(keep, out shape);
+                string path = CursorPath(id);
+                if (!String.IsNullOrEmpty(path))
+                    cursor = CursorImages.LoadImage(IntPtr.Zero, Environment.ExpandEnvironmentVariables(path), 2 /* IMAGE_CURSOR */, sized ? shape.Width : 0, sized ? shape.Height : 0, 0x10 /* LR_LOADFROMFILE */);
+                if (cursor == IntPtr.Zero && saved.TryGetValue(id, out keep)) cursor = Copy(id, keep);
+                if (cursor == IntPtr.Zero) continue; // a default role the reload above already put back
+                if (!SetSystemCursor(cursor, id)) { CursorImages.DestroyCursor(cursor); ok = false; }
+            }
+            return ok;
+        }
+
         public static void Restore()
         {
             hidden = false;
             if (saved.Count == 0 && !restorePending) return;
-            restorePending = !SystemParametersInfo(0x0057 /* SPI_SETCURSORS */, 0, IntPtr.Zero, 0x02 /* SPIF_SENDCHANGE */);
+            restorePending = !ReloadScheme();
             if (!restorePending)
             {
                 DiscardSaved();
@@ -161,11 +250,11 @@ namespace MacShare
             {
                 IntPtr cursor = LoadCursor(IntPtr.Zero, new IntPtr(id));
                 if (cursor == IntPtr.Zero) continue;
-                CursorImages.Shape shape;
+                CursorImages.Shape shape = new CursorImages.Shape();
                 if (!CursorImages.Read(cursor, out shape)) { restorePending = true; continue; }
                 if (shape.Blank)
                 {
-                    restorePending = !SystemParametersInfo(0x0057 /* SPI_SETCURSORS */, 0, IntPtr.Zero, 0x02 /* SPIF_SENDCHANGE */);
+                    restorePending = !ReloadScheme();
                     return;
                 }
             }
