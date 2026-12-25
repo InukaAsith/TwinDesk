@@ -46,7 +46,7 @@ for (const [mode, open, names] of [
   const source = fs.readFileSync(path.resolve(__dirname, '../..', mode, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
   const dock = { on: true, isVisible: () => dock.on, show: () => { dock.on = true; return Promise.resolve(); }, hide: () => { dock.on = false; } };
   const ctx = vm.createContext({
-    BrowserWindow: Window, path, __dirname, console, nativeTheme: {}, i18n: { locale: 'en' }, Look: { style: () => 'simple' }, settings: { windows: {}, ui: {} },
+    BrowserWindow: Window, path, __dirname, console, nativeTheme: {}, i18n: { locale: 'en' }, Look: { style: () => 'simple', backdrop: () => '' }, settings: { windows: {}, ui: {} },
     Mods: { offQuery: () => '' }, plugins: null, modulesAtStart: [], startupSeen: null, mainWin: null, win: null, quitting: false, saveSettings() {}, refreshPermissions() {}, refreshUniversalControl() {},
     app: { dock, focus() {} }, TABS: ['files'], setTimeout, svc: {}, sendBatch: [], sendTimer: null,
   });
