@@ -424,7 +424,8 @@ function create(opts) {
     moves.apply();
   });
   app.once('before-quit', () => { moves.closed = true; });
-  setImmediate(() => moves.component.act('check'));
+  // Off: nothing runs at start; the pages ask for the check when they show it (UI.kwinCheck).
+  if (opts.settings.pcApps.moveWindows) setImmediate(() => moves.component.act('check'));
   return moves;
 }
 module.exports = { create, eligible, Moves, destination };

@@ -2719,6 +2719,7 @@
   "Top": "למעלה",
   "Bottom": "למטה",
   "Left": "שמאל",
+  "Center": "מרכז",
   "Right": "ימין",
   "Toolbar": "סרגל כלים",
   "The side of the screen window it comes in from when the pointer gets there": "הצד של חלון המסך שממנו הוא מופיע כשהסמן מגיע לשם",

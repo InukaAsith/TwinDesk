@@ -2729,6 +2729,7 @@
   "Top": "Arriba",
   "Bottom": "Abajo",
   "Left": "Izquierda",
+  "Center": "Centro",
   "Right": "Derecha",
   "Toolbar": "Barra de herramientas",
   "The side of the screen window it comes in from when the pointer gets there": "El lado de la ventana de pantalla por el que aparece cuando el puntero llega allí",

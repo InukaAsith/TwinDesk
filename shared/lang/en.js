@@ -2736,6 +2736,7 @@
   "Top": "Top",
   "Bottom": "Bottom",
   "Left": "Left",
+  "Center": "Center",
   "Right": "Right",
   "Toolbar": "Toolbar",
   "The side of the screen window it comes in from when the pointer gets there": "The side of the screen window it comes in from when the pointer gets there",

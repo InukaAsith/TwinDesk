@@ -6,6 +6,14 @@
 'use strict';
 
 // Managed by the Linux host, shared by one-to-one and Multi-device.
+// The state isn't known until a page shows it: asked once then.
+let kwinAsked = false;
+UI.kwinCheck = (info) => {
+  if (kwinAsked || !info || info.state !== 'checking' || info.busy) return;
+  kwinAsked = true;
+  UI.api.kwinComponent('check');
+};
+
 function kwinSetupRow() {
   const t = (key) => I18n.t(key);
   const labels = {
@@ -30,6 +38,7 @@ function kwinSetupRow() {
   row.update = (info) => {
     row.hidden = !info;
     if (!info) return;
+    UI.kwinCheck(info);
     const { state, busy, detail, active, version, experimental, packages, managed } = info;
     const ready = state === 'installed' || state === 'external';
     pill.textContent = t(pending[busy] || labels[state] || 'Failed');

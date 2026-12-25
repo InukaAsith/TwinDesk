@@ -2735,6 +2735,7 @@
   "Top": "ਉੱਪਰ",
   "Bottom": "ਹੇਠਾਂ",
   "Left": "ਖੱਬੇ",
+  "Center": "ਵਿਚਕਾਰ",
   "Right": "ਸੱਜੇ",
   "Toolbar": "ਟੂਲਬਾਰ",
   "The side of the screen window it comes in from when the pointer gets there": "ਸਕ੍ਰੀਨ ਵਿੰਡੋ ਦਾ ਉਹ ਪਾਸਾ ਜਿੱਥੋਂ ਇਹ ਪੁਆਇੰਟਰ ਦੇ ਪਹੁੰਚਣ ’ਤੇ ਆਉਂਦੀ ਹੈ",

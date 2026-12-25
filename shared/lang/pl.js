@@ -2735,6 +2735,7 @@
   "Top": "Góra",
   "Bottom": "Dół",
   "Left": "Lewo",
+  "Center": "Środek",
   "Right": "Prawo",
   "Toolbar": "Pasek narzędzi",
   "The side of the screen window it comes in from when the pointer gets there": "Strona okna ekranu, z której się wysuwa, gdy dotrze tam wskaźnik",

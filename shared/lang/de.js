@@ -2729,6 +2729,7 @@
   "Top": "Oben",
   "Bottom": "Unten",
   "Left": "Links",
+  "Center": "Mitte",
   "Right": "Rechts",
   "Toolbar": "Symbolleiste",
   "The side of the screen window it comes in from when the pointer gets there": "Die Seite des Bildschirmfensters, an der sie erscheint, wenn der Zeiger dorthin kommt",

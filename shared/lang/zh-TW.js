@@ -2736,6 +2736,7 @@
   "Top": "頂端",
   "Bottom": "底部",
   "Left": "左側",
+  "Center": "置中",
   "Right": "右側",
   "Toolbar": "工具列",
   "The side of the screen window it comes in from when the pointer gets there": "指標移到螢幕視窗的這一側時，工具列會從這裡出現",
