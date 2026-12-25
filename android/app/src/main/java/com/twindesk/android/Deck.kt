@@ -170,7 +170,9 @@ class Deck(core: Core) : Feature(core) {
     var done by mutableStateOf<Pair<String, String>?>(null); private set
 
     val mac get() = platform == "mac"
-    val spaces: List<JSONObject> get() = layout?.optJSONArray("spaces").objs()
+    // The Desk clock (DeskClock.kt) as a space of its own, last: this phone's choice, as its tasks are; not in the layout.
+    val clock get() = core.store.flag("deck.clock", false)
+    val spaces: List<JSONObject> get() = layout?.optJSONArray("spaces").objs() + (if (clock) listOf(JSONObject().put("id", "deskclock").put("kind", "clock").put("name", tr("Desk clock"))) else emptyList())
     // The phone's own wallpaper behind the full-screen Deck (this phone's choice, not the layout's):
     // Android draws it (FLAG_SHOW_WALLPAPER), so nothing is read or kept here and no permission is asked.
     val wallpaper get() = core.store.flag("deck.wallpaper", true)
@@ -403,6 +405,7 @@ fun DeckPage(core: Core, v: Int) {
             d.edit { l -> (l.optJSONObject("swipe") ?: JSONObject().also { l.put("swipe", it) }).put("spaces", on) }
         }
         SwitchRow(tr("Your wallpaper behind it"), tr("Wallpaper behind see-through tiles and widgets"), d.wallpaper) { on -> core.store.setFlag("deck.wallpaper", on); core.changed() }
+        SwitchRow(tr("Desk clock"), tr("A space with the time, battery and your tasks. Reminders may come a few minutes late while the phone sleeps"), d.clock) { on -> core.store.setFlag("deck.clock", on); core.changed() }
         SwitchRow(tr("Open Deck on Home"), tr("A shortcut on Home"), pinned) { on -> Tiles.set(core.store, "deck", on); pinned = on }
     }
     Note(tr("Full screen, screen stays on. Three-finger swipe: page or space. × closes."))
@@ -413,7 +416,7 @@ fun DeckPage(core: Core, v: Int) {
 // tap a tile or an empty place. Moving and resizing by dragging stays on the computer's Deck page.
 @Composable
 private fun DeckEditor(core: Core, d: Deck) {
-    val spaces = d.spaces.filter { it.optString("kind") != "windows" }
+    val spaces = d.spaces.filter { it.optString("kind") !in listOf("windows", "clock") }
     if (spaces.isEmpty()) return
     var spaceId by rememberSaveable { mutableStateOf(spaces.first().optString("id")) }
     val space = spaces.firstOrNull { it.optString("id") == spaceId } ?: spaces.first()
@@ -436,7 +439,7 @@ private fun DeckEditor(core: Core, d: Deck) {
 // The Deck full screen (DeckActivity): only the tiles, every bit of the screen, and a faint × in a
 // corner. Three fingers along the long side change the space, across it the page, round and round.
 @Composable
-fun DeckFull(core: Core, start: String = "", close: () -> Unit) {
+fun DeckFull(core: Core, start: String = "", onClock: () -> Boolean = { false }, setClock: (Boolean) -> Unit = {}, close: () -> Unit) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     val d = core.deck
@@ -444,17 +447,20 @@ fun DeckFull(core: Core, start: String = "", close: () -> Unit) {
     var touched by remember { mutableStateOf(false) } // the first touch anywhere puts the hint away
     Box(Modifier.fillMaxSize().background(if (d.wallpaper) Color.Black.copy(alpha = d.lookDim) else d.lookBg ?: pal.content).windowInsetsPadding(WindowInsets.safeDrawing).padding(6.dp)
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); waitForUpOrCancellation(PointerEventPass.Initial); touched = true } }) {
-        if (d.layout == null || spaces.isEmpty()) {
+        // The clock stays while the computer is away (the rest of the Deck is the computer's).
+        if (spaces.isEmpty() || (d.layout == null && !onClock())) {
             Text(tr("Waiting for {name}…", "name" to (core.host?.name ?: "")), color = pal.muted, modifier = Modifier.align(Alignment.Center))
             CloseButton(Modifier.align(Alignment.TopEnd), close)
             return@Box
         }
-        // Levels, devices and the computer's use for the tiles, while it shows.
-        LaunchedEffect(Unit) { while (true) { d.askState(); delay(3000) } }
         // Opened from a page's shortcut: that page's space, on that page.
         val startSpace = spaces.firstOrNull { s -> start.isNotEmpty() && s.optJSONArray("pages").objs().any { it.optString("id") == start } }
         var spaceId by rememberSaveable { mutableStateOf((startSpace ?: spaces.first()).optString("id")) }
         val space = spaces.firstOrNull { it.optString("id") == spaceId } ?: spaces.first()
+        val isClock = space.optString("kind") == "clock"
+        LaunchedEffect(isClock) { setClock(isClock) }
+        // Levels, devices and the computer's use for the tiles, while they show.
+        LaunchedEffect(isClock) { while (!isClock) { d.askState(); delay(3000) } }
         val pageOf = remember { mutableStateMapOf<String, String>().apply { startSpace?.let { put(it.optString("id"), start) } } } // each space's page
         var step by remember { mutableStateOf(0 to 0) } // a three-finger page turn: (count, direction)
         var flash by remember { mutableStateOf<String?>(null) }
@@ -467,7 +473,7 @@ fun DeckFull(core: Core, start: String = "", close: () -> Unit) {
             val (sp, pg) = if (d.portrait) dy to dx else dx to dy
             val i = spaces.indexOf(space)
             if (sp != 0) { if (spaces.size > 1) toSpace(spaces[Math.floorMod(i + sp, spaces.size)]) }
-            else if (space.optString("kind") != "windows") step = (step.first + 1) to pg
+            else if (space.optString("kind") != "windows" && !isClock) step = (step.first + 1) to pg
         }
         val swipeNow by rememberUpdatedState(swipe) // the detector outlives recompositions
         // Showing the way to the window space: the first time a short picture that must be followed
@@ -484,6 +490,7 @@ fun DeckFull(core: Core, start: String = "", close: () -> Unit) {
         Column(Modifier.fillMaxSize().threeFingerSwipe(d.swipeSpaces) { dx, dy -> swipeNow(dx, dy) }
             .graphicsLayer { val o = -nudge.value * 28.dp.toPx(); if (d.portrait) translationY = o else translationX = o }) {
             if (space.optString("kind") == "windows") Column(Modifier.weight(1f)) { WindowSpace(d, space) }
+            else if (isClock) DeskClock(Modifier.weight(1f))
             else TileSpace(core, d, space, pageOf, editing = false, full = true, step = step, onPage = { flash = it }) { to -> spaces.firstOrNull { it.optString("id") == to }?.let(toSpace) }
             d.done?.second?.takeIf { it.isNotEmpty() && it != "busy" }?.let { Text(tr(it), color = pal.bad, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp)) }
         }
@@ -713,6 +720,8 @@ class DeckActivity : ComponentActivity() {
         fun open(ctx: Context, page: String = "") = ctx.startActivity(Intent(ctx, DeckActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("page", page))
     }
 
+    private var clock by mutableStateOf(false) // the Desk clock shows: open also while the computer is away
+
     private fun hold(portrait: Boolean) {
         val want = if (portrait) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (requestedOrientation != want) requestedOrientation = want
@@ -735,10 +744,10 @@ class DeckActivity : ComponentActivity() {
                 val v by core.version.collectAsState()
                 @Suppress("UNUSED_EXPRESSION") v
                 // Disconnected, or the computer took the Deck away: closed.
-                if (core.host == null || !core.deck.offered) LaunchedEffect(Unit) { delay(1500); if (core.host == null || !core.deck.offered) finish() }
-                LaunchedEffect(core.deck.portrait) { hold(core.deck.portrait) }
+                if ((core.host == null || !core.deck.offered) && !(clock && core.deck.clock)) LaunchedEffect(Unit) { delay(1500); if (core.host == null || !core.deck.offered) finish() }
+                LaunchedEffect(core.deck.portrait, core.deck.layout == null) { if (core.deck.layout != null) hold(core.deck.portrait) }
                 LaunchedEffect(core.deck.wallpaper, core.deck.lookBlur) { wallpaper(core.deck.wallpaper) }
-                DeckFull(core, start) { finish() }
+                DeckFull(core, start, { clock }, { clock = it }) { finish() }
             }
         }
     }

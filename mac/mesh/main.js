@@ -1804,6 +1804,7 @@ function loadHub() {
     shareSheet: (paths) => new (require('electron').ShareMenu)({ filePaths: paths }).popup(win && !win.isDestroyed() ? { browserWindow: win } : {}), // Photos › Share
     choose: () => dialog.showOpenDialog(win && !win.isDestroyed() ? win : undefined, { properties: ['openFile', 'openDirectory', 'multiSelections'] })
       .then((r) => (r.canceled ? [] : r.filePaths)),
+    callSound: { adb: svc && svc.phone.bridge.adb, serial: () => { const b = svc && svc.phone.bridge; const c = b && b.server && b.server.current; return (b && b.state === 'ready' && c && hubLink.current && c.deviceId === hubLink.current.deviceId && b.serial) || null; }, askMic: () => (systemPreferences.getMediaAccessStatus('microphone') === 'granted' ? Promise.resolve(true) : systemPreferences.askForMediaAccess('microphone')) }, // a call's sound over the connection (shared/callsound.js)
     tether: { adb: svc && svc.phone.bridge.adb, cableSerial: (id) => svc && svc.wired && svc.wired.cableSerial(id) }, // Internet over USB (shared/tether.js)
     phoneNet: { sysProxy: null, stateFile: path.join(app.getPath('userData'), 'phonenet-proxy.json') }, // the phone's internet here (shared/phonenet.js, #361)
     // Photo backup (Photos › settings, off): loaded only while it's on (shared/photo-backup.js).

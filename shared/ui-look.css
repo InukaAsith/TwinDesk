@@ -603,8 +603,8 @@ html:not(.skin) .device:is(.phone, .pc, .mac, .tv) {
 :root.glass:not(.skin) {
   /* The neighbour of a warm accent (red, orange, yellow, pink) is the one before it: red goes into plum, not into olive. */
   --glow-hue: hsl(from var(--accent) calc(h + clamp(-1 * var(--hue-b), min(h - 90, 300 - h) * 100, var(--hue-b))) s l);
-  --backdrop: radial-gradient(130% 95% at 0% 0%, rgb(from var(--accent) r g b / 0.2) 0%, rgb(from var(--accent) r g b / 0.176) 15%, rgb(from var(--accent) r g b / 0.132) 31%, rgb(from var(--accent) r g b / 0.08) 46%, rgb(from var(--accent) r g b / 0.036) 61%, rgb(from var(--accent) r g b / 0.01) 74%, rgb(from var(--accent) r g b / 0) 85%),
-    radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.14) 0%, rgb(from var(--glow-hue) r g b / 0.123) 16%, rgb(from var(--glow-hue) r g b / 0.092) 32%, rgb(from var(--glow-hue) r g b / 0.056) 48%, rgb(from var(--glow-hue) r g b / 0.025) 63%, rgb(from var(--glow-hue) r g b / 0.007) 77%, rgb(from var(--glow-hue) r g b / 0) 88%), var(--base);
+  --backdrop: radial-gradient(130% 95% at 0% 0%, rgb(from var(--accent) r g b / 0.29) 0%, rgb(from var(--accent) r g b / 0.255) 15%, rgb(from var(--accent) r g b / 0.191) 31%, rgb(from var(--accent) r g b / 0.116) 46%, rgb(from var(--accent) r g b / 0.052) 61%, rgb(from var(--accent) r g b / 0.014) 74%, rgb(from var(--accent) r g b / 0.0) 85%),
+    radial-gradient(120% 95% at 100% 100%, rgb(from var(--glow-hue) r g b / 0.203) 0%, rgb(from var(--glow-hue) r g b / 0.178) 16%, rgb(from var(--glow-hue) r g b / 0.133) 32%, rgb(from var(--glow-hue) r g b / 0.081) 48%, rgb(from var(--glow-hue) r g b / 0.036) 63%, rgb(from var(--glow-hue) r g b / 0.01) 77%, rgb(from var(--glow-hue) r g b / 0.0) 88%), var(--base);
 }
 @media (prefers-color-scheme: dark) {
   :root.glass:not(.skin) {
@@ -651,10 +651,10 @@ html:not(.skin) .focus-more { gap: 6px; padding: 5px 5px 5px 14px; border: 0; bo
 html:not(.skin) .nav-item { border-radius: 14px; }
 /* Light: the backdrop's colour comes through the cards; what's on them is clearer glass, not grey */
 @media (prefers-color-scheme: light) {
-  html.glass:not(.skin) { --pane: rgba(255, 255, 255, 0.5); --edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
+  html.glass:not(.skin) { --pane: rgba(255, 255, 255, 0.66); --edge: 0 0 0 0.5px rgba(28, 32, 56, 0.09), inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.7); }
   html.glass:not(.skin) :is(.card, .dir-card, .hg-when) {
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.36));
-    box-shadow: var(--edge), 0 6px 22px rgba(60, 70, 130, 0.08);
+    background: linear-gradient(168deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.24) 34%, rgba(255, 255, 255, 0.14) 70%, rgba(255, 255, 255, 0.34));
+    box-shadow: var(--edge), 0 1px 2px rgba(28, 32, 56, 0.05), 0 8px 24px rgba(28, 32, 56, 0.08);
   }
   html.glass:not(.skin) :is(.btn:not(.link, .primary), .seg, .tab-bar, .search-pill, select),
   html.glass:not(.skin) .dv-tile:not(.on, .editing *) { background-color: var(--pane); box-shadow: var(--edge), 0 1px 3px rgba(60, 70, 130, 0.09); }
@@ -700,8 +700,8 @@ html:not(.skin) .hub-media-bar .btn.on.on:not(.link) { background: color-mix(in 
 
 /* Light: the main button is a tint of the accent, not black */
 @media (prefers-color-scheme: light) {
-  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call) { background: color-mix(in srgb, var(--accent) 18%, #fff); color: oklch(from var(--accent) 0.42 c h); }
-  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 28%, #fff); color: oklch(from var(--accent) 0.42 c h); opacity: 1; }
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call) { background: color-mix(in srgb, var(--accent) 30%, #fff); color: oklch(from var(--accent) 0.38 c h); }
+  html:not(.skin) .btn.primary:not(.link, .danger, .cl-call):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 38%, #fff); color: oklch(from var(--accent) 0.38 c h); opacity: 1; }
 }
 html:not(.skin) .page input[type="search"]:not(.search-input) { border-color: transparent; border-radius: 12px; background-color: var(--fill); }
 
@@ -740,3 +740,44 @@ html:not(.skin) :is(.msg-bar, .msg-pills) > .gear-btn svg { width: 26px; height:
 html:not(.skin) .sec-link { height: 32px; padding: 0 12px; }
 .sections > .sec-nav { width: 206px; }
 @media (max-width: 760px) { .sections.tabs > .sec-nav { width: auto; } }
+
+/* What a page tells (UI.note): a neutral line with its sign in a coloured round, not a tinted strip; inside a card, no box of its own. */
+html:not(.skin) .note { --note-c: var(--accent); --note-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.5'/%3E%3Cpath d='M10 9.2v4.3M10 6.4v.1'/%3E%3C/svg%3E"); align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px; background: var(--card); line-height: 1.4; }
+html:not(.skin) .note:is(.warn, .bad) { --note-c: light-dark(#c77700, #ffb340); --note-i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3 2.5 16.5h15zM10 8.2v4M10 14.4v.1'/%3E%3C/svg%3E"); }
+html:not(.skin) .note.bad { --note-c: light-dark(#d92d2a, #ff6961); }
+html:not(.skin) .note[hidden] { display: none; }
+html:not(.skin) .note::before { content: ""; flex: none; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--note-c) 16%, transparent); box-sizing: border-box; }
+html:not(.skin) .note::after { content: ""; position: absolute; inset-inline-start: 24px; top: 50%; width: 18px; height: 18px; margin-top: -9px; background: var(--note-c); -webkit-mask: var(--note-i) center / contain no-repeat; mask: var(--note-i) center / contain no-repeat; }
+html:not(.skin) .note { position: relative; }
+html:not(.skin) .card .note { background: none; padding: 10px 2px; margin: 0; }
+html:not(.skin) .card .note::after { inset-inline-start: 10px; }
+html:not(.skin) .page-head .gear-btn { width: 40px; height: 40px; padding: 9px; border-radius: 50%; margin: 0; }
+html:not(.skin) .page-head .gear-btn svg { width: 22px; height: 22px; }
+html:not(.skin) .dv-vols .row + .row::before { display: none; }
+/* Calls: the sound's card on top, and its steps' drawings on a plate of their own. */
+html:not(.skin) .call-ask { padding: 18px 20px; gap: 18px; }
+html:not(.skin) .call-ask-ic.gi.gi.gi { width: 56px; height: 56px; border-radius: 18px; background: var(--gi) center / 38px 38px no-repeat, light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07)) !important; }
+html:not(.skin) .call-pic { box-sizing: border-box; width: 124px; height: 62px; padding: 9px 10px; border-radius: 16px; background: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.06)); stroke: light-dark(#8a8a8e, #a1a1a6); }
+/* A feature's own card (off, or nothing connected): the window's neutral card, whatever the feature's colour. */
+html:not(.skin) .feature-art .fa-hero { background: var(--card); border-color: transparent; box-shadow: none; }
+/* Messages and the small menus: the chosen one in the accent's soft tint, as the sidebar's, what you wrote in its soft tone. */
+html:not(.skin) .hub-thread { border-radius: 14px; }
+html:not(.skin) .hub-thread.active { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); }
+html:not(.skin) .hub-thread.active :is(.hub-thread-snippet, .hub-thread-time) { color: var(--muted); }
+html:not(.skin) .hub-bubble { border-radius: 18px; padding-inline: 14px; }
+html:not(.skin) .hub-bubble.out { background: var(--acc); color: var(--on-acc); border-end-end-radius: 6px; }
+html:not(.skin) .arrange-menu:not(.icons) { padding: 6px; border-radius: 16px; }
+html:not(.skin) .arrange-menu:not(.icons) button { min-height: 34px; border-radius: 10px; }
+html:not(.skin) .arrange-menu:not(.icons) button:is(:hover, :focus-visible) { background: var(--fill-on); color: var(--text); }
+html:not(.skin) .arrange-menu:not(.icons) button.red:is(:hover, :focus-visible) { color: var(--bad); }
+html:not(.skin) .call-ask .hint { color: var(--muted); line-height: 1.45; }
+html:not(.skin) .page-head { align-items: center; }
+html:not(.skin) .page-head > .titles { align-self: flex-start; }
+html:not(.skin) .page-head > .search-pill { margin-block: 0; align-self: center; }
+@media (prefers-color-scheme: light) {
+  html.glass:not(.skin, .solid) { --base: #e3e6ee; }
+  html.glass:not(.skin, .solid) .card .dv-tile:not(.on, .editing *) { background-color: rgba(255, 255, 255, 0.3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), 0 1px 2px rgba(28, 32, 56, 0.05); }
+  html.glass:not(.skin, .solid) .card :is(.btn:not(.link, .primary, .ico-only), .seg) { background-color: rgba(255, 255, 255, 0.45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 2px rgba(28, 32, 56, 0.06); }
+  html.glass:not(.skin, .solid) .card .btn:not(.link, .primary):hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.75); }
+  html.glass:not(.skin, .solid) .card .seg button.on { background-color: #fff; box-shadow: 0 1px 3px rgba(28, 32, 56, 0.16); }
+}

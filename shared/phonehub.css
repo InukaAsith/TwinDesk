@@ -423,3 +423,19 @@ body.notifpop.capsule { background: transparent; padding: 4px; }
 /* Attach: a paperclip */
 .hub-attach-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; align-self: flex-end; }
 .hub-attach-btn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Calls: the sound's setup, with its pictures (ui-calls.js), and the one-time prompt for it. */
+.call-pic { width: 112px; height: 49px; flex: none; margin-inline-end: 14px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.call-pic .a { stroke: var(--accent); }
+.call-pic .f { fill: var(--accent); stroke: none; }
+.call-pic .k { fill: #fff; stroke: none; }
+.call-ask { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 16px; }
+.call-ask[hidden] { display: none; }
+.call-ask > .text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.call-ask b { font-size: 15px; }
+.call-ask-ic { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; }
+.call-ask-ic > svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.7; }
+.call-ask-do { display: flex; gap: 8px; flex: none; }
+@media (max-width: 760px) { .call-ask { flex-wrap: wrap; } .call-ask > .text { flex-basis: 60%; } .call-ask-do { margin-inline-start: auto; } }
+.page-head .gear-btn { width: 34px; height: 34px; padding: 6px; flex: none; }
+.page-head .gear-btn[hidden] { display: none; }

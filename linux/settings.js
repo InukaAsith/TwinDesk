@@ -273,6 +273,7 @@ function normalize(s) {
     hub: {
       calls: bool(hub.calls, false), messages: bool(hub.messages, false), media: bool(hub.media, false), files: bool(hub.files, false),
       callAudio: bool(hub.callAudio, true), btDevices: btDevices(hub.btDevices),
+      callVia: ['auto', 'bt', 'link'].includes(hub.callVia) ? hub.callVia : 'auto', // the calls' sound: Bluetooth, TwinDesk's connection, or whichever there is (shared/phonehub.js)
       callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
       // Shared folders (shared/foldershare.js), both ways, off until switched on.
       shareMount: bool(hub.shareMount, false), shareServe: bool(hub.shareServe, false), shareFolder: typeof hub.shareFolder === 'string' ? hub.shareFolder.slice(0, 1000) : '',

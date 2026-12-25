@@ -21,12 +21,13 @@
     ['torch', t('Torch'), 'M7 2.5h6v4l-1.5 2.5V17.5h-3V9L7 6.5z'],
     ['dnd', t('Do not disturb'), 'M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M6 10h8'],
     ['rotate', t('Auto-rotate'), 'M3.5 10a6.5 6.5 0 0 1 11.3-4.4L16.5 7 M16.5 3v4h-4 M16.5 10a6.5 6.5 0 0 1-11.3 4.4L3.5 13 M3.5 17v-4h4'],
+    ['autobright', t('Auto-brightness'), 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z M10 2v2 M10 16v2 M2 10h2 M16 10h2 M4.4 4.4l1.4 1.4 M14.2 14.2l1.4 1.4 M4.4 15.6l1.4-1.4 M14.2 5.8l1.4-1.4'],
     ['saver', t('Battery saver'), 'M3.5 6.5h11v7h-11z M14.5 8.5h2v3h-2 M9 8v4 M7 10h4'],
   ];
   const QS_COLOR = {
     wifi: 'linear-gradient(#5ac8fa, #007aff)', bluetooth: 'linear-gradient(#5ac8fa, #007aff)', data: 'linear-gradient(#5ee07a, #30b94d)',
     hotspot: 'linear-gradient(#5ee07a, #30b94d)', torch: 'linear-gradient(#ffd60a, #ff9f0a)', dnd: 'linear-gradient(#7d7aff, #5856d6)',
-    rotate: 'linear-gradient(#64d2ff, #30b0c7)', saver: 'linear-gradient(#ffd60a, #ff9f0a)',
+    rotate: 'linear-gradient(#64d2ff, #30b0c7)', saver: 'linear-gradient(#ffd60a, #ff9f0a)', autobright: 'linear-gradient(#ffd60a, #ff9f0a)',
   };
   const QS_STANDARD = { rows: 1, items: ['wifi', 'bluetooth', 'dnd', 'torch'].map((id) => ({ id, s: 's' })) }; // the rest under Customize › Add
   // Shortcuts: what's done with the phone from here in a click; pages as their own sidebar tiles.
@@ -67,7 +68,19 @@
       const soundRow = row(t('Media volume'), '', [vol, ringer]);
       soundRow.classList.add('dv-sound');
       for (const b of ringer.el.children) b.title = b.textContent;
-      const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow] });
+      // The phone's other volumes, when it tells them (3.5.0 and later).
+      const vols = [['ring', t('Ring volume')], ['notification', t('Notification volume')], ['alarm', t('Alarm volume')]].map(([k, label]) => {
+        const sl = UI.slider({ min: 0, max: 100, step: 1, format: (v) => v + '%' }, (v) => doIt({ do: 'volume', stream: k, level: v / 100 }));
+        const r = row(label, '', [sl]);
+        r.classList.add('dv-sound');
+        return [k, sl, r];
+      });
+      // Folded under Media volume: a small arrow beside it shows them.
+      const volBox = el('div', { class: 'dv-vols', hidden: true }, vols.map((x) => x[2]));
+      const volMore = el('button', { class: 'dv-vol-more', title: t('Other volumes'), attrs: { type: 'button', 'aria-label': t('Other volumes'), 'aria-expanded': 'false' } }, [UI.lineIcon('chevron')]);
+      volMore.onclick = () => { volBox.hidden = !volBox.hidden; volMore.setAttribute('aria-expanded', String(!volBox.hidden)); };
+      soundRow.querySelector('.controls').append(volMore);
+      const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow, volBox] });
       const qsCard = qsTiles.el;
       const pair = D.tilePair(shortcuts, qsTiles); // side by side when there's room
 
@@ -149,6 +162,12 @@
           }));
           soundRow.hidden = qs.volume == null;
           if (qs.volume != null) vol.set(Math.round(qs.volume * 100));
+          for (const [k, sl, r] of vols) {
+            r.hidden = !qs.vols || qs.vols[k] == null;
+            if (!r.hidden) sl.set(Math.round(qs.vols[k] * 100));
+          }
+          volMore.hidden = vols.every((x) => x[2].hidden);
+          if (volMore.hidden) volBox.hidden = true;
           ringer.el.hidden = !qs.ringer;
           if (qs.ringer) ringer.set(qs.ringer);
         }

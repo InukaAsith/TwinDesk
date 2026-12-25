@@ -196,6 +196,7 @@
 .arrange-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 30px; padding: 4px 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .arrange-menu button:hover, .arrange-menu button:focus-visible { background: var(--accent, #0a84ff); color: #fff; outline: 0; }
 .arrange-menu button.on { font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent, #0a84ff); }
+.arrange-menu button.red:not(:hover, :focus-visible) { color: var(--red, #ff453a); }
 .arrange-menu svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .arrange-menu hr { border: 0; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.25)); margin: 4px 6px; }
 .arrange-menu.icons { display: grid; grid-template-columns: repeat(7, 32px); gap: 2px; min-width: 0; }

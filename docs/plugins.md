@@ -460,7 +460,7 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
 
 ### screen
 
-Since TwinDesk 3.4.3. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
+Since TwinDesk 3.5.0. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
 once*, *For an hour*, *Always allow* or *Deny*. The answer is kept by TwinDesk, shown in the plugin's rows in the Plugins window
 with when it was last used, and changed or taken back there at any time. A plugin can't answer or change it.
 

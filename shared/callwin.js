@@ -27,7 +27,7 @@ function wire() {
 function view() {
   if (!hub) return null;
   const v = hub.view;
-  return { call: v.call, ended: v.ended, muted: v.muted, audio: v.audio, phone: v.name };
+  return { call: v.call, ended: v.ended, muted: v.muted, audio: v.audio, link: v.callAudio ? v.link : null, phone: v.name };
 }
 
 // Where it goes: the corner notifications use (top right on a Mac and Linux, bottom right on Windows).

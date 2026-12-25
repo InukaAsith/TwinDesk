@@ -12,6 +12,7 @@ const QS = {
   // svc bluetooth is Android 13+; the manager command before that.
   bluetooth: (on) => `svc bluetooth ${on ? 'enable' : 'disable'} 2>/dev/null || cmd bluetooth_manager ${on ? 'enable' : 'disable'}`,
   saver: (on) => `cmd power set-mode ${on ? 1 : 0} 2>/dev/null || settings put global low_power ${on ? 1 : 0}`,
+  autobright: (on) => `settings put system screen_brightness_mode ${on ? 1 : 0}`,
   rotate: (on) => `settings put system accelerometer_rotation ${on ? 1 : 0}`,
 };
 

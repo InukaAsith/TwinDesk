@@ -51,6 +51,7 @@ object SearchIndex {
         Entry("Accent colour", { tr("Accent colour") }, "color, accent, tint, look, appearance", "General", ""),
         Entry("Arrange the pages", { tr("Arrange the pages") }, "sidebar order, bottom bar, reorder, customize tabs, arrange, move tabs", "General", ""),
         Entry("Modules: turn pages off", { tr("Modules: turn pages off") }, "modules, hide pages, disable features, lighter", "General", ""),
+        Entry("Desk clock", { tr("Desk clock") }, "bedside clock, stand, dock, tasks, to-do list, reminder, always on clock, night clock", "Deck", ""),
         Entry("Run in the background", { tr("Run in the background") }, "background, battery, stay connected, keep running", "General", ""),
         Entry("Battery and performance", { tr("Battery and performance") }, "battery saver, power, prioritize performance, ping, idle", "General", ""),
         Entry("Permissions", { tr("Permissions") }, "allow, access, privacy, accessibility, screen recording, permission", "General", ""),
