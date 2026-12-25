@@ -12,8 +12,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 ## 3.4.2
 
 ### Notchie, a new plugin
-- **[Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)** puts your screen's edge to work, in a notch,
-  an island or a small round, on Windows, Mac and Linux: music with lyrics, windows and desktops, your phones and
+- **[Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)** is a notch for all your devices, a dynamic island
+  that does things, on Windows, Mac and Linux: music with lyrics, windows and desktops, your phones and
   computers, notifications, batteries, a file shelf, your day, notes and Gemini. A Mac's own notch is used where there is
   one. Get it in **General › Plugins & Modules › Open › Browse**. It needs 3.4.2.
 
