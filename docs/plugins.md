@@ -224,7 +224,7 @@ for it. A plugin that shows the screen or runs something for others should still
 
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -274,6 +274,10 @@ listener to its last, once for all plugins.
 | `file.received` | `{device, paths, count, complete}` | TwinDesk |
 | `media` | `{device, app, title, artist, album, playing}` | Windows, macOS and MPRIS say; the phone too (Media controls on) |
 | `kvm` | `{mode, device}`: 'home', or where the mouse and keyboard are | TwinDesk |
+| `computer.fullscreen` (3.4.2) | `{on}`: an app covers the whole screen, or no longer | Windows says. Not on macOS and Linux: `why` says so |
+| `computer.windowDrag` (3.4.2) | `{at, id, x, y}`: a window held by its title bar: `at` is `start`, `move` or `end` | Windows says, and only while a plugin listens |
+| `transfers` (3.4.2) | `{moving}`: a transfer of File Sharing started or ended; how many are going | How far each is: `control.transfers()`, asked while one moves |
+| `rezume` (3.4.2) | `{offer}`: what the other device offers to go on with, as `control.rezume.offer()`, or null | TwinDesk (ReZume on) |
 
 `events.now(name)` reads how something is at this moment, once, and watches nothing: a promise of what the event gives, or
 null where this computer can't tell. For `wifi`, `app.front`, `computer.battery` (this computer's), `computer.locked`
@@ -299,7 +303,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
 | `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |
 | `files.list(path, id)` `.save(paths, id)` `.upload(folder, localPaths, id)` `.rename(path, name, id)` `.mkdir(folder, name, id)` `.delete(paths, id)` | paths are inside the phone's shared storage, '' its top. list: `{path, items, free, total}` |
-| `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position}` or null |
+| `media.state(id)` `.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos}, id)` | state: `{app, appName, title, artist, album, playing, duration, position, art}` or null; `art` (3.4.2): the cover, a data URL or '' |
 | `apps.list(id)` `.open(appId, id)` | open: the app in a window here, as from its page (needs wireless debugging or TwinDesk's own screen sharing) |
 | `toggles.get(id)` `.set(name, value, id)` | wifi, bluetooth, data, hotspot, torch, dnd, rotate, saver: true or false; volume 0–1; ringer normal, vibrate, silent. What the phone can't change it refuses |
 | `ring(on, id)` `lock(id)` | |
@@ -335,10 +339,17 @@ An iPhone has only what TwinDesk has there: no calls, messages or notifications 
   has it, without those of modules that are off. `control.pages.open(id)` opens its window there.
 - `control.devices.list()` → `[{id, name, os, phone, connected, near, connect}]`: the devices paired with this computer.
   `control.devices.connect(id)` connects one that is near (`connect` is true). It never pairs a new one.
+- Since 3.4.2 `list()` also has `battery` (0 to 100, or null) and `charging`, a computer's too, and:
+  `control.devices.state(id)` → `{can, battery, charging, volume, bluetooth, dnd, ringing}` or null, what that phone or computer
+  says of itself (null where it doesn't); `control.devices.do(id, what, value)`: `ring` `ringStop` `lock` `sleep`, `bluetooth` and
+  `dnd` with true or false, `volume` with 0 to 1. `can` has the ones it takes. Any TwinDesk at the other end will do.
 
 - `control.portals.get()` → `{supported, on, mine, peers: [{id, name, displays, rules}]}`, Mouse › Cursor portals; `.set(rules, device)` → `{ok, why}`.
 - `control.shelf.open('shelf' or 'recent')`, `control.shelf.add(paths)`: File Shelf's window. `control.transfers()`: File Sharing ›
   Transfers. `control.apps()`: the other computer's apps, after `control.run('listApps')`.
+- Since 3.4.2: `control.screen(id)`, another computer's screen in a window here, as Receive screen's button (a phone's: `phone.screen(id)`).
+  `control.rezume.offer()` → `{id, kind: 'web', 'doc', 'app' or 'window', title, name, url, app, icon, at}` or null, what the other device
+  offers to go on with; `.take()` opens it here, `.dismiss()` leaves it.
 - `control.run(name, …args)`: more of what TwinDesk's window does, with the arguments its page gives (`*/ipc.js`). `control.can()`
   lists what this app has of: `pauseSend` `resumeSend` `forgetSend` `cancelDrop` `transfer` `pinHistory` `muteNotifApp`
   `openReceivedFolder` `openDrive` `listApps` `launchApp` `wakePeer` `refreshFound` `openMonitor` `remoteScreen` `iosScreen`
@@ -379,7 +390,7 @@ has no frame and may be of any size.
 
 | Option | |
 |---|---|
-| `at` | `'top'` `'bottom'` `'left'` `'right'`: the middle of that edge of the display, kept as displays change; or `{x, y}` |
+| `at` | `'top'` `'bottom'` `'left'` `'right'`: the middle of that edge of the display, kept as displays change; or `{x, y}`. Since 3.4.2 also `'top-left'` `'top-right'` `'bottom-left'` `'bottom-right'` |
 | `display` | the id of the display for `at`; without it, the one the pointer is on |
 | `over: true` | over the menu bar, the taskbar and full-screen apps |
 | `transparent: true` | only what the page draws is seen |
@@ -387,6 +398,8 @@ has no frame and may be of any size.
 | `focusable: false` | it never takes the keyboard |
 
 - `win.place({at, display, width, height})`: another size or place, growing from its edge. `win.clickThrough(on)`.
+- `win.shape({x, y, width, height})` (3.4.2): only this part of it is there, and what is under the rest gets the clicks; `null`: all of it. `win.keyboard(on)` (3.4.2): one with `focusable: false` takes the keyboard while something is typed in it, and gives it back.
+  Nothing moves or is sized, so an animation inside doesn't jump. On a Mac it returns false: `place` it.
 - Files dropped on it (`files` capability): in the page `TwinDesk.drop([...event.dataTransfer.files])`, and `win.on('drop', paths)`
   in the plugin gets their paths. The page never does.
 - Files out of it (`files`): `win.drag(paths)`, asked for by its page's `dragstart`.
@@ -404,6 +417,30 @@ const [to] = ctx.devices.list();
 const strip = ctx.window.open({ html: 'strip.html', at: 'left', width: 2, height: 300, transparent: true, focusable: false, focus: false });
 strip.on('message', () => ctx.control.kvm.to(to.id, { display: ctx.control.kvm.displays(to.id)[0].id, side: 'top', offset: 0.5 })); // sent on mouseenter
 ```
+
+### computer
+
+Since TwinDesk 3.4.2; an older one refuses a plugin that has it in `needs`, and gives no `ctx.computer` to one that has it in
+`wants`. This computer, as the Deck and TwinDesk's helper already read and change it. Each call is one question or one
+command, a promise; nothing is watched for it. Levels are 0 to 1. For changes, listen to `events`: a volume changed
+elsewhere has none.
+
+| `computer.` | |
+|---|---|
+| `can()` | `{sound, mixer, media, brightness, bluetooth, windows, apps, share}`, at once: false where this computer hasn't it |
+| `share(paths)` | the system's own Share for files, at the pointer: the Mac's menu (AirDrop is in it), Windows' Share. None on Linux |
+| `sound.get()` | `{level, muted, mic: {level, muted}, outputs, inputs}`, the last two `[{id, name, on}]` |
+| `sound.set({level, muted})` `.mic({level, muted})` `.output(id)` `.input(id)` | either of the two may be left out |
+| `mixer.list()` `.set(name, {level, muted})` | each app's volume, `[{name, level, muted}]`. Not on a Mac |
+| `media.now({art})` | `{app, title, artist, album, playing, position, duration}` or null. Seconds; null where the app doesn't say. With `art: true` also the cover, a data URL or '' (on Linux only one that is a file) |
+| `media.act('play', 'pause', 'toggle', 'next', 'prev' or 'seek', {pos})` | |
+| `brightness.list()` `.set(level, id)` | `[{id, name, level, internal}]` |
+| `bluetooth.get()` `.set(on)` `.connect(id, on)` | `{on, devices: [{id, name, connected, audio}]}` |
+| `windows.list()` `.act(id, 'front', 'minimize', 'restore' or 'close')` `.place(id, {x, y, width, height})` `.snap(id, {x, y, width, height}, {display, next})`: a part of its display, 0 to 1, or of another. `.board()` → `{apps: [{name, icon, windows: [{id, title, minimized, front, display, x, y, width, height}]}], displays}`, places 0 to 1; also `desktops: [{id, name, current, windows}]` and `can: {add, move}`. `.desktop(id)` goes to a virtual desktop (`'new'`: a new one), `.desktop(id, window)` moves a window there. Desktops: Windows and macOS, moving: Windows | `[{id, app, title, minimized, front, x, y, width, height}]`. Not on Wayland |
+| `apps.list({icons})` `.open(id)` | `[{id, name, icon}]` |
+| `state()` | `{dark, cpu, memory, temp}`: cpu since the last ask |
+
+Position moves on by itself while something plays: ask once and count, don't ask each second.
 
 ### crossing
 

@@ -4190,5 +4190,15 @@
   "Shows while photos are copied here": "照片複製到此處時顯示",
   "Shows while a browser is connected": "有瀏覽器連線時顯示",
   "{count} new": "{count} 則新內容",
-  "{count} open there": "對方開啟 {count} 個"
+  "{count} open there": "對方開啟 {count} 個",
+  "Requires TwinDesk {version} or later": "需要 TwinDesk {version} 或更高版本",
+  "Not made for this version of TwinDesk": "不適用於此版本的 TwinDesk",
+  "1 download": "1 次下載",
+  "{n} downloads": "{n} 次下載",
+  "What the phone can be": "手機可以當作什麼",
+  "Wireless debugging is off": "無線偵錯已關閉",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "用於在視窗中開啟手機應用程式、在此顯示整個螢幕以及使用相機。手機只會詢問一次。",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "與你所有裝置的一個對話：傳送訊息、連結、圖片或檔案，它會出現在每台裝置上。用頂端的開關開啟。",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "檢視和變更此電腦的音效、正在播放的媒體、亮度、藍牙、視窗和應用程式",
+  "Only Windows tells of apps in full screen": "只有 Windows 會回報全螢幕應用程式"
 });

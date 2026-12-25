@@ -4188,5 +4188,15 @@
   "Shows while photos are copied here": "Shows while photos are copied here",
   "Shows while a browser is connected": "Shows while a browser is connected",
   "{count} new": "{count} new",
-  "{count} open there": "{count} open there"
+  "{count} open there": "{count} open there",
+  "Requires TwinDesk {version} or later": "Requires TwinDesk {version} or later",
+  "Not made for this version of TwinDesk": "Not made for this version of TwinDesk",
+  "1 download": "1 download",
+  "{n} downloads": "{n} downloads",
+  "What the phone can be": "What the phone can be",
+  "Wireless debugging is off": "Wireless debugging is off",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "For phone apps in windows, the whole screen here and the camera. The phone asks once.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps",
+  "Only Windows tells of apps in full screen": "Only Windows tells of apps in full screen"
 });

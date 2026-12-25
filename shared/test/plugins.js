@@ -43,6 +43,8 @@ function zip(list) { // [{name, data, mode?, lie?}]
   }
   const fits = (x, sys = 'win', v = '3.3.5') => M.fit(M.manifest({ ...base, ...x }).m, sys, v).ok;
   assert.ok(fits({ engines: { twindesk: '>=3.3.0 <4' } }) && !fits({ engines: { twindesk: '>=3.4.0' } }) && !fits({ platforms: ['mac'] }) && !fits({ engines: { twindesk: '*' } }));
+  const why = (twindesk) => M.fit(M.manifest({ ...base, engines: { twindesk } }).m, 'win', '3.4.1').why;
+  assert.deepStrictEqual(['>=3.4.1', '>=3.4.2', '>=4', '>=3 <3.4'].map(why), ['', 'Requires TwinDesk 3.4.2 or later', 'Requires TwinDesk 4.0.0 or later', 'Not made for this version of TwinDesk']);
   assert.deepStrictEqual(M.page([{ title: 'T', rows: [{ label: '<b>', button: { op: 'go', label: 'Go' } }, { label: 'x', button: { op: '../x' } }] }])[0].rows.map((r) => !!r.button), [true, false]);
 
   // ---- the store ----
@@ -64,6 +66,14 @@ function zip(list) { // [{name, data, mode?, lie?}]
   assert.throws(() => Store.parseIndex(text, sign(text), key, 6), /older/, 'an old list again');
   const list = Store.pick(index, 'win', 'x64', '3.3.5');
   assert.deepStrictEqual(list.map((x) => [x.id, x.version, x.why, x.homepage]), [['demo', '1.10.0', undefined, ''], ['maconly', '', 'system', ''], ['plain', '', 'system', '']], 'the newest that fits, https only');
+  // One that can't run here is never offered, and says what it takes.
+  const only = (...versions) => { const [x] = Store.pick({ plugins: [{ id: 'demo', versions: versions.map((v, i) => ({ version: `1.${i}.0`, files: [file()], ...v })) }] }, 'win', 'x64', '3.4.1'); return [x.version, x.why, x.min]; };
+  assert.deepStrictEqual(only({ twindesk: '>=3.4.2' }, { twindesk: '>=3.10.0' }), ['', 'newer', '3.4.2'], 'the lowest that will do');
+  assert.deepStrictEqual(only({ twindesk: '>=3.3.0 <3.4' }), ['', 'old', '']);
+  assert.deepStrictEqual(only({ must: ['peer', 'telepathy'], needs: ['peer', 'telepathy'] }), ['', 'newer', ''], 'it needs what this TwinDesk doesn’t have');
+  assert.deepStrictEqual(only({ api: M.API + 1 }), ['', 'newer', '']);
+  assert.deepStrictEqual(only({ must: ['peer'], needs: ['peer', 'telepathy'], api: M.API }), ['1.0.0', undefined, undefined], 'only wants it: fine without');
+  assert.deepStrictEqual(only({}, { twindesk: '>=3.4.2' }), ['1.0.0', undefined, undefined], 'its last version that fits');
   const answers = { 'https://x.test/a': pkg, 'https://s.test/index.json': Buffer.from(text), 'https://s.test/index.json.sig': Buffer.from(sign(text)) };
   const fetch = async (u) => new Response(answers[u] || '', { status: answers[u] ? 200 : 404 });
   assert.strictEqual((await Store.fetchIndex({ fetch, base: 'https://s.test/', key })).serial, 5);

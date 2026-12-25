@@ -1225,5 +1225,14 @@
   "One pattern per line, as in .gitignore. Such as *.mp4 or /Private/": "По одному шаблону в строке, как в .gitignore. Например, *.mp4 или /Private/",
   "Stop syncing": "Остановить синхронизацию",
   "The files stay on both devices": "Файлы остаются на обоих устройствах",
-  "Overlaps {folder}": "Пересекается с {folder}"
+  "Overlaps {folder}": "Пересекается с {folder}",
+  "Gyro": "Гироскоп",
+  "Controller": "Контроллер",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} видит его как PlayStation DualShock 4",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Гироскоп контроллера — это гироскоп этого устройства. Разрешите TwinDesk считывать его движение.",
+  "Desktops": "Рабочие столы",
+  "Desktop {n}": "Рабочий стол {n}",
+  "New desktop": "Новый рабочий стол"
 }

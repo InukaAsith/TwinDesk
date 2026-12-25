@@ -8,6 +8,9 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Collections.Generic;
+using System.Threading;
+using System.Windows.Forms;
 
 namespace MacShare
 {
@@ -44,6 +47,101 @@ namespace MacShare
                 return r.left <= mi.monitor.left && r.top <= mi.monitor.top && r.right >= mi.monitor.right && r.bottom >= mi.monitor.bottom;
             }
             catch { return false; }
+        }
+    }
+
+    // The same, as it starts and ends, for a plugin that asks (sysWatch "fullscreen", SysWatch.cs): the shell says so
+    // (an appbar's ABN_FULLSCREENAPP), or another window comes to the front, and then it's looked at once. No polling,
+    // and nothing, no thread either, until one is asked for.
+    static class FullscreenWatch
+    {
+        delegate void WinEventProc(IntPtr hook, uint ev, IntPtr h, int obj, int child, uint thread, uint time);
+        [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc fn, uint pid, uint thread, uint flags);
+        [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+        [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public int cbSize; public IntPtr hWnd; public int uCallbackMessage; public int uEdge; public int l, t, r, b; public IntPtr lParam; }
+        [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(int msg, ref APPBARDATA d);
+        const int ABM_NEW = 0, ABM_REMOVE = 1, ABN_FULLSCREENAPP = 2, WM_BAR = 0x8002, WM_END = 0x8001, SETTLE_MS = 350;
+
+        static readonly object gate = new object();
+        static Watch watch;
+
+        public static void Set(bool want, Action<Dictionary<string, object>> to)
+        {
+            lock (gate)
+            {
+                if (want == (watch != null)) return;
+                if (want) watch = new Watch(to); else { watch.End(); watch = null; }
+            }
+        }
+
+        class Watch
+        {
+            readonly Action<Dictionary<string, object>> emit;
+            readonly ManualResetEvent up = new ManualResetEvent(false);
+            Sink sink;
+            WinEventProc proc; // kept alive
+            System.Windows.Forms.Timer settle; // once after a change: the window is there before it covers the screen
+            bool was;
+
+            public Watch(Action<Dictionary<string, object>> to)
+            {
+                emit = to;
+                Thread t = new Thread(Run);
+                t.IsBackground = true;
+                t.SetApartmentState(ApartmentState.STA);
+                t.Start();
+                up.WaitOne(3000);
+            }
+
+            public void End() { Sink s = sink; if (s != null) PostMessage(s.Handle, WM_END, IntPtr.Zero, IntPtr.Zero); }
+
+            void Soon() { settle.Stop(); settle.Start(); }
+
+            void Run()
+            {
+                sink = new Sink(this);
+                settle = new System.Windows.Forms.Timer();
+                settle.Interval = SETTLE_MS;
+                settle.Tick += delegate { settle.Stop(); Look(); };
+                APPBARDATA d = new APPBARDATA();
+                d.cbSize = Marshal.SizeOf(typeof(APPBARDATA));
+                d.hWnd = sink.Handle;
+                d.uCallbackMessage = WM_BAR;
+                SHAppBarMessage(ABM_NEW, ref d); // told only: it takes no room on any edge
+                proc = delegate { Soon(); };
+                IntPtr hook = SetWinEventHook(3, 3, IntPtr.Zero, proc, 0, 0, 0);
+                up.Set();
+                Look();
+                Application.Run();
+                settle.Stop();
+                settle.Dispose();
+                if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+                SHAppBarMessage(ABM_REMOVE, ref d);
+                sink.DestroyHandle();
+            }
+
+            void Look()
+            {
+                bool now = FullscreenGuard.Active();
+                if (now == was) return;
+                was = now;
+                Dictionary<string, object> e = new Dictionary<string, object>();
+                e["event"] = "sys"; e["who"] = "fullscreen"; e["on"] = now;
+                emit(e);
+            }
+
+            class Sink : NativeWindow
+            {
+                readonly Watch w;
+                public Sink(Watch w) { this.w = w; CreateHandle(new CreateParams()); }
+                protected override void WndProc(ref Message m)
+                {
+                    if (m.Msg == WM_END) { Application.ExitThread(); return; }
+                    if (m.Msg == WM_BAR && m.WParam.ToInt32() == ABN_FULLSCREENAPP) w.Soon();
+                    base.WndProc(ref m);
+                }
+            }
         }
     }
 }

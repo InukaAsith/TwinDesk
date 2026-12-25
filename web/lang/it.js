@@ -621,5 +621,11 @@ window.TwinDeskWeb = { lang: 'it', messages: {
   "Turn the phone to move the pointer · tap to click": "Ruota il telefono per muovere il puntatore · tocca per cliccare",
   "Use this {device} as a trackpad, keyboard, air mouse, presentation remote or gamepad for {name}.": "Usa questo {device} come trackpad, tastiera, mouse aereo, telecomando per presentazioni o gamepad per {name}.",
   "Laser": "Laser",
-  "Hold to point the laser": "Tieni premuto per puntare il laser"
+  "Hold to point the laser": "Tieni premuto per puntare il laser",
+  "Gyro": "Giroscopio",
+  "Controller": "Controller",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} lo vede come un DualShock 4 PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Il giroscopio del controller è quello di questo dispositivo. Consenti a TwinDesk di leggerne il movimento.",
 } };

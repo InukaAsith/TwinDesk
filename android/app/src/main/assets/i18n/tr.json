@@ -1715,5 +1715,13 @@
   "{name} didn’t answer": "{name} yanıt vermedi",
   "{name} is unlocked": "{name} kilidi açık",
   "{name} locks when this phone moves away": "Bu telefon uzaklaşınca {name} kilitlenir",
-  "{name} not connected": "{name} bağlı değil"
+  "{name} not connected": "{name} bağlı değil",
+  "Gyro": "Jiroskop",
+  "Controller": "Kumanda",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} onu PlayStation DualShock 4 olarak görür",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "Kumandanın jiroskobu bu cihazınkidir. TwinDesk'in hareketini okumasına izin verin.",
+  "Desktops": "Masaüstleri",
+  "New desktop": "Yeni masaüstü"
 }

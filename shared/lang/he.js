@@ -4293,5 +4293,15 @@
   "Shows while photos are copied here": "מוצג כל עוד תמונות מועתקות לכאן",
   "Shows while a browser is connected": "מוצג כל עוד דפדפן מחובר",
   "{count} new": "{count} חדשים",
-  "{count} open there": "{count} פתוחים שם"
+  "{count} open there": "{count} פתוחים שם",
+  "Requires TwinDesk {version} or later": "דורש TwinDesk {version} ומעלה",
+  "Not made for this version of TwinDesk": "לא מיועד לגרסה הזו של TwinDesk",
+  "1 download": "הורדה אחת",
+  "{n} downloads": "{n} הורדות",
+  "What the phone can be": "מה הטלפון יכול להיות",
+  "Wireless debugging is off": "ניפוי שגיאות אלחוטי כבוי",
+  "For phone apps in windows, the whole screen here and the camera. The phone asks once.": "לאפליקציות של הטלפון בחלונות, לכל המסך כאן ולמצלמה. הטלפון שואל פעם אחת.",
+  "One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.": "שיחה אחת עם כל המכשירים שלך: שלח הודעה, קישור, תמונה או קובץ והם יופיעו בכולם. הפעל אותה במתג שלמעלה.",
+  "View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps": "הצגה ושינוי של הצליל, המדיה המתנגנת, הבהירות, ה-Bluetooth, החלונות והאפליקציות במחשב הזה",
+  "Only Windows tells of apps in full screen": "רק Windows מדווח על אפליקציות במסך מלא"
 });

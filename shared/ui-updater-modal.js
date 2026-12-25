@@ -43,67 +43,6 @@
     }
   }
 
-  function parseMarkdownNotes(raw) {
-    if (!raw || typeof raw !== 'string' || !raw.trim()) {
-      return `<p class="updater-empty-notes">${escapeHtml(t('No release notes provided for this version.'))}</p>`;
-    }
-
-    const lines = raw.split(/\r?\n/);
-    const html = [];
-    let inList = false;
-
-    const closeList = () => {
-      if (inList) {
-        html.push('</ul>');
-        inList = false;
-      }
-    };
-
-    const formatInline = (text) => {
-      let s = escapeHtml(text);
-      s = s.replace(/`([^`]+)`/g, '<code class="mono">$1</code>');
-      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-      s = s.replace(/(^|[\s(])#(\d+)([\s),.]|$)/g, '$1<span class="updater-issue">#$2</span>$3');
-      s = s.replace(/(^|[\s(])@([a-zA-Z0-9_-]+)([\s),.]|$)/g, '$1<span class="updater-mention">@$2</span>$3');
-      // Links stay text: this window doesn't open new windows, so a click would open a bare one
-      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
-      return s;
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) {
-        closeList();
-        continue;
-      }
-
-      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
-      if (hMatch) {
-        closeList();
-        const level = Math.min(hMatch[1].length + 2, 5);
-        html.push(`<h${level} class="updater-heading">${formatInline(hMatch[2])}</h${level}>`);
-        continue;
-      }
-
-      const liMatch = line.match(/^[-*]\s+(.+)$/);
-      if (liMatch) {
-        if (!inList) {
-          html.push('<ul class="updater-list">');
-          inList = true;
-        }
-        html.push(`<li>${formatInline(liMatch[1])}</li>`);
-        continue;
-      }
-
-      closeList();
-      html.push(`<p class="updater-p">${formatInline(line)}</p>`);
-    }
-
-    closeList();
-    return html.join('\n');
-  }
-
   function createElements() {
     if (overlay) return;
 
@@ -370,7 +309,7 @@
     overlay._refs.linkBtn.textContent = u.canInstall ? t('Download from GitHub ↗') : t('View on GitHub ↗');
 
     // Release Notes
-    notesBox.innerHTML = parseMarkdownNotes(u.releaseNotes);
+    notesBox.innerHTML = window.ReleaseNotes.html(u.releaseNotes, t);
 
     overlay.hidden = false;
     updateBtn.focus();

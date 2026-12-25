@@ -19,6 +19,27 @@ UI.adbMessage = (message, device) => {
   return install ? t('Couldn’t install ({error})', { error: t(install[1]) }) : t(text);
 };
 
+// The connected Android phone's Home: wireless debugging while it isn't on, with Set Up, which asks the phone and
+// opens Connection, where its steps are. Once it's on the card goes; while it's being looked for, it stays as it was.
+UI.adbOffCard = () => {
+  const t = (s) => (window.I18n ? window.I18n.t(s) : s);
+  const set = UI.button(t('Set Up'), () => { UI.api.phoneRetry(); UI.go('connection'); }, 'small primary');
+  const row = UI.row(t('Wireless debugging is off'), '', [set]);
+  const card = UI.card(t('Wireless debugging'), [row]);
+  card.hidden = true;
+  return {
+    el: card,
+    update(s) {
+      const ph = s.phone || {};
+      const state = (ph.bridge && ph.bridge.state) || 'off';
+      const ble = !!(s.net && s.net.transport === 'ble'); // over Bluetooth there is none to turn on
+      if (!ph.connected || ph.connected.os === 'ios' || ble || state === 'ready') card.hidden = true;
+      else if (state !== 'connecting') card.hidden = false;
+      row.setHint(t('For phone apps in windows, the whole screen here and the camera. The phone asks once.'));
+    },
+  };
+};
+
 UI.adbCard = () => {
   const { el, api } = UI;
   const t = (text, vars) => window.I18n ? window.I18n.t(text, vars) : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);

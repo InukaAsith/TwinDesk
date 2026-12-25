@@ -7,6 +7,9 @@
 // twindesk-pad ds4: a PlayStation DualShock 4 instead (#266), with Sony's ids and the layout of the
 // kernel's hid-playstation driver (Cross Circle Square Triangle, L2/R2 as buttons too), for games
 // that only take a PlayStation controller.
+// twindesk-pad ds4 motion: with its gyro, as the kernel's driver has it: a second device, "… Motion Sensors". 28 bytes
+// a state: the 12 above (bit 14: PS), then i16 gyro x y z (1/16 degree a second), i16 accelerometer x y z
+// (1/8192 g), u16 touch x y (no use here yet: read and left).
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -21,13 +24,44 @@ static const int DS4_KEYS[10] = { BTN_SOUTH, BTN_EAST, BTN_WEST, BTN_NORTH, BTN_
 
 static int fd = -1;
 
-static void emit(int type, int code, int value) {
+static void emitTo(int fd, int type, int code, int value) {
   struct input_event ev;
   memset(&ev, 0, sizeof ev);
   ev.type = type;
   ev.code = code;
   ev.value = value;
   if (write(fd, &ev, sizeof ev) < 0) { /* the device went: stdin closing ends it */ }
+}
+static void emit(int type, int code, int value) { emitTo(fd, type, code, value); }
+
+// The motion sensors' own device, as hid-playstation makes it. -1: this kernel has none of it; the gamepad works on.
+static int motionDevice(void) {
+  int m = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
+  if (m < 0) return -1;
+  ioctl(m, UI_SET_EVBIT, EV_ABS);
+  ioctl(m, UI_SET_PROPBIT, INPUT_PROP_ACCELEROMETER);
+  static const int CODES[6] = { ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ };
+  int bad = 0;
+  for (int i = 0; i < 6; i++) {
+    struct uinput_abs_setup a;
+    memset(&a, 0, sizeof a);
+    a.code = CODES[i];
+    a.absinfo.minimum = -32768;
+    a.absinfo.maximum = 32767;
+    a.absinfo.resolution = i < 3 ? 8192 : 16; // a g, a degree a second
+    a.absinfo.fuzz = i < 3 ? 16 : 0;
+    ioctl(m, UI_SET_ABSBIT, CODES[i]);
+    bad |= ioctl(m, UI_ABS_SETUP, &a);
+  }
+  struct uinput_setup s;
+  memset(&s, 0, sizeof s);
+  s.id.bustype = BUS_USB;
+  s.id.vendor = 0x054c;
+  s.id.product = 0x09cc;
+  s.id.version = 0x8111;
+  snprintf(s.name, UINPUT_MAX_NAME_SIZE, "TwinDesk Wireless Controller Motion Sensors");
+  if (bad || ioctl(m, UI_DEV_SETUP, &s) || ioctl(m, UI_DEV_CREATE)) { close(m); return -1; }
+  return m;
 }
 
 static int axis(int code, int min, int max, int flat) {
@@ -81,8 +115,10 @@ int main(int argc, char **argv) {
     return 2;
   }
 
-  uint8_t b[12];
-  while (readAll(b, sizeof b)) {
+  const int motion = ds4 && argc > 2 && strcmp(argv[2], "motion") == 0;
+  const int md = motion ? motionDevice() : -1;
+  uint8_t b[28];
+  while (readAll(b, motion ? 28 : 12)) {
     unsigned bits = b[0] | b[1] << 8;
     for (int i = 0; i < 10; i++) emit(EV_KEY, keys[i], !!(bits & (1u << i)));
     if (ds4) { emit(EV_KEY, BTN_TL2, b[10] > 0); emit(EV_KEY, BTN_TR2, b[11] > 0); }
@@ -94,8 +130,18 @@ int main(int argc, char **argv) {
     emit(EV_ABS, ABS_RZ, b[11]);
     emit(EV_ABS, ABS_HAT0X, (bits >> 13 & 1) - (bits >> 12 & 1)); // Right - Left
     emit(EV_ABS, ABS_HAT0Y, (bits >> 11 & 1) - (bits >> 10 & 1)); // Down - Up
+    if (motion) emit(EV_KEY, BTN_MODE, bits >> 14 & 1);
     emit(EV_SYN, SYN_REPORT, 0);
+    if (md >= 0) {
+      static const int GYRO[3] = { ABS_RX, ABS_RY, ABS_RZ }, ACCEL[3] = { ABS_X, ABS_Y, ABS_Z };
+      for (int i = 0; i < 3; i++) {
+        emitTo(md, EV_ABS, GYRO[i], (int16_t)(b[12 + 2 * i] | b[13 + 2 * i] << 8));
+        emitTo(md, EV_ABS, ACCEL[i], (int16_t)(b[18 + 2 * i] | b[19 + 2 * i] << 8));
+      }
+      emitTo(md, EV_SYN, SYN_REPORT, 0);
+    }
   }
+  if (md >= 0) { ioctl(md, UI_DEV_DESTROY); close(md); }
   ioctl(fd, UI_DEV_DESTROY);
   close(fd);
   return 0;

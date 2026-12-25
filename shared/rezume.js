@@ -110,6 +110,9 @@ function normalize(h) {
   return out;
 }
 
+// Whoever wants to hear of the other side's offers (a plugin's rezume event), whichever ReZume has them.
+const heard = new EventEmitter();
+
 class ReZume extends EventEmitter {
   constructor(opts) {
     super();
@@ -628,7 +631,7 @@ class ReZume extends EventEmitter {
     if (this.dismissed.has(o.id)) return;
     const same = this.incoming && this.incoming.kind === o.kind && this.incoming.title === o.title && (this.incoming.url || this.incoming.app) === (o.url || o.app);
     this.incoming = o;
-    if (!same) this.emit('offer', o);
+    if (!same) { this.emit('offer', o); heard.emit('offer', o); }
     this.emit('change');
     clearTimeout(this.ttl);
     this.ttl = setTimeout(() => this.incoming === o && this._drop(), TTL_MS);
@@ -639,6 +642,7 @@ class ReZume extends EventEmitter {
     this.incoming = null;
     clearTimeout(this.ttl);
     this.emit('gone');
+    heard.emit('offer', null);
     if (!quiet) this.emit('change');
   }
 
@@ -827,4 +831,4 @@ class ReZume extends EventEmitter {
   }
 }
 
-module.exports = { ReZume, DEFAULTS, normalize, httpUrl, NOT_AN_APP, POLL_MS, STABLE_MS, TTL_MS };
+module.exports = { heard, ReZume, DEFAULTS, normalize, httpUrl, NOT_AN_APP, POLL_MS, STABLE_MS, TTL_MS };

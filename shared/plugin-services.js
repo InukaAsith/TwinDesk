@@ -41,7 +41,7 @@ const refuse = (why) => { throw new Error(why); };
 
 const EVENTS = [
   'device.connected', 'device.disconnected', 'device.near', 'device.away', 'call.ringing', 'call.started', 'call.ended', 'notification', 'sms', 'battery',
-  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'computer.awake', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm',
+  'computer.battery', 'computer.locked', 'computer.unlocked', 'computer.idle', 'computer.awake', 'wifi', 'app.front', 'clipboard', 'file.received', 'media', 'kvm', 'computer.fullscreen', 'computer.windowDrag', 'rezume', 'transfers',
 ];
 
 // ---- the settings a plugin may change ----
@@ -166,6 +166,7 @@ class PluginServices {
 
   v2(cap, h) { return Object.hasOwn(CAPS, cap) ? CAPS[cap](this, h) : null; }
 
+  offerOf(o) { return offerOf(o); }
   get d() { return this.deps() || {}; }
   get el() { return this.electron || require('electron'); }
   call(name, ...a) { const fn = this.d.actions && this.d.actions[name]; return typeof fn === 'function' ? fn.call(this.d.actions, ...a) : refuse('Not in this app'); }
@@ -459,6 +460,7 @@ function listen(S, name, fn) {
 }
 
 const AWAY_MS = 20000;
+const offerOf = (o) => (isObj(o) ? { id: str(o.id, 64), kind: str(o.kind, 10), title: str(o.title, 300), name: str(o.name, 255), url: str(o.url, 8192), app: str(o.appName, 100), icon: str(o.icon, 200000), at: Number(o.at) || 0 } : null);
 const frontOf = (w) => ({ device: '', app: str(w && w.app, 300), title: str(w && w.title, 300) });
 
 const SOURCES = {
@@ -588,15 +590,60 @@ const SOURCES = {
     fileRecv.onBatch = mine;
     return () => { if (fileRecv.onBatch === mine) fileRecv.onBatch = was; };
   } },
+  // File Sharing › Transfers: one started, ended or stopped. How far it is: control.transfers(), asked while one moves.
+  transfers: { names: ['transfers'], start: (S, emit) => {
+    const f = S.d.files, tx = f && f.tx;
+    if (!tx || !tx.on) return () => {};
+    let was = '';
+    const say = () => {
+      const now = [...tx.live.keys()].join('/') + '|' + ((tx.finished[0] || {}).id || '');
+      if (now === was) return;
+      was = now;
+      emit('transfers', { moving: tx.live.size });
+    };
+    tx.on('change', say);
+    return () => tx.removeListener('change', say);
+  } },
+  fullscreen: { names: ['computer.fullscreen'], start: (S, emit) => { // an app filling a screen, as the helper's own look for the pointer says
+    const { helper } = S.d;
+    if (watch().unavailable(S, 'computer.fullscreen') || !helper) return () => {};
+    let was = false;
+    const heard = (name, m) => { if (name === 'sys' && m && m.who === 'fullscreen' && (m.on === true) !== was) { was = !was; emit('computer.fullscreen', { on: was }); } };
+    const arm = () => Promise.resolve(helper.request('sysWatch', { who: 'fullscreen', on: true }, 5000)).catch(() => {}); // an older helper: never told, and nothing polled
+    helper.on('event', heard);
+    const again = () => { if (was) { was = false; emit('computer.fullscreen', { on: false }); } arm(); }; // a restarted helper says it afresh
+    helper.on('ready', again);
+    arm();
+    return () => { helper.removeListener('event', heard); helper.removeListener('ready', again); Promise.resolve(helper.request('sysWatch', { who: 'fullscreen', on: false }, 5000)).catch(() => {}); };
+  } },
+  // A window held by its title bar, and where the pointer is meanwhile. Listened for only while a plugin does.
+  windowDrag: { names: ['computer.windowDrag'], start: (S, emit) => {
+    const { helper } = S.d;
+    if (watch().unavailable(S, 'computer.windowDrag') || !helper) return () => {};
+    const dip = (p) => { try { return S.el.screen.screenToDipPoint(p); } catch (_) { return p; } };
+    const heard = (name, m) => { if (name === 'winDrag' && m) { const p = dip({ x: m.x, y: m.y }); emit('computer.windowDrag', { at: m.at, id: m.wid, x: Math.round(p.x), y: Math.round(p.y) }); } };
+    const ask = (on) => Promise.resolve(helper.request('deckDragWatch', { on }, 5000)).catch(() => {});
+    const arm = () => ask(true);
+    helper.on('event', heard);
+    helper.on('ready', arm);
+    arm();
+    return () => { helper.removeListener('event', heard); helper.removeListener('ready', arm); ask(false); };
+  } },
+  rezume: { names: ['rezume'], start: (S, emit) => { // what the other device offers to go on with; null: nothing now
+    const { heard } = require('./rezume.js');
+    const say = (o) => emit('rezume', { offer: offerOf(o) });
+    heard.on('offer', say);
+    return () => heard.removeListener('offer', say);
+  } },
   media: { names: ['media'], start: (S, emit) => {
     const was = new Map();
     const say = (x) => { const k = JSON.stringify([x.title, x.artist, x.playing, x.app]); if (was.get(x.device) === k) return; was.set(x.device, k); emit('media', x); };
     const { PcMedia } = require('./web/pcmedia.js');
-    const pc = new PcMedia({ key() {} });
+    const pc = S.made.pc = new PcMedia({ key() {} });
     pc.on('change', () => { const s = pc.state(); say({ device: '', app: s.app || '', title: s.title || '', artist: s.artist || '', album: s.album || '', playing: s.playing === true }); });
     // The Mac streams each change; Windows and Linux say when, and it's read then.
     const off = pc.streamOk ? (pc.active(true), () => pc.active(false)) : watch().follow(S, 'media', () => pc.poll());
-    return both(off, S.hear(T.PHONE_MEDIA, (m, device) => {
+    return both(off, () => { S.made.pc = null; }, S.hear(T.PHONE_MEDIA, (m, device) => {
       if (S.d.settings.audio && S.d.settings.audio.phoneMedia === false) return;
       say({ device, app: str(m.appName, 100) || str(m.app, 200), title: m.none ? '' : str(m.title, 200), artist: str(m.artist, 200), album: str(m.album, 200), playing: m.playing === true });
     }));
@@ -714,10 +761,10 @@ function phone(S) {
       state: async (dev) => {
         if (S.d.settings.audio.phoneMedia === false) refuse('Media controls is off in TwinDesk');
         const id = S.phone(dev);
-        if (!media.has(id)) { media.set(id, null); S.hear(T.PHONE_MEDIA, (m, from) => { if (from === id) media.set(id, m); }); }
+        if (!media.has(id)) { media.set(id, null); S.hear(T.PHONE_MEDIA, (m, from) => { if (from === id) { if (m.art === undefined && media.get(id) && media.get(id).title === m.title) m = { ...m, art: media.get(id).art }; media.set(id, m); } }); } // a cover comes only when it changed
         // Asked again, the phone says it afresh.
         const m = await S.ask(id, { t: T.PHONE_MEDIA_WANT, on: true }, T.PHONE_MEDIA, undefined, 3000).catch(() => media.get(id));
-        return m && !m.none ? { app: str(m.app, 200), appName: str(m.appName, 100), title: str(m.title, 200), artist: str(m.artist, 200), album: str(m.album, 200), playing: m.playing === true, duration: Number(m.duration) || 0, position: Number(m.position) || 0 } : null;
+        return m && !m.none ? { app: str(m.app, 200), appName: str(m.appName, 100), title: str(m.title, 200), artist: str(m.artist, 200), album: str(m.album, 200), playing: m.playing === true, duration: Number(m.duration) || 0, position: Number(m.position) || 0, art: str(m.art === undefined ? (media.get(id) || {}).art : m.art, 400000) } : null;
       },
       act: async (a, o, dev) => {
         if (S.d.settings.audio.phoneMedia === false) refuse('Media controls is off in TwinDesk');
@@ -824,6 +871,20 @@ function control(S) {
   const NO = { ok: false, why: 'Only you can switch this on, in TwinDesk' };
   const { SIDES } = P;
   const more = require('./plugin-control.js').extras(S, refuse);
+  // Overview's controls of that very device (shared/devctl.js): one-to-one has one DevCtl, whichever it is with.
+  const side = (id) => {
+    const c = S.d.devctl;
+    if (!c || !S.net().ids().includes(id)) return null;
+    if (c.byId) return c.byId.get(id) || null;
+    const on = (c.link && c.link.current) || {};
+    return on.deviceId ? (on.deviceId === id ? c : null) : S.net().ids().length === 1 ? c : null;
+  };
+  const DEVICE_DO = ['ring', 'ringStop', 'lock', 'sleep', 'bluetooth', 'dnd', 'volume'];
+  const power = (id) => {
+    const r = (side(id) || {}).remote || {}, i = P.isPhoneOs((S.net().info(id) || {}).os) ? (S.unit(id).phone || {}).info || {} : {};
+    const b = Number.isFinite(i.battery) ? i.battery : r.battery;
+    return { battery: Number.isFinite(b) && b >= 0 ? b : null, charging: !!(i.charging || r.charging) };
+  };
   return {
     pages: {
       list: () => places(S),
@@ -831,7 +892,25 @@ function control(S) {
     },
     // devices() the whole list (plugin-control.js); .list and .connect what the palette shows.
     devices: Object.assign(() => more.devices(), {
-      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near })),
+      list: () => [...known(S).values()].map(({ go, ...d }) => ({ ...d, connect: !!go && !d.connected && d.near, ...(d.connected ? power(d.id) : { battery: null, charging: false }) })),
+      // What that phone or computer says of itself, and what it can be asked to do; null before it has said.
+      state: (id) => {
+        const c = side(id), r = c && c.remote;
+        if (!r) return null;
+        if (typeof c.peek === 'function') c.peek();
+        const v = r.qs && r.qs.volume !== undefined ? r.qs.volume : r.volume, off = (x) => (x === undefined ? null : x);
+        return { can: DEVICE_DO.filter((k) => r.can && r.can[k] === true), volume: off(v), bluetooth: off(r.bluetooth), dnd: off(r.dnd), ringing: !!r.ringing, ...power(id) };
+      },
+      do: async (id, what, value) => {
+        const c = side(id), r = c && c.remote;
+        if (!DEVICE_DO.includes(what)) refuse(DEVICE_DO.join(', '));
+        if (!r) refuse('That device isn’t connected');
+        const media = what === 'volume' && r.qs && r.qs.volume !== undefined;
+        if (!media && !(r.can && r.can[what])) refuse('That device can’t');
+        if (what === 'volume' && !Number.isFinite(value)) refuse('volume: 0 to 1');
+        await c.do({ do: what, ...(what === 'volume' ? { level: Math.max(0, Math.min(1, value)), ...(media ? { stream: 'media' } : {}) } : ['bluetooth', 'dnd'].includes(what) ? { on: value === true } : {}) });
+        return true;
+      },
       connect: async (id) => {
         const d = known(S).get(id);
         if (!d) refuse('Not paired with this computer');
@@ -884,6 +963,8 @@ function control(S) {
       lock: more.lock.set,
     },
     portals: more.portals,
+    screen: more.screen,
+    rezume: more.rezume,
     shelf: more.shelf,
     transfers: more.transfers,
     apps: more.apps,
@@ -970,6 +1051,7 @@ const CAPS = {
     displays: () => S.windows().displays(S.system === 'mac' ? S.d.helper : null),
     pointer: () => { const p = S.el.screen.getCursorScreenPoint(); return { x: p.x, y: p.y }; },
   }),
+  computer: (S) => (S.made.computer ||= require('./plugin-computer.js').api(S)),
   crossing: (S, h) => (S.made.crossing ||= new (require('./crossanim.js').CrossAnim)(S)).api(h),
   phonewindow: (S, h) => (S.made.pw ||= new (require('./plugin-phonewindow.js').PhoneWindows)(S)).api(h),
 };

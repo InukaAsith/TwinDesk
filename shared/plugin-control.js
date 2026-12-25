@@ -2,7 +2,7 @@
 // More of ctx.control (docs/plugins.md): devices and their connections, sharing this screen, the monitors, exact places
 // in the layout, the pointer lock and the other plugins. Everything goes through the calls TwinDesk's own window makes,
 // read from the state it draws. Loaded with the control capability only (shared/plugin-services.js).
-//   extras(S, refuse) → {devices, connect, disconnect, monitors, share, plugins, lock, move, map, portals, shelf, transfers, apps, run, can}
+//   extras(S, refuse) → {screen, rezume, devices, connect, disconnect, monitors, share, plugins, lock, move, map, portals, shelf, transfers, apps, run, can}
 'use strict';
 
 const P = require('./protocol.js');
@@ -209,7 +209,24 @@ function extras(S, refuse) {
   const transfers = () => plain((state().files || {}).transfers) || [];
   const apps = () => plain((state().apps || {}).list) || [];
 
-  return { devices, connect, disconnect, monitors, map, move, share, plugins, lock, portals, shelf, transfers, apps, run, can };
+  // Another computer's screen in a window here, as Receive screen's own button; a phone's: ctx.phone.screen().
+  function screen(id) {
+    const d = known(id);
+    if (!d.connected) refuse('That device isn’t connected');
+    if (d.phone) refuse('ctx.phone.screen(id) for a phone');
+    if (mesh() && !d.selected) S.call(mac() ? 'selectPeer' : 'setActivePeer', id);
+    if (typeof own().openMonitor === 'function') S.call('openMonitor');
+    else S.call('remoteScreen', { share: true });
+    return true;
+  }
+  // ReZume: what the other device offers to go on with here (null: nothing, or it is off).
+  const rezume = {
+    offer: () => { const r = state().rezume || {}; return r.on && r.incoming ? S.offerOf(r.incoming) : null; },
+    take: () => { S.call('rezumeDo', { a: 'take' }); return true; },
+    dismiss: () => { S.call('rezumeDo', { a: 'dismiss' }); return true; },
+  };
+
+  return { screen, rezume, devices, connect, disconnect, monitors, map, move, share, plugins, lock, portals, shelf, transfers, apps, run, can };
 }
 
 module.exports = { extras };

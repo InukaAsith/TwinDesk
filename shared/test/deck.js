@@ -327,6 +327,27 @@ const fakeSys = {
   assert.strictEqual(ad.ok, true);
   assert.strictEqual(ad.why, 'That app isn’t on this Mac');
   fakeSys.wins = realWins; fakeSys.apps = realApps; fakeSys.openApp = realOpen;
+  // The virtual desktops: with the windows on the others, an app only there among the known; a tap goes there, a window onto one.
+  assert.strictEqual(w2.desks, undefined, 'none where the computer tells of none');
+  fakeSys.desks = async () => ({ desks: [{ id: 'a', name: '', on: true }, { id: 'b', name: 'Work', on: false }], windows: [{ wid: 21, app: 'Mail', bundle: 'com.apple.mail', title: 'Inbox', x: 0, y: 25, w: 600, h: 775, desk: 'b' }], can: { add: true, move: true } });
+  fakeSys.deskGo = async (id) => { calls.push(['deskgo', id]); };
+  fakeSys.deskMove = async (wid, id) => { calls.push(['deskmove', wid, id]); };
+  server.emit(`t:${T.DECK_WINS}`, {});
+  await new Promise((r) => setTimeout(r, 10));
+  const vdw = server.last(T.DECK_WINS);
+  assert.deepStrictEqual(vdw.desks, [{ id: 'a', name: '', on: true, windows: [] }, { id: 'b', name: 'Work', windows: [{ wid: 21, key: 'com.apple.mail', title: 'Inbox', display: 'd1', f: [0, 0, 0.5, 1] }] }]);
+  assert.ok(vdw.known.some((k) => k.key === 'com.apple.mail' && k.name === 'Mail'));
+  assert.deepStrictEqual(vdw.deskCan, { add: true, move: true });
+  calls.length = 0;
+  server.emit(`t:${T.DECK_PLACE}`, { desk: 'b' });
+  server.emit(`t:${T.DECK_PLACE}`, { desk: 'b', wid: 7 });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepStrictEqual(calls, [['deskgo', 'b'], ['deskmove', 7, 'b']]);
+  fakeSys.desks = async () => { throw new Error('unknown command'); };
+  server.emit(`t:${T.DECK_WINS}`, {});
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(server.last(T.DECK_WINS).apps.length && !server.last(T.DECK_WINS).desks, 'an older helper: the windows all the same');
+  delete fakeSys.desks;
   // Minimized windows: listed with their app (marked), a tap brings one back, a zone puts it there.
   fakeSys.wins = async () => ({ ...(await realWins()), minimized: [{ wid: 11, pid: 3, app: 'Code', bundle: 'com.microsoft.VSCode', title: 'main.js' }, { wid: 12, pid: 1, app: 'Notes', bundle: 'com.apple.Notes', title: 'B' }] });
   server.emit(`t:${T.DECK_WINS}`, {});

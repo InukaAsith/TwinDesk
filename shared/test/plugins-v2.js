@@ -150,7 +150,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   const call = async (op, args) => { const r = await host.call('full', op, args); if (!r.ok) throw new Error(r.error); return r.value; };
   const cap = (p, ...args) => call('cap', { path: p, args });
   const got = () => call('got');
-  assert.strictEqual((await call('caps')).length, 10, 'all it asked for');
+  assert.strictEqual((await call('caps')).length, 11, 'all it asked for');
   assert.ok(logs.some((s) => /no page "undeclared"/.test(s)));
 
   // ---- its places ----
@@ -235,6 +235,20 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
     for (const id of ['phone2', 'pc1']) await cap('control.devices.connect', id);
     await assert.rejects(cap('control.devices.connect', 'pc2'), /isn’t near/);
     await assert.rejects(cap('control.devices.connect', 'new'), /Not paired/);
+    // What a connected device says of itself, and what it is asked: only what it can.
+    const said = {}, before = services.deps, asked = ctl.length;
+    services.deps = () => ({ ...before(), devctl: { do: (c) => ctl.push(c), remote: said } });
+    assert.deepStrictEqual([devices[0].battery, devices[1].battery], [80, null], 'the battery, only of what is connected');
+    Object.assign(said, { can: { ring: true, volume: true, lock: false }, volume: 0.4, charging: true });
+    assert.deepStrictEqual(await cap('control.devices.state', 'phone1'), { can: ['ring', 'volume'], volume: 0.4, bluetooth: null, dnd: null, ringing: false, battery: 80, charging: true });
+    assert.strictEqual(await cap('control.devices.state', 'phone2'), null, 'nothing of one that isn’t connected');
+    await cap('control.devices.do', 'phone1', 'ring'); await cap('control.devices.do', 'phone1', 'volume', 7);
+    assert.deepStrictEqual(ctl.slice(asked), [{ do: 'ring' }, { do: 'volume', level: 1 }]);
+    await assert.rejects(cap('control.devices.do', 'phone1', 'lock'), /can’t/);
+    await assert.rejects(cap('control.devices.do', 'phone1', 'wipe'), /ring/);
+    await assert.rejects(cap('control.devices.do', 'phone2', 'ring'), /isn’t connected/);
+    await assert.rejects(cap('control.devices.do', 'phone1', 'volume', 'x'), /0 to 1/);
+    services.deps = before;
     const recent = await cap('control.clipboard.recent');
     assert.ok(recent.length === 2 && recent[0].text.length === 300 && recent[1].image && recent[1].text === '');
     await cap('control.clipboard.copy', 4);

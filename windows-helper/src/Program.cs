@@ -39,6 +39,7 @@ namespace MacShare
         static int Main(string[] args)
         {
             if (args.Length == 3 && args[0] == "--add-root-device") return Display.AddRootDevice(args[1], args[2]); // elevated, scripts\vdd-install.ps1
+            if (args.Length == 3 && args[0] == "--desk-move") return Desks.MoveHere(long.Parse(args[1]), uint.Parse(args[2])); // one window, then gone (Desks.cs)
 #if FULLKVM
             if (args.Length >= 1 && args[0] == "--agent") Agent.Start(); // before any window or hook (Agent.cs)
 #endif
@@ -435,12 +436,12 @@ namespace MacShare
                     case "displayExtend": c["changed"] = Display.ExtendIfDuplicated(Json.Str(c, "monitor", "")); break;
                     // PC apps on the Mac
                     case "windows": Async(c, delegate (Dictionary<string, object> r) { r["windows"] = AppWindows.List(Json.Bool(c, "iconic", false)); }); return;
-                    // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
-                    case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
                     case "sysWatch": // plugins' events, told by Windows (SysWatch.cs)
                         SysWatch.Set(Json.Str(c, "who", ""), Json.Bool(c, "on", false), Emit);
                         break;
-                    case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckWinFrame": case "deckWinOp": case "deckSys":
+                    // The Deck (DeckSys.cs): sound devices, Bluetooth, brightness, windows, lock and sleep, apps
+                    case "deckAudio": case "deckAudioDefault": case "deckVolume": case "deckBt": case "deckBtRadio": case "deckBtConnect":
+                    case "deckBright": case "deckBrightSet": case "deckWinFront": case "deckMinWins": case "deckDesks": case "deckDeskMove": case "deckDragWatch": case "deckWinFrame": case "deckWinOp": case "deckSys":
                     case "deckState": case "deckApps": case "deckAppOpen": case "deckMix": case "deckMixSet": case "deckMedia": case "deckMediaCtl":
                         {
                             string dc = cmd;

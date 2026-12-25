@@ -70,6 +70,24 @@ body.voice #note { top: auto; bottom: 14px; background: #3a2a10; } /* under the 
 .face.b { grid-area: 2 / 3; color: #ff6961; }
 .face.a { grid-area: 3 / 2; color: #30d158; }
 .face.down { color: #fff; }
+/* ---- as a DualShock (the PS button at the top): the D-pad above the left stick, both sticks low, the touchpad in the middle ---- */
+#touchpad { position: absolute; box-sizing: border-box; border-radius: 14px; background: var(--pad); border: 1px solid var(--line); touch-action: none; }
+#touchpad.down { border-color: var(--accent); background: #10243d; }
+body:not(.ps) .ps-only, #game .none { display: none !important; }
+body.ps #dpad { left: 4vw; bottom: auto; top: 36vh; width: 38vmin; height: 38vmin; }
+body.ps #abxy { right: 4vw; top: 36vh; width: 40vmin; height: 40vmin; }
+body.ps #ls { left: 27vw; top: auto; bottom: 3vh; width: 38vmin; height: 38vmin; }
+body.ps #rs { right: 27vw; bottom: 3vh; width: 38vmin; height: 38vmin; }
+body.ps #touchpad { left: 38vw; width: 24vw; top: calc(40px + 9vh); height: 30vh; }
+body.ps .small { width: 9.5vw; height: 9vh; font-size: 12.5px; }
+body.ps #g-back { left: 27vw; top: calc(40px + 9vh); }
+body.ps #g-start { left: auto; right: 27vw; top: calc(40px + 9vh); }
+body.ps #g-ps { left: calc(50% - 3.5vw); width: 7vw; bottom: 4vh; }
+body.ps #g-l3 { left: 13vw; } body.ps #g-r3 { right: 13vw; }
+body.ps #pad-note { top: 44px; font-size: 11.5px; }
+body.ps .face svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+body.ps .face.y { color: #4fd1b0; } body.ps .face.x { color: #e79bd0; } body.ps .face.b { color: #ff7a7a; } body.ps .face.a { color: #8fb4ff; }
+body.ps .face.down { color: #fff; }
 /* What the computer sees it as (a real controller), under the top bar. */
 #pad-note { position: fixed; top: calc(40px + 4vh + 11vh + 8px); left: 28vw; right: 28vw; text-align: center; font-size: 12.5px; line-height: 1.4; color: #8be9a8; pointer-events: none; }
 
