@@ -224,7 +224,7 @@ for it. A plugin that shows the screen or runs something for others should still
 
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -455,6 +455,28 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
 - x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
   and `arriveSpot` are for a jump with no edge, around the pointer.
 
+### screen
+
+Since TwinDesk 3.4.3. A picture of this computer's screen, **only after the person at it allows it**. TwinDesk asks, in its own words and window: *Allow
+once*, *For an hour*, *Always allow* or *Deny*. The answer is kept by TwinDesk, shown in the plugin's rows in the Plugins window
+with when it was last used, and changed or taken back there at any time. A plugin can't answer or change it.
+
+```js
+const p = await ctx.screen.capture({ why: 'To read the error on it', format: 'jpeg', maxSide: 1600 });
+// { data: Buffer, mime, width, height, display, area: { x, y, width, height }, at }
+```
+
+- `screen.capture({display, rect, maxSide, maxBytes, format, quality, why})`: `display` is an id of `displays()` (the main one if not given);
+  `rect` only that part, in the desktop's points; `format` 'png' or 'jpeg' (`quality` 30 to 95). `maxBytes` makes it smaller until it
+  fits: 180000 leaves room for base64 in one `peer` message. `why` is shown under the question as the plugin's reason.
+- While the computer is locked or its displays are off there may be no picture (a Mac gives none): it throws and says so.
+- It throws `not allowed` after a no. It may then ask again after 30 seconds. One question at a time.
+- `area` is what the picture covers in the desktop's points, and `display` its id, or 'all' when it holds every display.
+- `screen.displays()` → `[{id, name, x, y, width, height, scale, primary}]`. `screen.why()` is '' or why there can be no picture here.
+- `screen.allowed()` → 'ask', 'hour', 'always' or 'no'. `screen.onAllowed(fn)`: `fn(how)` when that changes, also when the hour ends.
+  Returns the function that stops it. A plugin that takes pictures again and again stops there.
+- For another computer's screen, `peer.ask` the plugin there: it captures, and the person there is asked.
+
 ### phonewindow
 
 `ctx.phoneWindow`: the windows of a phone's screen, its apps and its camera on this computer.
@@ -490,6 +512,7 @@ when the layer goes. Until `capture()` the window's input is untouched, and with
 | `clipboard` event | at once | up to 2 s | up to 2 s | up to 2 s, where the desktop lets apps read it |
 | `crossing` | yes | yes | with compositing | no, `why()` says so |
 | Placed windows (`at`) | yes | yes | yes | the system places them |
+| `screen` | yes | with Screen Recording allowed | yes | with spectacle, grim or gnome-screenshot; every display in one picture |
 | `actions` | the catalogue says what isn't there | the same | the same | fewer: no windows, no app in front |
 
 Multi-device's layout and pairs aren't in one-to-one. Everything else is the same in both.

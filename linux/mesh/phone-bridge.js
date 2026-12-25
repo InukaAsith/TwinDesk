@@ -413,12 +413,16 @@ class PhoneBridge extends EventEmitter {
 
   async _findDevice(address) {
     const list = await this.adb.devices();
+    const own = String((this.phone.adb && this.phone.adb.address) || '').replace(/^::ffff:/, '');
     // On the USB cable (wired.js knows which device it is): that one, Wi-Fi or not.
     const usb = this.wired && this.server.current && this.wired.serialOf(this.server.current.deviceId);
     if (usb && list.some((x) => x.serial === usb && x.state === 'device')) return usb;
     const d = (address && list.find((x) => x.state === 'device' && x.serial.startsWith(`${address}:`)))
       // The address as a whole (an IPv6 one in brackets…): 192.168.8.17 isn't 192.168.8.175, another phone (#239).
       || (address && list.find((x) => x.state === 'device' && new RegExp(`(^|[^0-9a-f.])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9a-f.])`, 'i').test(x.serial)))
+      // Reached through another address (a phone bridge, a relay, another computer's tethering): its
+      // wireless debugging is still at its own Wi-Fi address, the one it reports (adb.state).
+      || (own && own !== address && list.find((x) => x.state === 'device' && x.serial.startsWith(`${own}:`)))
       || (process.env.TWINDESK_ADB_SERIAL && list.find((x) => x.serial === process.env.TWINDESK_ADB_SERIAL && x.state === 'device'));
     if (d) return d.serial;
     // Plugged in with a USB cable: the same phone if its Wi-Fi address is the one on the link.

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Temporary KWin script, as in fm.js. One outstanding Next call, answered on demand."""
 from collections import deque
+from capture_path import capture_path
 import json
 import os
 from pathlib import Path
@@ -71,7 +72,7 @@ class Bridge:
             self.flush()
         return True
 
-    def load_input(self):
+    def load_input(self, remove=False):
         def call(iface, method, args):
             return self.bus.call_sync(self.owner, '/Plugins', iface, method, args,
                                       None, 0, 2000, None).unpack()
@@ -83,11 +84,23 @@ class Bridge:
         args = GLib.Variant('(s)', (plugin,))
         if plugin in loaded:
             call(iface, 'UnloadPlugin', args)
+            remaining, = call('org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (iface, 'LoadedPlugins')))
+            if plugin in remaining:
+                raise RuntimeError('KWin did not unload the input plugin')
+        if remove:
+            return
         ok, = call(iface, 'LoadPlugin', args)
         if not ok:
             raise RuntimeError('Install the TwinDesk input plugin built for your running KWin version')
 
+        xml, = self.bus.call_sync(self.owner, '/TwinDeskInput', 'org.freedesktop.DBus.Introspectable',
+                                  'Introspect', None, None, 0, 2000, None).unpack()
+        if 'org.twindesk.Input' not in xml:
+            raise RuntimeError('KWin input interface unavailable')
+
     def run(self):
+        binary = capture_path(self.bus, self.owner)
+        print(json.dumps({'event': 'backend', 'binary': str(binary)}), flush=True)
         self.load_input()
         def call(method, args):
             return self.bus.call_sync(self.owner, '/Scripting', SCRIPTING, method, args,

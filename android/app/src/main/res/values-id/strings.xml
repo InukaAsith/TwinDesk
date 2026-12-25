@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_adb_short">Debugging nirkabel</string>
+    <string name="sc_adb_long">Aktifkan debugging nirkabel</string>
+    <string name="sc_screen_short">Layar Mac</string>
+    <string name="sc_screen_long">Tampilkan layar Mac</string>
+    <string name="input_service">TwinDesk: mouse dan keyboard komputer Anda</string>
+    <string name="input_service_desc">Mengizinkan komputer yang Anda pasangkan di TwinDesk mengetuk, menggulir, dan mengetik di ponsel ini dengan mouse dan keyboard-nya saat debugging nirkabel tidak tersedia (misalnya melalui Bluetooth). TwinDesk hanya menjalankan apa yang dikirim komputer tersebut saat Anda berbagi kursornya; aplikasi ini tidak membaca layar Anda.</string>
+    <string name="label_screen">Layar Mac</string>
+    <string name="label_remote">Remote</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Kirim ke komputer</string>
+    <string name="label_copy">Salin ke komputer</string>
+    <string name="label_open">Buka di komputer</string>
+    <string name="label_clip_tile">Kirim papan klip</string>
+    <string name="label_power_tile">TwinDesk</string>
+</resources>

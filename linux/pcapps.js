@@ -113,7 +113,7 @@ class PcApps {
 
   // KDE's own window moving, only while Move windows is on: off, this computer's apps open as anywhere else.
   get kdeMoves() {
-    return this.settings.pcApps.moveWindows ? this.kde : null;
+    return this.settings.pcApps.moveWindows && (!this.kde?.component || this.kde.component.ready) ? this.kde : null;
   }
 
   // The switch changed. Off: nothing is followed or streamed any more (the apps keep running),

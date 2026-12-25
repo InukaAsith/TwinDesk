@@ -47,7 +47,9 @@ UI.tab({
     const moveKey = UI.select(MOVE_KEYS.map(([value, label]) => ({ value, label })), (v) => api.setPcApps({ moveKey: v }));
     const moveKeyRow = UI.row(t('Key to hold'), t('Hold it, then click anywhere in a window and drag'), [moveKey]);
     const MOVE_HINT = 'Drag a window past the edge with the key held: it opens on {name} and leaves this screen. Drag it back or close it there to bring it home';
-    const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [moveSw]);
+    const setup = UI.button(t('Go to setup'), () => UI.goSection('general', 'This computer'), 'small primary');
+    setup.hidden = true;
+    const moveRow = UI.row(t('Move windows to {name}'), t(MOVE_HINT), [setup, moveSw]);
     const moveCard = UI.card(t('Move windows'), [
       moveRow,
       moveKeyRow,
@@ -65,13 +67,18 @@ UI.tab({
     let asked = false;
     function render(s) {
       rezume.update(s);
+      if (UI.kwinCheck) UI.kwinCheck(s.pcApps.kwin);
       moveSw.set(!!s.pcApps.moveWindows);
       moveKey.set(s.pcApps.moveKey || 'ControlRight');
       const kde = s.pcApps.kdeMoves;
       const noMove = !!s.pcApps.wayland && !kde;
+      const needsSetup = s.pcApps.kwin && (!kde || s.pcApps.kdeError);
+      setup.hidden = !needsSetup;
+      moveSw.el.hidden = !!needsSetup;
       moveSw.disable(noMove);
       moveKeyRow.hidden = !s.pcApps.moveWindows || noMove || kde;
-      moveRow.setHint(noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
+      moveRow.setHint(needsSetup ? t('Set up KDE window sharing on this computer.')
+        : noMove ? t('Needs an Xorg session: Wayland doesn’t let apps move other apps’ windows')
         : s.pcApps.moveWindows && s.link.state === 'connected' && !s.pcApps.macAccepts ? t('Switch on Move windows on {name} too')
           : kde ? s.pcApps.kdeError || t('Hold Ctrl and release the title bar at the shared edge to send this window. Close its copy to bring it back.')
             : t(MOVE_HINT));
@@ -90,7 +97,9 @@ UI.tab({
       pcState.hidden = !pa.allow;
       pcState.label.textContent = pa.streaming ? t('{count} open on {name}', { count: pa.streaming, name: device })
         : !connected ? t('Waiting for {name}', { name: device }) : !pa.macAccepts ? t('Turned off on {name}', { name: device }) : pa.open ? t('Connecting…') : t('None open');
-      pcState.setHint(pa.message ? appMessage(pa.message) : pa.wayland ? t('Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows') : '');
+      pcState.setHint(pa.message ? appMessage(pa.message)
+        : pa.kwin ? t('On KDE Wayland, use Move windows below to share an open window.')
+        : pa.wayland ? t('Needs an Xorg session: Wayland doesn’t let apps show other apps’ windows') : '');
       if (!connected) asked = false;
       note.set(appMessage(a.message || '', a.list));
       note.className = 'note ' + (/ is in the app menu/.test(a.message) ? 'info' : 'warn');
