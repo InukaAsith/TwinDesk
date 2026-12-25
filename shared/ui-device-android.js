@@ -65,17 +65,20 @@
       const vol = UI.slider({ min: 0, max: 100, step: 1, format: (v) => v + '%' }, (v) => doIt({ do: 'volume', stream: 'media', level: v / 100 }));
       const ringer = UI.segmented(RINGER, (v) => doIt({ do: 'ringer', mode: v }));
       const soundRow = row(t('Media volume'), '', [vol, ringer]);
+      soundRow.classList.add('dv-sound');
       const qsTiles = D.tilesCard(t('Quick actions'), { key: 'android.qs', standard: QS_STANDARD, more: [soundRow] });
       const qsCard = qsTiles.el;
       const pair = D.tilePair(shortcuts, qsTiles); // side by side when there's room
 
+      const adbOff = UI.adbOffCard ? UI.adbOffCard() : null; // wireless debugging, only while it's off
       const rezume = D.rezume();
       const lower = D.lower(row, { withApps: true });
       const airplay = D.airplay();
-      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), pair.el, media.el, ...(rezume ? [rezume.el] : []), lower.el);
+      body.append(notConnected, hero.el, ...(airplay ? [airplay.el] : []), pair.el, media.el, ...(rezume ? [rezume.el] : []), lower.el, ...(adbOff ? [adbOff.el] : []));
 
       return (s) => {
         if (airplay) airplay.update(s);
+        if (adbOff) adbOff.update(s);
         const ph = s.phone || {};
         const c = ph.connected;
         const on = D.linked(s);

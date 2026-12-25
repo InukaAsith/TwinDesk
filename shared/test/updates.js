@@ -4,7 +4,7 @@
 'use strict';
 
 const assert = require('assert');
-const { Updates, pickAsset, formatReleaseNotes, compare, parse } = require('../updates.js');
+const { Updates, pickAsset, compare, parse } = require('../updates.js');
 
 const ordered = ['2.5.0-alpha', '2.5.0-alpha.1', '2.5.0-alpha.beta', '2.5.0-beta', '2.5.0-beta.2', '2.5.0-beta.10', '2.5.0-rc.1', '2.5.0'];
 for (let i = 1; i < ordered.length; i++) {
@@ -59,7 +59,8 @@ assert.strictEqual(pickE(editions, 'linux', 'x64', 'deb', true), 'TwinDesk-FullK
 assert.strictEqual(pickE(both, 'win', 'x64', '', true), null);
 assert.strictEqual(pickE(editions, 'mac', 'arm64'), 'TwinDesk-3.2.0-arm64.dmg');
 
-// Release notes formatting (Quotio-style markdown parser)
+// Release notes formatting (shared/release-notes.js)
+const formatReleaseNotes = require('../release-notes.js').html;
 const notes = `## What's Changed
 * Fix KVM socket backpressure coalescing by @InukaAsith in #54
 * Add Homebrew Cask and headless installer by @user in #60

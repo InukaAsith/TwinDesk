@@ -26,10 +26,16 @@ using Microsoft.Win32;
 
 namespace MacShare
 {
+    // Core Audio's device list, for DeckSys and DeckMix. A class of its own in each for it (ComImport) fails in the
+    // second one used: .NET keeps the first one's type for the whole process. So it is made without a type.
+    static class AudioEnumerator
+    {
+        public static object New() { return Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))); }
+    }
+
     static class DeckSys
     {
         // ---- Core Audio ----
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
         [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator
         {
@@ -97,7 +103,7 @@ namespace MacShare
         const int eRender = 0, eCapture = 1, eMultimedia = 1, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
         static readonly Guid FriendlyName = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0");
 
-        static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)(new MMDeviceEnumeratorCom()); }
+        static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)AudioEnumerator.New(); }
 
         static string Name(IMMDevice d)
         {
@@ -629,6 +635,9 @@ namespace MacShare
                 case "deckBrightSet": BrightSet(Json.Str(c, "dev", ""), Json.Num(c, "level", 0.5)); break;
                 case "deckWinFront": r["wid"] = Front(); break;
                 case "deckMinWins": r["windows"] = AppWindows.List(true); break;
+                case "deckDesks": Desks.Look(r); break;
+                case "deckDeskMove": Desks.Move(Json.Num(c, "wid", 0), Json.Str(c, "desk", "")); break;
+                case "deckDragWatch": Desks.Watch(Json.Bool(c, "on", false)); break;
                 case "deckWinFrame": Frame(Json.Num(c, "wid", 0), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0), (int)Json.Num(c, "w", 800), (int)Json.Num(c, "h", 600)); break;
                 case "deckWinOp": Op(Json.Num(c, "wid", 0), Json.Str(c, "op", "")); break;
                 case "deckSys": Sys(Json.Str(c, "what", ""), c, r); break;

@@ -185,7 +185,8 @@ namespace MacShare
         // [{wid, pid, ppid, exe, aumid, title, x, y, w, h, scale}] — visible, not minimized, not cloaked,
         // not tool windows, menus or the shell. Process details are cached per pid for this call.
         // iconic: the minimized ones instead (the Deck's window space lists them apart), no frame needed.
-        public static List<object> List(bool iconic = false)
+        // elsewhere: the ones on the other virtual desktops instead (hidden by the shell, 2).
+        public static List<object> List(bool iconic = false, bool elsewhere = false)
         {
             List<object> list = new List<object>();
             Dictionary<uint, uint> parents = Parents();
@@ -196,7 +197,8 @@ namespace MacShare
                 int style = GetWindowLong(h, GWL_STYLE), ex = GetWindowLong(h, GWL_EXSTYLE);
                 if ((style & WS_CHILD) != 0) return true;
                 int cloaked;
-                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return true;
+                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) != 0) cloaked = 0;
+                if (cloaked != (elsewhere ? 2 : 0)) return true;
                 string cls = Text(h, true);
                 if (SkipClass.Contains(cls)) return true;
                 IntPtr owner = GetAncestor(h, GA_ROOTOWNER);

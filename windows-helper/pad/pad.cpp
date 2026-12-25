@@ -4,6 +4,10 @@
 //   twindesk-pad status   prints {"bus":true|false}: whether ViGEmBus is there
 //   twindesk-pad feed ds4 the same as a PlayStation DualShock 4 (#266): A B X Y are Cross Circle
 //                         Square Triangle, Back Share, Start Options
+//   twindesk-pad feed ds4 motion   a DualShock 4 with its gyro and touchpad: 28 bytes each, the 12 below (bits 14 PS
+//                         and 15 the touchpad's click too), then i16 gyro x y z (1/16 degree a second), i16
+//                         accelerometer x y z (1/8192 g), both in the controller's frame (x right, y out of its
+//                         face, z to the player), u16 touch x y (0xFFFF: no finger; 1920 by 943)
 //   twindesk-pad feed     plugs in the controller, then reads pad states from stdin (12 bytes each,
 //                         little-endian: u16 buttons, i16 lx ly rx ry with y down, u8 lt rt; the
 //                         buttons A B X Y LB RB Back Start L3 R3 Up Down Left Right are bits 0..13)
@@ -54,9 +58,15 @@ int main(int argc, char** argv) {
     vigem_free(client);
     return 3;
   }
+  const bool motion = ds4 && argc > 3 && strcmp(argv[3], "motion") == 0;
+  bool ex = motion; // a ViGEmBus too old for the full report: the plain one
+  bool touching = false;
+  BYTE finger = 0, packet = 0;
+  LARGE_INTEGER hz;
+  QueryPerformanceFrequency(&hz);
   HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
-  uint8_t b[12];
-  while (readAll(in, b, sizeof b)) {
+  uint8_t b[28];
+  while (readAll(in, b, motion ? 28 : 12)) {
     uint16_t bits = (uint16_t)(b[0] | b[1] << 8);
     auto axis = [&](int i) { return (int16_t)(b[i] | b[i + 1] << 8); };
     XUSB_REPORT r = {};
@@ -93,6 +103,37 @@ int main(int argc, char** argv) {
       else if (u) dir = DS4_BUTTON_DPAD_NORTH; else if (rt) dir = DS4_BUTTON_DPAD_EAST;
       else if (dn) dir = DS4_BUTTON_DPAD_SOUTH; else if (l) dir = DS4_BUTTON_DPAD_WEST;
       DS4_SET_DPAD(&d, dir);
+      if (motion) {
+        if (bits & (1u << 14)) d.bSpecial |= DS4_SPECIAL_BUTTON_PS;
+        if (bits & (1u << 15)) d.bSpecial |= DS4_SPECIAL_BUTTON_TOUCHPAD;
+      }
+      if (ex) {
+        DS4_REPORT_EX x;
+        ZeroMemory(&x, sizeof x);
+        memcpy(&x.Report, &d, sizeof d); // the same first bytes
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        x.Report.wTimestamp = (USHORT)((ULONGLONG)((double)now.QuadPart * 1e6 / (double)hz.QuadPart) * 3 / 16); // its clock: 5.33 microseconds
+        x.Report.bBatteryLvl = 0xFF;
+        x.Report.bBatteryLvlSpecial = 0x1B; // on a cable, full
+        x.Report.wGyroX = axis(12); x.Report.wGyroY = axis(14); x.Report.wGyroZ = axis(16);
+        x.Report.wAccelX = axis(18); x.Report.wAccelY = axis(20); x.Report.wAccelZ = axis(22);
+        const uint16_t tx = (uint16_t)axis(24), ty = (uint16_t)axis(26);
+        const bool down = tx < 1920 && ty < 943;
+        if (down && !touching) finger = (finger + 1) & 0x7F;
+        touching = down;
+        x.Report.bTouchPacketsN = 1;
+        x.Report.sCurrentTouch.bPacketCounter = ++packet;
+        x.Report.sCurrentTouch.bIsUpTrackingNum1 = (BYTE)(finger | (down ? 0 : 0x80));
+        x.Report.sCurrentTouch.bIsUpTrackingNum2 = 0x80;
+        if (down) {
+          x.Report.sCurrentTouch.bTouchData1[0] = (BYTE)(tx & 0xFF);
+          x.Report.sCurrentTouch.bTouchData1[1] = (BYTE)((tx >> 8) | ((ty & 0x0F) << 4));
+          x.Report.sCurrentTouch.bTouchData1[2] = (BYTE)(ty >> 4);
+        }
+        if (vigem_target_ds4_update_ex(client, pad, x) != VIGEM_ERROR_NOT_SUPPORTED) continue;
+        ex = false;
+      }
       vigem_target_ds4_update(client, pad, d);
       continue;
     }

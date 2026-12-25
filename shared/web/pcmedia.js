@@ -11,7 +11,8 @@
 //   TwinDesk's own helper (windows-helper/src/DeckMix.cs, deckMedia): no PowerShell or other
 //   program. Windows' main hands it over once (PcMedia.useHelper); without it nothing is read.
 // new PcMedia({key(code)}) — key presses one media key (MediaPlayPause, MediaTrackNext, …).
-// state() → {title, artist, album, playing, app} or {}; art() → a data: URL or ''; do(cmd); active(on).
+// state() → {title, artist, album, playing, app} or {}; art() → a data: URL or ''; do(cmd); active(on);
+// position() and seek(seconds): macOS only, while active (the others are asked once: shared/plugin-computer.js).
 // Events: 'change'.
 'use strict';
 
@@ -131,6 +132,7 @@ class PcMedia extends EventEmitter {
         let m = {};
         try { m = JSON.parse(line) || {}; } catch (_) { continue; }
         if (m.error) continue;
+        if ('position' in m && !m.title) { const f = this.asked; this.asked = null; if (f) f(m); continue; } // position()'s answer
         got = true;
         this._set(m, typeof m.art === 'string' && m.art.startsWith('data:image/') && m.art.length < 400000 ? m.art : '');
       }
@@ -170,6 +172,20 @@ class PcMedia extends EventEmitter {
 
   state() {
     return this.now;
+  }
+
+  // macOS, while its stream runs: {position, duration} in seconds, or null (an older dylib never answers).
+  position() {
+    if (!this.proc || this.asked) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const t = setTimeout(() => { this.asked = null; resolve(null); }, 700);
+      this.asked = (m) => { clearTimeout(t); resolve(Number.isFinite(m.position) ? m : null); };
+      try { this.proc.stdin.write('position\n'); } catch (_) { /* the time is up */ }
+    });
+  }
+
+  seek(sec) {
+    if (this.proc) try { this.proc.stdin.write(`seek ${Number(sec) || 0}\n`); } catch (_) { /* gone */ }
   }
 
   do(cmd) {

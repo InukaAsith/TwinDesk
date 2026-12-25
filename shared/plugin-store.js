@@ -48,19 +48,29 @@ function pick(index, system, arch, version) {
     if (!p || !M.ID.test(p.id || '') || !Array.isArray(p.versions)) continue;
     let best = null;
     let anySystem = false;
+    let min = ''; // the lowest TwinDesk one of its versions takes, when this one is too old for all
+    let lacks = false;
+    let late = false; // this TwinDesk is newer than a version of it takes
     for (const v of p.versions) {
       if (!v || !M.SEMVER.test(v.version || '') || !Array.isArray(v.files)) continue;
       const f = v.files.find((x) => x && (x.os === 'any' || x.os === system) && (x.arch === 'any' || x.arch === arch));
       if (!f || !isHttps(f.url) || !/^[0-9a-f]{64}$/.test(f.sha256 || '')) continue;
       anySystem = true;
-      if (v.twindesk && !M.satisfies(version, v.twindesk)) continue;
+      if (v.twindesk && !M.satisfies(version, v.twindesk)) {
+        const first = M.from(v.twindesk);
+        if (first && M.satisfies(version, `>=${first}`)) late = true; else if (first && (!min || !M.satisfies(first, `>=${min}`))) min = first;
+        continue;
+      }
+      // It can't do without something this TwinDesk doesn't have.
+      if ((v.api !== undefined && v.api !== M.API) || (Array.isArray(v.must) && v.must.some((c) => !Object.hasOwn(M.CAPS, c)))) { lacks = true; continue; }
       if (!best || M.compare(v.version, best.version) > 0) best = { version: v.version, notes: String(v.notes || '').slice(0, 2000), needs: (Array.isArray(v.needs) ? v.needs : []).filter((c) => Object.hasOwn(M.CAPS, c)), url: f.url, sha256: f.sha256, size: Number(f.size) || 0, date: /^\d{4}-\d\d-\d\d$/.test(v.date || '') ? v.date : '', systems: [...new Set(v.files.map((x) => x && x.os).filter((x) => x === 'any' || M.PLATFORMS.includes(x)))] };
     }
     out.push({
       id: p.id, name: String(p.name || p.id).slice(0, 60), description: String(p.description || '').slice(0, 300), author: String(p.author || '').slice(0, 100), license: String(p.license || '').slice(0, 40),
       homepage: isHttps(p.homepage) ? p.homepage : '', featured: p.featured === true, theme: p.theme === true,
       icon: isIcon(p.icon) ? p.icon : '', about: String(p.about || '').slice(0, 20000), pictures: (Array.isArray(p.pictures) ? p.pictures : []).filter((x) => x && PICTURE.test(x.file || '') && /^[0-9a-f]{64}$/.test(x.sha256 || '')).slice(0, 10).map((x) => ({ file: x.file, sha256: x.sha256, text: String(x.text || '').slice(0, 200) })),
-      ...(best || { version: '', why: anySystem ? 'newer' : 'system' }),
+      ...(Number.isSafeInteger(p.downloads) && p.downloads >= 0 ? { downloads: p.downloads } : {}), // a list without them: none shown
+      ...(best || { version: '', why: !anySystem ? 'system' : late && !min && !lacks ? 'old' : 'newer', min }),
     });
   }
   return out;

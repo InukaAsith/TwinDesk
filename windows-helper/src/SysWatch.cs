@@ -1,10 +1,11 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Windows' own word when something a plugin listens to changes (shared/plugin-watch.js), so nothing is polled:
-//   sysWatch {who: "front"|"net"|"power"|"media", on} -> {}; then {"event":"sys", who, …}
+//   sysWatch {who: "front"|"net"|"power"|"media"|"fullscreen", on} -> {}; then {"event":"sys", who, …}
 //     front {wid}: another window came to the front (EVENT_SYSTEM_FOREGROUND)
 //     net: an address came or went, a Wi-Fi was joined or left; at most one a second
 //     power {level 0-100 or -1, charging}: the battery's level or the charger
 //     media: the media session, what it plays, or play and pause
+//     fullscreen {on}: an app went full screen, or left it (FullscreenGuard.cs)
 // Nothing is watched, and there is no thread, until one is asked for; the last one off ends it.
 // C# 5 (build.cmd).
 using System;
@@ -35,6 +36,7 @@ namespace MacShare
         {
             lock (gate)
             {
+                if (who == "fullscreen") { FullscreenWatch.Set(want, to); return; }
                 emit = to;
                 if (who != "front" && who != "net" && who != "power" && who != "media") throw new Exception("unknown");
                 if (want == on.Contains(who)) return;

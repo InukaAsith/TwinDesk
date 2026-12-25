@@ -10,6 +10,11 @@
 // Only when the computer offers it (deck.offer) and this phone's Deck module is on (Modules.kt).
 package com.twindesk.android
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.animation.animateContentSize
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -246,6 +251,9 @@ class Deck(core: Core) : Feature(core) {
     // Apps side by side: [{key, wid?, zone}] on a display (one not running is opened on the computer).
     fun arrange(display: String, items: List<JSONObject>) { done = null; core.send(msg(Proto.T.DECK_ARRANGE, "display" to display, "items" to JSONArray(items))) }
     fun winOp(wid: Long, op: String) { done = null; core.send(msg(Proto.T.DECK_PLACE, "wid" to wid, "op" to op)) }
+    // To a virtual desktop ("new": a new one), or a window onto it.
+    fun deskGo(id: String) { done = null; core.send(msg(Proto.T.DECK_PLACE, "desk" to id)) }
+    fun deskMove(wid: Long, id: String) { done = null; core.send(msg(Proto.T.DECK_PLACE, "desk" to id, "wid" to wid)) }
     fun restore(wid: Long) { done = null; core.send(msg(Proto.T.DECK_PLACE, "wid" to wid, "restore" to true)) }
     fun place(wid: Long, display: String, zone: JSONObject?) {
         done = null
@@ -1270,7 +1278,21 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
     // Wherever the finger is on the display, whatever's picked: a corner a quarter, a side a half, the middle all of it.
     val target = { p: Offset -> pad?.takeIf { it.contains(p) }?.let { r -> snapZone((p.x - r.left) / r.width, (p.y - r.top) / r.height) } }
     val targetNow by rememberUpdatedState(target)
-    val dropNow by rememberUpdatedState({ a: JSONObject, p: Offset -> targetNow(p)?.let { z -> put(a, z) }; Unit })
+    // The virtual desktops, where the computer tells of them (a Mac's displays each have their own): their cards' places.
+    val desks = w.optJSONArray("desks").objs().filter { x -> x.str("display", 40).let { it.isEmpty() || it == shown } }
+    val deskCan = w.optJSONObject("deskCan")
+    val deskAt = remember { mutableStateMapOf<String, Rect>() }
+    val scope = rememberCoroutineScope()
+    val goDesk = { id: String -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); d.deskGo(id); scope.launch { delay(700); d.askWins() }; clear() }
+    val deskNow by rememberUpdatedState({ p: Offset -> if (deskCan?.optBoolean("move") == true) desks.firstOrNull { !it.optBoolean("on") && deskAt[it.optString("id")]?.contains(p) == true } else null })
+    val dropNow by rememberUpdatedState({ a: JSONObject, p: Offset ->
+        val desk = deskNow(p)
+        if (desk != null) {
+            windowOf(a)?.let { haptic.performHapticFeedback(HapticFeedbackType.LongPress); d.deskMove(it.optLong("wid"), desk.optString("id")); scope.launch { delay(500); d.askWins() } }
+            clear()
+        } else targetNow(p)?.let { z -> put(a, z) }
+        Unit
+    })
     val hover = dragging?.let { target(it.second) }
 
     // One app in the picker: its icon (bigger when there's room), its place in the order once picked.
@@ -1323,7 +1345,7 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
     // One row along the top: the apps showing, as big as the room allows, then past a line the
     // minimized windows; below, only when the picked app has more than one window, its windows.
     val bar: @Composable () -> Unit = {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(end = 40.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
             val itemW = (maxWidth / maxOf(1, showing.size + minWins.size)).coerceIn(62.dp, 96.dp)
             val iconSize = (itemW * 0.62f).coerceIn(38.dp, 58.dp)
             Column {
@@ -1390,7 +1412,10 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
                 val fx = f.optDouble(0).toFloat().coerceIn(0f, 1f); val fy = f.optDouble(1).toFloat().coerceIn(0f, 1f)
                 val fw = f.optDouble(2).toFloat().coerceIn(0.02f, 1f - fx); val fh = f.optDouble(3).toFloat().coerceIn(0.02f, 1f - fy)
                 val lit = a.optString("key") in sel
+                val wid = x.optLong("wid")
                 Box(Modifier.offset(x = maxWidth * fx, y = maxHeight * fy).size(maxWidth * fw, maxHeight * fh).padding(2.dp)
+                    // Dragged from here too: that window, to another place or onto a desktop.
+                    .windowDrag(wid, { p -> pref = pref + (a.optString("key") to wid); dragging = a to p }, { p -> dragging = a to p }, { ok -> if (ok) dragging?.let { (y, p) -> dropNow(y, p) }; dragging = null })
                     .clip(RoundedCornerShape(6.dp)).background(Color(0xFF2A3B5C))
                     .border(if (lit) 2.dp else 1.dp, if (lit) Color(0xFF64D2FF) else Color.White.copy(alpha = 0.18f), RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center) {
@@ -1456,7 +1481,11 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
-            bar()
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(end = 40.dp)) { val most = maxWidth * 0.45f; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { bar() }
+                if (desks.isNotEmpty()) DeskStrip(desks, deskCan?.optBoolean("add") == true, ratio, apps, known, shown, dragging != null && deskCan?.optBoolean("move") == true,
+                    dragging?.let { deskNow(it.second)?.optString("id") }, deskAt, goDesk, Modifier.widthIn(max = most))
+            } }
             Row(Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (displays.size > 1) rail()
                 // Apps picked: their layouts here; the display back while one is dragged (or nothing's picked).
@@ -1486,6 +1515,68 @@ private fun WindowSpace(d: Deck, space: JSONObject) {
         // The app being dragged, under the finger.
         dragging?.let { (a, p) ->
             Box(Modifier.offset { IntOffset((p.x - origin.x).roundToInt() - 26.dp.roundToPx(), (p.y - origin.y).roundToInt() - 26.dp.roundToPx()) }.alpha(0.9f)) { AppIcon(a, 52.dp) }
+        }
+    }
+}
+
+// A drag of one thing: where the finger is (in the root), and whether it was let go rather than taken away.
+@Composable
+private fun Modifier.windowDrag(id: Long, start: (Offset) -> Unit, move: (Offset) -> Unit, end: (Boolean) -> Unit): Modifier {
+    var at by remember { mutableStateOf(Offset.Zero) }
+    val s by rememberUpdatedState(start); val m by rememberUpdatedState(move); val e by rememberUpdatedState(end)
+    return onGloballyPositioned { at = it.positionInRoot() }.pointerInput(id) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val from = at // it may be redrawn elsewhere meanwhile
+            val ch = awaitTouchSlopOrCancellation(down.id) { c, _ -> c.consume() } ?: return@awaitEachGesture
+            s(from + ch.position)
+            e(drag(ch.id) { c -> m(from + c.position); c.consume() })
+        }
+    }
+}
+
+// The computer's virtual desktops at the top right, each a small picture with its windows: scrolled with a finger, a tap
+// goes there, an app dropped on one moves there. The arrow folds them away to "2/3"; a drag brings them out.
+@Composable
+private fun DeskStrip(desks: List<JSONObject>, add: Boolean, ratio: Float, apps: List<JSONObject>, known: List<JSONObject>, shown: String, open: Boolean, over: String?,
+                      at: MutableMap<String, Rect>, go: (String) -> Unit, m: Modifier) {
+    var folded by rememberSaveable { mutableStateOf(false) }
+    val now = desks.indexOfFirst { it.optBoolean("on") }
+    val list = rememberLazyListState()
+    LaunchedEffect(now, desks.size, folded) { if (now >= 0 && !folded) list.animateScrollToItem(maxOf(0, now - 1)) }
+    Row(m.clip(RoundedCornerShape(12.dp)).background(pal.card.copy(alpha = 0.6f)).animateContentSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val small = folded && !open
+        Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(8.dp)).clickable { folded = !folded }.padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(if (small) Ico.left else Ico.right, tr("Desktops"), tint = pal.muted, modifier = Modifier.size(12.dp))
+            if (small) Text("${now + 1}/${desks.size}", color = pal.text, fontSize = 12.sp, maxLines = 1)
+        }
+        if (!small) LazyRow(Modifier.weight(1f, fill = false), state = list, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            itemsIndexed(desks, key = { _, x -> x.optString("id") }) { i, x ->
+                val id = x.optString("id"); val on = i == now
+                DisposableEffect(id) { onDispose { at.remove(id) } }
+                val label = x.str("name", 40).ifEmpty { tr("Desktop {n}", "n" to "${i + 1}") }
+                // What's on it: the windows showing now, or the ones the computer lists for it.
+                val wins = if (on) apps.flatMap { a -> a.optJSONArray("windows").objs().filter { !it.optBoolean("min") && it.optString("display") == shown }.map { a to it } }
+                    else x.optJSONArray("windows").objs().filter { it.optString("display") == shown }.map { y -> ((apps + known).firstOrNull { it.optString("key") == y.optString("key") } ?: JSONObject()) to y }
+                Column(Modifier.width(48.dp * ratio.coerceIn(1f, 2.4f)).semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).onGloballyPositioned { at[id] = it.boundsInRoot() }.clip(RoundedCornerShape(7.dp))
+                        .background(if (over == id) Color(0xFF0A84FF).copy(alpha = 0.6f) else Color(0xFF14213A))
+                        .border(if (on || over == id) 2.dp else 1.dp, if (over == id) Color.White else if (on) pal.accent else Color.White.copy(alpha = 0.18f), RoundedCornerShape(7.dp))
+                        .clickable(enabled = !on) { go(id) }) {
+                        for ((a, y) in wins.take(12).asReversed()) {
+                            val f = y.optJSONArray("f") ?: continue
+                            val fx = f.optDouble(0).toFloat().coerceIn(0f, 0.95f); val fy = f.optDouble(1).toFloat().coerceIn(0f, 0.95f)
+                            Box(Modifier.offset(x = maxWidth * fx, y = maxHeight * fy).size(maxWidth * f.optDouble(2).toFloat().coerceIn(0.05f, 1f - fx), maxHeight * f.optDouble(3).toFloat().coerceIn(0.05f, 1f - fy)).padding(1.dp)
+                                .clip(RoundedCornerShape(3.dp)).background(Color(0xFF2A3B5C)).border(0.5.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { AppIcon(a, 14.dp) }
+                        }
+                    }
+                    Text(label, color = if (on) pal.accent else pal.muted, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (add) item(key = "new") {
+                Box(Modifier.size(32.dp, 48.dp).clip(RoundedCornerShape(7.dp)).border(1.dp, pal.muted.copy(alpha = 0.4f), RoundedCornerShape(7.dp)).clickable { go("new") }.semantics { contentDescription = tr("New desktop") },
+                    contentAlignment = Alignment.Center) { Text("+", color = pal.text, fontSize = 18.sp) }
+            }
         }
     }
 }
@@ -1589,7 +1680,8 @@ private fun AppIcon(a: JSONObject, size: Dp) {
     val img = appIcon(a.optString("icon"))
     if (img != null) Image(img, null, Modifier.size(size))
     else Box(Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(pal.card), contentAlignment = Alignment.Center) {
-        Text(a.str("name", 2).take(1).uppercase(), color = pal.text, fontWeight = FontWeight.SemiBold)
+        val letter = (size.value * 0.45f).coerceIn(7f, 24f).sp
+        Text(a.str("name", 2).take(1).uppercase(), color = pal.text, fontSize = letter, lineHeight = letter, fontWeight = FontWeight.SemiBold)
     }
 }
 

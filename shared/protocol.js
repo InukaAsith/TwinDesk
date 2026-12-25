@@ -327,14 +327,18 @@
       DECK_CLIP: 'deck.clip', // computer->device {text}: Clipboard › Send
       DECK_SET: 'deck.set', // device->computer {id, value 0-1}: a slider tile, while it's dragged; a mixer widget {id, app, value | mute}
       DECK_STATE: 'deck.state', // device->computer {} / computer->device {state: {volume, muted, micVolume, micMuted, outputs, inputs, bt, displays, dark, dnd}}
-      DECK_WINS: 'deck.wins', // device->computer {} / computer->device {apps: [{key, name, icon, windows: [{wid, title, display}]}], displays, front}
-      DECK_PLACE: 'deck.place', // device->computer {wid, display, zone?: {x, y, w, h} of 12, restore?: a minimized one brought back, op?: close|min|max|full: its own buttons} -> deck.done {id: 'place'}
+      DECK_WINS: 'deck.wins', // device->computer {} / computer->device {apps: [{key, name, icon, windows: [{wid, title, display}]}], displays, front, desks?: the virtual desktops [{id, name, on?, display?, windows: [{wid, key, title, display, f}]}], deskCan: {add?, move?}}
+      DECK_PLACE: 'deck.place', // device->computer {wid, display, zone?: {x, y, w, h} of 12, restore?: a minimized one brought back, op?: close|min|max|full: its own buttons} or {desk, wid?}: to that virtual desktop ('new': a new one), or that window onto it; only for desks in deck.wins -> deck.done {id: 'place'}
       DECK_ARRANGE: 'deck.arrange', // device->computer {display, items: [{key, wid?, zone}]}: several apps at once, the ones not running opened -> deck.done {id: 'arrange'}
       REMOTE_LASER: 'remote.laser', // phone->computer {on}: the presentation remote's laser dot here, following the pointer (shared/laser.js)
       REMOTE_RELEASE: 'remote.release', // let go of every key and button the remote holds
       // {b, lx, ly, rx, ry, lt, rt}, only while remote.state says pad: b the buttons (bits 0..13: A B X Y LB RB
       // Back Start L3 R3 Up Down Left Right), the sticks -1..1 (y down), the triggers 0..1; on change, at most every 8 ms
+      // remote.state also has, while pad: padKind ('xbox' | 'ds4'), padKinds (what remote.padKind may choose) and gyro
+      // (a DualShock with its motion): then remote.pad may also have b's bits 14 (PS) and 15 (the touchpad's click),
+      // g [x, y, z] degrees a second, a [x, y, z] in g (x right, y out of its face, z to the player), tp [x, y] a finger on the touchpad, 0..1.
       REMOTE_PAD: 'remote.pad',
+      REMOTE_PAD_KIND: 'remote.padKind', // phone->computer {kind: 'xbox' | 'ds4'}: the other controller there
       // ReZume (shared/rezume.js, ReZume.kt): what is in use on one side, to go on with on the other.
       // Off until turned on on both sides; offers go only to a side whose rz.policy says on.
       RZ_POLICY: 'rz.policy', // either way, after welcome and on change {on, web, docs, apps, push, windows}: this side takes the other's ReZume offers (and of which kinds; windows: an app's window, computers only)

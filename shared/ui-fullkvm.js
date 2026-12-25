@@ -345,8 +345,9 @@
       devCard.hidden = true;
       uNote.hidden = true;
 
+      const art = window.FeatureArt && FeatureArt.picture ? FeatureArt.picture('unlock', { color: PHONE_COLOR }) : UI.el('div'); // while it's off
       watchOffer(page);
-      body.append(...(api ? [] : [onlyCard(t('Phone unlock'))]), needCard, mainCard, devCard, uNote);
+      body.append(...(api ? [] : [onlyCard(t('Phone unlock'))]), needCard, mainCard, devCard, uNote, art);
       uNote.set(win
         ? t('The lock screen and the login screen wait for the phone, and your password still works. Windows signs in with your password, so the service keeps it where only the system can read it. If you change your password, add the phone again.')
         : t('The lock screen unlocks from the phone, and the login screen asks the phone first; your password still works. Signed in this way, the keyring stays locked until you type your password.'));
@@ -360,6 +361,7 @@
         mainCard.hidden = !svcOn;
         const on = svcOn && !!u && !!u.enabled && !!u.allowPhones;
         devCard.hidden = !on;
+        art.hidden = on;
         uNote.hidden = !on;
         askRow.hidden = !on;
         if (!svcOn || !u) return;

@@ -150,7 +150,7 @@ for (const p of ['kvm.mouse', 'kvm.keyboard', 'clipboard.receive', 'audio.receiv
   const call = async (op, args) => { const r = await host.call('full', op, args); if (!r.ok) throw new Error(r.error); return r.value; };
   const cap = (p, ...args) => call('cap', { path: p, args });
   const got = () => call('got');
-  assert.strictEqual((await call('caps')).length, 10, 'all it asked for');
+  assert.strictEqual((await call('caps')).length, 11, 'all it asked for');
   assert.ok(logs.some((s) => /no page "undeclared"/.test(s)));
 
   // ---- its places ----
