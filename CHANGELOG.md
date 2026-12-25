@@ -9,13 +9,26 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## 3.5.1
+
+- **Audio with a device connected is as it was in 3.4.1:** This device comes first, with System default or Choose devices, then the
+  other devices. With nothing connected the page is one switch, Several speakers at once. Over Bluetooth, where the other device can't
+  get sound, this computer's own speakers work once the page's switch is on, and the rest waits for Wi-Fi (Windows, Mac and Linux).
+- **iPad: the computer's controls on Home are no longer cut off** in a narrow window, nor is the button beside its name.
+- **The device card is shorter:** with five facts or more, one line each with a small icon.
+- **Light theme:** the sidebar's icons are darker, with a light edge, so they stand out.
+- **Dark theme:** switches and sliders are a little darker, with a white knob.
+- **Mouse:** the pictures of Control the phone with, missing in 3.5.0, are there.
+- **Plugins:** the number of updates shows in your accent colour.
+- **French** has its author's latest wording.
+
 ## 3.5.0
 
 ### A new look
 
-- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar with one switch, for
-  this computer's own speakers and headphones, each with its own volume and delay. Over Bluetooth, where the other device can't get
-  sound, they work once the page's switch is on. Nothing runs until a speaker is ticked.
+- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar, with a card for
+  this computer's own speakers and headphones, each with its own volume and delay. It works over Bluetooth too, and with the
+  page's switch off. Nothing runs until a speaker is ticked.
 - **Settings as pictures:** screen mode, playback, the screen window's toolbar, pop-ups, theme, the page TwinDesk opens to, keep
   awake, clipboard sync, sound buffer, controller type, login & admin, phone unlock, the phone window's
   controls, and the Deck's style and way up. Smaller choices have an icon beside each word.
