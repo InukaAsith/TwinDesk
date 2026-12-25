@@ -9,9 +9,12 @@ package com.twindesk.tv
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import com.twindesk.android.Proto
@@ -24,6 +27,8 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         @SuppressLint("StaticFieldLeak") @Volatile private var one: Tv? = null
         fun get(c: Context): Tv = one ?: synchronized(this) { one ?: Tv(c.applicationContext).also { one = it } }
         private const val RETRY_MS = 3000L
+        private const val RECONNECT_MS = 90_000L
+        private const val BOOT_RECONNECT_MS = 180_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -39,7 +44,17 @@ class Tv private constructor(val ctx: Context) : Link.Events {
     @Volatile var inputAsked = false; private set // the computer's cursor came over and the service is off
     @Volatile private var pointerAt = 0L
     private var retryUntil = 0L
+    private var retryHost: Host? = null
+    private var recoverHostId: String? = null
+    private var watchingNetwork = false
     private var autoTried = false
+    private val connectivity = ctx.getSystemService(ConnectivityManager::class.java)
+    private val networkWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { main.post { if (watchingNetwork) { link.wake(); changed() } } }
+        override fun onLost(network: Network) { main.post { if (watchingNetwork) { link.wake(); changed() } } }
+    }
+    private val retry = Runnable { retryConnection() }
+    val reconnecting get() = retryHost != null
 
     init {
         link.busyHere = { screen.viewing || sound.playing || files.busy || System.currentTimeMillis() - pointerAt < 15000 }
@@ -60,18 +75,43 @@ class Tv private constructor(val ctx: Context) : Link.Events {
         shown = (shown + if (on) 1 else -1).coerceAtLeast(0)
         if (on) {
             phones.start()
-            discovery.start()
-            link.wake()
+            startDiscovery()
             autoConnect()
         } else idleCheck()
         changed()
     }
 
+    private fun startDiscovery() {
+        if (!watchingNetwork) {
+            watchingNetwork = runCatching { connectivity.registerDefaultNetworkCallback(networkWatch) }.isSuccess
+        }
+        discovery.start()
+        link.wake()
+    }
+
+    fun connectAfterBoot(): Boolean {
+        if (!store.connectAfterBoot) return false
+        if (link.connected || link.state == "connecting" || reconnecting) return true
+        if (link.state != "idle" || link.pair != null) return false
+        val host = store.hosts().firstOrNull() ?: return false
+        startDiscovery()
+        recoverHostId = host.id
+        retryHost = host
+        retryUntil = SystemClock.elapsedRealtime() + BOOT_RECONNECT_MS
+        connectLatest(host)
+        changed()
+        return true
+    }
+
     // Nothing on screen and nothing connected: discovery and the phones' host stop.
     private fun idleCheck() {
-        if (shown > 0 || link.connected || link.state == "connecting" || link.pair != null || phones.connected || phones.pairing != null) return
+        if (shown > 0 || link.connected || link.state == "connecting" || reconnecting || link.pair != null || phones.connected || phones.pairing != null) return
         discovery.stop()
         phones.stop()
+        if (watchingNetwork) {
+            watchingNetwork = false
+            runCatching { connectivity.unregisterNetworkCallback(networkWatch) }
+        }
     }
 
     // A phone came or went (Phones.kt): the service keeps the app alive while one is connected.
@@ -89,22 +129,43 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     // The last computer, when the app opens: at its last address at once (discovery corrects it later).
     private fun autoConnect() {
-        if (autoTried || !store.autoConnect || link.state != "idle" || link.pair != null) return
+        if (autoTried || reconnecting || !store.autoConnect || link.state != "idle" || link.pair != null) return
         val h = store.hosts().firstOrNull() ?: return
         autoTried = true
         connect(h)
     }
 
     fun connect(h: Host) {
+        clearRetry()
+        connectLatest(h)
+    }
+
+    private fun connectLatest(h: Host) {
         discovery.found[h.id]?.let { f -> if (f.address != h.address || f.port != h.port) { h.address = f.address; h.port = f.port; store.putHost(h) } }
-        retryUntil = 0L
         link.connect(h)
     }
 
-    fun pair(f: Found) = link.startPairing(f.address, f.port, f.name)
+    private fun clearRetry() {
+        main.removeCallbacks(retry)
+        retryHost = null
+        retryUntil = 0L
+        recoverHostId = null
+    }
+
+    private fun retryConnection() {
+        val h = retryHost ?: return
+        if (SystemClock.elapsedRealtime() >= retryUntil || link.state != "idle" || link.pair != null) {
+            clearRetry()
+            if (!link.connected && !phones.connected) TvService.stop(ctx)
+            idleCheck()
+            changed()
+        } else connectLatest(h)
+    }
+
+    fun pair(f: Found) { clearRetry(); link.startPairing(f.address, f.port, f.name) }
 
     fun disconnect() {
-        retryUntil = 0L
+        clearRetry()
         link.disconnect()
     }
 
@@ -128,7 +189,10 @@ class Tv private constructor(val ctx: Context) : Link.Events {
 
     override fun onWelcome(host: Host) {
         main.post {
-            retryUntil = System.currentTimeMillis() + Proto.PHONE_GRACE_MS // a drop by accident comes back for this long
+            clearRetry()
+            // A successful session satisfies auto-connect. A boot timeout leaves the first launch free to try.
+            autoTried = true
+            recoverHostId = host.id
             discovery.clearInvite(host.id)
             send(info())
             inputChanged(force = true)
@@ -150,12 +214,12 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             "app" to BuildConfig.VERSION_NAME, "caps" to jsonArray(listOf("tv")), "platform" to "tv")
     }
 
-    // phone.input {on, via: phone}: the computer's mouse and keyboard come through InputService.
+    // Report service availability without replacing the PC's saved input route on reconnect.
     private var told: String? = null
     fun inputChanged(force: Boolean = false) {
         val on = InputService.running != null
         if (on) inputAsked = false
-        if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to "phone")) }
+        if (link.connected && (force || told != "$on")) { told = "$on"; send(msg(Proto.T.PHONE_INPUT, "on" to on)) }
         if (phones.connected) phones.inputState()
         changed()
     }
@@ -182,7 +246,6 @@ class Tv private constructor(val ctx: Context) : Link.Events {
                     InputService.running?.pointer(m.optBoolean("on", true), m.optInt("x"), m.optInt("y"))
                 }
                 Proto.T.PHONE_INPUT_ASK -> if (InputService.running == null) { inputAsked = true; changed() } else inputChanged(force = true)
-                Proto.T.PHONE_INPUT_VIA -> if (m.optString("via") != "phone") inputChanged(force = true) // only Accessibility here
             }
         }
     }
@@ -194,10 +257,16 @@ class Tv private constructor(val ctx: Context) : Link.Events {
             sound.stop()
             files.onClosed()
             InputService.running?.hidePointer()
-            val again = code !in setOf("local", Proto.E.BAD_TOKEN, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.ASLEEP) && System.currentTimeMillis() < retryUntil
-            if (again) main.postDelayed({ if (link.state == "idle" && link.pair == null && System.currentTimeMillis() < retryUntil) link.connect(host) }, RETRY_MS)
-            else {
-                retryUntil = 0L
+            val now = SystemClock.elapsedRealtime()
+            val retryable = link.state == "idle" && recoverHostId == host.id &&
+                code !in setOf("local", Proto.E.BAD_TOKEN, Proto.E.RELEASED, Proto.E.REPLACED, Proto.E.ASLEEP)
+            if (retryable && retryUntil == 0L) retryUntil = now + RECONNECT_MS
+            if (retryable && now < retryUntil) {
+                retryHost = host
+                main.removeCallbacks(retry)
+                main.postDelayed(retry, RETRY_MS)
+            } else {
+                clearRetry()
                 if (!phones.connected) TvService.stop(ctx)
                 idleCheck()
             }
