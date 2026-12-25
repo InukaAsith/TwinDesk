@@ -257,6 +257,8 @@ body.callpop.missed .cp-sub { color: var(--bad); }
 /* The art's colour washed in from the art's side (General › Colour from the artwork). */
 .np.tinted::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(100deg, rgb(from var(--np-tint) r g b / 0.42), rgb(from var(--np-tint) r g b / 0.1) 75%); }
+.np-wave { display: flex; flex: 1; min-width: 0; }
+.np-hills { display: none; }
 .np-top { display: flex; align-items: center; gap: 12px; }
 .phone-hero .np { margin: 0 0 0 auto; flex: 0 1 380px; min-width: 240px; }
 .np[hidden] { display: none; }

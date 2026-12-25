@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French for what Android itself shows (values/strings.xml). -->
+<resources>
+    <string name="sc_adb_short">Débogage sans fil</string>
+    <string name="sc_adb_long">Activer le débogage sans fil</string>
+    <string name="sc_screen_short">Écran du Mac</string>
+    <string name="sc_screen_long">Afficher l’écran du Mac</string>
+    <string name="input_service">TwinDesk : souris et clavier de votre ordinateur</string>
+    <string name="input_service_desc">Permet à l’ordinateur associé dans TwinDesk d’appuyer, de faire défiler et d’écrire sur ce téléphone avec sa souris et son clavier quand le débogage sans fil n’est pas disponible (par exemple en Bluetooth). TwinDesk n’exécute que ce que cet ordinateur envoie pendant que vous partagez son curseur ; il ne lit pas votre écran.</string>
+    <string name="label_screen">Écran du Mac</string>
+    <string name="label_remote">Télécommande</string>
+    <string name="label_deck">Deck</string>
+    <string name="label_send">Envoyer à l’ordinateur</string>
+    <string name="label_copy">Copier sur l’ordinateur</string>
+    <string name="label_open">Ouvrir sur l’ordinateur</string>
+    <string name="label_clip_tile">Envoyer le presse-papiers</string>
+    <string name="label_power_tile">TwinDesk</string>
+    <string name="widget_perf">Performances du PC</string>
+    <string name="widget_perf_desc">La charge de votre ordinateur</string>
+    <string name="widget_media">Lecture en cours</string>
+    <string name="widget_media_desc">Ce que joue votre ordinateur</string>
+    <string name="widget_send">Envoyer à l’ordinateur</string>
+    <string name="widget_send_desc">Des fichiers, le presse-papiers ou une photo vers votre ordinateur</string>
+    <string name="widget_actions">Actions rapides</string>
+    <string name="widget_actions_desc">Verrouiller, faire sonner, volume et plus d’un seul geste</string>
+    <string name="widget_unlock">Déverrouiller</string>
+    <string name="widget_unlock_desc">Déverrouillez votre ordinateur avec votre empreinte</string>
+</resources>
