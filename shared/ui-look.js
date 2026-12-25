@@ -78,6 +78,9 @@
     'clip-instant': () => clip(12) + clip(64) + bolt(48, 30),
     'clip-switch': () => clip(12) + clip(64) + '<path class="px-dash" d="M35 38h25"/>' + pointer(43, 17),
     // How a phone is reached: found by itself, through wireless debugging, or through the app on it
+    'via-auto': () => phone('<path class="px-line-on" d="M41 28a7.5 7.5 0 0 1 13.6-2.4 M55 32a7.5 7.5 0 0 1-13.6 2.4 M55 20.5v5.4h-5.4 M41 39.5v-5.4h5.4"/>'),
+    'via-adb': () => phone('<path class="px-line-on" d="M41 24l5.5 6-5.5 6 M49 36.5h6.5"/>'),
+    'via-app': () => phone(r('acc', 41, 13, 14, 14, 4) + '<circle class="px-line-on" cx="48" cy="38" r="5.5"/><circle class="px-acc" cx="48" cy="38" r="2.2"/>'),
     // Sound held back: none, a little, more
     'buf-0': () => speaker + waves,
     'buf-100': () => speaker + r('acc', 45, 23, 5, 14, 1.5) + r('acc', 53, 23, 5, 14, 1.5) + `<g transform="translate(18 0)">${waves}</g>`,
