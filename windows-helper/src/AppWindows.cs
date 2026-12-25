@@ -84,7 +84,20 @@ namespace MacShare
         [StructLayout(LayoutKind.Sequential)]
         struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
-        const int GUI_INMENUMODE = 4, GUI_SYSTEMMENUMODE = 8, GUI_POPUPMENUMODE = 0x10;
+        const int GUI_INMOVESIZE = 2, GUI_INMENUMODE = 4, GUI_SYSTEMMENUMODE = 8, GUI_POPUPMENUMODE = 0x10;
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string cls, string title);
+
+        public static bool InMoveSize()
+        {
+            GUITHREADINFO g = new GUITHREADINFO();
+            g.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            return GetGUIThreadInfo(0, ref g) && ((g.flags & GUI_INMOVESIZE) != 0 || g.hwndMoveSize != IntPtr.Zero);
+        }
+
+        public static bool HasShellDrag()
+        {
+            return FindWindowW("SysDragImage", null) != IntPtr.Zero;
+        }
 
         // Is a menu of this window's thread open (menu bar, context or system menu)?
         static bool InMenu(IntPtr h)
