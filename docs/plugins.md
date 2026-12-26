@@ -227,7 +227,7 @@ for it. A plugin that shows the screen or runs something for others should still
 
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen` `input`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -479,6 +479,35 @@ const p = await ctx.screen.capture({ why: 'To read the error on it', format: 'jp
 - `screen.allowed()` → 'ask', 'hour', 'always' or 'no'. `screen.onAllowed(fn)`: `fn(how)` when that changes, also when the hour ends.
   Returns the function that stops it. A plugin that takes pictures again and again stops there.
 - For another computer's screen, `peer.ask` the plugin there: it captures, and the person there is asked.
+
+### input
+
+Since TwinDesk 3.5.2. This computer's mouse and keyboard, **only after the person at it allows it**: asked, kept and taken back as for
+[screen](#screen).
+
+```js
+await ctx.input.click(400, 300, { why: 'To press Play in your music app' }); // also button: 'right', count: 2
+await ctx.input.keys('Ctrl+S');
+await ctx.input.type('Hello');
+```
+
+| `input.` | |
+|---|---|
+| `move(x, y, {why})` `click(x, y, {button, count, why})` `drag(x0, y0, x1, y1, {button, why})` | the desktop's points. Not on a Mac yet |
+| `wheel(dx, dy, {why})` | lines, at most 100 |
+| `keys('Ctrl+S', {why})` | pressed together, then let go. Names, or key codes in a list: `['ControlLeft', 'KeyS']` |
+| `type(text, {why})` | at most 20000 characters. Not on Wayland. On X11 a letter can now and then come out wrong: check what matters |
+| `can()` | `{pointer, keys, type, why}`: what this computer can do, and why not now |
+| `allowed()` `onAllowed(fn)` | as for screen |
+
+- Each is a promise. *Allow once* is for that one call. It throws `not allowed` after a no.
+- **Never on TwinDesk itself:** it throws while one of its windows has the focus or a question is open, and for a point where one of
+  its windows is. Otherwise a plugin allowed once could press Always allow. Wayland doesn't say where windows are: there the
+  pointer is refused while any window of TwinDesk's is open.
+- It throws while the person used the mouse or keyboard in the last second, and while they are used on another device from here.
+  From another computer that uses this one it works: that's the same person.
+- After a yes it waits, at most 10 seconds, until their hands are off and TwinDesk's window is no longer in front.
+- Taken back, or the plugin turned off: an action stops halfway, and what it held down is let go.
 
 ### phonewindow
 

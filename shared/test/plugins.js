@@ -37,7 +37,7 @@ function zip(list) { // [{name, data, mode?, lie?}]
 (async () => {
   // ---- the manifest ----
   assert.ok(M.manifest(base).ok);
-  for (const [bad, what] of [[{ id: '../x' }, 'id'], [{ id: 'A' }, 'id'], [{ version: '1' }, 'version'], [{ main: '../main.js' }, 'main'], [{ main: '/etc/x.js' }, 'main'], [{ needs: ['input'] }, 'needs'], [{ needs: ['constructor'] }, 'needs'], [{ engines: { api: 2 } }, 'engines'], [{ page: { html: '../a.html' } }, 'page.html'], [{ platforms: ['ios'] }, 'platforms']]) {
+  for (const [bad, what] of [[{ id: '../x' }, 'id'], [{ id: 'A' }, 'id'], [{ version: '1' }, 'version'], [{ main: '../main.js' }, 'main'], [{ main: '/etc/x.js' }, 'main'], [{ needs: ['camera'] }, 'needs'], [{ needs: ['constructor'] }, 'needs'], [{ engines: { api: 2 } }, 'engines'], [{ page: { html: '../a.html' } }, 'page.html'], [{ platforms: ['ios'] }, 'platforms']]) {
     const r = M.manifest({ ...base, ...bad });
     assert.ok(!r.ok && r.why.startsWith(what), `${JSON.stringify(bad)} refused: ${r.why}`);
   }
