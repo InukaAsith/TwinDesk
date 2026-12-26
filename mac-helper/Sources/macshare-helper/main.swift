@@ -257,6 +257,12 @@ func handle(_ line: String) {
     else { reply(id, ["found": InputSources.select(language: (msg["lang"] as? String) ?? "")]) }
   case "type": // text as it is, whatever the layout
     if let text = msg["text"] as? String { injector.type(text) }
+  case "unlockWake": // an unlock attempt at this Mac's lock screen, after the phone's yes (UnlockStart.swift)
+    injector.wakeLockScreen()
+    reply(id)
+  case "unlockPress":
+    if !AXIsProcessTrusted() { replyError(id, "Accessibility"); break }
+    reply(id, ["pressed": injector.pressToUnlock()])
   case "permissions":
     reply(id, [
       "accessibility": AXIsProcessTrusted(),
