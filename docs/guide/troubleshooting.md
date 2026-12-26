@@ -48,6 +48,10 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
   Control** may be taking the pointer at the same edge. To use only TwinDesk there, turn off **Allow
   your pointer and keyboard to move between any nearby Mac or iPad** in System Settings › Displays ›
   Advanced on one of the Macs. That Mac then stops sharing its pointer with an iPad this way too.
+- **Two Macs on Wi-Fi: the pointer or scrolling stutters about once a second.** AWDL, the direct
+  Wi-Fi link macOS uses for AirDrop and nearby devices, may be taking the Wi-Fi away for a moment. To
+  check, run `sudo ifconfig awdl0 down` in Terminal on the Mac being controlled. AirDrop and other
+  nearby-device features may not work on that Mac until you run `sudo ifconfig awdl0 up`.
 - **Stuck on the other computer.** Double-tap **Right Alt** (Right Option on a Mac), the hotkey, to
   bring everything home.
 - **Wrong keys or symbols.** Each side types in its own keyboard layout. If a layout still comes out
