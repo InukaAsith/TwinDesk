@@ -231,6 +231,13 @@ test('what an app may ask to add: phones’ keys, written as one line', {}, asyn
   await assert.rejects(a.setup.approve((await a.svc.request('unlockEnroll', { ...good, key: 'good-key-x' })).code), /10 phones/);
   assert.strictEqual(a.keys.length, 10);
 });
+test('the number of a deleted account, given to this one: that person’s phones aren’t shown, and go with the first add', {}, async (a) => {
+  const old = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  fs.writeFileSync(a.keyFile, `account ANOTHER\nold-key-1 fingerprint 1 ${old} Old phone\n`, { mode: 0o600 });
+  await a.ready();
+  assert.deepStrictEqual(a.keys.map((k) => k.id), [a.phone.key]);
+  assert.match(fs.readFileSync(a.keyFile, 'utf8'), /^account TEST-ACCOUNT\n/);
+});
 test('remove a phone: it forgets its key, and its old key opens nothing', {}, async (a) => {
   await a.ready(); const old = a.phone.key;
   a.cancel = true; assert.strictEqual((await a.u.call('drop', old)).error, 'cancelled'); assert.strictEqual(a.phone.key, old);

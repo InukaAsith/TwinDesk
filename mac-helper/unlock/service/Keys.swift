@@ -4,6 +4,8 @@
 //   1. The app of the person asks on app.sock (unlockEnroll, unlockForget). Whose key it is comes from the kernel (the
 //      socket's peer), never from what the app says. Nothing changes yet: the app gets a one-time code.
 //   2. root says yes to that code on ask.sock: `twindesk-unlockd --approve <code>`, run by the administrator prompt.
+// The file's first line names the account by macOS's own id for it ("account <GeneratedUID>"): macOS gives a deleted
+// account's number to the next new one, and that person's Mac isn't to open with the last one's phone.
 // So the prompt runs only this program, from root's own folder, and the code stands for exactly what was asked.
 import Foundation
 import Security
@@ -11,7 +13,14 @@ import Security
 enum KeyFile {
   static func path(_ uid: uid_t) -> String { "\(Place.keys)/\(uid).keys" }
 
-  static func read(_ uid: uid_t) -> [Check.Key] { text(uid).map(Check.parseKeys) ?? [] }
+  static func read(_ uid: uid_t) -> [Check.Key] { text(uid).map { keys($0, uid) } ?? [] }
+
+  private static func head(_ uid: uid_t) -> String? { Sys.accountId(uid).map { "account \($0)" } }
+  private static func keys(_ text: String, _ uid: uid_t) -> [Check.Key] {
+    if text.isEmpty { return [] }
+    guard let head = head(uid), text.split(separator: "\n", maxSplits: 1).first.map(String.init) == head else { log("the key file of uid \(uid) is another account's: not used"); return [] }
+    return Check.parseKeys(text)
+  }
 
   // nil: there is a file, but not one to trust or change. No file is an empty one.
   static func text(_ uid: uid_t) -> String? {
@@ -33,10 +42,11 @@ enum KeyFile {
   private static func write(_ uid: uid_t, _ keys: [Check.Key]) -> Bool {
     let to = path(uid), tmp = to + ".new"
     if keys.isEmpty { return unlink(to) == 0 || errno == ENOENT }
+    guard let head = head(uid) else { return false }
     unlink(tmp)
     let fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
     guard fd >= 0 else { return false }
-    let d = Data(keys.map(line).joined().utf8)
+    let d = Data((head + "\n" + keys.map(line).joined()).utf8)
     let wrote = d.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) } == d.count && fchmod(fd, 0o600) == 0 && fsync(fd) == 0
     close(fd)
     guard wrote, rename(tmp, to) == 0 else { unlink(tmp); return false }
@@ -45,16 +55,16 @@ enum KeyFile {
 
   static func add(_ uid: uid_t, _ k: Check.Key) -> String? {
     guard let now = text(uid) else { return "the key file can’t be used" }
-    let rest = Check.parseKeys(now).filter { $0.id != k.id }
+    let rest = keys(now, uid).filter { $0.id != k.id }
     if rest.count >= Check.maxKeys { return "10 phones at most" }
     return write(uid, rest + [k]) ? nil : "the key couldn’t be saved"
   }
 
   static func remove(_ uid: uid_t, _ id: String) -> String? {
     guard let now = text(uid) else { return "the key file can’t be used" }
-    let keys = Check.parseKeys(now)
-    if !keys.contains(where: { $0.id == id }) { return nil }
-    return write(uid, keys.filter { $0.id != id }) ? nil : "the key couldn’t be removed"
+    let mine = keys(now, uid)
+    if !mine.contains(where: { $0.id == id }) { return nil }
+    return write(uid, mine.filter { $0.id != id }) ? nil : "the key couldn’t be removed"
   }
 }
 

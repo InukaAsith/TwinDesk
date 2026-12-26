@@ -31,6 +31,7 @@ enum Sys {
     guard let d = try? PropertyListSerialization.data(fromPropertyList: r, format: .xml, options: 0) else { return false }
     return (try? d.write(to: URL(fileURLWithPath: "\(top)/db/\(name).plist"), options: .atomic)) != nil
   }
+  static func accountId(_ uid: uid_t) -> String? { env["TD_ACCOUNT"] ?? "TEST-ACCOUNT" }
   static func addMember(_ uid: uid_t) -> Bool { !has("fail-group") && FileManager.default.createFile(atPath: top + "/member", contents: Data("\(uid)".utf8)) }
   static func clearMembers() -> Bool { try? FileManager.default.removeItem(atPath: top + "/member"); return !has("member") }
   static func isLocked(_ uid: uid_t) -> Bool { has("locked") }

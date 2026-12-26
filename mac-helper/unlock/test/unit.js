@@ -22,6 +22,7 @@ const me = os.userInfo();
 const RIGHT = 'system.login.screensaver', ENTRY = 'org.twindesk.unlock';
 const APPLE = { class: 'rule', comment: 'Apple’s', rule: ['use-login-window-ui'], version: 1 };
 const OTHER = { class: 'rule', comment: 'Apple’s', 'k-of-n': 1, rule: ['com.example.other.app', 'use-login-window-ui'], version: 1 };
+const HEAD = 'account TEST-ACCOUNT\n'; // whose the key file is (Keys.swift)
 const { sleep } = S;
 
 const plist = (f) => JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', f]));
@@ -38,7 +39,7 @@ class Mac {
     fs.writeFileSync(this.top + '/locked', '');
     fs.cpSync(OUT + '/TwinDeskUnlock.bundle', this.bundle, { recursive: true });
     this.phone = S.newKey();
-    this.keys(S.line(this.phone) + '\n');
+    this.keys(HEAD + S.line(this.phone) + '\n');
     this.env = { PATH: process.env.PATH, TD_ROOT: this.top, TD_RUN: this.top + '/run', ...env };
     this.log = '';
   }
@@ -232,6 +233,15 @@ test('a key file others can write, or that is a link, isn’t used', withMac(APP
   fs.chmodSync(f, 0o600); fs.renameSync(f, m.top + '/elsewhere'); fs.symlinkSync(m.top + '/elsewhere', f);
   refused(m, await m.yes(), 'this phone isn’t set up to unlock this computer');
   fs.unlinkSync(f); fs.renameSync(m.top + '/elsewhere', f);
+  assert.ok((await m.yes()).ok, 'control');
+}));
+
+test('a key file of another account, or of none, isn’t used: macOS gives a deleted account’s number away again', withMac(APPLE, {}, async (m) => {
+  m.keys('account ANOTHER\n' + S.line(m.phone) + '\n');
+  refused(m, await m.yes(), 'this phone isn’t set up to unlock this computer');
+  m.keys(S.line(m.phone) + '\n');
+  refused(m, await m.yes(), 'this phone isn’t set up to unlock this computer');
+  m.keys(HEAD + S.line(m.phone) + '\n');
   assert.ok((await m.yes()).ok, 'control');
 }));
 

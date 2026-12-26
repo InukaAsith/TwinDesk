@@ -56,6 +56,13 @@ enum Sys {
     return yes != 0
   }
 
+  // The account's GeneratedUID. Its number may come back with another account, this doesn't.
+  static func accountId(_ uid: uid_t) -> String? {
+    var u = [UInt8](repeating: 0, count: 16), kind: Int32 = -1, back: uid_t = 0
+    guard mbr_uid_to_uuid(uid, &u) == 0, mbr_uuid_to_id(u, &back, &kind) == 0, back == uid, kind == ID_TYPE_UID else { return nil }
+    return NSUUID(uuidBytes: u).uuidString
+  }
+
   static func addMember(_ uid: uid_t) -> Bool {
     guard let pw = getpwuid(uid), let g = LocalGroup.record(Rules.group), let now = LocalGroup.members(g) else { log("no group \(Rules.group)"); return false }
     var names = now[0].compactMap { $0 as? String }
