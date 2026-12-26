@@ -7,12 +7,14 @@ permissions:
 jobs:
   unit:
     runs-on: macos-26
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js
+      - run: node mac-helper/unlock/test/app.js
+      - run: node mac-helper/unlock/test/setup.js
   lockscreen:
     strategy:
       fail-fast: false

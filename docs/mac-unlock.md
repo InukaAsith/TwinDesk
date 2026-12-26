@@ -1,8 +1,9 @@
 # Unlocking a Mac with a phone
 
-Status: step 1, the part that must be safe. The root service, the lock screen add-on and their tests are here
-(`mac-helper/unlock/`). Nothing in TwinDesk uses them yet: no settings page, no installer, no phone. It has run on
-no Mac with System Integrity Protection on.
+Status: step 2. The root service, the lock screen add-on (`mac-helper/unlock/`), and the Mac app's side (`mac/unlock.js`)
+are here, with install, uninstall and undo. It has no settings page, only a build made with `TWINDESK_MAC_UNLOCK=1` carries
+it, and there everything is off until turned on. One-to-one only, not Multi-device. The app's side and the installer have
+only run against stand-ins, and nothing here has run on a Mac with System Integrity Protection on.
 
 It follows Linux's Biometric unlock ([full-kvm.md](full-kvm.md#biometric-unlock)): the phone signs a one-time code
 after its own fingerprint, the computer checks it and lets the person in. No password is stored, sent or typed.
@@ -13,6 +14,9 @@ after its own fingerprint, the computer checks it and lets the person in. No pas
 |---|---|
 | `service/` → `twindesk-unlockd` | Root, started by launchd. The allowed keys, the check, one approval at a time, the entry in the lock screen's rule |
 | `plugin/` → `TwinDeskUnlock.bundle` | The add-on macOS runs at an unlock attempt. Asks the service over a root-only socket; anything but a clear yes within 2.5 s is a no |
+| `setup.sh` | Install, undo and status, one plain script. A copy of root's own stays on the Mac as `undo.sh` |
+| `mac/unlock.js` | The app: `shared/fullkvm/unlock-host.js` for the phones, `unlock-svc.js` for the service's socket, `unlock-setup.js` for the administrator prompts |
+| `UnlockStart.swift` (the app's helper) | Wakes the lock screen and starts an unlock attempt |
 | `test/signer.js` | Stands in for the phone |
 
 The service is in Swift, not Node like Linux's: TwinDesk.app belongs to the person who installed it, so root
@@ -53,6 +57,43 @@ And the entry is hardly ever there:
 What is left: the service and the guard both killed within the second after the add-on asked, and launchd not starting
 the service again. Only root can do that.
 
+## Starting the attempt
+
+macOS runs the add-on only when somebody tries to unlock, so the phone's yes alone opens nothing. The app's helper wakes
+the screen and presses 1 and Return, as TwinDesk's keyboard sharing presses keys (`CGEventPost`), which needs Accessibility.
+Never the password: TwinDesk doesn't know it. It presses only while the service still has a yes waiting, twice at most, and
+looks whether the screen is locked before each key, so that none lands in an app. If macOS asked and the add-on's yes
+didn't come, that was one wrong password.
+
+Without Accessibility, or if macOS ignores the keys, the person has the same 8 seconds to press any letter and Return. The
+phone is told "unlocked" when the Mac is, and otherwise why not.
+
+Software key presses reached the lock screen on GitHub's Macs (15.8.3, 26.7.3, 27.0.1; protection off). Whether they do on
+a Mac with it on, and on 27.3, only a real one can tell.
+
+## Phones
+
+Add and remove need an administrator, but the prompt runs no script and passes no name: the app tells the service what it
+wants (`unlockEnroll`, `unlockForget`) and gets a one-time code; the prompt runs the installed
+`twindesk-unlockd --approve <code>`, and the service writes `<uid>.keys` itself. The uid is the kernel's, of whoever asked.
+
+## Install and undo
+
+`setup.sh` runs as root, its text given to the administrator prompt itself: root runs no file from a folder the person can write.
+
+- **Install** copies the six files into a folder only root can open, then checks the copies: their SHA-256 and their
+  signature. It refuses folders others can write. It keeps a copy of the lock screen's rule to compare with, makes the
+  group anew, starts the service, and never writes the lock screen's rule except to take out an old entry of ours.
+  If anything fails, it takes everything out again and keeps the phones' keys.
+- **Undo** (uninstall is the same) takes our entry out and reads the rule back. Only then the service, the add-on, the helper
+  rules, the group and the files go. If the entry can't be taken out, nothing is removed. Other apps' entries stay, also ones that
+  came later; the saved copy is never written back. Both can be stopped anywhere and run again.
+- With the app or the screen broken, from another account or over SSH:
+  `sudo sh "/Library/Application Support/TwinDesk Unlock/undo.sh"` (`… undo.sh" status` only looks).
+
+The checksums come from TwinDesk.app. A program that can change TwinDesk.app can change them, and the prompt, too: they
+protect against a swap after TwinDesk looked, not against a changed TwinDesk.
+
 ## Limits
 
 - One person's app can only ask for that person (the socket's peer uid). Codes last 60 s and work once.
@@ -63,12 +104,13 @@ the service again. Only root can do that.
 - macOS may go on running a copy of the add-on it loaded before its file was damaged or removed. The service checks the
   file again when the add-on asks, and says no if it isn't as it was signed.
 - One person's programs can block that person's own unlocking (too many connections or wrong answers), never the password.
-- For the installer (step 4): make the helper rules at install, and take the entry out first at uninstall.
 
 ## Tests
 
 - `mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js`: the test build in a temporary folder. It touches
   nothing on the Mac. Its lock screen is a model of Apple's source, so it proves the service, not macOS.
+- `node mac-helper/unlock/test/app.js`: the app's side with the real `unlock-host.js` and a stand-in phone.
+- `node mac-helper/unlock/test/setup.js`: install and undo in a temporary folder, its commands stand-ins (about 4 minutes).
 - `test/lockscreen.sh`: the real lock screen, only on GitHub's throwaway Macs (workflow "Test the Mac unlock on a real
   lock screen", by hand). Those have System Integrity Protection off. A case that should open counts only with the
   service's own yes in the log, and one that should stay locked only when macOS really got an attempt.
