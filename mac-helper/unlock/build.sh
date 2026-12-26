@@ -1,8 +1,8 @@
 #!/bin/sh
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 # Builds the Mac unlock service and its lock screen add-on (docs/mac-unlock.md) for both kinds of Mac. It installs
-# nothing, and neither is in TwinDesk.app yet. Output: ../.build/unlock/
-#   build.sh          the real ones, signed ad hoc (or with SIGN_ID, from SIGN_KEYCHAIN)
+# nothing: setup.sh does, with the checksums made here (files.sha256). Output: ../.build/unlock/
+#   build.sh          the real ones, signed ad hoc (or with SIGN_ID, from SIGN_KEYCHAIN, with SIGN_OPTS)
 #   build.sh test     the test build: touches no system file, needs no root, never to be installed (test/unit.js)
 set -e
 cd "$(dirname "$0")"
@@ -29,8 +29,13 @@ done
 lipo -create $S -output "$OUT/twindesk-unlockd" && lipo -create $P -output "$B/Contents/MacOS/TwinDeskUnlock"
 # shellcheck disable=SC2086
 rm $S $P
+# shellcheck disable=SC2086
 for F in "$OUT/twindesk-unlockd" "$B"; do
-  codesign --force ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} --sign "${SIGN_ID:--}" "$F" 2>/dev/null
+  codesign --force ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} ${SIGN_OPTS:-} --sign "${SIGN_ID:--}" "$F" 2>/dev/null
   codesign --verify --strict "$F"
 done
+cp setup.sh org.twindesk.unlock.plist "$OUT/"
+# What setup.sh checks after its copy, in its order (FILES).
+(cd "$OUT" && shasum -a 256 $(sed -n 's/^FILES="\(.*\)"$/\1/p' setup.sh | sed 's/\$NAME/twindesk-unlockd/; s/\$LABEL/org.twindesk.unlock/; s/\$BUNDLE/TwinDeskUnlock.bundle/g') > files.sha256)
+[ "$(wc -l < "$OUT/files.sha256")" -eq 6 ]
 echo "built $OUT ($KIND)"
