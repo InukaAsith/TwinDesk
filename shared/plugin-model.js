@@ -27,6 +27,7 @@ const CAPS = {
   phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
   crossing: { label: 'Change the animation shown when the pointer crosses to another computer' },
   screen: { label: 'See this computer’s screen, once you allow it', since: '3.5.0', ask: true }, // ask: nothing of it before the person says yes
+  input: { label: 'Use this computer’s mouse and keyboard, once you allow it', since: '3.5.2', ask: true },
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };

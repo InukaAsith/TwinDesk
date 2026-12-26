@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What the newer plugin capabilities do in TwinDesk (docs/plugins.md): actions, events, phone, control, confirm,
-// shortcuts, window, phonewindow, crossing and screen. One file for all six apps; loaded by shared/plugins-app.js when a plugin that
+// shortcuts, window, phonewindow, crossing, screen and input. One file for all six apps; loaded by shared/plugins-app.js when a plugin that
 // asked for one of them starts, so with no such plugin on nothing here exists. Every source of events is watched
 // only while a plugin listens to it, once for all of them.
 //
@@ -1054,6 +1054,7 @@ const CAPS = {
   computer: (S) => (S.made.computer ||= require('./plugin-computer.js').api(S)),
   crossing: (S, h) => (S.made.crossing ||= new (require('./crossanim.js').CrossAnim)(S)).api(h),
   screen: (S, h) => (S.made.screen ||= new (require('./plugin-screen.js').PluginScreen)(S)).api(h),
+  input: (S, h) => (S.made.input ||= new (require('./plugin-input.js').PluginInput)(S)).api(h),
   phonewindow: (S, h) => (S.made.pw ||= new (require('./plugin-phonewindow.js').PhoneWindows)(S)).api(h),
 };
 
