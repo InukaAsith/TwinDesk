@@ -1621,6 +1621,11 @@ native lane, and the Arch package. Set the `ANDROID_KEYSTORE` secret to the key 
 signed with (`base64 -i ~/.android/debug.keystore`): the APKs then install over existing ones, and
 the Linux and Windows builds carry the full Android app.
 
+**Build Linux** with `full-kvm` and a release tag also builds the x86_64 Arch package
+(`twindesk-fullkvm-bin`) from the uploaded amd64 .deb. To build either Arch package again,
+run **Build AUR** with the same tag and edition. The package goes on the GitHub release,
+and the workflow artifact includes the PKGBUILD and .SRCINFO.
+
 **Build Windows** signs the installers through [SignPath](#code-signing): set the
 `SIGNPATH_API_TOKEN` secret to the SignPath CI user's API token and pick the signing policy
 (`test-signing`, `release-signing`, or `none` for unsigned) when running the workflow. Alternatively,

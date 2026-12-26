@@ -19,11 +19,20 @@ optdepends=('bluez: devices not on this network over Bluetooth'
 provides=("$_pkgname")
 conflicts=("$_pkgname")
 options=('!strip' '!debug')
-source=("TwinDesk-${pkgver}-amd64.deb::${url}/releases/download/v${pkgver}/TwinDesk-${pkgver}-amd64.deb")
+if [[ $pkgname == twindesk-fullkvm-bin ]]; then
+  pkgdesc="TwinDesk Full KVM: share input on the login and lock screens and at administrator prompts"
+  optdepends+=('python-gobject: KDE Wayland window sharing'
+               'gst-plugin-pipewire: KDE Wayland window sharing'
+               'gst-plugins-base: KDE Wayland window sharing')
+fi
+_tag=v${pkgver}
+_deb=TwinDesk-${pkgver}-amd64.deb
+source=("${url}/releases/download/${_tag}/${_deb}")
 sha256sums=('3a90972b447407207cc6f4cc2b10231c912f5ea48ff937d0ac4503d7ebc534ac')
 
 package() {
-  bsdtar -xf "$srcdir/data.tar."* -C "$pkgdir"
+  umask 022
+  bsdtar --no-same-permissions -xf "$srcdir/data.tar."* -C "$pkgdir"
   # electron-builder's .deb installs to /opt/TwinDesk; its postinst (not run here) links /usr/bin/twindesk
   install -d "$pkgdir/usr/bin"
   ln -sf /opt/TwinDesk/twindesk "$pkgdir/usr/bin/twindesk"
