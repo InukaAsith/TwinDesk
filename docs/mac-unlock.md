@@ -85,7 +85,9 @@ wants (`unlockEnroll`, `unlockForget`) and gets a one-time code; the prompt runs
 `setup.sh` runs as root, its text given to the administrator prompt itself: root runs no file from a folder the person can write.
 It runs without the environment of whoever started it, where an exported shell function could replace a command: the app gives
 the prompt a small one of its own, and the script starts itself again under `env -i`. Its work folder is in `/private/var/root`,
-and the kernel's lock on that folder keeps two runs apart. A run that is killed leaves no lock.
+and the kernel's lock on that folder keeps two runs apart. When a run
+is killed, the command it was at goes on to its end and keeps the lock until then, so nothing overlaps: install waits up to 10 s
+for it, undo 60 s, and then undo goes on without the lock.
 
 - **Install** copies the six files into a folder only root can open, then checks the copies: their SHA-256 and their
   signature. It refuses folders others can write. It keeps a copy of the lock screen's rule to compare with, makes the
@@ -125,7 +127,7 @@ protect against a swap after TwinDesk looked, not against a changed TwinDesk.
 - `mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js`: the test build in a temporary folder. It touches
   nothing on the Mac. Its lock screen is a model of Apple's source, so it proves the service, not macOS.
 - `node mac-helper/unlock/test/app.js`: the app's side with the real `unlock-host.js` and a stand-in phone.
-- `node mac-helper/unlock/test/setup.js`: install and undo in a temporary folder, its commands stand-ins (about 5 minutes).
+- `node mac-helper/unlock/test/setup.js`: install and undo in a temporary folder, its commands stand-ins, four at a time (over a minute).
 - `test/lockscreen.sh`: the real lock screen, only on GitHub's throwaway Macs (workflow "Test the Mac unlock on a real
   lock screen", by hand). Those have System Integrity Protection off. A case that should open counts only with the
   service's own yes in the log, and one that should stay locked only when macOS really got an attempt. Its part `install` runs the

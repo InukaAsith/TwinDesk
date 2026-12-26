@@ -26,7 +26,8 @@ JOBS=/Library/LaunchDaemons
 RUN=/var/run/twindesk-unlock
 OWNER=0
 HOMES="/private/var/root /private/var/db"
-WAIT=60
+UNDO_WAIT=60
+INSTALL_WAIT=10
 # ---- end of places ----
 export PATH
 IFS=' 	
@@ -61,7 +62,8 @@ safe() {
   ! ls -lde "$1" | sed 1d | grep -Eq ' allow .*(write|append|add_|delete|chown)' # an access list may give more
 }
 
-# The kernel's lock on an open folder: gone with whoever held it, however that ended.
+# The kernel's lock on an open folder. The commands a run starts hold it too (they inherit 9), on purpose: when a run is
+# killed, the one it was at goes on to its end, and may still be changing something. The lock is gone when that is done.
 hold() {
   perl -e 'use Fcntl ":flock"; open(F, "<&=9") or exit 2; exit(flock(F, LOCK_EX | LOCK_NB) ? 0 : 1)' 2>/dev/null
   case $? in 0) return 0 ;; 1) return 1 ;; esac
@@ -76,9 +78,9 @@ begin() {
   exec 9< "$home"
   n=0; held=1
   until hold; do
-    [ "$1" = undo ] || die "Another TwinDesk setup is running. Try again when it is done."
     n=$((n + 1))
-    if [ $n -ge "$WAIT" ]; then warn "Another TwinDesk setup is still running: going on without it."; held=""; break; fi
+    [ "$1" = undo ] || [ $n -le "$INSTALL_WAIT" ] || die "Another TwinDesk setup is running. Try again when it is done."
+    if [ $n -gt "$UNDO_WAIT" ]; then warn "Another TwinDesk setup is still running: going on without it."; held=""; break; fi
     sleep 1
   done
   [ -z "$held" ] || rm -rf "$home"/.twindesk-unlock.?????? # of runs that were killed

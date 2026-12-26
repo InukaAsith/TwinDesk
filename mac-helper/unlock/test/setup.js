@@ -60,7 +60,7 @@ class Mac {
   constructor(rule = WITH) {
     this.top = fs.mkdtempSync('/tmp/tdu-');
     for (const d of ['db', 'bin', 'jobs', 'stub', 'root', 'lib']) fs.mkdirSync(this.top + '/' + d);
-    this.wait = 60;
+    this.waits = { undo: 60, install: 10 };
     for (const [n, body] of Object.entries(STUBS)) fs.writeFileSync(`${this.top}/stub/${n}`, `#!/bin/sh\nTOP='${this.top}'; export TOP\nPATH="$TOP/stub:/usr/bin:/bin"\n${body}\n`, { mode: 0o755 });
     this.src = this.top + '/src';
     fs.cpSync(OUT, this.src, { recursive: true });
@@ -83,7 +83,7 @@ class Mac {
   placeUndo() { const f = this.file('base/undo.sh'), t = fs.readFileSync(f, 'utf8'); if (PLACES.test(t)) fs.writeFileSync(f, this.places(t)); }
   places(text) {
     assert.ok(PLACES.test(text));
-    return text.replace(PLACES, () => `PATH=${this.top}/stub:/usr/bin:/bin:/usr/sbin:/sbin\nLIB=${this.top}/lib\nBASE=${this.top}/base\nTOOLS=${this.top}/bin\nPLUGINS=${this.top}\nJOBS=${this.top}/jobs\nRUN=${this.top}/run\nOWNER=${process.getuid()}\nHOMES=${this.top}/root\nWAIT=${this.wait}\n`);
+    return text.replace(PLACES, () => `PATH=${this.top}/stub:/usr/bin:/bin:/usr/sbin:/sbin\nLIB=${this.top}/lib\nBASE=${this.top}/base\nTOOLS=${this.top}/bin\nPLUGINS=${this.top}\nJOBS=${this.top}/jobs\nRUN=${this.top}/run\nOWNER=${process.getuid()}\nHOMES=${this.top}/root\nUNDO_WAIT=${this.waits.undo}\nINSTALL_WAIT=${this.waits.install}\n`);
   }
   sh(text, env = process.env) { return spawnSync('/bin/sh', ['-c', text], { encoding: 'utf8', timeout: 90000, env }); }
   get work() { return fs.readdirSync(this.file('root')); }
@@ -279,36 +279,56 @@ for (const flag of ['fail-start', 'fail-newgroup']) {
     fs.rmSync(m.file(flag)); await m.setup.remove(); m.clean();
   });
 }
-// Another setup that has the lock, in a shell of its own.
-async function holder(m, secs) {
-  const text = m.places(m.setup._text()).replace('main "$@"', () => `begin install; echo in; sleep ${secs}; finish`);
-  const p = spawn('/bin/sh', ['-c', text, 'setup.sh', 'clean'], { detached: true });
+// Another setup that has the lock, in a shell of its own, at a command that goes on until the file "release" is there.
+// It returns once that command runs: one still being started would be missed by a kill of the group.
+async function holder(m) {
+  for (const f of ['at-it', 'release', 'ended']) fs.rmSync(m.file(f), { force: true });
+  const slow = `/usr/bin/perl -e 'sub mark { open my $f, ">", "${m.top}/$_[0]" } mark("at-it"); for (1..1200) { last if -e "${m.top}/release"; select undef, undef, undef, 0.05 } mark("ended")'`;
+  const p = spawn('/bin/sh', ['-c', m.places(m.setup._text()).replace('main "$@"', () => `begin install; ${slow}; finish`), 'setup.sh', 'clean'], { detached: true, stdio: 'ignore' });
   p.gone = new Promise((r) => p.on('exit', r));
-  await new Promise((r, no) => { p.stdout.once('data', r); p.on('exit', () => no(new Error('no lock'))); });
+  while (!m.has('at-it')) { assert.strictEqual(p.exitCode, null, 'no lock'); await sleep(20); }
+  p.releaseIn = (secs) => spawn('/bin/sh', ['-c', `sleep ${secs}; : > '${m.file('release')}'`], { stdio: 'ignore' });
+  p.killAll = () => { try { process.kill(-p.pid, 'SIGKILL'); } catch { /* gone */ } };
   return p;
 }
 for (const flag of ['', 'no-perl']) {
   test(`two at once: a second install says so and changes nothing, undo waits ${flag}`, async (m) => {
     if (flag) m.touch(flag);
-    const p = await holder(m, 3);
-    await m.fails(m.setup.install(), /Another TwinDesk setup is running/);
-    assert.strictEqual(p.exitCode, null);
-    await m.setup.remove(); assert.strictEqual(m.work.length, 0);
-    await p.gone;
-    await m.setup.install(); m.installed();
+    const p = await holder(m);
+    try {
+      m.waits.install = 1;
+      await m.fails(m.setup.install(), /Another TwinDesk setup is running/);
+      assert.ok(!m.has('ended') && !m.has('base') && !m.has('writes')); assert.strictEqual(m.work.length, 1);
+      p.releaseIn(2);
+      await m.setup.remove(); assert.ok(m.has('ended'), 'undo waited'); assert.strictEqual(m.work.length, 0);
+      await p.gone;
+      await m.setup.install(); m.installed();
+    } finally { p.killAll(); }
   });
 }
-test('a killed run isn’t in the way of the next, and one that hangs not in the way of undo', async (m) => {
-  const dead = await holder(m, 60);
-  process.kill(-dead.pid, 'SIGKILL'); await dead.gone;
-  assert.strictEqual(m.work.length, 1);
-  await m.setup.install(); m.installed();
-  const hung = await holder(m, 60);
+test('a run is killed, the command it was at goes on: the next install waits for that, then works', async (m) => {
+  const p = await holder(m);
   try {
-    m.wait = 2;
-    await m.setup.remove(); assert.strictEqual(m.work.length, 1);
-  } finally { process.kill(-hung.pid, 'SIGKILL'); }
-  await m.setup.remove(); m.clean();
+    p.kill('SIGKILL'); await p.gone; // only the shell
+    assert.strictEqual(m.work.length, 1);
+    p.releaseIn(2);
+    await m.setup.install(); assert.ok(m.has('ended'), 'install waited'); m.installed();
+  } finally { p.killAll(); }
+});
+test('a run, or what a killed one left, hangs: install says so in the end, undo goes on', async (m) => {
+  await m.setup.install(); m.installed();
+  Object.assign(m.waits, { undo: 2, install: 1 });
+  for (const killed of [false, true]) {
+    const p = await holder(m);
+    try {
+      if (killed) { p.kill('SIGKILL'); await p.gone; }
+      await m.fails(m.setup.install(), /Another TwinDesk setup is running/);
+      m.setRule(m.withEntry());
+      await m.setup.remove(); assert.ok(!m.has('ended')); assert.strictEqual(m.work.length, 1); // that run's own
+      assert.deepStrictEqual(m.rule(), m.before); assert.ok(!m.has('bin/twindesk-unlockd'));
+    } finally { p.killAll(); }
+    m.waits.undo = 60; await m.setup.remove(); m.clean(); m.waits.undo = 2;
+  }
 });
 
 // ---- undo must always work ----
@@ -431,13 +451,27 @@ for (const what of ['install', 'undo', 'undo with our entry in']) {
   });
 }
 
-(async () => {
-  let bad = 0;
-  const only = process.argv[2];
-  const list = tests.filter(([n]) => !only || n.includes(only));
-  for (const [name, fn] of list) {
-    try { await fn(); console.log('ok    ' + name); } catch (e) { bad += 1; console.log('FAIL  ' + name + '\n' + (e.stack || e)); }
-  }
-  console.log(`${list.length - bad} of ${list.length} passed`);
-  process.exit(bad ? 1 : 0);
-})();
+// Each test has a Mac (a folder) of its own, so a few run at a time, each in a process of its own:
+//   node setup.js [part of a name]     SETUP_JOBS=1 for one at a time
+async function one(i) {
+  const [name, fn] = tests[i];
+  try { await fn(); console.log('ok    ' + name); } catch (e) { console.log('FAIL  ' + name + '\n' + (e.stack || e)); process.exitCode = 1; }
+}
+async function all(only) {
+  const list = tests.map(([n], i) => i).filter((i) => !only || tests[i][0].includes(only));
+  const queue = [...list].reverse(); // the long ones are the last
+  let good = 0;
+  const work = async () => {
+    while (queue.length) {
+      const p = spawn(process.execPath, [__filename, '--one', String(queue.shift())], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let out = ''; p.stdout.on('data', (d) => { out += d; });
+      const [code, sig] = await new Promise((r) => p.on('close', (...a) => r(a)));
+      process.stdout.write(out);
+      if (code === 0 && /^ok /m.test(out)) good += 1; else if (!/^FAIL/m.test(out)) console.log(`FAIL  a test ended without a result (${sig || code})`);
+    }
+  };
+  await Promise.all(Array.from({ length: Number(process.env.SETUP_JOBS) || Math.min(4, os.cpus().length) }, work));
+  console.log(`${good} of ${list.length} passed`);
+  process.exit(list.length && good === list.length ? 0 : 1);
+}
+if (process.argv[2] === '--one') one(Number(process.argv[3])).then(() => process.exit()); else all(process.argv[2]);
