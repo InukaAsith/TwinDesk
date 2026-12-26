@@ -815,7 +815,7 @@
   "Mirror": "نسخ مطابق",
   "Mirror apps": "نسخ التطبيقات المطابق",
   "Mirror {display}": "نسخ {display} المطابق",
-  "Mirroring": "جارٍ النسخ المطابق",
+  "Mirroring": "النسخ المطابق",
   "Mirroring and phone apps need it. Set it up once on the Connection page.": "يحتاج إليه النسخ المطابق وتطبيقات الهاتف. أعدّه مرة واحدة في صفحة «الاتصال».",
   "Missed": "فائتة",
   "Missed call": "مكالمة فائتة",
