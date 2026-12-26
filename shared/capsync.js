@@ -41,6 +41,17 @@ class CapsSync {
     this.own = null; // driven: a Promise of our Num Lock as it was before (taken → release)
   }
 
+  // Older peers may send their own locks back even when they ignored ours.
+  // Only adopt a change on return for a lock key we actually forwarded.
+  driving() {
+    this.until = 0;
+    this.forwarded = new Set();
+  }
+
+  forwardedKey(code) {
+    if (this.forwarded && (code === 'CapsLock' || code === 'NumLock')) this.forwarded.add(code);
+  }
+
   // We were just taken (driven), or our input came home: the other side's kvm.caps follows.
   expect(ms = 3000) {
     this.until = Date.now() + ms;
@@ -48,12 +59,14 @@ class CapsSync {
 
   // We were just taken (driven): the driver's kvm.caps follows; our own Num Lock is kept for release().
   taken() {
+    this.forwarded = null;
     this.expect();
     if (!this.own && this.platform !== 'mac') this.own = this.get().then((r) => r.num);
   }
 
   // Not driven any more: our Num Lock as it was before.
   async release() {
+    this.until = 0;
     const own = this.own;
     this.own = null;
     if (own) await this.set(undefined, await own);
@@ -107,7 +120,10 @@ class CapsSync {
   onPeer(m) {
     if (Date.now() > this.until || !m || (typeof m.on !== 'boolean' && typeof m.num !== 'boolean')) return;
     this.until = 0;
-    this.set(m.on, m.num);
+    const keys = this.forwarded;
+    this.forwarded = null;
+    this.set(!keys || keys.has('CapsLock') ? m.on : undefined,
+      !keys || keys.has('NumLock') ? m.num : undefined);
   }
 }
 
