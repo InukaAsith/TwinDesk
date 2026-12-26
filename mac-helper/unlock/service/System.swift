@@ -45,11 +45,6 @@ enum Sys {
   }
 
   // ---- the group ----
-  private static func groupRecord() -> ODRecord? {
-    guard let node = try? ODNode(session: ODSession.default(), type: ODNodeType(kODNodeTypeLocalNodes)) else { return nil }
-    return try? node.record(withRecordType: kODRecordTypeGroups, name: Rules.group, attributes: [kODAttributeTypeGroupMembership, kODAttributeTypeGroupMembers])
-  }
-
   // As macOS will see it when it checks the rule.
   private static func isMember(_ uid: uid_t) -> Bool? {
     guard let g = getgrnam(Rules.group) else { return nil }
@@ -61,18 +56,13 @@ enum Sys {
   }
 
   static func addMember(_ uid: uid_t) -> Bool {
-    guard let pw = getpwuid(uid), let g = groupRecord() else { log("no group \(Rules.group)"); return false }
-    var names = (try? g.values(forAttribute: kODAttributeTypeGroupMembership)) as? [String] ?? []
+    guard let pw = getpwuid(uid), let g = LocalGroup.record(Rules.group), let now = LocalGroup.members(g) else { log("no group \(Rules.group)"); return false }
+    var names = now[0].compactMap { $0 as? String }
     names.append(String(cString: pw.pointee.pw_name))
     do { try g.setValue(names, forAttribute: kODAttributeTypeGroupMembership) } catch { log("group: \(error.localizedDescription)"); return false }
     let until = nowMs() + 1_000
     while isMember(uid) != true { if nowMs() > until { log("group: the change isn't seen"); return false }; usleep(20_000) }
     return true
-  }
-
-  // An attribute's values: none when it isn't there, nil when it couldn't be read.
-  private static func values(_ r: ODRecord, _ attr: String) -> [Any]? {
-    do { return try r.values(forAttribute: attr) } catch { return (error as NSError).code == Int(kODErrorRecordAttributeNotFound.rawValue) ? [] : nil }
   }
 
   // Everyone out. True only when the group reads back empty (or isn't there at all).
@@ -81,12 +71,11 @@ enum Sys {
     var buf = [CChar](repeating: 0, count: 65_536)
     guard getgrnam_r(Rules.group, &entry, &buf, buf.count, &found) == 0 else { return false } // not known isn't "no"
     if found == nil { return true }
-    guard let g = groupRecord() else { return false }
-    for attr in [kODAttributeTypeGroupMembership, kODAttributeTypeGroupMembers] {
-      if values(g, attr)?.isEmpty != true { try? g.setValue([String](), forAttribute: attr) }
-    }
-    guard let again = groupRecord() else { return false }
-    return [kODAttributeTypeGroupMembership, kODAttributeTypeGroupMembers].allSatisfy { values(again, $0)?.isEmpty == true }
+    guard let g = LocalGroup.record(Rules.group) else { return false }
+    let now = LocalGroup.members(g)
+    for (i, attr) in LocalGroup.lists.enumerated() where now?[i].isEmpty != true { try? g.setValue([String](), forAttribute: attr) }
+    guard let again = LocalGroup.record(Rules.group) else { return false }
+    return LocalGroup.members(again)?.allSatisfy { $0.isEmpty } == true
   }
 
   // ---- the screen ----

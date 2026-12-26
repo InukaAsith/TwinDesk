@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   unit:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +16,7 @@ jobs:
   lockscreen:
     strategy:
       fail-fast: false
+      max-parallel: 4 # GitHub gives a waiting Mac job up after a while: ask for few at a time
       matrix:
         os: [macos-15, macos-26, xcode-27]
         part: ['yes', tries, late, broken, layout]

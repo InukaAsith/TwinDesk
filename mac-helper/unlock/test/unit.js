@@ -119,6 +119,17 @@ test('the same answers as shared/fullkvm/unlock.js', () => {
 });
 
 // ---- the rule ----
+test('this Mac’s real groups, only read: an empty one reads as empty, a full one doesn’t', () => {
+  const d = fs.mkdtempSync('/tmp/tdu-');
+  try {
+    fs.writeFileSync(d + '/main.swift', 'for n in CommandLine.arguments.dropFirst() { print(LocalGroup.record(n).map { LocalGroup.members($0).map { "\\($0.map { $0.count })" } ?? "unread" } ?? "none") }\n');
+    execFileSync('swiftc', ['-swift-version', '5', '-o', d + '/groups', d + '/main.swift', path.join(__dirname, '..', 'service', 'Group.swift')], { stdio: 'pipe' });
+    const [empty, full, none] = execFileSync(d + '/groups', ['nogroup', '_www', '_twindesk_none'], { encoding: 'utf8' }).trim().split('\n');
+    assert.strictEqual(empty, '[0, 0]');
+    assert.ok(/^\[[1-9]\d*, [1-9]\d*\]$/.test(full), full);
+    assert.strictEqual(none, 'none');
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
 test('the rule: in and out again is identical, others’ entries stay, unknown shapes are left alone', () => {
   const ask = (list) => JSON.parse(execFileSync(BIN, ['--rules'], { input: JSON.stringify(list), encoding: 'utf8' }));
   for (const r of [APPLE, OTHER, { ...APPLE, 'k-of-n': 1 }]) {
