@@ -3,6 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["pa"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "The service will restart briefly. Your settings and pairings will stay the same.": "ਸੇਵਾ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ ਮੁੜ ਚਾਲੂ ਹੋਵੇਗੀ। ਤੁਹਾਡੀਆਂ ਸੈਟਿੰਗਾਂ ਅਤੇ ਜੋੜੇ ਬਣੇ ਰਹਿਣਗੇ।",
   "KDE window sharing": "KDE ਵਿੰਡੋ ਸਾਂਝਾਕਰਨ",
   "System managed": "ਸਿਸਟਮ ਦੇ ਪ੍ਰਬੰਧ ਹੇਠ",
   "Install dependencies": "ਨਿਰਭਰ ਪੈਕੇਜ ਇੰਸਟਾਲ ਕਰੋ",

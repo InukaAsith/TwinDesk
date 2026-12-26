@@ -3,6 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["ru"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "The service will restart briefly. Your settings and pairings will stay the same.": "Служба ненадолго перезапустится. Настройки и сопряжения сохранятся.",
   "KDE window sharing": "Общий доступ к окнам KDE",
   "System managed": "Под управлением системы",
   "Install dependencies": "Установить зависимости",
