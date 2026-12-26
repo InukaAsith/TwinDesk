@@ -131,3 +131,13 @@ jobs:
           pre=""; [ "${{ inputs.edition }}" = full-kvm ] && pre="--prerelease"
           gh release view "${{ inputs.tag }}" >/dev/null 2>&1 || gh release create "${{ inputs.tag }}" --draft $pre --target main --title "${{ inputs.tag }}" --notes "" || true
           gh release upload "${{ inputs.tag }}" linux/dist/TwinDesk-*.AppImage linux/dist/TwinDesk-*.deb --clobber
+
+  # Build once per tagged Full KVM run, after the amd64 .deb is on the release.
+  arch-full-kvm:
+    if: inputs.edition == 'full-kvm' && inputs.tag != ''
+    needs: build
+    uses: ./.github/workflows/build-aur.yml
+    with:
+      tag: ${{ inputs.tag }}
+      ref: ${{ inputs.ref || 'main' }}
+      edition: full-kvm
