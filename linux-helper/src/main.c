@@ -260,6 +260,7 @@ static void quit(int code) {
   }
   capture_shutdown();
   inject_release_all();
+  keys_shutdown(dpy_in);
   XSync(dpy_ev, False);
   XSync(dpy_in, False);
   exit(code);
