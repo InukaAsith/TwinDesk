@@ -27,6 +27,7 @@ app.on('window-all-closed', () => {});
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 setTimeout(() => { console.error('plugins-ui-window timed out'); app.exit(1); }, 90000);
 const errors = [];
+const sent = []; // what reached the native helper
 
 const Mods = require('../modules.js');
 function pcWindow(dir) {
@@ -110,7 +111,7 @@ async function run() {
   const link = Object.assign(new (require('events').EventEmitter)(), { current: { deviceId: 'phone1', name: 'Pixel', os: 'android' }, send: () => true });
   const plugins = require('../plugins-app.js').start({
     system: mac ? 'mac' : mode.startsWith('linux') ? 'linux' : 'win', link, modules: () => Mods.view(settings.modules, []), language: () => 'en', name: () => 'This PC', id: () => 'local', updates: () => false, log: (x) => { if (process.env.LOG) console.log(x); },
-    deps: () => ({ settings, goTab: (tab) => win.webContents.send('go', tab), t: (x) => x, actions: {}, notifs: { history: [] }, phone: { info: {}, apps: [] }, views, hub: () => null }),
+    deps: () => ({ settings, goTab: (tab) => win.webContents.send('go', tab), t: (x) => x, actions: {}, notifs: { history: [] }, phone: { info: {}, apps: [] }, views, hub: () => null, helper: { send: (...x) => sent.push(x), on() {}, removeListener() {}, request: async () => ({}) } }),
   }, () => win);
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const shot = async (name, w = win) => {
@@ -337,6 +338,18 @@ async function run() {
     assert.deepStrictEqual(await op('look'), { ok: false, error: 'not allowed' });
     assert.ok(!BrowserWindow.getAllWindows().some((w) => /plugin-confirm/.test(w.webContents.getURL())), 'not asked again at once');
   }
+
+  // The mouse and keyboard: asked the same way, and a no sends nothing.
+  const pressing = op('hit', { keys: 'Ctrl+S', why: 'To <b>save</b> it' });
+  const hand = await until('the question for them', () => BrowserWindow.getAllWindows().find((w) => /plugin-confirm/.test(w.webContents.getURL())));
+  await until('its words', () => hand.webContents.executeJavaScript("/Use this computer’s mouse and keyboard\\?/.test(document.body.innerText) && /as if it were you/.test(document.body.innerText) && document.body.innerText.includes('Its reason: To <b>save</b> it') && [...document.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.id).join() === 'always,hour,once,deny'"));
+  assert.ok(await hand.webContents.executeJavaScript("document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('button')].every((b) => b.getBoundingClientRect().bottom <= innerHeight)"), 'every button in sight');
+  await delay(700);
+  await shot('8-input', hand);
+  hand.webContents.focus();
+  for (const type of ['keyDown', 'char', 'keyUp']) hand.webContents.sendInputEvent({ type, keyCode: 'Return' });
+  assert.deepStrictEqual(await pressing, { ok: false, error: 'not allowed' }, 'Enter never allows');
+  assert.deepStrictEqual(sent, [], 'nothing sent');
 
   // Taken back: the question goes, and it's a no.
   const back = op('withdraw');

@@ -17,6 +17,9 @@
   if (a.cap === 'screen') {
     a.title = t('See this computer’s screen?');
     a.body = [t('It gets a picture of what is on the screen now.'), a.all ? t('The picture shows all your displays.') : '', a.why ? t('Its reason: {text}', { text: a.why }) : ''].filter(Boolean).join('\n');
+  } else if (a.cap === 'input') {
+    a.title = t('Use this computer’s mouse and keyboard?');
+    a.body = [t('It can move the pointer, click and type in your apps, as if it were you.'), a.why ? t('Its reason: {text}', { text: a.why }) : ''].filter(Boolean).join('\n');
   }
   $('who').textContent = t('{name}, a plugin, asks:', { name: a.name });
   $('title').textContent = a.title || t('Allow this?');

@@ -207,7 +207,7 @@
       p.devices.length ? null : row(t('No other computer connected'), '', [], []),
     ].filter(Boolean);
   }
-  // What it has to ask for (its screen): the person's answer, to change or take back.
+  // What it has to ask for (the screen, the mouse and keyboard): the person's answer, to change or take back.
   function grants(p) {
     const time = (ms) => new Date(ms).toLocaleTimeString(i18n.locale, { hour: '2-digit', minute: '2-digit' });
     return (p.grants || []).map((g) => {
