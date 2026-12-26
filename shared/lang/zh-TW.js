@@ -3,6 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["zh-TW"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "The service will restart briefly. Your settings and pairings will stay the same.": "服務將短暫重新啟動，並保留現有設定和配對。",
   "KDE window sharing": "KDE 視窗分享",
   "System managed": "由系統管理",
   "Install dependencies": "安裝相依套件",

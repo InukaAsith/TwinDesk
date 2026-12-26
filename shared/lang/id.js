@@ -3,6 +3,7 @@
   if (typeof module === 'object' && module.exports) module.exports = messages;
   else (root.TwinDeskLanguages = root.TwinDeskLanguages || {})["id"] = messages;
 })(typeof globalThis !== 'undefined' ? globalThis : this, {
+  "The service will restart briefly. Your settings and pairings will stay the same.": "Layanan akan dimulai ulang sebentar. Pengaturan dan pemasangan perangkat Anda akan tetap tersimpan.",
   "Key presets": "Key presets",
   "Customize modifier keys, shortcuts and actions": "Customize modifier keys, shortcuts and actions",
   "Works with every computer that types here. Keys are named as on {name}.": "Works with every computer that types here. Keys are named as on {name}.",

@@ -51,6 +51,14 @@ is installed stays installed: Off / Signed in / Always is changed on the tab, be
 Both need an administrator once (UAC on Windows, pkexec on Linux), from the tab's button. On NixOS the
 service is declared instead (`programs.twindesk.fullKvm`, `nix/fullkvm.nix`, docs/nixos.md) and the tab shows it.
 
+### Updating the Linux service
+
+After changing AppImages, open **Login & admin** and check the service version. Choose **Update**
+to use the current app’s copy, or **Reinstall** for another build of the same version or a legacy
+service with an unknown version. Administrator approval is required. Use a local keyboard and mouse
+during the brief service restart. The mode, machine pairings and biometric unlock keys are preserved.
+NixOS manages this through the system configuration.
+
 ## The pieces
 
 ```

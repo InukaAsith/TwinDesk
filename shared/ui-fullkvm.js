@@ -179,6 +179,9 @@
       if (!api) for (const b of seg.el.querySelectorAll('button')) b.disabled = true;
       const modeRow = UI.row(t('Where the mouse and keyboard reach'), '', [seg]);
       const statusRow = UI.row(t('Service'), '', []);
+      const update = UI.button(t('Update'), () => changeService(() => api.update()), 'small');
+      const versionRow = UI.row(t('Version'), '', [update]);
+      versionRow.hidden = true;
       const err = UI.note('warn', '');
       const warn = UI.note('info', '');
 
@@ -225,7 +228,7 @@
       watchOffer(page);
       body.append(
         ...(api ? [] : [onlyCard(t(TITLE))]),
-        UI.card(t(TITLE), [modeRow, statusRow, err]),
+        UI.card(t(TITLE), [modeRow, statusRow, versionRow, err]),
         remoteCard,
         UI.card(t('What each one does'), [
           UI.row(t('Off'), t('As in TwinDesk: the pointer stops at the lock screen, admin prompts and windows run as administrator'), []),
@@ -262,6 +265,20 @@
           parts.push(st.connected ? t('this app’s mouse and keyboard go through it') : t('not connected to this app yet'));
         }
         statusRow.setHint(parts.join(', '));
+        const info = st.update;
+        versionRow.hidden = !info || !api.update;
+        if (!versionRow.hidden) {
+          const { installed, current, canUpdate } = info;
+          const newer = installed && installed !== current && canUpdate;
+          update.hidden = !canUpdate;
+          update.disabled = busy || m.busy;
+          update.textContent = newer ? t('Update') : t('Reinstall');
+          const version = installed || t('Unknown');
+          versionRow.label.textContent = t('Version {version}', {
+            version: canUpdate && installed !== current ? version + ' → ' + current : version,
+          });
+          versionRow.setHint(canUpdate ? t('The service will restart briefly. Your settings and pairings will stay the same.') : t('Version mismatch'));
+        }
         err.set(st.error ? t(st.error) : '');
         // Remote unlock needs the service.
         const u = m.ust;
@@ -279,12 +296,17 @@
         if (on) pcs.paint(u);
       }
 
-      async function choose(mode) {
-        if (!api || busy || !m.st || mode === m.st.mode) return;
+      function choose(mode) {
+        if (m.st && mode !== m.st.mode) return changeService(() => api.set(mode));
+      }
+
+      async function changeService(change) {
+        if (!api || busy || m.busy || !m.st) return;
         busy = true;
         show();
-        try { m.st = await api.set(mode); } catch (e) { m.st = { ...m.st, error: String(e && e.message || e) }; }
+        try { m.st = await change(); } catch (e) { m.st = { ...m.st, error: String(e && e.message || e) }; }
         busy = false;
+        show();
         m.refresh();
       }
 

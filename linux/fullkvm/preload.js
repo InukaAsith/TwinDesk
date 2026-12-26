@@ -8,6 +8,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('tdFullKvm', {
   state: () => ipcRenderer.invoke('fullkvm', 'state'),
   set: (mode) => ipcRenderer.invoke('fullkvm', 'set', String(mode)),
+  update: () => ipcRenderer.invoke('fullkvm', 'update'),
   // Biometric unlock (shared/fullkvm/unlock-host.js)
   unlock: () => ipcRenderer.invoke('fullkvm', 'unlock'),
   unlockAdd: (phone, password) => ipcRenderer.invoke('fullkvm', 'unlockAdd', String(phone), password == null ? undefined : String(password)),

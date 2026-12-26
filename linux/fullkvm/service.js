@@ -28,6 +28,8 @@ const SOCK = path.join(RUN, 'kvm.sock');
 const MACHINE = '/var/lib/twindesk'; // the machine node's folder (System-wide)
 const ACCOUNT = 'twindesk';
 const ROOT = path.join(__dirname, '..', '..'); // the app: linux/, shared/, linux-helper/
+// Keep the version loaded at startup even after a package upgrade replaces the files.
+const SERVICE_VERSION = require('../package.json').version;
 const BIN = path.join(ROOT, 'linux-helper', 'bin', 'macshare-linuxhelper-multi');
 const BIN_ONE = path.join(ROOT, 'linux-helper', 'bin', 'macshare-linuxhelper');
 // What the helper and the machine node get as PATH. TWINDESK_FULLKVM_PATH (the NixOS module's unit sets it) goes first.
@@ -178,6 +180,7 @@ class Service {
     const helper = spawn(bin, [], { stdio: ['pipe', 'pipe', 'pipe'], env });
     const c = { sock, helper, inBuf: '', outBuf: '' };
     this.client = c;
+    this.toClient({ event: 'serviceVersion', version: SERVICE_VERSION });
     log('client connected, helper', helper.pid);
     helper.stdout.setEncoding('utf8');
     helper.stdout.on('data', (d) => { if (this.client === c) sock.write(d); });
