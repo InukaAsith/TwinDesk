@@ -11,7 +11,7 @@ private func has(_ f: String) -> Bool { FileManager.default.fileExists(atPath: t
 
 enum Times {
   static let code = ms("TD_CODE", 60_000), fail = ms("TD_FAIL", 900_000), hold = ms("TD_HOLD", 8_000)
-  static let open = ms("TD_OPEN", 1_000), sweep = ms("TD_SWEEP", 30_000)
+  static let open = ms("TD_OPEN", 1_000), sweep = ms("TD_SWEEP", 30_000), approve = ms("TD_APPROVE", 150_000)
 }
 enum Place {
   static let run = top + "/run", base = top + "/base", keys = base + "/keys", plugin = top + "/TwinDeskUnlock.bundle"

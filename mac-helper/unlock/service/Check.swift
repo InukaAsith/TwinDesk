@@ -55,6 +55,13 @@ enum Check {
 // Milliseconds that go on while the Mac sleeps, and that setting the clock doesn't move.
 func nowMs() -> Int { Int(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000) }
 
+// 32 random bytes, in letters that need no quoting.
+func oneTimeCode() -> String? {
+  var b = [UInt8](repeating: 0, count: 32)
+  guard SecRandomCopyBytes(kSecRandomDefault, b.count, &b) == errSecSuccess else { return nil }
+  return Data(b).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+}
+
 // One-time codes, each for one person, gone after Times.code or once used.
 struct Challenges {
   private var open: [String: (uid: uid_t, until: Int)] = [:]
@@ -63,9 +70,7 @@ struct Challenges {
     sweep()
     // A person needs one at a time; more than a few open is a program gone wrong.
     if open.values.filter({ $0.uid == uid }).count >= 8 { return nil }
-    var b = [UInt8](repeating: 0, count: 32)
-    guard SecRandomCopyBytes(kSecRandomDefault, b.count, &b) == errSecSuccess else { return nil }
-    let n = Data(b).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    guard let n = oneTimeCode() else { return nil }
     open[n] = (uid, nowMs() + Times.code)
     return n
   }

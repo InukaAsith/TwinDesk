@@ -79,9 +79,7 @@ final class Approval {
     let id = UUID().uuidString
     let done = Approval.locked { () -> Bool in
       guard let r = Sys.readRule(Rules.right), let added = Rules.adding(to: r) else { log("the lock screen's rule isn't one we know: left alone"); return false }
-      for h in Rules.helpers {
-        if Sys.readRule(h.name).map({ Rules.isHelper($0, h.rule) }) != true { _ = Sys.writeRule(h.name, h.rule) }
-      }
+      Approval.writeHelpers()
       guard let d = try? PropertyListSerialization.data(fromPropertyList: Rules.plain(r), format: .xml, options: 0),
             Approval.save(Saved(id: id, before: d)) else { log("the rule can't be saved"); return false }
       dirty = true // from here on there is something to clear
@@ -111,6 +109,13 @@ final class Approval {
   }
 
   var busy: Bool { live != nil }
+  func waiting(_ uid: uid_t) -> Bool { live.map { $0.uid == uid && !$0.taken && nowMs() < $0.until } ?? false }
+
+  // At the start: the helper rules' names are ours from now on. arm() still reads each of them every time.
+  func prepare() { Approval.locked { Approval.writeHelpers() } }
+  private static func writeHelpers() {
+    for h in Rules.helpers where Sys.readRule(h.name).map({ Rules.isHelper($0, h.rule) }) != true { _ = Sys.writeRule(h.name, h.rule) }
+  }
 
   // Called often: clears what is over, tries again what didn't work, and looks for left-overs.
   private var nextSweep = 0

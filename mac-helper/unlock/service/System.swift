@@ -14,6 +14,7 @@ enum Times {
   static let hold = 8_000         // an approval waits this long for an unlock attempt
   static let open = 1_000         // the person stays in the group this long once the add-on asked
   static let sweep = 30_000       // look for a left-over entry this often
+  static let approve = 150_000    // the administrator prompt for a phone's key waits this long
 }
 
 enum Place {
@@ -116,4 +117,13 @@ import Darwin
 func ownedSafely(_ path: String) -> Bool {
   var st = stat()
   return lstat(path, &st) == 0 && st.st_uid == Place.root && st.st_mode & S_IFMT != S_IFLNK && st.st_mode & 0o022 == 0
+}
+
+func withAddress(_ path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Int32 {
+  var a = sockaddr_un()
+  a.sun_family = sa_family_t(AF_UNIX)
+  let size = MemoryLayout.size(ofValue: a.sun_path)
+  guard path.utf8.count < size else { return -1 }
+  withUnsafeMutablePointer(to: &a.sun_path) { $0.withMemoryRebound(to: CChar.self, capacity: size) { _ = strlcpy($0, path, size) } }
+  return withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
 }

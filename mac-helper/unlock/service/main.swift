@@ -3,7 +3,9 @@
 // one JSON line each way, in /var/run/twindesk-unlock:
 //   ask.sock  root only: the lock screen add-on (plugin/plugin.m).  {"cmd":"take"} → {"ok":true} or {"ok":false}
 //   app.sock  the TwinDesk app of whoever connects, for that person only. Linux's commands and answers
-//             (linux/fullkvm/service.js): unlockInfo, unlockChallenge {key}, unlockSign {key,nonce,sig}
+//             (linux/fullkvm/service.js): unlockInfo, unlockReach, unlockChallenge {key}, unlockSign {key,nonce,sig},
+//             unlockNo {nonce}; and, for an administrator to say yes to (Keys.swift), unlockEnroll {key,kind,pub,name}
+//             and unlockForget {key}, which give a {code}.  ask.sock takes it: {"cmd":"approve","code":…}
 // It never sees a password, never reaches the network and runs nothing but itself.
 import Foundation
 
@@ -25,6 +27,9 @@ if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "--rules" { // 
 guard geteuid() == Place.root else { FileHandle.standardError.write(Data("twindesk-unlockd runs as root\n".utf8)); exit(1) }
 umask(0o077)
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--guard" { Approval.guardMain(CommandLine.arguments[2]) }
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--approve" { approveMain(CommandLine.arguments[2]) }
+// Anything else isn't for us: an old command line must never start a second service.
+guard CommandLine.arguments.count == 1 else { FileHandle.standardError.write(Data("twindesk-unlockd [--approve <code>]\n".utf8)); exit(2) }
 
 signal(SIGPIPE, SIG_IGN)
 signal(SIGCHLD, SIG_IGN) // the guards' ends
@@ -45,17 +50,13 @@ guard only >= 0, flock(only, LOCK_EX | LOCK_NB) == 0 else { log("already running
 // Whatever a killed service left is taken out before anything else, and before anyone can ask.
 let approval = Approval()
 approval.tick()
+approval.prepare()
 
 func listen(_ path: String, _ mode: mode_t) -> Int32 {
   unlink(path)
   let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-  var a = sockaddr_un()
-  a.sun_family = sa_family_t(AF_UNIX)
-  let size = MemoryLayout.size(ofValue: a.sun_path)
-  guard fd >= 0, path.utf8.count < size else { return -1 }
-  withUnsafeMutablePointer(to: &a.sun_path) { $0.withMemoryRebound(to: CChar.self, capacity: size) { _ = strlcpy($0, path, size) } }
-  let bound = withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
-  guard bound == 0, chmod(path, mode) == 0, Darwin.listen(fd, 16) == 0 else { close(fd); return -1 }
+  guard fd >= 0 else { return -1 }
+  guard withAddress(path, { bind(fd, $0, $1) }) == 0, chmod(path, mode) == 0, Darwin.listen(fd, 16) == 0 else { close(fd); return -1 }
   _ = fcntl(fd, F_SETFD, FD_CLOEXEC); _ = fcntl(fd, F_SETFL, O_NONBLOCK)
   return fd
 }
@@ -68,19 +69,9 @@ struct Client { let uid: uid_t; let ask: Bool; let since: Int; var buf = Data() 
 var clients: [Int32: Client] = [:]
 var challenges = Challenges()
 var limiter = Limiter()
+var enrolment = Enrolment()
 
-func keys(_ uid: uid_t) -> [Check.Key] {
-  let fd = open("\(Place.keys)/\(uid).keys", O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-  guard fd >= 0 else { return [] }
-  defer { close(fd) }
-  var st = stat()
-  guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG, st.st_uid == Place.root, st.st_mode & 0o022 == 0, st.st_size <= 65_536 else {
-    log("the key file isn't root's own: not used"); return []
-  }
-  var b = [UInt8](repeating: 0, count: 65_536)
-  let n = read(fd, &b, b.count)
-  return n > 0 ? Check.parseKeys(String(decoding: b[0..<n], as: UTF8.self)) : []
-}
+func keys(_ uid: uid_t) -> [Check.Key] { KeyFile.read(uid) }
 
 func account(_ uid: uid_t) -> String? {
   guard uid != 0, let pw = getpwuid(uid) else { return nil }
@@ -94,7 +85,8 @@ func answer(_ m: [String: Any], _ uid: uid_t) -> [String: Any]? {
   guard let user = account(uid) else { return no("no such account") }
   switch m["cmd"] as? String {
   case "unlockInfo":
-    return ["ok": true, "locked": Sys.isLocked(uid), "keys": keys(uid).map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "added": $0.added * 1000] as [String: Any] }]
+    // waiting: a yes is there and macOS hasn't asked for it yet, so an unlock attempt now would use it.
+    return ["ok": true, "seat": "user", "locked": Sys.isLocked(uid), "waiting": approval.waiting(uid), "keys": keys(uid).map { ["id": $0.id, "name": $0.name, "kind": $0.kind, "added": $0.added * 1000] as [String: Any] }]
   case "unlockChallenge":
     guard let id = m["key"] as? String, keys(uid).contains(where: { $0.id == id }) else { return no("this phone isn’t set up to unlock this computer") }
     if limiter.locked(uid) { return no("Too many tries: wait 15 minutes") }
@@ -115,6 +107,18 @@ func answer(_ m: [String: Any], _ uid: uid_t) -> [String: Any]? {
     guard Sys.isLocked(uid) else { return no("not locked") }
     if approval.busy { return no("busy") }
     return approval.arm(uid) ? ["ok": true, "how": "next"] : no("this Mac can’t be unlocked this way now")
+  case "unlockNo": // declined on the phone: its code is no good any more
+    let nonce = m["nonce"] as? String ?? ""
+    if challenges.owner(nonce) == uid { challenges.take(nonce) }
+    return ["ok": true]
+  case "unlockReach": return ["ok": true] // which phones are near: Linux's login screen waits for them, this one never asks by itself
+  case "unlockEnroll":
+    guard let k = Enrolment.key(m) else { return no("The phone’s key isn’t one TwinDesk can use") }
+    guard let code = enrolment.ask(uid, .add(k)) else { return no("busy") }
+    return ["ok": true, "code": code]
+  case "unlockForget":
+    guard let id = m["key"] as? String, Check.isKeyId(id), let code = enrolment.ask(uid, .remove(id)) else { return no("no such key") }
+    return ["ok": true, "code": code]
   default: return no("unknown")
   }
 }
@@ -154,7 +158,13 @@ func readable(_ fd: Int32) {
     let line = c.buf[c.buf.startIndex..<i]
     c.buf = Data(c.buf[(i + 1)...])
     let m = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
-    if c.ask { send(fd, ["ok": m?["cmd"] as? String == "take" && approval.take()]); return drop(fd) }
+    if c.ask {
+      if m?["cmd"] as? String == "approve" {
+        let bad = enrolment.approve(m?["code"] as? String ?? "")
+        send(fd, bad.map(no) ?? ["ok": true])
+      } else { send(fd, ["ok": m?["cmd"] as? String == "take" && approval.take()]) }
+      return drop(fd)
+    }
     guard let m, var r = answer(m, c.uid) else { continue }
     if let id = m["id"] as? Int { r["id"] = id }
     send(fd, r)
