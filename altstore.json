@@ -30,12 +30,12 @@
       ],
       "versions": [
         {
-          "version": "3.5.0",
-          "buildVersion": "170",
+          "version": "3.5.1",
+          "buildVersion": "175",
           "date": "2026-12-26",
-          "localizedDescription": "A new look with glass icons, Home cards that come and go with what is happening, and French and Indonesian.",
-          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.0/TwinDesk.ipa",
-          "size": 6285117,
+          "localizedDescription": "A new look with glass icons, Home cards that come and go with what is happening, and French and Indonesian. On an iPad, the computer's controls on Home are no longer cut off.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa",
+          "size": 6294877,
           "minOSVersion": "16.0"
         },
         {
@@ -102,7 +102,9 @@
           "NSLocationAlwaysAndWhenInUseUsageDescription": "TwinDesk uses your rough location (no GPS) only to stay connected to your computer while it isn't on screen. It never stores or sends where you are.",
           "NSPhotoLibraryUsageDescription": "Send photos and videos to your computer, and let it show and save them (Photos on the computer, while you have it on).",
           "NSCameraUsageDescription": "Use this camera on your computer (its Camera tab and virtual camera), while you let it.",
-          "NSMicrophoneUsageDescription": "Send this microphone's sound to your computer, while you let it."
+          "NSMicrophoneUsageDescription": "Send this microphone's sound to your computer, while you let it.",
+          "NSFaceIDUsageDescription": "Confirm it’s you before restarting, shutting down or unlocking a computer of your mesh, or answering a pairing.",
+          "NSPhotoLibraryAddUsageDescription": "To save screenshots of the computer's screen."
         }
       }
     }
