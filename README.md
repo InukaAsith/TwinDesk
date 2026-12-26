@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/assets/v30-hero-desks.jpg" alt="TwinDesk 3.0 on a MacBook, a Windows PC, in a web browser at twindesk.local, on an Android phone and on an iPhone, all connected" width="100%">
+  <img src=".github/assets/v35-hero-desks.jpg" alt="TwinDesk 3.5 on a computer, an iPad, an Android phone and an iPhone, all connected" width="100%">
 </p>
 
 <p align="center">
@@ -492,7 +492,7 @@ what it may use before you install it. Every plugin is open source and read befo
 # 📱 iPhone and iPad: two ways in
 
 <p align="center">
-  <img src=".github/assets/v30-banner.jpg" alt="TwinDesk on iPhone, iPad and any browser. The Mac's Photos page showing an iPhone's photos, the Android app and the iPhone app" width="100%">
+  <img src=".github/assets/v35-banner.jpg" alt="TwinDesk on a computer, an iPad and two iPhones" width="100%">
 </p>
 
 | | 🌐 **TwinDesk Web** | 📱 **The app** |
@@ -510,7 +510,7 @@ what it may use before you install it. Every plugin is open source and read befo
 ## 🌐 TwinDesk Web: no app needed
 
 <p align="center">
-  <img src=".github/assets/v30-web-iphone.jpg" alt="Step 1: the TwinDesk Web page on the Mac with a pairing code and QR code. Then on an iPhone: the pairing page at twindesk.local, the connected Overview, Files and the touchpad" width="100%">
+  <img src=".github/assets/v35-web.jpg" alt="The TwinDesk Web page on the computer, and twindesk.local open in a tablet’s browser" width="100%">
 </p>
 
 Every TwinDesk computer can serve the iPhone app's little sibling straight to a browser. It works
@@ -542,7 +542,8 @@ What you get in the browser:
 ## 📱 The TwinDesk app for iPhone and iPad
 
 <p align="center">
-  <img src=".github/assets/v30-iphone.jpg" alt="The iPhone app: Overview, Receive screen, Share screen, Media and Remote" width="100%">
+  <img src=".github/assets/v35-iphone.jpg" alt="The iPhone app: Home, Media, Remote, Clipboard and Share screen" width="100%">
+  <br><br><img src=".github/assets/v35-ipad.jpg" alt="The iPad app: Home in dark and light, and Receive screen" width="100%">
 </p>
 
 A native SwiftUI app with every page of the Android app. On the computer, an iPhone is a phone like
@@ -566,7 +567,7 @@ any other.
   and drop and keyboard shortcuts.
 
 <p align="center">
-  <img src=".github/assets/v30-accent.jpg" alt="The iPhone app's Overview in light and dark with different accent colours" width="100%">
+  <img src=".github/assets/v35-iphone-light-dark.jpg" alt="The iPhone app’s Remote and Notifications in light and dark" width="100%">
 </p>
 
 <a name="altstore"></a>
@@ -602,7 +603,7 @@ before it expires. Updates install the same way.
 # 💻 Computer to computer
 
 <p align="center">
-  <img src=".github/assets/v25-computers.jpg" alt="The Clipboard, File Sharing, Receive screen and Share screen pages on the Mac, connected to a Windows PC" width="100%">
+  <img src=".github/assets/v35-computers.jpg" alt="The Clipboard, File Sharing, Receive screen and Share screen pages on a Windows PC, connected to a MacBook Air" width="100%">
 </p>
 
 A Mac and a Windows PC. Two Macs. A gaming PC and a Linux laptop. Pair any two computers and they
@@ -662,7 +663,7 @@ other computer's screen into a window and control it from there.
 - **Linux:** Extend on GNOME and X11, and a guide for KDE Plasma on Wayland.
 
 <p align="center">
-  <img src=".github/assets/mac-screen-window.jpg" alt="The MacBook Pro's extended screen in a window on the Studio Mac, with the Receive screen settings" width="100%">
+  <img src=".github/assets/v35-screen-window.jpg" alt="The Receive screen page in dark and light, with playback and toolbar choices as pictures" width="100%">
 </p>
 
 <a name="files"></a>
@@ -691,7 +692,7 @@ Entries from password managers are skipped, and a Recent list keeps the last few
 History can also be kept across restarts, encrypted, for a day up to a year.
 
 <p align="center">
-  <img src=".github/assets/v30-features.jpg" alt="TwinDesk's feature pages: Sound sharing, Camera sharing, Second screen, Notification sync, ReZume and Phone drive" width="100%">
+  <img src=".github/assets/v35-features.jpg" alt="TwinDesk’s pages: Audio, Photos, Receive screen, Notifications, ReZume and File Sharing" width="100%">
 </p>
 
 ## 📷 Camera sharing
@@ -803,7 +804,7 @@ each on its own edition.
 # 📺 AirPlay receiver: mirror an iPhone to any computer
 
 <p align="center">
-  <img src=".github/assets/v30-airplay.jpg" alt="The AirPlay & SMB page on the Mac with the Screen Mirroring guide, and the iPhone app's AirPlay & SMB and Share screen pages" width="100%">
+  <img src=".github/assets/v35-airplay.jpg" alt="The AirPlay & SMB page with the Screen Mirroring guide, and the iPhone app’s Share screen page" width="100%">
 </p>
 
 AirPlay used to stop at Apple TVs and Macs. **With TwinDesk 3.0, a Windows PC and a Linux box are
@@ -828,7 +829,7 @@ adds in **Files › ⋯ › Connect to Server**, so the computer's files sit rig
 # 🤖 Android: a full peer
 
 <p align="center">
-  <img src=".github/assets/v30-android-connected.jpg" alt="The Mac's page for a connected Pixel 9 Pro with Shortcuts, Quick actions, battery, signal and storage, next to the Android app's Overview and More pages" width="100%">
+  <img src=".github/assets/v35-android-connected.jpg" alt="The computer’s Home for a connected Pixel 9 with shortcuts and quick actions, next to the Android app’s Home and Remote" width="100%">
 </p>
 
 Most phone links stop at notifications and a file drop. In TwinDesk your Android phone or tablet is a
@@ -839,7 +840,7 @@ customizable **Shortcuts** (show its screen, send files, notifications, apps), *
 storage, the latest clipboard and its most-used apps.
 
 <p align="center">
-  <img src=".github/assets/v30-phone-pages.jpg" alt="The Mac's Phone apps, Photos, Mouse and Phone Files pages for a connected Pixel 9 Pro" width="100%">
+  <img src=".github/assets/v35-phone-pages.jpg" alt="The Phone apps, Photos, Mouse and Phone Files pages for a connected Pixel 9" width="100%">
 </p>
 
 ## 📞 Calls and messages
@@ -852,7 +853,7 @@ choice of which chat apps show. A call can **pause what plays on the computer** 
 when it ends (Calls › Sound).
 
 <p align="center">
-  <img src=".github/assets/v25-phone.jpg" alt="The Mac's Calls, Phone apps, Mirroring and Remote pages for the connected phone" width="100%">
+  <img src=".github/assets/v35-phone.jpg" alt="The Calls, Messages, Mirroring and Phone apps pages for the connected phone" width="100%">
 </p>
 
 ## 📲 Phone apps in windows
@@ -918,7 +919,7 @@ Turn a tablet or phone into an **extra monitor**. **Extend** for more desktop sp
 to show what's on your screen. Use touch as the mouse, or switch on touchpad mode.
 
 <p align="center">
-  <img src=".github/assets/second-screen.jpg" alt="Share screen settings on the Mac, and the tablet showing the extended Mac desktop" width="100%">
+  <img src=".github/assets/v35-second-screen.jpg" alt="The Share screen page in dark and light: Mirror, Extend and quality" width="100%">
 </p>
 
 ## 📤 Files, clipboard, notifications, media and sound
@@ -947,7 +948,7 @@ to show what's on your screen. Use touch as the mouse, or switch on touchpad mod
 | **Audio, Camera, ReZume** | **General:** name, theme and accent, language, background, permissions |
 
 <p align="center">
-  <img src=".github/assets/v30-android.jpg" alt="The Android app: Overview, Screen, Files and More" width="100%">
+  <img src=".github/assets/v35-android.jpg" alt="The Android app: Home, Screen, Files and Activity" width="100%">
 </p>
 
 <a name="phone-to-phone"></a>
@@ -965,7 +966,7 @@ host, and a phone-to-phone session takes the computer's place while it lasts.
 # 🔁 ReZume: pick up right where you left off
 
 <p align="center">
-  <img src=".github/assets/v25-rezume.jpg" alt="The ReZume page on the Mac and on the phone, with a document and a video offered to continue" width="100%">
+  <img src=".github/assets/v35-rezume.jpg" alt="The ReZume page in dark and light: web pages, videos, documents and app windows" width="100%">
 </p>
 
 You were reading something on the PC. You sit down at the Mac. A button is already waiting in the
