@@ -159,6 +159,10 @@ broken)
   REPLY_WANT='"ok":true' try_case "service hung while the entry is in" locked in yes_hung; stop_service; start_service
   REPLY_WANT='"ok":true' try_case "file damaged while the entry is in" locked any yes_damaged; put_addon
   REPLY_WANT='"ok":true' try_case "control: a good yes" opened in yes
+  # Right after a good one macOS still has the add-on loaded, and it goes on running whatever happens to the file.
+  REPLY_WANT='"ok":true' try_case "file damaged, a good copy still loaded" locked any yes_damaged; put_addon
+  REPLY_WANT='"ok":true' try_case "control: a good yes again" opened in yes
+  REPLY_WANT='"ok":true' try_case "file missing, a good copy still loaded" locked any yes_missing; put_addon
   stop_service
   sudo cp ../org.twindesk.unlock.plist $JOB; sudo chown root:wheel $JOB; sudo launchctl bootstrap system $JOB
   for _ in $(seq 50); do [ -S $SOCK ] && [ -n "$(service_pid)" ] && break; sleep 0.1; done

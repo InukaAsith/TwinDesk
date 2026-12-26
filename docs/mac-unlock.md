@@ -60,6 +60,8 @@ the service again. Only root can do that.
 - A program on the Mac can ask for the same right during an approval and use it up. Then the phone is asked again.
 - An add-on file damaged in the few seconds the entry is in can hold up that attempt, the password too: macOS keeps
   trying to load it. The service looks every second, takes the entry out and puts the file aside, which ends that.
+- macOS may go on running a copy of the add-on it loaded before its file was damaged or removed. The service checks the
+  file again when the add-on asks, and says no if it isn't as it was signed.
 - One person's programs can block that person's own unlocking (too many connections or wrong answers), never the password.
 - For the installer (step 4): make the helper rules at install, and take the entry out first at uninstall.
 

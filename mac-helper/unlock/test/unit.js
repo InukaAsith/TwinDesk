@@ -257,6 +257,14 @@ test('the add-on’s file is damaged while the entry is in: out at once, and the
   await until('the entry is out', () => !m.entryIn && !fs.existsSync(m.bundle), 2500);
   assert.deepStrictEqual(m.rule(), OTHER);
 }));
+test('the file is damaged, but macOS still runs a good copy it loaded before: no yes for it', withMac(OTHER, { TD_HOLD: '60000' }, async (m) => {
+  assert.ok((await m.yes()).ok);
+  fs.writeFileSync(m.bundle + '/damaged', ''); // the test build only looks at this mark: the add-on itself still runs
+  assert.strictEqual(m.addOn().says, 'deny');
+  assert.ok(!m.member);
+  await until('the entry is out', () => !m.entryIn, 2500);
+  assert.deepStrictEqual(m.rule(), OTHER);
+}));
 test('unlocked another way: the yes isn’t kept for the next lock', withMac(OTHER, { TD_HOLD: '60000' }, async (m) => {
   assert.ok((await m.yes()).ok);
   fs.unlinkSync(m.top + '/locked');

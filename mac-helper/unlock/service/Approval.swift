@@ -102,6 +102,8 @@ final class Approval {
   func take() -> Bool {
     guard let l = live, !l.taken, nowMs() < l.until, Sys.isLocked(l.uid) else { return false }
     live!.taken = true // once, whatever comes next
+    // macOS may still run a copy it loaded before the file was changed or removed: that one gets no yes either.
+    guard Sys.pluginFine() else { log("the add-on asked, but its file is missing or damaged: no"); clear(); return false }
     guard Sys.addMember(l.uid) else { clear(); return false }
     live!.until = nowMs() + Times.open
     log("the add-on asked: yes, for uid \(l.uid)")
