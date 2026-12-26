@@ -3,6 +3,8 @@
 // asked for, and carries its messages to the same plugin on the other computers, through the session (link) or
 // the mesh (hub). Required by shared/plugins-app.js only when a plugin is on: nobody else pays for it.
 // The design and the messages are icariantk's (#497), cut down to what store plugins use.
+// Files for the same plugin there (peer.sendFile, onFile) are shared/plugin-peer-files.js, loaded when a plugin first uses
+// them, and go only to a TwinDesk that says it takes them (`fl` in its plugin.hi).
 //
 //   new PluginHost({system, version, dir, dataDir, services, store, push, log})
 //     dir      <userData>/plugins: one folder per plugin
@@ -50,6 +52,7 @@ function transportOf(o) {
       onUp: (fn) => hub.bus.onPeer('welcome', (id) => fn(id)),
       onDown: (fn) => hub.bus.onPeer('closed', (id) => fn(id)),
       info: (id) => { const d = peers().find((x) => x.id === id); return { name: (d && d.name) || '', os: (d && d.os) || '' }; },
+      ble: (id) => { const x = hub.sessions && hub.sessions.get(id); return !!x && x.transport === 'ble'; },
     };
   }
   const { link } = o;
@@ -65,6 +68,7 @@ function transportOf(o) {
     onUp: (fn) => ups.push(fn),
     onDown: (fn) => downs.push(fn),
     info: (id) => { const c = cur(); return c && c.deviceId === id ? { name: c.name || '', os: c.os || '' } : { name: '', os: '' }; },
+    ble: () => { const c = cur(); return !!c && (c.transport === 'ble' || String(c.address || '').startsWith('ble:')); },
   };
 }
 
@@ -82,6 +86,8 @@ class PluginHost {
     this.live = new Map(); // id → the running plugin
     this.errors = new Map(); // id → why it stopped
     this.peers = new Map(); // device id → {plugin id: version}
+    this.takers = new Set(); // the devices whose TwinDesk takes files for plugins
+    this.moving = null; // files between computers, once a plugin uses them
     this.asks = new Map();
     this.seq = 0;
     this.net = null;
@@ -96,6 +102,8 @@ class PluginHost {
     this.net.onUp((id) => { this._sayHi(id); this._changed(); });
     this.net.onDown((id) => {
       this.peers.delete(id);
+      this.takers.delete(id);
+      if (this.moving) this.moving.gone(id);
       for (const [q, a] of this.asks) if (a.to === id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('disconnected')); }
       this._changed();
     });
@@ -149,6 +157,8 @@ class PluginHost {
     const live = this.live.get(id);
     if (!live) return;
     this.live.delete(id);
+    live.off = true;
+    if (this.moving) this.moving.stopped(id);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     clearTimeout(live.ends);
     for (const g of live.guards.values()) { clearTimeout(g.timer); if (g.abort) g.abort.abort(); }
@@ -242,6 +252,7 @@ class PluginHost {
     const id = live.m.id;
     const has = (dev) => !!(this.peers.get(dev) || {})[id];
     const on = () => this.net && this.live.get(id) === live;
+    const files = () => (live.carry ||= this._files().api(id, live));
     const envelope = (op, d) => {
       if (!M.OP.test(op || '')) throw new Error(`op: ${op}`);
       const msg = { t: M.T.MSG, p: id, op, d: d === undefined ? null : d };
@@ -249,7 +260,7 @@ class PluginHost {
       return msg;
     };
     return {
-      devices: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev), has: has(dev), version: (this.peers.get(dev) || {})[id] || '' })),
+      devices: () => (this.net ? this.net.ids() : []).map((dev) => ({ id: dev, ...this.net.info(dev), has: has(dev), files: has(dev) && this.takers.has(dev), version: (this.peers.get(dev) || {})[id] || '' })),
       send: (to, op, d) => {
         if (!on()) return 0;
         const msg = envelope(op, d);
@@ -264,11 +275,38 @@ class PluginHost {
         if (!this.net.send(to, msg)) { clearTimeout(timer); this.asks.delete(q); reject(new Error('not connected')); }
       }),
       on: (op, fn) => { if (M.OP.test(op) && typeof fn === 'function') live.peerOps.set(op, fn); },
+      // Files of up to 4 GB, from disk to disk.
+      sendFile: async (...a) => { if (this.live.get(id) !== live) throw new Error('plugin stopped'); return files().sendFile(...a); },
+      onFile: (...a) => { if (this.live.get(id) === live) files().onFile(...a); },
       onChange: (fn) => live.onPeers.push(fn),
       // Whether that computer may use it here, and when that ends: let go of what it was doing.
       allowed: (dev) => this._mayUse(id, dev),
       onRevoke: (fn) => { if (typeof fn === 'function') live.onRevoke.push(fn); },
     };
+  }
+
+  _files() {
+    if (!this.moving) {
+      const { PeerFiles } = require('./plugin-peer-files.js');
+      this.moving = new PeerFiles({
+        send: (dev, m) => !!this.net && this.net.send(dev, m),
+        can: (dev, id) => this.takers.has(dev) && !!(this.peers.get(dev) || {})[id],
+        may: (id, dev) => this._mayUse(id, dev),
+        takes: (id, op) => { const l = this.live.get(id); return l && ((l.files && l.files.get(op)) || null); },
+        refused: (id, dev) => this._refused(this.live.get(id), dev),
+        ble: (dev) => !!this.net && this.net.ble(dev),
+        dir: (id) => path.join(this.dataDir, id),
+        fits: (d) => this._fits({ d }),
+      });
+    }
+    return this.moving;
+  }
+
+  // In the log, once.
+  _refused(l, from) {
+    if (l.refused.has(from)) return;
+    l.refused.add(from);
+    this.log(`[plugins] ${l.m.id}: ${from} isn’t allowed to use it here`);
   }
 
   // ---- which computers may use it here ----
@@ -304,7 +342,10 @@ class PluginHost {
     return true;
   }
 
-  _revoked(live, dev) { for (const fn of live.onRevoke) this._safe(live, fn, dev); }
+  _revoked(live, dev) {
+    if (this.moving) this.moving.revoked(live.m.id, dev);
+    for (const fn of live.onRevoke) this._safe(live, fn, dev);
+  }
 
   // The next hour to end: the plugin hears it then, not at that computer's next question.
   _ends(live) {
@@ -436,7 +477,7 @@ class PluginHost {
     if (!to && key === (this.said || '{}')) return; // nothing new: other computers never hear of plugins that don't talk
     if (to && key === '{}') return;
     if (!to) this.said = key;
-    for (const id of to ? [to] : this.net.ids()) this.net.send(id, { t: M.T.HI, v: M.API, pl });
+    for (const id of to ? [to] : this.net.ids()) this.net.send(id, { t: M.T.HI, v: M.API, pl, fl: 1 });
   }
 
   _hi(m, from) {
@@ -445,6 +486,7 @@ class PluginHost {
     const pl = {};
     for (const [id, v] of Object.entries(m.pl).slice(0, 200)) if (M.ID.test(id) && typeof v === 'string') pl[id] = v.slice(0, 40);
     this.peers.set(from, pl);
+    if (m.fl === 1) this.takers.add(from); else this.takers.delete(from);
     if (!known) this._sayHi(from); // it may have started its plugins after we said ours
     this._changed();
   }
@@ -456,6 +498,7 @@ class PluginHost {
 
   _msg(m, from) {
     if (!m || typeof m.p !== 'string' || typeof from !== 'string') return;
+    if (typeof m.f === 'string') return this._files().message(m, from);
     if (m.r !== undefined) {
       const a = this.asks.get(m.r);
       if (!a || a.to !== from || a.plugin !== m.p) return;
@@ -469,7 +512,7 @@ class PluginHost {
     const fn = l && l.peerOps.get(m.op);
     if (!fn) return answer({ e: 'not on there' });
     if (!this._mayUse(m.p, from)) {
-      if (!l.refused.has(from)) { l.refused.add(from); this.log(`[plugins] ${m.p}: ${from} isn’t allowed to use it here`); }
+      this._refused(l, from);
       return answer({ e: 'not allowed' });
     }
     Promise.resolve().then(() => fn(m.d, from)).then((d) => {
