@@ -596,7 +596,7 @@ struct ActionCard: View {
         HStack(spacing: 14) {
             FeatureIcon(symbol: symbol, color: color, size: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline).foregroundStyle(TDColor.text).multilineTextAlignment(.leading)
+                Text(title).font(.headline).lineLimit(title.contains(" ") ? nil : 1).minimumScaleFactor(0.75).foregroundStyle(TDColor.text).multilineTextAlignment(.leading)
                 if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: 8)
