@@ -70,4 +70,5 @@ the service again. Only root can do that.
 - `mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js`: the test build in a temporary folder. It touches
   nothing on the Mac. Its lock screen is a model of Apple's source, so it proves the service, not macOS.
 - `test/lockscreen.sh`: the real lock screen, only on GitHub's throwaway Macs (workflow "Test the Mac unlock on a real
-  lock screen", by hand). Those have System Integrity Protection off.
+  lock screen", by hand). Those have System Integrity Protection off. A case that should open counts only with the
+  service's own yes in the log, and one that should stay locked only when macOS really got an attempt.

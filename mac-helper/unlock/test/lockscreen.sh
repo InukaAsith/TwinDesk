@@ -112,8 +112,11 @@ PY
   case "$hold" in -|"no answer") ;; *) python3 -c "import sys; sys.exit(float('${hold% s}') > 5)" || ok="HELD UP" ;; esac
   # In: macOS itself must say it got as far as our entry's second step, during an attempt.
   [ "$wantin" != in ] || grep -q "for org.twindesk.unlock.member" "$W/log" || ok="NOT SHOWN (our entry wasn't tried)"
+  # Opened must be on a yes: the service's own word for this attempt, not only the screen.
+  [ "$want/$wantin" != opened/in ] || grep -q "the add-on asked: yes" "$W/log" || ok="WRONG (opened without the service's yes)"
   [ "$wantin" = any ] || [ "$first" = "$wantin" ] || ok="NOT SHOWN (entry was $first)"
   [ "$got" = "$want" ] || ok=WRONG # last: nothing hides it
+  grep -q "the add-on asked, but its file" "$W/log" && got="$got (a loaded copy asked: told no)"
   [ "$ok" = ok ] || BAD=1
   ROWS+=("| $name | $want | $got | $ok | $att, $ans answered, longest $hold | $left |")
   say "$name: $got, $ok, attempts $att"; cut -c12-230 "$W/log" | head -30 | sed 's/^/    /'
@@ -121,7 +124,8 @@ PY
 nothing() { :; }
 yes() { phone unlock; }
 yes_missing() { phone unlock; sudo rm -rf "$DEST"; }
-yes_damaged() { phone unlock; sudo dd if=/dev/zero of="$DEST/Contents/MacOS/TwinDeskUnlock" bs=1024 count=64 conv=notrunc 2>/dev/null; }
+damage() { sudo dd if=/dev/zero of="$DEST/Contents/MacOS/TwinDeskUnlock" bs=1024 count=64 conv=notrunc 2>/dev/null; }
+yes_damaged() { phone unlock; damage; }
 yes_killed() { phone unlock; sudo kill -9 "$(service_pid)"; }
 yes_both() { phone unlock; sudo kill -9 "$(service_pid)"; sudo rm -rf "$DEST"; }
 yes_hung() { phone unlock; sudo kill -STOP "$(service_pid)"; }
@@ -169,13 +173,17 @@ broken)
   "$P" lock; sleep 3; say "under launchd: $(phone unlock)"; OLD=$(service_pid); entry_in && IN=in || { IN=out; BAD=1; }
   sudo kill -9 "$OLD"; for i in $(seq 40); do entry_in || break; sleep 0.1; done
   entry_in && { say "launchd: THE ENTRY IS STILL IN"; BAD=1; } || say "launchd: the entry was $IN, killed, out after about $((i * 100)) ms or a little more; new service: $(service_pid) (was $OLD)" ;;
-layout) # the rule's own layout, left in by hand with no service and no guard: does a missing file stay locked?
+layout) # the rule's own layout, left in by hand with no service and no guard: does a missing or damaged file stay locked?
   start_service; "$P" lock; sleep 3; say "makes the helper rules: $(phone unlock)"
   for _ in $(seq 24); do entry_in || break; sleep 0.5; done; stop_service
   # No service here to take the entry out: each case puts the rule back itself after 14 s.
   left_in() { python3 "$W/rule.py" add "$W/base.plist" "$W/in.plist" "$1" && write_rule $RIGHT < "$W/in.plist"; (sleep 14; sudo security authorizationdb write $RIGHT < "$W/base.plist" >/dev/null 2>&1) >/dev/null 2>&1 & }
-  # direct <what> <want: ALLOWED|refused> <user> <password>: the rule asked by a program, the screen not involved
-  direct() { local r; r=$(echo "$4" | limit 30 "$P" authorize $RIGHT "$3" || echo 'no answer'); case "$r" in "$2"*) r="$r ms, ok" ;; *) r="$r, WRONG"; BAD=1 ;; esac; echo "  $1 (want $2): $r"; }
+  # A damaged file nobody has loaded yet: the helper that may still run a good copy is ended first.
+  damaged_in() { damage; sudo pkill -f '[/]authorizationhosthelper'; left_in $ENTRY; }
+  # direct <what> <want: ALLOWED|refused> <user> <password>: the rule asked by a program, the screen not involved.
+  # Slower than 5 s counts as held up: the right password must not wait long, whatever the add-on's file is like.
+  direct() { local r; r=$(echo "$4" | limit 30 "$P" authorize $RIGHT "$3" || echo 'no answer'); case "$r" in "$2"*) r="$r ms, ok" ;; *) r="$r, WRONG"; BAD=1 ;; esac
+    [ "$(echo "$r" | awk '{print int($2)}')" -le 5000 ] || { r="$r, HELD UP"; BAD=1; }; echo "  $1 (want $2): $r"; }
   put_in() { write_rule $RIGHT < "$W/base.plist"; python3 "$W/rule.py" add "$W/base.plist" "$W/in.plist" "$1"; write_rule $RIGHT < "$W/in.plist"; read_rule $RIGHT | grep -q ">$1<" || { echo "$1 ISN'T IN"; BAD=1; }; }
   mech TwinDeskUnlock:ask | write_rule $PLAIN
   PW=$(openssl rand -hex 12)
@@ -185,12 +193,19 @@ layout) # the rule's own layout, left in by hand with no service and no guard: d
   sudo rm -rf "$DEST"; say "asked directly, our entry, the file missing"
   direct "right password" ALLOWED tdtester "$PW"
   for u in runner tdtester root; do direct "$u, wrong password" refused $u wrong; done
-  say "control: the trial's plain entry, the file missing"; put_in $PLAIN; direct "wrong password" ALLOWED runner wrong
+  put_addon; damage; sudo pkill -f '[/]authorizationhosthelper'; say "asked directly, our entry, the file damaged"
+  direct "right password" ALLOWED tdtester "$PW"
+  for u in runner root; do direct "$u, wrong password" refused $u wrong; done
+  sudo rm -rf "$DEST"; say "control: the trial's plain entry, the file missing"; put_in $PLAIN; direct "wrong password" ALLOWED runner wrong
   write_rule $RIGHT < "$W/base.plist"; sudo sysadminctl -deleteUser tdtester >/dev/null 2>&1
   try_case "control: the trial's plain entry, file missing" opened any left_in $PLAIN
   try_case "our entry, file missing, no service" locked in left_in $ENTRY
   put_addon
-  try_case "our entry, file there, no service" locked in left_in $ENTRY ;;
+  try_case "our entry, file there, no service" locked in left_in $ENTRY
+  try_case "our entry, file damaged, no service" locked in damaged_in
+  # The service runs but nobody said yes. It looks for a left-over entry every 30 s, so it is started again for each.
+  put_addon; start_service; try_case "our entry, file there, no approval" locked in left_in $ENTRY
+  stop_service; start_service; try_case "our entry, file damaged, no approval" locked in damaged_in ;;
 *) echo "no part $PART"; exit 2 ;;
 esac
 { echo "### macOS $(sw_vers -productVersion), $PART"; echo "| Case | Should | Did | | Attempts | Rule after |"; echo "|---|---|---|---|---|---|"; printf '%s\n' ${ROWS[@]+"${ROWS[@]}"}; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
