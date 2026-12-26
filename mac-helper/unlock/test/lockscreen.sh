@@ -1,7 +1,7 @@
 #!/bin/bash
 # TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 # The Mac unlock (docs/mac-unlock.md) on a real lock screen: installs it, tries it and tries to break it, removes it.
-#   lockscreen.sh yes | tries | late | broken | layout      the parts don't depend on each other
+#   lockscreen.sh yes | tries | late | broken | layout | install      the parts don't depend on each other
 # It changes the lock screen's rule and some of its cases open the Mac on purpose, so it runs ONLY on GitHub's own
 # throwaway machines. Never on yours.
 set -u
@@ -53,13 +53,16 @@ trap restore EXIT; trap 'exit 1' INT TERM HUP
 echo '<plist version="1.0"><dict><key>class</key><string>deny</string></dict></plist>' | write_rule $OTHER
 python3 "$W/rule.py" add "$W/original.plist" "$W/base.plist" $OTHER && write_rule $RIGHT < "$W/base.plist"; read_rule $RIGHT > "$W/base.plist"
 
-# --- install
+# --- install (the part "install" does it with setup.sh instead)
 put_addon() { sudo rm -rf "$DEST"; sudo cp -R "$W/good.bundle" "$DEST" && sudo chown -R root:wheel "$DEST" && sudo chmod -R go-w "$DEST"; }
-sudo mkdir -p "$(dirname "$DEST")" "$(dirname $BIN)" "$BASE/keys"; put_addon || exit 1
-sudo cp $B/twindesk-unlockd $BIN; sudo chown root:wheel $BIN; sudo chmod 755 $BIN
-sudo dseditgroup -o create -r "TwinDesk Unlock" $GROUP || exit 1
-node signer.js make "$W/key" > "$W/line" || exit 1
-sudo cp "$W/line" "$BASE/keys/$(id -u).keys"; sudo chown -R root:wheel "$BASE"; sudo chmod 700 "$BASE/keys"; sudo chmod 600 "$BASE/keys/$(id -u).keys"
+{ echo "account $(dscl . -read "/Users/$(id -un)" GeneratedUID | awk '{print $2}')"; node signer.js make "$W/key"; } > "$W/line" && [ "$(wc -l < "$W/line")" -ge 2 ] || exit 1
+put_keys() { sudo cp "$W/line" "$BASE/keys/$(id -u).keys"; sudo chown -R root:wheel "$BASE"; sudo chmod 700 "$BASE/keys"; sudo chmod 600 "$BASE/keys/$(id -u).keys"; }
+if [ "$PART" != install ]; then
+  sudo mkdir -p "$(dirname "$DEST")" "$(dirname $BIN)" "$BASE/keys"; put_addon || exit 1
+  sudo cp $B/twindesk-unlockd $BIN; sudo chown root:wheel $BIN; sudo chmod 755 $BIN
+  sudo dseditgroup -o create -r "TwinDesk Unlock" $GROUP || exit 1
+  put_keys
+fi
 # Started by hand, so that a killed one stays dead: only the guard is left. The launchd case is in "broken".
 start_service() { [ -n "$(service_pid)" ] || (sudo $BIN >/dev/null 2>&1 &); for _ in $(seq 50); do [ -S $SOCK ] && [ -n "$(service_pid)" ] && return; sleep 0.1; done; say "THE SERVICE DIDN'T START"; }
 phone() { node signer.js "$1" "$W/key" $SOCK "${2:-}"; }
@@ -206,6 +209,35 @@ layout) # the rule's own layout, left in by hand with no service and no guard: d
   # The service runs but nobody said yes. It looks for a left-over entry every 30 s, so it is started again for each.
   put_addon; start_service; try_case "our entry, file there, no approval" locked in left_in $ENTRY
   stop_service; start_service; try_case "our entry, file damaged, no approval" locked in damaged_in ;;
+install) # the real setup.sh, launchd and all, with another app's entry in the rule all the time
+  UNDO="$BASE/undo.sh"
+  check() { local what=$1; shift; if "$@"; then say "ok: $what"; ROWS+=("| $what | yes | yes | ok | | |"); else say "WRONG: $what"; ROWS+=("| $what | yes | NO | WRONG | | |"); BAD=1; fi; }
+  setup_in() { sudo sh ../setup.sh install "$(cd $B && pwd)" $(awk '{print $1}' $B/files.sha256); }
+  rule_same() { read_rule $RIGHT > "$W/now.plist"; python3 "$W/rule.py" same "$W/base.plist" "$W/now.plist"; }
+  all_gone() { local f; for f in "$DEST" "$BIN" "$JOB" "$BASE" /var/run/twindesk-unlock; do ! sudo test -e "$f" || { echo "$f is still there"; return 1; }; done
+    [ -z "$(service_pid)" ] && ! dscl . -read /Groups/$GROUP >/dev/null 2>&1 && ! read_rule $ENTRY.ask >/dev/null && ! read_rule $ENTRY.member >/dev/null && ! sudo sh -c 'ls -d /private/var/root/.twindesk-unlock.*' 2>/dev/null; }
+  says_no() { read_rule $ENTRY | grep -q '<string>deny</string>'; }
+  check "install" setup_in; check "the rule is as before the install" rule_same; put_keys
+  REPLY_WANT='"ok":true' try_case "installed by setup.sh: a good yes" opened in yes
+  try_case "straight after it: no new yes" locked out nothing
+  check "undo" sudo sh "$UNDO"; check "undo: the rule is as before, the other app's entry in it" rule_same; check "undo: all gone" all_gone; check "undo: our name says no" says_no
+  # What that rule is for: an old copy of the lock screen's rule, our entry in it, is put back after undo.
+  python3 "$W/rule.py" add "$W/base.plist" "$W/in.plist" $ENTRY; write_rule $RIGHT < "$W/in.plist"; check "an old copy of the rule is back" entry_in
+  PW=$(openssl rand -hex 12); sudo sysadminctl -addUser tdtester -password "$PW" -admin >/dev/null 2>&1
+  asks() { case "$(echo "$2" | limit 30 "$P" authorize $RIGHT "$1" || echo 'no answer')" in "$3"*) ;; *) return 1 ;; esac; }
+  check "next to our no, the right password still works" asks tdtester "$PW" ALLOWED
+  check "next to our no, a wrong password doesn't" asks tdtester wrong refused
+  sudo sysadminctl -deleteUser tdtester >/dev/null 2>&1
+  left_no() { write_rule $RIGHT < "$W/in.plist"; (sleep 14; sudo security authorizationdb write $RIGHT < "$W/base.plist" >/dev/null 2>&1) >/dev/null 2>&1 & }
+  # The add-on is gone, so "in" (our entry's second step was tried) can't be asked for here.
+  try_case "our no in the rule: a wrong password at the lock screen" locked any left_no
+  write_rule $RIGHT < "$W/in.plist"; sudo sh ../setup.sh undo; check "undo by the script alone takes that entry out" rule_same
+  # Undo where others can write the folder above ours, and an install over what undo left.
+  check "install over what undo left" setup_in; put_keys
+  REPLY_WANT='"ok":true' try_case "installed again: a good yes" opened in yes
+  MODE=$(stat -f %Lp "/Library/Application Support"); sudo chmod 775 "/Library/Application Support"
+  check "undo in a folder others can write" sudo sh "$UNDO"; sudo chmod "$MODE" "/Library/Application Support"
+  check "the rule is as before" rule_same; check "all gone again" all_gone ;;
 *) echo "no part $PART"; exit 2 ;;
 esac
 { echo "### macOS $(sw_vers -productVersion), $PART"; echo "| Case | Should | Did | | Attempts | Rule after |"; echo "|---|---|---|---|---|---|"; printf '%s\n' ${ROWS[@]+"${ROWS[@]}"}; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"

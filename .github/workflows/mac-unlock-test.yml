@@ -21,7 +21,7 @@ jobs:
       max-parallel: 4 # GitHub gives a waiting Mac job up after a while: ask for few at a time
       matrix:
         os: [macos-15, macos-26, xcode-27]
-        part: ['yes', tries, late, broken, layout]
+        part: ['yes', tries, late, broken, layout, install]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

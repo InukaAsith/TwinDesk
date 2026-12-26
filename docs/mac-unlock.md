@@ -23,7 +23,9 @@ The service is in Swift, not Node like Linux's: TwinDesk.app belongs to the pers
 running code from it would give root to any of their programs. The check is therefore a second copy of
 `shared/fullkvm/unlock.js`, as Windows' is, tested against it. P-256 keys only (phones, Macs), not Windows Hello's RSA.
 
-Keys: `/Library/Application Support/TwinDesk Unlock/keys/<uid>.keys`, root only, Linux's lines.
+Keys: `/Library/Application Support/TwinDesk Unlock/keys/<uid>.keys`, root only, Linux's lines after a first one that
+names the account by its GeneratedUID (`account <id>`). macOS may give a deleted account's number to a new one; a file with
+another account's id is not used, and the next phone added replaces it.
 
 ## The hole, and how it is closed
 
@@ -62,7 +64,8 @@ the service again. Only root can do that.
 macOS runs the add-on only when somebody tries to unlock, so the phone's yes alone opens nothing. The app's helper wakes
 the screen and presses 1 and Return, as TwinDesk's keyboard sharing presses keys (`CGEventPost`), which needs Accessibility.
 Never the password: TwinDesk doesn't know it. It presses only while the service still has a yes waiting, twice at most, and
-looks whether the screen is locked before each key, so that none lands in an app. If macOS asked and the add-on's yes
+looks whether the screen is locked right before each key. That makes it very unlikely, not impossible, that a key lands in
+an app: the Mac can be unlocked in the moment between the look and the key. It would be a 1 or a Return. If macOS asked and the add-on's yes
 didn't come, that was one wrong password.
 
 Without Accessibility, or if macOS ignores the keys, the person has the same 8 seconds to press any letter and Return. The
@@ -80,16 +83,28 @@ wants (`unlockEnroll`, `unlockForget`) and gets a one-time code; the prompt runs
 ## Install and undo
 
 `setup.sh` runs as root, its text given to the administrator prompt itself: root runs no file from a folder the person can write.
+It runs without the environment of whoever started it, where an exported shell function could replace a command: the app gives
+the prompt a small one of its own, and the script starts itself again under `env -i`. Its work folder is in `/private/var/root`,
+and the kernel's lock on that folder keeps two runs apart. A run that is killed leaves no lock.
 
 - **Install** copies the six files into a folder only root can open, then checks the copies: their SHA-256 and their
   signature. It refuses folders others can write. It keeps a copy of the lock screen's rule to compare with, makes the
   group anew, starts the service, and never writes the lock screen's rule except to take out an old entry of ours.
   If anything fails, it takes everything out again and keeps the phones' keys.
 - **Undo** (uninstall is the same) takes our entry out and reads the rule back. Only then the service, the add-on, the helper
-  rules, the group and the files go. If the entry can't be taken out, nothing is removed. Other apps' entries stay, also ones that
+  rules, the group and the files go, `undo.sh` last and only when all the rest worked. If the entry can't be taken out, nothing is
+  removed. It works also when others can write `/Library/Application Support` (install refuses then) and when there is no lock
+  screen rule at all. The app runs root's own `undo.sh`, and its own copy only when that one is missing or others could have changed it. Other apps' entries stay, also ones that
   came later; the saved copy is never written back. Both can be stopped anywhere and run again.
 - With the app or the screen broken, from another account or over SSH:
   `sudo sh "/Library/Application Support/TwinDesk Unlock/undo.sh"` (`… undo.sh" status` only looks).
+
+**One thing stays after undo**: the rule `org.twindesk.unlock`, now a plain no (`deny`). Any program may make a rule whose name is
+free. If another app later put back an old copy of the lock screen's rule, with our entry in it, a program's own rule of that name
+would open the Mac. In a list where any one is enough (`k-of-n` 1, which our entry always comes with) macOS goes on from a no to the
+next entry, the password. In a rule that names it without `k-of-n`, all must say yes, and the lock screen would refuse the
+password too; TwinDesk never writes such a rule. This is by Apple's published source; the workflow's part `install` tries it.
+An install puts the real rule in its place. To remove it by hand: `sudo security authorizationdb remove org.twindesk.unlock`.
 
 The checksums come from TwinDesk.app. A program that can change TwinDesk.app can change them, and the prompt, too: they
 protect against a swap after TwinDesk looked, not against a changed TwinDesk.
@@ -110,7 +125,8 @@ protect against a swap after TwinDesk looked, not against a changed TwinDesk.
 - `mac-helper/unlock/build.sh test && node mac-helper/unlock/test/unit.js`: the test build in a temporary folder. It touches
   nothing on the Mac. Its lock screen is a model of Apple's source, so it proves the service, not macOS.
 - `node mac-helper/unlock/test/app.js`: the app's side with the real `unlock-host.js` and a stand-in phone.
-- `node mac-helper/unlock/test/setup.js`: install and undo in a temporary folder, its commands stand-ins (about 4 minutes).
+- `node mac-helper/unlock/test/setup.js`: install and undo in a temporary folder, its commands stand-ins (about 5 minutes).
 - `test/lockscreen.sh`: the real lock screen, only on GitHub's throwaway Macs (workflow "Test the Mac unlock on a real
   lock screen", by hand). Those have System Integrity Protection off. A case that should open counts only with the
-  service's own yes in the log, and one that should stay locked only when macOS really got an attempt.
+  service's own yes in the log, and one that should stay locked only when macOS really got an attempt. Its part `install` runs the
+  real `setup.sh`: install, a good yes, undo and a comparison of the rule, with another app's entry in it.
