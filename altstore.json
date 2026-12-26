@@ -31,11 +31,11 @@
       "versions": [
         {
           "version": "3.5.1",
-          "buildVersion": "175",
+          "buildVersion": "177",
           "date": "2026-12-26",
           "localizedDescription": "A new look with glass icons, Home cards that come and go with what is happening, and French and Indonesian. On an iPad, the computer's controls on Home are no longer cut off.",
           "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa",
-          "size": 6294877,
+          "size": 6294852,
           "minOSVersion": "16.0"
         },
         {
