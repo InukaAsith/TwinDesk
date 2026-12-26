@@ -214,7 +214,7 @@ Each asked for is shown to the person before installing.
 
 | Asked for | Gives |
 |---|---|
-| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB |
+| `peer` | `peer.devices()` `send()` `ask()` `on()` `onChange()` `allowed(device)` `onRevoke(fn(device))`: the same plugin on the other computers. One-to-one there is one, in Multi-device several. A message is at most 256 KB; `peer.sendFile()` `peer.onFile()` for more: [files](#files-between-computers) |
 | `notify` | `notify(title, body, onClick)`, `openPage()` |
 | `open` `files` `clipboard` `devices` | `open(link or path)`, `pickFiles()` (`{folders: true}`: folders) `receivedFolder()` (where TwinDesk puts what arrives), `clipboard.read()/write()`, `devices.list()` |
 | `net` `exec` | nothing given: it says the plugin uses the internet, or runs a program |
@@ -224,6 +224,34 @@ plugin's rows in the Plugins window: *Always allowed*, *For an hour* or *Not all
 isn't allowed nothing reaches `peer.on()`, and its `peer.ask()` fails with `not allowed`. A plugin can't change this
 itself. `peer.onRevoke(fn)` is called when a computer is no longer allowed, so the plugin lets go of what it was doing
 for it. A plugin that shows the screen or runs something for others should still ask first (`confirm`).
+
+### Files between computers
+
+With `peer`, since TwinDesk 3.5.2, for anything bigger than a message:
+
+```js
+const d = ctx.peer.devices().find((x) => x.files);  // it has the plugin on, and its TwinDesk takes files
+const stop = new AbortController();
+await ctx.peer.sendFile(d.id, 'photo', '/path/to/photo.jpg', {   // a path, or a Buffer
+  name: 'photo.jpg', data: { note: 'abc' },         // JSON that goes with it
+  onProgress: ({ sent, size }) => {}, signal: stop.signal,   // stop.abort() cancels
+});
+
+ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => size > 0 }, async (file, from) => {
+  await fs.promises.rename(file.path, path.join(ctx.dataDir(), 'photo.jpg'));   // keep it: move it
+  return { saved: true };                           // what sendFile gives at the other end
+});
+```
+
+- The file goes from disk to disk in small pieces, and the handler runs only once all of it is there and its SHA-256
+  matches. `file` is `{path, name, size, data}`. It's deleted after the handler, unless the handler moved it.
+- `max` is 100 MB unless said (4 GB at most). `accept` may ask the person first; false or an error refuses.
+- `file.name` is safe to save under, but it's what the other computer said: don't overwrite by it.
+- A plugin's files for one computer go one after another. Other messages get through meanwhile, a little slower.
+- It ends with an error when the person sets either computer to *Not allowed*, the connection goes, the plugin is
+  turned off, or nothing moves for 30 s. It doesn't resume: send it again. Through Bluetooth at most 64 KB.
+- An older TwinDesk has no `ctx.peer.sendFile`: ask for `"twindesk": ">=3.5.2"`, or look before using it. Where only
+  the other computer is older, its `files` in `devices()` is false, and `sendFile` fails with `not on there`.
 
 ## The newer capabilities
 
