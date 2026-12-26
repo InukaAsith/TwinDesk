@@ -13,6 +13,7 @@ assert.deepStrictEqual(parse('sms:+15550100?body=Hello%20there'), { kind: 'sms',
 assert.deepStrictEqual(parse('sms:+15550100,+15550111?&body=hi+you'), { kind: 'sms', number: '+15550100', body: 'hi you' });
 assert.deepStrictEqual(parse('SMSTO:5550100'), { kind: 'sms', number: '5550100', body: '' });
 assert.deepStrictEqual(parse('sms:?body=just%20text'), { kind: 'sms', number: '', body: 'just text' });
+assert.deepStrictEqual(parse('sms:+15550100?body=2%2B2=4'), { kind: 'sms', number: '+15550100', body: '2+2=4' }, 'an = in the body is the body\'s, not a separator');
 assert.strictEqual(parse('tel:'), null);
 assert.strictEqual(parse('https://example.com'), null);
 assert.strictEqual(parse('tel:<script>'), null, 'only what a number can hold');
