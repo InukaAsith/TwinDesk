@@ -57,7 +57,7 @@ function computer() {
 
   a.kvm._take({ side: 'left', offset: 0.5 });
   await until(() => b.kvm.mode === 'driven' && a.kvm.mode === 'driving');
-  b.link.lastRx = b.kvm.sharedAt = Date.now() - P.KVM_SILENCE_MS - 100; // B heard nothing from A for a while; the socket stays open
+  b.kvm.silent.at -= P.KVM_SILENCE_MS + 100; // B heard nothing from A for a while; the socket stays open
   await until(() => b.kvm.mode === 'home', 1000);
   await until(() => a.kvm.mode === 'home', 1000); // A heard B let go: it isn't left driving B blind
 
