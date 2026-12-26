@@ -12,13 +12,13 @@ final class I18n: ObservableObject {
     // What General offers: code, the name in its own language, its flag.
     static let languages: [(code: String, name: String, flag: String)] = [
         ("en", "English", "🇬🇧"), ("zh-CN", "简体中文", "🇨🇳"), ("zh-TW", "繁體中文", ""), ("ru", "Русский", "🇷🇺"),
-        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"), ("id", "Bahasa Indonesia", "🇮🇩"), ("fr", "Français", "🇫🇷"),
+        ("tr", "Türkçe", "🇹🇷"), ("pt-BR", "Português (Brasil)", "🇧🇷"), ("de", "Deutsch", "🇩🇪"), ("es", "Español", "🇪🇸"), ("he", "עברית", "🇮🇱"), ("pl", "Polski", "🇵🇱"), ("pa", "ਪੰਜਾਬੀ", "🇮🇳"), ("it", "Italiano", "🇮🇹"), ("uk", "Українська", "🇺🇦"), ("si", "සිංහල", "🇱🇰"), ("id", "Bahasa Indonesia", "🇮🇩"), ("fr", "Français", "🇫🇷"), ("ar", "العربية", "🇪🇬"),
     ]
     private static let key = "language"
 
     // RootView redraws everything with .id(lang) when it changes.
     @Published private(set) var lang = "en"
-    var isRtl: Bool { lang == "he" }
+    var isRtl: Bool { lang == "he" || lang == "ar" }
     // The saved choice; "" follows the iPhone's language.
     private(set) var choice = ""
     private var messages: [String: String] = [:]
@@ -60,6 +60,7 @@ final class I18n: ObservableObject {
         if first.hasPrefix("si") { return "si" }
         if first.hasPrefix("id") || first.hasPrefix("in") { return "id" }
         if first.hasPrefix("fr") { return "fr" }
+        if first == "ar" || first.hasPrefix("ar-") { return "ar" }
         // The Punjabi catalog is Gurmukhi: only pa with a Gurmukhi script, or no script outside Pakistan, picks it on its own.
         let parts = first.split(separator: "-")
         if parts.first == "pa" {
