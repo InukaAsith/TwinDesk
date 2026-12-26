@@ -4,6 +4,7 @@
 // own shortcuts. File drags across the edge: in, a drop into a folder (dragrecv.js); out, on X11,
 // the helper's edge strip (drop.c) hands us the dragged paths with its `edge` event.
 const P = require('../shared/protocol.js');
+const { Silence } = require('../shared/silence.js');
 const { CapsSync } = require('../shared/capsync.js');
 const blepipe = require('../shared/blepipe.js');
 const { KvmMoves } = require('../shared/kvm-moves.js');
@@ -33,6 +34,7 @@ class Kvm {
   constructor(opts) {
     Object.assign(this, opts);
     this.mode = 'home'; // 'home' | 'driving' | 'driven'
+    this.silent = new Silence();
     this.route = 0;
     this.peerRoute = 0;
     this.pcSide = this.settings.kvm.pcSide; // from kvm.layout: where this computer is, seen from the other one (saved)
@@ -956,7 +958,7 @@ class Kvm {
   _setMode(mode, message) {
     const was = this.mode;
     this.mode = mode;
-    this.sharedAt = Date.now(); // the silence watch counts from here at the earliest: a link idle at home was last heard a while ago
+    this.silent.start(); // the silence watch counts from here
     require('../shared/quiet.js').hold('kvm', mode !== 'home'); // input shared either way: the session pings every second (#143)
     if (this.link.il) this.link.il.active(mode !== 'home');
     if (was === 'driving' && mode !== 'driving') this.lane.idle(); // the helper's lane: no more moves from the tap
@@ -998,7 +1000,7 @@ class Kvm {
       this.silence = setInterval(() => {
         const c = this.link.current;
         const limit = c && c.transport === 'ble' ? P.KVM_SILENCE_BLE_MS : P.KVM_SILENCE_MS;
-        if (Date.now() - Math.max(this.link.lastRx || 0, this.sharedAt) > limit) this._linkLost('{Name} stopped answering');
+        if (this.silent.ms(this.link.lastRx || 0) > limit) this._linkLost('{Name} stopped answering');
       }, 250);
     }
     this.onChange();
