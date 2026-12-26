@@ -780,7 +780,7 @@ function start() {
       bus: hub.bus, hub, features, values: VALUES, settings: () => settings, save: saveSettings,
       setFeature: (f, dir, on) => { const [sec, key] = features[f][dir]; ipc.set(sec, { [key]: on }); },
       setValue: (k, v) => { const [sec, key] = VALUES[k].path; ipc.set(sec, { [key]: v }); },
-      peerRole: (id) => { const x = hub.sessions.get(id); return x ? x.role : null; },
+      peerRole: (id) => { const x = hub.sessions.get(id); return x ? x.peerRole : null; },
       peerOs: (id) => { const x = hub.sessions.get(id); return x ? x.peerOs : null; },
       onPair: (pid) => consent.changed(pid),
       onAsk: () => pushState(), // a computer asks for a shell here: the Terminal page answers

@@ -108,7 +108,7 @@ function pairSyncOn(n) {
     bus: n.hub.bus, hub: n.hub, features, values: VALUES, settings: () => n.settings, save: () => {},
     setFeature: (f, dir, on) => { const [sec, key] = features[f][dir]; n.settings[sec][key] = on; },
     setValue: (k, v) => { const [sec, key] = VALUES[k].path; n.settings[sec][key] = v; },
-    peerRole: (id) => { const s = n.hub.sessions.get(id); return s ? s.role : null; },
+    peerRole: (id) => { const s = n.hub.sessions.get(id); return s ? s.peerRole : null; },
     peerOs: (id) => { const s = n.hub.sessions.get(id); return s ? s.peerOs : null; },
   });
   return n.pairSync;
@@ -133,6 +133,31 @@ function pairs(N) {
     [N.C.id]: { cursor: { out: false, in: false }, values: {} },
   };
 }
+
+test('on connect the host sends its pair to its guest, and the guest sends none (#728)', async () => {
+  const A = await hubNode('A'); // dials B: B hosts it
+  const B = await hubNode('B');
+  try {
+    const all = { A: [], B: [] };
+    A.hub.bus.on(T.PAIR_SYNC, (m) => { if (m.all) all.A.push(m.all); });
+    B.hub.bus.on(T.PAIR_SYNC, (m) => { if (m.all) all.B.push(m.all); });
+    pairSyncOn(A); pairSyncOn(B);
+    const pairOf = (on) => ({ clipboard: { out: on, in: on }, values: {} });
+    A.settings.pairSync = { [B.id]: pairOf(false) };
+    B.settings.pairSync = { [A.id]: pairOf(true) };
+    await pair(A, B);
+    await waitFor(() => all.A.length + all.B.length > 0, 'a pair is sent on connect');
+    await new Promise((resolve) => setTimeout(resolve, 200)); // the other side's, if it wrongly sends one
+    assert.strictEqual(all.B.length, 0, 'the guest does not send its pair to the host');
+    assert.strictEqual(all.A.length, 1, 'the host sends its pair to the guest');
+    const kept = A.settings.pairSync[B.id].clipboard;
+    assert.deepStrictEqual([kept.out, kept.in], [true, true], 'the guest took the host’s clipboard switches');
+    const host = B.settings.pairSync[A.id].clipboard;
+    assert.deepStrictEqual([host.out, host.in], [true, true], 'the host’s own switches are as they were');
+  } finally {
+    close(A, B);
+  }
+});
 
 test('C is selected and its pair does not share the mouse: A still crosses to B, and B may still drive A', async () => {
   const N = await world();
