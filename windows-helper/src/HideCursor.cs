@@ -77,6 +77,27 @@ namespace MacShare
             catch (IOException) { return ""; } // the user's hive went away (signing out)
         }
 
+        // The size the user's pointer has: Windows' own, times the size they picked (Accessibility › Mouse pointer).
+        static int UserSize()
+        {
+            int normal = Native.GetSystemMetrics(13 /* SM_CXCURSOR */), picked = 32;
+            if (normal <= 0) normal = 32;
+            try
+            {
+                string sid = AsSystem ? SessionUserSid() : "";
+                if (AsSystem && sid.Length == 0) return normal;
+                using (RegistryKey key = (AsSystem ? Registry.Users : Registry.CurrentUser).OpenSubKey((AsSystem ? sid + @"\" : "") + @"Control Panel\Cursors"))
+                {
+                    object value = key == null ? null : key.GetValue("CursorBaseSize");
+                    if (value is int) picked = (int)value;
+                }
+            }
+            catch (System.Security.SecurityException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (IOException) { }
+            return picked > 32 && picked <= 256 ? normal * picked / 32 : normal;
+        }
+
         // A cursor file as the signed-in user means it. A network path isn't opened as SYSTEM: the saved copy is used.
         static string UserPath(string sid, string path)
         {
@@ -222,8 +243,10 @@ namespace MacShare
                 CursorImages.Shape shape = new CursorImages.Shape();
                 bool sized = saved.TryGetValue(id, out keep) && CursorImages.Read(keep, out shape);
                 string path = CursorPath(id);
+                // Never size 0: that is the file's first image, 128 px in Windows' own arrow, and every later
+                // crossing then kept that size.
                 if (!String.IsNullOrEmpty(path))
-                    cursor = CursorImages.LoadImage(IntPtr.Zero, Environment.ExpandEnvironmentVariables(path), 2 /* IMAGE_CURSOR */, sized ? shape.Width : 0, sized ? shape.Height : 0, 0x10 /* LR_LOADFROMFILE */);
+                    cursor = CursorImages.LoadImage(IntPtr.Zero, Environment.ExpandEnvironmentVariables(path), 2 /* IMAGE_CURSOR */, sized ? shape.Width : UserSize(), sized ? shape.Height : UserSize(), 0x10 /* LR_LOADFROMFILE */);
                 if (cursor == IntPtr.Zero && saved.TryGetValue(id, out keep)) cursor = Copy(id, keep);
                 if (cursor == IntPtr.Zero) continue; // a default role the reload above already put back
                 if (!SetSystemCursor(cursor, id)) { CursorImages.DestroyCursor(cursor); ok = false; }
