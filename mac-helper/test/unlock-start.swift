@@ -12,7 +12,7 @@ struct UnlockStartTest {
     precondition(r.0 && r.1 == ["18v", "18^", "36v", "36^"])
     r = run(lockedFor: 0) // not locked: nothing at all
     precondition(!r.0 && r.1.isEmpty)
-    r = run(lockedFor: 1) // unlocked in between: no Return into an app
+    r = run(lockedFor: 1) // seen unlocked in between: no Return
     precondition(!r.0 && r.1 == ["18v", "18^"])
     print("unlock start: ok")
   }
