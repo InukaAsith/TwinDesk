@@ -8,6 +8,7 @@
 // or not taking input, keeps Mirror, Extend, the display list, and previous/next.
 package com.twindesk.android
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -21,6 +22,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -135,12 +138,16 @@ class ViewerActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @androidx.compose.runtime.Composable
 private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail, close: () -> Unit) {
     val v by core.version.collectAsState()
     @Suppress("UNUSED_EXPRESSION") v
     var bar by remember { mutableStateOf(true) }
-    var keyboard by remember { mutableStateOf(false) }
+    // The keyboard can also be closed without this button (its own down arrow, Back): follow what is
+    // really on screen. Before Android 11 an adjustNothing window can't rely on that, so there the flag stays.
+    var keyboardAsked by remember { mutableStateOf(false) }
+    val keyboard = if (Build.VERSION.SDK_INT >= 30) WindowInsets.isImeVisible else keyboardAsked
     var autoRotate by remember { mutableStateOf(rail.autoOn) }
     var overview by remember(core.host?.id) { mutableStateOf(false) }
     val reduceMotion = android.provider.Settings.Global.getFloat(
@@ -209,7 +216,7 @@ private fun Viewer(core: Core, host: WebHost, started: Boolean, rail: MirrorRail
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) { Text(tr("Displays & desktops"), color = Color.White) }
                     }
-                    TextButton(onClick = { keyboard = !keyboard; s.keyboard(keyboard); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
+                    TextButton(onClick = { keyboardAsked = !keyboard; s.keyboard(keyboardAsked); bar = true }) { Text(if (keyboard) tr("Hide keyboard") else tr("Keyboard"), color = Color.White) }
                     TextButton(onClick = { rail.screenshot(); bar = true }) { Text(tr("Screenshot"), color = Color.White) }
                     TextButton(onClick = { rail.toggleAuto(); autoRotate = rail.autoOn; bar = true }) {
                         Text(if (autoRotate) tr("Auto-rotate on") else tr("Auto-rotate off"), color = Color.White)
