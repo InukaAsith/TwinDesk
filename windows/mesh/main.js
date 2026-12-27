@@ -244,6 +244,8 @@ let bleGuest = null; // … we connect to a host
 let blePhones = null; // phones that advertise: we connect to them (a PC's Bluetooth often can't advertise)
 let bleOff = false; // General's Turn off Bluetooth on Wi-Fi connections, in effect (bleQuiet)
 const bleQuiet = wifiQuiet();
+const BLE_LOOK_EVERY_MS = 60000; // a computer missing over Bluetooth while another session is up: looked for
+const BLE_LOOK_MS = 10000; // … this long, this often
 let net = null; // Wi-Fi for a session through Bluetooth (netlink.js)
 let wifi = null; // this PC's Wi-Fi for it: hosting, joining (wifi.js)
 let hostServer = null; // server.js, once the certificate exists
@@ -1353,7 +1355,11 @@ function setupNet() {
     inviteIos();
     const near = link.snapshot().link.state !== 'connected' && !link.hosting && !bleOff;
     // looking for a host only while there's no session, or, with mouse and keyboard over Bluetooth, for the hosts it rides to
-    bleGuest.scan((near || settings.net.bleInput === true) && settings.net.blePc);
+    // … or, with another device's session up, now and then for a computer that is only reachable over Bluetooth (#655)
+    const missing = near || !settings.net.blePc ? [] : links.bleMissing();
+    const turn = missing.length > 0 && Date.now() % BLE_LOOK_EVERY_MS < BLE_LOOK_MS;
+    bleGuest.scan((near || turn || settings.net.bleInput === true) && settings.net.blePc);
+    for (const l of missing) if (!l.ws && bleGuest.get(l.pairing.macId)) l.poke();
     // … and for phones; also while an iPhone is here and this computer can't advertise: linked to it now,
     // the session has Bluetooth to go on with when the iPhone's Wi-Fi goes
     if (blePhones) blePhones.scan((near || (iosNear() && !bleAds() && !bleOff)) && settings.net.ble);
@@ -1430,7 +1436,7 @@ function applyQuiet(off) {
     pushState();
   } else if (off && bleHost) bleHost.apply(); // an iPhone linked or gone while quiet: held or stopped
   if (!off) return;
-  if (bleGuest) bleGuest.drop();
+  if (bleGuest && !links.bleLive() && !links.bleMissing().length) bleGuest.drop(); // another device's session may be on it (#655)
   if (blePhones) blePhones.stop();
 }
 
