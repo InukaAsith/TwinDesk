@@ -48,6 +48,24 @@ phone's USB cable.
 
 You pair once. After that, devices connect by themselves whenever they can reach each other.
 
+### Pair over Bluetooth (no shared network)
+
+The same guide is in the app: **General › Network and Bluetooth › Bluetooth setup guide**.
+
+1. Turn Bluetooth on on both devices and keep them near each other. Allow TwinDesk's Bluetooth
+   permission if the system asks: Mac — **System Settings › Privacy & Security › Bluetooth**;
+   Windows — **Settings › Privacy & security**; Android — allow **Nearby devices** for TwinDesk;
+   iPhone or iPad — allow **Bluetooth** for TwinDesk.
+2. On each computer, turn on **Bluetooth with phones**, **Bluetooth with computers**, or both
+   (General › Network and Bluetooth).
+3. Open TwinDesk on both devices. The other device appears under **Nearby devices** — you do not
+   pair in the system Bluetooth settings.
+4. Pick it, check both devices show the same 6-digit code, and confirm on both.
+
+Connected over Bluetooth, the device page says so; files and screens may move to Wi-Fi Direct for
+a moment, which is normal. If nothing appears, see
+[Troubleshooting](troubleshooting.md#bluetooth-pairing).
+
 ## 4. Turn on what you want
 
 Every feature starts off and isn't loaded until you switch it on. Each two-way feature has a switch
