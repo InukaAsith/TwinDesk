@@ -10,3 +10,6 @@ Files = "ਫ਼ਾਈਲਾਂ";
 "Show Computer’s Screen" = "ਕੰਪਿਊਟਰ ਦੀ ਸਕਰੀਨ ਦਿਖਾਓ";
 "Play or Pause on Computer" = "ਕੰਪਿਊਟਰ ਤੇ ਚਲਾਓ ਜਾਂ ਰੋਕੋ";
 "Lock Computer" = "ਕੰਪਿਊਟਰ ਲੌਕ ਕਰੋ";
+"Send Clipboard in Background" = "ਕਲਿੱਪਬੋਰਡ ਬੈਕਗ੍ਰਾਊਂਡ ਵਿੱਚ ਭੇਜੋ";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Get Clipboard ਤੋਂ ਮਿਲੀ ਸਮੱਗਰੀ ਕਨੈਕਟ ਕੀਤੇ ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜਦਾ ਹੈ, TwinDesk ਖੋਲ੍ਹੇ ਬਿਨਾਂ।";
+Content = "ਸਮੱਗਰੀ";

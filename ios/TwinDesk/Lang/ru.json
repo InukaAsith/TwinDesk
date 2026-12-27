@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "Только приложение TwinDesk",
   "TwinDesk and Bluetooth notifications": "TwinDesk и уведомления по Bluetooth",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk и уведомления по Bluetooth, оба подключены",
-  "Unknown number": "Неизвестный номер"
+  "Unknown number": "Неизвестный номер",
+  "Send Clipboard in Background": "Отправить буфер обмена в фоне",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "То же, не открывая TwinDesk, после «Получить буфер обмена» в быстрой команде",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "Скопируйте, дважды коснитесь задней панели {device} — и всё на компьютере",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "Чтобы отправлять, не открывая TwinDesk: в приложении «Быстрые команды» создайте команду с действиями «Получить буфер обмена» и «Отправить буфер обмена в фоне» и выберите её в разделе «Двойное касание».",
+  "Back Tap works. {result}": "Касание задней панели работает. {result}",
+  "Now double-tap the back, near the camera": "Теперь дважды коснитесь задней панели рядом с камерой",
+  "Copy a test line": "Скопировать тестовую строку",
+  "Sent with a double-tap from my {device}": "Отправлено двойным касанием с моего {device}"
 }

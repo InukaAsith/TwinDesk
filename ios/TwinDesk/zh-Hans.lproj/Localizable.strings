@@ -10,3 +10,6 @@ Files = "文件";
 "Show Computer’s Screen" = "显示电脑的屏幕";
 "Play or Pause on Computer" = "在电脑上播放或暂停";
 "Lock Computer" = "锁定电脑";
+"Send Clipboard in Background" = "在后台发送剪贴板";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "将“获取剪贴板”得到的内容发送到已连接的电脑，不打开 TwinDesk。";
+Content = "内容";

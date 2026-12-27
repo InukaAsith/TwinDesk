@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "僅 TwinDesk App",
   "TwinDesk and Bluetooth notifications": "TwinDesk 和藍牙通知",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk 和藍牙通知，兩者皆已連線",
-  "Unknown number": "未知號碼"
+  "Unknown number": "未知號碼",
+  "Send Clipboard in Background": "在背景傳送剪貼簿",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "效果相同但不打開 TwinDesk，在捷徑中接在「取得剪貼簿」之後",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "複製，輕點兩下 {device} 的背面，內容就到電腦上了",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "不打開 TwinDesk 直接傳送：在「捷徑」中新增一個捷徑，先加入「取得剪貼簿」，再加入「在背景傳送剪貼簿」，然後在「輕點兩下」中選擇它。",
+  "Back Tap works. {result}": "輕點背面可以使用。{result}",
+  "Now double-tap the back, near the camera": "現在輕點兩下背面靠近相機的位置",
+  "Copy a test line": "複製一行測試文字",
+  "Sent with a double-tap from my {device}": "從我的 {device} 輕點兩下傳送"
 }

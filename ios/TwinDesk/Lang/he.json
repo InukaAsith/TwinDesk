@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "אפליקציית TwinDesk בלבד",
   "TwinDesk and Bluetooth notifications": "TwinDesk והתראות Bluetooth",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk והתראות Bluetooth, שניהם מחוברים",
-  "Unknown number": "מספר לא ידוע"
+  "Unknown number": "מספר לא ידוע",
+  "Send Clipboard in Background": "שלח לוח העתקה ברקע",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "אותו דבר בלי לפתוח את TwinDesk, אחרי קבלת לוח ההעתקה בקיצור",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "העתק, הקש פעמיים על גב ה-{device}, וזה במחשב",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "כדי לשלוח בלי לפתוח את TwinDesk: באפליקציית קיצורים, צור קיצור עם קבלת לוח ההעתקה (Get Clipboard) ואחריה שלח לוח העתקה ברקע, ובחר בו תחת הקשה כפולה.",
+  "Back Tap works. {result}": "הקשה אחורית עובדת. {result}",
+  "Now double-tap the back, near the camera": "עכשיו הקש פעמיים על הגב, ליד המצלמה",
+  "Copy a test line": "העתק שורת בדיקה",
+  "Sent with a double-tap from my {device}": "נשלח בהקשה כפולה מה-{device} שלי"
 }

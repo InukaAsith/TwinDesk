@@ -1282,5 +1282,13 @@
   "The TwinDesk app only": "Hanya app TwinDesk",
   "TwinDesk and Bluetooth notifications": "TwinDesk dan pemberitahuan Bluetooth",
   "TwinDesk and Bluetooth notifications, both connected": "TwinDesk dan pemberitahuan Bluetooth, keduanya terhubung",
-  "Unknown number": "Nomor tidak dikenal"
+  "Unknown number": "Nomor tidak dikenal",
+  "Send Clipboard in Background": "Kirim papan klip di latar belakang",
+  "The same without opening TwinDesk, after Get Clipboard in a shortcut": "Sama tanpa membuka TwinDesk, setelah Get Clipboard di sebuah pintasan",
+  "Copy, double-tap the back of the {device}, and it’s on the computer": "Salin, ketuk dua kali bagian belakang {device}, dan sudah ada di komputer",
+  "To send without opening TwinDesk: in Shortcuts, make a shortcut with Get Clipboard, then Send Clipboard in Background, and choose that one under Double Tap.": "Untuk mengirim tanpa membuka TwinDesk: di Shortcuts, buat pintasan dengan Get Clipboard, lalu Send Clipboard in Background, dan pilih itu di Double Tap.",
+  "Back Tap works. {result}": "Back Tap berfungsi. {result}",
+  "Now double-tap the back, near the camera": "Sekarang ketuk dua kali bagian belakang, dekat kamera",
+  "Copy a test line": "Salin baris uji",
+  "Sent with a double-tap from my {device}": "Dikirim dengan ketuk dua kali dari {device} saya"
 }
