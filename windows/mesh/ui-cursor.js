@@ -59,7 +59,16 @@ UI.tab({
     const crossCooldown = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ crossCooldownMs: v }));
     const arrivalGuard = UI.slider({ min: 0, max: 500, step: 10, format: (v) => (v ? v + ' ms' : t('None')) }, (v) => set({ arrivalGuardMs: v }));
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
-    const via = UI.pictures([{ value: 'adb', pic: 'via-adb', label: 'ADB' }, { value: 'phone', pic: 'via-app', label: t('Accessibility') }], (v) => api.setPhone({ input: v, inputPicked: true }), t('Control the phone with'));
+    let tv = false;
+    const setInput = (input) => {
+      const choice = { input, inputPicked: true };
+      if (tv) choice.tvAdb = input === 'adb';
+      return api.setPhone(choice);
+    };
+    const via = UI.pictures([{ value: 'adb', pic: 'via-adb', label: 'ADB' }, { value: 'phone', pic: 'via-app', label: t('Accessibility') }], setInput, t('Control the phone with'));
+    const tvAdb = UI.switch((on) => setInput(on ? 'adb' : 'phone'), { label: t('Control TVs through ADB') });
+    const tvAdbRow = UI.row(t('Control TVs through ADB'), t('The TV’s Accessibility takes over while wireless debugging is away, and ADB again once it’s back. For Android TVs, with ADB picked above'), [tvAdb]);
+    tvAdbRow.hidden = true;
     const viaRow = UI.row(t('Through'), t('ADB: full control. Accessibility: TwinDesk on the phone taps and types itself, over Wi-Fi, Wi-Fi Direct or Bluetooth, no developer options'), [via.el]);
     const pair = UI.dirCards(
       { on: { get: (s) => s.kvm.beDriven, set: (v) => set({ beDriven: v }) }, label: t('Use {name}’s mouse and keyboard on {me}'), hint: t('Push the pointer past the edge there'), rows: [
@@ -73,6 +82,7 @@ UI.tab({
         crossing.modRow,
         crossing.stayRow,
         viaRow,
+        tvAdbRow,
       ] },
     );
 
@@ -118,8 +128,14 @@ UI.tab({
           : t('For crowded Wi-Fi where the pointer stutters. Off: everything goes over Wi-Fi'));
       }
       pair.update(s);
-      viaRow.hidden = !UI.peer(s).phone;
-      via.set(((s.phone || {}).bridge || {}).input || (((s.phone || {}).settings || {}).input === 'phone' ? 'phone' : 'adb'));
+      const peer = UI.peer(s);
+      tv = peer.tv;
+      viaRow.hidden = !peer.phone;
+      tvAdbRow.hidden = !tv;
+      const phone = s.phone || {};
+      const settings = phone.settings || {};
+      tvAdb.set(settings.tvAdb === true && settings.inputPicked && settings.input === 'adb');
+      via.set((phone.bridge || {}).input || (settings.input === 'phone' ? 'phone' : 'adb'));
       status.update(s);
       lock.update(s);
       if (portals) portals.update(s);
