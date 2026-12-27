@@ -2,7 +2,8 @@
 // The first crossing after a while at home, on a link that was idle: the other computer was last heard
 // longer ago than KVM_SILENCE_MS and its answer takes a moment. The pointer stays across instead of
 // coming home with "stopped answering"; one that never answers still brings it home (KVM_TAKE_TIMEOUT_MS),
-// and so does one that goes quiet later (two real state machines each time).
+// and so does one that goes quiet later, whatever the clock is set to meanwhile (two real state machines
+// each time).
 // Run with: node shared/test/kvm-first-crossing.js
 'use strict';
 
@@ -104,6 +105,11 @@ function mesh(Kvm, isMac, phone) {
   return { a: a.kvm, b: b.kvm, heard: a.sess, cut: () => { b.bus.up = false; }, take: () => a.kvm._take(isMac ? { where: at } : at, 'B') };
 }
 
+// The computer's clock (every case runs at once, step by step, so they share it).
+const realNow = Date.now;
+let shift = 0;
+Date.now = () => realNow() + shift;
+
 const stale = () => Date.now() - P.KVM_SILENCE_MS - 1000;
 
 async function check(name, make) {
@@ -114,6 +120,10 @@ async function check(name, make) {
   await wait(ANSWER_MS + 300);
   assert.strictEqual(s.a.mode, 'driving', `${name}: the pointer stays across while the answer is on its way (${s.a.message})`);
   assert.strictEqual(s.b.mode, 'driven', `${name}: and the other computer took it`);
+  shift = 5000; // the clock set forward isn't a silence
+  await wait(400);
+  assert.strictEqual(s.a.mode, 'driving', `${name}: the pointer stays across when the clock is set forward (${s.a.message})`);
+  shift = -3600000; // set back, it doesn't hide one
   s.cut(); // … then nothing more from it
   await wait(P.KVM_SILENCE_MS + 700);
   assert.strictEqual(s.a.mode, 'home', `${name}: one that goes quiet later still brings it home`);
