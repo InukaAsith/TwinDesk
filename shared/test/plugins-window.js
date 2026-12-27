@@ -225,6 +225,10 @@ async function run() {
   await until(() => js("!document.querySelector('dialog')"), 'closed');
   await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
   assert.strictEqual(await until(() => js("document.activeElement.dataset.key"), 'back in the list'), 'about:demo');
+  // Opened for one plugin, as Flick's animations do: its page, at once.
+  await inMain("UI.openPlugins('demo')");
+  await until(() => js("!!document.querySelector('.hero h1')"), 'the page it was opened for');
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
   await press('about:demo');
   await press('in:demo');
   assert.ok((await yes()).includes(t('Communicate with this plugin on your other computers')), 'it says what it asks for');

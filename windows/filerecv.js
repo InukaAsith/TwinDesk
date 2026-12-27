@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../shared/protocol.js');
 const { streamPressure, receiverHook } = require('../shared/fastfile.js');
-const { receivedDir, taken, sweepLater } = require('../shared/received.js');
+const { receivedDir, taken, sweepLater, keepAll } = require('../shared/received.js');
 const { Partials, big, whyFailed } = require('../shared/partials.js');
 const { Transfers } = require('../shared/transfers.js');
 const { RecvBatches } = require('../shared/recv-batches.js');
@@ -445,7 +445,7 @@ class FileRecv {
     this._keep(batch, b, stop ? 'stopped' : 'paused');
     this.rb.stopped(batch);
     this.last = { name: b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items', ok: true, text: 'Paused', at: Date.now() };
-    if (b.ok > 0 && b.placed[0]) this._remember({ name: this.last.name, path: b.placed[0], ok: true, files: b.placed.length });
+    if (b.ok > 0 && b.placed[0]) this._remember({ name: this.last.name, path: b.placed[0], ok: true, files: b.placed.length, all: b.placed });
     this.onChange();
   }
 
@@ -486,7 +486,7 @@ class FileRecv {
     if (b.kind === 'backup') { if (b.on) b.on({ batch, ok: b.ok === b.count, placed: b.placed }); else if (this.onBackup) this.onBackup({ batch, ok: b.ok === b.count, placed: b.placed }); return this.onChange(); } // quiet: Photo backup files it
     const name = b.placed.length === 1 ? path.basename(b.placed[0]) : b.placed.length + ' items';
     this.last = { name, ok: b.ok > 0, text: b.ok === b.count ? 'Saved to ' + b.dir : (b.count - b.ok) + ' of ' + b.count + ' failed', at: Date.now() };
-    if (b.ok > 0 && b.placed[0]) this._remember({ name, path: b.placed[0], ok: true, files: b.placed.length });
+    if (b.ok > 0 && b.placed[0]) this._remember({ name, path: b.placed[0], ok: true, files: b.placed.length, all: b.placed });
     else this._remember({ name, ok: false });
     if (b.ok && !b.app && !b.to) {
       if (b.kind === 'paste') this.helper.request('selectItems', { dir: b.dir, names: b.placed.map((p) => path.basename(p)) }).catch(() => {});
@@ -507,6 +507,7 @@ class FileRecv {
     const files = typeof r.files === 'number' && r.files > 1 ? Math.round(r.files) : 0;
     const from = this.peerId ? this.peerId() : this.link.id; // the device it came from
     this.recent.unshift({ name, path: filePath, at: Date.now(), ok: r.ok !== false, ...(from ? { from } : {}), ...(files > 1 ? { files } : {}) });
+    keepAll(this.recent[0], r.all); // Files › Recent: a batch dragged out whole
     if (this.recent.length > 30) this.recent.length = 30;
     if (this.onRecent) this.onRecent(); // an open tray (shared/phonetray.js)
   }

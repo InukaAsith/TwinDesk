@@ -1116,6 +1116,10 @@ final class Capture {
     }
     let allowed = !capturing && edgeEnabled ? crossingAllowed(e.flags) : true
     if type == .leftMouseDown { dragPbCount = NSPasteboard(name: .drag).changeCount }
+    if !FlickEdge.shared.sides.isEmpty, !capturing { // Drag.swift
+      if type == .leftMouseDragged { FlickEdge.shared.follow(e.location, files: draggedFiles) }
+      else if type == .leftMouseUp { FlickEdge.shared.released() }
+    }
     // A file drag pushed through the crossing edge carries the files over.
 #if MULTI
     if type == .leftMouseDragged, !capturing, edgeEnabled, dragFiles, allowed,

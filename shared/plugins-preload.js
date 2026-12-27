@@ -6,5 +6,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('plugins', {
   act: (a) => ipcRenderer.invoke('plugins', a),
+  onShow: (fn) => ipcRenderer.on('plugins-show', (_e, id) => fn(id)),
   onView: (fn) => ipcRenderer.on('plugins', (_e, v) => fn(v)),
 });

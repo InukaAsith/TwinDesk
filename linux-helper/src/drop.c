@@ -10,6 +10,9 @@
 // While the other computer drives this one the strip covers the way back instead, for its button
 // held in a file manager drag here: caught the same way, the input goes home with the files
 // (capture_drag_return) and that button is let go on the strip.
+// drop_flick_sides: sides whose device the mouse isn't shared with. Files pulled away from one and thrown onto the very
+// border (thrown) find the strip there; any other drag never does. The drag stays the file manager's: main hears
+// where it is held (`flick {do, side, offset, paths}`), and dropped there the files are sent.
 // The window and its XDND messages live on the injection connection (events from main.c).
 #include "helper.h"
 #include <stdio.h>
@@ -26,9 +29,42 @@ static int stripSide, stripBack; // the side it covers, and whether as the way b
 static Window source;   // the drag over the strip
 static int hasUris, requested, taken;
 static double takenAt;
+static int flickSides[4], nFlick, stripFlick, over; // over: a drag of files is held over such a side
+static double told, upAt;
+static struct { int on, d; double at; } throws[4]; // by flickSides: the nearest so far, when pulled away; this drag's
 static Atom A_AWARE, A_ENTER, A_POSITION, A_STATUS, A_LEAVE, A_DROP, A_FINISHED, A_SELECTION, A_TYPELIST, A_COPY, A_URIS, A_PROP;
 
 void drop_config(const JObj *c) { dragFiles = jbool(c, "dragFiles", 1); }
+
+void drop_flick_sides(const char *list) {
+  char buf[64];
+  snprintf(buf, sizeof buf, "%s", list);
+  nFlick = 0;
+  for (char *tok = strtok(buf, ","); tok && nFlick < 4; tok = strtok(NULL, ",")) if (side_of(tok) != SIDE_NONE) flickSides[nFlick++] = side_of(tok);
+}
+
+// Pulled 80 px away from the side, and not over 1.5 s ago: now going back to it.
+static int thrown(int i, int x, int y) {
+  int s = flickSides[i], d = s == SIDE_LEFT ? x : s == SIDE_RIGHT ? -x : s == SIDE_TOP ? y : -y;
+  if (!throws[i].on) { throws[i].on = 1; throws[i].d = d; throws[i].at = -1e9; }
+  if (d < throws[i].d) throws[i].d = d;
+  else if (d > throws[i].d + 80) { throws[i].d = d; throws[i].at = now_ms(); }
+  return now_ms() - throws[i].at < 1500;
+}
+
+static void tell(const char *what, int x, int y, const char *paths) {
+  double at = screens_offset(x, y, stripSide);
+  if (!strcmp(what, "at") && at == told) return;
+  told = at;
+  JOut o;
+  jo_begin(&o);
+  jo_str(&o, "event", "flick");
+  jo_str(&o, "do", what);
+  jo_str(&o, "side", side_name(stripSide));
+  jo_num(&o, "offset", at);
+  if (paths) jo_raw(&o, "paths", paths);
+  emit(jo_end(&o));
+}
 
 static Atom atom(const char *n) { return XInternAtom(dpy_in, n, False); }
 
@@ -58,7 +94,7 @@ static void hide(void) {
 
 static void reset(void) {
   source = 0;
-  hasUris = requested = taken = 0;
+  hasUris = requested = taken = over = 0;
 }
 
 // Shown only while the left button is held at home with edge crossing on, along the outer edge of
@@ -68,6 +104,7 @@ int drop_holding(void) { return source && stripBack && hasUris && dragFiles; }
 // backSide: the way back while driven (the button is the driver's, injected), else SIDE_NONE.
 void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSide) {
   int back = !capturing && backSide != SIDE_NONE;
+  if (!leftDown && nFlick) memset(throws, 0, sizeof throws);
   if (!leftDown && !shown && !taken && !back) return;
   Window rr, cr;
   int x = 0, y = 0, wx, wy, mx, my, mw, mh;
@@ -78,6 +115,12 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
     if (now_ms() - takenAt > 60000 || (!capturing && !(mask & Button1Mask) && now_ms() - takenAt > 500)) { reset(); hide(); }
     return;
   }
+  if (over) { // until it's dropped or taken away; the drop comes a moment after the button
+    if (mask & Button1Mask) { upAt = 0; tell("at", x, y, NULL); }
+    else if (!upAt) upAt = now_ms();
+    else if (now_ms() - upAt > 600) { tell("off", x, y, NULL); reset(); hide(); }
+    return;
+  }
   if (back) side = backSide;
   int want = dragFiles && (back || driveOther) && side != SIDE_NONE && !capturing && (back || leftDown) && (mask & Button1Mask) && screens_monitor(x, y, &mx, &my, &mw, &mh);
   if (want) {
@@ -85,13 +128,23 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
     int py = side == SIDE_TOP ? my : side == SIDE_BOTTOM ? my + mh - 1 : y;
     want = screens_on_outer_edge(px, py, side);
   }
+  int flick = 0;
+  if (!want && !back && !capturing && leftDown && nFlick && (mask & Button1Mask) && screens_monitor(x, y, &mx, &my, &mw, &mh)) {
+    int best = 1 << 30;
+    for (int i = 0; i < nFlick; i++) {
+      int s = flickSides[i], ex = s == SIDE_LEFT ? mx : s == SIDE_RIGHT ? mx + mw - 1 : x, ey = s == SIDE_TOP ? my : s == SIDE_BOTTOM ? my + mh - 1 : y;
+      int d = abs(ex - x) + abs(ey - y);
+      if (thrown(i, x, y) && d < best && screens_on_outer_edge(ex, ey, s)) { best = d; side = s; want = flick = 1; }
+    }
+  }
   if (!want) {
     if (!source) hide(); // a drag still over it keeps it until it leaves
     return;
   }
   make();
-  int nx = side == SIDE_RIGHT ? mx + mw - STRIP : mx, ny = side == SIDE_BOTTOM ? my + mh - STRIP : my;
-  int nw = side == SIDE_LEFT || side == SIDE_RIGHT ? STRIP : mw, nh = side == SIDE_TOP || side == SIDE_BOTTOM ? STRIP : mh;
+  int wide = flick ? 1 : STRIP; // a flick: the border itself
+  int nx = side == SIDE_RIGHT ? mx + mw - wide : mx, ny = side == SIDE_BOTTOM ? my + mh - wide : my;
+  int nw = side == SIDE_LEFT || side == SIDE_RIGHT ? wide : mw, nh = side == SIDE_TOP || side == SIDE_BOTTOM ? wide : mh;
   if (!shown || nx != sx || ny != sy || nw != sw || nh != sh) {
     sx = nx; sy = ny; sw = nw; sh = nh;
     XMoveResizeWindow(dpy_in, strip, sx, sy, (unsigned)sw, (unsigned)sh);
@@ -99,6 +152,7 @@ void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSi
   if (!shown) { XMapRaised(dpy_in, strip); shown = 1; }
   stripSide = side;
   stripBack = back;
+  stripFlick = flick;
   XFlush(dpy_in);
 }
 
@@ -171,6 +225,7 @@ static void got_uris(void) {
     int x = 0, y = 0, wx, wy;
     unsigned m;
     XQueryPointer(dpy_in, root_in, &rr, &cr, &x, &y, &wx, &wy, &m);
+    if (stripFlick) { over = 1; upAt = 0; tell("hold", x, y, out); free(out); return; }
     taken = 1;
     takenAt = now_ms();
     if (stripBack) capture_drag_return(out, x, y, stripSide);
@@ -204,18 +259,20 @@ void drop_xevent(XEvent *e) {
     }
   } else if (t == A_POSITION) {
     if ((Window)l[0] != source) return;
-    int ok = hasUris && dragFiles;
+    int ok = hasUris && (dragFiles || stripFlick);
     if (ok && !requested && !taken) {
       XConvertSelection(dpy_in, A_SELECTION, A_URIS, A_PROP, strip, (Time)l[3]);
       requested = 1;
     }
     reply(source, A_STATUS, ok ? 1 : 0, ok ? (long)A_COPY : 0); // never Move: the source would delete the files
   } else if (t == A_LEAVE) {
+    if (over) tell("off", 0, 0, NULL);
     if (!taken) { reset(); hide(); }
   } else if (t == A_DROP) {
     Window src = (Window)l[0];
-    int was = taken;
-    reply(src, A_FINISHED, was ? 1 : 0, was ? (long)A_COPY : 0);
+    int was = taken, ok = was || over;
+    reply(src, A_FINISHED, ok ? 1 : 0, ok ? (long)A_COPY : 0);
+    if (over) tell("drop", 0, 0, NULL);
     reset();
     hide();
     if (was) capture_drag_dropped(); // the file manager let go: capture can take its grabs now

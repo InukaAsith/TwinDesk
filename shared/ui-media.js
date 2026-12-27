@@ -1,6 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // Photos page (Mac, PC and Linux): the phone's photos and videos, newest first, a page at a
-// time; small pictures only for the tiles on screen; click one to see it big; Save copies the
+// time; small pictures only for the tiles on screen; click one to see it big, or play it (a video: fetched whole
+// first, shared/phoneout.js); drag one, or the ones selected, out of the window (UI.dragOut); Save copies the
 // files here (into Downloads, as Send does); Remove deletes them from the phone (asks once more
 // here; without All files access the phone shows Android's own confirmation too). On USB, Wi-Fi or Wi-Fi Direct; over Bluetooth it says
 // so and loads nothing (thumbnails there slowed everything else down).
@@ -103,8 +104,10 @@ UI.tab({
       UI.api.hub({ do: 'shareImage', data: bigData, name: viewing.name });
     });
     // Open: in this computer's own app for pictures; on Windows also Open with (its list of apps).
-    const bigOpen = UI.button(tr('Open'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name }));
-    bigOpen.title = tr('Open it in this computer’s app for pictures');
+    const bigOpen = UI.button(tr('Open'), () => {
+      if (viewing && viewing.video) return askVideo('open');
+      if (viewing && bigData) UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name });
+    });
     const bigOpenWith = UI.button(tr('Open with…'), () => viewing && bigData && UI.api.hub({ do: 'openImage', data: bigData, name: viewing.name, with: true }));
     const closeBtn = UI.button(tr('Close'), () => view(null));
     // The bar's buttons as icons (their names as tooltips); a button that says something (Copied, Remove from
@@ -139,8 +142,65 @@ UI.tab({
     };
     iconize(bigRemove, 'remove'); iconize(bigCopy, 'copy'); iconize(bigOpen, 'open'); iconize(bigOpenWith, 'openWith');
     iconize(bigShare, 'share'); iconize(bigSave, 'save', true); iconize(closeBtn, 'close');
+    // A video: its still with Play over it; pressed, the file comes from the phone and plays here.
+    const bigVideo = el('video', { class: 'hub-big', hidden: true });
+    bigVideo.controls = true;
+    const playLabel = el('span', { class: 'hub-play-label', hidden: true, attrs: { 'data-literal': '' } });
+    const playIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    playIcon.setAttribute('viewBox', '0 0 24 24');
+    playIcon.setAttribute('aria-hidden', 'true');
+    const playPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const PLAY = 'M8 5.2v13.6L19 12z', STOP = 'M7 7h10v10H7z';
+    playIcon.append(playPath);
+    const playBtn = el('button', { class: 'hub-play', hidden: true }, [playIcon]);
+    let fetching = ''; // 'play' or 'open' while the video shown is on its way
+    playBtn.onclick = () => {
+      if (!fetching) return askVideo('play');
+      UI.api.hub({ do: 'out', a: 'stop' });
+      paintPlay('', '');
+    };
+    function paintPlay(on, text) {
+      fetching = on;
+      playBtn.hidden = !viewing || !viewing.video || !bigVideo.hidden;
+      playPath.setAttribute('d', on ? STOP : PLAY);
+      playBtn.title = on ? tr('Stop') : tr('Play');
+      playBtn.setAttribute('aria-label', playBtn.title);
+      playLabel.textContent = text;
+      playLabel.hidden = !text;
+    }
+    function askVideo(a) {
+      if (!viewing || !viewing.video) return;
+      paintPlay(a, tr('Fetching…'));
+      UI.api.hub({ do: 'out', a, what: 'media', items: [outItem(viewing)] });
+    }
+    // The video goes (another one shown, the viewer closed): its file is let go too.
+    function endVideo() {
+      if (fetching) UI.api.hub({ do: 'out', a: 'stop' });
+      if (!bigVideo.hidden) { bigVideo.pause(); bigVideo.removeAttribute('src'); bigVideo.load(); }
+      bigVideo.hidden = true;
+      bigImg.hidden = false;
+      fetching = '';
+    }
+    bigVideo.addEventListener('error', () => {
+      if (bigVideo.hidden || !bigVideo.getAttribute('src')) return;
+      endVideo();
+      paintPlay('', tr('This video can’t be played here. Open plays it in this computer’s own player.'));
+    });
+    UI.hubOn('phone.out', (m) => {
+      if ((m.a !== 'play' && m.a !== 'open') || !viewing || m.id !== viewing.id || m.a !== fetching) return;
+      if (m.state !== 'ready') return paintPlay(m.state === 'wait' ? m.a : '', UI.outText(m, tr('Update TwinDesk on the phone to play its videos.')));
+      if (m.a === 'play') {
+        zoomTo(1);
+        bigImg.hidden = true;
+        bigVideo.hidden = false;
+        bigVideo.src = m.url;
+        bigVideo.play().catch(() => {}); // what it can't play: 'error' above
+      }
+      paintPlay('', '');
+    });
+    const outItem = (it) => ({ id: it.id, name: it.name, size: it.size || 0, at: it.at || 0 });
     const viewer = el('div', { class: 'hub-viewer', hidden: true }, [
-      el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, next]),
+      el('div', { class: 'hub-viewer-stage' }, [prev, bigImg, bigVideo, next, playBtn, playLabel]),
       el('div', { class: 'hub-viewer-bar' }, [el('div', { class: 'hub-grow' }, [bigName, bigSub]), bigRemove, bigCopy, bigOpen, bigOpenWith, bigShare, bigSave, closeBtn]),
     ]);
     // Off (or not ready): the settings button alone at the top right, the picture under it (shared/feature-art.js).
@@ -266,6 +326,8 @@ UI.tab({
         confirmRemove = false;
         paint();
       };
+      UI.dragOut(t, () => ({ what: 'media', items: (selecting && chosen.has(it.id) ? items.filter((x) => chosen.has(x.id)) : [it]).map(outItem), thumb: thumbs.get(it.id) || '' }),
+        (text) => { if (text) status.textContent = text; else paint(); });
       tiles.set(it.id, t);
       seen.observe(t);
       return t;
@@ -375,6 +437,7 @@ UI.tab({
     }
 
     function view(it) {
+      if (it !== viewing || !it) endVideo();
       viewing = it;
       viewer.hidden = !it;
       confirmBig = false;
@@ -384,22 +447,25 @@ UI.tab({
       bigRemove.hidden = !canRemove();
       bigData = '';
       paintBig();
+      if (!fetching) paintPlay('', '');
       if (!it) return;
       if (thumbs.get(it.id)) bigImg.src = thumbs.get(it.id); else bigImg.removeAttribute('src');
       bigName.textContent = it.name;
-      bigSub.textContent = [new Date(it.at).toLocaleString(), it.w && it.h ? `${it.w} × ${it.h}` : '', UI.bytes(it.size || 0), it.album].filter(Boolean).join(', ');
+      bigSub.textContent = [new Date(it.at).toLocaleString(), it.w && it.h ? `${it.w} × ${it.h}` : '', it.size ? UI.bytes(it.size) : '', it.album].filter(Boolean).join(', ');
       if (!UI.onBle(UI.state)) UI.hubAsk({ t: 'media.view', id: it.id });
       const i = items.indexOf(it);
       prev.disabled = i <= 0;
       next.disabled = i < 0 || i >= items.length - 1;
     }
 
-    // Copy and Share: photos only (a video's is a still), Share where this computer has one.
+    // Copy and Share: photos only (a video's is a still); Open: a video too, in this computer's player. Share where this computer has one.
     function paintBig() {
       const photo = !!viewing && !viewing.video;
-      bigCopy.hidden = bigOpen.hidden = !photo;
+      bigCopy.hidden = !photo;
       bigOpenWith.hidden = !photo || !winPc;
-      bigOpen.disabled = bigOpenWith.disabled = !bigData;
+      bigOpen.disabled = photo && !bigData;
+      bigOpen.title = photo ? tr('Open it in this computer’s app for pictures') : tr('Open');
+      bigOpenWith.disabled = !bigData;
       bigShare.hidden = !photo || !(UI.state && UI.state.hub && UI.state.hub.shareSheet);
       bigCopy.disabled = bigShare.disabled = !bigData;
     }
@@ -436,6 +502,7 @@ UI.tab({
     stage.addEventListener('wheel', (e) => {
       if (viewer.hidden) return;
       e.preventDefault();
+      if (!bigVideo.hidden) return; // playing: no zoom, and no other one by a flick
       if (e.ctrlKey) return zoomTo(zoom * Math.pow(1.0018, -e.deltaY), e.clientX, e.clientY);
       if (zoom > 1) { tx -= e.deltaX; ty -= e.deltaY; return paintZoom(); }
       const now = Date.now();
@@ -444,7 +511,12 @@ UI.tab({
       step((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
     }, { passive: false });
     bigImg.addEventListener('dblclick', (e) => zoomTo(zoom > 1 ? 1 : 2.5, e.clientX, e.clientY));
-    bigImg.draggable = false;
+    // Dragged out of the window as the tile is; zoomed in, a drag pans.
+    UI.dragOut(bigImg, () => (viewing && zoom === 1 ? { what: 'media', items: [outItem(viewing)], thumb: thumbs.get(viewing.id) || '' } : null), (text) => {
+      if (!viewing) return;
+      playLabel.textContent = text;
+      playLabel.hidden = !text;
+    });
     bigImg.addEventListener('pointerdown', (e) => {
       if (zoom === 1 || e.button !== 0) return;
       e.preventDefault();
@@ -460,7 +532,7 @@ UI.tab({
     let menu = null;
     const closeMenu = () => { if (menu) { menu.remove(); menu = null; } };
     stage.addEventListener('contextmenu', (e) => {
-      if (viewer.hidden || !viewing) return;
+      if (viewer.hidden || !viewing || !bigVideo.hidden) return;
       e.preventDefault();
       closeMenu();
       const items = [
@@ -493,8 +565,14 @@ UI.tab({
       if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) { e.preventDefault(); return zoomTo(zoom * 1.25); }
       if ((e.ctrlKey || e.metaKey) && e.key === '-') { e.preventDefault(); return zoomTo(zoom / 1.25); }
       if ((e.ctrlKey || e.metaKey) && e.key === '0') { e.preventDefault(); return zoomTo(1); }
-      if (e.key === 'Escape') view(null);
-      else if (e.key === 'ArrowLeft') step(-1);
+      if (e.key === 'Escape') return view(null);
+      if (viewing && viewing.video && e.key === ' ' && !e.target.closest('button,video')) {
+        e.preventDefault();
+        if (bigVideo.hidden) playBtn.click(); else if (bigVideo.paused) bigVideo.play().catch(() => {}); else bigVideo.pause();
+        return;
+      }
+      if (e.target === bigVideo) return; // its own keys: ← → seek
+      if (e.key === 'ArrowLeft') step(-1);
       else if (e.key === 'ArrowRight') step(1);
     });
 

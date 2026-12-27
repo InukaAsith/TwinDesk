@@ -143,6 +143,7 @@ static void dispatch(const char *line) {
       wl_watch_release(!jbool(c, "off", 0));
     } else if (!strcmp(cmd, "moveTo")) {
       wl_move_to((int)jnum(c, "x", 0), (int)jnum(c, "y", 0));
+    } else if (!strcmp(cmd, "flickSides")) { // X11 only (drop.c)
     } else if (!strcmp(cmd, "dragStrip")) { // Full KVM: the service's helper wants the strip; we have the X display (wlstrip.c)
       if (jbool(c, "on", 0) && wlstrip_available()) wlstrip_show((int)jnum(c, "x", 0), (int)jnum(c, "y", 0), (int)jnum(c, "w", 2), (int)jnum(c, "h", 2), side_of(jstr(c, "side", NULL)), jbool(c, "back", 0), 1);
       else wlstrip_hide();
@@ -166,6 +167,8 @@ static void dispatch(const char *line) {
   } else if (!strcmp(cmd, "kvmConfig")) {
     local_allow(jbool(c, "takeBack", 1));
     capture_config(c);
+  } else if (!strcmp(cmd, "flickSides")) {
+    drop_flick_sides(jstr(c, "sideList", ""));
   } else if (!strcmp(cmd, "screens")) {
     // X11: XRandR knows better
   } else if (!strcmp(cmd, "windows")) {

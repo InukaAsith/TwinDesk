@@ -204,7 +204,7 @@
   UI.pictures = (options, onChange, label = '') => {
     const box = UI.el('div', { class: 'picks', attrs: { role: 'radiogroup', 'aria-label': label } });
     const btns = options.map((o) => {
-      const pic = UI.pic(o.pic || o.value);
+      const pic = o.image || UI.pic(o.pic || o.value);
       const b = UI.el('button', { class: 'pick', title: o.title || '', attrs: { role: 'radio', type: 'button' } }, [pic, UI.el('span', { text: o.label })]);
       b.onclick = () => onChange(o.value);
       box.append(b);
