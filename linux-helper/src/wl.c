@@ -801,6 +801,23 @@ static double velocity(double dist, double tMs) {
   return span > 0 ? sum / span : dist / 8; // the first after a pause: as slow as a frame (8 ms) of it
 }
 
+// Hyprland tells where the pointer really is (hypr.c): the one we follow set right as it moves, at most
+// every 100 ms. A touchpad's acceleration isn't a mouse's, and ours ran away from it (#730). A few
+// pixels apart is rounding: ours stays, as it is the one that reaches the edge exactly.
+static void hypr_sync(void) {
+  static double at;
+  double now = now_ms(), x, y;
+  int cx, cy;
+  if (now - at < 100) return;
+  at = now;
+  if (!hypr_cursor(&x, &y)) return;
+  screens_clamp((int)x, (int)y, (int)x, (int)y, &cx, &cy);
+  if (abs(cx - (int)x) > 2 || abs(cy - (int)y) > 2) return; // not in the coordinates we were given
+  if (fabs(x - px) <= 8 && fabs(y - py) <= 8) return;
+  px = x; py = y;
+  memset(pushBy, 0, sizeof pushBy);
+}
+
 static void on_motion(double rdx, double rdy, double tMs) {
   double now = now_ms();
   double f = accel(velocity(sqrt(rdx * rdx + rdy * rdy), tMs));
@@ -835,6 +852,7 @@ static void on_motion(double rdx, double rdy, double tMs) {
     memset(pushBy, 0, sizeof pushBy);
     return;
   }
+  hypr_sync();
   if (portals_any() && crossing_edge_ok()) { // through a cursor portal (portals.c)
     int pidx, pinX, pinY;
     double poff;

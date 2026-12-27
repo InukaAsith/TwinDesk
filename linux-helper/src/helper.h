@@ -151,6 +151,7 @@ void wins_place(unsigned long wid, int x, int y);
 
 // ---- wl.c: Wayland backend (evdev + uinput) ----
 struct pollfd;
+int hypr_cursor(double *x, double *y); // the real pointer, from Hyprland (hypr.c); 0: not there
 int wl_init(void);
 int wl_fds(struct pollfd *p, int max);
 void wl_read(struct pollfd *p, int n);
