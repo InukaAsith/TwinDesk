@@ -108,6 +108,16 @@
 .qr-text ol { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
 .qr-text ol li { margin: 2px 0; }
 
+/* By the card's own width, not the window's: Home's card is narrower than the window, and larger text or
+   longer words (Turkish, German) pushed the buttons over the facts (#741). */
+:has(> .dv-hero) { container-type: inline-size; }
+@container (max-width: 680px) {
+  .dv-hero { flex-wrap: wrap; }
+  .dv-hero > .dv-hero-main { flex: 1 1 200px; }
+  .dv-hero > .dv-facts { flex: 1 1 100%; border-left: 0; padding-left: 0; grid-template-columns: auto 1fr; }
+}
+.dv-actions > * { max-width: 100%; }
+
 @media (max-width: 860px) {
   .dv-hero { flex-wrap: wrap; }
   .dv-facts { border-left: 0; padding-left: 0; }
