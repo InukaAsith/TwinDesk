@@ -73,6 +73,20 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         set { UserDefaults.standard.set(Array(newValue), forKey: "ble.noAds") }
     }
     private var serving = false // q: BleServe asked to advertise
+    // Paired with a computer over Bluetooth (its ANCS works): our service stays there for it (BleServe.hold).
+    private var held = false // q
+    func keepServed() {
+        if !UserDefaults.standard.bool(forKey: "ble.bonded") { UserDefaults.standard.set(true, forKey: "ble.bonded") }
+        q.async { if !self.held { self.updateServe() } }
+    }
+
+    // General › Bluetooth stability over battery, here or on the computer: a lost link is looked for all the time.
+    var steady: Bool {
+        get { core.store.flag("ble.steady", false) }
+        set { core.store.setFlag("ble.steady", newValue); core.changed(); q.async { self.missingSince = nil; self.rescan?.cancel(); self.rescan = nil; self.scan() } }
+    }
+    private var often: Bool { looking || core.store.flag("ble.steady", false) || core.store.flag("ble.steadyHost", false) }
+    private var missingSince: Date? // q: a paired computer isn't linked
 
     // Pairing this iPhone with a computer over Bluetooth, for its notifications there (ANCS): the computer's
     // QR code (twindesk://ancs?k=…&n=…) or its session gives a key; we advertise with it in INFO, the
@@ -202,6 +216,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             let linked = Set(self.conns.values.filter { $0.ready }.map { $0.hostId })
             let need = self.noAds.filter { Store.shared.host($0) != nil && !linked.contains($0) }
             let on = !self.bondKey.isEmpty || (self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty))
+            if !self.held, UserDefaults.standard.bool(forKey: "ble.bonded"), self.on, self.cm?.state == .poweredOn { self.held = true; self.serve.hold() }
             if on == self.serving { return }
             self.serving = on
             self.serve.want(on)
@@ -220,6 +235,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         guard t == Proto.T.bleHost else { return false }
         DispatchQueue.main.async {
             guard let id = self.core.link.host?.id, self.core.store.host(id) != nil else { return }
+            if m.bool("steady") != self.core.store.flag("ble.steadyHost", false) { self.core.store.setFlag("ble.steadyHost", m.bool("steady")) }
             var s = self.noAds
             if m.bool("ble") && !m.bool("ads") { s.insert(id) } else { s.remove(id) }
             if s != self.noAds {
@@ -281,18 +297,23 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             cm.stopScan()
             rescan?.cancel()
             rescan = nil
+            missingSince = nil
             return
         }
-        // Started afresh now and then while something is still missing (see scanAt).
-        if !cm.isScanning || Date().timeIntervalSince(scanAt) > 20 {
+        // Started afresh now and then while something is still missing (see scanAt): every 20 s at first, then every
+        // five minutes (a paired computer has its pending connection, which costs nothing), unless it's to be steady.
+        let since = missingSince ?? Date()
+        missingSince = since
+        let every: TimeInterval = often || Date().timeIntervalSince(since) < 120 ? 20 : 300
+        if !cm.isScanning || Date().timeIntervalSince(scanAt) > every - 1 {
             cm.stopScan()
             cm.scanForPeripherals(withServices: [Self.serviceId], options: nil)
             scanAt = Date()
         }
         if rescan == nil {
             let t = DispatchSource.makeTimerSource(queue: q)
-            t.schedule(deadline: .now() + 20, repeating: 20)
-            t.setEventHandler { [weak self] in self?.scan() }
+            t.schedule(deadline: .now() + every, leeway: .seconds(often ? 1 : 10))
+            t.setEventHandler { [weak self] in self?.rescan = nil; self?.scan() }
             t.resume()
             rescan = t
         }
