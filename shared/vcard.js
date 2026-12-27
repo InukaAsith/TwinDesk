@@ -45,13 +45,22 @@ const types = (x, more = []) => {
   return t.length ? `;TYPE=${t.join(',')}` : '';
 };
 
-// Android keeps a birthday as 1990-04-12, --04-12 (no year) or what an app wrote. '' for what isn't a date.
+// Android keeps a birthday as 1990-04-12, --04-12 (no year) or what an app wrote. '' for what isn't a date:
+// the shape alone isn't enough, 1990-13-45 or 2023-02-29 in a BDAY line is a date no importer can take,
+// so those are kept in the note like any other text an app wrote (card() below).
 function birthday(v) {
   const t = s(v);
   let m = /^(\d{4})-?(\d{2})-?(\d{2})(?:[T ].*)?$/.exec(t);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) return realDate(+m[1], +m[2], +m[3]) ? `${m[1]}-${m[2]}-${m[3]}` : '';
   m = /^--(\d{2})-?(\d{2})$/.exec(t);
-  return m ? `--${m[1]}-${m[2]}` : '';
+  return m && realDate(2000, +m[1], +m[2]) ? `--${m[1]}-${m[2]}` : ''; // 2000 is a leap year: --02-29 is a birthday
+}
+
+// A day that exists: a month of 1 to 12, a day within it, February's 29th only in a leap year.
+function realDate(year, month, day) {
+  if (!year || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 }
 
 function card(c) {
