@@ -121,10 +121,8 @@ class Kvm {
     });
     link.on(T.KVM_DISPLAYS, (m) => this.map.onDisplays(m));
     link.on(T.KVM_IDENTIFY, () => this.map.identify(false));
-    // Caps Lock follows the input (shared/capsync.js, #131): after the handlers above.
+    // Arm lock sync only inside the handlers that accept a route.
     this.caps = new CapsSync({ helper: this.helper, platform: 'linux' });
-    link.on(T.KVM_TAKE, () => { if (this.mode === 'driven') this.caps.taken(); });
-    link.on(T.KVM_HOME, () => { if (this.mode === 'home') this.caps.expect(); });
     link.on(T.KVM_CAPS, (m) => this.caps.onPeer(m));
     link.on(T.KVM_TAKE, (m) => this._onTake(m));
     link.on(T.KVM_LINK, (m) => this.setLinked(m.on !== false, false)); // the other side switched it: follow, no echo
@@ -155,6 +153,7 @@ class Kvm {
       }
       this.helper.send('capture', has ? { on: false, side: this.crossingSide, offset: this.map.land(m.offset) } : { on: false }); // on the edge that touches it
       this._setMode('home', '');
+      this.caps.expect();
     });
     for (const t of K_TYPES) link.on(t, (m) => this._onWire(m));
     link.on(T.K_GESTURE, (m) => this._onWire(m)); // Trackpad gestures
@@ -631,6 +630,7 @@ class Kvm {
   }
 
   _take(where) {
+    this.caps.driving();
     this.route++;
     this.lane.reset(this.route);
     const k = this.cfg;
@@ -700,6 +700,7 @@ class Kvm {
 
   // A click, key, wheel or gesture while driving: numbered for the lane when there is one.
   _driveEvent(msg) {
+    if (msg.t === T.K_KEY_DOWN) this.caps.forwardedKey(msg.code);
     if (!LANE_EVENTS.has(msg.t) || !this._lane()) return this._drive(msg);
     this.lane.event(msg, (x) => this.link.send(x));
   }
@@ -761,6 +762,7 @@ class Kvm {
       this.lockKey.reset();
       this.keys.reset();
       this.peerRoute = route;
+      this.caps.taken();
       this.link.send({ t: T.KVM_ACCEPT, route, crossingModifierV1: true });
       this._drivenCrossing(m);
       if (m.side && m.mouse !== false) this.helper.send('place', { side: m.side, offset: m.offset });
@@ -773,6 +775,7 @@ class Kvm {
       return;
     }
     this.peerRoute = route;
+    this.caps.taken();
     this.link.send({ t: T.KVM_ACCEPT, route, crossingModifierV1: true });
     this._drivenCrossing(m);
     this.keyboardOnly = m.mouse === false;
