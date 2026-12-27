@@ -179,7 +179,15 @@ final class Injector {
     let e = CGEvent(scrollWheelEvent2Source: source, units: lines ? .line : .pixel, wheelCount: 2,
                     wheel1: clamp(dy), wheel2: clamp(dx), wheel3: 0)
     e?.flags = flags
-    post(e)
+    // While capturing remote input (e.g. a moved-window in.wh), post marked wheel injections
+    // directly at session level so HID wheel filters cannot replace them without injectedMark.
+    if Capture.shared.capturing, let e = e {
+      e.setIntegerValueField(.eventSourceUserData, value: injectedMark)
+      e.post(tap: .cgSessionEventTap)
+      declareActivity()
+    } else {
+      post(e)
+    }
   }
 
   func nextInputSource() {
