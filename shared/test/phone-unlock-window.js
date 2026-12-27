@@ -11,14 +11,23 @@ const os = require('os');
 const path = require('path');
 const dir = path.resolve(__dirname, '../..', process.env.TWINDESK_PLATFORM || 'windows');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'twindesk-unlock-')));
+app.on('window-all-closed', () => {});
 app.commandLine.appendSwitch('disable-gpu');
 setTimeout(() => { console.error('phone-unlock-window timed out'); app.exit(1); }, 40000);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sent = [];
 app.whenReady().then(async () => {
-  const sent = [];
   ipcMain.on('phoneview:in', (_e, m) => sent.push(m));
+  await check('screen');
+  await check('app');
+  console.log(`phone-unlock-window (${path.basename(dir)}): ok`);
+  app.exit(0);
+}).catch((e) => { console.error(e); app.exit(1); });
+
+async function check(kind) {
+  sent.length = 0;
   const win = new BrowserWindow({ show: false, width: 380, height: 780, frame: false, webPreferences: { preload: path.join(dir, 'preload-phoneview.js'), sandbox: true, contextIsolation: true, offscreen: true } });
-  await win.loadFile(path.join(dir, 'phoneview.html'), { query: { kind: 'screen', title: 'Phone' } });
+  await win.loadFile(path.join(dir, 'phoneview.html'), { query: { kind, title: 'Phone' } });
   const js = (c) => win.webContents.executeJavaScript(c);
   const say = async (ch, m) => { win.webContents.send('phoneview:' + ch, m); await wait(120); };
   const shot = async (n) => { if (!process.env.SHOTS) return; await wait(300); fs.writeFileSync(path.join(process.env.SHOTS, n + '.png'), (await win.webContents.capturePage()).toPNG()); };
@@ -27,19 +36,19 @@ app.whenReady().then(async () => {
   await say('size', { width: 380, height: 740 });
   assert.ok(sent.some((m) => m.t === 'lockcheck'), 'asked with the first picture');
   const open = await seen();
-  assert.deepStrictEqual([open.pill, open.bar, open.bell], [false, false, true], 'nothing while it is open');
+  assert.deepStrictEqual([open.pill, open.bar, open.bell], [false, false, kind === 'screen'], 'nothing while it is open');
   await say('status', { lock: { locked: true, secure: true } });
   await js(`document.getElementById('status').hidden = true`);
   const locked = await seen();
   assert.deepStrictEqual([locked.pill, locked.bar, locked.bell], [true, true, false]);
-  assert.strictEqual(locked.width, open.width, 'the title bar is no wider');
-  await shot('unlock-1-locked');
+  if (kind === 'screen') assert.strictEqual(locked.width, open.width, 'the title bar is no wider');
+  await shot(kind + '-1-locked');
   // A real click: the window takes the focus back to its hidden field after one, except from this box.
   const at = await js(`(() => { const r = document.querySelector('.tools [data-k="unlock"], #b-unlock').getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`);
   for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, ...at });
   await wait(250);
   assert.ok((await seen()).card);
-  await shot('unlock-2-ask');
+  await shot(kind + '-2-ask');
   sent.length = 0;
   for (const c of 'a$1') { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: c }); win.webContents.sendInputEvent({ type: 'char', keyCode: c }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: c }); }
   await wait(200);
@@ -50,10 +59,23 @@ app.whenReady().then(async () => {
   assert.deepStrictEqual(sent.filter((m) => m.t === 'nav'), [{ t: 'nav', key: 'unlock', pin: 'a$1' }]);
   await say('status', { lock: { locked: true, secure: true, done: true, why: 'wrong' } });
   assert.match((await seen()).note, /Still locked/);
-  await shot('unlock-3-wrong');
+  await shot(kind + '-3-wrong');
   await say('status', { lock: { locked: false, secure: true, done: true } });
   const after = await seen();
-  assert.deepStrictEqual([after.pill, after.card, after.bar, after.bell], [false, false, false, true]);
-  console.log(`phone-unlock-window (${path.basename(dir)}): ok`);
-  app.exit(0);
-}).catch((e) => { console.error(e); app.exit(1); });
+  assert.deepStrictEqual([after.pill, after.card, after.bar, after.bell], [false, false, false, kind === 'screen']);
+  if (kind === 'app') {
+    // The Mac says it waits for the unlock, with no picture yet: asked at once.
+    sent.length = 0;
+    await say('status', { error: 'x', errorKey: 'Wake and unlock the phone to open this app.' });
+    assert.ok(sent.some((m) => m.t === 'lockcheck'), 'asked while it waits for the unlock');
+    // An app that answers a click though the phone is locked: no button over it, the title bar's stays.
+    await say('status', { lock: { locked: true, secure: true } });
+    assert.ok((await seen()).pill);
+    await js(`document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }))`);
+    await say('video', { config: false, key: false, pts: 0, data: new Uint8Array(4) });
+    await wait(1400);
+    const works = await seen();
+    assert.deepStrictEqual([works.pill, works.bar], [false, true]);
+  }
+  win.destroy();
+}

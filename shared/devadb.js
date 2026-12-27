@@ -46,6 +46,23 @@ async function lockState(adb, serial) {
   }
 }
 
+const CLOSE_PAD = 'input -d 0 keyevent 4'; // Back
+
+// Has Android bring its PIN pad up on a phone that's awake (a swipe-only lock screen just goes).
+// An open app window has a display of its own, and on Android 12 and later that one can keep the keyboard
+// while the phone is locked: the PIN never reached the PIN pad ("Still locked"). So the phone's own screen
+// (-d 0) is touched in its corner first, taken back before it's a tap. Before the PIN pad comes up, as it
+// could close it. again: after a wrong try, closed first. Resolves to '-d 0 ' for `input` where that's so.
+async function openPad(adb, serial, again = false) {
+  const sh = (line) => adb.shell(serial, line, { timeout: 8000 }).then((r) => !r.code, () => false);
+  const sdk = await adb.shell(serial, 'getprop ro.build.version.sdk', { timeout: 8000 }).then((r) => Number(String(r.out).trim()) || 0, () => 0);
+  const on = sdk >= 31 ? '-d 0 ' : '';
+  if (on && again) await sh(CLOSE_PAD);
+  if (on) await sh('input -d 0 motionevent DOWN 1 1; input -d 0 motionevent CANCEL 1 1');
+  if (!await sh('wm dismiss-keyguard')) await sh('input keyevent 82'); // Android 7 and earlier: KEYCODE_MENU
+  return on;
+}
+
 // Unlock the phone from the computer: Android leaves its PIN pad out of the picture (a secure window), so
 // there's nothing to see or tap. Wakes it, has Android itself bring the PIN pad up (wm dismiss-keyguard;
 // a swipe-only lock screen just goes), types what was given and presses Enter. Not a bypass: the PIN or
@@ -61,12 +78,12 @@ async function unlock(adb, serial, cmd) {
   await pause(300); // the screen has to be on first
   const before = await lockState(adb, serial);
   if (before && !before.locked) return { ok: true };
-  if (!await sh('wm dismiss-keyguard')) await sh('input keyevent 82'); // Android 7 and earlier: KEYCODE_MENU
+  const on = await openPad(adb, serial);
   await pause(700); // the PIN pad slides in
   if (word) {
-    await sh(`input text ${word}`);
+    await sh(`input ${on}text ${word}`);
     await pause(150);
-    await sh('input keyevent 66'); // KEYCODE_ENTER
+    await sh(`input ${on}keyevent 66`); // KEYCODE_ENTER
   }
   let now = null;
   for (let i = 0; i < 6; i++) {
@@ -74,6 +91,8 @@ async function unlock(adb, serial, cmd) {
     now = await lockState(adb, serial);
     if (!now || !now.locked) break;
   }
+  // Android 14's PIN pad takes no more typing after a wrong try until it's opened again: Back closes it.
+  if (now && now.locked && on) await sh(CLOSE_PAD);
   if (now && now.locked) return { ok: false, why: word ? 'wrong' : 'pin' };
   return { ok: true };
 }
@@ -99,4 +118,4 @@ function windowLock(bridge, m, send) {
   return true;
 }
 
-module.exports = { viaAdb, lockState, unlock, windowLock };
+module.exports = { viaAdb, lockState, openPad, unlock, windowLock };

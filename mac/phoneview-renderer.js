@@ -210,7 +210,7 @@
   let hwDecode = true;
 
   // Its lock screen: Unlock on the picture and in the title bar (shared/phone-unlock-ui.js).
-  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' });
+  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' || kind === 'app', app: kind === 'app' });
   api.on('video', (p) => {
     lock.frame();
     const data = p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data);

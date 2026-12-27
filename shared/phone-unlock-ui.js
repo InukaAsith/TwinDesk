@@ -1,10 +1,12 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Unlock, in an Android phone's screen window (Mac, PC and Linux). Android leaves its PIN pad out of the
+// Unlock, in an Android phone's screen window and its app windows (Mac, PC and Linux). Android leaves its PIN pad out of the
 // picture, so a locked phone is a black window with nothing to tap. While the phone says it's locked there's
 // an Unlock button on the picture, and one in the title bar in the place of Notifications (which a locked
 // phone doesn't open), so the bar is never wider. It asks for the PIN or password, types it there
 // (shared/devadb.js) and says how it went, by the phone's own word.
-//   const lock = PhoneUnlock({ api, canvas, on }); lock.open(); lock.frame() on every picture
+// An app's window (app) has its own display, and some phones keep the app going there while they're locked:
+// once the app answers a click, the button on the picture is gone and the title bar's stays.
+//   const lock = PhoneUnlock({ api, canvas, on, app }); lock.open(); lock.frame() on every picture
 // The phone is asked only when something points to it: the first picture, this window in front again, Power
 // pressed, a click nothing answered, and pictures coming while it was locked. Never on a timer.
 (function () {
@@ -16,11 +18,12 @@
     chars: 'Only letters, digits and signs of an English keyboard can be typed from here.',
     adb: 'The phone didn’t answer. Check wireless debugging or the cable.',
   };
-  window.PhoneUnlock = ({ api, canvas, on }) => {
+  const WAITS = 'Wake and unlock the phone to open this app.';
+  window.PhoneUnlock = ({ api, canvas, on, app = false }) => {
     const T = window.PlayerI18n;
     const make = (tag, cls, key) => { const e = document.createElement(tag); if (cls) e.className = cls; if (key) T.text(e, key); return e; };
     if (!on) return { open() {}, frame() {}, check() {} };
-    let locked = false, secure = true, askedAt = 0, frameAt = 0, busy = false, box = null;
+    let locked = false, secure = true, askedAt = 0, frameAt = 0, busy = false, works = false, box = null;
 
     const pill = make('button', 'pu-pill');
     pill.type = 'button';
@@ -38,7 +41,8 @@
       api.send({ t: 'lockcheck' });
     };
     const paint = () => {
-      pill.hidden = !locked || !!box;
+      if (!locked) works = false;
+      pill.hidden = !locked || works || !!box;
       document.body.classList.toggle('phone-locked', locked);
     };
     const close = () => { if (box) { box.el.remove(); box = null; paint(); canvas.focus(); } };
@@ -90,6 +94,7 @@
     }
 
     api.on('status', (m) => {
+      if (m && m.errorKey === WAITS) return check(0); // the Mac waits for the unlock before the first picture
       if (!m || !m.lock) return;
       const l = m.lock;
       if (l.done) busy = false;
@@ -114,7 +119,10 @@
     api.on('size', () => check());
     window.addEventListener('focus', () => { if (box) box.input.focus(); check(); });
     // A click that changes nothing in the picture: the phone may have locked itself.
-    canvas.addEventListener('pointerdown', () => { const at = Date.now(); setTimeout(() => { if (frameAt < at) check(); }, 1200); });
+    canvas.addEventListener('pointerdown', () => { const at = Date.now(); setTimeout(() => {
+      if (frameAt < at) check();
+      else if (app && locked) { works = true; paint(); }
+    }, 1200); });
     return {
       open,
       check: () => setTimeout(() => check(0), 900), // Power was pressed

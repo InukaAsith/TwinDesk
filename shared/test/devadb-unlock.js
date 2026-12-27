@@ -6,25 +6,39 @@ const assert = require('assert');
 const { viaAdb, lockState, unlock, windowLock } = require('../devadb.js');
 
 // A phone: locked until `pin` is typed. dump: false: one whose dump doesn't say.
-function fake({ pin = '1234', locked = true, secure = true, dump = true } = {}) {
+// sdk: its Android's API level.
+function fake({ pin = '1234', locked = true, secure = true, dump = true, sdk = 28 } = {}) {
   const lines = [];
   let typed = '';
   return { lines, shell: async (_s, line) => {
     lines.push(line);
     if (line.startsWith('dumpsys')) return { code: 0, out: dump ? `      showing=${locked}\r\n      secure=${secure}\r\n        mIsShowing=${locked}\r\n` : '' };
     if (line === 'wm dismiss-keyguard' && !secure) locked = false;
+    if (line.startsWith('getprop')) return { code: 0, out: sdk + '\r\n' };
+    line = line.replace('input -d 0 ', 'input ');
     if (line.startsWith('input text ')) typed = line.slice(11);
     if (line === 'input keyevent 66' && typed === `'${pin}'`) locked = false;
     return { code: 0, out: '' };
   } };
 }
 const go = (a, pin) => unlock(a, 'DEV', { pin, quick: true });
+const steps = (a) => a.lines.filter((l) => !/^(dumpsys|getprop)/.test(l));
 const typedIn = (a) => a.lines.find((l) => l.startsWith('input text '));
 
 (async () => {
   let a = fake();
   assert.deepStrictEqual(await go(a, '1234'), { ok: true });
-  assert.deepStrictEqual(a.lines.filter((l) => !l.startsWith('dumpsys')), ['input keyevent 224', 'wm dismiss-keyguard', "input text '1234'", 'input keyevent 66']);
+  assert.deepStrictEqual(steps(a), ['input keyevent 224', 'wm dismiss-keyguard', "input text '1234'", 'input keyevent 66']);
+
+  // An app window's display keeps the keyboard (Android 12 and later): the phone's own screen is touched
+  // before the PIN pad comes up, and gets the PIN by name. Older ones as before.
+  a = fake({ sdk: 34 });
+  assert.deepStrictEqual(await go(a, '1234'), { ok: true });
+  assert.deepStrictEqual(steps(a), ['input keyevent 224', 'input -d 0 motionevent DOWN 1 1; input -d 0 motionevent CANCEL 1 1', 'wm dismiss-keyguard', "input -d 0 text '1234'", 'input -d 0 keyevent 66']);
+
+  a = fake({ sdk: 34 });
+  assert.deepStrictEqual(await go(a, '9999'), { ok: false, why: 'wrong' });
+  assert.strictEqual(steps(a).pop(), 'input -d 0 keyevent 4', 'the PIN pad is closed after a wrong try');
 
   // Still locked after it: said so, never "unlocked".
   assert.deepStrictEqual(await go(fake(), '9999'), { ok: false, why: 'wrong' });

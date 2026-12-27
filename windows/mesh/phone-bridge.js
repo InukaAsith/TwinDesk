@@ -821,9 +821,8 @@ class PhoneBridge extends EventEmitter {
     if (this.inputBlocked) this.emit('popup', 'home', { key: INPUT_BLOCKED });
     // Answer after Kvm's _take returns: it starts its "no answer" timer right after sending kvm.take.
     setImmediate(() => this.server.inject({ t: T.KVM_ACCEPT, route: m.route }));
-    // The screen on for the pointer (WAKEUP does nothing when it's on already). Through scrcpy only:
-    // the phone's own input (Accessibility) can't press it.
-    if (this.control && this.ctl === this.control) this.control.tap(ANDROID.WAKEUP);
+    // The screen on for the pointer, and the PIN pad when it's locked (shared/phonewake.js).
+    (this.phoneWake || (this.phoneWake = new (require('../../shared/phonewake.js').PhoneWake)(this))).take();
     this._hover();
     this.emit('change');
   }
@@ -934,7 +933,8 @@ class PhoneBridge extends EventEmitter {
     // Enter in a chat app sends (shared/phonechat.js; the setting is the phone windows' one). Its
     // release goes with it. Through the phone's own input (Accessibility) there's no text to type:
     // Shift+Enter is a key there, which it makes a new line itself.
-    if (chat.isEnter(code)) {
+    const pad = !!this.phoneWake && this.phoneWake.key(code, down); // its PIN pad is up: Enter only confirms
+    if (!pad && chat.isEnter(code)) {
       if (!down && this.enterEaten) {
         this.enterEaten = false;
         return;

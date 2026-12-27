@@ -704,7 +704,7 @@ class PhoneViews extends EventEmitter {
 
   _input(v, m) {
     // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
-    if (v.kind === 'screen' && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
+    if ((v.kind === 'screen' || v.kind === 'app') && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // Keep on top (the title bar's pin): the window's own, no phone needed. 'floating': over other
     // apps' windows, under menus and the Dock.
     if (m.t === 'pin') {
