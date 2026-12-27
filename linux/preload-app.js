@@ -161,6 +161,7 @@ contextBridge.exposeInMainWorld('macshare', {
   muteNotifApp: call('muteNotifApp'),
   setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
   ancsBond: call('ancsBond'),
+  iphoneBt: call('iphoneBt'), // linux/iphonebt.js
   ancsScan: call('ancsScan'),
   ancsMedia: call('ancsMedia'),
   ancsCall: call('ancsCall'),

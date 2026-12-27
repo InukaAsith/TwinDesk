@@ -684,7 +684,7 @@ if (UI.api.ancsDo) UI.tab({
     const here = /Linux/.test(navigator.platform || '') ? tr('this computer') : tr('this PC');
     const WHY = {
       refused: tr('The iPhone doesn’t allow it yet: Settings › Bluetooth › ⓘ beside {computer} › Show Message Notifications.', { computer: here })
-        + (/Linux/.test(navigator.platform || '') ? ` ${tr('Not there? iOS offers it only to a car or headset: put {line} under [General] in /etc/bluetooth/main.conf, restart Bluetooth and pair the iPhone again.', { line: 'Class = 0x000408' })}` : ''),
+        + (UI.api.iphoneBt ? ` ${tr('Not there? See Linux setup in the iPhone page’s ANCS settings.')}` : ''),
       none: tr('The iPhone doesn’t offer its messages over Bluetooth. Pair it again from its Bluetooth settings.'),
       away: tr('The iPhone couldn’t be reached. Keep it near, with Bluetooth on.'),
       who: tr('TwinDesk couldn’t tell which number this is, so it sent nothing. Reply on the iPhone.'),

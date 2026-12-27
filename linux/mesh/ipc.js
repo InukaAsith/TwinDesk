@@ -334,6 +334,10 @@ function setupIpc(ctx) {
     if (!o) ctx.ancs.bondStop(ctx.tellBond);
     else ctx.ancs.bond(ctx.deviceName(), { watch: o.watch === true, tell: ctx.tellBond });
   });
+  handle('iphoneBt', (op) => { // Set up for its messages and contacts (linux/iphonebt.js); 'ask': its switches show on the iPhone
+    if (op === 'ask') { kvm.helper.send('ancsAsk', {}); return undefined; }
+    return require('../iphonebt.js').act(op);
+  });
   handle('ancsScan', () => { if (ctx.ancs) ctx.ancs.scan(); }); // this computer's Bluetooth, and the iPhones paired with it
   handle('ancsMedia', (m) => { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); });
   handle('ancsCall', (m) => { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); });

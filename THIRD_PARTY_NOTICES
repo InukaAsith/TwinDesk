@@ -108,6 +108,7 @@ Used in: linux-helper/src/ancs.c (pairing an iPhone and its notifications over B
          the advertisements, the pairing agent and the order of steps, rewritten in C)
          shared/ancstext.js, linux-helper/src/pbap.c, windows-helper/src/Map.cs (answering its texts:
          the message's form and the steps with obexd, from Tether, rewritten)
+         linux/iphonebt.js (its Bluetooth class unit and setup commands, from Tether)
 License: MIT
 
   ancs4linux: Copyright (C) 2019-2026 Paweł Zmarzły
