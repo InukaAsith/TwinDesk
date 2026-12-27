@@ -51,28 +51,58 @@ function readMacPorts() {
   });
 }
 
-// What an interface is: 'Wi-Fi', 'Ethernet', or '' (not known).
-function kindOf(name, platform = process.platform) {
+// What an interface is: 'Thunderbolt', 'Wi-Fi', 'Ethernet', or '' (not known).
+function kindOf(name, platform = process.platform, ports = null) {
   if (!name) return '';
   if (platform === 'linux') {
-    try { return fs.existsSync(`/sys/class/net/${name}/wireless`) ? 'Wi-Fi' : /^(en|eth|em|eno|ens|enp|usb)/.test(name) ? 'Ethernet' : ''; } catch { return ''; }
+    try {
+      if (fs.existsSync(`/sys/class/net/${name}/wireless`)) return 'Wi-Fi';
+      try {
+        const drv = require('path').basename(fs.readlinkSync(`/sys/class/net/${name}/device/driver`));
+        if (/^thunderbolt[-_]net$/.test(drv)) return 'Thunderbolt';
+      } catch (_) {}
+      return /^(en|eth|em|eno|ens|enp|usb)/.test(name) ? 'Ethernet' : '';
+    } catch { return ''; }
   }
   if (platform === 'darwin') {
-    readMacPorts();
-    const port = macPorts && macPorts[name];
+    if (!ports) readMacPorts();
+    const map = ports || macPorts;
+    const port = map && map[name];
     if (!port) return '';
-    return /wi-?fi|airport/i.test(port) ? 'Wi-Fi' : /ethernet|lan|thunderbolt/i.test(port) && !/bridge/i.test(port) ? 'Ethernet' : '';
+    if (/wi-?fi|airport/i.test(port)) return 'Wi-Fi';
+    if (/thunderbolt.*bridge/i.test(port)) return 'Thunderbolt';
+    return /ethernet|lan|thunderbolt/i.test(port) && !/bridge/i.test(port) ? 'Ethernet' : '';
   }
   // The adapter's name is in the system's language (以太网 3, Ethernet 2, Ethernet-Verbindung, Подключение
   // по локальной сети…, WLAN, 无线局域网…); its description (Realtek PCIe GbE Family Controller, Intel Wi-Fi 6
   // AX201…) says it when the name doesn't.
   const kind = (s) => /wi-?fi|wlan|wireless|802\.11|无线|無線|беспровод|kablosuz|sem fio/i.test(s) && !/^vEthernet/i.test(s) ? 'Wi-Fi'
+    : /thunderbolt.*(network|bridge)/i.test(s) ? 'Thunderbolt'
     : /ethernet|^lan\b|local area connection|以太网|乙太網路|本地连接|區域連線|gbe|gigabit|подключение по локальной|yerel ağ|conexão local/i.test(s) ? 'Ethernet' : '';
   if (platform === 'win32') {
-    readWinDesc();
-    return kind(name) || kind((winDesc && winDesc[name]) || '');
+    if (!ports) readWinDesc();
+    const map = ports || winDesc;
+    return kind(name) || kind((map && map[name]) || '');
   }
   return kind(name);
+}
+
+// Link preference rank for a peer IPv4 address (higher = faster / more direct):
+//   4: Direct Thunderbolt / USB-C point-to-point bridge (including auto-assigned 169.254.x.x on bridge0)
+//   3: Wired Ethernet
+//   2: Wi-Fi
+//   1: Other routed / unknown non-link-local IPv4
+//   0: Non-bridge link-local (169.254.x.x) or invalid/non-IPv4
+function rankOf(address, { ifaces, platform = process.platform, ports = null } = {}) {
+  const addr = String(address || '').replace(/^::ffff:/, '');
+  if (v4(addr) == null) return 0;
+  let name = '';
+  try { name = ifaceFor(addr, ifaces); } catch { name = ''; }
+  const kind = kindOf(name, platform, ports);
+  if (kind === 'Thunderbolt' || isUsbLink(name, addr, platform, ports)) return 4;
+  if (kind === 'Ethernet') return 3;
+  if (kind === 'Wi-Fi') return 2;
+  return /^169\.254\./.test(addr) ? 0 : 1;
 }
 
 // The session's link to `address`: 'Wi-Fi', 'Ethernet' or ''. Kept 10 s (the state is built often).
@@ -110,11 +140,12 @@ function readWinDesc() {
     } catch (_) {}
   });
 }
-function isUsbLink(name, address = '', platform = process.platform) {
+function isUsbLink(name, address = '', platform = process.platform, ports = null) {
   if (!name) return false;
   if (platform === 'darwin') {
-    readMacPorts();
-    const port = (macPorts && macPorts[name]) || '';
+    if (!ports) readMacPorts();
+    const map = ports || macPorts;
+    const port = (map && map[name]) || '';
     if (/wi-?fi|airport/i.test(port)) return false;
     if (PHONE_PORT.test(port)) return true;
     return /^172\.20\.10\./.test(address) && /^en\d/.test(name);
@@ -129,12 +160,16 @@ function isUsbLink(name, address = '', platform = process.platform) {
     return /^172\.20\.10\./.test(address);
   }
   if (/wi-?fi|wlan|wireless/i.test(name)) return false;
-  readWinDesc();
-  if (winDesc && USB_DESC.test(winDesc[name] || '')) return true;
+  if (!ports) readWinDesc();
+  const map = ports || winDesc;
+  if (map && USB_DESC.test(map[name] || '')) return true;
   return /^172\.20\.10\./.test(address);
 }
 
 // A new interface came up (a cable plugged in): read the port names again on the next ask.
 function refreshPorts() { macAt = 0; winAt = 0; if (process.platform === 'darwin') readMacPorts(); else if (process.platform === 'win32') readWinDesc(); }
 
-module.exports = { lanType, ifaceFor, kindOf, isUsbLink, refreshPorts, v4 };
+// Warm up macOS hardware port names so early discovery/link ranking has them immediately.
+if (process.platform === 'darwin') readMacPorts();
+
+module.exports = { lanType, ifaceFor, kindOf, rankOf, isUsbLink, refreshPorts, v4 };

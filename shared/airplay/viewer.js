@@ -180,7 +180,7 @@ function airplayHost(o) {
     view: () => {
       const v = rx ? rx.view() : { on: false, error: '', port: 0, session: null };
       if (v.session) {
-        v.session = { ...v.session, via: { Ethernet: 'ethernet', 'Wi-Fi': 'wifi' }[lanType(v.session.ip)] || '' };
+        v.session = { ...v.session, via: { Thunderbolt: 'ethernet', Ethernet: 'ethernet', 'Wi-Fi': 'wifi' }[lanType(v.session.ip)] || '' };
         if (now) v.session.now = { ...now, control: !!(rx.active && rx.active.dacp) };
       }
       return v;

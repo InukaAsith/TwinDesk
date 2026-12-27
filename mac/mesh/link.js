@@ -9,6 +9,7 @@
 // onState(fn) is called on every status or pairing change.
 'use strict';
 
+const net = require('net');
 const WebSocket = require('ws');
 const { EventEmitter } = require('events');
 const P = require('../../shared/protocol.js');
@@ -16,11 +17,14 @@ const { PairLimit, versionMessage } = require('../../shared/pairlimit.js');
 const Tailnet = require('../../shared/tailnet.js'); // away from its network: its Tailscale address (#161)
 const Quiet = require('../../shared/quiet.js'); // idle sessions stop pinging every second (#143)
 const { linkLane, peerIp } = require('../../shared/inputlane.js');
+const { rankOf } = require('../../shared/lantype.js');
 
 const T = P.T;
 // A host without `os` is an older Mac.
 const osOf = (o) => (Object.values(P.OS).includes(o) ? o : P.OS.MAC);
 const KEEPALIVE_TICK_MS = 250; // how often the keep-alive decides whether to ping
+const UPGRADE_COOLDOWN_MS = 30000; // wait before re-probing a candidate address that failed TCP
+const UPGRADE_PROBE_MS = 1000; // TCP reachability probe before switching off a working session
 
 const PAIR_ERRORS = {
   [P.E.PAIR_REFUSED]: 'Pairing was refused.',
@@ -42,11 +46,15 @@ class Link extends EventEmitter {
     this.partner = opts.partner || (() => false); // input shared over this link: it never goes quiet (shared/quiet.js)
     this.store = opts.store;
     this.resolveAddress = opts.resolveAddress || (() => null);
+    this.rankAddress = opts.rankAddress || rankOf;
+    this.probeTcp = opts.probeTcp || null; // tests inject a custom reachability probe
     this.pairing = this.store.load(); // {macId, macName, address, port, fp, token, os} or null
     // Where discovery last saw the host, tried but not yet believed: anyone on the network can send a
     // beacon with its id (and its fingerprint, which beacons show). pairing.address becomes it once a
     // session is up there; a different certificate there only makes it an address not to try again.
     this.badAt = new Set(); // 'address:port' where something else answered, till the next session
+    this.upgradeCooldown = new Map(); // 'address:port' -> epoch ms until next TCP upgrade probe
+    this.probingUpgrade = false;
     this.pairState = null; // pairing in progress: {phase, address, port, macName, code, error}
     this.pairLimit = new PairLimit((why) => this._pairFailed(why)); // each waiting phase has a time limit (shared/pairlimit.js)
     this.status = { state: this.pairing ? 'connecting' : 'not_paired', rtt: null, message: '' };
@@ -187,6 +195,53 @@ class Link extends EventEmitter {
     this.timers.reconnect = setTimeout(() => !this.ws && !this.pairState && this._connect('session'), 300);
   }
 
+  // If discovery sees a strictly higher-priority address (e.g. Thunderbolt Bridge over Ethernet/Wi-Fi),
+  // probe TCP reachability while idle and seamlessly upgrade the session without interrupting input.
+  upgradeIfBetter(seen) {
+    if (this.destroyed || this.stopped || !this.authed || this.mode !== 'session' || !this.ws || !this.pairing) return false;
+    if (this.partner() || this.probingUpgrade) return false;
+    if (!seen || !seen.address || !seen.port) return false;
+    const key = seen.address + ':' + seen.port;
+    if (seen.address === this.ws.address && seen.port === this.ws.port) return false;
+    if (this.badAt.has(key)) return false;
+    if ((this.upgradeCooldown.get(key) || 0) > Date.now()) return false;
+    if (this.rankAddress(seen.address) <= this.rankAddress(this.ws.address)) return false;
+
+    this.probingUpgrade = true;
+    const finish = (reachable) => {
+      this.probingUpgrade = false;
+      if (!reachable) {
+        this.upgradeCooldown.set(key, Date.now() + UPGRADE_COOLDOWN_MS);
+        return;
+      }
+      if (this.destroyed || this.stopped || !this.authed || this.mode !== 'session' || !this.ws || this.partner()) return;
+      if (this.rankAddress(seen.address) <= this.rankAddress(this.ws.address)) return;
+      console.log(`[link] upgrading ${this.pairing.macName || this.pairing.macId} from ${this.ws.address} to ${seen.address}`);
+      this.dialAt = seen.address;
+      this.dialPort = seen.port;
+      this.fromSeen = true;
+      this.attempt = 0;
+      this._connect('session');
+    };
+    if (this.probeTcp) {
+      Promise.resolve(this.probeTcp(seen.address, seen.port)).then((ok) => finish(!!ok), () => finish(false));
+      return true;
+    }
+    let done = false;
+    const sock = net.createConnection({ host: seen.address, port: seen.port });
+    const end = (ok) => {
+      if (done) return;
+      done = true;
+      sock.destroy();
+      finish(ok);
+    };
+    sock.setTimeout(UPGRADE_PROBE_MS);
+    sock.once('connect', () => end(true));
+    sock.once('timeout', () => end(false));
+    sock.once('error', () => end(false));
+    return true;
+  }
+
   // ---- connection ----
 
   _connect(mode) {
@@ -197,6 +252,15 @@ class Link extends EventEmitter {
     this.mode = mode;
     this.nw = this.nm = null;
     let target = mode === 'pair' ? this.pairState : this.pairing;
+    if (mode === 'session' && !this.dialAt && this.pairing) {
+      const seen = this.resolveAddress(this.pairing.macId);
+      const key = seen && seen.address && seen.port ? seen.address + ':' + seen.port : '';
+      if (key && !this.badAt.has(key) && this.rankAddress(seen.address) > this.rankAddress(this.pairing.address)) {
+        this.dialAt = seen.address;
+        this.dialPort = seen.port;
+        this.fromSeen = true;
+      }
+    }
     if (mode === 'session' && this.dialAt) target = { ...target, address: this.dialAt, port: this.dialPort || target.port }; // this attempt only (Tailnet.pick, discovery)
     const fromSeen = mode === 'session' && !!this.fromSeen;
     this.dialAt = '';
@@ -343,6 +407,7 @@ class Link extends EventEmitter {
     this.takeover = false;
     this.busyBy = '';
     this.badAt.clear();
+    this.upgradeCooldown.clear();
     if (this.ws.fromSeen && (this.ws.address !== this.pairing.address || this.ws.port !== this.pairing.port)) {
       this.pairing.address = this.ws.address; // the host is here now: proven
       this.pairing.port = this.ws.port;
@@ -486,7 +551,10 @@ class Link extends EventEmitter {
       if (this.ws) this.ws.terminate();
       return;
     }
-    if (now - this.lastTx >= (busy ? P.PING_MS : P.IDLE_PING_MS)) this._raw({ t: T.PING, ts: now });
+    if (now - this.lastTx >= (busy ? P.PING_MS : P.IDLE_PING_MS)) {
+      this._raw({ t: T.PING, ts: now });
+      if (!this.partner() && this.pairing) this.upgradeIfBetter(this.resolveAddress(this.pairing.macId));
+    }
   }
 
   // Local events ('welcome', 'closed') go to the listeners of this EventEmitter.
