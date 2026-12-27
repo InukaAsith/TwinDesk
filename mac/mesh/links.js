@@ -80,7 +80,7 @@ class LinkManager extends EventEmitter {
     for (const link of this.links.values()) if (!link.authed) link.poke();
   }
 
-  // Upgrade any idle session when discovery sees a strictly higher-priority address (e.g. Thunderbolt Bridge).
+  // Upgrade any idle session when discovery or welcome.lan sees a strictly higher-priority address.
   checkBetterAddresses() {
     if (!this.resolveAddress) return;
     for (const [id, link] of this.links) if (link.authed) link.upgradeIfBetter(this.resolveAddress(id));
