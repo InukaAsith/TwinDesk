@@ -9,6 +9,11 @@
   const t = (key, vars) => window.I18n ? window.I18n.t(key, vars)
     : String(key).replace(/\{(\w+)\}/g, (match, name) => vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match);
 
+  // Drawn here, not emoji: those look different (or are missing) on each system.
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const UPDATE_ICON = svg('<path d="M20.5 11A8.6 8.6 0 0 0 5.2 6.6L3 9"/><path d="M3 4v5h5"/><path d="M3.5 13a8.6 8.6 0 0 0 15.3 4.4L21 15"/><path d="M21 20v-5h-5"/>');
+  const PACKAGE_ICON = svg('<path d="M21 8v8l-9 5-9-5V8l9-5z"/><path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/>');
+
   let overlay = null;
   let banner = null;
   let lastUpdates = null;
@@ -62,7 +67,7 @@
     head.className = 'updater-head';
 
     const icon = document.createElement('div');
-    icon.className = 'updater-icon';
+    icon.className = 'updater-icon app-mark'; // the app's own icon, as in the sidebar
     icon.setAttribute('role', 'img');
     icon.setAttribute('aria-label', t('TwinDesk icon'));
 
@@ -218,9 +223,13 @@
     const text = document.createElement('div');
     text.className = 'updater-banner-text';
 
-    const spark = document.createElement('span');
-    spark.className = 'updater-banner-spark';
-    spark.textContent = '✨';
+    const icon = document.createElement('span');
+    icon.className = 'updater-banner-icon app-mark'; // the app's own icon, as in the sidebar
+    icon.setAttribute('aria-hidden', 'true');
+
+    const glyph = document.createElement('span');
+    glyph.className = 'updater-banner-glyph';
+    glyph.innerHTML = UPDATE_ICON;
 
     const lead = document.createElement('span');
     lead.className = 'updater-banner-lead';
@@ -228,7 +237,7 @@
     const sub = document.createElement('span');
     sub.className = 'updater-banner-sub';
 
-    text.append(spark, lead, sub);
+    text.append(icon, glyph, lead, sub);
 
     const bannerActions = document.createElement('div');
     bannerActions.className = 'updater-banner-actions';
@@ -297,7 +306,7 @@
     // Asset
     if (u.download && u.download.name) {
       assetBar.hidden = false;
-      assetName.innerHTML = `📦 <span>${escapeHtml(u.download.name)}</span>`;
+      assetName.innerHTML = `${PACKAGE_ICON}<span>${escapeHtml(u.download.name)}</span>`;
       assetSize.textContent = formatBytes(u.download.size);
       updateBtn.textContent = u.canInstall ? t('Install now') : t('Download & Install');
     } else {
