@@ -73,7 +73,7 @@ function publish(list) {
 
 async function run() {
   protocol.handle('https', (r) => { asked += 1; const b = web[r.url]; return new Response(b || '', { status: b ? 200 : 404 }); });
-  publish([['1.0.0', ['peer', 'screen']]]);
+  publish([['1.0.0', ['peer', 'screen', 'input']]]);
   const mesh = MODE.endsWith('/mesh');
   const dir = path.join(ROOT, MODE);
   const Mods = require('../modules.js');
@@ -265,6 +265,7 @@ async function run() {
   const answer = () => js("(() => { const s = document.querySelector('[data-key=\"demo!screen\"]'); return s && !s.disabled ? { value: s.value, options: s.options.length, focused: s === document.activeElement } : null; })()");
   const say = (v) => js(`(() => { const s = document.querySelector('[data-key="demo!screen"]'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
   assert.deepStrictEqual(await until(answer, 'its screen in its rows'), { value: 'ask', options: 4, focused: false });
+  assert.strictEqual(await js("document.querySelector('[data-key=\"demo!input\"]').getAttribute('aria-label')"), t('Use this computer’s mouse and keyboard, once you allow it'), 'each has its own answer');
   await say('always');
   await until(() => said().screen && said().screen.how === 'always', 'always');
   await until(async () => { const a = await answer(); return a && a.value === 'always' && a.focused; }, 'shown, the keyboard still on it');
@@ -285,7 +286,7 @@ async function run() {
   assert.strictEqual(await inPage("window.plugins === undefined && window.macshare === undefined"), true);
   errors.length = 0; // those refusals
 
-  publish([['1.0.0', ['peer', 'screen']], ['1.1.0', ['peer', 'screen', 'clipboard']]]);
+  publish([['1.0.0', ['peer', 'screen', 'input']], ['1.1.0', ['peer', 'screen', 'input', 'clipboard']]]);
   await js("window.plugins.act({ do: 'refresh' })");
   await press('tab:updates');
   await until(() => has('up:demo'), 'an update');
