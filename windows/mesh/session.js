@@ -91,6 +91,11 @@ class Session extends EventEmitter {
     return this.hostUp && !this.linkUp ? 'host' : 'guest';
   }
 
+  // The other device's role in this session: 'guest' when we host it.
+  get peerRole() {
+    return this.role === 'host' ? 'guest' : 'host';
+  }
+
   get hosting() {
     return this.role === 'host' && this.connected;
   }
