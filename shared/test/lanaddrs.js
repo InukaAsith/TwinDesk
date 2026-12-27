@@ -19,5 +19,13 @@ assert.ok(isLinkLocal('169.254.1.0') && isLinkLocal('169.254.254.255') && !isLin
 assert.deepStrictEqual(mine({ eth0: [v4('169.254.7.7')], en0: [v4('10.0.0.1'), v4('10.0.0.2'), v4('10.0.0.3')] }), ['10.0.0.1', '10.0.0.2', '10.0.0.3'], 'link-local never takes a private address\'s place');
 assert.deepStrictEqual(mine({ eth0: [v4('169.254.7.7'), v4('169.254.0.9')] }), ['169.254.7.7'], 'only link-local: the usable one');
 assert.strictEqual(mine({ a: [v4('10.0.0.1'), v4('10.0.0.2'), v4('10.0.0.3'), v4('10.0.0.4')] }).length, 3, 'at most 3');
+// Computer-to-computer mesh welcome (preferDirect): verified Thunderbolt bridge (even 169.254.x.x) is not starved by 3 private IPs.
+assert.deepStrictEqual(mine({
+  en0: [v4('192.168.0.10')],
+  en1: [v4('10.0.0.10')],
+  en2: [v4('172.16.0.10')],
+  bridge0: [v4('169.254.44.2')],
+}, { preferDirect: true, platform: 'darwin', ports: { bridge0: 'Thunderbolt Bridge', en0: 'Wi-Fi', en1: 'Ethernet', en2: 'Ethernet' } }),
+['169.254.44.2', '192.168.0.10', '10.0.0.10'], 'preferDirect puts verified Thunderbolt bridge first');
 assert.ok(Array.isArray(mine()), 'this computer: never throws');
 console.log('lanaddrs: ok');
