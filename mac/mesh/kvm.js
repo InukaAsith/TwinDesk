@@ -985,6 +985,7 @@ class Kvm extends EventEmitter {
     }
     this.partner = from;
     this.peerRoute = m.route;
+    this.wheel = null; // no partial lines or pixels from the previous crossing
     if (m.drag) console.log(`[drag] in: the PC crossed with a drag of ${m.drag.count} item(s)`);
     if (m.drag) this.drop.armDrag();
     this._setMode('driven', '');
@@ -1236,6 +1237,7 @@ class Kvm extends EventEmitter {
   // Rows 8b / 9b: stop being driven.
   _drivenHome(message) {
     if (this.mode !== 'driven') return;
+    this.wheel = null;
     this.drop.cancelDrag();
     this.drop.dragIn.cancel(); // before releaseAll: the held button must not drop the files
     this.helper.send('releaseAll');
