@@ -42,7 +42,9 @@ function human(n) {
   const u = ['KB', 'MB', 'GB', 'TB'];
   let i = -1;
   do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
-  return `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}`;
+  let s = n.toFixed(n < 10 ? 1 : 0);
+  if (Number(s) >= 1024 && i < u.length - 1) { i++; s = (n / 1024).toFixed(1); } // 1048575 B is 1.0 MB, not 1024 KB
+  return `${s} ${u[i]}`;
 }
 
 async function freeBytes(dir) {
@@ -270,4 +272,4 @@ x.onerror=function(){busy--;row.firstChild.textContent=f.name+' — not sent';ne
   }
 }
 
-module.exports = { QrShare, safeName, LIFE_MS };
+module.exports = { QrShare, safeName, human, LIFE_MS };

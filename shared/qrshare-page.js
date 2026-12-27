@@ -21,7 +21,7 @@
     folder: ['M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'],
     text: ['M5 6h14', 'M5 11h14', 'M5 16h9'],
   };
-  const bytes = (n) => { if (n < 1024) return `${n} B`; const u = ['KB', 'MB', 'GB', 'TB']; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); return `${n.toFixed(n < 10 ? 1 : 0)} ${u[i]}`; };
+  const bytes = (n) => { if (n < 1024) return `${n} B`; const u = ['KB', 'MB', 'GB', 'TB']; let i = -1; do { n /= 1024; i++; } while (n >= 1024 && i < 3); let s = n.toFixed(n < 10 ? 1 : 0); if (Number(s) >= 1024 && i < 3) { i++; s = (n / 1024).toFixed(1); } return `${s} ${u[i]}`; }; // 1048575 B is 1.0 MB, not 1024 KB
 
   // ---- not sharing ----
   const upload = el('input', { type: 'checkbox' });
