@@ -12,6 +12,18 @@
 .hg-auto .hg-ry{display:none !important}
 .hg-auto .hg-card>.hg-body{flex:none;overflow:visible}
 .hg-card.hg-gone{display:none}
+/* A card that comes and goes by itself (shared/ui-live-cards.js): in Customize, while there's nothing in it, a line. */
+.hg-when{display:none;align-items:center;gap:12px;min-height:60px;box-sizing:border-box;padding:8px 52px 8px 14px;font-size:13px;border-radius:inherit;background:var(--card);border:1px solid var(--line)}
+.hg-when b,.hg-when div>span{display:block}
+.hg-when b{font-weight:600}
+.hg-when div>span{color:var(--muted);font-size:12px;margin-top:1px}
+html[dir="rtl"] .hg-when{padding:8px 14px 8px 52px}
+.hg-edit .hg-live .lc-row,.hg-edit .hg-live .hub-call{padding-inline-end:52px} /* room for its … */
+.hg-edit .hg-live.hg-gone{display:flex}
+.hg-edit .hg-live.hg-gone>.hg-when{display:flex}
+.hg-edit .hg-live.hg-gone>.hg-body{display:none}
+.hg-live>.hg-tools{top:17px}
+.hg-live>.hg-body .card{margin-bottom:0}
 .hg-card>.hg-body{flex:1;min-height:0;overflow:auto;border-radius:inherit}
 .hg-card>.hg-body>.card-wrap,.hg-card>.hg-body>.card{height:100%;margin:0;box-sizing:border-box}
 @container (max-width:720px){.hg-card{grid-column:span 12 !important}}
@@ -336,6 +348,12 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
 .phone-tile.away .phone-sub { color: var(--muted); }
 .focus-x { margin-left: auto; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   color: var(--muted); background: rgba(127,127,127,.14); cursor: pointer; opacity: .75; transition: opacity .15s, background .15s; }
+.focus-full { width: 28px; height: 28px; opacity: 1; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.focus-full[hidden] { display: none; }
+.focus-full svg { width: 15px; height: 15px; }
+.focus-full.going { animation: focus-going 1s ease-in-out infinite alternate; }
+@keyframes focus-going { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .focus-full.going { animation: none; opacity: .5; } }
 .focus-x:hover, .focus-x:focus-visible { opacity: 1; background: rgba(127,127,127,.26); outline: none; }
 .focus-more { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 6px 6px 12px; border-radius: 10px;
   font-size: 12px; color: var(--muted); background: rgba(127,127,127,.07); }
@@ -369,3 +387,8 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
 .page:has(.msg-settings:not([hidden]), .gear-settings:not([hidden])) > .feature-art.fa-off { display: none; }
 .page.off .msg-settings > .card-wrap, .page.off .gear-settings > .card-wrap, .page.off .gear-settings > .card { opacity: .5; pointer-events: none; }
 .row.td-na, .card-wrap.td-na { opacity: .45; pointer-events: none; } /* a setting that can't be used now: seen, greyed */
+
+/* The iPhone whose Bluetooth is used (ui-focus.js ancsTile), beside the device connected */
+.phone-tile.ancs-tile { width: 100%; margin-bottom: 8px; }
+#phones:has(~ .ancs-tile.active) .phone-tile.active, #pcs:has(~ .ancs-tile.active) .phone-tile.active { background: none; box-shadow: none; }
+.feed-na { opacity: .5; }

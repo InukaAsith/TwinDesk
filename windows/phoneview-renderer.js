@@ -204,7 +204,10 @@
   }
   let hwDecode = true;
 
+  // Its lock screen: Unlock on the picture and in the title bar (shared/phone-unlock-ui.js).
+  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' || kind === 'app', app: kind === 'app' });
   api.on('video', (p) => {
+    lock.frame();
     const data = p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data);
     if (p.config) {
       config = data;
@@ -571,7 +574,7 @@
     if (e.inputType === 'insertText') typed(e.data); // committed without a composition
     else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') tapKey('Enter'); // Enter that ended a composition
   });
-  const imeFocus = () => { if (document.activeElement !== ime) ime.focus({ preventScroll: true }); };
+  const imeFocus = () => { if (document.activeElement !== ime && !document.querySelector('.pu-card')) ime.focus({ preventScroll: true }); };
   window.addEventListener('focus', imeFocus);
   document.addEventListener('pointerup', () => setTimeout(imeFocus, 0));
   imeFocus();
@@ -617,6 +620,7 @@
     volumeDown: '<path d="M3.5 8h2.5l3.5-3v10l-3.5-3H3.5z M11.5 10h5"/>',
     mute: '<path d="M3.5 8h2.5l3.5-3v10l-3.5-3H3.5z M12 8l4 4 M16 8l-4 4"/>',
     power: '<path d="M10 3.5v6 M6.2 6a5.5 5.5 0 1 0 7.6 0"/>',
+    unlock: '<rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
     screenOff: '<rect x="6" y="3" width="8" height="14" rx="1.5"/><path d="M3.5 3.5l13 13"/>',
     enterSends: '<path d="M3.5 10l13-5.5-4 11-2.5-4.5z M10 11l6.5-6.5"/>',
     arrowSwipe: '<path d="M10 3.5v13 M7.5 6 10 3.5 12.5 6 M7.5 14l2.5 2.5 2.5-2.5"/>',
@@ -649,6 +653,7 @@
     { k: 'notifications', title: 'Notifications', in: ['screen'] },
     { k: 'settings', title: 'Quick settings', in: ['screen'] },
     { k: 'power', title: 'Power (lock or wake the phone)', in: ['screen'] },
+    { k: 'unlock', title: 'Unlock the phone', in: ['screen', 'app'] },
     { k: 'autoRotate', title: kind === 'app' ? 'Auto-rotate: the window turns with the app' : 'Auto-rotate: the window turns with the phone', in: ['screen', 'app'], toggle: true },
     { k: 'screenOff', title: 'Phone screen off (it keeps showing here, and saves the battery)', in: ['screen', 'app'], toggle: true },
     { k: 'enterSends', title: 'Enter sends in WhatsApp, Instagram and Telegram (Shift+Enter: a new line)', toggle: true },
@@ -659,8 +664,9 @@
     { k: 'recents', title: 'Recent apps', nav: true, in: ['screen'] },
   ].filter((c) => (c.in || PHONE).includes(kind));
   // The title bar has what the Mac's has: Back, Home, Recents, Notifications, and a camera's own.
+  // Unlock takes Notifications' place while the phone is locked (shared/phone-unlock.css).
   // Rotate, Phone screen off, Enter sends and Arrow keys swipe are on the Phone page.
-  const TOP = ['tray', 'notifications', ...CAMERA, 'pin'];
+  const TOP = ['tray', 'notifications', 'unlock', ...CAMERA, 'pin'];
   const OPT = { pin: 'pinned', screenOff: 'screenOff', autoRotate: 'autoRotate', enterSends: 'enterSends', arrowSwipe: 'arrowSwipe', torch: 'torch' };
   for (const c of CONTROLS) {
     c.el = document.createElement('button');
@@ -675,10 +681,12 @@
       if (c.k === 'rec') { paintHeldFrame(); return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); } // shared/mirror-rail.js
       if (c.k === 'tray') return recorder.controls.find((x) => x.k === 'tray').el.click(); // shared/phonetray-ui.js
       if (c.k === 'pin') return api.send({ t: 'pin' });
+      if (c.k === 'unlock') return lock.open();
       if (c.k === 'enterSends' || c.k === 'arrowSwipe' || c.k === 'autoRotate') api.send({ t: 'toggle', what: c.k });
       else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });
       else if (CAMERA.includes(c.k)) api.send({ t: 'camera', what: c.k });
       else api.send({ t: 'nav', key: c.k });
+      if (c.k === 'power') lock.check();
       canvas.focus();
     };
   }

@@ -65,14 +65,15 @@ function publish(list) {
   const versions = list.map(([version, needs]) => { const b = demo(version, needs); web[`https://store.test/${version}`] = b; return { version, needs, notes: 'What is new', date: '2026-12-20', files: [{ os: 'any', arch: 'any', url: `https://store.test/${version}`, sha256: crypto.createHash('sha256').update(b).digest('hex'), size: b.length }] }; });
   web['https://store.test/nights'] = theme;
   const nights = { id: 'nights', name: 'Nights', description: 'A made-up theme.', author: 'Someone', license: 'GPL-3.0', theme: true, versions: [{ version: '1.0.0', needs: [], files: [{ os: 'any', arch: 'any', url: 'https://store.test/nights', sha256: crypto.createHash('sha256').update(theme).digest('hex'), size: theme.length }] }] };
-  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  const text = JSON.stringify({ format: 1, serial: list.length, plugins: [nights, { id: 'demo', featured: true, downloads: 1234, name: 'Demo', description: 'A made-up plugin <b>for</b> the test.', author: 'Someone', license: 'GPL-3.0', ...PAGE, versions }, { id: 'later', name: 'Later', versions: [{ version: '1.0.0', twindesk: '>=99.0.0', files: versions[0].files }] }] });
+  web['https://store.test/releases?per_page=100&page=1'] = Buffer.from(JSON.stringify([{ tag_name: 'demo-1.0.0', assets: [{ download_count: 9000 }] }, { tag_name: 'demo-0.9.0', assets: [{ download_count: 900 }] }, { tag_name: 'x', assets: 1 }]));
   web['https://store.test/index.json'] = Buffer.from(text);
   web['https://store.test/index.json.sig'] = Buffer.from(crypto.sign(null, Buffer.from(text), privateKey).toString('base64'));
 }
 
 async function run() {
   protocol.handle('https', (r) => { asked += 1; const b = web[r.url]; return new Response(b || '', { status: b ? 200 : 404 }); });
-  publish([['1.0.0', ['peer']]]);
+  publish([['1.0.0', ['peer', 'screen', 'input']]]);
   const mesh = MODE.endsWith('/mesh');
   const dir = path.join(ROOT, MODE);
   const Mods = require('../modules.js');
@@ -163,6 +164,9 @@ async function run() {
   await until(() => has('in:demo'), 'the store');
   assert.ok(!(await has('in:nights')), 'no theme in Browse');
   assert.ok((await text()).includes(t('Featured')), 'what’s featured says so');
+    // Refresh: the counts as they are now, over the ones the list was made with.
+  assert.ok(await until(() => js("document.getElementById('reload').getAttribute('aria-label')"), 'its Refresh button'));
+  assert.ok(/9[.,]?9/.test(await text()), 'Demo’s downloads are today’s: ' + (await text()).slice(0, 300));
   await press('tab:themes');
   assert.deepStrictEqual([await until(() => has('in:nights'), 'the theme'), await has('in:demo')], [true, false]);
   await press('in:nights'); await yes();
@@ -170,7 +174,7 @@ async function run() {
   const look = () => inMain("(() => { const c = getComputedStyle(document.documentElement), d = matchMedia('(prefers-color-scheme: dark)').matches, r = document.documentElement.classList; return [r.contains('skin'), r.contains('glass'), c.getPropertyValue('--content') === (d ? '#151517' : '#f6f6f4'), c.getPropertyValue('--on-accent') === (d ? '#161618' : '#ffffff')].join(); })()");
   await until(async () => (await look()) === 'true,false,true,true', 'the theme used');
   assert.ok(!Object.keys(require.cache).some((f) => /plugin-host\.js$/.test(f)), 'nothing runs for a theme');
-  assert.deepStrictEqual(await inMain("[...document.querySelectorAll('#page-general .pick')].map((o) => o.value)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
+  assert.deepStrictEqual(await inMain("[...document.querySelectorAll('#page-general .pick')].map((o) => o.value).filter(Boolean)"), ['glass', 'simple', 'nights/night'], 'Style lists it');
   assert.strictEqual(settings.ui.style, 'nights/night');
   assert.ok(JSON.parse(manager.query().skins)[0].id === 'nights/night', 'there from the first frame');
   // Accent colour is the theme's: its own, then the others it has; not there with a theme that has none.
@@ -205,6 +209,7 @@ async function run() {
   await shot(win, '2-browse');
   assert.ok((await text()).includes('<b>for</b>'), 'a plugin’s text is only text');
   assert.ok(!(await has('in:later')), 'one for a newer TwinDesk can’t be installed');
+  assert.ok((await text()).includes(t('Requires TwinDesk {version} or later', { version: '99.0.0' })), 'and says which it takes');
   // Its page: icon, author, the picture that is what the store signed, the README as text and elements, and back.
   assert.ok((await text()).includes(t('By {name}', { name: 'Someone' })), 'who made it');
   await press('about:demo');
@@ -220,6 +225,10 @@ async function run() {
   await until(() => js("!document.querySelector('dialog')"), 'closed');
   await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
   assert.strictEqual(await until(() => js("document.activeElement.dataset.key"), 'back in the list'), 'about:demo');
+  // Opened for one plugin, as Flick's animations do: its page, at once.
+  await inMain("UI.openPlugins('demo')");
+  await until(() => js("!!document.querySelector('.hero h1')"), 'the page it was opened for');
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
   await press('about:demo');
   await press('in:demo');
   assert.ok((await yes()).includes(t('Communicate with this plugin on your other computers')), 'it says what it asks for');
@@ -255,6 +264,19 @@ async function run() {
   await until(() => !kept().mac1, 'always again: nothing kept');
   await until(async () => ((await choice('mac1')) || {}).value === 'always', 'shown');
   assert.strictEqual(await js("window.plugins.act({ do: 'allow', id: 'demo', device: 'someone', how: 'no' }).then((r) => r.ok)"), false, 'one that isn’t there');
+  // What it has to ask for: asked each time until the person says more here.
+  const said = () => (JSON.parse(fs.readFileSync(path.join(temp, 'plugins.json'), 'utf8')).grants || {}).demo || {};
+  const answer = () => js("(() => { const s = document.querySelector('[data-key=\"demo!screen\"]'); return s && !s.disabled ? { value: s.value, options: s.options.length, focused: s === document.activeElement } : null; })()");
+  const say = (v) => js(`(() => { const s = document.querySelector('[data-key="demo!screen"]'); s.focus(); s.value = '${v}'; s.dispatchEvent(new Event('change')); })()`);
+  assert.deepStrictEqual(await until(answer, 'its screen in its rows'), { value: 'ask', options: 4, focused: false });
+  assert.strictEqual(await js("document.querySelector('[data-key=\"demo!input\"]').getAttribute('aria-label')"), t('Use this computer’s mouse and keyboard, once you allow it'), 'each has its own answer');
+  await say('always');
+  await until(() => said().screen && said().screen.how === 'always', 'always');
+  await until(async () => { const a = await answer(); return a && a.value === 'always' && a.focused; }, 'shown, the keyboard still on it');
+  await shot(win, '4-screen');
+  await say('ask');
+  await until(() => !said().screen, 'asks again: nothing kept');
+  assert.strictEqual(await js("window.plugins.act({ do: 'grant', id: 'demo', cap: 'peer', how: 'always' }).then((r) => r.ok)"), false, 'only what it has to ask for');
   await js('document.activeElement.blur()'); // as a real click elsewhere does
   await press('open:demo');
   const page = await until(() => BrowserWindow.getAllWindows().find((w) => w !== main && w !== win), 'its page');
@@ -268,7 +290,7 @@ async function run() {
   assert.strictEqual(await inPage("window.plugins === undefined && window.macshare === undefined"), true);
   errors.length = 0; // those refusals
 
-  publish([['1.0.0', ['peer']], ['1.1.0', ['peer', 'clipboard']]]);
+  publish([['1.0.0', ['peer', 'screen', 'input']], ['1.1.0', ['peer', 'screen', 'input', 'clipboard']]]);
   await js("window.plugins.act({ do: 'refresh' })");
   await press('tab:updates');
   await until(() => has('up:demo'), 'an update');

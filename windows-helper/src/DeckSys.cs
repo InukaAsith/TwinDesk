@@ -26,10 +26,16 @@ using Microsoft.Win32;
 
 namespace MacShare
 {
+    // Core Audio's device list, for DeckSys and DeckMix. A class of its own in each for it (ComImport) fails in the
+    // second one used: .NET keeps the first one's type for the whole process. So it is made without a type.
+    static class AudioEnumerator
+    {
+        public static object New() { return Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"))); }
+    }
+
     static class DeckSys
     {
         // ---- Core Audio ----
-        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorCom { }
         [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator
         {
@@ -94,10 +100,10 @@ namespace MacShare
             [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
             [PreserveSig] int SetEndpointVisibility(string id, int visible);
         }
-        const int eRender = 0, eCapture = 1, eMultimedia = 1, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
+        const int eRender = 0, eCapture = 1, eMultimedia = 1, eCommunications = 2, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
         static readonly Guid FriendlyName = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0");
 
-        static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)(new MMDeviceEnumeratorCom()); }
+        static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)AudioEnumerator.New(); }
 
         static string Name(IMMDevice d)
         {
@@ -115,10 +121,12 @@ namespace MacShare
 
         static string IdOf(IMMDevice d) { string id; return d != null && d.GetId(out id) == 0 ? id : ""; }
 
-        static IMMDevice Default(int flow)
+        static IMMDevice Default(int flow) { return Default(flow, eMultimedia); }
+
+        static IMMDevice Default(int flow, int role)
         {
             IMMDevice d;
-            return Enumerator().GetDefaultAudioEndpoint(flow, eMultimedia, out d) == 0 ? d : null;
+            return Enumerator().GetDefaultAudioEndpoint(flow, role, out d) == 0 ? d : null;
         }
 
         static IAudioEndpointVolume Volume(IMMDevice d)
@@ -179,7 +187,16 @@ namespace MacShare
             if (v == null) throw new Exception(Json.Bool(c, "input", false) ? "No microphone" : "No sound output");
             Guid ctx = Guid.Empty;
             if (Json.Has(c, "level")) v.SetMasterVolumeLevelScalar((float)Math.Max(0, Math.Min(1, Json.Num(c, "level", 0))), ref ctx);
-            if (Json.Has(c, "mute")) v.SetMute(Json.Bool(c, "mute", false), ref ctx);
+            if (!Json.Has(c, "mute")) return;
+            bool mute = Json.Bool(c, "mute", false);
+            if (v.SetMute(mute, ref ctx) < 0) throw new Exception("Windows didn’t change the mute");
+            // The microphone calls use can be another one (Windows' default communications device): muted with it,
+            // or the voice still went out in the call (#686).
+            if (!Json.Bool(c, "input", false)) return;
+            IMMDevice call = Default(eCapture, eCommunications);
+            if (call == null || IdOf(call) == IdOf(Default(eCapture))) return;
+            IAudioEndpointVolume cv = Volume(call);
+            if (cv != null) cv.SetMute(mute, ref ctx);
         }
 
         // ---- Bluetooth (classic): the paired devices and their services ----
@@ -629,6 +646,9 @@ namespace MacShare
                 case "deckBrightSet": BrightSet(Json.Str(c, "dev", ""), Json.Num(c, "level", 0.5)); break;
                 case "deckWinFront": r["wid"] = Front(); break;
                 case "deckMinWins": r["windows"] = AppWindows.List(true); break;
+                case "deckDesks": Desks.Look(r); break;
+                case "deckDeskMove": Desks.Move(Json.Num(c, "wid", 0), Json.Str(c, "desk", "")); break;
+                case "deckDragWatch": Desks.Watch(Json.Bool(c, "on", false)); break;
                 case "deckWinFrame": Frame(Json.Num(c, "wid", 0), (int)Json.Num(c, "x", 0), (int)Json.Num(c, "y", 0), (int)Json.Num(c, "w", 800), (int)Json.Num(c, "h", 600)); break;
                 case "deckWinOp": Op(Json.Num(c, "wid", 0), Json.Str(c, "op", "")); break;
                 case "deckSys": Sys(Json.Str(c, "what", ""), c, r); break;

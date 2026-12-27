@@ -58,7 +58,7 @@ test('session traffic and liveness use the same surviving link after a simultane
 test('when the one link drops, the smaller id dials and the larger one does not add a second socket', async () => {
   const { lo, hi } = await mutual();
   try {
-    await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+    await waitFor(() => settled(lo, hi), 'one link');
     const holder = hi.links.get(LO).authed ? hi : lo;
     holder.links.get(holder === hi ? LO : HI).ws.terminate();
     await waitFor(() => !linked(lo, hi), 'the link to go down');
@@ -72,6 +72,11 @@ test('when the one link drops, the smaller id dials and the larger one does not 
   }
 });
 
+// One link, and both ends know it: a side that yielded its own socket may still be counted by the other
+// for a moment, and a Disconnect then lets go of that dying one only.
+const settled = (lo, hi) => linked(lo, hi) && socketCount(lo, hi) === 1
+  && [[lo, HI], [hi, LO]].every(([n, id]) => { const s = n.hub.sessions.get(id); return !!s && s.linkUp !== s.hostUp; });
+
 // Disconnect as the apps do it: a guest we host is let go, a host we dialled is left.
 function disconnect(from, to) {
   const s = from.hub.sessions.get(to.id);
@@ -83,7 +88,7 @@ for (const side of ['the side that dialled', 'the side that was dialled']) {
   test(`Disconnect on ${side} holds until Connect`, async () => {
     const { lo, hi } = await mutual({ inboundWaitMs: 300 });
     try {
-      await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+      await waitFor(() => settled(lo, hi), 'one link');
       const dialler = lo.links.get(HI).authed ? lo : hi;
       const by = (dialler === lo) === (side === 'the side that dialled') ? lo : hi;
       const other = by === lo ? hi : lo;
@@ -107,7 +112,7 @@ for (const side of ['the side that dialled', 'the side that was dialled']) {
 test('a computer that went to sleep is dialled again once it wakes', async () => {
   const { lo, hi } = await mutual({ inboundWaitMs: 300 });
   try {
-    await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+    await waitFor(() => settled(lo, hi), 'one link');
     const host = lo.links.get(HI).authed ? hi : lo;
     host.server.sleep(true);
     await waitFor(() => !linked(lo, hi), 'the link to go down');
@@ -121,7 +126,7 @@ test('a computer that went to sleep is dialled again once it wakes', async () =>
 test('Connect to a computer that is already connected to us, its socket closing late: we dial it', async () => {
   const { lo, hi } = await mutual({ inboundWaitMs: 300 });
   try {
-    await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+    await waitFor(() => settled(lo, hi), 'one link');
     const dialler = lo.links.get(HI).authed ? lo : hi;
     const host = dialler === lo ? hi : lo;
     const ctx = host.server.clients.get(dialler.id);
@@ -142,7 +147,7 @@ for (const by of ['dialler', 'host']) {
       test(`Disconnect by the ${by}, then Connect by the ${again}${slow ? ', the old socket closing late' : ''}: linked`, async () => {
         const { lo, hi } = await mutual({ inboundWaitMs: 300 });
         try {
-          await waitFor(() => linked(lo, hi) && socketCount(lo, hi) === 1, 'one link');
+          await waitFor(() => settled(lo, hi), 'one link');
           const dialler = lo.links.get(HI).authed ? lo : hi;
           const n = { dialler, host: dialler === lo ? hi : lo };
           const ctx = n.host.server.clients.get(dialler.id);

@@ -160,6 +160,8 @@ struct SettingsView: View {
                     Divider()
                     ToggleRow(title: tr("Bluetooth"), detail: bleDetail, on: Binding(get: { _ = core.tick; return core.ble.on }, set: { core.ble.setOn($0) }))
                     Divider()
+                    ToggleRow(title: tr("Bluetooth stability over battery"), detail: core.ble.steady ? tr("Looks for a lost Bluetooth link every few seconds. Uses more battery") : tr("Looks for a lost Bluetooth link less often, to save battery"), on: Binding(get: { _ = core.tick; return core.ble.steady }, set: { core.ble.steady = $0 }))
+                    Divider()
                     ToggleRow(title: tr("Prioritize performance over battery life"), detail: core.performance ? tr("Checks the connection every second, even when nothing is in use") : tr("Checks an idle connection every few minutes, and immediately when a feature starts"), on: Binding(get: { _ = core.tick; return core.performance }, set: { core.performance = $0 }))
                     Divider()
                     ToggleRow(title: tr("Reconnect in the background"), detail: core.reconnectBg ? tr("Restores a dropped connection while TwinDesk is in the background") : tr("Restores a dropped connection when TwinDesk opens"), on: Binding(get: { _ = core.tick; return core.reconnectBg }, set: { core.reconnectBg = $0 }))

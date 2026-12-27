@@ -10,3 +10,6 @@ Files = "Файлы";
 "Show Computer’s Screen" = "Показать экран компьютера";
 "Play or Pause on Computer" = "Пуск или пауза на компьютере";
 "Lock Computer" = "Заблокировать компьютер";
+"Send Clipboard in Background" = "Отправить буфер обмена в фоне";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Отправляет то, что получило действие «Получить буфер обмена», на подключённый компьютер, не открывая TwinDesk.";
+Content = "Содержимое";

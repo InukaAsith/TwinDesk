@@ -48,6 +48,12 @@ UI.tab({
     hsForm.hidden = true;
     let hsShown = false;
     const peerDev = el('div', { class: 'device mac' });
+    const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
+    const ancsCard = UI.iphone ? UI.iphone.ancsCard() : null; // the iPhone linked over Bluetooth: Connect full, Disconnect, Unlink
+    // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
+    const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
+      t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
+      [UI.button(t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device pc' }), pcName]),
@@ -56,6 +62,7 @@ UI.tab({
       ]),
       status,
       sessionBtns,
+      how && how.el,
       hsForm,
       netCancel,
       netLocation,
@@ -129,6 +136,8 @@ UI.tab({
           UI.card('', [addrRow, ipRow]),
           UI.card(t('Found nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
+          ...(ancsCard ? [ancsCard.el] : []),
+          ...(iphoneConn ? [iphoneConn] : []),
           hero,
       ] },
       { id: 'paired', title: t('Paired'), cards: [
@@ -184,6 +193,9 @@ UI.tab({
       againBtn.hidden = connected || !s.paired || !(stopped || busyBy);
       againBtn.textContent = busyBy || (stopped && l.message) ? t('Take over') : t('Connect');
       sessionBtns.hidden = discBtn.hidden && againBtn.hidden;
+      if (how) how.update(s);
+      if (ancsCard) ancsCard.update(s);
+      if (iphoneConn) iphoneConn.hidden = !!(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s));
       // Moving the session to Wi-Fi (files, screens through Bluetooth: netlink.js)
       const n = s.net || {};
       const moving = { hotspot: t('Switch on {name}’s hotspot, then type its name and password here.', { name: p.name }), asking: t('Asking {name} for Wi-Fi…', { name: p.name }), hosting: t('Starting Wi-Fi Direct for {name}…', { name: p.name }), joining: t('Joining {ssid}…', { ssid: n.ssid || 'Wi-Fi' }), joined: t('On Wi-Fi with {name}', { name: p.name }) }[n.state];
@@ -308,9 +320,9 @@ UI.tab({
               : d.state === 'identity_changed' ? t('Looks different now. Forget it and pair again.')
                 : d.state === 'connecting' || d.state === 'reconnecting' ? t('Connecting…') : t('Not connected');
           const pill = d.selected ? el('span', { class: 'pill good', text: t('Selected') }) : d.connected ? el('span', { class: 'pill muted', text: t('Connected') }) : null;
-          const use = d.connected && !d.selected ? UI.button(t('Use'), () => api.setActivePeer(d.id), 'small') : null;
+          const use = d.connected && !d.selected ? UI.button(t('Use'), () => api.setActivePeer(d.id), 'small grow') : null;
           const viaPill = d.state === 'via' ? el('span', { class: 'pill muted', text: t('via {names}', { names: (d.via || []).join(', ') }) }) : null;
-          const forget = d.state === 'via' ? null : UI.button(t('Forget'), () => api.forgetPeer(d.id), 'small');
+          const forget = d.state === 'via' ? null : UI.button(t('Forget'), () => api.forgetPeer(d.id), 'small grow');
           // Cursor sharing with this device (off when the hotkey was double-tapped while it was selected, or the device said so).
           const on = d.selected ? !!(s.kvm && s.kvm.linked) : linkedMap[d.id] !== false;
           const cursor = d.connected ? UI.switch((v) => api.setLinkedFor(d.id, v), { label: t('Cursor') }) : null;
@@ -338,14 +350,14 @@ UI.tab({
         const online = up.has(x.id);
         const waking = !online && wk.waking === x.id;
         // An offline computer that told us how to wake it gets Wake.
-        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small') : null;
+        const wakeBtn = !online && wk.peers[x.id] ? UI.button(waking ? t('Waking…') : t('Wake'), () => api.wakePeer(x.id), 'small grow') : null;
         if (wakeBtn) wakeBtn.disabled = waking;
         const r = UI.row(x.name, online ? t('Connected') : waking ? t('Waking {name}…', { name: x.name }) : x.hint, [
           online ? el('span', { class: 'pill good', text: t('Online') }) : null,
           wakeBtn,
           // Switch to it: whatever the session is now, it ends (paired, and nearby to be reached).
-          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small') : null,
-          UI.button(t('Forget'), x.forget, 'small'),
+          !online && x.connect ? UI.button(live ? t('Switch') : t('Connect'), x.connect, 'small grow') : null,
+          UI.button(t('Forget'), x.forget, 'small grow'),
         ], { literal: true });
         r.querySelector('.text').prepend(UI.osIcon(UI.osOf ? UI.osOf(x) : x.os));
         r.classList.add('with-ico');

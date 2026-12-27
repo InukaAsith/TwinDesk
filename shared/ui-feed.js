@@ -118,6 +118,9 @@
     });
   }, 0);
   UI.meshDevices = devicesOf;
+  // What a receiving picker shows: 'all' only while it's really on for every device, those added later too
+  // (on: the flat switch); else the ids of the devices it's on for ([]: off).
+  UI.takesFrom = (devs, on, kept) => (on && kept === 'all' && devs.every((d) => d.in) ? 'all' : devs.filter((d) => d.in).map((d) => d.id));
 
   // Share and Receive, each a switch with Edit (Multi-device: which devices), as one line of two.
   //   const p = UI.dirPickers({ feature, flat(s), setFlat(dir, on), shareLabel, receiveLabel, shareWith?, receiveFrom? })
@@ -132,6 +135,7 @@
     // Apply a direction: on/off with the choice kept (All devices: every device, the flat switch too).
     function apply(dir, on, sel = chosen(dir)) {
       if (!last) return;
+      if (o.ancs && UI.ancsNotifs && UI.ancsNotifs(last)) { if (dir === 'in') o.ancs.set(on); return; }
       if (!mesh(last)) return o.setFlat(dir, on);
       if (sel === 'all' || !on) o.setFlat(dir, on); // the flat switch: the selected device and those added later
       for (const d of devicesOf(last, o.feature, o.flat(last))) {
@@ -164,12 +168,26 @@
     const shareSub = el('small', { class: 'feed-sub' });
     const recvSub = el('small', { class: 'feed-sub' });
     const item = (sw, label, sub, btn) => el('div', { class: 'feed-ctl' }, [sw.el || sw, el('span', { class: 'feed-ctl-text' }, [el('b', { text: label }), sub]), btn]);
+    const items = [item(shareSw, o.shareLabel, shareSub, shareEdit), item(recvSw, o.receiveLabel, recvSub, recvEdit)];
     return {
-      items: [item(shareSw, o.shareLabel, shareSub, shareEdit), item(recvSw, o.receiveLabel, recvSub, recvEdit)],
+      items,
       edit, summary,
       render(s) {
         last = s;
         const f = o.flat(s) || {};
+        // Only the iPhone's Bluetooth: its notifications come (their own switch), nothing goes to it.
+        const a = !!(o.ancs && UI.ancsNotifs && UI.ancsNotifs(s));
+        shareSw.disable(a);
+        recvSw.el.classList.toggle('local-setting', a);
+        items[0].classList.toggle('feed-na', a);
+        if (a) {
+          shareSw.set(false);
+          recvSw.set(o.ancs.get(s));
+          shareEdit.hidden = recvEdit.hidden = true;
+          shareSub.textContent = t('Not possible with an iPhone over ANCS');
+          recvSub.textContent = t('From {name}', { name: s.ancs.name || 'iPhone' });
+          return;
+        }
         const m = mesh(s);
         const devs = m ? devicesOf(s, o.feature, o.flat(s)) : [];
         // On: the flat switch, or (Multi-device) any device it goes to.
@@ -195,7 +213,7 @@
         last = s;
         row.hidden = !mesh();
         const sel = o.get(s);
-        row.setHint(sel === 'all' ? t('All devices') : t(sel.length === 1 ? '1 device' : '{count} devices', { count: sel.length }));
+        row.setHint(sel === 'all' ? t('All devices') : !sel.length ? t('Off') : t(sel.length === 1 ? '1 device' : '{count} devices', { count: sel.length }));
       },
     };
   };

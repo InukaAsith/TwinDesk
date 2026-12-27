@@ -22,7 +22,6 @@ contextBridge.exposeInMainWorld('macshare', {
   copyLiteral: call('copyLiteral'), // Activity: a notification or a call, text only
   deviceDo: call('deviceDo'),
   iosSign: call('iosSign'), iosSignIpa: call('iosSignIpa'), // TwinDesk iPhone (shared/iossign.js) // Overview: the other device's controls
-  setOverview: call('setOverview'), // General › Overview: what it shows
   setChats: call('setChats'), // Messages: chat apps in one inbox
   qrPair: call('qrPair'), // Connection: pair a phone with a QR code
   wallpaper: call('wallpaper'), // Home: this computer's desktop picture (shared/wallpaper.js)
@@ -74,12 +73,12 @@ contextBridge.exposeInMainWorld('macshare', {
   onPluginsUi: (fn) => ipcRenderer.on('plugins-ui', (_e, o) => fn(o)), // what plugins add here changed (shared/ui-plugins.js)
   drop: call('drop'), // Drop (shared/drop-host.js)
   soundRoute: call('soundRoute'), soundSpeakers: call('soundSpeakers'), soundOwn: call('soundOwn'), soundVolume: call('soundVolume'), // Audio › the mixer
-  deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
+  deckOn: call('deckOn'), deckSave: call('deckSave'), deckTry: call('deckTry'), deckApps: call('deckApps'), deckState: call('deckState'), deckGitHub: call('deckGitHub'), deckObs: call('deckObs'), deckSetObs: call('deckSetObs'), deckRun: call('deckRun'), deckPick: call('deckPick'), // the Deck page
   relaunch: call('relaunch'),
   setAudio: call('setAudio'),
   camera: call('camera'),
   setPads: call('setPads'), padState: (st) => ipcRenderer.send('padState', st), // Controller sharing (shared/pad-share.js)
-  phoneMedia: call('phoneMedia'),
+  phoneMedia: call('phoneMedia'), pcMedia: call('pcMedia'),
   phoneBtPick: call('phoneBtPick'),
   setTerminal: call('setTerminal'),
   setRemote: call('setRemote'), // Remote tab (shared/phone-remote.js)
@@ -101,6 +100,8 @@ contextBridge.exposeInMainWorld('macshare', {
   transfer: call('transfer'), // {op, id}: File Sharing › Transfers (shared/transfers.js)
   clearFiles: call('clearFiles'),
   showFileShelf: call('showFileShelf'),
+  flickPreview: call('flickPreview'), // shared/flick.js
+  dragReceived: (at) => ipcRenderer.send('dragReceived', at), // Files › Recent: a received file dragged out of the window
   revealDrop: call('revealDrop'), // Activity: show a received file by its index
   setShareOn: call('setShareOn'),
   chooseReceivedFolder: call('chooseReceivedFolder'),
@@ -141,6 +142,7 @@ contextBridge.exposeInMainWorld('macshare', {
   removeVdd: call('removeVdd'),
   checkFirewall: call('checkFirewall'),
   fixFirewall: call('fixFirewall'),
+  kwinComponent: call('kwinComponent'),
   fixInput: call('fixInput'),
   leaveInputGroup: call('leaveInputGroup'),
   removeInput: call('removeInput'),
@@ -159,6 +161,13 @@ contextBridge.exposeInMainWorld('macshare', {
   pathsOf: (files) => [...files].map((f) => webUtils.getPathForFile(f)).filter(Boolean), // dropped files → paths
   setNotifs: call('setNotifs'),
   muteNotifApp: call('muteNotifApp'),
+  setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
+  ancsBond: call('ancsBond'),
+  iphoneBt: call('iphoneBt'), // linux/iphonebt.js
+  ancsScan: call('ancsScan'),
+  ancsMedia: call('ancsMedia'),
+  ancsCall: call('ancsCall'),
+  ancsDo: call('ancsDo'),
   // TwinDesk Web (shared/web/webwire.js)
   webSet: call('webSet'),
   webNewCode: call('webNewCode'),

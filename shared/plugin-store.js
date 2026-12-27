@@ -7,6 +7,7 @@
 //   parseIndex(text, sig, key, minSerial) → index       throws when it isn't the store's, or is older than one seen
 //   pick(index, system, arch, version) → [{id, …, version, url, sha256, size}]   the newest that fits here
 //   fetchIndex({fetch, key, minSerial}), download({fetch, entry}) → Buffer
+//   counts({fetch}) → {id: downloads}                   as they are now
 //   picture({fetch, picture}) → 'data:…'                 one of a plugin's pictures, as the index has it
 //   unzip(buf, dir)                                      a .tdplugin (a zip) into an empty folder
 'use strict';
@@ -18,6 +19,7 @@ const zlib = require('zlib');
 const M = require('./plugin-model.js');
 
 const BASE = 'https://raw.githubusercontent.com/InukaAsith/twindesk-plugins/main/';
+const RELEASES = 'https://api.github.com/repos/InukaAsith/twindesk-plugins/releases';
 // The store's public key (raw Ed25519, base64). Its private half signs the index in the store's own CI.
 const KEY = 'KfZaWujx4+kQqRJvdWPVo6jbJOq1UCfZtaI1QNyfMGk=';
 
@@ -48,19 +50,29 @@ function pick(index, system, arch, version) {
     if (!p || !M.ID.test(p.id || '') || !Array.isArray(p.versions)) continue;
     let best = null;
     let anySystem = false;
+    let min = ''; // the lowest TwinDesk one of its versions takes, when this one is too old for all
+    let lacks = false;
+    let late = false; // this TwinDesk is newer than a version of it takes
     for (const v of p.versions) {
       if (!v || !M.SEMVER.test(v.version || '') || !Array.isArray(v.files)) continue;
       const f = v.files.find((x) => x && (x.os === 'any' || x.os === system) && (x.arch === 'any' || x.arch === arch));
       if (!f || !isHttps(f.url) || !/^[0-9a-f]{64}$/.test(f.sha256 || '')) continue;
       anySystem = true;
-      if (v.twindesk && !M.satisfies(version, v.twindesk)) continue;
+      if (v.twindesk && !M.satisfies(version, v.twindesk)) {
+        const first = M.from(v.twindesk);
+        if (first && M.satisfies(version, `>=${first}`)) late = true; else if (first && (!min || !M.satisfies(first, `>=${min}`))) min = first;
+        continue;
+      }
+      // It can't do without something this TwinDesk doesn't have.
+      if ((v.api !== undefined && v.api !== M.API) || (Array.isArray(v.must) && v.must.some((c) => !Object.hasOwn(M.CAPS, c)))) { lacks = true; continue; }
       if (!best || M.compare(v.version, best.version) > 0) best = { version: v.version, notes: String(v.notes || '').slice(0, 2000), needs: (Array.isArray(v.needs) ? v.needs : []).filter((c) => Object.hasOwn(M.CAPS, c)), url: f.url, sha256: f.sha256, size: Number(f.size) || 0, date: /^\d{4}-\d\d-\d\d$/.test(v.date || '') ? v.date : '', systems: [...new Set(v.files.map((x) => x && x.os).filter((x) => x === 'any' || M.PLATFORMS.includes(x)))] };
     }
     out.push({
       id: p.id, name: String(p.name || p.id).slice(0, 60), description: String(p.description || '').slice(0, 300), author: String(p.author || '').slice(0, 100), license: String(p.license || '').slice(0, 40),
       homepage: isHttps(p.homepage) ? p.homepage : '', featured: p.featured === true, theme: p.theme === true,
       icon: isIcon(p.icon) ? p.icon : '', about: String(p.about || '').slice(0, 20000), pictures: (Array.isArray(p.pictures) ? p.pictures : []).filter((x) => x && PICTURE.test(x.file || '') && /^[0-9a-f]{64}$/.test(x.sha256 || '')).slice(0, 10).map((x) => ({ file: x.file, sha256: x.sha256, text: String(x.text || '').slice(0, 200) })),
-      ...(best || { version: '', why: anySystem ? 'newer' : 'system' }),
+      ...(Number.isSafeInteger(p.downloads) && p.downloads >= 0 ? { downloads: p.downloads } : {}), // a list without them: none shown
+      ...(best || { version: '', why: !anySystem ? 'system' : late && !min && !lacks ? 'old' : 'newer', min }),
     });
   }
   return out;
@@ -82,6 +94,22 @@ async function get(fetch, url, max, ms) {
 async function fetchIndex({ fetch, base = BASE, key = KEY, minSerial = 0 }) {
   const [text, sig] = await Promise.all([get(fetch, base + 'index.json', MAX_INDEX, 20000), get(fetch, base + 'index.json.sig', 1024, 20000)]);
   return parseIndex(text.toString('utf8'), sig.toString('utf8'), key, minSerial);
+}
+
+// How often each plugin was downloaded, now: the index has the numbers of the day it was made (the same sum:
+// the store's tools/build.js). {id: count}; only shown, never trusted for anything.
+async function counts({ fetch, url = RELEASES }) {
+  const out = {};
+  for (let page = 1; page <= 5; page++) {
+    const got = JSON.parse((await get(fetch, `${url}?per_page=100&page=${page}`, MAX_INDEX, 15000)).toString('utf8'));
+    if (!Array.isArray(got)) break;
+    for (const r of got) {
+      const m = /^([a-z][a-z0-9-]{1,39})-\d+\.\d+\.\d+/.exec((r && r.tag_name) || '');
+      if (m) for (const a of Array.isArray(r.assets) ? r.assets : []) if (Number.isSafeInteger(a.download_count) && a.download_count > 0) out[m[1]] = (Object.hasOwn(out, m[1]) ? out[m[1]] : 0) + a.download_count;
+    }
+    if (got.length < 100) break;
+  }
+  return out;
 }
 
 async function download({ fetch, entry }) {
@@ -138,4 +166,4 @@ function unzip(buf, dir) {
   }
 }
 
-module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, download, picture, unzip };
+module.exports = { BASE, KEY, publicKey, parseIndex, pick, fetchIndex, counts, download, picture, unzip };

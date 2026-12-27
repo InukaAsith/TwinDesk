@@ -6,7 +6,7 @@
     <string name="sc_screen_short">Mac-Bildschirm</string>
     <string name="sc_screen_long">Bildschirm des Macs anzeigen</string>
     <string name="input_service">TwinDesk: Maus und Tastatur deines Computers</string>
-    <string name="input_service_desc">Lässt den Computer, den du in TwinDesk gekoppelt hast, mit seiner Maus und Tastatur auf diesem Smartphone tippen, scrollen und schreiben, wenn kabelloses Debugging nicht verfügbar ist (zum Beispiel über Bluetooth). TwinDesk führt nur aus, was dieser Computer sendet, während du seinen Zeiger teilst. Deinen Bildschirm liest es nicht.</string>
+    <string name="input_service_desc">Lässt den Computer, den du in TwinDesk gekoppelt hast, mit seiner Maus und Tastatur auf diesem Smartphone tippen, scrollen und schreiben, wenn kabelloses Debugging nicht verfügbar ist (zum Beispiel über Bluetooth). TwinDesk führt nur aus, was dieser Computer sendet, während du seinen Zeiger teilst. Deinen Bildschirm liest es nicht. Einzige Ausnahme, nur wenn du es einschaltest: Um dieses Smartphone vom Computer aus zu entsperren, sucht es das PIN-Feld des Sperrbildschirms oder einer App-Sperre und gibt deine Sperre dort ein.</string>
     <string name="label_screen">Mac-Bildschirm</string>
     <string name="label_remote">Fernbedienung</string>
     <string name="label_deck">Deck</string>

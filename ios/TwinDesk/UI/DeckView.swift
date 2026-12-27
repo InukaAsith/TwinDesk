@@ -1167,6 +1167,8 @@ struct DeckWindowSpace: View {
     @State private var last: (keys: [String], zones: [JSON])?
     @State private var drag: (app: JSON, at: CGPoint)? // an app dragged from the bar, the finger in "ws"
     @State private var pad: CGRect = .zero // the display's picture in "ws"
+    @State private var deskAt: [String: CGRect] = [:] // the virtual desktops' cards in "ws"
+    @State private var desksFolded = false
 
     private let blue = Color(red: 0.04, green: 0.52, blue: 1), sky = Color(red: 0.39, green: 0.82, blue: 1), navy = Color(red: 0.08, green: 0.13, blue: 0.23)
 
@@ -1189,6 +1191,7 @@ struct DeckWindowSpace: View {
     private struct Ctx {
         let apps: [JSON], known: [JSON], displays: [JSON], front: Int64
         let picked: [JSON], shown: String
+        let desks: [JSON], deskAdd: Bool, deskMove: Bool
         var one: JSON? { picked.count == 1 ? picked[0] : nil }
         // The apps with a window showing; every minimized window (past a line in the same row, grayed).
         var showing: [JSON] { apps.filter { !$0.bool("min") } }
@@ -1211,12 +1214,20 @@ struct DeckWindowSpace: View {
         let shown = display.flatMap { id in displays.contains { $0.str("id") == id } ? id : nil } ?? fromWin ?? mainId
         let sd = displays.first { $0.str("id") == shown }
         let ratio: CGFloat = sd.map { $0.int("h") > 0 ? min(3, max(0.5, CGFloat($0.int("w")) / CGFloat($0.int("h")))) : 1.6 } ?? 1.6
-        let c = Ctx(apps: apps, known: (w["known"] as? [JSON]) ?? [], displays: displays, front: front, picked: picked, shown: shown, ratio: ratio)
+        // The virtual desktops, where the computer tells of them (a Mac's displays each have their own).
+        let desks = ((w["desks"] as? [JSON]) ?? []).filter { $0.str("display").isEmpty || $0.str("display") == shown }
+        let deskCan = (w["deskCan"] as? JSON) ?? [:]
+        let c = Ctx(apps: apps, known: (w["known"] as? [JSON]) ?? [], displays: displays, front: front, picked: picked, shown: shown, desks: desks, deskAdd: deskCan.bool("add"), deskMove: deskCan.bool("move"), ratio: ratio)
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: 6) {
                     if !w.str("why").isEmpty { Label(tr(w.str("why", max: 300)), systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(TDColor.bad) }
-                    bar(c, width: g.size.width - 40).padding(.trailing, 40)
+                    HStack(alignment: .top, spacing: 8) {
+                        let deskW: CGFloat = c.desks.isEmpty ? 0 : (desksFolded && drag == nil) ? 58 : min((g.size.width - 40) * 0.42, 34 + CGFloat(c.desks.count) * (deskCard(c) + 6) + (c.deskAdd ? 36 : 0))
+                        bar(c, width: g.size.width - 40 - (deskW > 0 ? deskW + 8 : 0)).frame(maxWidth: .infinity, alignment: .leading)
+                        if deskW > 0 { deskStrip(c).frame(width: deskW) }
+                    }
+                    .padding(.trailing, 40)
                     HStack(spacing: 10) {
                         if displays.count > 1 { rail(c).frame(width: 96) }
                         // Apps picked: their layouts here; the display back while one is dragged (or nothing's picked).
@@ -1397,8 +1408,114 @@ struct DeckWindowSpace: View {
             .onEnded { g in
                 let was = drag != nil
                 drag = nil
-                if was, let z = target(g.location) { put(a, z, c) }
+                if was { drop(a, g.location, c) }
             })
+    }
+
+    // Let go at p: onto a virtual desktop, or into a place of the display.
+    private func drop(_ a: JSON, _ p: CGPoint, _ c: Ctx) {
+        if let id = deskUnder(p, c) {
+            guard let x = windowOf(a, c.front) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            core.deck.deskMove(x.int64("wid"), id)
+            clear()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { core.deck.askWins() }
+        } else if let z = target(p) { put(a, z, c) }
+    }
+    private func deskUnder(_ p: CGPoint, _ c: Ctx) -> String? {
+        guard c.deskMove else { return nil }
+        return c.desks.first { !$0.bool("on") && (deskAt[$0.str("id")]?.contains(p) ?? false) }?.str("id")
+    }
+    private func deskCard(_ c: Ctx) -> CGFloat { 48 * min(2.4, max(1, c.ratio)) }
+
+    // The computer's virtual desktops at the top right, each a small picture with its windows: scrolled with a finger, a tap
+    // goes there, an app dropped on one moves there. The arrow folds them away to "2/3"; a drag brings them out.
+    private func deskStrip(_ c: Ctx) -> some View {
+        let now = c.desks.firstIndex { $0.bool("on") } ?? 0
+        let small = desksFolded && drag == nil
+        return HStack(spacing: 4) {
+            Button { withAnimation(.easeOut(duration: 0.2)) { desksFolded.toggle() } } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: small ? "chevron.left" : "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                    if small { Text("\(now + 1)/\(c.desks.count)").font(.caption).foregroundStyle(TDColor.text) }
+                }
+                .frame(minWidth: 20, minHeight: 32).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(tr("Desktops"))
+            if !small {
+                ScrollViewReader { sv in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(c.desks.indices, id: \.self) { i in deskView(c.desks[i], i, c).id(i) }
+                            if c.deskAdd {
+                                Button { goDesk("new") } label: {
+                                    Image(systemName: "plus").foregroundStyle(TDColor.text).frame(width: 30, height: 48)
+                                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.secondary.opacity(0.4)))
+                                }
+                                .buttonStyle(.plain).accessibilityLabel(tr("New desktop"))
+                            }
+                        }
+                    }
+                    .onAppear { sv.scrollTo(now, anchor: .center) }
+                    .onChange(of: now) { n in withAnimation { sv.scrollTo(n, anchor: .center) } }
+                }
+            }
+        }
+        .padding(4)
+        .background(TDColor.control.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func goDesk(_ id: String) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        core.deck.deskGo(id)
+        clear()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { core.deck.askWins() }
+    }
+
+    private func deskView(_ x: JSON, _ i: Int, _ c: Ctx) -> some View {
+        let id = x.str("id"), on = x.bool("on")
+        let over = drag.map { deskUnder($0.at, c) == id } ?? false
+        let name = x.str("name", max: 40)
+        let label = name.isEmpty ? tr("Desktop {n}", ["n": i + 1]) : name
+        let wins = deskWindows(x, on, c)
+        let w = deskCard(c), h: CGFloat = 48
+        return Button { if !on { goDesk(id) } } label: {
+            VStack(spacing: 2) {
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(over ? blue.opacity(0.6) : navy)
+                    ForEach(wins.indices, id: \.self) { j in
+                        let f = wins[j].1
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color.white.opacity(0.14))
+                            icon(wins[j].0, 14)
+                        }
+                        .frame(width: max(4, w * f.width - 2), height: max(4, h * f.height - 2)).offset(x: w * f.minX + 1, y: h * f.minY + 1)
+                    }
+                }
+                .frame(width: w, height: h).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(over ? Color.white : on ? TDColor.accent : Color.white.opacity(0.18), lineWidth: on || over ? 2 : 1))
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { deskAt[id] = g.frame(in: .named("ws")) }
+                        .onChange(of: g.frame(in: .named("ws"))) { r in deskAt[id] = r }
+                        .onDisappear { deskAt[id] = nil }
+                })
+                Text(label).font(.system(size: 9.5)).lineLimit(1).foregroundStyle(on ? TDColor.accent : Color.secondary).frame(width: w)
+            }
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+
+    // What's on a desktop, the one in front last: the windows showing now, or the ones the computer lists for it.
+    private func deskWindows(_ x: JSON, _ on: Bool, _ c: Ctx) -> [(JSON?, CGRect)] {
+        var out: [(JSON?, CGRect)] = []
+        func add(_ a: JSON?, _ y: JSON) {
+            guard y.str("display") == c.shown, let f = y["f"] as? [NSNumber], f.count == 4 else { return }
+            let fx = min(0.95, max(0, CGFloat(f[0].doubleValue))), fy = min(0.95, max(0, CGFloat(f[1].doubleValue)))
+            out.append((a, CGRect(x: fx, y: fy, width: min(1 - fx, max(0.05, CGFloat(f[2].doubleValue))), height: min(1 - fy, max(0.05, CGFloat(f[3].doubleValue))))))
+        }
+        if on { for a in c.apps { for y in (a["windows"] as? [JSON]) ?? [] where !y.bool("min") { add(a, y) } } }
+        else { for y in (x["windows"] as? [JSON]) ?? [] { add((c.apps + c.known).first { $0.str("key") == y.str("key") }, y) } }
+        return Array(out.prefix(12).reversed())
     }
 
     // How the picked apps can sit side by side (more places than apps leave some free), the ones
@@ -1490,6 +1607,16 @@ struct DeckWindowSpace: View {
                         .background(Color(red: 0.16, green: 0.23, blue: 0.36), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(lit ? sky : Color.white.opacity(0.18), lineWidth: lit ? 2 : 1))
                         .clipped()
+                        // Dragged from here too: that window, to another place or onto a desktop.
+                        .gesture(DragGesture(minimumDistance: 10, coordinateSpace: .named("ws"))
+                            .onChanged { d in
+                                if drag == nil { pref[a.str("key")] = x.int64("wid") }
+                                drag = (a, d.location)
+                            }
+                            .onEnded { d in
+                                drag = nil
+                                drop(a, d.location, c)
+                            })
                         .offset(x: g.size.width * fx + 2, y: g.size.height * fy + 2)
                     }
                 }

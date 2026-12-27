@@ -12,7 +12,7 @@
 // (or to the phone, as asked), and muted here as asked.
 //
 // JSON lines. In:  {"cmd": "info"} | {"cmd": "connect", "id"} | {"cmd": "unpair", "name"} (then info)
-//                  {"cmd": "audio", "here"} (where calls' sound goes, this one and the next) | {"cmd": "mute", "on"}
+//                  {"cmd": "answer"} | {"cmd": "dial", "number"} | {"cmd": "end"} (hang up) | {"cmd": "audio", "here"} (where calls' sound goes, this one and the next) | {"cmd": "mute", "on"}
 // Out: {"ev": "info", "identity", "calls" (false: no PhoneCall in this Windows), "address", "power", "devices": [{id, name}], "error"?}
 //      {"ev": "state", "state": "connecting"|"connected"|"disconnected", "access"?, "error"?}
 //      (error "unregistered": Windows didn't let this app have the phone's line)
@@ -66,9 +66,13 @@ namespace MacShare
                 try
                 {
                     if (cmd == "info") Info().Wait();
-                    else if (cmd == "connect") Connect(Json.Str(m, "id", "")).Wait();
+                    else if (cmd == "connect") { Unguard(); if (Json.Bool(m, "guard", false)) { pickMic = Json.Str(m, "mic", ""); pickOut = Json.Str(m, "out", ""); Guard(Json.Str(m, "id", "")); } else Connect(Json.Str(m, "id", "")).Wait(); }
+                    else if (cmd == "release") { Unguard(); Release(); Emit(State("released", null, null)); }
                     else if (cmd == "unpair") { Unpair(Json.Str(m, "name", "")).Wait(); Info().Wait(); }
                     else if (cmd == "audio") { wantHere = Json.Bool(m, "here", true); if (hasCalls) Live.ApplyAll(); }
+                    else if (cmd == "answer") { if (hasCalls) Live.AnswerAll(); }
+                    else if (cmd == "dial") Dial(Json.Str(m, "number", ""));
+                    else if (cmd == "end") { if (hasCalls) Live.EndAll(); }
                     else if (cmd == "mute") { wantMuted = Json.Bool(m, "on", false); if (hasCalls) Live.ApplyAll(); }
                 }
                 catch (Exception e) { Console.Error.WriteLine(cmd + ": " + e.Message); }
@@ -149,6 +153,98 @@ namespace MacShare
             Emit(o);
         }
 
+        // ---- an iPhone's line (guard): only while a call can be heard and spoken here ----
+        // An iPhone moves its call to a headset by itself. With no microphone here (or only Stereo Mix, or the
+        // phone's own) nobody hears anything, and who calls hears themselves: so the line is up only with a real
+        // microphone and speaker, and let go at once without them, which gives the iPhone its call back.
+
+        static System.Threading.Timer guard;
+        static string guardId = "", guardWhy = "", pickMic = "", pickOut = ""; // picked: the names of the ones TwinDesk plays the call through itself (shared/callbridge.js)
+        static int guarding;
+
+        static void Guard(string id)
+        {
+            guardId = id;
+            guardWhy = "?";
+            guard = new System.Threading.Timer(o => Look(), null, 0, 3000);
+        }
+
+        static void Unguard()
+        {
+            if (guard != null) { guard.Dispose(); guard = null; }
+        }
+
+        static async void Look()
+        {
+            if (System.Threading.Interlocked.Exchange(ref guarding, 1) == 1) return;
+            try
+            {
+                string id = guardId;
+                string why = await Missing(id);
+                if (guard == null || why == guardWhy) return;
+                guardWhy = why;
+                if (why.Length == 0) { await Connect(id); return; }
+                Release();
+                Dictionary<string, object> o = State("waiting", null, null);
+                o["why"] = why;
+                Emit(o);
+            }
+            catch (Exception e) { Console.Error.WriteLine("guard: " + e.Message); }
+            finally { System.Threading.Interlocked.Exchange(ref guarding, 0); }
+        }
+
+        const string FORM = "{1da5d803-d492-4edd-8c23-e0c0ffee7f0e} 0"; // the endpoint's form factor
+        const string BUS = "{a45c254e-df1c-4efd-8020-67d146a850e0} 24"; // what lists its device: BTHENUM, BTHHFENUM for Bluetooth
+
+        // "": calls can sound here. Else what's missing: "mic", "speaker", or "headset" (a Bluetooth one is connected).
+        static async Task<string> Missing(string id)
+        {
+            if (pickMic.Length > 0 || pickOut.Length > 0)
+            {
+                if (pickMic.Length > 0 ? !await Here(pickMic, DeviceClass.AudioCapture) : !await Usable(Windows.Media.Devices.MediaDevice.GetDefaultAudioCaptureId(Windows.Media.Devices.AudioDeviceRole.Default), new[] { 4, 5, 6 }, DeviceClass.AudioCapture)) return "mic";
+                return pickOut.Length > 0 && !await Here(pickOut, DeviceClass.AudioRender) ? "speaker" : "";
+            }
+            string mic = Windows.Media.Devices.MediaDevice.GetDefaultAudioCaptureId(Windows.Media.Devices.AudioDeviceRole.Communications);
+            // Microphone, Headset, Handset: not a line in or Stereo Mix
+            if (!await Usable(mic, new[] { 4, 5, 6 }, DeviceClass.AudioCapture)) return "mic";
+            string spk = Windows.Media.Devices.MediaDevice.GetDefaultAudioRenderId(Windows.Media.Devices.AudioDeviceRole.Communications);
+            if (!await Usable(spk, null, DeviceClass.AudioRender)) return "speaker";
+            PhoneLineTransportDevice d = PhoneLineTransportDevice.FromId(id);
+            if (d != null && d.AudioRoutingStatus == TransportDeviceAudioRoutingStatus.CannotRouteToLocalDevice) return "headset";
+            return "";
+        }
+
+        // The default one; a Bluetooth default (Windows makes the phone's own line one, once it's up) counts by the others there are.
+        static async Task<bool> Usable(string id, int[] forms, DeviceClass kind)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            string[] want = { FORM, BUS };
+            DeviceInformation d = await DeviceInformation.CreateFromIdAsync(id, want);
+            if (!OnBluetooth(d)) return IsForm(d, forms);
+            foreach (DeviceInformation x in await DeviceInformation.FindAllAsync(kind == DeviceClass.AudioCapture ? Windows.Media.Devices.MediaDevice.GetAudioCaptureSelector() : Windows.Media.Devices.MediaDevice.GetAudioRenderSelector(), want))
+                if (x.IsEnabled && !OnBluetooth(x) && IsForm(x, forms)) return true;
+            return false;
+        }
+
+        static async Task<bool> Here(string name, DeviceClass kind)
+        {
+            foreach (DeviceInformation x in await DeviceInformation.FindAllAsync(kind))
+                if (x.IsEnabled && x.Name == name) return true;
+            return false;
+        }
+
+        static bool OnBluetooth(DeviceInformation d)
+        {
+            object bus;
+            return d.Properties.TryGetValue(BUS, out bus) && bus != null && bus.ToString().StartsWith("BTH", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool IsForm(DeviceInformation d, int[] forms)
+        {
+            object form;
+            return forms == null || (d.Properties.TryGetValue(FORM, out form) && form != null && Array.IndexOf(forms, Convert.ToInt32(form)) >= 0);
+        }
+
         // Allowed, registered as the app for this phone line (in Phone Link's place), then the
         // hands-free link up: the phone lists this PC as a headset for calls.
         static async Task Connect(string id)
@@ -218,6 +314,15 @@ namespace MacShare
         static void OnCallState(object s, object e)
         {
             Live.Refresh();
+        }
+
+        // A number called through the phone's line.
+        static void Dial(string number)
+        {
+            PhoneLine l = null;
+            lock (gate) foreach (PhoneLine x in lines.Values) { l = x; break; }
+            if (l == null || number.Length == 0) { Console.Error.WriteLine("dial: no phone line"); return; }
+            l.Dial(number, "");
         }
 
         // Its Bluetooth address, from either kind of id ("...&384A8081BFCF_C00000000#..."), to match a line to it.
@@ -297,6 +402,7 @@ namespace MacShare
                     o["status"] = st.ToString().ToLowerInvariant();
                     o["here"] = live && c.AudioDevice == PhoneCallAudioDevice.LocalDevice;
                     o["muted"] = live && c.IsMuted;
+                    if (live) Who(c, o);
                     Emit(o);
                 }
                 catch (Exception e) { Console.Error.WriteLine("call: " + e.Message); }
@@ -307,6 +413,44 @@ namespace MacShare
                 List<PhoneCall> now;
                 lock (gate) now = new List<PhoneCall>(calls.Values);
                 foreach (PhoneCall c in now) Apply(c);
+            }
+
+            public static void AnswerAll()
+            {
+                List<PhoneCall> now;
+                lock (gate) now = new List<PhoneCall>(calls.Values);
+                foreach (PhoneCall c in now)
+                {
+                    if (c.Status != PhoneCallStatus.Incoming) continue;
+                    PhoneCallOperationStatus r = c.AcceptIncoming();
+                    if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("answer: " + r);
+                }
+            }
+
+            // Who it is, as the phone says it over the hands-free (often only the number).
+            static void Who(PhoneCall c, Dictionary<string, object> o)
+            {
+                try
+                {
+                    PhoneCallInfo i = c.GetPhoneCallInfo();
+                    if (i == null) return;
+                    o["name"] = i.DisplayName ?? "";
+                    o["number"] = i.PhoneNumber ?? "";
+                    o["out"] = i.CallDirection == PhoneCallDirection.Outgoing;
+                }
+                catch (Exception e) { Console.Error.WriteLine("who: " + e.Message); }
+            }
+
+            // The call under way (or ringing) ended from here.
+            public static void EndAll()
+            {
+                List<PhoneCall> now;
+                lock (gate) now = new List<PhoneCall>(calls.Values);
+                foreach (PhoneCall c in now)
+                {
+                    PhoneCallOperationStatus r = c.Status == PhoneCallStatus.Incoming ? c.RejectIncoming() : c.End();
+                    if (r != PhoneCallOperationStatus.Succeeded) Console.Error.WriteLine("end: " + r);
+                }
             }
 
             static void Apply(PhoneCall c)

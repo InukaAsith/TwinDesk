@@ -26,7 +26,7 @@ final class Peer: NSObject, LinkEvents, PeerServerHandler {
     private let work = DispatchQueue(label: "td.peer.work")
 
     // main
-    private(set) var role = "" // "" | host | guest
+    @Synced private(set) var role = "" // (discovery reads it on its queue: Core.free) "" | host | guest
     private(set) var peerId = ""
     private(set) var peerName = ""
     private(set) var peerModel = ""

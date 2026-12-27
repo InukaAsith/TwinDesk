@@ -71,7 +71,7 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
             "calls": ["perm": "none", "missing": ["iOS keeps calls to itself"]],
             "messages": ["perm": "none", "missing": ["iOS keeps messages to itself"]],
             "media": ["perm": PhotoAccess.now.wire, "remove": true, "backup": true],
-            "files": ["perm": "ok"],
+            "files": ["perm": "ok", "one": true, "folders": true], // one: fs.save takes a batch (one file or folder, quietly)
             "bt": [String: Any](),
             "opens": false,
         ])
@@ -111,7 +111,7 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
         case "media.delete": if mediaOn { delete((m["ids"] as? [String]) ?? []) }
         case "fs.list": if filesOn { work.async { self.core.send(self.fsList(m)) } }
         case "fs.do": if filesOn { work.async { self.core.send(self.fsDo(m)) } }
-        case "fs.save": if filesOn { fsSave((m["paths"] as? [String]) ?? []) }
+        case "fs.save": if filesOn { fsSave((m["paths"] as? [String]) ?? [], batch: m.str("batch", max: 64)) }
         case "fs.expect": if filesOn { fsExpect(m.str("batch", max: 64), m.str("path", max: 1000)) }
         default: return false
         }
@@ -369,7 +369,10 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
     // (downloaded from iCloud if need be), else, for a photo, its image data as Photos hands it out.
     // Always calls back (an empty list when none could be read).
     func originals(_ list: [String], _ done: @escaping ([URL]) -> Void) {
-        let assets = list.prefix(500).compactMap { asset($0) }
+        originals(of: list.prefix(500).compactMap { asset($0) }, done)
+    }
+
+    func originals(of assets: [PHAsset], _ done: @escaping ([URL]) -> Void) {
         guard !assets.isEmpty else { return done([]) }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("photos-" + UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -516,7 +519,8 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
     }
 
     // To the computer, folders with what's in them (their paths kept).
-    private func fsSave(_ paths: [String]) {
+    // batch: one file or folder dragged out of Phone Files there, quietly (as Photo backup's).
+    private func fsSave(_ paths: [String], batch: String) {
         let fm = FileManager.default
         var urls: [URL] = [], rels: [String] = []
         for p in paths.prefix(500) {
@@ -532,7 +536,11 @@ final class Hub: Feature, PHPhotoLibraryChangeObserver {
                 rels.append(String(u.standardizedFileURL.path.dropFirst(base.count + 1)))
             }
         }
-        if !urls.isEmpty { core.files.send(urls, rels: rels) }
+        if batch.isEmpty {
+            if !urls.isEmpty { core.files.send(urls, rels: rels) }
+        } else if urls.isEmpty || !core.files.send(urls, kind: "backup", rels: rels, batch: batch) {
+            core.send(msg("fs.done", ["ref": batch, "ok": false]))
+        }
     }
 
     private func fsExpect(_ batch: String, _ path: String) {

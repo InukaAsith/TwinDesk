@@ -44,6 +44,27 @@ func shouldDeferSyntheticKeyDown(
   return !SyntheticModsFlags.hasStandardModifier(flags)
 }
 
+/// Where a key release belongs. A key can sit in both sets: pressed at home, then capture
+/// starts and its autorepeat goes to the other machine. That release must follow the press
+/// to the other machine, or the key stays down there (#574) — remote wins over local.
+enum KeyReleaseRoute {
+  case local    // pressed at home only: release at home
+  case deferred // press deferred to the session tap: the release follows it there
+  case remote   // press went to the other machine: forward the release
+}
+
+func keyReleaseRoute(
+  keyVK: UInt16,
+  localDown: Set<UInt16>,
+  remoteDown: Set<UInt16>,
+  deferredKeys: Set<UInt16> = []
+) -> KeyReleaseRoute? {
+  if deferredKeys.contains(keyVK) { return .deferred }
+  if remoteDown.contains(keyVK) { return .remote }
+  if localDown.contains(keyVK) { return .local }
+  return nil
+}
+
 struct SyntheticMods {
   private enum Kind: Int, CaseIterable {
     case shift, control, alternate, command

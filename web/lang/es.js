@@ -3,7 +3,7 @@ window.TwinDeskWeb = { lang: 'es', messages: {
   "App": "App",
   "Browser tab": "Pestaña del navegador",
   "Crafted with ☕ and ❤️ in Sri Lanka 🇱🇰": "Hecho con ☕ y ❤️ en Sri Lanka 🇱🇰",
-  "Designed and built TwinDesk · inukaasith.vercel.app": "Diseñó y creó TwinDesk · inukaasith.vercel.app",
+  "Designed and built TwinDesk · inukaasith.com": "Diseñó y creó TwinDesk · inukaasith.com",
   "Downloads for macOS, Windows, Linux, Android and iPhone": "Descargas para macOS, Windows, Linux, Android y iPhone",
   "Free and open source. Copyright © 2026 inukaasith": "Libre y de código abierto. Copyright © 2026 inukaasith",
   "GNU General Public License v3": "Licencia Pública General GNU v3",
@@ -621,5 +621,11 @@ window.TwinDeskWeb = { lang: 'es', messages: {
   "Turn the phone to move the pointer · tap to click": "Gira el teléfono para mover el puntero · toca para hacer clic",
   "Use this {device} as a trackpad, keyboard, air mouse, presentation remote or gamepad for {name}.": "Usa este {device} como trackpad, teclado, ratón aéreo, mando de presentaciones o mando de juegos para {name}.",
   "Laser": "Láser",
-  "Hold to point the laser": "Mantén para apuntar con el láser"
+  "Hold to point the laser": "Mantén para apuntar con el láser",
+  "Gyro": "Giroscopio",
+  "Controller": "Mando",
+  "gamepad|Share": "Share",
+  "gamepad|Options": "Options",
+  "{name} sees it as a PlayStation DualShock 4": "{name} lo ve como un DualShock 4 de PlayStation",
+  "The controller’s gyro is this device’s own. Allow TwinDesk to read its motion.": "El giroscopio del mando es el de este dispositivo. Permite que TwinDesk lea su movimiento.",
 } };

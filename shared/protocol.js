@@ -183,6 +183,7 @@
       DRAG_CANCEL: 'drag.cancel', // owner->receiver {drag}
       DRAG_END: 'drag.end', // receiver->owner {drag, result: 'dropped'|'cancelled'|'failed', where?}
       DRAG_POLICY: 'drag.policy', // both {accept}: this side takes drags across the edge (assume true until told)
+      FLICK: 'flick', // either {id, do: hold|at|go|off|pics, side?, at?, count?, drag?, files?: [{name, dir?, thumb?}]}: files at or over your `side`, `at` along it: draw it (shared/flick.js). The files go as ever
       // Notifications, Send files, copy/paste files with shortcuts
       NOTIF: 'notif', // either {id, app, appName, title, subtitle, body, at}: a notification on the sender
       NOTIF_POLICY: 'notif.policy', // either {accept}: this side shows the other's notifications
@@ -317,9 +318,9 @@
       // The Deck (shared/deck.js): a phone's or web device's buttons that this computer runs.
       PERF_ASK: 'perf.ask', // phone->computer {}: how busy it is, once (its dev.state said perf: 1; shared/perf.js)
       PERF: 'perf', // computer->phone {cpu?, ram?, memTotal, temp?, disk?, net?, battery?, charging?}
-      DECK_OFFER: 'deck.offer', // computer->phone {v}: this computer has the Deck on (none: no Deck page anywhere)
+      DECK_OFFER: 'deck.offer', // computer->phone {v, off?}: this computer has the Deck on (none: no Deck page anywhere); off: turned off while connected
       DECK_HELLO: 'deck.hello', // device->computer {}: it has a Deck
-      DECK_LAYOUT: 'deck.layout', // computer->device {layout (no paths), can: [action kinds], caps, mac} | {off: true} (TwinDesk Web, module off)
+      DECK_LAYOUT: 'deck.layout', // computer->device {layout (no paths), can: [action kinds], caps, mac} | {off: true} (TwinDesk Web, module or page's switch off)
       DECK_RUN: 'deck.run', // device->computer {id}: a tile
       DECK_DONE: 'deck.done', // computer->device {id, ok, why?}
       DECK_SAVE: 'deck.save', // device->computer {layout}: edited there
@@ -327,14 +328,18 @@
       DECK_CLIP: 'deck.clip', // computer->device {text}: Clipboard › Send
       DECK_SET: 'deck.set', // device->computer {id, value 0-1}: a slider tile, while it's dragged; a mixer widget {id, app, value | mute}
       DECK_STATE: 'deck.state', // device->computer {} / computer->device {state: {volume, muted, micVolume, micMuted, outputs, inputs, bt, displays, dark, dnd}}
-      DECK_WINS: 'deck.wins', // device->computer {} / computer->device {apps: [{key, name, icon, windows: [{wid, title, display}]}], displays, front}
-      DECK_PLACE: 'deck.place', // device->computer {wid, display, zone?: {x, y, w, h} of 12, restore?: a minimized one brought back, op?: close|min|max|full: its own buttons} -> deck.done {id: 'place'}
+      DECK_WINS: 'deck.wins', // device->computer {} / computer->device {apps: [{key, name, icon, windows: [{wid, title, display}]}], displays, front, desks?: the virtual desktops [{id, name, on?, display?, windows: [{wid, key, title, display, f}]}], deskCan: {add?, move?}}
+      DECK_PLACE: 'deck.place', // device->computer {wid, display, zone?: {x, y, w, h} of 12, restore?: a minimized one brought back, op?: close|min|max|full: its own buttons} or {desk, wid?}: to that virtual desktop ('new': a new one), or that window onto it; only for desks in deck.wins -> deck.done {id: 'place'}
       DECK_ARRANGE: 'deck.arrange', // device->computer {display, items: [{key, wid?, zone}]}: several apps at once, the ones not running opened -> deck.done {id: 'arrange'}
       REMOTE_LASER: 'remote.laser', // phone->computer {on}: the presentation remote's laser dot here, following the pointer (shared/laser.js)
       REMOTE_RELEASE: 'remote.release', // let go of every key and button the remote holds
       // {b, lx, ly, rx, ry, lt, rt}, only while remote.state says pad: b the buttons (bits 0..13: A B X Y LB RB
       // Back Start L3 R3 Up Down Left Right), the sticks -1..1 (y down), the triggers 0..1; on change, at most every 8 ms
+      // remote.state also has, while pad: padKind ('xbox' | 'ds4'), padKinds (what remote.padKind may choose) and gyro
+      // (a DualShock with its motion): then remote.pad may also have b's bits 14 (PS) and 15 (the touchpad's click),
+      // g [x, y, z] degrees a second, a [x, y, z] in g (x right, y out of its face, z to the player), tp [x, y] a finger on the touchpad, 0..1.
       REMOTE_PAD: 'remote.pad',
+      REMOTE_PAD_KIND: 'remote.padKind', // phone->computer {kind: 'xbox' | 'ds4'}: the other controller there
       // ReZume (shared/rezume.js, ReZume.kt): what is in use on one side, to go on with on the other.
       // Off until turned on on both sides; offers go only to a side whose rz.policy says on.
       RZ_POLICY: 'rz.policy', // either way, after welcome and on change {on, web, docs, apps, push, windows}: this side takes the other's ReZume offers (and of which kinds; windows: an app's window, computers only)
@@ -370,7 +375,16 @@
       // computer's Bluetooth can't advertise (Windows aborts it on some adapters), so the phone advertises
       // instead and the computer links to it (shared/blepipe.js BlePhones, ios BleServe.swift); ble: Bluetooth
       // with phones is on here. Older phones ignore it and keep linking only to a computer that advertises.
-      BLE_HOST: 'ble.host',
+      BLE_HOST: 'ble.host', // steady: Bluetooth stability over battery (General): the phone looks for a lost link more often
+      // computer->iPhone or iPad {k, n}: pair over Bluetooth now (its notifications need it, shared/ancsmanager.js
+      // bond): the phone advertises with k in its INFO, the computer finds it and asks to pair; {off: true}: over.
+      // The same as opening twindesk://ancs?k=…&n=… from the computer's QR code. Older apps ignore it.
+      ANCS_BOND: 'ancs.bond',
+      // The iPhone whose Bluetooth this computer uses (shared/ancsapp.js): how the two are connected, and what its
+      // Phone and Messages pages list (iOS lets no app read them itself). Older apps ignore them.
+      ANCS_STATE: 'ancs.state', // computer->iPhone {mode: 'app'|'hybrid'|'ancs', on, stamp}: on: its Bluetooth is linked here; stamp: changes with the lists
+      ANCS_ASK: 'ancs.ask', // iPhone->computer {do: 'log'|'seen', key?}
+      ANCS_LOG: 'ancs.log', // computer->iPhone {calls: [{type, name, number, at, dur, app}], threads: [{key, name, app, sms, unread, at, items: [{at, text, from}]}]}
       // Calls, Messages and Media from a phone (shared/phonehub.js here, Hub.kt on the phone). Each is
       // off until switched on (its page here, or the phone's Overview); while one is off the phone
       // keeps nothing running for it: no listener, no observer, no query.
@@ -407,7 +421,7 @@
       FS_LIST: 'fs.list', // computer->phone {path, hidden?} | phone->computer {path, items: [{name, dir, size, at, n? (a folder's items)}], free, total, error?}
       FS_DO: 'fs.do', // computer->phone {a: 'mkdir'|'rename'|'delete', path, name? (mkdir, rename: the new name), paths? (delete), ref}
       FS_DONE: 'fs.done', // phone->computer {ref, ok, error?, path (the folder that changed)}
-      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send'); {paths: [one], batch}: that one file as drop 'backup' of this batch (phones whose hub.state files says one), or fs.done {ref: batch, ok: false}
+      FS_SAVE: 'fs.save', // computer->phone {paths}: send these here, folders with what's in them (file.offer, drop 'send'); {paths: [one], batch}: that one file (or folder, where files says folders) as drop 'backup' of this batch (phones whose hub.state files says one), or fs.done {ref: batch, ok: false}
       FS_EXPECT: 'fs.expect', // computer->phone {batch, path}: the files of this batch (file.offer, drop 'send') go into that folder
       // Shared folders (shared/foldershare.js, FolderShare.kt), on USB, Wi-Fi or Wi-Fi Direct only.
       SHARE_OFFER: 'share.offer', // phone->computer {on, port, secret, name}: its folder over WebDAV at its address, http://<it>:<port>/<secret>/<name>/; sent again when the session moves

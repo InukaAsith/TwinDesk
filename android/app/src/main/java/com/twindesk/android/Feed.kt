@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +42,14 @@ import androidx.compose.ui.unit.sp
 
 class FeedItem(val out: Boolean, val from: String, val title: String, val text: String, val at: Long, val copy: (() -> Unit)? = null)
 
-private val copyIco = lineIcon("copy", "M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7")
+internal val copyIco = lineIcon("copy", "M7 7h9.5v9.5H7z M13 7V3.5H3.5V13H7")
 private val openIco = lineIcon("open", "M11 3.5h5.5V9 M16.5 3.5 9 11 M14 12v4.5H3.5V6H8")
-private val LINK = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
+internal val LINK = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
+
+internal fun openLink(ctx: android.content.Context, text: String) {
+    val u = text.trim().let { t -> if (t.startsWith("www.", true)) "https://$t" else t }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
 
 @Composable
 internal fun FeedPage(
@@ -53,6 +59,7 @@ internal fun FeedPage(
     receive: Pair<String, String>, receiveOn: Boolean, setReceive: (Boolean) -> Unit,
     items: List<FeedItem>,
     empty: String,
+    emptyIcon: ImageVector,
     onClear: (() -> Unit)?,
     onAll: (() -> Unit)?,
     notes: @Composable ColumnScope.() -> Unit = {},
@@ -64,13 +71,7 @@ internal fun FeedPage(
     AnimatedContent(open, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "feed") { inSettings ->
         Column {
             if (inSettings) {
-                Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.clip(RoundedCornerShape(50)).clickable { open = false }.padding(end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Ico.left, null, tint = pal.accent, modifier = Modifier.size(20.dp))
-                        Text(tr("Back"), color = pal.accent, fontSize = 15.sp)
-                    }
-                    Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
-                }
+                BackHead(title) { open = false }
                 settings()
             } else {
                 PageHead(title, desc)
@@ -94,7 +95,7 @@ internal fun FeedPage(
                         if (onClear != null && items.isNotEmpty()) Text(tr("Clear"), color = pal.accent, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onClear))
                     }
                 }) {
-                    if (items.isEmpty()) Text(empty, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
+                    if (items.isEmpty()) Empty(listOf(emptyIcon), "", empty)
                     else Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (it in items.take(40)) Bubble(it)
                     }
@@ -132,8 +133,7 @@ private fun Bubble(it: FeedItem) {
                 Text(android.text.format.DateFormat.getTimeFormat(ctx).format(java.util.Date(it.at)), color = pal.faint, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
                 if (link) Act(openIco, tr("Open")) {
-                    val u = it.text.trim().let { t -> if (t.startsWith("www.", true)) "https://$t" else t }
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    openLink(ctx, it.text)
                 }
                 it.copy?.let { c -> Act(copyIco, tr("Copy"), c) }
             }

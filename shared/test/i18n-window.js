@@ -135,7 +135,7 @@ async function testMode(mode) {
 
     // Trigger the real selector -> sandboxed preload -> actual IPC -> settings-window reload.
     const loaded = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
-    await read('document.querySelector("#page-general select").value = "en"; document.querySelector("#page-general select").dispatchEvent(new Event("change"))');
+    await read('document.querySelector("#page-general .lang-picks [lang=\\"en\\"]").click(); document.querySelector("#page-general .lang-go button").click()');
     await loaded;
     await delay(150);
     assert.strictEqual(await read('document.documentElement.lang'), 'en');
@@ -145,7 +145,7 @@ async function testMode(mode) {
     assert.strictEqual(await read('document.querySelector("#page-general").hidden'), false);
 
     const back = new Promise((resolve) => win.webContents.once('did-finish-load', resolve));
-    await read('document.querySelector("#page-general select").value = "zh-CN"; document.querySelector("#page-general select").dispatchEvent(new Event("change"))');
+    await read('document.querySelector("#page-general .lang-picks [lang=\\"zh-CN\\"]").click(); document.querySelector("#page-general .lang-go button").click()');
     await back; await delay(100);
     assert.strictEqual(settings.ui.language, 'zh-CN');
     assert.strictEqual(await read('document.documentElement.lang'), 'zh-CN');

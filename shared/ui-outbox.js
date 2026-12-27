@@ -3,13 +3,15 @@
 // way, waiting, paused, stopped, failed or just finished, with how far it is and its buttons; and how
 // long files are kept for a device that's away (shared/outbox.js).
 //   const box = UI.outboxCard(api); body.append(box.card); box.update(s.files);
+// UI.outboxCard(api, { title, icon, only(x) }): just the rows `only` picks, no card without any (a device's Home,
+// shared/ui-live-cards.js).
 // api: setFiles({outboxHours}), transfer({op, id}). files.transfers: [{id, dir: 'in'|'out', name, files,
 // filesDone, bytes, moved, speed, left, now: [{name, size, moved}], peerName, state, error, at, can: [op]}].
 // Rows are kept and only what changed in them is written: it's called twice a second while files move.
 'use strict';
 
 (function () {
-  UI.outboxCard = (api) => {
+  UI.outboxCard = (api, { title = '', only = null, icon = null } = {}) => {
     const t = (k, v) => I18n.t(k, v);
     const { el } = UI;
     const act = (op, id) => api.transfer({ op, id });
@@ -25,7 +27,15 @@
       cancelAll: UI.button(t('Cancel all'), () => act('cancelAll'), 'small'),
       clear: UI.button(t('Clear finished'), () => act('clear'), 'small'),
     };
-    const card = UI.card(t('Transfers'), [list, none, keepRow], { cls: 'keep-on', actions: Object.values(all) });
+    // On Home: its icon and title in the card, above its rows.
+    function headRow() {
+      const row = UI.row(t(title), '', [UI.btnIcon(UI.button(t('See all'), () => UI.go('files'), 'small'), 'all')]);
+      row.classList.add('lc-row');
+      if (icon) row.prepend(icon);
+      return row;
+    }
+    const card = only ? UI.card('', [headRow(), list], { cls: 'keep-on' })
+      : UI.card(t('Transfers'), [list, none, keepRow], { cls: 'keep-on', actions: Object.values(all) });
     const rows = new Map(); // id -> row
     let order = '';
 
@@ -51,11 +61,10 @@
 
     function make(x) {
       const r = { name: el('div', { class: 'hist-preview' }), who: el('div', { class: 'hint' }), now: el('div', { class: 'hint' }), bar: el('div', { class: 'bar' }, [el('span')]), status: el('div', { class: 'hint' }), acts: el('div', { class: 'transfer-acts' }) };
-      r.el = el('div', { class: 'hist-item' }, [
+      r.el = el('div', { class: 'hist-item xfer' }, [
         el('span', { class: `hist-dir ${x.dir}` }, [UI.icon(x.dir === 'in' ? 'down' : 'up')]),
-        el('div', { class: 'hist-text' }, [r.name, r.who, r.now, r.bar, r.status, r.acts]),
+        el('div', { class: 'hist-text' }, [el('div', { class: 'xfer-head' }, [r.name, r.who]), r.now, r.bar, r.status]), r.acts,
       ]);
-      r.acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
       return r;
     }
     const text = (n, s) => { if (n.textContent !== s) n.textContent = s; };
@@ -77,13 +86,14 @@
       if (k === r.can) return; // a button being pressed stays the same one
       r.can = k;
       const l = labels(x);
-      r.acts.replaceChildren(...can.map((o) => UI.button(l[o], () => act(o, x.id), 'small')));
+      r.acts.replaceChildren(...can.map((o) => UI.button(l[o], () => act(o, x.id), 'small grow')));
     }
 
     const update = (f) => {
       if (!f) return;
       keep.set(f.outboxHours === undefined ? 24 : f.outboxHours);
-      const items = Array.isArray(f.transfers) ? f.transfers : [];
+      const items = (Array.isArray(f.transfers) ? f.transfers : []).filter((x) => !only || only(x));
+      if (only) card.hidden = !items.length;
       none.hidden = !!items.length;
       list.hidden = !items.length;
       for (const [op, b] of Object.entries(all)) b.hidden = op === 'clear' ? !items.some((x) => x.id.startsWith('f:')) : items.filter((x) => x.can.includes(op.replace('All', ''))).length < 2;

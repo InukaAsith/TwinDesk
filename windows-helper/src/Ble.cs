@@ -67,8 +67,9 @@ namespace MacShare
         // each made a service for the same UUID, and Windows aborted the advertising of the new one.
         readonly SemaphoreSlim starting = new SemaphoreSlim(1, 1);
 
-        public async Task Start(string info)
+        public async Task Start(string info, bool persist = false)
         {
+            backoff.Persist = persist; // forced "PC hosts": keep retrying advertising, never fall back
             await starting.WaitAsync();
             try { await StartOne(info); }
             finally { starting.Release(); }
@@ -491,6 +492,14 @@ namespace MacShare
                 try { watcher.Stop(); } catch (Exception) { }
                 watcher = null;
             }
+        }
+
+        // A paired phone by its own address, with no advertisement: found if its app has our service there.
+        public void Look(string dev)
+        {
+            ulong addr;
+            if (!ulong.TryParse(dev, System.Globalization.NumberStyles.HexNumber, null, out addr)) return;
+            Task.Run(() => ReadInfo(addr, dev));
         }
 
         void OnAdvertisement(BluetoothLEAdvertisementWatcher w, BluetoothLEAdvertisementReceivedEventArgs args)

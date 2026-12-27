@@ -114,4 +114,20 @@ function sweepLater(incoming, received, partials = null) {
   if (t.unref) t.unref();
 }
 
-module.exports = { receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater };
+// Files › Recent: a received item dragged out of the window (webContents.startDrag). recent: the receiver's
+// list; at: the entry's time, never a path from the page. A batch of several goes whole: `all`, its paths,
+// which stays out of the state sent to the page (not enumerable).
+function dragOut(sender, recent, at) {
+  const r = (Array.isArray(recent) ? recent : []).find((x) => x && x.at === at && x.ok !== false && x.path);
+  if (!r) return false;
+  const files = (r.all || [r.path]).filter((p) => fs.existsSync(p)).slice(0, 1000);
+  if (!files.length) return false;
+  const { nativeImage } = require('electron');
+  const os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'windows' : 'linux';
+  const icon = nativeImage.createFromPath(path.join(__dirname, '..', os, 'assets', 'sidebar-icon@2x.png')).resize({ width: 48 });
+  try { sender.startDrag({ file: files[0], ...(files.length > 1 ? { files } : {}), icon }); } catch (_) { return false; } // let go meanwhile
+  return true;
+}
+const keepAll = (entry, all) => { if (Array.isArray(all) && all.length > 1) Object.defineProperty(entry, 'all', { value: all.slice() }); };
+
+module.exports = { dragOut, keepAll, receivedDir, normalizeFolder, redirectTo, redirected, taken, uniquePath, placeFile, batchPath, sweepParts, sweepLater };

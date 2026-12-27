@@ -34,7 +34,7 @@
     const stateEl = el('span', { class: 'state' });
     const navLabel = el('span', { class: 'label', text: t(def.title) });
     const tile = el('span', { class: 'tile' }, [UI.icon(def.icon || def.id)]);
-    tile.style.background = def.color; // CSSOM, allowed by the CSP (inline style attributes aren't)
+    UI.glassIcon(tile, def.color, def.icon || def.id);
     const navBtn = el('button', { class: 'nav-item', attrs: { role: 'tab', 'aria-controls': 'page-' + def.id } }, [
       tile,
       navLabel,
@@ -72,7 +72,7 @@
     const art = FeatureArt.has(def.id) ? FeatureArt.create(def.id, {
       color: def.color,
       keep: !def.master, // without a switch at the top, an introduction once
-      inline: ['messages', 'calls', 'media'].includes(def.id), // empty while off: the picture under the page's own top
+      inline: FeatureArt.OFF.includes(def.id), // empty while off: the picture under the page's own top
       onDismiss: () => UI.state && renderPage(views.get(def.id), UI.state),
     }) : null;
     if (art && !art.inline) page.append(art.el);
@@ -149,7 +149,7 @@
       } catch (e) { /* its state isn't there yet */ }
       if (!off && v.art.seen) v.art.seen(); // turned on once: Share screen's introduction is done
       v.art.set(!limited && off);
-      v.body.hidden = !v.art.inline && !v.art.el.hidden;
+      v.body.hidden = v.art.whole && !v.art.el.hidden;
     }
     if (v.devTag) { // the selected device's name on the sections that show its settings and data
       const n = M.isScoped(v.def.id) && s.session ? s.session.name : '';
@@ -192,7 +192,7 @@
         : !!v.def.web || !!(v.def.hidden && v.def.hidden(s));
       if (v.navBtn.parentElement) v.navBtn.parentElement.hidden = hide;
       // Hidden for the device now in session: its version of this page (shared/ui-kinds.js), else the start.
-      if (hide && current === v && UI.tourPeek !== v.def.id) { const twin = UI.webDev ? v.def.id : UI.pick(v.def.id, s); show(twin !== v.def.id ? twin : M.firstSection(kindOfState(s), availableFor(kindOfState(s))), false); }
+      if (hide && current === v && UI.tourPeek !== v.def.id) { const twin = UI.webDev ? v.def.id : UI.pick(v.def.id, s); show(twin !== v.def.id ? twin : UI.ancsMode(s) ? 'ancs-home' : M.firstSection(kindOfState(s), availableFor(kindOfState(s))), false); }
     }
     // A group with every tab hidden takes its gap with it.
     for (const v of views.values()) if (v.gap) v.gap.hidden = [...views.values()].every((x) => x.gap !== v.gap || !x.navBtn.parentElement || x.navBtn.parentElement.hidden);
@@ -330,7 +330,7 @@
       const subs = new Map(tiles.map((tile) => [tile.id, tile.sub]));
       for (const b of $('phones').children) {
         const sub = b.querySelector('.phone-sub');
-        if (sub && subs.has(b.dataset.id) && sub.textContent !== subs.get(b.dataset.id)) sub.textContent = subs.get(b.dataset.id);
+        if (sub && subs.has(b.dataset.id)) UI.phoneSub(sub, subs.get(b.dataset.id));
       }
       return;
     }
@@ -353,7 +353,7 @@
         title: tile.state === 'via' ? t('{name} is reached through {via}', { name: tile.name, via: tile.via.join(', ') }) : tile.action === 'connect' ? t('Connect to {name}', { name: tile.name }) : tile.name,
       }, [
         wall,
-        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: tile.name }), el('span', { class: 'phone-sub', text: tile.sub })]),
+        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: tile.name }), UI.phoneSub(el('span', { class: 'phone-sub' }), tile.sub)]),
         tile.connected ? el('span', { class: 'dot good' }) : tile.state === 'connecting' ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : tile.state === 'via' ? el('span', { class: 'pill muted', text: t('via {via}', { via: tile.via[0] || '…' }) }) : null,
       ]);
       b.dataset.id = tile.id;
@@ -465,10 +465,10 @@
   $('pair-cancel').onclick = () => api.cancelPair();
   PairPop.attach($('banner'), $('pair-match')); // the popup over the window, Allow there presses this one
   window.addEventListener('macshare-go', (e) => show(e.detail, true));
-  api.onGo((tab) => typeof tab === 'string' && views.has(tab) && show(tab, true));
+  api.onGo((to) => { const tab = UI.trayGo(to); return typeof tab === 'string' && views.has(tab) && show(tab, true); });
 
   // ↑/↓ move between tabs while the sidebar has focus.
-  for (const list of [nav, $('nav-pins')]) list.addEventListener('keydown', (e) => {
+  nav.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const ids = [...views.keys()].filter((id) => { const v = views.get(id); return !v.def.navHidden && !(v.def.hidden && UI.state && v.def.hidden(UI.state)); });

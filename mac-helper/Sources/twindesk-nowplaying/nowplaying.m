@@ -6,7 +6,8 @@
 // Loaded, it starts a thread of its own (the loader's lock is held until the constructor returns,
 // and MediaRemote loads more as it goes) and perl sleeps: one JSON line on stdout whenever what plays changes
 //   {title, artist, album, app, bundle, playing, duration, art: 'data:image/jpeg;base64,…' | ''}
-// ({} when nothing plays), and commands one a line on stdin: play, pause, toggle, next, previous.
+// ({} when nothing plays), and commands one a line on stdin: play, pause, toggle, next, previous; seek <seconds>;
+// position, answered by one line {position, duration} (seconds; {position: null}: nothing plays, or it doesn't say).
 // stdin closed (TwinDesk gone): it exits.
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
@@ -19,12 +20,14 @@ typedef void (*GetClientFn)(dispatch_queue_t, void (^)(id));
 typedef NSString *(*ClientStrFn)(id);
 typedef void (*RegisterFn)(dispatch_queue_t);
 typedef Boolean (*SendFn)(int, NSDictionary *);
+typedef void (*SeekFn)(double);
 
 static GetInfoFn getInfo;
 static GetPlayingFn getPlaying;
 static GetClientFn getClient;
 static ClientStrFn clientBundle, clientParent;
 static SendFn sendCommand;
+static SeekFn setElapsed;
 static dispatch_queue_t q;
 static NSString *last = @"";
 static NSString *lastArtKey = @"";
@@ -108,12 +111,31 @@ static void read_(void) {
     });
 }
 
+// Where what plays is now. The player says where it was at some moment: while it plays, it has gone on since. Said
+// only when asked, and never kept as the last line: it isn't a change of what plays.
+static void position(void) {
+    getInfo(q, ^(NSDictionary *info) {
+        NSNumber *at = info[@"kMRMediaRemoteNowPlayingInfoElapsedTime"], *dur = info[@"kMRMediaRemoteNowPlayingInfoDuration"], *rate = info[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"];
+        NSDate *when = info[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
+        if (![at isKindOfClass:[NSNumber class]] || !isfinite(at.doubleValue)) { printf("{\"position\":null}\n"); fflush(stdout); return; }
+        double p = at.doubleValue;
+        double r = [rate isKindOfClass:[NSNumber class]] && isfinite(rate.doubleValue) ? rate.doubleValue : 0;
+        if (r > 0 && [when isKindOfClass:[NSDate class]]) p += MAX(0, -when.timeIntervalSinceNow) * r;
+        double d = [dur isKindOfClass:[NSNumber class]] && isfinite(dur.doubleValue) ? dur.doubleValue : 0;
+        if (d > 0) p = MIN(p, d);
+        printf("{\"position\":%.1f,\"duration\":%.1f}\n", MAX(0, p), d);
+        fflush(stdout);
+    });
+}
+
 static void commands(void) {
     // MediaRemote's commands: 0 play, 1 pause, 2 toggle, 4 next, 5 previous.
     NSDictionary *codes = @{ @"play": @0, @"pause": @1, @"toggle": @2, @"next": @4, @"previous": @5 };
     char line[64];
     while (fgets(line, sizeof line, stdin)) {
         NSString *c = [[NSString stringWithUTF8String:line] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([c isEqualToString:@"position"]) { dispatch_async(q, ^{ position(); }); continue; }
+        if ([c hasPrefix:@"seek "] && setElapsed) setElapsed(MAX(0, [c substringFromIndex:5].doubleValue));
         NSNumber *n = codes[c];
         if (n && sendCommand) sendCommand(n.intValue, nil);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 400 * NSEC_PER_MSEC), q, ^{ read_(); });
@@ -129,6 +151,7 @@ static void run(void) {
     clientBundle = (ClientStrFn)dlsym(h, "MRNowPlayingClientGetBundleIdentifier");
     clientParent = (ClientStrFn)dlsym(h, "MRNowPlayingClientGetParentAppBundleIdentifier");
     sendCommand = (SendFn)dlsym(h, "MRMediaRemoteSendCommand");
+    setElapsed = (SeekFn)dlsym(h, "MRMediaRemoteSetElapsedTime");
     RegisterFn reg = (RegisterFn)dlsym(h, "MRMediaRemoteRegisterForNowPlayingNotifications");
     if (!getInfo || !getPlaying || !getClient) { printf("{\"error\":\"no MediaRemote\"}\n"); fflush(stdout); exit(2); }
     q = dispatch_queue_create("td.nowplaying", DISPATCH_QUEUE_SERIAL);

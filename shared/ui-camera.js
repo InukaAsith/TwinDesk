@@ -80,6 +80,9 @@
     } else UI.api.camera({ do: on ? 'view' : 'close', show, ...(on && p ? { id: p.id } : {}) });
   }
 
+  // For a device's Home (shared/ui-live-cards.js).
+  UI.webcam = { on: running, name: sourceName, stop() { cur = UI.state; start(false); } };
+
   UI.tab({
     id: 'camera',
     group: 'More',
@@ -116,7 +119,7 @@
         });
       }
 
-      const facingSeg = UI.segmented([{ value: 'back', label: window.I18n ? tr('camera.back') : 'Back' }, { value: 'front', label: window.I18n ? tr('camera.front') : 'Front' }], (v) => {
+      const facingSeg = UI.segmented([{ value: 'back', icon: 'back', label: window.I18n ? tr('camera.back') : 'Back' }, { value: 'front', icon: 'front', label: window.I18n ? tr('camera.front') : 'Front' }], (v) => {
         facing = v;
         facingSeg.set(v);
         if (cur && running(cur)) api.phoneCamera(true, { facing: v }); // switches in the same window
@@ -204,8 +207,8 @@
       const pads = UI.padCard ? UI.padCard() : null; // Controller sharing (shared/ui-pads.js)
       // Two tabs, Camera and Controller, each with its own switch; the page's switch turns both on or off.
       const tabs = pads ? UI.tabbed('camera', [
-        { id: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
-        { id: 'controller', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
+        { id: 'camera', icon: 'camera', title: tr('Camera'), cards: [photoCard, picCard, vCard, ourCard, note], toggle: { get: (s) => !!(s.camera && s.camera.on), set: (v) => cam({ do: 'on', on: v }) } },
+        { id: 'controller', icon: 'pad', title: tr('Controller'), cards: pads.cards, toggle: { get: (s) => !!(s.pads && s.pads.on), set: (v) => api.setPads({ on: v }), disabled: (s) => !s.pads } },
       ]) : null;
       if (tabs) body.append(tabs);
       else body.append(photoCard, picCard, vCard, ourCard, note);

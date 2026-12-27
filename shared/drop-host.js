@@ -78,7 +78,7 @@ function dropHost(o) {
     const id = typeof a.id === 'string' ? a.id : '';
     switch (a.do) {
       case 'view': return room.view();
-      case 'send': return room.post({ to: a.to, text: a.text });
+      case 'send': { const r = room.post({ to: a.to, text: a.text }); return r.ok ? { ...r, off: room.offFor(a.to) } : r; }
       case 'files': {
         let paths = Array.isArray(a.paths) ? a.paths.filter((p) => typeof p === 'string') : null;
         if (!paths) paths = o.pick ? await o.pick() : [];
@@ -91,6 +91,7 @@ function dropHost(o) {
           else out.bad.push(path.basename(p));
         }
         out.ok = !out.big.length && !out.bad.length;
+        if (out.sent) out.off = room.offFor(a.to);
         return out;
       }
       case 'del': return { ok: room.del(id, a.all === true) };

@@ -93,21 +93,33 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 70px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
-.search-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.2)); }
-.search-bar svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; opacity: 0.7; }
-.search-input { flex: 1; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.search-bar { display: flex; align-items: center; gap: 12px; min-height: 54px; box-sizing: border-box; padding: 9px 16px; border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.2)); }
+.search-bar svg { width: 19px; height: 19px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; opacity: 0.7; }
+.search-pop .search-input, .search-pop .search-input:focus { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; color: inherit; font: inherit; font-size: 17px; }
+.search-input::placeholder { color: var(--muted); opacity: 1; }
 .search-input::-webkit-search-cancel-button { display: none; }
-.search-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; }
+.search-list { list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto; scrollbar-width: thin; }
 .search-list:empty { display: none; }
-.search-item { display: flex; align-items: baseline; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-.search-item.on { background: var(--accent, #0a84ff); color: #fff; }
-.search-item.on .search-where { color: rgba(255, 255, 255, 0.8); }
+.search-item { display: flex; align-items: center; gap: 12px; min-height: 40px; box-sizing: border-box; padding: 5px 11px; border-radius: 10px; }
+.search-ic { display: contents; }
+.search-ic > svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.search-item.on { background: color-mix(in srgb, var(--text) 11%, transparent); }
+.search-item.on .search-ic > svg { opacity: 1; }
 .search-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-where { flex: none; font-size: 12px; color: var(--muted, #888); }
-.search-empty { margin: 0; padding: 12px 16px 14px; }
-/* The search pill, level with the page's title: drawn as the style's other controls (Simple: the
-   control's fill, its line and shadow); with Glass, Liquid Glass (a translucent, blurred lens with a
-   bright rim and an inner highlight), in either theme. */
+.search-empty { margin: 0; padding: 26px 20px; text-align: center; }
+.search-first { position: relative; margin-top: 30px; }
+.search-first::before { content: attr(data-group); position: absolute; inset: -23px 11px auto; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.search-item:first-child.search-first { margin-top: 27px; }
+.search-state { min-width: 2.4em; text-align: end; }
+.search-bottom { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; box-sizing: border-box; padding: 6px 16px 6px 10px; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.2)); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.search-kinds { display: flex; gap: 2px; min-width: 0; overflow: hidden; }
+.search-kinds button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; }
+.search-kinds button:hover, .search-kinds button.on { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.search-kinds kbd { min-width: 20px; box-sizing: border-box; padding: 1px 5px; border-radius: 6px; background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); font: inherit; font-size: 11px; text-align: center; }
+.search-item.said .search-where:not(.search-state) { display: none; } /* the title over it says it */
+.search-foot { flex: none; white-space: pre; }
+/* The search pill, level with the page's title: round and flat, as the buttons. */
 .search-pill {
   flex: none;
   align-self: flex-start;
@@ -118,28 +130,14 @@
   gap: 10px;
   padding: 0 8px 0 14px;
   border-radius: 999px;
-  border: 1px solid var(--control-line, rgba(127, 127, 127, 0.3));
-  background: var(--control, var(--card, #222));
-  box-shadow: var(--shadow, none);
+  border: 0;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   color: var(--text, inherit);
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition: transform 0.2s cubic-bezier(0.34, 1.4, 0.64, 1), background-color 0.2s;
 }
-:root.glass .search-pill {
-  border-color: color-mix(in srgb, var(--text, #fff) 16%, transparent);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent), color-mix(in srgb, #fff 3%, transparent)),
-    color-mix(in srgb, var(--card, #222) 55%, transparent);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, #fff 35%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, #000 12%, transparent),
-    0 6px 18px rgba(0, 0, 0, 0.18);
-}
 .search-pill:hover { transform: scale(1.04); }
-:root.glass .search-pill:hover { border-color: color-mix(in srgb, var(--text, #fff) 26%, transparent); }
 .search-pill:active { transform: scale(0.97); }
 .search-pill svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.85; }
 .search-keys { display: inline-flex; gap: 3px; }
@@ -198,16 +196,20 @@
 .arrange-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 30px; padding: 4px 9px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .arrange-menu button:hover, .arrange-menu button:focus-visible { background: var(--accent, #0a84ff); color: #fff; outline: 0; }
 .arrange-menu button.on { font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent, #0a84ff); }
+.arrange-menu button.red:not(:hover, :focus-visible) { color: var(--red, #ff453a); }
 .arrange-menu svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .arrange-menu hr { border: 0; border-top: 1px solid var(--line, rgba(127, 127, 127, 0.25)); margin: 4px 6px; }
 .arrange-menu.icons { display: grid; grid-template-columns: repeat(7, 32px); gap: 2px; min-width: 0; }
 .arrange-menu.icons button { width: 32px; height: 32px; padding: 0; justify-content: center; }
 
 /* ---- in the sidebar ---- */
-#nav li.in-page, #nav li.mod-off, #nav-pins li.mod-off { display: none; }
-/* Multi-device, Login, Plugins, General and About: under the list, always in sight (Multi-device's window). */
-#nav-pins { list-style: none; flex: none; margin: 0; padding: 0 0 10px; max-height: 55%; overflow-x: hidden; overflow-y: auto; -webkit-app-region: no-drag; scrollbar-width: thin; }
-#nav-pins li.sep { height: 1px; background: var(--line); margin: 0 8px 8px; }
+#nav li.in-page, #nav li.mod-off { display: none; }
+/* Multi-device's window: Multi-device, Login, Plugins, General and About end the list and scroll with it, or sit at
+   the window's bottom while the list is short (one-to-one: shared/ui-home.css). */
+#side-scroll { display: flex; flex-direction: column; }
+#side-scroll > * { flex-shrink: 0; }
+#side-scroll > #nav { flex: 1 0 auto; display: flex; flex-direction: column; }
+#side-scroll > #nav > li.sep { box-sizing: border-box; height: 9px; padding-top: 8px; background-clip: content-box; margin-top: auto; } /* the padding: the space above the line when the list is long */
 #nav .nav-item.within { background: var(--nav-hover, rgba(127, 127, 127, 0.15)); font-weight: 600; }
 /* A group goes with its pages (hidden for the device in session, or turned off). */
 #nav .nav-group:not(:has(> .nav-kids > li:not([hidden]):not(.mod-off))) { display: none; }

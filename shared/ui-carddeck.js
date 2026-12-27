@@ -7,7 +7,7 @@
 // other pages (General's, Screen sharing's…). A settings card is the card itself, not a copy: on Home while
 // Home shows, back on its page after, working as there. Its … menu, Edit settings, picks which of its
 // settings show on Home and in what order (on its own page they all stay, in theirs).
-//   const d = UI.cardDeck({ page, body, key, own: [{ id, title, el, w, h, hidden, group, paint(s) }], sources(), auto });
+//   const d = UI.cardDeck({ page, body, key, own: [{ id, title, el, w, h, hidden, group, note, live, paint(s) }], sources(), auto });
 //   d.render(s) on each state.
 // sources(): [[pageId, its name], …], the pages whose cards can be added.
 // An Overview's own sections become its cards (ids ov0, ov1… in the order it makes them), hidden with it.
@@ -103,7 +103,7 @@
     const editLink = el('button', { class: 'hm-edit' }, [gear, el('span', { text: tr(editText) })]);
     foot.append(editLink);
     g = UI.homeGrid({
-      cards: [...own.map((c) => ({ id: c.id, title: c.title, el: c.el, w: c.w, h: c.h, hidden: c.hidden })),
+      cards: [...own.map((c) => ({ id: c.id, title: c.title, el: c.el, w: c.w, h: c.h, hidden: c.hidden, live: c.live, note: c.note, icon: c.icon })),
         ...[...sets.values()].map((c) => ({ id: c.id, title: c.name, el: c.holder, w: 6, h: setH, hidden: true }))],
       layout: saved, quiet: true, auto, ...(row ? { row, maxH } : {}),
       save: (lay) => { put(key, JSON.stringify(lay)); fill(); },
@@ -251,7 +251,9 @@
         const t = k.querySelector(':scope > .card-title > span, .card-title > span, h2, h3');
         return (t && t.textContent.trim()) || (k.matches('.dv-hero, :has(.dv-hero)') ? tr('This device') : tr('Card {n}', { n: i + 1 }));
       };
+      const kind = (def.for || ['computer'])[0];
       const own = kids.map((k, i) => ({ id: 'ov' + i, title: title(k, i), el: k, w: 12, h: 3, group: tr('This device') }));
+      own.unshift(...(UI.liveCards ? UI.liveCards(kind) : [])); // a call, the webcam, transfers…: first, while they have something
       const deck = UI.cardDeck({ page, body, key: 'td.deck.' + def.id, own, sources: allPages, auto: true });
       body.prepend(...pinned);
       return (s) => { render(s); deck.render(s); };

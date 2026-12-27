@@ -19,33 +19,42 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 class InputService : AccessibilityService() {
     companion object {
         @Volatile var running: InputService? = null; private set
+        val SHORTCUTS = listOf("" to "Off", "back" to "Back", "home" to "Home", "up" to "Up", "down" to "Down",
+            "left" to "Left", "right" to "Right", "ok" to "OK", "long" to "Long press")
     }
 
-    override fun onServiceConnected() { running = this; Tv.get(this).inputChanged() }
+    override fun onServiceConnected() { running = this; outlineChanged(); Tv.get(this).inputChanged() }
     override fun onDestroy() { hidePointer(); if (running === this) running = null; Tv.get(this).inputChanged(); super.onDestroy() }
     override fun onUnbind(intent: Intent?): Boolean { hidePointer(); if (running === this) running = null; Tv.get(this).inputChanged(); return super.onUnbind(intent) }
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { refreshHoverOutline() }
     override fun onInterrupt() {}
 
     // ---- the arrow ----
 
     private var arrow: View? = null
     private var arrowLp: WindowManager.LayoutParams? = null
+    private var hover = false // the arrow is a computer's, through Accessibility: outline and focus may follow it
+    private var hoverX = 0
+    private var hoverY = 0
 
-    fun pointer(on: Boolean, x: Int, y: Int) {
+    fun pointer(on: Boolean, x: Int, y: Int, highlight: Boolean = true) {
         if (!on) return hidePointer()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val density = resources.displayMetrics.density
@@ -60,10 +69,7 @@ class InputService : AccessibilityService() {
             override fun onDraw(c: Canvas) { c.drawPath(path, fill); c.drawPath(path, edge) }
         }.also { nv ->
             val size = (22 * density).toInt()
-            val p = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; title = "TwinDesk pointer" }
+            val p = overlay(size, "TwinDesk pointer")
             runCatching { wm.addView(nv, p) }.onFailure { return }
             arrow = nv
             arrowLp = p
@@ -72,28 +78,146 @@ class InputService : AccessibilityService() {
         p.x = x + 1
         p.y = y + 1
         runCatching { wm.updateViewLayout(v, p) }
+        val moved = x != hoverX || y != hoverY || highlight != hover
+        hoverX = x
+        hoverY = y
+        hover = highlight
+        if (moved && highlight && path.isEmpty() && Tv.get(this).store.focusFollowsPointer) followPointer(x, y)
+        refreshHoverOutline()
     }
+
+    private fun overlay(size: Int, name: String) = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; title = name }
 
     fun hidePointer() {
         arrow?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
         arrow = null
         arrowLp = null
+        hover = false
+        dropOutline()
+        ui.removeCallbacks(holdToLongClick)
+        path.clear()
+    }
+
+    // The computer's mouse goes through ADB now: only the arrow is ours.
+    fun useAdbPointer() {
+        gestureSequence++
+        ui.removeCallbacks(holdToLongClick)
+        path.clear()
+        hover = false
+        dropOutline()
+    }
+
+    // ---- Controls › Hover outline (off): its full-screen window is there only while it's on ----
+
+    private var outlineView: OutlineView? = null
+
+    private inner class OutlineView : View(this@InputService) {
+        private val density = resources.displayMetrics.density
+        private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val target = Rect()
+        private val shown = Rect()
+        private val screenOrigin = IntArray(2)
+
+        fun refresh() {
+            val store = Tv.get(this@InputService).store
+            val color = when (store.outlineColor) {
+                "white" -> Color.WHITE
+                "yellow" -> Color.rgb(255, 221, 87)
+                else -> Color.rgb(126, 218, 255)
+            }
+            val width = (if (store.outlineWidth == "thick") 4f else 2f) * density
+            target.setEmpty()
+            rootInActiveWindow?.let { root -> clickTarget(root, hoverX, hoverY)?.getBoundsInScreen(target) }
+            if (target == shown && color == outline.color && width == outline.strokeWidth) return
+            shown.set(target)
+            outline.color = color
+            outline.strokeWidth = width
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (shown.width() <= outline.strokeWidth || shown.height() <= outline.strokeWidth) return
+            getLocationOnScreen(screenOrigin)
+            canvas.translate(-screenOrigin[0].toFloat(), -screenOrigin[1].toFloat())
+            val inset = outline.strokeWidth / 2
+            canvas.drawRoundRect(shown.left + inset, shown.top + inset, shown.right - inset, shown.bottom - inset, 4 * density, 4 * density, outline)
+        }
+    }
+
+    fun refreshHoverOutline() {
+        if (!hover || arrow == null || !Tv.get(this).store.hoverOutline) return dropOutline()
+        val v = outlineView ?: OutlineView().also { nv ->
+            nv.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, "TwinDesk outline")
+            runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).addView(nv, p) }.onFailure { return }
+            outlineView = nv
+        }
+        v.refresh()
+    }
+
+    private fun dropOutline() {
+        outlineView?.let { v -> runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } }
+        outlineView = null
+    }
+
+    // Android tells about scrolling (the outline moves with the list) only while the outline is on.
+    fun outlineChanged() {
+        val scrolled = AccessibilityEvent.TYPE_VIEW_SCROLLED
+        runCatching {
+            serviceInfo = serviceInfo.apply { eventTypes = if (Tv.get(this@InputService).store.hoverOutline) eventTypes or scrolled else eventTypes and scrolled.inv() }
+        }
+        refreshHoverOutline()
     }
 
     // ---- touch ----
 
     private val path = ArrayList<FloatArray>()
     private var downAt = 0L
+    private var downWindowId: Int? = null
+    private var heldClickConsumed = false
+    private val longClickDelay = ViewConfiguration.getLongPressTimeout().toLong()
     private var gestureSequence = 0L
+    private var lastWheelDirection = 0
+    private var lastWheelAt = 0L
+    private enum class LongClick { ACTIVATED, AMBIGUOUS, UNSUPPORTED }
+
+    private val holdToLongClick = Runnable {
+        val start = path.firstOrNull() ?: return@Runnable
+        val root = rootInActiveWindow?.takeIf { it.windowId == downWindowId } ?: return@Runnable
+        val result = longClickAt(root, start[0].toInt(), start[1].toInt())
+        if (result == LongClick.ACTIVATED) {
+            heldClickConsumed = true
+            reportLongClick("Click", result)
+        }
+    }
 
     fun touch(a: String, x: Float, y: Float) {
+        if (!x.isFinite() || !y.isFinite()) return
         when (a) {
-            "d" -> { gestureSequence++; path.clear(); path.add(floatArrayOf(x, y)); downAt = System.currentTimeMillis() }
-            "m" -> if (path.isNotEmpty()) path.add(floatArrayOf(x, y))
-            "u" -> {
-                if (path.isEmpty()) return
+            "d" -> {
+                gestureSequence++
+                ui.removeCallbacks(holdToLongClick)
+                path.clear()
                 path.add(floatArrayOf(x, y))
-                val held = (System.currentTimeMillis() - downAt).coerceIn(1, 10000)
+                downAt = SystemClock.elapsedRealtime()
+                downWindowId = rootInActiveWindow?.windowId
+                heldClickConsumed = false
+                ui.postDelayed(holdToLongClick, longClickDelay)
+            }
+            "m" -> if (path.isNotEmpty() && !heldClickConsumed) {
+                val first = path.first()
+                if (hypot(x - first[0], y - first[1]) > 12) ui.removeCallbacks(holdToLongClick)
+                path.add(floatArrayOf(x, y))
+            }
+            "u" -> {
+                ui.removeCallbacks(holdToLongClick)
+                if (path.isEmpty()) return
+                if (heldClickConsumed) { path.clear(); return }
+                path.add(floatArrayOf(x, y))
+                val held = (SystemClock.elapsedRealtime() - downAt).coerceIn(1, 10000)
                 val first = path.first()
                 val far = path.any { hypot(it[0] - first[0], it[1] - first[1]) > 12 }
                 val p = Path().apply { moveTo(first[0], first[1]) }
@@ -102,28 +226,148 @@ class InputService : AccessibilityService() {
                     for (i in step until path.size step step) p.lineTo(path[i][0], path[i][1])
                     p.lineTo(path.last()[0], path.last()[1])
                 }
-                val dur = if (far) held.coerceIn(80, 3000) else if (held > 450) held.coerceAtMost(3000) else 40L
                 path.clear()
-                if (far || held > 450) {
-                    gesture(p, dur)
+                if (far) {
+                    drag(p, held.coerceIn(80, 3000), first[0], first[1], x - first[0], y - first[1])
+                } else if (held >= longClickDelay) {
+                    val root = rootInActiveWindow
+                    if (downWindowId != null && root?.windowId != downWindowId) return
+                    val result = root?.let { longClickAt(it, first[0].toInt(), first[1].toInt()) } ?: LongClick.UNSUPPORTED
+                    if (result == LongClick.ACTIVATED) reportLongClick("Click", result)
+                    else gesture(p, longClickDelay + 100) { reportLongClick("Click", LongClick.UNSUPPORTED) }
                 } else {
+                    val tx = first[0].toInt()
+                    val ty = first[1].toInt()
                     val windowId = rootInActiveWindow?.windowId
-                    gesture(p, dur) {
-                        val root = rootInActiveWindow
-                        if (root != null && root.windowId == windowId) clickAt(root, first[0].toInt(), first[1].toInt())
+                    gesture(p, 40) { // refused by the TV: the item itself, when it's clear which
+                        val active = rootInActiveWindow
+                        if (active != null && active.windowId == windowId) {
+                            var ambiguous = false
+                            val handled = clickTarget(active, tx, ty) { ambiguous = true }
+                                ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                            Tv.get(this).reportInput("Click", when {
+                                ambiguous -> "Skipped: overlapping items"
+                                handled -> "Item activated through Accessibility"
+                                else -> "No supported action under the cursor"
+                            })
+                        }
                     }
                 }
             }
         }
     }
 
+    private fun longClickAt(root: AccessibilityNodeInfo, x: Int, y: Int): LongClick {
+        val supportsLongClick: (AccessibilityNodeInfo) -> Boolean = {
+            it.isLongClickable || AccessibilityAction.ACTION_LONG_CLICK in it.actionList
+        }
+        var ambiguous = false
+        targetAt(root, x, y, { it.isClickable || supportsLongClick(it) }) { ambiguous = true }
+        if (ambiguous) return LongClick.AMBIGUOUS
+        val target = targetAt(root, x, y, supportsLongClick) ?: return LongClick.UNSUPPORTED
+        return if (target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) LongClick.ACTIVATED else LongClick.UNSUPPORTED
+    }
+
+    private fun reportLongClick(kind: String, result: LongClick) {
+        Tv.get(this).reportInput(kind, when (result) {
+            LongClick.ACTIVATED -> "Long press activated"
+            LongClick.AMBIGUOUS -> "Skipped: overlapping items"
+            LongClick.UNSUPPORTED -> "No long-press action under the cursor"
+        })
+    }
+
+    private fun drag(p: Path, duration: Long, x: Float, y: Float, dx: Float, dy: Float) {
+        val tv = Tv.get(this)
+        if (maxOf(abs(dx), abs(dy)) > 12 && tv.scrollPage?.invoke(x, y, -dx.roundToInt(), -dy.roundToInt(), false) == true) {
+            refreshHoverOutline()
+            return
+        }
+        val windowId = rootInActiveWindow?.windowId
+        gesture(p, duration) {
+            val root = rootInActiveWindow
+            val handled = root != null && root.windowId == windowId && maxOf(abs(dx), abs(dy)) > 12 &&
+                scrollAt(root, x.toInt(), y.toInt(), dx.toDouble(), dy.toDouble(), "normal", "Drag")
+            if (!handled) tv.reportInput("Drag", "No scroll action in this direction")
+        }
+    }
+
     fun scroll(x: Float, y: Float, h: Double, v: Double) {
+        if (!x.isFinite() || !y.isFinite() || !h.isFinite() || !v.isFinite() || (h == 0.0 && v == 0.0)) return
         val dm = resources.displayMetrics
-        val px = dm.density * 60
-        val toX = (x + h * px).toFloat().coerceIn(1f, dm.widthPixels - 1f)
-        val toY = (y + v * px).toFloat().coerceIn(1f, dm.heightPixels - 1f)
-        if (abs(toX - x) < 2 && abs(toY - y) < 2) return
-        gesture(Path().apply { moveTo(x, y); lineTo(toX, toY) }, 120)
+        val tv = Tv.get(this)
+        val store = tv.store
+        val reverse = if (store.reverseWheel) -1 else 1
+        val dx = h * reverse
+        val dy = v * reverse
+        val px = dm.density * when (store.wheelSpeed) { "slow" -> 30; "fast" -> 100; else -> 60 }
+        if (tv.scrollPage?.invoke(x, y, (-dx * px).roundToInt(), (-dy * px).roundToInt(), true) == true) {
+            refreshHoverOutline()
+            return
+        }
+        val root = rootInActiveWindow
+        if (store.wheelSideways && root != null && dy != 0.0 && abs(dy) >= abs(dx) &&
+            horizontalWheelAt(root, x.toInt(), y.toInt(), dy, store.wheelSpeed)) return
+        val toX = (x + dx * px).toFloat().coerceIn(1f, dm.widthPixels - 1f)
+        val toY = (y + dy * px).toFloat().coerceIn(1f, dm.heightPixels - 1f)
+        val windowId = root?.windowId
+        val fallback: () -> Unit = {
+            val root = rootInActiveWindow
+            if (root != null && root.windowId == windowId) scrollAt(root, x.toInt(), y.toInt(), dx, dy, store.wheelSpeed)
+        }
+        if (abs(toX - x) < 2 && abs(toY - y) < 2) fallback()
+        else gesture(Path().apply { moveTo(x, y); lineTo(toX, toY) }, 120, fallback)
+    }
+
+    // The wheel's positive steps move toward the top or left, opposite to the swipe's motion.
+    private fun scrollAt(root: AccessibilityNodeInfo, x: Int, y: Int, h: Double, v: Double, speed: String, kind: String = "Wheel"): Boolean {
+        val vertical = abs(v) >= abs(h)
+        val direction = if (vertical) {
+            if (v > 0) AccessibilityAction.ACTION_SCROLL_UP else AccessibilityAction.ACTION_SCROLL_DOWN
+        } else {
+            if (h > 0) AccessibilityAction.ACTION_SCROLL_LEFT else AccessibilityAction.ACTION_SCROLL_RIGHT
+        }
+        if (kind == "Wheel" && wheelThrottled(direction, speed)) return true
+        val generic = if (v > 0) AccessibilityAction.ACTION_SCROLL_BACKWARD else AccessibilityAction.ACTION_SCROLL_FORWARD
+        val scrollNode: (AccessibilityNodeInfo) -> Boolean = { node ->
+            val actions = node.actionList
+            if (direction in actions) node.performAction(direction.id)
+            else vertical && generic in actions && node.performAction(generic.id)
+        }
+        val handled = visitTargets(root, x, y, Rect(), scrollNode)
+        if (handled && kind == "Wheel") noteWheel(direction)
+        Tv.get(this).reportInput(kind, if (handled) "Pane scrolled through Accessibility" else "No scroll action in this direction")
+        refreshHoverOutline()
+        return handled
+    }
+
+    private fun horizontalWheelAt(root: AccessibilityNodeInfo, x: Int, y: Int, v: Double, speed: String): Boolean {
+        val left = AccessibilityAction.ACTION_SCROLL_LEFT
+        val right = AccessibilityAction.ACTION_SCROLL_RIGHT
+        val direction = if (v > 0) left else right
+        var handled = false
+        val found = visitTargets(root, x, y, Rect()) { node ->
+            val actions = node.actionList
+            if (left !in actions && right !in actions) false
+            else {
+                if (wheelThrottled(direction, speed)) return@visitTargets true
+                handled = direction in actions && node.performAction(direction.id)
+                if (handled) noteWheel(direction)
+                true
+            }
+        }
+        if (found) {
+            Tv.get(this).reportInput("Wheel", if (handled) "Horizontal pane scrolled" else "Horizontal pane did not move")
+            refreshHoverOutline()
+        }
+        return found
+    }
+
+    private fun wheelThrottled(direction: AccessibilityAction, speed: String): Boolean =
+        speed == "slow" && lastWheelDirection == direction.id && SystemClock.elapsedRealtime() - lastWheelAt < 180
+
+    private fun noteWheel(direction: AccessibilityAction) {
+        lastWheelDirection = direction.id
+        lastWheelAt = SystemClock.elapsedRealtime()
     }
 
     private fun gesture(p: Path, ms: Long, onRejected: (() -> Unit)? = null) {
@@ -141,25 +385,71 @@ class InputService : AccessibilityService() {
         if (!dispatched) onRejected?.invoke()
     }
 
-    private fun clickAt(root: AccessibilityNodeInfo, x: Int, y: Int) {
+    private fun followPointer(x: Int, y: Int) {
+        val root = rootInActiveWindow ?: return
+        val target = targetAt(root, x, y, eligible = { node ->
+            node.isFocusable && (node.isFocused || AccessibilityAction.ACTION_FOCUS in node.actionList)
+        }) ?: return
+        if (target.isFocused) return
+        // A focus request can scroll an enclosing list to reveal or center the item.
+        // Render the independent outline there and leave focus changes to explicit input.
+        if (generateSequence(target) { it.parent }.any { node ->
+            node.isScrollable || node.actionList.any { action ->
+                when (action) {
+                    AccessibilityAction.ACTION_SCROLL_FORWARD, AccessibilityAction.ACTION_SCROLL_BACKWARD,
+                    AccessibilityAction.ACTION_SCROLL_UP, AccessibilityAction.ACTION_SCROLL_DOWN,
+                    AccessibilityAction.ACTION_SCROLL_LEFT, AccessibilityAction.ACTION_SCROLL_RIGHT -> true
+                    else -> false
+                }
+            }
+        }) return
+        if (target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
+            Tv.get(this).reportInput("Focus", "Focus moved to the item under the cursor")
+        }
+    }
+
+    private fun clickTarget(root: AccessibilityNodeInfo, x: Int, y: Int, onAmbiguous: () -> Unit = {}): AccessibilityNodeInfo? =
+        targetAt(root, x, y, { it.isClickable }, onAmbiguous)
+
+    private fun targetAt(root: AccessibilityNodeInfo, x: Int, y: Int,
+        eligible: (AccessibilityNodeInfo) -> Boolean, onAmbiguous: () -> Unit = {}): AccessibilityNodeInfo? {
         val bounds = Rect()
-        val target = findUnambiguousClickTarget(
+        return findUnambiguousClickTarget(
             root,
             containsPoint = { node ->
                 node.getBoundsInScreen(bounds)
                 node.isVisibleToUser && bounds.contains(x, y)
             },
             children = { node -> (0 until node.childCount).asSequence().mapNotNull { node.getChild(it) } },
-            isClickable = { it.isClickable },
+            isClickable = eligible,
             isEnabled = { it.isEnabled },
+            onAmbiguous = onAmbiguous,
         )
-        target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun visitTargets(node: AccessibilityNodeInfo, x: Int, y: Int, bounds: Rect,
+        visit: (AccessibilityNodeInfo) -> Boolean): Boolean {
+        node.getBoundsInScreen(bounds)
+        if (!node.isVisibleToUser || !bounds.contains(x, y)) return false
+        for (i in node.childCount - 1 downTo 0) {
+            val child = node.getChild(i) ?: continue
+            if (visitTargets(child, x, y, bounds, visit)) return true
+        }
+        return node.isEnabled && visit(node)
     }
 
     // ---- keys ----
 
     fun key(down: Boolean, code: Int, meta: Int) {
         if (!down) return
+        if (code in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F8 && meta == 0) {
+            val shortcut = Tv.get(this).store.shortcut(code - KeyEvent.KEYCODE_F1 + 1)
+            if (shortcut == "long") {
+                reportLongClick("Keyboard", (if (arrow == null) null else rootInActiveWindow?.let { longClickAt(it, hoverX, hoverY) }) ?: LongClick.UNSUPPORTED)
+                return
+            }
+            if (shortcut.isNotEmpty()) { press(shortcut); return }
+        }
         when (code) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> { performGlobalAction(GLOBAL_ACTION_BACK); return }
             KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_ALL_APPS -> { performGlobalAction(GLOBAL_ACTION_HOME); return }
@@ -230,7 +520,7 @@ class InputService : AccessibilityService() {
 
     private fun show() {
         val (x, y) = here()
-        pointer(true, x.toInt(), y.toInt())
+        pointer(true, x.toInt(), y.toInt(), highlight = false)
         ui.removeCallbacks(hideLater)
         ui.postDelayed(hideLater, 10_000) // out of the way when the phone is put down
     }

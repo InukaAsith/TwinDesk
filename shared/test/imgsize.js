@@ -39,8 +39,18 @@ assert.deepStrictEqual(Img.size(jpeg), { w: 4000, h: 3000 });
 // GIF, BMP, WebP (VP8X)
 const gif = Buffer.alloc(30); gif.write('GIF89a', 0, 'latin1'); gif.writeUInt16LE(320, 6); gif.writeUInt16LE(200, 8);
 assert.deepStrictEqual(Img.size(gif), { w: 320, h: 200 });
-const bmp = Buffer.alloc(30); bmp.write('BM', 0, 'latin1'); bmp.writeInt32LE(100, 18); bmp.writeInt32LE(-50, 22);
-assert.deepStrictEqual(Img.size(bmp), { w: 100, h: 50 });
+const bmp = Buffer.alloc(30); bmp.write('BM', 0, 'latin1'); bmp.writeUInt32LE(40, 14); bmp.writeInt32LE(100, 18); bmp.writeInt32LE(-50, 22);
+assert.deepStrictEqual(Img.size(bmp), { w: 100, h: 50 }, 'a negative height is a top-down BMP');
+// The 12-byte BITMAPCOREHEADER (OS/2): width and height are uint16s, not int32s.
+const core = Buffer.alloc(26);
+core.write('BM', 0, 'latin1'); core.writeUInt32LE(26, 2); core.writeUInt32LE(26, 10);
+core.writeUInt32LE(12, 14); core.writeUInt16LE(640, 18); core.writeUInt16LE(480, 20);
+core.writeUInt16LE(1, 22); core.writeUInt16LE(24, 24);
+assert.deepStrictEqual(Img.size(core), { w: 640, h: 480 });
+assert.strictEqual(Img.fits(core, Img.PIXELS.ICON), true, 'a small core-header BMP is not a bomb');
+// A negative width is invalid, not a size to make positive.
+const negBmp = Buffer.alloc(30); negBmp.write('BM', 0, 'latin1'); negBmp.writeUInt32LE(40, 14); negBmp.writeInt32LE(-100, 18); negBmp.writeInt32LE(50, 22);
+assert.strictEqual(Img.fits(negBmp, Img.PIXELS.CLIP), false);
 const webp = Buffer.alloc(32); webp.write('RIFF', 0, 'latin1'); webp.write('WEBPVP8X', 8, 'latin1'); webp.writeUIntLE(1919, 24, 3); webp.writeUIntLE(1079, 27, 3);
 assert.deepStrictEqual(Img.size(webp), { w: 1920, h: 1080 });
 // Not a picture, or cut short

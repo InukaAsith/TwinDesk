@@ -4,8 +4,8 @@
   "subtitle": "Your iPhone and computers, working as one desk.",
   "description": "The official TwinDesk source. TwinDesk connects an iPhone or iPad to a Mac, Windows or Linux computer: its screen, files, clipboard, notifications, sound, camera and remote control, over Wi-Fi, USB or Bluetooth. Free and open source, no account.",
   "iconURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/ios/TwinDesk/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
-  "headerURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v30-banner.jpg",
-  "website": "https://twin-desk.vercel.app",
+  "headerURL": "https://raw.githubusercontent.com/InukaAsith/TwinDesk/main/.github/assets/v35-banner.jpg",
+  "website": "https://twindesk.org",
   "tintColor": "#5E5CE6",
   "featuredApps": [
     "com.twindesk.ios"
@@ -30,12 +30,30 @@
       ],
       "versions": [
         {
+          "version": "3.5.1",
+          "buildVersion": "177",
+          "date": "2026-12-26",
+          "localizedDescription": "A new look with glass icons, Home cards that come and go with what is happening, and French and Indonesian. On an iPad, the computer's controls on Home are no longer cut off.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.5.1/TwinDesk.ipa",
+          "size": 6294852,
+          "minOSVersion": "16.0"
+        },
+        {
+          "version": "3.4.2",
+          "buildVersion": "163",
+          "date": "2026-12-25",
+          "localizedDescription": "The computer's virtual desktops in the Deck: switch, or drag a window onto one. The gamepad can be a DualShock 4, with its touchpad and gyro.",
+          "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.2/TwinDesk.ipa",
+          "size": 5762227,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "3.4.1",
-          "buildVersion": "155",
+          "buildVersion": "159",
           "date": "2026-12-24",
           "localizedDescription": "A Home page of cards you arrange, with a layout for each kind of device; TwinDesk Drive and synced folders; the computer's apps on your iPhone or iPad; Polish, Punjabi and Italian.",
           "downloadURL": "https://github.com/InukaAsith/TwinDesk/releases/download/v3.4.1/TwinDesk.ipa",
-          "size": 5707205,
+          "size": 5708407,
           "minOSVersion": "16.0"
         },
         {
@@ -84,7 +102,9 @@
           "NSLocationAlwaysAndWhenInUseUsageDescription": "TwinDesk uses your rough location (no GPS) only to stay connected to your computer while it isn't on screen. It never stores or sends where you are.",
           "NSPhotoLibraryUsageDescription": "Send photos and videos to your computer, and let it show and save them (Photos on the computer, while you have it on).",
           "NSCameraUsageDescription": "Use this camera on your computer (its Camera tab and virtual camera), while you let it.",
-          "NSMicrophoneUsageDescription": "Send this microphone's sound to your computer, while you let it."
+          "NSMicrophoneUsageDescription": "Send this microphone's sound to your computer, while you let it.",
+          "NSFaceIDUsageDescription": "Confirm it’s you before restarting, shutting down or unlocking a computer of your mesh, or answering a pairing.",
+          "NSPhotoLibraryAddUsageDescription": "To save screenshots of the computer's screen."
         }
       }
     }

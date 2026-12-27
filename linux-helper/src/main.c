@@ -56,7 +56,9 @@ static void lane_inject(double dx, double dy) {
 
 static void dispatch(const char *line) {
   capture_touch(); // any command resets the dead-man timer
+  if (ancs_handle(line)) return; // an iPhone's notifications and its pairing
   if (ble_handle(line)) return; // Bluetooth: ble.c's thread, both backends
+  if (pbap_handle(line)) return; // an iPhone's contacts and calls
   JObj *c = json_parse(line);
   if (!c) return;
   const char *cmd = jstr(c, "cmd", "");
@@ -141,6 +143,7 @@ static void dispatch(const char *line) {
       wl_watch_release(!jbool(c, "off", 0));
     } else if (!strcmp(cmd, "moveTo")) {
       wl_move_to((int)jnum(c, "x", 0), (int)jnum(c, "y", 0));
+    } else if (!strcmp(cmd, "flickSides")) { // X11 only (drop.c)
     } else if (!strcmp(cmd, "dragStrip")) { // Full KVM: the service's helper wants the strip; we have the X display (wlstrip.c)
       if (jbool(c, "on", 0) && wlstrip_available()) wlstrip_show((int)jnum(c, "x", 0), (int)jnum(c, "y", 0), (int)jnum(c, "w", 2), (int)jnum(c, "h", 2), side_of(jstr(c, "side", NULL)), jbool(c, "back", 0), 1);
       else wlstrip_hide();
@@ -164,6 +167,8 @@ static void dispatch(const char *line) {
   } else if (!strcmp(cmd, "kvmConfig")) {
     local_allow(jbool(c, "takeBack", 1));
     capture_config(c);
+  } else if (!strcmp(cmd, "flickSides")) {
+    drop_flick_sides(jstr(c, "sideList", ""));
   } else if (!strcmp(cmd, "screens")) {
     // X11: XRandR knows better
   } else if (!strcmp(cmd, "windows")) {
@@ -253,6 +258,7 @@ static void dispatch(const char *line) {
 }
 
 static void quit(int code) {
+  ancs_shutdown();
   ble_shutdown();
   if (wl) {
     wl_shutdown();
@@ -260,6 +266,7 @@ static void quit(int code) {
   }
   capture_shutdown();
   inject_release_all();
+  keys_shutdown(dpy_in);
   XSync(dpy_ev, False);
   XSync(dpy_in, False);
   exit(code);

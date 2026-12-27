@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,6 +24,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +56,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -76,8 +88,11 @@ data class Palette(
     val accent: Color, val accentSoft: Color, val content: Color, val sidebar: Color, val card: Color, val line: Color,
     val text: Color, val muted: Color, val faint: Color, val good: Color, val warn: Color, val bad: Color, val trackOff: Color, val hover: Color,
     val chip: Color = Color.Transparent, // inner containers and tonal buttons (the phone's look)
-    val sheet: Color = Color.Transparent, // the phone: the big rounded container the pages sit in
-)
+    val sheet: Color = Color.Transparent, // the page: beside the tablet's sidebar, or the whole phone
+) {
+    // On the accent: white, or dark on a light one (Material You's in the dark theme).
+    val onAccent: Color get() = if (accent.luminance() > 0.32f) androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.78f) else Color.White
+}
 
 private val Light = Palette(
     accent = Color(0xFF0A84FF), accentSoft = Color(0x1F0A84FF), content = Color(0xFFF2F2F5), sidebar = Color(0xFFE8E8ED), card = Color.White,
@@ -130,20 +145,18 @@ internal fun paletteOf(ctx: android.content.Context, dark: Boolean): Palette {
     Look.load(ctx)
     val a = if (Look.accent != 0L) Color(Look.accent) else Look.system(ctx, dark)
     val base = (if (dark) Dark else Light)
-    // The phone: neutral greys, no accent in the backgrounds. The branding on the grey, the page in a
-    // big rounded off-white sheet under it, white cards on that, light grey inner containers.
-    // The phone: the background behind the branding a touch of the accent; the sheet a lighter
-    // version of it, the cards lighter again (in dark mode too), the inner parts a step above those.
-    val outer = androidx.compose.ui.graphics.lerp(if (dark) Color(0xFF0B0B0E) else Color(0xFFEDEDF2), a, if (dark) 0.10f else 0.09f)
+    // Plain surfaces, a touch of the accent in them (half of it grey, so a bright one doesn't colour the page): the
+    // window, the page on it, its cards, and what is in a card. No gradients, no shadows.
+    val tone = androidx.compose.ui.graphics.lerp(a, Color(0xFF808080), if (dark) 0.2f else 0.35f)
+    val on = { c: Color, f: Float -> androidx.compose.ui.graphics.lerp(c, tone, f) }
     val up = { c: Color, f: Float -> androidx.compose.ui.graphics.lerp(c, Color.White, f) }
-    val sheet = if (dark) up(outer, 0.05f) else up(outer, 0.65f)
-    val card = if (dark) up(sheet, 0.06f) else Color.White
-    // The tablet has the same (its sidebar on the tinted background, the page in the sheet beside it:
-    // MainActivity).
+    val outer = on(if (dark) Color(0xFF0C0C0E) else Color.White, if (dark) 0.045f else 0.11f)
+    val sheet = if (dark) up(outer, 0.035f) else on(Color.White, 0.025f)
+    val card = if (dark) up(on(sheet, 0.03f), 0.045f) else on(Color.White, 0.10f)
     return base.copy(
-        accent = a, accentSoft = a.copy(alpha = if (dark) 0.22f else 0.12f),
+        accent = a, accentSoft = a.copy(alpha = if (dark) 0.28f else 0.16f),
         content = outer, sidebar = outer, sheet = sheet, card = card,
-        chip = if (dark) up(card, 0.07f) else androidx.compose.ui.graphics.lerp(sheet, Color.Black, 0.03f),
+        chip = if (dark) up(card, 0.06f) else on(Color.White, 0.19f),
         line = if (dark) Color(0x14FFFFFF) else Color(0x0F000000),
     )
 }
@@ -155,7 +168,7 @@ fun Theme(content: @Composable () -> Unit) {
     val dark = when (Look.theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
     val p = paletteOf(ctx, dark)
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = p.accent, onPrimary = Color.White, surface = p.content, background = p.content,
+        primary = p.accent, onPrimary = p.onAccent, surface = p.content, background = p.content,
         onSurface = p.text, onSurfaceVariant = p.muted, outline = p.faint, surfaceContainer = p.card,
         primaryContainer = p.accentSoft, onPrimaryContainer = p.accent, secondaryContainer = p.accentSoft, onSecondaryContainer = p.accent,
     )
@@ -212,7 +225,7 @@ object Ico {
     val present = lineIcon("present", "M2.5 3.5h15v9.5h-15z M10 13v3.5 M7 17h6 M6 10l3-3 2 2 3-3")
     val send = lineIcon("send", "M3 5h5l1.5 2H17v9H3z M10 14.5v-5 M7.8 11.5 10 9.3l2.2 2.2")
     val lock = lineIcon("lock", "M5 9h10v8H5z M7 9V6.5a3 3 0 0 1 6 0V9 M10 12v2")
-    val sleep = lineIcon("sleep", "M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z")
+    val sleep = lineIcon("sleep", "M15 13.8A6.6 6.6 0 0 1 6.8 5.3a6.6 6.6 0 1 0 8.2 8.5z M10.3 6.2h2.9l-2.9 3.4h2.9 M14.6 2.6h2.6l-2.6 3h2.6")
     val dnd = lineIcon("dnd", "M10 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z M6.5 10h7")
     val bluetooth = lineIcon("bluetooth", "M6 6.5l8 7-4 3.5V3l4 3.5-8 7")
     val pencil = lineIcon("pencil", "M4 16l1-4 8.5-8.5 3 3L8 15z M11.5 5.5l3 3")
@@ -227,13 +240,47 @@ object Ico {
     val shield = lineIcon("shield", "M10 2.5l6 2.5v4.5c0 4-2.7 6.7-6 8-3.3-1.3-6-4-6-8V5z M7.5 10l2 2 3.5-3.5")
 }
 
-// A sidebar tile: the icon in white on its section's gradient (the Mac's `.tile`).
+// The icons' pictures: a shape in its colours behind a pane of glass, as on the computers (shared/ui-icons.js). Still
+// pictures, drawn from the same shapes, so they cost what any picture does.
+private val GLASS = mapOf(
+    "overview" to R.drawable.glass_overview, "link" to R.drawable.glass_link, "call" to R.drawable.glass_call, "message" to R.drawable.glass_message,
+    "photo" to R.drawable.glass_photo, "folder" to R.drawable.glass_folder, "display" to R.drawable.glass_display, "cursor" to R.drawable.glass_cursor,
+    "touchpad" to R.drawable.glass_cursor, "keyboard" to R.drawable.glass_keyboard, "remote" to R.drawable.glass_remote, "apps" to R.drawable.glass_apps,
+    "deck" to R.drawable.glass_deck, "clipboard" to R.drawable.glass_clipboard, "bell" to R.drawable.glass_bell, "files" to R.drawable.glass_files,
+    "send" to R.drawable.glass_files, "rezume" to R.drawable.glass_rezume, "activity" to R.drawable.glass_activity, "audio" to R.drawable.glass_audio,
+    "camera" to R.drawable.glass_camera, "general" to R.drawable.glass_general, "about" to R.drawable.glass_about, "phone" to R.drawable.glass_phone,
+    "lock" to R.drawable.glass_lock, "sleep" to R.drawable.glass_sleep, "dnd" to R.drawable.glass_dnd, "mic" to R.drawable.glass_mic,
+    "gamepad" to R.drawable.glass_gamepad, "air" to R.drawable.glass_air, "present" to R.drawable.glass_present, "media" to R.drawable.glass_media,
+    "play" to R.drawable.glass_play, "pause" to R.drawable.glass_pause, "next" to R.drawable.glass_next, "bluetooth" to R.drawable.glass_bluetooth,
+    "history" to R.drawable.glass_history, "shield" to R.drawable.glass_shield,
+)
+
+// Each decoded once for the whole app, no larger than this screen shows it (painterResource would do it again in every place,
+// at full size), and kept in the graphics memory only..
+object GlassIcons {
+    private const val LARGEST = 46 // dp
+    private val kept = java.util.concurrent.ConcurrentHashMap<Int, BitmapPainter>()
+
+    fun get(context: Context, id: Int): BitmapPainter = kept.getOrPut(id) {
+        val res = context.applicationContext.resources
+        val opts = BitmapFactory.Options()
+        val px = LARGEST * res.displayMetrics.density
+        if (px < 144) { opts.inScaled = true; opts.inDensity = 144; opts.inTargetDensity = Math.ceil(px.toDouble()).toInt() } else opts.inScaled = false
+        val bitmap = BitmapFactory.decodeResource(res, id, opts)
+        BitmapPainter((bitmap.copy(Bitmap.Config.HARDWARE, false)?.also { bitmap.recycle() } ?: bitmap).asImageBitmap(), filterQuality = FilterQuality.Medium)
+    }
+
+    fun warm(context: Context) { Thread({ GLASS.values.toSet().forEach { runCatching { get(context, it) } } }, "icons").start() }
+}
+
+// A page's or shortcut's icon. One without a picture (a Deck tile's sign): white on its colour.
 @Composable
-fun Tile(icon: ImageVector, colors: List<Color>, size: Int = 26) {
+fun Tile(icon: ImageVector, colors: List<Color>, size: Int = 26, alpha: Float = 1f) {
+    GLASS[icon.name]?.let { return Image(GlassIcons.get(LocalContext.current, it), null, Modifier.size(size.dp), alpha = alpha) }
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.27f).dp)).background(Brush.verticalGradient(colors)),
+        Modifier.size(size.dp).alpha(alpha).clip(RoundedCornerShape((size * 0.32f).dp)).background(Brush.verticalGradient(colors)),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((size * 0.66f).dp)) }
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((size * 0.62f).dp)) }
 }
 
 @Composable
@@ -249,13 +296,13 @@ fun NavItem(icon: ImageVector, colors: List<Color>, label: String, selected: Boo
     // Material 3 Expressive, as a navigation drawer has it: a pill, the selected one in the accent's
     // soft tint; the icons stay the coloured tiles (as More's list has them).
     if (Modern.on) return Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(50)).alpha(if (enabled) 1f else 0.4f)
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(50)).alpha(if (enabled) 1f else 0.4f)
             .background(if (selected) pal.accentSoft else Color.Transparent).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tile(icon, colors, 28)
-        Text(label, color = pal.text, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 12.dp).weight(1f))
+        Tile(icon, colors, 32)
+        Text(label, color = pal.text, fontSize = 15.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 14.dp).weight(1f))
         if (isNew) NewPill()
         if (on) Dot(pal.good, 7)
     }
@@ -302,14 +349,7 @@ fun NewPill() {
 fun AppearanceCard() {
     MacCard(tr("Appearance")) {
         MacRow(tr("Theme"), tr("System: follows Android"), first = true) {
-            Row(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.trackOff).padding(2.dp)) {
-                for ((v, label) in listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark"))) {
-                    val on = Look.theme == v
-                    Text(label, color = if (on) pal.text else pal.muted, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (on) pal.card else Color.Transparent)
-                            .clickable { Look.pickTheme(v) }.padding(horizontal = 12.dp, vertical = 6.dp))
-                }
-            }
+            Choice(listOf("system" to tr("System"), "light" to tr("Light"), "dark" to tr("Dark")), Look.theme) { Look.pickTheme(it) }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(tr("Accent colour"), color = pal.text, fontSize = 15.sp)
@@ -358,37 +398,216 @@ fun LanguageCard(core: Core) {
 }
 
 @Composable
-fun PageHead(title: String, desc: String, master: Boolean? = null, onMaster: (Boolean) -> Unit = {}) {
+fun PageHead(title: String, desc: String, master: Boolean? = null, onGear: (() -> Unit)? = null, onMaster: (Boolean) -> Unit = {}) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 14.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = pal.text)
+            Text(title, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, color = pal.text)
             if (desc.isNotEmpty()) Text(desc, color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        if (master != null) MacSwitch(master, onMaster)
+        if (master != null) Box(Modifier.padding(top = 2.dp)) { MacSwitch(master, onMaster) }
+        if (onGear != null) Box(Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape).clickable(onClick = onGear), contentAlignment = Alignment.Center) {
+            Icon(Ico.general, tr("Settings"), tint = pal.text, modifier = Modifier.size(26.dp))
+        }
     }
 }
+
+// The top of a page's settings (its gear): Back, and whose they are.
+@Composable
+fun BackHead(title: String, onBack: () -> Unit) =
+    Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onBack).padding(end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Ico.left, null, tint = pal.accent, modifier = Modifier.size(20.dp))
+            Text(tr("Back"), color = pal.accent, fontSize = 15.sp)
+        }
+        Text(tr("{page} settings", "page" to title), color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp))
+    }
+
+// ---- A feature's picture: the computers' own (shared/feature-art.js), one still of it, for a dark and a light page ----
+
+private val ART = mapOf(
+    "audio" to (R.drawable.art_audio_dark to R.drawable.art_audio_light), "calls" to (R.drawable.art_calls_dark to R.drawable.art_calls_light),
+    "camera" to (R.drawable.art_camera_dark to R.drawable.art_camera_light), "clipboard" to (R.drawable.art_clipboard_dark to R.drawable.art_clipboard_light),
+ "cursor" to (R.drawable.art_cursor_dark to R.drawable.art_cursor_light),
+    "drop" to (R.drawable.art_drop_dark to R.drawable.art_drop_light), "files" to (R.drawable.art_files_dark to R.drawable.art_files_light),
+    "keyboard" to (R.drawable.art_keyboard_dark to R.drawable.art_keyboard_light), "media" to (R.drawable.art_media_dark to R.drawable.art_media_light),
+    "messages" to (R.drawable.art_messages_dark to R.drawable.art_messages_light), "notifications" to (R.drawable.art_notifications_dark to R.drawable.art_notifications_light),
+    "pfiles" to (R.drawable.art_pfiles_dark to R.drawable.art_pfiles_light), "remote" to (R.drawable.art_remote_dark to R.drawable.art_remote_light),
+    "rezume" to (R.drawable.art_rezume_dark to R.drawable.art_rezume_light), "share" to (R.drawable.art_share_dark to R.drawable.art_share_light),
+)
+
+@Composable
+fun Art(scene: String, height: Int, modifier: Modifier = Modifier) {
+    val (dark, light) = ART[scene] ?: return
+    Image(painterResource(if (pal.text.luminance() > 0.5f) dark else light), null, modifier.height(height.dp).aspectRatio(5f / 3f))
+}
+
+// What a feature does, in the computers' words. Only where they hold on a phone too.
+@Composable
+fun about(scene: String): String = when (scene) {
+    "cursor" -> tr("Push the pointer past the edge of the screen and it carries on onto the other device. One mouse or trackpad for both.")
+    "clipboard" -> tr("Copy something on one device and paste it on the other. It goes across by itself.")
+    "notifications" -> tr("Notifications from the other device show up on this one, and the other way round.")
+    "audio" -> tr("Play one device’s sound on the other’s speakers or headphones.")
+    "share" -> tr("This screen becomes a second screen for the other device: move windows across onto it.")
+    "files" -> tr("Drag files across the screen edge, take in files sent your way, or share a folder.")
+    "rezume" -> tr("Like Handoff on Apple devices: go on here with the page, document or phone app you were using on the other device, and the other way round.")
+    "drop" -> tr("One conversation with all your devices: send a message, link, picture or file and it shows up on every one. Turn it on with the switch at the top.")
+    else -> ""
+}
+
+// A page that is off or has nobody to work with: its picture, where it stands, and what it does.
+@Composable
+fun FeatureCard(scene: String, state: String = "", text: String = about(scene), warn: Boolean = false, content: @Composable ColumnScope.() -> Unit = {}) =
+    Column(
+        Modifier.padding(bottom = 16.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(pal.card).padding(horizontal = 24.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Art(scene, 170)
+        if (state.isNotEmpty()) Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Dot(if (warn) pal.warn else pal.faint, 8)
+            Text(state, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        }
+        if (text.isNotEmpty()) Text(text, color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (state.isEmpty()) 18.dp else 6.dp).widthIn(max = 460.dp))
+        content()
+    }
+
+// One step of how it works: its number, and what happens.
+@Composable
+fun Step(n: Int, text: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(32.dp).clip(CircleShape).background(pal.accentSoft), contentAlignment = Alignment.Center) {
+        Text("$n", color = pal.accent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+    Text(text, color = pal.text, fontSize = 14.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(start = 14.dp).weight(1f))
+}
+
+// A list with nothing in it: what will show there, as icons, and in words.
+@Composable
+fun Empty(icons: List<ImageVector>, title: String, text: String) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            icons.forEachIndexed { i, ic -> Tile(ic, listOf(pal.accent, pal.accent), if (icons.size == 1 || i == icons.size / 2) 64 else 46) }
+        }
+        if (title.isNotEmpty()) Text(title, color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+        Text(text, color = pal.muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = if (title.isEmpty()) 16.dp else 4.dp).widthIn(max = 420.dp))
+    }
+
+// One of a few, each a card of its own: its icon, its name and what it means. The picked one in the accent.
+class Option(val id: String, val icon: ImageVector, val name: String, val text: String)
+
+@Composable
+fun OptionCards(options: List<Option>, value: String, onPick: (String) -> Unit) =
+    Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (o in options) {
+            val on = o.id == value
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(if (on) pal.accentSoft else pal.card)
+                    .let { if (on) it.border(1.5.dp, pal.accent, RoundedCornerShape(26.dp)) else it }
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(o.id) }.padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tile(o.icon, listOf(pal.accent, pal.accent), 46)
+                Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                    Text(o.name, color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(o.text, color = pal.muted, fontSize = 13.5.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp))
+                }
+                Box(Modifier.size(24.dp).clip(CircleShape).background(if (on) pal.accent else pal.chip), contentAlignment = Alignment.Center) {
+                    if (on) Icon(tick, null, tint = pal.onAccent, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+
+// One of a few: buttons joined into a row, the picked one a pill in the accent. fill: across the width given.
+@Composable
+fun <T> Choice(options: List<Pair<T, String>>, value: T?, modifier: Modifier = Modifier, fill: Boolean = false, onPick: (T) -> Unit) {
+    Row(if (fill) modifier.fillMaxWidth() else modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        options.forEachIndexed { i, (k, label) ->
+            val on = k == value
+            val s = if (on || i == 0) 21.dp else 8.dp
+            val e = if (on || i == options.lastIndex) 21.dp else 8.dp
+            Row(
+                (if (fill) Modifier.weight(1f) else Modifier).height(42.dp).clip(RoundedCornerShape(topStart = s, bottomStart = s, topEnd = e, bottomEnd = e))
+                    .background(if (on) pal.accent else pal.chip)
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(k) }.padding(horizontal = if (fill) 6.dp else 16.dp),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, color = if (on) pal.onAccent else pal.text, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+// A thing the computer does, as a tile: its icon, its name and how it is now; on, the whole tile is in the accent.
+@Composable
+fun ActTile(icon: ImageVector, label: String, sub: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val fg = if (on) pal.onAccent else pal.text
+    Row(
+        modifier.heightIn(min = 72.dp).clip(RoundedCornerShape(if (on) 20.dp else 26.dp)).background(if (on) pal.accent else pal.card)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (on) Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(icon, null, tint = fg, modifier = Modifier.size(24.dp)) }
+        else Tile(icon, listOf(pal.muted, pal.muted), 34)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(label, color = fg, fontSize = 14.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, color = if (on) fg.copy(alpha = 0.8f) else pal.muted, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// A level as one thick bar with its icon in it (the volume). Set when let go, as MacSlider.
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun LevelBar(icon: ImageVector, label: String, value: Float, onDone: (Float) -> Unit) {
+    var v by remember(value) { mutableFloatStateOf(value.coerceIn(0f, 1f)) }
+    val full = pal.accent; val rest = pal.card
+    Box(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        Slider(v, { v = it }, onValueChangeFinished = { onDone(v) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            thumb = { Box(Modifier.size(width = 4.dp, height = 58.dp).clip(RoundedCornerShape(2.dp)).background(full)) },
+            track = { s ->
+                val ltr = androidx.compose.ui.platform.LocalLayoutDirection.current == LayoutDirection.Ltr
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(48.dp)) {
+                    val x = size.width * s.value; val gap = 6.dp.toPx(); val big = 16.dp.toPx(); val small = 5.dp.toPx()
+                    fun part(from: Float, to: Float, start: Boolean, c: Color) {
+                        if (to - from < 1f) return
+                        val a = androidx.compose.ui.geometry.CornerRadius(minOf(if (start == ltr) big else small, (to - from) / 2)); val b = androidx.compose.ui.geometry.CornerRadius(minOf(if (start == ltr) small else big, (to - from) / 2))
+                        val l = if (ltr) from else size.width - to; val r = if (ltr) to else size.width - from
+                        drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(l, 0f, r, size.height, a, b, b, a)) }, c)
+                    }
+                    part(0f, x - gap, true, full)
+                    part(x + gap, size.width, false, rest)
+                }
+            })
+        Icon(icon, null, tint = if (v > 0.14f) pal.onAccent else pal.muted, modifier = Modifier.align(Alignment.CenterStart).padding(start = if (v > 0.14f) 16.dp else 48.dp).size(22.dp))
+        Text("${(v * 100).toInt()}%", color = if (v > 0.88f) pal.onAccent else pal.muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (v > 0.88f) 32.dp else 18.dp))
+    }
+}
+
+private val tick = lineIcon("tick", "M4.5 10.5l3.5 3.5 7.5-8")
 
 @Composable
 fun MacSwitch(on: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) = Switch(
     checked = on, onCheckedChange = onChange, enabled = enabled,
+    thumbContent = if (on) { { Icon(tick, null, Modifier.size(16.dp)) } } else null,
     colors = SwitchDefaults.colors(
-        checkedTrackColor = pal.accent, checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
-        uncheckedTrackColor = pal.trackOff, uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
+        checkedTrackColor = pal.accent, checkedThumbColor = pal.onAccent, checkedIconColor = pal.accent, checkedBorderColor = Color.Transparent,
+        uncheckedTrackColor = pal.trackOff, uncheckedThumbColor = pal.muted, uncheckedBorderColor = Color.Transparent,
+        disabledCheckedTrackColor = pal.accent.copy(alpha = 0.35f), disabledCheckedThumbColor = pal.onAccent.copy(alpha = 0.7f), disabledCheckedIconColor = pal.accent,
+        disabledUncheckedTrackColor = pal.trackOff, disabledUncheckedThumbColor = pal.faint, disabledUncheckedBorderColor = Color.Transparent,
     ),
 )
 
-// A card with an optional title above it (the Mac's `.card-wrap`).
+// A card with an optional title above it (the Mac's `.card-wrap`). plain: its parts are cards themselves, on the page.
 @Composable
-fun MacCard(title: String = "", modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun MacCard(title: String = "", modifier: Modifier = Modifier, plain: Boolean = false, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.padding(bottom = 16.dp)) {
         if (action != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = if (Modern.on) 15.sp else 14.sp, color = pal.text, modifier = Modifier.weight(1f).padding(start = if (Modern.on) 6.dp else 2.dp, bottom = 6.dp))
             Box(Modifier.padding(bottom = 6.dp)) { action() }
         } else if (title.isNotEmpty()) Text(title, fontWeight = FontWeight.SemiBold, fontSize = if (Modern.on) 15.sp else 14.sp, color = pal.text, modifier = Modifier.padding(start = if (Modern.on) 6.dp else 2.dp, bottom = if (Modern.on) 8.dp else 6.dp))
         Column(
-            if (Modern.on) Modifier.fillMaxWidth()
-                .shadow(6.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
-                .clip(RoundedCornerShape(22.dp)).background(pal.card)
+            if (plain) Modifier.fillMaxWidth()
+            else if (Modern.on) Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(pal.card)
             else Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(pal.card).border(BorderStroke(1.dp, pal.line), RoundedCornerShape(12.dp)),
             content = content,
         )
@@ -398,10 +617,15 @@ fun MacCard(title: String = "", modifier: Modifier = Modifier, action: (@Composa
 // A row: label and hint on the left, controls on the right; a hairline between rows. Controls too
 // wide to leave the label room (under ~half the row) go on their own line under it, at the right.
 @Composable
-fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: (() -> Unit)? = null, controls: @Composable RowScope.() -> Unit = {}) {
+fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: (() -> Unit)? = null, icon: ImageVector? = null, controls: @Composable RowScope.() -> Unit = {}) {
     Column {
-        if (!first) Box(Modifier.padding(start = if (Modern.on) 20.dp else 16.dp, end = if (Modern.on) 20.dp else 0.dp).fillMaxWidth().height(if (Modern.on) 0.5.dp else 1.dp).background(pal.line))
-        Layout(
+        if (!first) Box(Modifier.padding(start = if (icon != null) 70.dp else if (Modern.on) 20.dp else 16.dp, end = if (Modern.on) 20.dp else 0.dp).fillMaxWidth().height(if (Modern.on) 0.5.dp else 1.dp).background(pal.line))
+        Row(
+            Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = if (Modern.on) 20.dp else 16.dp, vertical = if (Modern.on) 14.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Box(Modifier.padding(end = 14.dp)) { Tile(icon, listOf(pal.accent, pal.accent), 36) }
+            Layout(
             content = {
                 Column {
                     Text(label, color = pal.text, fontSize = 15.sp)
@@ -409,7 +633,7 @@ fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: ((
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = controls)
             },
-            modifier = Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(horizontal = if (Modern.on) 20.dp else 16.dp, vertical = if (Modern.on) 14.dp else 12.dp),
+            modifier = Modifier.weight(1f),
         ) { ms, c ->
             val w = c.maxWidth
             val ctl = ms[1].measure(Constraints(maxWidth = w))
@@ -430,12 +654,13 @@ fun MacRow(label: String, hint: String = "", first: Boolean = false, onClick: ((
                 }
             }
         }
+        }
     }
 }
 
 @Composable
-fun SwitchRow(label: String, hint: String, on: Boolean, first: Boolean = false, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    MacRow(label, hint, first) { MacSwitch(on, onChange, enabled) }
+fun SwitchRow(label: String, hint: String, on: Boolean, first: Boolean = false, enabled: Boolean = true, icon: ImageVector? = null, onChange: (Boolean) -> Unit) =
+    MacRow(label, hint, first, icon = icon) { MacSwitch(on, onChange, enabled) }
 
 // Real displays the computer can mirror. Nothing when there is only one: Mirror already means that screen.
 // onDark: the full-screen viewer’s bar. selectedId empty means none of them is the picture (Extend).
@@ -459,7 +684,7 @@ fun MacDisplayPick(displays: List<MacDisplay>, selectedId: String, onDark: Boole
 fun Note(text: String, kind: String = "info") {
     if (text.isEmpty()) return
     val bg = when (kind) { "bad" -> pal.bad.copy(alpha = 0.12f); "warn" -> pal.warn.copy(alpha = 0.14f); else -> pal.accentSoft }
-    Text(text, color = pal.text, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(10.dp)).background(bg).padding(12.dp))
+    Text(text, color = pal.text, fontSize = 13.5.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(RoundedCornerShape(20.dp)).background(bg).padding(12.dp))
 }
 
 @Composable
@@ -486,7 +711,7 @@ fun MacSlider(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, 
     var v by remember(value) { mutableFloatStateOf(value) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Slider(v, { v = it }, valueRange = range, steps = steps, onValueChangeFinished = { onDone(v) }, modifier = Modifier.width(170.dp),
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = pal.accent, inactiveTrackColor = pal.trackOff))
+            colors = SliderDefaults.colors(thumbColor = pal.accent, activeTrackColor = pal.accent, inactiveTrackColor = pal.trackOff))
         Text(format(v), color = pal.muted, fontSize = 13.sp, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
     }
 }
@@ -513,7 +738,7 @@ fun LayoutPicker(me: String, other: String, side: String, onPick: (String) -> Un
             Box(
                 Modifier.width(150.dp).height(100.dp).clip(RoundedCornerShape(8.dp)).background(pal.accent),
                 contentAlignment = Alignment.Center,
-            ) { Text(me, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(6.dp)) }
+            ) { Text(me, color = pal.onAccent, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(6.dp)) }
             Slot("right", Modifier.width(90.dp).height(100.dp))
         }
         Slot("bottom", Modifier.width(150.dp).height(44.dp))

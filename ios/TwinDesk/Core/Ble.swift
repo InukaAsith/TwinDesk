@@ -57,9 +57,15 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
     override init(_ core: Core) {
         super.init(core)
         serve = BleServe(
-            hello: { [unowned self] in ["id": self.core.store.deviceId, "name": self.core.store.deviceName, "os": Proto.os] },
-            onChange: { [unowned self] in self.core.changed(); self.updateServe() },
+            hello: { [unowned self] in
+                var o: JSON = ["id": self.core.store.deviceId, "name": self.core.store.deviceName, "os": Proto.os]
+                if !self.bondKey.isEmpty { o["bond"] = self.bondKey }
+                return o
+            },
+            onChange: { [unowned self] in self.core.changed(); self.updateServe(); self.core.bleUp() },
             onOpen: { [unowned self] id, port in self.core.bleServed(id, port) })
+        serve.onProof = { [unowned self] in self.bondProved() }
+        serve.onBonded = { [unowned self] k in if !k.isEmpty && k == self.bondKey { self.bondProved() } }
     }
     // Paired computers that said ble.host {ads: false}: their Bluetooth can't advertise, so we do.
     private var noAds: Set<String> {
@@ -67,6 +73,64 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         set { UserDefaults.standard.set(Array(newValue), forKey: "ble.noAds") }
     }
     private var serving = false // q: BleServe asked to advertise
+    // Paired with a computer over Bluetooth (its ANCS works): our service stays there for it (BleServe.hold).
+    private var held = false // q
+    func keepServed() {
+        if !UserDefaults.standard.bool(forKey: "ble.bonded") { UserDefaults.standard.set(true, forKey: "ble.bonded") }
+        q.async { if !self.held { self.updateServe() } }
+    }
+
+    // General › Bluetooth stability over battery, here or on the computer: a lost link is looked for all the time.
+    var steady: Bool {
+        get { core.store.flag("ble.steady", false) }
+        set { core.store.setFlag("ble.steady", newValue); core.changed(); q.async { self.missingSince = nil; self.rescan?.cancel(); self.rescan = nil; self.scan() } }
+    }
+    private var often: Bool { looking || core.store.flag("ble.steady", false) || core.store.flag("ble.steadyHost", false) }
+    private var missingSince: Date? // q: a paired computer isn't linked
+
+    // Pairing this iPhone with a computer over Bluetooth, for its notifications there (ANCS): the computer's
+    // QR code (twindesk://ancs?k=…&n=…) or its session gives a key; we advertise with it in INFO, the
+    // computer finds us by it and asks to pair, and iOS shows its own question. Two minutes at most.
+    struct Bond: Equatable { let name: String; var done = false }
+    private(set) var bond: Bond? // main: what the sheet shows (RootView)
+    private var bondKeyNow = ""
+    private var bondKey: String { // "" when none; written here, read on BleServe's queue too
+        get { lock.lock(); defer { lock.unlock() }; return bondKeyNow }
+        set { lock.lock(); bondKeyNow = newValue; lock.unlock() }
+    }
+    private var bondEnds: DispatchWorkItem?
+
+    // main
+    func startBond(_ key: String, _ name: String) {
+        guard key.range(of: "^[0-9a-f]{8,64}$", options: .regularExpression) != nil else { return }
+        bond = Bond(name: name.isEmpty ? tr("the computer") : String(name.prefix(64)))
+        core.changed()
+        bondEnds?.cancel()
+        let ends = DispatchWorkItem { [weak self] in if self?.bond?.done == false { self?.endBond() } }
+        bondEnds = ends
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: ends)
+        q.async { self.bondKey = key; self.updateServe() }
+    }
+
+    // main
+    func endBond() {
+        bondEnds?.cancel()
+        bondEnds = nil
+        bond = nil
+        core.changed()
+        q.async { self.bondKey = ""; self.updateServe() }
+    }
+
+    private func bondProved() {
+        DispatchQueue.main.async {
+            guard self.bond?.done == false else { return }
+            self.bond?.done = true
+            self.core.changed()
+            NSLog("TwinDesk: paired over Bluetooth, for notifications")
+            // The key is used up; the link stays.
+            self.q.async { self.bondKey = ""; self.updateServe() }
+        }
+    }
     private var looking = false // q: Connection is on screen: unpaired computers are kept linked, for Pair
     // q: when the scan last (re)started. iOS reports a peripheral once per scan, so one that was read
     // and let go (unpaired then, a failed connect) is seen again only after a fresh scan.
@@ -151,7 +215,8 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         q.async {
             let linked = Set(self.conns.values.filter { $0.ready }.map { $0.hostId })
             let need = self.noAds.filter { Store.shared.host($0) != nil && !linked.contains($0) }
-            let on = self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty)
+            let on = !self.bondKey.isEmpty || (self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty))
+            if !self.held, UserDefaults.standard.bool(forKey: "ble.bonded"), self.on, self.cm?.state == .poweredOn { self.held = true; self.serve.hold() }
             if on == self.serving { return }
             self.serving = on
             self.serve.want(on)
@@ -160,9 +225,17 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // ble.host {ads, ble} from the computer in the session: whether we advertise for it from now on.
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
+        if t == Proto.T.ancsBond {
+            let key = m.str("k", max: 64), name = m.str("n", max: 64), off = m.bool("off")
+            DispatchQueue.main.async {
+                if !off { self.startBond(key, name) } else if self.bond?.done == false { self.endBond() }
+            }
+            return true
+        }
         guard t == Proto.T.bleHost else { return false }
         DispatchQueue.main.async {
             guard let id = self.core.link.host?.id, self.core.store.host(id) != nil else { return }
+            if m.bool("steady") != self.core.store.flag("ble.steadyHost", false) { self.core.store.setFlag("ble.steadyHost", m.bool("steady")) }
             var s = self.noAds
             if m.bool("ble") && !m.bool("ads") { s.insert(id) } else { s.remove(id) }
             if s != self.noAds {
@@ -224,18 +297,23 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             cm.stopScan()
             rescan?.cancel()
             rescan = nil
+            missingSince = nil
             return
         }
-        // Started afresh now and then while something is still missing (see scanAt).
-        if !cm.isScanning || Date().timeIntervalSince(scanAt) > 20 {
+        // Started afresh now and then while something is still missing (see scanAt): every 20 s at first, then every
+        // five minutes (a paired computer has its pending connection, which costs nothing), unless it's to be steady.
+        let since = missingSince ?? Date()
+        missingSince = since
+        let every: TimeInterval = often || Date().timeIntervalSince(since) < 120 ? 20 : 300
+        if !cm.isScanning || Date().timeIntervalSince(scanAt) > every - 1 {
             cm.stopScan()
             cm.scanForPeripherals(withServices: [Self.serviceId], options: nil)
             scanAt = Date()
         }
         if rescan == nil {
             let t = DispatchSource.makeTimerSource(queue: q)
-            t.schedule(deadline: .now() + 20, repeating: 20)
-            t.setEventHandler { [weak self] in self?.scan() }
+            t.schedule(deadline: .now() + every, leeway: .seconds(often ? 1 : 10))
+            t.setEventHandler { [weak self] in self?.rescan = nil; self?.scan() }
             t.resume()
             rescan = t
         }
@@ -384,7 +462,12 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // Paired through Bluetooth (or with one linked here as unpaired): the link becomes a paired one.
     override func onWelcome(_ host: Computer, _ m: JSON) {
+        // The first computer ever paired (its QR code opened the app: Connection was never on screen): at
+        // launch there was nothing to link to, so Bluetooth isn't up yet. Without it now, the session had
+        // nothing to go on with when TwinDesk was closed, and ended.
+        start()
         q.async {
+            guard self.cm != nil else { return }
             guard let c = self.conns.values.first(where: { $0.guest && $0.hostId == host.id }) else {
                 // Not linked as a guest (paired over Wi-Fi, Connection left): look for it now.
                 self.tried.removeAll()
@@ -399,6 +482,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             NSLog("TwinDesk: Bluetooth link to %@", host.name)
             self.publish()
             self.scan()
+            DispatchQueue.main.async { self.core.bleUp() }
         }
     }
 

@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -25,6 +25,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .drop: return tr("Drop")
         case .activity: return tr("Activity")
         case .photos: return tr("Photos")
+        case .phone: return tr("Phone")
         case .messages: return tr("Messages")
         case .audio: return tr("Audio")
         case .camera: return tr("Camera")
@@ -53,6 +54,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .drop: return "bubble.left.and.bubble.right.fill"
         case .activity: return "list.bullet"
         case .photos: return "photo.fill.on.rectangle.fill"
+        case .phone: return "phone.fill"
         case .messages: return "message.fill"
         case .audio: return "speaker.wave.2.fill"
         case .camera: return "video.fill"
@@ -74,7 +76,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
         case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
-        case .messages: return TDColor.good
+        case .phone, .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
         case .notifications: return TDColor.bad
         case .photos: return Color(red: 1, green: 0.58, blue: 0.2)
@@ -97,7 +99,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static let defaultGroups: [[Page]] = [
         [.overview, .connection],
         [.receive, .share, .remote, .apps, .deck],
-        [.clipboard, .notifications, .files, .drop, .activity, .photos, .messages],
+        [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
         [.general, .about],
@@ -175,6 +177,7 @@ struct RootView: View {
     @StateObject private var ui = AppUI.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var dropping = false
+    @State private var size = CGSize.zero
     @AppStorage(Accent.key) private var accent = ""
 
     var body: some View {
@@ -183,11 +186,10 @@ struct RootView: View {
             .id(accent)
             .environmentObject(ui)
             .tint(TDColor.accent)
-            .onDrop(of: [.fileURL, .item], isTargeted: $dropping) { providers in
-                DropIn.take(providers, core)
-                return core.connected
-            }
+            .background(GeometryReader { g in Color.clear.onAppear { size = g.size }.onChange(of: g.size) { size = $0 } })
+            .onDrop(of: [.fileURL, .item], delegate: FlickDrop(core: core, size: size, over: $dropping)) // dropped, or flicked off a side
             .overlay { if dropping { DropOverlay(name: core.host?.name, connected: core.connected) } }
+            .overlay { FlickHand() } // photos held on File Sharing
             .background(shortcuts)
             .modifier(Covers(ui: ui))
             .sheet(isPresented: Binding(get: { _ = core.tick; return core.mirror.asking && core.pair == nil && ui.cover == nil },
@@ -195,6 +197,8 @@ struct RootView: View {
                 MirrorAskSheet().environmentObject(core).presentationDetents([.large])
             }
             .modifier(PairPrompts())
+            .sheet(isPresented: Binding(get: { _ = core.tick; return core.ble.bond != nil && core.pair == nil },
+                                        set: { if !$0 { core.ble.endBond() } })) { BondSheet().environmentObject(core) }
             .sheet(isPresented: $ui.searching) {
                 NavigationStack { SearchView(sheet: true) }.environmentObject(core).environmentObject(ui)
             }
@@ -240,7 +244,7 @@ struct RootView: View {
                         Tab(tr("Search"), systemImage: "magnifyingglass", value: PhoneTab.search, role: .search) { searchStack }
                     }
                 }
-                .modifier(TabBarGlass())
+                .modifier(TabBarGlass(shrinks: ui.tab != .more))
             } else {
                 // Only the open tab is drawn; each keeps its pages (AppUI's paths).
                 Group {
@@ -269,8 +273,7 @@ struct RootView: View {
     private func pageStack(_ p: Page) -> some View {
         NavigationStack(path: ui.path(.page(p))) {
             PageView(page: p)
-                .environment(\.branded, p == .overview) // the tab's own page only
-                .navigationDestination(for: Page.self) { q in PageView(page: q).environment(\.branded, false) }
+                .navigationDestination(for: Page.self) { q in PageView(page: q) }
         }
     }
 
@@ -400,24 +403,23 @@ private struct PairPrompts: ViewModifier {
     }
 }
 
-// iOS 26: the Liquid Glass tab bar shrinks to its selected tab while a page scrolls down.
+// iOS 26: the Liquid Glass tab bar shrinks to its selected tab while a page scrolls down. Not in More: its
+// "…" alone, over the rows of the page open from there, looked like a button of theirs.
 private struct TabBarGlass: ViewModifier {
+    let shrinks: Bool
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(.onScrollDown) } else { content }
+        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(shrinks ? .onScrollDown : .never) } else { content }
     }
 }
 
-// iPad: TwinDesk's mark, name and state in the sidebar's bar (beside its button), no glass pill
-// around them on iOS 26.
-private struct BrandBar: ViewModifier {
-    let on: Bool
+// iPad: the system's sidebar (on iOS 26 a pane of glass floating over the page). iPhone's More: grouped cards on the backdrop.
+private struct SidebarLook: ViewModifier {
+    let pad: Bool
+    @ViewBuilder
     func body(content: Content) -> some View {
-        if !on { content }
-        else if #available(iOS 26.0, *) {
-            content.toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandHeader(compact: true) }.sharedBackgroundVisibility(.hidden) }
-        } else {
-            content.toolbar { ToolbarItem(placement: .navigationBarLeading) { BrandHeader(compact: true) } }
-        }
+        if !pad { content.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Backdrop()) }
+        else if #available(iOS 26.0, *) { content.listStyle(.sidebar).scrollContentBackground(.hidden) }
+        else { content.listStyle(.sidebar).scrollContentBackground(.hidden).background(Backdrop()) }
     }
 }
 
@@ -432,14 +434,10 @@ struct Sidebar: View {
         // No List(selection:) on iPad: its rows only answer when a row's tag is exactly the
         // selection's type, and a mismatch leaves every row dead. Plain buttons always answer.
         List { content }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Backdrop())
-        // iPhone's More: a large title. iPad: TwinDesk's own header (the mark, the name, the state)
-        // in the bar, beside the sidebar's button.
+        .modifier(SidebarLook(pad: selection != nil))
+        // iPhone's More: a large title. iPad: TwinDesk's own header (the mark, the name, the state), over the device's card.
         .navigationTitle(selection == nil ? tr("More") : "")
         .navigationBarTitleDisplayMode(selection == nil ? .large : .inline)
-        .modifier(BrandBar(on: selection != nil)) // iPad: the mark and name in the bar, level with the sidebar button
         .refreshable { core.discovery.refresh() }
         // iPhone's More: Edit arranges the pages (which are tabs, and their order).
         .toolbar { if selection == nil { ToolbarItem(placement: .navigationBarTrailing) { Button(tr("Edit")) { ui.arranging = true } } } }
@@ -451,9 +449,12 @@ struct Sidebar: View {
         // grouped section clips its rows to its own (large, on iOS 26) corners, which cut the card's.
         Section {
         } header: {
-            deviceRow
+            VStack(alignment: .leading, spacing: 14) {
+                if selection != nil { BrandHeader(compact: true).padding(.leading, 6) }
+                deviceRow
+            }
             .textCase(nil)
-            .padding(.top, selection == nil ? 4 : 8)
+            .padding(.top, 4)
             .padding(.bottom, 4)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         }
@@ -493,7 +494,8 @@ struct Sidebar: View {
                         Button { withAnimation(.easeOut(duration: 0.18)) { sel.wrappedValue = p; ui.open(p) } } label: { row(p).contentShape(Rectangle()) }
                             .buttonStyle(PressScale())
                             .hoverLift()
-                            .listRowBackground(sel.wrappedValue == p ? TDColor.accent.opacity(0.35) : TDColor.card)
+                            .listRowBackground(Capsule().fill(sel.wrappedValue == p ? Color(uiColor: .secondarySystemFill) : .clear))
+                            .listRowSeparator(.hidden)
                     } else {
                         NavigationLink(value: p) { row(p) }
                             .listRowBackground(TDColor.card)
@@ -511,28 +513,18 @@ struct Sidebar: View {
         // Overview (it shows the link, Disconnect or Connect); Connection only while nothing is paired yet.
         return Button { ui.open(core.hosts.isEmpty && !live ? .connection : .overview) } label: {
             HStack(spacing: 14) {
-                Image(systemName: phone.map { $0.peerOs == "ios" ? "iphone" : "iphone.gen2" } ?? osSymbol(core.host?.os ?? (core.hosts.first?.os ?? "mac")))
-                    .font(.system(size: 22, weight: .regular)).foregroundStyle(.secondary)
-                    .frame(width: 44, height: 44)
+                DevicePicture(phone: phone != nil, up: live, width: phone == nil ? 72 : 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(phone?.peerName ?? core.host?.name ?? core.hosts.first?.name ?? tr("No computer")).font(.headline).foregroundStyle(TDColor.text)
-                    Text(phone != nil ? tr("Phone · Connected") : statusLine).font(.subheadline).foregroundStyle(.secondary)
+                    Text(phone?.peerName ?? core.host?.name ?? core.hosts.first?.name ?? tr("No computer")).font(.title3.weight(.semibold)).foregroundStyle(TDColor.text).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(phone != nil ? tr("Phone · Connected") : statusLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if live { LiveDot(size: 9) }
                 else { Circle().fill(core.state == "connecting" ? TDColor.warn : Color.secondary.opacity(0.4)).frame(width: 9, height: 9) }
             }
-            .padding(.vertical, 10)
-            .padding(.horizontal, 14)
-            // The card is the row's own (not the list's row background, whose section corners cut
-            // its border off): inset by the stroke's width so all four corners show.
+            .padding(16)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-                ZStack {
-                    shape.fill(live ? TDColor.accent.opacity(0.18) : TDColor.card)
-                    shape.strokeBorder(live ? TDColor.accent.opacity(0.8) : TDColor.line, lineWidth: 1.5)
-                }
-                .padding(1)
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(TDColor.card)
             }
             .contentShape(Rectangle())
         }
@@ -572,7 +564,7 @@ struct Sidebar: View {
     private func row(_ p: Page) -> some View {
         HStack(spacing: 12) {
             FeatureIcon(symbol: p.icon, color: p.color)
-            Text(p.title).foregroundStyle(TDColor.text)
+            Text(p.title).foregroundStyle(TDColor.text).fontWeight(selection?.wrappedValue == p ? .semibold : .regular)
             if NewMark.isNew(p.rawValue) { NewPill() }
             Spacer()
             if inUse(p) { LiveDot().transition(.scale.combined(with: .opacity)) }
@@ -639,7 +631,8 @@ struct PageView: View {
         case .drop: DropView()
         case .activity: ActivityView()
         case .photos: PhotosView()
-        case .messages: PeerThreadsView() // only a phone's (the sidebar hides it otherwise)
+        case .phone: PhoneView()
+        case .messages: PhoneMessagesView() // this iPhone's, as the computer has them; another phone's: PeerPageView
         case .audio: AudioView()
         case .camera: CameraView()
         case .media: MediaView()

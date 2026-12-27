@@ -10,3 +10,6 @@ Files = "Pliki";
 "Show Computer’s Screen" = "Pokaż ekran komputera";
 "Play or Pause on Computer" = "Odtwórz lub wstrzymaj na komputerze";
 "Lock Computer" = "Zablokuj komputer";
+"Send Clipboard in Background" = "Wyślij schowek w tle";
+"Sends what Get Clipboard gives it to the connected computer, without opening TwinDesk." = "Wysyła to, co daje Pobierz schowek, do połączonego komputera, bez otwierania TwinDesk.";
+Content = "Zawartość";

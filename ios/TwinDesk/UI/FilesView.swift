@@ -9,21 +9,17 @@ import UniformTypeIdentifiers
 struct FilesView: View {
     @EnvironmentObject var core: Core
     @State private var picking = false
-    @State private var photos: [PhotosPickerItem] = []
 
     var body: some View {
         ScrollView {
                 GlassGroup {
                     Columns {
+                        if core.connected { FlickPhotos() } // hold and flick (FlickView.swift)
                         HStack(spacing: 12) {
-                            Button { picking = true } label: { Label(tr("Files"), systemImage: "folder.badge.plus").frame(maxWidth: .infinity) }
-                                .primaryButton().controlSize(.large).keyboardShortcut("o", modifiers: .command)
-                            PhotosPicker(selection: $photos, maxSelectionCount: 50, matching: .any(of: [.images, .videos])) {
-                                Label(tr("Photos"), systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
-                            }
-                            .secondaryButton().controlSize(.large)
+                            Button { picking = true } label: { ActionCard(symbol: "folder.fill.badge.plus", color: Page.files.color, title: tr("Files"), sign: "plus", tall: true) }
+                                .buttonStyle(PressScale()).hoverLift().keyboardShortcut("o", modifiers: .command)
                         }
-                        .disabled(!core.connected)
+                        .disabled(!core.connected).opacity(core.connected ? 1 : 0.55)
 
                         if let o = core.fclip.offer {
                             VStack(alignment: .leading, spacing: 10) {
@@ -37,7 +33,7 @@ struct FilesView: View {
 
                         Button { openReceived() } label: {
                             HStack {
-                                Image(systemName: "folder.fill").foregroundStyle(.blue).glassChip(42, tint: .blue)
+                                FeatureIcon(symbol: "folder.fill", color: Page.files.color, size: 44)
                                 VStack(alignment: .leading) {
                                     Text(tr("Received")).font(.body.weight(.semibold))
                                     Text(tr("Files › On My {device} › TwinDesk", ["device": Device.word])).font(.caption).foregroundStyle(.secondary)
@@ -53,8 +49,8 @@ struct FilesView: View {
                         if core.connected {
                             Label(Device.isPad ? tr("Or drag files here from Files, Photos or Safari") : tr("Or drag files onto TwinDesk from another app"),
                                   systemImage: "hand.draw")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity).padding(.vertical, 22)
+                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity).padding(.vertical, 22).padding(.horizontal, 18)
                                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])).foregroundStyle(.secondary.opacity(0.5)))
                         }
                     } right: {
@@ -73,14 +69,6 @@ struct FilesView: View {
             .navigationTitle(tr("File Sharing"))
             .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
                 if case .success(let urls) = r { for u in urls { core.files.adopt(u) }; core.files.flushShares() }
-            }
-            .onChange(of: photos) { items in
-                guard !items.isEmpty else { return }
-                photos = []
-                Task {
-                    for it in items { if let f = try? await it.loadTransferable(type: PickedFile.self) { await MainActor.run { core.files.adopt(f.url) } } }
-                    await MainActor.run { core.files.flushShares() }
-                }
             }
     }
 

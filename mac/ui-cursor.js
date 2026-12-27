@@ -19,6 +19,8 @@ UI.tab({
     const { el, api } = UI;
     const status = UI.note('info', '', { literal: true });
     const lock = UI.cursorLock();
+    // Another Mac here, and macOS's own Universal Control allowed: both want the pointer at the edge.
+    const ucCard = UI.card('', [UI.row(I18n.t('Universal Control is on'), I18n.t('macOS can take the pointer at the same edge, and then TwinDesk doesn’t cross. To use only TwinDesk there, turn it off in System Settings › Displays › Advanced.'), [UI.button(I18n.t('Open'), () => api.openSettings('displays'), 'small')])]);
     const emergencyKey = UI.keyRecorder((v) => api.setKeys({ emergencyKeys: v }), {
       bare: true, allowEscape: true, valid: (v) => {
         const f = /(?:^|\+)F(\d+)$/.exec(v);
@@ -76,8 +78,8 @@ UI.tab({
     bleInputRow.hidden = !(window.MeshIntro && window.MeshIntro.ask); // Multi-device: not there
 
     // A phone as the peer: how the pointer and keys reach it (settings.phone.input, the phone's own toggle too).
-    const via = UI.segmented([{ value: 'auto', label: I18n.t('Auto') }, { value: 'adb', label: I18n.t('Full (ADB)') }, { value: 'phone', label: I18n.t('Limited (Accessibility)') }],
-      (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }));
+    const via = UI.pictures([{ value: 'auto', pic: 'via-auto', label: I18n.t('Auto') }, { value: 'adb', pic: 'via-adb', label: I18n.t('Full (ADB)') }, { value: 'phone', pic: 'via-app', label: I18n.t('Limited (Accessibility)') }],
+      (v) => api.setPhone(v === 'auto' ? { input: 'adb', inputPicked: false } : { input: v, inputPicked: true }), I18n.t('Control the phone with'));
     // With a phone: its own card on top, with the way to its wireless debugging (Connection).
     const adbBtn = UI.button(I18n.t('Wireless Debugging'), () => (UI.goSection ? UI.goSection('connection', 'adb') : UI.go('connection')), 'small');
     const viaRow = UI.row(I18n.t('Control the phone with'), '', [via.el, adbBtn]);
@@ -98,6 +100,7 @@ UI.tab({
       UI.groupedSections([
         { id: 'sharing', title: I18n.t('Sharing'), cards: [
           status,
+          ucCard,
           viaCard,
           UI.pair(
         UI.dir('m2w', [peerRow(I18n.t('Use {me}’s mouse and keyboard on {name}'), I18n.t('Push the pointer past the edge'), [drive])]),
@@ -149,6 +152,7 @@ UI.tab({
       const [kind, text] = UI.kvmStatus(s);
       status.className = `note ${kind}`;
       status.set(text);
+      ucCard.hidden = !(s.universalControl === true && k.mouse && k.linked !== false && !(s.input && s.input.paused) && s.client && s.client.os === 'mac');
       lock.update(s);
       portals.update(s);
       const m = (s.input && s.input.map) || { mine: [], theirs: [], along: null };

@@ -19,86 +19,6 @@ const FIRST_DELAY = 15 * 1000;
 const EVERY = 6 * 60 * 60 * 1000;
 const CHECK_MS = 15000;
 
-// Escape HTML entities to prevent any injection in release notes.
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-// Convert GitHub markdown release notes into clean, safe HTML for the in-app updater.
-function formatReleaseNotes(raw) {
-  if (!raw || typeof raw !== 'string' || !raw.trim()) {
-    return '<p class="updater-empty-notes">No release notes provided for this version.</p>';
-  }
-
-  const lines = raw.split(/\r?\n/);
-  const html = [];
-  let inList = false;
-
-  const closeList = () => {
-    if (inList) {
-      html.push('</ul>');
-      inList = false;
-    }
-  };
-
-  const formatInline = (text) => {
-    let s = escapeHtml(text);
-    // Inline code `...`
-    s = s.replace(/`([^`]+)`/g, '<code class="mono">$1</code>');
-    // Bold **...**
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    // Italic *...*
-    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    // PR / issue references #123
-    s = s.replace(/(^|[\s(])#(\d+)([\s),.]|$)/g, '$1<span class="updater-issue">#$2</span>$3');
-    // User mentions @username
-    s = s.replace(/(^|[\s(])@([a-zA-Z0-9_-]+)([\s),.]|$)/g, '$1<span class="updater-mention">@$2</span>$3');
-    // Links stay text: this window doesn't open new windows, so a click would open a bare one
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1 ($2)');
-    return s;
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) {
-      closeList();
-      continue;
-    }
-
-    // Headings: #, ##, ###, ####
-    const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
-    if (hMatch) {
-      closeList();
-      const level = Math.min(hMatch[1].length + 2, 5); // ### -> h5, ## -> h4
-      html.push(`<h${level} class="updater-heading">${formatInline(hMatch[2])}</h${level}>`);
-      continue;
-    }
-
-    // List item: - or *
-    const liMatch = line.match(/^[-*]\s+(.+)$/);
-    if (liMatch) {
-      if (!inList) {
-        html.push('<ul class="updater-list">');
-        inList = true;
-      }
-      html.push(`<li>${formatInline(liMatch[1])}</li>`);
-      continue;
-    }
-
-    // Paragraph
-    closeList();
-    html.push(`<p class="updater-p">${formatInline(line)}</p>`);
-  }
-
-  closeList();
-  return html.join('\n');
-}
-
 // "v1.2.3" / "1.2" / "1.2.3-beta.1" -> {nums: [1,2,3], pre: 'beta.1'}; null when it isn't a version.
 function parse(v) {
   const m = /^v?(\d+(?:\.\d+){0,3})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/i.exec(String(v || '').trim());
@@ -442,4 +362,4 @@ function makeSelf(platform, fetchFn) {
   } catch { return null; }
 }
 
-module.exports = { Updates, compare, pickAsset, parse, formatReleaseNotes, REPO };
+module.exports = { Updates, compare, pickAsset, parse, REPO };

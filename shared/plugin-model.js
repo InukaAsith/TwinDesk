@@ -7,7 +7,8 @@
 const API = 1; // engines.api: a change old plugins can't ignore raises it
 
 // What a plugin may ask for. listed: shown to the person, but not something the host can hold back (a plugin
-// runs in TwinDesk's own process, which is why only reviewed ones are in the store).
+// runs in TwinDesk's own process, which is why only reviewed ones are in the store). since: the first TwinDesk that has it
+// (none: from the start); the store's check wants it of a plugin that needs it.
 const CAPS = {
   peer: { label: 'Communicate with this plugin on your other computers' },
   notify: { label: 'Show notifications' },
@@ -19,11 +20,15 @@ const CAPS = {
   events: { label: 'Receive events: devices, calls, notifications, messages, battery, the active app and clipboard changes' },
   phone: { label: 'Access your phones: notifications, messages, calls, photos, files, media and apps, where enabled' },
   control: { label: 'View and change TwinDesk’s settings, and send files and the clipboard' },
+  computer: { label: 'View and change this computer’s sound, playing media, brightness, Bluetooth, windows and apps', since: '3.4.2' },
   confirm: { label: 'Ask for your confirmation' },
   shortcuts: { label: 'Register keyboard shortcuts that work in every app' },
   window: { label: 'Open its own windows' },
   phonewindow: { label: 'Read and send keyboard, mouse and touch input in your phone’s windows' },
   crossing: { label: 'Change the animation shown when the pointer crosses to another computer' },
+  flick: { label: 'Change the animation shown when files are dragged or flicked to another device, with their names and small pictures', since: '3.6.0' },
+  screen: { label: 'See this computer’s screen, once you allow it', since: '3.5.0', ask: true }, // ask: nothing of it before the person says yes
+  input: { label: 'Use this computer’s mouse and keyboard, once you allow it', since: '3.5.2', ask: true },
   net: { label: 'Access the local network or the internet', listed: true },
   exec: { label: 'Run programs on this computer', listed: true },
 };
@@ -112,6 +117,7 @@ function themes(list) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !CONTRIB_ID.test(x.id) || out.some((o) => o.id === x.id)) return bad('each needs an id of its own, 1–20 lowercase letters, digits and dashes');
     const o = { id: x.id, name: title(x.name, 40), radius: Number.isFinite(x.radius) ? Math.min(24, Math.max(0, Math.round(x.radius))) : 10 };
     if (!o.name) return bad(`${x.id}: name`);
+    if (x.base !== undefined) { if (!['glass', 'simple'].includes(x.base)) return bad(`${x.id}.base: glass, simple, or none`); o.base = x.base; }
     for (const k of ['light', 'dark']) {
       const c = x[k] && typeof x[k] === 'object' ? x[k] : {};
       for (const [i, s] of SHADES.entries()) if (c[s] === undefined ? i < 4 : typeof c[s] !== 'string' || !HEX6.test(c[s])) return bad(`${x.id}.${k}.${s}: a colour like #1e1e1f`);
@@ -216,7 +222,7 @@ function manifest(raw) {
       page.html = raw.page.html;
     }
   }
-  const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 40).map(setting).filter(Boolean);
+  const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 80).map(setting).filter(Boolean);
   if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
   return {
     ok: true, why: '',
@@ -228,11 +234,14 @@ function manifest(raw) {
   };
 }
 
+// The first TwinDesk a range takes: '>=3.4.2 <4' → '3.4.2'.
+const from = (range) => { const m = />=(\d+(?:\.\d+){0,2})/.exec(String(range || '')); return m ? m[1].split('.').concat(['0', '0']).slice(0, 3).join('.') : ''; };
+
 const LABELS = { mac: 'Mac', win: 'Windows', linux: 'Linux' };
 // Can it run on this system ('mac' | 'win' | 'linux') and this TwinDesk → {ok, why}
 function fit(m, system, version) {
   if (!m.platforms.includes(system)) return { ok: false, why: `Not made for ${LABELS[system] || system}` };
-  if (m.twindesk && !satisfies(version, m.twindesk)) return { ok: false, why: `Needs TwinDesk ${m.twindesk}` };
+  if (m.twindesk && !satisfies(version, m.twindesk)) return { ok: false, why: from(m.twindesk) && !satisfies(version, `>=${from(m.twindesk)}`) ? `Requires TwinDesk ${from(m.twindesk)} or later` : 'Not made for this version of TwinDesk' };
   return { ok: true, why: '' };
 }
 
@@ -333,4 +342,4 @@ function about(md) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
 }
 
-module.exports = { onlyThemes, API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, manifest, fit, settings, value, page, one, tabId, insidePath, about };
+module.exports = { onlyThemes, API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, from, manifest, fit, settings, value, page, one, tabId, insidePath, about };

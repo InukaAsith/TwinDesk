@@ -9,9 +9,177 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+- **Unlock an Android phone with Touch ID or Windows Hello:** from its screen or app window's Unlock, or as the cursor reaches it. It
+  enters your PIN, password or pattern, for the screen lock and, on phones that have one, the maker's app lock. Off by default: turn it on
+  in Mirroring on the computer, then add the computer in General › Unlock on the phone. Your PIN stays on the phone, encrypted so it opens only
+  with the computer's fingerprint. Needs the full Android app and its Accessibility service. [How it works](docs/phone-unlock.md).
+- **Linux: the Full KVM .deb is its own package, `twindesk-fullkvm`** (#663, #751 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+  Installing either edition takes the other's place, and `apt upgrade` no longer turns Full KVM into the normal one.
+- **Linux: an sms: link written with `&body=` keeps its message** (#752 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
+- **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
+  (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Small pictures in an old kind of BMP** are no longer refused as too big (#755, #757 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Drag straight out of the pages** (Windows, Mac and Linux): a photo or video from Photos, a file or folder from Phone Files, a received
+  file from File Sharing › Recent, onto the desktop, a folder or an app. Several selected go together. The file is fetched as the drag
+  starts; let go before it's here and it's kept, so the next drag starts at once. Android and iPhone. Dragging out of Phone Files on an
+  iPhone, and folders on either, need the new phone app.
+- **Flick (file drags):** files dragged over the edge of the screen are seen leaving here and coming in there, with their pictures. With the
+  cursor shared, the drag goes on on the next screen, an Android phone's too, and drops anywhere. Without it, turn on Flick without a shared
+  cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
+  animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
+  On Linux it needs X11. [How it works](docs/flick.md).
+- **Flick from your phone:** Files on Android and iPhone starts with your photos. Hold one, or choose several, and flick it off any side of
+  the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
+  computer's own player.
+- **File Sharing on Windows and Linux** lists the last files received, each with Show.
+- **iPhone: File Sharing:** Files and Photos show their whole names, TwinDesk Drive is named once, and the tab bar no longer shrinks to a
+  "…" over the list in pages opened from More.
+
+## 3.5.1
+
+- **Audio with a device connected is as it was in 3.4.1:** This device comes first, with System default or Choose devices, then the
+  other devices. With nothing connected the page is one switch, Several speakers at once. Over Bluetooth, where the other device can't
+  get sound, this computer's own speakers work once the page's switch is on, and the rest waits for Wi-Fi (Windows, Mac and Linux).
+- **iPad: the computer's controls on Home are no longer cut off** in a narrow window, nor is the button beside its name.
+- **The device card is shorter:** with five facts or more, one line each with a small icon.
+- **Light theme:** the sidebar's icons are darker, with a light edge, so they stand out.
+- **Dark theme:** switches and sliders are a little darker, with a white knob.
+- **Mouse:** the pictures of Control the phone with, missing in 3.5.0, are there.
+- **Plugins:** the number of updates shows in your accent colour.
+- **French** has its author's latest wording.
+
+## 3.5.0
+
+### A new look
+
+- **Audio: several speakers at once with nothing connected** (Windows, Mac and Linux). Audio stays in the sidebar, with a card for
+  this computer's own speakers and headphones, each with its own volume and delay. It works over Bluetooth too, and with the
+  page's switch off. Nothing runs until a speaker is ticked.
+- **Settings as pictures:** screen mode, playback, the screen window's toolbar, pop-ups, theme, the page TwinDesk opens to, keep
+  awake, clipboard sync, sound buffer, controller type, login & admin, phone unlock, the phone window's
+  controls, and the Deck's style and way up. Smaller choices have an icon beside each word.
+- **Aether, the new look:** it takes the place of Glass as the default, beside Simple; Classic Glass and Classic Simple, the looks until now, are themes in the plugin store. The pages' icons are frosted glass over a colour, cards are flat and rounder, the window's gradient
+  fades more smoothly, and what is on is a soft tone of the accent colour with black on it. Themes from plugins keep their own look.
+- **New controls:** round, flat buttons with an icon by what they do, and only the icon on a list of devices until you point at it.
+  Lists open TwinDesk's own menu instead of the system's. Sliders are thick, round bars. Tabs have icons, and quick actions are no longer solid blue.
+- **The media card** takes the cover's colour, with small hills for where the song is, as Notchie has. A switch on it picks what it
+  shows and controls: what plays on the phone, or on this computer. The button beside the volume then plays the phone's sound here, or
+  this computer's sound on the phone.
+- **About the device** has an icon by each fact, and bars for its memory and storage.
+- **Search (Ctrl/⌘ K)** has icons and groups, and `>` keeps actions, `@` devices, `#` settings and `/` pages.
+- **ReZume, the Deck's ready-made pages and Language** are shown as pictures and flags instead of lists.
+- **Home's cards that come and go** have their icon and title inside, and a low battery shows how empty it is.
+- **Calls** has a dialer with its keys always there, beside your recent calls and contacts.
+- **The device card** has an icon by each fact, a battery that looks like one, and the volume on one line with its name. The Deck's
+  small tiles show only their symbol, so names no longer overlap.
+- **Devices nearby:** the first has its own tile in the sidebar, the others fold into one line under it.
+- **Android and iOS** have the new look too: Home with the connected computer, its quick actions and volume at the top, and Activity by
+  day, on tablets with the picked item beside the list.
+- **Lists of sections** (General, Connection, Mouse, Share screen) have icons. General › Overview is gone: Customize on a device's Home
+  picks what it shows. Parts turned off there show again until you hide them in Customize.
+- **Plugins & Modules** has the new look and a Refresh button, and download counts are up to date each time you open it.
+- **Solid accent colours** (General › Appearance): each accent colour also comes without the gradient, on plain near-black or
+  near-white surfaces with a touch of that colour. With red, orange and pink the gradient goes into plum, not into green.
+- **Connection troubleshooter** (Windows, Mac and Linux) checks the network, the link, the firewall and permissions in one sheet, with a
+  button that fixes what it can and a test of the connection.
+- **Home's cards that come and go are on Android, iPhone and iPad too:** a low battery, a screen, apps, the webcam or a microphone in
+  use, a controller, something new in Drop, and transfers. Customize lists them.
+- **Android:** pages that are off or have nothing connected show a picture and how the feature works, settings are behind a gear, and
+  pairing shows its two ways as pictures. Tapping the computer nearby in the sidebar connects it.
+- **iPhone and iPad:** one column on every page but Home, whose cards now fill each line. The Remote's settings are behind a gear, Drop
+  says how it works, and Apps says when the computer isn't sharing any.
+
+### Also new
+- **French** (#696, @vv7r), on every app: Français, in General › Language.
+- **Lighter:** an open window that has nothing new to show does next to no work (a small dot kept it drawing 60 times a second at first), and
+  the icons are ready-made pictures on every system, on Android read once for the whole app.
+- **Hear phone calls here without Bluetooth.** A call's sound can come over TwinDesk's own connection, and you talk through this computer's
+  microphone, on Windows, Linux and now on the Mac. Calls › Call sound through: Automatic (Bluetooth while it's connected, else TwinDesk's
+  connection), Bluetooth or TwinDesk's connection. Needs Android 13 or later, and wireless debugging or a USB cable. Some phones keep the
+  phone line's sound to themselves; TwinDesk says so and the call stays on the phone.
+- **Calls and voice chats in apps and games** (WhatsApp, Discord, a game's party chat) on this computer: Calls › Voice chats.
+- **Calls says how to set up its sound,** once, and the page's settings show both ways with pictures.
+- **Messages: archive a conversation,** mark it read or unread, or delete it on the phone itself (these last three need wireless debugging or a USB
+  cable). A new message can go to several numbers.
+- **Set the phone's ring, notification and alarm volume and its auto-brightness from the computer's Overview.**
+- **Desk clock, a space in the phone's Deck:** the time, battery and a task list with reminders. Turn it on in Deck › Settings.
+- **Bahasa Indonesia** (#680, @tirtadhi), on every app. A start: the main names and buttons are translated, the rest shows in
+  English until someone who speaks it goes on ([TRANSLATIONS.md](TRANSLATIONS.md)).
+- **Capsule notifications left, centre or right** (#692): Notifications › Showing here › Position. Out of the way of Notchie.
+- **Linux Full KVM on KDE Wayland: set up Move windows from TwinDesk** (#684, @wwlWang). Apps › Move windows › Go to setup builds and
+  installs the KWin part for your version, and removes it again. KWin 6.6 or later.
+- **Plugins can ask to see the screen** (#694, @icariantk). TwinDesk asks you first: once, for an hour, always or no. You can take it back in the
+  Plugins window. ([docs/plugins.md](docs/plugins.md))
+
+### Fixed
+- **Windows: the taskbar could freeze and restart while something listened to what plays,** such as Notchie. TwinDesk no longer
+  piles up questions to Windows' media service when that has stopped answering, nor asks it anything while it is telling of a change.
+- **Windows and Linux: an app window streams to a phone on the USB cable too** (#687, #690, @DavidGao520).
+- **Mac: a key first pressed at home could stay down on the other computer** (#574, #654, @r1shabhsharma05).
+- **Linux, Wayland: the picked screen is kept** when a connection fails or the viewer closes it (#688, @Alamgir-Office).
+- **Linux: a phone reached through another phone's tethering keeps its wireless debugging** (#689, @Alamgir-Office).
+- **Android: TwinDesk asks Android for its notifications again** when Android stopped sending them, each time it connects (#675).
+
+## 3.4.2
+
+### Notchie, a new plugin
+- **[Notchie](https://github.com/InukaAsith/twindesk-plugins/tree/main/plugins/notchie)** is a notch for all your devices, a dynamic island
+  that does things, on Windows, Mac and Linux: music with lyrics, windows and desktops, your phones and
+  computers, notifications, batteries, a file shelf, your day, notes and Gemini. A Mac's own notch is used where there is
+  one. Get it in **General › Plugins & Modules › Open › Browse**. It needs 3.4.2.
+
+### Plugins
+- **Plugins can use more of this computer**, each only after you allow it: sound, media, brightness, Bluetooth, windows, virtual
+  desktops, apps, Share and full screen, a window being dragged (Windows and Mac), and a connected device's battery, volume and ring
+  ([docs/plugins.md](docs/plugins.md)).
+- **A plugin that needs a newer TwinDesk says so** and can't be installed.
+- **Download counts** in the plugin store.
+
+### New
+- **Search does things too** (⌘K, Ctrl+K in TwinDesk's window): ring, lock or disconnect the device, send files, share the screen,
+  connect another paired device, change the theme. Settings still come first. Ctrl+Enter (⌘Enter) switches a setting from the
+  list, or type “turn off …”.
+- **Home: cards that come and go by themselves** (Windows, Mac and Linux, one-to-one and Multi-device). A call, a missed call,
+  the webcam, a camera or microphone in use, a screen or apps open, a controller, new texts, something new in Drop, what waits to
+  send, transfers, photo backup, a low battery and connected browsers each show at the top of the device's Home while there is
+  something, with their buttons. They are on from the start; Customize lists them all, to move, resize or hide.
+- **The Deck shows your virtual desktops**, at the top right of its window space (Windows, and to switch on a Mac): tap one to go
+  there, drop a window on it to move it (Windows), or fold them away. A window can be dragged from the picture of the screen too.
+- **The phone's controller can be a DualShock 4**, with its gyro.
+- **The Remote page shows what the phone can be**: touchpad, keyboard, air mouse, presentation remote or gamepad.
+- **Phone Files, Drop and Phone unlock show an animation while they are off** instead of an empty page.
+- **Home has a Wireless debugging card** only while it is off.
+- **Linux, KDE Plasma on Wayland: Move windows**, with an optional KWin plugin (#674 by [@wwlWang](https://github.com/wwlWang)).
+- **Control TVs through ADB**: the TV's Accessibility takes over while wireless debugging is away, and **Connect after TV restart**
+  in TwinDesk TV (#657 by [@vaibhav011286](https://github.com/vaibhav011286)). Both are off at first.
+- **TwinDesk TV: Accessibility controls**, for the pointer, the wheel and shortcuts (#658 by [@vaibhav011286](https://github.com/vaibhav011286)).
+- **Android: Reconnect over Bluetooth** (General › Connections), off: a dropped session comes back when only Bluetooth sees the
+  computer (#491, #644 by [@bercedev](https://github.com/bercedev)).
+- **Mac: a note on the Mouse page while Universal Control is on** and another Mac is connected (#668, #669, #670 by [@m2kyungmin](https://github.com/m2kyungmin)).
+
+### Fixed
+- **Multi-device: Multi-device, Login & UAC, Plugins, General and About are the end of the sidebar's list again**, as in
+  one-to-one: they scroll with it, and sit at the bottom of the window when the list is short.
+- **The Deck's sound and Bluetooth controls work again on Windows** (since 3.4.0).
+- **The Deck has the icons** of Chrome's and other apps' windows, and of minimized ones, on Windows.
+- **What's new shows its formatting.**
+- **Windows: File Shelf no longer opens while you shake a window or a slider** (#664, #666 by [@tirtadhi](https://github.com/tirtadhi)).
+- **Windows: opening This PC no longer brings unrelated windows along** (#672, #673 by [@wwlWang](https://github.com/wwlWang)).
+- **TwinDesk Pro on Windows: your own cursors stay** after crossing back (#662, #671 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux: a text that arrived no longer goes back as an old one** (#462, #659 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Linux on Wayland: Share screen asks for the screen once** (#650, #651 by [@Alamgir-Office](https://github.com/Alamgir-Office)).
+- **TwinDesk TV scrolls its settings** with the computer's mouse wheel (#658 by [@vaibhav011286](https://github.com/vaibhav011286)).
+
 ## 3.4.1
 
 ### Fixed
+- **The Deck has a switch at the top of its page**, like the other features (Windows, Mac and Linux, one-to-one and
+  Multi-device). It works at once, with no restart: off, phones and tablets hide their Deck and nothing they send to it
+  runs. The layout stays.
 - **Linux: TwinDesk opens again** (#645, #649, #646 by [@icariantk](https://github.com/icariantk)). 3.4.0 stopped while starting, on
   every distribution and in both modes, and no window came. An installed 3.4.0 can't update itself: download 3.4.1 and
   install it over it. Thanks to [@mehmedyusufo](https://github.com/mehmedyusufo), who found the cause,

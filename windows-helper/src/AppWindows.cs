@@ -84,7 +84,36 @@ namespace MacShare
         [StructLayout(LayoutKind.Sequential)]
         struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
-        const int GUI_INMENUMODE = 4, GUI_SYSTEMMENUMODE = 8, GUI_POPUPMENUMODE = 0x10;
+        const int GUI_INMOVESIZE = 2, GUI_INMENUMODE = 4, GUI_SYSTEMMENUMODE = 8, GUI_POPUPMENUMODE = 0x10;
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string cls, string title);
+
+        public static bool InMoveSize()
+        {
+            GUITHREADINFO g = new GUITHREADINFO();
+            g.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            return GetGUIThreadInfo(0, ref g) && ((g.flags & GUI_INMOVESIZE) != 0 || g.hwndMoveSize != IntPtr.Zero);
+        }
+
+        // The button is held for something else than a drag and drop (selecting, a slider, drawing): a window on
+        // screen holds the mouse. In a drag its picture is on screen, or OLE's own hidden window holds the mouse,
+        // or nothing does: when it can't be told, it counts as a drag.
+        public static bool MouseHeldByApp(int x, int y)
+        {
+            IntPtr image = FindWindowW("SysDragImage", null);
+            if (image != IntPtr.Zero && IsWindowVisible(image)) return false;
+            uint pid;
+            IntPtr from = WindowFromPoint(new Native.POINT(x, y));
+            IntPtr holder = CaptureOf(0); // the app in front, else the one pressed on
+            if (holder == IntPtr.Zero && from != IntPtr.Zero) holder = CaptureOf(GetWindowThreadProcessId(from, out pid));
+            return holder != IntPtr.Zero && IsWindowVisible(holder);
+        }
+
+        static IntPtr CaptureOf(uint thread)
+        {
+            GUITHREADINFO g = new GUITHREADINFO();
+            g.cbSize = Marshal.SizeOf(typeof(GUITHREADINFO));
+            return GetGUIThreadInfo(thread, ref g) ? g.hwndCapture : IntPtr.Zero;
+        }
 
         // Is a menu of this window's thread open (menu bar, context or system menu)?
         static bool InMenu(IntPtr h)
@@ -185,7 +214,8 @@ namespace MacShare
         // [{wid, pid, ppid, exe, aumid, title, x, y, w, h, scale}] — visible, not minimized, not cloaked,
         // not tool windows, menus or the shell. Process details are cached per pid for this call.
         // iconic: the minimized ones instead (the Deck's window space lists them apart), no frame needed.
-        public static List<object> List(bool iconic = false)
+        // elsewhere: the ones on the other virtual desktops instead (hidden by the shell, 2).
+        public static List<object> List(bool iconic = false, bool elsewhere = false)
         {
             List<object> list = new List<object>();
             Dictionary<uint, uint> parents = Parents();
@@ -196,7 +226,8 @@ namespace MacShare
                 int style = GetWindowLong(h, GWL_STYLE), ex = GetWindowLong(h, GWL_EXSTYLE);
                 if ((style & WS_CHILD) != 0) return true;
                 int cloaked;
-                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0) return true;
+                if (DwmGetWindowAttribute(h, DWMWA_CLOAKED, out cloaked, 4) != 0) cloaked = 0;
+                if (cloaked != (elsewhere ? 2 : 0)) return true;
                 string cls = Text(h, true);
                 if (SkipClass.Contains(cls)) return true;
                 IntPtr owner = GetAncestor(h, GA_ROOTOWNER);

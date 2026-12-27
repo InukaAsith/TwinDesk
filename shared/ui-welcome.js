@@ -57,6 +57,8 @@
     resume: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/><path d="M10.5 9l4 3-4 3z"/>',
     touchpad: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 16h16M12 16v5"/>',
     mouse: '<rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 3v6"/>',
+    airmouse: '<rect x="3" y="8.500" width="7.500" height="13" rx="2" transform="rotate(-18 6.750 15)"/><path d="M12 7.500a5.500 5.500 0 0 1 3 5M13.200 3.800a9.500 9.500 0 0 1 5.600 8.700"/>',
+    present: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8.500 20h7M10.300 7.700l4 2.300-4 2.300z"/>',
     keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7 14h10"/>',
     terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -125,7 +127,7 @@
   };
   const KINDS = [['android', 'Android phone', 'android'], ['ios', 'iPhone or iPad', 'iphone'], ['computer', 'PC or Mac', 'laptop'], ['tv', 'Android TV', 'tv'], ['web', 'Any browser', 'globe']];
   // The app's own list and flags (General › Language); Traditional Chinese has none.
-  const LANGS = [['en', 'English', 'English', '🇬🇧'], ['zh-CN', '简体中文', 'Chinese, Simplified', '🇨🇳'], ['zh-TW', '繁體中文', 'Chinese, Traditional', ''], ['ru', 'Русский', 'Russian', '🇷🇺'], ['tr', 'Türkçe', 'Turkish', '🇹🇷'], ['pt-BR', 'Português (Brasil)', 'Portuguese', '🇧🇷'], ['de', 'Deutsch', 'German', '🇩🇪'], ['es', 'Español', 'Spanish', '🇪🇸'], ['he', 'עברית', 'Hebrew', '🇮🇱'], ['pl', 'Polski', 'Polish', '🇵🇱'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi', '🇮🇳'], ['it', 'Italiano', 'Italian', '🇮🇹'], ['uk', 'Українська', 'Ukrainian', '🇺🇦'], ['si', 'සිංහල', 'Sinhala', '🇱🇰']];
+  const { LANGS } = UI;
   const DOWNLOAD = 'https://github.com/InukaAsith/TwinDesk/releases/latest'; // every app's download, the same page for all
   const STEPS = 5; // language, devices, how many, connect, done
 
