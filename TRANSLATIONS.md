@@ -22,7 +22,7 @@ iPhone and iPad, and TwinDesk Web. New languages and fixes to existing ones are 
 | Bahasa Indonesia (Indonesian) | `id` | started | started | started | started | [@tirtadhi](https://github.com/tirtadhi), #680. Most texts are still in English: help is welcome |
 | Français (French) | `fr` | ✓ | ✓ | ✓ | ✓ | [@vv7r](https://github.com/vv7r) |
 | العربية (Arabic) | `ar` | ✓ | ✓ | ✓ | ✓ | [@hasanmostafa0103](https://github.com/hasanmostafa0103) |
-| فارسی (Persian) | `fa` | ✓ | ✓ | ✓ | ✓ | |
+| فارسی (Persian) | `fa` | ✓ | ✓ | ✓ | ✓ | [@amirwolf512k](https://github.com/amirwolf512k) |
 
 Each catalog holds every English message. A missing or empty entry
 shows in English, so a partial translation never breaks anything.

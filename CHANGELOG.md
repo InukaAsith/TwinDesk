@@ -18,6 +18,10 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Linux: the Full KVM .deb is its own package, `twindesk-fullkvm`** (#663, #751 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
   Installing either edition takes the other's place, and `apt upgrade` no longer turns Full KVM into the normal one.
 - **Linux: an sms: link written with `&body=` keeps its message** (#752 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
+- **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
+  (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Small pictures in an old kind of BMP** are no longer refused as too big (#755, #757 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.5.1
 
