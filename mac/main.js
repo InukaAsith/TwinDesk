@@ -75,6 +75,7 @@ require('../shared/watchdog.js').start(app); // a main thread stuck for good (a 
   const on = codec.features(hub.loopback() ? hub.LOOPBACK_FEATURES : []);
   if (on) app.commandLine.appendSwitch('enable-features', on);
 }
+require('../shared/plugin-stream.js').register(); // what plugins stream to their pages: before ready, both modes
 // Multi-device switched on (multi.js, docs/multi-device.md): mesh/main.js runs instead of everything below.
 if (require('./multi').on()) return void require('./mesh/main.js');
 if (!app.requestSingleInstanceLock()) {

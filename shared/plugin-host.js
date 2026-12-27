@@ -128,7 +128,7 @@ class PluginHost {
       const fit = M.fit(r.m, this.system, this.version);
       if (!fit.ok) throw new Error(fit.why);
       const file = path.resolve(dir, r.m.main);
-      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, ui: new Map(), onRevoke: [], refused: new Set(), ends: null, guards: new Map() };
+      live = { m: r.m, dir, stops: [], timers: new Set(), ops: new Map(), peerOps: new Map(), onPeers: [], onSettings: [], onState: new Set(), page: null, state: null, stream: null, ui: new Map(), onRevoke: [], refused: new Set(), ends: null, guards: new Map() };
       this.live.set(id, live);
       this._ends(live);
       for (const cap of this._asks(live)) this._guardEnds(live, cap);
@@ -221,6 +221,8 @@ class PluginHost {
       page: (fn) => { live.page = fn; },
       ui: { page: ui('page', 'pages'), card: ui('card', 'cards'), general: ui('general', 'general'), refresh: state },
       state: (fn) => { live.state = fn; },
+      // Bytes for its own pages, as they ask for them: td-stream://<id>/<what> (shared/plugin-stream.js).
+      stream: (fn) => { live.stream = typeof fn === 'function' ? fn : null; },
       refresh: state,
       every: timer(setInterval, clearInterval, MIN_EVERY_MS, false),
       after: timer(setTimeout, clearTimeout, 0, true),
