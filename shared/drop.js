@@ -45,6 +45,7 @@ const MAX_FILE = 5 * 1024 * 1024;
 const MAX_TEXT = 8000;
 const KEEP = 500;
 const KEEP_BYTES = 200 * 1024 * 1024;
+const HELLO_MS = 4000; // a device with Drop on has said hello this long after it connected
 const HI_IDS = 300;
 const MAX_ANSWER = 150;
 const BATCH_BYTES = 6 * 1024 * 1024;
@@ -94,6 +95,8 @@ class DropRoom extends EventEmitter {
     this.root = path.join(this.dir, 'drop');
     this.file = path.join(this.root, 'room.json');
     this.items = null; // loaded on first use
+    this.upAt = new Map(); // id -> when its link came up
+    this.heardAt = new Map(); // id -> when it last said something: it has Drop on (offFor)
     this.byId = new Map();
     this.k = 0; // local arrival counter: unread = theirs with k > read
     this.readK = 0;
@@ -209,6 +212,10 @@ class DropRoom extends EventEmitter {
   // ---- the links ----
 
   up(id) {
+    if (id) {
+      this.upAt.set(id, Date.now());
+      if (Date.now() - (this.heardAt.get(id) || 0) > 3000) this.heardAt.delete(id); // its hello may come first
+    }
     if (!this.isOn || !id) return;
     this._load();
     const list = this.items.filter((x) => this._canSee(id, x)).slice(-HI_IDS);
@@ -226,7 +233,16 @@ class DropRoom extends EventEmitter {
     this.send(id, { t: T.WHO, members: [me, ...others] });
   }
 
+  // The devices a message to `to` reaches now that have Drop off, by name (#728). One with it on says
+  // hello (HI) as it connects or turns it on; one that never did just drops what it gets.
+  offFor(to) {
+    const near = new Set(this.neighbors());
+    return this._members().filter((d) => (to === '*' || !to || d.id === to) && near.has(d.id) && !this.heardAt.has(d.id)
+      && Date.now() - (this.upAt.get(d.id) || Date.now()) > HELLO_MS).map((d) => d.name);
+  }
+
   heard(t, m, from) {
+    if (from) this.heardAt.set(from, Date.now());
     if (!this.isOn || !m || typeof m !== 'object' || !from) return;
     this._load();
     if (t === T.HI) return this._answer(m, from);

@@ -118,6 +118,9 @@
     });
   }, 0);
   UI.meshDevices = devicesOf;
+  // What a receiving picker shows: 'all' only while it's really on for every device, those added later too
+  // (on: the flat switch); else the ids of the devices it's on for ([]: off).
+  UI.takesFrom = (devs, on, kept) => (on && kept === 'all' && devs.every((d) => d.in) ? 'all' : devs.filter((d) => d.in).map((d) => d.id));
 
   // Share and Receive, each a switch with Edit (Multi-device: which devices), as one line of two.
   //   const p = UI.dirPickers({ feature, flat(s), setFlat(dir, on), shareLabel, receiveLabel, shareWith?, receiveFrom? })
@@ -210,7 +213,7 @@
         last = s;
         row.hidden = !mesh();
         const sel = o.get(s);
-        row.setHint(sel === 'all' ? t('All devices') : t(sel.length === 1 ? '1 device' : '{count} devices', { count: sel.length }));
+        row.setHint(sel === 'all' ? t('All devices') : !sel.length ? t('Off') : t(sel.length === 1 ? '1 device' : '{count} devices', { count: sel.length }));
       },
     };
   };

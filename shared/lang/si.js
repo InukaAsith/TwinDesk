@@ -4291,4 +4291,5 @@
   "Everything looks right.": "සියල්ල හොඳින් පෙනේ.",
   "Something needs your attention.": "යමකට ඔබේ අවධානය අවශ්‍යයි.",
   "Checks what the connection needs, and fixes it where it can.": "සම්බන්ධතාවට අවශ්‍ය දේ පරීක්ෂා කර, හැකි තැන නිවැරදි කරයි.",
+  "Drop is off on {name}": "{name} හි Drop අක්‍රියයි",
 });

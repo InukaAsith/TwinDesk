@@ -4856,4 +4856,9 @@
   "Presentation": "العرض التقديمي",
   "Installing": "جارٍ التثبيت",
   "1 device": "جهاز واحد",
+  "Drop is off on {name}": "أداة Drop متوقفة على {name}",
+  "The service will restart briefly. Your settings and pairings will stay the same.": "ستُعاد تشغيل الخدمة لفترة وجيزة. ستبقى إعداداتك وأجهزتك المقترنة كما هي.",
+  "Use this computer’s mouse and keyboard, once you allow it": "استخدام ماوس هذا الكمبيوتر ولوحة مفاتيحه، بعد أن تسمح بذلك",
+  "Use this computer’s mouse and keyboard?": "هل تسمح باستخدام ماوس هذا الكمبيوتر ولوحة مفاتيحه؟",
+  "It can move the pointer, click and type in your apps, as if it were you.": "يمكنه تحريك المؤشر والنقر والكتابة في تطبيقاتك كما لو كنت أنت.",
 });

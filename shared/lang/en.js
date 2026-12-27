@@ -4293,4 +4293,5 @@
   "Everything looks right.": "Everything looks right.",
   "Something needs your attention.": "Something needs your attention.",
   "Checks what the connection needs, and fixes it where it can.": "Checks what the connection needs, and fixes it where it can.",
+  "Drop is off on {name}": "Drop is off on {name}",
 });

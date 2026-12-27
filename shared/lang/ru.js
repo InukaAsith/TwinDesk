@@ -4293,4 +4293,5 @@
   "Everything looks right.": "Всё в порядке.",
   "Something needs your attention.": "Кое-что требует внимания.",
   "Checks what the connection needs, and fixes it where it can.": "Проверяет, что нужно для соединения, и исправляет, где возможно.",
+  "Drop is off on {name}": "Drop выключен на {name}",
 });

@@ -4291,4 +4291,5 @@
   "Everything looks right.": "Усе гаразд.",
   "Something needs your attention.": "Дещо потребує вашої уваги.",
   "Checks what the connection needs, and fixes it where it can.": "Перевіряє, що потрібно для з’єднання, і виправляє, де можливо.",
+  "Drop is off on {name}": "Drop вимкнено на {name}",
 });

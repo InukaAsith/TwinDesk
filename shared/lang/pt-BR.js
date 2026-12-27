@@ -4362,4 +4362,5 @@
   "Everything looks right.": "Está tudo certo.",
   "Something needs your attention.": "Algo precisa da sua atenção.",
   "Checks what the connection needs, and fixes it where it can.": "Verifica o que a conexão precisa e corrige onde for possível.",
+  "Drop is off on {name}": "O Drop está desativado em {name}",
 });

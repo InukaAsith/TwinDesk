@@ -69,6 +69,7 @@
         if (r.why === 'off') say(tr('Drop is off.'));
         else if (r.big && r.big.length) say(tr('Too large for Drop (5 MB at most): {names}. Send it from File Sharing instead.', { names: r.big.join(', ') }));
         else if (r.bad && r.bad.length) say(tr('Couldn’t read {names}.', { names: r.bad.join(', ') }));
+        else if (r.off && r.off.length) say(tr('Drop is off on {name}', { name: r.off.join(', ') }));
         else say('');
       };
       const send = async () => {

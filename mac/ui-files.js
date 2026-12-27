@@ -91,7 +91,7 @@ UI.tab({
     const meshDevs = (s) => (UI.meshDevices ? UI.meshDevices(s, 'files', { in: !!(s.files && s.files.acceptDrops) }) : []);
     const recvPick = UI.pickRow ? UI.pickRow({
       label: I18n.t('Receive files from'), title: I18n.t('Receive files from'), devices: meshDevs,
-      get: () => kept('td.pick.files.in', 'all'),
+      get: (s) => UI.takesFrom(meshDevs(s), !!(s.files && s.files.acceptDrops), kept('td.pick.files.in', 'all')), // what's really taken (#728)
       save: (sel, s) => {
         keepIt('td.pick.files.in', sel);
         if (sel === 'all') api.setFiles({ acceptDrops: true });
