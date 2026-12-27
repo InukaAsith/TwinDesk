@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -19,6 +19,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .remote: return tr("Remote")
         case .apps: return tr("Apps")
         case .deck: return tr("Deck")
+        case .plugins: return tr("Plugins")
         case .clipboard: return tr("Clipboard")
         case .notifications: return tr("Notifications")
         case .files: return tr("File Sharing")
@@ -48,6 +49,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .remote: return "gamecontroller.fill"
         case .apps: return "macwindow.on.rectangle"
         case .deck: return "square.grid.3x3.fill"
+        case .plugins: return "puzzlepiece.extension.fill"
         case .clipboard: return "doc.on.clipboard.fill"
         case .notifications: return "bell.fill"
         case .files: return "folder.fill"
@@ -75,6 +77,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .connection, .receive, .share, .files, .about: return TDColor.accent
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
+        case .plugins: return Color(red: 0.49, green: 0.36, blue: 1)
         case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
         case .phone, .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
@@ -98,7 +101,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static var groups: [[Page]] { NavOrder.load() == nil ? defaultGroups : [NavOrder.ordered(), NavOrder.fixed] }
     static let defaultGroups: [[Page]] = [
         [.overview, .connection],
-        [.receive, .share, .remote, .apps, .deck],
+        [.receive, .share, .remote, .apps, .deck, .plugins],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
@@ -137,8 +140,8 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
 
 // What's over the pages now (full screen).
 enum Cover: Identifiable, Equatable {
-    case viewer, remote(String), peerScreen, deck, pcApp
-    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .remote(let m): return "remote." + m } }
+    case viewer, remote(String), peerScreen, deck, pcApp, plugin(String)
+    var id: String { switch self { case .viewer: return "viewer"; case .peerScreen: return "peerScreen"; case .deck: return "deck"; case .pcApp: return "pcApp"; case .plugin(let p): return "plugin." + p; case .remote(let m): return "remote." + m } }
 }
 
 // iPhone's tabs: a page of its own, or More (the rest, as a list).
@@ -355,6 +358,7 @@ private struct Covers: ViewModifier {
         case .peerScreen: PeerScreenView()
         case .deck: DeckScreen()
         case .pcApp: PcWindowScreen()
+        case .plugin(let id): PluginScreen(id: id)
         }
     }
 }
@@ -622,6 +626,7 @@ struct PageView: View {
         case .share: ShareScreenView()
         case .remote: RemoteView()
         case .deck: DeckView()
+        case .plugins: PluginsView()
         case .apps: PcAppsView()
         case .clipboard: ClipboardView()
         case .notifications: NotificationsView()

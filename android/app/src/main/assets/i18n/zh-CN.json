@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "从电脑解锁这台手机",
   "Unlock with a computer’s fingerprint": "用电脑的指纹解锁",
   "{name} can now unlock this phone. Both show the code {code}": "{name} 现在可以解锁这台手机。两边都显示代码 {code}",
-  "{name} has no Touch ID or Windows Hello set up": "{name} 未设置触控 ID 或 Windows Hello"
+  "{name} has no Touch ID or Windows Hello set up": "{name} 未设置触控 ID 或 Windows Hello",
+  "Plugins": "插件",
+  "From the plugins on {name}. They run there.": "来自 {name} 上的插件，在那里运行。",
+  "It couldn’t be opened. Try again.": "无法打开，请重试。",
+  "It opens while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "They open while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "Opening {name}…": "正在打开 {name}…",
+  "The computer didn’t answer.": "电脑没有响应。",
+  "This plugin is off on {name}.": "此插件在 {name} 上已关闭。",
+  "This works while both devices are on Wi-Fi.": "两台设备都连接 Wi-Fi 时才能使用。",
+  "{name} doesn’t allow this phone to use it.": "{name} 不允许此手机使用它。",
+  "This phone has no speech service.": "此手机没有语音服务。"
 }

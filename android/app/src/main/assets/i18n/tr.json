@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "Bu telefonun kilidini bilgisayardan aç",
   "Unlock with a computer’s fingerprint": "Bilgisayardaki parmak iziyle kilidi aç",
   "{name} can now unlock this phone. Both show the code {code}": "{name} artık bu telefonun kilidini açabilir. İkisi de {code} kodunu gösterir",
-  "{name} has no Touch ID or Windows Hello set up": "{name} üzerinde Touch ID veya Windows Hello ayarlı değil"
+  "{name} has no Touch ID or Windows Hello set up": "{name} üzerinde Touch ID veya Windows Hello ayarlı değil",
+  "Plugins": "Eklentiler",
+  "From the plugins on {name}. They run there.": "{name} üzerindeki eklentilerden. Orada çalışırlar.",
+  "It couldn’t be opened. Try again.": "Açılamadı. Tekrar deneyin.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılır.",
+  "They open while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılırlar.",
+  "Opening {name}…": "{name} açılıyor…",
+  "The computer didn’t answer.": "Bilgisayar yanıt vermedi.",
+  "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
+  "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
+  "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
+  "This phone has no speech service.": "Bu telefonda konuşma hizmeti yok."
 }

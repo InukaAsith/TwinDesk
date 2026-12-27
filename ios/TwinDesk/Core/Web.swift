@@ -9,7 +9,6 @@ import Foundation
 import WebKit
 import UIKit
 import SwiftUI
-import CoreMotion
 
 final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     let page: String
@@ -17,7 +16,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
     private weak var core: Core?
     private var ready = false
     private var queue: [JSON] = []
-    private var motion: CMMotionManager?
+    private var motion: PhoneMotion?
     var onEvent: (String, JSON?) -> Void = { _, _ in }
     // Set: what the page sends goes here instead of to the computer (an app window, PcApps.swift, adds its wid).
     var outbound: ((JSON) -> Void)?
@@ -141,32 +140,11 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
         }
     }
 
-    // The phone's turning, for remote.html (window.tdMotion: the air mouse, the presentation pointer):
-    // radians about the phone's x, y and z added up between calls (about every 12 ms), and which way is
-    // up (against gravity, a unit vector), in the phone's frame; last, the seconds they were added up over. tdMotion(null): no gyroscope.
+    // The phone's turning, for remote.html (window.tdMotion: the air mouse, the presentation pointer): PhoneMotion, PluginPages.swift.
     private func motionOn(_ on: Bool) {
-        if !on { motion?.stopDeviceMotionUpdates(); motion = nil; return }
+        if !on { motion?.stop(); motion = nil; return }
         guard motion == nil else { return }
-        let m = CMMotionManager()
-        guard m.isDeviceMotionAvailable else { return js("window.tdMotion&&tdMotion(null)") }
-        motion = m
-        m.deviceMotionUpdateInterval = 1.0 / 100
-        var a = (0.0, 0.0, 0.0), last: TimeInterval = 0, sent: TimeInterval = 0, span = 0.0
-        m.startDeviceMotionUpdates(to: .main) { [weak self] d, _ in
-            guard let self = self, let d = d, self.ready else { return }
-            if last > 0 {
-                let dt = d.timestamp - last
-                if dt > 0 && dt < 0.1 { a.0 += d.rotationRate.x * dt; a.1 += d.rotationRate.y * dt; a.2 += d.rotationRate.z * dt; span += dt }
-            }
-            last = d.timestamp
-            guard d.timestamp - sent >= 0.012 else { return }
-            sent = d.timestamp
-            let g = d.gravity
-            let f = { (v: Double) in String(format: "%.6f", v) }
-            self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(f(a.0)),\(f(a.1)),\(f(a.2)),\(f(-g.x)),\(f(-g.y)),\(f(-g.z)),\(f(span)))", completionHandler: nil)
-            a = (0, 0, 0)
-            span = 0
-        }
+        motion = PhoneMotion { [weak self] m in if let self = self, self.ready { self.view.evaluateJavaScript("window.tdMotion&&tdMotion(\(m))", completionHandler: nil) } }
     }
 
     // Links never open in here.
@@ -192,7 +170,7 @@ final class WebHost: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKU
 }
 
 // WKUserContentController keeps its handlers strongly: this breaks the cycle.
-private final class WeakHandler: NSObject, WKScriptMessageHandler {
+final class WeakHandler: NSObject, WKScriptMessageHandler {
     weak var target: WKScriptMessageHandler?
     init(_ t: WKScriptMessageHandler) { target = t }
     func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {

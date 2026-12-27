@@ -1290,5 +1290,16 @@
   "Back Tap works. {result}": "轻点背面可以使用。{result}",
   "Now double-tap the back, near the camera": "现在轻点两下背面靠近相机的位置",
   "Copy a test line": "复制一行测试文字",
-  "Sent with a double-tap from my {device}": "从我的 {device} 轻点两下发送"
+  "Sent with a double-tap from my {device}": "从我的 {device} 轻点两下发送",
+  "Plugins": "插件",
+  "From the plugins on {name}. They run there.": "来自 {name} 上的插件，在那里运行。",
+  "It couldn’t be opened. Try again.": "无法打开，请重试。",
+  "It opens while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "They open while this phone and {name} are on Wi-Fi.": "此手机和 {name} 都连接 Wi-Fi 时才能打开。",
+  "Opening {name}…": "正在打开 {name}…",
+  "The computer didn’t answer.": "电脑没有响应。",
+  "This plugin is off on {name}.": "此插件在 {name} 上已关闭。",
+  "This works while both devices are on Wi-Fi.": "两台设备都连接 Wi-Fi 时才能使用。",
+  "{name} doesn’t allow this phone to use it.": "{name} 不允许此手机使用它。",
+  "Try again": "重试"
 }
