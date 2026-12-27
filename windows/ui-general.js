@@ -66,6 +66,49 @@ UI.tab({
     const bleRow = UI.row(t('Bluetooth with phones'), '', [bleSw]);
     const blePcSw = UI.switch((v) => api.setNet({ blePc: v }), { label: t('Bluetooth with computers') });
     const blePcRow = UI.row(t('Bluetooth with computers'), '', [blePcSw]);
+    // How an iPhone or iPad links over Bluetooth (windows/main.js, ble.host): Automatic hosts here and
+    // falls back to the phone advertising; This computer hosts never gives up; The phone hosts forces it.
+    const bleRoleSel = UI.select([
+      { value: 'auto', label: t('Automatic') },
+      { value: 'pc', label: t('This computer hosts') },
+      { value: 'phone', label: t('The phone hosts') },
+    ], (v) => api.setNet({ bleRole: v }));
+    const bleRoleRow = UI.row(t('iPhone Bluetooth link'), t('How an iPhone or iPad stays connected over Bluetooth. Automatic lets this computer host when it can and the phone otherwise; choose This computer hosts if your iPhone keeps disconnecting.'), [bleRoleSel.el]);
+    // Per-device override for the iPhone connected now: Default follows the setting above, or force one
+    // way for this iPhone only (windows/main.js bleRoleFor, net.bleRoleBy[deviceId]). Shown only for an iPhone.
+    let bleRoleByMap = {}; // last map from state, so a change merges instead of replacing it
+    let bleRoleCurId = '';
+    const bleRoleDevSel = UI.select([
+      { value: 'auto', label: t('Default (use the setting above)') },
+      { value: 'pc', label: t('This computer hosts') },
+      { value: 'phone', label: t('The phone hosts') },
+    ], (v) => {
+      if (!bleRoleCurId) return;
+      const by = { ...bleRoleByMap };
+      if (v === 'pc' || v === 'phone') by[bleRoleCurId] = v; else delete by[bleRoleCurId];
+      bleRoleByMap = by;
+      api.setNet({ bleRoleBy: by });
+    });
+    const bleRoleDevRow = UI.row(t('This iPhone’s Bluetooth link'), '', [bleRoleDevSel.el]);
+    bleRoleDevRow.hidden = true;
+    // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth, with no app
+    // on the iPhone (ANCS/AMS/Battery; shared/ancsfeed.js, windows/ancs.js). Each off by default: it
+    // opens a second Bluetooth link to the iPhone (this computer as its central), which can disturb the
+    // main connection, so it's strictly opt-in. Needs the iPhone paired with Windows first.
+    const ancsNotifSw = UI.switch((v) => api.setAncs({ notif: v }), { label: t('Notifications') });
+    const ancsCallSw = UI.switch((v) => api.setAncs({ call: v }), { label: t('Incoming calls') });
+    const ancsMediaSw = UI.switch((v) => api.setAncs({ media: v }), { label: t('Now playing') });
+    const ancsBatterySw = UI.switch((v) => api.setAncs({ battery: v }), { label: t('Battery') });
+    const ancsIntro = UI.row(t('iPhone over Bluetooth'), t('Show your iPhone’s notifications, incoming calls, now-playing and battery on this computer over Bluetooth — no app on the iPhone. Pair the iPhone with Windows first. Each is off by default because it opens a second Bluetooth link to the iPhone, which can disturb the main connection.'), []);
+    const ancsStateRow = UI.row(t('Status'), '', []);
+    const ancsCard = UI.card(t('iPhone over Bluetooth'), [
+      ancsIntro,
+      UI.row(t('Notifications'), '', [ancsNotifSw]),
+      UI.row(t('Incoming calls'), '', [ancsCallSw]),
+      UI.row(t('Now playing'), '', [ancsMediaSw]),
+      UI.row(t('Battery'), '', [ancsBatterySw]),
+      ancsStateRow,
+    ]);
     // Bluetooth off altogether while the session is on the same Wi-Fi (blepolicy.js wifiQuiet).
     // Tailscale (#161, shared/tailnet.js): reaching a paired device away from its network.
     const relayCard = UI.relayCard ? UI.relayCard() : null; // General › Your own relay
@@ -163,13 +206,14 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow]),
+      ...(api.setAncs ? [ancsCard] : []),
       UI.card(t('Right-click menu'), [menuAll, ...menuRows]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow, vddRow]),
       UI.card(t('Connections'), [pingRow, apiRow, notifyRow]),
       ...(modules.card ? [modules.card] : []),
-      UI.card(t('Advanced'), [protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
+      UI.card(t('Advanced'), [bleRoleRow, bleRoleDevRow, protoRow, ...(api.setEncoder ? [encRow] : []), ...engines.rows]),
       debugCard,
       ...(UI.pluginGeneral ? UI.pluginGeneral() : []),
     ], { tabs: true });
@@ -261,6 +305,35 @@ UI.tab({
       bleRow.setHint(n.ble === false ? t('Only phones on this network or a USB cable connect')
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi Direct for a moment'));
       blePcSw.set(n.blePc === true);
+      bleRoleSel.set(n.bleRole || 'auto');
+      bleRoleRow.setHint(n.bleRole === 'pc' ? t('This computer keeps hosting over Bluetooth; it won’t fall back to the phone, so the iPhone stays on one steady link')
+        : n.bleRole === 'phone' ? t('The phone advertises and this computer connects to it; use this only if this computer’s Bluetooth can’t host')
+        : t('Automatic: this computer hosts when its Bluetooth can, and the phone hosts otherwise'));
+      // The override for the iPhone connected now (only then): its own choice, or Default.
+      bleRoleByMap = (n.bleRoleBy && typeof n.bleRoleBy === 'object') ? n.bleRoleBy : {};
+      const iph = s.peer && s.peer.os === 'ios' && s.peer.id ? s.peer : null;
+      bleRoleCurId = iph ? iph.id : '';
+      bleRoleDevRow.hidden = !iph;
+      if (iph) {
+        bleRoleDevSel.set(bleRoleByMap[iph.id] === 'pc' || bleRoleByMap[iph.id] === 'phone' ? bleRoleByMap[iph.id] : 'auto');
+        bleRoleDevRow.setHint(t('For {name} only. Default follows the setting above', { name: iph.name || t('this iPhone') }));
+      }
+      // iPhone over Bluetooth (ANCS): the four switches and a live status line.
+      if (api.setAncs) {
+        const an = s.ancs || {};
+        ancsNotifSw.set(an.notif === true);
+        ancsCallSw.set(an.call === true);
+        ancsMediaSw.set(an.media === true);
+        ancsBatterySw.set(an.battery === true);
+        const anyAncs = an.notif || an.call || an.media || an.battery;
+        const parts = [];
+        if (an.nowPlaying && an.nowPlaying.title) parts.push(t('Now playing: {title}', { title: [an.nowPlaying.title, an.nowPlaying.artist].filter(Boolean).join(' — ') }));
+        if (typeof an.battery === 'number') parts.push(t('Battery {n}%', { n: an.battery }));
+        ancsStateRow.setHint(!anyAncs ? t('Off. Turn on what you’d like to see from your iPhone.')
+          : an.running ? (parts.length ? parts.join(' · ') : t('Connected to your iPhone over Bluetooth'))
+          : an.device ? t('Connecting to your iPhone over Bluetooth…')
+          : t('Waiting for your iPhone. Pair it with Windows in Bluetooth settings and keep it connected over Bluetooth.'));
+      }
       bleWifiSw.set(n.bleWifiOff !== false);
       fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
       fallbackSw.set(n.fallback === true);

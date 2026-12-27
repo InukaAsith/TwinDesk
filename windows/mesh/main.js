@@ -68,6 +68,7 @@ require('../native-screen').setting = () => settings && settings.pcScreen && set
 const Vdd = require('../vdd');
 const Hud = require('../hud');
 const Notifs = require('./notifs');
+const { Ancs } = require('../../shared/ancsmanager.js'); // iPhone notifications/calls/now-playing/battery over Bluetooth
 const FileClip = require('../fclip');
 const MeshFileClip = require('../../shared/fclip-mesh.js').meshFileClip(FileClip);
 const Wake = require('../wake');
@@ -207,6 +208,9 @@ let mgr = null; // mesh managers (shared/mesh-mgr.js): a manager in TwinDesk Pro
 let unlocker = null; // Biometric unlock from this computer (shared/unlock-client.js)
 let fileRecv = null;
 let notifs = null;
+let ancs = null; // an iPhone's notifications/calls/now-playing/battery over Bluetooth (ancsmanager.js), opt-in
+let ancsMedia = null; // the latest ANCS now-playing, for the view
+let ancsBattery = null; // the latest ANCS battery level, for the phone tile
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
 let fileClip = null;
 let sshd = null;
@@ -584,6 +588,17 @@ function start() {
     bus: hub.bus, mesh, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'],
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; shared/ancsmanager.js). Off by default — each finished signal goes to a sink below.
+  ancs = new Ancs({
+    helper, getSettings: () => settings,
+    sinks: {
+      notif: (item) => notifs && notifs.showPhone(item, (peerView() || {}).name || t('iPhone')),
+      call: (c) => { if (c && c.state === 'ringing') notifs && notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: t('Incoming call'), title: c.name || t('Incoming call'), body: '' }, (peerView() || {}).name || t('iPhone')); },
+      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
+      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+    },
+  });
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
     clip.applySettings(); notifs.applySettings(); sshd.apply(); terminal.apply();
     if (peerApps) peerApps.apply();
@@ -767,7 +782,7 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phone ? phone.views : null; }, get camShare() { return camShare; }, iosSign: () => iosSign, deck: () => loadDeck(), get phoneRemote() { return phoneRemote && phoneRemote.loaded ? phoneRemote : null; }, loadRemote, get rezume() { return rezume; }, loadReZume, rezumeWith: (id) => rzSolo && rzSolo.choose(id), get vcam() { return vcam; }, setCamera, setCameraFrom, get phoneDrive() { return phoneDrive; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, loadNowPlaying: () => nowPlaying, loadBtAudio, connectPhoneDev, cancelPhoneInvite, phoneHub: loadHub, loadMic,
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
+    get net() { return net; }, get ancs() { return ancs; }, applyNet, joinHotspot, applyMesh: () => autoJoin && autoJoin.schedule(),
     checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
@@ -901,7 +916,7 @@ async function startHost() {
     bleHost.on('state', () => { for (const c of iosCtxs) tellBleHost(c); }); // advertising came or went: the iPhones know
     discovery.extras.unshift(bleHost);
     blePhones = new BlePhones({ helper, server, hello: bleHost.info });
-    blePhones.on('change', pushState);
+    blePhones.on('change', () => { applyAncs(); pushState(); }); // a linked iPhone is ANCS's address source
     discovery.extras.push(blePhones);
     server.on('phoneFree', () => { for (const l of links.list()) l.poke(); pushState(); });
     startPhone(server, pairing);
@@ -1406,8 +1421,18 @@ function applyNet() {
   if (bleHost) bleHost.apply();
   if (bleGuest && !settings.net.blePc) bleGuest.scan(false);
   if (blePhones && !settings.net.ble) blePhones.stop();
+  applyAncs(); // a toggled-off BLE path drops the iPhone's address, so ANCS stops with it
   pushState();
 }
+
+// A linked iPhone's Bluetooth address (it advertises, we're its central — the role ANCS needs), '' when
+// there's none. ANCS over Bluetooth uses it; it never starts without one.
+function ancsAddr() {
+  if (!blePhones) return '';
+  const f = blePhones.list().find((x) => x.os === P.OS.IOS && blePhones.linked(x.id));
+  return f ? String(f.address || '').replace(/^ble:/, '') : '';
+}
+function applyAncs() { if (ancs) ancs.setDevice(ancsAddr()); }
 
 // The phone's saved hotspot, for the Overview's form.
 function hotspotView() {
@@ -1778,6 +1803,7 @@ function buildState() {
     }),
     files: { ...settings.files, importTo: explorer ? explorer.view : null, ...fileDrop.view(), transfers: fileQueue ? fileQueue.view : [], recent: fileRecv ? fileRecv.recent : [], received: receivedDir(settings, app.getPath('downloads')), smb: smb.view(), incoming: fileRecv.view(), drag: kvm.dragRecv.view(), macDrags: kvm.peerDrags, clip: fileClip.view() },
     notifs: { ...settings.notifs, ...notifs.view() },
+    ancs: { ...settings.ancs, running: ancs ? ancs.running : false, device: !!ancsAddr(), nowPlaying: ancsMedia, battery: ancsBattery },
     phoneMedia: nowPlaying ? nowPlaying.view : null,
     btAudio: btAudio ? btAudio.view : null,
     adbQr: adbQrState, // wireless debugging's pairing QR code (shared/ui-adbqr.js)

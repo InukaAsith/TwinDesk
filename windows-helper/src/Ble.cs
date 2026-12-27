@@ -67,8 +67,9 @@ namespace MacShare
         // each made a service for the same UUID, and Windows aborted the advertising of the new one.
         readonly SemaphoreSlim starting = new SemaphoreSlim(1, 1);
 
-        public async Task Start(string info)
+        public async Task Start(string info, bool persist = false)
         {
+            backoff.Persist = persist; // forced "PC hosts": keep retrying advertising, never fall back
             await starting.WaitAsync();
             try { await StartOne(info); }
             finally { starting.Release(); }

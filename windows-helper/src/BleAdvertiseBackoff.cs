@@ -24,6 +24,10 @@ namespace MacShare
         public const int GiveUpAfter = 5;
         const int MinUpMs = 3000;
 
+        // Forced "PC hosts" (ble.host from the app, shared/blepipe.js keepTrying): never give up, keep
+        // retrying at the capped wait, so a user who picks it isn't dropped onto the phone-advertises path.
+        public bool Persist { get; set; }
+
         readonly Func<DateTime> now;
         int aborts;
         int ticket; // bumped by every Aborted and Started: a retry runs only if nothing came since its Aborted
@@ -63,7 +67,7 @@ namespace MacShare
             bool recovered = startedAt != DateTime.MinValue && (now() - startedAt).TotalMilliseconds >= MinUpMs;
             if (recovered) aborts = 0;
             startedAt = DateTime.MinValue;
-            if (aborts >= GiveUpAfter)
+            if (!Persist && aborts >= GiveUpAfter)
             {
                 aborts++;
                 return -1;

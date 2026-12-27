@@ -75,6 +75,22 @@ UI.tab({
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
     const shareRow = UI.row(t('TwinDesk in the Share menu'), t('Share › TwinDesk sends files to the other computer'),
       [UI.button(t('Extensions…'), () => api.openSettings('extensions'), 'small')]);
+    // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth with no app
+    // on the phone (ANCS/AMS/Battery; shared/ancsmanager.js, mac-helper Ancs.swift). Each off by default.
+    const ancsNotifSw = UI.switch((v) => api.setAncs({ notif: v }), { label: t('Notifications') });
+    const ancsCallSw = UI.switch((v) => api.setAncs({ call: v }), { label: t('Incoming calls') });
+    const ancsMediaSw = UI.switch((v) => api.setAncs({ media: v }), { label: t('Now playing') });
+    const ancsBatterySw = UI.switch((v) => api.setAncs({ battery: v }), { label: t('Battery') });
+    const ancsIntro = UI.row(t('iPhone over Bluetooth'), t('Show your iPhone’s notifications, incoming calls, now-playing and battery on this Mac over Bluetooth — no app on the iPhone. Pair the iPhone with this Mac first. Each is off by default because it opens a second Bluetooth link to the iPhone, which can disturb the main connection.'), []);
+    const ancsStateRow = UI.row(t('Status'), '', []);
+    const ancsCard = UI.card(t('iPhone over Bluetooth'), [
+      ancsIntro,
+      UI.row(t('Notifications'), '', [ancsNotifSw]),
+      UI.row(t('Incoming calls'), '', [ancsCallSw]),
+      UI.row(t('Now playing'), '', [ancsMediaSw]),
+      UI.row(t('Battery'), '', [ancsBatterySw]),
+      ancsStateRow,
+    ]);
 
     const media = UI.mediaControlsRow(); // a phone's media controls on the Phone page (shared/ui-nowplaying.js)
     // Appearance: the phone's wallpaper (settings.phone.wallpaper, was on the Phone page).
@@ -152,6 +168,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, shareRow]),
+      ...(api.setAncs ? [ancsCard] : []),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       ...(relayCard ? [relayCard.el] : []), // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow]),
@@ -218,6 +235,21 @@ UI.tab({
       wakeSw.set(w.womp === true);
       wakeSw.disable(w.womp == null);
       wakeRow.setHint(w.womp == null ? t('Checking…') : t('Wake for network access. Asks for your password to change it'));
+      if (api.setAncs) {
+        const an = s.ancs || {};
+        ancsNotifSw.set(an.notif === true);
+        ancsCallSw.set(an.call === true);
+        ancsMediaSw.set(an.media === true);
+        ancsBatterySw.set(an.battery === true);
+        const anyAncs = an.notif || an.call || an.media || an.battery;
+        const parts = [];
+        if (an.nowPlaying && an.nowPlaying.title) parts.push(t('Now playing: {title}', { title: [an.nowPlaying.title, an.nowPlaying.artist].filter(Boolean).join(' — ') }));
+        if (typeof an.battery === 'number') parts.push(t('Battery {n}%', { n: an.battery }));
+        ancsStateRow.setHint(!anyAncs ? t('Off. Turn on what you’d like to see from your iPhone.')
+          : an.running ? (parts.length ? parts.join(' · ') : t('Connected to your iPhone over Bluetooth'))
+          : an.device ? t('Connecting to your iPhone over Bluetooth…')
+          : t('Waiting for your iPhone. Pair it with this Mac in Bluetooth settings and keep it connected over Bluetooth.'));
+      }
       if (s.net) {
         bleSw.set(s.net.ble);
         blePcSw.set(s.net.blePc === true);

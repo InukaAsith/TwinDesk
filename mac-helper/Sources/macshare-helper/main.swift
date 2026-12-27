@@ -496,6 +496,15 @@ func handle(_ line: String) {
   case "blpDrop":
     if let dev = msg["dev"] as? String { BlePhones.shared.drop(dev: dev) }
     reply(id)
+  // An iPhone's notifications, calls, now-playing and battery over Bluetooth (Ancs.swift).
+  case "ancsStart":
+    Ancs.shared.start(addr: (msg["addr"] as? String) ?? "", notif: (msg["notif"] as? Bool) ?? false, call: (msg["call"] as? Bool) ?? false, media: (msg["media"] as? Bool) ?? false, battery: (msg["battery"] as? Bool) ?? false)
+    reply(id)
+  case "ancsStop":
+    Ancs.shared.stop()
+    reply(id)
+  case "ancsWrite":
+    if let uuid = msg["uuid"] as? String, let b64 = msg["data"] as? String, let data = Data(base64Encoded: b64) { Ancs.shared.write(uuid: uuid, data: data) }
   case "wifiInfo":
     reply(id, WifiCtl.shared.info())
   case "wifiLocation":

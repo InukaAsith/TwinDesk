@@ -58,6 +58,7 @@ function normalize(s) {
   const appS = s.app || {};
   const up = s.updates || {};
   const nf = s.notifs || {};
+  const an = s.ancs || {};
   const wk = s.wake || {};
   const ph = s.phone || {};
   const mt = s.mount || {};
@@ -216,6 +217,12 @@ function normalize(s) {
       disconnectAlerts: bool(nf.disconnectAlerts, false), // shared/disconnect-alerts.js
       muted: Array.isArray(nf.muted) ? nf.muted.filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 500) : [],
       ...require('../shared/notifrules.js').saved(nf), // style, otpCopy, quiet, phoneApps: how a phone's show here
+    },
+    ancs: { // iPhone notifications/calls/now-playing/battery over Bluetooth (ancsmanager.js); each off by default
+      notif: bool(an.notif, false),
+      call: bool(an.call, false),
+      media: bool(an.media, false),
+      battery: bool(an.battery, false),
     },
     pcScreen: { // Display › PC → Mac; Off/Mirror/Extend itself is never saved
       monitor: typeof pcs.monitor === 'string' ? pcs.monitor : '', // Electron display id for Mirror ('' = main)

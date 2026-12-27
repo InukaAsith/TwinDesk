@@ -231,7 +231,25 @@
     fit();
   });
 
+  // A brief message that floats over the picture on its own (the video status line below is cleared
+  // by the next frame, so it can't hold a note): used for the unlock result.
+  let toastTimer = 0;
+  function toast(key, vars) {
+    let el = document.getElementById('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;max-width:80vw;padding:9px 16px;border-radius:999px;background:rgba(28,28,30,.92);color:#f5f5f7;font:13px system-ui,-apple-system,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .18s;pointer-events:none';
+      document.body.appendChild(el);
+    }
+    playerI18n.text(el, key, vars);
+    el.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+  }
+
   api.on('status', (s) => {
+    if (s.noteKey) toast(s.noteKey, s.noteVars);
     if (s.via) {
       const el = document.getElementById('via');
       el.textContent = s.via === 'usb' ? 'USB' : 'Wi-Fi';
@@ -617,6 +635,7 @@
     volumeDown: '<path d="M3.5 8h2.5l3.5-3v10l-3.5-3H3.5z M11.5 10h5"/>',
     mute: '<path d="M3.5 8h2.5l3.5-3v10l-3.5-3H3.5z M12 8l4 4 M16 8l-4 4"/>',
     power: '<path d="M10 3.5v6 M6.2 6a5.5 5.5 0 1 0 7.6 0"/>',
+    unlock: '<rect x="5" y="9" width="10" height="7.5" rx="1.5"/><path d="M7.5 9V6.5a2.5 2.5 0 0 1 4.9-.7"/><circle cx="10" cy="12.5" r="1"/>',
     screenOff: '<rect x="6" y="3" width="8" height="14" rx="1.5"/><path d="M3.5 3.5l13 13"/>',
     enterSends: '<path d="M3.5 10l13-5.5-4 11-2.5-4.5z M10 11l6.5-6.5"/>',
     arrowSwipe: '<path d="M10 3.5v13 M7.5 6 10 3.5 12.5 6 M7.5 14l2.5 2.5 2.5-2.5"/>',
@@ -649,6 +668,7 @@
     { k: 'notifications', title: 'Notifications', in: ['screen'] },
     { k: 'settings', title: 'Quick settings', in: ['screen'] },
     { k: 'power', title: 'Power (lock or wake the phone)', in: ['screen'] },
+    { k: 'unlock', title: 'Unlock (wake the phone and swipe the lock screen up)', in: ['screen'] },
     { k: 'autoRotate', title: kind === 'app' ? 'Auto-rotate: the window turns with the app' : 'Auto-rotate: the window turns with the phone', in: ['screen', 'app'], toggle: true },
     { k: 'screenOff', title: 'Phone screen off (it keeps showing here, and saves the battery)', in: ['screen', 'app'], toggle: true },
     { k: 'enterSends', title: 'Enter sends in WhatsApp, Instagram and Telegram (Shift+Enter: a new line)', toggle: true },
@@ -675,6 +695,7 @@
       if (c.k === 'rec') { paintHeldFrame(); return recorder && recorder.controls.find((x) => x.k === 'rec').el.click(); } // shared/mirror-rail.js
       if (c.k === 'tray') return recorder.controls.find((x) => x.k === 'tray').el.click(); // shared/phonetray-ui.js
       if (c.k === 'pin') return api.send({ t: 'pin' });
+      if (c.k === 'unlock') return promptUnlock();
       if (c.k === 'enterSends' || c.k === 'arrowSwipe' || c.k === 'autoRotate') api.send({ t: 'toggle', what: c.k });
       else if (c.k === 'screenOff') api.send({ t: 'nav', key: 'screenPower' });
       else if (CAMERA.includes(c.k)) api.send({ t: 'camera', what: c.k });
@@ -716,6 +737,61 @@
     if (typeof m.full === 'boolean') { document.body.classList.toggle('full', m.full); fit(); }
     for (const c of CONTROLS) if (c.toggle && typeof m[OPT[c.k]] === 'boolean') c.el.classList.toggle('on', m[OPT[c.k]]);
   });
+
+  // Unlock the phone from here (Android over wireless debugging): ask for the PIN/password, then let
+  // phoneview.js wake and swipe the keyguard and type it (shared/devadb.js). Empty = a swipe-only
+  // phone. A small overlay, not a browser prompt() (which would freeze the window).
+  let unlockBox = null;
+  function promptUnlock() {
+    if (unlockBox) { unlockBox.remove(); unlockBox = null; }
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    const card = document.createElement('div');
+    card.style.cssText = 'background:#1c1c1e;color:#f5f5f7;padding:18px 18px 16px;border-radius:14px;width:min(290px,82vw);box-shadow:0 10px 44px rgba(0,0,0,.6);font:13px system-ui,-apple-system,sans-serif';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:600;font-size:15px;margin-bottom:5px';
+    playerI18n.text(title, 'Unlock the phone');
+    const hint = document.createElement('div');
+    hint.style.cssText = 'opacity:.7;margin-bottom:13px;line-height:1.45';
+    playerI18n.text(hint, 'Type the PIN or password. Leave it empty if the phone only needs a swipe.');
+    const input = document.createElement('input');
+    input.type = 'password';
+    input.inputMode = 'numeric';
+    input.style.cssText = 'width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid #48484a;background:#2c2c2e;color:#fff;font:15px system-ui;margin-bottom:11px';
+    const alphaLabel = document.createElement('label');
+    alphaLabel.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:15px;cursor:pointer';
+    const alpha = document.createElement('input');
+    alpha.type = 'checkbox';
+    alpha.onchange = () => { input.inputMode = alpha.checked ? 'text' : 'numeric'; input.focus(); };
+    const alphaText = document.createElement('span');
+    playerI18n.text(alphaText, 'It’s a password (letters), not a numeric PIN');
+    alphaLabel.append(alpha, alphaText);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+    const cancel = document.createElement('button');
+    cancel.style.cssText = 'padding:7px 15px;border-radius:9px;border:1px solid #48484a;background:transparent;color:#f5f5f7;cursor:pointer;font:13px system-ui';
+    playerI18n.text(cancel, 'Cancel');
+    const go = document.createElement('button');
+    go.style.cssText = 'padding:7px 15px;border-radius:9px;border:0;background:#0a84ff;color:#fff;cursor:pointer;font:13px system-ui';
+    playerI18n.text(go, 'Unlock');
+    row.append(cancel, go);
+    card.append(title, hint, input, alphaLabel, row);
+    wrap.append(card);
+    document.body.append(wrap);
+    unlockBox = wrap;
+    const close = () => { wrap.remove(); if (unlockBox === wrap) unlockBox = null; canvas.focus(); };
+    const submit = () => { api.send({ t: 'nav', key: 'unlock', pin: input.value, alpha: alpha.checked }); close(); };
+    cancel.onclick = close;
+    go.onclick = submit;
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    // Keep keystrokes out of the phone (the window-wide key handlers) while typing the PIN here.
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') submit();
+      else if (e.key === 'Escape') close();
+    });
+    setTimeout(() => input.focus(), 0);
+  }
 
   // The picture as it is now, as a PNG (phoneview.js puts it on the clipboard).
   function shot() {

@@ -148,6 +148,9 @@ contextBridge.exposeInMainWorld('macshare', {
   fixFirewall: call('fixFirewall'),
   setStartup: call('setStartup'),
   setNet: call('setNet'),
+  setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
+  ancsMedia: call('ancsMedia'),
+  ancsCall: call('ancsCall'),
   netCancel: call('netCancel'),
   netLocation: call('netLocation'),
   openBluetoothSettings: call('openBluetoothSettings'),
