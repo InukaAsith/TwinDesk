@@ -262,7 +262,7 @@ namespace MacShare
 #if !MULTI
         public void Begin(bool mouse, bool keys)
         {
-            if (capturing) { capMouse = mouse; capKeys = keys; return; }
+            if (capturing) { bool more = keys && !capKeys; capMouse = mouse; capKeys = keys; if (more) KeysFirst(); return; }
             mouseArrivalGuard = false;
             capturing = true; capMouse = mouse; capKeys = keys;
             CrossingReset();
@@ -286,6 +286,7 @@ namespace MacShare
             }
             push = 0;
             lastCross = DateTime.UtcNow; arrivalSide = null;
+            KeysFirst();
         }
 
         // side == null: put the pointer back where capture began.
@@ -453,6 +454,7 @@ namespace MacShare
         void Tick()
         {
             HideCursor.Retry();
+            KeysFirstTick();
 #if FULLKVM
             // The Full KVM agent (Agent.cs) reaches every desktop, one at a time: another input desktop
             // now, so the service starts the agent there. Out at once: this one's input lands nowhere.
