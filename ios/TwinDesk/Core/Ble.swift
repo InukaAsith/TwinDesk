@@ -62,7 +62,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
                 if !self.bondKey.isEmpty { o["bond"] = self.bondKey }
                 return o
             },
-            onChange: { [unowned self] in self.core.changed(); self.updateServe() },
+            onChange: { [unowned self] in self.core.changed(); self.updateServe(); self.core.bleUp() },
             onOpen: { [unowned self] id, port in self.core.bleServed(id, port) })
         serve.onProof = { [unowned self] in self.bondProved() }
     }
@@ -440,7 +440,12 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // Paired through Bluetooth (or with one linked here as unpaired): the link becomes a paired one.
     override func onWelcome(_ host: Computer, _ m: JSON) {
+        // The first computer ever paired (its QR code opened the app: Connection was never on screen): at
+        // launch there was nothing to link to, so Bluetooth isn't up yet. Without it now, the session had
+        // nothing to go on with when TwinDesk was closed, and ended.
+        start()
         q.async {
+            guard self.cm != nil else { return }
             guard let c = self.conns.values.first(where: { $0.guest && $0.hostId == host.id }) else {
                 // Not linked as a guest (paired over Wi-Fi, Connection left): look for it now.
                 self.tried.removeAll()
@@ -455,6 +460,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             NSLog("TwinDesk: Bluetooth link to %@", host.name)
             self.publish()
             self.scan()
+            DispatchQueue.main.async { self.core.bleUp() }
         }
     }
 
