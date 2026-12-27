@@ -16,6 +16,9 @@ import Network
 
 final class BleServe: NSObject, CBPeripheralManagerDelegate {
     static let phoneService = CBUUID(string: "B7F30006-2C4E-4D1A-9A57-3E8C2F6D0A91")
+    // Readable only over an encrypted link: a computer that reads it has paired with this iPhone, which
+    // is what iOS gives a computer its notifications for (ANCS; the PC's Bond.cs).
+    static let proofId = CBUUID(string: "B7F30007-2C4E-4D1A-9A57-3E8C2F6D0A91")
 
     // One computer connected to us (a central), once it subscribed or wrote.
     private final class Peer {
@@ -49,9 +52,11 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
     // A computer opened a pipe without our asking (its invite): the port the session can connect to.
     // False: not taken (not paired, busy): the pipe closes.
     private let onOpen: (String, UInt16) -> Bool
+    var onProof: (() -> Void)? // q: a computer read the proof: paired
 
     // main: computers that said hello here: host id -> name
     private(set) var found: [String: String] = [:]
+    private(set) var blocked = false // main: Bluetooth off, or not allowed for TwinDesk
 
     init(hello: @escaping () -> JSON, onChange: @escaping () -> Void, onOpen: @escaping (String, UInt16) -> Bool) {
         self.hello = hello
@@ -107,6 +112,8 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
     // ---- the service ----
 
     func peripheralManagerDidUpdateState(_ pm: CBPeripheralManager) {
+        let off = pm.state == .poweredOff || pm.state == .unauthorized || pm.state == .unsupported
+        DispatchQueue.main.async { if self.blocked != off { self.blocked = off; self.onChange() } }
         guard pm.state == .poweredOn else {
             for p in peers.values { closePipe(p, tell: false) }
             peers.removeAll()
@@ -121,7 +128,8 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
         let u = CBMutableCharacteristic(type: Ble.upId, properties: [.write, .writeWithoutResponse], value: nil, permissions: [.writeable])
         let d = CBMutableCharacteristic(type: Ble.downId, properties: [.notify], value: nil, permissions: [])
         let s = CBMutableService(type: Self.phoneService, primary: true)
-        s.characteristics = [info, c, u, d]
+        let proof = CBMutableCharacteristic(type: Self.proofId, properties: [.read], value: nil, permissions: [.readEncryptionRequired])
+        s.characteristics = [info, c, u, d, proof]
         ctrl = c; up = u; down = d
         pm.removeAllServices()
         pm.add(s)
@@ -146,6 +154,13 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
     }
 
     func peripheralManager(_ pm: CBPeripheralManager, didReceiveRead r: CBATTRequest) {
+        if r.characteristic.uuid == Self.proofId {
+            guard r.offset <= 1 else { return pm.respond(to: r, withResult: .invalidOffset) }
+            r.value = Data([1]).subdata(in: r.offset..<1)
+            pm.respond(to: r, withResult: .success)
+            onProof?()
+            return
+        }
         guard r.characteristic.uuid == Ble.infoId else { return pm.respond(to: r, withResult: .readNotPermitted) }
         let v = (try? JSONSerialization.data(withJSONObject: hello())) ?? Data()
         guard r.offset <= v.count else { return pm.respond(to: r, withResult: .invalidOffset) }

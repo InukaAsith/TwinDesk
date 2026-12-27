@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "ਜਦੋਂ ਫ਼ਾਈਲਾਂ ਰਾਹ ਵਿੱਚ ਹੋਣ ਤਾਂ ਦਿਸਦਾ ਹੈ",
   "Shows while its camera is this computer’s webcam": "ਜਦੋਂ ਇਸਦਾ ਕੈਮਰਾ ਇਸ ਕੰਪਿਊਟਰ ਦਾ ਵੈੱਬਕੈਮ ਹੋਵੇ ਤਾਂ ਦਿਸਦਾ ਹੈ",
   "Shows while a microphone is in use": "ਜਦੋਂ ਮਾਈਕ੍ਰੋਫ਼ੋਨ ਵਰਤੋਂ ਵਿੱਚ ਹੋਵੇ ਤਾਂ ਦਿਸਦਾ ਹੈ",
-  "Shows while a controller plays here": "ਜਦੋਂ ਕੰਟਰੋਲਰ ਇੱਥੇ ਚੱਲ ਰਿਹਾ ਹੋਵੇ ਤਾਂ ਦਿਸਦਾ ਹੈ"
+  "Shows while a controller plays here": "ਜਦੋਂ ਕੰਟਰੋਲਰ ਇੱਥੇ ਚੱਲ ਰਿਹਾ ਹੋਵੇ ਤਾਂ ਦਿਸਦਾ ਹੈ",
+  "Paired with {name}": "{name} ਨਾਲ ਜੋੜਿਆ ਗਿਆ",
+  "Bluetooth is off, or not allowed for TwinDesk.": "ਬਲੂਟੁੱਥ ਬੰਦ ਹੈ, ਜਾਂ TwinDesk ਲਈ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "ਆਖਰੀ ਕਦਮ: Settings › Bluetooth ਵਿੱਚ {name} ਦੇ ਨਾਲ ⓘ ’ਤੇ ਟੈਪ ਕਰੋ ਅਤੇ Share System Notifications ਚਾਲੂ ਕਰੋ।",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "TwinDesk ਖੁੱਲ੍ਹਾ ਰੱਖੋ। ਜਦੋਂ iOS ਜੋੜਨ ਲਈ ਪੁੱਛੇ, Pair ’ਤੇ ਟੈਪ ਕਰੋ।"
 }

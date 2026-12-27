@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "Видно, пока файлы передаются",
   "Shows while its camera is this computer’s webcam": "Видно, пока его камера служит веб-камерой этого компьютера",
   "Shows while a microphone is in use": "Видно, пока используется микрофон",
-  "Shows while a controller plays here": "Видно, пока здесь используется геймпад"
+  "Shows while a controller plays here": "Видно, пока здесь используется геймпад",
+  "Paired with {name}": "Создана пара с {name}",
+  "Bluetooth is off, or not allowed for TwinDesk.": "Bluetooth выключен или не разрешён для TwinDesk.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "Последний шаг: в Настройках › Bluetooth коснитесь ⓘ рядом с {name} и включите отправку системных уведомлений.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "Не закрывайте TwinDesk. Когда iOS предложит создать пару, коснитесь «Создать пару»."
 }

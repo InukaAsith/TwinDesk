@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "Muncul saat file sedang dikirim",
   "Shows while its camera is this computer’s webcam": "Muncul saat kameranya menjadi webcam komputer ini",
   "Shows while a microphone is in use": "Muncul saat mikrofon digunakan",
-  "Shows while a controller plays here": "Muncul saat kontroler dipakai di sini"
+  "Shows while a controller plays here": "Muncul saat kontroler dipakai di sini",
+  "Paired with {name}": "Dipasangkan dengan {name}",
+  "Bluetooth is off, or not allowed for TwinDesk.": "Bluetooth mati, atau tidak diizinkan untuk TwinDesk.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "Langkah terakhir: di Pengaturan › Bluetooth, ketuk ⓘ di samping {name} dan nyalakan Bagikan Pemberitahuan Sistem.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "Biarkan TwinDesk terbuka. Saat iOS meminta memasangkan, ketuk Pasangkan."
 }

@@ -57,9 +57,14 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
     override init(_ core: Core) {
         super.init(core)
         serve = BleServe(
-            hello: { [unowned self] in ["id": self.core.store.deviceId, "name": self.core.store.deviceName, "os": Proto.os] },
+            hello: { [unowned self] in
+                var o: JSON = ["id": self.core.store.deviceId, "name": self.core.store.deviceName, "os": Proto.os]
+                if !self.bondKey.isEmpty { o["bond"] = self.bondKey }
+                return o
+            },
             onChange: { [unowned self] in self.core.changed(); self.updateServe() },
             onOpen: { [unowned self] id, port in self.core.bleServed(id, port) })
+        serve.onProof = { [unowned self] in self.bondProved() }
     }
     // Paired computers that said ble.host {ads: false}: their Bluetooth can't advertise, so we do.
     private var noAds: Set<String> {
@@ -67,6 +72,50 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         set { UserDefaults.standard.set(Array(newValue), forKey: "ble.noAds") }
     }
     private var serving = false // q: BleServe asked to advertise
+
+    // Pairing this iPhone with a computer over Bluetooth, for its notifications there (ANCS): the computer's
+    // QR code (twindesk://ancs?k=…&n=…) or its session gives a key; we advertise with it in INFO, the
+    // computer finds us by it and asks to pair, and iOS shows its own question. Two minutes at most.
+    struct Bond: Equatable { let name: String; var done = false }
+    private(set) var bond: Bond? // main: what the sheet shows (RootView)
+    private var bondKeyNow = ""
+    private var bondKey: String { // "" when none; written here, read on BleServe's queue too
+        get { lock.lock(); defer { lock.unlock() }; return bondKeyNow }
+        set { lock.lock(); bondKeyNow = newValue; lock.unlock() }
+    }
+    private var bondEnds: DispatchWorkItem?
+
+    // main
+    func startBond(_ key: String, _ name: String) {
+        guard key.range(of: "^[0-9a-f]{8,64}$", options: .regularExpression) != nil else { return }
+        bond = Bond(name: name.isEmpty ? tr("the computer") : String(name.prefix(64)))
+        core.changed()
+        bondEnds?.cancel()
+        let ends = DispatchWorkItem { [weak self] in if self?.bond?.done == false { self?.endBond() } }
+        bondEnds = ends
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120, execute: ends)
+        q.async { self.bondKey = key; self.updateServe() }
+    }
+
+    // main
+    func endBond() {
+        bondEnds?.cancel()
+        bondEnds = nil
+        bond = nil
+        core.changed()
+        q.async { self.bondKey = ""; self.updateServe() }
+    }
+
+    private func bondProved() {
+        DispatchQueue.main.async {
+            guard self.bond?.done == false else { return }
+            self.bond?.done = true
+            self.core.changed()
+            NSLog("TwinDesk: paired over Bluetooth, for notifications")
+            // The key is used up; the link stays.
+            self.q.async { self.bondKey = ""; self.updateServe() }
+        }
+    }
     private var looking = false // q: Connection is on screen: unpaired computers are kept linked, for Pair
     // q: when the scan last (re)started. iOS reports a peripheral once per scan, so one that was read
     // and let go (unpaired then, a failed connect) is seen again only after a fresh scan.
@@ -151,7 +200,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
         q.async {
             let linked = Set(self.conns.values.filter { $0.ready }.map { $0.hostId })
             let need = self.noAds.filter { Store.shared.host($0) != nil && !linked.contains($0) }
-            let on = self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty)
+            let on = !self.bondKey.isEmpty || (self.on && self.cm?.state == .poweredOn && (self.looking || !need.isEmpty))
             if on == self.serving { return }
             self.serving = on
             self.serve.want(on)
@@ -160,6 +209,13 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     // ble.host {ads, ble} from the computer in the session: whether we advertise for it from now on.
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
+        if t == Proto.T.ancsBond {
+            let key = m.str("k", max: 64), name = m.str("n", max: 64), off = m.bool("off")
+            DispatchQueue.main.async {
+                if !off { self.startBond(key, name) } else if self.bond?.done == false { self.endBond() }
+            }
+            return true
+        }
         guard t == Proto.T.bleHost else { return false }
         DispatchQueue.main.async {
             guard let id = self.core.link.host?.id, self.core.store.host(id) != nil else { return }

@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "文件传输时显示",
   "Shows while its camera is this computer’s webcam": "其摄像头用作本机网络摄像头时显示",
   "Shows while a microphone is in use": "麦克风使用时显示",
-  "Shows while a controller plays here": "手柄在此使用时显示"
+  "Shows while a controller plays here": "手柄在此使用时显示",
+  "Paired with {name}": "已与 {name} 配对",
+  "Bluetooth is off, or not allowed for TwinDesk.": "蓝牙已关闭,或未允许 TwinDesk 使用。",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "最后一步:在“设置”›“蓝牙”中,轻点 {name} 旁边的 ⓘ,然后打开“共享系统通知”。",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "请保持 TwinDesk 打开。iOS 询问是否配对时,轻点“配对”。"
 }

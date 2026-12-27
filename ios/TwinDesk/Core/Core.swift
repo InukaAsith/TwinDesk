@@ -396,6 +396,12 @@ final class Core: ObservableObject, LinkEvents {
             if !connected { wake() }
             return true
         }
+        // twindesk://ancs?k=<key>&n=<name>: pair over Bluetooth for this iPhone's notifications (Ble.startBond).
+        if url.scheme == "twindesk", url.host == "ancs", let c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            let v = { (k: String) in c.queryItems?.first { $0.name == k }?.value ?? "" }
+            DispatchQueue.main.async { self.ble.startBond(v("k"), v("n")) }
+            return true
+        }
         guard url.scheme == "twindesk", url.host == "pair",
               let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
         let qv = { (k: String) in c.queryItems?.first { $0.name == k }?.value ?? "" }
