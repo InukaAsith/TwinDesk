@@ -376,6 +376,7 @@ function setupIpc(ctx) {
     if (partial && ('input' in partial || 'tvAdb' in partial || 'mirror' in partial || 'soundVia' in partial) && ctx.phone) for (const u of ctx.phone.all || []) u.bridge.modesChanged(); // ADB or Native (shared/phonemodes.js), every phone
     // Every phone's open windows move their controls (phones.js: a stack per phone).
     if (partial && 'controls' in partial && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyControls();
+    if (partial && 'fingerUnlock' in partial && ctx.phone) for (const u of ctx.phone.all || []) if (u.bridge.finger) u.bridge.finger.changed();
     if (partial && ('enterSends' in partial || 'arrowSwipe' in partial) && ctx.phone) for (const u of ctx.phone.all || []) if (u.views) u.views.applyOpts();
   }));
   // The phone as a drive (phonedrive.js). The Mount page's switch: off unmounts and stops

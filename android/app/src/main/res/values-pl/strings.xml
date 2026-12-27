@@ -6,7 +6,7 @@
     <string name="sc_screen_short">Ekran Maca</string>
     <string name="sc_screen_long">Pokaż ekran Maca</string>
     <string name="input_service">TwinDesk: mysz i klawiatura twojego komputera</string>
-    <string name="input_service_desc">Pozwala komputerowi sparowanemu w aplikacji TwinDesk stukać, przewijać i pisać na tym telefonie jego myszą i klawiaturą, gdy debugowanie bezprzewodowe jest niedostępne (na przykład przez Bluetooth). TwinDesk wykonuje tylko to, co wysyła ten komputer, gdy udostępniasz jego kursor; nie odczytuje zawartości ekranu.</string>
+    <string name="input_service_desc">Pozwala komputerowi sparowanemu w aplikacji TwinDesk stukać, przewijać i pisać na tym telefonie jego myszą i klawiaturą, gdy debugowanie bezprzewodowe jest niedostępne (na przykład przez Bluetooth). TwinDesk wykonuje tylko to, co wysyła ten komputer, gdy udostępniasz jego kursor; nie odczytuje zawartości ekranu. Jedyny wyjątek, tylko jeśli go włączysz: aby odblokować ten telefon z komputera, szuka klawiatury PIN na ekranie blokady lub w blokadzie aplikacji i wpisuje tam Twoją blokadę.</string>
     <string name="label_screen">Ekran Maca</string>
     <string name="label_remote">Pilot</string>
     <string name="label_deck">Deck</string>

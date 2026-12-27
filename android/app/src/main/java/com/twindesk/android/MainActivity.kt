@@ -2203,6 +2203,7 @@ private fun GeneralPage(core: Core, v: Int) {
                 else -> tr("Off")
             }, u.on, first = true) { u.on = it }
         }
+        PhoneKeyCard(core)
     }
     if (tab == "connections") {
         MacCard(tr("Network and Bluetooth")) {

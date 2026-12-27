@@ -107,13 +107,20 @@ function wordOf(pin) {
 
 // A phone window's lock messages (every platform's phoneview.js): true when m was one.
 //   {t: 'lockcheck'}: is it locked?  {t: 'nav', key: 'unlock', pin}: unlock it. Both answer with
+//   With finger: true the computer's Touch ID or Windows Hello does it, no PIN (by in the answer: it can).
 //   send({lock: {locked, secure, why?}}) for shared/phone-unlock-ui.js; nothing when the phone doesn't say.
 function windowLock(bridge, m, send) {
   const ask = m.t === 'lockcheck';
   if (!ask && !(m.t === 'nav' && m.key === 'unlock')) return false;
-  const { adb, serial } = bridge || {};
+  const { adb, serial, finger } = bridge || {};
+  const by = finger && finger.ready ? finger.state().kind : ''; // Touch ID or Windows Hello opens it (shared/phonekey.js)
+  if (!ask && m.finger === true) {
+    const said = (r) => send({ lock: { locked: !r.ok, secure: true, done: true, by: r.ok ? by : '', why: r.ok ? '' : r.why === 'wrong' ? 'wrong' : 'pin' } });
+    if (by) finger.open().then(said); else said({ ok: false });
+    return true;
+  }
   if (!adb || !serial) { if (!ask) send({ lock: { locked: true, secure: true, done: true, why: 'adb' } }); return true; }
-  if (ask) lockState(adb, serial).then((s) => s && send({ lock: s }));
+  if (ask) lockState(adb, serial).then((s) => s && send({ lock: by ? { ...s, by } : s }));
   else unlock(adb, serial, m).then((r) => send({ lock: { locked: !r.ok, secure: true, done: true, why: r.why || '' } }), () => send({ lock: { locked: true, secure: true, done: true, why: 'adb' } }));
   return true;
 }

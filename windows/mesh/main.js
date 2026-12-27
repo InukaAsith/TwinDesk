@@ -1006,6 +1006,12 @@ function startPhone(server, pairing) {
       ph.wired = wired;
       bridge.wired = wired;
       const views = new PhoneViews({ bridge, phone: ph, getSettings: () => settings, server: scoped, fileSend: fileDrop });
+      // Touch ID or Windows Hello unlocks the phone (shared/phonekey.js): off until turned on. Windows' prompt may want a PIN
+      // or a click, so the pointer comes back for it.
+      bridge.finger = new (require('../../shared/phonekey.js').PhoneKey)({
+        server: scoped, signer: require('../../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, selfId: device.id,
+        push: () => bridge.emit('change'), onPrompt: () => bridge.kvm && bridge._goHome(),
+      });
       // On Wi-Fi after Bluetooth, wireless debugging takes a moment more: the window opens once it's up.
       views.hub = () => loadHub(); // its tray of photos and downloads (shared/phonetray.js)
       views.onNoAdb = (v) => {

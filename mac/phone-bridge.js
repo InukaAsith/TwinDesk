@@ -252,6 +252,7 @@ class PhoneBridge extends EventEmitter {
       // nativeMirror: the phone's app can share its screen itself (an older one can't); need: wireless debugging is wanted
       mirror: this.mirrorVia, mirrorMode: this.mirrorMode, nativeMirror: this.nativeMirrorOk,
       soundVia: this.soundVia, soundMode: this.soundMode, need: this.need,
+      finger: this.finger ? this.finger.state() : null, // unlock the phone with Touch ID or Windows Hello (shared/phonekey.js)
       control: !!(this.control && !this.control.closed), driving: !!this.kvm,
       install: this.install, fullApk: true, appInstall: this.appInstall || null, // appInstall: Phone › Apps › Install Apps (shared/apkinstall.js)
       windows: this.views ? this.views.list() : [],

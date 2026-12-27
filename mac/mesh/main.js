@@ -1174,6 +1174,11 @@ app.whenReady().then(() => {
       const ph = new Phone({ server: scoped, raw: server, discovery, pairing });
       const bridge = new PhoneBridge({ server: scoped, phone: ph, getSettings: () => settings, clipboard: svc.clipboard, adb });
       ph.bridge = bridge;
+      // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
+      bridge.finger = new (require('../../shared/phonekey.js').PhoneKey)({
+        server: scoped, signer: require('../../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
+        push: () => bridge.emit('change'),
+      });
       ph.wired = svc.wired;
       bridge.wired = svc.wired;
       // A drop on this phone's window goes to this phone, not to the selected device (#313).

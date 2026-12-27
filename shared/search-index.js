@@ -122,6 +122,9 @@ const ENTRIES = [
   // Biometric unlock (docs/full-kvm.md)
   { t: 'Biometric unlock', page: 'general', on: 'android ios', k: 'unlock computer with fingerprint, face id, touch id, unlock pc from phone, lock screen, login' },
   { t: 'Biometric unlock', page: 'fullkvm', on: 'desk', k: 'unlock this computer with phone, fingerprint, face id, windows hello, touch id, lock screen, login, allow phones, allow computers' },
+  // Unlock the phone with this computer's fingerprint (docs/phone-unlock.md)
+  { t: 'Unlock this phone from a computer', page: 'general', on: 'android', k: 'touch id, windows hello, fingerprint, pin, password, pattern, app lock, lock screen' },
+  { t: 'Unlock with a fingerprint', page: 'mirror', on: 'mac windows', k: 'unlock phone, touch id, windows hello, phone pin, pattern, lock screen, app lock' },
   { t: 'Unlock other computers', page: 'overview', on: 'desk', k: 'unlock pc with touch id, windows hello, unlock other computer, lock screen' },
   { t: 'Mesh managers', page: 'multi', on: 'desk', k: 'mesh manager, admin, permissions, who manages, manage computers, unlock permission' },
   { t: 'Mesh manager', page: 'meshmgr', on: 'desk', k: 'manage the mesh, wake, lock, restart, shut down other computers, pairings' },

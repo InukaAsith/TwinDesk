@@ -71,6 +71,7 @@ class InputService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: ""
+        if (pkg.isNotEmpty()) Core.get(this).phoneKey.window(pkg, this) // only while an app lock is being found (PhoneKey.kt)
         if (pkg.isEmpty() || pkg == activePackage || pkg == "com.android.systemui") return
         runCatching { Core.get(this).bank.front(pkg) } // a banking app: debugging off, TwinDesk exits (BankGuard.kt)
         activePackage = pkg
@@ -415,6 +416,7 @@ class Input(core: Core) : Feature(core) {
             core.send(msg(Proto.T.PHONE_INPUT, "on" to on, "via" to via, "kbHide" to hideSoftKeyboard))
         }
         if (on) Notify.cancelInput(core.ctx)
+        if (core.phoneKey.on) core.phoneKey.accessChanged()
         core.changed()
     }
 
