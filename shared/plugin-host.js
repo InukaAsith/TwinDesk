@@ -88,6 +88,7 @@ class PluginHost {
     this.peers = new Map(); // device id → {plugin id: version}
     this.takers = new Set(); // the devices whose TwinDesk takes files for plugins
     this.moving = null; // files between computers, once a plugin uses them
+    this.phones = null; // plugins' pages on phones (plugin-phone.js), once a plugin has one
     this.asks = new Map();
     this.seq = 0;
     this.net = null;
@@ -99,15 +100,18 @@ class PluginHost {
     this.net = transportOf(o);
     this.net.on(M.T.HI, (m, from) => this._hi(m, from));
     this.net.on(M.T.MSG, (m, from) => this._msg(m, from));
-    this.net.onUp((id) => { this._sayHi(id); this._changed(); });
+    this.net.on(M.T.PHONE, (m, from) => { if (this.phones) this.phones.message(m, from); });
+    this.net.onUp((id) => { this._sayHi(id); if (this.phones) this.phones.tell(id); this._changed(); });
     this.net.onDown((id) => {
       this.peers.delete(id);
       this.takers.delete(id);
       if (this.moving) this.moving.gone(id);
+      if (this.phones) this.phones.gone(id);
       for (const [q, a] of this.asks) if (a.to === id) { this.asks.delete(q); clearTimeout(a.timer); a.reject(new Error('disconnected')); }
       this._changed();
     });
     this._sayHi();
+    if (this.phones) this.phones.tell();
   }
 
   // ---- running ----
@@ -139,6 +143,7 @@ class PluginHost {
       else keep(ret);
       this.log(`[plugins] ${id} ${r.m.version} on`);
       this._sayHi();
+      if (r.m.phone) this.phones.tell();
       return { ok: true };
     } catch (e) {
       this._fail(id, e);
@@ -159,6 +164,7 @@ class PluginHost {
     this.live.delete(id);
     live.off = true;
     if (this.moving) this.moving.stopped(id);
+    if (this.phones) this.phones.stopped(id);
     for (const t of live.timers) { clearTimeout(t); clearInterval(t); }
     clearTimeout(live.ends);
     for (const g of live.guards.values()) { clearTimeout(g.timer); if (g.abort) g.abort.abort(); }
@@ -229,6 +235,7 @@ class PluginHost {
     if (can('clipboard') && s.clipboard) ctx.clipboard = s.clipboard;
     if (can('devices')) ctx.devices = { list: () => (this.net ? this.net.ids().map((d) => ({ id: d, ...this.net.info(d) })) : []) };
     if (can('peer')) ctx.peer = this._peer(live);
+    if (m.phone) ctx.phonePage = this._phones().api(id, live);
     if (s.v2) {
       const h = {
         id, m, dir: live.dir, net: () => this.net, alive: () => this.live.get(id) === live, call: (op, args) => this.call(id, op, args),
@@ -302,6 +309,14 @@ class PluginHost {
     return this.moving;
   }
 
+  _phones() {
+    if (!this.phones) {
+      const { PluginPhone } = require('./plugin-phone.js');
+      this.phones = new PluginPhone({ net: () => this.net, log: this.log, may: (id, dev) => this._mayUse(id, dev), refused: (l, dev) => this._refused(l, dev), fits: (m) => this._fits(m), safe: (l, fn, ...a) => this._safe(l, fn, ...a) });
+    }
+    return this.phones;
+  }
+
   // In the log, once.
   _refused(l, from) {
     if (l.refused.has(from)) return;
@@ -311,7 +326,8 @@ class PluginHost {
 
   // ---- which computers may use it here ----
 
-  _talks(l) { return l.m.needs.includes('peer') || l.m.wants.includes('peer'); }
+  _peers(l) { return l.m.needs.includes('peer') || l.m.wants.includes('peer'); }
+  _talks(l) { return this._peers(l) || !!l.m.phone; }
 
   _access(id) { return (this.store.access && this.store.access(id)) || {}; }
 
@@ -337,6 +353,7 @@ class PluginHost {
     this.log(`[plugins] ${id}: ${dev} ${{ always: 'allowed', hour: 'allowed for an hour', no: 'not allowed' }[how]}`);
     live.refused.delete(dev);
     if (had && how === 'no') this._revoked(live, dev);
+    if (this.phones) this.phones.tell();
     this._ends(live);
     this.push();
     return true;
@@ -344,6 +361,7 @@ class PluginHost {
 
   _revoked(live, dev) {
     if (this.moving) this.moving.revoked(live.m.id, dev);
+    if (this.phones) this.phones.revoked(live.m.id, dev);
     for (const fn of live.onRevoke) this._safe(live, fn, dev);
   }
 
@@ -458,7 +476,7 @@ class PluginHost {
   _devices(live) {
     if (!this._talks(live)) return null;
     const id = live.m.id, all = this._access(id);
-    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => !d.os || COMPUTERS.includes(d.os));
+    const here = (this.net ? this.net.ids() : []).map((dev) => ({ dev, ...this.net.info(dev) })).filter((d) => (this._peers(live) && (!d.os || COMPUTERS.includes(d.os))) || (live.m.phone && (d.os === 'android' || d.os === 'ios')));
     const away = Object.keys(all).filter((dev) => !here.some((d) => d.dev === dev)).map((dev) => ({ dev, name: all[dev].name, away: true }));
     return [...here, ...away].map((d) => {
       const a = Object.hasOwn(all, d.dev) ? all[d.dev] : null;

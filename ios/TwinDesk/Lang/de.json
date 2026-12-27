@@ -1297,5 +1297,16 @@
   "Open gallery": "Galerie öffnen",
   "Or flick it off any side of the screen": "Oder schnipse es über einen beliebigen Bildschirmrand",
   "Photo": "Foto",
-  "Video": "Video"
+  "Video": "Video",
+  "Plugins": "Plugins",
+  "From the plugins on {name}. They run there.": "Von den Plugins auf {name}. Sie laufen dort.",
+  "It couldn’t be opened. Try again.": "Es konnte nicht geöffnet werden. Versuch es erneut.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Es öffnet sich, wenn dieses Smartphone und {name} im WLAN sind.",
+  "They open while this phone and {name} are on Wi-Fi.": "Sie öffnen sich, wenn dieses Smartphone und {name} im WLAN sind.",
+  "Opening {name}…": "{name} wird geöffnet …",
+  "The computer didn’t answer.": "Der Computer hat nicht geantwortet.",
+  "This plugin is off on {name}.": "Dieses Plugin ist auf {name} aus.",
+  "This works while both devices are on Wi-Fi.": "Das geht, wenn beide Geräte im WLAN sind.",
+  "{name} doesn’t allow this phone to use it.": "{name} erlaubt diesem Smartphone nicht, es zu verwenden.",
+  "Try again": "Erneut versuchen"
 }

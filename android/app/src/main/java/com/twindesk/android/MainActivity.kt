@@ -159,6 +159,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     Remote("Remote", Ico.remote, grad(0xFFBF5AF2, 0xFF8944AB), "Input"),
     Apps("Apps", Ico.apps, grad(0xFF64D2FF, 0xFF5E5CE6), "Display"), // the computer's apps, each window in its own window (PcAppsPage.kt)
     Deck("Deck", Ico.deck, grad(0xFFBF5AF2, 0xFF5E5CE6), "Input"), // only while the computer offers it (Deck.kt)
+    Plugins("Plugins", Ico.apps, grad(0xFFA48BFF, 0xFF7C5CFF), "More"), // only while a plugin on the computer has a page for the phone (PluginPages.kt)
     Clipboard("Clipboard", Ico.clipboard, grad(0xFF64D2FF, 0xFF30B0C7), "Share"),
     Notifications("Notifications", Ico.bell, grad(0xFFFF6961, 0xFFFF3B30), "Share"),
     Files("Files", Ico.files, grad(0xFF64D2FF, 0xFF0A84FF), "Share"),
@@ -219,6 +220,7 @@ private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrde
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
     (t != Tab.Deck || (core.host != null && core.deck.offered)) && // the computer has the Deck on
+    (t != Tab.Plugins || (core.host != null && core.pluginPages.pages.isNotEmpty())) &&
     (t != Tab.Apps || core.host?.os.let { it == null || it == "mac" || it == "win" || it == "linux" }) && // a computer's apps
     if (peerMode(core)) peerShown(core, t) else true
 
@@ -579,6 +581,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Remote -> RemotePage(core, v)
                 Tab.Deck -> DeckPage(core, v)
                 Tab.Apps -> PcAppsPage(core, v)
+                Tab.Plugins -> PluginsPage(core, v)
                 Tab.Clipboard -> ClipboardPage(core, v)
                 Tab.Notifications -> NotificationsPage(core, v + resumed)
                 Tab.Files -> FilesPage(core, v)

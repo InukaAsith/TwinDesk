@@ -125,6 +125,8 @@ class ActionReceiver : BroadcastReceiver() {
             FILES_CANCEL -> core.files.cancel(arg) // a transfer's notification: Cancel
             FILES_PAUSE -> core.files.pause(arg) // … Pause (Send files): the rest waits on the Files page
             LOCK_PC -> core.dev.ask("lock")
+            PLUGIN_ALLOW -> core.pluginPages.answer(arg, true) // a plugin's question (PluginPages.kt)
+            PLUGIN_DENY -> core.pluginPages.answer(arg, false)
             PAIR_CODE -> {
                 val code = android.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence("code")?.toString() ?: ""
                 core.adb.sendPairCode(code)
@@ -148,6 +150,8 @@ class ActionReceiver : BroadcastReceiver() {
         const val PC_MEDIA = "com.twindesk.android.PC_MEDIA"
         const val RING_PC = "com.twindesk.android.RING_PC"
         const val LOCK_PC = "com.twindesk.android.LOCK_PC"
+        const val PLUGIN_ALLOW = "com.twindesk.android.PLUGIN_ALLOW"
+        const val PLUGIN_DENY = "com.twindesk.android.PLUGIN_DENY"
         const val FILES_CANCEL = "com.twindesk.android.FILES_CANCEL"
         const val FILES_PAUSE = "com.twindesk.android.FILES_PAUSE"
     }

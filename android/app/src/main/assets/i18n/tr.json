@@ -1801,5 +1801,16 @@
   "Show files as they come in": "Gelen dosyaları göster",
   "Light at the edge, and the files coming out of it": "Kenarda bir ışık ve içinden çıkan dosyalar",
   "Photo": "Fotoğraf",
-  "Video": "Video"
+  "Video": "Video",
+  "Plugins": "Eklentiler",
+  "From the plugins on {name}. They run there.": "{name} üzerindeki eklentilerden. Orada çalışırlar.",
+  "It couldn’t be opened. Try again.": "Açılamadı. Tekrar deneyin.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılır.",
+  "They open while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılırlar.",
+  "Opening {name}…": "{name} açılıyor…",
+  "The computer didn’t answer.": "Bilgisayar yanıt vermedi.",
+  "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
+  "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
+  "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
+  "This phone has no speech service.": "Bu telefonda konuşma hizmeti yok."
 }

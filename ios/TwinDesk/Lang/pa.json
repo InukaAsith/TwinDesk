@@ -1297,5 +1297,16 @@
   "Open gallery": "ਗੈਲਰੀ ਖੋਲ੍ਹੋ",
   "Or flick it off any side of the screen": "ਜਾਂ ਇਸਨੂੰ ਸਕ੍ਰੀਨ ਦੇ ਕਿਸੇ ਵੀ ਪਾਸੇ ਤੋਂ ਬਾਹਰ ਸੁੱਟੋ",
   "Photo": "ਫ਼ੋਟੋ",
-  "Video": "ਵੀਡੀਓ"
+  "Video": "ਵੀਡੀਓ",
+  "Plugins": "ਪਲੱਗਇਨ",
+  "From the plugins on {name}. They run there.": "{name} ਦੇ ਪਲੱਗਇਨਾਂ ਤੋਂ। ਉਹ ਉੱਥੇ ਚੱਲਦੇ ਹਨ।",
+  "It couldn’t be opened. Try again.": "ਇਹ ਖੁੱਲ੍ਹ ਨਹੀਂ ਸਕਿਆ। ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+  "It opens while this phone and {name} are on Wi-Fi.": "ਇਹ ਉਦੋਂ ਖੁੱਲ੍ਹਦਾ ਹੈ ਜਦੋਂ ਇਹ ਫ਼ੋਨ ਅਤੇ {name} Wi-Fi ’ਤੇ ਹੋਣ।",
+  "They open while this phone and {name} are on Wi-Fi.": "ਇਹ ਉਦੋਂ ਖੁੱਲ੍ਹਦੇ ਹਨ ਜਦੋਂ ਇਹ ਫ਼ੋਨ ਅਤੇ {name} Wi-Fi ’ਤੇ ਹੋਣ।",
+  "Opening {name}…": "{name} ਖੁੱਲ੍ਹ ਰਿਹਾ ਹੈ…",
+  "The computer didn’t answer.": "ਕੰਪਿਊਟਰ ਨੇ ਜਵਾਬ ਨਹੀਂ ਦਿੱਤਾ।",
+  "This plugin is off on {name}.": "ਇਹ ਪਲੱਗਇਨ {name} ’ਤੇ ਬੰਦ ਹੈ।",
+  "This works while both devices are on Wi-Fi.": "ਇਹ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਦੋਵੇਂ ਡਿਵਾਈਸ Wi-Fi ’ਤੇ ਹੋਣ।",
+  "{name} doesn’t allow this phone to use it.": "{name} ਇਸ ਫ਼ੋਨ ਨੂੰ ਇਹ ਵਰਤਣ ਨਹੀਂ ਦਿੰਦਾ।",
+  "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
 }

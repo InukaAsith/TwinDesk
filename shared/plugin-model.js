@@ -33,7 +33,9 @@ const CAPS = {
   exec: { label: 'Run programs on this computer', listed: true },
 };
 const PLATFORMS = ['mac', 'win', 'linux'];
-const T = { HI: 'plugin.hi', MSG: 'plugin' };
+// What a page on a phone may use there, once its manifest names it (phone.uses).
+const PHONE_USES = ['notify', 'voice', 'motion', 'clipboard', 'share', 'open'];
+const T = { HI: 'plugin.hi', MSG: 'plugin', PHONE: 'plugin.ph' };
 const MAX_MSG = 256 * 1024; // a plugin message's JSON
 
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
@@ -222,12 +224,18 @@ function manifest(raw) {
       page.html = raw.page.html;
     }
   }
+  // Its page on a phone (plugin-phone.js): with the files of the folder it is in, and nothing else of the plugin.
+  let phone = null;
+  if (raw.phone && typeof raw.phone === 'object') {
+    if (!insidePath(raw.phone.html, /\.html$/) || !raw.phone.html.includes('/')) return bad('phone.html: an .html file in a folder of the plugin');
+    phone = { title: str(raw.phone.title, 40) || name, desc: str(raw.phone.desc, 200), html: raw.phone.html, uses: PHONE_USES.filter((u) => Array.isArray(raw.phone.uses) && raw.phone.uses.includes(u)) };
+  }
   const settings = (Array.isArray(raw.settings) ? raw.settings : []).slice(0, 80).map(setting).filter(Boolean);
   if (new Set(settings.map((s) => s.key)).size !== settings.length) return bad('settings: two with the same key');
   return {
     ok: true, why: '',
     m: {
-      id: raw.id, name, version: raw.version, main, platforms, needs, wants: capsOf(raw.wants).filter((c) => !needs.includes(c)), page, contributes: con.c, settings,
+      id: raw.id, name, version: raw.version, main, platforms, needs, wants: capsOf(raw.wants).filter((c) => !needs.includes(c)), page, phone, contributes: con.c, settings,
       description: str(raw.description, 300), author: str(raw.author, 100), license: str(raw.license, 40),
       homepage: /^https:\/\//.test(raw.homepage || '') ? str(raw.homepage, 300) : '', twindesk: str(eng.twindesk, 40),
     },
@@ -342,4 +350,4 @@ function about(md) {
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
 }
 
-module.exports = { onlyThemes, API, CAPS, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, from, manifest, fit, settings, value, page, one, tabId, insidePath, about };
+module.exports = { onlyThemes, API, CAPS, PHONE_USES, PLATFORMS, T, MAX_MSG, ID, OP, SEMVER, compare, satisfies, from, manifest, fit, settings, value, page, one, tabId, insidePath, about };

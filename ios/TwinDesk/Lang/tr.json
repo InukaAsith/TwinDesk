@@ -1297,5 +1297,16 @@
   "Open gallery": "Galeriyi aç",
   "Or flick it off any side of the screen": "Ya da ekranın herhangi bir kenarından dışarı fırlatın",
   "Photo": "Fotoğraf",
-  "Video": "Video"
+  "Video": "Video",
+  "Plugins": "Eklentiler",
+  "From the plugins on {name}. They run there.": "{name} üzerindeki eklentilerden. Orada çalışırlar.",
+  "It couldn’t be opened. Try again.": "Açılamadı. Tekrar deneyin.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılır.",
+  "They open while this phone and {name} are on Wi-Fi.": "Bu telefon ve {name} Wi-Fi’deyken açılırlar.",
+  "Opening {name}…": "{name} açılıyor…",
+  "The computer didn’t answer.": "Bilgisayar yanıt vermedi.",
+  "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
+  "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
+  "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
+  "Try again": "Tekrar dene"
 }
