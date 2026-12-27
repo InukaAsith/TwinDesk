@@ -804,7 +804,10 @@ app.whenReady().then(() => {
     canInvite: (d, wokeAt) => d.lastSeen >= wokeAt && !P.isPhoneOs(d.os)
       && pairing.list().some((p) => p.id === d.id && p.os === d.os),
   });
-  discovery.on('change', pushState);
+  discovery.on('change', () => {
+    pushState();
+    if (links) links.checkBetterAddresses();
+  });
   discovery.start();
   mesh = new Mesh({ selfId: id.macId });
   pairing = new Pairing(server, id);
