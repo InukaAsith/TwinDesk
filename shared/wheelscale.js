@@ -12,6 +12,10 @@ const MAX = 4;
 
 const clampSpeed = (v) => (Number.isFinite(Number(v)) ? Math.max(MIN, Math.min(MAX, Number(v))) : 1);
 
+// At 1× round the cumulative movement to the nearest unit. Leave exact
+// half steps pending in either direction so an idle axis never oscillates.
+const nearest = (v) => Math.trunc(v) + (Math.abs(v % 1) > 0.5 ? Math.sign(v) : 0);
+
 class WheelScale {
   constructor() {
     this.rx = 0;
@@ -20,11 +24,11 @@ class WheelScale {
 
   scale(dx, dy, speed) {
     const f = clampSpeed(speed);
-    if (f === 1) return { dx, dy }; // as before: the helper rounds
     this.rx += dx * f;
     this.ry += dy * f;
-    const ox = Math.trunc(this.rx);
-    const oy = Math.trunc(this.ry);
+    const whole = f === 1 ? nearest : Math.trunc;
+    const ox = dx ? whole(this.rx) : 0;
+    const oy = dy ? whole(this.ry) : 0;
     this.rx -= ox;
     this.ry -= oy;
     return { dx: ox, dy: oy };
