@@ -305,6 +305,7 @@ function publishState() {
     if (svc) state.notifs = { ...settings.notifs, ...svc.notifs.view };
     if (svc && svc.ancs) state.ancs = svc.ancs.view(); // iPhone notifications/calls/now-playing/battery over Bluetooth
     state.phoneMedia = svc && svc.nowPlaying ? svc.nowPlaying.view : null; // the active phone's (shared/perphone.js)
+    if (svc && svc.ancs) state.phoneMedia = svc.ancs.phoneMedia(state.phoneMedia);
     state.history = svc && svc.history ? svc.history.view() : null; // Keep history (shared/histkeeper.js)
     state.iosSign = svc && svc.iosSign ? svc.iosSign.view : null; // TwinDesk iPhone
     if (settings) state.modules = require('../../shared/modules.js').view(settings.modules, modulesAtStart); // General › Modules

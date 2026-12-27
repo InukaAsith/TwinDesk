@@ -69,6 +69,9 @@
   let settle = 0;
   UI.steadyPeer = (dotEl, textEl) => {
     if (!dotEl || !textEl) return;
+    // Only the iPhone's Bluetooth: that is connected, whatever the app's own link is trying.
+    const st = UI.state;
+    if (st && UI.ancsMode && UI.ancsMode(st) && !UI.anyConnected(st)) { lastTry = null; dotEl.className = 'dot good'; textEl.textContent = `${st.ancs.name || 'iPhone'}, ${t('ANCS mode')}`; return; }
     const text = textEl.textContent;
     const trying = dotEl.classList.contains('warn') || /…$/.test(text) && /^(Connecting|Reconnecting)/.test(text) || [t('Connecting…'), t('Reconnecting…')].includes(text);
     const settled = dotEl.classList.contains('good') || dotEl.classList.contains('bad');
@@ -117,6 +120,48 @@
     x.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); x.click(); } };
     return x;
   }
+  // On that tile while its TwinDesk app is near: connects the app too (Connect full).
+  function fullIcon() {
+    const x = el('span', { class: 'focus-x focus-full', attrs: { role: 'button', tabindex: '0', 'aria-label': t('Connect full'), title: t('Connect full') } }, [UI.lineIcon('link')]);
+    x.onclick = (e) => { e.stopPropagation(); const d = UI.iphone.near(UI.state); if (d && !x.classList.contains('going')) UI.api.connectPhone(d.id); };
+    x.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); x.click(); } };
+    return x;
+  }
+  // The iPhone whose Bluetooth is used, beside whatever else is connected: a click moves to it (UI.ancsMode).
+  let ancsBtn = null;
+  function ancsTile(s, f) {
+    const a = s.ancs || {};
+    const want = !!(UI.api.ancsDo && a.running && !(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s)) && !(f && f.kind === 'ios' && f.state === 'away'));
+    if (!want) { if (ancsBtn) { ancsBtn.remove(); ancsBtn = null; } UI.ancsView = false; return; }
+    if (!ancsBtn) {
+      ancsBtn = el('button', { class: 'phone-tile connected ancs-tile' }, [el('span', { class: 'phone-wall' }, [UI.icon('phone')]),
+        el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub' })]), fullIcon(), el('span', { class: 'dot good' })]);
+      ancsBtn.onclick = () => { UI.webDev = null; UI.ancsView = true; if (UI.rerender) UI.rerender(); UI.go('ancs-home'); };
+      const more = document.getElementById('focus-more');
+      more.before(ancsBtn);
+    }
+    ancsBtn.querySelector('.phone-name').textContent = a.name || 'iPhone';
+    const app = UI.iphone && UI.api.connectPhone ? UI.iphone.near(s) : null, full = ancsBtn.querySelector('.focus-full');
+    full.hidden = !app;
+    ancsBtn.querySelector('.phone-sub').textContent = (app ? 'ANCS' : t('ANCS mode')) + (a.level != null ? `, ${a.level}%` : ''); // shorter beside the icon
+    full.classList.toggle('going', !!(app && s.phone.connecting && s.phone.connecting.id === app.id));
+    const on = UI.ancsMode(s);
+    ancsBtn.classList.toggle('active', on);
+    if (on) for (const b of tiles()) b.classList.remove('active');
+  }
+  // A page asked for from the tray or a popup: 'ancs:<page>' is the linked iPhone's, any other the connected device's.
+  UI.trayGo = (tab) => {
+    const mine = typeof tab === 'string' && tab.startsWith('ancs:');
+    if (UI.ancsView !== mine && UI.ancsMode) { if (mine) UI.webDev = null; UI.ancsView = mine; if (UI.rerender) UI.rerender(); }
+    return mine ? tab.slice(5) : tab;
+  };
+  // Another device's tile picked: back to it.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.phone-tile');
+    if (b && b !== ancsBtn && UI.ancsView) { UI.ancsView = false; if (UI.rerender) UI.rerender(); }
+  }, true);
+
+  let twinId = '';
   let topKey = '';
   let moreKey = '';
   let openList = null;
@@ -129,37 +174,43 @@
     const { top, more } = slots();
     if (!top) return;
     const f = UI.webDev ? null : focus.get(s);
-    const all = tiles();
-    for (const b of all) b.hidden = false;
+    // The iPhone linked over Bluetooth with its app near too is one phone: one tile (Connect full is on Connection).
+    const twin = UI.api.ancsDo && UI.iphone && UI.iphone.near(s);
+    twinId = twin ? twin.id : '';
+    const all = tiles().filter((b) => { b.hidden = !!twinId && b.dataset.id === twinId; return !b.hidden; });
     if (!f || f.state === 'connected') for (const x of document.querySelectorAll('#phones .focus-x, #pcs .focus-x')) x.remove();
     // No device to be about: one nearby keeps its tile (the one being connected, else the first), the rest fold as below.
-    if (!f && !all.length) { top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
+    if (!f && !all.length) { ancsTile(s, f); top.replaceChildren(); more.replaceChildren(); more.hidden = true; topKey = moreKey = ''; return; }
     const state = f ? f.state : '';
-    const mine = !f ? all.find((b) => b.querySelector('.spin')) || all[0]
+    const mine = !f ? all.find((b) => b.querySelector('.spin')) || (UI.api.ancsDo && s.ancs && s.ancs.running ? undefined : all[0]) // the linked iPhone has the tile
       : all.find((b) => (state === 'connected' ? b.classList.contains('connected') : nameOf(b) === f.name));
     const others = all.filter((b) => b !== mine && !b.classList.contains('connected') && b.dataset.near === undefined);
     if (state === 'away' && mine) mine.hidden = true; // the tile above is the same device
     for (const b of others) b.hidden = true;
     // Away: a tile of its own, in the shell's style, with the time it was last seen and its ×.
     if (state === 'away') {
-      const k = JSON.stringify([f.id, f.name, f.kind, ago(f.at)]);
+      const ancs = !!(s.ancs && s.ancs.running && f.kind === 'ios' && UI.api.ancsDo);
+      const k = JSON.stringify([f.id, f.name, f.kind, ancs ? s.ancs.level : ago(f.at), ancs]);
       if (k !== topKey) {
         topKey = k;
-        const x = letGoX(s);
+        const x = ancs ? el('span', { class: 'dot good' }) : letGoX(s);
         // A computer as the computer tiles are (its system's mark), a phone or TV as the phone tiles.
         const wall = f.kind === 'computer' ? el('span', { class: 'pc-wall' }, [UI.osIcon(f.os || 'mac')]) : el('span', { class: 'phone-wall' }, [UI.icon('phone')]);
-        const b = el('button', { class: 'phone-tile away' + (f.kind === 'computer' ? ' pc-tile' : ''), title: f.name }, [
+        const b = el('button', { class: 'phone-tile' + (ancs ? ' connected ancs-tile' : ' away') + (f.kind === 'computer' ? ' pc-tile' : ''), title: f.name }, [
           wall,
-          el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: f.name, attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub', text: t('Away, {when}', { when: ago(f.at) }) })]),
+          el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: f.name, attrs: { 'data-literal': '' } }), el('span', { class: 'phone-sub', text: ancs ? t('ANCS mode') + (s.ancs.level != null ? `, ${s.ancs.level}%` : '') : t('Away, {when}', { when: ago(f.at) }) })]),
           x,
         ]);
         b.onclick = () => UI.go('home');
         top.replaceChildren(b);
       }
+      if (top.firstChild) top.firstChild.classList.toggle('active', !!(UI.ancsMode && UI.ancsMode(s)));
     } else { top.replaceChildren(); topKey = ''; }
     // Nearby again but not connected: its own tile (the shell's) gets the same ×.
     if (state === 'nearby' && mine && !mine.querySelector('.focus-x')) mine.append(letGoX(s));
     // The others nearby: one line.
+    ancsTile(s, f);
+    if (s.ancs && s.ancs.running && UI.ancsMode) for (let i = others.length - 1; i >= 0; i--) if (nameOf(others[i]) === s.ancs.name) others.splice(i, 1); // it has its own tile
     const names = others.map(nameOf);
     const mk = JSON.stringify(names);
     more.hidden = !others.length;
@@ -176,7 +227,7 @@
     const open = el('button', { class: 'focus-go', text: t('Show') });
     open.onclick = () => {
       if (openList) { closeList(); return; }
-      openList = el('div', { class: 'focus-list', attrs: { role: 'menu' } }, tiles().filter((b) => b.hidden).map((b) => {
+      openList = el('div', { class: 'focus-list', attrs: { role: 'menu' } }, tiles().filter((b) => b.hidden && !(twinId && b.dataset.id === twinId)).map((b) => {
         const row = el('button', { class: 'focus-row', attrs: { role: 'menuitem' } }, [el('span', { text: nameOf(b) }), el('span', { class: 'focus-row-go', text: t('Connect') })]);
         row.onclick = () => { closeList(); b.click(); };
         return row;

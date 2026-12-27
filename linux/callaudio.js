@@ -4,6 +4,8 @@
 // hands-free, like a headset, and PipeWire (its hfp_hf role, on by default) plays the call through
 // the default speakers and microphone. Nothing runs of it otherwise: busctl when asked, and while
 // connected one `gdbus monitor` that only wakes when the phone's Bluetooth state changes.
+// picks() {mic, out}: the ones picked on the Calls page, by name; PipeWire's call streams are moved to them
+// (pactl), told by `pactl subscribe` when they come, only while connected and one is picked.
 // stop() ends it all: the phone gets its calls back.
 //
 // view: {state: 'starting'|'unavailable'|'needs-pair'|'choose'|'connecting'|'ready'|'failed'|'off',
@@ -28,9 +30,28 @@ const busctl = (args, timeout) => run('busctl', ['--system', '--auto-start=no', 
 const val = (v) => (v && typeof v === 'object' && 'data' in v ? v.data : v); // busctl --json: {type, data}
 const brief = (s) => String(s || '').split('\n')[0].replace(/^Call failed:\s*/i, '').slice(0, 120);
 
+const bare = (l) => String(l || '').replace(/ \((Bluetooth|[0-9a-f]{4}:[0-9a-f]{4})\)$/i, '').trim();
+const json = (s) => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : []; } catch { return []; } };
+// The phone's call among pactl's streams (its Bluetooth address in their properties), never its music (A2DP).
+const callStreams = (list, address) => {
+  const a = String(address || '').toLowerCase();
+  if (!a) return [];
+  return list.filter((x) => {
+    const p = JSON.stringify((x && x.properties) || {}).toLowerCase();
+    return (p.includes(a) || p.includes(a.replace(/:/g, '_'))) && !/a2dp/.test(p);
+  }).map((x) => x.index).filter((n) => Number.isInteger(n));
+};
+// pactl's name of the device the page calls `want`; '' not there.
+const deviceOf = (list, want) => { const d = want && list.find((x) => x && bare(x.description) === bare(want)); return d ? String(d.name) : ''; };
+
 class CallAudio extends EventEmitter {
-  constructor({ device, save }) {
+  constructor({ device, save, picks }) {
     super();
+    this.picks = picks || (() => ({ mic: '', out: '' }));
+    this.moved = false; // a call's sound went to a picked one: back to the default when nothing is
+    this.routeWatch = null;
+    this.routeTimer = null;
+    this.micIs = '@DEFAULT_SOURCE@'; // the one muted
     this.saved = device; // () => the paired phone chosen before (its Bluetooth address)
     this.save = save;
     this.phoneName = '';
@@ -121,7 +142,9 @@ class CallAudio extends EventEmitter {
   async mute(on) {
     if (on) {
       if (this.micWas === null) {
-        const r = await run('pactl', ['get-source-mute', '@DEFAULT_SOURCE@']);
+        const want = this.picks().mic;
+        this.micIs = (want && deviceOf(json((await run('pactl', ['-f', 'json', 'list', 'sources'])).out), want)) || '@DEFAULT_SOURCE@';
+        const r = await run('pactl', ['get-source-mute', this.micIs]);
         this.micWas = !r.err && /yes|true|1/i.test(r.out);
       }
       return this._mic(true);
@@ -154,7 +177,7 @@ class CallAudio extends EventEmitter {
   }
 
   async _mic(on) {
-    const r = await run('pactl', ['set-source-mute', '@DEFAULT_SOURCE@', on ? '1' : '0']);
+    const r = await run('pactl', ['set-source-mute', this.micIs, on ? '1' : '0']);
     if (r.err && r.err.code === 'ENOENT') run('wpctl', ['set-mute', '@DEFAULT_AUDIO_SOURCE@', on ? '1' : '0']);
   }
 
@@ -268,8 +291,44 @@ class CallAudio extends EventEmitter {
     if (wait) this.timer = setTimeout(() => !this.stopped && gen === this.gen && this._info(gen), wait);
   }
 
+  // The picked microphone and speaker: the call's streams there now, and each that comes.
+  _routes() {
+    const p = this.picks();
+    const on = !this.stopped && this.state === 'ready' && !!(p.mic || p.out);
+    if (!on && this.routeWatch) { const w = this.routeWatch; this.routeWatch = null; try { w.kill(); } catch {} }
+    clearTimeout(this.routeTimer);
+    if (this.stopped || this.state !== 'ready') return;
+    if (on || this.moved) this._route();
+    if (!on || this.routeWatch) return;
+    const w = this.routeWatch = spawn('pactl', ['subscribe'], { stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C' } });
+    w.on('error', () => { if (this.routeWatch === w) this.routeWatch = null; });
+    w.on('exit', () => { if (this.routeWatch === w) this.routeWatch = null; });
+    readline.createInterface({ input: w.stdout }).on('line', (l) => {
+      if (this.routeWatch !== w || !/'new' on (sink-input|source-output|sink|source) /.test(l)) return;
+      clearTimeout(this.routeTimer);
+      this.routeTimer = setTimeout(() => this._route(), 150);
+    });
+  }
+
+  async _route() {
+    const p = this.picks();
+    const to = async (want, devices, streams, move, def) => {
+      if (!want && !this.moved) return false;
+      const list = async (what) => json((await run('pactl', ['-f', 'json', 'list', what])).out);
+      const ids = callStreams(await list(streams), this.id);
+      if (!ids.length) return false;
+      const name = want ? deviceOf(await list(devices), want) : '';
+      for (const i of ids) await run('pactl', [move, String(i), name || def]); // unplugged: the default one
+      return !!name;
+    };
+    const a = await to(p.out, 'sinks', 'sink-inputs', 'move-sink-input', '@DEFAULT_SINK@');
+    const b = await to(p.mic, 'sources', 'source-outputs', 'move-source-output', '@DEFAULT_SOURCE@');
+    this.moved = a || b || (this.moved && !!(p.mic || p.out));
+  }
+
   _set(state) {
     this.state = state;
+    this._routes();
     this.emit('change');
   }
 
@@ -294,4 +353,4 @@ class CallAudio extends EventEmitter {
   }
 }
 
-module.exports = { create: (opts) => new CallAudio(opts) };
+module.exports = { create: (opts) => new CallAudio(opts), callStreams, deviceOf };

@@ -7,6 +7,27 @@
   const tr = (text, vars) => window.I18n ? window.I18n.t(text, vars)
     : text.replace(/\{(\w+)\}/g, (m, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m);
 
+  // Recents | Contacts, one at a time, on the left of the dialer: { el, update({recents, contacts}) }.
+  const lists = (recentCard, contactsCard) => {
+    const seg = UI.segmented([{ value: 'recents', label: tr('Recents') }, { value: 'contacts', label: tr('Contacts') }], (v) => { which = v; paint(); });
+    seg.el.classList.add('cl-tabs');
+    const panes = { recents: el0([recentCard]), contacts: el0([contactsCard]) };
+    let which = 'recents';
+    let have = { recents: true, contacts: true };
+    const box = UI.el('div', { class: 'cl-lists' }, [seg.el, panes.recents, panes.contacts]);
+    function paint() {
+      const both = have.recents && have.contacts;
+      const now = both ? which : have.contacts ? 'contacts' : 'recents';
+      seg.el.hidden = !both;
+      box.classList.toggle('one', !both);
+      seg.set(now);
+      for (const [k, p] of Object.entries(panes)) p.hidden = k !== now;
+    }
+    paint();
+    return { el: box, update(h) { have = h; paint(); } };
+  };
+  const el0 = (kids) => UI.el('div', { class: 'cl-pane' }, kids);
+
   const audioStatus = (a) => {
     if (!window.I18n || window.I18n.locale === 'en' || !a.ui) return tr(a.message || '');
     const u = a.ui;
@@ -108,23 +129,26 @@ function contactsBackupCard() {
 const KEYS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
 
 // The call going on, with its buttons: on this page, and on the phone's Home (shared/ui-live-cards.js).
-UI.callNow = (title = tr('Now')) => {
+// src: another phone's call: {hub(): as state.hub, send(what)} (an iPhone's, below).
+UI.callNow = (title = tr('Now'), src = null) => {
   const { el, api } = UI;
+  const hub = () => (src ? src.hub() : UI.state.hub);
+  const tell = (m) => (src ? src.send(m) : api.hub(m));
   // Where the call's sound is: over TwinDesk's connection (h.link) or Bluetooth (h.audio).
   const here = (h) => !!(h && ((h.link && h.link.state === 'on') || (h.audio && h.audio.state === 'ready' && h.audio.here)));
   const avatarSlot = el('span');
   const who = el('span', { class: 'label', attrs: { 'data-literal': '' } });
   const sub = el('span', { class: 'hint', attrs: { 'data-literal': '' } });
-  const act = (a, extra = {}) => api.hub({ do: 'call', a, ...extra });
+  const act = (a, extra = {}) => tell({ do: 'call', a, ...extra });
   const answer = UI.btnIcon(UI.button(tr('Answer'), () => act('answer'), 'primary'), 'call');
   const decline = UI.btnIcon(UI.button(tr('Decline'), () => act('end'), 'danger'), 'hangup');
-  const mute = UI.button(tr('Mute'), () => act('mute', { on: !(UI.state.hub && UI.state.hub.muted) }));
-  const where = UI.button(tr('Sound here'), () => api.hub({ do: 'audio', a: here(UI.state.hub) ? 'phone' : 'here' }));
+  const mute = UI.button(tr('Mute'), () => act('mute', { on: !(hub() && hub().muted) }));
+  const where = UI.button(tr('Sound here'), () => tell({ do: 'audio', a: here(hub()) ? 'phone' : 'here' }));
   const end = UI.btnIcon(UI.button(tr('End'), () => act('end'), 'danger'), 'hangup');
   // What the phone app can do on the call (call.state can): Silence while it rings; Hold and the
   // keypad once the phone allowed TwinDesk the calls themselves (over wireless debugging, once).
   const silence = UI.button(tr('Silence'), () => act('silence'));
-  const hold = UI.button(tr('Hold'), () => act('hold', { on: !(UI.state.hub && UI.state.hub.call && UI.state.hub.call.held) }));
+  const hold = UI.button(tr('Hold'), () => act('hold', { on: !(hub() && hub().call && hub().call.held) }));
   const tonesBtn = UI.button(tr('Keypad'), () => { tones.hidden = !tones.hidden; tonesBtn.classList.toggle('on', !tones.hidden); });
   UI.btnIcon(tonesBtn, 'keypad');
   const sent = el('div', { class: 'hint hub-tones-sent', attrs: { 'data-literal': '' } });
@@ -186,7 +210,7 @@ UI.tab({
   icon: 'call',
   color: 'linear-gradient(#5ee07a, #30b94d)',
   desc: tr('Answer and make your phone’s calls here.'),
-  for: ['android'], // iOS gives no app its calls or texts (shared/ui-kinds.js)
+  for: ['android'], // an iPhone's: ios-calls, below
   master: { get: (s) => !!(s.hub && s.hub.calls), set: (v) => UI.api.hub({ do: 'set', what: 'calls', on: v }) },
   badge: (s) => (s.hub && s.hub.call ? 'warn' : s.hub && s.hub.calls ? 'on' : ''),
   build(body, page) {
@@ -317,7 +341,9 @@ UI.tab({
     const viaMac = UI.segmented([{ value: 'auto', label: tr('TwinDesk’s connection') }, { value: 'bt', label: tr('The phone') }], pickVia); // no calls over Bluetooth here
     for (const x of [viaAll, viaMac]) x.el.setAttribute('aria-label', tr('Call sound through'));
     const viaRow = UI.row(tr('Call sound through'), '', [viaAll.el, viaMac.el]);
-    const soundCard = UI.card(tr('Sound'), [audioRow, viaRow, pauseRow]);
+    const ringSw = UI.switch((v) => api.hub({ do: 'opt', callRing: v }), { label: tr('Ring this computer') });
+    const ringRow = UI.row(tr('Ring this computer'), tr('Works without a microphone: answer here and talk on the phone'), [ringSw]);
+    const soundCard = UI.card(tr('Sound'), [ringRow, audioRow, viaRow, pauseRow]);
 
     // A game's or a chat app's voice chat: the phone tells of no call then, so it's looked for by a click.
     const findBtn = UI.button(tr('Find voice chats'), () => api.hub({ do: 'chat', a: 'find' }), 'small');
@@ -413,7 +439,8 @@ UI.tab({
     // As Notifications and Messages: the calls themselves here, their settings (Sound, Bluetooth setup) behind
     // the gear at the top right; Back returns.
     const backup = contactsBackupCard();
-    const callsMain = el('div', { class: 'calls-main' }, [askCard, nowCard, dialCard, el('div', { class: 'cl-lists' }, [recentCard, contactsCard])]);
+    const sides = lists(recentCard, contactsCard);
+    const callsMain = el('div', { class: 'calls-main' }, [el('div', {}, [askCard, nowCard]), sides.el, dialCard]);
     const callsSettings = el('div', { class: 'msg-settings', hidden: true }, [soundCard, setupCard, linkCard, chatCard, storeCard, backup.el]);
     let gearBar = null; // the gear's row: hidden while the settings are open (Back is there)
     const showSettings = (on) => { callsSettings.hidden = !on; callsMain.hidden = on; if (gearBar) gearBar.hidden = on; };
@@ -474,6 +501,7 @@ UI.tab({
       dialCard.hidden = !ready;
       contactsCard.hidden = !canContacts(s);
       recentCard.hidden = !ready || !(h.perm && !(h.perm.calls.missing || []).includes('numbers'));
+      sides.update({ recents: !recentCard.hidden, contacts: !contactsCard.hidden });
 
       // Sound
       // The calls' sound over Bluetooth where this computer can carry it; Pause what plays here
@@ -501,6 +529,7 @@ UI.tab({
       if (!storeCard.hidden) storeRow.setHint(tr('Talking and listening on {me} over Bluetooth needs the TwinDesk installer from GitHub. Calls sound on {phone}', { phone: UI.phoneName(s), me: UI.fill('{me}') }));
       audioSw.set(!!h.callAudio);
       pauseSw.set(!!h.callPause);
+      ringSw.set(h.callRing !== false);
       audioRow.setHint(tr(h.audioLimit || ''));
       const a = h.audio;
       const bt = h.perm && h.perm.bt;
@@ -556,6 +585,228 @@ UI.tab({
       forgetRow.setHint(tr('{phone} and {me} forget each other, over classic Bluetooth and LE, then pair again from the start', { phone, me: UI.fill('{me}') }));
       if (!steps) unsure();
     };
+  },
+});
+
+// An iPhone's calls (Windows and Linux; shared/ancscall.js): they come over Bluetooth, with or without the
+// TwinDesk app there. The iPhone's contacts and past calls
+// come the way a car reads them (shared/ancsbook.js), once Sync Contacts is on there; else Recents is what came here.
+if (UI.api.ancsDo) UI.tab({
+  id: 'ios-calls',
+  variantOf: 'calls',
+  group: 'Phone',
+  order: 5,
+  title: tr('Calls'),
+  icon: 'call',
+  color: 'linear-gradient(#5ee07a, #30b94d)',
+  desc: tr('Answer and make your iPhone’s calls here, over Bluetooth.'),
+  for: ['ios'],
+  ancs: true,
+  master: { get: (s) => !!(s.ancs && s.ancs.call && s.ancs.mode !== 'app'), set: (v) => UI.api.setAncs({ call: v }) },
+  badge: (s) => (s.ancs && s.ancs.now ? 'warn' : s.ancs && s.ancs.call && s.ancs.mode !== 'app' ? 'on' : ''),
+  build(body, page) {
+    const { el, api } = UI;
+    const send = (m) => api.ancsDo(m);
+    const hub = () => { const n = UI.state.ancs && UI.state.ancs.now; return { call: null, ...(n || {}), link: null, callAudio: false }; };
+    const now = UI.callNow(tr('Now'), { hub, send });
+    const link = UI.iphone.linkCard('call');
+
+    // This computer's own speaker and microphone: Windows plays a call through its default ones, never Bluetooth.
+    const dev = { out: '', mic: '', known: false, outs: [], mics: [] };
+    const bare = (l) => String(l || '').replace(/ \((Bluetooth|[0-9a-f]{4}:[0-9a-f]{4})\)$/i, '');
+    const MIX = /stereo mix|what u hear|wave out|loopback|cable output/i;
+    const isBt = (l) => /bluetooth|hands-?free|headset \(|airpods|buds/i.test(l);
+    const devices = async () => {
+      try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        const pick = (kind) => { const l = all.filter((d) => d.kind === kind); const d = l.find((x) => x.deviceId === 'communications') || l.find((x) => x.deviceId === 'default') || l[0]; return d ? (d.label || tr('Default')).replace(/^(Default|Communications) - /, '') : ''; };
+        const names = (kind) => [...new Set(all.filter((d) => d.kind === kind && d.label && !['default', 'communications'].includes(d.deviceId) && !/iphone.*hands-?free|A2DP SNK/i.test(d.label)).map((d) => bare(d.label)))];
+        dev.outs = names('audiooutput'); dev.mics = names('audioinput');
+        dev.out = pick('audiooutput'); dev.mic = pick('audioinput'); dev.known = true;
+      } catch { dev.known = false; }
+      if (!page.hidden) render(UI.state);
+    };
+    if (navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange', () => { if (!page.hidden) devices(); });
+
+    const askTitle = el('b');
+    const askText = el('span', { class: 'hint' });
+    const askIc = el('span', { class: 'call-ask-ic', attrs: { 'aria-hidden': 'true' } }, [UI.icon('call')]);
+    if (UI.glassIcon) UI.glassIcon(askIc, 'linear-gradient(#5ee07a, #30b94d)', 'call');
+    const ask = el('div', { class: 'card call-ask', hidden: true }, [askIc, el('div', { class: 'text' }, [askTitle, askText]),
+      el('div', { class: 'call-ask-do' }, [UI.button(tr('Sound settings'), () => show(true), 'primary')])]);
+
+    // A number, typed or on the keypad.
+    const number = el('input', { type: 'tel', class: 'hub-input hub-number', placeholder: tr('Enter a number'), spellcheck: false, autocomplete: 'off', attrs: { 'aria-label': tr('Number') } });
+    const ok = (v) => /^\+?[\d\s().-]{2,30}$/.test(v.trim());
+    const dial = (n) => { if (ok(n)) { send({ do: 'dial', number: n.trim() }); number.value = ''; typed(); } };
+    const callBtn = UI.button(tr('Call'), () => dial(number.value), 'primary cl-call');
+    const erase = el('button', { class: 'cl-erase', title: tr('Delete'), attrs: { 'aria-label': tr('Delete') } }, [UI.lineIcon('erase')]);
+    const typed = () => { callBtn.disabled = !ready || !ok(number.value); erase.hidden = !number.value; };
+    erase.onclick = () => { number.value = number.value.slice(0, -1); typed(); number.focus(); };
+    number.oninput = typed;
+    number.onkeydown = (e) => { if (e.key === 'Enter' && ready) dial(number.value); };
+    const pad = el('div', { class: 'hub-keypad' }, KEYS.filter(([k]) => /[\d]/.test(k)).map(([k, sub]) => {
+      const b = el('button', { class: 'hub-key', attrs: { 'aria-label': k } }, [el('span', { text: k }), el('small', { text: sub })]);
+      if (k === '0') b.style.gridColumn = '2';
+      b.onclick = () => { number.value += k; typed(); number.focus(); };
+      return b;
+    }));
+    const dialCard = UI.card(tr('Call'), [el('div', { class: 'cl-dial' }, [el('div', { class: 'cl-num' }, [number, erase]), pad, callBtn])]);
+    dialCard.classList.add('cl-dialer');
+    let ready = false;
+
+    const recent = el('div', { class: 'hub-list hub-scroll' });
+    const clear = UI.button(tr('Clear'), () => send({ do: 'clear', what: 'calls' }), 'small grow');
+    const recentCard = UI.card(tr('Recent'), [recent], { actions: [clear] });
+    const TYPE = { in: tr('Incoming'), out: tr('Outgoing'), missed: tr('Missed'), rejected: tr('Declined') };
+    const list = (items) => {
+      clear.hidden = !items.length;
+      recent.replaceChildren(...items.map((c) => {
+        const r = UI.row(c.name || c.number || tr('Unknown number'), [c.app, TYPE[c.type], c.dur ? UI.duration(c.dur) : '', UI.clock(c.at)].filter(Boolean).join(', '),
+          c.number && ready ? [UI.button(tr('Call'), () => dial(c.number), 'small grow')] : [], { literal: true });
+        if (c.type === 'missed' || c.type === 'rejected') r.label.classList.add('hub-missed');
+        r.querySelector('.hint').prepend(UI.lineIcon(c.type === 'out' ? 'callOut' : c.type === 'missed' || c.type === 'rejected' ? 'callMissed' : 'callIn'));
+        r.prepend(UI.avatar(c.name || c.number));
+        return r;
+      }));
+      if (!items.length) recent.append(el('div', { class: 'hub-empty' }, [UI.lineIcon('call'), el('span', { text: tr('Calls that come while TwinDesk runs show here') })]));
+    };
+
+    // Its contacts, or how to let this computer have them.
+    let people = [];
+    let shown = 60;
+    const digits = (v) => String(v || '').replace(/\D/g, '');
+    const has = (n, d) => { const x = digits(n); const local = d.replace(/^0+/, ''); return x.includes(d) || (local.length >= 3 && x.includes(local)); };
+    const search = el('input', { type: 'search', class: 'hub-input hub-grow', placeholder: tr('Search contacts'), spellcheck: false, attrs: { 'aria-label': tr('Search contacts') } });
+    const found = el('div', { class: 'hub-list hub-scroll' });
+    const more = UI.button(tr('Show more'), () => { shown += 100; showPeople(); }, 'small');
+    const pull = () => send({ do: 'pull', force: true });
+    const person = (p, d) => {
+      const first = (d && p.numbers.find((x) => has(x.n, d))) || p.numbers[0];
+      const line = (x) => [x.label && tr(x.label), x.n].filter(Boolean).join(', ');
+      const pick = p.numbers.length > 1 ? UI.select(p.numbers.map((x) => ({ value: x.n, label: line(x) })), () => {}) : null;
+      if (pick) pick.set(first.n);
+      const b = UI.button(tr('Call'), () => dial(pick ? pick.el.value : first.n), 'small grow');
+      b.disabled = !ready;
+      const r = UI.row(p.name, pick ? tr('{count} numbers', { count: p.numbers.length }) : line(first), [pick && pick.el, b].filter(Boolean), { literal: true });
+      r.prepend(UI.avatar(p.name));
+      return r;
+    };
+    const step = (n, text) => el('div', { class: 'cl-step' }, [el('b', { text: String(n) }), el('span', { text })]);
+    const how = el('div', { class: 'cl-how', hidden: true });
+    const showPeople = () => {
+      const q = search.value.trim().toLowerCase();
+      const d = digits(q);
+      const l = !q ? people : people.filter((p) => p.name.toLowerCase().includes(q) || (d.length >= 2 && p.numbers.some((x) => has(x.n, d))));
+      found.replaceChildren(...l.slice(0, shown).map((p) => person(p, d.length >= 2 ? d : '')));
+      if (!l.length && people.length) found.append(el('div', { class: 'hub-empty' }, [UI.lineIcon('person'), el('span', { text: tr('No contacts match') })]));
+      more.hidden = l.length <= shown;
+    };
+    let wait = 0;
+    search.oninput = () => { clearTimeout(wait); wait = setTimeout(() => { shown = 60; showPeople(); }, 120); };
+    const finder = el('div', { class: 'row hub-dial' }, [search]);
+    const contactsCard = UI.card(tr('Contacts'), [finder, how, found, el('div', { class: 'hub-more' }, [more])], { actions: [UI.button(tr('Refresh'), pull, 'small grow')] });
+    let howKey = '';
+    const contactsHow = (c, linked) => {
+      const st = c.state || '';
+      const ok = c.count > 0;
+      const k = `${st}|${ok}|${linked}`;
+      finder.hidden = found.hidden = !ok;
+      how.hidden = ok;
+      if (ok || k === howKey) return;
+      howKey = k;
+      if (st === 'reading') { how.replaceChildren(el('div', { class: 'hub-empty' }, [UI.lineIcon('person'), el('span', { text: tr('Reading the iPhone’s contacts…') })])); return; }
+      how.replaceChildren(el('b', { text: st === 'failed' ? tr('Couldn’t read the iPhone’s contacts') : tr('Let this computer have the iPhone’s contacts') }),
+        step(1, tr('On the iPhone, open Settings › Bluetooth.')),
+        step(2, tr('Tap ⓘ beside {me}.', { me: UI.fill('{me}') })),
+        step(3, tr('Turn on Sync Contacts, then press Try again here.')),
+        UI.button(tr('Try again'), pull, 'primary'));
+    };
+    const sides = lists(recentCard, contactsCard);
+
+    // Its settings, behind the gear: the sound.
+    const talk = UI.switch((v) => api.setAncs({ talk: v }), { label: tr('Talk and listen on this computer') });
+    const ringSw = UI.switch((v) => api.setAncs({ ring: v }), { label: tr('Ring this computer') });
+    const ringRow = UI.row(tr('Ring this computer'), tr('Works without a microphone: answer here and talk on the phone'), [ringSw]);
+    const talkRow = UI.row(tr('Talk and listen on {me}'), '', [talk]);
+    const again = UI.button(tr('Connect'), () => send({ do: 'connect' }), 'small');
+    const lineRow = UI.row(tr('iPhone'), '', [again], { literal: true });
+    const outPick = UI.select([], (v) => api.setAncs({ out: v }));
+    const micPick = UI.select([], (v) => api.setAncs({ mic: v }));
+    outPick.el.setAttribute('aria-label', tr('Speaker'));
+    micPick.el.setAttribute('aria-label', tr('Microphone'));
+    // A short tone on the speaker picked: heard before a call, not found out in one.
+    const beep = async () => {
+      const want = (UI.state.ancs && UI.state.ancs.out) || '';
+      const d = want && (await navigator.mediaDevices.enumerateDevices()).find((x) => x.kind === 'audiooutput' && bare(x.label) === want);
+      const ctx = new AudioContext(d ? { sinkId: d.deviceId } : {});
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = 660; g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7);
+      o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.75); o.onended = () => ctx.close();
+    };
+    const outRow = UI.row(tr('Speaker'), '', [UI.button(tr('Test'), () => beep().catch(() => {}), 'small'), outPick.el], { literalHint: true });
+    const micRow = UI.row(tr('Microphone'), '', [micPick.el], { literalHint: true });
+    const sysBtn = UI.button(tr('Open sound settings'), () => send({ do: 'sound' }), 'small');
+    const sysRow = UI.row(tr('Change them'), tr('Automatic uses this computer’s default speaker and microphone'), [sysBtn]);
+    const main = el('div', { class: 'calls-main' }, [el('div', {}, [link.el, ask, now.el]), sides.el, dialCard]);
+    const settings = el('div', { class: 'msg-settings', hidden: true }, [el('div', { class: 'feed-back' }, [UI.button(tr('Back'), () => show(false), 'small')]), UI.card(tr('Sound'), [ringRow, talkRow, lineRow, outRow, micRow, sysRow])]);
+    const gear = UI.gearButton ? UI.headGear(body, UI.gearButton(() => show(true))) : null;
+    const show = (on) => { settings.hidden = !on; main.hidden = on; if (gear) gear.hidden = on; if (on) devices(); };
+    body.append(main, settings);
+
+    let stamp = -1;
+    let wasReady = null;
+    UI.onShown(page, (shown) => { if (shown) { stamp = -1; devices(); if (UI.state.ancs && UI.state.ancs.running && UI.state.ancs.contacts) send({ do: 'pull' }); render(UI.state); } });
+    typed();
+    function render(s) {
+      const a = s.ancs || {};
+      const k = a.talk; // null: this computer can't be the iPhone's hands-free
+      const on = !!a.call && a.mode !== 'app';
+      link.update(s);
+      now.update(hub());
+      ready = !!(on && k && k.on && k.state === 'ready');
+      dialCard.hidden = !(on && k); // there while calls are on; Call waits for the iPhone's call line
+      typed();
+      callBtn.title = ready ? '' : tr('Calling from here needs the iPhone’s call line: see above, or Sound settings');
+      const c = a.contacts;
+      sides.update({ recents: true, contacts: !!c && on });
+      if (c) contactsHow(c, !!a.running);
+      const mute = !!(on && k && k.on && k.state === 'waiting');
+      ask.hidden = !mute || !!a.now;
+      if (mute) {
+        askTitle.textContent = k.why === 'mic' ? tr('No microphone on this computer') : tr('Calls can’t sound here now');
+        askText.textContent = k.why === 'mic' ? tr('Calls ring here and you can answer them here, then talk on the iPhone. To talk here too, connect a wired or USB microphone, or pick one in Sound settings.')
+          : tr('Windows plays calls only through wired or built-in speakers and a microphone, with no Bluetooth headset connected. Until then their sound stays on the iPhone.');
+      }
+      ringSw.set(a.ring !== false);
+      talkRow.hidden = lineRow.hidden = outRow.hidden = micRow.hidden = !k;
+      if (k) {
+        talk.set(!!k.on);
+        const st = !on || !k.on ? tr('Off') : k.state === 'ready' ? tr('Connected as its headset. {me} is in the iPhone’s call audio list', { me: UI.fill('{me}') })
+          : k.state === 'waiting' ? tr('Not its headset now: this computer needs a microphone and speakers that aren’t Bluetooth') : ['starting', 'connecting'].includes(k.state) ? tr('Connecting…') : k.state === 'needs-pair' ? tr('Looking for the iPhone’s call line…')
+          : tr(k.error || 'Couldn’t connect to the iPhone for calls');
+        lineRow.setHint(st);
+        again.hidden = !(on && k.on && ['failed', 'off', 'unavailable'].includes(k.state));
+        const p = k.picks; // null: this computer's own ones only (Linux)
+        outPick.el.hidden = micPick.el.hidden = !p;
+        const auto = (n) => ({ value: '', label: n ? tr('Automatic ({name})', { name: bare(n) }) : tr('Automatic') });
+        const opts = (names, n, v) => [auto(n), ...[...names, ...(v && dev.known && !names.includes(v) ? [v] : [])].map((x) => ({ value: x, label: x }))];
+        if (p) { outPick.options(opts(dev.outs, dev.out, p.out)); outPick.set(p.out); micPick.options(opts(dev.mics, dev.mic, p.mic)); micPick.set(p.mic); }
+        const gone = (v, names) => v && dev.known && !names.includes(v);
+        outRow.setHint(p ? gone(p.out, dev.outs) ? tr('Not connected now') : tr('Where you hear the call') : dev.out || tr('None found'));
+        micRow.setHint(p ? gone(p.mic, dev.mics) ? tr('Not connected now')
+          : MIX.test(p.mic) ? tr('Sends what this computer plays, not your voice. If the call plays on the same sound card, they hear themselves')
+          : isBt(p.mic) ? tr('Bluetooth: may not work together with the iPhone’s call. If it doesn’t, the call goes back to the iPhone') : tr('What they hear') : dev.mic || tr('None found'));
+      }
+      sysRow.hidden = !(k && k.sound) || !!(k.picks && k.picks.mic && k.picks.out);
+      if (!page.hidden && (a.stamp !== stamp || ready !== wasReady)) {
+        stamp = a.stamp;
+        wasReady = ready;
+        Promise.resolve(send({ do: 'log' })).then((l) => list((l && l.calls) || []));
+        if (c && c.count) { Promise.resolve(send({ do: 'contacts' })).then((l) => { people = (l || []).slice().sort((x, y) => x.name.localeCompare(y.name, undefined, { sensitivity: 'base' })); showPeople(); }); }
+      }
+    }
+    return render;
   },
 });
 

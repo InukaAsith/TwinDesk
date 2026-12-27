@@ -30,6 +30,8 @@ const themeAccent = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,19}$/
 // settings.ui.backdrop: what is behind Aether, '' its gradient or 'solid' (plain dark or light surfaces with a touch of the
 // accent, as the Android app's).
 const backdrop = (v) => (v === 'solid' ? 'solid' : '');
+// settings.ui.tray: the tray icon, '' in colour or 'plain' (white, or black on a light taskbar).
+const tray = (v) => (v === 'plain' ? 'plain' : '');
 
 // systemPreferences.getAccentColor(): "rrggbbaa" on macOS and Windows; missing or throwing elsewhere.
 function osAccent(systemPreferences) {
@@ -46,7 +48,7 @@ function view(ui, systemPreferences) {
   const a = accent(ui && ui.accent);
   const skin = skinOf(ui && ui.style);
   const s = style(ui && ui.style);
-  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors, base }) => ({ id, name, light, dark, colors, base })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), backdrop: backdrop(ui && ui.backdrop), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
+  return { style: skin || STYLES.includes(s) ? s : 'glass', skin, skins: skins.map(({ id, name, light, dark, colors, base }) => ({ id, name, light, dark, colors, base })), theme: theme(ui && ui.theme), accent: a, themeAccent: themeAccent(ui && ui.themeAccent), backdrop: backdrop(ui && ui.backdrop), tray: tray(ui && ui.tray), os: os || FALLBACK, color: a || os || FALLBACK, accents: ACCENTS };
 }
 
 // nativeTheme.themeSource for a theme choice. On Linux, "system" is left to linux/theme.js.
@@ -55,4 +57,4 @@ function applyTheme(nativeTheme, t) {
   if (nativeTheme && nativeTheme.themeSource !== want) nativeTheme.themeSource = want;
 }
 
-module.exports = { setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, osAccent, view, applyTheme };
+module.exports = { setSkins, styles, THEMES, STYLES, ACCENTS, FALLBACK, style, theme, accent, themeAccent, backdrop, tray, osAccent, view, applyTheme };

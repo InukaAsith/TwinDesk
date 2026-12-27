@@ -13,8 +13,12 @@ UI.tab({
   desc: I18n.t('See one computer’s notifications on the other.'),
   // One switch for the whole tab (both directions); each direction is shared with the
   // other computer per pair (pair.sync), so flipping it there flips it here.
-  master: { get: (s) => s.notifs.send || s.notifs.receive, set: (v) => UI.api.setNotifs({ send: v, receive: v }) },
-  badge: (s) => (s.notifs.send || s.notifs.receive ? 'on' : ''),
+  // With only an iPhone's Bluetooth used (ANCS), the switch is its notifications'.
+  master: {
+    get: (s) => (UI.ancsNotifs(s) ? !!s.ancs.notif : s.notifs.send || s.notifs.receive),
+    set: (v) => (UI.ancsNotifs(UI.state) ? UI.api.setAncs({ notif: v }) : UI.api.setNotifs({ send: v, receive: v })),
+  },
+  badge: (s) => ((UI.ancsNotifs(s) ? s.ancs.notif : s.notifs.send || s.notifs.receive) ? 'on' : ''),
   build(body, page) {
     const { el, api } = UI;
     const batteryLabel = I18n.t('Phone battery alerts');
@@ -53,6 +57,7 @@ UI.tab({
     // the notifications below, More settings for the devices, the grid of the mesh (per app) and the options.
     const feed = UI.feedPage(body, {
       kind: 'notifs', feature: 'notifs',
+      ancs: { get: (s) => !!s.ancs.notif, set: (v) => api.setAncs({ notif: v }) },
       flat: (s) => ({ out: !!(s.notifs && s.notifs.send), in: !!(s.notifs && s.notifs.receive) }),
       setFlat: (dir, on) => api.setNotifs(dir === 'out' ? { send: on } : { receive: on }),
       shareLabel: I18n.t('Share this device’s notifications'), receiveLabel: I18n.t('Show the other devices’ notifications'),
@@ -69,6 +74,8 @@ UI.tab({
       if (showing) showing.update(s);
       hist.update(s);
       feed.render(s);
+      const top = page.querySelector('.page-head .switch');
+      if (top) top.classList.toggle('local-setting', UI.ancsNotifs(s)); // works with nothing connected then
       const p = UI.peer(s);
       const connected = s.link.state === 'connected';
       pair.update(s);

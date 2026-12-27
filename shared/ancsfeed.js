@@ -10,6 +10,7 @@
 'use strict';
 
 const A = require('./ancs.js');
+const { when } = require('./ancslog.js');
 
 const DEFAULT_WANT = { notif: true, call: true, media: true, battery: true };
 
@@ -79,8 +80,10 @@ class AncsFeed {
     if (isCall) {
       if (!this.want.call) return;
     } else {
-      if (!this.want.notif) return;
-      if (ns.flags.silent || ns.flags.preExisting) return; // no toast for silenced or already-there notifications
+      const missed = ns.categoryId === A.CATEGORY.MISSED_CALL;
+      if (!(this.want.notif || (missed && this.want.call))) return;
+      // No toast for silenced or already-there ones; missed calls and messages are still listed (ancslog.js).
+      if ((ns.flags.silent || ns.flags.preExisting) && !missed && ns.categoryId !== A.CATEGORY.SOCIAL) return;
     }
     // Remember what this uid is, then ask for its attributes; the Data Source reply finishes it.
     this.pending.set(ns.uid, { category: ns.categoryId, call: isCall, flags: ns.flags });
@@ -117,7 +120,10 @@ class AncsFeed {
       title: (a.title || '').trim(),
       subtitle: (a.subtitle || '').trim(),
       body: (a.message || '').trim(),
-      at: this.now(),
+      at: when(a.date, this.now()),
+      ...(info.category === A.CATEGORY.MISSED_CALL ? { missed: true } : {}),
+      ...(info.flags.preExisting ? { old: true } : {}),
+      ...(info.flags.silent ? { quiet: true } : {}),
     });
   }
 

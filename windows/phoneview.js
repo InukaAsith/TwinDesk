@@ -671,6 +671,8 @@ class PhoneViews extends EventEmitter {
   }
 
   _input(v, m) {
+    // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
+    if (v.kind === 'screen' && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // The window's own: no phone needed.
     if (m.t === 'shot') return this._shot(v, m.png);
     // The title bar's side panel button: Phone › Side panel, at hand in every phone window.
@@ -754,13 +756,6 @@ class PhoneViews extends EventEmitter {
         if (m.key === 'back') { s.backOrScreenOn(ACTION.DOWN); s.backOrScreenOn(ACTION.UP); } else if (k) s.tap(k);
         if (m.key === 'notifications') s.simple(TYPE.EXPAND_NOTIFICATIONS);
         if (m.key === 'settings') s.simple(TYPE.EXPAND_SETTINGS);
-        // Unlock from here: the secure keyguard blacks out in the mirror, so wake and swipe it up over
-        // ADB, then type the PIN/password if one came with the click (shared/devadb.js unlock).
-        if (m.key === 'unlock' && this.bridge.adb && this.bridge.serial) {
-          require('../shared/devadb.js').viaAdb(this.bridge.adb, this.bridge.serial,
-            { do: 'unlock', pin: typeof m.pin === 'string' ? m.pin : '', alpha: !!m.alpha })
-            .then((ok) => this._send(v, 'phoneview:status', { noteKey: ok ? 'Unlocked' : 'Couldn’t unlock the phone' }));
-        }
         if (m.key === 'rotate') s.simple(TYPE.ROTATE);
         // The phone's own screen off, its picture still here (scrcpy's display power).
         if (m.key === 'screenPower' && (v.kind === 'screen' || v.kind === 'app') && !v.native) { // an app window too: its app runs with the phone dark (#247)

@@ -348,6 +348,12 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
 .phone-tile.away .phone-sub { color: var(--muted); }
 .focus-x { margin-left: auto; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
   color: var(--muted); background: rgba(127,127,127,.14); cursor: pointer; opacity: .75; transition: opacity .15s, background .15s; }
+.focus-full { width: 28px; height: 28px; opacity: 1; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.focus-full[hidden] { display: none; }
+.focus-full svg { width: 15px; height: 15px; }
+.focus-full.going { animation: focus-going 1s ease-in-out infinite alternate; }
+@keyframes focus-going { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .focus-full.going { animation: none; opacity: .5; } }
 .focus-x:hover, .focus-x:focus-visible { opacity: 1; background: rgba(127,127,127,.26); outline: none; }
 .focus-more { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 6px 6px 6px 12px; border-radius: 10px;
   font-size: 12px; color: var(--muted); background: rgba(127,127,127,.07); }
@@ -381,3 +387,8 @@ html[dir="rtl"] .page input[type="search"]:not(.search-input) { padding: 0 34px 
 .page:has(.msg-settings:not([hidden]), .gear-settings:not([hidden])) > .feature-art.fa-off { display: none; }
 .page.off .msg-settings > .card-wrap, .page.off .gear-settings > .card-wrap, .page.off .gear-settings > .card { opacity: .5; pointer-events: none; }
 .row.td-na, .card-wrap.td-na { opacity: .45; pointer-events: none; } /* a setting that can't be used now: seen, greyed */
+
+/* The iPhone whose Bluetooth is used (ui-focus.js ancsTile), beside the device connected */
+.phone-tile.ancs-tile { width: 100%; margin-bottom: 8px; }
+#phones:has(~ .ancs-tile.active) .phone-tile.active, #pcs:has(~ .ancs-tile.active) .phone-tile.active { background: none; box-shadow: none; }
+.feed-na { opacity: .5; }

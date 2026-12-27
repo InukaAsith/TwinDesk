@@ -35,6 +35,8 @@
       const ring = D.ring(doIt);
       const discBtn = D.button(t('Disconnect'), 'disconnect', () => (api.disconnectPhone ? api.disconnectPhone() : api.disconnect()));
       const hero = D.hero([showBtn, ring.btn, discBtn], ring.note);
+      const how = UI.iphone.slider(); // Hybrid | TwinDesk only | ANCS only (shared/ui-iphone.js)
+      hero.el.querySelector('.dv-hero-main').append(how.el);
       const notConnected = UI.note('info', '');
       const shortcuts = D.tilesCard(t('Shortcuts'), { key: 'ios.shortcuts', standard: SC_STANDARD });
       const media = D.media();
@@ -45,6 +47,7 @@
 
       return (s) => {
         if (airplay) airplay.update(s);
+        how.update(s);
         const ph = s.phone || {};
         const c = ph.connected;
         const on = D.linked(s);

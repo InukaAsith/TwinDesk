@@ -412,14 +412,15 @@
     },
 
     media() {
-      const hide = () => { card.hidden = !media || media.el.hidden || ((UI.state || {}).audio || {}).phoneMedia === false; };
+      const hide = () => { card.hidden = !media || media.el.hidden || off(UI.state || {}); };
+      const off = (s) => (s.audio || {}).phoneMedia === false && !(UI.ancsMode && UI.ancsMode(s)); // ANCS mode: Now playing in its settings says
       const media = UI.nowPlaying ? UI.nowPlaying(hide) : null; // it comes and goes with what plays here, too
       const card = UI.el('div', { class: 'card dv-media' }, media ? [media.el] : []);
       return {
         el: card,
         update(s) {
           if (media) media.update(s);
-          card.hidden = !media || media.el.hidden || (s.audio || {}).phoneMedia === false;
+          card.hidden = !media || media.el.hidden || off(s);
         },
       };
     },

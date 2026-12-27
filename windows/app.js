@@ -96,7 +96,7 @@
   const linked = (s) => !!(s && ((s.link && s.link.state === 'connected') || (s.phone && s.phone.connected)));
 
   // Where to go when a page isn't there (hidden, or nothing connected): the device, else Connection.
-  const home = (s) => (linked(s) ? 'overview' : views.has('home') ? 'home' : 'connection'); // nothing connected: Home (shared/ui-home.js)
+  const home = (s) => (UI.ancsMode(s) ? 'ancs-home' : linked(s) ? 'overview' : views.has('home') ? 'home' : 'connection'); // nothing connected: Home (shared/ui-home.js)
 
   // A web device's pages (shared/ui-web.js) while its tile is picked (UI.webDev); any other page
   // goes back to the sidebar's own.
@@ -270,6 +270,7 @@
         el('span', { class: 'phone-text' }, [el('span', { class: 'phone-name', text: d.name }), UI.phoneSub(el('span', { class: 'phone-sub' }), sub)]),
         d.connected ? el('span', { class: 'dot good' }) : ph.connecting && ph.connecting.id === d.id ? el('span', { class: 'spin', attrs: { 'aria-hidden': 'true' } }) : null,
       ]);
+      b.dataset.id = d.id; // shared/ui-focus.js
       b.dataset.connected = d.connected ? '1' : '';
       b.classList.toggle('active', !!d.connected && !UI.webDev);
       b.onclick = () => (d.connected ? show('overview', true) : api.connectPhone(d.id));
@@ -361,7 +362,7 @@
   $('pair-cancel').onclick = () => api.cancelPair();
   PairPop.attach($('banner'), $('pair-match')); // the popup over the window, Allow there presses this one
   window.addEventListener('macshare-go', (e) => show(e.detail, true));
-  api.onGo((tab) => typeof tab === 'string' && views.has(ALIAS[tab] || tab) && show(tab, true));
+  api.onGo((to) => { const tab = UI.trayGo(to); return typeof tab === 'string' && views.has(ALIAS[tab] || tab) && show(tab, true); });
 
   // ↑/↓ move between tabs while the sidebar has focus.
   nav.addEventListener('keydown', (e) => {

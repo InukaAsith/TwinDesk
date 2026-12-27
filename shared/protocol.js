@@ -374,7 +374,16 @@
       // computer's Bluetooth can't advertise (Windows aborts it on some adapters), so the phone advertises
       // instead and the computer links to it (shared/blepipe.js BlePhones, ios BleServe.swift); ble: Bluetooth
       // with phones is on here. Older phones ignore it and keep linking only to a computer that advertises.
-      BLE_HOST: 'ble.host',
+      BLE_HOST: 'ble.host', // steady: Bluetooth stability over battery (General): the phone looks for a lost link more often
+      // computer->iPhone or iPad {k, n}: pair over Bluetooth now (its notifications need it, shared/ancsmanager.js
+      // bond): the phone advertises with k in its INFO, the computer finds it and asks to pair; {off: true}: over.
+      // The same as opening twindesk://ancs?k=…&n=… from the computer's QR code. Older apps ignore it.
+      ANCS_BOND: 'ancs.bond',
+      // The iPhone whose Bluetooth this computer uses (shared/ancsapp.js): how the two are connected, and what its
+      // Phone and Messages pages list (iOS lets no app read them itself). Older apps ignore them.
+      ANCS_STATE: 'ancs.state', // computer->iPhone {mode: 'app'|'hybrid'|'ancs', on, stamp}: on: its Bluetooth is linked here; stamp: changes with the lists
+      ANCS_ASK: 'ancs.ask', // iPhone->computer {do: 'log'|'seen', key?}
+      ANCS_LOG: 'ancs.log', // computer->iPhone {calls: [{type, name, number, at, dur, app}], threads: [{key, name, app, sms, unread, at, items: [{at, text, from}]}]}
       // Calls, Messages and Media from a phone (shared/phonehub.js here, Hub.kt on the phone). Each is
       // off until switched on (its page here, or the phone's Overview); while one is off the phone
       // keeps nothing running for it: no listener, no observer, no query.

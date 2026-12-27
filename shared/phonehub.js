@@ -284,6 +284,7 @@ class PhoneHub extends EventEmitter {
       case 'opt':
         if (typeof r.callAudio === 'boolean') { s.callAudio = r.callAudio; if (!r.callAudio && this.sound) this.sound.stop(); }
         if (['auto', 'bt', 'link'].includes(r.callVia)) { s.callVia = r.callVia; if (r.callVia === 'bt' && this.sound) this.sound.stop(); }
+        if (typeof r.callRing === 'boolean') s.callRing = r.callRing; // Calls › Ring this computer (callwin.js)
         if (typeof r.callPause === 'boolean') s.callPause = r.callPause; // Calls › Pause what plays here (shared/callpause.js)
         if (typeof r.btDevice === 'string') this.btDevice(r.btDevice.slice(0, 400)); // Windows' device ids are long
         this.save();
@@ -629,7 +630,7 @@ class PhoneHub extends EventEmitter {
   // Running only while Calls and its Bluetooth option are on, with a phone connected.
   applyAudio() {
     const s = this.settings;
-    const want = !!(this.makeAudio && s.calls && s.callAudio && s.callVia !== 'link' && this.phone);
+    const want = !!(this.makeAudio && s.calls && s.callAudio && s.callVia !== 'link' && this.phone && this.phone.os !== 'ios'); // an iPhone's: shared/ancscall.js
     if (!want) {
       this.unwatchPair();
       if (this.audio) {
@@ -758,7 +759,7 @@ class PhoneHub extends EventEmitter {
   get view() {
     const s = this.settings;
     return {
-      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callPause: !!s.callPause, callVia: s.callVia || 'auto', btDevice: this.btDevice(),
+      calls: !!s.calls, messages: !!s.messages, media: !!s.media, files: !!s.files, callAudio: !!s.callAudio, callRing: s.callRing !== false, callPause: !!s.callPause, callVia: s.callVia || 'auto', btDevice: this.btDevice(),
       connected: !!this.phone, name: this.phone ? this.phone.name : '',
       supported: !!this.state, // the phone app answered (an older one doesn't know these)
       perm: this.state, call: this.call, ended: this.ended, unread: this.unread, muted: this.muted,

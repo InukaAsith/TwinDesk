@@ -34,8 +34,8 @@
     { id: 'camera', label: 'Camera', pages: ['camera'] },
     { id: 'rezume', label: 'ReZume', pages: ['rezume'] },
     { id: 'terminal', label: 'Terminal', pages: ['terminal'] },
-    { id: 'calls', label: 'Calls', pages: ['calls'] },
-    { id: 'messages', label: 'Messages', pages: ['messages'] },
+    { id: 'calls', label: 'Calls', pages: ['calls', 'ios-calls'] },
+    { id: 'messages', label: 'Messages', pages: ['messages', 'ios-messages'] },
     { id: 'media', label: 'Media', pages: ['media'] },
     { id: 'pfiles', label: 'Phone files', pages: ['pfiles'] },
     { id: 'papps', label: 'Phone apps', pages: ['papps', 'ios-papps'] },
@@ -51,7 +51,7 @@
     { id: 'phoneunlock', label: 'Phone unlock', pages: ['biounlock'] }, // TwinDesk Professional: a phone's fingerprint or Face ID unlocks this computer (shared/ui-fullkvm.js)
   ];
   // Always there: not modules.
-  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'phone', 'setup'];
+  const FIXED = ['general', 'about', 'connection', 'overview', 'android-overview', 'ios-overview', 'ancs-home', 'phone', 'setup'];
   // Page scripts (basenames) that only modules use: loaded when any of the modules is on.
   const SCRIPTS = {
     'ui-display.js': ['share'], 'ui-share.js': ['share'], 'ui-fullkvm.js': ['fullkvm', 'phoneunlock'],

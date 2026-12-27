@@ -89,32 +89,23 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
   // on the phone; shared/ancsmanager.js + mac-helper Ancs.swift). Off by default. The Mac is the GATT
   // central, which needs the iPhone's CoreBluetooth identifier; until one is known setDevice('') keeps
   // it a no-op, so it never touches a phone that isn't using it.
-  let ancsMedia = null;
-  let ancsBattery = null;
-  let ancsLinked = false; // the GATT link is actually up (ancs.ready), not merely requested
   const ancs = new (require('../shared/ancsmanager.js').Ancs)({
     helper, getSettings: s,
     sinks: {
       notif: (item) => notifs.showPhone(item, (server.current && server.current.name) || 'iPhone'),
-      call: (c) => { if (c && c.state === 'ringing') notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: 'Incoming call', title: c.name || 'Incoming call', body: '' }, (server.current && server.current.name) || 'iPhone'); },
-      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
-      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+      call: () => ancsCalls.ring(),
     },
+    onChange: pushState,
+    selfRetry: true, // Ancs.swift
+    save: (dev) => { const was = s().ancs.dev; if (was && was.addr === dev.addr && was.name === dev.name) return; s().ancs.dev = dev; store.saveSettings(s()); },
   });
+  // Its calls in the call window: who, Answer and Decline (shared/ancscall.js).
+  const ancsCalls = new (require('../shared/ancscall.js').AncsCalls)({ ancs, show: (h) => require('../shared/callwin.js').update(h, { corner: 'top', open: () => {}, getLanguage: () => s().ui.language || 'en' }), close: () => require('../shared/callwin.js').close() });
   // The link's true state, for the view: the Mac can't name the iPhone the way Windows/Linux do (it has
   // no central-role scan for phones), so the manager runs with a placeholder address and Ancs.swift finds
   // an already-connected iPhone itself (retrieveConnectedPeripherals, no scanning). ancs.ready/closed tell
   // us whether it actually came up.
-  const ancsDrop = () => { if (ancsLinked || ancsMedia || ancsBattery != null) { ancsLinked = false; ancsMedia = null; ancsBattery = null; pushState(); } };
-  helper.on('event', (name) => {
-    if (name === 'ancs.ready') { if (!ancsLinked) { ancsLinked = true; pushState(); } }
-    else if (name === 'ancs.closed') ancsDrop();
-  });
-  helper.on('ready', ancsDrop); // helper restarted: the old link is gone until a fresh ancs.ready
-  helper.on('exit', ancsDrop);
-  const ancsAnyOn = () => { const a = s().ancs || {}; return !!(a.notif || a.call || a.media || a.battery); };
   ancs.setDevice('00000000-0000-0000-0000-000000000000'); // placeholder: Ancs.swift self-discovers the iPhone
-  ancs.view = () => ({ ...s().ancs, running: ancsLinked, device: ancsAnyOn(), nowPlaying: ancsMedia, battery: ancsBattery });
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   const fileClip = new FileClip({ server, helper, fileSend, drop, getSettings: s });

@@ -50,7 +50,6 @@ const SCHEMA = {
   terminal: { allowPc: bool, connectPc: bool },
   files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool, batteryAlerts: bool, disconnectAlerts: bool },
-  ancs: { notif: bool, call: bool, media: bool, battery: bool }, // iPhone notifications/calls/now-playing/battery over Bluetooth
   smb: { connectPc: bool, from: (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 32) : 'all') }, // from: whose shared folders connect here (File Sharing, Multi-device)
   apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight'), hidden: require('../../shared/apps-offer.js').normHidden }, // moveWindows: Apps › Move windows (movewin.js)
   receive: { on: bool, fullScreen: bool, input: bool, framegen: bool, bar: oneOf(['top', 'bottom', 'left', 'right', 'none'], 'top') },
@@ -540,9 +539,11 @@ function setupIpc(ctx) {
     },
     // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; shared/ancsmanager.js).
     setAncs(partial) {
-      setGroup('ancs', partial);
+      settings.ancs = require('../../shared/ancsmanager.js').merge(settings.ancs, partial);
+      save();
       if (ctx.ancs) ctx.ancs.applySettings();
     },
+    ancsScan() { if (ctx.ancs) ctx.ancs.scan(); }, // this Mac's Bluetooth, and the iPhones paired with it
     ancsMedia(m) { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); },
     ancsCall(m) { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); },
     setNotifs(partial) {
@@ -691,6 +692,7 @@ function setupIpc(ctx) {
     // The active phone's media controls on the Overview (shared/nowplaying.js, one per phone).
     phoneMedia(m) {
       const np = ctx.loadNowPlaying ? ctx.loadNowPlaying() : null;
+      if (m && ctx.ancs && ctx.ancs.mediaButton(np ? np.view : null, String(m.a || ''))) return;
       if (m && np) np.control(String(m.a || ''), m.pos);
     },
     phoneBtPick() {}, // no Bluetooth speaker mode on macOS

@@ -33,14 +33,14 @@ const EXPECT = {
   },
   android: {
     has: ['android-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'cursor', 'keyboard', 'clipboard', 'files'],
-    not: ['overview', 'ios-overview', 'ios-mirror', 'ios-papps', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
+    not: ['overview', 'ios-overview', 'ios-mirror', 'ios-papps', 'ios-calls', 'ios-messages', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
   tv: { // TwinDesk TV (android-tv/): the screen, the sound, files, cursor and keyboard only
     has: ['tv-overview', 'files', 'audio', 'cursor', 'keyboard'],
     not: ['fullkvm', 'overview', 'android-overview', 'ios-overview', 'calls', 'messages', 'media', 'pfiles', 'remote', 'mirror', 'papps', 'clipboard', 'notifications', 'mount', 'camera', 'deck', 'drop', 'rezume', 'receive', 'apps', 'terminal'],
   },
   ios: {
-    has: ['ios-overview', 'ios-mirror', 'ios-papps', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
+    has: ['ios-overview', 'ios-mirror', 'ios-papps', 'ios-calls', 'ios-messages', 'media', 'pfiles', 'remote', 'clipboard', 'files', 'pc-mac'],
     not: ['overview', 'android-overview', 'mirror', 'papps', 'calls', 'messages', 'cursor', 'keyboard', 'mount', 'mac-pc', 'apps', 'terminal', 'fullkvm'],
   },
 };

@@ -19,7 +19,7 @@
     apps: ['All apps', 'Extensions…', 'Plugins & Modules', 'Arrange…'],
     edit: ['Customize', 'Edit', 'Rename', 'Change…', 'Change', 'Configure'],
     gear: ['Settings', 'Options', 'Manage…', 'Mouse Settings', 'Cursor Settings', 'Location settings', 'AirPlay settings', 'Set up', 'Set Up'],
-    trash: ['Remove', 'Delete', 'Forget', 'Uninstall', 'Delete space', 'Delete page', 'Delete layout'],
+    trash: ['Remove', 'Delete', 'Forget', 'Unlink', 'Unlink this iPhone?', 'Uninstall', 'Delete space', 'Delete page', 'Delete layout'],
     clear: ['Clear', 'Clear All', 'Clear list', 'Clear finished'],
     archive: ['Archive', 'Unarchive'],
     close: ['Close', 'Cancel', 'Dismiss', 'Cancel all', 'Revoke'],
@@ -28,7 +28,7 @@
     globe: ['Address'],
     cursor: ['Control'],
     devices: ['TwinDesk'],
-    link: ['Open Connection', 'TwinDesk’s connection', 'Link', 'Connection', 'Connect', 'Pair', 'Join', 'Switch', 'Connect with hotspot'],
+    link: ['Open Connection', 'TwinDesk’s connection', 'Link', 'Connection', 'Connect', 'Pair', 'Join', 'Switch', 'Connect full', 'Connect with hotspot'],
     wifi: ['Connect with Wi-Fi Direct', 'Use Wi-Fi Direct', 'Wi-Fi', 'Network', 'Signal'],
     bluetooth: ['Back to Bluetooth', 'Bluetooth'],
     power: ['Wake', 'Waking…', 'Turn on', 'Turn off', 'Shut down', 'Quit', 'Off'],
@@ -75,7 +75,7 @@
     top: ['To the top'],
     eject: ['Unmount', 'Eject'],
   };
-  const RED = ['Remove', 'Delete', 'Forget', 'Uninstall', 'Delete space', 'Delete page', 'Delete layout'];
+  const RED = ['Remove', 'Delete', 'Forget', 'Unlink', 'Unlink this iPhone?', 'Uninstall', 'Delete space', 'Delete page', 'Delete layout'];
   let byWords = null;
   let red = null;
   const iconFor = (words) => {

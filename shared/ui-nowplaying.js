@@ -209,8 +209,10 @@ UI.nowPlaying = (onShow) => {
   let picked = false; // clicked since the page was opened: shown even with nothing playing there
   let want = (() => { try { return localStorage.getItem('td.np.src') === 'pc' ? 'pc' : 'phone'; } catch (_) { return 'phone'; } })();
   let side = 'phone';
+  // The iPhone's Home with only its Bluetooth used (shared/ui-ancs-home.js): what plays there, whichever phone is connected.
+  const viaAncs = () => !!(state && UI.ancsMode && UI.ancsMode(state));
   const ctl = (m) => {
-    if (side !== 'pc') return api.phoneMedia(m);
+    if (side !== 'pc') return viaAncs() ? api.ancsDo({ do: 'media', a: m.a }) : api.phoneMedia(m);
     if (m.a === 'toggle' && own) { own = { ...own, position: pos(), at: Date.now(), playing: !own.playing }; show(); }
     clearTimeout(looks);
     return api.pcMedia(m).then(() => { looks = setTimeout(look, 500); }).catch(() => {});
@@ -337,7 +339,7 @@ UI.nowPlaying = (onShow) => {
   // ---- this computer's ----
   let page = null;
   const seen = () => !document.hidden && !!page && page.offsetParent !== null;
-  const allowed = () => !!api.pcMedia && !!state && UI.isPhone(state) && (state.audio || {}).phoneMedia !== false;
+  const allowed = () => !!api.pcMedia && !!state && (UI.isPhone(state) || viaAncs()) && (state.audio || {}).phoneMedia !== false;
   async function look() {
     clearTimeout(looks);
     if (asking || !allowed() || !seen()) return;
@@ -372,18 +374,26 @@ UI.nowPlaying = (onShow) => {
   function show() {
     const s = state;
     if (!s) return;
-    const m = s.phoneMedia, theirs = UI.isPhone(s) && m && m.now ? m.now : null, mine = allowed() ? own : null;
+    const ancs = viaAncs();
+    const m = s.phoneMedia, theirs = ancs ? s.ancs.nowPlaying || null : UI.isPhone(s) && m && m.now ? m.now : null, mine = allowed() ? own : null;
     const before = side;
-    side = picked ? want : want === 'pc' ? (mine || !theirs ? 'pc' : 'phone') : theirs || !mine ? 'phone' : 'pc';
+    // This computer's when picked here, else the one asked for while it has something.
+    side = want === 'pc' ? (picked || mine || !theirs ? 'pc' : 'phone') : theirs || !mine ? 'phone' : 'pc';
     const hid = box.hidden;
     box.hidden = !theirs && !mine;
     now = box.hidden ? null : side === 'pc' ? mine : theirs;
     if (side === 'pc' && !box.hidden && (before !== 'pc' || hid)) readVol();
     if (hid !== box.hidden && onShow) onShow();
     if (box.hidden) return;
-    // An iPhone doesn't tell what it plays: only this computer's then.
-    src.hidden = !api.pcMedia || !(s.phone && s.phone.connected && s.phone.connected.os === 'android');
-    for (const b of src.children) { const on = b.dataset.from === side; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    // Always there beside a phone; the phone's grayed while it has nothing to show (an iPhone tells over ANCS only).
+    src.hidden = !api.pcMedia;
+    for (const b of src.children) {
+      const pc = b.dataset.from === 'pc';
+      b.disabled = pc ? !allowed() : !theirs;
+      b.title = pc ? t('This computer') : theirs ? t('Phone') : t('Nothing is playing on the phone');
+      b.classList.toggle('on', b.dataset.from === side);
+      b.setAttribute('aria-pressed', String(b.dataset.from === side));
+    }
     const none = !now;
     const url = now ? now.art : '';
     if (url !== lastArt) {
@@ -405,12 +415,12 @@ UI.nowPlaying = (onShow) => {
     if (none) posRow.hidden = true;
     const qs = (s.phone && s.phone.qs) || null;
     const level = side === 'pc' ? ownVol : qs && api.deviceDo ? qs.volume : null;
-    volBox.hidden = level == null;
+    volBox.hidden = (ancs && side !== 'pc') || level == null;
     if (!volBox.hidden && Date.now() - volAt > 1500) {
       vol.value = String(Math.round(level * 100));
       paint(vol, level);
     }
-    out.hidden = !api.setAudio || !s.audio;
+    out.hidden = ancs || !api.setAudio || !s.audio;
     if (!out.hidden) {
       here = side === 'pc' ? !s.audio.send : !!s.audio.receive;
       out.replaceChildren(svg(here ? ON_HERE : ON_PHONE));

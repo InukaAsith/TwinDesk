@@ -18,7 +18,7 @@ for (const h of ['mac/control.html', 'mac/mesh/control.html', 'windows/app.html'
   assert.ok(at('ui-explore.js') < at('ui-tour.js') || s.indexOf('ui-start.js') > at('ui-explore.js') || s.indexOf('app.js"') > at('ui-explore.js'), `${h}: before the shell`);
   assert.ok(fs.existsSync(path.join(ROOT, path.dirname(h).replace(/\/mesh$/, ''), 'assets', 'sidebar-icon@4x.png')), `${h}: the icon the intro shows`);
 }
-for (const f of ['mac/ui-start.js', 'windows/app.js', 'linux/app.js']) assert.match(read(f), /const home = \(s\) => \(linked\(s\) \? 'overview' : views\.has\('home'\) \? 'home' : 'connection'\);/, `${f}: Home first`);
+for (const f of ['mac/ui-start.js', 'windows/app.js', 'linux/app.js']) assert.match(read(f), /const home = \(s\) => \((?:UI\.ancsMode\(s\) \? 'ancs-home' : )?linked\(s\) \? 'overview' : views\.has\('home'\) \? 'home' : 'connection'\);/, `${f}: Home first`);
 for (const f of ['mac/mesh/ui-start.js', 'windows/mesh/app.js', 'linux/mesh/app.js']) assert.match(read(f), /M\.sectionVisible\(id, kind\) && !\(UI\.state && views\.get\(id\)\.def\.hidden/, `${f}: no hidden page as a start`);
 
 // The tour: the setup on a first start, never after an update; a restart half way goes on.

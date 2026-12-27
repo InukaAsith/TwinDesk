@@ -225,7 +225,7 @@
         UI.api.qrPair().then((v) => {
           busy = false;
           if (!v || !v.url) { qr.replaceChildren(icon('qr', 36)); until = Date.now() + 15000; return; }
-          qr.replaceChildren(Qr.canvas(v.url, 132));
+          qr.replaceChildren(Qr.canvas(v.url, 4));
           until = v.until || Date.now() + 120000;
         }, () => { busy = false; until = Date.now() + 15000; });
       };

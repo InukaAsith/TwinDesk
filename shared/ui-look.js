@@ -282,6 +282,14 @@
     return row;
   };
 
+  // The tray icon: in colour or plain.
+  UI.trayRow = (onChange) => {
+    const seg = UI.segmented([{ value: '', label: t('Colour') }, { value: 'plain', label: t('Plain') }], onChange);
+    const row = UI.row(t('Tray icon'), t('Plain is white, or black on a light taskbar'), [seg.el]);
+    row.render = (v) => seg.set(v || '');
+    return row;
+  };
+
   // Swatches: "System" (the system's accent colour) first, then the fixed colours. With a plugin's theme: its own accent,
   // then the others it has; without others, no row. With Aether, each colour twice: over its gradient, and with solid
   // surfaces (a dark or light plate with the colour in it).
