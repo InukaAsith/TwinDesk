@@ -65,6 +65,7 @@ final class Ble: Feature, CBCentralManagerDelegate, CBPeripheralDelegate {
             onChange: { [unowned self] in self.core.changed(); self.updateServe(); self.core.bleUp() },
             onOpen: { [unowned self] id, port in self.core.bleServed(id, port) })
         serve.onProof = { [unowned self] in self.bondProved() }
+        serve.onBonded = { [unowned self] k in if !k.isEmpty && k == self.bondKey { self.bondProved() } }
     }
     // Paired computers that said ble.host {ads: false}: their Bluetooth can't advertise, so we do.
     private var noAds: Set<String> {

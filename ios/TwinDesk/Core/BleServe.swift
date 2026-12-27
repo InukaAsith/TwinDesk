@@ -53,6 +53,7 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
     // False: not taken (not paired, busy): the pipe closes.
     private let onOpen: (String, UInt16) -> Bool
     var onProof: (() -> Void)? // q: a computer read the proof: paired
+    var onBonded: ((String) -> Void)? // q: …or says so, with our key
 
     // main: computers that said hello here: host id -> name
     private(set) var found: [String: String] = [:]
@@ -220,6 +221,7 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
                 }
             }
         case "close": closePipe(p, tell: false)
+        case "bonded": onBonded?(o.str("k", max: 64)) // the computer paired with this iPhone (Ble.startBond)
         default: break
         }
     }
