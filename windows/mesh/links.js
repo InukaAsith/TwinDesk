@@ -59,6 +59,17 @@ class LinkManager extends EventEmitter {
     return this.links.get(id) || null;
   }
 
+  // Computers last reached over Bluetooth that are away now and not disconnected by hand (#655).
+  bleMissing() {
+    return this.list().filter((l) => l.pairing && !l.authed && !l.stopped && !this.inbound.has(l.pairing.macId)
+      && (l.pairing.ble === true || String(l.pairing.address).startsWith('ble:')));
+  }
+
+  // A session here runs over Bluetooth, or is being opened over it.
+  bleLive() {
+    return this.list().some((l) => l.transport === 'ble' && l.ws);
+  }
+
   // The pairing in progress: its state for the UI ({phase, code, error, ...}) or null.
   pairState() {
     return this.pairLink ? this.pairLink.pairState : null;
