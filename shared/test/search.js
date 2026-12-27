@@ -30,6 +30,11 @@ assert.deepStrictEqual(S.match('zzzz qqqq', S.forApp('mac')), []);
 assert.strictEqual(S.direction('phone audio on pc'), 'p2c');
 assert.strictEqual(S.direction('pc audio to phone'), 'c2p');
 assert.strictEqual(S.direction('audio on phone'), 'c2p');
+// The destination named first, the source after "from": the way still goes to the destination.
+assert.strictEqual(S.direction('audio to phone from pc'), 'c2p');
+assert.strictEqual(S.direction('audio on pc from phone'), 'p2c');
+assert.strictEqual(first('audio to phone from pc'), 'Play the computer’s sound on the phone');
+assert.strictEqual(first('audio on pc from phone'), 'Play the phone’s sound on the computer');
 
 // Pages: each a page of that app.
 const deskIds = (os) => {
