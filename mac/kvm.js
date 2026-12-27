@@ -310,18 +310,26 @@ class Kvm extends EventEmitter {
     return !!hit;
   }
 
+  // Flick (shared/flick.js): files thrown at the border go to the PC, the mouse not shared with it (a switch of its own,
+  // beside dragEdge). What is at that place of an edge.
+  flickTo(side, at) {
+    return side === this.cfg.pcSide && this.server.current && (this.getSettings().files || {}).flickThrow === true ? { to: '', toSide: P.opposite(side), toAt: this.map.toPeer(at) } : null;
+  }
+
   // Tell the helper where the crossing side is and whether edge crossing is armed.
   // Call after settings.kvm or the link changed.
   config() {
     const k = this.cfg;
     const rules = this.portalRules;
     const portalsReady = this.portalsReady;
+    const drive = !!(portalsReady && this.linked && k.driveOther && k.mouse && this.server.current && this.server.current.os !== P.OS.IOS && !this.paused && !(this.locked && this.mode === 'home'));
+    this.helper.request('flickSides', { sides: !drive && this.flickTo(k.pcSide, 0.5) ? [k.pcSide] : [] }).catch(() => {});
     this.helper
       .request('kvmConfig', {
         side: k.pcSide, resistancePx: k.resistancePx, keyboard: !!k.keyboard,
         crossingModifier: k.portalsOn ? '' : k.crossingModifier || '', // portals have their own keys
         stayFullscreen: !!k.stayFullscreen, // #373 (FullscreenGuard.swift)
-        driveOther: !!(portalsReady && this.linked && k.driveOther && k.mouse && this.server.current && this.server.current.os !== P.OS.IOS && !this.paused && !(this.locked && this.mode === 'home')),
+        driveOther: drive,
         hotkey: this.getSettings().keys.hotkey || P.HOTKEY_MAC,
         emergencyKeys: require('./emergency-shortcut').valid(this.getSettings().keys.emergencyKeys),
         cooldownMs: k.crossCooldownMs,
@@ -519,6 +527,7 @@ class Kvm extends EventEmitter {
     if (plan) {
       this.dragOut = this.fileSend.startDrag(plan); // drag.start right after kvm.take
       this.dragOutPaths = fields.paths;
+      if (this.onFlick && fields.where.side) this.onFlick({ side: P.opposite(fields.where.side), at: fields.at === undefined ? fields.where.offset : fields.at, toAt: fields.where.offset, paths: fields.paths }); // shared/flick.js
       console.log(`[drag] out ${this.dragOut}: ${plan.items.length} item(s), ${plan.files} file(s), ${plan.bytes} bytes`);
     } else if (fields.paths && fields.paths.length) console.log('[drag] out: nothing sendable in', fields.paths);
     this.clipboard.sendIfChanged('switch');
@@ -639,6 +648,9 @@ class Kvm extends EventEmitter {
         this._take({ mouse: true, where: { portal: { target: rule.target, offset } }, crossingFlags: ev.crossingFlags });
         break;
       }
+      case 'flick': // files held over an edge whose device the mouse isn't shared with (shared/flick.js)
+        if (this.onStrip) this.onStrip(ev);
+        break;
       case 'edge':
         // The helper already captures (it started at the edge); undo that if we can't cross.
         if (!this.portalsReady || !this._canDrive() || !k.mouse || this.locked || (!ev.moving && this.blockEdge && this.blockEdge())) {
@@ -646,7 +658,7 @@ class Kvm extends EventEmitter {
           if (!this.server.current) this._setMode('home', 'Nothing connected');
           return;
         }
-        this._take({ mouse: true, where: { side: P.opposite(k.pcSide), offset: this.map.toPeer(ev.offset) }, paths: ev.drag && ev.drag.paths, crossingFlags: ev.crossingFlags });
+        this._take({ mouse: true, where: { side: P.opposite(k.pcSide), offset: this.map.toPeer(ev.offset) }, at: ev.offset, paths: ev.drag && ev.drag.paths, crossingFlags: ev.crossingFlags });
         // A window grabbed with the move key crossed with the pointer (main.js onMoveWindow).
         if (ev.moving && this.onMoveWindow) this.onMoveWindow(ev);
         break;
@@ -935,6 +947,7 @@ class Kvm extends EventEmitter {
     this.caps.handOver((c) => this.server.sendToClient(c), true); // our Caps Lock, home
     if (plan) { // after kvm.home: drag.start, then the files
       const id = this.fileSend.startDrag(plan);
+      if (this.onFlick && typeof offset === 'number') this.onFlick({ side: this.cfg.pcSide, at: offset, toAt: this.map.toPeer(offset), paths: drag.paths });
       console.log(`[drag] back ${id}: ${plan.items.length} item(s), ${plan.files} file(s), ${plan.bytes} bytes`);
     }
     this._drivenHome(message);

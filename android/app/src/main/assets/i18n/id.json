@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "Buka kunci ponsel ini dari komputer",
   "Unlock with a computer’s fingerprint": "Buka kunci dengan sidik jari di komputer",
   "{name} can now unlock this phone. Both show the code {code}": "{name} kini dapat membuka kunci ponsel ini. Keduanya menampilkan kode {code}",
-  "{name} has no Touch ID or Windows Hello set up": "Touch ID atau Windows Hello belum disiapkan di {name}"
+  "{name} has no Touch ID or Windows Hello set up": "Touch ID atau Windows Hello belum disiapkan di {name}",
+  "Photos to {name}": "Foto ke {name}",
+  "Show your photos here": "Tampilkan foto Anda di sini",
+  "Allow photos to choose them on this page": "Izinkan akses foto untuk memilihnya di halaman ini",
+  "Hold and flick": "Tahan dan lempar",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "Tahan sebuah foto dan lempar keluar dari sisi layar mana pun. Ketuk untuk memilih beberapa",
+  "Open gallery": "Buka galeri",
+  "Choose from albums and the cloud": "Pilih dari album dan cloud",
+  "Show files as they come in": "Tampilkan file saat masuk",
+  "Light at the edge, and the files coming out of it": "Cahaya di tepi, dan file yang keluar darinya",
+  "Photo": "Foto",
+  "Video": "Video"
 }

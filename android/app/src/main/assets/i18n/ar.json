@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "فتح قفل هذا الهاتف من الكمبيوتر",
   "Unlock with a computer’s fingerprint": "فتح القفل ببصمة على الكمبيوتر",
   "{name} can now unlock this phone. Both show the code {code}": "يمكن لـ {name} الآن فتح قفل هذا الهاتف. يعرض كلاهما الرمز {code}",
-  "{name} has no Touch ID or Windows Hello set up": "لم يتم إعداد Touch ID أو Windows Hello على {name}"
+  "{name} has no Touch ID or Windows Hello set up": "لم يتم إعداد Touch ID أو Windows Hello على {name}",
+  "Photos to {name}": "الصور إلى {name}",
+  "Show your photos here": "اعرض صورك هنا",
+  "Allow photos to choose them on this page": "اسمح بالوصول إلى الصور لاختيارها في هذه الصفحة",
+  "Hold and flick": "اضغط واقذف",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "اضغط مطولًا على صورة ثم اقذفها خارج أي جانب من الشاشة. انقر لاختيار عدة صور",
+  "Open gallery": "فتح المعرض",
+  "Choose from albums and the cloud": "اختر من الألبومات والسحابة",
+  "Show files as they come in": "إظهار الملفات عند وصولها",
+  "Light at the edge, and the files coming out of it": "ضوء عند الحافة تخرج منه الملفات",
+  "Photo": "صورة",
+  "Video": "فيديو"
 }

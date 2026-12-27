@@ -53,8 +53,7 @@ struct DriveCards: View {
 
     private var driveCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            CardHeader(symbol: "arrow.triangle.2.circlepath", color: Page.files.color, title: tr("TwinDesk Drive"))
-            ToggleRow(title: tr("TwinDesk Drive"), detail: tr("One folder, the same on this {device} and your computers", ["device": Device.word]),
+            ToggleRow(symbol: "arrow.triangle.2.circlepath", color: Page.files.color, title: tr("TwinDesk Drive"), detail: tr("One folder, the same on this {device} and your computers", ["device": Device.word]),
                       on: Binding(get: { _ = core.tick; return drive.driveOn }, set: { on in
                           problem = on ? drive.problem(drive.drivePlace, except: "") : ""
                           if problem.isEmpty { drive.setDrive(on) }

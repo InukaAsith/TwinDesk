@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "Bu telefonun kilidini bilgisayardan aç",
   "Unlock with a computer’s fingerprint": "Bilgisayardaki parmak iziyle kilidi aç",
   "{name} can now unlock this phone. Both show the code {code}": "{name} artık bu telefonun kilidini açabilir. İkisi de {code} kodunu gösterir",
-  "{name} has no Touch ID or Windows Hello set up": "{name} üzerinde Touch ID veya Windows Hello ayarlı değil"
+  "{name} has no Touch ID or Windows Hello set up": "{name} üzerinde Touch ID veya Windows Hello ayarlı değil",
+  "Photos to {name}": "{name} için fotoğraflar",
+  "Show your photos here": "Fotoğraflarınızı burada gösterin",
+  "Allow photos to choose them on this page": "Bu sayfada seçmek için fotoğraflara izin verin",
+  "Hold and flick": "Tut ve fırlat",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "Bir fotoğrafı basılı tutun ve ekranın herhangi bir kenarından dışarı fırlatın. Birkaç tane seçmek için dokunun",
+  "Open gallery": "Galeriyi aç",
+  "Choose from albums and the cloud": "Albümlerden ve buluttan seçin",
+  "Show files as they come in": "Gelen dosyaları göster",
+  "Light at the edge, and the files coming out of it": "Kenarda bir ışık ve içinden çıkan dosyalar",
+  "Photo": "Fotoğraf",
+  "Video": "Video"
 }

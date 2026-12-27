@@ -255,7 +255,7 @@ ctx.peer.onFile('photo', { max: 50e6, accept: ({ name, size, data }, from) => si
 
 ## The newer capabilities
 
-`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `computer` `screen` `input`. The names in `ctx` are the same, but
+`actions` `events` `phone` `control` `confirm` `shortcuts` `window` `phonewindow` `crossing` `flick` `computer` `screen` `input`. The names in `ctx` are the same, but
 for `ctx.phoneWindow`. Their code is loaded when the first plugin that asks for one starts. Devices are named by id
 (`ctx.phone.devices()`, `ctx.devices.list()`); where a phone's id may be left out, it is the last one that connected.
 Functions that ask a phone return promises, and throw a sentence you can show.
@@ -485,6 +485,21 @@ nothing of yours runs at a crossing. Off on the Mouse page is off for yours too.
   spot of light (x, y, r). Colour is 0xRRGGBB, or -1 for the system's accent. Width 0 is filled.
 - x is how far in from the edge and y along it from the pointer, both up to 200; TwinDesk turns it to the edge crossed. `leaveSpot`
   and `arriveSpot` are for a jump with no edge, around the pointer.
+
+### flick
+
+Since 3.6.0. The [animation of files](flick.md) dragged or flicked to another device, in place of TwinDesk's own.
+
+- `flick.set({html, data, light})`, or null for TwinDesk's own; it throws what's wrong. `html` is a page of your plugin, `data` anything JSON for it.
+  With `light`, a colour as `#ff3b2f`, TwinDesk makes the edge glow and bend under your page in it. Your page never gets the screen.
+  The last plugin to set one has it, until it stops. With Animation on None yours isn't shown either.
+- `flick.preview({leaving})` plays it at the side nearest to the pointer. `flick.why()` is '' or why nothing can show.
+- The page lies over the whole screen, see-through, and no click reaches it. It's made for a flick and closed after it: call
+  `TwinDesk.close()` as soon as yours has ended. Load no network content, and stop drawing when nothing moves.
+- `TwinDesk.onMessage(fn)` gets `{do: 'hold'|'go', side, at, x, y, dx, dy, land, width, height, count, files, drag, leaving, data}`: files
+  held at the point x, y of the border (dx, dy points into the screen), then let go. `land` is where they end, `leaving` says they go away
+  from here, and `files` are the first three, as `{name, dir, thumb}`. Then `at` (they moved along the edge), `pics` (their pictures, a
+  moment later), `off` (taken back), and with `drag`, `follow {x, y}` with the pointer until `drop`.
 
 ### screen
 

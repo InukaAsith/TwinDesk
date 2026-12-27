@@ -109,6 +109,7 @@ void shortcut_tick(void);
 
 // ---- drop.c: file drags across the edge, out (X11): the edge strip, an XDND drop target ----
 void drop_config(const JObj *c);
+void drop_flick_sides(const char *list); // Flick (docs/flick.md): files dropped on these edges are sent
 void drop_tick(int capturing, int side, int driveOther, int leftDown, int backSide);
 void drop_xevent(XEvent *e);
 void drop_shutdown(void);

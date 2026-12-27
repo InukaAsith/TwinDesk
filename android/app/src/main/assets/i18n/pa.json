@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "ਇਸ ਫ਼ੋਨ ਨੂੰ ਕੰਪਿਊਟਰ ਤੋਂ ਅਨਲੌਕ ਕਰੋ",
   "Unlock with a computer’s fingerprint": "ਕੰਪਿਊਟਰ ਦੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਨਾਲ ਅਨਲੌਕ ਕਰੋ",
   "{name} can now unlock this phone. Both show the code {code}": "{name} ਹੁਣ ਇਸ ਫ਼ੋਨ ਨੂੰ ਅਨਲੌਕ ਕਰ ਸਕਦਾ ਹੈ। ਦੋਵੇਂ ਕੋਡ {code} ਦਿਖਾਉਂਦੇ ਹਨ",
-  "{name} has no Touch ID or Windows Hello set up": "{name} ਉੱਤੇ Touch ID ਜਾਂ Windows Hello ਸੈੱਟ ਨਹੀਂ ਹੈ"
+  "{name} has no Touch ID or Windows Hello set up": "{name} ਉੱਤੇ Touch ID ਜਾਂ Windows Hello ਸੈੱਟ ਨਹੀਂ ਹੈ",
+  "Photos to {name}": "{name} ਨੂੰ ਫ਼ੋਟੋਆਂ",
+  "Show your photos here": "ਆਪਣੀਆਂ ਫ਼ੋਟੋਆਂ ਇੱਥੇ ਦਿਖਾਓ",
+  "Allow photos to choose them on this page": "ਇਸ ਪੰਨੇ ਉੱਤੇ ਚੁਣਨ ਲਈ ਫ਼ੋਟੋਆਂ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ",
+  "Hold and flick": "ਦਬਾ ਕੇ ਰੱਖੋ ਅਤੇ ਸੁੱਟੋ",
+  "Hold a photo and flick it off any side of the screen. Tap to choose several": "ਇੱਕ ਫ਼ੋਟੋ ਦਬਾ ਕੇ ਰੱਖੋ ਅਤੇ ਇਸਨੂੰ ਸਕ੍ਰੀਨ ਦੇ ਕਿਸੇ ਵੀ ਪਾਸੇ ਤੋਂ ਬਾਹਰ ਸੁੱਟੋ। ਕਈ ਚੁਣਨ ਲਈ ਟੈਪ ਕਰੋ",
+  "Open gallery": "ਗੈਲਰੀ ਖੋਲ੍ਹੋ",
+  "Choose from albums and the cloud": "ਐਲਬਮਾਂ ਅਤੇ ਕਲਾਊਡ ਤੋਂ ਚੁਣੋ",
+  "Show files as they come in": "ਆਉਂਦੀਆਂ ਫਾਈਲਾਂ ਦਿਖਾਓ",
+  "Light at the edge, and the files coming out of it": "ਕਿਨਾਰੇ ਉੱਤੇ ਰੌਸ਼ਨੀ, ਅਤੇ ਉਸ ਵਿੱਚੋਂ ਨਿਕਲਦੀਆਂ ਫਾਈਲਾਂ",
+  "Photo": "ਫ਼ੋਟੋ",
+  "Video": "ਵੀਡੀਓ"
 }
