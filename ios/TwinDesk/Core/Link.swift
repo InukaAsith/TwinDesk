@@ -30,14 +30,14 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     let q = DispatchQueue(label: "td.link")
 
     // idle | connecting | connected | failed (read on main through Core's published copy)
-    // All @Locked: written on q, read on main and other queues.
-    @Locked private(set) var state = "idle"
-    @Locked private(set) var message = ""
-    @Locked private(set) var pair: PairState? = nil
-    @Locked private(set) var host: Computer? = nil
-    @Locked private(set) var rttMs: Int? = nil
-    @Locked private(set) var address = "" // where the socket goes now
-    @Locked private(set) var port: UInt16 = 0 // … and its port (the host's own is another one while a Bluetooth pipe opened the session)
+    // All @Synced: written on q, read on main and other queues.
+    @Synced private(set) var state = "idle"
+    @Synced private(set) var message = ""
+    @Synced private(set) var pair: PairState? = nil
+    @Synced private(set) var host: Computer? = nil
+    @Synced private(set) var rttMs: Int? = nil
+    @Synced private(set) var address = "" // where the socket goes now
+    @Synced private(set) var port: UInt16 = 0 // … and its port (the host's own is another one while a Bluetooth pipe opened the session)
     var connected: Bool { state == "connected" }
     // Through the USB cable (Usb.swift mirrors the computer's port on 127.0.0.1).
     var wired: Bool { address == "127.0.0.1" && !viaBle }
@@ -48,16 +48,16 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     private var nw = ""
     private var pairNonce = ""
     private var pinFp: String?
-    @Locked private(set) var seenFp = ""
+    @Synced private(set) var seenFp = ""
     private var lastRx = Date()
     private var lastCode: String?
     private var pinger: DispatchSourceTimer?
     private var helloTimer: DispatchWorkItem?
-    @Locked private(set) var fxToken = ""
-    @Locked private(set) var viaBle = false // through a Bluetooth pipe (Ble.swift) on 127.0.0.1
+    @Synced private(set) var fxToken = ""
+    @Synced private(set) var viaBle = false // through a Bluetooth pipe (Ble.swift) on 127.0.0.1
     var bleRx: () -> Date = { .distantPast } // bytes through Bluetooth count as alive (a big message takes seconds)
     private var timeout: TimeInterval { viaBle ? 20 : Proto.timeout }
-    @Locked private(set) var fx2Port: UInt16 = 0 // the computer's files engine (Fx2.swift), 0: none
+    @Synced private(set) var fx2Port: UInt16 = 0 // the computer's files engine (Fx2.swift), 0: none
     private var queuedBytes = 0 // sent but not yet written (file sending waits while it is high)
     // Resume (move): the session's key from welcome, and the socket being opened to take over.
     private var resumeKey = "" { didSet { resumeLock.lock(); hasKey = !resumeKey.isEmpty; resumeLock.unlock() } }
