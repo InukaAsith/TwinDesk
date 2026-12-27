@@ -616,13 +616,13 @@ class Kvm extends EventEmitter {
     this.config();
   }
 
-  // A device came up. A device that dialled us gets our cursor state (and our side of it).
+  // A device came up. A device that dialled us gets our cursor state for it (and our side of it).
   _onPeerUp(id) {
     const s = this.hub.sessions.get(id);
     if (s && s.hostUp && !s.linkUp) {
       const side = this._sideOf(id);
       if (side) this._send(id, { t: P.T.KVM_LAYOUT, pcSide: side });
-      this._send(id, { t: P.T.KVM_LINK, on: this.linked });
+      this._send(id, { t: P.T.KVM_LINK, on: this._linkedFor(id) });
     }
     this.config();
   }
