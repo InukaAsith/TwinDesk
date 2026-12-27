@@ -114,7 +114,8 @@ UI.tab({
     debugPill.hidden = true;
     const debugCard = UI.card(t('Debug'), [UI.row(t('Debug'), t('Status, logs, screenshots and diagnostics of any device'), [debugPill, debugBtn])]);
     debugCard.hidden = true;
-    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null; // Connect to a paired phone when it's nearby (shared/ui-home.js)
+    const autoRow = UI.autoPhoneRow ? UI.autoPhoneRow() : null;
+    const btGuide = UI.bluetoothGuideRow ? UI.bluetoothGuideRow() : null; // Bluetooth setup guide (#768, shared/ui-home.js) // Connect to a paired phone when it's nearby (shared/ui-home.js)
     const sections = UI.sections([ // and what plugins add (shared/ui-plugins.js)
       UI.card(t('Permissions'), [
         ...perms.map((x) => x.row),
@@ -151,7 +152,7 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, shareRow]),
+      UI.card(t('Network and Bluetooth'), [bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, shareRow, ...(btGuide ? [btGuide] : [])]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       ...(relayCard ? [relayCard.el] : []), // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, helperRow]),
@@ -180,6 +181,7 @@ UI.tab({
       engines.update(s);
       modules.update(s);
       if (autoRow) autoRow.update(s);
+      if (btGuide) btGuide.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
       for (const { p, pill, button, setRequest } of perms) {
         const v = p.state ? p.state(s) : s.permissions[p.kind];
