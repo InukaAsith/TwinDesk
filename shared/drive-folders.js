@@ -14,7 +14,13 @@ const path = require('path');
 const MAX = 10;
 const ID = /^[0-9a-f]{8,40}$/;
 
-const safeName = (n) => String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 60) || 'Folder';
+// A name every system here can hold as a folder (the default folder is made from it, on Windows
+// too): no reserved Windows device name, and the length cut leaves no trailing dot or space.
+const WIN_RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])(\..*)?$/i;
+const safeName = (n) => {
+  const s = String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 60).replace(/[. ]+$/, '');
+  return (WIN_RESERVED.test(s) ? `_${s}`.slice(0, 60).replace(/[. ]+$/, '') : s) || 'Folder';
+};
 const cleanDevices = (d) => (Array.isArray(d) ? [...new Set(d.filter((x) => typeof x === 'string' && x && x.length <= 64))].slice(0, 32) : 'all');
 const cleanPhones = (l) => (Array.isArray(l) ? [...new Set(l.filter((x) => typeof x === 'string' && x && x.length <= 64))].slice(-32) : []);
 const defaultPath = (name) => path.join(os.homedir(), 'TwinDesk Folders', safeName(name));
