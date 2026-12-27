@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers Static Assets config for the TwinDesk web app.
+  // The site is the static PWA in ./web (served from root; hash-based routing).
+  "name": "twindesk",
+  "compatibility_date": "2026-12-27",
+  "assets": {
+    "directory": "./web"
+  }
+}
