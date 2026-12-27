@@ -15,6 +15,9 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   enters your PIN, password or pattern, for the screen lock and, on phones that have one, the maker's app lock. Off by default: turn it on
   in Mirroring on the computer, then add the computer in General › Unlock on the phone. Your PIN stays on the phone, encrypted so it opens only
   with the computer's fingerprint. Needs the full Android app and its Accessibility service. [How it works](docs/phone-unlock.md).
+- **Linux: the Full KVM .deb is its own package, `twindesk-fullkvm`** (#663, #751 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+  Installing either edition takes the other's place, and `apt upgrade` no longer turns Full KVM into the normal one.
+- **Linux: an sms: link written with `&body=` keeps its message** (#752 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 
 ## 3.5.1
 

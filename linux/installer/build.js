@@ -155,8 +155,8 @@ async function main() {
       },
       deb: {
         // The Full KVM package gets its own name (#663): both editions were "twindesk", so an APT
-        // repository could not carry both. It conflicts with and replaces the normal package,
-        // since both install the same files.
+        // repository could not carry both. Each conflicts with and replaces the other, since
+        // both install the same files: installing one takes the other's place, either way round.
         packageName: FULL_KVM ? 'twindesk-fullkvm' : 'twindesk',
         // Electron's own needs plus what TwinDesk calls: openssl (host certificate), pactl (sound),
         // dbus-monitor (notifications), pkexec (firewall / input access fixes), GIO (the helper's
@@ -171,7 +171,7 @@ async function main() {
         priority: 'optional',
         // Through fpm: electron-builder's deb options have no `suggests` (it refuses the whole configuration).
         fpm: ['--deb-suggests', 'xdg-desktop-portal-wlr', '--deb-suggests', 'samba',
-          ...(FULL_KVM ? ['--deb-conflicts', 'twindesk', '--deb-replaces', 'twindesk'] : []), ...systemFiles],
+          '--conflicts', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', '--replaces', FULL_KVM ? 'twindesk' : 'twindesk-fullkvm', ...systemFiles],
       },
     },
   });
