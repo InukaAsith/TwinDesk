@@ -49,5 +49,17 @@ const pads = (b) => b.lines.filter((l) => l === 'wm dismiss-keyguard').length;
 
   b = bridge({ adb: false }); b.wake.take(); await wait(20);
   assert.deepStrictEqual([b.sent, b.lines], [[{ t: 'phone.wake' }], []], 'without adb the phone asks itself');
+  // Its lock saved for this computer's fingerprint: that first, and nothing else when it worked.
+  const finger = (r) => ({ ready: true, asked: [], open(o) { this.asked.push(o); return Promise.resolve(r); } });
+  b = bridge(); b.finger = finger({ ok: true }); b.wake.take(); await wait(20);
+  assert.deepStrictEqual([b.finger.asked, b.taps, b.lines], [[{ auto: true }], [], []]);
+  b = bridge(); b.finger = finger({ ok: false, why: 'cancelled' }); b.wake.take(); await wait(20);
+  assert.deepStrictEqual([b.taps, pads(b), b.said.length], [[224], 1, 1], 'cancelled: the PIN pad as without it');
+  b = bridge(); b.finger = finger({ ok: false }); b.wake.take(); b.kvm = null; await wait(20);
+  assert.deepStrictEqual([b.taps, pads(b)], [[], 0], 'the cursor left during the fingerprint');
+  b = bridge({ phone: { hopWake: false } }); b.finger = finger({ ok: true }); b.wake.take(); await wait(20);
+  assert.deepStrictEqual(b.finger.asked, [], 'off');
+  b = bridge(); b.finger = { ready: false }; b.wake.take(); await wait(20);
+  assert.strictEqual(pads(b), 1, 'not set up');
   console.log('phonewake: ok');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

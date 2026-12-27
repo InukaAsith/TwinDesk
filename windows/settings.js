@@ -269,6 +269,7 @@ function normalize(s) {
     drop: require('../shared/drop.js').normalize(s.drop), // Drop: on, and the devices blocked there (shared/drop.js)
     fullkvm: { unlock: bool((s.fullkvm || {}).unlock, false), unlockAsk: (s.rev || 0) >= 12 ? bool((s.fullkvm || {}).unlockAsk, false) : false /* rev 12: the phone is asked only when Unlock is pressed, once off for everyone */, unlockPhones: bool((s.fullkvm || {}).unlockPhones, true), unlockComputers: bool((s.fullkvm || {}).unlockComputers, false) }, // Full KVM › Biometric unlock (shared/fullkvm/unlock-host.js), off until switched on; unlockAsk: the lock screen asks by itself (on); who may unlock: phones (on), computers (off)
     unlocker: unlocker(s.unlocker), // Unlock other computers with Windows Hello (shared/unlock-client.js), off until switched on; keys: computer id → key id
+    phoneKeys: require('../shared/phonekey.js').cleanKeys(s.phoneKeys), // the phones it unlocks: phone id → our key's id, its public key
     wake: { peers: wakePeers(wk.peers) }, // {deviceId: {name, os, macs, address, at}} from wol.info
     // moveWindows: a window dragged past the shared edge with moveKey held goes to the other
     // computer (pcapps.js moveOut), off until switched on; moveKey: which modifier.
@@ -296,6 +297,7 @@ function normalize(s) {
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
       hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
+      fingerUnlock: bool(ph.fingerUnlock, false), // Windows Hello unlocks the phone (shared/phonekey.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the
       // encoder's low-latency profile.

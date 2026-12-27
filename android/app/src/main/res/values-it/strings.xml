@@ -6,7 +6,7 @@
     <string name="sc_screen_short">Schermo del Mac</string>
     <string name="sc_screen_long">Mostra lo schermo del Mac</string>
     <string name="input_service">TwinDesk: mouse e tastiera del tuo computer</string>
-    <string name="input_service_desc">Consente al computer abbinato nell\'app TwinDesk di toccare, scorrere e scrivere su questo telefono con il suo mouse e la sua tastiera quando il debug wireless non è disponibile (ad esempio via Bluetooth). TwinDesk esegue solo ciò che invia quel computer mentre condividi il suo cursore; non legge il contenuto dello schermo.</string>
+    <string name="input_service_desc">Consente al computer abbinato nell\'app TwinDesk di toccare, scorrere e scrivere su questo telefono con il suo mouse e la sua tastiera quando il debug wireless non è disponibile (ad esempio via Bluetooth). TwinDesk esegue solo ciò che invia quel computer mentre condividi il suo cursore; non legge il contenuto dello schermo. L’unica eccezione, solo se la attivi: per sbloccare questo telefono dal computer, cerca il tastierino del PIN della schermata di blocco o di un blocco app e vi inserisce il tuo blocco.</string>
     <string name="label_screen">Schermo del Mac</string>
     <string name="label_remote">Telecomando</string>
     <string name="label_deck">Deck</string>

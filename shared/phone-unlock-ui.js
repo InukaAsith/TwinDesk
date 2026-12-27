@@ -23,6 +23,7 @@
     const T = window.PlayerI18n;
     const make = (tag, cls, key) => { const e = document.createElement(tag); if (cls) e.className = cls; if (key) T.text(e, key); return e; };
     if (!on) return { open() {}, frame() {}, check() {} };
+    let by = ''; // 'mac' | 'hello': its fingerprint opens this phone
     let locked = false, secure = true, askedAt = 0, frameAt = 0, busy = false, works = false, box = null;
 
     const pill = make('button', 'pu-pill');
@@ -84,13 +85,14 @@
       box = { el, input, note, go };
       paint();
       input.focus();
+      if (by) send('', true); // asked at once; the PIN stays there for when it's cancelled
     }
 
-    function send(pin) {
+    function send(pin, finger = false) {
       if (busy) return;
       busy = true;
-      if (box) { box.go.disabled = box.input.disabled = true; box.note.classList.remove('bad'); T.text(box.note, 'Unlocking…'); }
-      api.send({ t: 'nav', key: 'unlock', pin });
+      if (box) { box.go.disabled = box.input.disabled = true; box.note.classList.remove('bad'); T.text(box.note, !finger ? 'Unlocking…' : by === 'mac' ? 'Confirm with Touch ID…' : 'Confirm with Windows Hello…'); }
+      api.send(finger ? { t: 'nav', key: 'unlock', finger: true } : { t: 'nav', key: 'unlock', pin });
     }
 
     api.on('status', (m) => {
@@ -100,11 +102,11 @@
       if (l.done) busy = false;
       else if (busy) return; // an earlier answer, while it's being unlocked
       locked = !!l.locked;
-      if (!l.done) secure = l.secure !== false;
+      if (!l.done) { secure = l.secure !== false; by = l.by === 'mac' || l.by === 'hello' ? l.by : ''; }
       if (l.why === 'pin') secure = true;
       if (!locked) close();
       else if (l.done) {
-        if (!box) open();
+        if (!box) { by = ''; open(); }
         if (box) {
           box.go.disabled = box.input.disabled = false;
           box.input.value = '';

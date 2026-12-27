@@ -9,6 +9,13 @@ switches on only when both sides have it ([how that's decided](docs/capabilities
 Numbers like (#143) are [issues and pull requests](https://github.com/InukaAsith/TwinDesk/issues).
 Everyone who sent code, reported a problem or tested is thanked under their version.
 
+## Unreleased
+
+- **Unlock an Android phone with Touch ID or Windows Hello:** from its screen or app window's Unlock, or as the cursor reaches it. It
+  enters your PIN, password or pattern, for the screen lock and, on phones that have one, the maker's app lock. Off by default: turn it on
+  in Mirroring on the computer, then add the computer in General › Unlock on the phone. Your PIN stays on the phone, encrypted so it opens only
+  with the computer's fingerprint. Needs the full Android app and its Accessibility service. [How it works](docs/phone-unlock.md).
+
 ## 3.5.1
 
 - **Audio with a device connected is as it was in 3.4.1:** This device comes first, with System default or Choose devices, then the

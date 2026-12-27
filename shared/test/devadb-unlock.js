@@ -76,6 +76,19 @@ const typedIn = (a) => a.lines.find((l) => l.startsWith('input text '));
   assert.strictEqual(windowLock(null, { t: 'nav', key: 'unlock', pin: '1' }, (m) => none.push(m)), true);
   assert.strictEqual(none[0].lock.why, 'adb');
 
+  // This computer's fingerprint (shared/phonekey.js): said with the lock, no PIN typed, and it works without adb.
+  const finger = (r, ready = true) => ({ ready, state: () => ({ kind: 'hello' }), open: async () => r });
+  const says = (bridge, m) => new Promise((r) => assert.strictEqual(windowLock(bridge, m, r), true));
+  const press = { t: 'nav', key: 'unlock', finger: true };
+  assert.deepStrictEqual(await says({ adb: fake(), serial: 'DEV', finger: finger() }, { t: 'lockcheck' }), { lock: { locked: true, secure: true, by: 'hello' } });
+  assert.deepStrictEqual(await says({ adb: fake(), serial: 'DEV', finger: finger(null, false) }, { t: 'lockcheck' }), { lock: { locked: true, secure: true } });
+  a = fake();
+  assert.deepStrictEqual(await says({ adb: a, serial: 'DEV', finger: finger({ ok: true, why: '' }) }, press), { lock: { locked: false, secure: true, done: true, by: 'hello', why: '' } });
+  assert.deepStrictEqual(a.lines, []);
+  assert.strictEqual((await says({ finger: finger({ ok: true, why: '' }) }, press)).lock.locked, false);
+  for (const [why, said1] of [['cancelled', 'pin'], ['pad', 'pin'], ['wrong', 'wrong']]) assert.deepStrictEqual(await says({ finger: finger({ ok: false, why }) }, press), { lock: { locked: true, secure: true, done: true, by: '', why: said1 } });
+  assert.strictEqual((await says({ finger: finger(null, false) }, press)).lock.why, 'pin', 'not set up: the PIN');
+
   a = fake();
   assert.strictEqual(await viaAdb(a, 'DEV', { do: 'lock' }), true);
   assert.deepStrictEqual(a.lines, ['input keyevent 223'], 'lock = sleep');

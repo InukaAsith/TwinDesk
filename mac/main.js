@@ -1008,6 +1008,11 @@ app.whenReady().then(() => {
   svc.phone.bridge.on('save', () => store.saveSettings(settings));
   // A phone on a USB cable: pairing, the session, screen and sound through it (no Wi-Fi needed).
   svc.wired = new Wired({ adb: svc.phone.bridge.adb, raw: server, peer, getId: () => id.macId, getName: () => id.macName });
+  // Touch ID unlocks the phone (shared/phonekey.js): off until turned on.
+  svc.phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
+    server: peer, signer: require('../shared/unlock-client.js').macSigner(svc.helper), settings: () => settings, save: () => store.saveSettings(settings), selfId: id.macId,
+    push: () => svc.phone.bridge.emit('change'),
+  });
   // An iPhone's or iPad's session through its USB cable (iosnet.js: usbmuxd to the app's port): this
   // server, the WebRTC relay (wired.js) and the files engine, nothing else.
   {

@@ -63,6 +63,19 @@ async function check(kind) {
   await say('status', { lock: { locked: false, secure: true, done: true } });
   const after = await seen();
   assert.deepStrictEqual([after.pill, after.card, after.bar, after.bell], [false, false, false, kind === 'screen']);
+  // With this computer's fingerprint saved for the phone: asked at once, and the PIN is there when it's cancelled.
+  sent.length = 0;
+  await say('status', { lock: { locked: true, secure: true, by: 'hello' } });
+  await js(`document.querySelector('.tools [data-k="unlock"], #b-unlock').click()`);
+  await wait(150);
+  assert.deepStrictEqual(sent.filter((m) => m.t === 'nav'), [{ t: 'nav', key: 'unlock', finger: true }]);
+  assert.match((await seen()).note, /Windows Hello/);
+  await shot(kind + '-4-finger');
+  await say('status', { lock: { locked: true, secure: true, done: true, by: '', why: 'pin' } });
+  assert.match((await seen()).note, /PIN or password/);
+  assert.deepStrictEqual([sent.filter((m) => m.t === 'nav').length, await js(`document.querySelector('.pu-input').disabled`)], [1, false], 'not asked again by itself');
+  await say('status', { lock: { locked: false, secure: true, done: true } });
+  assert.strictEqual((await seen()).card, false);
   if (kind === 'app') {
     // The Mac says it waits for the unlock, with no picture yet: asked at once.
     sent.length = 0;

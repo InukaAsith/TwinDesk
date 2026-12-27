@@ -6,6 +6,7 @@
 // turns the screen on and asks for the unlock itself (phone.wake, Wake.kt), typed on the phone.
 //   wake.take(): the cursor arrived. wake.key(code, down) → true while the PIN pad is up: the key is only
 //   typed (Enter confirms, rather than sending in the chat app behind the lock).
+// Its own fingerprint unlock, when set up, goes before all that (shared/phonekey.js).
 // The phone is asked whether it's locked once per crossing, never on a timer.
 'use strict';
 
@@ -33,6 +34,18 @@ class PhoneWake {
     this.pad = null;
     clearTimeout(this.timer);
     if ((b.getSettings().phone || {}).hopWake === false) return;
+    // With its lock saved for this computer's Touch ID or Windows Hello (shared/phonekey.js), that comes first;
+    // cancelled or not possible, it's as without.
+    if (b.finger && b.finger.ready) {
+      const kvm = b.kvm;
+      b.finger.open({ auto: true }).then((r) => { if (!r.ok && b.kvm && b.kvm === kvm) this._wake(); });
+      return;
+    }
+    this._wake();
+  }
+
+  _wake() {
+    const b = this.b;
     if (b.control && b.ctl === b.control) {
       b.control.tap(WAKEUP); // nothing when it's on already
       if (Date.now() - this.openAt > OPEN_MS) this._ask(b.kvm).catch(() => {});

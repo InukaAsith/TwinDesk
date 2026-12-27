@@ -740,6 +740,12 @@ function startPhone(server, pairing) {
   pairing.isWired = (nonce) => wired.knows(nonce) || qrKnows(nonce); // the cable, or Connection's QR code (Allow only)
   pairing.isQr = qrKnows;
   pairing.consumeQr = () => { qrPair = null; }; // a QR pairing that went through: the link is single-use
+  // Touch ID or Windows Hello unlocks the phone (shared/phonekey.js): off until turned on. Windows' prompt may want a PIN
+  // or a click, so the pointer comes back for it.
+  phone.bridge.finger = new (require('../shared/phonekey.js').PhoneKey)({
+    server: pl, signer: require('../shared/unlock-client.js').helloSigner(helper), settings: () => settings, save: saveSettings, selfId: device.id,
+    push: () => phone.bridge.emit('change'), onPrompt: () => phone.bridge.kvm && phone.bridge._goHome(),
+  });
   wired.on('change', pushState);
   phone.bridge.wired = wired;
   phone.wired = wired;
