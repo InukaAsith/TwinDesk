@@ -24,8 +24,13 @@ function size(buf) {
   }
   // GIF: logical screen size (each frame is within it)
   if (b.toString('latin1', 0, 4) === 'GIF8') return { w: b.readUInt16LE(6), h: b.readUInt16LE(8) };
-  // BMP
-  if (b[0] === 0x42 && b[1] === 0x4d && b.length >= 26) return { w: Math.abs(b.readInt32LE(18)), h: Math.abs(b.readInt32LE(22)) };
+  // BMP: the DIB header's size (at 14) says the layout. The 12-byte BITMAPCOREHEADER (OS/2) holds
+  // width and height as uint16s; every later header holds int32s, a negative height meaning top-down.
+  // A negative width is not a thing, so it isn't made positive: fits() then refuses it.
+  if (b[0] === 0x42 && b[1] === 0x4d && b.length >= 26) {
+    if (b.readUInt32LE(14) === 12) return { w: b.readUInt16LE(18), h: b.readUInt16LE(20) };
+    return { w: b.readInt32LE(18), h: Math.abs(b.readInt32LE(22)) };
+  }
   // WebP: VP8, VP8L or VP8X
   if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' && b.length >= 30) {
     const kind = b.toString('latin1', 12, 16);
