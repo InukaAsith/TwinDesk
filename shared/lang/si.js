@@ -4342,4 +4342,12 @@
   "{name} needs the Flick plugin": "{name} සඳහා Flick ප්ලගිනය අවශ්‍යයි",
   "Install it from the plugin store, then pick your animation here.": "එය ප්ලගින වෙළඳසැලෙන් ස්ථාපනය කර, පසුව මෙහි ඔබේ සජීවිකරණය තෝරන්න.",
   "Open in plugin store": "ප්ලගින වෙළඳසැලේ විවෘත කරන්න",
+  "Bluetooth setup guide": "Bluetooth සැකසුම් මාර්ගෝපදේශය",
+  "Connect without a network, step by step": "ජාලයක් නැතිව සම්බන්ධ වන්න, පියවරෙන් පියවර",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "උපාංග දෙකේම Bluetooth සක්‍රිය කර ඒවා ළඟින් තබන්න.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "ඉහත “{phones}” හෝ “{computers}” සක්‍රිය කරන්න. වෙනත් පරිගණකයක නම් එහිද සක්‍රිය කරන්න.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "දෙකේම TwinDesk විවෘත කර, ඉල්ලුවහොත් Bluetooth සඳහා ඉඩ දෙන්න. Android හි එය “ආසන්න උපාංග” වේ.",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "මුල් පිටුවේ “{nearby}” යටතේ අනෙක් උපාංගය තෝරන්න. පද්ධතියේ Bluetooth සැකසුම් තුළ එය යුගල නොකරන්න.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "දෙකේම එකම ඉලක්කම් 6ක කේතය පෙන්වන බව බලා තහවුරු කරන්න. ඉන් පසු ඒවා ඉබේම සම්බන්ධ වේ.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "එය නැද්ද? උපාංග දෙකේම TwinDesk යාවත්කාලීන කර නැවත විවෘත කරන්න.",
 });

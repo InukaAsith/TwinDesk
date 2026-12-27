@@ -25,7 +25,7 @@ class Audio extends EventEmitter {
     this.routes = new Routes({
       send: (m) => this.server.current && this.server.sendToClient(m), toWin: (m) => this._toWin('route', m), cfg: () => this.cfg,
       peerId: () => (this.server.current && this.server.current.deviceId) || '', save: saveSettings,
-      onChange: () => this.emit('change'), receiving: () => !!(this.receiving && this.receiving.status === 'live'),
+      onChange: () => this.emit('change'), onShared: () => this.evaluate(), receiving: () => !!(this.receiving && this.receiving.status === 'live'),
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
     this.win = null;
@@ -53,7 +53,7 @@ class Audio extends EventEmitter {
       this._syncAudioSticky();
     });
     server.on(`t:${P.T.AUDIO_ROUTE}`, (m) => this.routes.onRoute(m)); // the sender's pick of our speakers, its sync
-    server.on(`t:${P.T.AUDIO_OUTS}`, (m) => { if (this.routes.onOuts(m)) { this._policy(); this.evaluate(); } }); // its speakers: a headset both sides share (#764) stops the forwarding
+    server.on(`t:${P.T.AUDIO_OUTS}`, (m) => this.routes.onOuts(m)); // the receiver's speakers for our sound
     server.on(`t:${P.T.AUDIO_POLICY}`, (m) => {
       this.peerAccepts = m.accept === true;
       this.evaluate();
@@ -124,13 +124,13 @@ class Audio extends EventEmitter {
   }
 
   _policy() {
-    this.server.sendToClient({ t: P.T.AUDIO_POLICY, accept: this._on('receive') && !this.routes.duplicateRecv() }); // not a second copy on a shared headset (#764)
+    this.server.sendToClient({ t: P.T.AUDIO_POLICY, accept: this._on('receive') });
   }
 
   // m2w: start or stop sending to match the switches.
   async evaluate() {
     const screenCarries = this.stream.audio.on;
-    const want = !!(this._on('send') && this.peerAccepts && this.server.current && !screenCarries && !this.routes.duplicateSend()); // already direct to that headset (#764)
+    const want = !!(this._on('send') && this.peerAccepts && this.server.current && !screenCarries && !this.routes.duplicateSend()); // the same headset there and here has it already (#764)
     if (want && !this.sending) {
       const session = ++this.sendSession;
       this.sending = { session, status: 'starting' };
@@ -179,7 +179,7 @@ class Audio extends EventEmitter {
 
   // w2m: the PC offers its sound.
   async _onOffer(m) {
-    if (!this._on('receive') || this.routes.duplicateRecv()) return;
+    if (!this._on('receive')) return;
     this.receiving = { session: m.session, status: 'connecting' };
     await this._ensureWin();
     this._toWin('recv', { session: m.session, sdp: m.sdp, ice: (this.server.current && this.server.current.ice) || null });
@@ -199,7 +199,7 @@ class Audio extends EventEmitter {
   // After the Audio tab changed.
   applySettings() {
     this._policy();
-    if (!this._on('receive') || this.routes.duplicateRecv()) this._stopRecv();
+    if (!this._on('receive')) this._stopRecv();
     this._toWin('volume', this.cfg.volume);
     this.routes.push();
     this.hub.applyMute();
@@ -221,7 +221,7 @@ class Audio extends EventEmitter {
   // The mixer: the receiver's speakers for our sound (From this Mac), or ours for its (To).
   // This Mac's speakers as its settings window lists them (shared/sound-route.js setOwn).
   setSpeakers(list) {
-    if (this.routes.setOwn(list)) { this._policy(); this.evaluate(); } // our default output may be the shared headset now (#764)
+    this.routes.setOwn(list);
   }
 
   setRoute(dir, outs) {

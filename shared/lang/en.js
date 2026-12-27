@@ -4344,4 +4344,12 @@
   "{name} needs the Flick plugin": "{name} needs the Flick plugin",
   "Install it from the plugin store, then pick your animation here.": "Install it from the plugin store, then pick your animation here.",
   "Open in plugin store": "Open in plugin store",
+  "Bluetooth setup guide": "Bluetooth setup guide",
+  "Connect without a network, step by step": "Connect without a network, step by step",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "Turn on Bluetooth on both devices and keep them close to each other.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "It isn’t there? Update TwinDesk on both devices, then open it again.",
 });

@@ -4910,4 +4910,12 @@
   "{name} needs the Flick plugin": "{name} به افزونهٔ Flick نیاز دارد",
   "Install it from the plugin store, then pick your animation here.": "آن را از فروشگاه افزونه نصب کنید، سپس پویانمایی را اینجا انتخاب کنید.",
   "Open in plugin store": "باز کردن در فروشگاه افزونه",
+  "Bluetooth setup guide": "راهنمای راه‌اندازی Bluetooth",
+  "Connect without a network, step by step": "اتصال بدون شبکه، گام‌به‌گام",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "Bluetooth را در هر دو دستگاه روشن کنید و آن‌ها را نزدیک هم نگه دارید.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "در بالا «{phones}» یا «{computers}» را روشن کنید. در کامپیوتر دیگر هم آن را روشن کنید.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "TwinDesk را در هر دو باز کنید و اگر خواست، Bluetooth را مجاز کنید. در Android نام آن «دستگاه‌های نزدیک» است.",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "دستگاه دیگر را در خانه، زیر «{nearby}» انتخاب کنید. آن را از تنظیمات Bluetooth سیستم جفت نکنید.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "مطمئن شوید هر دو یک کد ۶ رقمی یکسان نشان می‌دهند و تأیید کنید. از آن پس خودشان وصل می‌شوند.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "دیده نمی‌شود؟ TwinDesk را در هر دو دستگاه به‌روز کنید و دوباره بازش کنید.",
 });

@@ -4345,4 +4345,12 @@
   "{name} needs the Flick plugin": "{name}需要 Flick 插件",
   "Install it from the plugin store, then pick your animation here.": "从插件商店安装，然后在这里选择动画。",
   "Open in plugin store": "在插件商店中打开",
+  "Bluetooth setup guide": "蓝牙设置指南",
+  "Connect without a network, step by step": "无需网络即可连接，分步说明",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "在两台设备上打开蓝牙，并让它们彼此靠近。",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "打开上方的“{phones}”或“{computers}”。连接另一台电脑时，那台也要打开。",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "在两台设备上打开 TwinDesk，如有提示请允许蓝牙。在 Android 上是“附近的设备”。",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "在主页的“{nearby}”下选择另一台设备。不要在系统蓝牙设置中配对。",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "确认两边显示相同的 6 位代码，然后确认。之后它们会自动连接。",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "没有出现？请在两台设备上更新 TwinDesk，然后重新打开。",
 });
