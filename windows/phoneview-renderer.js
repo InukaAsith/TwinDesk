@@ -205,7 +205,7 @@
   let hwDecode = true;
 
   // Its lock screen: Unlock on the picture and in the title bar (shared/phone-unlock-ui.js).
-  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' });
+  const lock = window.PhoneUnlock({ api, canvas, on: kind === 'screen' || kind === 'app', app: kind === 'app' });
   api.on('video', (p) => {
     lock.frame();
     const data = p.data instanceof Uint8Array ? p.data : new Uint8Array(p.data);
@@ -653,7 +653,7 @@
     { k: 'notifications', title: 'Notifications', in: ['screen'] },
     { k: 'settings', title: 'Quick settings', in: ['screen'] },
     { k: 'power', title: 'Power (lock or wake the phone)', in: ['screen'] },
-    { k: 'unlock', title: 'Unlock the phone', in: ['screen'] },
+    { k: 'unlock', title: 'Unlock the phone', in: ['screen', 'app'] },
     { k: 'autoRotate', title: kind === 'app' ? 'Auto-rotate: the window turns with the app' : 'Auto-rotate: the window turns with the phone', in: ['screen', 'app'], toggle: true },
     { k: 'screenOff', title: 'Phone screen off (it keeps showing here, and saves the battery)', in: ['screen', 'app'], toggle: true },
     { k: 'enterSends', title: 'Enter sends in WhatsApp, Instagram and Telegram (Shift+Enter: a new line)', toggle: true },

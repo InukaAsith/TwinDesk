@@ -295,6 +295,7 @@ function normalize(s) {
       enterAll: bool(ph.enterAll, false), // Enter sends in every app, through the phone's Accessibility (#359)
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
+      hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the
       // encoder's low-latency profile.

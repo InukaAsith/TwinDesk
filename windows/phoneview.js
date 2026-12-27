@@ -672,7 +672,7 @@ class PhoneViews extends EventEmitter {
 
   _input(v, m) {
     // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
-    if (v.kind === 'screen' && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
+    if ((v.kind === 'screen' || v.kind === 'app') && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // The window's own: no phone needed.
     if (m.t === 'shot') return this._shot(v, m.png);
     // The title bar's side panel button: Phone › Side panel, at hand in every phone window.

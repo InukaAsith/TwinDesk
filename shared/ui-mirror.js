@@ -70,7 +70,7 @@
         controls = UI.switch((v) => api.setPhone({ controls: v ? 'side' : 'top' }), { label: tr('Side panel') });
         rows.push(UI.row(tr('Side panel'), tr('All the buttons down the right of each phone window: volume, rotate, screenshot and more. Off: Back, Home, Recents and Notifications in the title bar.'), [controls]));
       }
-      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null;
+      let enterSends = null, enterAll = null, enterAllRow = null, arrowSwipe = null, hover = null, hopWake = null;
       {
         enterSends = UI.switch((v) => api.setPhone({ enterSends: v }), { label: tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }) });
         rows.push(UI.row(tr('{key} sends messages', { key: mac ? 'Return' : 'Enter' }), tr('In WhatsApp, Instagram and Telegram. {shortcut} adds a new line.', { shortcut: mac ? '⇧Return' : 'Shift+Enter' }), [enterSends]));
@@ -80,6 +80,8 @@
         rows.push(enterAllRow);
         arrowSwipe = UI.switch((v) => api.setPhone({ arrowSwipe: v }), { label: tr('Arrow keys swipe') });
         rows.push(UI.row(tr('Arrow keys swipe'), tr('Up and down through feeds and Shorts, left and right through pages. Off: arrows move the text cursor.'), [arrowSwipe]));
+        hopWake = UI.switch((v) => api.setPhone({ hopWake: v }), { label: tr('Wake the phone when the cursor reaches it') });
+        rows.push(UI.row(tr('Wake the phone when the cursor reaches it'), tr('If it’s locked, its PIN pad opens too: type the PIN or password here and press {key}. It isn’t saved.', { key: mac ? 'Return' : 'Enter' }), [hopWake]));
         hover = UI.switch((v) => api.setPhone({ hover: v }), { label: tr('Mouse hover') });
         rows.push(UI.row(tr('Mouse hover'), tr('Apps on the phone see the pointer pass over them, as with a mouse plugged in. Off: only clicks and drags reach the phone.'), [hover]));
       }
@@ -135,6 +137,7 @@
         if (enterSends) enterSends.set(st.enterSends !== false);
         if (enterAll) { enterAll.set(st.enterAll === true); enterAllRow.hidden = st.enterSends === false; }
         if (arrowSwipe) arrowSwipe.set(st.arrowSwipe === true);
+        if (hopWake) hopWake.set(st.hopWake !== false);
         if (hover) hover.set(st.hover !== false);
         if (keepOff) keepOff.set(st.keepPanelOff === true);
         const wins = br.windows || [];
