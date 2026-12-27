@@ -27,7 +27,7 @@
 const crypto = require('crypto');
 const { OS } = require('./protocol.js');
 const { localAddress } = require('./local-net.js');
-const { normalKey } = require('./fullkvm/unlock.js');
+const { normalKey } = require('./pubkey.js');
 
 const PREFIX = 'twindesk-phone-unlock-v1';
 const ID = /^[A-Za-z0-9_.:-]{1,64}$/;
