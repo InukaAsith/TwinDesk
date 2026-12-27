@@ -272,6 +272,8 @@ static int addr_type(const char *dev) {
   return t;
 }
 
+static __thread int att_secure; // this thread's next link: only encrypted, with the pairing there is (ble_phone_info)
+
 // An LE link to dev with ATT on it, MTU agreed. NULL (and *why) when it didn't come up.
 static Att *att_open(const char *dev, void (*notify)(void *, guint16, const guint8 *, gsize), void (*lost)(void *), void *ctx, const char **why) {
   int fd = socket(AF_BT, SOCK_SEQPACKET | SOCK_CLOEXEC, BTPROTO_L2CAP_);
@@ -283,6 +285,10 @@ static Att *att_open(const char *dev, void (*notify)(void *, guint16, const guin
     them.bdaddr[5 - i] = (guint8)strtol(h, NULL, 16);
   }
   if (bind(fd, (struct sockaddr *)&me, sizeof me) < 0) { close(fd); *why = "bind failed"; return NULL; }
+  if (att_secure) {
+    guint8 sec[2] = { 2, 0 }; // struct bt_security: medium, any key size
+    if (setsockopt(fd, 274 /* SOL_BLUETOOTH */, 4 /* BT_SECURITY */, sec, sizeof sec) < 0) { close(fd); *why = "no encrypted link"; return NULL; }
+  }
   fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
   int r = connect(fd, (struct sockaddr *)&them, sizeof them);
   if (r < 0 && errno != EINPROGRESS) {
@@ -485,7 +491,12 @@ typedef struct Pipe {
   guint16 h[C_N], cccd[C_N];
   GAsyncQueue *q; // Item
   volatile gint alive;
+  int open; // a session is on it, not only linked (mu)
 } Pipe;
+
+// The iPhone whose link ancs.c needs (its path's address), "*" while one is being paired: no phone pipe there (mu).
+static char yielded[16];
+static int yields(const char *dev) { return !strcmp(yielded, "*") || (yielded[0] && !strcmp(yielded, dev)); }
 
 static void ev_name(char *out, const Scanner *sc, const char *what) {
   snprintf(out, 24, "%s%s", sc->ev, what);
@@ -669,6 +680,11 @@ static gpointer pipe_run(gpointer data) {
 
 static void pipe_open(Scanner *sc, const char *dev, const char *hello, int open) {
   g_mutex_lock(&mu);
+  if (sc == &phones && yields(dev)) {
+    g_mutex_unlock(&mu);
+    sevent(sc, "close", dev, "error", "its notifications use the link");
+    return;
+  }
   Pipe *old = g_hash_table_lookup(sc->pipes, dev);
   if (old) pipe_end(old, 1);
   Pipe *p = g_new0(Pipe, 1);
@@ -676,6 +692,7 @@ static void pipe_open(Scanner *sc, const char *dev, const char *hello, int open)
   g_strlcpy(p->dev, dev, sizeof p->dev);
   p->q = g_async_queue_new();
   p->alive = 1;
+  p->open = open;
   g_hash_table_insert(sc->pipes, g_strdup(dev), p);
   g_mutex_unlock(&mu);
   OpenJob *j = g_new0(OpenJob, 1);
@@ -707,6 +724,7 @@ static void pipe_send(Scanner *sc, const char *dev, GBytes *b) {
 static void pipe_ctrl(Scanner *sc, const char *dev, int open) {
   g_mutex_lock(&mu);
   Pipe *p = g_hash_table_lookup(sc->pipes, dev);
+  if (p) p->open = open;
   if (p) g_async_queue_push(p->q, ctrl_item(open ? "{\"op\":\"open\"}" : "{\"op\":\"close\"}", open, 0));
   g_mutex_unlock(&mu);
   if (!p && open) sevent(sc, "close", dev, "error", "not linked");
@@ -751,6 +769,7 @@ static void seen(Scanner *sc, const char *dev) {
   if (!sc->on) return;
   gint64 now = g_get_monotonic_time();
   g_mutex_lock(&mu);
+  if (sc == &phones && yields(dev)) { g_mutex_unlock(&mu); return; }
   const char *info = g_hash_table_lookup(sc->infos, dev);
   gchar *say = NULL;
   if (info) {
@@ -816,7 +835,9 @@ static void device_props(const char *path, GVariant *props, int added) {
 
 static void apply_scan(void) {
   if (!adapter[0]) return;
-  int want = guest.on || phones.on;
+  g_mutex_lock(&mu);
+  int want = (guest.on || phones.on) && strcmp(yielded, "*"); // no scan while an iPhone pairs
+  g_mutex_unlock(&mu);
   if (want) {
     GVariantBuilder ub, fb;
     g_variant_builder_init(&ub, G_VARIANT_TYPE("as"));
@@ -1726,9 +1747,57 @@ static gpointer run(gpointer data) {
   return NULL;
 }
 
-// The main thread: ours when it's a ble*/blp* command (handled on the BLE thread, in order).
-int ble_handle(const char *line) {
-  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp") && !strstr(line, "\"cmd\":\"ancs")) return 0;
+static gboolean rescan(gpointer d) { (void)d; apply_scan(); return G_SOURCE_REMOVE; }
+
+// ---- for ancs.c (any thread, after ble_begin) ----
+
+// dev's link is wanted for its notifications ("*": every phone's, while one is paired; "": none any more). A phone
+// pipe that only keeps the link up ends; one with a session on it stays (1: not free yet), except for "*".
+int ble_phone_yield(const char *dev) {
+  int all = !strcmp(dev, "*"), busy = 0;
+  g_mutex_lock(&mu);
+  int was = !strcmp(yielded, "*");
+  g_strlcpy(yielded, dev, sizeof yielded);
+  GList *l = dev[0] ? g_hash_table_get_values(phones.pipes) : NULL;
+  for (GList *i = l; i; i = i->next) {
+    Pipe *p = i->data;
+    if (!all && strcmp(p->dev, dev)) continue;
+    if (!all && p->open) { busy = 1; continue; }
+    sevent(&phones, "gone", p->dev, NULL, NULL);
+    pipe_end(p, 1);
+  }
+  g_list_free(l);
+  if (busy) yielded[0] = 0; // it may link again after its session; asked for again until it's free
+  g_mutex_unlock(&mu);
+  if (was != all) g_main_context_invoke(ctx, rescan, NULL);
+  return busy;
+}
+
+// A phone's INFO over a link of our own (g_free it), NULL when it can't be read. secure: only over the pairing there
+// is, so NULL then means that the phone doesn't know it any more. Blocks: a thread of its own.
+gchar *ble_phone_info(const char *dev, int secure) {
+  for (int i = 0; i < 50 && !(bus && adapter[0]); i++) g_usleep(100000); // just started
+  if (!bus || !adapter[0]) return NULL;
+  const char *error = NULL;
+  gchar *info = NULL;
+  g_mutex_lock(&reading_mu);
+  att_secure = secure;
+  Att *a = att_open(dev, NULL, NULL, NULL, &error);
+  att_secure = 0;
+  if (a) {
+    guint16 h[C_N], cccd[C_N];
+    att_mtu(a);
+    error = att_discover(a, U_PHONE, h, cccd);
+    if (!error && h[C_INFO]) info = att_read_value(a, h[C_INFO]);
+    att_close(a);
+  }
+  g_mutex_unlock(&reading_mu);
+  if (error) fprintf(stderr, "[ble] info %s: %s\n", dev, error);
+  return info;
+}
+
+// The main thread: the BLE thread and its tables, once.
+void ble_begin(void) {
   if (!started) {
     started = TRUE;
     ctx = g_main_context_new();
@@ -1744,6 +1813,12 @@ int ble_handle(const char *line) {
     uuids = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     g_thread_unref(g_thread_new("ble", run, NULL));
   }
+}
+
+// The main thread: ours when it's a ble*/blp* command (handled on the BLE thread, in order). ancs.c takes its own first.
+int ble_handle(const char *line) {
+  if (!strstr(line, "\"cmd\":\"ble") && !strstr(line, "\"cmd\":\"blp") && !strstr(line, "\"cmd\":\"ancs")) return 0;
+  ble_begin();
   g_main_context_invoke(ctx, command_cb, g_strdup(line));
   return 1;
 }

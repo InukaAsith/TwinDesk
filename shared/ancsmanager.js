@@ -72,6 +72,7 @@ class Ancs {
     this.log = new AncsLog(); // calls and texts, for the pages
     this.hands = null; // its calls here (ancscall.js)
     this.book = null; // its contacts and past calls (ancsbook.js), where the helper can read them
+    this.text = null; // answering its texts (ancstext.js), where the helper can
     this.app = null; // the TwinDesk app there (ancsapp.js)
     this.media = null;
     this.level = null;
@@ -243,7 +244,7 @@ class Ancs {
     const a = clean(this.getSettings().ancs);
     return { ...a, running: this.linked, wanted: this._anyOn(), name: this.name || (a.dev && a.dev.name) || '', why: this.why, near, found: this.found, caps: this.caps, bond: this.pair, nowPlaying: this._now(), level: this.level,
       talk: this.hands ? this.hands.talk : null, now: this.hands ? this.hands.now : null, stamp: this.log.stamp + (this.book ? this.book.stamp : 0), unread: this.log.unread,
-      contacts: this.book ? { state: this.book.state, count: this.book.contacts.length } : null, app: !!(this.app && this.app.any()) };
+      contacts: this.book ? { state: this.book.state, count: this.book.contacts.length } : null, app: !!(this.app && this.app.any()), replies: !!this.text };
   }
 
   // The Calls and Messages pages: {do: 'log'} -> what they list; {do: 'seen', key} | {do: 'clear', what};
@@ -254,6 +255,7 @@ class Ancs {
     if (m.do === 'contacts') return this.book ? this.book.contacts : [];
     if (m.do === 'pull') return void (this.book && this.book.pull(m.force === true));
     if (m.do === 'media') return void (this.media && this.mediaControl(String(m.a || ''))); // the card on the iPhone's own Home
+    if (m.do === 'reply') return this.text ? this.text.reply(m.key, m.text).then((r) => { this.onChange(); return r; }) : { why: 'failed' };
     if (m.do === 'seen') this.log.seen(String(m.key || ''));
     else if (m.do === 'clear') { if (this.book && m.what === 'calls') { this.book.calls = []; this.book.stamp++; } this.log.clear(m.what === 'calls' ? 'calls' : 'texts'); }
     else return void (this.hands && this.hands.act(m));

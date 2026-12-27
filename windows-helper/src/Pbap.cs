@@ -60,19 +60,23 @@ namespace MacShare
             finally { one.Release(); }
         }
 
-        static async Task<RfcommDeviceService> Find(string name)
+        // only: with more than one iPhone and none of that name, none (a message never goes out from another's).
+        internal static async Task<RfcommDeviceService> Find(string name, Guid what, bool only)
         {
             BluetoothDevice any = null;
+            int others = 0;
+            bool named = false;
             foreach (DeviceInformation di in await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true)))
             {
                 bool same = string.Equals((di.Name ?? "").Trim(), (name ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
                 if (!same && !(di.Name ?? "").ToLowerInvariant().Contains("iphone")) continue;
                 BluetoothDevice d = await BluetoothDevice.FromIdAsync(di.Id);
                 if (d == null) continue;
+                if (same) named = true; else others++;
                 if (any == null || same) any = d;
             }
-            if (any == null) throw new Exception("away");
-            RfcommDeviceServicesResult r = await any.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(Pse), BluetoothCacheMode.Uncached);
+            if (any == null || (only && !named && others > 1)) throw new Exception("away");
+            RfcommDeviceServicesResult r = await any.GetRfcommServicesForIdAsync(RfcommServiceId.FromUuid(what), BluetoothCacheMode.Uncached);
             if (r.Error != BluetoothError.Success) throw new Exception("away");
             if (r.Services.Count == 0) throw new Exception("none");
             return r.Services[0];
@@ -80,7 +84,7 @@ namespace MacShare
 
         static async Task<string> Read(string name, string file)
         {
-            using (RfcommDeviceService svc = await Find(name))
+            using (RfcommDeviceService svc = await Find(name, Pse, false))
             using (StreamSocket s = new StreamSocket())
             {
                 try { await s.ConnectAsync(svc.ConnectionHostName, svc.ConnectionServiceName, SocketProtectionLevel.BluetoothEncryptionAllowNullAuthentication); }
@@ -118,7 +122,7 @@ namespace MacShare
             }
         }
 
-        static void Header(Stream s, byte id, byte[] v)
+        internal static void Header(Stream s, byte id, byte[] v)
         {
             int n = v.Length + 3;
             s.WriteByte(id);
@@ -128,7 +132,7 @@ namespace MacShare
         }
 
         // Each header of a packet: its id, where its value starts, how long it is.
-        static void Walk(byte[] p, int at, Action<byte, int, int> f)
+        internal static void Walk(byte[] p, int at, Action<byte, int, int> f)
         {
             while (at < p.Length)
             {
@@ -144,7 +148,7 @@ namespace MacShare
             }
         }
 
-        static async Task<byte[]> Ask(DataReader rd, DataWriter wr, byte op, byte[] rest)
+        internal static async Task<byte[]> Ask(DataReader rd, DataWriter wr, byte op, byte[] rest)
         {
             int n = rest.Length + 3;
             wr.WriteByte(op);

@@ -156,6 +156,7 @@ namespace MacShare
                         Ancs.Start(Json.Str(m, "addr", ""), Json.Bool(m, "notif", false), Json.Bool(m, "call", false), Json.Bool(m, "media", false), Json.Bool(m, "battery", false));
                         Reply(id, null); break;
                     case "pbapPull": Pbap.Pull(Json.Str(m, "name", ""), Json.Str(m, "what", "pb")); Reply(id, null); break; // an iPhone's contacts and call history (Pbap.cs)
+                    case "mapList": case "mapSend": Map.Run(m, cmd == "mapSend"); Reply(id, null); break; // its texts, answered (Map.cs)
                     case "ancsStop": Ancs.Stop(); Reply(id, null); break;
                     case "ancsCaps": Ancs.Caps(); Reply(id, null); break;
                     case "ancsFind": Ancs.Find(); Reply(id, null); break;

@@ -1,7 +1,7 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // What the iPhone's Calls and Messages pages list (shared/ui-calls.js, ui-messages.js): the calls and the
 // texts that came over Bluetooth (ANCS, and the hands-free, ancscall.js) while TwinDesk runs, and the ones
-// still in the iPhone's Notification Center when it connects. iOS gives no history and no way to reply.
+// still in the iPhone's Notification Center when it connects. iOS gives no history; texts are answered by ancstext.js.
 // In memory only, never written; asked for by a page while it's open (stamp says when there's more).
 'use strict';
 
@@ -57,6 +57,16 @@ class AncsLog {
     if (!n.old) { t.unread++; this.unread++; }
     this.threads.set(key, t);
     if (this.threads.size > MAX_THREADS) this.threads.delete([...this.threads.values()].sort((a, b) => a.at - b.at)[0].key);
+    this.stamp++;
+  }
+
+  // An answer from here (ancstext.js). maybe: no word came back whether it went.
+  mine(key, text, maybe) {
+    const t = this.threads.get(key);
+    if (!t) return;
+    t.at = Math.max(Date.now(), t.at + 1);
+    t.items.push({ at: t.at, text, from: '', mine: true, maybe: !!maybe });
+    if (t.items.length > MAX_TEXTS) t.items.shift();
     this.stamp++;
   }
 

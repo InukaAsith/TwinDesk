@@ -3,14 +3,18 @@
 // BlueZ's obexd on the session bus; the same command and events as windows-helper's Pbap.cs:
 //   pbapPull {addr, what: "pb" | "cch"} -> events pbap.data {what, n, text (vCard 3.0, in parts)}, then
 //   pbap.done {what, parts} or pbap.failed {what, why: away|refused|none|<message>}
+// And its text messages, answered from the Messages page (Message Access; shared/ancstext.js), as windows-helper's Map.cs:
+//   mapList {n, addr}      -> map.list {n, items: [{who, from, text, at}]}
+//   mapSend {n, addr, msg} -> map.sent {n}; either map.failed {n, why, maybe}. msg: the bMessage, base64.
+// The steps with obexd for messages are Tether's (MIT, THIRD_PARTY_NOTICES), tried on iPhones.
 // Read once when asked, on a thread of its own. obexd writes the answer to a file: in the user's runtime folder
 // (memory, theirs only), gone as soon as it's read.
 #include "helper.h"
+#include <stdio.h>
 #include <string.h>
 #ifdef HAVE_BLE
 #include <gio/gio.h>
 #include <glib/gstdio.h>
-#include <stdio.h>
 #include <stdlib.h>
 
 #define OBEX "org.bluez.obex"
@@ -134,6 +138,163 @@ done:
   return why;
 }
 
+// ---- messages ----
+
+#define MAP_S 60 // all of one ask, so an answer the app gave up on is never sent later
+#define MAP_LIST 60
+
+typedef struct { char *addr, *msg; double n; } MapAsk;
+
+static int left_ms(gint64 until, int most) { gint64 l = (until - g_get_monotonic_time()) / 1000; return l < 1 ? 1 : l < most ? (int)l : most; }
+
+static GVariant *obex(GDBusConnection *bus, const char *path, const char *iface, const char *m, GVariant *args, const char *type, gint64 until, int most, GError **e) {
+  return g_dbus_connection_call_sync(bus, OBEX, path, iface, m, args, type ? G_VARIANT_TYPE(type) : NULL, G_DBUS_CALL_FLAGS_NONE, left_ms(until, most), NULL, e);
+}
+
+static gboolean map_folder(GDBusConnection *bus, const char *session, const char *to, gint64 until, GError **e) {
+  GVariant *r = obex(bus, session, OBEX ".MessageAccess1", "SetFolder", g_variant_new("(s)", to), NULL, until, 15000, e);
+  if (r) g_variant_unref(r);
+  return r != NULL;
+}
+
+static GVariant *map_inbox(GDBusConnection *bus, const char *session, const char *folder, gint64 until, GError **e) {
+  GVariantBuilder o;
+  g_variant_builder_init(&o, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&o, "{sv}", "MaxCount", g_variant_new_uint16(MAP_LIST));
+  return obex(bus, session, OBEX ".MessageAccess1", "ListMessages", g_variant_new("(sa{sv})", folder, &o), "(a{oa{sv}})", until, 45000, e);
+}
+
+static void map_items(GVariant *r, GString *out) {
+  GVariantIter *all = NULL;
+  GVariant *p = NULL;
+  g_variant_get(r, "(a{oa{sv}})", &all);
+  static const char *const F[][2] = { { "who", "Sender" }, { "from", "SenderAddress" }, { "text", "Subject" }, { "at", "Timestamp" } };
+  int n = 0;
+  while (g_variant_iter_next(all, "{&o@a{sv}}", NULL, &p)) {
+    g_string_append(out, n++ ? ",{" : "{");
+    for (int i = 0; i < 4; i++) {
+      const char *v = "";
+      g_variant_lookup(p, F[i][1], "&s", &v);
+      g_string_append_printf(out, "%s\"%s\":", i ? "," : "", F[i][0]);
+      jesc(out, v, strlen(v));
+    }
+    g_string_append_c(out, '}');
+    g_variant_unref(p);
+  }
+  g_variant_iter_free(all);
+}
+
+// -> NULL when it's done, or why not (g_free it); *maybe: it went to the iPhone and no word came back.
+static char *map_do(const char *addr, const guchar *msg, gsize len, GString *items, gboolean *maybe) {
+  unsigned b[6];
+  char mac[18];
+  if (sscanf(addr, "%2x%2x%2x%2x%2x%2x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) != 6) return g_strdup("none");
+  snprintf(mac, sizeof mac, "%02X:%02X:%02X:%02X:%02X:%02X", b[0] & 255, b[1] & 255, b[2] & 255, b[3] & 255, b[4] & 255, b[5] & 255);
+  GError *e = NULL;
+  char *why = NULL, *dir = NULL, *file = NULL, *session = NULL, *transfer = NULL;
+  gint64 until = g_get_monotonic_time() + (gint64)MAP_S * G_USEC_PER_SEC;
+  GMainContext *ctx = g_main_context_get_thread_default();
+  GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &e);
+  if (!bus) { why = g_strdup(e->message); g_error_free(e); return why; }
+  Wait w = { g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free) };
+  guint sub = g_dbus_connection_signal_subscribe(bus, OBEX, "org.freedesktop.DBus.Properties", "PropertiesChanged", NULL, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_props, &w, NULL);
+  GVariantBuilder o;
+  g_variant_builder_init(&o, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&o, "{sv}", "Target", g_variant_new_string("map"));
+  GVariant *r = obex(bus, "/org/bluez/obex", OBEX ".Client1", "CreateSession", g_variant_new("(sa{sv})", mac, &o), "(o)", until, 45000, &e);
+  if (!r) goto done;
+  g_variant_get(r, "(o)", &session);
+  g_variant_unref(r);
+  // obexd walks from the root: "msg" or "inbox" alone isn't a step there.
+  if (!map_folder(bus, session, "telecom/msg", until, &e)) { fprintf(stderr, "[map] folder: %s\n", e->message); g_clear_error(&e); }
+  if (!msg) {
+    r = map_inbox(bus, session, "inbox", until, &e);
+    if (!r) { // some answer only for the folder they stand in
+      GError *e2 = NULL;
+      if (map_folder(bus, session, "inbox", until, &e2)) { g_clear_error(&e); r = map_inbox(bus, session, "", until, &e); }
+      g_clear_error(&e2);
+    }
+    if (!r) goto done;
+    map_items(r, items);
+    g_variant_unref(r);
+    goto done;
+  }
+  dir = g_build_filename(g_get_user_runtime_dir(), "twindesk-map-XXXXXX", NULL);
+  if (!g_mkdtemp_full(dir, 0700)) { why = g_strdup("no runtime folder"); g_free(dir); dir = NULL; goto done; }
+  file = g_build_filename(dir, "text.bmsg", NULL);
+  if (!g_file_set_contents(file, (const char *)msg, (gssize)len, &e)) goto done;
+  if (left_ms(until, 20000) < 20000) { why = g_strdup("away"); goto done; } // no time left to hear whether it went
+  g_variant_builder_init(&o, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&o, "{sv}", "Charset", g_variant_new_string("utf8"));
+  r = obex(bus, session, OBEX ".MessageAccess1", "PushMessage", g_variant_new("(ssa{sv})", file, "telecom/msg/outbox", &o), "(oa{sv})", until, 15000, &e);
+  if (!r) { *maybe = g_error_matches(e, G_IO_ERROR, G_IO_ERROR_TIMED_OUT) || g_error_matches(e, G_DBUS_ERROR, G_DBUS_ERROR_NO_REPLY); goto done; }
+  g_variant_get(r, "(oa{sv})", &transfer, NULL);
+  g_variant_unref(r);
+  GSource *beat = g_timeout_source_new(500);
+  g_source_set_callback(beat, tick, NULL, NULL);
+  g_source_attach(beat, ctx);
+  const char *st = NULL;
+  while (!(st = g_hash_table_lookup(w.ended, transfer)) && g_get_monotonic_time() < until) g_main_context_iteration(ctx, TRUE);
+  g_source_destroy(beat);
+  g_source_unref(beat);
+  if (!st) { why = g_strdup("timeout"); *maybe = TRUE; }
+  else if (strcmp(st, "complete")) {
+    // Said no by the iPhone, or the link broke: obexd takes the session away when it did.
+    r = obex(bus, session, "org.freedesktop.DBus.Properties", "GetAll", g_variant_new("(s)", OBEX ".Session1"), NULL, until, 5000, NULL);
+    why = g_strdup(r ? "refused" : "away");
+    *maybe = !r;
+    if (r) g_variant_unref(r);
+  }
+done:
+  if (e) { why = reason(e); g_error_free(e); }
+  if (session) {
+    r = g_dbus_connection_call_sync(bus, OBEX, "/org/bluez/obex", OBEX ".Client1", "RemoveSession", g_variant_new("(o)", session), NULL, G_DBUS_CALL_FLAGS_NONE, 5000, NULL, NULL);
+    if (r) g_variant_unref(r);
+    g_free(session);
+  }
+  g_free(transfer);
+  if (file) { g_unlink(file); g_free(file); }
+  if (dir) { g_rmdir(dir); g_free(dir); }
+  g_dbus_connection_signal_unsubscribe(bus, sub);
+  while (g_main_context_iteration(ctx, FALSE)) { }
+  g_hash_table_destroy(w.ended);
+  g_object_unref(bus);
+  return why;
+}
+
+static gpointer map_run(gpointer data) {
+  MapAsk *a = data;
+  GMainContext *ctx = g_main_context_new();
+  g_main_context_push_thread_default(ctx);
+  gsize len = 0;
+  guchar *msg = a->msg ? g_base64_decode(a->msg, &len) : NULL;
+  GString *items = g_string_new(NULL), *s = g_string_new(NULL);
+  gboolean maybe = FALSE;
+  char *why = a->msg && !len ? g_strdup("empty") : map_do(a->addr, msg, len, items, &maybe);
+  if (why) {
+    fprintf(stderr, "[map] %s: %s\n", msg ? "send" : "list", why);
+    g_string_printf(s, "{\"event\":\"map.failed\",\"n\":%.0f,\"maybe\":%s,\"why\":", a->n, maybe ? "true" : "false");
+    jesc(s, why, strlen(why));
+    g_string_append_c(s, '}');
+  } else if (msg) g_string_printf(s, "{\"event\":\"map.sent\",\"n\":%.0f}", a->n);
+  else {
+    g_string_printf(s, "{\"event\":\"map.list\",\"n\":%.0f,\"items\":[", a->n);
+    g_string_append_len(s, items->str, (gssize)items->len);
+    g_string_append(s, "]}");
+  }
+  emit(s->str);
+  g_string_free(s, TRUE);
+  g_string_free(items, TRUE);
+  g_free(why);
+  g_free(msg);
+  g_main_context_pop_thread_default(ctx);
+  g_main_context_unref(ctx);
+  g_free(a->addr);
+  g_free(a->msg);
+  g_free(a);
+  return NULL;
+}
+
 static gpointer pull(gpointer data) {
   static GMutex one; // a phone takes one reader at a time
   Ask *a = data;
@@ -177,7 +338,27 @@ static gpointer pull(gpointer data) {
 }
 #endif
 
+static int map_handle(const char *line) {
+  int send = strstr(line, "\"cmd\":\"mapSend\"") != NULL;
+  if (!send && !strstr(line, "\"cmd\":\"mapList\"")) return 0;
+  JObj *c = json_parse(line);
+#ifdef HAVE_BLE
+  MapAsk *a = g_new0(MapAsk, 1);
+  a->addr = g_strdup(jstr(c, "addr", ""));
+  a->msg = send ? g_strdup(jstr(c, "msg", "")) : NULL;
+  a->n = jnum(c, "n", 0);
+  g_thread_unref(g_thread_new("map", map_run, a));
+#else
+  char s[120];
+  snprintf(s, sizeof s, "{\"event\":\"map.failed\",\"n\":%.0f,\"maybe\":false,\"why\":\"no Bluetooth in this helper\"}", jnum(c, "n", 0));
+  emit(s);
+#endif
+  json_free(c);
+  return 1;
+}
+
 int pbap_handle(const char *line) {
+  if (map_handle(line)) return 1;
   if (!strstr(line, "\"cmd\":\"pbapPull\"")) return 0;
   JObj *c = json_parse(line);
   const char *what = strcmp(jstr(c, "what", "pb"), "cch") ? "pb" : "cch";
