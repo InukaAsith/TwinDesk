@@ -4291,4 +4291,5 @@
   "Everything looks right.": "Semuanya tampak baik.",
   "Something needs your attention.": "Ada yang perlu diperhatikan.",
   "Checks what the connection needs, and fixes it where it can.": "Memeriksa kebutuhan koneksi, dan memperbaikinya jika bisa.",
+  "Drop is off on {name}": "Drop nonaktif di {name}",
 });

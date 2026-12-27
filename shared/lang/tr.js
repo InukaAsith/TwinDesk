@@ -4293,4 +4293,5 @@
   "Everything looks right.": "Her şey yolunda görünüyor.",
   "Something needs your attention.": "İlgilenmeniz gereken bir şey var.",
   "Checks what the connection needs, and fixes it where it can.": "Bağlantının neye ihtiyacı olduğunu denetler ve düzeltebildiğini düzeltir.",
+  "Drop is off on {name}": "{name} üzerinde Drop kapalı",
 });

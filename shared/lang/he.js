@@ -4397,4 +4397,5 @@
   "Everything looks right.": "הכול נראה תקין.",
   "Something needs your attention.": "משהו דורש את תשומת ליבך.",
   "Checks what the connection needs, and fixes it where it can.": "בודק מה החיבור צריך, ומתקן היכן שאפשר.",
+  "Drop is off on {name}": "Drop כבוי ב-{name}",
 });

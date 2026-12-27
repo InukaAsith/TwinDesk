@@ -4295,4 +4295,5 @@
   "Everything looks right.": "一切正常。",
   "Something needs your attention.": "有項目需要你處理。",
   "Checks what the connection needs, and fixes it where it can.": "檢查連線所需的條件，並盡可能修正。",
+  "Drop is off on {name}": "{name} 上的 Drop 已關閉",
 });
