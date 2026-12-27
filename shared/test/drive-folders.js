@@ -16,6 +16,16 @@ const { Drive } = require('../drive.js');
 const { DriveLink } = require('../drive-link.js');
 const { createMesh } = require('../drive-host.js');
 const P = require('../protocol.js');
+const DF = require('../drive-folders.js');
+
+// A shared folder's name has to be one Windows can hold too (its default folder is made from it
+// there): no reserved device name, and no trailing dot or space left by the length cut.
+for (const n of ['CON', 'con.txt', 'AUX', 'PRN', 'NUL ', 'COM1', 'lpt9', 'CONIN$', 'com¹']) {
+  assert.ok(!/^(con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³])(\..*)?$/i.test(DF.safeName(n)), `${n} is not a name Windows can hold`);
+}
+assert.strictEqual(DF.safeName('Photos'), 'Photos');
+assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)}.${'b'.repeat(10)}`)), 'the length cut leaves no trailing dot');
+assert.ok(!/[. ]$/.test(DF.safeName(`${'a'.repeat(59)} ${'b'.repeat(10)}`)), 'the length cut leaves no trailing space');
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'td-drivefolders-'));
 try {
