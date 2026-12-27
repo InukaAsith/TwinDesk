@@ -86,8 +86,8 @@
 
     // Choose.
     const pick = modes((id) => { mode = id; paint(); }, [
-      { id: 'basic', icon: 'phone', name: t('Everyday'), sub: t('Everyday: nothing to set up on the phone') },
-      { id: 'full', icon: 'system', name: t('Everything'), sub: t('Everything: with wireless debugging, set up once') },
+      { id: 'basic', icon: 'phone', name: t('Basic (No ADB, Accessibility)'), sub: t('Basic: no wireless debugging, control through Accessibility') },
+      { id: 'full', icon: 'system', name: t('Advanced (ADB)'), sub: t('Advanced: with wireless debugging, set up once') },
     ], t('How much to set up'));
     const what = el('div', { class: 'dr-list' });
     const works = el('div', { class: 'dr-list' });

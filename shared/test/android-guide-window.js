@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The Android connection popup (shared/ui-android.js) in the real Windows (or Linux) window, both modes:
-// check, the pairing code and the app's download, Allow, Everyday or Everything, wireless debugging by
+// check, the pairing code and the app's download, Allow, Basic or Advanced, wireless debugging by
 // QR code and by its six digits, what works at the end; and that closing stops what it started.
 // Run: <electron> shared/test/android-guide-window.js   (TWINDESK_PLATFORM=linux; SHOTS=<folder> for pictures)
 'use strict';
@@ -92,9 +92,9 @@ async function testMode(mode) {
     await set(phone({ state: 'idle' }));
     await until(/^How much/);
     await shot('4-choose');
-    await click('Everyday');
+    await click('Basic (No ADB, Accessibility)');
     assert.match(await text(), /Requires wireless debugging/);
-    await click('Everything');
+    await click('Advanced (ADB)');
     await click('Continue');
     await until(/^Wireless debugging/);
     assert.deepStrictEqual(did.filter((x) => x[0] === 'phoneRetry').length, 1, `${mode}: asked for once`);
