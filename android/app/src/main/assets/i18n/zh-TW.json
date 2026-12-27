@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "用電腦的指紋解鎖",
   "{name} can now unlock this phone. Both show the code {code}": "{name} 現在可以解鎖這支手機。兩邊都會顯示代碼 {code}",
   "{name} has no Touch ID or Windows Hello set up": "{name} 尚未設定 Touch ID 或 Windows Hello",
-  "Photos to {name}": "傳送照片到 {name}",
   "Show your photos here": "在這裡顯示你的照片",
   "Allow photos to choose them on this page": "允許存取照片，即可在此頁面選擇",
   "Hold and flick": "按住並甩出",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} 不允許這支手機使用它。",
   "This phone has no speech service.": "這支手機沒有語音服務。",
   "Autostart": "自動啟動",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS 和 MIUI：請為 TwinDesk 開啟此項，這樣重新啟動後它和它的通知存取權都會恢復。"
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS 和 MIUI：請為 TwinDesk 開啟此項，這樣重新啟動後它和它的通知存取權都會恢復。",
+  "Flick": "Flick",
+  "Flick to {name}": "甩到{name}",
+  "Show your recent files here": "在這裡顯示你最近的檔案",
+  "Allow access to files to list them on this page": "允許存取檔案，即可在此頁面列出",
+  "No recent files": "沒有最近的檔案",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "按住一個檔案，把它甩出螢幕任一側。點一下可選擇多個",
+  "Hold a file or a photo and flick it to the computer.": "按住檔案或照片，把它甩到電腦。",
+  "Which plugins show on this phone": "在這部手機上顯示哪些外掛程式",
+  "Added on {name}": "在{name}上新增",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "在{name}上安裝的外掛程式會自動顯示在這裡。在這裡關閉後，它仍保留在{name}上。"
 }

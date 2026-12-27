@@ -40,7 +40,22 @@ final class PluginPages: Feature {
                     html: html, ver: ver, files: files, uses: Set((o["uses"] as? [String]) ?? []).intersection(uses))
     }
 
-    private(set) var pages: [Page] = [] // main thread
+    // What the computer offers, and of it what shows here: all, less what was removed from this phone (General › Plugins).
+    private(set) var offered: [Page] = [] // main thread
+    private var off = Set(UserDefaults.standard.stringArray(forKey: "plugins.off") ?? []) // main thread
+    var pages: [Page] { offered.filter { !off.contains($0.id) } }
+    func shown(_ id: String) -> Bool { !off.contains(id) }
+    // Removed: its page and what it kept here go. The plugin on the computer stays as it is.
+    func setShown(_ id: String, _ on: Bool) {
+        if on { off.remove(id) } else { off.insert(id) }
+        UserDefaults.standard.set(off.sorted(), forKey: "plugins.off")
+        if !on {
+            Notifier.shared.cancelPlugin(id)
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(id))
+            try? FileManager.default.removeItem(at: kept(id))
+        }
+        core.changed()
+    }
     private let lock = NSLock()
     private var asks: [Int: (JSON) -> Void] = [:]
     private var seq = 0
@@ -51,7 +66,7 @@ final class PluginPages: Feature {
     override func onClosed() {
         lock.lock(); let left = Array(asks.values); asks = [:]; lock.unlock()
         for f in left { f(["e": "disconnected"]) }
-        DispatchQueue.main.async { self.pages = []; self.core.changed() }
+        DispatchQueue.main.async { self.offered = []; self.core.changed() }
     }
 
     override func onMessage(_ t: String, _ m: JSON) -> Bool {
@@ -59,7 +74,7 @@ final class PluginPages: Feature {
         switch m.str("k") {
         case "pages":
             let l = ((m["pages"] as? [JSON]) ?? []).prefix(40).compactMap(Self.parse)
-            DispatchQueue.main.async { self.pages = l; self.core.changed() }
+            DispatchQueue.main.async { self.offered = l; self.core.changed() }
         case "a": take(m.int("q", -1))?(m)
         case "ask", "notify": DispatchQueue.main.async { self.note(m) }
         case "unask": Notifier.shared.cancel("plugin.\(m.str("p", max: 40))/\(m.int("i"))")

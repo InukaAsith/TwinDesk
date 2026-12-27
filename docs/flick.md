@@ -1,6 +1,6 @@
 # Flick
 
-Files over the edge of a screen, seen on both screens at once. File Sharing › Settings › Flick (file drags).
+Files over the edge of a screen, seen on both screens at once. File Sharing › Flick.
 
 ## Ways to send
 
@@ -8,7 +8,7 @@ Files over the edge of a screen, seen on both screens at once. File Sharing › 
 |---|---|---|
 | A computer that shares its cursor with the other device | Drag a file over the edge, as before | Where it's dropped; on an Android phone, in its Downloads |
 | A computer that doesn't (*Flick without a shared cursor*, off by default) | Drag a file away from the edge, throw it at the edge and let go there | Downloads |
-| The phone app | Files: hold a photo, or choose several, and flick it off any side | Downloads, coming in on the opposite side |
+| The phone app | Flick: hold a photo (on Android a recent file too), or choose several, and flick it off any side | Downloads, coming in on the opposite side |
 | iPhone, from another app | Drag files into TwinDesk, then over any side | Downloads |
 
 Pulling away counts from 80 pixels, and the throw has to reach the border within 1.5 seconds. Only the border itself counts: a drag

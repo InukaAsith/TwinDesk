@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Odblokuj odciskiem palca na komputerze",
   "{name} can now unlock this phone. Both show the code {code}": "{name} może teraz odblokować ten telefon. Oba urządzenia pokazują kod {code}",
   "{name} has no Touch ID or Windows Hello set up": "Na {name} nie skonfigurowano Touch ID ani Windows Hello",
-  "Photos to {name}": "Zdjęcia do {name}",
   "Show your photos here": "Pokaż tu swoje zdjęcia",
   "Allow photos to choose them on this page": "Zezwól na dostęp do zdjęć, aby wybierać je na tej stronie",
   "Hold and flick": "Przytrzymaj i pstryknij",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} nie pozwala temu telefonowi jej używać.",
   "This phone has no speech service.": "Ten telefon nie ma usługi rozpoznawania mowy.",
   "Autostart": "Autostart (Xiaomi)",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS i MIUI: włącz dla TwinDesk, aby aplikacja i jej dostęp do powiadomień wracały po ponownym uruchomieniu."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS i MIUI: włącz dla TwinDesk, aby aplikacja i jej dostęp do powiadomień wracały po ponownym uruchomieniu.",
+  "Flick": "Flick",
+  "Flick to {name}": "Flick do {name}",
+  "Show your recent files here": "Pokaż tu swoje ostatnie pliki",
+  "Allow access to files to list them on this page": "Zezwól na dostęp do plików, aby wyświetlić je na tej stronie",
+  "No recent files": "Brak ostatnich plików",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Przytrzymaj plik i pstryknij go poza dowolną krawędź ekranu. Dotknij, aby wybrać kilka",
+  "Hold a file or a photo and flick it to the computer.": "Przytrzymaj plik lub zdjęcie i pstryknij je do komputera.",
+  "Which plugins show on this phone": "Które wtyczki są widoczne na tym telefonie",
+  "Added on {name}": "Dodane na {name}",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Wtyczka zainstalowana na {name} pojawia się tu sama. Wyłączona tutaj, zostaje na {name}."
 }

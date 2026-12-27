@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "התוסף הזה כבוי ב-{name}.",
   "This works while both devices are on Wi-Fi.": "זה פועל כששני המכשירים מחוברים ל-Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} לא מאפשר לטלפון הזה להשתמש בו.",
-  "Try again": "נסה שוב"
+  "Try again": "נסה שוב",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "תוסף שמותקן ב-{name} מופיע כאן מעצמו. אם מכבים אותו כאן, הוא נשאר ב-{name}.",
+  "Connect to a computer, then hold a photo here and flick it over.": "התחבר למחשב, ואז החזק כאן תמונה והעף אותה אליו."
 }

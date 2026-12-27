@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Flick's views (Core/Flick.swift): the photos at the top of File Sharing (tap to choose, hold one to lift all that are chosen,
+// Flick's views (Core/Flick.swift): the Flick page's photos (tap to choose, hold one to lift all that are chosen,
 // flick them off any side), the pile under the finger, and files held over TwinDesk from another app.
 import Photos
 import PhotosUI
@@ -77,6 +77,26 @@ struct FlickStack: View {
             }
         }
         .frame(width: size, height: size)
+    }
+}
+
+// The page.
+struct FlickPage: View {
+    @EnvironmentObject var core: Core
+    @EnvironmentObject var ui: AppUI
+
+    var body: some View {
+        PageScroll(title: tr("Flick")) {
+            if core.connected { FlickPhotos() } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(tr("Not connected")).font(.headline)
+                    Text(tr("Connect to a computer, then hold a photo here and flick it over.")).font(.subheadline).foregroundStyle(.secondary)
+                    Button(tr("Connect")) { ui.open(.connection) }.primaryButton()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard()
+            }
+        }
     }
 }
 

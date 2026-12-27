@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Flick (docs/flick.md): the photos at the top of Files. Tap to choose, hold one to lift all that are chosen, and flick them
+// Flick (docs/flick.md): the recent files, or the photos, on the Flick page. Tap to choose, hold one to lift all that are chosen, and flick them
 // off any side of the screen: they go to the computer, and come in on the opposite side of its screen, at the same place
 // along it (`flick`, shared/flick.js; the files go as Send files does). Open gallery adds from the system's picker.
 //   Nothing here runs or stays while the page isn't open: the list is read when it opens, the small pictures go with it.
@@ -29,14 +29,18 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -77,6 +81,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,7 +146,51 @@ object Flick {
         out
     }.getOrDefault(emptyList())
 
+    data class Doc(val uri: Uri, val name: String, val size: Long, val at: Long)
+
+    // The newest files: everything in Downloads, and what isn't a photo or a video elsewhere. Without access to all
+    // files Android shows only TwinDesk's own.
+    fun recent(ctx: Context, max: Int = 200): List<Doc> = runCatching {
+        val type = MediaStore.Files.FileColumns.MEDIA_TYPE
+        val path = if (android.os.Build.VERSION.SDK_INT >= 29) MediaStore.MediaColumns.RELATIVE_PATH else MediaStore.MediaColumns.DATA
+        val out = ArrayList<Doc>()
+        ctx.contentResolver.query(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL),
+            arrayOf(BaseColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_MODIFIED),
+            "${MediaStore.MediaColumns.SIZE} > 0 AND ${MediaStore.MediaColumns.MIME_TYPE} IS NOT NULL AND $path NOT LIKE '%Android/%' AND " +
+                "($path LIKE '%Download/%' OR $type NOT IN (${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE}, ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}))",
+            null, "${MediaStore.MediaColumns.DATE_MODIFIED} DESC, ${BaseColumns._ID} DESC",
+        )?.use { c ->
+            while (c.moveToNext() && out.size < max) {
+                val name = c.getString(1) ?: continue
+                if (name.startsWith(".")) continue
+                out += Doc(ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), c.getLong(0)), name, c.getLong(2), c.getLong(3) * 1000)
+            }
+        }
+        out
+    }.getOrDefault(emptyList())
+
+    // Its picture, or for a file without one a page with its kind on it.
     fun small(ctx: Context, uri: Uri): ImageBitmap? = runCatching { ctx.contentResolver.loadThumbnail(uri, Size(256, 256), null).asImageBitmap() }.getOrNull()
+        ?: runCatching { paper(ctx.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "") }.getOrNull()
+
+    fun kind(name: String) = name.substringAfterLast('.', "").uppercase().takeIf { it.length in 1..5 } ?: "FILE"
+
+    private fun paper(name: String): ImageBitmap {
+        val k = kind(name)
+        val color = when (k) {
+            "PDF" -> 0xFFE5484D; "DOC", "DOCX", "TXT", "MD", "RTF", "ODT" -> 0xFF3B82F6; "XLS", "XLSX", "CSV", "ODS" -> 0xFF22A565
+            "PPT", "PPTX", "ODP" -> 0xFFF2762E; "ZIP", "RAR", "7Z", "TAR", "GZ" -> 0xFFB7791F; "MP3", "M4A", "WAV", "FLAC", "OGG", "OPUS" -> 0xFFD6409F; "APK", "APKS" -> 0xFF3DA35D
+            else -> 0xFF6E7781
+        }.toInt()
+        val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        c.drawColor(color)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.WHITE; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        p.textSize = if (k.length <= 3) 88f else if (k.length == 4) 70f else 56f
+        c.drawText(k, 128f, 128f - (p.ascent() + p.descent()) / 2, p)
+        return b.asImageBitmap()
+    }
 
     // The files, and what the computer draws. Not over Bluetooth with pictures: they'd wait in front of the rest.
     fun send(core: Core, uris: List<Uri>, pics: List<ImageBitmap?>, off: Off?) = core.bg.execute {
@@ -166,17 +215,32 @@ object Flick {
     }.getOrNull()
 }
 
-// The card at the top of Files.
+// The Flick page's card.
 @Composable
-internal fun FlickPhotos(core: Core, name: String) {
+internal fun FlickCard(core: Core, name: String) {
     val ctx = LocalContext.current
     val perm = core.hub.perm("media")
     val small = remember { LruCache<Uri, ImageBitmap>(90) } // about 20 MB, gone with the page
     val chosen = remember { mutableStateListOf<Uri>() }
-    val pics by produceState(emptyList<Flick.Pic>(), perm) { if (perm != "ask") value = withContext(Dispatchers.IO) { Flick.newest(ctx) } }
+    var tab by remember { mutableStateOf(core.store.prefsString("flick.tab", "files")) }
+    val all = if (android.os.Build.VERSION.SDK_INT < 30) perm else core.hub.perm("files") // Android 10 and older: with the photos' permission
+    val came = core.files.recent.size // one that just came in shows at once
+    val pics by produceState(emptyList<Flick.Pic>(), perm, tab) { if (tab == "photos" && perm != "ask") value = withContext(Dispatchers.IO) { Flick.newest(ctx) } }
+    val docs by produceState<List<Flick.Doc>?>(null, all, tab, came) { if (tab == "files") value = withContext(Dispatchers.IO) { Flick.recent(ctx) } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { l -> chosen.addAll(l.filter { it !in chosen }) }
 
-    MacCard(tr("Photos to {name}", "name" to name)) {
+    MacCard(tr("Flick to {name}", "name" to name)) {
+        Choice(listOf("files" to tr("Files"), "photos" to tr("Photos")), tab, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fill = true) { tab = it; core.store.setPrefsString("flick.tab", it) }
+        if (tab == "files") {
+            val l = docs.orEmpty()
+            if (all == "ask") MacRow(tr("Show your recent files here"), tr("Allow access to files to list them on this page"), first = true, icon = Ico.files) { AppPrimary(tr("Allow")) { core.hub.askHere(if (android.os.Build.VERSION.SDK_INT < 30) "media" else "files") } }
+            if (l.isNotEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max = 288.dp)) {
+                items(l, key = { it.uri.toString() }) { d -> DocRow(core, d, d.uri in chosen, chosen, small) }
+            } else if (docs != null && all != "ask") MacRow(tr("No recent files"), "", first = true)
+            if (chosen.isNotEmpty()) Tray(core, chosen, small)
+            else if (l.isNotEmpty()) MacRow(tr("Hold and flick"), tr("Hold a file and flick it off any side of the screen. Tap to choose several"))
+            return@MacCard
+        }
         if (perm == "ask") MacRow(tr("Show your photos here"), tr("Allow photos to choose them on this page"), first = true, icon = Ico.files) { AppPrimary(tr("Allow")) { core.hub.askHere("media") } }
         else if (pics.isNotEmpty()) LazyVerticalGrid(
             GridCells.Adaptive(84.dp), Modifier.fillMaxWidth().height(272.dp),
@@ -195,6 +259,29 @@ private fun picture(uri: Uri, small: LruCache<Uri, ImageBitmap>): ImageBitmap? {
     val ctx = LocalContext.current
     val b by produceState(small.get(uri), uri) { if (value == null) value = withContext(Dispatchers.IO) { Flick.small(ctx, uri) }?.also { small.put(uri, it) } }
     return b
+}
+
+// A recent file: tap to choose, hold to lift.
+@Composable
+private fun DocRow(core: Core, d: Flick.Doc, on: Boolean, chosen: MutableList<Uri>, small: LruCache<Uri, ImageBitmap>) {
+    val ctx = LocalContext.current
+    val img = picture(d.uri, small)
+    Row(
+        Modifier.fillMaxWidth().clickable { if (!chosen.remove(d.uri)) chosen.add(d.uri) }
+            .lift(core, chosen, small, afterHold = true) { if (d.uri !in chosen) chosen.add(d.uri) }
+            .semantics { selected = on }
+            .background(if (on) pal.accentSoft else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(pal.chip)) { if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Column(Modifier.weight(1f)) {
+            Text(d.name, color = pal.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text("${FileClip.size(d.size)}, ${android.text.format.DateUtils.getRelativeTimeSpanString(ctx, d.at)}", color = pal.muted, fontSize = 13.sp, maxLines = 1)
+        }
+        if (on) Box(Modifier.size(22.dp).clip(CircleShape).background(pal.accent), contentAlignment = Alignment.Center) {
+            Text("${chosen.indexOf(d.uri) + 1}", color = pal.onAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 @Composable

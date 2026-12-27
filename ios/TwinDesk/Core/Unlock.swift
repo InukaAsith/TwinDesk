@@ -41,12 +41,22 @@ final class Unlock: Feature {
     }
 
     // Face ID or Touch ID set up, and a Secure Enclave.
-    var supported: Bool {
-        var e: NSError?
-        return SecureEnclave.isAvailable && LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e)
-    }
+    var supported: Bool { biometry().ok }
+    var kind: String { biometry().face ? "face" : "touch" }
 
-    var kind: String { LAContext().biometryType == .faceID ? "face" : "touch" }
+    // Asked of iOS once, then again after TwinDesk was away (Face ID set up in Settings): every ask waits for another
+    // process, and pages read this each time they're drawn.
+    @Synced private var bio: (ok: Bool, face: Bool)? = nil
+    func recheck() { bio = nil }
+    private func biometry() -> (ok: Bool, face: Bool) {
+        if let b = bio { return b }
+        let c = LAContext()
+        var e: NSError?
+        let can = c.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e) // first: biometryType is set by it
+        let b = (ok: SecureEnclave.isAvailable && can, face: c.biometryType == .faceID)
+        bio = b
+        return b
+    }
     var state: State? { states[hostId] }
     var connected: Bool { !hostId.isEmpty && core.connected } // and no state from it: not TwinDesk Professional there
     func stateOf(_ id: String) -> State? { states[id] }

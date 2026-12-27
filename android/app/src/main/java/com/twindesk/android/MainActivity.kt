@@ -148,6 +148,7 @@ private enum class Tab(val title: String, val icon: ImageVector, val colors: Lis
     // Connection: pairing, Nearby, the link. (Its name stays Overview: arrangements and modules keep it.)
     Overview("Home", Ico.overview, grad(0xFFAEAEB2, 0xFF636366), ""),
     Connection("Connection", Ico.link, grad(0xFF5AC8FA, 0xFF0A84FF), ""),
+    Flick("Flick", Ico.flick, grad(0xFF64D2FF, 0xFF5E5CE6), "Share"), // recent files and photos, held and flicked to the computer (Flick.kt)
     // On the computer, from this phone (Hub.kt): their settings here.
     Calls("Calls", Ico.call, grad(0xFF5EE07A, 0xFF30B94D), "Phone"),
     Messages("Messages", Ico.message, grad(0xFF5EE07A, 0xFF30B94D), "Phone"),
@@ -215,7 +216,7 @@ private fun ordered(core: Core, kind: String = navKind(core)): List<Tab> =
 // Arranged: the first pages shown, as many as chosen.
 private fun bottom(core: Core): List<Tab> = NavOrder.load(core.store, navKind(core))?.let { s -> ordered(core).filter { it.group != "bottom" && shown(core, it) }.take(s.bar) }
     ?: defaultBar(navKind(core)).filter { !peerMode(core) || peerShown(core, it) }.take(4)
-private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Screen, Tab.Files)
+private fun defaultBar(kind: String) = if (kind == "computer" || kind == NavOrder.NONE) listOf(Tab.Overview, Tab.Connection, Tab.Flick, Tab.Files)
     else listOf(Tab.Overview, Tab.Connection, Tab.Remote, Tab.Screen, Tab.Files)
 // Home always; with a phone, only what it can do.
 private fun shown(core: Core, t: Tab) = core.moduleOn(t.name.lowercase()) && // General › Modules (Modules.kt)
@@ -426,7 +427,7 @@ fun App(core: Core, resumed: Int) {
                 }
             }
         }
-        if (Flick.pile != null || tab == Tab.Files) FlickHand() // photos held above the page (Flick.kt)
+        if (Flick.pile != null || tab == Tab.Flick) FlickHand() // photos held above the page (Flick.kt)
     }
 }
 
@@ -585,6 +586,7 @@ private fun Page(core: Core, v: Int, resumed: Int, tab: Tab, modifier: Modifier)
                 Tab.Clipboard -> ClipboardPage(core, v)
                 Tab.Notifications -> NotificationsPage(core, v + resumed)
                 Tab.Files -> FilesPage(core, v)
+                Tab.Flick -> FlickPage(core, v)
                 Tab.Rezume -> RezumePage(core, v)
                 Tab.Drop -> Unit // above
                 Tab.Activity -> ActivityPage(core, v)
@@ -1749,6 +1751,16 @@ private fun NotificationsPage(core: Core, v: Int) {
     }
 }
 
+// ---- Flick ----
+
+@Composable
+private fun FlickPage(core: Core, v: Int) {
+    @Suppress("UNUSED_EXPRESSION") v // redraw on every Core change (Compose skips unread parameters)
+    PageHead(tr("Flick"), tr("Hold a file or a photo and flick it to the computer."))
+    if (core.host == null) { NotConnected(core, v, "files"); return }
+    FlickCard(core, them(core)) // Flick.kt
+}
+
 // ---- Files ----
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1772,7 +1784,6 @@ private fun FilesPage(core: Core, v: Int) {
         }
     }
 
-    FlickPhotos(core, name) // hold and flick (Flick.kt)
     MacCard(tr("Send to {name}", "name" to name)) {
         MacRow(tr("Send files"), tr("Saved to Downloads on {name}.", "name" to name), first = true, icon = Ico.files) { Primary(tr("Choose…")) { pick.launch("*/*") } }
         MacRow(tr("Copy files"), tr("Paste on {name} with ⌃⌥V", "name" to name), icon = Ico.clipboard) { Secondary(tr("Choose…")) { pickCopy.launch("*/*") } }
@@ -2029,10 +2040,11 @@ private fun GeneralPage(core: Core, v: Int) {
     var dev by remember { mutableStateOf(core.store.deviceName) }
     // Settings in sections: the list first; only the open one's cards are built (and asked for what they show).
     var tab by rememberSaveable { mutableStateOf("") }
-    val sections = listOf(
+    val sections = listOfNotNull(
         SettingsSection("general", tr("General"), tr("Startup, device, pages, modules"), Ico.general, listOf(Color(0xFFAEAEB2), Color(0xFF636366))),
         SettingsSection("connections", tr("Connections"), tr("Reconnect, network, Bluetooth, Tailscale"), Ico.link, listOf(Color(0xFF5AC8FA), Color(0xFF0A84FF))),
         SettingsSection("permissions", tr("Permissions"), tr("What TwinDesk may use on this device"), Ico.shield, listOf(Color(0xFF5EE07A), Color(0xFF30B94D))),
+        if (core.host != null && core.pluginPages.offered.isNotEmpty()) SettingsSection("plugins", tr("Plugins"), tr("Which plugins show on this phone"), Ico.apps, listOf(Color(0xFFA48BFF), Color(0xFF7C5CFF))) else null,
         SettingsSection("unlock", tr("Unlock"), tr("Biometric unlock"), Ico.lock, listOf(Color(0xFFFFB340), Color(0xFFFF9500))),
         SettingsSection("security", tr("Security"), tr("Banking apps"), Ico.shield, listOf(Color(0xFFFF6961), Color(0xFFFF3B30))),
         SettingsSection("appearance", tr("Appearance"), tr("Theme, accent colour and language"), Ico.display, listOf(Color(0xFFBF5AF2), Color(0xFF5E5CE6))),
@@ -2071,6 +2083,14 @@ private fun GeneralPage(core: Core, v: Int) {
             MacRow(tr("Arrange the pages"), tr("Bottom bar and order. Or hold the bar"), first = true) { Secondary(tr("Arrange…")) { NavOrder.open.value = true } }
         }
         ModulesCard(core)
+    }
+    // The plugins on the computer with a page for the phone (PluginPages.kt): on by themselves, each can go from here and come back.
+    if (tab == "plugins") {
+        MacCard(tr("Plugins")) {
+            @Suppress("UNUSED_EXPRESSION") v // capture the revision in this remembered content
+            core.pluginPages.offered.forEachIndexed { i, p -> SwitchRow(p.title, p.desc, core.pluginPages.shown(p.id), first = i == 0, icon = p.icon) { core.pluginPages.setShown(p.id, it) } }
+            MacRow(tr("Added on {name}", "name" to name), tr("A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.", "name" to name))
+        }
     }
     val pm = ctx.getSystemService(PowerManager::class.java)
     @Composable

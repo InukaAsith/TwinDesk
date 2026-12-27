@@ -96,7 +96,7 @@ final class Core: ObservableObject, LinkEvents {
     }
 
     func setFront(_ on: Bool) {
-        if on != inFront { drive.front(on) }
+        if on != inFront { drive.front(on); if on { unlock.recheck() } }
         inFront = on
         if on { offScreenWork?.cancel(); offScreenWork = nil; unfocused = false; Notifier.shared.cancel("net.need") }
         quietCheck()

@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// File Sharing › Settings › Flick (file drags) (Mac, Windows, Linux; shared/flick.js): files over the screen edge, and the
-// animation where they leave and come in. Last in its tab: the Flick plugin's own card comes right under it.
+// File Sharing › Flick (Mac, Windows, Linux; shared/flick.js): files over the screen edge, and the
+// animation where they leave and come in. The Flick plugin's own card comes right under it.
 //   const f = UI.flickCard(api, dragRow); cards: [..., f.card]; f.update(s.files);
 'use strict';
 
@@ -31,7 +31,7 @@ UI.flickCard = (api, dragRow) => {
   const animRow = UI.row(t('Animation'), t('Where files leave this computer, and where they come in. For this computer only'), [anim.el]);
   const see = async (arriving) => { const why = await api.flickPreview(arriving); tryRow.setHint(why ? t(why) : t('At the side of the screen nearest to the pointer')); };
   const tryRow = UI.row(t('Preview'), t('At the side of the screen nearest to the pointer'), [UI.button(t('Sending'), () => see(false), 'small'), UI.button(t('Receiving'), () => see(true), 'small')]);
-  const phone = UI.row(t('From your phone'), t('In TwinDesk on the phone, open Files, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.'), []);
+  const phone = UI.row(t('From your phone'), t('In TwinDesk on the phone, open Flick, hold a photo and flick it off any side of the screen. It comes in on the opposite side here.'), []);
   const card = UI.card(t('Flick (file drags)'), [dragRow, throwRow, animRow, need, tryRow, phone], { cls: 'keep-on' });
   return {
     card,

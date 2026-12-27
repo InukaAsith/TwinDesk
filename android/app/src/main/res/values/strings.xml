@@ -14,6 +14,7 @@
     <string name="label_send">Send to computer</string>
     <string name="label_copy">Copy to computer</string>
     <string name="label_open">Open on computer</string>
+    <string name="label_files_tile">TwinDesk Files</string>
     <string name="label_clip_tile">Send clipboard</string>
     <string name="label_power_tile">TwinDesk</string>
     <!-- The home screen widgets, in the widget picker (Widgets.kt) -->

@@ -181,6 +181,7 @@ final class DevCtl: Feature {
         stopRing()
         ringing = true
         sendState()
+        Background.shared.held = true // let go of when it stops (stopRing)
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [])
         try? AVAudioSession.sharedInstance().setActive(true)
         var n = 0

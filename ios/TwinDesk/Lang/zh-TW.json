@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "此外掛程式在 {name} 上已關閉。",
   "This works while both devices are on Wi-Fi.": "兩台裝置都連上 Wi-Fi 時才能使用。",
   "{name} doesn’t allow this phone to use it.": "{name} 不允許這支手機使用它。",
-  "Try again": "重試"
+  "Try again": "重試",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "在{name}上安裝的外掛程式會自動顯示在這裡。在這裡關閉後，它仍保留在{name}上。",
+  "Connect to a computer, then hold a photo here and flick it over.": "連接電腦，然後在這裡按住一張照片甩過去。"
 }

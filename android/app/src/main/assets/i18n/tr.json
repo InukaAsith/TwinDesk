@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Bilgisayardaki parmak iziyle kilidi aç",
   "{name} can now unlock this phone. Both show the code {code}": "{name} artık bu telefonun kilidini açabilir. İkisi de {code} kodunu gösterir",
   "{name} has no Touch ID or Windows Hello set up": "{name} üzerinde Touch ID veya Windows Hello ayarlı değil",
-  "Photos to {name}": "{name} için fotoğraflar",
   "Show your photos here": "Fotoğraflarınızı burada gösterin",
   "Allow photos to choose them on this page": "Bu sayfada seçmek için fotoğraflara izin verin",
   "Hold and flick": "Tut ve fırlat",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
   "This phone has no speech service.": "Bu telefonda konuşma hizmeti yok.",
   "Autostart": "Otomatik başlatma",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS ve MIUI: TwinDesk için açın; böylece o ve bildirim erişimi yeniden başlatmadan sonra geri gelir."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS ve MIUI: TwinDesk için açın; böylece o ve bildirim erişimi yeniden başlatmadan sonra geri gelir.",
+  "Flick": "Flick",
+  "Flick to {name}": "{name} cihazına Flick",
+  "Show your recent files here": "Son dosyalarınızı burada gösterin",
+  "Allow access to files to list them on this page": "Bu sayfada listelemek için dosyalara izin verin",
+  "No recent files": "Son dosya yok",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Bir dosyayı basılı tutun ve ekranın herhangi bir kenarından dışarı fırlatın. Birkaç tane seçmek için dokunun",
+  "Hold a file or a photo and flick it to the computer.": "Bir dosyayı veya fotoğrafı basılı tutup bilgisayara fırlatın.",
+  "Which plugins show on this phone": "Bu telefonda hangi eklentilerin görüneceği",
+  "Added on {name}": "{name} üzerinde eklenenler",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "{name} üzerine kurduğunuz eklenti burada kendiliğinden görünür. Burada kapatılırsa {name} üzerinde kalır."
 }

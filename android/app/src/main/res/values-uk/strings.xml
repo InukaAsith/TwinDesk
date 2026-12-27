@@ -13,6 +13,7 @@
     <string name="label_send">Надіслати на комп’ютер</string>
     <string name="label_copy">Скопіювати на комп’ютер</string>
     <string name="label_open">Відкрити на комп’ютері</string>
+    <string name="label_files_tile">Файли TwinDesk</string>
     <string name="label_clip_tile">Надіслати буфер обміну</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">Продуктивність ПК</string>

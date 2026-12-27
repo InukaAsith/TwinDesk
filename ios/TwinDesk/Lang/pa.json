@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "ਇਹ ਪਲੱਗਇਨ {name} ’ਤੇ ਬੰਦ ਹੈ।",
   "This works while both devices are on Wi-Fi.": "ਇਹ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਦੋਵੇਂ ਡਿਵਾਈਸ Wi-Fi ’ਤੇ ਹੋਣ।",
   "{name} doesn’t allow this phone to use it.": "{name} ਇਸ ਫ਼ੋਨ ਨੂੰ ਇਹ ਵਰਤਣ ਨਹੀਂ ਦਿੰਦਾ।",
-  "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+  "Try again": "ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "{name} ਉੱਤੇ ਇੰਸਟਾਲ ਕੀਤਾ ਪਲੱਗਇਨ ਇੱਥੇ ਆਪਣੇ ਆਪ ਦਿਖਦਾ ਹੈ। ਇੱਥੇ ਬੰਦ ਕਰਨ ਉੱਤੇ ਇਹ {name} ਉੱਤੇ ਰਹਿੰਦਾ ਹੈ।",
+  "Connect to a computer, then hold a photo here and flick it over.": "ਕੰਪਿਊਟਰ ਨਾਲ ਕਨੈਕਟ ਕਰੋ, ਫਿਰ ਇੱਥੇ ਇੱਕ ਫ਼ੋਟੋ ਦਬਾ ਕੇ ਰੱਖੋ ਅਤੇ ਉੱਧਰ ਸੁੱਟੋ।"
 }

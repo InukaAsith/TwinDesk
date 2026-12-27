@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "هذه الإضافة متوقفة على {name}.",
   "This works while both devices are on Wi-Fi.": "يعمل هذا عندما يكون الجهازان على Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "لا يسمح {name} لهذا الهاتف باستخدامها.",
-  "Try again": "إعادة المحاولة"
+  "Try again": "إعادة المحاولة",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "الإضافة التي تثبّتها على {name} تظهر هنا تلقائيًا. إذا أوقفتها هنا فستبقى على {name}.",
+  "Connect to a computer, then hold a photo here and flick it over.": "اتصل بكمبيوتر، ثم اضغط مطولًا على صورة هنا واقذفها إليه."
 }

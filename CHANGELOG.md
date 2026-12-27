@@ -11,6 +11,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **Flick has its own page** on the phone and the computer. On Android and iPhone it's in the bottom bar beside Connect, where Screen was
+  (Screen is under More; Page order changes it back). Android's lists your recent files as well as your photos: hold one and flick it off
+  the screen. On the computer it's a tab in File Sharing, and its animations show their pictures again in the installed app.
+- **Android: a Quick Settings tile for Files**, TwinDesk Files.
+- **iPhone: fewer waits on the screen.** TwinDesk no longer asks iOS about Face ID each time a page is drawn, nor lets go of sound it
+  wasn't playing at every connect.
+- **Choose which plugins show on your phone:** General › Plugins on Android and iPhone. A plugin on the computer shows by itself; off, it
+  goes from that phone with what it kept there, and stays on the computer.
 - **ADB uses far less of the network** (#760): over Wi-Fi the phone's sound comes as Opus instead of raw, about a tenth of the traffic, and
   a phone that can't be reached is looked for less often. Connection › Wireless debugging has Keep ADB connected, on as before: off, ADB
   disconnects after a minute without use and connects again when something needs it (Windows, Mac and Linux).
@@ -54,8 +62,7 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
   cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
   animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
   On Linux it needs X11. [How it works](docs/flick.md).
-- **Flick from your phone:** Files on Android and iPhone starts with your photos. Hold one, or choose several, and flick it off any side of
-  the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Flick from your phone:** hold a photo on Android's or iPhone's Flick page, or choose several, and flick it off any side of the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
 - **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
   computer's own player.
 - **File Sharing on Windows and Linux** lists the last files received, each with Show.

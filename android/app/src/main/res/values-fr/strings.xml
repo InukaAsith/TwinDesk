@@ -13,6 +13,7 @@
     <string name="label_send">Envoyer à l’ordinateur</string>
     <string name="label_copy">Copier sur l’ordinateur</string>
     <string name="label_open">Ouvrir sur l’ordinateur</string>
+    <string name="label_files_tile">Fichiers TwinDesk</string>
     <string name="label_clip_tile">Envoyer le presse-papiers</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">Performances du PC</string>

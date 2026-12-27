@@ -146,10 +146,10 @@ UI.tab({
       { id: 'shelf', icon: 'shelf', title: I18n.t('File Shelf'), alone: true, cards: [shelf ? shelf.card : null] }, // shared/ui-shelf.js
       { id: 'drive', icon: 'drive', title: I18n.t('TwinDesk Drive'), cards: [drive ? drive.card : null] },
       { id: 'folders', icon: 'folder', title: I18n.t('Shared folders'), cards: [...(drive ? [drive.folders, drive.invites] : []), netFolders] },
+      { id: 'flick', icon: 'flick', title: I18n.t('Flick'), cards: [flick.card] }, // shared/ui-flick.js; the Flick plugin's own card comes under it
       { id: 'settings', icon: 'gear', title: I18n.t('Settings'), cards: [
         UI.card(I18n.t('Shortcuts'), [keysRow, copyRow, pasteRow], { cls: 'keep-on' }),
         UI.card(I18n.t('Transfers'), [encryptRow, clipRow]),
-        flick.card,
       ] },
     ]);
     body.append(sections);

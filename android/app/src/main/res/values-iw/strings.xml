@@ -13,6 +13,7 @@
     <string name="label_send">שלח למחשב</string>
     <string name="label_copy">העתק למחשב</string>
     <string name="label_open">פתח במחשב</string>
+    <string name="label_files_tile">קבצי TwinDesk</string>
     <string name="label_clip_tile">שלח לוח העתקה</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">ביצועי המחשב</string>

@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Buka kunci dengan sidik jari di komputer",
   "{name} can now unlock this phone. Both show the code {code}": "{name} kini dapat membuka kunci ponsel ini. Keduanya menampilkan kode {code}",
   "{name} has no Touch ID or Windows Hello set up": "Touch ID atau Windows Hello belum disiapkan di {name}",
-  "Photos to {name}": "Foto ke {name}",
   "Show your photos here": "Tampilkan foto Anda di sini",
   "Allow photos to choose them on this page": "Izinkan akses foto untuk memilihnya di halaman ini",
   "Hold and flick": "Tahan dan lempar",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} tidak mengizinkan ponsel ini menggunakannya.",
   "This phone has no speech service.": "Ponsel ini tidak punya layanan suara.",
   "Autostart": "Mulai otomatis",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS dan MIUI: aktifkan untuk TwinDesk agar aplikasi dan akses notifikasinya kembali setelah dimulai ulang."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS dan MIUI: aktifkan untuk TwinDesk agar aplikasi dan akses notifikasinya kembali setelah dimulai ulang.",
+  "Flick": "Flick",
+  "Flick to {name}": "Flick ke {name}",
+  "Show your recent files here": "Tampilkan file terbaru Anda di sini",
+  "Allow access to files to list them on this page": "Izinkan akses file untuk menampilkannya di halaman ini",
+  "No recent files": "Tidak ada file terbaru",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Tahan sebuah file dan lempar keluar dari sisi layar mana pun. Ketuk untuk memilih beberapa",
+  "Hold a file or a photo and flick it to the computer.": "Tahan file atau foto dan lempar ke komputer.",
+  "Which plugins show on this phone": "Plugin yang tampil di ponsel ini",
+  "Added on {name}": "Ditambahkan di {name}",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Plugin yang Anda pasang di {name} muncul di sini dengan sendirinya. Jika dimatikan di sini, plugin tetap ada di {name}."
 }

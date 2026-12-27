@@ -120,7 +120,18 @@ class PluginPages(core: Core) : Feature(core) {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    var pages by mutableStateOf<List<Page>>(emptyList()); private set // written on the main thread
+    // What the computer offers, and of it what shows here: all, less what was removed from this phone (General › Plugins).
+    var offered by mutableStateOf<List<Page>>(emptyList()); private set // written on the main thread
+    private var off by mutableStateOf(core.store.prefsString("plugins.off", "").split(',').filter { it.isNotEmpty() }.toSet())
+    val pages get() = offered.filter { it.id !in off }
+    fun shown(id: String) = id !in off
+    // Removed: its page, what it kept here and its notifications go. The plugin on the computer stays as it is.
+    fun setShown(id: String, on: Boolean) {
+        off = if (on) off - id else off + id
+        core.store.setPrefsString("plugins.off", off.joinToString(","))
+        if (!on) { Notify.cancelPluginAll(core.ctx, id); core.bg.execute { File(root, id).deleteRecursively(); kept(id).delete() } }
+        core.changed()
+    }
     private class Ask(val done: (JSONObject) -> Unit)
     private val asks = ConcurrentHashMap<Int, Ask>()
     private val seq = AtomicInteger()
@@ -129,13 +140,13 @@ class PluginPages(core: Core) : Feature(core) {
     override fun onClosed() {
         for (q in asks.keys.toList()) asks.remove(q)?.done?.invoke(JSONObject().put("e", "disconnected"))
         Notify.cancelPlugin(core.ctx) // nobody there hears an answer now; it asks again once back
-        main.post { pages = emptyList(); core.changed() }
+        main.post { offered = emptyList(); core.changed() }
     }
 
     override fun onMessage(t: String, m: JSONObject): Boolean {
         if (t != T) return false
         when (m.optString("k")) {
-            "pages" -> { val l = m.optJSONArray("pages").objs().take(40).mapNotNull(::parse); main.post { pages = l; core.changed() } }
+            "pages" -> { val l = m.optJSONArray("pages").objs().take(40).mapNotNull(::parse); main.post { offered = l; core.changed() } }
             "a" -> asks.remove(m.optInt("q", -1))?.done?.invoke(m)
             "ask", "notify" -> main.post { note(m) }
             "unask" -> Notify.cancelPlugin(core.ctx, "${m.str("p", 40)}/${m.optInt("i")}")

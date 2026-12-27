@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "Ta wtyczka jest wyłączona na {name}.",
   "This works while both devices are on Wi-Fi.": "To działa, gdy oba urządzenia są w sieci Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} nie pozwala temu telefonowi jej używać.",
-  "Try again": "Spróbuj ponownie"
+  "Try again": "Spróbuj ponownie",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Wtyczka zainstalowana na {name} pojawia się tu sama. Wyłączona tutaj, zostaje na {name}.",
+  "Connect to a computer, then hold a photo here and flick it over.": "Połącz się z komputerem, a potem przytrzymaj tu zdjęcie i pstryknij je do niego."
 }

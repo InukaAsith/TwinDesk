@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "این افزونه در {name} خاموش است.",
   "This works while both devices are on Wi-Fi.": "این وقتی کار می‌کند که هر دو دستگاه روی Wi-Fi باشند.",
   "{name} doesn’t allow this phone to use it.": "{name} به این گوشی اجازهٔ استفاده از آن را نمی‌دهد.",
-  "Try again": "تلاش مجدد"
+  "Try again": "تلاش مجدد",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "افزونه‌ای که در {name} نصب کنید خودبه‌خود اینجا نشان داده می‌شود. اگر اینجا خاموشش کنید، در {name} می‌ماند.",
+  "Connect to a computer, then hold a photo here and flick it over.": "به رایانه‌ای وصل شوید، سپس عکسی را اینجا نگه دارید و پرتابش کنید."
 }

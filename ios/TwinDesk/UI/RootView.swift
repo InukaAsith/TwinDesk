@@ -1,19 +1,20 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
 // The app as the computers lay theirs out: a sidebar of features (each a coloured icon, a green dot
-// while it's in use), the connected computer at the top, on iPad. On every iPhone a tab bar as Android's (Liquid Glass on iOS 26): Overview, Connect, Screen, Files, and More
+// while it's in use), the connected computer at the top, on iPad. On every iPhone a tab bar as Android's (Liquid Glass on iOS 26): Overview, Connect, Flick, Files, and More
 // with the rest as the sidebar lists them.
 // Over everything: the computer's screen and the Remote (full screen), pairing, an invite.
 import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, flick, receive, share, remote, apps, deck, plugins, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .overview: return tr("Home")
         case .connection: return tr("Connection")
+        case .flick: return tr("Flick")
         case .receive: return tr("Receive screen")
         case .share: return tr("Share screen")
         case .remote: return tr("Remote")
@@ -44,6 +45,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .overview: return "house.fill"
         case .connection: return "link"
+        case .flick: return "hand.draw.fill"
         case .receive: return "display"
         case .share: return "rectangle.on.rectangle"
         case .remote: return "gamecontroller.fill"
@@ -74,7 +76,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     var color: Color {
         switch self {
         case .overview: return Color(white: 0.45)
-        case .connection, .receive, .share, .files, .about: return TDColor.accent
+        case .connection, .flick, .receive, .share, .files, .about: return TDColor.accent
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
         case .plugins: return Color(red: 0.49, green: 0.36, blue: 1)
@@ -100,7 +102,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     // group in that order, General and About last.
     static var groups: [[Page]] { NavOrder.load() == nil ? defaultGroups : [NavOrder.ordered(), NavOrder.fixed] }
     static let defaultGroups: [[Page]] = [
-        [.overview, .connection],
+        [.overview, .connection, .flick],
         [.receive, .share, .remote, .apps, .deck, .plugins],
         [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
         [.audio, .camera, .media],
@@ -108,7 +110,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         [.general, .about],
     ]
 
-    static let defaultBottom: [Page] = [.overview, .connection, .receive, .files]
+    static let defaultBottom: [Page] = [.overview, .connection, .flick, .files]
     // iPhone's tab bar: these as tabs, everything else under More.
     // Arranged: the first pages shown, as many as chosen.
     static var bottom: [Page] {
@@ -192,7 +194,7 @@ struct RootView: View {
             .background(GeometryReader { g in Color.clear.onAppear { size = g.size }.onChange(of: g.size) { size = $0 } })
             .onDrop(of: [.fileURL, .item], delegate: FlickDrop(core: core, size: size, over: $dropping)) // dropped, or flicked off a side
             .overlay { if dropping { DropOverlay(name: core.host?.name, connected: core.connected) } }
-            .overlay { FlickHand() } // photos held on File Sharing
+            .overlay { FlickHand() } // photos held on Flick
             .background(shortcuts)
             .modifier(Covers(ui: ui))
             .sheet(isPresented: Binding(get: { _ = core.tick; return core.mirror.asking && core.pair == nil && ui.cover == nil },
@@ -299,6 +301,7 @@ struct RootView: View {
         switch p {
         case .overview: return "house"
         case .connection: return "link"
+        case .flick: return "hand.draw"
         case .receive: return "display"
         case .files: return "folder"
         default: return p.icon
@@ -633,6 +636,7 @@ struct PageView: View {
         case .clipboard: ClipboardView()
         case .notifications: NotificationsView()
         case .files: FilesView()
+        case .flick: FlickPage()
         case .drop: DropView()
         case .activity: ActivityView()
         case .photos: PhotosView()

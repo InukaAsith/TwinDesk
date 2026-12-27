@@ -13,6 +13,7 @@
     <string name="label_send">ارسال به کامپیوتر</string>
     <string name="label_copy">کپی به کامپیوتر</string>
     <string name="label_open">باز کردن در کامپیوتر</string>
+    <string name="label_files_tile">فایل‌های TwinDesk</string>
     <string name="label_clip_tile">ارسال کلیپ‌بورد</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">عملکرد کامپیوتر</string>

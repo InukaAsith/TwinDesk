@@ -13,6 +13,7 @@
     <string name="label_send">إرسال إلى الكمبيوتر</string>
     <string name="label_copy">النسخ إلى الكمبيوتر</string>
     <string name="label_open">الفتح على الكمبيوتر</string>
+    <string name="label_files_tile">ملفات TwinDesk</string>
     <string name="label_clip_tile">إرسال الحافظة</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">أداء الكمبيوتر</string>

@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "用电脑的指纹解锁",
   "{name} can now unlock this phone. Both show the code {code}": "{name} 现在可以解锁这台手机。两边都显示代码 {code}",
   "{name} has no Touch ID or Windows Hello set up": "{name} 未设置触控 ID 或 Windows Hello",
-  "Photos to {name}": "发送照片到 {name}",
   "Show your photos here": "在这里显示你的照片",
   "Allow photos to choose them on this page": "允许访问照片，即可在此页面选择",
   "Hold and flick": "按住并甩出",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} 不允许此手机使用它。",
   "This phone has no speech service.": "此手机没有语音服务。",
   "Autostart": "自启动",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS 和 MIUI：请为 TwinDesk 打开此项，这样重启后它和它的通知使用权都会恢复。"
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS 和 MIUI：请为 TwinDesk 打开此项，这样重启后它和它的通知使用权都会恢复。",
+  "Flick": "Flick",
+  "Flick to {name}": "甩到{name}",
+  "Show your recent files here": "在这里显示你最近的文件",
+  "Allow access to files to list them on this page": "允许访问文件，即可在此页面列出",
+  "No recent files": "没有最近的文件",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "按住一个文件，把它甩出屏幕任意一侧。点按可选择多个",
+  "Hold a file or a photo and flick it to the computer.": "按住文件或照片，把它甩到电脑。",
+  "Which plugins show on this phone": "在这部手机上显示哪些插件",
+  "Added on {name}": "在{name}上添加",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "在{name}上安装的插件会自动显示在这里。在这里关闭后，它仍保留在{name}上。"
 }

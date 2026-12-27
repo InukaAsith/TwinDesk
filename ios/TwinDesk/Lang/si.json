@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "මෙම plugin එක {name} හි ක්‍රියාවිරහිතයි.",
   "This works while both devices are on Wi-Fi.": "උපාංග දෙකම Wi-Fi හි ඇති විට මෙය ක්‍රියා කරයි.",
   "{name} doesn’t allow this phone to use it.": "{name} මෙම දුරකථනයට එය භාවිතයට ඉඩ නොදේ.",
-  "Try again": "නැවත උත්සාහ කරන්න"
+  "Try again": "නැවත උත්සාහ කරන්න",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "ඔබ {name} හි ස්ථාපනය කරන ප්ලගිනයක් මෙහි ඉබේම පෙන්වයි. මෙහි අක්‍රිය කළත් එය {name} හි පවතී.",
+  "Connect to a computer, then hold a photo here and flick it over.": "පරිගණකයකට සම්බන්ධ වී, මෙහි ඡායාරූපයක් අල්ලාගෙන එයට විසි කරන්න."
 }

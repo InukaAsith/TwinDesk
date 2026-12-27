@@ -223,6 +223,15 @@ class ClipTile : TileService() {
     }
 }
 
+// Quick Settings: straight to Files, to send or flick one.
+class FilesTile : TileService() {
+    override fun onClick() {
+        val i = Intent(this, MainActivity::class.java).putExtra("tab", "Files").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (android.os.Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(android.app.PendingIntent.getActivity(this, 3, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(i)
+    }
+}
+
 // Quick Settings: TwinDesk on or off in one tap. Off is Exit (below); on starts it again as opening the
 // app does (Core.wake), without opening it. Where Android won't let a tile start the service, the app opens.
 class PowerTile : TileService() {

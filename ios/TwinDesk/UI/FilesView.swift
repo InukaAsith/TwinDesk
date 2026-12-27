@@ -14,7 +14,6 @@ struct FilesView: View {
         ScrollView {
                 GlassGroup {
                     Columns {
-                        if core.connected { FlickPhotos() } // hold and flick (FlickView.swift)
                         HStack(spacing: 12) {
                             Button { picking = true } label: { ActionCard(symbol: "folder.fill.badge.plus", color: Page.files.color, title: tr("Files"), sign: "plus", tall: true) }
                                 .buttonStyle(PressScale()).hoverLift().keyboardShortcut("o", modifiers: .command)

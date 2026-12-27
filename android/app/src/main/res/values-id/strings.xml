@@ -12,6 +12,7 @@
     <string name="label_send">Kirim ke komputer</string>
     <string name="label_copy">Salin ke komputer</string>
     <string name="label_open">Buka di komputer</string>
+    <string name="label_files_tile">File TwinDesk</string>
     <string name="label_clip_tile">Kirim papan klip</string>
     <string name="label_power_tile">TwinDesk</string>
 </resources>

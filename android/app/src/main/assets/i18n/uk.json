@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Розблокувати відбитком на комп’ютері",
   "{name} can now unlock this phone. Both show the code {code}": "{name} тепер може розблокувати цей телефон. На обох показано код {code}",
   "{name} has no Touch ID or Windows Hello set up": "На {name} не налаштовано ні Touch ID, ні Windows Hello",
-  "Photos to {name}": "Фото на {name}",
   "Show your photos here": "Показати тут ваші фото",
   "Allow photos to choose them on this page": "Дозвольте доступ до фото, щоб вибирати їх на цій сторінці",
   "Hold and flick": "Утримуйте й змахніть",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} не дозволяє цьому телефону його використовувати.",
   "This phone has no speech service.": "На цьому телефоні немає служби розпізнавання мовлення.",
   "Autostart": "Автозапуск",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS і MIUI: увімкніть для TwinDesk, щоб він і його доступ до сповіщень поверталися після перезавантаження."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS і MIUI: увімкніть для TwinDesk, щоб він і його доступ до сповіщень поверталися після перезавантаження.",
+  "Flick": "Flick",
+  "Flick to {name}": "Flick на {name}",
+  "Show your recent files here": "Показати тут ваші недавні файли",
+  "Allow access to files to list them on this page": "Дозвольте доступ до файлів, щоб бачити їх на цій сторінці",
+  "No recent files": "Немає недавніх файлів",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Утримуйте файл і змахніть його за будь-який край екрана. Торкніться, щоб вибрати кілька",
+  "Hold a file or a photo and flick it to the computer.": "Утримуйте файл або фото й змахніть на комп’ютер.",
+  "Which plugins show on this phone": "Які плагіни показувати на цьому телефоні",
+  "Added on {name}": "Додані на {name}",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Плагін, установлений на {name}, з’являється тут сам. Якщо вимкнути його тут, на {name} він залишиться."
 }
