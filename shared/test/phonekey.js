@@ -3,6 +3,17 @@
 // docs/phone-unlock.md: added, opened, and what must never work: a replay, another phone, a changed message,
 // an ask nobody wanted, another network.
 'use strict';
+
+// The normal packages leave shared/fullkvm out: a file of shared/ that takes something from it as it loads stops TwinDesk
+// from starting there.
+{
+  const fs = require('fs'), path = require('path');
+  const dir = path.join(__dirname, '..');
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js'))) {
+    const line = fs.readFileSync(path.join(dir, f), 'utf8').split('\n').find((l) => /^(const|let|var)\b.*require\('\.\/fullkvm\//.test(l));
+    require('assert').ok(!line, `shared/${f}: ${line}`);
+  }
+}
 const assert = require('assert');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
