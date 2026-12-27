@@ -212,6 +212,7 @@ drawn over it, and keeps running while another page is shown.
 ### A page on the phone
 
 Since 3.5.2. The plugin still runs on the computer; its page shows in TwinDesk on an Android phone or an iPhone or iPad (Plugins there), over Wi-Fi.
+It's there by itself; the person can remove it from a phone, and bring it back, in General › Plugins on that phone (its kept data goes with it).
 
 ```json
 "phone": { "title": "Boards", "desc": "Draw here", "html": "ui/index.html", "uses": ["notify", "clipboard"] }

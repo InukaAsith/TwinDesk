@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Mit dem Fingerabdruck am Computer entsperren",
   "{name} can now unlock this phone. Both show the code {code}": "{name} kann dieses Smartphone jetzt entsperren. Beide zeigen den Code {code}",
   "{name} has no Touch ID or Windows Hello set up": "Auf {name} ist weder Touch ID noch Windows Hello eingerichtet",
-  "Photos to {name}": "Fotos an {name}",
   "Show your photos here": "Deine Fotos hier anzeigen",
   "Allow photos to choose them on this page": "Erlaube den Zugriff auf Fotos, um sie auf dieser Seite auszuwählen",
   "Hold and flick": "Halten und schnipsen",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} erlaubt diesem Smartphone nicht, es zu verwenden.",
   "This phone has no speech service.": "Dieses Smartphone hat keinen Sprachdienst.",
   "Autostart": "Autostart (Xiaomi)",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS und MIUI: für TwinDesk einschalten, damit es und sein Benachrichtigungszugriff nach einem Neustart zurückkommen."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS und MIUI: für TwinDesk einschalten, damit es und sein Benachrichtigungszugriff nach einem Neustart zurückkommen.",
+  "Flick": "Flick",
+  "Flick to {name}": "Flick zu {name}",
+  "Show your recent files here": "Deine letzten Dateien hier anzeigen",
+  "Allow access to files to list them on this page": "Erlaube den Zugriff auf Dateien, um sie auf dieser Seite aufzulisten",
+  "No recent files": "Keine aktuellen Dateien",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Halte eine Datei gedrückt und schnipse sie über einen beliebigen Bildschirmrand. Tippe, um mehrere auszuwählen",
+  "Hold a file or a photo and flick it to the computer.": "Halte eine Datei oder ein Foto gedrückt und schnipse es zum Computer.",
+  "Which plugins show on this phone": "Welche Plugins auf diesem Smartphone erscheinen",
+  "Added on {name}": "Auf {name} hinzugefügt",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Ein Plugin, das du auf {name} installierst, erscheint hier von selbst. Hier ausgeschaltet, bleibt es auf {name}."
 }

@@ -42,6 +42,22 @@ struct SettingsView: View {
                 Text(tr("Apps can’t check Local Network access. If no computer appears, check Settings › TwinDesk › Local Network. Set Paste from Other Apps to Allow so iOS doesn’t ask each time the clipboard is sent."))
                     .font(.caption).foregroundStyle(.secondary)
 
+                // The computer's plugins with a page for this phone: on by themselves, each can go from here and come back.
+                let plugins = core.connected ? core.pluginPages.offered : []
+                if !plugins.isEmpty {
+                    SectionTitle(text: tr("Plugins"))
+                    VStack(spacing: 0) {
+                        ForEach(Array(plugins.enumerated()), id: \.element.id) { i, p in
+                            if i > 0 { Divider() }
+                            Toggle(isOn: Binding(get: { core.pluginPages.shown(p.id) }, set: { core.pluginPages.setShown(p.id, $0) })) { Text(p.title) }
+                                .padding(.vertical, 6)
+                        }
+                    }
+                    .glassCard()
+                    Text(tr("A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.", ["name": core.host?.name ?? ""]))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 // Modules: a page that's off isn't shown (ActivityView.swift's Modules).
                 SectionTitle(text: tr("Modules"))
                 VStack(spacing: 0) {

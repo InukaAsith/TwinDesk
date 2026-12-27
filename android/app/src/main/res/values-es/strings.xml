@@ -13,6 +13,7 @@
     <string name="label_send">Enviar al equipo</string>
     <string name="label_copy">Copiar al equipo</string>
     <string name="label_open">Abrir en el equipo</string>
+    <string name="label_files_tile">Archivos TwinDesk</string>
     <string name="label_clip_tile">Enviar portapapeles</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">Rendimiento del PC</string>

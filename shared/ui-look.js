@@ -114,6 +114,7 @@
   // A choice in a few words beside a row: its icon before each (option.icon, one of these: 20 x 20 lines), in every app's kit.
   const ICON = {
     warn: 'M10 5.5v5.8 M10 14.4v.1', minus: 'M6 10h8', zoomIn: 'M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z M13 13l4 4 M9 6.7v4.6 M6.7 9h4.6', zoomOut: 'M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z M13 13l4 4 M6.7 9h4.6',
+    flick: 'M8.5 4h8v12h-8z M2.5 7h3.5 M1.5 10h4.5 M2.5 13h3.5',
     apps: 'M4 4h5v5H4z M11 4h5v5h-5z M4 11h5v5H4z M11 11h5v5h-5z', off: 'M10 3v6.5 M6.2 5.8a6 6 0 1 0 7.6 0',
     system: 'M3 4h14v9H3z M7 17h6 M10 13v4', show: 'M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z M10 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
     hide: 'M2.5 10s2.7-5 7.5-5 7.5 5 7.5 5-2.7 5-7.5 5-7.5-5-7.5-5z M4 16 16 4', quiet: 'M5.5 13.5V9a4.5 4.5 0 0 1 9 0v4.5l1.5 1.5h-12z M3.5 3.5l13 13',

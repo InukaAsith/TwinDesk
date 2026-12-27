@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "فتح القفل ببصمة على الكمبيوتر",
   "{name} can now unlock this phone. Both show the code {code}": "يمكن لـ {name} الآن فتح قفل هذا الهاتف. يعرض كلاهما الرمز {code}",
   "{name} has no Touch ID or Windows Hello set up": "لم يتم إعداد Touch ID أو Windows Hello على {name}",
-  "Photos to {name}": "الصور إلى {name}",
   "Show your photos here": "اعرض صورك هنا",
   "Allow photos to choose them on this page": "اسمح بالوصول إلى الصور لاختيارها في هذه الصفحة",
   "Hold and flick": "اضغط واقذف",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "لا يسمح {name} لهذا الهاتف باستخدامها.",
   "This phone has no speech service.": "لا توجد خدمة تعرّف على الكلام في هذا الهاتف.",
   "Autostart": "التشغيل التلقائي",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS وMIUI: شغّله لتطبيق TwinDesk ليعود هو ووصوله إلى الإشعارات بعد إعادة التشغيل."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS وMIUI: شغّله لتطبيق TwinDesk ليعود هو ووصوله إلى الإشعارات بعد إعادة التشغيل.",
+  "Flick": "Flick",
+  "Flick to {name}": "قذف إلى {name}",
+  "Show your recent files here": "اعرض ملفاتك الأخيرة هنا",
+  "Allow access to files to list them on this page": "اسمح بالوصول إلى الملفات لعرضها في هذه الصفحة",
+  "No recent files": "لا توجد ملفات حديثة",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "اضغط مطولًا على ملف ثم اقذفه خارج أي جانب من الشاشة. انقر لاختيار عدة ملفات",
+  "Hold a file or a photo and flick it to the computer.": "اضغط مطولًا على ملف أو صورة واقذفها إلى الكمبيوتر.",
+  "Which plugins show on this phone": "الإضافات التي تظهر على هذا الهاتف",
+  "Added on {name}": "أُضيفت على {name}",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "الإضافة التي تثبّتها على {name} تظهر هنا تلقائيًا. إذا أوقفتها هنا فستبقى على {name}."
 }

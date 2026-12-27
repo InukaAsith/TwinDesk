@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "Plugin ini nonaktif di {name}.",
   "This works while both devices are on Wi-Fi.": "Ini berfungsi saat kedua perangkat terhubung ke Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} tidak mengizinkan ponsel ini menggunakannya.",
-  "Try again": "Try again"
+  "Try again": "Try again",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Plugin yang Anda pasang di {name} muncul di sini dengan sendirinya. Jika dimatikan di sini, plugin tetap ada di {name}.",
+  "Connect to a computer, then hold a photo here and flick it over.": "Hubungkan ke komputer, lalu tahan foto di sini dan lempar ke sana."
 }

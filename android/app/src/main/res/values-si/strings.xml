@@ -13,6 +13,7 @@
     <string name="label_send">පරිගණකයට යවන්න</string>
     <string name="label_copy">පරිගණකයට පිටපත් කරන්න</string>
     <string name="label_open">පරිගණකයේ විවෘත කරන්න</string>
+    <string name="label_files_tile">TwinDesk ගොනු</string>
     <string name="label_clip_tile">Clipboard යවන්න</string>
     <string name="label_power_tile">TwinDesk</string>
     <!-- The home screen widgets, in the widget picker (Widgets.kt) -->

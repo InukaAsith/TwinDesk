@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "පරිගණකයේ ඇඟිලි සලකුණෙන් අගුළු අරින්න",
   "{name} can now unlock this phone. Both show the code {code}": "{name} හට දැන් මෙම දුරකථනයේ අගුළු ඇරිය හැක. දෙකෙහිම {code} කේතය පෙන්වයි",
   "{name} has no Touch ID or Windows Hello set up": "{name} හි Touch ID හෝ Windows Hello සකසා නැත",
-  "Photos to {name}": "{name} වෙත ඡායාරූප",
   "Show your photos here": "ඔබේ ඡායාරූප මෙහි පෙන්වන්න",
   "Allow photos to choose them on this page": "මෙම පිටුවේ තේරීමට ඡායාරූප සඳහා අවසර දෙන්න",
   "Hold and flick": "අල්ලාගෙන විසි කරන්න",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} මෙම දුරකථනයට එය භාවිතයට ඉඩ නොදේ.",
   "This phone has no speech service.": "මෙම දුරකථනයේ කථන සේවාවක් නැත.",
   "Autostart": "ස්වයං ආරම්භය",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS සහ MIUI: TwinDesk සඳහා එය ක්‍රියාත්මක කරන්න; එවිට නැවත ආරම්භ කළ පසු එය සහ එහි දැනුම්දීම් ප්‍රවේශය ආපසු එයි."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS සහ MIUI: TwinDesk සඳහා එය ක්‍රියාත්මක කරන්න; එවිට නැවත ආරම්භ කළ පසු එය සහ එහි දැනුම්දීම් ප්‍රවේශය ආපසු එයි.",
+  "Flick": "Flick",
+  "Flick to {name}": "{name} වෙත Flick කරන්න",
+  "Show your recent files here": "ඔබේ මෑත ගොනු මෙහි පෙන්වන්න",
+  "Allow access to files to list them on this page": "මෙම පිටුවේ පෙන්වීමට ගොනු සඳහා අවසර දෙන්න",
+  "No recent files": "මෑත ගොනු නැත",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "ගොනුවක් අල්ලාගෙන තිරයේ ඕනෑම පැත්තකින් පිටතට විසි කරන්න. කිහිපයක් තේරීමට තට්ටු කරන්න",
+  "Hold a file or a photo and flick it to the computer.": "ගොනුවක් හෝ ඡායාරූපයක් අල්ලාගෙන පරිගණකයට විසි කරන්න.",
+  "Which plugins show on this phone": "මෙම දුරකථනයේ පෙන්වන ප්ලගින",
+  "Added on {name}": "{name} හි එක් කළ",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "ඔබ {name} හි ස්ථාපනය කරන ප්ලගිනයක් මෙහි ඉබේම පෙන්වයි. මෙහි අක්‍රිය කළත් එය {name} හි පවතී."
 }

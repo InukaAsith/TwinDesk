@@ -1791,7 +1791,6 @@
   "Unlock with a computer’s fingerprint": "Desbloquear com a digital em um computador",
   "{name} can now unlock this phone. Both show the code {code}": "{name} já pode desbloquear este celular. Os dois mostram o código {code}",
   "{name} has no Touch ID or Windows Hello set up": "{name} não tem Touch ID nem Windows Hello configurado",
-  "Photos to {name}": "Fotos para {name}",
   "Show your photos here": "Mostrar suas fotos aqui",
   "Allow photos to choose them on this page": "Permita o acesso às fotos para escolhê-las nesta página",
   "Hold and flick": "Segure e jogue",
@@ -1814,5 +1813,15 @@
   "{name} doesn’t allow this phone to use it.": "{name} não permite que este telefone o use.",
   "This phone has no speech service.": "Este telefone não tem serviço de voz.",
   "Autostart": "Início automático",
-  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS e MIUI: ative para o TwinDesk, para que ele e o acesso às notificações voltem depois de reiniciar."
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS e MIUI: ative para o TwinDesk, para que ele e o acesso às notificações voltem depois de reiniciar.",
+  "Flick": "Flick",
+  "Flick to {name}": "Flick para {name}",
+  "Show your recent files here": "Mostrar seus arquivos recentes aqui",
+  "Allow access to files to list them on this page": "Permita o acesso aos arquivos para listá-los nesta página",
+  "No recent files": "Nenhum arquivo recente",
+  "Hold a file and flick it off any side of the screen. Tap to choose several": "Segure um arquivo e jogue-o para fora por qualquer lado da tela. Toque para escolher vários",
+  "Hold a file or a photo and flick it to the computer.": "Segure um arquivo ou uma foto e jogue para o computador.",
+  "Which plugins show on this phone": "Quais plugins aparecem neste celular",
+  "Added on {name}": "Adicionados em {name}",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Um plugin que você instala em {name} aparece aqui sozinho. Desativado aqui, ele continua em {name}."
 }

@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "Цей плагін вимкнено на {name}.",
   "This works while both devices are on Wi-Fi.": "Це працює, коли обидва пристрої підключені до Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} не дозволяє цьому телефону його використовувати.",
-  "Try again": "Спробувати ще раз"
+  "Try again": "Спробувати ще раз",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "Плагін, установлений на {name}, з’являється тут сам. Якщо вимкнути його тут, на {name} він залишиться.",
+  "Connect to a computer, then hold a photo here and flick it over.": "Підключіться до комп’ютера, потім утримуйте тут фото й змахніть його туди."
 }

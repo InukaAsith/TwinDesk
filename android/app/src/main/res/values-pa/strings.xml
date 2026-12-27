@@ -13,6 +13,7 @@
     <string name="label_send">ਕੰਪਿਊਟਰ ਨੂੰ ਭੇਜੋ</string>
     <string name="label_copy">ਕੰਪਿਊਟਰ ’ਤੇ ਕਾਪੀ ਕਰੋ</string>
     <string name="label_open">ਕੰਪਿਊਟਰ ’ਤੇ ਖੋਲ੍ਹੋ</string>
+    <string name="label_files_tile">TwinDesk ਫ਼ਾਈਲਾਂ</string>
     <string name="label_clip_tile">ਕਲਿੱਪਬੋਰਡ ਭੇਜੋ</string>
     <string name="label_power_tile">TwinDesk</string>
     <string name="widget_perf">PC ਦੀ ਕਾਰਗੁਜ਼ਾਰੀ</string>

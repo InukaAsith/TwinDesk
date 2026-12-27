@@ -1308,5 +1308,8 @@
   "This plugin is off on {name}.": "Bu eklenti {name} üzerinde kapalı.",
   "This works while both devices are on Wi-Fi.": "Bu, iki cihaz da Wi-Fi’deyken çalışır.",
   "{name} doesn’t allow this phone to use it.": "{name} bu telefonun onu kullanmasına izin vermiyor.",
-  "Try again": "Tekrar dene"
+  "Try again": "Tekrar dene",
+  "Flick": "Flick",
+  "A plugin you install on {name} shows here by itself. Turned off here, it stays on {name}.": "{name} üzerine kurduğunuz eklenti burada kendiliğinden görünür. Burada kapatılırsa {name} üzerinde kalır.",
+  "Connect to a computer, then hold a photo here and flick it over.": "Bir bilgisayara bağlanın, sonra burada bir fotoğrafı basılı tutup ona fırlatın."
 }

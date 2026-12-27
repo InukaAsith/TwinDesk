@@ -117,6 +117,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func cancel(_ id: String) { c.removeDeliveredNotifications(withIdentifiers: [id]) }
+    // A plugin removed from this phone: all of its own, and no other's.
+    func cancelPlugin(_ id: String) {
+        c.getDeliveredNotifications { l in
+            self.c.removeDeliveredNotifications(withIdentifiers: l.map { $0.request.identifier }.filter { $0.hasPrefix("plugin.\(id)/") })
+        }
+    }
 
     // Anything else (a one-off line from a feature).
     func note(_ id: String, _ title: String, _ body: String, sound: Bool = false) { post(id, title, body, sound: sound) }

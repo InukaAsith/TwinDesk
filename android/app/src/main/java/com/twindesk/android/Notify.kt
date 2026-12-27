@@ -558,6 +558,11 @@ object Notify {
         nm(ctx).notify("plugin.$tag", ID_PLUGIN, b.build())
     }.let { }
 
+    // A plugin removed from this phone: all of its own, and no other's.
+    fun cancelPluginAll(ctx: Context, id: String) = runCatching {
+        for (n in nm(ctx).activeNotifications) if (n.id == ID_PLUGIN && n.tag?.startsWith("plugin.$id/") == true) nm(ctx).cancel(n.tag, n.id)
+    }.let { }
+
     // One of them, or all the questions.
     fun cancelPlugin(ctx: Context, tag: String? = null) = runCatching {
         if (tag != null) nm(ctx).cancel("plugin.$tag", ID_PLUGIN)

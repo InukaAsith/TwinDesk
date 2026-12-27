@@ -1,5 +1,5 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Flick (docs/flick.md): photos held on the Files page, or files held over TwinDesk from another app, flicked off any side of
+// Flick (docs/flick.md): photos held on the Flick page, or files held over TwinDesk from another app, flicked off any side of
 // the screen. They go to the computer and come in on the opposite side of its screen, at the same place along it (`flick`,
 // shared/flick.js; the files go as any others do). The same as Android's Flick.kt. Its views: UI/FlickView.swift.
 import ImageIO
