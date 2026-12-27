@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const http = require('http');
-const { QrShare, safeName } = require('../qrshare.js');
+const { QrShare, safeName, human } = require('../qrshare.js');
 
 function req(url, { method = 'GET', body = null, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -27,6 +27,13 @@ function req(url, { method = 'GET', body = null, headers = {} } = {}) {
   assert.strictEqual(safeName('CON.txt'), '_CON.txt');
   assert.strictEqual(safeName('a\u202eb.txt'), 'ab.txt');
   assert.strictEqual(safeName(''), 'file');
+  assert.strictEqual(human(0), '0 B');
+  assert.strictEqual(human(1023), '1023 B');
+  assert.strictEqual(human(1024), '1.0 KB');
+  assert.strictEqual(human(1047552), '1023 KB');
+  assert.strictEqual(human(1048575), '1.0 MB', 'just under 1 MB rounds up a unit, not to 1024 KB');
+  assert.strictEqual(human(1073741823), '1.0 GB', 'just under 1 GB rounds up a unit, not to 1024 MB');
+  assert.strictEqual(human(1099511627775), '1.0 TB', 'just under 1 TB rounds up a unit, not to 1024 GB');
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'td-qr-'));
   const save = path.join(tmp, 'save'); fs.mkdirSync(save);
