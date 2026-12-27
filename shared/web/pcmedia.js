@@ -6,6 +6,7 @@
 //   mac-helper's libtwindesk-nowplaying.dylib loaded into /usr/bin/perl (MediaRemote answers only
 //   Apple's own processes), which streams each change and takes the controls. Without it: Music
 //   and Spotify through AppleScript (only when they're running; nothing is launched).
+//   While not active, poll() and Play / Pause start the stream for that question alone (Calls › Pause).
 //   Linux: MPRIS over D-Bus (shared/mpris.js, gdbus; playerctl only where there's no gdbus).
 //   Windows: the system media session (the player Windows shows in its own volume flyout), read by
 //   TwinDesk's own helper (windows-helper/src/DeckMix.cs, deckMedia): no PowerShell or other
@@ -25,6 +26,8 @@ const NOWPLAYING = path.join(__dirname, '..', '..', 'mac-helper', '.build', 'rel
 const PERL_LOAD = 'require DynaLoader; DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error(); sleep 1 while 1';
 
 const POLL_MS = 3000;
+const FIRST_MS = 2000; // the stream's first line, when it's started for one question
+const LINGER_MS = 1500; // and then it stays this long: a command gets through, and Pause follows the read
 const str = (v, n = 300) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 const MAC_SCRIPT = `
@@ -94,15 +97,17 @@ class PcMedia extends EventEmitter {
     this.timer = null;
     this.busy = false;
     this.artUrl = '';
-    this.proc = null; // macOS: the Now Playing stream (perl + the dylib), while active
+    this.proc = null; // macOS: the Now Playing stream (perl + the dylib), while active or asked a question
+    this.held = 0; // questions that keep it running
+    this.silent = false; // it gave no answer: commands don't wait for it
     this.streamOk = platform === 'darwin' && fs.existsSync(NOWPLAYING) && fs.existsSync('/usr/bin/perl');
   }
 
   active(on) {
-    this.on = !!on;
+    this.wanted = !!on; // not this.on: that's the emitter's
     if (this.streamOk) {
       if (on && !this.proc) this._stream();
-      if (!on && this.proc) { const p = this.proc; this.proc = null; try { p.kill(); } catch (_) {} }
+      if (!on) this._stop();
       if (this.proc || !on) return;
     }
     if (!this.read || !!on === !!this.timer) return;
@@ -116,6 +121,31 @@ class PcMedia extends EventEmitter {
     this.poll();
   }
 
+  _stop() {
+    const p = this.proc;
+    if (!p || this.wanted || this.held) return;
+    this.proc = null;
+    try { p.kill(); } catch (_) {}
+  }
+
+  // The stream, running and past its first line, for one question; then it stops, unless it's wanted.
+  // false: no stream here, or no answer in time.
+  async _withStream() {
+    if (!this.streamOk) return false;
+    if (!this.proc) this._stream();
+    const p = this.proc;
+    if (!p) return false;
+    this.held += 1;
+    let t;
+    const ok = await Promise.race([p.first, new Promise((r) => { t = setTimeout(r, FIRST_MS, false); })]);
+    clearTimeout(t);
+    const done = () => { this.held -= 1; this._stop(); };
+    this.silent = !ok;
+    if (ok) setTimeout(done, LINGER_MS).unref?.();
+    else done();
+    return ok;
+  }
+
   // macOS's Now Playing, a JSON line on each change (mac-helper/Sources/twindesk-nowplaying).
   _stream() {
     let p;
@@ -123,6 +153,9 @@ class PcMedia extends EventEmitter {
     this.proc = p;
     let buf = '';
     let got = false;
+    let answer;
+    p.first = new Promise((r) => { answer = r; });
+    p.waiting = true;
     p.stdout.on('data', (d) => {
       buf += d;
       let i;
@@ -135,15 +168,19 @@ class PcMedia extends EventEmitter {
         if ('position' in m && !m.title) { const f = this.asked; this.asked = null; if (f) f(m); continue; } // position()'s answer
         got = true;
         this._set(m, typeof m.art === 'string' && m.art.startsWith('data:image/') && m.art.length < 400000 ? m.art : '');
+        p.waiting = false;
+        this.silent = false;
+        answer(true);
       }
       if (buf.length > 1000000) buf = '';
     });
     p.stdin.on('error', () => {});
     p.on('exit', () => {
+      answer(false);
       if (this.proc !== p) return; // stopped
       this.proc = null;
       if (!got) this.streamOk = false; // it never worked here: AppleScript from now on
-      setTimeout(() => this.on && this.active(true), got ? 2000 : 0);
+      setTimeout(() => this.wanted && this.active(true), got ? 2000 : 0);
     });
   }
 
@@ -162,6 +199,7 @@ class PcMedia extends EventEmitter {
   }
 
   async poll() {
+    if (this.streamOk && await this._withStream()) return; // the stream keeps the state
     if (this.busy || !this.read) return;
     this.busy = true;
     let m = {};
@@ -189,13 +227,25 @@ class PcMedia extends EventEmitter {
   }
 
   do(cmd) {
+    // The stream is off or only just started: Play and Pause ask it what plays first, so both reach Now Playing.
+    const kept = this.wanted && this.proc && !this.proc.waiting;
+    if (this.streamOk && !this.silent && !kept && (cmd === 'play' || cmd === 'pause')) {
+      this._withStream().then((ok) => { if (!ok || this.now.title) this._send(cmd); }); // nothing there: nothing is started
+      return;
+    }
+    this._send(cmd);
+  }
+
+  _send(cmd) {
     // Play while playing (or Pause while paused) would toggle it the wrong way: nothing to do.
     if (cmd === 'play' && this.now.playing === true) return;
     if (cmd === 'pause' && this.now.playing === false) return;
-    if (this.proc) {
+    if (this.proc && !(this.silent && this.proc.waiting)) { // one known to give no answer gets the key instead
       try { this.proc.stdin.write(`${cmd}\n`); } catch (_) {}
       return;
     }
+    // Its re-read waits for the stream first: note now what the key did, or a short call's Play is dropped.
+    if (this.silent && this.now.title && (cmd === 'play' || cmd === 'pause')) this._set({ ...this.now, playing: cmd === 'play' }, this.artUrl);
     if (this.platform === 'linux') {
       const pc = { toggle: 'play-pause', play: 'play', pause: 'pause', next: 'next', previous: 'previous' }[cmd];
       require('../mpris.js').act(cmd).then((ok) => {
