@@ -882,6 +882,16 @@ class Screen(core: Core) : Feature(core) {
 // The Mac's sound here (audio m2w): a page in a WebView with no window answers its offers.
 class MacSound(core: Core) : Feature(core) {
     private var host: WebHost? = null
+
+    init {
+        // A headset connected after the welcome changes this phone's output (#764): say the
+        // speakers again, so a computer sharing that headset stops forwarding to it.
+        val am = core.ctx.getSystemService(android.media.AudioManager::class.java)
+        am?.registerAudioDeviceCallback(object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = sendOuts()
+            override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = sendOuts()
+        }, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
     @Volatile var playing = false; private set
 
     fun sendPolicy() {
