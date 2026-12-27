@@ -50,41 +50,23 @@
     row.update = (s) => sw.set(!!(s.net && s.net.autoPhone));
     return row;
   };
-  // Bluetooth setup guide (#768): step-by-step pairing help beside the two Bluetooth switches
-  // (General › Network and Bluetooth on Mac, Windows and Linux), with this computer's live radio state.
+  // How to connect over Bluetooth, under the Bluetooth switches (General, #768). Their rows say when Bluetooth is off or not allowed.
   UI.bluetoothGuideRow = () => {
-    const plat = /^Mac/.test(navigator.platform) ? 'mac' : /Win/.test(navigator.platform) ? 'win' : 'linux';
-    const where = plat === 'mac' ? tr('On this Mac: System Settings › Bluetooth, and allow Bluetooth for TwinDesk in System Settings › Privacy & Security › Bluetooth if macOS asks.')
-      : plat === 'win' ? tr('On this PC: Settings › Bluetooth & devices, and allow apps to use Bluetooth in Settings › Privacy & security if Windows asks.')
-      : tr('On this computer: your system Bluetooth settings (BlueZ must be running), then reopen TwinDesk if it was started before Bluetooth came on.');
-    const steps = [
-      tr('1. Turn Bluetooth on on both devices and keep them near each other.'),
-      where,
-      tr('On the other device: Android — Settings › Connected devices and allow Nearby devices for TwinDesk; iPhone or iPad — Settings › Bluetooth and allow Bluetooth for TwinDesk; another computer — its Bluetooth settings, as above.'),
-      tr('2. Above, turn on Bluetooth with phones, Bluetooth with computers, or both, on each computer.'),
-      tr('3. Open TwinDesk on both devices. The other device appears under Nearby devices (Home or Connection) — you do not pair in the system Bluetooth settings.'),
-      tr('4. Pick it and check both devices show the same 6-digit code, then confirm on both. You pair once; after that they connect by themselves.'),
-      tr('Connected: the device page says Connected over Bluetooth. Files and screens may move to Wi-Fi Direct for a moment — that is normal.'),
-      tr('Not appearing? Check Bluetooth is on on both, the switches above are on, both apps are open and updated to the same version, and move the devices closer. If pairing fails, wait a minute and try again; five failed pairings lock pairing for 10 minutes.'),
-    ].join('\n');
+    const steps = () => [
+      tr('Turn on Bluetooth on both devices and keep them close to each other.'),
+      tr('Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.', { phones: tr('Bluetooth with phones'), computers: tr('Bluetooth with computers') }),
+      tr('Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.'),
+      tr('Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.', { nearby: tr('Nearby devices') }),
+      tr('Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.'),
+    ].map((x, i) => `${i + 1}. ${x}`).concat(tr('It isn’t there? Update TwinDesk on both devices, then open it again.')).join('\n');
     let open = false;
-    let status = '';
     const btn = UI.button(tr('Show'), () => { open = !open; paint(); }, 'small');
-    btn.setAttribute('aria-expanded', 'false');
     const row = UI.row(tr('Bluetooth setup guide'), '', [btn]);
     const paint = () => {
       btn.textContent = open ? tr('Hide') : tr('Show');
       btn.setAttribute('aria-expanded', String(open));
-      row.setHint(open ? (status ? status + '\n' + steps : steps) : status);
+      row.setHint(open ? steps() : tr('Connect without a network, step by step'));
       if (row.hint) row.hint.style.whiteSpace = 'pre-line';
-    };
-    row.update = (s) => {
-      const radio = s && s.net ? s.net.radio : null;
-      status = radio === 'off' ? tr('Bluetooth is off on this computer — turn it on, then follow the guide.')
-        : radio === 'denied' || radio === 'unauthorized' ? tr('TwinDesk has no Bluetooth permission on this computer — allow it in system settings, then reopen TwinDesk.')
-        : radio === 'unsupported' ? tr('This computer’s Bluetooth can’t do it (needs Bluetooth LE).')
-        : radio ? tr('Bluetooth is on on this computer.') : '';
-      paint();
     };
     paint();
     return row;

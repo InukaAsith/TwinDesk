@@ -23,6 +23,14 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Plugins can ask you on your phone:** a notification with Allow and Deny, also while the plugin's page is closed. Allowing needs the phone unlocked.
 - **For plugins:** a page on the phone can use its clipboard, share sheet, voice, motion, vibration and screen, each only when the plugin
   says so ([how](docs/plugins.md#a-page-on-the-phone)). The phone's notifications say whether they have a picture, and give it.
+- **For plugins:** a plugin can stream a song, a film or a picture to its own pages, piece by piece, also from another computer, and a window
+  with a frame can fill the screen ([how](docs/plugins.md#streams), #773 by [@icariantk](https://github.com/icariantk)).
+- **Bluetooth setup guide** under the Bluetooth switches in General (#768, #770 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **One Bluetooth headset on two devices:** sound is no longer sent a second time to a headset that already plays it. Pick the other device's
+  speakers, or mute this computer while sending, to send it all the same (#764, #769 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Search** takes the device after "to" as where it goes: "audio to phone from pc" (#763, #767 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Shared folders** named like a Windows device (CON, AUX…) work on Windows (#761, #765 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **QR share** shows 1.0 MB, not 1024 KB (#762, #766 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Persian (فارسی)** on every app, right to left (#753 by [@amirwolf512k](https://github.com/amirwolf512k)).
 - **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
   (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).

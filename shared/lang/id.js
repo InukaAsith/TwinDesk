@@ -4342,4 +4342,12 @@
   "{name} needs the Flick plugin": "{name} memerlukan plugin Flick",
   "Install it from the plugin store, then pick your animation here.": "Pasang dari toko plugin, lalu pilih animasinya di sini.",
   "Open in plugin store": "Buka di toko plugin",
+  "Bluetooth setup guide": "Panduan Bluetooth",
+  "Connect without a network, step by step": "Terhubung tanpa jaringan, langkah demi langkah",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "Nyalakan Bluetooth di kedua perangkat dan dekatkan keduanya.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "Nyalakan “{phones}” atau “{computers}” di atas. Di komputer lain, nyalakan juga di sana.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "Buka TwinDesk di keduanya dan izinkan Bluetooth jika diminta. Di Android, namanya Perangkat di sekitar.",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "Pilih perangkat lain di bawah “{nearby}” di Beranda. Jangan pasangkan lewat pengaturan Bluetooth sistem.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "Pastikan keduanya menampilkan kode 6 digit yang sama, lalu konfirmasi. Setelah itu keduanya terhubung sendiri.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "Tidak muncul? Perbarui TwinDesk di kedua perangkat, lalu buka lagi.",
 });

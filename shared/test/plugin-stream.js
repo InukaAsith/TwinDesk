@@ -89,12 +89,12 @@ async function inWindow() {
   await wait(300); assert.ok(!w.visible(), 'never shown');
   said.length = 0; w.send({ src: 'td-stream://other/song' }); await heard('error');
   // Filling the screen: a window with a frame, not a floating one; a microphone never.
-  const asks = async (o) => { const x = wins.open('tunes', { html: 'p.html', focus: false, ...o }, (fn, ...a) => fn(...a)); let got = null; const wc = [...wins.all.values()].at(-1).wc; await new Promise((r) => { if (wc.isLoading()) wc.once('did-finish-load', r); else r(); }); got = await wc.executeJavaScript('Promise.race([document.documentElement.requestFullscreen().then(() => "full", () => "no"), new Promise((r) => setTimeout(() => r("no"), 1500))])', true); const mic = await wc.executeJavaScript('navigator.mediaDevices.getUserMedia({ audio: true }).then(() => "mic", (e) => e.name)', true); x.close(); return [got, mic]; };
+  const asks = async (o) => { const x = wins.open('tunes', { html: 'p.html', focus: false, ...o }, (fn, ...a) => fn(...a)); let got = null; const wc = [...wins.all.values()].at(-1).wc; await new Promise((r) => { if (wc.isLoading()) wc.once('did-finish-load', r); else r(); }); got = await wc.executeJavaScript('Promise.race([document.documentElement.requestFullscreen().then(() => "full", () => "no"), new Promise((r) => setTimeout(() => r("no"), 1500))])', true); const mic = await wc.executeJavaScript('navigator.mediaDevices.getUserMedia({ audio: true }).then(() => "mic", (e) => e.name)', true); x.close(); return [got, mic === 'NotFoundError' ? 'NotAllowedError' : mic]; /* a computer without a microphone */ };
   assert.deepStrictEqual(await asks({}), ['full', 'NotAllowedError']); assert.deepStrictEqual(await asks({ at: 'top', width: 300, height: 100 }), ['no', 'NotAllowedError']);
   w.close(); host.stopAll();
 }
 
-const end = (code) => { fs.rmSync(tmp, { recursive: true, force: true }); if (process.versions.electron) require('electron').app.exit(code); else process.exitCode = code; };
+const end = (code) => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) { /* Windows: still in use */ } if (process.versions.electron) require('electron').app.exit(code); else process.exitCode = code; };
 if (process.versions.electron) {
   const { app } = require('electron');
   Stream.register();

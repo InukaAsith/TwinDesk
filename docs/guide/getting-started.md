@@ -52,9 +52,9 @@ You pair once. After that, devices connect by themselves whenever they can reach
 
 The same guide is in the app: **General › Network and Bluetooth › Bluetooth setup guide**.
 
-1. Turn Bluetooth on on both devices and keep them near each other. Allow TwinDesk's Bluetooth
+1. Turn on Bluetooth on both devices and keep them near each other. Allow TwinDesk's Bluetooth
    permission if the system asks: Mac — **System Settings › Privacy & Security › Bluetooth**;
-   Windows — **Settings › Privacy & security**; Android — allow **Nearby devices** for TwinDesk;
+   Android — allow **Nearby devices** for TwinDesk;
    iPhone or iPad — allow **Bluetooth** for TwinDesk.
 2. On each computer, turn on **Bluetooth with phones**, **Bluetooth with computers**, or both
    (General › Network and Bluetooth).

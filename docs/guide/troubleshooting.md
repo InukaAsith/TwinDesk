@@ -36,13 +36,11 @@ isn't in use. For a bug report, attach the log: **Open log folder** in the tray 
 - **Nothing appears nearby.** Bluetooth on on both devices, **Bluetooth with phones** /
   **Bluetooth with computers** on (General › Network and Bluetooth), TwinDesk open on both, same
   version on both, and the devices near each other. The in-app **Bluetooth setup guide** (same
-  page) shows this computer's Bluetooth state and the steps for each platform.
+  page) has the steps; the switches above it say when Bluetooth is off or not allowed.
 - **Permission refused.** Allow TwinDesk's Bluetooth permission in system settings (Mac:
   Privacy & Security › Bluetooth; Android: Nearby devices), then reopen TwinDesk.
-- **Pairing keeps failing.** Five failed or cancelled pairings lock pairing for 10 minutes; wait,
-  then try again and confirm the same 6-digit code on both devices.
-- **Linux computers** join other computers over the network only; Bluetooth with computers is
-  Mac and Windows. Phones still connect over Bluetooth.
+- **Pairing keeps failing.** Start again on both devices, and confirm only when both show the same 6-digit code.
+- **Linux in Multi-device** joins other computers over the network only. Phones still connect over Bluetooth.
 
 ## Mouse and keyboard
 

@@ -32,7 +32,7 @@ class Sound {
     this.routes = new Routes({
       send: (m) => this.link.send(m), toWin: (m) => this._toWin(m), cfg: () => this.cfg,
       peerId: () => (this.link.current && this.link.current.deviceId) || this.link.id || '',
-      save: opts.save || (() => {}), onChange: () => this.onChange(), receiving: () => this.status.receiving,
+      save: opts.save || (() => {}), onChange: () => this.onChange(), onShared: () => this.apply(), receiving: () => this.status.receiving,
     });
     this.saidSync = null; // Keep speakers in sync, as last said to it while sending
     this.lastApply = '';      // the last apply() decision logged
@@ -46,7 +46,7 @@ class Sound {
       this.apply();
     });
     link.on(T.AUDIO_OFFER, (m) => {
-      const take = m.dir === 'm2w' && this._on('receive') && !this.routes.duplicateRecv() && typeof m.sdp === 'string';
+      const take = m.dir === 'm2w' && this._on('receive') && typeof m.sdp === 'string';
       this._log('offer from', this._who(), 'dir', m.dir, 'session', m.session, take ? 'answering' : 'ignored (Play is off for it)');
       if (take) this._toWin({ ...m, ice: this._ice() });
     });
@@ -57,7 +57,7 @@ class Sound {
     });
     link.on(T.AUDIO_ICE, (m) => this._toWin(m));
     link.on(T.AUDIO_ROUTE, (m) => this.routes.onRoute(m)); // the sender's pick of our speakers, its sync
-    link.on(T.AUDIO_OUTS, (m) => { if (this.routes.onOuts(m)) this.apply(); }); // its speakers: a headset both sides share (#764) stops the forwarding
+    link.on(T.AUDIO_OUTS, (m) => this.routes.onOuts(m)); // the receiver's speakers for our sound
     link.on(T.AUDIO_STOP, (m) => { this._log('stop from', this._who(), 'dir', m.dir); if (m.dir === 'm2w') this._toWin(m); });
 
     ipcMain.on('sound-out', (e, m) => {
@@ -120,13 +120,13 @@ class Sound {
   // After welcome, a policy from the Mac, or a settings change.
   apply() {
     const connected = this.link.status.state === 'connected';
-    const receive = this._on('receive') && !this.routes.duplicateRecv(); // not a second copy on a shared headset (#764)
+    const receive = this._on('receive');
     if (connected) this.link.send({ t: T.AUDIO_POLICY, accept: receive });
     if (!receive) this._toWin({ t: T.AUDIO_STOP, dir: 'm2w' });
     this._toWin({ t: 'volume', volume: this.cfg.volume });
     this.routes.push();
-    const want = connected && this._on('send') && this.macAccepts && !this.routes.duplicateSend(); // already direct to that headset (#764)
-    const line = `with ${this._who()}: connected ${connected}, play ${receive}, send ${this._on('send')}, they accept ${this.macAccepts} -> ${want ? 'sending' : 'not sending'}`;
+    const want = connected && this._on('send') && this.macAccepts && !this.routes.duplicateSend(); // the same headset there and here has it already (#764)
+    const line = `with ${this._who()}: connected ${connected}, play ${receive}, send ${this._on('send')}, they accept ${this.macAccepts}, same headset ${this.routes.duplicateSend()} -> ${want ? 'sending' : 'not sending'}`;
     if (line !== this.lastApply) this._log((this.lastApply = line));
     syscap.setMute(!!this.cfg.muteLocal); // the helper's capture: the speakers muted while it runs
     if (want && this.sending && !this.sending.pcm && this.sending.muteLocal !== this.cfg.muteLocal) this._stopSend(true); // Chromium's capture: restart with the new mute
@@ -208,7 +208,7 @@ class Sound {
   // The mixer: the receiver's speakers for our sound (From this computer), or ours for its (To).
   // This computer's speakers as its settings window lists them (shared/sound-route.js setOwn).
   setSpeakers(list) {
-    if (this.routes.setOwn(list)) this.apply(); // our default output may be the shared headset now (#764)
+    this.routes.setOwn(list);
   }
 
   setRoute(dir, outs) {

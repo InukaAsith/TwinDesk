@@ -1,6 +1,6 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// Bluetooth setup guide (#768): the shared row beside the Bluetooth switches shows the steps and
-// this computer's live radio state, on Mac, Windows and Linux alike.
+// Bluetooth setup guide (#768): the shared row beside the Bluetooth switches shows the steps
+// and hides them again.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
@@ -27,7 +27,7 @@ function load(platform) {
     api: {}, anyConnected: () => false, tab: () => {}, go: () => {}, baseOf: (d) => d.id,
   };
   const ctx = vm.createContext({
-    UI, I18n: { t: (s) => s }, navigator: { platform },
+    UI, I18n: { t: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]) }, navigator: { platform },
     localStorage: { getItem: () => null, setItem() {} },
     document: { querySelectorAll: () => [] }, window: {},
     setInterval: () => 0, setTimeout: () => 0,
@@ -36,21 +36,17 @@ function load(platform) {
   return UI.bluetoothGuideRow();
 }
 
-for (const [platform, where] of [['MacIntel', 'System Settings'], ['Win32', 'Bluetooth & devices'], ['Linux x86_64', 'BlueZ']]) {
-  const row = load(platform);
-  assert.strictEqual(row.hint.textContent, '', platform + ': closed and no state yet');
-  row.update({ net: { radio: 'off' } });
-  assert.match(row.hint.textContent, /Bluetooth is off/, platform + ': off state shown');
+for (const platform of ['MacIntel', 'Win32', 'Linux x86_64']) {
+  const row = load(platform), closed = row.hint.textContent;
+  assert.ok(!closed.includes('\n'));
   row.children[0].onclick(); // Show
   const text = row.hint.textContent;
-  assert.ok(text.includes(where), platform + ': platform settings named');
-  assert.match(text, /same 6-digit code/, platform + ': pairing code step');
-  assert.match(text, /do not pair in the system Bluetooth settings/, platform + ': no system pairing');
-  assert.match(text, /Connected over Bluetooth/, platform + ': success feedback');
-  assert.match(text, /five failed pairings lock/, platform + ': failure guidance');
-  row.update({ net: { radio: 'denied' } });
-  assert.match(row.hint.textContent, /no Bluetooth permission/, platform + ': permission state');
+  assert.strictEqual(text.split('\n').length, 6);
+  assert.match(text, /“Bluetooth with phones” or “Bluetooth with computers”/);
+  assert.match(text, /under “Nearby devices”/);
+  assert.match(text, /same 6-digit code/);
+  assert.strictEqual(row.children[0].attrs['aria-expanded'], 'true');
   row.children[0].onclick(); // Hide
-  assert.ok(!row.hint.textContent.includes('6-digit'), platform + ': steps hide again');
+  assert.strictEqual(row.hint.textContent, closed);
 }
 console.log('bluetooth-guide: ok');

@@ -882,16 +882,12 @@ class Screen(core: Core) : Feature(core) {
 // The Mac's sound here (audio m2w): a page in a WebView with no window answers its offers.
 class MacSound(core: Core) : Feature(core) {
     private var host: WebHost? = null
-
-    init {
-        // A headset connected after the welcome changes this phone's output (#764): say the
-        // speakers again, so a computer sharing that headset stops forwarding to it.
-        val am = core.ctx.getSystemService(android.media.AudioManager::class.java)
-        am?.registerAudioDeviceCallback(object : android.media.AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = sendOuts()
-            override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = sendOuts()
-        }, android.os.Handler(android.os.Looper.getMainLooper()))
+    // A headset connected or gone while a computer is: it hears of it (#764).
+    private val speakers = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = sendOuts()
+        override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = sendOuts()
     }
+    @Volatile private var saidOuts = ""
     @Volatile var playing = false; private set
 
     fun sendPolicy() {
@@ -924,15 +920,24 @@ class MacSound(core: Core) : Feature(core) {
             outs.put(JSONObject().put("id", "android:" + d.type + ":" + d.id).put("name", name.take(120)).apply { if (i == 0) put("def", true) })
         }
         val def = outs.getJSONObject(0).getString("id")
+        if (outs.toString() == saidOuts) return
+        saidOuts = outs.toString()
         core.send(JSONObject().put("t", "audio.outs").put("outs", outs).put("route", org.json.JSONArray().put(JSONObject().put("id", def).put("vol", 1))).put("lat", 0))
     }
 
     override fun onWelcome(host: Host) {
         sendPolicy()
+        saidOuts = ""
         sendOuts()
+        val am = core.ctx.getSystemService(android.media.AudioManager::class.java) ?: return
+        am.unregisterAudioDeviceCallback(speakers)
+        am.registerAudioDeviceCallback(speakers, android.os.Handler(android.os.Looper.getMainLooper()))
     }
 
-    override fun onClosed() = stop()
+    override fun onClosed() {
+        core.ctx.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioDeviceCallback(speakers)
+        stop()
+    }
 
     private fun stop() {
         host?.destroy()

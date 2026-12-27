@@ -4910,4 +4910,12 @@
   "{name} needs the Flick plugin": "يحتاج {name} إلى إضافة Flick",
   "Install it from the plugin store, then pick your animation here.": "ثبّتها من متجر الإضافات، ثم اختر الرسوم المتحركة هنا.",
   "Open in plugin store": "فتح في متجر الإضافات",
+  "Bluetooth setup guide": "دليل إعداد Bluetooth",
+  "Connect without a network, step by step": "الاتصال من دون شبكة، خطوة بخطوة",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "شغّل Bluetooth على الجهازين وأبقهما قريبين من بعضهما.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "شغّل «{phones}» أو «{computers}» أعلاه. وعلى الكمبيوتر الآخر شغّله هناك أيضًا.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "افتح TwinDesk على الجهازين واسمح بـ Bluetooth إذا طلب ذلك. على Android يسمى الإذن «الأجهزة المجاورة».",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "اختر الجهاز الآخر ضمن «{nearby}» في الصفحة الرئيسية. لا تقرنه من إعدادات Bluetooth في النظام.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "تأكد من ظهور الرمز نفسه المكوّن من 6 أرقام على الجهازين، ثم أكّد. بعد ذلك يتصلان تلقائيًا.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "لا يظهر الجهاز؟ حدّث TwinDesk على الجهازين ثم افتحه مجددًا.",
 });

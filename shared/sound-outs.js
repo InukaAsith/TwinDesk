@@ -9,7 +9,7 @@
 // receiver's jitter buffer held so network + buffer = the sender's delay, the same on every computer.
 //
 // window.SoundOuts.create(onInfo) → {play(stream, receiver, pc), stop(), route({outs, sync, volume}),
-//   volume(v), info()}; onInfo({outs, lat}) when the list or the delay changes. A route's speaker may
+//   volume(v), watch(), info()}; watch(): list the speakers now, while only sending (#764); onInfo({outs, lat}) when the list or the delay changes. A route's speaker may
 //   have its own delay (ms, 0–1000), so speakers of different speeds (Bluetooth, HDMI) play together.
 'use strict';
 
@@ -120,6 +120,7 @@
     });
 
     return {
+      async watch() { await relist(); onInfo(info()); },
       async play(s, rcv, p) {
         this.stop(true);
         stream = s;

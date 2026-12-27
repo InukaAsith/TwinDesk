@@ -4344,4 +4344,12 @@
   "{name} needs the Flick plugin": "{name}: нужен плагин Flick",
   "Install it from the plugin store, then pick your animation here.": "Установите его из магазина плагинов, затем выберите анимацию здесь.",
   "Open in plugin store": "Открыть в магазине плагинов",
+  "Bluetooth setup guide": "Как подключиться по Bluetooth",
+  "Connect without a network, step by step": "Подключение без сети, шаг за шагом",
+  "Turn on Bluetooth on both devices and keep them close to each other.": "Включите Bluetooth на обоих устройствах и держите их рядом.",
+  "Turn on “{phones}” or “{computers}” above. On another computer, turn it on there too.": "Включите выше «{phones}» или «{computers}». На другом компьютере включите это и там.",
+  "Open TwinDesk on both and allow Bluetooth if it asks. On Android, that is Nearby devices.": "Откройте TwinDesk на обоих и разрешите Bluetooth, если он спросит. На Android это «Устройства поблизости».",
+  "Choose the other device under “{nearby}” on Home. Don’t pair it in the system’s Bluetooth settings.": "Выберите другое устройство в разделе «{nearby}» на главной. Не создавайте пару в настройках Bluetooth системы.",
+  "Check that both show the same 6-digit code, and confirm. From then on they connect by themselves.": "Проверьте, что на обоих один и тот же 6-значный код, и подтвердите. Дальше они подключаются сами.",
+  "It isn’t there? Update TwinDesk on both devices, then open it again.": "Устройства нет? Обновите TwinDesk на обоих устройствах и откройте его снова.",
 });
