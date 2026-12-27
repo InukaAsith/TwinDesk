@@ -61,6 +61,22 @@ function normRoutes(v) {
   return out;
 }
 
+// One headset connected to both devices (#764): each side names it its own way ("Headphones
+// (WH-1000XM5)" here, "WH-1000XM5" on the phone). The name left after the generic words, or ''
+// when nothing identifies it (built-in speakers of the same model on two computers are two
+// outputs, not one headset: only a headset-like name or a model number counts).
+const GENERIC = new Set(['headphones', 'headphone', 'headset', 'speaker', 'speakers', 'default', 'communications', 'bluetooth', 'wireless', 'usb', 'hdmi', 'output', 'device', 'audio', 'stereo', 'handsfree', 'hands', 'free', 'a2dp', 'le', 'the']);
+function headsetKey(name) {
+  const words = String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const hint = words.some((w) => ['headphones', 'headphone', 'headset', 'earbuds', 'airpods', 'buds', 'bluetooth'].includes(w));
+  const key = words.filter((w) => !GENERIC.has(w)).join('');
+  return key.length >= 3 && (hint || /\d/.test(key)) ? key : '';
+}
+const sameHeadset = (a, b) => {
+  const ka = headsetKey(a), kb = headsetKey(b);
+  return !!ka && !!kb && (ka === kb || (ka.length >= 4 && kb.includes(ka)) || (kb.length >= 4 && ka.includes(kb)));
+};
+
 function normSync(v) {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(1000, Math.round(n))) : 0;
@@ -140,10 +156,13 @@ class Routes {
   }
 
   // audio.outs from the receiver.
+  // True when the shared-headset decision changed: the platform re-applies only then.
   onOuts(m) {
-    if (!m || typeof m !== 'object') return;
+    if (!m || typeof m !== 'object') return false;
+    const was = this.duplicateSend() || this.duplicateRecv();
     this.remote = { outs: normList(m.outs), route: normOuts(m.route), lat: Math.max(0, Math.min(5000, Math.round(Number(m.lat) || 0))), custom: m.custom === true, choose: typeof m.custom === 'boolean' };
     this.onChange();
+    return was !== (this.duplicateSend() || this.duplicateRecv());
   }
 
   // The window's speakers and delay heard (it lists them when it plays).
@@ -160,17 +179,47 @@ class Routes {
   }
 
   // Our speakers as the settings window lists them: the sender's mixer shows them before any sound plays.
+  // True when the shared-headset decision changed: the platform re-applies only then.
   setOwn(list) {
     const next = normList(list);
-    if (JSON.stringify(next) === JSON.stringify(this.own)) return;
+    if (JSON.stringify(next) === JSON.stringify(this.own)) return false;
+    const was = this.duplicateSend() || this.duplicateRecv();
     this.own = next;
     this.tell();
     this.onChange();
+    return was !== (this.duplicateSend() || this.duplicateRecv());
   }
 
   // Our speakers: the sound window's while it plays, else the settings window's list.
   speakers() {
     return this.local.outs.length ? this.local.outs : this.own;
+  }
+
+  // The names a route plays on, from a speaker list; no route: its default speaker.
+  _names(list, route) {
+    if (!route) { const d = list.find((o) => o.def) || list[0]; return d ? [d.name] : []; }
+    return route.map((r) => (list.find((o) => o.id === r.id) || {}).name).filter(Boolean);
+  }
+
+  // Sending would only forward our sound to a headset it already reaches directly from here
+  // (#764): our default output is that headset and the receiver plays our sound on it too.
+  // Muted here while sending is the opposite pick (the forwarded copy is the one heard).
+  duplicateSend() {
+    if (!this.remote || this.cfg().muteLocal) return false;
+    const own = this.speakers();
+    const def = own.find((o) => o.def) || own[0];
+    const names = this._names(this.remote.outs, this.remote.route);
+    return !!def && names.length > 0 && names.every((n) => sameHeadset(def.name, n));
+  }
+
+  // The peer's sound already reaches the headset directly from the peer, and we would play the
+  // forwarded copy on the same headset: a second, late copy. Its default output is the one its
+  // audio.outs names first; ours is where its sound plays here.
+  duplicateRecv() {
+    if (!this.remote) return false;
+    const def = this.remote.outs.find((o) => o.def) || this.remote.outs[0];
+    const names = this._names(this.speakers(), this.playing());
+    return !!def && names.length > 0 && names.every((n) => sameHeadset(def.name, n));
   }
 
   // To the sender: our speakers, its route and the delay. Whenever connected, so its mixer lists them
