@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "باز کردن قفل این گوشی از کامپیوتر",
   "Unlock with a computer’s fingerprint": "باز کردن قفل با اثر انگشت کامپیوتر",
   "{name} can now unlock this phone. Both show the code {code}": "{name} اکنون می‌تواند قفل این گوشی را باز کند. هر دو کد {code} را نشان می‌دهند",
-  "{name} has no Touch ID or Windows Hello set up": "Touch ID یا Windows Hello روی {name} تنظیم نشده است"
+  "{name} has no Touch ID or Windows Hello set up": "Touch ID یا Windows Hello روی {name} تنظیم نشده است",
+  "Plugins": "افزونه‌ها",
+  "From the plugins on {name}. They run there.": "از افزونه‌های {name}. همان‌جا اجرا می‌شوند.",
+  "It couldn’t be opened. Try again.": "باز نشد. دوباره تلاش کنید.",
+  "It opens while this phone and {name} are on Wi-Fi.": "وقتی این گوشی و {name} روی Wi-Fi باشند باز می‌شود.",
+  "They open while this phone and {name} are on Wi-Fi.": "وقتی این گوشی و {name} روی Wi-Fi باشند باز می‌شوند.",
+  "Opening {name}…": "در حال باز کردن {name}…",
+  "The computer didn’t answer.": "کامپیوتر پاسخ نداد.",
+  "This plugin is off on {name}.": "این افزونه در {name} خاموش است.",
+  "This works while both devices are on Wi-Fi.": "این وقتی کار می‌کند که هر دو دستگاه روی Wi-Fi باشند.",
+  "{name} doesn’t allow this phone to use it.": "{name} به این گوشی اجازهٔ استفاده از آن را نمی‌دهد.",
+  "This phone has no speech service.": "این گوشی سرویس گفتار ندارد."
 }

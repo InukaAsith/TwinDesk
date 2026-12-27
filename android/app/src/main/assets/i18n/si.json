@@ -1790,5 +1790,16 @@
   "Unlock this phone from a computer": "පරිගණකයකින් මෙම දුරකථනයේ අගුළු අරින්න",
   "Unlock with a computer’s fingerprint": "පරිගණකයේ ඇඟිලි සලකුණෙන් අගුළු අරින්න",
   "{name} can now unlock this phone. Both show the code {code}": "{name} හට දැන් මෙම දුරකථනයේ අගුළු ඇරිය හැක. දෙකෙහිම {code} කේතය පෙන්වයි",
-  "{name} has no Touch ID or Windows Hello set up": "{name} හි Touch ID හෝ Windows Hello සකසා නැත"
+  "{name} has no Touch ID or Windows Hello set up": "{name} හි Touch ID හෝ Windows Hello සකසා නැත",
+  "Plugins": "Plugins",
+  "From the plugins on {name}. They run there.": "{name} හි plugins වලින්. ඒවා ක්‍රියා කරන්නේ එහි ය.",
+  "It couldn’t be opened. Try again.": "විවෘත කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
+  "It opens while this phone and {name} are on Wi-Fi.": "මෙම දුරකථනය සහ {name} Wi-Fi හි ඇති විට එය විවෘත වේ.",
+  "They open while this phone and {name} are on Wi-Fi.": "මෙම දුරකථනය සහ {name} Wi-Fi හි ඇති විට ඒවා විවෘත වේ.",
+  "Opening {name}…": "{name} විවෘත වෙමින්…",
+  "The computer didn’t answer.": "පරිගණකය පිළිතුරු දුන්නේ නැත.",
+  "This plugin is off on {name}.": "මෙම plugin එක {name} හි ක්‍රියාවිරහිතයි.",
+  "This works while both devices are on Wi-Fi.": "උපාංග දෙකම Wi-Fi හි ඇති විට මෙය ක්‍රියා කරයි.",
+  "{name} doesn’t allow this phone to use it.": "{name} මෙම දුරකථනයට එය භාවිතයට ඉඩ නොදේ.",
+  "This phone has no speech service.": "මෙම දුරකථනයේ කථන සේවාවක් නැත."
 }

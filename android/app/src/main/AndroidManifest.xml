@@ -147,6 +147,16 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- A plugin's page (PluginPages.kt) -->
+        <activity
+            android:name=".PluginActivity"
+            android:exported="false"
+            android:label="TwinDesk"
+            android:theme="@style/Theme.TwinDesk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleTop" />
+
         <activity
             android:name=".DeckActivity"
             android:exported="false"

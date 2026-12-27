@@ -208,6 +208,65 @@ inline, if you set a Content-Security-Policy (do). In the page:
 `language` and `accent` (#rrggbb) are in the address; light or dark is `prefers-color-scheme`. A contributed page is out of the way while something of TwinDesk's is
 drawn over it, and keeps running while another page is shown.
 
+### A page on the phone
+
+Since 3.5.2. The plugin still runs on the computer; its page shows in TwinDesk on an Android phone or an iPhone or iPad (Plugins there), over Wi-Fi.
+
+```json
+"phone": { "title": "Boards", "desc": "Draw here", "html": "ui/index.html", "uses": ["notify", "clipboard"] }
+```
+
+The phone gets the files of the html's folder and of the folders in it, never `main.js` or anything beside it: 200 files and 8 MB at
+most. Its icon and colour are those of the plugin's first `contributes.pages`. The page has `TwinDesk.call(op, args)` and
+`TwinDesk.onState(fn)`, as on the computer, plus `TwinDesk.phone` (below; not there on a computer) and `TwinDesk.look` (`{dark, accent}`). It has no network and
+no other page to go to. A script needs a file of its own: none in the html.
+
+`ctx.phonePage` is there when the manifest has `phone` and TwinDesk can do it, so look first:
+
+```js
+if (ctx.phonePage) {
+  ctx.phonePage.handle('add', async (args, device) => list.add(args.text)); // what a phone may ask for
+  ctx.phonePage.state((device) => ({ items: list.all() }));                 // what its page shows
+  list.onChange(() => ctx.phonePage.refresh());                             // sent only while the page is open there
+}
+```
+
+What `ctx.handle` registers can't be reached from a phone. Treat what comes in as you would anything from another device. A message
+is 256 KB at most, each way. The person can keep a phone out in the plugin's rows, as with a computer.
+
+**The phone itself.** `TwinDesk.phone` in the page. What has a name in the last column works only when the manifest's `phone.uses`
+lists it; `TwinDesk.phone.can(name)` says whether it is there. All of it works only while the page is on the screen.
+
+| | | uses |
+|---|---|---|
+| `os` `name` | `'android'` or `'ios'`; the model | |
+| `onBack(fn)` | Back was pressed: return true if you went back inside the page, else it closes | |
+| `close()` | closes the page | |
+| `haptic(kind)` | `'tap'` `'heavy'` `'good'` `'bad'` | |
+| `awake(on)` | the screen stays on | |
+| `turn(how)` | `'portrait'` `'landscape'` `'any'` | |
+| `store.get(key)` `store.set(key, value)` | kept on this phone for this plugin, 256 KB in all; null removes | |
+| `copy(text)` `paste()` | the phone's clipboard; iOS asks the person before it gives it | `clipboard` |
+| `share({title, text})` | the phone's share sheet | `share` |
+| `open(url)` | an https address, in the browser | `open` |
+| `voice()` | one sentence, spoken; `''` if nothing was. Android only: the iPhone's keyboard has dictation | `voice` |
+| `motion(fn)` | `fn({rot, up, dt})` up to 80 times a second: the turn in radians since the last one, and which way is up, by the phone's x, y and z. null: no gyroscope. Returns a function that ends it | `motion` |
+
+A picture or a photo: `<input type="file" accept="image/*">`.
+
+**When the page is closed**, with `"notify"` in `phone.uses`, also over Bluetooth:
+
+```js
+const ok = await ctx.phonePage.ask({ title: 'Send the mail?', text: 'To Ada: See you at 5', allow: 'Send', deny: 'Don’t', timeout: 300000 });
+if (ok === true) send();              // false: they said no. null: nobody answered in time (5 minutes unless you say; 1 hour at most)
+ctx.phonePage.notify({ title: 'Done', text: 'The mail is sent' }); // → how many phones were told; 20 a minute at most
+```
+
+`ask` shows a notification with two buttons on every phone the person lets the plugin use, or only on `device`; the first answer counts
+and the others go. Allowing needs the phone unlocked. At most 8 questions wait at once. `ctx.phonePage.devices()` lists the phones there now.
+Take only `true` as a yes. iOS stops an app that is out of sight after a while, so an iPhone may hear a question only once TwinDesk is
+open again.
+
 ## Capabilities
 
 Each asked for is shown to the person before installing.
@@ -329,7 +388,7 @@ TwinDesk is refused, with *Messages is off in TwinDesk*. The last argument is th
 | `phone.` | |
 |---|---|
 | `devices()` | `[{id, name, os, battery, charging}]`, connected ones |
-| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` | list: `[{id, app, appName, title, text, at, reply, actions: [{i, label}]}]` |
+| `notifications.list(id)` `.reply(nid, text, id)` `.act(nid, i, id)` `.dismiss(nid, id)` `.picture(nid, id)` | list: `[{id, app, appName, title, text, at, reply, picture, actions: [{i, label}]}]`. Since 3.5.2 `picture` says it came with one, and `.picture()` gives it: a data URL or ''. Phones send them while TwinDesk's own pop-ups are on |
 | `messages.threads(id, n)` `.thread(threadId, {before, n}, id)` `.send(to, text, id)` | thread: `{items, more}` |
 | `calls.log(id, n)` `.contacts(query, id)` `.dial(number, id)` `.answer(id)` `.hangup(id)` | |
 | `photos.list({kind, before, n}, id)` `.thumb(photoId, id)` `.save(ids, id)` `.delete(ids, id)` | kind: all, photos, videos, screenshots. list: `{items, more, next}`; `next` is the `before` of the next page. thumb: base64 JPEG. save: they arrive as received files (`file.received`). delete: `{gone, failed, confirm}`; the phone asks the person |

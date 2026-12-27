@@ -1290,5 +1290,16 @@
   "Back Tap works. {result}": "Постукування по задній панелі працює. {result}",
   "Now double-tap the back, near the camera": "Тепер двічі постукайте по задній панелі біля камери",
   "Copy a test line": "Скопіювати тестовий рядок",
-  "Sent with a double-tap from my {device}": "Надіслано подвійним постукуванням з мого {device}"
+  "Sent with a double-tap from my {device}": "Надіслано подвійним постукуванням з мого {device}",
+  "Plugins": "Плагіни",
+  "From the plugins on {name}. They run there.": "З плагінів на {name}. Вони працюють там.",
+  "It couldn’t be opened. Try again.": "Не вдалося відкрити. Спробуйте ще раз.",
+  "It opens while this phone and {name} are on Wi-Fi.": "Відкривається, коли цей телефон і {name} підключені до Wi-Fi.",
+  "They open while this phone and {name} are on Wi-Fi.": "Відкриваються, коли цей телефон і {name} підключені до Wi-Fi.",
+  "Opening {name}…": "Відкривається {name}…",
+  "The computer didn’t answer.": "Комп’ютер не відповів.",
+  "This plugin is off on {name}.": "Цей плагін вимкнено на {name}.",
+  "This works while both devices are on Wi-Fi.": "Це працює, коли обидва пристрої підключені до Wi-Fi.",
+  "{name} doesn’t allow this phone to use it.": "{name} не дозволяє цьому телефону його використовувати.",
+  "Try again": "Спробувати ще раз"
 }

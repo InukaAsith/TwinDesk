@@ -22,6 +22,7 @@ object Notify {
     const val CH_SCREEN = "screen"
     const val CH_ASK = "ask"
     const val CH_TASK = "task"
+    const val CH_PLUGIN = "plugins" // made with a plugin's first notification
     const val CH_REZUME = "rezume.now" // what's in use on the computer: shown with the others, no sound ("rezume", silent, hid it)
     const val CH_REZUME_SENT = "rezume.sent" // … sent on purpose (Send to), rings
 
@@ -43,6 +44,7 @@ object Notify {
     const val ID_MEDIA_DEL = 17 // Remove on the computer's Photos page, without All files access: tap for Android's confirmation
     const val ID_PEER = 18 // Connect with Android (Peer.kt): a phone asks to connect, to pair, to see the screen
     const val ID_TETHER = 19 // Internet over USB (Tether.kt): Allow, then while it runs, Stop
+    private const val ID_PLUGIN = 20 // a plugin on the computer (PluginPages.kt), tagged by plugin and question
     private const val ID_TASK_BASE = 900
     const val ID_SOUND = 12 // the sound capture: asking for Start, then its service's own
     private const val ID_FILES_BASE = 1000
@@ -540,6 +542,27 @@ object Notify {
     fun cancelTask(ctx: Context) {
         for (key in 0 until 8) runCatching { nm(ctx).cancel(ID_TASK_BASE + key) }
     }
+
+    // A plugin's notification; buttons: Allow and Deny of a question. Allow needs the phone unlocked, and the words don't show on a locked one.
+    fun plugin(ctx: Context, tag: String, p: PluginPages.Page, computer: String, title: String, text: String, buttons: Pair<String, String>?) = runCatching {
+        nm(ctx).createNotificationChannel(NotificationChannel(CH_PLUGIN, tr("Plugins"), NotificationManager.IMPORTANCE_HIGH))
+        val key = tag.hashCode()
+        val open = PendingIntent.getActivity(ctx, key, Intent(ctx, PluginActivity::class.java).setData(Uri.parse("twindesk://plugin/$tag")).putExtra("id", p.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = Notification.Builder(ctx, CH_PLUGIN).setSmallIcon(R.drawable.ic_stat).setSubText("${p.name} · $computer").setContentTitle(title).setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text)).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(buttons == null)
+        if (buttons != null) {
+            b.setOngoing(true)
+            b.addAction(Notification.Action.Builder(null, buttons.first, action(ctx, ActionReceiver.PLUGIN_ALLOW, key, tag)).apply { if (android.os.Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true) }.build())
+            b.addAction(Notification.Action.Builder(null, buttons.second, action(ctx, ActionReceiver.PLUGIN_DENY, key, tag)).build())
+        }
+        nm(ctx).notify("plugin.$tag", ID_PLUGIN, b.build())
+    }.let { }
+
+    // One of them, or all the questions.
+    fun cancelPlugin(ctx: Context, tag: String? = null) = runCatching {
+        if (tag != null) nm(ctx).cancel("plugin.$tag", ID_PLUGIN)
+        else for (n in nm(ctx).activeNotifications) if (n.id == ID_PLUGIN && n.tag?.startsWith("plugin.") == true && n.isOngoing) nm(ctx).cancel(n.tag, n.id)
+    }.let { }
 
     // icon: the app's (from the computer), else TwinDesk's own shows.
     fun fromComputer(ctx: Context, key: String, app: String, title: String, body: String, computer: String, icon: android.graphics.Bitmap? = null) {
