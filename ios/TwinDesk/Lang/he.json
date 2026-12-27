@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "מוצג כל עוד קבצים בדרך",
   "Shows while its camera is this computer’s webcam": "מוצג כל עוד המצלמה שלו היא מצלמת הרשת של המחשב הזה",
   "Shows while a microphone is in use": "מוצג כל עוד מיקרופון בשימוש",
-  "Shows while a controller plays here": "מוצג כל עוד בקר משחק פועל כאן"
+  "Shows while a controller plays here": "מוצג כל עוד בקר משחק פועל כאן",
+  "Paired with {name}": "משויך אל {name}",
+  "Bluetooth is off, or not allowed for TwinDesk.": "ה-Bluetooth כבוי, או לא מורשה עבור TwinDesk.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "שלב אחרון: בהגדרות › Bluetooth, יש להקיש על ⓘ ליד {name} ולהפעיל את שיתוף עדכוני המערכת.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "יש להשאיר את TwinDesk פתוח. כש-iOS מבקש לשייך, יש להקיש על ״שייך״."
 }

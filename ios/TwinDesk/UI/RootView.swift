@@ -195,6 +195,8 @@ struct RootView: View {
                 MirrorAskSheet().environmentObject(core).presentationDetents([.large])
             }
             .modifier(PairPrompts())
+            .sheet(isPresented: Binding(get: { _ = core.tick; return core.ble.bond != nil && core.pair == nil },
+                                        set: { if !$0 { core.ble.endBond() } })) { BondSheet().environmentObject(core) }
             .sheet(isPresented: $ui.searching) {
                 NavigationStack { SearchView(sheet: true) }.environmentObject(core).environmentObject(ui)
             }

@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "ගොනු හුවමාරු වන විට පෙන්වයි",
   "Shows while its camera is this computer’s webcam": "එහි කැමරාව මේ පරිගණකයේ වෙබ් කැමරාව වන විට පෙන්වයි",
   "Shows while a microphone is in use": "මයික්‍රෆෝනයක් භාවිතයේ ඇති විට පෙන්වයි",
-  "Shows while a controller plays here": "පාලකයක් මෙහි ක්‍රියා කරන විට පෙන්වයි"
+  "Shows while a controller plays here": "පාලකයක් මෙහි ක්‍රියා කරන විට පෙන්වයි",
+  "Paired with {name}": "{name} සමඟ යුගල කළා",
+  "Bluetooth is off, or not allowed for TwinDesk.": "බ්ලූටූත් අක්‍රියයි, නැතහොත් TwinDesk සඳහා අවසර නැත.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "අවසාන පියවර: Settings › Bluetooth හි {name} අසල ⓘ තට්ටු කර Share System Notifications සක්‍රිය කරන්න.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "TwinDesk විවෘතව තබන්න. iOS යුගල කිරීමට ඇසූ විට Pair තට්ටු කරන්න."
 }

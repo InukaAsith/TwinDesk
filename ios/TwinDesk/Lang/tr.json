@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "Dosyalar yoldayken görünür",
   "Shows while its camera is this computer’s webcam": "Kamerası bu bilgisayarın web kamerasıyken görünür",
   "Shows while a microphone is in use": "Bir mikrofon kullanımdayken görünür",
-  "Shows while a controller plays here": "Bir oyun kolu burada kullanılırken görünür"
+  "Shows while a controller plays here": "Bir oyun kolu burada kullanılırken görünür",
+  "Paired with {name}": "{name} ile eşlendi",
+  "Bluetooth is off, or not allowed for TwinDesk.": "Bluetooth kapalı veya TwinDesk için izin verilmiyor.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "Son adım: Ayarlar › Bluetooth’ta {name} yanındaki ⓘ simgesine dokunun ve Sistem Bildirimlerini Paylaş’ı açın.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "TwinDesk’i açık tutun. iOS eşlemek isteyip istemediğinizi sorduğunda Eşle’ye dokunun."
 }

@@ -1252,5 +1252,9 @@
   "Shows while files are on their way": "Erscheint, solange Dateien unterwegs sind",
   "Shows while its camera is this computer’s webcam": "Erscheint, solange seine Kamera die Webcam dieses Computers ist",
   "Shows while a microphone is in use": "Erscheint, solange ein Mikrofon benutzt wird",
-  "Shows while a controller plays here": "Erscheint, solange ein Controller hier spielt"
+  "Shows while a controller plays here": "Erscheint, solange ein Controller hier spielt",
+  "Paired with {name}": "Mit {name} gekoppelt",
+  "Bluetooth is off, or not allowed for TwinDesk.": "Bluetooth ist aus oder für TwinDesk nicht erlaubt.",
+  "Last step: in Settings › Bluetooth, tap ⓘ beside {name} and turn on Share System Notifications.": "Letzter Schritt: Tippe unter Einstellungen › Bluetooth auf ⓘ neben {name} und aktiviere „Systemmitteilungen teilen“.",
+  "Keep TwinDesk open. When iOS asks to pair, tap Pair.": "Lass TwinDesk geöffnet. Wenn iOS nach der Kopplung fragt, tippe auf „Koppeln“."
 }
