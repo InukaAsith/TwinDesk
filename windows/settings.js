@@ -34,6 +34,16 @@ const hotspots = (v) => {
   }
   return out;
 };
+// How an iPhone or iPad links over Bluetooth: the global default, and a per-device override.
+const bleRole = (v) => (v === 'pc' || v === 'phone' ? v : 'auto');
+const bleRoleBy = (v) => {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [id, r] of Object.entries(v).slice(0, 64)) {
+    if (typeof id === 'string' && id && (r === 'pc' || r === 'phone')) out[id.slice(0, 64)] = r;
+  }
+  return out;
+};
 // A global shortcut (Electron accelerator): Ctrl, Alt or the Windows key, plus one key.
 const KEY = /^(?:(?:Control|Alt|Shift|Super)\+){1,4}(?:[A-Z0-9]|F(?:[1-9]|1[0-9]|2[0-4])|Space|Tab|Backspace|Delete|Enter|Up|Down|Left|Right)$/;
 const accel = (v, d) => (typeof v === 'string' && KEY.test(v) && /Control|Alt|Super/.test(v) ? v : d);
@@ -79,6 +89,7 @@ function normalize(s) {
   const dr = s.drive || {};
   const hub = s.hub || {};
   const nt = s.net || {};
+  const an = s.ancs || {};
   return {
     rev: 12, // settings revision (upgrades in normalize, like the Mac's store.js)
     kvm: {
@@ -294,7 +305,10 @@ function normalize(s) {
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
-    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), relay: require('../shared/relay.js').clean(nt.relay) }, // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
+    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), bleRole: bleRole(nt.bleRole), bleRoleBy: bleRoleBy(nt.bleRoleBy), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), relay: require('../shared/relay.js').clean(nt.relay) },
+    // How an iPhone or iPad links over Bluetooth: 'auto' (try this computer hosting, fall back to the
+    // phone advertising), 'pc' (force this computer to host, never give up), 'phone' (force the phone to
+    // host). A global default and a per-device override map {deviceId: 'pc'|'phone'} (windows/main.js). // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
     mount: { on: bool(mt.on, false) }, // the phone as a drive (phonedrive.js), only when Mount is clicked
     drive: { on: bool(dr.on, false), folder: typeof dr.folder === 'string' ? dr.folder.slice(0, 1024) : '', ...require('../shared/drive-folders.js').clean(dr) }, // File Sharing › TwinDesk Shared folders (shared/drive-host.js); '' = ~/TwinDesk Drive; devices and the shared folders (shared/drive-folders.js)
     // Calls, Messages, Photos and Files from a phone (shared/phonehub.js), each off until switched on.
@@ -310,6 +324,10 @@ function normalize(s) {
       tether: bool(hub.tether, false), // Internet over USB (shared/tether.js)
       phoneNet: bool(hub.phoneNet, false), // the phone's internet here (shared/phonenet.js, #361)
     },
+    // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth with no
+    // app on the phone (ANCS/AMS/Battery; shared/ancsfeed.js). Each off by default: it needs a second
+    // BLE link to the iPhone as its central, which can disturb the main one, so it's strictly opt-in.
+    ancs: { notif: bool(an.notif, false), call: bool(an.call, false), media: bool(an.media, false), battery: bool(an.battery, false) },
     macApps: { on: bool(mca.on, false) }, // The other computer's apps open here (pair.sync 'apps' in) // The Mac may open this PC's apps (it shows them only if it accepts)
     // Setup screen: shown once. done: everything was ready, or 'Skip for now' was pressed; after that
     // General and Display show what's missing (a firewall that changes with the network, a helper

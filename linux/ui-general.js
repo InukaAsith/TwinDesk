@@ -127,6 +127,22 @@ UI.tab({
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
+    // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth with no app
+    // on the phone (ANCS/AMS/Battery; ancsmanager.js, linux-helper ble.c). Each off by default.
+    const ancsNotifSw = UI.switch((v) => api.setAncs({ notif: v }), { label: t('Notifications') });
+    const ancsCallSw = UI.switch((v) => api.setAncs({ call: v }), { label: t('Incoming calls') });
+    const ancsMediaSw = UI.switch((v) => api.setAncs({ media: v }), { label: t('Now playing') });
+    const ancsBatterySw = UI.switch((v) => api.setAncs({ battery: v }), { label: t('Battery') });
+    const ancsIntro = UI.row(t('iPhone over Bluetooth'), t('Show your iPhone’s notifications, incoming calls, now-playing and battery on this computer over Bluetooth — no app on the iPhone. Pair the iPhone with this computer first. Each is off by default because it opens a second Bluetooth link to the iPhone, which can disturb the main connection.'), []);
+    const ancsStateRow = UI.row(t('Status'), '', []);
+    const ancsCard = UI.card(t('iPhone over Bluetooth'), [
+      ancsIntro,
+      UI.row(t('Notifications'), '', [ancsNotifSw]),
+      UI.row(t('Incoming calls'), '', [ancsCallSw]),
+      UI.row(t('Now playing'), '', [ancsMediaSw]),
+      UI.row(t('Battery'), '', [ancsBatterySw]),
+      ancsStateRow,
+    ]);
     // Hosting Wi-Fi Direct beside this computer's own Wi-Fi network (wifi.js: a second interface, set up as root once).
     const keepSw = UI.switch((v) => api.setNet({ keepWifi: v }), { label: t('Keep Wi-Fi while hosting Wi-Fi Direct') });
     const keepSetup = UI.button(t('Set up'), () => api.wifiSetup(), 'small');
@@ -207,6 +223,7 @@ UI.tab({
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
       UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
+      ...(api.setAncs ? [ancsCard] : []),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow, kwin]),
@@ -304,6 +321,21 @@ UI.tab({
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');
       kwin.update(s.pcApps?.kwin);
       helperRow.setHint(h && h !== 'starting' ? t(h) : '');
+      if (api.setAncs) {
+        const an = s.ancs || {};
+        ancsNotifSw.set(an.notif === true);
+        ancsCallSw.set(an.call === true);
+        ancsMediaSw.set(an.media === true);
+        ancsBatterySw.set(an.battery === true);
+        const anyAncs = an.notif || an.call || an.media || an.battery;
+        const parts = [];
+        if (an.nowPlaying && an.nowPlaying.title) parts.push(t('Now playing: {title}', { title: [an.nowPlaying.title, an.nowPlaying.artist].filter(Boolean).join(' — ') }));
+        if (typeof an.battery === 'number') parts.push(t('Battery {n}%', { n: an.battery }));
+        ancsStateRow.setHint(!anyAncs ? t('Off. Turn on what you’d like to see from your iPhone.')
+          : an.running ? (parts.length ? parts.join(' · ') : t('Connected to your iPhone over Bluetooth'))
+          : an.device ? t('Connecting to your iPhone over Bluetooth…')
+          : t('Waiting for your iPhone. Pair it with this computer in Bluetooth settings and keep it connected over Bluetooth.'));
+      }
       const n = s.net || {};
       const radio = h && h !== 'starting' ? t('Needs the helper running')
         : n.radio === 'off' ? t('Bluetooth is off in this computer’s settings')

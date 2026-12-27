@@ -67,6 +67,7 @@ const Vdd = require('../vdd');
 const PcScreen = require('../pcscreen');
 const Sender = require('../sender');
 const Notifs = require('./notifs');
+const { Ancs } = require('../../shared/ancsmanager.js'); // iPhone notifications/calls/now-playing/battery over Bluetooth
 const Wake = require('../wake');
 const theme = require('../theme');
 const Terminal = require('../terminal');
@@ -173,6 +174,9 @@ let sendTo = null;
 let vdd = null;
 let pcScreen = null;
 let notifs = null;
+let ancs = null; // an iPhone's notifications/calls/now-playing/battery over Bluetooth (ancsmanager.js), opt-in
+let ancsMedia = null; // the latest ANCS now-playing, for the view
+let ancsBattery = null; // the latest ANCS battery level, for the phone tile
 let historyKeeper = null; // Clipboard and Notifications › History: kept encrypted when asked (shared/histkeeper.js)
 let wake = null;
 let updates = null;
@@ -617,6 +621,17 @@ function start() {
     bus: hub.bus, mesh, settings, save: saveSettings,
     peerName: (id) => ((mesh.get(id) || {}).name || ''), selfName: () => device.name, onChange: pushState,
   });
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; shared/ancsmanager.js). Off by default — each finished signal goes to a sink below.
+  ancs = new Ancs({
+    helper, getSettings: () => settings,
+    sinks: {
+      notif: (item) => notifs && notifs.showPhone(item, peerName() || t('iPhone')),
+      call: (c) => { if (c && c.state === 'ringing') notifs && notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: t('Incoming call'), title: c.name || t('Incoming call'), body: '' }, peerName() || t('iPhone')); },
+      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
+      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+    },
+  });
   consent.on('change', () => { // a device's pair: its policies (and its keys) again
     clip.applySettings(); notifs.applySettings(); sshd.apply(); terminal.apply();
     if (peerApps) peerApps.apply();
@@ -747,7 +762,7 @@ function start() {
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
+    get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
   // settings hold the pair of the device the pages show (no ReZume or Remote here).
@@ -880,7 +895,7 @@ async function startHost(tries = 0) {
     bleHost.on('change', pushState);
     discovery.extras.unshift(bleHost);
     blePhones = new BlePhones({ helper, server, hello: bleHost.info });
-    blePhones.on('change', pushState);
+    blePhones.on('change', () => { applyAncs(); pushState(); }); // a linked iPhone is ANCS's address source
     // A phone linked or gone: advertising follows (bleHostOn), after BlePhones has seen the event.
     helper.on('event', (name) => { if (name.startsWith('blp.')) bleHost.apply(); });
     setInterval(() => bleHost.apply(), 2000); // and a pipe our end closed (no event): apply() only compares when nothing changed
@@ -1381,8 +1396,18 @@ function lookForPhones() {
 // Bluetooth on or off (General), or the helper restarted.
 function applyNet() {
   applyBle();
+  applyAncs(); // a toggled-off BLE path drops the iPhone's address, so ANCS stops with it
   pushState();
 }
+
+// A linked iPhone's Bluetooth address (it advertises, we're its central — the role ANCS needs), '' when
+// there's none. ANCS over Bluetooth uses it; it never starts without one.
+function ancsAddr() {
+  if (!blePhones) return '';
+  const f = blePhones.list().find((x) => x.os === P.OS.IOS && blePhones.linked(x.id));
+  return f ? String(f.address || '').replace(/^ble:/, '') : '';
+}
+function applyAncs() { if (ancs) ancs.setDevice(ancsAddr()); }
 
 // The phone's saved hotspot, for the Overview's form.
 function hotspotView() {
@@ -1735,6 +1760,7 @@ function buildState() {
       kwin: kdeMoves?.component.view(), kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
+    ancs: { ...settings.ancs, running: ancs ? ancs.running : false, device: !!ancsAddr(), nowPlaying: ancsMedia, battery: ancsBattery },
     phoneMedia: nowPlaying ? nowPlaying.view : null,
     btAudio: btAudio ? btAudio.view : null,
     adbQr: adbQrState, // wireless debugging's pairing QR code (shared/ui-adbqr.js)

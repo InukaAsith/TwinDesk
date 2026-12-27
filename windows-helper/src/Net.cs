@@ -75,7 +75,7 @@ namespace MacShare
         // True when the line was one of ours.
         public static bool Handle(string line)
         {
-            if (line.IndexOf("\"cmd\":\"ble", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"blp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"wfd", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"a2dp", StringComparison.Ordinal) < 0) return false;
+            if (line.IndexOf("\"cmd\":\"ble", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"blp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"wfd", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"a2dp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"ancs", StringComparison.Ordinal) < 0) return false;
             Dictionary<string, object> m;
             try { m = Json.Parse(line); }
             catch (Exception) { return true; }
@@ -90,7 +90,8 @@ namespace MacShare
                 {
                     case "bleStart":
                         string info = Json.Str(m, "info", "{}");
-                        Async(id, async () => { await host.Start(info); return null; });
+                        bool persist = Json.Bool(m, "persist", false);
+                        Async(id, async () => { await host.Start(info, persist); return null; });
                         break;
                     case "bleStop": host.Stop(); Reply(id, null); break;
                     case "bleHold": host.Hold(Json.Bool(m, "advertise", false)); Reply(id, null); break;
@@ -149,6 +150,12 @@ namespace MacShare
                         Async(id, () => A2dp.Open(a2dpId));
                         break;
                     case "a2dpClose": A2dp.Close(); Reply(id, null); break;
+                    // An iPhone's notifications, calls, now-playing and battery over Bluetooth (Ancs.cs).
+                    case "ancsStart":
+                        Ancs.Start(Json.Str(m, "addr", ""), Json.Bool(m, "notif", false), Json.Bool(m, "call", false), Json.Bool(m, "media", false), Json.Bool(m, "battery", false));
+                        Reply(id, null); break;
+                    case "ancsStop": Ancs.Stop(); Reply(id, null); break;
+                    case "ancsWrite": Ancs.Write(Json.Str(m, "uuid", ""), Convert.FromBase64String(Json.Str(m, "data", ""))); break;
                     default: Fail(id, "unknown cmd " + cmd); break;
                 }
             }
@@ -162,6 +169,7 @@ namespace MacShare
             try { if (guest != null) guest.StopAll(); } catch (Exception) { }
             try { if (phones != null) phones.StopAll(); } catch (Exception) { }
             try { if (wfd != null) wfd.Stop(); } catch (Exception) { }
+            try { Ancs.Stop(); } catch (Exception) { }
         }
     }
 }

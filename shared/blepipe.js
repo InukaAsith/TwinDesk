@@ -7,7 +7,7 @@
 //              Bluetooth (server.blePorts), so it gets the longer timeout and no USB relay.
 //   BleGuest — we connect to a host (a PC to its Mac or PC): scan, and open() a pipe to a host,
 //              which gives a 127.0.0.1 port to connect the session's WSS to.
-// Helper commands: bleStart {info}, bleStop, bleSend {dev, data}, bleCtrl {dev, msg} (host);
+// Helper commands: bleStart {info, persist}, bleStop, bleSend {dev, data}, bleCtrl {dev, msg} (host);
 //   bleScan {on}, bleOpen {dev, hello}, bleSend {dev, data}, bleClose {dev} (guest).
 // Helper events: ble.state, ble.guest, ble.open, ble.data, ble.close, ble.gone, ble.sent (host);
 //   ble.state, ble.found {dev, info}, ble.invite {dev}, ble.opened {dev}, ble.data, ble.close,
@@ -85,9 +85,11 @@ class BleHost extends EventEmitter {
   // no advertising, a slow interval; an iPhone's link, which wakes TwinDesk there). Helpers without it: off.
   // holdAds() -> true: held, but still advertising (an iPhone in the session isn't linked yet: without
   // it, any other device's link kept this computer silent and the iPhone never found it).
-  constructor({ helper, server, info, enabled = () => true, accept = () => true, hold = () => false, holdAds = () => false }) {
+  // keepTrying() -> true: never give up on advertising (forced "PC hosts" for an iPhone: the helper
+  // keeps retrying instead of falling back to the phone advertising). Default off: unchanged.
+  constructor({ helper, server, info, enabled = () => true, accept = () => true, hold = () => false, holdAds = () => false, keepTrying = () => false }) {
     super();
-    Object.assign(this, { helper, server, info, enabled, accept, hold, holdAds });
+    Object.assign(this, { helper, server, info, enabled, accept, hold, holdAds, keepTrying });
     this.state = 'off';
     this.wanted = false; // advertising asked for (enabled(): blepolicy.js)
     this.guests = new Map(); // dev -> {id, name, os, at}
@@ -105,7 +107,9 @@ class BleHost extends EventEmitter {
     const on = !!this.enabled();
     const hold = !on && !!this.applied && !!this.hold(); // only from up: a stopped service has no links to keep
     const ads = hold && !!this.holdAds();
-    const key = on ? JSON.stringify(this.info()) : hold ? (ads ? 'hold+ads' : 'hold') : '';
+    const persist = on && !!this.keepTrying(); // forced "PC hosts": the helper never gives up advertising
+    const info = on ? JSON.stringify(this.info()) : '';
+    const key = on ? (persist ? info + '\u0000persist' : info) : hold ? (ads ? 'hold+ads' : 'hold') : '';
     if (on !== this.wanted) {
       this.wanted = on;
       this.emit('change');
@@ -115,7 +119,7 @@ class BleHost extends EventEmitter {
     this.applied = key;
     if (on) {
       clearTimeout(this.retry);
-      this.helper.request('bleStart', { info: key }).then(() => { this.fails = 0; }, (e) => {
+      this.helper.request('bleStart', { info, persist }).then(() => { this.fails = 0; }, (e) => {
         console.log(`[ble] ${e.message}`);
         // BlueZ refusing one advertisement (busy controller, a registration still going away: "Failed to
         // register advertisement") isn't for good: start again in 10 s, 30 s, … up to 5 min. Not with the

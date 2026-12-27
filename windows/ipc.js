@@ -464,6 +464,10 @@ function setupIpc(ctx) {
     change('net', partial, () => { ctx.applyNet(); ctx.phoneState?.apply(); });
     if (partial?.autoPhone === true) require('../shared/autophone.js').kick();
   });
+  // An iPhone's notifications/calls/now-playing/battery over Bluetooth (windows/ancs.js), each off by default.
+  handle('setAncs', (partial) => change('ancs', partial, () => ctx.ancs?.applySettings()));
+  handle('ancsMedia', (m) => ctx.ancs?.mediaControl(String((m && m.a) || m || ''))); // Play/Pause/Next/Previous
+  handle('ancsCall', (m) => ctx.ancs?.callAction(m && m.uid, String((m && m.a) || ''))); // answer/end a ringing call
   handle('netCancel', () => { ctx.proximityLock?.reset(); return ctx.net?.cancel(); });
   handle('netJoinHotspot', (arg) => ctx.joinHotspot(arg));
   handle('netLocation', () => shell.openExternal('ms-settings:privacy-location')); // netsh's Wi-Fi commands need it (wifi.js)

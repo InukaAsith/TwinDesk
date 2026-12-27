@@ -59,6 +59,7 @@ const Vdd = require('./vdd');
 const PcScreen = require('./pcscreen');
 const Sender = require('./sender');
 const Notifs = require('./notifs');
+const { Ancs } = require('../shared/ancsmanager.js'); // iPhone notifications/calls/now-playing/battery over Bluetooth
 const { DevCtl } = require('../shared/devctl.js');
 const { DevLocal } = require('../shared/devlocal.js');
 const { startAdbQr } = require('../shared/adbqr.js');
@@ -185,6 +186,9 @@ let sendTo = null;
 let vdd = null;
 let pcScreen = null;
 let notifs = null;
+let ancs = null; // an iPhone's notifications/calls/now-playing/battery over Bluetooth (ancsmanager.js), opt-in
+let ancsMedia = null; // the latest ANCS now-playing, for the view
+let ancsBattery = null; // the latest ANCS battery level, for the phone tile
 let iosSign = null; // shared/iossign.js: TwinDesk iPhone
 let pcNowRef = null; // what plays here (shared/pcnow.js), for Calls › Pause what plays here
 let devctl = null; // Overview's controls of the other device, and this computer's for it (shared/devctl.js)
@@ -480,6 +484,18 @@ function start() {
   fileClip.kvm = kvm; // …also when the keyboard isn't shared
   sendTo = new SendTo({ link, fileDrop, peerName: () => (peerView() || {}).name || '', popup: (kind, text, sub) => hud.show(kind, text, sub) });
   notifs = new Notifs({ link, helper, settings, save: saveSettings, peerName, onChange: pushState });
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; ancsmanager.js, linux-helper ble.c). Off by default: each finished signal goes to a
+  // sink below — a toast for a notification or ringing call, the phone tile for battery, the media card.
+  ancs = new Ancs({
+    helper, getSettings: () => settings,
+    sinks: {
+      notif: (item) => notifs && notifs.showPhone(item, peerName() || t('iPhone')),
+      call: (c) => { if (c && c.state === 'ringing') notifs && notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: t('Incoming call'), title: c.name || t('Incoming call'), body: '' }, peerName() || t('iPhone')); },
+      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
+      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+    },
+  });
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   wake = new Wake({ link, settings, save: saveSettings, onChange: pushState, address: () => ownAddresses()[0] });
   const sender = new Sender(link);
@@ -555,7 +571,7 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, get wifi() { return wifi; }, applyNet, joinHotspot, openBluetoothSettings,
+    get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => theme.setPref(settings.ui.theme) });
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
   nativeTheme.on('updated', pushState);
@@ -639,7 +655,7 @@ async function startHost(guest, tries = 0) {
     bleHost.on('change', pushState);
     discovery.extras.unshift(bleHost);
     blePhones = new BlePhones({ helper, server, hello: bleHost.info });
-    blePhones.on('change', pushState);
+    blePhones.on('change', () => { applyAncs(); pushState(); }); // a linked iPhone is ANCS's address source
     // A phone linked or gone: advertising follows (bleHostOn), after BlePhones has seen the event.
     helper.on('event', (name) => { if (name.startsWith('blp.')) bleHost.apply(); });
     setInterval(() => bleHost.apply(), 2000); // and a pipe our end closed (no event): apply() only compares when nothing changed
@@ -1177,6 +1193,14 @@ function setupNet(guest) {
 // network ends. Looking for devices (scanning) only while there's no session and the window is
 // open, or one just ended (shared/blepolicy.js).
 let bleEnded = 0; // when the last session ended
+// A linked iPhone's Bluetooth address (it advertises, we're its central — the role ANCS needs), '' when
+// there's none. ANCS over Bluetooth uses it; it never starts without one.
+function ancsAddr() {
+  if (!blePhones) return '';
+  const f = blePhones.list().find((x) => x.os === P.OS.IOS && blePhones.linked(x.id));
+  return f ? String(f.address || '').replace(/^ble:/, '') : '';
+}
+function applyAncs() { if (ancs) ancs.setDevice(ancsAddr()); }
 const blePhonesOn = () => settings.net.ble !== false;
 const blePcsOn = () => settings.net.blePc === true;
 function bleNow() {
@@ -1266,6 +1290,7 @@ function applyNet() {
   // Your own relay (shared/relay.js): started, changed or stopped with its setting.
   if (hostServer) require('../shared/relay.js').apply({ server: hostServer, fp: discovery && discovery.self && discovery.self.fp, relay: settings.net.relay, onState: () => pushState() });
   applyBle();
+  applyAncs(); // a toggled-off BLE path drops the iPhone's address, so ANCS stops with it
   pushState();
 }
 
@@ -1550,6 +1575,7 @@ function buildState() {
       kwin: kdeMoves?.component.view(), kdeError: kdeMoves?.error || '' },
     macApps: settings.macApps,
     notifs: { ...settings.notifs, ...notifs.view() },
+    ancs: { ...settings.ancs, running: ancs ? ancs.running : false, device: !!ancsAddr(), nowPlaying: ancsMedia, battery: ancsBattery },
     history: historyKeeper ? historyKeeper.view() : null,
     chats: chats ? chats.view() : null, // Messages' WhatsApp, Instagram… conversations
     startup: autostart.get(),

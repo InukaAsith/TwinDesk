@@ -50,6 +50,7 @@ const SCHEMA = {
   terminal: { allowPc: bool, connectPc: bool },
   files: { shelf: bool, acceptDrops: bool, reveal: bool, dragEdge: bool, outboxHours: oneOf([0, 1, 24, 168], 24), clipReceived: bool, plain: bool, shortcuts: bool, copyKeys: accel('Control+Alt+C'), pasteKeys: accel('Control+Alt+V') },
   notifs: { send: bool, receive: bool, hideText: bool, batteryAlerts: bool, disconnectAlerts: bool },
+  ancs: { notif: bool, call: bool, media: bool, battery: bool }, // iPhone notifications/calls/now-playing/battery over Bluetooth
   smb: { connectPc: bool },
   apps: { offer: bool, onVirtual: bool, moveWindows: bool, moveKey: oneOf(['ControlRight', 'ControlLeft', 'ShiftRight', 'ShiftLeft', 'AltRight', 'AltLeft', 'MetaRight', 'MetaLeft'], 'MetaRight'), hidden: require('../shared/apps-offer.js').normHidden }, // moveWindows: Apps › Move windows (movewin.js)
   receive: { on: bool, fullScreen: bool, input: bool, framegen: bool, bar: oneOf(['top', 'bottom', 'left', 'right', 'none'], 'top') },
@@ -476,6 +477,13 @@ function setupIpc(ctx) {
       const r = await dialog.showOpenDialog({ properties: ['openFile', 'openDirectory', 'multiSelections'], buttonLabel: t('Send') });
       if (!r.canceled) actions.sendFiles(r.filePaths);
     },
+    // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; shared/ancsmanager.js).
+    setAncs(partial) {
+      setGroup('ancs', partial);
+      if (ctx.ancs) ctx.ancs.applySettings();
+    },
+    ancsMedia(m) { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); },
+    ancsCall(m) { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); },
     setNotifs(partial) {
       setGroup('notifs', partial);
       Object.assign(settings.notifs, require('../shared/notifrules.js').clean(partial, settings.notifs)); // style, otpCopy, quiet, phoneApps

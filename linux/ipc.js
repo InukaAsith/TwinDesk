@@ -349,6 +349,14 @@ function setupIpc(ctx) {
     });
   });
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
+  // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; ancsmanager.js).
+  handle('setAncs', (partial) => {
+    const p = {};
+    for (const k of ['notif', 'call', 'media', 'battery']) if (partial && typeof partial[k] === 'boolean') p[k] = partial[k];
+    change('ancs', p, () => { if (ctx.ancs) ctx.ancs.applySettings(); });
+  });
+  handle('ancsMedia', (m) => { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); });
+  handle('ancsCall', (m) => { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); });
   handle('cancelDrop', () => fileDrop.cancel());
   handle('pauseSend', (batch) => typeof batch === 'string' && fileDrop.pause(batch));
   handle('resumeSend', (id) => typeof id === 'string' && fileDrop.resume(id));

@@ -59,6 +59,7 @@ const Sender = require('./sender');
 const Vdd = require('./vdd');
 const Hud = require('./hud');
 const Notifs = require('./notifs');
+const { Ancs } = require('../shared/ancsmanager.js');
 const { Explorer } = require('./explorer');
 const { DevCtl } = require('../shared/devctl.js');
 const { DevLocal } = require('../shared/devlocal.js');
@@ -190,6 +191,9 @@ let btAudio = null; // the phone's sound here over Bluetooth (shared/btaudio.js)
 let rezume = null; // ReZume (shared/rezume.js), only once it's turned on
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
 let helper = null;
+let ancs = null; // an iPhone's notifications/calls/now-playing/battery over Bluetooth (windows/ancs.js), opt-in
+let ancsMedia = null; // the latest ANCS now-playing, for the view
+let ancsBattery = null; // the latest ANCS battery level, for the phone tile
 let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
 let fileDrop = null;
@@ -457,6 +461,18 @@ function start() {
   vdd = new Vdd({ helper, onChange: pushState });
   // Notifications both ways, Send files, copy/paste files with shortcuts
   notifs = new Notifs({ link, helper, settings, save: saveSettings, selfIds: [AUMID, 'org.macshare.windows'], peerName, onChange: pushState });
+  // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth (ANCS, no app
+  // on the phone; windows/ancs.js). Off by default: each finished signal goes to a sink below — a toast
+  // for a notification or ringing call, the phone tile for battery, the media card for now-playing.
+  ancs = new Ancs({
+    helper, getSettings: () => settings,
+    sinks: {
+      notif: (item) => notifs && notifs.showPhone(item, (peerView() || {}).name || t('iPhone')),
+      call: (c) => { if (c && c.state === 'ringing') notifs && notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: t('Incoming call'), title: c.name || t('Incoming call'), body: '' }, (peerView() || {}).name || t('iPhone')); },
+      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
+      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+    },
+  });
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   fileClip = new FileClip({ link, helper, fileDrop, fileRecv, dragRecv, settings, peerName, popup: (kind, text) => hud.show(kind, text), onChange: pushState });
   // A paste Windows copies itself (dragrecv.js) — its files skip filerecv.js.
@@ -586,7 +602,7 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, applyNet, joinHotspot,
+    get net() { return net; }, applyNet, joinHotspot, get ancs() { return ancs; },
     checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   systemPreferences.on('accent-color-changed', () => pushState());
@@ -658,12 +674,15 @@ async function startHost(guest) {
       // …but advertising until the iPhone or iPad in the session has linked (another device's link
       // kept it silent: an iPhone paired over Wi-Fi never found it, and fell back to nothing).
       holdAds: () => iosNow() && !bleHost.list().some((g) => g.id === link.current.deviceId),
+      // Forced "PC hosts" (Connection › iPhone Bluetooth link): never give up advertising (the helper's
+      // BleAdvertiseBackoff keeps retrying instead of letting the phone advertise instead).
+      keepTrying: () => !bleOff && bleForceAds(),
     });
     bleHost.on('change', pushState);
     bleHost.on('state', () => { for (const c of iosCtxs) tellBleHost(c); }); // advertising came or went: the iPhones know
     discovery.extras.unshift(bleHost);
     blePhones = new BlePhones({ helper, server, hello: bleHost.info });
-    blePhones.on('change', pushState);
+    blePhones.on('change', () => { applyAncs(); pushState(); });
     discovery.extras.push(blePhones);
     server.on('phoneFree', () => { guest.poke(); pushState(); });
     startPhone(server, pairing);
@@ -1202,13 +1221,38 @@ const iosNear = () => iosNow() || (!!bleHost && bleHost.list().some((g) => g.os 
 // This computer's Bluetooth advertises (BleHost on): an adapter Windows aborts it on can't (Realtek here).
 const bleAds = () => !!bleHost && bleHost.state === 'on';
 
+// How an iPhone links over Bluetooth (Connection › iPhone Bluetooth link): a per-device override, else
+// the global default, else 'auto'. 'pc' hosts here and never gives up; 'phone' makes the phone advertise.
+const bleRoleFor = (deviceId) => {
+  const by = settings.net.bleRoleBy || {};
+  const r = (deviceId && by[deviceId]) || settings.net.bleRole || 'auto';
+  return r === 'pc' || r === 'phone' ? r : 'auto';
+};
+// Any iPhone forced to 'pc': keep retrying advertising instead of giving up (BleHost keepTrying).
+const bleForceAds = () => settings.net.bleRole === 'pc' || Object.values(settings.net.bleRoleBy || {}).includes('pc');
+// What to tell this iPhone: 'phone' forces the phone to advertise (ads false); otherwise the real state
+// ('pc' keeps trying but, until advertising is actually up, the phone can still advertise — the fallback).
+const bleAdsFor = (ctx) => (bleRoleFor(ctx && ctx.deviceId) === 'phone' ? false : bleAds());
+
+// The Bluetooth address of a linked iPhone this computer connects to (BlePhones: the phone
+// advertises, we're its central — the role ANCS needs), '' when there's none. ANCS over Bluetooth
+// uses it; it never starts without one.
+function ancsAddr() {
+  if (!blePhones) return '';
+  const f = blePhones.list().find((x) => x.os === P.OS.IOS && blePhones.linked(x.id));
+  return f ? String(f.address || '').replace(/^ble:/, '') : '';
+}
+function applyAncs() {
+  if (ancs) ancs.setDevice(ancsAddr());
+}
+
 // iPhones and iPads in a session here, told whether this computer advertises (ble.host {ads, ble}):
 // while it can't, they advertise instead and BlePhones links to them, also while the session is on Wi-Fi.
 const iosCtxs = new Set();
 let pairedIds = () => [];
 function tellBleHost(ctx) {
   if (!hostServer || !ctx) return;
-  try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: bleAds(), ble: !!settings.net.ble }); } catch (_) { /* gone */ }
+  try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: bleAdsFor(ctx), ble: !!settings.net.ble }); } catch (_) { /* gone */ }
 }
 
 // No session, and an iPhone or iPad linked over Bluetooth (it links only to computers it's paired
@@ -1253,8 +1297,10 @@ function applyNet() {
   if (hostServer) require('../shared/relay.js').apply({ server: hostServer, fp: discovery && discovery.self && discovery.self.fp, relay: settings.net.relay, onState: () => pushState() });
   if (!settings.net.bleWifiOff || settings.net.bleInput) applyQuiet(false);
   if (bleHost) bleHost.apply();
+  for (const c of iosCtxs) tellBleHost(c); // the iPhone Bluetooth link setting may have changed (ads)
   if (bleGuest && !settings.net.blePc) bleGuest.scan(false);
   if (blePhones && !settings.net.ble) blePhones.stop();
+  applyAncs();
   pushState();
 }
 
@@ -1584,7 +1630,10 @@ function buildState() {
     unlocker: unlocker ? unlocker.state() : null, // Unlock other computers (shared/unlock-client.js), on Overview
     // Calls, Messages and Photos: the settings alone until the hub is loaded (setupHub).
     hub: hub ? hub.view : { ...settings.hub, connected: false },
-    net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, autoPhone: settings.net.autoPhone === true, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true, keepDevice: settings.net.keepDevice === true },
+    net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, bleRole: settings.net.bleRole || 'auto', bleRoleBy: { ...(settings.net.bleRoleBy || {}) }, autoPhone: settings.net.autoPhone === true, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true, keepDevice: settings.net.keepDevice === true },
+    // An iPhone's signals over Bluetooth (ANCS; General › iPhone over Bluetooth). The four switches,
+    // whether the link is running, whether an iPhone address is available, and the live now-playing/battery.
+    ancs: { ...settings.ancs, running: ancs ? ancs.running : false, device: !!ancsAddr(), nowPlaying: ancsMedia, battery: ancsBattery },
   };
 }
 
