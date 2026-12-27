@@ -7,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Page: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
+    case overview, connection, receive, share, remote, apps, deck, clipboard, notifications, files, drop, activity, photos, phone, messages, audio, camera, media, airplay, shortcuts, signing, unlock, general, about
     var id: String { rawValue }
 
     var title: String {
@@ -25,6 +25,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .drop: return tr("Drop")
         case .activity: return tr("Activity")
         case .photos: return tr("Photos")
+        case .phone: return tr("Phone")
         case .messages: return tr("Messages")
         case .audio: return tr("Audio")
         case .camera: return tr("Camera")
@@ -53,6 +54,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .drop: return "bubble.left.and.bubble.right.fill"
         case .activity: return "list.bullet"
         case .photos: return "photo.fill.on.rectangle.fill"
+        case .phone: return "phone.fill"
         case .messages: return "message.fill"
         case .audio: return "speaker.wave.2.fill"
         case .camera: return "video.fill"
@@ -74,7 +76,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
         case .remote: return .orange
         case .deck: return Color(red: 0.62, green: 0.38, blue: 0.95)
         case .apps: return Color(red: 0.37, green: 0.36, blue: 0.9)
-        case .messages: return TDColor.good
+        case .phone, .messages: return TDColor.good
         case .clipboard: return Color(red: 0.35, green: 0.78, blue: 0.85)
         case .notifications: return TDColor.bad
         case .photos: return Color(red: 1, green: 0.58, blue: 0.2)
@@ -97,7 +99,7 @@ enum Page: String, CaseIterable, Identifiable, Hashable {
     static let defaultGroups: [[Page]] = [
         [.overview, .connection],
         [.receive, .share, .remote, .apps, .deck],
-        [.clipboard, .notifications, .files, .drop, .activity, .photos, .messages],
+        [.clipboard, .notifications, .files, .drop, .activity, .photos, .phone, .messages],
         [.audio, .camera, .media],
         [.airplay, .shortcuts, .signing, .unlock],
         [.general, .about],
@@ -627,7 +629,8 @@ struct PageView: View {
         case .drop: DropView()
         case .activity: ActivityView()
         case .photos: PhotosView()
-        case .messages: PeerThreadsView() // only a phone's (the sidebar hides it otherwise)
+        case .phone: PhoneView()
+        case .messages: PhoneMessagesView() // this iPhone's, as the computer has them; another phone's: PeerPageView
         case .audio: AudioView()
         case .camera: CameraView()
         case .media: MediaView()

@@ -76,11 +76,31 @@ final class BleServe: NSObject, CBPeripheralManagerDelegate {
             self.wanted = on
             if on, self.pm == nil {
                 // Created only now: an iPhone with computers that advertise never makes one.
-                self.pm = CBPeripheralManager(delegate: self, queue: self.q, options: [CBPeripheralManagerOptionShowPowerAlertKey: false])
+                self.pm = CBPeripheralManager(delegate: self, queue: self.q, options: Self.options)
                 return // peripheralManagerDidUpdateState goes on
             }
             self.advertise()
         }
+    }
+
+    // The service there without advertising: a computer paired with this iPhone finds it on the paired link, also when
+    // iOS stopped the advertising, and what it writes wakes the app. Costs nothing while nobody asks.
+    func hold() {
+        q.async {
+            guard self.pm == nil else { return }
+            self.pm = CBPeripheralManager(delegate: self, queue: self.q, options: Self.options)
+        }
+    }
+
+    private static let options: [String: Any] = [CBPeripheralManagerOptionShowPowerAlertKey: false, CBPeripheralManagerOptionRestoreIdentifierKey: "td.ble.serve"]
+
+    // iOS ended the app and started it again for a computer's request: the service is still there.
+    func peripheralManager(_ pm: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        let all = ((dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService]) ?? []).first { $0.uuid == Self.phoneService }?.characteristics ?? []
+        func find(_ id: CBUUID) -> CBMutableCharacteristic? { all.first { $0.uuid == id } as? CBMutableCharacteristic }
+        guard let c = find(Ble.ctrlId), let u = find(Ble.upId), let d = find(Ble.downId) else { return }
+        ctrl = c; up = u; down = d
+        added = true
     }
 
     // Bluetooth off for TwinDesk: nothing advertised, every computer let go.

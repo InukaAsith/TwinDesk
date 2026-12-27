@@ -28,8 +28,9 @@ enum NavOrder {
     // The pages a kind can have: as connected now, else as such a device usually is.
     static func has(_ p: Page, _ kind: String) -> Bool {
         if fixed.contains(p) || !Modules.isOn(p, Core.shared.store) { return false }
-        if kind == "computer" { return p != .messages }
-        if kind == none { return p != .messages && p != .deck }
+        let mine = Core.shared.ancs.known && !Device.isPad // Phone and Messages: this iPhone's, once a computer has them
+        if kind == "computer" { return mine || p != .messages && p != .phone }
+        if kind == none { return (mine || p != .messages && p != .phone) && p != .deck }
         let peer = Core.shared.peer
         if kind == now { return peerShows(p, peer) }
         let caps: Set<String> = kind == "tv" ? ["tv", "trackpad"] : Peer.defaultCaps(kind)
@@ -98,7 +99,7 @@ extension Page {
     // Shown now: with a phone, only what it and this one can do; Messages only then; the Deck while offered.
     func shown(_ core: Core) -> Bool {
         Modules.isOn(self, core.store) && // General › Modules (ActivityView.swift)
-            (core.peerMode ? peerShows(self, core.peer) : self != .messages && (self != .deck || core.deck.offered))
+            (core.peerMode ? peerShows(self, core.peer) : (self != .messages && self != .phone || core.ancs.known && !Device.isPad) && (self != .deck || core.deck.offered))
     }
 }
 

@@ -50,6 +50,7 @@ struct OverviewView: View {
         let expiring = core.signer.homeCard && core.signer.mine && Signer.expires > 0 && Signer.expires - Date().timeIntervalSince1970 < 7 * 86400
         return homeLiveCards(core, ui) + [
             DeckCard(id: "hero", title: tr("Connection"), group: dev, view: AnyView(Hero())),
+            DeckCard(id: "linkmode", title: tr("How it’s connected"), group: dev, present: core.ancs.known && !Device.isPad, view: AnyView(LinkModeCard())),
             DeckCard(id: "controls", title: core.host?.name ?? tr("Computer"), group: dev, present: controlsOn, view: AnyView(ControlsCard())),
             DeckCard(id: "actions", title: tr("Quick actions"), group: dev, view: AnyView(actions)),
             // Two by two; one left alone in its line fills it (CardDeck).
