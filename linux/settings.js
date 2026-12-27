@@ -201,6 +201,8 @@ function normalize(s) {
       mountFrom: Array.isArray(files.mountFrom) ? files.mountFrom.filter((x) => typeof x === 'string').slice(0, 32) : 'all', // Multi-device: whose shared folders connect here (shared/smb-mesh.js)
       acceptFromMac: bool(files.acceptFromMac, false), // files dragged from the Mac across the edge
       edgeDrag: bool(files.edgeDrag, false), // drag files/folders across the screen edge, both ways (drag.policy)
+      flickThrow: bool(files.flickThrow, false), // files thrown at the border of a device the mouse isn't shared with go to it (shared/flick.js)
+      flick: files.flick === 'none' ? 'none' : 'glow', // the animation where files leave or come in over an edge (shared/flick.js)
       // Copy and paste files with two global shortcuts (fclip.js)
       shortcuts: bool(files.shortcuts, false),
       copyKeys: accel(files.copyKeys, 'Control+Alt+C'),

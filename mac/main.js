@@ -131,6 +131,7 @@ let plugins = null; // the plugins: {open, query()}
 let padShare = null; // controller sharing with the other computer (shared/pad-share.js)
 let unlocker = null; // Biometric unlock from this Mac (shared/unlock-client.js)
 let phoneHub = null; // Calls, Messages and Photos (loadHub); svc.hub is the Mac's sound capture (audiohub.js)
+let flick = null; // the animation of files over an edge (shared/flick.js)
 let fileShelf = null; // File Shelf: its windows (shared/file-shelf.js FileShelves)
 
 const state = {
@@ -922,9 +923,13 @@ app.whenReady().then(() => {
   require('../shared/drive-wake.js').driveWake((t, fn) => peer.on(`t:${t}`, (m) => fn(m)), () => svc.drive, svc.loadDrive); // a computer's shared folder offered here
   // Drop (shared/drop.js): one conversation with every TwinDesk device, through this app's links.
   if (!modulesAtStart.includes('drop')) drop = require('../shared/drop-host.js').start({ selfId: id.macId, name: () => id.macName, os: P.OS.MAC, settings: () => settings, save: () => store.saveSettings(settings), push: pushState, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } } }, () => win);
+  // Flick (shared/flick.js, docs/flick.md): the animation where files leave or come in over an edge. It only listens until then.
+  flick = new (require('../shared/flick.js').Flick)({ dragging: () => svc.drop.dragIn.dragging, settings: () => settings, link: { on: (ev, fn) => peer.on('t:' + ev, fn), send: (m) => peer.sendToClient(m), get current() { return peer.current; } }, language: () => i18n.locale });
+  svc.kvm.onFlick = (e) => flick.cross(e);
+  svc.kvm.onStrip = (m) => flick.strip(m, (side, at) => svc.kvm.flickTo(side, at), (paths) => svc.fileSend.send(paths));
   // Plugins (shared/plugins-app.js, docs/plugins.md): the Plugins window, and the store's plugins that are on.
   plugins = require('../shared/plugins-app.js').start({ system: 'mac', modules: () => Mods.view(settings.modules, modulesAtStart), language: () => i18n.locale, id: () => id.macId, name: () => id.macName, updates: () => settings.updates.auto !== false, link: { on: (ev, fn) => (ev === 'welcome' ? peer.on('client', fn) : ev === 'closed' ? peer.on('closed', fn) : peer.on('t:' + ev, fn)), send: (m) => peer.sendToClient(m), get current() { return peer.current; } },
-    deps: () => ({ settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }) }, () => win);
+    deps: () => ({ flick, settings, t, goTab, state: () => state, discovery, actions, notifs: svc.notifs, devctl: svc.devctl, kvm: svc.kvm, helper: svc.helper, phone: svc.phone, views: svc.phoneViews, drop: svc.drop, files: svc.fileSend, api: svc.localApi && svc.localApi.actions, hub: loadHub, shelf: showFileShelf }) }, () => win);
   // Controller sharing (Camera & Controller › Controller, shared/pad-share.js): a controller here plays on the other
   // computer. A Mac has no virtual controller driver: it only sends.
   {
@@ -1381,7 +1386,7 @@ app.whenReady().then(() => {
     link,
     ...svc,
     hub: loadHub,
-    showFileShelf,
+    showFileShelf, flick: () => flick,
     login,
     refreshPermissions,
     updates,
@@ -1739,6 +1744,7 @@ function loadHub() {
   require('../shared/asked-send.js').wireAsked(hub, svc.drop); // Photos/Files › Save comes back as one Send (#239)
   hub.on('change', pushState);
   hub.on('data', (m) => win && !win.isDestroyed() && win.webContents.send('hub', m));
+  hub.on('drag', (d) => win && !win.isDestroyed() && win.webContents.startDrag(d)); // out of Photos or Phone Files (shared/phoneout.js)
   const popup = () => {
     if (!callwin && (!hub.call || hub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here
     callwin = callwin || require('../shared/callwin.js');

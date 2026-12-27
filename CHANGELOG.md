@@ -27,6 +27,22 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Contacts backup:** a birthday that isn't a real date is kept in the contact's note instead of making a line other apps refuse
   (#754, #756 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
 - **Small pictures in an old kind of BMP** are no longer refused as too big (#755, #757 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).
+- **Drag straight out of the pages** (Windows, Mac and Linux): a photo or video from Photos, a file or folder from Phone Files, a received
+  file from File Sharing › Recent, onto the desktop, a folder or an app. Several selected go together. The file is fetched as the drag
+  starts; let go before it's here and it's kept, so the next drag starts at once. Android and iPhone. Dragging out of Phone Files on an
+  iPhone, and folders on either, need the new phone app.
+- **Flick (file drags):** files dragged over the edge of the screen are seen leaving here and coming in there, with their pictures. With the
+  cursor shared, the drag goes on on the next screen, an Android phone's too, and drops anywhere. Without it, turn on Flick without a shared
+  cursor: pull the file away from the edge, throw it at the edge and let go, and it's in Downloads there. In File Sharing › Settings, where the
+  animation can also be off; nine more are in the Flick plugin. Nothing is drawn until a file is at the border, and nothing runs in between.
+  On Linux it needs X11. [How it works](docs/flick.md).
+- **Flick from your phone:** Files on Android and iPhone starts with your photos. Hold one, or choose several, and flick it off any side of
+  the screen: it comes in on the opposite side of the computer. On iPhone, files held from another app can go over an edge too.
+- **Videos play in Photos,** from Android and iPhone: Play over the picture, with how far it is while it comes. Open plays it in this
+  computer's own player.
+- **File Sharing on Windows and Linux** lists the last files received, each with Show.
+- **iPhone: File Sharing:** Files and Photos show their whole names, TwinDesk Drive is named once, and the tab bar no longer shrinks to a
+  "…" over the list in pages opened from More.
 
 ## 3.5.1
 

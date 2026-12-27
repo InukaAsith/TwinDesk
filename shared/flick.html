@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE. The animation of Flick (flick-page.js, docs/flick.md). -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh }
+#pile, #hazy { position: fixed; left: 0; top: 0; width: 0; height: 0; will-change: transform, opacity; opacity: 0 }
+#hazy { filter: blur(9px) }
+.tile { position: absolute; box-sizing: border-box; border-radius: 16px; box-shadow: 0 14px 38px rgba(0, 0, 0, .36); background: #fff center / cover; overflow: hidden }
+.tile.pic { border: 2.5px solid rgba(255, 255, 255, .85) }
+.tile.dir { background: linear-gradient(#7cc5ff, #4aa3f5); border-radius: 8px 18px 18px 18px }
+.tile span { position: absolute; left: 8%; right: 8%; bottom: 14%; text-align: center; color: #2f7bff; font: 700 24px system-ui, sans-serif; overflow: hidden }
+.tile.doc::before { content: ''; position: absolute; left: 18%; top: 20%; width: 64%; height: 28%; background: linear-gradient(#dfe5ee 0 18%, transparent 18% 41%, #dfe5ee 41% 59%, transparent 59% 82%, #dfe5ee 82%) }
+#count { position: absolute; left: 48px; top: -84px; min-width: 14px; padding: 5px 8px; border-radius: 15px; background: #ff3b4e; color: #fff; text-align: center; font: 700 15px/18px system-ui, sans-serif }
+</style>
+</head>
+<body><canvas id="c"></canvas><div id="hazy"></div><div id="pile"></div><script src="flick-page.js"></script></body>
+</html>

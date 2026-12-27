@@ -426,6 +426,7 @@ fun App(core: Core, resumed: Int) {
                 }
             }
         }
+        if (Flick.pile != null || tab == Tab.Files) FlickHand() // photos held above the page (Flick.kt)
     }
 }
 
@@ -1771,6 +1772,7 @@ private fun FilesPage(core: Core, v: Int) {
         }
     }
 
+    FlickPhotos(core, name) // hold and flick (Flick.kt)
     MacCard(tr("Send to {name}", "name" to name)) {
         MacRow(tr("Send files"), tr("Saved to Downloads on {name}.", "name" to name), first = true, icon = Ico.files) { Primary(tr("Choose…")) { pick.launch("*/*") } }
         MacRow(tr("Copy files"), tr("Paste on {name} with ⌃⌥V", "name" to name), icon = Ico.clipboard) { Secondary(tr("Choose…")) { pickCopy.launch("*/*") } }
@@ -1808,6 +1810,7 @@ private fun FilesPage(core: Core, v: Int) {
     }
     MacCard(tr("From {name}", "name" to name)) {
         MacRow(tr("Drag across the screen edge"), tr("Saved to Downloads › TwinDesk"), first = true, icon = Ico.cursor)
+        if (core.pointer.allowed) SwitchRow(tr("Show files as they come in"), tr("Light at the edge, and the files coming out of it"), core.flickIn.on, icon = Ico.files) { core.store.setFlag("flick.in", it); core.changed() }
         MacRow(tr("Copy on {name} with ⌃⌥C", "name" to name), tr("Paste or save here"), icon = Ico.clipboard)
         MacRow(tr("Drop on the phone window"), tr("Files dropped on its window on {name} save here", "name" to name), icon = Ico.display)
     }

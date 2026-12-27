@@ -457,6 +457,16 @@
   // Back: Esc, Alt+Left and the mouse's back button. To the list where it was.
   window.addEventListener('keydown', (e) => { if (shown && !document.querySelector('dialog') && (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft'))) { e.preventDefault(); go(''); } });
   window.addEventListener('mouseup', (e) => { if (e.button === 3 && shown && !document.querySelector('dialog')) go(''); });
-  window.plugins.onView((x) => { v = x; if (!document.querySelector('dialog')) draw(); });
+  // Opened for one plugin (its page), once the store's list is here.
+  let want = q.get('show') || '';
+  const wanted = () => {
+    if (!want || document.querySelector('dialog') || !(v.store || []).concat(v.plugins).some((x) => x.id === want)) return;
+    const id = want;
+    want = '';
+    go(id);
+  };
+  $('tabs').addEventListener('click', () => { want = ''; }); // they went elsewhere meanwhile
+  window.plugins.onShow((id) => { want = id; wanted(); });
+  window.plugins.onView((x) => { v = x; if (!document.querySelector('dialog')) draw(); wanted(); });
   act({ do: 'get' });
 })();

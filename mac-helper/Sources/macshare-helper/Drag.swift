@@ -29,6 +29,73 @@ final class CatchView: NSView {
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
 }
 
+/// Flick (docs/flick.md): sides whose device the mouse isn't shared with. Files pulled away from one of them and thrown onto
+/// the very border find a clear strip there, any other drag never does; main hears where they are held (`flick {do, side, offset, paths}`), and dropped there they are sent.
+final class FlickEdge: NSView {
+  static let shared = FlickEdge()
+  var sides: [String] = []
+  private var panel: NSPanel?
+  private var side = "", paths: [String] = [], over = false, told = -1.0, looked = -1
+  private var throwing: [String: (near: CGFloat, at: TimeInterval)] = [:] // this drag's: the nearest so far, when pulled away
+
+  /// The left button drags at `p`. `files`: what is on the drag pasteboard, looked at once a drag.
+  func follow(_ p: CGPoint, files: () -> [String]) {
+    guard !over, !DragIn.shared.active else { return }
+    // Pulled 80 pt away from the side, and not over 1.5 s ago: now going back to it.
+    let now = ProcessInfo.processInfo.systemUptime
+    for s in sides {
+      let d = s == "left" ? p.x : s == "right" ? -p.x : s == "top" ? p.y : -p.y
+      let w = throwing[s] ?? (near: d, at: -10)
+      throwing[s] = d > w.near + 80 ? (near: d, at: now) : (near: min(d, w.near), at: w.at)
+    }
+    guard let s = sides.first(where: { Screens.isOuterEdge(p, side: $0) }), now - (throwing[s]?.at ?? -10) < 1.5 else { return }
+    let count = NSPasteboard(name: .drag).changeCount
+    if count != looked { looked = count; paths = files() }
+    guard !paths.isEmpty, !(panel?.isVisible ?? false && side == s) else { return }
+    var id = CGDirectDisplayID(), n: UInt32 = 0
+    guard CGGetDisplaysWithPoint(p, 1, &id, &n) == .success, n > 0 else { return }
+    side = s
+    let d = CGDisplayBounds(id), deep: CGFloat = 2, h = NSScreen.screens.first?.frame.height ?? 0
+    let r = s == "left" ? CGRect(x: d.minX, y: d.minY, width: deep, height: d.height)
+      : s == "right" ? CGRect(x: d.maxX - deep, y: d.minY, width: deep, height: d.height)
+      : s == "top" ? CGRect(x: d.minX, y: d.minY, width: d.width, height: deep)
+      : CGRect(x: d.minX, y: d.maxY - deep, width: d.width, height: deep)
+    if NSApp.activationPolicy() == .prohibited { NSApp.setActivationPolicy(.accessory) }
+    if panel == nil { panel = DragIn.makePanel(self) }
+    panel?.setFrame(NSRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height), display: false)
+    panel?.orderFrontRegardless()
+  }
+
+  /// The button came up: a drop comes a moment later, else the strip goes.
+  func released() {
+    looked = -1
+    throwing = [:]
+    guard panel != nil else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in end(over ? "off" : nil) }
+  }
+
+  private func end(_ what: String?) {
+    if let what = what { tell(what) }
+    over = false
+    panel?.orderOut(nil)
+    panel = nil
+  }
+
+  private func tell(_ what: String) {
+    let at = Screens.offset(CGEvent(source: nil)?.location ?? .zero, side: side)
+    if what == "at" && at == told { return }
+    told = at
+    var e: [String: Any] = ["event": "flick", "do": what, "side": side, "offset": at]
+    if what == "hold" { e["paths"] = paths }
+    emit(e)
+  }
+
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { over = true; tell("hold"); return .copy }
+  override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { tell("at"); return .copy }
+  override func draggingExited(_ sender: NSDraggingInfo?) { if over { end("off") } }
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool { end("drop"); return true }
+}
+
 final class DragIn: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
   static let shared = DragIn()
   private enum Phase { case idle, arming, dragging, cancelling }
@@ -188,7 +255,7 @@ final class DragIn: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
     }
   }
 
-  private static func makePanel(_ v: NSView) -> NSPanel {
+  fileprivate static func makePanel(_ v: NSView) -> NSPanel {
     let w = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     w.isOpaque = false
     w.backgroundColor = NSColor(white: 1, alpha: 0.01) // fully clear windows let clicks through

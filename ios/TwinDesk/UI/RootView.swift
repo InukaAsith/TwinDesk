@@ -180,6 +180,7 @@ struct RootView: View {
     @StateObject private var ui = AppUI.shared
     @Environment(\.horizontalSizeClass) private var width
     @State private var dropping = false
+    @State private var size = CGSize.zero
     @AppStorage(Accent.key) private var accent = ""
 
     var body: some View {
@@ -188,11 +189,10 @@ struct RootView: View {
             .id(accent)
             .environmentObject(ui)
             .tint(TDColor.accent)
-            .onDrop(of: [.fileURL, .item], isTargeted: $dropping) { providers in
-                DropIn.take(providers, core)
-                return core.connected
-            }
+            .background(GeometryReader { g in Color.clear.onAppear { size = g.size }.onChange(of: g.size) { size = $0 } })
+            .onDrop(of: [.fileURL, .item], delegate: FlickDrop(core: core, size: size, over: $dropping)) // dropped, or flicked off a side
             .overlay { if dropping { DropOverlay(name: core.host?.name, connected: core.connected) } }
+            .overlay { FlickHand() } // photos held on File Sharing
             .background(shortcuts)
             .modifier(Covers(ui: ui))
             .sheet(isPresented: Binding(get: { _ = core.tick; return core.mirror.asking && core.pair == nil && ui.cover == nil },
@@ -247,7 +247,7 @@ struct RootView: View {
                         Tab(tr("Search"), systemImage: "magnifyingglass", value: PhoneTab.search, role: .search) { searchStack }
                     }
                 }
-                .modifier(TabBarGlass())
+                .modifier(TabBarGlass(shrinks: ui.tab != .more))
             } else {
                 // Only the open tab is drawn; each keeps its pages (AppUI's paths).
                 Group {
@@ -407,10 +407,12 @@ private struct PairPrompts: ViewModifier {
     }
 }
 
-// iOS 26: the Liquid Glass tab bar shrinks to its selected tab while a page scrolls down.
+// iOS 26: the Liquid Glass tab bar shrinks to its selected tab while a page scrolls down. Not in More: its
+// "…" alone, over the rows of the page open from there, looked like a button of theirs.
 private struct TabBarGlass: ViewModifier {
+    let shrinks: Bool
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(.onScrollDown) } else { content }
+        if #available(iOS 26.0, *) { content.tabBarMinimizeBehavior(shrinks ? .onScrollDown : .never) } else { content }
     }
 }
 

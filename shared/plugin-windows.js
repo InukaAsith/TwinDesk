@@ -137,6 +137,14 @@ class PluginWindows {
     if (!v.view.webContents.isDestroyed()) v.view.webContents.close();
   }
 
+  // ---- ctx.flick ----
+
+  // A plugin's scene for Flick's own window (shared/flick-window.js): what it loads, in the plugin's sandbox. null: it's off.
+  scene(id, html) {
+    const live = this._live(id);
+    return live && insidePath(html, /\.html$/) ? { webPreferences: this._prefs(id, live.dir), file: path.join(live.dir, ...html.split('/')) } : null;
+  }
+
   // ---- ctx.window ----
 
   // [{id, name, x, y, width, height, work, scale, primary, notch}]; notch: {width, height} at the middle of its top, or null.
