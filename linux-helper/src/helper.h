@@ -196,6 +196,11 @@ void touch_leave(int wl);
 // ---- ble.c: Bluetooth LE through BlueZ (Ble.cs's commands and events), its own thread ----
 int ble_handle(const char *line); // 1: a ble*/blp* command, taken
 void ble_shutdown(void);
+void ble_begin(void); // its thread, for ancs.c
+int ble_phone_yield(const char *dev);
+char *ble_phone_info(const char *dev, int secure);
+int ancs_handle(const char *line); // 1: an ancs* command, taken (ancs.c); before ble_handle
+void ancs_shutdown(void);
 int pbap_handle(const char *line); // 1: pbapPull, taken (pbap.c)
 
 double now_ms(void);

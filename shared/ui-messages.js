@@ -640,7 +640,8 @@ UI.tab({
 
 
 // An iPhone's messages (Windows and Linux): what its notifications say (shared/ancslog.js), by who sent them.
-// Read only: ANCS has no way to answer them. Only what came while TwinDesk ran.
+// Texts are answered through the iPhone's own Messages (shared/ancstext.js); chat apps' only there. Only what came
+// while TwinDesk ran.
 if (UI.api.ancsDo) UI.tab({
   id: 'ios-messages',
   variantOf: 'messages',
@@ -649,7 +650,7 @@ if (UI.api.ancsDo) UI.tab({
   title: tr('Messages'),
   icon: 'message',
   color: 'linear-gradient(#64d2ff, #0a84ff)',
-  desc: tr('Read the messages your iPhone gets here, over Bluetooth.'),
+  desc: tr('Read the messages your iPhone gets here, and answer texts, over Bluetooth.'),
   for: ['ios'],
   ancs: true,
   master: { get: (s) => !!(s.ancs && s.ancs.notif && s.ancs.mode !== 'app'), set: (v) => UI.api.setAncs({ notif: v }) },
@@ -671,8 +672,39 @@ if (UI.api.ancsDo) UI.tab({
     const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
     const bubbles = el('div', { class: 'hub-bubbles', attrs: { 'data-literal': '' } });
     const scroll = el('div', { class: 'hub-conv-scroll' }, [bubbles]);
-    const note = el('div', { class: 'hint hub-group-note', text: tr('Reply on the iPhone: TwinDesk can’t send its messages yet.') });
-    const conv = el('div', { class: 'hub-conv', hidden: true }, [head, scroll, note]);
+    const note = el('div', { class: 'hint hub-group-note' });
+    const box = el('textarea', { class: 'hub-compose', rows: 1, placeholder: tr('Reply'), attrs: { 'aria-label': tr('Reply'), maxlength: '2000' } });
+    const go = UI.button(tr('Send'), () => answer(), 'primary');
+    box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); answer(); } });
+    const compose = el('div', { class: 'hub-compose-row' }, [box, go]);
+    const conv = el('div', { class: 'hub-conv', hidden: true }, [head, scroll, note, compose]);
+    const drafts = new Map(); // conversation -> what's written and not sent
+    const says = new Map(); // conversation -> why the last one didn't go
+    let sending = '';
+    const here = /Linux/.test(navigator.platform || '') ? tr('this computer') : tr('this PC');
+    const WHY = {
+      refused: tr('The iPhone doesn’t allow it yet: Settings › Bluetooth › ⓘ beside {computer} › Show Message Notifications.', { computer: here })
+        + (/Linux/.test(navigator.platform || '') ? ` ${tr('Not there? iOS offers it only to a car or headset: put {line} under [General] in /etc/bluetooth/main.conf, restart Bluetooth and pair the iPhone again.', { line: 'Class = 0x000408' })}` : ''),
+      none: tr('The iPhone doesn’t offer its messages over Bluetooth. Pair it again from its Bluetooth settings.'),
+      away: tr('The iPhone couldn’t be reached. Keep it near, with Bluetooth on.'),
+      who: tr('TwinDesk couldn’t tell which number this is, so it sent nothing. Reply on the iPhone.'),
+      group: tr('Reply to group messages on the iPhone.'),
+    };
+    function answer() {
+      const key = open;
+      const text = box.value.trim();
+      if (!key || !text || sending) return;
+      sending = key;
+      says.delete(key);
+      paint();
+      Promise.resolve(send({ do: 'reply', key, text })).catch(() => null).then((r) => {
+        sending = '';
+        if (r && r.ok) { drafts.delete(key); if (open === key) box.value = ''; }
+        else says.set(key, r && r.maybe ? tr('No answer from the iPhone: look there whether it was sent before sending it again.') : WHY[r && r.why] || tr('It wasn’t sent. Try again.'));
+        paint();
+        if (open === key) { scroll.scrollTop = scroll.scrollHeight; box.focus(); }
+      });
+    }
     const none = el('div', { class: 'hub-empty hub-conv-empty', text: tr('Choose a conversation') });
     const bar = el('div', { class: 'msg-bar' }, [pills.el, clear]);
     const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [search]), list]), conv, none]);
@@ -688,7 +720,7 @@ if (UI.api.ancsDo) UI.tab({
           el('span', { class: 'hub-thread-top' }, [el('span', { class: 'hub-thread-name', text: x.name }), el('span', { class: 'hub-thread-time', text: UI.clock(x.at) })]),
           el('span', { class: 'hub-thread-snippet', text: `${x.sms ? '' : `${appOf(x)} · `}${last.text}` }),
         ])]);
-        b.onclick = () => { open = x.key; if (x.unread) send({ do: 'seen', key: x.key }); paint(); scroll.scrollTop = scroll.scrollHeight; };
+        b.onclick = () => { if (open) drafts.set(open, box.value); open = x.key; box.value = drafts.get(open) || ''; if (x.unread) send({ do: 'seen', key: x.key }); paint(); scroll.scrollTop = scroll.scrollHeight; };
         return b;
       }));
       if (!rows.length) list.append(el('div', { class: 'hub-empty', text: query ? tr('Nothing found') : tr('Messages that come while TwinDesk runs show here') }));
@@ -699,7 +731,14 @@ if (UI.api.ancsDo) UI.tab({
       if (!x) return;
       const end = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 40;
       head.replaceChildren(UI.avatar(x.name), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: x.name }), el('div', { class: 'hint', text: appOf(x) })]));
-      bubbles.replaceChildren(...x.items.map((m) => el('div', { class: 'hub-bubble in' }, [m.from ? el('div', { class: 'hub-from', text: m.from }) : null, el('div', { class: 'hub-text', text: m.text }), el('div', { class: 'hub-status', text: UI.clock(m.at) })].filter(Boolean))));
+      const at = [...x.items].reverse().find((m) => !m.mine);
+      const can = x.sms && !!(UI.state.ancs && UI.state.ancs.replies) && !!at && !at.from;
+      compose.hidden = !can;
+      box.disabled = go.disabled = sending !== '';
+      go.textContent = sending === x.key ? tr('Sending…') : tr('Send');
+      note.textContent = can ? says.get(x.key) || '' : x.sms ? WHY.group : tr('Reply in the app on the iPhone: only text messages can be answered here.');
+      note.hidden = !note.textContent;
+      bubbles.replaceChildren(...x.items.map((m) => el('div', { class: `hub-bubble ${m.mine ? 'out' : 'in'}` }, [m.from ? el('div', { class: 'hub-from', text: m.from }) : null, el('div', { class: 'hub-text', text: m.text }), el('div', { class: 'hub-status', text: m.maybe ? `${UI.clock(m.at)} · ${tr('Not sure it was sent')}` : UI.clock(m.at) })].filter(Boolean))));
       if (end) scroll.scrollTop = scroll.scrollHeight;
     }
     let stamp = -1;

@@ -604,6 +604,8 @@ function start() {
     helper, name: () => ancs.name || (settings.ancs.dev && settings.ancs.dev.name) || 'iPhone',
     allowed: () => settings.ancs.book === true, allow: (v) => { settings.ancs.book = v; saveSettings(); }, onChange: () => ancs.onChange(),
   });
+  // Its texts, answered from the Messages page (shared/ancstext.js).
+  ancs.text = new (require('../../shared/ancstext.js').AncsText)({ helper, name: ancs.book.name, log: ancs.log, book: () => ancs.book.contacts });
   // Its calls in the call window, and on this computer after Answer where that's possible (shared/ancscall.js).
   ancsCalls = new (require('../../shared/ancscall.js').AncsCalls)({
     ancs, on: () => settings.ancs.talk !== false, rings: () => settings.ancs.ring !== false, onChange: pushState,

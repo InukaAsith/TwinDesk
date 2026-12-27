@@ -637,6 +637,8 @@ function start() {
     helper, name: () => ancs.name || (settings.ancs.dev && settings.ancs.dev.name) || 'iPhone', addr: () => (settings.ancs.dev && settings.ancs.dev.addr) || ancs.addr,
     allowed: () => settings.ancs.book === true, allow: (v) => { settings.ancs.book = v; saveSettings(); }, onChange: () => ancs.onChange(),
   });
+  // Its texts, answered from the Messages page (shared/ancstext.js).
+  ancs.text = new (require('../../shared/ancstext.js').AncsText)({ helper, name: ancs.book.name, addr: () => (settings.ancs.dev && settings.ancs.dev.addr) || ancs.addr, log: ancs.log, book: () => ancs.book.contacts });
   // Its calls in the call window, and on this computer after Answer where that's possible (shared/ancscall.js).
   ancsCalls = new (require('../../shared/ancscall.js').AncsCalls)({
     ancs, on: () => settings.ancs.talk !== false, rings: () => settings.ancs.ring !== false, onChange: pushState,
@@ -775,7 +777,7 @@ function start() {
     applyMesh: () => autoJoin && autoJoin.schedule(),
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, applyNet, joinHotspot, openBluetoothSettings,
+    get net() { return net; }, get wifi() { return wifi; }, get ancs() { return ancs; }, tellBond, deviceName: () => device.name, applyNet, joinHotspot, openBluetoothSettings,
     checkFirewall, fixFirewall, fixInput, leaveInputGroup, removeInput, setStartup, onApp: () => { updateTray(buildState()); applyLocalApi(); if (awake) awake.update(); }, onLanguage: changeLanguage, onLook: () => { theme.setPref(settings.ui.theme); if (tray) tray.setImage(trayIcon()); } });
   // Two-way switches per pair (shared/pairsync-mesh.js): every device's pair on its own session; the
   // settings hold the pair of the device the pages show (no ReZume or Remote here).
@@ -1376,6 +1378,8 @@ const iosNow = () => iosSessions().length > 0;
 const iosNear = () => iosNow() || (!!bleHost && bleHost.list().some((g) => g.os === P.OS.IOS)) || (!!blePhones && blePhones.list().some((f) => f.os === P.OS.IOS));
 // An iPhone in a session, told how this computer's Bluetooth is (ble.host; steady: Bluetooth stability over battery).
 function tellBleHost(ctx) { try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: true, ble: settings.net.ble !== false, steady: settings.net.bleSteady === true }); } catch (_) { /* gone */ } }
+// Every iPhone in a session: pair over Bluetooth now, or that's over (shared/ancsmanager.js bond).
+function tellBond(m) { for (const c of iosCtxs) { try { hostServer.send(c, { t: P.T.ANCS_BOND, ...m }); } catch (_) { /* gone */ } } }
 
 // An iPhone or iPad linked over Bluetooth but not in a session (it links only to computers it's
 // paired with): invited now and then, which wakes TwinDesk there to come back (its Ble.swift).

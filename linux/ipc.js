@@ -351,6 +351,12 @@ function setupIpc(ctx) {
   handle('muteNotifApp', (arg) => arg && typeof arg.app === 'string' && notifs.setMuted(arg.app.slice(0, 300), arg.muted === true));
   // iPhone notifications/calls/now-playing/battery over Bluetooth (ANCS; ancsmanager.js).
   handle('setAncs', (partial) => change('ancs', require('../shared/ancsmanager.js').merge(settings.ancs, partial), () => { if (ctx.ancs) ctx.ancs.applySettings(); }));
+  // Pairing the iPhone over Bluetooth from here (shared/ancsmanager.js bond): on {watch}, or off.
+  handle('ancsBond', (o) => {
+    if (!ctx.ancs) return;
+    if (!o) ctx.ancs.bondStop(ctx.tellBond);
+    else ctx.ancs.bond(ctx.deviceName(), { watch: o.watch === true, tell: ctx.tellBond });
+  });
   handle('ancsScan', () => { if (ctx.ancs) ctx.ancs.scan(); }); // this computer's Bluetooth, and the iPhones paired with it
   handle('ancsMedia', (m) => { if (ctx.ancs) ctx.ancs.mediaControl(String((m && m.a) || m || '')); });
   handle('ancsCall', (m) => { if (ctx.ancs) ctx.ancs.callAction(m && m.uid, String((m && m.a) || '')); });

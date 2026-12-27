@@ -224,8 +224,8 @@
   // ---- the popup ----
   let open = null;
   // at: '' from the start, 'bluetooth' the Bluetooth part alone.
-  // again: pair it over Bluetooth even with one paired here already.
-  function connect(at = '', again = false) {
+  // again: pair it over Bluetooth even with one paired here already. alone: without the TwinDesk app there.
+  function connect(at = '', again = false, alone = false) {
     if (open) return;
     const ORDER = at === 'bluetooth' ? ['bluetooth', 'done'] : ['check', 'pair', 'choose', 'bluetooth', 'done'];
     let step = ORDER[0];
@@ -277,11 +277,11 @@
       el('figcaption', {}, [el('b', { text: `${i + 1}. ${x.title}` }), el('span', { text: x.text })])])))]);
     const openBt = openBluetoothBtn('');
     const btExtra = [openBt, UI.button(t('Check again'), scan)].filter(Boolean);
-    // This computer pairs it itself (Windows, shared/ancsmanager.js bond): a code for the TwinDesk app on the
-    // iPhone, which advertises so this PC finds it; no Phone Link. Or, with an adapter that can, no app at all.
+    // This computer pairs it itself (Windows and Linux, shared/ancsmanager.js bond): a code for the TwinDesk app on
+    // the iPhone, which advertises so this computer finds it; no Phone Link. Or, with an adapter that can, no app at all.
     const own1 = !!UI.api.ancsBond;
     const linkBtn = (label, fn) => { const b = el('button', { class: 'im-link', text: label, attrs: { type: 'button' } }); b.onclick = fn; return b; };
-    let watch = false;
+    let watch = alone;
     let asked = false; // the pairing was started for this step
     let bondUrl = '';
     let code = false; // the QR code, though the iPhone in session was asked by itself
@@ -294,11 +294,11 @@
     const bondPin = el('span', { class: 'code' });
     const bondAsk = el('div', { class: 'im-ask' }, [art('ios-code', 'ancs'), bondPin]);
     const bondOk = el('div', { class: 'im-ask' }, [art('ios-allow', 'ancs')]); // paired: the code gone at once
-    const bondDone = el('div', { class: 'im-ask' }, [art('ios-share', 'ancs'), el('div', { class: 'label', text: t('One switch is left on the iPhone: Settings › Bluetooth › ⓘ beside this PC › Share System Notifications.') })]);
+    const bondDone = el('div', { class: 'im-ask' }, [art('ios-share', 'ancs'), el('div', { class: 'label', text: t('One switch is left on the iPhone: Settings › Bluetooth › ⓘ beside {computer} › Share System Notifications.', { computer: here() }) })]);
     const WHY = {
       timeout: t('The iPhone wasn’t found in time. Keep TwinDesk open on it, with Bluetooth on.'),
       declined: t('The iPhone didn’t accept. Tap Pair when it asks.'),
-      stale: t('The iPhone forgot an earlier pairing. Remove it in this PC’s Bluetooth settings too, then try again.'),
+      stale: t('The iPhone forgot an earlier pairing. Remove it in the Bluetooth settings of {computer} too, then try again.', { computer: here() }),
       helper: t('TwinDesk’s helper restarted. Try again.'),
       radio: t('Bluetooth is off here, or its adapter can’t do this'),
       adapter: t('Bluetooth is off here, or its adapter can’t do this'),
@@ -339,7 +339,7 @@
         olBond.dataset.k = k;
         olBond.replaceChildren(...(watch ? [
           t('On the iPhone, open Settings › Bluetooth and keep it open.'),
-          t('Tap this PC under Other Devices.'),
+          t('Tap {computer} under Other Devices.', { computer: here() }),
           t('Tap Pair.'),
         ] : [
           t('Point the iPhone’s camera at this code and open the link. It needs the TwinDesk app, but no Wi-Fi.'),
@@ -348,9 +348,9 @@
         ]).map((x) => el('li', { text: x })));
         bondLinks.replaceChildren(
           ...(s.ancs && s.ancs.caps && s.ancs.caps.self ? [linkBtn(watch ? t('Use the TwinDesk app instead') : t('Without the app (experimental)'), () => { stopBond(); watch = !watch; startBond(); paint(); })] : []),
-          linkBtn(t('Use Phone Link instead'), () => { close(); UI.go('iossign'); if (page) page.show('connect'); if (page && page.guide) page.guide(); }));
+          linkBtn(win ? t('Use Phone Link instead') : t('Use Bluetooth settings instead'), () => { close(); UI.go('iossign'); if (page) page.show('connect'); if (page && page.guide) page.guide(); }));
       }
-      if (st === 'failed') say(t('That didn’t work'), WHY[p.why] || t('Windows couldn’t pair it. Try again.'), 'bad');
+      if (st === 'failed') say(t('That didn’t work'), (watch && p.why === 'timeout' && t('The iPhone didn’t pair in time. Keep Settings › Bluetooth open on it.')) || WHY[p.why] || (win ? t('Windows couldn’t pair it. Try again.') : t('It couldn’t be paired. Try again.')), 'bad');
       else say(t('Pair over Bluetooth'), t('Needed once, for notifications and calls.'));
     }
     const bondFailed = () => own1 && asked && UI.state.ancs && UI.state.ancs.bond && UI.state.ancs.bond.state === 'failed';
@@ -367,7 +367,7 @@
         ['call', t('Incoming calls'), bt ? t('Shown here, to answer or decline') : t('Needs Bluetooth (Hybrid or ANCS only)'), bt ? 'ok' : 'off'],
         ['speaker', t('Now playing and battery'), app && bt ? t('From either one, whichever is connected') : app ? t('Through the TwinDesk app') : t('Over Bluetooth'), 'ok'],
         ['folder', t('Files, clipboard, photos and screen'), app ? id === 'hybrid' ? t('Through the TwinDesk app') : t('While the TwinDesk app is connected') : t('Wait until TwinDesk is opened on the iPhone'), app ? 'ok' : 'warn'],
-        ['ask', t('Replying to texts'), t('Not in TwinDesk yet'), 'off'],
+        ['ask', t('Replying to texts'), bt ? t('Text messages, over Bluetooth. Not groups or chat apps.') : t('Needs Bluetooth (Hybrid or ANCS only)'), bt ? 'ok' : 'off'],
       ];
     }
     const giveRows = (box, id) => {
@@ -519,7 +519,8 @@
       head(t('Notifications & Calls only (ANCS)'), t('Notifications, calls, what’s playing and the battery, over Bluetooth. Nothing to install on the iPhone.'), () => show('')),
       UI.card(t('iPhones near {computer}', { computer: here() }), [list,
         UI.api.ancsBond ? UI.row(t('Pair an iPhone'), t('With a QR code and the TwinDesk app on it. Nothing else is needed.'), [UI.button(t('Pair'), () => connect('bluetooth', true), 'primary')]) : null,
-        UI.row(UI.api.ancsBond ? t('Without the TwinDesk app') : t('Don’t see it?'), UI.api.ancsBond ? t('Phone Link can make the pairing instead, once.') : t('It has to be paired over Bluetooth once.'), [UI.button(t('Show the guide'), () => show('guide'), 'small')])].filter(Boolean),
+        UI.row(UI.api.ancsBond ? t('Without the TwinDesk app') : t('Don’t see it?'), !UI.api.ancsBond ? t('It has to be paired over Bluetooth once.') : win ? t('Phone Link can make the pairing instead, once.') : t('Pair it from the iPhone’s own Bluetooth settings (experimental).'), [
+          UI.api.ancsBond && !win ? UI.button(t('Pair'), () => connect('bluetooth', true, true), 'small') : null, UI.button(t('Show the guide'), () => show('guide'), 'small')].filter(Boolean))].filter(Boolean),
       { actions: [UI.button(t('Refresh'), scan, 'small')] }),
     ]);
     const guideBtns = el('div', { class: 'im-btns' }, [openBluetoothBtn('primary im-big'), UI.button(t('I’ve paired it'), () => { scan(); show('ancs'); }, 'im-big')].filter(Boolean));

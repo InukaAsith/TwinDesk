@@ -56,6 +56,7 @@ static void lane_inject(double dx, double dy) {
 
 static void dispatch(const char *line) {
   capture_touch(); // any command resets the dead-man timer
+  if (ancs_handle(line)) return; // an iPhone's notifications and its pairing
   if (ble_handle(line)) return; // Bluetooth: ble.c's thread, both backends
   if (pbap_handle(line)) return; // an iPhone's contacts and calls
   JObj *c = json_parse(line);
@@ -254,6 +255,7 @@ static void dispatch(const char *line) {
 }
 
 static void quit(int code) {
+  ancs_shutdown();
   ble_shutdown();
   if (wl) {
     wl_shutdown();
