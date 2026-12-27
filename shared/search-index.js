@@ -202,6 +202,9 @@ function direction(q) {
   if (devs.length === 1) return devs[0].to ? (devs[0].d === 'p' ? 'c2p' : 'p2c') : (devs[0].d === 'p' ? 'p2c' : 'c2p');
   const a = devs[0].d, b = devs.find((x) => x.d !== a);
   if (!b) return '';
+  // The one after to/on/onto… is where it goes ("audio to phone from pc"), wherever it comes.
+  const dest = devs.find((x) => x.to && devs.some((y) => y.d !== x.d));
+  if (dest) return dest.d === 'p' ? 'c2p' : 'p2c';
   return a === 'c' ? 'c2p' : 'p2c';
 }
 

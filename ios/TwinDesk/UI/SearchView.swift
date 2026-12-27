@@ -248,6 +248,10 @@ enum SearchMatch {
         guard let first = devs.first else { return "" }
         if devs.count == 1 { return first.1 ? (first.0 == "p" ? "c2p" : "p2c") : (first.0 == "p" ? "p2c" : "c2p") }
         if !devs.contains(where: { $0.0 != first.0 }) { return "" }
+        // The one after to/on/onto… is where it goes ("audio to phone from pc"), wherever it comes.
+        if let dest = devs.first(where: { x in x.1 && devs.contains(where: { $0.0 != x.0 }) }) {
+            return dest.0 == "p" ? "c2p" : "p2c"
+        }
         return first.0 == "c" ? "c2p" : "p2c"
     }
 
