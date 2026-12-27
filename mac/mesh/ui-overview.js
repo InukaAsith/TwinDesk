@@ -63,9 +63,9 @@ UI.tab({
     hotspotBtn.hidden = true;
     const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
     // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
-    const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
-      t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
-      [UI.button(t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
+    const iphoneConn = UI.iphone && api.qrPair ? UI.card(window.I18n.t('iPhone or iPad'), [UI.row(window.I18n.t('Connect an iPhone or iPad'),
+      window.I18n.t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
+      [UI.button(window.I18n.t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device mac' }), macName]),
