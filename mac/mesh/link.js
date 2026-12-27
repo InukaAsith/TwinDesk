@@ -325,19 +325,21 @@ class Link extends EventEmitter {
     if (!p) return [];
     const seenObj = seen !== undefined ? seen : this.resolveAddress(p.macId);
     const byKey = new Map();
-    const add = (address, port, fromSeen) => {
+    // fromSeen: an address to prove and then keep; live: discovery sees it now (peerLan is what the peer
+    // said last session, perhaps on another network: it never keeps Tailscale from being tried).
+    const add = (address, port, fromSeen, live = fromSeen) => {
       if (typeof address !== 'string' || !address) return;
       const prt = validPort(port) ? port : p.port;
       if (!validPort(prt)) return;
       const key = `${address}:${prt}`;
       if (byKey.has(key)) return;
-      byKey.set(key, { address, port: prt, key, rank: this._rank(address, ifaces), fromSeen });
+      byKey.set(key, { address, port: prt, key, rank: this._rank(address, ifaces), fromSeen, live });
     };
     if (seenObj && typeof seenObj.address === 'string') add(seenObj.address, seenObj.port, true);
     if (seenObj && seenObj.addrs && typeof seenObj.addrs.values === 'function') {
       for (const a of seenObj.addrs.values()) if (a && typeof a.address === 'string') add(a.address, a.port, true);
     }
-    for (const addr of this.peerLan) add(addr, this.peerLanPort || p.port, true);
+    for (const addr of this.peerLan) add(addr, this.peerLanPort || p.port, true, false);
     add(p.address, p.port, false);
     return [...byKey.values()];
   }
@@ -352,13 +354,13 @@ class Link extends EventEmitter {
     const cands = this._collectCandidates(seen, ifaces);
     const storedKey = `${p.address}:${p.port}`;
     let best = null;
-    let hasEligibleSeen = false;
+    let hasEligibleLive = false;
     for (const c of cands) {
       if (this.badAt.has(c.key) || this._isCooledDown(c.key, now)) continue;
-      if (c.fromSeen) hasEligibleSeen = true;
+      if (c.live) hasEligibleLive = true;
       if (!best || c.rank > best.rank || (c.rank === best.rank && c.key === storedKey)) best = c;
     }
-    if (!hasEligibleSeen) {
+    if (!hasEligibleLive) {
       const tailAddr = Tailnet.pick({ address: p.address, seen: null, tail: p.tail, attempt: this.attempt });
       const tailKey = `${tailAddr}:${p.port}`;
       if (tailAddr !== p.address && !this.badAt.has(tailKey) && !this._isCooledDown(tailKey, now)) {

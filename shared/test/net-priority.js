@@ -69,6 +69,21 @@ function startWssServer(tlsCreds, onConn) {
   assert.strictEqual(wsUrl('fe80::1', 47800), 'wss://[fe80::1]:47800');
   assert.strictEqual(wsUrl('[::1]', 47800), 'wss://[::1]:47800');
 
+  // 1b. Away from home: the peer's addresses from the last session never keep Tailscale from being tried
+  {
+    const Tailnet = require('../tailnet.js');
+    const pick = Tailnet.pick;
+    Tailnet.pick = (o) => pick({ ...o, on: true, here: () => ['100.64.0.1'] });
+    const link = Object.create(Link.prototype);
+    Object.assign(link, { pairing: { macId: 'm', address: '192.168.1.5', port: 47800, tail: ['100.64.0.2'] }, peerLan: ['192.168.1.6'], peerLanPort: 47800,
+      badAt: new Set(), upgradeCooldown: new Map(), getIfaces: () => [], rankAddress: () => 2, resolveAddress: () => null, attempt: 1 });
+    assert.strictEqual(link._pickDialTarget(null).address, '100.64.0.2');
+    assert.notStrictEqual(link._pickDialTarget({ address: '192.168.1.6', port: 47800 }).address, '100.64.0.2', 'seen on this network: no detour');
+    link.attempt = 2;
+    assert.notStrictEqual(link._pickDialTarget(null).address, '100.64.0.2', 'every other attempt');
+    Tailnet.pick = pick;
+  }
+
   // 2. Discovery ranking, stickiness, stale eviction, and ask(address) actual respondent
   {
     const ranks = { '10.77.44.2': 4, '192.168.0.79': 3, '192.168.0.89': 2, '192.168.0.90': 2 };
