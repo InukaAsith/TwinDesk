@@ -11,7 +11,7 @@ const SCHEMES = { sms: 'sms', smsto: 'sms', mms: 'sms', mmsto: 'sms', tel: 'tel'
 
 function parse(arg) {
   const s = typeof arg === 'string' ? arg.trim() : '';
-  const m = /^([a-z]+):(?:\/\/)?([^?#]*)(?:\?([^#]*))?/i.exec(s);
+  const m = /^([a-z]+):(?:\/\/)?([^?&#]*)(?:[?&]([^#]*))?/i.exec(s); // sms:+1&body=hi is Apple's form
   if (!m || s.length > 4000) return null;
   const kind = SCHEMES[m[1].toLowerCase()];
   if (!kind) return null;
