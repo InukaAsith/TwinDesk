@@ -5,7 +5,7 @@
 import Foundation
 
 @propertyWrapper
-final class Locked<T> {
+final class Synced<T> {
     private let lock = NSLock()
     private var value: T
     init(wrappedValue: T) { value = wrappedValue }
