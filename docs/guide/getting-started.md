@@ -78,7 +78,8 @@ from the phone, that's **Files › Accept files from** the phone, on the compute
 its **apps in windows**, **touch**, your **mouse and keyboard on the phone**, its **camera** and its
 **sound** go through wireless debugging:
 
-1. Connect › the wireless debugging card (on the computer or the phone) walks you through it.
+1. On the computer, **Connection › Connect an Android phone or tablet** walks you through it, from installing
+   the app on. The wireless debugging card (on the computer or the phone) has the steps too.
 2. On the phone: **Developer options › Wireless debugging › Pair device with pairing code**, and type
    the code on the computer, or in TwinDesk's notification on the phone.
 3. From then on TwinDesk turns wireless debugging on when it needs it and follows its port.

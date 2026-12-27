@@ -23,6 +23,8 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 - **Plugins can ask you on your phone:** a notification with Allow and Deny, also while the plugin's page is closed. Allowing needs the phone unlocked.
 - **For plugins:** a page on the phone can use its clipboard, share sheet, voice, motion, vibration and screen, each only when the plugin
   says so ([how](docs/plugins.md#a-page-on-the-phone)). The phone's notifications say whether they have a picture, and give it.
+- **Connect an Android phone, step by step:** Connection has a guide in a popup, like the iPhone’s. It pairs with a QR code, also gets the app on the
+  phone, sets up wireless debugging with your phone maker’s own steps, and shows what works. Set Up on the phone’s Home opens the debugging part.
 - **For plugins:** a plugin can stream a song, a film or a picture to its own pages, piece by piece, also from another computer, and a window
   with a frame can fill the screen ([how](docs/plugins.md#streams), #773 by [@icariantk](https://github.com/icariantk)).
 - **Bluetooth setup guide** under the Bluetooth switches in General (#768, #770 by [@r1shabhsharma05](https://github.com/r1shabhsharma05)).

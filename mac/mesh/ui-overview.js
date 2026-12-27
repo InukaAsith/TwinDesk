@@ -62,6 +62,7 @@ UI.tab({
     const hotspotBtn = UI.button(tr('Connect with hotspot'), () => api.netWifi('hotspot'), 'small'); // a phone's, this Mac joins
     hotspotBtn.hidden = true;
     const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
+    const androidConn = UI.android ? UI.android.card() : null; // an Android phone: the same popup for it (shared/ui-android.js)
     // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
     const iphoneConn = UI.iphone && api.qrPair ? UI.card(window.I18n.t('iPhone or iPad'), [UI.row(window.I18n.t('Connect an iPhone or iPad'),
       window.I18n.t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
@@ -102,6 +103,7 @@ UI.tab({
           UI.card('', [addrRow, ipRow]),
           UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
+          ...(androidConn ? [androidConn] : []),
           ...(iphoneConn ? [iphoneConn] : []),
           hero,
       ] },
