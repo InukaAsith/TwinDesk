@@ -21,6 +21,10 @@ private let sessionTapCallback: CGEventTapCallBack = { _, type, event, _ in
   Capture.shared.handleSession(type, event)
 }
 
+private let wheelTapCallback: CGEventTapCallBack = { _, type, event, _ in
+  Capture.shared.handleWheel(type, event)
+}
+
 private func now() -> Double { ProcessInfo.processInfo.systemUptime }
 
 // Hiding the pointer from a background process needs the window server's "SetsCursorInBackground"
@@ -56,6 +60,10 @@ final class Capture {
   static let shared = Capture()
 
   private var tap: CFMachPort?
+  private var wheelTap: CFMachPort?
+  private var wheelDrain = WheelMomentumDrain()
+  private var wheelDrainWork: DispatchWorkItem?
+  private var forwardedSessionWheel = false
   private var sessionTap: CFMachPort?
   private var sessionTapEnabled = false
   private let ownPid = Int32(getpid())
@@ -201,6 +209,68 @@ final class Capture {
     return true
   }
 
+  // A separate wheel-only session tap keeps keyboard sharing independent and runs
+  // after HID wheel filters (e.g. LinearMouse) that may swallow HID events and post
+  // processed pixel streams plus companion gestures directly to the session.
+  private func setWheelTapEnabled(_ on: Bool) {
+    if on && wheelTap == nil {
+      let mask = (CGEventMask(1) << CGEventType.scrollWheel.rawValue)
+        | (CGEventMask(1) << CGEventMask(wheelCompanionGestureType))
+      guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .defaultTap,
+                                      eventsOfInterest: mask, callback: wheelTapCallback, userInfo: nil) else {
+        log("wheel session tap unavailable; using HID")
+        return
+      }
+      wheelTap = t
+      CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+    }
+    if let t = wheelTap { CGEvent.tapEnable(tap: t, enable: on) }
+  }
+
+  private func beginWheelDrain() {
+    wheelDrainWork?.cancel()
+    wheelDrain.begin(until: now() + 1.5)
+    let work = DispatchWorkItem { [weak self] in
+      guard let self = self, !(self.capturing && self.capMouse) else { return }
+      self.cancelWheelDrain()
+    }
+    wheelDrainWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+  }
+
+  private func cancelWheelDrain() {
+    wheelDrainWork?.cancel()
+    wheelDrainWork = nil
+    wheelDrain.cancel()
+    if !capturing || !capMouse { setWheelTapEnabled(false) }
+  }
+
+  func handleWheel(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      if (capturing && capMouse) || wheelDrain.active { setWheelTapEnabled(true) }
+      return Unmanaged.passUnretained(event)
+    }
+    if capturing && capMouse {
+      switch wheelAction(event, atSession: true, sessionEnabled: true,
+                         sharingMouse: true, injectedMark: injectedMark) {
+      case .pass:
+        return Unmanaged.passUnretained(event)
+      case .swallow:
+        return nil
+      case let .forward(mode, dx, dy):
+        forwardedSessionWheel = true
+        ev(["t": "k.wh", "mode": mode, "dx": dx, "dy": dy])
+        return nil
+      }
+    }
+    if wheelDrain.shouldSwallowSession(event, now: now(), injectedMark: injectedMark) {
+      if !wheelDrain.active { cancelWheelDrain() }
+      return nil
+    }
+    if !wheelDrain.active { cancelWheelDrain() }
+    return Unmanaged.passUnretained(event)
+  }
+
   private func ensureSessionTap() -> Bool {
     if sessionTap != nil { return true }
     let mask = CGEventMask(1) << CGEventType.keyDown.rawValue | CGEventMask(1) << CGEventType.keyUp.rawValue
@@ -293,6 +363,9 @@ final class Capture {
       self.stopCapture(side: nil, offset: nil)
       emit(["event": "captureEnded", "reason": "deadman"])
     }
+    cancelWheelDrain()
+    forwardedSessionWheel = false
+    setWheelTapEnabled(mouse)
     setSessionTapEnabled(keyboard)
   }
 
@@ -301,6 +374,13 @@ final class Capture {
     capturing = false
     crossingWatch = false
     hkPending = nil
+    let drain = forwardedSessionWheel && wheelTap != nil
+    forwardedSessionWheel = false
+    if drain {
+      beginWheelDrain()
+    } else {
+      cancelWheelDrain()
+    }
     setSessionTapEnabled(false)
     deferredKeys.removeAll()
     for action in syntheticMods.releaseAll(remoteDown: &remoteDown) {
@@ -797,7 +877,10 @@ final class Capture {
   /// While capturing: send what the gesture means (k.ge) and swallow it, so it doesn't also act on
   /// this Mac. At home: pass it through.
   private func onGesture(_ e: CGEvent) -> Bool {
-    guard capturing && capMouse else { return false }
+    guard capturing && capMouse else {
+      if wheelDrain.active { cancelWheelDrain() }
+      return false
+    }
     guard gestures else { return true }
     if e.getIntegerValueField(Capture.fHidType) == 23 { // dock swipe
       // Streamed as it happens (a Mac on the other side replays it, so Spaces and Mission Control
@@ -1002,14 +1085,13 @@ final class Capture {
           : type == .rightMouseDown || type == .rightMouseUp ? 1 : Int(e.getIntegerValueField(.mouseEventButtonNumber))
         ev(["t": isDown ? "k.md" : "k.mu", "b": b])
       } else if type == .scrollWheel {
-        if e.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 {
-          ev(["t": "k.wh", "mode": "pixel",
-              "dx": -e.getDoubleValueField(.scrollWheelEventPointDeltaAxis2),
-              "dy": -e.getDoubleValueField(.scrollWheelEventPointDeltaAxis1)])
-        } else {
-          ev(["t": "k.wh", "mode": "line",
-              "dx": -e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2),
-              "dy": -e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)])
+        let enabled = wheelTap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false
+        switch wheelAction(e, atSession: false, sessionEnabled: enabled,
+                           sharingMouse: true, injectedMark: injectedMark) {
+        case .pass: return false
+        case .swallow: return true
+        case let .forward(mode, dx, dy):
+          ev(["t": "k.wh", "mode": mode, "dx": dx, "dy": dy])
         }
       } else if dx != 0 || dy != 0 {
 #if TDFAST
@@ -1021,6 +1103,8 @@ final class Capture {
       }
       return true
     }
+
+    if type == .scrollWheel && wheelDrain.active { cancelWheelDrain() }
 
     if noteLocal(type, dx, dy) { return false } // ours again: the event goes on here as it is
     if dx != 0 || dy != 0 {
