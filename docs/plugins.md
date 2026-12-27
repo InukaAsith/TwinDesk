@@ -95,6 +95,7 @@ server or a socket until the person switched on what needs it, and end it in `ct
 | `page(fn)` | its page in the Plugins window: cards, as below |
 | `ui.page()` `ui.card()` `ui.general()` `ui.refresh()` | what it adds to TwinDesk's window, below |
 | `state(fn)` `refresh()` | what its HTML pages get, now and at each `refresh()` |
+| `stream(fn)` | a song, a film or a picture for its HTML pages, as they ask for it: [streams](#streams) |
 | `every(ms, fn)` `after(ms, fn)` `onStop(fn)` | stopped with the plugin. `every` and `after` return the function that ends them |
 | `deviceName(id)` | |
 
@@ -207,6 +208,28 @@ inline, if you set a Content-Security-Policy (do). In the page:
 
 `language` and `accent` (#rrggbb) are in the address; light or dark is `prefers-color-scheme`. A contributed page is out of the way while something of TwinDesk's is
 drawn over it, and keeps running while another page is shown.
+
+### Streams
+
+Since TwinDesk 3.5.2, for a song or a film that isn't in the plugin's folder, or is on another computer: it plays, and jumps ahead,
+without being there whole.
+
+```js
+ctx.stream((what) => {                              // 'song/abc': whatever comes after the plugin's id in the address
+  const s = songs.get(what.slice(5));
+  return s && { size: s.size, type: 'audio/mpeg', read: (at, length) => s.bytes(at, length) };   // a Buffer, or its Promise
+});
+```
+
+A page of the plugin's plays it with `<audio src="td-stream://<plugin's id>/song/abc">` (also `<video>` and `<img>`). A page with
+a policy of its own needs `media-src td-stream:` in it.
+
+- It's asked for at most 256 KB at a time, and only as the page takes them. Jumping ahead (Range) works. `read` may give less than
+  asked, never none.
+- `type` is `audio/…`, `video/…` or `image/…`. null, or an error: the page gets an error.
+- Only the plugin's own pages reach it, while it's on. An older TwinDesk has no `ctx.stream`: ask for `"twindesk": ">=3.5.2"`, or look
+  before using it.
+- From another computer, `read` can `peer.ask` for the piece: base64 of 180000 bytes fits an answer.
 
 ## Capabilities
 
@@ -415,6 +438,7 @@ clicks elsewhere: `show()` brings it back at once, so keep one that opens often.
 It opens in the middle of the display the pointer is on, unless `center` is false; with `center: true` also at each `show()`.
 Without a frame and with `onTop` it is a panel on the Mac: it takes the keys while the app in front stays in front.
 `corner: true` puts it at the bottom right instead of the middle, and with `focus: false` it never takes the keyboard.
+Since 3.5.2 a page in a window with a frame may fill the screen (`requestFullscreen()`, on a click); Esc and F11 leave it.
 
 **One that floats** over other apps: at an edge, round a Mac's notch, a strip that catches the pointer. Any of these makes one; it
 has no frame and may be of any size.
