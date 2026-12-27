@@ -57,7 +57,7 @@ def save(img, *parts):
 def mix(a, b, u): return tuple(round(a[i] + (b[i] - a[i]) * u) for i in range(3))
 
 
-def fluent(px, plain=None):
+def fluent(px, plain=None, connected=False):
     """The mark in colour (plain: in that one colour, the back window lighter) at px x px, on a 16-unit grid whose window edges fall on whole pixels."""
     n = px * SS
     u = n / 16
@@ -107,9 +107,13 @@ def fluent(px, plain=None):
         a.paste(255, (0, 0), m)
         out = Image.new('RGBA', (n, n), plain + (255,))
         out.putalpha(a)
-        return out.resize((px, px), Image.LANCZOS)
-    out.paste((0x1b, 0x17, 0x40, 255), (0, 0), edge)
-    out.paste((255, 255, 255, 255), (0, 0), m)
+    else:
+        out.paste((0x1b, 0x17, 0x40, 255), (0, 0), edge)
+        out.paste((255, 255, 255, 255), (0, 0), m)
+    if connected:  # Windows: a green dot with a dark rim, clear on either taskbar
+        d = ImageDraw.Draw(out)
+        d.ellipse((10 * u, 10 * u, n - 1, n - 1), fill=(0x1b, 0x17, 0x40, 255))
+        d.ellipse((11 * u, 11 * u, 15 * u - 1, 15 * u - 1), fill=(0x22, 0xc5, 0x5e, 255))
     return out.resize((px, px), Image.LANCZOS)
 
 
@@ -118,7 +122,10 @@ win = os.path.join(root, 'windows', 'assets')
 lin = os.path.join(root, 'linux', 'assets')
 sizes = (16, 20, 24, 28, 32, 40, 48, 64)
 # General > Appearance > Tray icon: in colour, or plain (white, black on a light taskbar).
-looks = {name: {n: fluent(n, c) for n in sizes} for name, c in (('tray', None), ('tray-white', WHITE), ('tray-black', BLACK))}
+looks = {}
+for name, c in (('tray', None), ('tray-white', WHITE), ('tray-black', BLACK)):
+    looks[name] = {n: fluent(n, c) for n in sizes}
+    looks[name + '-connected'] = {n: fluent(n, c, connected=True) for n in sizes}
 arts = looks['tray']
 for name, a in looks.items():
     a[64].save(os.path.join(win, name + '.ico'), sizes=[(n, n) for n in sizes], append_images=[a[n] for n in sizes[:-1]])
