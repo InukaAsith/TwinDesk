@@ -100,7 +100,7 @@ namespace MacShare
             [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
             [PreserveSig] int SetEndpointVisibility(string id, int visible);
         }
-        const int eRender = 0, eCapture = 1, eMultimedia = 1, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
+        const int eRender = 0, eCapture = 1, eMultimedia = 1, eCommunications = 2, DEVICE_STATE_ACTIVE = 1, CLSCTX_ALL = 23;
         static readonly Guid FriendlyName = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0");
 
         static IMMDeviceEnumerator Enumerator() { return (IMMDeviceEnumerator)AudioEnumerator.New(); }
@@ -121,10 +121,12 @@ namespace MacShare
 
         static string IdOf(IMMDevice d) { string id; return d != null && d.GetId(out id) == 0 ? id : ""; }
 
-        static IMMDevice Default(int flow)
+        static IMMDevice Default(int flow) { return Default(flow, eMultimedia); }
+
+        static IMMDevice Default(int flow, int role)
         {
             IMMDevice d;
-            return Enumerator().GetDefaultAudioEndpoint(flow, eMultimedia, out d) == 0 ? d : null;
+            return Enumerator().GetDefaultAudioEndpoint(flow, role, out d) == 0 ? d : null;
         }
 
         static IAudioEndpointVolume Volume(IMMDevice d)
@@ -185,7 +187,16 @@ namespace MacShare
             if (v == null) throw new Exception(Json.Bool(c, "input", false) ? "No microphone" : "No sound output");
             Guid ctx = Guid.Empty;
             if (Json.Has(c, "level")) v.SetMasterVolumeLevelScalar((float)Math.Max(0, Math.Min(1, Json.Num(c, "level", 0))), ref ctx);
-            if (Json.Has(c, "mute")) v.SetMute(Json.Bool(c, "mute", false), ref ctx);
+            if (!Json.Has(c, "mute")) return;
+            bool mute = Json.Bool(c, "mute", false);
+            if (v.SetMute(mute, ref ctx) < 0) throw new Exception("Windows didn’t change the mute");
+            // The microphone calls use can be another one (Windows' default communications device): muted with it,
+            // or the voice still went out in the call (#686).
+            if (!Json.Bool(c, "input", false)) return;
+            IMMDevice call = Default(eCapture, eCommunications);
+            if (call == null || IdOf(call) == IdOf(Default(eCapture))) return;
+            IAudioEndpointVolume cv = Volume(call);
+            if (cv != null) cv.SetMute(mute, ref ctx);
         }
 
         // ---- Bluetooth (classic): the paired devices and their services ----
