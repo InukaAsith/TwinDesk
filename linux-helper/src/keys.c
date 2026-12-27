@@ -3,6 +3,7 @@
 // evdev + 8 with the evdev/libinput drivers. Same keys as windows-helper/src/Keys.cs.
 #include "helper.h"
 #include <string.h>
+#include <unistd.h>
 #include <X11/XKBlib.h>
 #include <X11/extensions/XTest.h>
 
@@ -135,36 +136,120 @@ static unsigned next_cp(const unsigned char **p) {
 }
 
 // type: text as it is, whatever the X layout: a letter of another alphabet from the other computer's
-// layout (shared/keylayout.js) or the phone Remote's keyboard. Each character goes on a spare key code
-// (one with no keysym), mapped to it for the press as xdotool does; a few spare ones in turn, so a key
-// event an app hasn't read yet is never read with the next character's mapping. X11 only.
-void keys_type(Display *dpy, const char *text) {
-  static int spare[8], nspare = -1, next = 0;
-  if (!dpy || !text) return;
-  if (nspare < 0) {
-    nspare = 0;
-    int lo, hi, per;
-    XDisplayKeycodes(dpy, &lo, &hi);
-    KeySym *m = XGetKeyboardMapping(dpy, (KeyCode)lo, hi - lo + 1, &per);
-    for (int kc = hi; m && kc >= lo && nspare < 8; kc--) { // from the top: far from the real keys
-      int empty = 1;
-      for (int j = 0; j < per; j++) if (m[(kc - lo) * per + j] != NoSymbol) empty = 0;
-      if (empty) spare[nspare++] = kc;
-    }
-    if (m) XFree(m);
+// layout (shared/keylayout.js), a Deck tile's text or the phone Remote's keyboard. X11 only.
+// A character the layout has (alone or with Shift) goes on its own key. Any other goes on a spare key code
+// (one with no keysym), mapped to it. An app reads a key's mapping some time after the press, or keeps an
+// old one for a moment, so a mapping stays for as long as it can: the same character uses it again, the
+// apps get SETTLE_MS to hear of a new one, and a key is given another character REUSE_MS after its last press.
+#define SPARES 32
+#define SETTLE_MS 30
+#define REUSE_MS 150
+typedef struct { int kc; KeySym ks; double used; } Spare; // ks: what we mapped it to (NoSymbol: free)
+static Spare spare[SPARES];
+static int nspare;
+
+static void sleep_ms(double ms) {
+  if (ms > 0) usleep((useconds_t)(ms * 1000));
+}
+
+static void press(Display *dpy, int kc, int shift) {
+  int sh = shift ? key_evdev("ShiftLeft") + 8 : 0;
+  if (sh) XTestFakeKeyEvent(dpy, (unsigned)sh, True, CurrentTime);
+  XTestFakeKeyEvent(dpy, (unsigned)kc, True, CurrentTime);
+  XTestFakeKeyEvent(dpy, (unsigned)kc, False, CurrentTime);
+  if (sh) XTestFakeKeyEvent(dpy, (unsigned)sh, False, CurrentTime);
+}
+
+// The spare keys as they are now: the empty ones, and ours that still have what we gave them (another
+// program, or a change of layout, may have mapped the keyboard again).
+static void spares_read(const KeySym *m, int lo, int hi, int per) {
+  Spare was[SPARES];
+  int nwas = nspare;
+  memcpy(was, spare, sizeof was);
+  nspare = 0;
+  for (int kc = hi; kc >= lo && nspare < SPARES; kc--) { // from the top: far from the real keys
+    const KeySym *k = m + (kc - lo) * per;
+    Spare s = { kc, NoSymbol, 0 };
+    int empty = 1;
+    for (int j = 0; j < per; j++) if (k[j] != NoSymbol) empty = 0;
+    for (int i = 0; i < nwas; i++) if (was[i].kc == kc) { s.used = was[i].used; if (!empty && was[i].ks == k[0]) s.ks = k[0]; }
+    if (empty || s.ks != NoSymbol) spare[nspare++] = s;
   }
-  if (!nspare) return;
-  const unsigned char *p = (const unsigned char *)text;
-  for (int n = 0; *p && n < 64; n++) {
+}
+
+void keys_type(Display *dpy, const char *text) {
+  if (!dpy || !text) return;
+  KeySym want[64];
+  int n = 0;
+  for (const unsigned char *p = (const unsigned char *)text; *p && n < 64;) {
     unsigned cp = next_cp(&p);
     if (cp < 0x20 || cp == 0x7f) continue;
-    KeySym ks = (cp <= 0x7e || (cp >= 0xa0 && cp <= 0xff)) ? (KeySym)cp : (KeySym)(0x01000000 | cp);
-    KeySym both[2] = { ks, ks }; // Shift may be held: the same character
-    int kc = spare[next++ % nspare];
-    XChangeKeyboardMapping(dpy, kc, 2, both, 1);
-    XSync(dpy, False);
-    XTestFakeKeyEvent(dpy, (unsigned)kc, True, CurrentTime);
-    XTestFakeKeyEvent(dpy, (unsigned)kc, False, CurrentTime);
-    XSync(dpy, False);
+    want[n++] = (cp <= 0x7e || (cp >= 0xa0 && cp <= 0xff)) ? (KeySym)cp : (KeySym)(0x01000000 | cp);
   }
+  int lo, hi, per;
+  XDisplayKeycodes(dpy, &lo, &hi);
+  KeySym *m = XGetKeyboardMapping(dpy, (KeyCode)lo, hi - lo + 1, &per);
+  if (!m) return;
+  spares_read(m, lo, hi, per);
+
+  // The layout's own keys, by keysym: not with Shift, Ctrl, Caps Lock… on (Num Lock is fine), nor a key that is down.
+  int real[64], shift[64];
+  XkbStateRec st;
+  char down[32];
+  XQueryKeymap(dpy, down);
+  int own = XkbGetState(dpy, XkbUseCoreKbd, &st) == Success && !(st.mods & ~Mod2Mask) && st.group < 2;
+  for (int i = 0; i < n; i++) {
+    real[i] = shift[i] = 0;
+    for (int k = 0; own && k < NKEYS && !real[i]; k++) {
+      int kc = KEYS[k].ev + 8;
+      if ((!typing(KEYS[k].code) && strcmp(KEYS[k].code, "Space")) || kc < lo || kc > hi || (down[kc / 8] >> (kc % 8) & 1)) continue;
+      for (int l = 0; l < 2 && !real[i]; l++) { // the core map's columns: two levels of each of two groups
+        int col = st.group * 2 + l;
+        if (col < per && m[(kc - lo) * per + col] == want[i]) { real[i] = kc; shift[i] = l; }
+      }
+    }
+  }
+  XFree(m);
+
+  for (int from = 0; from < n;) {
+    // As many characters as the spare keys hold at once, mapped together, then typed.
+    int on[64], to = from, fresh = 0;
+    double t0 = now_ms();
+    char taken[SPARES] = { 0 };
+    for (; to < n; to++) {
+      if (real[to]) continue;
+      int at = -1;
+      for (int i = 0; i < nspare; i++) if (spare[i].ks == want[to]) at = i;
+      if (at < 0) {
+        for (int i = 0; i < nspare; i++) if (!taken[i] && (at < 0 || spare[i].used < spare[at].used)) at = i; // the longest unused
+        if (at < 0) { if (nspare) break; on[to] = 0; continue; } // none left for now; none at all: left out
+        sleep_ms(spare[at].used + REUSE_MS - now_ms());
+        KeySym both[2] = { want[to], want[to] }; // Shift may be held: the same character
+        XChangeKeyboardMapping(dpy, spare[at].kc, 2, both, 1);
+        spare[at].ks = want[to];
+        fresh = 1;
+      }
+      taken[at] = 1;
+      on[to] = spare[at].kc;
+      spare[at].used = t0; // the press sets it again
+    }
+    if (fresh) { XSync(dpy, False); sleep_ms(SETTLE_MS); }
+    for (; from < to; from++) {
+      int kc = real[from] ? real[from] : on[from];
+      if (kc) press(dpy, kc, real[from] && shift[from]);
+    }
+    XSync(dpy, False);
+    for (int i = 0; i < nspare; i++) if (taken[i]) spare[i].used = now_ms();
+  }
+}
+
+// The spare keys empty again, for the next start (and other programs).
+void keys_shutdown(Display *dpy) {
+  if (!dpy) return;
+  KeySym none[2] = { NoSymbol, NoSymbol };
+  double last = 0;
+  for (int i = 0; i < nspare; i++) if (spare[i].ks != NoSymbol && spare[i].used > last) last = spare[i].used;
+  if (last) sleep_ms(last + REUSE_MS - now_ms()); // the last letters are read first
+  for (int i = 0; i < nspare; i++) if (spare[i].ks != NoSymbol) XChangeKeyboardMapping(dpy, spare[i].kc, 2, none, 1);
+  nspare = 0;
 }
