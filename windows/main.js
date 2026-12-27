@@ -151,7 +151,6 @@ function openLink(argv) {
 let mainWin = null;
 let tray = null;
 let trayKey = '';
-let trayLight = false; // the taskbar is light: black tray glyph
 let hud = null;
 let about = null; // shared/about.js, read once for the About page
 let quitting = false;
@@ -192,8 +191,7 @@ let rezume = null; // ReZume (shared/rezume.js), only once it's turned on
 let rezumeShelf = null; // … its notification and taskbar button (shared/rezume-shelf.js)
 let helper = null;
 let ancs = null; // an iPhone's notifications/calls/now-playing/battery over Bluetooth (windows/ancs.js), opt-in
-let ancsMedia = null; // the latest ANCS now-playing, for the view
-let ancsBattery = null; // the latest ANCS battery level, for the phone tile
+let ancsCalls = null; // its calls (shared/ancscall.js)
 let terminal = null; // only while Terminal is on (loadTerminal)
 let phoneServer = null; // the phones' session (PhoneLink), for features loaded later
 let fileDrop = null;
@@ -468,10 +466,25 @@ function start() {
     helper, getSettings: () => settings,
     sinks: {
       notif: (item) => notifs && notifs.showPhone(item, (peerView() || {}).name || t('iPhone')),
-      call: (c) => { if (c && c.state === 'ringing') notifs && notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: t('Incoming call'), title: c.name || t('Incoming call'), body: '' }, (peerView() || {}).name || t('iPhone')); },
-      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
-      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+      call: () => ancsCalls && ancsCalls.ring(),
     },
+    onChange: () => { if (ancsCalls) ancsCalls.apply(); if (ancs && ancs.app) ancs.app.tell(); pushState(); },
+    save: (dev) => { const was = settings.ancs.dev; if (was && was.addr === dev.addr && was.name === dev.name) return; settings.ancs.dev = dev; saveSettings(); },
+  });
+  // Its contacts and past calls, once the iPhone allows Sync Contacts (shared/ancsbook.js).
+  ancs.book = new (require('../shared/ancsbook.js').AncsBook)({
+    helper, name: () => ancs.name || (settings.ancs.dev && settings.ancs.dev.name) || 'iPhone',
+    allowed: () => settings.ancs.book === true, allow: (v) => { settings.ancs.book = v; saveSettings(); }, onChange: () => ancs.onChange(),
+  });
+  // Its calls in the call window, and on this computer after Answer where that's possible (shared/ancscall.js).
+  ancsCalls = new (require('../shared/ancscall.js').AncsCalls)({
+    ancs, on: () => settings.ancs.talk !== false, rings: () => settings.ancs.ring !== false, onChange: pushState,
+    soundSettings: () => shell.openExternal('ms-settings:sound').catch(() => {}),
+    makeAudio: Store.STORE ? null : (opts) => require('./callaudio.js').create({ helper, guard: true, picks: () => ({ mic: settings.ancs.mic || '', out: settings.ancs.out || '' }), ...opts }),
+    picks: () => ({ mic: settings.ancs.mic || '', out: settings.ancs.out || '' }),
+    bridge: Store.STORE ? null : (fn) => new (require('../shared/callbridge.js').CallBridge)(fn),
+    show: (h) => { callwin = callwin || require('../shared/callwin.js'); callwin.update(h, { corner: 'bottom', open: () => goTab('iossign'), getLanguage: () => i18n.locale }); },
+    close: () => callwin && callwin.close(),
   });
   historyKeeper = new HistoryKeeper({ dir: app.getPath('userData'), clip, notifs, changed: pushState });
   fileClip = new FileClip({ link, helper, fileDrop, fileRecv, dragRecv, settings, peerName, popup: (kind, text) => hud.show(kind, text), onChange: pushState });
@@ -602,8 +615,8 @@ function start() {
     get phone() { return phone; }, get phoneViews() { return phoneViews; }, get camShare() { return camShare; }, get vcam() { return vcam; }, get phoneRemote() { return phoneRemote; }, get nowPlaying() { return nowPlaying; }, mediaTray, get btAudio() { return btAudio; }, get phoneDrive() { return phoneDrive; }, get terminal() { return terminal; }, loadRemote, setCamera, loadNowPlaying, loadBtAudio, loadMic, loadTerminal, connectPhoneDev, cancelPhoneInvite, hub: loadHub,
     get proximityLock() { return proximityLock; },
     get phoneState() { return phoneState; },
-    get net() { return net; }, applyNet, joinHotspot, get ancs() { return ancs; },
-    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => Look.applyTheme(nativeTheme, settings.ui.theme) });
+    get net() { return net; }, applyNet, joinHotspot, get ancs() { return ancs; }, tellBond, deviceName: () => device.name,
+    checkFirewall, fixFirewall, setStartup, onApp: () => { hideShares(); updateTray(); applyLocalApi(); if (awake) awake.update(); }, onMenu: () => { if (shellMenu) shellMenu.apply(); if (explorer) explorer.apply(); }, onLanguage: changeLanguage, onLook: () => { Look.applyTheme(nativeTheme, settings.ui.theme); applyTray(); } });
   Look.applyTheme(nativeTheme, settings.ui.theme);
   systemPreferences.on('accent-color-changed', () => pushState());
   pairSync = new PairSync({ link, settings, save: saveSettings, set: ipc.set }); // Two-way switches per pair
@@ -660,6 +673,7 @@ async function startHost(guest) {
     server.on('client', (ctx) => { if (ctx && ctx.os === P.OS.IOS) { iosCtxs.add(ctx); tellBleHost(ctx); } });
     server.on('closed', (ctx) => iosCtxs.delete(ctx));
     pairedIds = () => pairing.list().map((p) => p.id);
+    if (ancs) ancs.app = new (require('../shared/ancsapp.js').AncsApp)({ ancs, server, paired: () => pairing.list(), mode: () => settings.ancs.mode });
     server.on(`t:${P.T.PHONE_INFO}`, (msg, ctx) => {
       if (liveClient(ctx) && P.isPhoneOs(ctx.os)) batteryAlerts.info(msg, ctx);
     });
@@ -1071,6 +1085,7 @@ function loadHub() {
   hub.on('change', pushState);
   hub.on('data', (m) => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send('hub', m));
   const popup = () => {
+    if (!hub.call && ancsCalls && (ancsCalls.call || ancsCalls.ended)) return; // the iPhone's call has the window
     if (!callwin && (!hub.call || hub.quietCall)) return; // quietCall: the phone's Do Not Disturb, followed here
     callwin = callwin || require('../shared/callwin.js');
     callwin.update(hub, { corner: 'bottom', open: goTab, getLanguage: () => i18n.locale });
@@ -1205,6 +1220,8 @@ function setupNet(guest) {
     // Never with an iPhone or iPad, in the session or linked: iOS ends its Wi-Fi socket in the background, and
     // Bluetooth is what keeps it (and brings it back), so its link stays fully on beside the Wi-Fi.
     applyQuiet(bleQuiet({ on: settings.net.bleWifiOff && !settings.net.bleInput && !iosNear(), current: () => link.current, onGroup: () => net.onGroup }));
+    // An iPhone paired with this PC keeps its Bluetooth link to the app beside Wi-Fi or USB, and gets it back.
+    if (blePhones && ancs && ancs.linked && settings.net.ble && (iosNow() || settings.ancs.mode === 'hybrid') && !(bleHost && bleHost.list().some((g) => g.os === P.OS.IOS))) blePhones.look(ancs.addr, settings.net.bleSteady === true);
     inviteIos();
     const near = link.snapshot().link.state !== 'connected' && !link.hosting && !bleOff;
     bleGuest.scan(near && settings.net.blePc); // looking for a host only while there's no session
@@ -1234,17 +1251,14 @@ const bleForceAds = () => settings.net.bleRole === 'pc' || Object.values(setting
 // ('pc' keeps trying but, until advertising is actually up, the phone can still advertise — the fallback).
 const bleAdsFor = (ctx) => (bleRoleFor(ctx && ctx.deviceId) === 'phone' ? false : bleAds());
 
-// The Bluetooth address of a linked iPhone this computer connects to (BlePhones: the phone
-// advertises, we're its central — the role ANCS needs), '' when there's none. ANCS over Bluetooth
-// uses it; it never starts without one.
-function ancsAddr() {
-  if (!blePhones) return '';
-  const f = blePhones.list().find((x) => x.os === P.OS.IOS && blePhones.linked(x.id));
-  return f ? String(f.address || '').replace(/^ble:/, '') : '';
+// iPhones/iPads seen over BLE now, for the ANCS device picker (Connect › Notifications & Calls only).
+function ancsNear() {
+  if (!blePhones) return [];
+  return blePhones.list().filter((x) => x.os === P.OS.IOS).map((x) => ({ id: x.id, name: x.name || 'iPhone', linked: !!blePhones.linked(x.id) }));
 }
-function applyAncs() {
-  if (ancs) ancs.setDevice(ancsAddr());
-}
+// The iPhone it linked to before, else a placeholder: the helper finds one paired with this PC itself. The
+// address the TwinDesk app advertises under is another one, which Windows has no pairing for.
+function applyAncs() { if (ancs) ancs.setDevice((settings.ancs.dev && settings.ancs.dev.addr) || '000000000000'); }
 
 // iPhones and iPads in a session here, told whether this computer advertises (ble.host {ads, ble}):
 // while it can't, they advertise instead and BlePhones links to them, also while the session is on Wi-Fi.
@@ -1252,13 +1266,16 @@ const iosCtxs = new Set();
 let pairedIds = () => [];
 function tellBleHost(ctx) {
   if (!hostServer || !ctx) return;
-  try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: bleAdsFor(ctx), ble: !!settings.net.ble }); } catch (_) { /* gone */ }
+  try { hostServer.send(ctx, { t: P.T.BLE_HOST, ads: bleAdsFor(ctx), ble: !!settings.net.ble, steady: settings.net.bleSteady === true }); } catch (_) { /* gone */ }
 }
+// Every iPhone in a session: pair over Bluetooth now, or that's over (shared/ancsmanager.js bond).
+function tellBond(m) { for (const c of iosCtxs) { try { hostServer.send(c, { t: P.T.ANCS_BOND, ...m }); } catch (_) { /* gone */ } } }
 
 // No session, and an iPhone or iPad linked over Bluetooth (it links only to computers it's paired
 // with): invited now and then, which wakes TwinDesk there to come back (its Ble.swift).
 let iosInvitedAt = 0;
 function inviteIos() {
+  if (settings.ancs.mode === 'ancs' && settings.ancs.dev) return; // Bluetooth only: the app connects when it's opened there
   if (!bleHost || bleOff || link.current || Date.now() - iosInvitedAt < 20000) return;
   for (const g of bleHost.list()) {
     if (g.os !== P.OS.IOS) continue;
@@ -1590,7 +1607,7 @@ function buildState() {
     web: web ? web.view() : { cfg: { ...settings.web }, devices: [] }, // TwinDesk Web
     vcam: vcam ? vcam.view() : { checked: true, supported: true, on: false },
     remote: phoneRemote ? phoneRemote.view : phoneServer ? REMOTE_OFF : null,
-    phoneMedia: nowPlaying ? nowPlaying.view : null,
+    phoneMedia: ancs ? ancs.phoneMedia(nowPlaying ? nowPlaying.view : null) : nowPlaying ? nowPlaying.view : null,
     btAudio: btAudio ? btAudio.view : null,
     rezume: rezume ? rezume.view : { ...settings.rezume, connected: false }, // ReZume tab (shared/rezume.js)
     ui: settings.ui,
@@ -1633,7 +1650,7 @@ function buildState() {
     net: { ...(net ? net.view : {}), relay: { ...require('../shared/relay.js').clean(settings.net.relay), ...require('../shared/relay.js').view() }, ...hotspotView(), location: !!wifi && wifi.refusedLocation, ble: settings.net.ble, blePc: settings.net.blePc, bleRole: settings.net.bleRole || 'auto', bleRoleBy: { ...(settings.net.bleRoleBy || {}) }, autoPhone: settings.net.autoPhone === true, bleWifiOff: settings.net.bleWifiOff, bleOff, radio: bleHost ? bleHost.state : bleGuest ? bleGuest.state : 'off', transport: link.current ? link.current.transport : '', lan: lanType(link.current && link.current.address), tailscale: settings.net.tailscale !== false, tailnet: require('../shared/tailnet.js').mine(), bleInput: settings.net.bleInput === true, fallback: settings.net.fallback === true, keepDevice: settings.net.keepDevice === true },
     // An iPhone's signals over Bluetooth (ANCS; General › iPhone over Bluetooth). The four switches,
     // whether the link is running, whether an iPhone address is available, and the live now-playing/battery.
-    ancs: { ...settings.ancs, running: ancs ? ancs.running : false, device: !!ancsAddr(), nowPlaying: ancsMedia, battery: ancsBattery },
+    ancs: ancs ? ancs.view(ancsNear()) : { ...settings.ancs, running: false },
   };
 }
 
@@ -1829,23 +1846,27 @@ function whenLoaded(w, fn) {
   else fn(w.webContents);
 }
 
-// Tray: the app mark's two screens, white on a dark
-// taskbar and black on a light one. Its menu by kind (shared/traymenu.js); only connecting while
-// nothing is connected.
-function trayIcon() {
-  const name = trayLight ? 'tray-black' : 'tray-white';
-  const img = nativeImage.createFromPath(path.join(__dirname, 'assets', name + '.png'));
-  img.addRepresentation({ scaleFactor: 2, buffer: nativeImage.createFromPath(path.join(__dirname, 'assets', name + '@2x.png')).toPNG() });
-  return img;
+// Tray: the app's mark in colour, for dark and light taskbars alike (shared/icon/make-tray.py: every size drawn
+// for itself, Windows takes the one its scaling needs). Its menu by kind (shared/traymenu.js); only
+// connecting while nothing is connected.
+// Plain (General › Appearance): white on a dark taskbar, black on a light one.
+let trayLight = false;
+let trayFile = '';
+const trayIcon = () => {
+  trayFile = settings.ui.tray !== 'plain' ? 'tray.ico' : trayLight ? 'tray-black.ico' : 'tray-white.ico';
+  return nativeImage.createFromPath(path.join(__dirname, 'assets', trayFile));
+};
+function applyTray() {
+  const was = trayFile;
+  const img = trayIcon();
+  if (tray && was !== trayFile) tray.setImage(img);
 }
 
 // The taskbar follows "Windows mode" (SystemUsesLightTheme), not the apps' light/dark.
 function checkTaskbar() {
-  execFile('reg', ['query', 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize', '/v', 'SystemUsesLightTheme'], { windowsHide: true }, (err, out) => {
-    const light = !err && /SystemUsesLightTheme\s+REG_DWORD\s+0x1\b/.test(out);
-    if (light === trayLight) return;
-    trayLight = light;
-    if (tray) tray.setImage(trayIcon());
+  execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'], { windowsHide: true }, (err, out) => {
+    trayLight = !err && /SystemUsesLightTheme\s+REG_DWORD\s+0x1\b/.test(out);
+    applyTray();
   });
 }
 
@@ -1871,7 +1892,11 @@ function updateTray(s = buildState()) {
   const watching = screen.sentAccept === true;
   const host = s.paired && s.paired.macName;
   const again = !connected && host && (s.link.state === 'stopped' || !!s.link.busy);
-  const key = JSON.stringify([name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled,
+  const dev = require('../shared/traydevice.js').trayDevice({ // what this kind of device has
+    s, t, go: goTab, ring: () => devctl && devctl.do({ do: 'ring' }), ancsMedia: (a) => ancs && ancs.mediaControl(a), connectPhone: (id) => phone && phone.connect(String(id)),
+    setAncs: (v) => { settings.ancs = require('../shared/ancsmanager.js').merge(settings.ancs, v); saveSettings(); if (ancs) ancs.applySettings(); pushState(); },
+  });
+  const key = JSON.stringify([dev.key, name, rtt, again, away, pcApps ? pcApps.moved.size : 0, kvm.linked, kvm.paused, kvm.locked, kvm.mode, settings.keys.lockKeys, sharing, s.pcScreen.mode, watching, k.driveOther, k.beDriven, settings.clipboard.enabled,
     settings.audio.send, settings.app.hud, k.keyboard, settings.files.edgeDrag, settings.files.shortcuts, settings.files.copyKeys, rezumeItems().map((i) => i.label), found.map((d) => [d.id, d.name, d.os]), s.updates && s.updates.available && s.updates.latest]);
   if (key === trayKey) return;
   trayKey = key;
@@ -1884,6 +1909,7 @@ function updateTray(s = buildState()) {
   };
   const kind = (os) => (os === 'mac' ? 'Mac' : os === 'linux' ? 'Linux' : os === 'ios' ? 'iPhone' : os === 'android' ? t('Phone') : 'PC');
   tray.setContextMenu(Menu.buildFromTemplate(trayMenu.template({
+    device: dev.device, ancs: dev.ancs, extra: dev.extra,
     off: modulesAtStart, // General › Modules
     t,
     connected,
@@ -1963,6 +1989,7 @@ app.on('before-quit', () => {
   if (hub && hub.audio) hub.audio.stop(); // the phone's calls go back to it
   if (hub && hub.share) hub.share.stop();
   if (hub && hub.phoneNet) hub.phoneNet.close(); // this computer's proxy as it was (shared/phonenet.js)
+  if (ancsCalls) ancsCalls.stop();
   if (callwin) callwin.close();
   if (kvm) kvm.shutdown(); // gives back any captured input and stops the helper
 });

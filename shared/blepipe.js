@@ -119,7 +119,9 @@ class BleHost extends EventEmitter {
     this.applied = key;
     if (on) {
       clearTimeout(this.retry);
-      this.helper.request('bleStart', { info, persist }).then(() => { this.fails = 0; }, (e) => {
+      // 20 s: a service that replaces another waits for the old one to be gone, longer than a request's usual 3 s;
+      // taken for a failure, it was started again and again, each time in place of one that worked.
+      this.helper.request('bleStart', { info, persist }, 20000).then(() => { this.fails = 0; }, (e) => {
         console.log(`[ble] ${e.message}`);
         // BlueZ refusing one advertisement (busy controller, a registration still going away: "Failed to
         // register advertisement") isn't for good: start again in 10 s, 30 s, … up to 5 min. Not with the
@@ -525,6 +527,20 @@ class BlePhones extends EventEmitter {
     this._radio();
   }
 
+  // An iPhone paired with this computer (its Bluetooth address, ancsmanager.js): the TwinDesk app's service is on
+  // that link too, also when iOS has stopped its advertising, and asking for it wakes the app. Tried less and
+  // less often while the app isn't there (closed by hand); steady: every 20 s (General's switch).
+  look(addr, steady) {
+    const dev = String(addr || '').toUpperCase();
+    if (!/^[0-9A-F]{12}$/.test(dev) || /^0+$/.test(dev)) return;
+    const l = this.looked && this.looked.dev === dev ? this.looked : (this.looked = { dev, at: 0, n: 0 });
+    if ([...this.found.values()].some((f) => f.os === P.OS.IOS && this.links.has(f.dev))) { l.n = 0; return; }
+    if (Date.now() - l.at < (steady ? 20000 : Math.min(600000, 20000 * 2 ** l.n))) return;
+    l.at = Date.now();
+    l.n = Math.min(l.n + 1, 6);
+    this.helper.send('blpLook', { dev });
+  }
+
   _radio() {
     const on = this.scanning || !!this.bursting;
     if (on === this.radio) return;
@@ -575,6 +591,8 @@ class BlePhones extends EventEmitter {
         try { info = JSON.parse(m.info); } catch { return; }
         if (!info || typeof info.id !== 'string' || !info.id) return;
         const old = this.found.get(info.id);
+        // Linked by its own address already (look): the one it advertises under is the same phone
+        if (old && old.dev !== dev && this.looked && old.dev === this.looked.dev && this.links.get(old.dev) === 'up') { old.lastSeen = Date.now(); return; }
         if (old && old.dev !== dev) this._drop(old.dev); // a new address (Android changes it now and then)
         // os: an iPhone or iPad that advertises (its BleServe.swift, for a computer that can't) says ios
         this.found.set(info.id, { dev, id: info.id.slice(0, 64), name: str(info.name, 64) || 'Phone', os: info.os === P.OS.IOS ? P.OS.IOS : P.OS.ANDROID, lastSeen: Date.now() });

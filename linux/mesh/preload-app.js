@@ -179,8 +179,10 @@ contextBridge.exposeInMainWorld('macshare', {
   setNotifs: call('setNotifs'),
   muteNotifApp: call('muteNotifApp'),
   setAncs: call('setAncs'), // iPhone notifications/calls/now-playing/battery over Bluetooth
+  ancsScan: call('ancsScan'),
   ancsMedia: call('ancsMedia'),
   ancsCall: call('ancsCall'),
+  ancsDo: call('ancsDo'),
   // TwinDesk Web (shared/web/webwire.js)
   webSet: call('webSet'),
   webNewCode: call('webNewCode'),

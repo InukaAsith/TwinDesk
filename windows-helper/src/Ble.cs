@@ -494,6 +494,14 @@ namespace MacShare
             }
         }
 
+        // A paired phone by its own address, with no advertisement: found if its app has our service there.
+        public void Look(string dev)
+        {
+            ulong addr;
+            if (!ulong.TryParse(dev, System.Globalization.NumberStyles.HexNumber, null, out addr)) return;
+            Task.Run(() => ReadInfo(addr, dev));
+        }
+
         void OnAdvertisement(BluetoothLEAdvertisementWatcher w, BluetoothLEAdvertisementReceivedEventArgs args)
         {
             ulong addr = args.BluetoothAddress;

@@ -81,7 +81,7 @@ UI.tab({
   icon: 'message',
   color: 'linear-gradient(#64d2ff, #0a84ff)',
   desc: tr('Read and send your phone’s texts here.'),
-  for: ['android'], // iOS gives no app its calls or texts (shared/ui-kinds.js)
+  for: ['android'], // an iPhone's: ios-messages, below
   master: { get: (s) => !!(s.hub && s.hub.messages), set: (v) => UI.api.hub({ do: 'set', what: 'messages', on: v }) },
   badge: (s) => (s.hub && s.hub.messages ? (s.hub.unread ? String(s.hub.unread) : 'on') : ''),
   build(body, page) {
@@ -635,6 +635,88 @@ UI.tab({
       box.disabled = !canSend;
       box.placeholder = canSend ? tr('Text message') : tr('Allow sending on the phone to answer here');
     };
+  },
+});
+
+
+// An iPhone's messages (Windows and Linux): what its notifications say (shared/ancslog.js), by who sent them.
+// Read only: ANCS has no way to answer them. Only what came while TwinDesk ran.
+if (UI.api.ancsDo) UI.tab({
+  id: 'ios-messages',
+  variantOf: 'messages',
+  group: 'Phone',
+  order: 6,
+  title: tr('Messages'),
+  icon: 'message',
+  color: 'linear-gradient(#64d2ff, #0a84ff)',
+  desc: tr('Read the messages your iPhone gets here, over Bluetooth.'),
+  for: ['ios'],
+  ancs: true,
+  master: { get: (s) => !!(s.ancs && s.ancs.notif && s.ancs.mode !== 'app'), set: (v) => UI.api.setAncs({ notif: v }) },
+  badge: (s) => (s.ancs && s.ancs.notif && s.ancs.mode !== 'app' ? (s.ancs.unread ? String(s.ancs.unread) : 'on') : ''),
+  build(body, page) {
+    const { el, api } = UI;
+    const send = (m) => api.ancsDo(m);
+    const link = UI.iphone.linkCard('notif');
+    let threads = [];
+    let open = null; // the conversation's key
+    let which = 'all';
+    let query = '';
+    const search = el('input', { type: 'search', class: 'hub-input hub-search', placeholder: tr('Search'), spellcheck: false, attrs: { 'aria-label': tr('Search conversations') } });
+    search.oninput = () => { query = search.value.trim().toLowerCase(); paint(); };
+    const pills = UI.segmented([{ value: 'all', label: tr('All') }, { value: 'sms', label: tr('Texts') }, { value: 'chat', label: tr('Chats') }], (v) => { which = v; pills.set(v); paint(); });
+    pills.set('all');
+    const clear = UI.button(tr('Clear'), () => { open = null; send({ do: 'clear', what: 'texts' }); }, 'small grow');
+    const list = el('div', { class: 'hub-threads' });
+    const head = el('div', { class: 'hub-conv-head', attrs: { 'data-literal': '' } });
+    const bubbles = el('div', { class: 'hub-bubbles', attrs: { 'data-literal': '' } });
+    const scroll = el('div', { class: 'hub-conv-scroll' }, [bubbles]);
+    const note = el('div', { class: 'hint hub-group-note', text: tr('Reply on the iPhone: TwinDesk can’t send its messages yet.') });
+    const conv = el('div', { class: 'hub-conv', hidden: true }, [head, scroll, note]);
+    const none = el('div', { class: 'hub-empty hub-conv-empty', text: tr('Choose a conversation') });
+    const bar = el('div', { class: 'msg-bar' }, [pills.el, clear]);
+    const layout = el('div', { class: 'card hub-msgs' }, [el('div', { class: 'hub-side' }, [el('div', { class: 'hub-side-head' }, [search]), list]), conv, none]);
+    const main = el('div', { class: 'msg-main' }, [bar, layout]);
+    body.append(link.el, main);
+
+    const appOf = (x) => (x.sms ? tr('Text message') : x.appName || x.app.split('.').pop());
+    function paint() {
+      const rows = threads.filter((x) => (which === 'all' || (which === 'sms') === x.sms) && (!query || x.name.toLowerCase().includes(query) || x.items.some((m) => m.text.toLowerCase().includes(query))));
+      list.replaceChildren(...rows.map((x) => {
+        const last = x.items[x.items.length - 1];
+        const b = el('button', { class: `hub-thread${x.key === open ? ' active' : ''}${x.unread ? ' unread' : ''}`, attrs: { 'data-literal': '' } }, [UI.avatar(x.name), el('span', { class: 'hub-thread-text' }, [
+          el('span', { class: 'hub-thread-top' }, [el('span', { class: 'hub-thread-name', text: x.name }), el('span', { class: 'hub-thread-time', text: UI.clock(x.at) })]),
+          el('span', { class: 'hub-thread-snippet', text: `${x.sms ? '' : `${appOf(x)} · `}${last.text}` }),
+        ])]);
+        b.onclick = () => { open = x.key; if (x.unread) send({ do: 'seen', key: x.key }); paint(); scroll.scrollTop = scroll.scrollHeight; };
+        return b;
+      }));
+      if (!rows.length) list.append(el('div', { class: 'hub-empty', text: query ? tr('Nothing found') : tr('Messages that come while TwinDesk runs show here') }));
+      clear.hidden = !threads.length;
+      const x = threads.find((y) => y.key === open);
+      conv.hidden = !x;
+      none.hidden = !!x;
+      if (!x) return;
+      const end = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 40;
+      head.replaceChildren(UI.avatar(x.name), el('div', { class: 'hub-conv-title' }, [el('div', { class: 'hub-conv-name', text: x.name }), el('div', { class: 'hint', text: appOf(x) })]));
+      bubbles.replaceChildren(...x.items.map((m) => el('div', { class: 'hub-bubble in' }, [m.from ? el('div', { class: 'hub-from', text: m.from }) : null, el('div', { class: 'hub-text', text: m.text }), el('div', { class: 'hub-status', text: UI.clock(m.at) })].filter(Boolean))));
+      if (end) scroll.scrollTop = scroll.scrollHeight;
+    }
+    let stamp = -1;
+    const render = (s) => {
+      const a = s.ancs || {};
+      link.update(s);
+      if (page.hidden || a.stamp === stamp) return;
+      stamp = a.stamp;
+      Promise.resolve(send({ do: 'log' })).then((l) => {
+        threads = (l && l.threads) || [];
+        const x = threads.find((y) => y.key === open);
+        if (x && x.unread && !page.hidden && document.hasFocus()) send({ do: 'seen', key: open });
+        paint();
+      });
+    };
+    UI.onShown(page, (shown) => { if (shown) { stamp = -1; render(UI.state); } });
+    return render;
   },
 });
 

@@ -75,7 +75,7 @@ namespace MacShare
         // True when the line was one of ours.
         public static bool Handle(string line)
         {
-            if (line.IndexOf("\"cmd\":\"ble", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"blp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"wfd", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"a2dp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"ancs", StringComparison.Ordinal) < 0) return false;
+            if (line.IndexOf("\"cmd\":\"ble", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"blp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"wfd", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"a2dp", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"ancs", StringComparison.Ordinal) < 0 && line.IndexOf("\"cmd\":\"pbap", StringComparison.Ordinal) < 0) return false;
             Dictionary<string, object> m;
             try { m = Json.Parse(line); }
             catch (Exception) { return true; }
@@ -109,6 +109,7 @@ namespace MacShare
                     case "bleOpen": guest.Open(dev, Json.Str(m, "hello", "{}")); Reply(id, null); break;
                     case "bleClose": guest.Close(dev); Reply(id, null); break;
                     case "blpScan": phones.Scan(Json.Bool(m, "on", false)); Reply(id, null); break;
+                    case "blpLook": phones.Look(dev); Reply(id, null); break; // a paired iPhone's app, not advertising
                     case "blpLink": phones.Open(dev, Json.Str(m, "hello", "{}"), false); Reply(id, null); break;
                     case "blpOpen": phones.OpenPipe(dev); Reply(id, null); break;
                     case "blpEnd": phones.EndPipe(dev); Reply(id, null); break;
@@ -154,7 +155,15 @@ namespace MacShare
                     case "ancsStart":
                         Ancs.Start(Json.Str(m, "addr", ""), Json.Bool(m, "notif", false), Json.Bool(m, "call", false), Json.Bool(m, "media", false), Json.Bool(m, "battery", false));
                         Reply(id, null); break;
+                    case "pbapPull": Pbap.Pull(Json.Str(m, "name", ""), Json.Str(m, "what", "pb")); Reply(id, null); break; // an iPhone's contacts and call history (Pbap.cs)
                     case "ancsStop": Ancs.Stop(); Reply(id, null); break;
+                    case "ancsCaps": Ancs.Caps(); Reply(id, null); break;
+                    case "ancsFind": Ancs.Find(); Reply(id, null); break;
+                    case "ancsBond": // the pairing itself (Bond.cs): key: the TwinDesk app on the iPhone; watch: no app
+                        if (Json.Bool(m, "watch", false)) Bond.Watch(); else Bond.Start(Json.Str(m, "key", ""));
+                        Reply(id, null);
+                        break;
+                    case "ancsBondStop": Bond.Stop(); Reply(id, null); break;
                     case "ancsWrite": Ancs.Write(Json.Str(m, "uuid", ""), Convert.FromBase64String(Json.Str(m, "data", ""))); break;
                     default: Fail(id, "unknown cmd " + cmd); break;
                 }

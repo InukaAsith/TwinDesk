@@ -1,56 +1,71 @@
 // TwinDesk — Copyright (C) 2026 inukaasith. GPL-3.0, see LICENSE.
-// devadb unlock: the right wake/swipe/type/enter sequence, and — because the PIN/password reaches a
-// shell `input text` word — that anything unsafe is stripped so it can't break out of that word.
+// devadb unlock: the right wake / PIN pad / type / enter sequence; the result by the phone's own word;
+// and that a PIN or password reaches the phone's shell as one quoted word, whole or not at all.
 'use strict';
 const assert = require('assert');
-const { viaAdb } = require('../devadb.js');
+const { viaAdb, lockState, unlock, windowLock } = require('../devadb.js');
 
-// A fake adb that records the shell lines and always succeeds.
-function fake() {
+// A phone: locked until `pin` is typed. dump: false: one whose dump doesn't say.
+function fake({ pin = '1234', locked = true, secure = true, dump = true } = {}) {
   const lines = [];
-  return { lines, shell: (s, line) => { lines.push(line); return Promise.resolve({ code: 0 }); } };
+  let typed = '';
+  return { lines, shell: async (_s, line) => {
+    lines.push(line);
+    if (line.startsWith('dumpsys')) return { code: 0, out: dump ? `      showing=${locked}\r\n      secure=${secure}\r\n        mIsShowing=${locked}\r\n` : '' };
+    if (line === 'wm dismiss-keyguard' && !secure) locked = false;
+    if (line.startsWith('input text ')) typed = line.slice(11);
+    if (line === 'input keyevent 66' && typed === `'${pin}'`) locked = false;
+    return { code: 0, out: '' };
+  } };
 }
+const go = (a, pin) => unlock(a, 'DEV', { pin, quick: true });
+const typedIn = (a) => a.lines.find((l) => l.startsWith('input text '));
 
 (async () => {
-  // Numeric PIN: wake, menu, swipe, the typed digits, enter.
   let a = fake();
-  assert.strictEqual(await viaAdb(a, 'DEV', { do: 'unlock', pin: '1234' }), true);
-  assert.ok(a.lines.includes('input keyevent 224'), 'wake');
-  assert.ok(a.lines.includes('input keyevent 82'), 'menu');
-  assert.ok(a.lines.some((l) => /^input swipe/.test(l)), 'swipe');
-  assert.ok(a.lines.includes('input text 1234'), 'typed pin');
-  assert.ok(a.lines.includes('input keyevent 66'), 'enter');
+  assert.deepStrictEqual(await go(a, '1234'), { ok: true });
+  assert.deepStrictEqual(a.lines.filter((l) => !l.startsWith('dumpsys')), ['input keyevent 224', 'wm dismiss-keyguard', "input text '1234'", 'input keyevent 66']);
 
-  // Injection in a numeric PIN is stripped to digits only.
-  a = fake();
-  await viaAdb(a, 'DEV', { do: 'unlock', pin: '12; rm -rf /; $(reboot) 34' });
-  assert.strictEqual(a.lines.find((l) => l.startsWith('input text ')), 'input text 1234', 'digits only');
+  // Still locked after it: said so, never "unlocked".
+  assert.deepStrictEqual(await go(fake(), '9999'), { ok: false, why: 'wrong' });
+  assert.deepStrictEqual(await go(fake(), ''), { ok: false, why: 'pin' });
 
-  // An alpha password keeps safe characters but drops every shell metacharacter and space, so the
-  // whole value is one harmless word (the letters of "whoami" stay as literal password text).
-  a = fake();
-  await viaAdb(a, 'DEV', { do: 'unlock', pin: 'Pa$$w0rd!; `whoami`', alpha: true });
-  assert.strictEqual(a.lines.find((l) => l.startsWith('input text ')), 'input text Paw0rdwhoami', 'alpha safe word');
+  // A swipe-only phone, one that's open already, and one that doesn't tell.
+  a = fake({ secure: false });
+  assert.deepStrictEqual(await go(a, ''), { ok: true });
+  assert.ok(!typedIn(a));
+  a = fake({ locked: false });
+  assert.deepStrictEqual(await go(a, '1234'), { ok: true });
+  assert.ok(!typedIn(a), 'nothing typed into an open phone');
+  assert.deepStrictEqual(await go(fake({ dump: false }), '1234'), { ok: true });
 
-  // No credential: a swipe-only (or already unlocked) phone, so no entry is typed.
-  a = fake();
-  await viaAdb(a, 'DEV', { do: 'unlock', pin: '' });
-  assert.ok(!a.lines.some((l) => l.startsWith('input text')), 'no text when empty');
-  assert.ok(!a.lines.some((l) => /^input swipe/.test(l)), 'no swipe when empty');
+  // One quoted word: nothing breaks out of it, and nothing is left out.
+  for (const [pin, word] of [["Pa$$w0rd!; `whoami`", "'Pa$$w0rd!;%s`whoami`'"], ["a'b", "'a'\\''b'"], ['12; $(reboot)', "'12;%s$(reboot)'"]]) {
+    a = fake();
+    await go(a, pin);
+    assert.strictEqual(typedIn(a), 'input text ' + word);
+  }
+  for (const pin of ['ünicode', 'a\nb', '9'.repeat(65), 'a%sb']) {
+    a = fake();
+    assert.deepStrictEqual(await go(a, pin), { ok: false, why: 'chars' });
+    assert.strictEqual(a.lines.length, 0, 'refused before the phone is touched');
+  }
 
-  // Overlong input is capped.
-  a = fake();
-  await viaAdb(a, 'DEV', { do: 'unlock', pin: '9'.repeat(100) });
-  assert.strictEqual(a.lines.find((l) => l.startsWith('input text ')), 'input text ' + '9'.repeat(32), 'capped at 32');
+  assert.deepStrictEqual(await lockState(fake(), 'DEV'), { locked: true, secure: true });
+  assert.strictEqual(await lockState(fake({ dump: false }), 'DEV'), null);
 
-  // Lock is unchanged.
+  // A phone window's messages.
+  const said = await new Promise((r) => assert.strictEqual(windowLock({ adb: fake(), serial: 'DEV' }, { t: 'lockcheck' }, r), true));
+  assert.deepStrictEqual(said, { lock: { locked: true, secure: true } });
+  assert.strictEqual(windowLock({ adb: fake(), serial: 'DEV' }, { t: 'nav', key: 'home' }, () => {}), false);
+  const none = [];
+  assert.strictEqual(windowLock(null, { t: 'nav', key: 'unlock', pin: '1' }, (m) => none.push(m)), true);
+  assert.strictEqual(none[0].lock.why, 'adb');
+
   a = fake();
   assert.strictEqual(await viaAdb(a, 'DEV', { do: 'lock' }), true);
   assert.deepStrictEqual(a.lines, ['input keyevent 223'], 'lock = sleep');
-
-  // Missing arguments are refused.
   assert.strictEqual(await viaAdb(null, 'DEV', { do: 'unlock' }), false);
   assert.strictEqual(await viaAdb(fake(), '', { do: 'unlock' }), false);
-
   console.log('devadb unlock: ok');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

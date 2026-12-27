@@ -132,6 +132,7 @@
     // Apply a direction: on/off with the choice kept (All devices: every device, the flat switch too).
     function apply(dir, on, sel = chosen(dir)) {
       if (!last) return;
+      if (o.ancs && UI.ancsNotifs && UI.ancsNotifs(last)) { if (dir === 'in') o.ancs.set(on); return; }
       if (!mesh(last)) return o.setFlat(dir, on);
       if (sel === 'all' || !on) o.setFlat(dir, on); // the flat switch: the selected device and those added later
       for (const d of devicesOf(last, o.feature, o.flat(last))) {
@@ -164,12 +165,26 @@
     const shareSub = el('small', { class: 'feed-sub' });
     const recvSub = el('small', { class: 'feed-sub' });
     const item = (sw, label, sub, btn) => el('div', { class: 'feed-ctl' }, [sw.el || sw, el('span', { class: 'feed-ctl-text' }, [el('b', { text: label }), sub]), btn]);
+    const items = [item(shareSw, o.shareLabel, shareSub, shareEdit), item(recvSw, o.receiveLabel, recvSub, recvEdit)];
     return {
-      items: [item(shareSw, o.shareLabel, shareSub, shareEdit), item(recvSw, o.receiveLabel, recvSub, recvEdit)],
+      items,
       edit, summary,
       render(s) {
         last = s;
         const f = o.flat(s) || {};
+        // Only the iPhone's Bluetooth: its notifications come (their own switch), nothing goes to it.
+        const a = !!(o.ancs && UI.ancsNotifs && UI.ancsNotifs(s));
+        shareSw.disable(a);
+        recvSw.el.classList.toggle('local-setting', a);
+        items[0].classList.toggle('feed-na', a);
+        if (a) {
+          shareSw.set(false);
+          recvSw.set(o.ancs.get(s));
+          shareEdit.hidden = recvEdit.hidden = true;
+          shareSub.textContent = t('Not possible with an iPhone over ANCS');
+          recvSub.textContent = t('From {name}', { name: s.ancs.name || 'iPhone' });
+          return;
+        }
         const m = mesh(s);
         const devs = m ? devicesOf(s, o.feature, o.flat(s)) : [];
         // On: the flat switch, or (Multi-device) any device it goes to.

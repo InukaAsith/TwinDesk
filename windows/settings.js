@@ -89,7 +89,6 @@ function normalize(s) {
   const dr = s.drive || {};
   const hub = s.hub || {};
   const nt = s.net || {};
-  const an = s.ancs || {};
   return {
     rev: 12, // settings revision (upgrades in normalize, like the Mac's store.js)
     kvm: {
@@ -305,7 +304,7 @@ function normalize(s) {
     },
     // Bluetooth for devices not on this network (blepipe.js, netlink.js): with phones (ble), with computers (blePc);
     // bleWifiOff: none at all while the session is on the same Wi-Fi (blepolicy.js wifiQuiet)
-    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), bleRole: bleRole(nt.bleRole), bleRoleBy: bleRoleBy(nt.bleRoleBy), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), relay: require('../shared/relay.js').clean(nt.relay) },
+    net: { ble: bool(nt.ble, true), blePc: bool(nt.blePc, false), bleWifiOff: bool(nt.bleWifiOff, true), bleSteady: bool(nt.bleSteady, false), bleRole: bleRole(nt.bleRole), bleRoleBy: bleRoleBy(nt.bleRoleBy), autoPhone: bool(nt.autoPhone, false), hotspots: hotspots(nt.hotspots), tailscale: bool(nt.tailscale, true), bleInput: bool(nt.bleInput, false), fallback: bool(nt.fallback, false), keepDevice: bool(nt.keepDevice, false), relay: require('../shared/relay.js').clean(nt.relay) },
     // How an iPhone or iPad links over Bluetooth: 'auto' (try this computer hosting, fall back to the
     // phone advertising), 'pc' (force this computer to host, never give up), 'phone' (force the phone to
     // host). A global default and a per-device override map {deviceId: 'pc'|'phone'} (windows/main.js). // relay: your own (shared/relay.js), none by default // tailscale: shared/tailnet.js; bleInput: shared/bleinput.js
@@ -318,7 +317,7 @@ function normalize(s) {
       calls: bool(hub.calls, false), messages: bool(hub.messages, false), media: bool(hub.media, false), files: bool(hub.files, false),
       callAudio: bool(hub.callAudio, true), btDevices: btDevices(hub.btDevices),
       callVia: ['auto', 'bt', 'link'].includes(hub.callVia) ? hub.callVia : 'auto', // the calls' sound: Bluetooth, TwinDesk's connection, or whichever there is (shared/phonehub.js)
-      callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
+      callRing: bool(hub.callRing, true), callPause: bool(hub.callPause, false), // pause what plays here during a call (shared/callpause.js)
       // Shared folders (shared/foldershare.js), both ways, off until switched on.
       shareMount: bool(hub.shareMount, false), shareServe: bool(hub.shareServe, false), shareFolder: typeof hub.shareFolder === 'string' ? hub.shareFolder.slice(0, 1000) : '',
       tether: bool(hub.tether, false), // Internet over USB (shared/tether.js)
@@ -327,7 +326,8 @@ function normalize(s) {
     // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth with no
     // app on the phone (ANCS/AMS/Battery; shared/ancsfeed.js). Each off by default: it needs a second
     // BLE link to the iPhone as its central, which can disturb the main one, so it's strictly opt-in.
-    ancs: { notif: bool(an.notif, false), call: bool(an.call, false), media: bool(an.media, false), battery: bool(an.battery, false) },
+    // mode: which of its links are used, dev: the iPhone (shared/ancsmanager.js clean).
+    ancs: require('../shared/ancsmanager.js').clean(s.ancs),
     macApps: { on: bool(mca.on, false) }, // The other computer's apps open here (pair.sync 'apps' in) // The Mac may open this PC's apps (it shows them only if it accepts)
     // Setup screen: shown once. done: everything was ready, or 'Skip for now' was pressed; after that
     // General and Display show what's missing (a firewall that changes with the network, a helper
@@ -335,7 +335,7 @@ function normalize(s) {
     setup: { skipped: Array.isArray(setup.skipped) ? setup.skipped.filter((x) => typeof x === 'string').slice(0, 10) : [], done: bool(setup.done, Array.isArray(setup.skipped) && setup.skipped.length > 0) },
     // overview: what Overview shows (General › Overview), each on unless switched off.
     ui: { tab: OLD_TABS[ui.tab] || (TABS.includes(ui.tab) || PLUGIN_TAB.test(ui.tab) ? ui.tab : 'overview'), overview: overviewParts(ui.overview), chats: bool(ui.chats, false), language: savedLanguage(ui.language),
-      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent), themeAccent: Look.themeAccent(ui.themeAccent), backdrop: Look.backdrop(ui.backdrop) }, // General › Appearance (shared/look.js)
+      style: Look.style(ui.style), theme: Look.theme(ui.theme), accent: Look.accent(ui.accent), themeAccent: Look.themeAccent(ui.themeAccent), backdrop: Look.backdrop(ui.backdrop), tray: Look.tray(ui.tray) }, // General › Appearance (shared/look.js)
     windows: s.windows && typeof s.windows === 'object' ? s.windows : {},
     modules: require('../shared/modules.js').normalize(s.modules), // General › Modules
     deckOff: s.deckOff === true, // the Deck page's switch

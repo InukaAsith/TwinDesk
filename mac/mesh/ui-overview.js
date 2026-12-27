@@ -61,6 +61,11 @@ UI.tab({
     wifiBtn.hidden = true;
     const hotspotBtn = UI.button(tr('Connect with hotspot'), () => api.netWifi('hotspot'), 'small'); // a phone's, this Mac joins
     hotspotBtn.hidden = true;
+    const how = UI.iphone ? UI.iphone.slider() : null; // an iPhone: Hybrid | TwinDesk | ANCS
+    // iPhone or iPad: the popup that checks this computer, pairs and says what works (shared/ui-iphone.js).
+    const iphoneConn = UI.iphone && api.qrPair ? UI.card(t('iPhone or iPad'), [UI.row(t('Connect an iPhone or iPad'),
+      t('The TwinDesk app with a QR code, its notifications over Bluetooth, or both.'),
+      [UI.button(t('Connect'), () => UI.iphone.connect(), 'small primary')])]) : null;
     const hero = el('div', { class: 'card hero' }, [
       el('div', { class: 'hero-devices' }, [
         el('div', { class: 'hero-device' }, [el('div', { class: 'device mac' }), macName]),
@@ -69,6 +74,7 @@ UI.tab({
       ]),
       status,
       sessionBtns,
+      how && how.el,
       el('div', { class: 'hero-actions' }, [wifiBtn, hotspotBtn]),
     ]);
 
@@ -96,6 +102,7 @@ UI.tab({
           UI.card('', [addrRow, ipRow]),
           UI.card(tr('Nearby'), [discRow, foundList], { actions: [refresh] }),
           ...(qrPair ? [qrPair.el] : []),
+          ...(iphoneConn ? [iphoneConn] : []),
           hero,
       ] },
       { id: 'paired', title: tr('Paired'), cards: [
@@ -216,6 +223,8 @@ UI.tab({
       againBtn.hidden = !(gStopped || gBusy);
       againBtn.textContent = gBusy || (gStopped && g.status.message) ? tr('Take over') : tr('Connect');
       sessionBtns.hidden = discBtn.hidden && againBtn.hidden;
+      if (how) how.update(s);
+      if (iphoneConn) iphoneConn.hidden = !!(UI.isIphone && UI.isIphone(s) && UI.anyConnected(s));
       status.classList.toggle('bad', !!bad);
       const n = s.net || {};
       wifiOn = (n.why || []).includes('user') || !!n.linked; // made for the screen or files too

@@ -125,24 +125,10 @@ UI.tab({
     // Network fallback (shared/netlink.js, off by default; one-to-one): a Wi-Fi link when the network drops.
     const fallbackSw = UI.switch((v) => api.setNet({ fallback: v }), { label: t('Network fallback') });
     const fallbackRow = UI.row(t('Network fallback'), '', [fallbackSw]);
+    const stableSw = UI.switch((v) => api.setNet({ bleSteady: v }), { label: t('Bluetooth stability over battery') });
+    const stableRow = UI.row(t('Bluetooth stability over battery'), t('An iPhone’s lost Bluetooth link is looked for every few seconds, here and on the iPhone. Uses more of its battery.'), [stableSw]);
     const bleWifiSw = UI.switch((v) => api.setNet({ bleWifiOff: v }), { label: t('Turn off Bluetooth on Wi-Fi connections') });
     const bleWifiRow = UI.row(t('Turn off Bluetooth on Wi-Fi connections'), '', [bleWifiSw]);
-    // An iPhone's own notifications, incoming calls, now-playing and battery over Bluetooth with no app
-    // on the phone (ANCS/AMS/Battery; ancsmanager.js, linux-helper ble.c). Each off by default.
-    const ancsNotifSw = UI.switch((v) => api.setAncs({ notif: v }), { label: t('Notifications') });
-    const ancsCallSw = UI.switch((v) => api.setAncs({ call: v }), { label: t('Incoming calls') });
-    const ancsMediaSw = UI.switch((v) => api.setAncs({ media: v }), { label: t('Now playing') });
-    const ancsBatterySw = UI.switch((v) => api.setAncs({ battery: v }), { label: t('Battery') });
-    const ancsIntro = UI.row(t('iPhone over Bluetooth'), t('Show your iPhone’s notifications, incoming calls, now-playing and battery on this computer over Bluetooth — no app on the iPhone. Pair the iPhone with this computer first. Each is off by default because it opens a second Bluetooth link to the iPhone, which can disturb the main connection.'), []);
-    const ancsStateRow = UI.row(t('Status'), '', []);
-    const ancsCard = UI.card(t('iPhone over Bluetooth'), [
-      ancsIntro,
-      UI.row(t('Notifications'), '', [ancsNotifSw]),
-      UI.row(t('Incoming calls'), '', [ancsCallSw]),
-      UI.row(t('Now playing'), '', [ancsMediaSw]),
-      UI.row(t('Battery'), '', [ancsBatterySw]),
-      ancsStateRow,
-    ]);
     // Hosting Wi-Fi Direct beside this computer's own Wi-Fi network (wifi.js: a second interface, set up as root once).
     const keepSw = UI.switch((v) => api.setNet({ keepWifi: v }), { label: t('Keep Wi-Fi while hosting Wi-Fi Direct') });
     const keepSetup = UI.button(t('Set up'), () => api.wifiSetup(), 'small');
@@ -161,6 +147,7 @@ UI.tab({
     const styleRow = UI.styleRow((v) => api.setLook({ style: v })); // Glass or Simple (shared/ui-glass.css)
     const themeRow = UI.themeRow((v) => api.setLook({ theme: v }));
     const accentRow = UI.accentRow((v) => api.setLook(v));
+    const trayRow = UI.trayRow((v) => api.setLook({ tray: v }));
     // Its sections listed on the left, the one that is open beside them; Permissions first.
     // Advanced: how input travels (shared/inputlane.js). UDP (tdv2, the default): moves on their own
     // lane beside the session. TCP (tdv1): everything on the session. Read at startup, so Restart shows.
@@ -209,6 +196,7 @@ UI.tab({
         styleRow,
         themeRow,
         accentRow,
+        trayRow,
         UI.arrangeRow ? UI.arrangeRow() : null,
         UI.row(t('Show a popup when switching'), t('When the mouse and keyboard move between devices'), [hudSw]),
         ...(notices ? notices.rows : []), // New badges, Update reminders (shared/ui-new.js)
@@ -222,8 +210,7 @@ UI.tab({
         UI.row(t('Tour of TwinDesk'), t('How to install TwinDesk on your other device, connect it, and what each page does.'), [UI.button(t('Show the tour'), () => window.Tour && Tour.start(), 'small')]),
         UI.row(t('What’s new'), t('What came in this version.'), [UI.button(t('Show'), () => window.Tour && Tour.news(), 'small')]),
       ]),
-      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, fallbackRow, wakeRow, keepRow]),
-      ...(api.setAncs ? [ancsCard] : []),
+      UI.card(t('Network and Bluetooth'), [ifaceRow, bleRow, blePcRow, bleWifiRow, stableRow, fallbackRow, wakeRow, keepRow]),
       UI.card(t('Tailscale'), [tailRow, tailHere, tailHow]),
       relayCard ? relayCard.el : null, // your own relay (shared/ui-relay.js)
       UI.card(t('This computer'), [deviceRow, sessRow, inRow, helperRow, kwin]),
@@ -253,6 +240,7 @@ UI.tab({
       styleRow.render(s.look);
       themeRow.render(s.look && s.look.theme);
       accentRow.render(s.look);
+      trayRow.render(s.look && s.look.tray);
       sections.spy();
       media.update(s);
       wallSw.set(!s.phone || !s.phone.settings || s.phone.settings.wallpaper !== false);
@@ -321,21 +309,6 @@ UI.tab({
       helperPill.className = 'pill ' + (h ? (h === 'starting' ? 'muted' : 'bad') : 'good');
       kwin.update(s.pcApps?.kwin);
       helperRow.setHint(h && h !== 'starting' ? t(h) : '');
-      if (api.setAncs) {
-        const an = s.ancs || {};
-        ancsNotifSw.set(an.notif === true);
-        ancsCallSw.set(an.call === true);
-        ancsMediaSw.set(an.media === true);
-        ancsBatterySw.set(an.battery === true);
-        const anyAncs = an.notif || an.call || an.media || an.battery;
-        const parts = [];
-        if (an.nowPlaying && an.nowPlaying.title) parts.push(t('Now playing: {title}', { title: [an.nowPlaying.title, an.nowPlaying.artist].filter(Boolean).join(' — ') }));
-        if (typeof an.battery === 'number') parts.push(t('Battery {n}%', { n: an.battery }));
-        ancsStateRow.setHint(!anyAncs ? t('Off. Turn on what you’d like to see from your iPhone.')
-          : an.running ? (parts.length ? parts.join(' · ') : t('Connected to your iPhone over Bluetooth'))
-          : an.device ? t('Connecting to your iPhone over Bluetooth…')
-          : t('Waiting for your iPhone. Pair it with this computer in Bluetooth settings and keep it connected over Bluetooth.'));
-      }
       const n = s.net || {};
       const radio = h && h !== 'starting' ? t('Needs the helper running')
         : n.radio === 'off' ? t('Bluetooth is off in this computer’s settings')
@@ -345,6 +318,8 @@ UI.tab({
         : radio || t('A phone nearby connects through Bluetooth; files and screens switch to Wi-Fi for a moment'));
       blePcSw.set(n.blePc === true);
       bleWifiSw.set(n.bleWifiOff !== false);
+      stableSw.set(n.bleSteady === true);
+      stableRow.hidden = n.ble === false;
       fallbackRow.hidden = typeof location !== 'undefined' && /\/mesh\//.test(location.pathname); // one-to-one for now
       fallbackSw.set(n.fallback === true);
       fallbackRow.setHint(n.fallback === true ? t('When the Wi-Fi drops, the phone makes a Wi-Fi Direct link and this computer joins it, so screens, sound and files go on. Back on the usual Wi-Fi when the phone sees it again')

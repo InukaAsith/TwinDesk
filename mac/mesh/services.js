@@ -255,25 +255,19 @@ function startServices({ server, getSettings, pushState, shown = () => true, onH
   // on the phone; shared/ancsmanager.js). The Mac has no central-role scan for phones, so the manager
   // runs with a placeholder address and Ancs.swift finds an already-connected iPhone itself
   // (retrieveConnectedPeripherals, no scanning). ancs.ready/closed give the real link state. Off by default.
-  let ancsMedia = null;
-  let ancsBattery = null;
-  let ancsLinked = false;
   const ancs = new (require('../../shared/ancsmanager.js').Ancs)({
     helper, getSettings: s,
     sinks: {
       notif: (item) => notifs.showPhone(item, 'iPhone'),
-      call: (c) => { if (c && c.state === 'ringing') notifs.showPhone({ id: 'ancs-call:' + (c.uid || ''), app: '', appName: 'Incoming call', title: c.name || 'Incoming call', body: '' }, 'iPhone'); },
-      media: (m) => { ancsMedia = m && !m.none ? m : null; pushState(); },
-      battery: (b) => { ancsBattery = b && Number.isFinite(b.level) ? b.level : null; pushState(); },
+      call: () => ancsCalls.ring(),
     },
+    onChange: pushState,
+    selfRetry: true, // Ancs.swift
+    save: (dev) => { const was = s().ancs.dev; if (was && was.addr === dev.addr && was.name === dev.name) return; s().ancs.dev = dev; store.saveSettings(s()); },
   });
-  const ancsDrop = () => { if (ancsLinked || ancsMedia || ancsBattery != null) { ancsLinked = false; ancsMedia = null; ancsBattery = null; pushState(); } };
-  helper.on('event', (name) => { if (name === 'ancs.ready') { if (!ancsLinked) { ancsLinked = true; pushState(); } } else if (name === 'ancs.closed') ancsDrop(); });
-  helper.on('ready', ancsDrop);
-  helper.on('exit', ancsDrop);
-  const ancsAnyOn = () => { const a = s().ancs || {}; return !!(a.notif || a.call || a.media || a.battery); };
+  // Its calls in the call window: who, Answer and Decline (shared/ancscall.js).
+  const ancsCalls = new (require('../../shared/ancscall.js').AncsCalls)({ ancs, show: (h) => require('../../shared/callwin.js').update(h, { corner: 'top', open: () => {}, getLanguage: () => s().ui.language || 'en' }), close: () => require('../../shared/callwin.js').close() });
   ancs.setDevice('00000000-0000-0000-0000-000000000000'); // placeholder: Ancs.swift self-discovers the iPhone
-  ancs.view = () => ({ ...s().ancs, running: ancsLinked, device: ancsAnyOn(), nowPlaying: ancsMedia, battery: ancsBattery });
   // History › Keep history: the clipboard's and notifications' history kept, encrypted (shared/histkeeper.js).
   const history = new (require('../../shared/histkeeper.js').HistoryKeeper)({ dir: require('electron').app.getPath('userData'), clip: clipboard, notifs, changed: pushState });
   // Copy and paste files with the shortcuts, with every device (shared/fclip-mesh.js): a paste another

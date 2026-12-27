@@ -117,4 +117,93 @@ const writes = (h) => h.sent.filter((s) => s.cmd === 'ancsWrite');
   assert.strictEqual(starts(helper).length, 2, 're-sent ancsStart after a helper restart');
 }
 
+// The three modes and the signals keep in step; older settings (no mode) stay as they were.
+{
+  const { clean, merge } = require('../ancsmanager.js');
+  assert.strictEqual(clean({}).mode, 'app');
+  assert.strictEqual(clean({ call: true }).mode, 'hybrid');
+  const all = merge({}, { mode: 'ancs' });
+  assert.deepStrictEqual([all.notif, all.call, all.media, all.battery, all.mode], [true, true, true, true, 'ancs']);
+  assert.strictEqual(merge(all, { mode: 'app' }).notif, true, 'what was on is remembered');
+  assert.strictEqual(merge({}, { battery: true }).mode, 'hybrid');
+  assert.strictEqual(merge({ battery: true }, { battery: false }).mode, 'app');
+  assert.strictEqual(clean({ dev: { addr: 'x; rm', name: 'n' } }).dev, null);
+  const { helper, mgr } = mk({ notif: true, mode: 'app' });
+  mgr.setDevice('aabbccddeeff');
+  assert.strictEqual(starts(helper).length, 0, 'the TwinDesk app only: no Bluetooth link');
+}
+
+// The view says what is really there; it's gone with the link, which is then tried again.
+{
+  const { helper, mgr } = mk({ notif: true, battery: true });
+  mgr.setDevice('aabbccddeeff');
+  assert.strictEqual(mgr.view().running, false, 'asked for is not connected');
+  helper.emit('event', 'ancs.ready', { addr: 'aabbccddeeff', name: 'My iPhone' });
+  helper.emit('event', 'ancs.data', { uuid: A.UUID.batteryLevel, data: b64([55]) });
+  const v = mgr.view();
+  assert.deepStrictEqual([v.running, v.name, v.level, v.battery], [true, 'My iPhone', 55, true]);
+  helper.emit('event', 'ancs.closed', { why: 'disconnected' });
+  assert.deepStrictEqual([mgr.view().running, mgr.view().level], [false, null]);
+  assert.ok(mgr.timer, 'tried again later');
+  clearTimeout(mgr.timer);
+}
+
+// Media stands in only when the app says nothing.
+{
+  const { helper, mgr } = mk({ call: true, media: true });
+  mgr.setDevice('aabbccddeeff');
+  mgr.media = { title: 'Song', artist: 'X', album: '', appName: 'Music', playing: true, position: 2, duration: 100, positionAt: 1 };
+  assert.strictEqual(mgr.phoneMedia(null).now.duration, 100000);
+  const own = { on: true, now: { title: 'App' } };
+  assert.strictEqual(mgr.phoneMedia(own), own);
+  assert.strictEqual(mgr.mediaButton(own, 'next'), false);
+}
+
+// Pairing from TwinDesk itself: one key for the code, the session and the helper; done, that iPhone is the one used.
+{
+  const { helper, mgr } = mk({ notif: true });
+  const told = [];
+  const p = mgr.bond('My PC', { tell: (m) => told.push(m) });
+  const key = new URL(p.url).searchParams.get('k');
+  assert.match(key, /^[0-9a-f]{16}$/);
+  assert.deepStrictEqual(told, [{ k: key, n: 'My PC' }]);
+  assert.ok(JSON.stringify(helper.sent).includes(key));
+  assert.strictEqual(mgr.bond('My PC').url, p.url, 'asked again: the same code');
+  mgr.setDevice('aabbccddeeff');
+  assert.strictEqual(starts(helper).length, 0, 'nothing else takes the iPhone while it pairs');
+  helper.emit('event', 'ancs.bond', { state: 'pairing', name: 'Phone', pin: '1234' });
+  assert.strictEqual(mgr.view().bond.pin, '001234');
+  helper.emit('event', 'ancs.bond', { state: 'done', name: 'Phone', addr: 'A1B2C3D4E5F6' });
+  assert.deepStrictEqual([mgr.view().bond.state, mgr.addr], ['done', 'a1b2c3d4e5f6']);
+  assert.ok(JSON.stringify(starts(helper).pop()).includes('a1b2c3d4e5f6'), 'the link starts with it');
+  mgr.bondStop();
+  assert.strictEqual(mgr.view().bond, null);
+  helper.emit('event', 'ancs.bond', { state: 'done', addr: '000000000001' });
+  assert.strictEqual(mgr.addr, 'a1b2c3d4e5f6', 'nothing asked for: ignored');
+}
+
+{ // the media card on the iPhone's own Home: its song and its buttons, whatever another phone plays
+  const { mgr } = mk({ media: true, mode: 'ancs' });
+  const sent = [];
+  mgr.mediaControl = (a) => sent.push(a);
+  mgr.act({ do: 'media', a: 'next' });
+  assert.deepStrictEqual([mgr.view().nowPlaying, sent], [null, []]);
+  mgr._emit('media', { title: 'Song', artist: 'Ana', album: '', appName: 'Music', playing: true, duration: 200, position: 5, positionAt: 1 });
+  const n = mgr.view().nowPlaying;
+  assert.deepStrictEqual([n.title, n.duration, n.position, n.playing], ['Song', 200000, 5000, true]);
+  mgr.act({ do: 'media', a: 'next' });
+  assert.deepStrictEqual(sent, ['next']);
+  const other = { on: true, why: '', now: { title: 'Other' } };
+  assert.strictEqual(mgr.phoneMedia(other), other);
+}
+{ // Disconnect keeps the iPhone and what's on, Connect or a mode picked links again; Unlink forgets it
+  const { merge } = require('../ancsmanager.js');
+  const dev = { addr: 'a1b2c3d4e5f6', name: 'iPhone' };
+  const on = merge({}, { mode: 'hybrid', dev });
+  const off = merge(on, { off: true });
+  assert.deepStrictEqual([off.off, off.dev, off.mode, off.notif], [true, dev, 'hybrid', true]);
+  assert.deepStrictEqual([merge(off, { call: true }).off, merge(off, { off: false }).off, merge(off, { mode: 'ancs' }).off], [true, false, false]);
+  const gone = merge(on, { mode: 'app', dev: null, book: false, off: false });
+  assert.deepStrictEqual([gone.dev, gone.mode, gone.off], [null, 'app', false]);
+}
 console.log('ancs manager: ok');

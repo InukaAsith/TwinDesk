@@ -653,6 +653,8 @@ class PhoneViews extends EventEmitter {
   }
 
   _input(v, m) {
+    // Its lock screen: is it up, and Unlock (shared/devadb.js, shared/phone-unlock-ui.js).
+    if (v.kind === 'screen' && require('../shared/devadb.js').windowLock(v.native ? null : this.bridge, m, (x) => this._send(v, 'phoneview:status', x))) return;
     // Keep on top (the title bar's pin): the window's own, no phone needed.
     if (m.t === 'pin') {
       const on = !v.win.isAlwaysOnTop();
