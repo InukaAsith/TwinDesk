@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "Plugin ini nonaktif di {name}.",
   "This works while both devices are on Wi-Fi.": "Ini berfungsi saat kedua perangkat terhubung ke Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} tidak mengizinkan ponsel ini menggunakannya.",
-  "This phone has no speech service.": "Ponsel ini tidak punya layanan suara."
+  "This phone has no speech service.": "Ponsel ini tidak punya layanan suara.",
+  "Autostart": "Mulai otomatis",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS dan MIUI: aktifkan untuk TwinDesk agar aplikasi dan akses notifikasinya kembali setelah dimulai ulang."
 }

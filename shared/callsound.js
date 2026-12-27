@@ -126,6 +126,7 @@ class CallSound extends EventEmitter {
   // `adb shell` with stdin (adb.js's spawnShell has none).
   _spawn(serial, args) {
     const p = spawn(this.adb.bin, ['-s', serial, 'shell', `CLASSPATH=${REMOTE} app_process / com.twindesk.callsound.CallSound ${args}`], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    if (this.adb.use) this.adb.use.child(serial, p); // ADB stays while it runs (shared/adbrest.js)
     p.on('error', () => {});
     p.stdin.on('error', () => {});
     return p;

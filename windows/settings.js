@@ -299,6 +299,7 @@ function normalize(s) {
       uhid: bool(ph.uhid, false), // Type as a hardware keyboard (shared/uhidkbd.js)
       arrowSwipe: bool(ph.arrowSwipe, false),
       fingerUnlock: bool(ph.fingerUnlock, false), // Windows Hello unlocks the phone (shared/phonekey.js)
+      adbHold: bool(ph.adbHold, true), // Keep ADB connected; off: only while something uses it (shared/adbrest.js)
       hopWake: bool(ph.hopWake, true), // the cursor gets to the phone: its screen on, and its PIN pad when locked (shared/phonewake.js)
       hover: bool(ph.hover, true), // the mouse hovers over the phone (#330); off: only presses and drags reach it
       // Mirroring over wireless debugging: past adbd straight over the Wi-Fi (scrcpy.js), and the

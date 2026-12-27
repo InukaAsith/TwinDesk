@@ -5057,4 +5057,6 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "إنه مقترن. يقرأ TwinDesk إشعاراته من الآن فصاعدًا.",
   "Everything goes through the TwinDesk app.": "كل شيء يمر عبر تطبيق TwinDesk.",
   "It connects when the iPhone is near.": "يتصل عندما يكون iPhone قريبًا.",
+  "Keep ADB connected": "إبقاء ADB متصلاً",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "عند الإيقاف: عبر Wi-Fi، ينقطع اتصال ADB بعد دقيقة من عدم الاستخدام ويتصل مجددًا عند الحاجة. ويصل النص المنسوخ على الهاتف عندها من TwinDesk على الهاتف فقط.",
 });

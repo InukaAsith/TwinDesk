@@ -4489,4 +4489,6 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "ਇਹ ਪੇਅਰ ਹੈ। ਹੁਣ ਤੋਂ TwinDesk ਇਸਦੇ ਨੋਟੀਫਿਕੇਸ਼ਨ ਪੜ੍ਹਦਾ ਹੈ।",
   "Everything goes through the TwinDesk app.": "ਸਭ ਕੁਝ TwinDesk ਐਪ ਰਾਹੀਂ ਜਾਂਦਾ ਹੈ।",
   "It connects when the iPhone is near.": "ਜਦੋਂ iPhone ਨੇੜੇ ਹੁੰਦਾ ਹੈ ਤਾਂ ਇਹ ਕਨੈਕਟ ਹੁੰਦਾ ਹੈ।",
+  "Keep ADB connected": "ADB ਨੂੰ ਕਨੈਕਟ ਰੱਖੋ",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "ਬੰਦ: Wi-Fi ਰਾਹੀਂ, ADB ਇੱਕ ਮਿੰਟ ਨਾ ਵਰਤਣ ਤੋਂ ਬਾਅਦ ਡਿਸਕਨੈਕਟ ਹੁੰਦਾ ਹੈ ਅਤੇ ਲੋੜ ਪੈਣ ’ਤੇ ਮੁੜ ਕਨੈਕਟ ਹੁੰਦਾ ਹੈ। ਫ਼ੋਨ ’ਤੇ ਕਾਪੀ ਕੀਤਾ ਟੈਕਸਟ ਫਿਰ ਸਿਰਫ਼ ਉੱਥੇ ਦੇ TwinDesk ਤੋਂ ਆਉਂਦਾ ਹੈ।",
 });

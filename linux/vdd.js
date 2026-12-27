@@ -87,10 +87,55 @@ except Exception:
 print(json.dumps(r))
 `;
 
+// GNOME lays every monitor out anew when one appears, at the scale it recommends: the person's 100%
+// became 133% while Extend was on (#758). kept(before, now): GetCurrentState's answers before the virtual
+// monitor and with it → the logical monitors to apply so the others are as they were, the new one on their
+// right, or None when nothing changed (or a monitor came or went, which is not ours to undo).
+const KEEP = String.raw`
+def kept(before, now):
+    def real(state):
+        ours = {m[0][0] for m in state[1] if m[0][1] == 'MetaVendor' or m[0][0].startswith('Meta-')}
+        found = {}
+        for (x, y, s, transform, primary, mons, p) in state[2]:
+            conns = tuple(sorted(m[0] for m in mons if m[0] not in ours))
+            if conns:
+                found[conns] = (x, y, s, transform, bool(primary))
+        return found, ours
+    def modes(state):
+        return {spec[0]: next((m for m in ms if m[6].get('is-current')), None) for (spec, ms, p) in state[1]}
+    was, old = real(before)
+    has, ours = real(now)
+    # Everything moves together when the new one is put on the left: only then is there nothing to do.
+    if not was or set(was) != set(has) or was == has or not (ours - old):
+        return None
+    wasmodes, hasmodes = modes(before), modes(now)
+    physical = now[3].get('layout-mode', 1) == 2
+    lms, right, top, scale = [], 0, 0, 1.0
+    for conns, (x, y, s, transform, primary) in was.items():
+        if any(not wasmodes.get(c) for c in conns):
+            return None
+        w, h = wasmodes[conns[0]][1], wasmodes[conns[0]][2]
+        if transform in (1, 3, 5, 7):
+            w, h = h, w
+        right = max(right, x + (w if physical else int(round(w / s))))
+        if primary:
+            top, scale = y, s
+        lms.append((x, y, s, transform, primary, [(c, wasmodes[c][0], {}) for c in conns]))
+    for (x, y, s, transform, primary, mons, p) in now[2]:
+        mine = [m[0] for m in mons if m[0] in ours and hasmodes.get(m[0])]
+        if mine:
+            w = hasmodes[mine[0]][1]
+            same = physical or now[3].get('global-scale-required')
+            use = scale if same else s
+            lms.append((right, top, use, transform, False, [(c, hasmodes[c][0], {}) for c in mine]))
+            right += w if physical else int(round(w / use))
+    return lms
+`;
+
 // Asks Mutter for a virtual monitor of argv[1] × argv[2] and keeps it until stdin closes.
 // Prints JSON lines: {"monitor": {name, x, y, scale}} once it's on the desktop, {"error"}, {"closed"}.
 const VIRTUAL = String.raw`
-import json, sys
+import json, sys, time
 import gi
 gi.require_version('Gst', '1.0')
 from gi.repository import Gio, GLib, Gst
@@ -101,8 +146,30 @@ def out(**k):
     print(json.dumps(k), flush=True)
 def call(path, iface, method, args, ret=None):
     return bus.call_sync('org.gnome.Mutter.ScreenCast', path, iface, method, args, GLib.VariantType(ret) if ret else None, 0, 10000, None)
+D = ('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig')
+def layout():
+    return bus.call_sync(*D, 'GetCurrentState', None, None, 0, 5000, None).unpack()
+${KEEP}
+def keep():
+    # Not saved as the person's layout (method 1), and never a reason for Extend to fail.
+    for i in range(5):
+        try:
+            now = layout()
+            lms = kept(start, now)
+            if not lms:
+                return
+            bus.call_sync(*D, 'ApplyMonitorsConfig', GLib.Variant('(uua(iiduba(ssa{sv}))a{sv})', (now[0], 1, lms, {})), None, 0, 10000, None)
+            return
+        except GLib.Error as e:
+            if 'stale' not in e.message:
+                sys.stderr.write('monitor layout: %s\n' % e.message)
+                return
+            time.sleep(0.3)
+        except Exception as e:
+            sys.stderr.write('monitor layout: %s\n' % e)
+            return
 def virtual_connectors():
-    r = bus.call_sync('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig', 'GetCurrentState', None, None, 0, 5000, None).unpack()
+    r = layout()
     found = {}
     for (x, y, scale, transform, primary, mons, props) in r[2]:
         for (conn, vendor, product, serial) in mons:
@@ -110,6 +177,7 @@ def virtual_connectors():
                 found[conn] = {'name': conn, 'x': x, 'y': y, 'scale': scale}
     return found
 try:
+    start = layout()
     before = set(virtual_connectors())
     sess = call('/org/gnome/Mutter/ScreenCast', 'org.gnome.Mutter.ScreenCast', 'CreateSession', GLib.Variant('(a{sv})', ({},)), '(o)')[0]
     stream = call(sess, 'org.gnome.Mutter.ScreenCast.Session', 'RecordVirtual',
@@ -128,6 +196,11 @@ def find():
     except GLib.Error:
         new = []
     if new:
+        keep()
+        try:
+            new = [m for c, m in virtual_connectors().items() if c not in before] or new
+        except GLib.Error:
+            pass
         out(monitor=new[0])
         return False
     state['tries'] += 1
@@ -876,3 +949,4 @@ EndSection
 Vdd.FILES = [{ path: HELPER, mode: 0o755, text: HELPER_SH }, { path: POLICY, mode: 0o644, text: POLICY_XML }];
 
 module.exports = Vdd;
+module.exports.PY = { KEEP, VIRTUAL }; // tests

@@ -41,6 +41,7 @@ const TYPE = {
 // MotionEvent / KeyEvent actions
 const ACTION = { DOWN: 0, UP: 1, MOVE: 2, HOVER_MOVE: 7, HOVER_EXIT: 10 };
 const POINTER_MOUSE = -1n;
+const noOpus = new Set(); // serials whose phone couldn't make Opus
 const pushed = new Map(); // serial -> the push of the jar (one per run, shared by every session)
 const relayPushed = new Map(); // serial -> the push of the relay
 // Only a phone on wireless debugging (adb connect's "1.2.3.4:5555") has an address to reach directly.
@@ -102,7 +103,7 @@ class Session extends EventEmitter {
     const args = [`scid=${this.scid}`, 'tunnel_forward=true'];
     if (!opts.video) args.push('video=false');
     if (!opts.audio) args.push('audio=false');
-    else args.push('audio_codec=raw');
+    else if (!(this.opus = !!opts.opus && !noOpus.has(serial))) args.push('audio_codec=raw'); // else Opus, scrcpy's default
     if (!opts.control) args.push('control=false');
     else if (!opts.clipboardAutosync) args.push('clipboard_autosync=false');
     if (opts.video && opts.maxSize) args.push(`max_size=${opts.maxSize | 0}`);
@@ -296,6 +297,7 @@ class Session extends EventEmitter {
       loops.push((async () => {
         if (firstKind === 'audio') this.emit('name', (await read(64)).toString('utf8').replace(/\0.*$/s, ''));
         const codec = (await read(4)).readUInt32BE(0);
+        if (codec <= 1 && this.opus) noOpus.add(this.serial); // no Opus encoder there: raw from the next session on
         this.emit('audioCodec', codec);
         if (codec <= 1) return; // the phone can't capture its sound (Android 11+ only)
         for (;;) {

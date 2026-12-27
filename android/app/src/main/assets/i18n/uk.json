@@ -1812,5 +1812,7 @@
   "This plugin is off on {name}.": "Цей плагін вимкнено на {name}.",
   "This works while both devices are on Wi-Fi.": "Це працює, коли обидва пристрої підключені до Wi-Fi.",
   "{name} doesn’t allow this phone to use it.": "{name} не дозволяє цьому телефону його використовувати.",
-  "This phone has no speech service.": "На цьому телефоні немає служби розпізнавання мовлення."
+  "This phone has no speech service.": "На цьому телефоні немає служби розпізнавання мовлення.",
+  "Autostart": "Автозапуск",
+  "HyperOS and MIUI: turn it on for TwinDesk, so it and its notification access come back after a restart.": "HyperOS і MIUI: увімкніть для TwinDesk, щоб він і його доступ до сповіщень поверталися після перезавантаження."
 }

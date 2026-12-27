@@ -4491,4 +4491,6 @@
   "It’s paired. TwinDesk reads its notifications from here on.": "Eşlendi. TwinDesk bundan sonra bildirimlerini okur.",
   "Everything goes through the TwinDesk app.": "Her şey TwinDesk uygulaması üzerinden geçer.",
   "It connects when the iPhone is near.": "iPhone yakındayken bağlanır.",
+  "Keep ADB connected": "ADB bağlı kalsın",
+  "Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.": "Kapalıyken: Wi-Fi üzerinden ADB, bir dakika kullanılmayınca bağlantıyı keser ve gerektiğinde yeniden bağlanır. Telefonda kopyalanan metin o zaman yalnızca oradaki TwinDesk’ten gelir.",
 });

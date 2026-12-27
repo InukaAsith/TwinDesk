@@ -396,6 +396,7 @@ class PhoneDrive extends EventEmitter {
         if (sc) return res.end(sc.data.subarray(start, end + 1));
         const cmd = start || len !== st.size ? `tail -c +${start + 1} ${q(p)} | head -c ${len}` : `cat ${q(p)}`;
         const child = spawn(this.adb.bin, ['-s', serial, 'exec-out', cmd], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+        if (this.adb.use) this.adb.use.child(serial, child);
         child.stdout.pipe(res);
         res.on('close', () => child.kill());
         return undefined;
@@ -420,6 +421,7 @@ class PhoneDrive extends EventEmitter {
         req.on('data', (c) => { sent += c.length; });
         const code = await new Promise((resolve) => {
           const child = spawn(this.adb.bin, ['-s', serial, 'exec-in', `cat > ${q(p)}`], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
+          if (this.adb.use) this.adb.use.child(serial, child);
           req.pipe(child.stdin);
           child.stdin.on('error', () => {});
           child.on('close', (c) => resolve(c));

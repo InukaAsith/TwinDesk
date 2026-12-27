@@ -11,6 +11,12 @@ Everyone who sent code, reported a problem or tested is thanked under their vers
 
 ## Unreleased
 
+- **ADB uses far less of the network** (#760): over Wi-Fi the phone's sound comes as Opus instead of raw, about a tenth of the traffic, and
+  a phone that can't be reached is looked for less often. Connection › Wireless debugging has Keep ADB connected, on as before: off, ADB
+  disconnects after a minute without use and connects again when something needs it (Windows, Mac and Linux).
+- **Extend on GNOME keeps your monitors as they are** (#758): the scale no longer changes from 100% to 133% while it's on.
+- **Notifications after a HyperOS restart** (#759): TwinDesk asks Android for its notification access again, the computer gives it again
+  through wireless debugging when that isn't enough, and General › Permissions on Xiaomi phones opens Autostart.
 - **Unlock an Android phone with Touch ID or Windows Hello:** from its screen or app window's Unlock, or as the cursor reaches it. It
   enters your PIN, password or pattern, for the screen lock and, on phones that have one, the maker's app lock. Off by default: turn it on
   in Mirroring on the computer, then add the computer in General › Unlock on the phone. Your PIN stays on the phone, encrypted so it opens only

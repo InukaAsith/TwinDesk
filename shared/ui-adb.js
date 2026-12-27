@@ -71,6 +71,10 @@ UI.adbCard = () => {
   // Android's own Pair device with QR code (shared/adbqr.js): only where this computer can do it.
   const qr = UI.adbQr ? UI.adbQr() : null;
 
+  // Off: ADB only while something uses it (shared/adbrest.js, #760).
+  const holdSw = UI.switch((v) => api.setPhone({ adbHold: v }), { label: t('Keep ADB connected') });
+  const holdRow = UI.row(t('Keep ADB connected'), t('Off: over Wi-Fi, ADB disconnects after a minute without use and connects again when needed. Text copied on the phone then comes only from TwinDesk there.'), [holdSw]);
+
   const fullBtn = UI.button(t('Install'), () => api.phoneInstallFull(), 'small primary');
   const fullRow = UI.row(t('Notifications from the phone'), '', [fullBtn], { literal: true });
   const steps = UI.note('info', '');
@@ -112,7 +116,7 @@ UI.adbCard = () => {
     });
     sysList.replaceChildren(...rows);
   }
-  const card = UI.card(t('Wireless debugging'), [row, how, pairRow].concat(qr ? [qr.el] : [], [steps, fullRow, sysRow, sysBox]));
+  const card = UI.card(t('Wireless debugging'), [row, how, pairRow].concat(qr ? [qr.el] : [], [steps, holdRow, fullRow, sysRow, sysBox]));
 
   function update(s) {
     const ph = s.phone || {};
@@ -135,6 +139,8 @@ UI.adbCard = () => {
     // #387: the code field stays while wireless debugging is off or still being looked for, not only
     // in the moments canPair is set (it went back to Off each time, so the field showed for an instant).
     const pairable = ['needsPair', 'waitingWifi', 'connecting', 'error'].includes(br.state) || !!br.canPair;
+    holdRow.hidden = !ph.settings;
+    holdSw.set((ph.settings || {}).adbHold !== false);
     howBtn.hidden = ready;
     howBtn.textContent = howOpen ? t('Hide steps') : t('Show steps');
     how.hidden = ready || !howOpen;
